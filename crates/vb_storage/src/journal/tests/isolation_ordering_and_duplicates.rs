@@ -321,11 +321,26 @@ fn append_strict_batch_on_empty_is_ok() {
 // =========================================================================
 
 #[test]
-fn declared_keyspaces_count_matches_opened_keyspaces() {
+fn declared_keyspaces_match_the_exact_contract_and_open() {
     let declared = FjallJournal::declared_keyspaces();
-    assert_eq!(declared.len(), 12, "there should be 12 declared keyspaces");
+    assert_eq!(
+        declared,
+        [
+            "workflow_source",
+            "compiled_ir",
+            "run_header",
+            "run_event",
+            "run_snapshot",
+            "blob",
+            "index_status",
+            "index_workflow",
+            "index_action",
+            "run_inputs",
+            "emergency_deny",
+            "artifact_acceptance",
+        ]
+    );
     let (_temp, _journal) = temp_journal();
-    // If we got here, all keyspaces opened successfully
 }
 
 // =========================================================================

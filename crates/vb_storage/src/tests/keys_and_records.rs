@@ -646,27 +646,28 @@
     }
 
     #[test]
-    fn keyspace_profiles_return_distinct_configs() {
-        let _hot = keyspace_options_for(KeyspaceProfile::Hot);
-        let _cold = keyspace_options_for(KeyspaceProfile::Cold);
-        let _blob = keyspace_options_for(KeyspaceProfile::Blob);
+    fn keyspace_profiles_match_effective_fjall_options() {
+        use fjall::config::{BloomConstructionPolicy, FilterPolicyEntry};
 
-        // Hot has no KV separation; Cold and Blob have KV separation.
-        // We verify this indirectly by checking the configs differ.
-        assert_ne!(
-            std::mem::discriminant(&KeyspaceProfile::Hot),
-            std::mem::discriminant(&KeyspaceProfile::Cold)
+        let hot = keyspace_options_for(KeyspaceProfile::Hot);
+        assert!(!hot.expect_point_read_hits);
+        assert_eq!(
+            hot.filter_policy.iter().copied().collect::<Vec<_>>(),
+            vec![FilterPolicyEntry::Bloom(BloomConstructionPolicy::BitsPerKey(10.0))]
         );
-        assert_ne!(
-            std::mem::discriminant(&KeyspaceProfile::Cold),
-            std::mem::discriminant(&KeyspaceProfile::Blob)
+        assert!(hot.kv_separation_opts.is_none());
+
+        let cold = keyspace_options_for(KeyspaceProfile::Cold);
+        assert_eq!(
+            cold.kv_separation_opts.map(|options| options.separation_threshold),
+            Some(4096)
         );
 
-        // Verify the function exists and returns valid options by using them
-        // in a real database open.
-        let temp_dir = tempfile::tempdir().expect("setup: tempdir");
-        let journal = FjallJournal::open(temp_dir.path(), None);
-        assert!(journal.is_ok(), "journal should open with tuned keyspaces");
+        let blob = keyspace_options_for(KeyspaceProfile::Blob);
+        assert_eq!(
+            blob.kv_separation_opts.map(|options| options.separation_threshold),
+            Some(1024)
+        );
     }
 
     #[test]
