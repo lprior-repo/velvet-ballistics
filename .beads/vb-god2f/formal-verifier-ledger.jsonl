@@ -1,0 +1,3 @@
+{"obligation_id":"HVR-PO-STORAGE-004","status":"PASS","runs":10000,"seed":961828408,"notes":"no panics, no out-of-bounds; all decode errors are typed JournalError variants","completed":"2026-11-30T23:15:00Z"}
+{"obligation_id":"HVR-PO-STORAGE-007","status":"PASS","runs":10000,"seed":null,"notes":"systematic magic/length/digest/payload corruption recovered with typed errors; no panics","completed":"2026-11-30T23:15:15Z"}
+{"obligation_id":"HVR-PO-BI-003","status":"PASS","runs":10000,"seed":null,"notes":"boundary inventory parse never panics on random input; parse errors use typed BoundaryInventoryError variants","completed":"2026-11-30T23:15:30Z"}
