@@ -110,6 +110,9 @@ vb_jnz9_journal_event_seq_valid
 tarpaulin-report.json
 mutants.toml
 
+# cargo-fuzz crash artifacts (root-level only)
+/crash-*
+
 # Cargo registry cache (committed accidentally — should never be in repo)
 /.cargo_temp/
 
