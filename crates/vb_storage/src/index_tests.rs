@@ -185,7 +185,7 @@ mod index_tests {
     }
 
     #[test]
-    fn status_index_preserves_empty_value() {
+    fn status_index_preserves_envelope() {
         let (_temp, journal) = temp_journal();
         let run = RunId::new(50);
         journal
@@ -194,12 +194,18 @@ mod index_tests {
 
         for item in journal.index_status.iter() {
             let val = item.value().expect("value should be readable");
-            assert!(val.is_empty(), "status index value should be empty bytes");
+            // Values are now enveloped records, not empty bytes
+            assert!(
+                !val.is_empty(),
+                "status index value should be an enveloped record"
+            );
+            // Magic is stored little-endian: 0x5642_4958 -> [88, 73, 66, 86]
+            assert_eq!(&val[0..4], &[88, 73, 66, 86]);
         }
     }
 
     #[test]
-    fn workflow_index_preserves_empty_value() {
+    fn workflow_index_preserves_envelope() {
         let (_temp, journal) = temp_journal();
         journal
             .put_workflow_index(WorkflowId::new(9), RunId::new(60))
@@ -207,12 +213,16 @@ mod index_tests {
 
         for item in journal.index_workflow.iter() {
             let val = item.value().expect("value should be readable");
-            assert!(val.is_empty(), "workflow index value should be empty bytes");
+            assert!(
+                !val.is_empty(),
+                "workflow index value should be an enveloped record"
+            );
+            assert_eq!(&val[0..4], &[88, 73, 66, 86]);
         }
     }
 
     #[test]
-    fn action_index_preserves_empty_value() {
+    fn action_index_preserves_envelope() {
         let (_temp, journal) = temp_journal();
         journal
             .put_action_index(ActionId::new(11), RunId::new(70), StepIdx::new(3))
@@ -220,7 +230,11 @@ mod index_tests {
 
         for item in journal.index_action.iter() {
             let val = item.value().expect("value should be readable");
-            assert!(val.is_empty(), "action index value should be empty bytes");
+            assert!(
+                !val.is_empty(),
+                "action index value should be an enveloped record"
+            );
+            assert_eq!(&val[0..4], &[88, 73, 66, 86]);
         }
     }
 }

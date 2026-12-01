@@ -11,7 +11,8 @@ use crate::keys::{
     run_header_key, workflow_source_key,
 };
 use crate::records::{
-    BlobRecord, CompiledIrRecord, RecordKind, RunHeaderRecord, WorkflowSourceRecord,
+    BlobRecord, CompiledIrRecord, IndexActionRecord, IndexStatusRecord, IndexWorkflowRecord,
+    RecordKind, RunHeaderRecord, WorkflowSourceRecord,
 };
 // Snapshot-only imports. These are the sole non-test consumers of the
 // `#[cfg(test)]`-gated `JournalWriteBatch::put_snapshot` (vb-o6qcf.4). They
@@ -220,8 +221,24 @@ impl<'j> JournalWriteBatch<'j> {
                 return Err(e);
             }
         };
-        self.inner
-            .insert(&self.journal.index_status, key, Vec::<u8>::new());
+        let payload = IndexStatusRecord {
+            run_id: run,
+            state: state.to_u8_checked()?,
+        };
+        let value = match encode_record(
+            MAGIC_INDEX_RECORD,
+            RecordKind::IndexUpdate,
+            run.get(),
+            &payload,
+            crate::constants::MAX_PAYLOAD_BYTES,
+        ) {
+            Ok(v) => v,
+            Err(e) => {
+                self.aborted = true;
+                return Err(e);
+            }
+        };
+        self.inner.insert(&self.journal.index_status, key, value);
         Ok(())
     }
 
@@ -243,8 +260,24 @@ impl<'j> JournalWriteBatch<'j> {
                 return Err(e);
             }
         };
-        self.inner
-            .insert(&self.journal.index_workflow, key, Vec::<u8>::new());
+        let payload = IndexWorkflowRecord {
+            workflow_id: workflow,
+            run_id: run,
+        };
+        let value = match encode_record(
+            MAGIC_INDEX_RECORD,
+            RecordKind::IndexUpdate,
+            run.get(),
+            &payload,
+            crate::constants::MAX_PAYLOAD_BYTES,
+        ) {
+            Ok(v) => v,
+            Err(e) => {
+                self.aborted = true;
+                return Err(e);
+            }
+        };
+        self.inner.insert(&self.journal.index_workflow, key, value);
         Ok(())
     }
 
@@ -267,8 +300,24 @@ impl<'j> JournalWriteBatch<'j> {
                 return Err(e);
             }
         };
-        self.inner
-            .insert(&self.journal.index_action, key, Vec::<u8>::new());
+        let payload = IndexActionRecord {
+            action_id: action,
+            run_id: run,
+        };
+        let value = match encode_record(
+            MAGIC_INDEX_RECORD,
+            RecordKind::IndexUpdate,
+            run.get(),
+            &payload,
+            crate::constants::MAX_PAYLOAD_BYTES,
+        ) {
+            Ok(v) => v,
+            Err(e) => {
+                self.aborted = true;
+                return Err(e);
+            }
+        };
+        self.inner.insert(&self.journal.index_action, key, value);
         Ok(())
     }
 
