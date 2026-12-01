@@ -42,6 +42,20 @@ fn cold_profile_has_kv_separation() {
 }
 
 #[test]
+fn cold_profile_kv_separation_threshold_is_4096() {
+    let opts = keyspace_options_for(KeyspaceProfile::Cold);
+    let threshold = opts
+        .kv_separation_opts
+        .as_ref()
+        .expect("Cold profile should have KV separation")
+        .separation_threshold;
+    assert_eq!(
+        threshold, 4096,
+        "Cold profile KV separation threshold should be 4096 bytes"
+    );
+}
+
+#[test]
 fn cold_profile_has_default_filter() {
     // Cold profile uses default filter policy (not explicitly set)
     // The default is a bloom filter with 10 bits per key
@@ -55,10 +69,24 @@ fn cold_profile_has_default_filter() {
 }
 
 #[test]
-fn blob_profile_has_low_threshold_kv_separation() {
+fn blob_profile_has_kv_separation() {
     let opts = keyspace_options_for(KeyspaceProfile::Blob);
     assert!(
         opts.kv_separation_opts.is_some(),
         "Blob profile should have KV separation"
+    );
+}
+
+#[test]
+fn blob_profile_kv_separation_threshold_is_1024() {
+    let opts = keyspace_options_for(KeyspaceProfile::Blob);
+    let threshold = opts
+        .kv_separation_opts
+        .as_ref()
+        .expect("Blob profile should have KV separation")
+        .separation_threshold;
+    assert_eq!(
+        threshold, 1024,
+        "Blob profile KV separation threshold should be 1024 bytes"
     );
 }
