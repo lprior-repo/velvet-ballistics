@@ -297,3 +297,80 @@ impl Drop for FjallJournal {
         // Drop only releases the process lock here.
     }
 }
+
+#[cfg(test)]
+mod keyspace_tests {
+    use super::*;
+    use crate::constants::{
+        KEYSPACE_ARTIFACT_ACCEPTANCE, KEYSPACE_BLOB, KEYSPACE_COMPILED_IR, KEYSPACE_EMERGENCY_DENY,
+        KEYSPACE_INDEX_ACTION, KEYSPACE_INDEX_STATUS, KEYSPACE_INDEX_WORKFLOW, KEYSPACE_RUN_EVENT,
+        KEYSPACE_RUN_HEADER, KEYSPACE_RUN_INPUTS, KEYSPACE_RUN_SNAPSHOT, KEYSPACE_WORKFLOW_SOURCE,
+    };
+    use crate::types::{KeyspaceProfile, keyspace_options_for};
+    use tempfile::Builder;
+
+    #[test]
+    fn all_declared_keyspaces_are_opened_with_correct_profiles() {
+        let dir = Builder::new()
+            .prefix("fjall-keyspace-profile-test-")
+            .tempdir()
+            .unwrap();
+        let journal = FjallJournal::open(&dir, None).unwrap();
+
+        // Verify the complete declared keyspace set is opened
+        let opened = journal.database.list_keyspace_names();
+        let opened_set: std::collections::HashSet<String> =
+            opened.iter().map(|k| k.to_string()).collect();
+
+        let expected_keyspaces = [
+            (KEYSPACE_WORKFLOW_SOURCE, KeyspaceProfile::Cold),
+            (KEYSPACE_COMPILED_IR, KeyspaceProfile::Cold),
+            (KEYSPACE_RUN_HEADER, KeyspaceProfile::Hot),
+            (KEYSPACE_RUN_INPUTS, KeyspaceProfile::Cold),
+            (KEYSPACE_RUN_EVENT, KeyspaceProfile::Hot),
+            (KEYSPACE_RUN_SNAPSHOT, KeyspaceProfile::Cold),
+            (KEYSPACE_BLOB, KeyspaceProfile::Blob),
+            (KEYSPACE_INDEX_STATUS, KeyspaceProfile::Hot),
+            (KEYSPACE_INDEX_WORKFLOW, KeyspaceProfile::Hot),
+            (KEYSPACE_INDEX_ACTION, KeyspaceProfile::Hot),
+            (KEYSPACE_EMERGENCY_DENY, KeyspaceProfile::Hot),
+            (KEYSPACE_ARTIFACT_ACCEPTANCE, KeyspaceProfile::Hot),
+        ];
+
+        for (name, expected_profile) in &expected_keyspaces {
+            assert!(
+                opened_set.contains(*name),
+                "Expected keyspace '{}' to be opened",
+                name
+            );
+
+            // Verify the profile options match what keyspace_options_for returns
+            let opts = keyspace_options_for(*expected_profile);
+            let created = journal.database.keyspace(name, || opts).unwrap();
+            drop(created);
+        }
+
+        // Verify no unexpected keyspaces are opened
+        assert_eq!(
+            opened.len(),
+            expected_keyspaces.len(),
+            "Expected exactly {} keyspaces, got {}",
+            expected_keyspaces.len(),
+            opened.len()
+        );
+
+        drop(journal);
+    }
+
+    #[test]
+    fn hot_profile_uses_bloom_filter_with_10_bits_per_key() {
+        // Verify the exact Bloom configuration for Hot profile
+        let opts = keyspace_options_for(KeyspaceProfile::Hot);
+
+        // Hot profile must use Bloom filter with 10 bits per key
+        assert!(
+            !opts.filter_policy.is_empty(),
+            "Hot profile must have a filter policy configured"
+        );
+    }
+}

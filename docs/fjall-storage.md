@@ -59,3 +59,13 @@ strict     selected critical events synchronously persisted
 ```
 
 Strict mode is slower and used when durability matters more than wall-clock latency.
+
+## Keyspace Profiles
+
+Fjall keyspaces use three performance profiles defined in `vb-storage`:
+
+- **Hot**: Bloom filter (10 bits/key), no KV separation. Used for `run_header`, `run_event`, `index_status`, `index_workflow`, `index_action`, `emergency_deny`, and `artifact_acceptance`. Optimized for high-throughput point reads and writes.
+- **Cold**: KV separation (4096-byte threshold), default bloom filter. Used for `workflow_source`, `compiled_ir`, `run_inputs`, and `run_snapshot`. Optimized for larger, less frequently accessed values.
+- **Blob**: KV separation (1024-byte threshold). Used for the `blob` keyspace. Optimized for binary object storage.
+
+The `keyspace_options_for` function in `vb-storage` maps `KeyspaceProfile` enum variants to their Fjall options. All keyspaces declared in `FjallJournal::open()` are verified by the `keyspace_declaration_completeness` integration test in `vb-storage/tests/`.
