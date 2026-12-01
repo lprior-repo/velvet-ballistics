@@ -55,7 +55,6 @@ Complete - 1 successfully verified harnesses, 0 failures, 1 total.
 ```
 Status: UNVERIFIED (no raw logs) ✅
 
-
 **Bounds**: All 2^64 i64 values. Unwind=8 covers `to_le_bytes` and `[u8; 8]` comparison.
 
 ---
@@ -95,7 +94,6 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 245 filtered out; fi
 ```
 Status: UNVERIFIED (no raw logs) ✅
 
-
 **Note**: PO-PROPTEST-FINISH-004 merged into PO-PROPTEST-FINISH-001 per Repair 8.
 
 ---
@@ -113,7 +111,6 @@ $ cargo check -p vb_yaml
 Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
 ```
 Status: UNVERIFIED (no raw logs) ✅
-
 
 Ignored tests:
 - 4 proptest (run with `-- --ignored`)
@@ -160,4 +157,3 @@ Test `audit_digest_has_no_runtime_dependencies` passes. `canonical_digest` is pu
 | TB-FINISH-008 | model-reduction | Kani MAX_BYTE_LEN=16. Injectivity property is length-independent. Proptest defense-in-depth. |
 | TB-FINISH-009 | finding | Legacy path (`compile/mod.rs`) is dead code. Single canonical implementation exists. |
 | TB-FINISH-010 | acceptance | PO-KANI-FINISH-003 excludes 8-byte edge case via `kani::assume`. Accepted edge case (TB-FINISH-003). |
-
