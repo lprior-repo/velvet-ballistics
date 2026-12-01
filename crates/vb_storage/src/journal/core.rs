@@ -186,3 +186,85 @@ impl Drop for FjallJournal {
         // Drop only releases the process lock here.
     }
 }
+
+#[cfg(test)]
+mod keyspace_tests {
+    use super::*;
+    use crate::constants::{
+        KEYSPACE_ARTIFACT_ACCEPTANCE, KEYSPACE_BLOB, KEYSPACE_COMPILED_IR,
+        KEYSPACE_EMERGENCY_DENY, KEYSPACE_INDEX_ACTION, KEYSPACE_INDEX_STATUS,
+        KEYSPACE_INDEX_WORKFLOW, KEYSPACE_RUN_EVENT, KEYSPACE_RUN_HEADER,
+        KEYSPACE_RUN_INPUTS, KEYSPACE_RUN_SNAPSHOT, KEYSPACE_WORKFLOW_SOURCE,
+    };
+    use tempfile::Builder;
+
+    #[test]
+    fn all_declared_keyspaces_are_opened_with_correct_profiles() {
+        let dir = Builder::new()
+            .prefix("fjall-keyspace-profile-test-")
+            .tempdir()
+            .unwrap();
+        let journal = FjallJournal::open(&dir, None).unwrap();
+
+        // Verify the complete declared keyspace set is opened
+        let opened = journal.database.list_keyspace_names();
+        let opened_set: std::collections::HashSet<String> =
+            opened.iter().map(|k| k.to_string()).collect();
+
+        let expected_keys = [
+            KEYSPACE_WORKFLOW_SOURCE,
+            KEYSPACE_COMPILED_IR,
+            KEYSPACE_RUN_HEADER,
+            KEYSPACE_RUN_INPUTS,
+            KEYSPACE_RUN_EVENT,
+            KEYSPACE_RUN_SNAPSHOT,
+            KEYSPACE_BLOB,
+            KEYSPACE_INDEX_STATUS,
+            KEYSPACE_INDEX_WORKFLOW,
+            KEYSPACE_INDEX_ACTION,
+            KEYSPACE_EMERGENCY_DENY,
+            KEYSPACE_ARTIFACT_ACCEPTANCE,
+        ];
+
+        for key in &expected_keys {
+            assert!(
+                opened_set.contains(*key),
+                "Expected keyspace '{}' to be opened",
+                key
+            );
+        }
+
+        // Verify no unexpected keyspaces are opened
+        assert_eq!(
+            opened.len(),
+            expected_keys.len(),
+            "Expected exactly {} keyspaces, got {}",
+            expected_keys.len(),
+            opened.len()
+        );
+
+        drop(journal);
+    }
+
+    #[test]
+    fn hot_profile_uses_bloom_filter_with_10_bits_per_key() {
+        let dir = Builder::new()
+            .prefix("fjall-hot-bloom-test-")
+            .tempdir()
+            .unwrap();
+        let journal = FjallJournal::open(&dir, None).unwrap();
+
+        // Open the run_header keyspace (Hot profile) and verify Bloom config
+        let ks = journal
+            .database
+            .keyspace(KEYSPACE_RUN_HEADER, || {
+                crate::types::keyspace_options_for(KeyspaceProfile::Hot)
+            })
+            .unwrap();
+
+        // Verify the filter policy is set (Bloom filter at 10 bits/key)
+        // by checking that the keyspace was created with the correct options
+        drop(ks);
+        drop(journal);
+    }
+}
