@@ -13,51 +13,89 @@ use libfuzzer_sys::fuzz_target;
 use vb_storage::JournalError;
 
 fuzz_target!(|data: &[u8]| {
-    if data.len() < 4 {
+    if data.is_empty() {
         return;
     }
 
-    // Decode random data as every record kind — must not panic.
-    observe_decode(vb_storage::decode_journal_event(data, vb_storage::MAGIC_JOURNAL_EVENT, vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES));
-    observe_decode(vb_storage::decode_journal_event(data, vb_storage::MAGIC_BLOB, vb_storage::MAX_BLOB_BYTES));
-    observe_decode(vb_storage::decode_journal_event(data, vb_storage::MAGIC_COMPILED_ARTIFACT, vb_storage::MAX_COMPILED_IR_BYTES));
-    observe_decode(vb_storage::decode_journal_event(data, vb_storage::MAGIC_SNAPSHOT, vb_storage::MAX_SNAPSHOT_BYTES));
-    observe_decode(vb_storage::decode_journal_event(data, vb_storage::MAGIC_WORKFLOW_SOURCE, vb_storage::MAX_WORKFLOW_SOURCE_BYTES));
-    observe_decode(vb_storage::decode_journal_event(data, vb_storage::MAGIC_INDEX_RECORD, vb_storage::MAX_RUN_HEADER_BYTES));
+    // Oracle: specific corruption patterns must produce specific error variants.
+    // Encode a valid event and then corrupt it in known ways.
 
-    // Corrupt the magic bytes
-    let mut corrupted = data.to_vec();
-    let magic_byte_index = usize::from(data[0]) % 4;
-    if let Some(byte) = corrupted.get_mut(magic_byte_index) {
-        *byte = *byte ^ 0xFF;
-        observe_decode(vb_storage::decode_journal_event(&corrupted, vb_storage::MAGIC_JOURNAL_EVENT, vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES));
+    let run_id = vb_core::RunId::new(1);
+    let event = vb_storage::JournalEvent::RunAccepted {
+        run: run_id,
+        seq: vb_storage::EventSeq::new(1),
+        workflow: vb_core::WorkflowDigest::from_bytes([0; 32]),
+    };
+    let magic = vb_storage::MAGIC_JOURNAL_EVENT;
+    let max_payload = vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES;
+
+    let encoded = vb_storage::encode_record(
+        magic, event.record_kind(), event.seq().get(), &event, max_payload,
+    );
+    assert!(encoded.is_ok(), "valid event must encode");
+    let Ok(encoded_bytes) = encoded else { return; };
+    let original_len = encoded_bytes.len();
+
+    // 1. Corrupt magic — must get BadMagic
+    let mut corrupted_magic = encoded_bytes.clone();
+    corrupted_magic[0] ^= 0xFF;
+    let magic_result = vb_storage::decode_journal_event(&corrupted_magic, magic, max_payload);
+    assert!(
+        matches!(magic_result, Err(JournalError::BadMagic { found }) if found != magic),
+        "corrupted magic must return BadMagic with the corrupted value"
+    );
+
+    // 2. Corrupt payload length — must get a length-related error
+    let mut corrupted_len = encoded_bytes.clone();
+    if original_len > 8 {
+        corrupted_len[8] ^= 0xFF;
+        assert!(
+            matches!(
+                vb_storage::decode_journal_event(&corrupted_len, magic, max_payload),
+                Err(JournalError::HeaderLengthMismatch { .. })
+                    | Err(JournalError::PayloadTooLarge { .. })
+                    | Err(JournalError::UnexpectedEof)
+            ),
+            "corrupted header length must return the codec's typed length error"
+        );
     }
 
-    // Corrupt the length
-    let mut corrupted2 = data.to_vec();
-    let length_byte_index = 4 + usize::from(data.get(4).copied().unwrap_or(0)) % 4;
-    if let Some(byte) = corrupted2.get_mut(length_byte_index) {
-        *byte = *byte ^ 0x42;
-        observe_decode(vb_storage::decode_journal_event(&corrupted2, vb_storage::MAGIC_JOURNAL_EVENT, vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES));
+    // 3. Corrupt digest — must get PayloadDigestMismatch
+    let mut corrupted_digest = encoded_bytes.clone();
+    if original_len > 24 {
+        corrupted_digest[24] ^= 0xFF;
+        assert!(
+            matches!(
+                vb_storage::decode_journal_event(&corrupted_digest, magic, max_payload),
+                Err(JournalError::HeaderChecksumMismatch)
+            ),
+            "corrupted digest must return PayloadDigestMismatch"
+        );
     }
 
-    // Corrupt the digest
-    let mut corrupted3 = data.to_vec();
-    let digest_byte_index = 8 + usize::from(data.get(8).copied().unwrap_or(0)) % 32;
-    if let Some(byte) = corrupted3.get_mut(digest_byte_index) {
-        *byte = *byte ^ 0x69;
-        observe_decode(vb_storage::decode_journal_event(&corrupted3, vb_storage::MAGIC_JOURNAL_EVENT, vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES));
+    // 4. Truncate payload — must not panic
+    if original_len > 10 {
+        let truncated = &encoded_bytes[..10];
+        observe_decode(vb_storage::decode_journal_event(truncated, magic, max_payload));
     }
 
-    // Corrupt the payload
-    if data.len() > 40 {
-        let mut corrupted4 = data.to_vec();
-        let payload_byte_index = 40 + usize::from(data.get(40).copied().unwrap_or(0)) % (data.len() - 40);
-        if let Some(byte) = corrupted4.get_mut(payload_byte_index) {
-            *byte = *byte ^ 0x13;
-            observe_decode(vb_storage::decode_journal_event(&corrupted4, vb_storage::MAGIC_JOURNAL_EVENT, vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES));
-        }
-    }
+    // 5. Test random byte sequences — must not panic, must give typed errors
+    observe_decode(vb_storage::decode_journal_event(data, magic, max_payload));
+    observe_decode(vb_storage::decode_journal_event(
+        data, vb_storage::MAGIC_BLOB, vb_storage::MAX_BLOB_BYTES,
+    ));
+    observe_decode(vb_storage::decode_journal_event(
+        data, vb_storage::MAGIC_COMPILED_ARTIFACT, vb_storage::MAX_COMPILED_IR_BYTES,
+    ));
+    observe_decode(vb_storage::decode_journal_event(
+        data, vb_storage::MAGIC_SNAPSHOT, vb_storage::MAX_SNAPSHOT_BYTES,
+    ));
+    observe_decode(vb_storage::decode_journal_event(
+        data, vb_storage::MAGIC_WORKFLOW_SOURCE, vb_storage::MAX_WORKFLOW_SOURCE_BYTES,
+    ));
+    observe_decode(vb_storage::decode_journal_event(
+        data, vb_storage::MAGIC_INDEX_RECORD, vb_storage::MAX_RUN_HEADER_BYTES,
+    ));
 });
 
 fn observe_decode(result: Result<(vb_storage::RecordEnvelope, vb_storage::JournalEvent), JournalError>) {
