@@ -1,5 +1,5 @@
-use vb_storage::{FjallJournal, KeyspaceProfile, keyspace_options_for};
 use tempfile::Builder;
+use vb_storage::{FjallJournal, KeyspaceProfile, keyspace_options_for};
 
 /// Test that opening the journal succeeds, which implicitly verifies all
 /// declared keyspaces are opened. If any keyspace declaration fails,
@@ -11,7 +11,10 @@ use tempfile::Builder;
 /// internal database field.
 #[test]
 fn journal_open_succeeds_for_all_declared_keyspaces() {
-    let dir = Builder::new().prefix("fjall-journal-test-").tempdir().unwrap();
+    let dir = Builder::new()
+        .prefix("fjall-journal-test-")
+        .tempdir()
+        .unwrap();
     let journal = FjallJournal::open(&dir, None).unwrap();
     // If we got here, all keyspaces were opened successfully
     drop(journal);
@@ -19,8 +22,8 @@ fn journal_open_succeeds_for_all_declared_keyspaces() {
 
 #[test]
 fn hot_profile_has_bloom_filter_with_10_bits_per_key() {
-    use vb_storage::types::keyspace_options_for;
     use vb_storage::KeyspaceProfile;
+    use vb_storage::types::keyspace_options_for;
 
     let opts = keyspace_options_for(KeyspaceProfile::Hot);
     // FilterPolicy has Deref to [FilterPolicyEntry]

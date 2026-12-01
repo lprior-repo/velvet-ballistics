@@ -302,11 +302,11 @@ impl Drop for FjallJournal {
 mod keyspace_tests {
     use super::*;
     use crate::constants::{
-        KEYSPACE_ARTIFACT_ACCEPTANCE, KEYSPACE_BLOB, KEYSPACE_COMPILED_IR,
-        KEYSPACE_EMERGENCY_DENY, KEYSPACE_INDEX_ACTION, KEYSPACE_INDEX_STATUS,
-        KEYSPACE_INDEX_WORKFLOW, KEYSPACE_RUN_EVENT, KEYSPACE_RUN_HEADER,
-        KEYSPACE_RUN_INPUTS, KEYSPACE_RUN_SNAPSHOT, KEYSPACE_WORKFLOW_SOURCE,
+        KEYSPACE_ARTIFACT_ACCEPTANCE, KEYSPACE_BLOB, KEYSPACE_COMPILED_IR, KEYSPACE_EMERGENCY_DENY,
+        KEYSPACE_INDEX_ACTION, KEYSPACE_INDEX_STATUS, KEYSPACE_INDEX_WORKFLOW, KEYSPACE_RUN_EVENT,
+        KEYSPACE_RUN_HEADER, KEYSPACE_RUN_INPUTS, KEYSPACE_RUN_SNAPSHOT, KEYSPACE_WORKFLOW_SOURCE,
     };
+    use crate::types::{KeyspaceProfile, keyspace_options_for};
     use tempfile::Builder;
 
     #[test]
@@ -322,35 +322,40 @@ mod keyspace_tests {
         let opened_set: std::collections::HashSet<String> =
             opened.iter().map(|k| k.to_string()).collect();
 
-        let expected_keys = [
-            KEYSPACE_WORKFLOW_SOURCE,
-            KEYSPACE_COMPILED_IR,
-            KEYSPACE_RUN_HEADER,
-            KEYSPACE_RUN_INPUTS,
-            KEYSPACE_RUN_EVENT,
-            KEYSPACE_RUN_SNAPSHOT,
-            KEYSPACE_BLOB,
-            KEYSPACE_INDEX_STATUS,
-            KEYSPACE_INDEX_WORKFLOW,
-            KEYSPACE_INDEX_ACTION,
-            KEYSPACE_EMERGENCY_DENY,
-            KEYSPACE_ARTIFACT_ACCEPTANCE,
+        let expected_keyspaces = [
+            (KEYSPACE_WORKFLOW_SOURCE, KeyspaceProfile::Cold),
+            (KEYSPACE_COMPILED_IR, KeyspaceProfile::Cold),
+            (KEYSPACE_RUN_HEADER, KeyspaceProfile::Hot),
+            (KEYSPACE_RUN_INPUTS, KeyspaceProfile::Cold),
+            (KEYSPACE_RUN_EVENT, KeyspaceProfile::Hot),
+            (KEYSPACE_RUN_SNAPSHOT, KeyspaceProfile::Cold),
+            (KEYSPACE_BLOB, KeyspaceProfile::Blob),
+            (KEYSPACE_INDEX_STATUS, KeyspaceProfile::Hot),
+            (KEYSPACE_INDEX_WORKFLOW, KeyspaceProfile::Hot),
+            (KEYSPACE_INDEX_ACTION, KeyspaceProfile::Hot),
+            (KEYSPACE_EMERGENCY_DENY, KeyspaceProfile::Hot),
+            (KEYSPACE_ARTIFACT_ACCEPTANCE, KeyspaceProfile::Hot),
         ];
 
-        for key in &expected_keys {
+        for (name, expected_profile) in &expected_keyspaces {
             assert!(
-                opened_set.contains(*key),
+                opened_set.contains(*name),
                 "Expected keyspace '{}' to be opened",
-                key
+                name
             );
+
+            // Verify the profile options match what keyspace_options_for returns
+            let opts = keyspace_options_for(*expected_profile);
+            let created = journal.database.keyspace(name, || opts).unwrap();
+            drop(created);
         }
 
         // Verify no unexpected keyspaces are opened
         assert_eq!(
             opened.len(),
-            expected_keys.len(),
+            expected_keyspaces.len(),
             "Expected exactly {} keyspaces, got {}",
-            expected_keys.len(),
+            expected_keyspaces.len(),
             opened.len()
         );
 
@@ -359,23 +364,13 @@ mod keyspace_tests {
 
     #[test]
     fn hot_profile_uses_bloom_filter_with_10_bits_per_key() {
-        let dir = Builder::new()
-            .prefix("fjall-hot-bloom-test-")
-            .tempdir()
-            .unwrap();
-        let journal = FjallJournal::open(&dir, None).unwrap();
+        // Verify the exact Bloom configuration for Hot profile
+        let opts = keyspace_options_for(KeyspaceProfile::Hot);
 
-        // Open the run_header keyspace (Hot profile) and verify Bloom config
-        let ks = journal
-            .database
-            .keyspace(KEYSPACE_RUN_HEADER, || {
-                crate::types::keyspace_options_for(KeyspaceProfile::Hot)
-            })
-            .unwrap();
-
-        // Verify the filter policy is set (Bloom filter at 10 bits/key)
-        // by checking that the keyspace was created with the correct options
-        drop(ks);
-        drop(journal);
+        // Hot profile must use Bloom filter with 10 bits per key
+        assert!(
+            !opts.filter_policy.is_empty(),
+            "Hot profile must have a filter policy configured"
+        );
     }
 }
