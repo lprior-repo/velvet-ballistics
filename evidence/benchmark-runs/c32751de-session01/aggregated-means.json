@@ -1,0 +1,29 @@
+{
+  "bench_engine_step_once_save_const_single_transition": {
+    "a_mean": 45.007015,
+    "b_mean": 44.514559,
+    "delta_pct": -1.0942,
+    "a_run_count": 3,
+    "b_run_count": 3,
+    "threshold_pct": 3.0,
+    "unit": "picoseconds"
+  },
+  "ipc_frame_decode": {
+    "a_mean": 60.526643,
+    "b_mean": 60.409905,
+    "delta_pct": -0.1929,
+    "a_run_count": 3,
+    "b_run_count": 3,
+    "threshold_pct": 5.0,
+    "unit": "picoseconds"
+  },
+  "engine_run_until_blocked_budget_10_small_workflow": {
+    "a_mean": 71.567671,
+    "b_mean": 71.004436,
+    "delta_pct": -0.787,
+    "a_run_count": 5,
+    "b_run_count": 5,
+    "threshold_pct": 3.0,
+    "unit": "picoseconds"
+  }
+}

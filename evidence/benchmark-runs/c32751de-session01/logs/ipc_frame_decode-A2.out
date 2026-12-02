@@ -1,0 +1,5 @@
+storage_ipc/ipc_frame_decode;profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p...
+                        time:   [60.354 ns 60.743 ns 61.299 ns]
+Found 2 outliers among 100 measurements (2.00%)
+  2 (2.00%) high severe
+
