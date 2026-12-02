@@ -5,7 +5,7 @@ set -euo pipefail
 # Binary built at current HEAD with nightly-2026-04-28
 # Same binary used for baseline and candidate (re-measurement at same commit)
 
-WORKSPACE="/home/lewis/src/isoloated/scarlett/e8f68b0e-0662-4b83-83e6-a2e54702c0c1/velvet-ballistics"
+WORKSPACE="$(cd "$(dirname "$0")/../../.." && pwd)"
 BINARY="$WORKSPACE/target/release/deps/velvet_ballistics-ff7dadf958165636"
 RUN_DIR="$WORKSPACE/evidence/benchmark-runs/c32751de-session01"
 LOG_DIR="$RUN_DIR/logs"

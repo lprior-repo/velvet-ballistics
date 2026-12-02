@@ -1,0 +1,10 @@
+Linux 7.2.11-arch1-1 (omarchy) 	12/01/2026 	_x86_64_	(32 CPU)
+
+07:08:44 PM  CPU    %usr   %nice    %sys %iowait    %irq   %soft  %steal  %guest  %gnice   %idle
+07:08:45 PM   14   19.61   36.27   31.37    4.90    0.98    0.00    0.00    0.00    0.00    6.86
+
+07:08:45 PM  CPU    %usr   %nice    %sys %iowait    %irq   %soft  %steal  %guest  %gnice   %idle
+07:08:46 PM   14   23.00   22.00   21.00   16.00    0.00    0.00    0.00    0.00    0.00   18.00
+
+Average:     CPU    %usr   %nice    %sys %iowait    %irq   %soft  %steal  %guest  %gnice   %idle
+Average:      14   21.29   29.21   26.24   10.40    0.50    0.00    0.00    0.00    0.00   12.38

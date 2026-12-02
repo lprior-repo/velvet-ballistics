@@ -1,3 +1,6 @@
 runtime_core/bench_engine_step_once_save_const_single_transition;profile=bench;tool=criterion-0.8;du...
-                        time:   [44.080 ns 44.200 ns 44.328 ns]
+                        time:   [70.750 ns 72.442 ns 73.996 ns]
+Found 4 outliers among 100 measurements (4.00%)
+  3 (3.00%) low mild
+  1 (1.00%) high mild
 
