@@ -157,7 +157,12 @@ impl JournalError {
             | Self::AdmissionJournalFailed
             | Self::StrictDurabilityFailed
             | Self::ArtifactVersionIncompatible { .. }
-            | Self::ClockUnavailable => Self::ARTIFACT_MALFORMED_CODE,
+            | Self::ClockUnavailable
+            | Self::IndexStatusPayloadMismatch { .. }
+            | Self::IndexWorkflowRunMismatch { .. }
+            | Self::IndexWorkflowIdMismatch { .. }
+            | Self::IndexActionRunMismatch { .. }
+            | Self::IndexActionIdMismatch { .. } => Self::ARTIFACT_MALFORMED_CODE,
             Self::TooManyEvents { .. } => Self::TOO_MANY_EVENTS_CODE,
             Self::ReplayAllocationFailed { .. } => Self::REPLAY_ALLOCATION_FAILED_CODE,
             Self::ProcessLockHeld { .. } => Self::PROCESS_LOCK_HELD_CODE,
@@ -264,6 +269,11 @@ impl JournalError {
             Self::MalformedKeyspaceRow { .. } => "MALFORMED_KEYSPACE_ROW",
             Self::BatchAborted => "BATCH_ABORTED",
             Self::IndexStatusStateCollision { .. } => "INDEX_STATUS_STATE_COLLISION",
+            Self::IndexStatusPayloadMismatch { .. } => "INDEX_STATUS_PAYLOAD_MISMATCH",
+            Self::IndexWorkflowRunMismatch { .. } => "INDEX_WORKFLOW_RUN_MISMATCH",
+            Self::IndexWorkflowIdMismatch { .. } => "INDEX_WORKFLOW_ID_MISMATCH",
+            Self::IndexActionRunMismatch { .. } => "INDEX_ACTION_RUN_MISMATCH",
+            Self::IndexActionIdMismatch { .. } => "INDEX_ACTION_ID_MISMATCH",
             Self::EmergencyDenyMarkerUnsupportedVersion { .. } => {
                 "EMERGENCY_DENY_UNSUPPORTED_VERSION"
             }

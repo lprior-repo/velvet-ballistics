@@ -127,6 +127,11 @@ fn assert_known_journal_error(error: JournalError) -> Result<(), TestCaseError> 
         | JournalError::Trim(_)
         | JournalError::EmergencyDenyMarkerUnsupportedVersion { .. }
         | JournalError::EmergencyDenyMarkerMalformed
+        | JournalError::IndexStatusPayloadMismatch { .. }
+        | JournalError::IndexWorkflowRunMismatch { .. }
+        | JournalError::IndexWorkflowIdMismatch { .. }
+        | JournalError::IndexActionRunMismatch { .. }
+        | JournalError::IndexActionIdMismatch { .. }
         | JournalError::ArtifactVersionIncompatible { .. } => Ok(()),
     }
 }

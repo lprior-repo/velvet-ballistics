@@ -4,6 +4,7 @@ mod append_event;
 mod artifact_acceptance;
 mod commit;
 mod emergency_deny;
+mod index_putters;
 mod inputs;
 mod putters;
 mod types;

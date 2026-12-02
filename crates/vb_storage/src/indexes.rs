@@ -1,123 +1,19 @@
-#![forbid(unsafe_code)]
-//! Index storage operations.
-//!
-//! Provides storage of status, workflow, and action index markers
-//! as enveloped records with CRC protection and schema versioning.
+// crates/vb_storage/src/indexes.rs — index read path
 
-use crate::{
-    codec::{decode_record, encode_record},
-    constants::{MAGIC_INDEX_RECORD, MAX_PAYLOAD_BYTES},
-    error::JournalError,
-    keys::{index_action_key, index_status_key, index_workflow_key},
-    records::{IndexActionRecord, IndexStatusRecord, IndexWorkflowRecord, RecordKind},
-};
-
+use crate::codec::decode_record;
+use crate::constants::{MAGIC_INDEX_RECORD, MAX_PAYLOAD_BYTES};
+use crate::error::JournalError;
 use crate::journal::FjallJournal;
+use crate::keys::{index_action_key, index_status_key, index_workflow_key};
+use crate::records::{IndexActionRecord, IndexStatusRecord, IndexWorkflowRecord, RecordKind};
+use crate::types::IndexStatusState;
 use vb_core::{ActionId, RunId, StepIdx, WorkflowId};
 
 impl FjallJournal {
-    /// Inserts an enveloped status index record.
-    ///
-    /// The record carries CRC protection, schema version, and typed
-    /// payload validation. The payload redundantly carries the run ID
-    /// and state for corruption detection.
-    pub fn put_status_index(
-        &self,
-        state: crate::types::IndexStatusState,
-        timestamp: u64,
-        run: RunId,
-    ) -> Result<(), JournalError> {
-        let key = index_status_key(state, timestamp, run)?;
-        let payload = IndexStatusRecord {
-            run_id: run,
-            state: state.to_u8_checked()?,
-        };
-        let value = encode_record(
-            MAGIC_INDEX_RECORD,
-            RecordKind::IndexUpdate,
-            run.get(),
-            &payload,
-            MAX_PAYLOAD_BYTES,
-        )?;
-        self.index_status.insert(key.to_vec(), value)?;
-        Ok(())
-    }
-
-    /// Inserts an enveloped workflow index record.
-    ///
-    /// The record carries CRC protection, schema version, and typed
-    /// payload validation. The payload redundantly carries the workflow
-    /// ID and run ID for corruption detection.
-    pub fn put_workflow_index(&self, workflow: WorkflowId, run: RunId) -> Result<(), JournalError> {
-        let key = index_workflow_key(workflow, run)?;
-        let payload = IndexWorkflowRecord {
-            workflow_id: workflow,
-            run_id: run,
-        };
-        let value = encode_record(
-            MAGIC_INDEX_RECORD,
-            RecordKind::IndexUpdate,
-            run.get(),
-            &payload,
-            MAX_PAYLOAD_BYTES,
-        )?;
-        self.index_workflow.insert(key.to_vec(), value)?;
-        Ok(())
-    }
-
-    /// Inserts an enveloped pending action index record.
-    ///
-    /// The record carries CRC protection, schema version, and typed
-    /// payload validation. The payload redundantly carries the action
-    /// ID and run ID for corruption detection.
-    pub fn put_action_index(
-        &self,
-        action: ActionId,
-        run: RunId,
-        step: StepIdx,
-    ) -> Result<(), JournalError> {
-        let key = index_action_key(action, run, step)?;
-        let payload = IndexActionRecord {
-            action_id: action,
-            run_id: run,
-        };
-        let value = encode_record(
-            MAGIC_INDEX_RECORD,
-            RecordKind::IndexUpdate,
-            run.get(),
-            &payload,
-            MAX_PAYLOAD_BYTES,
-        )?;
-        self.index_action.insert(key.to_vec(), value)?;
-        Ok(())
-    }
-
-    /// Removes the pending action index marker for the given triple.
-    ///
-    /// Idempotent: removing a non-existent key is a no-op (Fjall returns
-    /// `Ok(())` for absent keys). Used to clear the index when an action
-    /// reaches a terminal state (completed, failed, abandoned) so the
-    /// runtime journal path leaves the `index_action` keyspace
-    /// consistent with the durable event log.
-    pub fn delete_action_index(
-        &self,
-        action: ActionId,
-        run: RunId,
-        step: StepIdx,
-    ) -> Result<(), JournalError> {
-        let key = index_action_key(action, run, step)?;
-        self.index_action.remove(key.as_slice())?;
-        Ok(())
-    }
-
     /// Reads and validates an enveloped status index record.
-    ///
-    /// Returns the decoded payload with CRC, magic, schema version,
-    /// and kind validated. Returns `None` if the key does not exist
-    /// or the value is a legacy empty marker.
     pub fn get_status_index_record(
         &self,
-        state: crate::types::IndexStatusState,
+        state: IndexStatusState,
         timestamp: u64,
         run: RunId,
     ) -> Result<Option<IndexStatusRecord>, JournalError> {
@@ -142,16 +38,26 @@ impl FjallJournal {
                         kind: envelope.record_kind,
                     });
                 }
+                if record.run_id != run {
+                    return Err(JournalError::WrongRun {
+                        expected: run,
+                        actual: record.run_id,
+                    });
+                }
+                let key_state = state.to_u8_checked()?;
+                if record.state != key_state {
+                    return Err(JournalError::IndexStatusPayloadMismatch {
+                        run,
+                        key_state,
+                        payload_state: record.state,
+                    });
+                }
                 Ok(Some(record))
             }
         }
     }
 
     /// Reads and validates an enveloped workflow index record.
-    ///
-    /// Returns the decoded payload with CRC, magic, schema version,
-    /// and kind validated. Returns `None` if the key does not exist
-    /// or the value is a legacy empty marker.
     pub fn get_workflow_index_record(
         &self,
         workflow: WorkflowId,
@@ -178,16 +84,24 @@ impl FjallJournal {
                         kind: envelope.record_kind,
                     });
                 }
+                if record.run_id != run {
+                    return Err(JournalError::IndexWorkflowRunMismatch {
+                        key_run: run,
+                        payload_run: record.run_id,
+                    });
+                }
+                if record.workflow_id != workflow {
+                    return Err(JournalError::IndexWorkflowIdMismatch {
+                        key_workflow: workflow,
+                        payload_workflow: record.workflow_id,
+                    });
+                }
                 Ok(Some(record))
             }
         }
     }
 
     /// Reads and validates an enveloped action index record.
-    ///
-    /// Returns the decoded payload with CRC, magic, schema version,
-    /// and kind validated. Returns `None` if the key does not exist
-    /// or the value is a legacy empty marker.
     pub fn get_action_index_record(
         &self,
         action: ActionId,
@@ -215,8 +129,32 @@ impl FjallJournal {
                         kind: envelope.record_kind,
                     });
                 }
+                if record.run_id != run {
+                    return Err(JournalError::IndexActionRunMismatch {
+                        key_run: run,
+                        payload_run: record.run_id,
+                    });
+                }
+                if record.action_id != action {
+                    return Err(JournalError::IndexActionIdMismatch {
+                        key_action: action,
+                        payload_action: record.action_id,
+                    });
+                }
                 Ok(Some(record))
             }
         }
+    }
+
+    /// Removes an action index record. Idempotent.
+    pub fn delete_action_index(
+        &self,
+        action: ActionId,
+        run: RunId,
+        step: StepIdx,
+    ) -> Result<(), JournalError> {
+        let key = index_action_key(action, run, step)?;
+        self.index_action.remove(key.as_slice())?;
+        Ok(())
     }
 }

@@ -68,6 +68,11 @@ pub(super) fn assert_typed_journal_error(error: vb_storage::JournalError) {
         | JournalError::Trim(_)
         | JournalError::EmergencyDenyMarkerUnsupportedVersion { .. }
         | JournalError::EmergencyDenyMarkerMalformed
+        | JournalError::IndexStatusPayloadMismatch { .. }
+        | JournalError::IndexWorkflowRunMismatch { .. }
+        | JournalError::IndexWorkflowIdMismatch { .. }
+        | JournalError::IndexActionRunMismatch { .. }
+        | JournalError::IndexActionIdMismatch { .. }
         | JournalError::ArtifactVersionIncompatible { .. } => {}
     }
 }

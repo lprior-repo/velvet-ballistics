@@ -42,6 +42,7 @@ pub mod error;
 pub mod events;
 pub mod executor;
 pub mod headers;
+pub mod index_writers;
 pub mod indexes;
 pub mod inputs;
 pub mod journal;

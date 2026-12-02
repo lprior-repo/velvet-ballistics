@@ -16,9 +16,11 @@ fn envelope_survives_close_and_reopen() {
 
     let journal = make_journal(&tmp);
     let run = RunId::new(1);
-    journal
+    let mut batch = journal.batch().strict();
+    batch
         .put_status_index(vb_storage::IndexStatusState::Active, 1000, run)
-        .expect("put");
+        .expect("stage status index");
+    batch.commit().expect("strictly persist status index");
     drop(journal);
 
     let journal = make_journal(&tmp);
@@ -29,6 +31,26 @@ fn envelope_survives_close_and_reopen() {
     let rec = record.unwrap();
     assert_eq!(rec.run_id, run);
     assert_eq!(rec.state, 1);
+
+    let other_run = RunId::new(2);
+    let wrong = journal
+        .get_status_index_record(vb_storage::IndexStatusState::Active, 1000, other_run)
+        .expect("cross-run read");
+    assert!(wrong.is_none(), "different run key should return None");
+
+    let mut corrupt_batch = journal.batch();
+    corrupt_batch
+        .put_status_index(vb_storage::IndexStatusState::Completed, 2000, other_run)
+        .expect("stage");
+    corrupt_batch.commit().expect("commit");
+    drop(journal);
+
+    let journal = make_journal(&tmp);
+    let rec = journal
+        .get_status_index_record(vb_storage::IndexStatusState::Completed, 2000, other_run)
+        .expect("get");
+    assert!(rec.is_some());
+    assert_eq!(rec.unwrap().state, 2);
     drop(journal);
 
     std::fs::remove_dir_all(&tmp).ok();

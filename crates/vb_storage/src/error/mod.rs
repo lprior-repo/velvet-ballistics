@@ -155,6 +155,36 @@ pub enum JournalError {
         "IndexStatusState byte collision: 0x{byte:02x} below minimum 0x{min:02x} for named status range"
     )]
     IndexStatusStateCollision { byte: u8, min: u8 },
+    #[error(
+        "index status record payload state mismatch: key state {key_state}, payload state {payload_state}"
+    )]
+    IndexStatusPayloadMismatch {
+        run: RunId,
+        key_state: u8,
+        payload_state: u8,
+    },
+    #[error(
+        "index workflow record payload run_id mismatch: key run {key_run:?}, payload run {payload_run:?}"
+    )]
+    IndexWorkflowRunMismatch { key_run: RunId, payload_run: RunId },
+    #[error(
+        "index workflow record payload workflow_id mismatch: key workflow {key_workflow:?}, payload workflow {payload_workflow:?}"
+    )]
+    IndexWorkflowIdMismatch {
+        key_workflow: vb_core::WorkflowId,
+        payload_workflow: vb_core::WorkflowId,
+    },
+    #[error(
+        "index action record payload run_id mismatch: key run {key_run:?}, payload run {payload_run:?}"
+    )]
+    IndexActionRunMismatch { key_run: RunId, payload_run: RunId },
+    #[error(
+        "index action record payload action_id mismatch: key action {key_action:?}, payload action {payload_action:?}"
+    )]
+    IndexActionIdMismatch {
+        key_action: vb_core::ActionId,
+        payload_action: vb_core::ActionId,
+    },
     #[error("strict durability failed")]
     StrictDurabilityFailed,
     #[error(

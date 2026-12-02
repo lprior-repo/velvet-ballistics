@@ -602,6 +602,64 @@ fn missing_key_returns_none() {
 }
 
 #[test]
+fn index_getters_reject_payload_identity_mismatches() {
+    let (_temp, journal) = temp_journal();
+    let run = RunId::new(6100);
+    let workflow = WorkflowId::new(61);
+    let other_workflow = WorkflowId::new(62);
+    let action = vb_core::ActionId::new(63);
+    let other_action = vb_core::ActionId::new(64);
+    let step = StepIdx::new(1);
+
+    let status_key = index_status_key(IndexStatusState::Active, 1, run).unwrap();
+    let status_payload = IndexStatusRecord { run_id: run, state: 2 };
+    let status_value = crate::codec::encode_record(
+        crate::constants::MAGIC_INDEX_RECORD,
+        RecordKind::IndexUpdate,
+        run.get(),
+        &status_payload,
+        crate::constants::MAX_PAYLOAD_BYTES,
+    ).unwrap();
+    journal.index_status.insert(status_key, status_value).expect("insert status");
+    assert!(matches!(journal.get_status_index_record(IndexStatusState::Active, 1, run), Err(JournalError::IndexStatusPayloadMismatch { .. })));
+
+    let workflow_key = index_workflow_key(workflow, run).unwrap();
+    let workflow_payload = IndexWorkflowRecord { workflow_id: other_workflow, run_id: run };
+    let workflow_value = crate::codec::encode_record(crate::constants::MAGIC_INDEX_RECORD, RecordKind::IndexUpdate, run.get(), &workflow_payload, crate::constants::MAX_PAYLOAD_BYTES).unwrap();
+    journal.index_workflow.insert(workflow_key, workflow_value).expect("insert workflow");
+    assert!(matches!(journal.get_workflow_index_record(workflow, run), Err(JournalError::IndexWorkflowIdMismatch { .. })));
+
+    let action_key = index_action_key(action, run, step).unwrap();
+    let action_payload = IndexActionRecord { action_id: other_action, run_id: run };
+    let action_value = crate::codec::encode_record(crate::constants::MAGIC_INDEX_RECORD, RecordKind::IndexUpdate, run.get(), &action_payload, crate::constants::MAX_PAYLOAD_BYTES).unwrap();
+    journal.index_action.insert(action_key, action_value).expect("insert action");
+    assert!(matches!(journal.get_action_index_record(action, run, step), Err(JournalError::IndexActionIdMismatch { .. })));
+}
+
+#[test]
+fn index_getters_treat_legacy_markers_as_missing() {
+    let (_temp, journal) = temp_journal();
+    let run = RunId::new(6102);
+    let workflow = WorkflowId::new(65);
+    let action = vb_core::ActionId::new(66);
+    let step = StepIdx::new(2);
+    journal.index_status.insert(index_status_key(IndexStatusState::Active, 2, run).unwrap(), Vec::<u8>::new()).expect("legacy status");
+    journal.index_workflow.insert(index_workflow_key(workflow, run).unwrap(), Vec::<u8>::new()).expect("legacy workflow");
+    journal.index_action.insert(index_action_key(action, run, step).unwrap(), Vec::<u8>::new()).expect("legacy action");
+    assert!(journal.get_status_index_record(IndexStatusState::Active, 2, run).expect("status read").is_none());
+    assert!(journal.get_workflow_index_record(workflow, run).expect("workflow read").is_none());
+    assert!(journal.get_action_index_record(action, run, step).expect("action read").is_none());
+}
+
+#[test]
+fn index_getters_reject_bad_magic_with_typed_error() {
+    let (_temp, journal) = temp_journal();
+    let run = RunId::new(6103);
+    journal.index_status.insert(index_status_key(IndexStatusState::Active, 3, run).unwrap(), vec![0; crate::constants::RECORD_HEADER_LEN as usize]).expect("corrupt record");
+    assert!(matches!(journal.get_status_index_record(IndexStatusState::Active, 3, run), Err(JournalError::BadMagic { found: 0 })));
+}
+
+#[test]
 fn delete_action_index_removes_envelope() {
     let (_temp, journal) = temp_journal();
     let action = vb_core::ActionId::new(200);
