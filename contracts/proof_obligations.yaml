@@ -939,6 +939,32 @@ obligations:
     commands:
       - cargo xtask loom --model bounded_queue
 
+  - id: VB-CONC-006
+    section: [49]
+    statement: |
+      Shutdown admission race: no run frame allocated after shutdown flag
+    proof_level: L3
+    crate: vb_runtime
+    files:
+      - crates/vb_runtime/src/models/loom/shutdown_admission.rs
+    required:
+      loom: shutdown_admission
+    commands:
+      - cargo xtask loom --model shutdown_admission
+
+  - id: VB-CONC-007
+    section: [49]
+    statement: |
+      Queue-full migration: target queue never exceeds capacity during migration
+    proof_level: L3
+    crate: vb_runtime
+    files:
+      - crates/vb_runtime/src/models/loom/queue_full_migration.rs
+    required:
+      loom: queue_full_migration
+    commands:
+      - cargo xtask loom --model queue_full_migration
+
 # ============================================================
 # VERUS SPEC REGISTRY (STRONG PRODUCTION BINDING)
 # ============================================================
