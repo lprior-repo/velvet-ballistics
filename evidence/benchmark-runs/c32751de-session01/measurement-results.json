@@ -1,0 +1,19 @@
+{
+  "benchmarks": [
+    {
+      "name": "bench_engine_step_once_save_const_single_transition",
+      "baseline_mean": 46.2000872689528,
+      "result_mean": 49.47927409388466
+    },
+    {
+      "name": "ipc_frame_decode",
+      "baseline_mean": 65.50123333933506,
+      "result_mean": 68.7847360681033
+    },
+    {
+      "name": "engine_run_until_blocked_budget_10_small_workflow",
+      "baseline_mean": 149.58713516214036,
+      "result_mean": 84.37203348603106
+    }
+  ]
+}

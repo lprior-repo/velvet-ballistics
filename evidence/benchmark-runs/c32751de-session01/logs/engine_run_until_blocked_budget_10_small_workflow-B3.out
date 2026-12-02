@@ -1,0 +1,5 @@
+runtime_core/engine_run_until_blocked_budget_10_small_workflow;profile=bench;tool=criterion-0.8;dura...
+                        time:   [67.788 ns 68.328 ns 68.910 ns]
+Found 16 outliers among 100 measurements (16.00%)
+  16 (16.00%) high severe
+
