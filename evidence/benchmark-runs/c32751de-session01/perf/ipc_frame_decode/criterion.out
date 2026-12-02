@@ -1,0 +1,5 @@
+storage_ipc/ipc_frame_decode;profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p...
+                        time:   [75.601 ns 78.282 ns 80.825 ns]
+                        change: [−3.6269% −0.8905% +1.8353%] (p = 0.53 > 0.05)
+                        No change in performance detected.
+

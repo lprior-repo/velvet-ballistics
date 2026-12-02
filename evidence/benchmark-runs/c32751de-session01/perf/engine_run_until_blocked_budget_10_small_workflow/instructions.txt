@@ -1,0 +1,13 @@
+# started on Tue Dec  1 19:06:27 2026
+
+
+ Performance counter stats for 'target/release/deps/velvet_ballistics-ff7dadf958165636 --bench runtime_core/engine_run_until_blocked_budget_10_small_workflow --noplot --sample-size 100 --warm-up-time 3 --measurement-time 5':
+
+   104,990,140,353      instructions:u                                                        
+
+      21.748569504 seconds time elapsed
+
+       9.130660000 seconds user
+       0.465459000 seconds sys
+
+
