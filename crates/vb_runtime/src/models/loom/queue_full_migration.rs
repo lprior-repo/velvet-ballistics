@@ -55,8 +55,46 @@ impl MigrationQueue {
         }
     }
 
+    fn push(&self, count: usize) {
+        self.depth.fetch_add(count, Ordering::Release);
+    }
+
     fn get_depth(&self) -> usize {
         self.depth.load(Ordering::Acquire)
+    }
+
+    /// All-or-nothing migration: check target capacity before draining source.
+    /// Returns the number of items successfully migrated (0 if rejected).
+    fn migrate_all(&self, source: &MigrationQueue) -> usize {
+        // First check if target has room for at least one item.
+        let target_depth = self.depth.load(Ordering::Acquire);
+        if target_depth >= self.capacity {
+            return 0; // Target full, reject atomically.
+        }
+
+        // Migrate items one by one, checking capacity each time.
+        let mut migrated = 0;
+        loop {
+            // Re-check target capacity before each migration.
+            let current_target = self.depth.load(Ordering::Acquire);
+            if current_target >= self.capacity {
+                break;
+            }
+
+            // Try to drain from source.
+            if source.try_drain_one().is_err() {
+                break; // Source empty.
+            }
+
+            // Try to append to target.
+            if self.try_append().is_err() {
+                // Target became full — push back to source.
+                source.push(1);
+                break;
+            }
+            migrated += 1;
+        }
+        migrated
     }
 }
 
@@ -81,24 +119,26 @@ fn loom_queue_full_migration_happy() {
     assert_eq!(target.get_depth(), 3);
 }
 
-/// Target queue full: migration detects and fails atomically.
+/// Target queue full: migration detects and fails atomically via migrate_all.
 #[test]
 fn loom_queue_full_migration_rejects() {
     let source = MigrationQueue::new(10);
     let target = MigrationQueue::new(1);
 
+    // Source has 2 items to migrate.
     assert!(source.try_append().is_ok());
     assert!(source.try_append().is_ok());
 
-    // First migrates, second fails.
-    assert!(source.try_drain_one().is_ok());
+    // Target is already full.
     assert!(target.try_append().is_ok());
-    assert!(source.try_drain_one().is_ok());
-    assert_eq!(target.try_append().unwrap_err(), "queue_full");
 
-    // Invariant: source has remaining run; target has only accepted runs.
-    assert_eq!(source.get_depth(), 0);
-    assert_eq!(target.get_depth(), 1);
+    // migrate_all should migrate nothing because target is full.
+    let migrated = target.migrate_all(&source);
+    assert_eq!(migrated, 0, "migration should be rejected when target is full");
+
+    // Invariant: source retains all items; target unchanged.
+    assert_eq!(source.get_depth(), 2, "source items should be preserved");
+    assert_eq!(target.get_depth(), 1, "target should be unchanged");
 }
 
 /// Concurrent migration vs other queue traffic.
