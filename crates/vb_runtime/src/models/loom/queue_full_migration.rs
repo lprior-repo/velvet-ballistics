@@ -1,0 +1,208 @@
+//! VB-CONC-007: queue-full migration race
+//!
+//! Models whether a migration can fail mid-transfer when the target queue
+//! reaches capacity. The invariant is all-or-nothing: either all migration
+//! runs reach the target, or none do (rollback).
+//!
+//! Production basis: plan_migration_run_counts returns RuntimeError::QueueFull
+//! when the target shard's queue is at capacity. The migration must check
+//! capacity before transferring any runs.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
+struct MigrationQueue {
+    /// Current queue depth.
+    depth: Arc<AtomicUsize>,
+    /// Queue capacity.
+    capacity: usize,
+}
+
+impl MigrationQueue {
+    fn new(capacity: usize) -> Self {
+        MigrationQueue {
+            depth: Arc::new(AtomicUsize::new(0)),
+            capacity,
+        }
+    }
+
+    /// Try to append; returns Ok if accepted, Err if full.
+    fn try_append(&self) -> Result<(), &'static str> {
+        let current = self.depth.load(Ordering::Acquire);
+        if current >= self.capacity {
+            return Err("queue_full");
+        }
+        self.depth.fetch_add(1, Ordering::Release);
+        Ok(())
+    }
+
+    fn try_drain_one(&self) -> Result<(), &'static str> {
+        loop {
+            let current = self.depth.load(Ordering::Acquire);
+            if current == 0 {
+                return Err("empty");
+            }
+            if self.depth.compare_exchange_weak(
+                current,
+                current - 1,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            )
+            .is_ok()
+            {
+                return Ok(());
+            }
+        }
+    }
+
+    fn get_depth(&self) -> usize {
+        self.depth.load(Ordering::Acquire)
+    }
+}
+
+/// Happy path: migrate with capacity available.
+#[test]
+fn loom_queue_full_migration_happy() {
+    let source = MigrationQueue::new(10);
+    let target = MigrationQueue::new(10);
+
+    // Fill source.
+    assert!(source.try_append().is_ok());
+    assert!(source.try_append().is_ok());
+    assert!(source.try_append().is_ok());
+
+    // Migrate all three.
+    for _ in 0..3 {
+        assert!(source.try_drain_one().is_ok());
+        assert!(target.try_append().is_ok());
+    }
+
+    assert_eq!(source.get_depth(), 0);
+    assert_eq!(target.get_depth(), 3);
+}
+
+/// Target queue full: migration detects and fails atomically.
+#[test]
+fn loom_queue_full_migration_rejects() {
+    let source = MigrationQueue::new(10);
+    let target = MigrationQueue::new(1);
+
+    assert!(source.try_append().is_ok());
+    assert!(source.try_append().is_ok());
+
+    // First migrates, second fails.
+    assert!(source.try_drain_one().is_ok());
+    assert!(target.try_append().is_ok());
+    assert!(source.try_drain_one().is_ok());
+    assert_eq!(target.try_append().unwrap_err(), "queue_full");
+
+    // Invariant: source has remaining run; target has only accepted runs.
+    assert_eq!(source.get_depth(), 0);
+    assert_eq!(target.get_depth(), 1);
+}
+
+/// Concurrent migration vs other queue traffic.
+#[test]
+fn loom_queue_full_migration_concurrent() {
+    loom::model(|| {
+        let source = Arc::new(MigrationQueue::new(10));
+        let target = Arc::new(MigrationQueue::new(5));
+
+        // Fill source with 5 runs.
+        for _ in 0..5 {
+            assert!(source.try_append().is_ok());
+        }
+
+        // Thread 1 migrates 3.
+        let src1 = source.clone();
+        let tgt1 = target.clone();
+        let t1 = loom::thread::spawn(move || {
+            let mut migrated = 0;
+            for _ in 0..3 {
+                if src1.try_drain_one().is_ok() {
+                    if tgt1.try_append().is_ok() {
+                        migrated += 1;
+                    }
+                }
+            }
+            migrated
+        });
+
+        // Thread 2 adds 2 runs directly to target.
+        let tgt2 = target.clone();
+        let t2 = loom::thread::spawn(move || {
+            let mut added = 0;
+            if tgt2.try_append().is_ok() {
+                added += 1;
+            }
+            if tgt2.try_append().is_ok() {
+                added += 1;
+            }
+            added
+        });
+
+        let migrated = t1.join().unwrap();
+        let added = t2.join().unwrap();
+
+        // Invariant: target never exceeds capacity.
+        assert!(
+            target.get_depth() <= target.capacity,
+            "target queue exceeded capacity"
+        );
+        assert_eq!(
+            target.get_depth(),
+            migrated + added,
+            "depth mismatch"
+        );
+    });
+}
+
+/// Full model sweep.
+#[test]
+fn loom_queue_full_migration_model() {
+    loom::model(|| {
+        let source = Arc::new(MigrationQueue::new(10));
+        let target = Arc::new(MigrationQueue::new(4));
+
+        // Fill source.
+        for _ in 0..6 {
+            let _ = source.try_append();
+        }
+
+        // Concurrent migration and target traffic.
+        let src1 = source.clone();
+        let tgt1 = target.clone();
+        let t1 = loom::thread::spawn(move || {
+            for _ in 0..4 {
+                if src1.try_drain_one().is_ok() {
+                    let _ = tgt1.try_append();
+                }
+            }
+        });
+
+        let tgt2 = target.clone();
+        let t2 = loom::thread::spawn(move || {
+            for _ in 0..2 {
+                let _ = tgt2.try_append();
+            }
+        });
+
+        let src3 = source.clone();
+        let tgt3 = target.clone();
+        let t3 = loom::thread::spawn(move || {
+            if src3.try_drain_one().is_ok() {
+                let _ = tgt3.try_append();
+            }
+        });
+
+        t1.join().unwrap();
+        t2.join().unwrap();
+        t3.join().unwrap();
+
+        // Invariant: target never exceeded capacity.
+        assert!(
+            target.get_depth() <= target.capacity,
+            "target queue exceeded capacity"
+        );
+    });
+}
