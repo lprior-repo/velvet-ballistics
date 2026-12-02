@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-WORKSPACE="/home/lewis/src/isoloated/scarlett/e8f68b0e-0662-4b83-83e6-a2e54702c0c1/velvet-ballistics"
+WORKSPACE="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$WORKSPACE"
 
 BINARY="target/release/deps/velvet_ballistics-ff7dadf958165636"
