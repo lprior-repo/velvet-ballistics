@@ -9,8 +9,12 @@
 )]
 use super::*;
 use crate::{
-    BlobRecord, CompiledIrRecord, EventSeq, IndexStatusState, JournalError, JournalEvent,
-    RunHeaderRecord, WorkflowSourceRecord, constants::*, recovery::RunSnapshot,
+    BlobRecord, CompiledIrRecord, EventSeq, IndexActionRecord, IndexStatusRecord, IndexStatusState,
+    IndexWorkflowRecord, JournalError, JournalEvent, RecordKind, RunHeaderRecord,
+    WorkflowSourceRecord,
+    constants::*,
+    keys::{index_action_key, index_status_key, index_workflow_key},
+    recovery::RunSnapshot,
 };
 use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 

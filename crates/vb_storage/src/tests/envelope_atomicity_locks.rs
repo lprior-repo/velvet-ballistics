@@ -1182,6 +1182,11 @@
                 JournalError::MalformedKeyspaceRow { .. } => "malformed_keyspace_row",
                 JournalError::BatchAborted => "batch_aborted",
                 JournalError::IndexStatusStateCollision { .. } => "index_status_state_collision",
+                JournalError::IndexStatusPayloadMismatch { .. } => "index_status_payload_mismatch",
+                JournalError::IndexWorkflowRunMismatch { .. } => "index_workflow_run_mismatch",
+                JournalError::IndexWorkflowIdMismatch { .. } => "index_workflow_id_mismatch",
+                JournalError::IndexActionRunMismatch { .. } => "index_action_run_mismatch",
+                JournalError::IndexActionIdMismatch { .. } => "index_action_id_mismatch",
                 JournalError::InvalidConfig { .. } => "invalid_config",
                 JournalError::UnsupportedReadOnly => "unsupported_read_only",
                 JournalError::EmergencyDenyMarkerUnsupportedVersion { .. } => {
