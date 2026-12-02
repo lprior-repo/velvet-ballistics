@@ -1,0 +1,12 @@
+heaptrack output will be written to "/home/lewis/src/isoloated/scarlett/e8f68b0e-0662-4b83-83e6-a2e54702c0c1/velvet-ballistics/evidence/benchmark-runs/c32751de-session01/heaptrack/bench_engine_step_once_save_const_single_transition/heaptrack.zst"
+starting application, this might take some time...
+runtime_core/bench_engine_step_once_save_const_single_transition;profile=bench;tool=criterion-0.8;du...
+                        time:   [646.65 ns 674.11 ns 718.46 ns]
+                        change: [+884.52% +950.24% +1017.5%] (p = 0.00 < 0.05)
+                        Performance has regressed.
+
+Heaptrack finished! Now run the following to investigate the data:
+
+  heaptrack --analyze "/home/lewis/src/isoloated/scarlett/e8f68b0e-0662-4b83-83e6-a2e54702c0c1/velvet-ballistics/evidence/benchmark-runs/c32751de-session01/heaptrack/bench_engine_step_once_save_const_single_transition/heaptrack.zst"
+
+heaptrack_gui detected, automatically opening the file...

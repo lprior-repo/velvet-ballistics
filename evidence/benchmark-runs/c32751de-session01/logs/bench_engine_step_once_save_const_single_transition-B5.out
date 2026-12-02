@@ -1,0 +1,5 @@
+runtime_core/bench_engine_step_once_save_const_single_transition;profile=bench;tool=criterion-0.8;du...
+                        time:   [48.259 ns 49.620 ns 51.217 ns]
+Found 13 outliers among 100 measurements (13.00%)
+  13 (13.00%) high mild
+
