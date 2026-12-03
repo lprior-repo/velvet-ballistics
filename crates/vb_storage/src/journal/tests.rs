@@ -76,4 +76,7 @@ include!("tests/isolation_ordering_and_duplicates.rs");
 include!("tests/digests_snapshots_headers_and_indexes.rs");
 include!("tests/edge_cases_and_header_validation.rs");
 include!("tests/snapshot_tail_replay_and_boundaries.rs");
+include!("tests/snapshot_corrupt_bdd_tests.rs");
+include!("tests/snapshot_corruption_property_tests.rs");
+include!("tests/snapshot_corrupt_persist_reopen_tests.rs");
 include!("tests/durability_close_and_replay.rs");
