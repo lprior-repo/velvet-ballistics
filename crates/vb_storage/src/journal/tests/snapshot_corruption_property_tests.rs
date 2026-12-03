@@ -139,19 +139,31 @@ proptest! {
         run_val in 50000u64..60000u64,
         tail_count in 0usize..20usize,
     ) {
-        // Given a healthy journal with snapshot and arbitrary tail count
+        // Given a healthy journal with an earlier valid snapshot and a latest
+        // snapshot that will be corrupted
         let (_temp, journal) = crate::journal::tests::temp_journal();
         let run = make_run_id(run_val);
         let workflow = make_digest(0x0C);
 
+        // Earlier valid snapshot at seq 1
+        let earlier_snapshot = RunSnapshot {
+            run,
+            seq: EventSeq::new(1),
+            workflow,
+            slots: vec![0xA1, 0xB1, 0xC1],
+            taint: vec![0, 0, 0],
+        };
+        journal.put_snapshot(&earlier_snapshot).expect("put earlier snapshot");
+
+        // Latest snapshot at seq 2
         let snapshot = RunSnapshot {
             run,
             seq: EventSeq::new(2),
             workflow,
-            slots: vec![],
-            taint: vec![],
+            slots: vec![0xA2, 0xB2, 0xC2],
+            taint: vec![0, 0, 0],
         };
-        journal.put_snapshot(&snapshot).expect("put snapshot");
+        journal.put_snapshot(&snapshot).expect("put latest snapshot");
 
         // Write tail events
         for t in 0..tail_count {
@@ -161,7 +173,7 @@ proptest! {
                 .expect("append tail");
         }
 
-        // When the snapshot magic is corrupted
+        // When the latest snapshot magic is corrupted
         let snap_key = crate::keys::run_snapshot_key(run, EventSeq::new(2))
             .expect("snapshot key");
         let snap_value = journal
@@ -177,10 +189,11 @@ proptest! {
             .expect("insert corrupt");
 
         // Then events_for_run returns an error regardless of tail count
+        // (fails closed on corrupt latest, does not fall back to earlier snapshot)
         let result = journal.events_for_run(run);
         prop_assert!(
             result.is_err(),
-            "corrupted snapshot must fail closed for any tail count"
+            "corrupted latest snapshot must fail closed for any tail count, not fall back to earlier snapshot"
         );
     }
 }

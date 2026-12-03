@@ -14,16 +14,25 @@ use crate::records::RecordKind;
 
 #[test]
 fn bdd_corrupt_snapshot_magic_fails_closed_no_fallback() {
-    // Given a healthy journal with a durable snapshot and a tail
+    // Given a healthy journal with an earlier valid snapshot and a durable
+    // latest snapshot, plus a tail
     let (_temp, journal) = temp_journal();
     let run = RunId::new(20001);
     let workflow = WorkflowDigest::from_bytes([0x01; DIGEST_BYTES]);
+    let earlier_snapshot = RunSnapshot {
+        run,
+        seq: EventSeq::new(1),
+        workflow,
+        slots: vec![0xA1, 0xB1, 0xC1],
+        taint: vec![0, 0, 0],
+    };
+    journal.put_snapshot(&earlier_snapshot).expect("put earlier snapshot");
     let snapshot = RunSnapshot {
         run,
         seq: EventSeq::new(2),
         workflow,
-        slots: vec![],
-        taint: vec![],
+        slots: vec![0xA2, 0xB2, 0xC2],
+        taint: vec![0, 0, 0],
     };
     journal.put_snapshot(&snapshot).expect("put snapshot");
     journal
@@ -44,7 +53,7 @@ fn bdd_corrupt_snapshot_magic_fails_closed_no_fallback() {
         .insert(snap_key.to_vec(), corrupt)
         .expect("insert corrupt");
 
-    // Then events_for_run returns Err(BadMagic) — no fallback to prior snapshots
+    // Then events_for_run returns Err(BadMagic) - no fallback to prior snapshots
     let result = journal.events_for_run(run);
     assert!(
         matches!(result, Err(JournalError::BadMagic { found: 0xDEAD_BEEF })),
@@ -59,16 +68,25 @@ fn bdd_corrupt_snapshot_magic_fails_closed_no_fallback() {
 
 #[test]
 fn bdd_corrupt_snapshot_digest_fails_closed_no_fallback() {
-    // Given a healthy journal with a durable snapshot and a tail
+    // Given a healthy journal with an earlier valid snapshot and a durable
+    // latest snapshot, plus a tail
     let (_temp, journal) = temp_journal();
     let run = RunId::new(20002);
     let workflow = WorkflowDigest::from_bytes([0x02; DIGEST_BYTES]);
+    let earlier_snapshot = RunSnapshot {
+        run,
+        seq: EventSeq::new(1),
+        workflow,
+        slots: vec![0xA1, 0xB1, 0xC1],
+        taint: vec![0, 0, 0],
+    };
+    journal.put_snapshot(&earlier_snapshot).expect("put earlier snapshot");
     let snapshot = RunSnapshot {
         run,
         seq: EventSeq::new(2),
         workflow,
-        slots: vec![],
-        taint: vec![],
+        slots: vec![0xA2, 0xB2, 0xC2],
+        taint: vec![0, 0, 0],
     };
     journal.put_snapshot(&snapshot).expect("put snapshot");
     journal
@@ -90,7 +108,7 @@ fn bdd_corrupt_snapshot_digest_fails_closed_no_fallback() {
         .insert(snap_key.to_vec(), corrupt)
         .expect("insert corrupt");
 
-    // Then events_for_run returns Err(PayloadDigestMismatch) — no fallback
+    // Then events_for_run returns Err(PayloadDigestMismatch) - no fallback
     let result = journal.events_for_run(run);
     assert!(
         matches!(result, Err(JournalError::PayloadDigestMismatch)),
@@ -105,16 +123,25 @@ fn bdd_corrupt_snapshot_digest_fails_closed_no_fallback() {
 
 #[test]
 fn bdd_corrupt_snapshot_postcard_fails_closed_no_fallback() {
-    // Given a healthy journal with a durable snapshot and a tail
+    // Given a healthy journal with an earlier valid snapshot and a durable
+    // latest snapshot, plus a tail
     let (_temp, journal) = temp_journal();
     let run = RunId::new(20003);
     let workflow = WorkflowDigest::from_bytes([0x03; DIGEST_BYTES]);
+    let earlier_snapshot = RunSnapshot {
+        run,
+        seq: EventSeq::new(1),
+        workflow,
+        slots: vec![0xA1, 0xB1, 0xC1],
+        taint: vec![0, 0, 0],
+    };
+    journal.put_snapshot(&earlier_snapshot).expect("put earlier snapshot");
     let snapshot = RunSnapshot {
         run,
         seq: EventSeq::new(2),
         workflow,
-        slots: vec![],
-        taint: vec![],
+        slots: vec![0xA2, 0xB2, 0xC2],
+        taint: vec![0, 0, 0],
     };
     journal.put_snapshot(&snapshot).expect("put snapshot");
     journal
@@ -137,7 +164,7 @@ fn bdd_corrupt_snapshot_postcard_fails_closed_no_fallback() {
         .insert(snap_key.to_vec(), bad_value)
         .expect("insert corrupt");
 
-    // Then events_for_run returns Err(PostcardDecodeFailed) — no fallback
+    // Then events_for_run returns Err(PostcardDecodeFailed) - no fallback
     let result = journal.events_for_run(run);
     assert!(
         matches!(result, Err(JournalError::PostcardDecodeFailed { .. })),
@@ -152,17 +179,26 @@ fn bdd_corrupt_snapshot_postcard_fails_closed_no_fallback() {
 
 #[test]
 fn bdd_wrong_run_in_snapshot_fails_closed_no_fallback() {
-    // Given a healthy journal with a durable snapshot for run A
+    // Given a healthy journal with an earlier valid snapshot for run A and
+    // a durable latest snapshot that is actually for run B (wrong run ID)
     let (_temp, journal) = temp_journal();
     let run_a = RunId::new(20004);
     let run_b = RunId::new(99999);
     let workflow = WorkflowDigest::from_bytes([0x04; DIGEST_BYTES]);
+    let earlier_snapshot = RunSnapshot {
+        run: run_a,
+        seq: EventSeq::new(1),
+        workflow,
+        slots: vec![0xA1, 0xB1, 0xC1],
+        taint: vec![0, 0, 0],
+    };
+    journal.put_snapshot(&earlier_snapshot).expect("put earlier snapshot");
     let snapshot = RunSnapshot {
         run: run_b, // snapshot belongs to run B
         seq: EventSeq::new(2),
         workflow,
-        slots: vec![],
-        taint: vec![],
+        slots: vec![0xA2, 0xB2, 0xC2],
+        taint: vec![0, 0, 0],
     };
 
     // When we write the snapshot under run A's key
@@ -183,7 +219,7 @@ fn bdd_wrong_run_in_snapshot_fails_closed_no_fallback() {
         .append_unfsynced(&make_step_started(run_a, 3, 3))
         .expect("append tail");
 
-    // Then events_for_run returns Err(WrongRun) — no fallback
+    // Then events_for_run returns Err(WrongRun) - no fallback to the earlier snapshot
     let result = journal.events_for_run(run_a);
     assert!(
         matches!(result, Err(JournalError::WrongRun { expected, actual }) if expected == run_a && actual == run_b),
@@ -249,7 +285,7 @@ fn bdd_tail_sequence_gap_after_snapshot_fails_closed() {
         .append_unfsynced(&make_step_started(run, 4, 4))
         .expect("append out-of-order tail");
 
-    // Then events_for_run returns Err(SequenceGap) — the snapshot does not
+    // Then events_for_run returns Err(SequenceGap) - the snapshot does not
     // mask the tail gap; fail-closed requires contiguous tail after snapshot
     let result = journal.events_for_run(run);
     assert!(
