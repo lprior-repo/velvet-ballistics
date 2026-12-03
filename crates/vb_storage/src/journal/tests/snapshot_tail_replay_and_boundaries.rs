@@ -560,6 +560,157 @@ fn run_headers_empty_journal_returns_empty_vec() {
 }
 
 // =========================================================================
+// Corrupt latest snapshot: wrong run ID (WrongRun error)
+// =========================================================================
+
+#[test]
+fn events_for_run_wrong_run_in_snapshot() -> Result<(), String> {
+    use crate::codec::encode_record;
+    use crate::constants::{MAX_SNAPSHOT_BYTES, MAGIC_SNAPSHOT};
+    use crate::records::RecordKind;
+
+    let (_temp, journal) = temp_journal();
+    let run = RunId::new(10310);
+    let other_run = RunId::new(99999);
+    let workflow = WorkflowDigest::from_bytes([0x88; DIGEST_BYTES]);
+    let snapshot = RunSnapshot {
+        run: other_run,
+        seq: EventSeq::new(2),
+        workflow,
+        slots: vec![],
+        taint: vec![],
+    };
+
+    // Encode the snapshot with other_run but write it under run's key
+    let key =
+        crate::keys::run_snapshot_key(run, EventSeq::new(2)).map_err(|err| err.to_string())?;
+    let value = encode_record(
+        MAGIC_SNAPSHOT,
+        RecordKind::Snapshot,
+        2,
+        &snapshot,
+        MAX_SNAPSHOT_BYTES,
+    )
+    .map_err(|err| err.to_string())?;
+    journal
+        .run_snapshot
+        .insert(key.to_vec(), value)
+        .map_err(|err| err.to_string())?;
+
+    journal
+        .append_unfsynced(&make_step_started(run, 3, 3))
+        .map_err(|err| err.to_string())?;
+
+    let result = journal.events_for_run(run);
+    assert!(
+        matches!(result, Err(JournalError::WrongRun { .. })),
+        "snapshot belonging to different run must fail with WrongRun, got {:?}",
+        result
+    );
+    Ok(())
+}
+
+// =========================================================================
+// Corrupt latest snapshot: value overwritten with valid header but
+// payload that is too short for the record kind
+// =========================================================================
+
+#[test]
+fn events_for_run_rejects_overwritten_snapshot_value() -> Result<(), String> {
+    let (_temp, journal) = temp_journal();
+    let run = RunId::new(10311);
+    let workflow = WorkflowDigest::from_bytes([0x99; DIGEST_BYTES]);
+    let snapshot = RunSnapshot {
+        run,
+        seq: EventSeq::new(2),
+        workflow,
+        slots: vec![],
+        taint: vec![],
+    };
+    journal
+        .put_snapshot(&snapshot)
+        .map_err(|err| err.to_string())?;
+    journal
+        .append_unfsynced(&make_step_started(run, 3, 3))
+        .map_err(|err| err.to_string())?;
+
+    // Overwrite the snapshot value with a value that has valid magic
+    // but is not a properly encoded snapshot record
+    let snap_key =
+        crate::keys::run_snapshot_key(run, EventSeq::new(2)).map_err(|err| err.to_string())?;
+    // Create a record with correct magic but truncated payload
+    let mut bad_record = vec![0u8; 32];
+    bad_record[0] = (MAGIC_SNAPSHOT >> 24) as u8;
+    bad_record[1] = (MAGIC_SNAPSHOT >> 16) as u8;
+    bad_record[2] = (MAGIC_SNAPSHOT >> 8) as u8;
+    bad_record[3] = (MAGIC_SNAPSHOT & 0xFF) as u8;
+    bad_record[4] = crate::RecordKind::Snapshot.id() as u8;
+    journal
+        .run_snapshot
+        .insert(snap_key.to_vec(), bad_record)
+        .map_err(|err| err.to_string())?;
+
+    let result = journal.events_for_run(run);
+    // Truncated/corrupt payload fails record decode (UnexpectedEof or other decode error)
+    assert!(
+        result.is_err(),
+        "overwritten corrupt snapshot value must fail closed, got {:?}",
+        result
+    );
+    Ok(())
+}
+
+// =========================================================================
+// Corrupt latest snapshot: envelope sequence mismatch
+// (write a snapshot with seq 1 but key it at seq 2)
+// =========================================================================
+
+#[test]
+fn events_for_run_snapshot_envelope_sequence_mismatch() -> Result<(), String> {
+    use crate::codec::encode_record;
+    use crate::constants::{MAX_SNAPSHOT_BYTES, MAGIC_SNAPSHOT};
+    use crate::records::RecordKind;
+
+    let (_temp, journal) = temp_journal();
+    let run = RunId::new(10312);
+    let workflow = WorkflowDigest::from_bytes([0xAA; DIGEST_BYTES]);
+
+    // Snapshot struct has seq=2, but we encode the envelope with seq=1
+    // This creates a mismatch between envelope sequence and key/struct sequence
+    let snapshot = RunSnapshot {
+        run,
+        seq: EventSeq::new(2),
+        workflow,
+        slots: vec![],
+        taint: vec![],
+    };
+
+    // Manually encode with envelope seq=1, key at seq=2
+    let key = crate::keys::run_snapshot_key(run, EventSeq::new(2))
+        .map_err(|err| err.to_string())?;
+    let value = encode_record(
+        MAGIC_SNAPSHOT,
+        RecordKind::Snapshot,
+        1,
+        &snapshot,
+        MAX_SNAPSHOT_BYTES,
+    )
+    .map_err(|err| err.to_string())?;
+    journal
+        .run_snapshot
+        .insert(key.to_vec(), value)
+        .map_err(|err| err.to_string())?;
+
+    let result = journal.events_for_run(run);
+    assert!(
+        matches!(result, Err(JournalError::ReplayEnvelopeSequenceMismatch { .. })),
+        "snapshot envelope sequence mismatch must fail with ReplayEnvelopeSequenceMismatch, got {:?}",
+        result
+    );
+    Ok(())
+}
+
+// =========================================================================
 // Edge case: snapshot with populated slots and empty taint
 // =========================================================================
 

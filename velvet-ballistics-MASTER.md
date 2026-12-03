@@ -1582,6 +1582,9 @@ Required coverage:
 - Strict profile persists before ack.
 - Journaled profile group commit recovers.
 - Corrupt journal record returns typed error.
+- Corrupt latest snapshot fails closed with typed error (no fallback to prior snapshot).
+- Snapshot slot taint metadata is preserved across persist/reopen cycles.
+- Corrupt snapshot fail-closed behavior survives Fjall persist/reopen (crash simulation).
 
 ### IPC tests
 
