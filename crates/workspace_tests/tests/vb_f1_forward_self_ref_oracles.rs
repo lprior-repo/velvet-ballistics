@@ -14,7 +14,7 @@
 #[path = "vb_f1_scalar_do_support/mod.rs"]
 mod vb_f1_scalar_do_support;
 
-use crate::vb_f1_scalar_do_support::{F1SourceRun, compile_f1_workflow};
+use crate::vb_f1_scalar_do_support::compile_f1_workflow;
 
 /// R1: When a workflow references an output name defined in a later step,
 /// the compile must produce UnknownReferenceName with kind "output".
