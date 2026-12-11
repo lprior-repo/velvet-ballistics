@@ -612,7 +612,10 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
     drop(runtime);
     drop(journal);
     drop(server);
-    std::fs::remove_file(&path)?;
+    assert!(
+        !path.try_exists()?,
+        "dropping the server removes its socket"
+    );
     let terminal_rows = raw_rows(dir.path())?;
     assert_ne!(terminal_rows, before_rows);
     let (mut server, reopened_path) = socket(dir.path())?;

@@ -98,7 +98,13 @@ fn for_each_input_shape_validation() -> Result<(), String> {
 #[test]
 fn for_each_max_overflow() -> Result<(), String> {
     let overflow = SOURCE.replace("max: 3", "max: 4294967296");
-    extras::assert_bound(&overflow, 65_535, Some(4_294_967_296))?;
+    rejects(
+        &overflow,
+        CompileError::InvalidInputSchema {
+            field: "inputs.max",
+            expected: "list maximum representable as u32",
+        },
+    )?;
     let mut store = vb_core::ValueStore::new();
     let too_many = vb_core::limits::MAX_LIST_ITEMS_PER_VALUE
         .checked_add(1)

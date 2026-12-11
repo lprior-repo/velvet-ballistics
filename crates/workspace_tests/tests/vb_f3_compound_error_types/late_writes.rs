@@ -147,12 +147,19 @@ fn public_constructor_retains_postwrite_failure_kinds() -> TestResult {
 }
 
 #[test]
-fn public_runtime_late_transition_failure_keeps_actual_written_value() -> TestResult {
-    for (family, list, writes) in [(0, 2, 3), (1, 2, 3), (2, 0, 4), (3, 0, 1)] {
+fn public_runtime_late_transition_failure_does_not_write_before_failing() -> TestResult {
+    // Loop finishers preflight their writes, so a failing transition leaves the input default;
+    // repeat's finisher writes its result before the transition fails.
+    for (family, expected, writes) in [
+        (0, SlotValue::I64(42), 3),
+        (1, SlotValue::I64(42), 3),
+        (2, SlotValue::I64(42), 4),
+        (3, SlotValue::List(vb_core::ListId::new(0)), 1),
+    ] {
         execute_recovery_with_cursor_writes(
             fixture_for_family(family, false)?,
             5,
-            SlotValue::List(vb_core::ListId::new(list)),
+            expected,
             writes,
         )?;
     }
