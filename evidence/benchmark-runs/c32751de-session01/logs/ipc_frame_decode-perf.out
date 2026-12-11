@@ -1,0 +1,5 @@
+storage_ipc/ipc_frame_decode;profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p...
+                        time:   [59.853 ns 60.042 ns 60.245 ns]
+                        change: [−1.4369% −0.9815% −0.5295%] (p = 0.00 < 0.05)
+                        Change within noise threshold.
+

@@ -1,0 +1,5 @@
+runtime_core/bench_engine_step_once_save_const_single_transition;profile=bench;tool=criterion-0.8;du...
+                        time:   [43.675 ns 43.757 ns 43.924 ns]
+                        change: [−2.4743% −0.5017% +0.9272%] (p = 0.62 > 0.05)
+                        No change in performance detected.
+

@@ -1,0 +1,3 @@
+runtime_core/bench_engine_step_once_save_const_single_transition;profile=bench;tool=criterion-0.8;du...
+                        time:   [56.962 ns 59.007 ns 61.026 ns]
+

@@ -1,0 +1,13 @@
+# started on Tue Dec  1 19:04:44 2026
+
+
+ Performance counter stats for 'target/release/deps/velvet_ballistics-ff7dadf958165636 --bench runtime_core/bench_engine_step_once_save_const_single_transition --noplot --sample-size 100 --warm-up-time 3 --measurement-time 5':
+
+   137,878,737,921      instructions:u                                                        
+
+      31.154210560 seconds time elapsed
+
+      11.213963000 seconds user
+       0.667998000 seconds sys
+
+
