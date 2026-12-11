@@ -739,3 +739,24 @@ doc = false
 bench = false
 
 # === src/bin/ orphans (declared 2026-05-24 Phase 0) ===
+
+[[bin]]
+name = "hvr_po_storage_004"
+path = "fuzz_targets/hvr_po_storage_004.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hvr_po_storage_007"
+path = "fuzz_targets/hvr_po_storage_007.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hvr_po_bi_003"
+path = "fuzz_targets/hvr_po_bi_003.rs"
+test = false
+doc = false
+bench = false

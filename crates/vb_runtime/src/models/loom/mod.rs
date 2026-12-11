@@ -23,3 +23,9 @@ pub mod journal_writer_queue;
 
 #[cfg(loom)]
 pub mod idempotency_retry_eviction;
+
+#[cfg(loom)]
+pub mod shutdown_admission;
+
+#[cfg(loom)]
+pub mod queue_full_migration;

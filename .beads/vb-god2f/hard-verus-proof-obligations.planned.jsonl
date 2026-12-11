@@ -1,0 +1,3 @@
+{"id":"HVR-PO-STORAGE-004","obligation":"verify storage layer memory-safety invariants under random input","target":"fuzz/fuzz_targets/hvr_po_storage_004.rs","command":"cargo fuzz run hvr_po_storage_004 -- -max_total_time=600"}
+{"id":"HVR-PO-STORAGE-007","obligation":"verify storage layer corruption recovery under adversarial input","target":"fuzz/fuzz_targets/hvr_po_storage_007.rs","command":"cargo fuzz run hvr_po_storage_007 -- -max_total_time=600"}
+{"id":"HVR-PO-BI-003","obligation":"verify boundary inventory invariants under random input","target":"fuzz/fuzz_targets/hvr_po_bi_003.rs","command":"cargo fuzz run hvr_po_bi_003 -- -max_total_time=600"}
