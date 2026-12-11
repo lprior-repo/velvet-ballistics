@@ -114,6 +114,7 @@ fn assert_known_journal_error(error: JournalError) -> Result<(), TestCaseError> 
         | JournalError::FrameAllocationFailed
         | JournalError::AdmissionJournalFailed
         | JournalError::IndexStatusStateCollision { .. }
+        | JournalError::IndexRecordKeyMismatch { .. }
         | JournalError::StrictDurabilityFailed
         | JournalError::TooManyEvents { .. }
         | JournalError::ReplayAllocationFailed { .. }

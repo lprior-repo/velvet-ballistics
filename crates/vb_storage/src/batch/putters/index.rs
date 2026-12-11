@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 use crate::batch::types::JournalWriteBatch;
 use crate::error::JournalError;
+use crate::index_records;
 use crate::keys::{index_action_key, index_status_key, index_workflow_key};
 
 impl<'j> JournalWriteBatch<'j> {
@@ -23,8 +24,14 @@ impl<'j> JournalWriteBatch<'j> {
                 return Err(e);
             }
         };
-        self.inner
-            .insert(&self.journal.index_status, key, Vec::<u8>::new());
+        let value = match index_records::status_value(state, run) {
+            Ok(v) => v,
+            Err(e) => {
+                self.aborted = true;
+                return Err(e);
+            }
+        };
+        self.inner.insert(&self.journal.index_status, key, value);
         Ok(())
     }
 
@@ -46,8 +53,14 @@ impl<'j> JournalWriteBatch<'j> {
                 return Err(e);
             }
         };
-        self.inner
-            .insert(&self.journal.index_workflow, key, Vec::<u8>::new());
+        let value = match index_records::workflow_value(workflow, run) {
+            Ok(v) => v,
+            Err(e) => {
+                self.aborted = true;
+                return Err(e);
+            }
+        };
+        self.inner.insert(&self.journal.index_workflow, key, value);
         Ok(())
     }
 
@@ -70,8 +83,14 @@ impl<'j> JournalWriteBatch<'j> {
                 return Err(e);
             }
         };
-        self.inner
-            .insert(&self.journal.index_action, key, Vec::<u8>::new());
+        let value = match index_records::action_value(action, run) {
+            Ok(v) => v,
+            Err(e) => {
+                self.aborted = true;
+                return Err(e);
+            }
+        };
+        self.inner.insert(&self.journal.index_action, key, value);
         Ok(())
     }
 

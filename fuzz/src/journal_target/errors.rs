@@ -55,6 +55,7 @@ pub(super) fn assert_typed_journal_error(error: vb_storage::JournalError) {
         | JournalError::FrameAllocationFailed
         | JournalError::AdmissionJournalFailed
         | JournalError::IndexStatusStateCollision { .. }
+        | JournalError::IndexRecordKeyMismatch { .. }
         | JournalError::StrictDurabilityFailed
         | JournalError::TooManyEvents { .. }
         | JournalError::ReplayAllocationFailed { .. }

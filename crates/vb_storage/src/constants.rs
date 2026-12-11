@@ -116,6 +116,8 @@ pub const MAX_RUN_HEADER_BYTES: u32 = 65_536;
 pub const MAX_SNAPSHOT_BYTES: u32 = 67_108_864;
 /// Maximum blob payload bytes accepted by the default blob APIs.
 pub const MAX_BLOB_BYTES: u32 = 67_108_864;
+/// Maximum payload bytes of an enveloped index record.
+pub const MAX_INDEX_RECORD_BYTES: u32 = 1_024;
 /// Maximum number of events permitted in a single journal write batch.
 pub const MAX_BATCH_COUNT: usize = 10_000;
 const _PAYLOAD_LEN_CONVERSION_MAX: u32 = 4_294_967_295;

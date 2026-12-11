@@ -1182,6 +1182,7 @@
                 JournalError::MalformedKeyspaceRow { .. } => "malformed_keyspace_row",
                 JournalError::BatchAborted => "batch_aborted",
                 JournalError::IndexStatusStateCollision { .. } => "index_status_state_collision",
+                JournalError::IndexRecordKeyMismatch { .. } => "index_record_key_mismatch",
                 JournalError::InvalidConfig { .. } => "invalid_config",
                 JournalError::UnsupportedReadOnly => "unsupported_read_only",
                 JournalError::EmergencyDenyMarkerUnsupportedVersion { .. } => {
