@@ -9,8 +9,8 @@
 /// Flip a single byte at the given offset.
 pub fn flip_byte_at(data: &[u8], offset: usize) -> Vec<u8> {
     let mut out = data.to_vec();
-    if offset < out.len() {
-        out[offset] ^= 0xFF; // Flip all bits in the byte
+    if let Some(byte) = out.get_mut(offset) {
+        *byte ^= 0xFF; // Flip all bits in the byte
     }
     out
 }
@@ -27,10 +27,12 @@ pub fn seeded_byte_flip(data: &[u8], seed: &[u8]) -> Vec<u8> {
     if data.is_empty() {
         return Vec::new();
     }
-    let offset: usize =
-        seed.iter()
-            .fold(0u64, |acc, b| acc.wrapping_mul(256).wrapping_add(*b as u64)) as usize;
-    let pos = offset % data.len();
+    let offset: usize = seed.iter().fold(0usize, |acc, &b| {
+        acc.wrapping_mul(256).wrapping_add(usize::from(b))
+    });
+    let Some(pos) = offset.checked_rem(data.len()) else {
+        return Vec::new();
+    };
     flip_byte_at(data, pos)
 }
 
@@ -38,8 +40,8 @@ pub fn seeded_byte_flip(data: &[u8], seed: &[u8]) -> Vec<u8> {
 /// Each bit in the pattern that is set to 1 causes a flip at that position.
 pub fn flip_bytes_by_mask(data: &[u8], pattern: &[u8]) -> Vec<u8> {
     let mut out = data.to_vec();
-    for (i, byte) in out.iter_mut().enumerate() {
-        if i < pattern.len() && (pattern[i] & 0x01) != 0 {
+    for (byte, &mask) in out.iter_mut().zip(pattern.iter()) {
+        if (mask & 0x01) != 0 {
             *byte ^= 0xFF;
         }
     }
@@ -49,9 +51,14 @@ pub fn flip_bytes_by_mask(data: &[u8], pattern: &[u8]) -> Vec<u8> {
 /// Generate a mutation pattern from seed bytes.
 pub fn mutation_pattern(seed: &[u8], size: usize) -> Vec<u8> {
     let mut pattern = vec![0u8; size];
+    if seed.is_empty() {
+        return pattern;
+    }
     for (i, byte) in pattern.iter_mut().enumerate() {
-        if let Some(s) = seed.get(i % seed.len()) {
-            *byte = *s;
+        if let Some(idx) = i.checked_rem(seed.len())
+            && let Some(&s) = seed.get(idx)
+        {
+            *byte = s;
         }
     }
     pattern
@@ -61,8 +68,11 @@ pub fn mutation_pattern(seed: &[u8], size: usize) -> Vec<u8> {
 /// Useful for testing bitfield validation.
 pub fn flip_bit_at_byte_offset(data: &[u8], byte_offset: usize, bit_index: u8) -> Vec<u8> {
     let mut out = data.to_vec();
-    if byte_offset < out.len() && bit_index < 8 {
-        out[byte_offset] ^= 1u8 << bit_index;
+    if bit_index < 8
+        && let Some(byte) = out.get_mut(byte_offset)
+        && let Some(mask) = 1u8.checked_shl(u32::from(bit_index))
+    {
+        *byte ^= mask;
     }
     out
 }
@@ -83,7 +93,7 @@ pub fn corrupted_version(data: &[u8], seed: &[u8]) -> Vec<u8> {
     }
 
     // Default to strategy 0 (single byte flip) if seed is empty
-    let strategy: u8 = if seed.is_empty() { 0 } else { seed[0] };
+    let strategy: u8 = seed.first().copied().unwrap_or(0);
 
     match strategy {
         0..=31 => {
@@ -96,12 +106,11 @@ pub fn corrupted_version(data: &[u8], seed: &[u8]) -> Vec<u8> {
         }
         64..=95 => {
             // Single bit flip
-            let byte_pos = if seed.len() > 1 {
-                seed[1] as usize % data.len()
-            } else {
-                0
-            };
-            let bit_pos = if seed.len() > 2 { seed[2] & 0x07 } else { 0 };
+            let byte_pos = seed
+                .get(1)
+                .and_then(|&b| usize::from(b).checked_rem(data.len()))
+                .unwrap_or(0);
+            let bit_pos = seed.get(2).copied().map_or(0, |b| b & 0x07);
             flip_bit_at_byte_offset(data, byte_pos, bit_pos)
         }
         96..=127 => {
@@ -110,28 +119,31 @@ pub fn corrupted_version(data: &[u8], seed: &[u8]) -> Vec<u8> {
         }
         128..=159 => {
             // Flip last byte only
-            flip_byte_at(data, data.len() - 1)
+            flip_byte_at(data, data.len().saturating_sub(1))
         }
         160..=191 => {
             // Flip middle byte
-            let mid = data.len() / 2;
+            let mid = data.len().wrapping_div(2);
             flip_byte_at(data, mid)
         }
         192..=223 => {
             // Flip a few random bytes
             let mut result = data.to_vec();
-            let count = if seed.len() > 1 {
-                (seed[1] & 0x07) as usize + 1
-            } else {
-                1
-            };
+            let count = seed
+                .get(1)
+                .copied()
+                .map_or(1, |b| usize::from(b & 0x07).saturating_add(1));
             for j in 0..count {
-                let pos = if seed.len() > j + 1 {
-                    seed[j + 1] as usize
-                } else {
-                    j
-                };
-                result[pos % data.len()] ^= 0xFF;
+                let pos = j
+                    .checked_add(1)
+                    .and_then(|idx| seed.get(idx))
+                    .copied()
+                    .map_or(j, usize::from);
+                if let Some(target_idx) = pos.checked_rem(data.len())
+                    && let Some(byte) = result.get_mut(target_idx)
+                {
+                    *byte ^= 0xFF;
+                }
             }
             result
         }

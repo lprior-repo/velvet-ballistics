@@ -2,8 +2,10 @@
 //! Gate 13: No circular references in slot dependency graph.
 
 use crate::{ValidationError, ValidationResult};
-use vb_core::ids::SlotIdx;
-use vb_core::workflow::{CompiledNode, CompiledNodeKind, ExprOp, ExprProgram, WorkflowParts};
+use vb_core::ids::{ExprIdx, SlotIdx};
+use vb_core::workflow::{
+    AccessorProgram, CompiledNode, CompiledNodeKind, ExprOp, ExprProgram, WorkflowParts,
+};
 
 pub(crate) fn validate_gate_13_no_slot_cycles(parts: &WorkflowParts) -> ValidationResult<()> {
     // Executable flow, including the first activation, proves initialized cycles.
@@ -30,21 +32,20 @@ fn validate_dependency_graph(parts: &WorkflowParts) -> ValidationResult<()> {
     let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); slot_count];
 
     for node in parts.nodes.iter() {
-        let reads = node_reads(node, &parts.expressions);
+        let reads = node_reads(node, &parts.nodes, &parts.expressions, &parts.accessors);
         if let Some(output) = node.output.slot() {
-            let out_usize = output.as_usize();
-            if out_usize < slot_count {
-                for read_slot in reads {
-                    let read_usize = read_slot.as_usize();
-                    if read_usize < slot_count
-                        && read_usize != out_usize
-                        && let Some(list) = adjacency.get_mut(out_usize)
-                        && !list.contains(&read_usize)
-                    {
-                        list.push(read_usize);
-                    }
-                }
+            for read_slot in reads {
+                add_dependency(&mut adjacency, slot_count, output, read_slot);
             }
+        }
+        if let CompiledNodeKind::ForEachStart {
+            input, item_slot, ..
+        }
+        | CompiledNodeKind::ForEachConcurrentStart {
+            input, item_slot, ..
+        } = &node.kind
+        {
+            add_dependency(&mut adjacency, slot_count, *item_slot, *input);
         }
     }
 
@@ -57,40 +58,91 @@ fn validate_dependency_graph(parts: &WorkflowParts) -> ValidationResult<()> {
     Ok(())
 }
 
+fn add_dependency(
+    adjacency: &mut [Vec<usize>],
+    slot_count: usize,
+    writer: SlotIdx,
+    reader: SlotIdx,
+) {
+    let out_usize = writer.as_usize();
+    let read_usize = reader.as_usize();
+    if out_usize < slot_count
+        && read_usize < slot_count
+        && read_usize != out_usize
+        && let Some(list) = adjacency.get_mut(out_usize)
+        && !list.contains(&read_usize)
+    {
+        list.push(read_usize);
+    }
+}
+
 fn detect_cycle_dfs(
-    slot: usize,
+    start: usize,
     adjacency: &[Vec<usize>],
     visited: &mut [u8],
 ) -> ValidationResult<()> {
-    if let Some(state) = visited.get_mut(slot) {
+    let mut stack: Vec<(usize, usize)> = vec![(start, 0)];
+    if let Some(state) = visited.get_mut(start) {
         *state = 1;
     }
-    let neighbors = adjacency.get(slot).map_or(&[][..], |v| v.as_slice());
-    for &neighbor in neighbors {
-        let color = visited
-            .get(neighbor)
-            .copied()
-            .ok_or(ValidationError::SlotDependencyCycle {
-                slot,
-                chain: format!("slot {slot} -> slot {neighbor}"),
-            })?;
-        if color == 1 {
-            return Err(ValidationError::SlotDependencyCycle {
-                slot,
-                chain: format!("slot {slot} -> slot {neighbor}"),
-            });
+    while let Some((slot, next_idx)) = stack.pop() {
+        let neighbors: &[usize] = adjacency.get(slot).map_or(&[], Vec::as_slice);
+        if let Some(&neighbor) = neighbors.get(next_idx) {
+            stack.push((slot, next_idx.saturating_add(1)));
+            let color =
+                visited
+                    .get(neighbor)
+                    .copied()
+                    .ok_or(ValidationError::SlotDependencyCycle {
+                        slot,
+                        chain: format!("slot {slot} -> slot {neighbor}"),
+                    })?;
+            if color == 1 {
+                return Err(ValidationError::SlotDependencyCycle {
+                    slot,
+                    chain: format!("slot {slot} -> slot {neighbor}"),
+                });
+            }
+            if color == 0 {
+                if let Some(state) = visited.get_mut(neighbor) {
+                    *state = 1;
+                }
+                stack.push((neighbor, 0));
+            }
+        } else if let Some(state) = visited.get_mut(slot) {
+            *state = 2;
         }
-        if color == 0 {
-            detect_cycle_dfs(neighbor, adjacency, visited)?;
-        }
-    }
-    if let Some(state) = visited.get_mut(slot) {
-        *state = 2;
     }
     Ok(())
 }
 
-fn node_reads(node: &CompiledNode, expressions: &[ExprProgram]) -> Vec<SlotIdx> {
+fn collect_expr_reads(
+    expr: ExprIdx,
+    expressions: &[ExprProgram],
+    accessors: &[AccessorProgram],
+    reads: &mut Vec<SlotIdx>,
+) {
+    if let Some(ep) = expressions.get(expr.as_usize()) {
+        for op in ep.ops.iter() {
+            match op {
+                ExprOp::LoadSlot(s) => reads.push(*s),
+                ExprOp::LoadAccessor(acc_idx) => {
+                    if let Some(accessor) = accessors.get(acc_idx.as_usize()) {
+                        reads.push(accessor.root);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+fn node_reads(
+    node: &CompiledNode,
+    nodes: &[CompiledNode],
+    expressions: &[ExprProgram],
+    accessors: &[AccessorProgram],
+) -> Vec<SlotIdx> {
     let mut reads = Vec::new();
     match &node.kind {
         CompiledNodeKind::Nop | CompiledNodeKind::SetConst { .. } => {}
@@ -98,13 +150,7 @@ fn node_reads(node: &CompiledNode, expressions: &[ExprProgram]) -> Vec<SlotIdx> 
             reads.push(*source);
         }
         CompiledNodeKind::EvalExpr { expr } => {
-            if let Some(ep) = expressions.get(expr.as_usize()) {
-                for op in ep.ops.iter() {
-                    if let ExprOp::LoadSlot(s) = op {
-                        reads.push(*s);
-                    }
-                }
-            }
+            collect_expr_reads(*expr, expressions, accessors, &mut reads);
         }
         CompiledNodeKind::BuildObject { fields } => {
             for (_, s) in fields.iter() {
@@ -121,13 +167,7 @@ fn node_reads(node: &CompiledNode, expressions: &[ExprProgram]) -> Vec<SlotIdx> 
         }
         CompiledNodeKind::Choose { branches, .. } => {
             for b in branches.iter() {
-                if let Some(ep) = expressions.get(b.condition.as_usize()) {
-                    for op in ep.ops.iter() {
-                        if let ExprOp::LoadSlot(s) = op {
-                            reads.push(*s);
-                        }
-                    }
-                }
+                collect_expr_reads(b.condition, expressions, accessors, &mut reads);
             }
         }
         CompiledNodeKind::ChooseSlot { branches, .. } => {
@@ -135,14 +175,17 @@ fn node_reads(node: &CompiledNode, expressions: &[ExprProgram]) -> Vec<SlotIdx> 
                 reads.push(b.condition);
             }
         }
-        CompiledNodeKind::ForEachStart { input, .. } => {
+        CompiledNodeKind::ForEachStart { input, .. }
+        | CompiledNodeKind::ForEachConcurrentStart { input, .. } => {
             reads.push(*input);
         }
         CompiledNodeKind::ForEachNext { iterator_slot, .. } => {
             reads.push(*iterator_slot);
         }
         CompiledNodeKind::ForEachJoin { .. } => {}
-        CompiledNodeKind::TogetherStart { .. } => {}
+        CompiledNodeKind::TogetherStart { .. }
+        | CompiledNodeKind::TogetherConcurrentStart { .. }
+        | CompiledNodeKind::FirstSuccessStart { .. } => {}
         CompiledNodeKind::TogetherBranch { accumulator, .. } => {
             reads.push(*accumulator);
         }
@@ -216,6 +259,24 @@ fn node_reads(node: &CompiledNode, expressions: &[ExprProgram]) -> Vec<SlotIdx> 
         CompiledNodeKind::ErrorHandler { .. } | CompiledNodeKind::Jump { .. } => {}
         CompiledNodeKind::Finish { result } => {
             reads.push(*result);
+        }
+        CompiledNodeKind::ConcurrentLaneEnd {
+            result: Some(result),
+            ..
+        } => {
+            reads.push(*result);
+        }
+        CompiledNodeKind::ConcurrentGroupJoin { owner } => {
+            for candidate in nodes {
+                if let CompiledNodeKind::ConcurrentLaneEnd {
+                    owner: lane_owner,
+                    result: Some(result),
+                } = &candidate.kind
+                    && lane_owner == owner
+                {
+                    reads.push(*result);
+                }
+            }
         }
         _ => {}
     }

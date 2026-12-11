@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 //! Wait and Ask suspension primitive handlers.
 
+use super::helpers::{jump_to, preflight_slot_writes, require_next_step};
 use vb_core::engine::suspension::{validate_ask_inputs, validate_numeric};
 use vb_core::errors::EngineError;
 use vb_core::frame::RunFrame;
@@ -71,13 +72,16 @@ pub fn ask_resume(
 ) -> Result<vb_core::EngineSignal, EngineError> {
     let answer_value = *run.read_slot(answer)?;
     let answer_taint = run.read_taint(answer)?;
+    let target = require_next_step(run, next, step)?;
+    let write_slots: &[SlotIdx] = match output {
+        Some(ref out) => core::slice::from_ref(out),
+        None => &[],
+    };
+    preflight_slot_writes(run, write_slots, target)?;
     if let Some(out) = output {
         run.write_slot_with_taint(out, answer_value, answer_taint)?;
     }
-    let target = next.ok_or(EngineError::MissingNextStep { step })?;
-    run.set_pc(target)?;
-    run.increment_executed()?;
-    Ok(vb_core::EngineSignal::Continue)
+    jump_to(run, target)
 }
 
 #[cfg(test)]

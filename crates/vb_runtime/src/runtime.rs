@@ -83,11 +83,14 @@ fn u32_to_f32_exact(n: u32) -> f32 {
     let e = u32::checked_sub(31, n.leading_zeros()).unwrap_or(0);
     let biased_exp = u32::saturating_add(e, 127);
     let power = 1_u32.checked_shl(e).unwrap_or(1);
-    let mantissa = u32::checked_sub(n, power)
-        .unwrap_or(0)
-        .checked_shl(23_u32.saturating_sub(e))
-        .unwrap_or(0);
-    f32::from_bits((biased_exp << 23) | mantissa)
+    let remainder = u32::checked_sub(n, power).unwrap_or(0);
+    let mantissa = if let Some(shift_left) = 23_u32.checked_sub(e) {
+        remainder.checked_shl(shift_left).unwrap_or(0)
+    } else {
+        let shift_right = e.saturating_sub(23);
+        remainder.checked_shr(shift_right).unwrap_or(0)
+    };
+    f32::from_bits(biased_exp.checked_shl(23).unwrap_or(0) | (mantissa & 0x007f_ffff))
 }
 
 /// Summary of an active run on a shard.
@@ -249,3 +252,7 @@ mod shutdown_tests;
 
 #[path = "runtime/retry_recovery.rs"]
 mod retry_recovery;
+
+#[cfg(test)]
+#[path = "runtime/audit_tests.rs"]
+mod audit_tests;

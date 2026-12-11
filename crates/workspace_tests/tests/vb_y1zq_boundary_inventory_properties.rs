@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! RED PHASE property tests for bead vb-y1zq boundary inventory invariants.
 
 use std::path::PathBuf;

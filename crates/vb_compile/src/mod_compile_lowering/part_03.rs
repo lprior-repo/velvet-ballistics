@@ -76,6 +76,13 @@ pub(super) fn lower_canonical_parallel(
     scope: CanonicalScope<'_>,
     builder: &mut SlotCompiler,
 ) -> Result<(), CompileErrors> {
+    if branches.is_empty() {
+        return Err(CompileErrors(vec![CompileError::StepFieldShape {
+            step: index,
+            field: "together.branches",
+            expected: "at least one branch",
+        }]));
+    }
     check_nested_together(builder, id)?;
     let (accumulator, result) = alloc_together_slots(builder)?;
     let slots = TogetherSlots {

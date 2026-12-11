@@ -16,7 +16,11 @@ pub fn fold_literal(lit: &crate::parser::ExprLiteral) -> Option<ConstValue> {
 }
 
 pub fn fold_unary(op: UnaryOp, inner: &ExprAst) -> Option<ConstValue> {
-    let value = super::const_fold_expr(inner)?;
+    fold_unary_depth(op, inner, 0)
+}
+
+pub(super) fn fold_unary_depth(op: UnaryOp, inner: &ExprAst, depth: usize) -> Option<ConstValue> {
+    let value = super::const_fold_expr_depth(inner, depth.saturating_add(1))?;
     match op {
         UnaryOp::Not => match value {
             ConstValue::Bool(b) => Some(ConstValue::Bool(!b)),
@@ -30,8 +34,18 @@ pub fn fold_unary(op: UnaryOp, inner: &ExprAst) -> Option<ConstValue> {
 }
 
 pub fn fold_binary(op: BinaryOp, left: &ExprAst, right: &ExprAst) -> Option<ConstValue> {
-    let lv = super::const_fold_expr(left)?;
-    let rv = super::const_fold_expr(right)?;
+    fold_binary_depth(op, left, right, 0)
+}
+
+pub(super) fn fold_binary_depth(
+    op: BinaryOp,
+    left: &ExprAst,
+    right: &ExprAst,
+    depth: usize,
+) -> Option<ConstValue> {
+    let next_depth = depth.saturating_add(1);
+    let lv = super::const_fold_expr_depth(left, next_depth)?;
+    let rv = super::const_fold_expr_depth(right, next_depth)?;
     match op {
         BinaryOp::Add => fold_i64_binop(lv, rv, i64::checked_add),
         BinaryOp::Sub => fold_i64_binop(lv, rv, i64::checked_sub),

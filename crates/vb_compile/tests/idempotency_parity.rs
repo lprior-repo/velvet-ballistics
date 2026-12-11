@@ -11,7 +11,7 @@ fn contract(
 ) -> ActionContract {
     ActionContract {
         id: ActionId::new(id),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::from_static_infallible("test-action"),
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -80,7 +80,7 @@ fn parity_unsafe_retry_all_side_effects_rejected() {
                 !compile_ok(&c),
                 "compile rejects {side_effect:?}+Unsafe+{idempotency:?}"
             );
-            id += 1;
+            id = id.saturating_add(1);
         }
     }
 }
@@ -109,7 +109,7 @@ fn parity_idempotent_external_safe_or_key_required_accepts() {
                 compile_ok(&c),
                 "compile accepts {side_effect:?}+{retry_safety:?}+IdempotentExternal"
             );
-            id += 1;
+            id = id.saturating_add(1);
         }
     }
 }
@@ -139,7 +139,7 @@ fn parity_at_least_once_external_with_safe_or_key_required_rejected_by_both() {
                 !static_ok(&c),
                 "static rejects AtLeastOnceExternal+{retry_safety:?}"
             );
-            id += 1;
+            id = id.saturating_add(1);
         }
     }
 }
@@ -168,7 +168,7 @@ fn parity_deterministic_pure_with_safe_or_key_required_rejected_by_both() {
                 !static_ok(&c),
                 "static rejects DeterministicPure+{retry_safety:?}"
             );
-            id += 1;
+            id = id.saturating_add(1);
         }
     }
 }
@@ -204,7 +204,7 @@ fn parity_exhaustive_all_45_cases() {
                     s_ok, cp_ok,
                     "all cases must match: {side_effect:?}+{retry_safety:?}+{idempotency:?}"
                 );
-                agree_count += 1;
+                agree_count = agree_count.saturating_add(1);
             }
         }
     }
@@ -231,7 +231,7 @@ fn parity_side_effect_none_all_9_cases_agree() {
                 compile_ok(&c),
                 "None+{retry_safety:?}+{idempotency:?} must agree"
             );
-            count += 1;
+            count = count.saturating_add(1);
         }
     }
     assert_eq!(count, 9);
@@ -260,7 +260,7 @@ fn parity_unsafe_12_cases_all_rejected_by_both() {
                 !compile_ok(&c),
                 "compile rejects Unsafe+{side_effect:?}+{idempotency:?}"
             );
-            count += 1;
+            count = count.saturating_add(1);
         }
     }
     assert_eq!(count, 12);
@@ -290,7 +290,7 @@ fn parity_idempotent_external_8_cases_all_accepted_by_both() {
                 compile_ok(&c),
                 "compile accepts IdempotentExternal+{side_effect:?}+{retry_safety:?}"
             );
-            count += 1;
+            count = count.saturating_add(1);
         }
     }
     assert_eq!(count, 8);

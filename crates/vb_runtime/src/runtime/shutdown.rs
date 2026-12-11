@@ -143,11 +143,6 @@ fn release_timers(
     commands_drained: usize,
     journal: JournalWriterFlushReport,
 ) -> Result<ShutdownReport, ShutdownFailure> {
-    let remaining = runtime.pending_boundary_snapshot(DETAIL_LIMIT_PER_SHARD);
-    let timers_released = remaining.pending_timer_count();
-    for shard in &mut runtime.shards {
-        shard.clear_pending_timers();
-    }
     for shard in &mut runtime.shards {
         if let Err(error) = shard.release_all_admission_quotas() {
             return Err(ShutdownFailure::capture(
@@ -157,6 +152,11 @@ fn release_timers(
                 runtime.shards.len(),
             ));
         }
+    }
+    let remaining = runtime.pending_boundary_snapshot(DETAIL_LIMIT_PER_SHARD);
+    let timers_released = remaining.pending_timer_count();
+    for shard in &mut runtime.shards {
+        shard.clear_pending_timers();
     }
     Ok(ShutdownReport {
         commands_drained,

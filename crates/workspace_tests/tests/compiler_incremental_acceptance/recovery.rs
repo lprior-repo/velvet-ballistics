@@ -30,7 +30,7 @@ struct Snapshot {
 
 fn make_runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
     let shard_count = NonZeroUsize::new(1).ok_or_else(|| "zero shard count".to_owned())?;
-    Ok(Runtime::new(
+    Runtime::new(
         shard_count,
         ShardConfig {
             max_active_runs: 1,
@@ -39,7 +39,7 @@ fn make_runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
         },
         StorageRuntimeJournal::shared_strict(journal),
     )
-    .expect("valid test configuration"))
+    .map_err(|error| format!("valid test configuration: {error:?}"))
 }
 
 fn open_journal(case: &Case) -> TestResult<Arc<FjallJournal>> {

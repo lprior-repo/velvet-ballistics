@@ -1,12 +1,16 @@
 #![forbid(unsafe_code)]
 use super::{
-    SchemaKind, SchemaScope, invalid_schema, mapping_get, schema_bool, validate_input_schema,
-    yaml_bool,
+    MAX_SCHEMA_DEPTH, SchemaKind, SchemaScope, invalid_schema, mapping_get, schema_bool,
+    validate_input_schema, yaml_bool,
 };
 use crate::{CompileError, non_string_key_error, validate_public_name};
 use saphyr::{Mapping, Yaml};
 
-pub(super) fn validate_schema_fields(mapping: &Mapping<'_>, kind: SchemaKind) -> Vec<CompileError> {
+pub(super) fn validate_schema_fields(
+    mapping: &Mapping<'_>,
+    kind: SchemaKind,
+    depth: u16,
+) -> Vec<CompileError> {
     let Some(value) = mapping_get(mapping, "fields") else {
         return Vec::new();
     };
@@ -16,16 +20,22 @@ pub(super) fn validate_schema_fields(mapping: &Mapping<'_>, kind: SchemaKind) ->
             "present only when is is object",
         )];
     }
-    validate_object_schema_fields(value)
+    validate_object_schema_fields(value, depth)
 }
 
-fn validate_object_schema_fields(value: &Yaml<'_>) -> Vec<CompileError> {
+fn validate_object_schema_fields(value: &Yaml<'_>, depth: u16) -> Vec<CompileError> {
     let mut errors = Vec::new();
     let Some(fields) = value.as_mapping() else {
         return vec![invalid_schema(
             "inputs.fields",
             "a mapping of field names to schemas",
         )];
+    };
+    let Some(next_depth) = depth.checked_add(1) else {
+        return vec![CompileError::DepthLimit {
+            depth,
+            limit: MAX_SCHEMA_DEPTH,
+        }];
     };
     for (key, field_schema) in fields {
         let Some(field) = key.as_str() else {
@@ -38,6 +48,7 @@ fn validate_object_schema_fields(value: &Yaml<'_>) -> Vec<CompileError> {
         errors.append(&mut validate_input_schema(
             field_schema,
             SchemaScope::ObjectField,
+            next_depth,
         ));
     }
     errors

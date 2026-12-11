@@ -85,6 +85,7 @@ def classify(response, max_output_tokens=None):
     if (
         max_output_tokens is not None
         and isinstance(output_tokens, int)
+        and not isinstance(output_tokens, bool)
         and output_tokens >= max_output_tokens
     ):
         return ("incomplete", "output-budget-exhausted", detail)

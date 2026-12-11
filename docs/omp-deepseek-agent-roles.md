@@ -22,8 +22,8 @@ DeepSeek v4 Pro model from the agent frontmatter regardless of the parent's acti
 
 ## Where they work
 
-Each agent works only in its assigned isolated Git+JJ workspace under `~/src/isoloated/`.
-The main coordination checkout at `/home/lewis/src/velvet-ballistics` is never used for
+Each agent works only in its assigned isolated Git+JJ workspace under `<isolated-workspaces>/`.
+The main coordination checkout (`<repo-root>`) is never used for
 implementation, review, or broad verification.
 
 ## Invocation
@@ -33,7 +33,7 @@ A coordinator runs OMP (e.g. `mise exec -- omp`) pinned to DeepSeek v4 Pro and u
 
 ```json
 {
-  "context": "Velvet-ballistics bead vb-<id>; isolated workspace ~/src/isoloated/velvet-ballistics-<bead-id>-<role>.",
+  "context": "Velvet-ballistics bead vb-<id>; isolated workspace <isolated-workspaces>/velvet-ballistics-<bead-id>-<role>.",
   "tasks": [
     {
       "agent": "vb-deepseek-rust",

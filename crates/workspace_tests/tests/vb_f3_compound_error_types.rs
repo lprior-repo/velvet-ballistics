@@ -29,13 +29,13 @@ fn fixture(numeric: bool, external: bool) -> Result<WorkflowParts, WorkflowError
     let cursor = SlotIdx::new(2);
     let result = SlotIdx::new(3);
     let recovered = SlotIdx::new(4);
-    let start = if external { 1 } else { 2 };
-    let body = StepIdx::new(start + 1);
-    let control = StepIdx::new(start + 2);
-    let done = StepIdx::new(start + 3);
-    let normal_finish = StepIdx::new(start + 4);
-    let handler = StepIdx::new(start + 5);
-    let handler_finish = StepIdx::new(start + 6);
+    let start: u16 = if external { 1 } else { 2 };
+    let body = StepIdx::new(start.saturating_add(1));
+    let control = StepIdx::new(start.saturating_add(2));
+    let done = StepIdx::new(start.saturating_add(3));
+    let normal_finish = StepIdx::new(start.saturating_add(4));
+    let handler = StepIdx::new(start.saturating_add(5));
+    let handler_finish = StepIdx::new(start.saturating_add(6));
     let mut nodes = vec![node(
         StepIdx::ZERO,
         K::SetConst {
@@ -198,8 +198,7 @@ fn execute_recovery_with_cursor_writes(
             ..ShardConfig::default()
         },
         journal.clone(),
-    )
-    .expect("valid test configuration");
+    )?;
     let run = RunId::new(42);
     runtime.submit_direct(run, plan)?;
     runtime.tick_all()?;

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use vb_core::{ActionId, RunId, SlotIdx, StepIdx, workflow::LifecycleState};
 use vb_storage::{
     EventSeq, JournalEvent, SideEffectCertainty, analyze_incident_events,

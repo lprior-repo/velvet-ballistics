@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Behavior tests for vb_validate diagnostic and error reporting.
 //!
 //! Tests the public API of `vb_validate::diagnostic`:
@@ -1335,23 +1336,25 @@ mod diagnostic_code_display {
     use core::fmt::Write;
 
     #[test]
-    fn diagnostic_code_display_is_e_prefixed_hex() {
+    fn diagnostic_code_display_is_e_prefixed_hex() -> Result<(), Box<dyn std::error::Error>> {
         let code = vb_validate::diagnostic::error_code(&ValidationError::DuplicateKey);
         let mut s = String::new();
-        write!(&mut s, "{}", code).unwrap();
+        write!(&mut s, "{}", code)?;
         assert_eq!(s, "E0101");
+        Ok(())
     }
 
     #[test]
-    fn diagnostic_code_display_e040c() {
+    fn diagnostic_code_display_e040c() -> Result<(), Box<dyn std::error::Error>> {
         let code = vb_validate::diagnostic::error_code(&ValidationError::HttpTriggerOutOfCore);
         let mut s = String::new();
-        write!(&mut s, "{}", code).unwrap();
+        write!(&mut s, "{}", code)?;
         assert_eq!(s, "E040C");
+        Ok(())
     }
 
     #[test]
-    fn diagnostic_code_display_e0513() {
+    fn diagnostic_code_display_e0513() -> Result<(), Box<dyn std::error::Error>> {
         let code =
             vb_validate::diagnostic::error_code(&ValidationError::AccessorSymbolOutOfBounds {
                 accessor_index: 0,
@@ -1360,8 +1363,9 @@ mod diagnostic_code_display {
                 symbols_count: 10,
             });
         let mut s = String::new();
-        write!(&mut s, "{}", code).unwrap();
+        write!(&mut s, "{}", code)?;
         assert_eq!(s, "E0513");
+        Ok(())
     }
 }
 

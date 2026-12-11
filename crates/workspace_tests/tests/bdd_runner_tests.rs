@@ -31,7 +31,10 @@ fn test_suite_result_total_invariant() {
     let result = make_suite_result(10, 6, 3, 1);
 
     // When: we verify the aggregation invariant
-    let sum = result.passed + result.failed + result.not_run;
+    let sum = result
+        .passed
+        .saturating_add(result.failed)
+        .saturating_add(result.not_run);
 
     // Then: total equals the sum (Verus-proven, test-confirmed)
     assert_eq!(
@@ -47,7 +50,10 @@ fn test_suite_result_total_invariant_zero_counts() {
     let result = make_suite_result(0, 0, 0, 0);
 
     // When: we verify the aggregation invariant
-    let sum = result.passed + result.failed + result.not_run;
+    let sum = result
+        .passed
+        .saturating_add(result.failed)
+        .saturating_add(result.not_run);
 
     // Then: total is 0
     assert_eq!(result.total, sum);
@@ -59,7 +65,13 @@ fn test_suite_result_total_invariant_only_passed() {
     let result = make_suite_result(5, 5, 0, 0);
 
     // Then: total equals passed
-    assert_eq!(result.total, result.passed + result.failed + result.not_run);
+    assert_eq!(
+        result.total,
+        result
+            .passed
+            .saturating_add(result.failed)
+            .saturating_add(result.not_run)
+    );
     assert_eq!(result.total, 5);
 }
 
@@ -108,16 +120,14 @@ fn test_status_inequality() {
 // ===========================================================================
 
 #[test]
-fn test_evidence_bundle_yaml_roundtrip() {
+fn test_evidence_bundle_yaml_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     // Given: a valid BddSuiteResult
     let original = make_suite_result(3, 2, 1, 0);
     let original_scenarios = original.scenarios.clone();
 
     // When: serialized to YAML and deserialized back
-    let yaml_str =
-        serde_yaml::to_string(&original).expect("serialization must succeed for valid data");
-    let deserialized: BddSuiteResult =
-        serde_yaml::from_str(&yaml_str).expect("deserialization must succeed for valid YAML");
+    let yaml_str = serde_yaml::to_string(&original)?;
+    let deserialized: BddSuiteResult = serde_yaml::from_str(&yaml_str)?;
 
     // Then: deserialized result equals original
     assert_eq!(deserialized.total, original.total);
@@ -126,10 +136,11 @@ fn test_evidence_bundle_yaml_roundtrip() {
     assert_eq!(deserialized.not_run, original.not_run);
     assert_eq!(deserialized.linked_bead_id, original.linked_bead_id);
     assert_eq!(deserialized.scenarios.len(), original_scenarios.len());
+    Ok(())
 }
 
 #[test]
-fn test_scenario_result_yaml_roundtrip() {
+fn test_scenario_result_yaml_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     // Given: a BddScenarioResult
     let original = BddScenarioResult {
         scenario_id: "VB-BDD-001".to_string(),
@@ -140,16 +151,16 @@ fn test_scenario_result_yaml_roundtrip() {
     };
 
     // When: serialized to YAML and deserialized
-    let yaml_str = serde_yaml::to_string(&original).expect("serialization must succeed");
-    let deserialized: BddScenarioResult =
-        serde_yaml::from_str(&yaml_str).expect("deserialization must succeed");
+    let yaml_str = serde_yaml::to_string(&original)?;
+    let deserialized: BddScenarioResult = serde_yaml::from_str(&yaml_str)?;
 
     // Then: equals original
     assert_eq!(deserialized, original);
+    Ok(())
 }
 
 #[test]
-fn test_failed_scenario_serialization_preserves_error() {
+fn test_failed_scenario_serialization_preserves_error() -> Result<(), Box<dyn std::error::Error>> {
     // Given: a failed BddScenarioResult with error message
     let original = BddScenarioResult {
         scenario_id: "VB-BDD-002".to_string(),
@@ -160,12 +171,12 @@ fn test_failed_scenario_serialization_preserves_error() {
     };
 
     // When: serialized to YAML and deserialized
-    let yaml_str = serde_yaml::to_string(&original).expect("serialization must succeed");
-    let deserialized: BddScenarioResult =
-        serde_yaml::from_str(&yaml_str).expect("deserialization must succeed");
+    let yaml_str = serde_yaml::to_string(&original)?;
+    let deserialized: BddScenarioResult = serde_yaml::from_str(&yaml_str)?;
 
     // Then: error field is preserved exactly
     assert_eq!(deserialized.error, original.error);
+    Ok(())
 }
 
 // ===========================================================================
@@ -173,7 +184,7 @@ fn test_failed_scenario_serialization_preserves_error() {
 // ===========================================================================
 
 #[test]
-fn test_failed_scenario_carry_error() {
+fn test_failed_scenario_carry_error() -> Result<(), Box<dyn std::error::Error>> {
     // Given: a BddScenarioResult with status Failed
     let result = BddScenarioResult {
         scenario_id: "VB-BDD-TEST".to_string(),
@@ -184,12 +195,12 @@ fn test_failed_scenario_carry_error() {
     };
 
     // Then: error is Some and non-empty
-    assert!(
-        result.error.is_some(),
-        "Failed scenario must carry error field"
-    );
-    let err = result.error.as_ref().unwrap();
+    let err = result
+        .error
+        .as_deref()
+        .ok_or("Failed scenario must carry error field")?;
     assert!(!err.is_empty(), "error must be non-empty string");
+    Ok(())
 }
 
 #[test]
@@ -292,12 +303,12 @@ fn test_all_catalog_scenarios_have_results() {
 }
 
 #[test]
-fn test_scenario_id_matches_catalog() {
+fn test_scenario_id_matches_catalog() -> Result<(), Box<dyn std::error::Error>> {
     // Given: a scenario ID from the catalog
     let catalog = acceptance_catalog::catalog();
     let first_id = catalog
         .first()
-        .expect("catalog must have at least one scenario")
+        .ok_or("catalog must have at least one scenario")?
         .id;
 
     // When: we search the catalog for this ID
@@ -309,6 +320,7 @@ fn test_scenario_id_matches_catalog() {
         "catalog lookup by ID must succeed for '{}'",
         first_id
     );
+    Ok(())
 }
 
 #[test]
@@ -397,12 +409,12 @@ fn make_suite_result(total: usize, passed: usize, failed: usize, not_run: usize)
             test_name: format!("test_scenario_{}", i),
             status: if i < passed {
                 BddScenarioStatus::Passed
-            } else if i < passed + failed {
+            } else if i < passed.saturating_add(failed) {
                 BddScenarioStatus::Failed
             } else {
                 BddScenarioStatus::NotRun
             },
-            duration_ms: i as u64 * 10,
+            duration_ms: u64::try_from(i).unwrap_or(u64::MAX).saturating_mul(10),
             error: None,
         })
         .collect();

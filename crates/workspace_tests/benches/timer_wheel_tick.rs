@@ -29,7 +29,7 @@ fn empty_wheel() -> TimerWheel {
 /// Creates a wheel with 1 expired timer.
 fn wheel_1_expired(now: Instant) -> TimerWheel {
     let mut wheel = TimerWheel::new();
-    let deadline = now - Duration::from_millis(10);
+    let deadline = now.checked_sub(Duration::from_millis(10)).unwrap_or(now);
     assert_eq!(
         wheel.insert(RunId::new(1), deadline, PendingTimerKind::Wait),
         Ok(())
@@ -40,7 +40,7 @@ fn wheel_1_expired(now: Instant) -> TimerWheel {
 /// Creates a wheel with 10 expired timers at the same deadline.
 fn wheel_10_expired(now: Instant) -> TimerWheel {
     let mut wheel = TimerWheel::new();
-    let deadline = now - Duration::from_millis(10);
+    let deadline = now.checked_sub(Duration::from_millis(10)).unwrap_or(now);
     let mut i = 0u64;
     while i < 10 {
         assert_eq!(
@@ -55,8 +55,8 @@ fn wheel_10_expired(now: Instant) -> TimerWheel {
 /// Creates a wheel with 100 timers: 90 expired, 10 future.
 fn wheel_100_mixed(now: Instant) -> TimerWheel {
     let mut wheel = TimerWheel::new();
-    let expired_deadline = now - Duration::from_millis(10);
-    let future_deadline = now + Duration::from_millis(100);
+    let expired_deadline = now.checked_sub(Duration::from_millis(10)).unwrap_or(now);
+    let future_deadline = now.checked_add(Duration::from_millis(100)).unwrap_or(now);
     let mut i = 0u64;
     while i < 90 {
         assert_eq!(
@@ -79,7 +79,7 @@ fn wheel_100_mixed(now: Instant) -> TimerWheel {
 /// Creates a wheel with 10 future timers.
 fn wheel_10(now: Instant) -> TimerWheel {
     let mut wheel = TimerWheel::new();
-    let future_deadline = now + Duration::from_millis(100);
+    let future_deadline = now.checked_add(Duration::from_millis(100)).unwrap_or(now);
     let mut i = 0u64;
     while i < 10 {
         assert_eq!(
@@ -140,8 +140,8 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                     // Exact assertion: 1 expired timer fired
                     assert_eq!(fired.len(), 1, "fire_expired must return exactly 1 entry");
                     assert_eq!(
-                        fired[0].run,
-                        RunId::new(1),
+                        fired.first().map(|entry| entry.run),
+                        Some(RunId::new(1)),
                         "fired timer must have run_id=1"
                     );
                     // Timer removed from both indexes
@@ -266,11 +266,9 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                     let deadline = wheel.next_deadline();
                     // Exact assertion: next_deadline must be Some with future instant
                     assert!(
-                        deadline.is_some(),
-                        "wheel with 10 timers must have a next deadline"
+                        matches!(deadline, Some(d) if d > now),
+                        "wheel with 10 timers must have a future next deadline"
                     );
-                    let d = deadline.expect("some");
-                    assert!(d > now, "next deadline must be in the future");
                     black_box(deadline)
                 });
             },
@@ -290,7 +288,8 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let mut wheel = empty_wheel();
-                    let future_deadline = now + Duration::from_millis(100);
+                    let future_deadline =
+                        now.checked_add(Duration::from_millis(100)).unwrap_or(now);
                     let mut i = 0u64;
                     while i < 100 {
                         assert_eq!(

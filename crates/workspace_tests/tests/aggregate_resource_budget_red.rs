@@ -1,5 +1,3 @@
-#![allow(clippy::indexing_slicing)]
-
 // `budget.rs` is a shell over sibling modules in `budget/`. `include_str!`
 // of the shell alone would miss contract tokens declared in the modules, so
 // we concatenate the shell + the loop-body, usage, usage-arithmetic,
@@ -9,33 +7,33 @@
 // searches now see the same surface a real `cargo build` of the budget
 // module would see.
 const BUDGET_RS: &str = concat!(
-    include_str!("../src/budget.rs"),
+    include_str!("../../vb_core/src/budget.rs"),
     "\n",
-    include_str!("../src/budget/loop_body.rs"),
+    include_str!("../../vb_core/src/budget/loop_body.rs"),
     "\n",
-    include_str!("../src/budget/loop_region.rs"),
+    include_str!("../../vb_core/src/budget/loop_region.rs"),
     "\n",
-    include_str!("../src/budget/reachable.rs"),
+    include_str!("../../vb_core/src/budget/reachable.rs"),
     "\n",
-    include_str!("../src/budget/usage.rs"),
+    include_str!("../../vb_core/src/budget/usage.rs"),
     "\n",
-    include_str!("../src/budget/usage_arith.rs"),
+    include_str!("../../vb_core/src/budget/usage_arith.rs"),
     "\n",
-    include_str!("../src/budget/aggregate.rs"),
+    include_str!("../../vb_core/src/budget/aggregate.rs"),
     "\n",
-    include_str!("../src/budget/aggregate_validate.rs"),
+    include_str!("../../vb_core/src/budget/aggregate_validate.rs"),
     "\n",
-    include_str!("../src/budget/compute.rs"),
+    include_str!("../../vb_core/src/budget/compute.rs"),
     "\n",
-    include_str!("../src/budget/small_linear.rs"),
+    include_str!("../../vb_core/src/budget/small_linear.rs"),
     "\n",
-    include_str!("../src/budget/validate.rs"),
+    include_str!("../../vb_core/src/budget/validate.rs"),
     "\n",
-    include_str!("../src/budget/validate_error.rs"),
+    include_str!("../../vb_core/src/budget/validate_error.rs"),
     "\n",
-    include_str!("../src/budget/traversal_error.rs"),
+    include_str!("../../vb_core/src/budget/traversal_error.rs"),
 );
-const CORE_LIB_RS: &str = include_str!("../src/lib.rs");
+const CORE_LIB_RS: &str = include_str!("../../vb_core/src/lib.rs");
 // `vb_runtime/src/admission.rs` is a 56-line shell that `include!`s
 // focused chunks from `admission/parts/`. `include_str!` of the shell
 // alone would miss contract tokens declared in the chunks, so we

@@ -1,0 +1,20 @@
+version: velvet-ballistics/v1
+name: webhook_approval_workflow
+when:
+  webhook: {}
+steps:
+  - id: prepare_prompt
+    set:
+      output: approval_prompt
+      value: "1"
+  - id: set_timeout
+    set:
+      output: approval_timeout_ms
+      value: "30000"
+  - id: request_approval
+    ask:
+      prompt: "$approval_prompt"
+      timeout: "$approval_timeout_ms"
+  - id: done
+    finish:
+      result: "$request_approval"

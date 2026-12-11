@@ -44,6 +44,8 @@ use handlers::{
 
 /// IPC server serving commands over a Unix domain socket.
 pub struct IpcServer {
+    socket_path: std::path::PathBuf,
+    socket_identity: (u64, u64),
     poll: mio::Poll,
     listener: mio::net::UnixListener,
     events: mio::Events,
@@ -51,6 +53,7 @@ pub struct IpcServer {
     next_token: usize,
     accept_ready: bool,
     shutdown_requested: bool,
+    idle_timeout: std::time::Duration,
     rejected_clients: u64,
     last_client_error: Option<IpcServerError>,
     #[cfg(test)]
@@ -66,6 +69,7 @@ struct ClientConnection {
     read_ready: bool,
     write_ready: bool,
     close_policy: ClosePolicy,
+    last_activity: std::time::Instant,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

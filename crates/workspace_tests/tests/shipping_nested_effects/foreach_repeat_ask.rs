@@ -60,7 +60,9 @@ fn owned_foreach_repeat_ask_reopens_between_answers_without_effect_reissue() -> 
             break;
         }
         if let Some(ticket) = runtime.lookup_pending_ask_ticket(RUN, ask) {
-            let (value, taint) = answers[answered];
+            let &(value, taint) = answers
+                .get(answered)
+                .ok_or("unexpected extra live Ask activation")?;
             assert!(!tickets.contains(&ticket), "duplicate live Ask authority");
             runtime.answer_ask(AskAnswer::new(ticket, ticket.answer_slot(), value, taint))?;
             tickets.push(ticket);

@@ -457,7 +457,7 @@ fn execute_action(
         },
         shared,
     )
-    .expect("valid test configuration");
+    .map_err(|err| err.to_string())?;
     let run = RunId::new(50);
     runtime
         .submit_direct_with_inputs_grants_and_contracts(

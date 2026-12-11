@@ -35,10 +35,12 @@ fn journal_proptest_config(cases: u32) -> proptest::prelude::ProptestConfig {
 // ---------------------------------------------------------------------------
 
 /// Creates a tempfile-backed FjallJournal for test isolation.
-fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
-    let temp = tempfile::tempdir().expect("tempdir creation should succeed");
-    let journal = FjallJournal::open(temp.path(), None).expect("journal open should succeed");
-    (temp, journal)
+fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), TestCaseError> {
+    let temp = tempfile::tempdir()
+        .map_err(|err| TestCaseError::fail(format!("tempdir creation should succeed: {err}")))?;
+    let journal = FjallJournal::open(temp.path(), None)
+        .map_err(|err| TestCaseError::fail(format!("journal open should succeed: {err}")))?;
+    Ok((temp, journal))
 }
 
 /// Creates a minimal ActionScheduled event for testing.
@@ -85,7 +87,7 @@ proptest::proptest! {
         let action = ActionId::new(action_val);
         let run = RunId::new(run_val);
         let step = StepIdx::new(step_val);
-        let (_temp, journal) = temp_journal();
+        let (_temp, journal) = temp_journal()?;
 
         let event = make_action_scheduled(run, seq_val, step, action);
 
@@ -102,15 +104,15 @@ proptest::proptest! {
 
         // Verify event is durable in journal
         let events = journal.events_for_run(run)
-            .expect("events_for_run must succeed");
+            .map_err(|err| TestCaseError::fail(format!("events_for_run must succeed: {err}")))?;
         prop_assert!(events.len() == 1, "exactly 1 event must be durable after batch commit");
-        prop_assert_eq!(&events[0], &event, "durable event must match committed event");
+        prop_assert_eq!(events.first(), Some(&event), "durable event must match committed event");
 
         // Verify index entry is durable — scan index_action keyspace
         let index_key = vb_storage::keys::index_action_key(action, run, step)
-            .expect("index_action_key must succeed for valid inputs");
+            .map_err(|err| TestCaseError::fail(format!("index_action_key must succeed for valid inputs: {err}")))?;
         let has_entry = journal.has_action_index_entry(index_key)
-            .expect("has_action_index_entry must succeed");
+            .map_err(|err| TestCaseError::fail(format!("has_action_index_entry must succeed: {err}")))?;
         prop_assert!(has_entry, "index_action entry must be durable for (action, run, step)");
     }
 }
@@ -135,11 +137,13 @@ proptest::proptest! {
         let workflow = WorkflowId::new(workflow_val);
         let workflow_digest = WorkflowDigest::from_bytes({
             let mut bytes = [0u8; 32];
-            bytes[0..4].copy_from_slice(&workflow_val.to_be_bytes());
+            if let Some(prefix) = bytes.get_mut(0..4) {
+                prefix.copy_from_slice(&workflow_val.to_be_bytes());
+            }
             bytes
         });
 
-        let (_temp, journal) = temp_journal();
+        let (_temp, journal) = temp_journal()?;
 
         let event = make_run_accepted(run, seq_val, workflow_digest);
 
@@ -160,22 +164,22 @@ proptest::proptest! {
 
         // Verify all 3 entries are durable
         let events = journal.events_for_run(run)
-            .expect("events_for_run must succeed");
+            .map_err(|err| TestCaseError::fail(format!("events_for_run must succeed: {err}")))?;
         prop_assert!(events.len() == 1, "exactly 1 RunAccepted event must be durable");
-        prop_assert_eq!(&events[0], &event, "durable event must match committed event");
+        prop_assert_eq!(events.first(), Some(&event), "durable event must match committed event");
 
         // Verify status index entry
         let status_key = vb_storage::keys::index_status_key(IndexStatusState::Submitted, timestamp, run)
-            .expect("index_status_key must succeed for valid inputs");
+            .map_err(|err| TestCaseError::fail(format!("index_status_key must succeed for valid inputs: {err}")))?;
         let has_status = journal.has_status_index_entry(status_key)
-            .expect("has_status_index_entry must succeed");
+            .map_err(|err| TestCaseError::fail(format!("has_status_index_entry must succeed: {err}")))?;
         prop_assert!(has_status, "index_status entry must be durable");
 
         // Verify workflow index entry
         let workflow_key = vb_storage::keys::index_workflow_key(workflow, run)
-            .expect("index_workflow_key must succeed for valid inputs");
+            .map_err(|err| TestCaseError::fail(format!("index_workflow_key must succeed for valid inputs: {err}")))?;
         let has_workflow = journal.has_workflow_index_entry(workflow_key)
-            .expect("has_workflow_index_entry must succeed");
+            .map_err(|err| TestCaseError::fail(format!("has_workflow_index_entry must succeed: {err}")))?;
         prop_assert!(has_workflow, "index_workflow entry must be durable");
     }
 }
@@ -204,13 +208,13 @@ proptest::proptest! {
         let step = StepIdx::new(step_val);
 
         let valid_key = vb_storage::keys::index_action_key(action, run, step)
-            .expect("valid key must succeed");
+            .map_err(|err| TestCaseError::fail(format!("valid key must succeed: {err}")))?;
         let valid_len = valid_key.len();
 
         // Truncate the key
-        let truncate_len = truncate_len as usize;
-        if truncate_len < valid_len {
-            let _short_key = &valid_key[..(valid_len - truncate_len)];
+        let truncate_len = usize::from(truncate_len);
+        if let Some(short_len) = valid_len.checked_sub(truncate_len) {
+            let _short_key = valid_key.get(..short_len);
             // In production decode, short keys are rejected before field extraction.
             // We verify the encoding is correct by confirming valid_key is full-length.
             prop_assert_eq!(valid_len, 13, "valid index_action_key must be 13 bytes");
@@ -229,7 +233,7 @@ proptest::proptest! {
         let status_state = IndexStatusState::from_u8(state);
 
         let valid_key = vb_storage::keys::index_status_key(status_state, timestamp, run)
-            .expect("valid key must succeed");
+            .map_err(|err| TestCaseError::fail(format!("valid key must succeed: {err}")))?;
         prop_assert_eq!(valid_key.len(), 18, "valid index_status_key must be 18 bytes");
 
         // A key with extra bytes is clearly malformed
@@ -248,7 +252,7 @@ proptest::proptest! {
         let run = RunId::new(run_val);
 
         let valid_key = vb_storage::keys::index_workflow_key(workflow, run)
-            .expect("valid key must succeed");
+            .map_err(|err| TestCaseError::fail(format!("valid key must succeed: {err}")))?;
         prop_assert_eq!(valid_key.len(), 13, "valid index_workflow_key must be 13 bytes");
 
         // Verify that valid encoding is always 13 bytes
@@ -288,7 +292,7 @@ proptest::proptest! {
         let action = ActionId::new(action_val);
         let run = RunId::new(run_val);
         let step = StepIdx::new(step_val);
-        let (_temp, journal) = temp_journal();
+        let (_temp, journal) = temp_journal()?;
 
         let seq = EventSeq::new(0);
         let event = make_action_scheduled(run, seq.get(), step, action);
@@ -315,13 +319,13 @@ proptest::proptest! {
         prop_assert!(commit_result.is_ok(), "valid batch commit must succeed");
 
         // After successful commit: both entries are durable
-        let events = journal.events_for_run(run).expect("events_for_run must succeed");
+        let events = journal.events_for_run(run).map_err(|err| TestCaseError::fail(format!("events_for_run must succeed: {err}")))?;
         prop_assert_eq!(events.len(), 1, "event must be durable after commit");
 
         let index_key = vb_storage::keys::index_action_key(action, run, step)
-            .expect("index_action_key must succeed");
+            .map_err(|err| TestCaseError::fail(format!("index_action_key must succeed: {err}")))?;
         let has_entry = journal.has_action_index_entry(index_key)
-            .expect("has_action_index_entry must succeed");
+            .map_err(|err| TestCaseError::fail(format!("has_action_index_entry must succeed: {err}")))?;
         prop_assert!(has_entry, "index_action entry must be durable");
     }
 }
@@ -347,7 +351,7 @@ proptest::proptest! {
         let action = ActionId::new(action_val);
         let run = RunId::new(run_val);
         let step = StepIdx::new(step_val);
-        let (_temp, journal) = temp_journal();
+        let (_temp, journal) = temp_journal()?;
 
         let event_a = make_action_scheduled(run, seq_a, step, action);
         let event_b = make_action_scheduled(run, seq_b, step, action);
@@ -374,20 +378,20 @@ proptest::proptest! {
 
         // After commit: exactly 1 index_action entry for (action, run, step)
         let index_key = vb_storage::keys::index_action_key(action, run, step)
-            .expect("index_action_key must succeed");
+            .map_err(|err| TestCaseError::fail(format!("index_action_key must succeed: {err}")))?;
 
         // Count how many index entries exist for this key
         // Fjall's semantics: last write wins, so there should be exactly 1 entry
         let has_entry = journal.has_action_index_entry(index_key)
-            .expect("has_action_index_entry must succeed");
+            .map_err(|err| TestCaseError::fail(format!("has_action_index_entry must succeed: {err}")))?;
         prop_assert!(has_entry, "exactly 1 index_action entry must survive (Fjall last-write-wins)");
 
         // Verify exactly one journal event (not two — duplicate event detection)
         // Note: append_event checks for duplicate events in the staged keys and
         // durable journal keyspace.
-        let events = journal.events_for_run(run).expect("events_for_run must succeed");
+        let events = journal.events_for_run(run).map_err(|err| TestCaseError::fail(format!("events_for_run must succeed: {err}")))?;
         prop_assert_eq!(events.len(), 1, "exactly 1 event must be durable");
-        prop_assert_eq!(&events[0], &event_a, "durable event must be the first event");
+        prop_assert_eq!(events.first(), Some(&event_a), "durable event must be the first event");
     }
 }
 
@@ -423,7 +427,7 @@ proptest::proptest! {
 
         let action = ActionId::new(action_val);
         let run = RunId::new(run_val);
-        let (_temp, journal) = temp_journal();
+        let (_temp, journal) = temp_journal()?;
 
         let mut batch = JournalWriteBatch::new(&journal);
 
@@ -431,10 +435,15 @@ proptest::proptest! {
         prop_assert_eq!(batch.len(), 0, "new batch len must be 0");
         prop_assert!(batch.is_empty(), "new batch must be empty");
 
-        let num_ops = num_ops as usize;
+        let num_ops = usize::from(num_ops);
         for i in 0..num_ops {
-            let step = StepIdx::new(i as u16);
-            let event = make_action_scheduled(run, i as u64, step, action);
+            let step = StepIdx::new(
+                u16::try_from(i)
+                    .map_err(|err| TestCaseError::fail(format!("step index overflow: {err}")))?,
+            );
+            let seq = u64::try_from(i)
+                .map_err(|err| TestCaseError::fail(format!("seq overflow: {err}")))?;
+            let event = make_action_scheduled(run, seq, step, action);
 
             let before_len = batch.len();
             let _before_empty = batch.is_empty();
@@ -446,7 +455,7 @@ proptest::proptest! {
             // increment (event + auto-staged index_action).
             prop_assert_eq!(
                 batch.len(),
-                before_len + LEN_INCREMENT_PER_APPEND_EVENT,
+                before_len.saturating_add(LEN_INCREMENT_PER_APPEND_EVENT),
                 "len must increment by 2 after successful staging (event + auto-staged index_action)",
             );
             prop_assert!(
@@ -471,7 +480,7 @@ proptest::proptest! {
         // mutation).
         prop_assert_eq!(
             batch.len(),
-            num_ops * LEN_INCREMENT_PER_APPEND_EVENT,
+            num_ops.saturating_mul(LEN_INCREMENT_PER_APPEND_EVENT),
             "final len must equal num_ops * 2 (each append contributes event + index)",
         );
         prop_assert_eq!(
@@ -505,14 +514,14 @@ proptest::proptest! {
         let action = ActionId::new(action_val);
         let run = RunId::new(run_val);
         let step = StepIdx::new(step_val);
-        let (_temp, journal) = temp_journal();
+        let (_temp, journal) = temp_journal()?;
 
         // Pre-commit the first event so it exists in the journal
         let event = make_action_scheduled(run, 0, step, action);
         {
             let mut setup_batch = JournalWriteBatch::new(&journal);
-            setup_batch.append_event(&event).expect("setup append must succeed");
-            setup_batch.commit().expect("setup commit must succeed");
+            setup_batch.append_event(&event).map_err(|err| TestCaseError::fail(format!("setup append must succeed: {err}")))?;
+            setup_batch.commit().map_err(|err| TestCaseError::fail(format!("setup commit must succeed: {err}")))?;
         }
 
         // Now create a new batch and trigger abort with duplicate event
@@ -532,9 +541,10 @@ proptest::proptest! {
         prop_assert!(batch.is_empty(), "batch must be empty after abort");
 
         // Attempt num_subsequent staging ops
-        let num_subsequent = num_subsequent as usize;
+        let num_subsequent = usize::from(num_subsequent);
         for i in 0..num_subsequent {
-            let seq = (i + 10) as u64;
+            let seq = u64::try_from(i.saturating_add(10))
+                .map_err(|err| TestCaseError::fail(format!("seq overflow: {err}")))?;
             let subsequent_event = make_action_scheduled(run, seq, step, action);
 
             let before_len = batch.len();
@@ -562,13 +572,13 @@ proptest::proptest! {
         );
 
         // After aborted commit: journal must be unchanged (only original event exists)
-        let events = journal.events_for_run(run).expect("events_for_run must succeed");
+        let events = journal.events_for_run(run).map_err(|err| TestCaseError::fail(format!("events_for_run must succeed: {err}")))?;
         prop_assert_eq!(
             events.len(),
             1,
             "aborted batch must not write any new events",
         );
-        prop_assert_eq!(&events[0], &event, "only original event must remain");
+        prop_assert_eq!(events.first(), Some(&event), "only original event must remain");
     }
 }
 
@@ -596,7 +606,7 @@ proptest::proptest! {
         let action = ActionId::new(action_val);
         let run = RunId::new(run_val);
         let step = StepIdx::new(step_val);
-        let (_temp, journal) = temp_journal();
+        let (_temp, journal) = temp_journal()?;
 
         let event = make_action_scheduled(run, seq_val, step, action);
 
@@ -608,21 +618,21 @@ proptest::proptest! {
 
         // Recovery path 1: scan index_action keyspace
         let index_key = vb_storage::keys::index_action_key(action, run, step)
-            .expect("index_action_key must succeed for valid inputs");
+            .map_err(|err| TestCaseError::fail(format!("index_action_key must succeed for valid inputs: {err}")))?;
         let has_entry = journal.has_action_index_entry(index_key)
-            .expect("has_action_index_entry must succeed");
+            .map_err(|err| TestCaseError::fail(format!("has_action_index_entry must succeed: {err}")))?;
         prop_assert!(has_entry, "index_action scan must find (action, run, step) entry");
 
         // Recovery path 2: lookup journal event via run_event key
         let event_bytes = journal.get_event_bytes(run, EventSeq::new(seq_val))
-            .expect("get_event_bytes must succeed");
+            .map_err(|err| TestCaseError::fail(format!("get_event_bytes must succeed: {err}")))?;
         prop_assert!(
             event_bytes.is_some(),
             "journal lookup by run_event key must find the event",
         );
 
         // Recovery path 3: events_for_run replays the journal
-        let events = journal.events_for_run(run).expect("events_for_run must succeed");
+        let events = journal.events_for_run(run).map_err(|err| TestCaseError::fail(format!("events_for_run must succeed: {err}")))?;
         prop_assert!(
             events.iter().any(|e| *e == event),
             "events_for_run must return the ActionScheduled event",

@@ -815,3 +815,68 @@ fn recovery_product_carries_reconstructed_open_gate_into_command() -> TestResult
     );
     Ok(())
 }
+
+#[test]
+fn recovered_capabilities_reject_extra_cap_when_required_capabilities_has_duplicates() -> TestResult
+{
+    let workflow = workflow()?;
+    let required = vb_core::Capability::new("network".into(), ActionId::new(0));
+    let extra = vb_core::Capability::new("secrets".into(), ActionId::new(2));
+    let mut action_contract = contract()?;
+    action_contract.required_capabilities = Box::from([required.clone()]);
+    let mut artifact = vb_storage::admission::prepare_compiled_artifact(
+        &workflow,
+        RuntimePolicy::Strict,
+        &[action_contract],
+    )?;
+    artifact.required_capabilities = Box::from([required.clone(), required.clone()]);
+    let recorded = AggregateResourceBudget::from_workflow(&workflow)?;
+    let run = RunId::new(209);
+    let smuggled = RunAdmission::with_budget(
+        artifact.digest,
+        run,
+        CapabilitySet::from_grants(Box::from([required.clone(), extra])),
+        RuntimePolicy::Strict,
+        recorded,
+    )
+    .with_policy_pin(vb_storage::RunPolicyPin::Pinned(artifact.policy_digest))
+    .with_input_digest(vb_storage::RunInputBinding::Digest(input_digest()?));
+
+    let err = validate_recovered_admission_evidence(RecoveredAdmissionEvidence {
+        context: RecoveredAdmissionContext {
+            run,
+            expected_workflow: workflow.digest(),
+            runtime_policy: RuntimePolicy::Strict,
+        },
+        admission: &smuggled,
+        artifact: &artifact,
+        workflow: &workflow,
+    });
+    assert_eq!(
+        err,
+        Err(RuntimeError::RecoveryCannotResume {
+            reason: String::from("admission_capabilities_mismatch"),
+        })
+    );
+
+    let exact = RunAdmission::with_budget(
+        artifact.digest,
+        run,
+        CapabilitySet::from_grants(Box::from([required])),
+        RuntimePolicy::Strict,
+        recorded,
+    )
+    .with_policy_pin(vb_storage::RunPolicyPin::Pinned(artifact.policy_digest))
+    .with_input_digest(vb_storage::RunInputBinding::Digest(input_digest()?));
+    validate_recovered_admission_evidence(RecoveredAdmissionEvidence {
+        context: RecoveredAdmissionContext {
+            run,
+            expected_workflow: workflow.digest(),
+            runtime_policy: RuntimePolicy::Strict,
+        },
+        admission: &exact,
+        artifact: &artifact,
+        workflow: &workflow,
+    })?;
+    Ok(())
+}

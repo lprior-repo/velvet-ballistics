@@ -1,4 +1,4 @@
-//! Velvet Ballastics binary entrypoint.
+//! Velvet Ballistics binary entrypoint.
 #![forbid(unsafe_code)]
 
 macro_rules! outln {

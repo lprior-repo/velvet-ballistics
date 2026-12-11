@@ -50,12 +50,20 @@ pub struct GateOutcomeRecord {
 }
 
 impl GateOutcomeRecord {
-    /// Checks the structural invariants of the record: decision/outcome
-    /// correspondence, receipt presence exactly for approvals, delegation
-    /// fields exactly for delegations, and break-glass fields exactly for
-    /// break-glass approvals.
+    /// Checks the structural invariants of the record: non-zero identifiers,
+    /// valid identities/roles, decision/outcome correspondence, receipt
+    /// presence and field consistency exactly for approvals, delegation fields
+    /// exactly for delegations, and break-glass fields exactly for break-glass
+    /// approvals.
     #[must_use]
     pub fn is_structurally_valid(&self) -> bool {
+        if self.gate.get() == 0
+            || self.run.get() == 0
+            || self.action.get() == 0
+            || !self.requester.is_valid()
+        {
+            return false;
+        }
         let decision_matches = match (self.decision, self.outcome) {
             (Some(decision), outcome) => GateOutcome::from_decision(decision) == outcome,
             (None, GateOutcome::Escalated) => true,
@@ -64,37 +72,57 @@ impl GateOutcomeRecord {
         if !decision_matches {
             return false;
         }
+        let approver_ok = match self.outcome {
+            GateOutcome::Escalated => self.approver.is_none() && self.approver_role.is_none(),
+            _ => {
+                self.approver.as_ref().is_some_and(ApproverId::is_valid)
+                    && self
+                        .approver_role
+                        .as_ref()
+                        .is_some_and(ApproverRole::is_valid)
+            }
+        };
+        if !approver_ok {
+            return false;
+        }
         let receipt_ok = match self.outcome {
-            GateOutcome::Approved | GateOutcome::BreakGlassApproved => self.receipt.is_some(),
+            GateOutcome::Approved | GateOutcome::BreakGlassApproved => self
+                .receipt
+                .as_ref()
+                .is_some_and(|receipt| self.receipt_matches(receipt)),
             _ => self.receipt.is_none(),
         };
         if !receipt_ok {
             return false;
         }
         let delegation_ok = match self.outcome {
-            GateOutcome::Delegated => self.delegated_to.is_some(),
+            GateOutcome::Delegated => self.delegated_to.as_ref().is_some_and(ApproverId::is_valid),
             _ => self.delegated_to.is_none(),
         };
         if !delegation_ok {
             return false;
         }
-        let break_glass_ok = match self.outcome {
+        match self.outcome {
             GateOutcome::BreakGlassApproved => {
                 self.break_glass
                     && self
                         .break_glass_justification
                         .as_ref()
-                        .is_some_and(|text| !text.is_empty())
+                        .is_some_and(|text| !text.trim().is_empty())
             }
             _ => !self.break_glass && self.break_glass_justification.is_none(),
-        };
-        if !break_glass_ok {
-            return false;
         }
-        match self.outcome {
-            GateOutcome::Escalated => self.approver.is_none() && self.approver_role.is_none(),
-            _ => self.approver.is_some() && self.approver_role.is_some(),
-        }
+    }
+
+    fn receipt_matches(&self, receipt: &ApprovalReceipt) -> bool {
+        receipt.gate == self.gate
+            && receipt.run == self.run
+            && Some(receipt.decision) == self.decision
+            && Some(&receipt.approver) == self.approver.as_ref()
+            && receipt.evidence_bundle_digest == self.evidence_bundle_digest
+            && receipt.prompt_digest == self.prompt_digest
+            && receipt.decided_at_ms == self.decided_at_ms
+            && receipt.digest != GateDigest::ZERO
     }
 
     /// Checks the record against its gate: identifiers, action, and the

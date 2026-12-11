@@ -77,13 +77,21 @@ fn optional_string(
     }
 }
 
-pub(super) fn parse_body_steps(node: &saphyr::Yaml<'_>) -> YamlResult<Vec<StepAst>> {
+pub(super) fn parse_body_steps(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<Vec<StepAst>> {
     let Some(seq) = super::lookup(node, "steps") else {
         return Ok(Vec::new());
     };
-    let mut steps = Vec::new();
-    for item in super::sequence(seq, "steps")? {
-        steps.push(super::parse_step(item)?);
+    let items = super::sequence(seq, "steps")?;
+    if items.is_empty() {
+        return Ok(Vec::new());
+    }
+    let next_depth = depth.checked_add(1).ok_or(YamlError::NestingTooDeep {
+        depth,
+        max: super::MAX_AST_DEPTH,
+    })?;
+    let mut steps = Vec::with_capacity(items.len());
+    for item in items {
+        steps.push(super::parse_step_depth(item, next_depth)?);
     }
     Ok(steps)
 }

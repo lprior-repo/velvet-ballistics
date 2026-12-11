@@ -39,8 +39,8 @@ proptest! {
         // Ensure the two configurations are actually different
         prop_assume!(event_a != event_b || timeout_a != timeout_b);
 
-        let source_a = wait_workflow_source(&event_a, &timeout_a);
-        let source_b = wait_workflow_source(&event_b, &timeout_b);
+        let source_a = wait_workflow_source(&event_a, &timeout_a)?;
+        let source_b = wait_workflow_source(&event_b, &timeout_b)?;
 
         let digest_a = canonical_digest_compat(&source_a)
             .map_err(|e| TestCaseError::fail(e))?;
@@ -60,8 +60,8 @@ proptest! {
         timeout_text in wait_slot_strategy(),
         event_text in wait_slot_strategy(),
     ) {
-        let until_source = wait_workflow_source(&None, &Some(timeout_text.clone()));
-        let event_source = wait_workflow_source(&Some(event_text), &Some(timeout_text));
+        let until_source = wait_workflow_source(&None, &Some(timeout_text.clone()))?;
+        let event_source = wait_workflow_source(&Some(event_text), &Some(timeout_text))?;
 
         let digest_until = canonical_digest_compat(&until_source)
             .map_err(|e| TestCaseError::fail(e))?;
@@ -89,8 +89,8 @@ proptest! {
         // Only relevant when the two timeout values differ
         prop_assume!(timeout_a != timeout_b);
 
-        let source_a = wait_workflow_source(&Some(event_text.clone()), &Some(timeout_a));
-        let source_b = wait_workflow_source(&Some(event_text), &Some(timeout_b));
+        let source_a = wait_workflow_source(&Some(event_text.clone()), &Some(timeout_a))?;
+        let source_b = wait_workflow_source(&Some(event_text), &Some(timeout_b))?;
 
         let digest_a = canonical_digest_compat(&source_a)
             .map_err(|e| TestCaseError::fail(e))?;
@@ -112,13 +112,13 @@ proptest! {
         // Build a valid Wait workflow using a random shape
         let hash_byte = event.as_bytes().first().copied().unwrap_or(0)
             .wrapping_add(timeout.as_bytes().first().copied().unwrap_or(0));
-        let (event, timeout) = match hash_byte % 3 {
+        let (event, timeout) = match hash_byte.checked_rem(3).unwrap_or(0) {
             0 => (None, Some(timeout)),                    // WaitUntil
             1 => (Some(event), None),                      // WaitEvent unbounded
             _ => (Some(event), Some(timeout)),             // WaitEvent bounded
         };
 
-        let source = wait_workflow_source(&event, &timeout);
+        let source = wait_workflow_source(&event, &timeout)?;
 
         // compile_source uses the cold-path (canonical_digest in part_05.rs)
         let cold = compile_source(&source)
@@ -152,8 +152,8 @@ proptest! {
             return Ok(());
         }
 
-        let source1 = wait_workflow_source(&w1.0, &w1.1);
-        let source2 = wait_workflow_source(&w2.0, &w2.1);
+        let source1 = wait_workflow_source(&w1.0, &w1.1)?;
+        let source2 = wait_workflow_source(&w2.0, &w2.1)?;
 
         let digest1 = canonical_digest_compat(&source1)
             .map_err(|e| TestCaseError::fail(e))?;
@@ -185,8 +185,16 @@ fn wait_field_strategy() -> impl Strategy<Value = (Option<String>, Option<String
         any::<u8>(),
     )
         .prop_map(|(e, t, eb, tb)| {
-            let event = if eb % 3 == 0 { None } else { Some(e) };
-            let timeout = if tb % 3 == 0 { None } else { Some(t) };
+            let event = if eb.checked_rem(3).unwrap_or(0) == 0 {
+                None
+            } else {
+                Some(e)
+            };
+            let timeout = if tb.checked_rem(3).unwrap_or(0) == 0 {
+                None
+            } else {
+                Some(t)
+            };
             (event, timeout)
         })
         .prop_filter("at least one wait field must be Some", |(e, t)| {
@@ -206,7 +214,7 @@ fn make_legal_wait_shape(event: &str, timeout: &str) -> (Option<String>, Option<
         .copied()
         .unwrap_or(0)
         .wrapping_add(timeout.as_bytes().first().copied().unwrap_or(0));
-    match hash_byte % 3 {
+    match hash_byte.checked_rem(3).unwrap_or(0) {
         0 => (None, Some(timeout.to_string())), // WaitUntil
         1 => (Some(event.to_string()), None),   // WaitEvent unbounded
         _ => (Some(event.to_string()), Some(timeout.to_string())), // WaitEvent bounded
@@ -217,9 +225,10 @@ fn make_legal_wait_shape(event: &str, timeout: &str) -> (Option<String>, Option<
 fn wait_workflow_source(
     event: &Option<String>,
     timeout: &Option<String>,
-) -> vb_compile::WorkflowSource {
+) -> Result<vb_compile::WorkflowSource, TestCaseError> {
     let yaml = wait_workflow_yaml(event, timeout);
-    vb_compile::parse_workflow_source(&yaml).expect("valid wait workflow YAML")
+    vb_compile::parse_workflow_source(&yaml)
+        .map_err(|e| TestCaseError::fail(format!("valid wait workflow YAML: {e:?}")))
 }
 
 /// Builds the YAML string for a single-Wait-step workflow.

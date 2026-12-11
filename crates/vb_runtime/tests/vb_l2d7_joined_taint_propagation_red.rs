@@ -1,11 +1,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 
 use proptest::prelude::*;

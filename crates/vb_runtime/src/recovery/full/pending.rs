@@ -1,269 +1,210 @@
-use vb_core::action::{ActionTicket, action_ticket_has_valid_key};
-use vb_core::ids::{ActionId, RunId, SlotIdx, WorkflowDigest};
-use vb_core::workflow::NodeOutput;
-use vb_core::{CompiledNodeKind, CompiledWorkflow};
-use vb_storage::recovery::RecoveredPendingAction;
+//! Pending-action recovery: journal scanning and ticket validation.
 
-use super::RecoveredPendingActionTicket;
-use crate::{RuntimeError, RuntimeResult};
+mod events;
+mod lookup;
+mod validate;
 
-pub(crate) fn validate_replayed_action_abi_events(
-    events: &[vb_storage::JournalEvent],
-    expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
-) -> RuntimeResult<()> {
-    for event in events {
-        let (action, found) = match event {
-            vb_storage::JournalEvent::ActionScheduledTicket {
-                ticket,
-                action_abi_digest,
-                ..
-            }
-            | vb_storage::JournalEvent::ActionCompletedEnvelope {
-                ticket,
-                action_abi_digest,
-                ..
-            } => (ticket.action, *action_abi_digest),
-            _ => continue,
+pub(crate) use lookup::{pending_action_ticket_from_events, validate_replayed_action_abi_events};
+
+#[cfg(test)]
+mod tests {
+    use super::pending_action_ticket_from_events;
+    use vb_core::action::{ActionTicket, compute_action_idempotency_key};
+    use vb_core::ids::{ActionId, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
+    use vb_core::workflow::{
+        CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node,
+    };
+    use vb_storage::EventSeq;
+    use vb_storage::recovery::{
+        RecoveredPendingAction, RecoveryFrameSeed, RecoveryRuntimeSummary, UnsupportedRecoveryState,
+    };
+
+    fn do_workflow(action: ActionId) -> Result<CompiledWorkflow, String> {
+        let mut parts = WorkflowParts {
+            semantic_source_identity: None,
+            source_metadata: None,
+            name: Box::<str>::from("pending_ticket_test"),
+            input_slots: Box::from([vb_core::CompiledInputSlot {
+                slot: SlotIdx::ZERO,
+                kind: vb_core::InputSlotKind::Any,
+                constraint: vb_core::CompiledInputConstraint::required(),
+            }]),
+            digest: WorkflowDigest::from_bytes([0u8; 32]),
+            nodes: Box::new([
+                node(
+                    StepIdx::ZERO,
+                    CompiledNodeKind::Do {
+                        action,
+                        input: SlotIdx::ZERO,
+                    },
+                    Some(SlotIdx::new(1)),
+                    Some(StepIdx::new(1)),
+                ),
+                node(
+                    StepIdx::new(1),
+                    CompiledNodeKind::Finish {
+                        result: SlotIdx::new(1),
+                    },
+                    None,
+                    None,
+                ),
+            ]),
+            expressions: Box::new([]),
+            accessors: Box::new([]),
+            constants: Box::new([]),
+            slot_count: 2,
+            symbols_count: 0,
+            entry: StepIdx::ZERO,
+            resource_contract: ResourceContract::DEFAULT,
+            step_names: Box::new([]),
         };
-        validate_pending_action_abi(action, found, expected_action_abi_digests)?;
+        let bytes = postcard::to_allocvec(&parts).map_err(|error| error.to_string())?;
+        parts.digest = WorkflowDigest::from_bytes(blake3::hash(&bytes).into());
+        CompiledWorkflow::try_from_parts(parts).map_err(|error| error.to_string())
     }
-    Ok(())
-}
 
-/// Returns the single durable pending-action ticket needed by live recovery.
-pub(crate) fn pending_action_ticket_from_events(
-    seed: &vb_storage::recovery::RecoveryFrameSeed,
-    events: &[vb_storage::JournalEvent],
-    workflow: &CompiledWorkflow,
-    expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
-) -> RuntimeResult<Option<RecoveredPendingActionTicket>> {
-    let Some((entry, rest)) = seed.pending_actions.split_first() else {
-        return Ok(None);
-    };
-    if !rest.is_empty() {
-        return Err(cannot_resume_error("pending_actions"));
-    }
-    matching_pending_action_ticket(entry, events, workflow, expected_action_abi_digests).map(Some)
-}
-
-fn matching_pending_action_ticket(
-    entry: &RecoveredPendingAction,
-    events: &[vb_storage::JournalEvent],
-    workflow: &CompiledWorkflow,
-    expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
-) -> RuntimeResult<RecoveredPendingActionTicket> {
-    let mut recovered = None;
-    for event in events {
-        match pending_action_event_effect(entry, event, workflow, expected_action_abi_digests)? {
-            PendingActionEventEffect::Scheduled(evidence) => {
-                if let Some(existing) = recovered
-                    && existing != evidence
-                {
-                    return Err(cannot_resume_error("pending_actions"));
-                }
-                recovered = Some(evidence);
-            }
-            PendingActionEventEffect::Resolved => {
-                recovered = None;
-            }
-            PendingActionEventEffect::Irrelevant => {}
+    fn seed_for_pending(run: RunId, action: ActionId) -> RecoveryFrameSeed {
+        RecoveryFrameSeed {
+            summary: RecoveryRuntimeSummary {
+                run,
+                first_seq: EventSeq::ZERO,
+                last_seq: EventSeq::new(5),
+                workflow: None,
+                steps_started: 1,
+                steps_succeeded: 0,
+                actions_scheduled: 1,
+                actions_resolved: 0,
+                suspensions: 0,
+                slots_written: 0,
+                terminal: None,
+            },
+            first_step: StepIdx::ZERO,
+            step_count: 2,
+            slot_count: 2,
+            pc: StepIdx::ZERO,
+            steps: Vec::new(),
+            slots: Vec::new(),
+            pending_actions: vec![RecoveredPendingAction {
+                step: StepIdx::ZERO,
+                action,
+            }],
+            unsupported: UnsupportedRecoveryState::SUPPORTED,
         }
     }
-    recovered.ok_or_else(|| cannot_resume_error("pending_actions"))
-}
 
-enum PendingActionEventEffect {
-    Scheduled(RecoveredPendingActionTicket),
-    Resolved,
-    Irrelevant,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct PendingActionTicketEvent {
-    run: RunId,
-    ticket: ActionTicket,
-    input: SlotIdx,
-    output: SlotIdx,
-    action_abi_digest: WorkflowDigest,
-}
-
-fn pending_action_event_effect(
-    entry: &RecoveredPendingAction,
-    event: &vb_storage::JournalEvent,
-    workflow: &CompiledWorkflow,
-    expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
-) -> RuntimeResult<PendingActionEventEffect> {
-    if let Some(effect) =
-        scheduled_pending_action_effect(entry, event, workflow, expected_action_abi_digests)?
-    {
-        return Ok(effect);
-    }
-    Ok(resolved_pending_action_effect(entry, event))
-}
-
-fn scheduled_pending_action_effect(
-    entry: &RecoveredPendingAction,
-    event: &vb_storage::JournalEvent,
-    workflow: &CompiledWorkflow,
-    expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
-) -> RuntimeResult<Option<PendingActionEventEffect>> {
-    let Some((seq, ticket_event)) = scheduled_ticket_event_for_entry(entry, event) else {
-        return Ok(None);
-    };
-    validate_pending_action_ticket_event(
-        entry,
-        ticket_event,
-        workflow,
-        expected_action_abi_digests,
-    )?;
-    Ok(Some(scheduled_ticket_effect(seq, ticket_event)))
-}
-
-fn scheduled_ticket_event_for_entry(
-    entry: &RecoveredPendingAction,
-    event: &vb_storage::JournalEvent,
-) -> Option<(vb_storage::EventSeq, PendingActionTicketEvent)> {
-    let (seq, ticket_event) = scheduled_ticket_record(event)?;
-    (ticket_event.ticket.step == entry.step && ticket_event.ticket.action == entry.action)
-        .then_some((seq, ticket_event))
-}
-
-fn scheduled_ticket_record(
-    event: &vb_storage::JournalEvent,
-) -> Option<(vb_storage::EventSeq, PendingActionTicketEvent)> {
-    let vb_storage::JournalEvent::ActionScheduledTicket {
-        run,
-        seq,
-        ticket,
-        input,
-        output,
-        action_abi_digest,
-    } = event
-    else {
-        return None;
-    };
-    Some((
-        *seq,
-        PendingActionTicketEvent {
-            run: *run,
-            ticket: *ticket,
-            input: *input,
-            output: *output,
-            action_abi_digest: *action_abi_digest,
-        },
-    ))
-}
-
-fn scheduled_ticket_effect(
-    seq: vb_storage::EventSeq,
-    event: PendingActionTicketEvent,
-) -> PendingActionEventEffect {
-    PendingActionEventEffect::Scheduled(RecoveredPendingActionTicket::new(
-        seq,
-        event.ticket,
-        event.input,
-        event.output,
-        event.action_abi_digest,
-    ))
-}
-
-fn resolved_pending_action_effect(
-    entry: &RecoveredPendingAction,
-    event: &vb_storage::JournalEvent,
-) -> PendingActionEventEffect {
-    match event {
-        vb_storage::JournalEvent::ActionCompletedEvent { action, step, .. }
-        | vb_storage::JournalEvent::ActionFailedEvent { action, step, .. }
-            if *action == entry.action && *step == entry.step =>
-        {
-            PendingActionEventEffect::Resolved
-        }
-        vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. }
-        | vb_storage::JournalEvent::ActionAbandoned { ticket, .. }
-            if ticket.action == entry.action && ticket.step == entry.step =>
-        {
-            PendingActionEventEffect::Resolved
-        }
-        _ => PendingActionEventEffect::Irrelevant,
-    }
-}
-
-fn validate_pending_action_ticket_event(
-    entry: &RecoveredPendingAction,
-    event: PendingActionTicketEvent,
-    workflow: &CompiledWorkflow,
-    expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
-) -> RuntimeResult<()> {
-    if event.ticket.run != event.run
-        || event.ticket.step != entry.step
-        || event.ticket.action != entry.action
-        || event.ticket.attempt == 0
-        || event.ticket.capacity == 0
-        || !action_ticket_has_valid_key(event.ticket)
-    {
-        return Err(cannot_resume_error("pending_actions"));
-    }
-    validate_pending_action_slots(event.ticket, event.input, event.output, workflow)?;
-    validate_pending_action_abi(
-        event.ticket.action,
-        event.action_abi_digest,
-        expected_action_abi_digests,
-    )
-}
-
-fn validate_pending_action_slots(
-    ticket: ActionTicket,
-    input: SlotIdx,
-    output: SlotIdx,
-    workflow: &CompiledWorkflow,
-) -> RuntimeResult<()> {
-    let Some(node) = workflow.node(ticket.step) else {
-        return Err(cannot_resume_error("pending_actions"));
-    };
-    match node.kind {
-        CompiledNodeKind::Do {
+    fn ticket(
+        run: RunId,
+        action: ActionId,
+        run_attempt: u16,
+        attempt: u16,
+        capacity: u16,
+    ) -> ActionTicket {
+        let seq = SeqNo::new(1);
+        ActionTicket {
+            run,
+            step: StepIdx::ZERO,
+            seq,
             action,
-            input: expected_input,
-        } if action == ticket.action
-            && expected_input == input
-            && node.output == NodeOutput::Slot(output) =>
-        {
-            Ok(())
+            run_attempt,
+            attempt,
+            idempotency_key: compute_action_idempotency_key(run, run_attempt, seq, action),
+            capacity,
+            fencing_token: 1,
         }
-        _ => Err(cannot_resume_error("pending_actions")),
     }
-}
 
-fn validate_pending_action_abi(
-    action: ActionId,
-    found: WorkflowDigest,
-    expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
-) -> RuntimeResult<()> {
-    if found.as_bytes() == [0u8; 32] {
-        return Err(cannot_resume_error("action_abi_digests_missing"));
+    #[test]
+    fn pending_action_rejects_foreign_run_ticket() -> Result<(), String> {
+        let action = ActionId::new(1);
+        let workflow = do_workflow(action)?;
+        let abi = WorkflowDigest::from_bytes([0x55; 32]);
+        let seed = seed_for_pending(RunId::new(10), action);
+        let foreign_run = RunId::new(99);
+        let events = [vb_storage::JournalEvent::ActionScheduledTicket {
+            run: foreign_run,
+            seq: EventSeq::new(2),
+            ticket: ticket(foreign_run, action, 1, 1, 2),
+            input: SlotIdx::ZERO,
+            output: SlotIdx::new(1),
+            action_abi_digest: abi,
+        }];
+        let result = pending_action_ticket_from_events(&seed, &events, &workflow, &[(action, abi)]);
+        assert!(result.is_err());
+        Ok(())
     }
-    let Some(expected) = expected_action_abi_digest(action, expected_action_abi_digests) else {
-        return Err(cannot_resume_error("action_abi_digests_missing"));
-    };
-    if expected.as_bytes() == [0u8; 32] || expected != found {
-        return Err(cannot_resume_error("action_abi_digest_mismatch"));
+
+    #[test]
+    fn pending_action_ignores_foreign_run_resolution() -> Result<(), String> {
+        let action = ActionId::new(1);
+        let workflow = do_workflow(action)?;
+        let abi = WorkflowDigest::from_bytes([0x55; 32]);
+        let run = RunId::new(10);
+        let foreign_run = RunId::new(99);
+        let seed = seed_for_pending(run, action);
+        let expected_ticket = ticket(run, action, 1, 1, 2);
+        let events = [
+            vb_storage::JournalEvent::ActionScheduledTicket {
+                run,
+                seq: EventSeq::new(2),
+                ticket: expected_ticket,
+                input: SlotIdx::ZERO,
+                output: SlotIdx::new(1),
+                action_abi_digest: abi,
+            },
+            vb_storage::JournalEvent::ActionCompletedEvent {
+                run: foreign_run,
+                seq: EventSeq::new(3),
+                step: StepIdx::ZERO,
+                action,
+                attempt: 1,
+            },
+        ];
+        let recovered =
+            pending_action_ticket_from_events(&seed, &events, &workflow, &[(action, abi)])
+                .map_err(|error| error.to_string())?
+                .ok_or("expected recovered pending ticket")?;
+        assert_eq!(recovered.ticket(), expected_ticket);
+        Ok(())
     }
-    Ok(())
-}
 
-fn expected_action_abi_digest(
-    action: ActionId,
-    expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
-) -> Option<WorkflowDigest> {
-    expected_action_abi_digests.iter().find_map(
-        |(id, digest)| {
-            if *id == action { Some(*digest) } else { None }
-        },
-    )
-}
+    #[test]
+    fn pending_action_rejects_zero_run_attempt_and_over_capacity_attempt() -> Result<(), String> {
+        let action = ActionId::new(1);
+        let workflow = do_workflow(action)?;
+        let abi = WorkflowDigest::from_bytes([0x55; 32]);
+        let run = RunId::new(10);
+        let seed = seed_for_pending(run, action);
 
-fn cannot_resume_error(reason: &'static str) -> RuntimeError {
-    RuntimeError::RecoveryCannotResume {
-        reason: String::from(reason),
+        let zero_run_attempt = [vb_storage::JournalEvent::ActionScheduledTicket {
+            run,
+            seq: EventSeq::new(2),
+            ticket: ticket(run, action, 0, 1, 2),
+            input: SlotIdx::ZERO,
+            output: SlotIdx::new(1),
+            action_abi_digest: abi,
+        }];
+        assert!(
+            pending_action_ticket_from_events(
+                &seed,
+                &zero_run_attempt,
+                &workflow,
+                &[(action, abi)]
+            )
+            .is_err()
+        );
+
+        let over_capacity = [vb_storage::JournalEvent::ActionScheduledTicket {
+            run,
+            seq: EventSeq::new(2),
+            ticket: ticket(run, action, 1, 3, 2),
+            input: SlotIdx::ZERO,
+            output: SlotIdx::new(1),
+            action_abi_digest: abi,
+        }];
+        assert!(
+            pending_action_ticket_from_events(&seed, &over_capacity, &workflow, &[(action, abi)])
+                .is_err()
+        );
+        Ok(())
     }
 }

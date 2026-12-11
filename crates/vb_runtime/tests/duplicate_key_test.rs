@@ -2,12 +2,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 //! PS-005: Duplicate Delayed-Action Key — behavior tests (E1-E3).
 //!
@@ -28,7 +24,7 @@ fn run(id: u64) -> RunId {
 // ---------- Behavior E1: Identical duplicate (same run, same kind) replaces ----------
 
 #[test]
-fn identical_duplicate_replaces_existing_timer_with_new_deadline() {
+fn identical_duplicate_replaces_existing_timer_with_new_deadline() -> Result<(), String> {
     let mut wheel = TimerWheel::new();
     let early = Instant::now() + Duration::from_millis(100);
     let later = Instant::now() + Duration::from_millis(500);
@@ -38,9 +34,12 @@ fn identical_duplicate_replaces_existing_timer_with_new_deadline() {
 
     // Only one entry exists after replacement
     assert_eq!(wheel.len(), 1);
-    let entry = wheel.get_entry(run(1)).expect("entry should exist");
+    let entry = wheel
+        .get_entry(run(1))
+        .ok_or_else(|| "entry should exist".to_owned())?;
     assert_eq!(entry.deadline, later);
     assert_eq!(entry.kind, PendingTimerKind::Wait);
+    Ok(())
 }
 
 #[test]
@@ -50,14 +49,14 @@ fn identical_duplicate_increments_generation() {
     let d2 = d1 + Duration::from_millis(100);
 
     assert_eq!(wheel.insert(run(1), d1, PendingTimerKind::Wait), Ok(()));
-    assert_eq!(wheel.get_entry(run(1)).expect("1st").generation, 1);
+    assert_eq!(wheel.get_entry(run(1)).map(|e| e.generation), Some(1));
 
     assert_eq!(wheel.insert(run(1), d2, PendingTimerKind::Wait), Ok(()));
-    assert_eq!(wheel.get_entry(run(1)).expect("2nd").generation, 2);
+    assert_eq!(wheel.get_entry(run(1)).map(|e| e.generation), Some(2));
 }
 
 #[test]
-fn identical_duplicate_preserves_single_entry_with_latest_metadata() {
+fn identical_duplicate_preserves_single_entry_with_latest_metadata() -> Result<(), String> {
     let mut wheel = TimerWheel::new();
     let d1 = Instant::now() + Duration::from_millis(200);
     let d2 = Instant::now() + Duration::from_millis(400);
@@ -67,11 +66,14 @@ fn identical_duplicate_preserves_single_entry_with_latest_metadata() {
     // Replace with same run different kind — kind is part of the identity
     assert_eq!(wheel.insert(run(1), d2, PendingTimerKind::Ask), Ok(()));
 
-    let entry = wheel.get_entry(run(1)).expect("entry should exist");
+    let entry = wheel
+        .get_entry(run(1))
+        .ok_or_else(|| "entry should exist".to_owned())?;
     assert_eq!(entry.kind, PendingTimerKind::Ask);
     assert_eq!(entry.deadline, d2);
     assert_eq!(entry.generation, 2);
     assert_eq!(wheel.len(), 1);
+    Ok(())
 }
 
 // ---------- Behavior E3: New key creates fresh entry ----------
@@ -90,12 +92,12 @@ fn new_run_creates_entry_without_affecting_existing_timers() {
 
     // Both entries exist with correct properties
     assert_eq!(
-        wheel.get_entry(run(1)).expect("run1").kind,
-        PendingTimerKind::Wait
+        wheel.get_entry(run(1)).map(|e| e.kind),
+        Some(PendingTimerKind::Wait)
     );
     assert_eq!(
-        wheel.get_entry(run(2)).expect("run2").kind,
-        PendingTimerKind::Ask
+        wheel.get_entry(run(2)).map(|e| e.kind),
+        Some(PendingTimerKind::Ask)
     );
 }
 
@@ -106,7 +108,7 @@ fn new_run_entry_gets_generation_one() {
         wheel.insert(run(10), Instant::now(), PendingTimerKind::Wait),
         Ok(())
     );
-    assert_eq!(wheel.get_entry(run(10)).expect("entry").generation, 1);
+    assert_eq!(wheel.get_entry(run(10)).map(|e| e.generation), Some(1));
 }
 
 // ---------- Same run, different kind (divergent duplicate equivalent) ----------
@@ -140,10 +142,10 @@ fn same_run_different_deadline_replaces_while_preserving_count() {
     let d2 = Instant::now() + Duration::from_millis(999);
 
     assert_eq!(wheel.insert(run(1), d1, PendingTimerKind::Wait), Ok(()));
-    assert_eq!(wheel.get_entry(run(1)).expect("1st").deadline, d1);
+    assert_eq!(wheel.get_entry(run(1)).map(|e| e.deadline), Some(d1));
 
     assert_eq!(wheel.insert(run(1), d2, PendingTimerKind::Wait), Ok(()));
-    assert_eq!(wheel.get_entry(run(1)).expect("2nd").deadline, d2);
+    assert_eq!(wheel.get_entry(run(1)).map(|e| e.deadline), Some(d2));
     assert_eq!(wheel.len(), 1);
 }
 
@@ -165,6 +167,6 @@ fn cancel_then_reinsert_for_same_run_starts_fresh() {
         wheel.insert(run(1), deadline, PendingTimerKind::Ask),
         Ok(())
     );
-    assert_eq!(wheel.get_entry(run(1)).expect("re-inserted").generation, 1);
+    assert_eq!(wheel.get_entry(run(1)).map(|e| e.generation), Some(1));
     assert_eq!(wheel.len(), 1);
 }

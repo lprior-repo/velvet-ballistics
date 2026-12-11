@@ -7,7 +7,7 @@ fn scheduled_and_completed_action_abi_must_match_accepted_artifact() -> TestResu
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let before = journal.events_for_run_full(ACTION_RUN)?;
     let before_bytes = postcard::to_allocvec(&before)?;
-    let valid_runtime = runtime(journal.clone());
+    let valid_runtime = runtime(journal.clone())?;
     let product = valid_runtime.recover_product(ACTION_RUN);
     assert!(
         matches!(product, Ok(RuntimeRecoveryProduct::Resumable(_))),
@@ -18,7 +18,7 @@ fn scheduled_and_completed_action_abi_must_match_accepted_artifact() -> TestResu
     drop(journal);
 
     let forged = WorkflowDigest::from_bytes([0x99; 32]);
-    let mut changed = 0;
+    let mut changed = 0_usize;
     for event in &mut events {
         match event {
             JournalEvent::ActionScheduledTicket {
@@ -28,7 +28,7 @@ fn scheduled_and_completed_action_abi_must_match_accepted_artifact() -> TestResu
                 action_abi_digest, ..
             } => {
                 *action_abi_digest = forged;
-                changed += 1;
+                changed = changed.saturating_add(1);
             }
             _ => {}
         }
@@ -38,7 +38,7 @@ fn scheduled_and_completed_action_abi_must_match_accepted_artifact() -> TestResu
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let before = journal.events_for_run_full(ACTION_RUN)?;
     let before_bytes = postcard::to_allocvec(&before)?;
-    let forged_runtime = runtime(journal.clone());
+    let forged_runtime = runtime(journal.clone())?;
     let product = forged_runtime.recover_product(ACTION_RUN);
     assert!(
         matches!(product, Err(RuntimeError::RecoveryCannotResume { ref reason }) if reason == "action_abi_digest_mismatch"),

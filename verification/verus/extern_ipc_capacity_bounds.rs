@@ -38,8 +38,8 @@
 //   - `MirrorMaxPayloadBytes` (struct)               <- crates/vb_ipc/src/bounded.rs:28
 //   - `MirrorMaxPayloadBytes::new`                   <- crates/vb_ipc/src/bounded.rs:38-40
 //   - `MirrorMaxPayloadBytes::DEFAULT` (=1_048_576)  <- crates/vb_ipc/src/bounded.rs:32-35
-//   - `MirrorBoundedPayload` (struct)                <- crates/vb_ipc/src/bounded.rs:49
-//   - `MirrorBoundedPayload::new`                    <- crates/vb_ipc/src/bounded.rs:53-62
+//   - `MirrorBoundedPayload` (struct)                <- crates/vb_ipc/src/bounded.rs:50
+//   - `MirrorBoundedPayload::new`                    <- crates/vb_ipc/src/bounded.rs:54-63
 //   - `MirrorMemoryIngress` (struct)                 <- crates/vb_ipc/src/ingress.rs:68-71
 //   - `MirrorMemoryIngress::bounded`                 <- crates/vb_ipc/src/ingress.rs:76-79
 //   - `MirrorMemoryIngress::try_submit`              <- crates/vb_ipc/src/ingress.rs:91-93, 123-128

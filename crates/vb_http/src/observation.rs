@@ -4,6 +4,18 @@ use ureq::http::HeaderMap;
 pub(crate) const MAX_OBSERVED_HEADERS: usize = 64;
 pub(crate) const MAX_OBSERVED_HEADER_BYTES: usize = 65_536;
 
+fn is_sensitive_response_header(name: &str) -> bool {
+    name.eq_ignore_ascii_case("set-cookie")
+        || name.eq_ignore_ascii_case("set-cookie2")
+        || name.eq_ignore_ascii_case("cookie")
+        || name.eq_ignore_ascii_case("www-authenticate")
+        || name.eq_ignore_ascii_case("proxy-authenticate")
+        || name.eq_ignore_ascii_case("authorization")
+        || name.eq_ignore_ascii_case("proxy-authorization")
+        || name.eq_ignore_ascii_case("authentication-info")
+        || name.eq_ignore_ascii_case("proxy-authentication-info")
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ResponseStatus(pub(crate) u16);
 
@@ -52,11 +64,19 @@ pub(crate) struct ObservedResponseHeaders {
 impl ObservedResponseHeaders {
     pub(crate) fn capture(headers: &HeaderMap) -> Result<Self, AttemptFailure> {
         validate_capture(headers)?;
+        let retained = headers
+            .iter()
+            .take(MAX_OBSERVED_HEADERS)
+            .filter(|(name, _)| !is_sensitive_response_header(name.as_str()))
+            .count();
         let mut fields = Vec::new();
         fields
-            .try_reserve_exact(headers.len())
+            .try_reserve_exact(retained)
             .map_err(|_| AttemptFailure::Resources)?;
         for (name, value) in headers.iter().take(MAX_OBSERVED_HEADERS) {
+            if is_sensitive_response_header(name.as_str()) {
+                continue;
+            }
             let text =
                 std::str::from_utf8(value.as_bytes()).map_err(|_| AttemptFailure::Transport)?;
             fields.push((copy_field(name.as_str())?, copy_field(text)?));

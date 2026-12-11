@@ -253,7 +253,9 @@ fn section17_coverage_report_counts_are_correct() {
     let mapped_count = MAPPED_CODES.len();
     let unmapped_count = UNMAPPED_CODES_WITH_RATIONALE.len();
     let partial_count = PARTIALLY_MAPPED_CODES.len();
-    let total = mapped_count + unmapped_count + partial_count;
+    let total = mapped_count
+        .saturating_add(unmapped_count)
+        .saturating_add(partial_count);
 
     assert_eq!(mapped_count, 19, "expected 19 mapped Section 17 codes");
     assert_eq!(unmapped_count, 13, "expected 13 unmapped Section 17 codes");

@@ -1326,3 +1326,15 @@ fn trace_capacity_layout_boundary_is_checked_without_allocation()
     );
     Ok(())
 }
+
+#[test]
+fn trace_ring_new_zero_clamps_to_one_and_drains_cleanly() {
+    let mut ring = TraceRing::new(0);
+    assert_eq!(ring.capacity(), 1);
+    let event = TraceEvent::RunSubmitted { run: RunId::new(1) };
+    assert!(ring.push(event.clone()));
+    assert!(!ring.push(TraceEvent::RunSubmitted { run: RunId::new(2) }));
+    assert_eq!(ring.dropped(), 1);
+    assert_eq!(ring.drain(), vec![event]);
+    assert!(ring.pending_is_empty());
+}

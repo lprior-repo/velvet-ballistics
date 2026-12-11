@@ -91,7 +91,7 @@ fn test_all_byte_positions(encoded: &[u8], data: &[u8]) {
 fn test_header_field_flips(encoded: &[u8], seed: u64) {
     let magic_positions: [u8; 4] = [0, 1, 2, 3];
     for pos in magic_positions {
-        if seed & (1 << pos) != 0 {
+        if seed & 1u64.wrapping_shl(u32::from(pos)) != 0 {
             let mut flip_seed = vec![pos];
             flip_seed.resize(16, 0);
             test_byte_flip(encoded, &flip_seed);
@@ -158,7 +158,7 @@ fn test_payload_corruption(encoded: &[u8], data: &[u8]) {
         None => return,
     };
 
-    let seed_byte = u8::try_from(byte_offset % 256).unwrap_or(0);
+    let seed_byte = u8::try_from(byte_offset.wrapping_rem(256)).unwrap_or(0);
     let mut flip_seed = vec![seed_byte];
     flip_seed.resize(16, 0);
     test_byte_flip(encoded, &flip_seed);

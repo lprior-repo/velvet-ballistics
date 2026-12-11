@@ -1,9 +1,12 @@
+#![forbid(unsafe_code)]
+
 use proptest::prelude::*;
+use proptest::test_runner::TestCaseError;
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::EventSeq;
 use vb_storage::codec::encode_record;
 use vb_storage::constants::{
-    MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES, RECORD_HEADER_LEN,
+    MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES, RECORD_HEADER_BYTES, RECORD_HEADER_LEN,
 };
 use vb_storage::events::JournalEvent;
 use vb_storage::records::RecordKind;
@@ -19,7 +22,7 @@ proptest! {
             MAGIC_JOURNAL_EVENT, RecordKind::RunAccepted, seq,
             &event, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         ) {
-            prop_assert!(value.len() >= RECORD_HEADER_LEN as usize);
+            prop_assert!(value.len() >= RECORD_HEADER_BYTES);
         }
     }
     #[test]
@@ -28,17 +31,12 @@ proptest! {
             run: RunId::new(run), seq: EventSeq::new(seq),
             workflow: WorkflowDigest::from_bytes([0u8; 32]),
         };
-        match encode_record(
+        if let Ok(value) = encode_record(
             MAGIC_JOURNAL_EVENT, RecordKind::RunAccepted, seq,
             &event, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ) {
-            Ok(value) => {
-                if let Ok(payload_only) = postcard::to_allocvec(&event) {
-                    prop_assert!(value.len() > payload_only.len());
-                    prop_assert_eq!(value.len() - payload_only.len(), RECORD_HEADER_LEN as usize);
-                }
-            }
-            Err(_) => {}
+        ) && let Ok(payload_only) = postcard::to_allocvec(&event) {
+            prop_assert!(value.len() > payload_only.len());
+            prop_assert_eq!(value.len().checked_sub(payload_only.len()), Some(RECORD_HEADER_BYTES));
         }
     }
     #[test]
@@ -60,7 +58,8 @@ proptest! {
     }
     #[test]
     fn ps005_max_in_u64(_dummy in proptest::bool::ANY) {
-        let max = RECORD_HEADER_LEN as u64 + MAX_JOURNAL_EVENT_PAYLOAD_BYTES as u64;
+        let max = u64::from(RECORD_HEADER_LEN)
+            .saturating_add(u64::from(MAX_JOURNAL_EVENT_PAYLOAD_BYTES));
         prop_assert!(max < u64::MAX);
     }
     #[test]
@@ -76,12 +75,14 @@ proptest! {
             },
         ];
         for (i, event) in events.iter().enumerate() {
+            let seq = u64::try_from(i)
+                .map_err(|error| TestCaseError::fail(format!("seq conversion failed: {error}")))?;
             let result = encode_record(
-                MAGIC_JOURNAL_EVENT, event.record_kind(), i as u64,
+                MAGIC_JOURNAL_EVENT, event.record_kind(), seq,
                 event, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
             );
             if let Ok(value) = result {
-                prop_assert!(value.len() >= RECORD_HEADER_LEN as usize);
+                prop_assert!(value.len() >= RECORD_HEADER_BYTES);
             }
         }
     }

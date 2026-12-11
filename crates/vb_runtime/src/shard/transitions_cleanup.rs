@@ -26,6 +26,7 @@ impl crate::shard::Shard {
         let _removed_timer = self.pending_timer_remove(run);
         let _removed_action = self.pending_action_remove(run);
         self.clear_pending_ask_authority(run);
+        self.retire_run_gates(run);
         self.terminal_runs_insert(run)?;
         self.counters.inc_completed();
         self.release_state_quota(run)?;
@@ -34,6 +35,7 @@ impl crate::shard::Shard {
         self.release_frame(state.frame);
         self.discard_journal_sequence(run);
         self.clear_executed_step_accounting(run);
+        self.fencing_tokens.remove(run);
         Ok(())
     }
 
@@ -48,6 +50,7 @@ impl crate::shard::Shard {
         let _removed_timer = self.pending_timer_remove(run);
         let _removed_action = self.pending_action_remove(run);
         self.clear_pending_ask_authority(run);
+        self.retire_run_gates(run);
         self.terminal_runs_insert(run)?;
         self.counters.inc_failed();
         self.release_state_quota(run)?;
@@ -56,6 +59,7 @@ impl crate::shard::Shard {
         self.runtime_state_remove(run);
         self.discard_journal_sequence(run);
         self.clear_executed_step_accounting(run);
+        self.fencing_tokens.remove(run);
         Ok(())
     }
 

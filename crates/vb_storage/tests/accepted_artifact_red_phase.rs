@@ -10,9 +10,11 @@ use vb_storage::admission::{
     AcceptedArtifact, VerificationWarning, accepted_artifact_digest, submit_artifact,
 };
 
-fn temp_journal() -> Result<FjallJournal, String> {
+fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), String> {
     let dir = tempfile::tempdir().map_err(|error| format!("tempdir failed: {error}"))?;
-    FjallJournal::open(dir.keep(), None).map_err(|error| format!("journal open failed: {error}"))
+    let journal = FjallJournal::open(dir.path(), None)
+        .map_err(|error| format!("journal open failed: {error}"))?;
+    Ok((dir, journal))
 }
 
 fn minimal_workflow() -> Result<CompiledWorkflow, String> {
@@ -58,7 +60,7 @@ fn minimal_workflow() -> Result<CompiledWorkflow, String> {
 }
 
 fn submit_minimal(policy: RuntimePolicy) -> Result<AcceptedArtifact, String> {
-    let journal = temp_journal()?;
+    let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
     submit_artifact(&journal, &workflow, policy)
         .map_err(|error| format!("submit_artifact failed: {error}"))
@@ -111,7 +113,7 @@ fn accepted_artifact_encoder_records_gate_proof_when_policy_is_strict() -> Resul
 #[test]
 fn accepted_artifact_encoder_rejects_relaxed_raw_submit_when_accepted_artifacts_are_required()
 -> Result<(), String> {
-    let journal = temp_journal()?;
+    let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Relaxed)
         .map_err(|error| format!("Relaxed policy must be accepted: {error}"))?;
@@ -247,7 +249,7 @@ fn accepted_artifact_submission_records_first_accepted_at_seq() -> Result<(), St
 
 #[test]
 fn accepted_artifact_roundtrip_through_storage_persists_and_loads() -> Result<(), String> {
-    let journal = temp_journal()?;
+    let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
         .map_err(|e| format!("submit failed: {e}"))?;
@@ -264,7 +266,7 @@ fn accepted_artifact_roundtrip_through_storage_persists_and_loads() -> Result<()
 
 #[test]
 fn accepted_artifact_stored_bytes_are_postcard_encoded() -> Result<(), String> {
-    let journal = temp_journal()?;
+    let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
         .map_err(|e| format!("submit failed: {e}"))?;
@@ -278,11 +280,10 @@ fn accepted_artifact_stored_bytes_are_postcard_encoded() -> Result<(), String> {
 
 #[test]
 fn runtime_admission_requires_artifact_digest_not_raw_workflow() -> Result<(), String> {
-    let journal = temp_journal()?;
+    let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
-    let result = submit_artifact(&journal, &workflow, RuntimePolicy::Relaxed);
-    assert!(result.is_ok(), "Relaxed must be accepted");
-    let artifact = result.unwrap();
+    let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Relaxed)
+        .map_err(|error| format!("Relaxed must be accepted: {error}"))?;
     assert_ne!(artifact.digest, workflow.digest());
     assert_eq!(artifact.source_digest, workflow.digest());
     assert_eq!(
@@ -294,7 +295,7 @@ fn runtime_admission_requires_artifact_digest_not_raw_workflow() -> Result<(), S
 
 #[test]
 fn submit_artifact_rejects_missing_workflow_digest() -> Result<(), String> {
-    let journal = temp_journal()?;
+    let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
     let bad_workflow = CompiledWorkflow::try_from_parts(vb_core::workflow::WorkflowParts {
         semantic_source_identity: None,
@@ -323,7 +324,7 @@ fn submit_artifact_rejects_missing_workflow_digest() -> Result<(), String> {
 
 #[test]
 fn submit_artifact_validates_workflow_structure() -> Result<(), String> {
-    let journal = temp_journal()?;
+    let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
     let result = submit_artifact(&journal, &workflow, RuntimePolicy::Strict);
     assert!(result.is_ok(), "valid workflow should be accepted");
@@ -332,7 +333,7 @@ fn submit_artifact_validates_workflow_structure() -> Result<(), String> {
 
 #[test]
 fn submit_artifact_returns_artifact_with_correct_digest() -> Result<(), String> {
-    let journal = temp_journal()?;
+    let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
         .map_err(|e| format!("submit failed: {e}"))?;
@@ -346,7 +347,7 @@ fn submit_artifact_returns_artifact_with_correct_digest() -> Result<(), String> 
 
 #[test]
 fn submit_artifact_persists_artifact_to_journal() -> Result<(), String> {
-    let journal = temp_journal()?;
+    let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
         .map_err(|e| format!("submit failed: {e}"))?;
@@ -360,7 +361,7 @@ fn submit_artifact_persists_artifact_to_journal() -> Result<(), String> {
 
 #[test]
 fn submit_artifact_journaled_does_not_persist_strictly() -> Result<(), String> {
-    let journal = temp_journal()?;
+    let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Journaled)
         .map_err(|e| format!("submit failed: {e}"))?;
@@ -377,7 +378,7 @@ fn submit_artifact_journaled_does_not_persist_strictly() -> Result<(), String> {
 
 #[test]
 fn accepted_artifact_proof_contains_artifact_digest() -> Result<(), String> {
-    let journal = temp_journal()?;
+    let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
         .map_err(|e| format!("submit failed: {e}"))?;

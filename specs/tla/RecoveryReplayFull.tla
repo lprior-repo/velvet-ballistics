@@ -351,6 +351,7 @@ Next ==
     \/ \E run \in RunId, seq \in EventSeqNum : SetSnapshot(run, seq)
     \/ DiscoverIncomplete
     \/ ReplayEvents
+    \/ DigestCheckNext
     \/ CheckWorkflowDigest
     \/ CheckIrDigest
     \/ RecoverRunWithoutEvents

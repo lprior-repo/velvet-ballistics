@@ -4,8 +4,8 @@
 //! Property: Duplicate run inserts always maintain exactly 1 entry and update kind.
 
 use proptest::prelude::*;
-use vb_runtime::shard::timer_wheel::TimerWheel;
 use vb_runtime::shard::PendingTimerKind;
+use vb_runtime::shard::timer_wheel::TimerWheel;
 
 proptest! {
     #[test]
@@ -17,7 +17,7 @@ proptest! {
         let now = std::time::Instant::now();
 
         for _ in 0..10 {
-            wheel.insert(run, now, PendingTimerKind::Wait).unwrap();
+            prop_assert_eq!(wheel.insert(run, now, PendingTimerKind::Wait), Ok(()));
             prop_assert_eq!(wheel.len(), 1);
         }
     }
@@ -30,11 +30,11 @@ proptest! {
         let run = vb_core::ids::RunId::new(run_id);
         let now = std::time::Instant::now();
 
-        wheel.insert(run, now, PendingTimerKind::Wait).unwrap();
+        prop_assert_eq!(wheel.insert(run, now, PendingTimerKind::Wait), Ok(()));
         prop_assert!(wheel.cancel(run));
         prop_assert!(wheel.is_empty());
 
-        wheel.insert(run, now, PendingTimerKind::Ask).unwrap();
+        prop_assert_eq!(wheel.insert(run, now, PendingTimerKind::Ask), Ok(()));
         prop_assert_eq!(wheel.len(), 1);
         prop_assert_eq!(wheel.get_kind(run), Some(PendingTimerKind::Ask));
     }

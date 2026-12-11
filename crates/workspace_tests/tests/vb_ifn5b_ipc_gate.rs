@@ -21,13 +21,14 @@ use vb_storage::{FjallJournal, JournalEvent, RecordKind};
 fn workflow() -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
     let mut nodes = Vec::new();
     for step in 0..9_u16 {
+        let next = step.checked_add(1).ok_or("step index overflow")?;
         nodes.push(vb_core::workflow::node(
             StepIdx::new(step),
             CompiledNodeKind::SetConst {
                 value: ConstIdx::new(0),
             },
             Some(SlotIdx::ZERO),
-            Some(StepIdx::new(step + 1)),
+            Some(StepIdx::new(next)),
         ));
     }
     nodes.push(vb_core::workflow::node(
@@ -119,8 +120,7 @@ fn unix_socket_command_18_records_local_claim_in_reopened_kind_55()
         vb_core::policy::RuntimePolicy::Strict,
     )?;
     let artifact_digest = accepted.digest;
-    let mut runtime =
-        Runtime::new(NonZeroUsize::MIN, config, shared).expect("valid test configuration");
+    let mut runtime = Runtime::new(NonZeroUsize::MIN, config, shared)?;
     let input_digest = vb_storage::inputs::compute_input_digest(&[])?;
     runtime.submit_direct(run, workflow)?;
     runtime.tick_all()?;

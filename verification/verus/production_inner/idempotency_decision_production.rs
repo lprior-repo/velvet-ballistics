@@ -19,8 +19,8 @@
 //                                            (crates/vb_storage/src/admission.rs:189-203)
 // Production `crates/vb_storage/src/admission.rs:189-203`
 //   - `vb_validate::idempotency_contract::is_statically_idempotent_contract`
-//                                            (crates/vb_validate/src/idempotency_contract.rs:140-187)
-// Production `crates/vb_validate/src/idempotency_contract.rs:140-187`
+//                                            (crates/vb_validate/src/idempotency_contract.rs:44-91)
+// Production `crates/vb_validate/src/idempotency_contract.rs:44-91`
 //
 // DRIFT POLICY: `crates/vb_core/src/action/contract.rs:10-105`
 // Regenerate this file whenever production changes. Any rename of

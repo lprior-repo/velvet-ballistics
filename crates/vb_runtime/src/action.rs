@@ -52,7 +52,6 @@ impl ActionRegistry {
                 action: contract.id,
             });
         }
-        self.ensure_slot_capacity(slot)?;
 
         if matches!(self.slots.get(slot), Some(ActionSlot::Registered(_))) {
             return Err(ActionError::DispatchFailed);
@@ -66,15 +65,19 @@ impl ActionRegistry {
             });
         }
 
+        let next_count = self
+            .registered_count
+            .checked_add(1)
+            .ok_or(ActionError::DispatchFailed)?;
+
+        self.ensure_slot_capacity(slot)?;
+
         // Save name and id before moving contract
         let contract_name = contract.name.clone();
         let contract_id = contract.id;
 
         self.write_empty_slot(slot, contract)?;
-        self.registered_count = self
-            .registered_count
-            .checked_add(1)
-            .ok_or(ActionError::DispatchFailed)?;
+        self.registered_count = next_count;
 
         // Register by name for lookup
         self.by_name.insert(contract_name, contract_id);
@@ -196,8 +199,8 @@ fn dispatch_generic(input: &ActionInput, contract: &ActionContract) -> ActionRes
         run_attempt: input.ticket.run_attempt,
         attempt: input.ticket.attempt,
         idempotency_key: input.ticket.idempotency_key,
-        capacity: 1,
-        fencing_token: 0,
+        capacity: input.ticket.capacity,
+        fencing_token: input.ticket.fencing_token,
     };
     Ok(ActionOutcome::Suspended(ticket))
 }

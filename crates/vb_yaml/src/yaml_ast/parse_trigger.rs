@@ -60,6 +60,7 @@ fn empty_body(body: &saphyr::Yaml<'_>, field: &'static str) -> YamlResult<()> {
 }
 
 fn parse_schedule(body: &saphyr::Yaml<'_>) -> YamlResult<TriggerAst> {
+    mapping(body, "when.schedule")?;
     reject_unknown_fields(body, &["cron"])?;
     let Some(cron_node) = lookup(body, "cron") else {
         return Err(YamlError::MissingField {

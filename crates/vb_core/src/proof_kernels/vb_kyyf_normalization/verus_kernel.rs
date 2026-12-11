@@ -182,6 +182,7 @@ pub open spec fn spec_generated_ir_observations_equal(
         && left.semantic_slot_signature == right.semantic_slot_signature
         && left.semantic_action_signature == right.semantic_action_signature
         && left.semantic_suspension == right.semantic_suspension
+        && left.semantic_taint_signature == right.semantic_taint_signature
 }
 
 #[must_use]

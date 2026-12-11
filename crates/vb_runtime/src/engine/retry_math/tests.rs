@@ -341,3 +341,84 @@ fn jittered_next_cursor_preserves_attempt_identity() -> Result<(), RetryPolicyMa
     assert!(next.delay_ms < 500);
     Ok(())
 }
+
+// =====================================================================
+// Audit regression tests: exponential attempt-1 clamp & fast_forward
+// cursor validation on count == 0 / exhausted cursors.
+// =====================================================================
+
+#[test]
+fn exponential_delay_clamps_first_attempt_to_max_interval() -> Result<(), RetryPolicyMathError> {
+    let policy = RetryPolicy {
+        max_attempts: 4,
+        base_delay_ms: 500,
+        exponential_backoff: true,
+    };
+    assert_eq!(policy.delay_for_attempt(100, 1)?, 100);
+    assert_eq!(policy.delay_for_attempt(100, 2)?, 100);
+    assert_eq!(policy.delay_for_attempt(0, 1)?, 0);
+    Ok(())
+}
+
+#[test]
+fn exponential_cursors_preserve_exact_len_when_base_exceeds_max_interval()
+-> Result<(), RetryPolicyMathError> {
+    let policy = RetryPolicy {
+        max_attempts: 4,
+        base_delay_ms: 500,
+        exponential_backoff: true,
+    };
+    let iter = policy.cursors(100)?;
+    assert_eq!(iter.len(), 4);
+    let cursors: Vec<_> = iter.collect();
+    assert_eq!(cursors.len(), 4);
+    assert_eq!(
+        cursors
+            .iter()
+            .map(|cursor| (cursor.attempt, cursor.delay_ms))
+            .collect::<Vec<_>>(),
+        vec![(1, 0), (2, 100), (3, 100), (4, 100)]
+    );
+    Ok(())
+}
+
+#[test]
+fn fast_forward_cursor_validates_on_zero_count_and_exhausted() {
+    let policy = RetryPolicy {
+        max_attempts: 2,
+        base_delay_ms: 50,
+        exponential_backoff: false,
+    };
+    let inconsistent = RetryCursor {
+        attempt: 2,
+        remaining: 2,
+        delay_ms: 0,
+        exhausted: false,
+    };
+    assert_eq!(
+        policy.fast_forward_cursor(100, inconsistent, 0),
+        Err(RetryPolicyMathError::InconsistentCursor),
+    );
+
+    let bad_exhausted_delay = RetryCursor {
+        attempt: 2,
+        remaining: 0,
+        delay_ms: 101,
+        exhausted: true,
+    };
+    assert_eq!(
+        policy.fast_forward_cursor(100, bad_exhausted_delay, 2),
+        Err(RetryPolicyMathError::CursorDelayExceeded),
+    );
+
+    let bad_exhausted_remaining = RetryCursor {
+        attempt: 2,
+        remaining: 3,
+        delay_ms: 0,
+        exhausted: true,
+    };
+    assert_eq!(
+        policy.fast_forward_cursor(100, bad_exhausted_remaining, 1),
+        Err(RetryPolicyMathError::RemainingExceeded),
+    );
+}

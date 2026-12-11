@@ -16,11 +16,9 @@ fn arb_registered_str() -> impl Strategy<Value = &'static str> {
 }
 
 fn arb_unregistered_ascii() -> impl Strategy<Value = String> {
-    proptest::string::string_regex(r#"[A-Za-z_][A-Za-z0-9_]*"#)
-        .expect("valid regex")
-        .prop_filter("must not be registered", |s| {
-            CODE_REGISTRY.iter().all(|e| e.symbolic != s.as_str())
-        })
+    r#"[A-Za-z_][A-Za-z0-9_]*"#.prop_filter("must not be registered", |s| {
+        CODE_REGISTRY.iter().all(|e| e.symbolic != s.as_str())
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -30,9 +28,9 @@ fn arb_unregistered_ascii() -> impl Strategy<Value = String> {
 proptest! {
     #[test]
     fn from_static_returns_some_and_matches_registry(s in arb_registered_str()) {
-        let code = SymbolicCode::from_static(s);
-        prop_assert!(code.is_some());
-        let code = code.unwrap();
+        let Some(code) = SymbolicCode::from_static(s) else {
+            return Err(TestCaseError::fail(format!("'{s}' must be registered")));
+        };
         prop_assert_eq!(code.as_str(), s);
         let expected_numeric = symbolic_to_numeric(s);
         prop_assert_eq!(code.numeric_code(), expected_numeric);
@@ -67,20 +65,28 @@ proptest! {
 
     #[test]
     fn as_str_preserves_constructor_string(s in arb_registered_str()) {
-        let code = SymbolicCode::from_static(s).unwrap();
+        let Some(code) = SymbolicCode::from_static(s) else {
+            return Err(TestCaseError::fail(format!("'{s}' must be registered")));
+        };
         prop_assert_eq!(code.as_str(), s);
     }
 
     #[test]
     fn numeric_code_matches_registry(s in arb_registered_str()) {
-        let code = SymbolicCode::from_static(s).unwrap();
-        let expected = symbolic_to_numeric(s).unwrap();
+        let Some(code) = SymbolicCode::from_static(s) else {
+            return Err(TestCaseError::fail(format!("'{s}' must be registered")));
+        };
+        let Some(expected) = symbolic_to_numeric(s) else {
+            return Err(TestCaseError::fail(format!("'{s}' must have numeric code")));
+        };
         prop_assert_eq!(code.numeric_code(), Some(expected));
     }
 
     #[test]
     fn copy_preserves_identity(s in arb_registered_str()) {
-        let code = SymbolicCode::from_static(s).unwrap();
+        let Some(code) = SymbolicCode::from_static(s) else {
+            return Err(TestCaseError::fail(format!("'{s}' must be registered")));
+        };
         let copy = code;
         prop_assert_eq!(code, copy);
         prop_assert_eq!(code.as_str(), copy.as_str());
@@ -88,8 +94,12 @@ proptest! {
 
     #[test]
     fn as_diagnostic_code_matches_registry(s in arb_registered_str()) {
-        let code = SymbolicCode::from_static(s).unwrap();
-        let expected_num = symbolic_to_numeric(s).unwrap();
+        let Some(code) = SymbolicCode::from_static(s) else {
+            return Err(TestCaseError::fail(format!("'{s}' must be registered")));
+        };
+        let Some(expected_num) = symbolic_to_numeric(s) else {
+            return Err(TestCaseError::fail(format!("'{s}' must have numeric code")));
+        };
         prop_assert_eq!(
             code.as_diagnostic_code().map(|c| c.code()),
             Some(expected_num),
@@ -98,9 +108,13 @@ proptest! {
 
     #[test]
     fn display_formats_as_symbolic_name_not_e_hex(s in arb_registered_str()) {
-        let code = SymbolicCode::from_static(s).unwrap();
+        let Some(code) = SymbolicCode::from_static(s) else {
+            return Err(TestCaseError::fail(format!("'{s}' must be registered")));
+        };
         let display = code.to_string();
-        let num = code.numeric_code().expect("registered code must have a numeric code");
+        let Some(num) = code.numeric_code() else {
+            return Err(TestCaseError::fail("registered code must have a numeric code"));
+        };
         let expected_hex = format!("E{:04X}", num);
         prop_assert_eq!(&display, s);
         let is_e_hex = display == expected_hex;
@@ -109,8 +123,13 @@ proptest! {
 
     #[test]
     fn numeric_to_symbolic_returns_some_for_registered_codes(s in arb_registered_str()) {
-        let code = SymbolicCode::from_static(s).unwrap();
-        let back = numeric_to_symbolic(code.numeric_code().expect("registered code must have a numeric code"));
+        let Some(code) = SymbolicCode::from_static(s) else {
+            return Err(TestCaseError::fail(format!("'{s}' must be registered")));
+        };
+        let Some(num) = code.numeric_code() else {
+            return Err(TestCaseError::fail("registered code must have a numeric code"));
+        };
+        let back = numeric_to_symbolic(num);
         prop_assert!(back.is_some());
     }
 }

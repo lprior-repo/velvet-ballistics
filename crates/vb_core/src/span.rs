@@ -52,7 +52,7 @@ impl Span {
     /// Returns true when the span covers no bytes.
     #[must_use]
     pub const fn is_empty(self) -> bool {
-        self.start == self.end
+        self.start >= self.end
     }
 }
 

@@ -30,7 +30,7 @@ impl RunAggregate {
     }
 
     pub(crate) fn terminal_remove(&mut self, run: RunId) {
-        let _removed = self.terminal_runs.swap_remove(&run);
+        let _removed = self.terminal_runs.shift_remove(&run);
     }
 
     pub(crate) fn reserve_terminal_insert_slot(

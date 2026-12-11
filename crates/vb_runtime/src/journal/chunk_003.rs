@@ -200,14 +200,14 @@ impl RuntimeJournal for QueuedStorageRuntimeJournal {
         seq: EventSeq,
         run_failed: RuntimeJournalEvent,
     ) -> RuntimeResult<()> {
+        let run_failed_seq = StorageRuntimeJournal::sequence_at_offset(seq, 1)?;
+        let run_failed_event = StorageRuntimeJournal::storage_event(run_failed, run_failed_seq)?;
         self.queue
             .probe_accepting_writes()
             .map_err(RuntimeError::from)?;
         self.queue
             .drain_all(self.journal.as_ref())
             .map_err(RuntimeError::from)?;
-        let run_failed_seq = StorageRuntimeJournal::sequence_at_offset(seq, 1)?;
-        let run_failed_event = StorageRuntimeJournal::storage_event(run_failed, run_failed_seq)?;
         let decision = JournalEvent::GateDecisionBoundEvent {
             run: record.record.run,
             seq,

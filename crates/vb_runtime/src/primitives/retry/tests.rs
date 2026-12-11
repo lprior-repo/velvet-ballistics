@@ -1267,3 +1267,19 @@ fn compute_delay_exponential_zero_attempt_is_base() {
         .expect("must succeed");
     assert_eq!(compute_delay(&policy, 0), 100);
 }
+
+#[test]
+fn compute_delay_exponential_u16_max_attempt_is_bounded_and_exact() -> Result<(), String> {
+    let zero_base = RetryPolicy::new(u16::MAX, 0, 2, DelayStrategy::ExponentialBackoff)
+        .map_err(|e| format!("{e:?}"))?;
+    assert_eq!(compute_delay(&zero_base, u16::MAX), 0);
+
+    let unit_mult = RetryPolicy::new(u16::MAX, 250, 1, DelayStrategy::ExponentialBackoff)
+        .map_err(|e| format!("{e:?}"))?;
+    assert_eq!(compute_delay(&unit_mult, u16::MAX), 250);
+
+    let doubling = RetryPolicy::new(u16::MAX, 1, 2, DelayStrategy::ExponentialBackoff)
+        .map_err(|e| format!("{e:?}"))?;
+    assert_eq!(compute_delay(&doubling, u16::MAX), u32::MAX);
+    Ok(())
+}

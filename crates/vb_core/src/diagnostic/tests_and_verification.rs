@@ -90,8 +90,7 @@ mod tests {
     #[test]
     fn symbolic_code_from_static_known_code() {
         let code = SymbolicCode::from_static("DUPLICATE_KEY");
-        assert!(code.is_some());
-        assert_eq!(code.expect("should be Some").as_str(), "DUPLICATE_KEY");
+        assert_eq!(code.map(SymbolicCode::as_str), Some("DUPLICATE_KEY"));
     }
 
     #[test]
@@ -101,45 +100,55 @@ mod tests {
     }
 
     #[test]
-    fn symbolic_code_numeric_code_roundtrip() {
-        let code = SymbolicCode::from_static("DUPLICATE_KEY").unwrap();
+    fn symbolic_code_numeric_code_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
+        let code = SymbolicCode::from_static("DUPLICATE_KEY")
+            .ok_or("DUPLICATE_KEY should be registered")?;
         assert_eq!(code.numeric_code(), Some(0x0101));
         assert_eq!(code.as_diagnostic_code(), Some(DiagnosticCode::new(0x0101)));
+        Ok(())
     }
 
     #[test]
-    fn symbolic_code_display_is_name_not_hex() {
-        let code = SymbolicCode::from_static("DUPLICATE_KEY").unwrap();
+    fn symbolic_code_display_is_name_not_hex() -> Result<(), Box<dyn std::error::Error>> {
+        let code = SymbolicCode::from_static("DUPLICATE_KEY")
+            .ok_or("DUPLICATE_KEY should be registered")?;
         assert_eq!(code.to_string(), "DUPLICATE_KEY");
+        Ok(())
     }
 
     #[test]
-    fn symbolic_code_is_copy() {
-        let a = SymbolicCode::from_static("TYPE_MISMATCH").unwrap();
+    fn symbolic_code_is_copy() -> Result<(), Box<dyn std::error::Error>> {
+        let a = SymbolicCode::from_static("TYPE_MISMATCH")
+            .ok_or("TYPE_MISMATCH should be registered")?;
         let b = a;
         assert_eq!(a, b);
         // Both usable after copy
         assert_eq!(a.as_str(), "TYPE_MISMATCH");
         assert_eq!(b.as_str(), "TYPE_MISMATCH");
+        Ok(())
     }
 
     #[test]
-    fn symbolic_code_category() {
-        let schema = SymbolicCode::from_static("DUPLICATE_KEY").unwrap();
+    fn symbolic_code_category() -> Result<(), Box<dyn std::error::Error>> {
+        let schema = SymbolicCode::from_static("DUPLICATE_KEY")
+            .ok_or("DUPLICATE_KEY should be registered")?;
         assert_eq!(schema.category(), Some(CodeCategory::Schema));
 
-        let gate = SymbolicCode::from_static("EXPRESSION_STACK_EXCEEDED").unwrap();
+        let gate = SymbolicCode::from_static("EXPRESSION_STACK_EXCEEDED")
+            .ok_or("EXPRESSION_STACK_EXCEEDED should be registered")?;
         assert_eq!(gate.category(), Some(CodeCategory::Gate));
 
-        let runtime = SymbolicCode::from_static("RUNTIME_TIMEOUT").unwrap();
+        let runtime = SymbolicCode::from_static("RUNTIME_TIMEOUT")
+            .ok_or("RUNTIME_TIMEOUT should be registered")?;
         assert_eq!(runtime.category(), Some(CodeCategory::Runtime));
+        Ok(())
     }
 
     #[test]
-    fn symbolic_code_from_str_accepts_registered_name() {
-        let result: Result<SymbolicCode, _> = "DUPLICATE_KEY".parse();
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap().as_str(), "DUPLICATE_KEY");
+    fn symbolic_code_from_str_accepts_registered_name() -> Result<(), Box<dyn std::error::Error>> {
+        let code: SymbolicCode = "DUPLICATE_KEY".parse()?;
+        assert_eq!(code.as_str(), "DUPLICATE_KEY");
+        Ok(())
     }
 
     #[test]
@@ -172,12 +181,12 @@ mod tests {
 
     #[test]
     fn registry_no_duplicate_numeric() {
-        for i in 0..CODE_REGISTRY.len() {
-            for j in (i + 1)..CODE_REGISTRY.len() {
+        for (i, left) in CODE_REGISTRY.iter().enumerate() {
+            for right in CODE_REGISTRY.iter().skip(i.saturating_add(1)) {
                 assert_ne!(
-                    CODE_REGISTRY[i].numeric, CODE_REGISTRY[j].numeric,
+                    left.numeric, right.numeric,
                     "duplicate numeric {:04X} for {} and {}",
-                    CODE_REGISTRY[i].numeric, CODE_REGISTRY[i].symbolic, CODE_REGISTRY[j].symbolic,
+                    left.numeric, left.symbolic, right.symbolic,
                 );
             }
         }
@@ -185,19 +194,19 @@ mod tests {
 
     #[test]
     fn registry_no_duplicate_symbolic() {
-        for i in 0..CODE_REGISTRY.len() {
-            for j in (i + 1)..CODE_REGISTRY.len() {
+        for (i, left) in CODE_REGISTRY.iter().enumerate() {
+            for (j, right) in CODE_REGISTRY.iter().enumerate().skip(i.saturating_add(1)) {
                 assert_ne!(
-                    CODE_REGISTRY[i].symbolic, CODE_REGISTRY[j].symbolic,
+                    left.symbolic, right.symbolic,
                     "duplicate symbolic '{}' at indices {} and {}",
-                    CODE_REGISTRY[i].symbolic, i, j,
+                    left.symbolic, i, j,
                 );
             }
         }
     }
 
     #[test]
-    fn registry_runtime_codes_2020_2028_are_registered() {
+    fn registry_runtime_codes_2020_2028_are_registered() -> Result<(), Box<dyn std::error::Error>> {
         let expected: [(&str, u16); 8] = [
             ("ROLLBACK_FAILED", 0x2020),
             ("ADMISSION_ACTION_REGISTRY_MISMATCH", 0x2021),
@@ -214,7 +223,7 @@ mod tests {
             let entry = CODE_REGISTRY
                 .iter()
                 .find(|entry| entry.numeric == numeric)
-                .expect("registered runtime code must have a registry entry");
+                .ok_or("registered runtime code must have a registry entry")?;
             assert!(!entry.deprecated);
             assert_eq!(entry.category, CodeCategory::Storage);
             let code = DiagnosticCode::new(numeric);
@@ -225,10 +234,12 @@ mod tests {
             assert_eq!(code.category(), Some(CodeCategory::Storage));
             assert_eq!(DiagnosticCode::from_str(&code.to_string()), Ok(code));
         }
+        Ok(())
     }
 
     #[test]
-    fn registry_storage_codes_4033_4043_4101_4103_5001_are_registered() {
+    fn registry_storage_codes_4033_4043_4101_4103_5001_are_registered()
+    -> Result<(), Box<dyn std::error::Error>> {
         let expected: [(&str, u16); 10] = [
             ("INVALID_CONFIG", 0x4033),
             ("UNSUPPORTED_READ_ONLY", 0x4034),
@@ -247,7 +258,7 @@ mod tests {
             let entry = CODE_REGISTRY
                 .iter()
                 .find(|entry| entry.numeric == numeric)
-                .expect("registered storage code must have a registry entry");
+                .ok_or("registered storage code must have a registry entry")?;
             assert!(!entry.deprecated);
             assert_eq!(entry.category, CodeCategory::RuntimeBoundary);
             let code = DiagnosticCode::new(numeric);
@@ -258,10 +269,11 @@ mod tests {
             assert_eq!(code.category(), Some(CodeCategory::RuntimeBoundary));
             assert_eq!(DiagnosticCode::from_str(&code.to_string()), Ok(code));
         }
+        Ok(())
     }
 
     #[test]
-    fn registry_ipc_codes_3001_300e_are_registered() {
+    fn registry_ipc_codes_3001_300e_are_registered() -> Result<(), Box<dyn std::error::Error>> {
         let expected: [(&str, u16); 14] = [
             ("IPC_QUEUE_FULL", 0x3001),
             ("IPC_DISCONNECTED", 0x3002),
@@ -284,7 +296,7 @@ mod tests {
             let entry = CODE_REGISTRY
                 .iter()
                 .find(|entry| entry.numeric == numeric)
-                .expect("registered IPC code must have a registry entry");
+                .ok_or("registered IPC code must have a registry entry")?;
             assert!(!entry.deprecated);
             assert_eq!(entry.category, CodeCategory::Runtime);
             let code = DiagnosticCode::new(numeric);
@@ -295,14 +307,14 @@ mod tests {
             assert_eq!(code.category(), Some(CodeCategory::Runtime));
             assert_eq!(DiagnosticCode::from_str(&code.to_string()), Ok(code));
         }
+        Ok(())
     }
 
     #[test]
     fn diagnostic_code_symbolic_lookup_known_code() {
         let dc = DiagnosticCode::new(0x0101);
         let sc = dc.symbolic_code();
-        assert!(sc.is_some());
-        assert_eq!(sc.unwrap().as_str(), "DUPLICATE_KEY");
+        assert_eq!(sc.map(SymbolicCode::as_str), Some("DUPLICATE_KEY"));
     }
 
     #[test]
@@ -315,15 +327,14 @@ mod tests {
     // ---- Serialization tests ----
 
     #[test]
-    fn symbolic_code_serde_json_roundtrip() {
-        let code =
-            SymbolicCode::from_static("DUPLICATE_KEY").expect("DUPLICATE_KEY should be registered");
-        let json =
-            serde_json::to_string(&code).expect("serialization must succeed for SymbolicCode");
+    fn symbolic_code_serde_json_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
+        let code = SymbolicCode::from_static("DUPLICATE_KEY")
+            .ok_or("DUPLICATE_KEY should be registered")?;
+        let json = serde_json::to_string(&code)?;
         assert_eq!(json, "\"DUPLICATE_KEY\"");
-        let restored: SymbolicCode =
-            serde_json::from_str(&json).expect("deserialization must succeed for registered code");
+        let restored: SymbolicCode = serde_json::from_str(&json)?;
         assert_eq!(restored, code);
+        Ok(())
     }
 
     #[test]
@@ -335,8 +346,9 @@ mod tests {
     // ---- Diagnostic tests ----
 
     #[test]
-    fn diagnostic_new_from_symbolic_code() {
-        let code = SymbolicCode::from_static("DUPLICATE_KEY").unwrap();
+    fn diagnostic_new_from_symbolic_code() -> Result<(), Box<dyn std::error::Error>> {
+        let code = SymbolicCode::from_static("DUPLICATE_KEY")
+            .ok_or("DUPLICATE_KEY should be registered")?;
         let diag = Diagnostic::new(
             code,
             Box::<str>::from("duplicate key found"),
@@ -351,22 +363,23 @@ mod tests {
         assert_eq!(diag.severity, Severity::Error);
         // Invariant: numeric_code.symbolic_code() == Some(code)
         assert_eq!(diag.numeric_code.symbolic_code(), Some(code));
+        Ok(())
     }
 
     #[test]
-    fn diagnostic_from_numeric_when_registered() {
+    fn diagnostic_from_numeric_when_registered() -> Result<(), Box<dyn std::error::Error>> {
         let diag = Diagnostic::from_numeric(
             DiagnosticCode::new(0x0101),
             Box::<str>::from("duplicate key"),
             Severity::Error,
             Span::ZERO,
             None,
-        );
+        )
+        .ok_or("registered numeric code should construct a Diagnostic")?;
 
-        assert!(diag.is_some());
-        let diag = diag.unwrap();
         assert_eq!(diag.code.as_str(), "DUPLICATE_KEY");
         assert_eq!(diag.numeric_code.code(), 0x0101);
+        Ok(())
     }
 
     #[test]
@@ -477,5 +490,25 @@ mod tests {
         for code in 0x301Cu16..=0x301F {
             assert!(!is_supported_code(code), "E{:04X} must be rejected", code);
         }
+    }
+
+    #[test]
+    fn category_from_numeric_fallback_matches_runtime_boundary_high_bytes() {
+        assert_eq!(
+            crate::diagnostic::category_from_numeric(0x40FF),
+            CodeCategory::RuntimeBoundary
+        );
+        assert_eq!(
+            crate::diagnostic::category_from_numeric(0x41FF),
+            CodeCategory::RuntimeBoundary
+        );
+        assert_eq!(
+            crate::diagnostic::category_from_numeric(0x50FF),
+            CodeCategory::RuntimeBoundary
+        );
+        assert_eq!(
+            crate::diagnostic::category_from_numeric(0x9901),
+            CodeCategory::Internal
+        );
     }
 }

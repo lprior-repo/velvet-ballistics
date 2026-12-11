@@ -286,10 +286,13 @@ proptest! {
             .map(|_| canonical_digest_part05(&source))
             .collect();
 
-        let first = &digests[0];
+        let Some(first) = digests.first() else {
+            prop_assert!(false, "digests must be non-empty");
+            return Ok(());
+        };
         for (i, d) in digests.iter().enumerate().skip(1) {
             prop_assert_eq!(first, d,
-                "Compilation {} produced different digest than compilation 1", i + 1);
+                "Compilation {} produced different digest than compilation 1", i.saturating_add(1));
         }
     }
 }

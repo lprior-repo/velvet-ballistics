@@ -4,22 +4,52 @@ use crate::test_helpers::{copy_node, finish_node, make_parts, nop_node};
 use vb_core::ids::{ActionId, SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, Deadline, WorkflowParts};
 
-fn node(index: u16, next: Option<u16>, ask: bool) -> CompiledNode {
+#[derive(Clone, Copy)]
+enum Suspension {
+    Do,
+    Ask,
+    WaitUntil,
+    WaitEvent,
+}
+
+const ALL_SUSPENSIONS: [Suspension; 4] = [
+    Suspension::Do,
+    Suspension::Ask,
+    Suspension::WaitUntil,
+    Suspension::WaitEvent,
+];
+
+fn suspension_node(index: u16, next: Option<u16>, kind: Suspension) -> CompiledNode {
+    let node_kind = match kind {
+        Suspension::Do => CompiledNodeKind::Do {
+            action: ActionId::new(1),
+            input: SlotIdx::new(0),
+        },
+        Suspension::Ask => CompiledNodeKind::Ask {
+            prompt: SlotIdx::new(0),
+            timeout_slot: Deadline::Unset,
+        },
+        Suspension::WaitUntil => CompiledNodeKind::WaitUntil {
+            deadline_slot: SlotIdx::new(0),
+        },
+        Suspension::WaitEvent => CompiledNodeKind::WaitEvent {
+            event: SlotIdx::new(0),
+            timeout_slot: Deadline::Unset,
+        },
+    };
     vb_core::workflow::node(
         StepIdx::new(index),
-        if ask {
-            CompiledNodeKind::Ask {
-                prompt: SlotIdx::new(0),
-                timeout_slot: Deadline::Unset.into(),
-            }
-        } else {
-            CompiledNodeKind::Do {
-                action: ActionId::new(1),
-                input: SlotIdx::new(0),
-            }
-        },
+        node_kind,
         Some(SlotIdx::new(0)),
         next.map(StepIdx::new),
+    )
+}
+
+fn node(index: u16, next: Option<u16>, ask: bool) -> CompiledNode {
+    suspension_node(
+        index,
+        next,
+        if ask { Suspension::Ask } else { Suspension::Do },
     )
 }
 
@@ -55,6 +85,23 @@ fn terminal_do_valid() {
 #[test]
 fn terminal_ask_valid() {
     assert_valid(&make_parts(vec![node(0, None, true)], 1));
+}
+
+#[test]
+fn terminal_wait_until_and_wait_event_valid() {
+    for kind in [Suspension::WaitUntil, Suspension::WaitEvent] {
+        assert_valid(&make_parts(vec![suspension_node(0, None, kind)], 1));
+    }
+}
+
+#[test]
+fn forward_wait_until_and_wait_event_valid() {
+    for kind in [Suspension::WaitUntil, Suspension::WaitEvent] {
+        assert_valid(&make_parts(
+            vec![suspension_node(0, Some(1), kind), finish_node(1, 0)],
+            2,
+        ));
+    }
 }
 
 #[test]
@@ -115,9 +162,9 @@ fn skip_forward_valid() {
 
 #[test]
 fn oob_at_count_invalid() {
-    for ask in [false, true] {
+    for kind in ALL_SUSPENSIONS {
         assert_invalid(
-            &make_parts(vec![node(0, Some(1), ask)], 1),
+            &make_parts(vec![suspension_node(0, Some(1), kind)], 1),
             0,
             "suspension resume target 1 must be forward and below node_count 1",
         );
@@ -126,9 +173,9 @@ fn oob_at_count_invalid() {
 
 #[test]
 fn oob_at_u16_max_invalid() {
-    for ask in [false, true] {
+    for kind in ALL_SUSPENSIONS {
         assert_invalid(
-            &make_parts(vec![node(0, Some(u16::MAX), ask)], 1),
+            &make_parts(vec![suspension_node(0, Some(u16::MAX), kind)], 1),
             0,
             &format!(
                 "suspension resume target {} must be forward and below node_count 1",
@@ -140,9 +187,9 @@ fn oob_at_u16_max_invalid() {
 
 #[test]
 fn self_target_invalid() {
-    for ask in [false, true] {
+    for kind in ALL_SUSPENSIONS {
         assert_invalid(
-            &make_parts(vec![node(0, Some(0), ask)], 1),
+            &make_parts(vec![suspension_node(0, Some(0), kind)], 1),
             0,
             "suspension resume target 0 must be forward and below node_count 1",
         );
@@ -151,9 +198,12 @@ fn self_target_invalid() {
 
 #[test]
 fn backward_target_invalid() {
-    for ask in [false, true] {
+    for kind in ALL_SUSPENSIONS {
         assert_invalid(
-            &make_parts(vec![node(0, None, false), node(1, Some(0), ask)], 2),
+            &make_parts(
+                vec![node(0, None, false), suspension_node(1, Some(0), kind)],
+                2,
+            ),
             1,
             "suspension resume target 0 must be forward and below node_count 2",
         );
@@ -166,4 +216,45 @@ fn deterministic_nodes_unaffected() {
         vec![nop_node(0), copy_node(1, 0, 1), finish_node(2, 0)],
         2,
     ));
+}
+
+#[test]
+fn concurrent_group_join_forward_target_valid() {
+    let join = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::ConcurrentGroupJoin {
+            owner: StepIdx::new(0),
+        },
+        Some(SlotIdx::new(0)),
+        Some(StepIdx::new(2)),
+    );
+    assert_valid(&make_parts(vec![nop_node(0), join, finish_node(2, 0)], 1));
+}
+
+#[test]
+fn concurrent_group_join_self_backward_and_oob_targets_invalid() {
+    for (target, expected) in [
+        (
+            1,
+            "suspension resume target 1 must be forward and below node_count 2",
+        ),
+        (
+            0,
+            "suspension resume target 0 must be forward and below node_count 2",
+        ),
+        (
+            2,
+            "suspension resume target 2 must be forward and below node_count 2",
+        ),
+    ] {
+        let join = vb_core::workflow::node(
+            StepIdx::new(1),
+            CompiledNodeKind::ConcurrentGroupJoin {
+                owner: StepIdx::new(0),
+            },
+            Some(SlotIdx::new(0)),
+            Some(StepIdx::new(target)),
+        );
+        assert_invalid(&make_parts(vec![nop_node(0), join], 1), 1, expected);
+    }
 }

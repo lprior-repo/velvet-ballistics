@@ -8,39 +8,40 @@ fn check_time_limit(state: &CollectPaginationState) -> Result<(), EngineError> {
     Ok(())
 }
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::cell::Cell;
 
-/// Process-wide override for the time source.
-/// `u64::MAX` (the sentinel) means "no override; use wall clock".
-static TIME_OVERRIDE_MILLIS: AtomicU64 = AtomicU64::new(u64::MAX);
+std::thread_local! {
+    /// Thread-local override for the time source used by collect pagination.
+    /// `None` means "no override; use wall clock".
+    static TIME_OVERRIDE_MILLIS: Cell<Option<u64>> = const { Cell::new(None) };
+}
 
-/// Returns current time in milliseconds. Defaults to wall clock; tests can
-/// inject a `DeterministicTimeSource` via the process-wide override.
+/// Returns current time in milliseconds. Defaults to wall clock via
+/// `RealTimeSource`; tests can inject a `DeterministicTimeSource` via the
+/// thread-local override without racing parallel test threads.
 fn millis_since_epoch() -> Result<u64, EngineError> {
-    let override_val = TIME_OVERRIDE_MILLIS.load(Ordering::Acquire);
-    if override_val != u64::MAX {
+    if let Some(override_val) = TIME_OVERRIDE_MILLIS.with(Cell::get) {
         return Ok(override_val);
     }
-    SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_err(|_| EngineError::InternalInvariantViolation {
+    RealTimeSource.now_millis().map_err(|err| match err {
+        TimeError::BeforeEpoch => EngineError::InternalInvariantViolation {
             reason: "system time is before UNIX epoch".into(),
-        })?
-        .as_millis()
-        .try_into()
-        .map_err(|_| EngineError::InternalInvariantViolation {
+        },
+        TimeError::Overflow => EngineError::InternalInvariantViolation {
             reason: "millis_since_epoch overflow".into(),
-        })
+        },
+    })
 }
 
-/// Install a deterministic time source for tests. Process-wide.
+/// Install a deterministic time source for the current thread (used in tests).
 pub fn install_deterministic_time_source_for_test(source: DeterministicTimeSource) {
-    TIME_OVERRIDE_MILLIS.store(source.now_millis().unwrap_or(0), Ordering::Release);
+    let millis = source.now_millis().unwrap_or(0);
+    TIME_OVERRIDE_MILLIS.with(|slot| slot.set(Some(millis)));
 }
 
-/// Restore the real wall-clock time source (used in tests).
+/// Restore the real wall-clock time source for the current thread (used in tests).
 pub fn restore_real_time_source_for_test() {
-    TIME_OVERRIDE_MILLIS.store(u64::MAX, Ordering::Release);
+    TIME_OVERRIDE_MILLIS.with(|slot| slot.set(None));
 }
 
 fn write_empty_collector(
@@ -108,7 +109,9 @@ fn write_collected_page_with_taint(
 
 fn copy_prefix(items: &[SlotValue], page_size: usize) -> Result<Box<[SlotValue]>, EngineError> {
     let count = page_size.min(items.len());
-    let mut page = Vec::with_capacity(count);
+    let mut page = Vec::new();
+    page.try_reserve_exact(count)
+        .map_err(|_| EngineError::AllocationFailed)?;
     let mut index = 0usize;
     while index < count {
         let value = *items
@@ -139,25 +142,36 @@ fn copy_page_range(
                 reason: "collect cursor beyond item count".into(),
             })?;
     let count = page_size.min(remaining);
-    let mut page = Vec::with_capacity(count);
+    let mut page = Vec::new();
+    page.try_reserve_exact(count)
+        .map_err(|_| EngineError::AllocationFailed)?;
     let mut offset = 0usize;
     while offset < count {
-        let index = checked_add_usize(start, offset, "collect page index overflow")?;
-        let value = *items
-            .get(index)
-            .ok_or(EngineError::InternalInvariantViolation {
-                reason: "collect page index checked by loop bound".into(),
-            })?;
-        page.push(value);
+        page.push(page_item(items, start, offset)?);
         offset = checked_add_usize(offset, 1, "collect page offset overflow")?;
     }
     Ok(page.into_boxed_slice())
+}
+
+fn page_item(items: &[SlotValue], start: usize, offset: usize) -> Result<SlotValue, EngineError> {
+    let index = checked_add_usize(start, offset, "collect page index overflow")?;
+    items
+        .get(index)
+        .copied()
+        .ok_or(EngineError::InternalInvariantViolation {
+            reason: "collect page index checked by loop bound".into(),
+        })
 }
 
 fn validate_collect_state(
     state: &CollectPaginationState,
     source_len: usize,
 ) -> Result<(), EngineError> {
+    if state.page_size == 0 {
+        return Err(EngineError::InvalidCompiledWorkflow {
+            reason: "collect page_size must be nonzero",
+        });
+    }
     if state.page_size > state.limit {
         return Err(EngineError::CollectPageLimitExceeded);
     }

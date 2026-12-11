@@ -62,7 +62,10 @@ impl ExecutorCatalog {
         let stored = journal
             .compiled_ir(stamped.digest)?
             .ok_or(ExecutorError::Corrupt)?;
-        let restored = postcard::from_bytes(&stored.ir)?;
+        let (restored, rest): (AcceptedArtifact, _) = postcard::take_from_bytes(&stored.ir)?;
+        if !rest.is_empty() {
+            return Err(ExecutorError::Corrupt);
+        }
         self.verify_artifact(&restored, policy)?;
         if stamped != restored {
             return Err(ExecutorError::Corrupt);

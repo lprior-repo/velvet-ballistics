@@ -396,3 +396,29 @@ fn adversarial_tc_021_helper_propagates_inner_type_error() -> crate::ExprResult<
     assert_eq!(found, "text");
     Ok(())
 }
+
+/// ADV-TC-022: Typecheck enforces recursion depth limit on programmatic ASTs.
+#[test]
+fn adversarial_tc_022_deeply_nested_ast_hits_depth_limit() -> crate::ExprResult<()> {
+    let mut at_limit = crate::parser::ExprAst::Literal(crate::parser::ExprLiteral::Bool(true));
+    for _ in 0..256 {
+        at_limit = crate::parser::ExprAst::Unary {
+            op: crate::lexer::UnaryOp::Not,
+            expr: Box::new(at_limit),
+        };
+    }
+    assert_eq!(
+        typecheck_expr(&at_limit, &TypeContext::new())?,
+        crate::typecheck::ExprType::Bool
+    );
+
+    let over_limit = crate::parser::ExprAst::Unary {
+        op: crate::lexer::UnaryOp::Not,
+        expr: Box::new(at_limit),
+    };
+    assert_eq!(
+        typecheck_expr(&over_limit, &TypeContext::new()),
+        Err(ExprError::ParseDepthExceeded { max: 256 })
+    );
+    Ok(())
+}

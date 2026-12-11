@@ -226,3 +226,55 @@ fn runtime_error_runtime_codes_are_unique() {
         3
     );
 }
+
+#[test]
+fn runtime_error_display_covers_previously_empty_variants() {
+    let stale_token = RuntimeError::StaleFencingToken { incoming: 42 };
+    assert_eq!(format!("{stale_token}"), "stale fencing token: incoming 42");
+
+    let unsupported_profile = RuntimeError::UnsupportedDurabilityProfile {
+        profile_debug: String::from("Custom"),
+    };
+    assert_eq!(
+        format!("{unsupported_profile}"),
+        "unsupported durability profile: Custom"
+    );
+
+    assert_eq!(
+        format!("{}", RuntimeError::RecoveryNotAvailable),
+        "durable recovery is not available for this journal profile"
+    );
+
+    let recovery = RuntimeError::Recovery {
+        error: String::from("corrupt header"),
+    };
+    assert_eq!(
+        format!("{recovery}"),
+        "durable recovery failed: corrupt header"
+    );
+
+    let contract = RuntimeError::ContractValidationError {
+        action: vb_core::ids::ActionId::new(9),
+        error: String::from("invalid schema"),
+    };
+    assert!(format!("{contract}").contains("invalid schema"));
+}
+
+#[test]
+fn compat_gate_blocked_preserves_error_source() {
+    use std::error::Error as _;
+
+    let err = RuntimeError::CompatGateBlocked {
+        run: vb_core::ids::RunId::new(1),
+        source: vb_storage::compat::CompatError::ReplayOnlyLiveEffect {
+            boundary: vb_storage::compat::CompatBoundary::IrVersion,
+        },
+    };
+    let source = err.source();
+    assert!(source.is_some());
+    assert!(
+        source
+            .map(ToString::to_string)
+            .is_some_and(|msg| msg.contains("replay-only"))
+    );
+}

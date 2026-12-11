@@ -215,3 +215,103 @@ fn bound_trust_direction_is_structurally_enforced() -> Result<(), Box<dyn std::e
     assert!(!escalated.is_structurally_valid());
     Ok(())
 }
+
+#[test]
+fn verify_receipt_rejects_non_approval_decision_and_invalid_approver()
+-> Result<(), Box<dyn std::error::Error>> {
+    let gate = gate();
+    let record = evaluate_decision(&gate, 0, &person("bob"), &input(GateDecision::Approve))?;
+    let base = record.receipt.ok_or("approval receipt missing")?;
+
+    let mut non_approval = base.clone();
+    non_approval.decision = GateDecision::Deny;
+    non_approval.digest = compute_receipt_digest(
+        gate.id.get(),
+        gate.run,
+        non_approval.decision,
+        &non_approval.approver,
+        gate.evidence_bundle_digest,
+        gate.prompt_digest,
+        non_approval.decided_at_ms,
+    )?;
+    assert!(!verify_receipt(&non_approval, &gate)?);
+
+    let mut empty_approver = base;
+    empty_approver.approver = ApproverId {
+        value: String::new(),
+    };
+    empty_approver.digest = compute_receipt_digest(
+        gate.id.get(),
+        gate.run,
+        empty_approver.decision,
+        &empty_approver.approver,
+        gate.evidence_bundle_digest,
+        gate.prompt_digest,
+        empty_approver.decided_at_ms,
+    )?;
+    assert!(!verify_receipt(&empty_approver, &gate)?);
+    Ok(())
+}
+
+#[test]
+fn verify_bound_receipt_rejects_disallowed_break_glass_and_self_approval()
+-> Result<(), Box<dyn std::error::Error>> {
+    let gate = bound_gate();
+    let mut break_glass = input(GateDecision::BreakGlass);
+    break_glass.break_glass_justification = Some(String::from("prod is down"));
+    break_glass.evidence_shown = true;
+    let bg_record = evaluate_bound_decision(
+        &gate,
+        OPENED_AT_MS,
+        OPENING_SEQ,
+        &person("bob"),
+        OperatorTrust::InProcessCaller,
+        &break_glass,
+    )?;
+    let bg_receipt = bg_record
+        .bound_receipt
+        .ok_or("break-glass receipt missing")?;
+
+    let mut disallowed_gate = gate.clone();
+    disallowed_gate.gate.break_glass_allowed = false;
+    assert!(!verify_bound_receipt(&bg_receipt, &disallowed_gate)?);
+
+    let mut self_bg = bg_receipt;
+    self_bg.receipt.approver = person("bob");
+    self_bg.receipt.digest = compute_receipt_digest(
+        gate.gate.id.get(),
+        gate.gate.run,
+        self_bg.receipt.decision,
+        &self_bg.receipt.approver,
+        gate.gate.evidence_bundle_digest,
+        gate.gate.prompt_digest,
+        self_bg.receipt.decided_at_ms,
+    )?;
+    self_bg.digest = compute_bound_receipt_digest(&self_bg)?;
+    assert!(!verify_bound_receipt(&self_bg, &gate)?);
+
+    let approved = evaluate_bound_decision(
+        &gate,
+        OPENED_AT_MS,
+        OPENING_SEQ,
+        &person("bob"),
+        OperatorTrust::InProcessCaller,
+        &input(GateDecision::Approve),
+    )?;
+    let mut self_approved = approved
+        .bound_receipt
+        .ok_or("approval receipt missing")?;
+    self_approved.receipt.approver = person("bob");
+    self_approved.receipt.digest = compute_receipt_digest(
+        gate.gate.id.get(),
+        gate.gate.run,
+        self_approved.receipt.decision,
+        &self_approved.receipt.approver,
+        gate.gate.evidence_bundle_digest,
+        gate.gate.prompt_digest,
+        self_approved.receipt.decided_at_ms,
+    )?;
+    self_approved.digest = compute_bound_receipt_digest(&self_approved)?;
+    assert!(!verify_bound_receipt(&self_approved, &gate)?);
+    Ok(())
+}

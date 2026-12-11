@@ -36,7 +36,7 @@ impl Read for FailedRead {
 #[test]
 fn bounded_reader_distinguishes_timeout_kinds_from_other_io_failures() {
     assert_eq!(
-        body::read_body(io::Cursor::new(b"ok"), 2),
+        body::read_body(io::Cursor::new(b"ok"), 2, None),
         Ok(b"ok".to_vec())
     );
     for (kind, expected) in [
@@ -45,6 +45,6 @@ fn bounded_reader_distinguishes_timeout_kinds_from_other_io_failures() {
         (io::ErrorKind::UnexpectedEof, AttemptFailure::Transport),
         (io::ErrorKind::ConnectionReset, AttemptFailure::Transport),
     ] {
-        assert_eq!(body::read_body(FailedRead(kind), 2), Err(expected));
+        assert_eq!(body::read_body(FailedRead(kind), 2, None), Err(expected));
     }
 }

@@ -22,7 +22,9 @@ fn source_reduce_live_and_replay_parity_for_empty_single_and_multiple() -> TestR
             bind(&workflow, SlotIdx::new(INPUT), &values, Taint::Clean, &[])?;
         let before = slots(&frame)?;
         let mut evidence = EvidenceCollector::new();
-        let expected = 10 + i64::try_from(values.len())?;
+        let expected = 10_i64
+            .checked_add(i64::try_from(values.len())?)
+            .ok_or("expected value overflow")?;
         let signal = drive(&workflow, &mut frame, &mut store, 128, &mut evidence)?;
         assert!(
             matches!(signal, RuntimeSignal::Finished(SlotValue::I64(value)) if value == expected),

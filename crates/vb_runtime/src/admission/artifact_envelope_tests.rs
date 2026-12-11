@@ -465,4 +465,28 @@ mod artifact_envelope_bdd_tests {
             result
         );
     }
+
+    #[test]
+    fn storage_artifact_store_rejects_trailing_bytes_after_envelope() -> Result<(), String> {
+        let artifact = valid_artifact().map_err(|error| error.to_string())?;
+        let mut encoded = postcard::to_allocvec(&artifact).map_err(|error| error.to_string())?;
+        encoded.push(0xAA);
+        let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
+        let journal = std::sync::Arc::new(
+            vb_storage::FjallJournal::open(dir.path(), None).map_err(|error| error.to_string())?,
+        );
+        let trailing_digest = WorkflowDigest::from_bytes(*blake3::hash(&encoded).as_bytes());
+        journal
+            .put_compiled_ir(&vb_storage::CompiledIrRecord {
+                digest: trailing_digest,
+                ir: encoded,
+            })
+            .map_err(|error| error.to_string())?;
+        let store = crate::admission::StorageArtifactStore::new(journal);
+        assert_eq!(
+            store.load_accepted_artifact(trailing_digest),
+            Err(ArtifactEnvelopeError::PostcardDecodeFailed)
+        );
+        Ok(())
+    }
 }

@@ -60,9 +60,14 @@ impl<'a> Lexer<'a> {
         }
         let has_dot = self.peek_char().is_some_and(|ch| ch == '.');
         if has_dot {
+            let dot_index = self.index;
             self.bump_current();
+            let frac_start = self.index;
             while self.peek_char().is_some_and(|ch| ch.is_ascii_digit()) {
                 self.bump_current();
+            }
+            if self.index == frac_start {
+                return Err(self.unexpected_char_at('.', dot_index));
             }
             let text = self.slice(start, self.index)?;
             let value =
@@ -119,7 +124,7 @@ impl<'a> Lexer<'a> {
             self.bump_current();
         }
         if self.index == body_start {
-            return Err(self.unexpected_char('$'));
+            return Err(self.unexpected_char_at('$', start));
         }
         let reference = self.slice(start, self.index)?;
         self.push(TokenKind::Reference(Box::<str>::from(reference)), start)
@@ -230,5 +235,35 @@ impl<'a> Lexer<'a> {
                 index: start,
                 expected: "valid UTF-8 token boundary",
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lex;
+    use crate::CompileError;
+
+    #[test]
+    fn rejects_trailing_dot_without_fractional_digits() -> Result<(), String> {
+        match lex("1.") {
+            Err(CompileError::ExpressionUnexpectedChar {
+                index: 1,
+                found: '.',
+                ..
+            }) => Ok(()),
+            other => Err(format!("expected unexpected '.' at index 1, got {other:?}")),
+        }
+    }
+
+    #[test]
+    fn reports_lone_dollar_at_dollar_start_index() -> Result<(), String> {
+        match lex("1 + $") {
+            Err(CompileError::ExpressionUnexpectedChar {
+                index: 4,
+                found: '$',
+                ..
+            }) => Ok(()),
+            other => Err(format!("expected unexpected '$' at index 4, got {other:?}")),
+        }
     }
 }

@@ -3,6 +3,14 @@ name = "vb_runtime"
 edition.workspace = true
 license.workspace = true
 version.workspace = true
+description = "Shard-owned synchronous workflow runtime, action dispatch, primitives, and frame pool for velvet-ballistics."
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+exclude = ["proptest-regressions/", "src/**/proptest-regressions/", "/verification/"]
 
 [dependencies]
 blake3.workspace = true
@@ -11,8 +19,8 @@ crossbeam-queue.workspace = true
 indexmap.workspace = true
 rtrb.workspace = true
 thiserror.workspace = true
-vb_core = { path = "../vb_core" }
-vb_storage = { path = "../vb_storage" }
+vb_core = { version = "0.1.0", path = "../vb_core" }
+vb_storage = { version = "0.1.0", path = "../vb_storage" }
 postcard.workspace = true
 rand.workspace = true
 serde.workspace = true
@@ -20,7 +28,7 @@ serde.workspace = true
 [dev-dependencies]
 proptest = { workspace = true }
 tempfile.workspace = true
-vb_core = { path = "../vb_core", features = ["test-util"] }
+vb_core = { version = "0.1.0", path = "../vb_core", features = ["test-util"] }
 loom = "0.7"
 
 [features]

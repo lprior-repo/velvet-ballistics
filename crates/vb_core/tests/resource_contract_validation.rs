@@ -108,46 +108,38 @@ fn load(index: u16) -> ExprOp {
 fn validation_rejects_nodes_exceeding_max_steps_contract() {
     // Contract allows 0 steps, but we have 1 node
     let parts = nop_parts(contract(0, 10, 10, 10, 10, 10));
-    match CompiledWorkflow::try_from_parts(parts) {
+    assert_eq!(
+        CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Steps,
-        }) => {}
-        other => panic!(
-            "Expected ResourceContractExceeded {{ resource: \"max_steps\" }}, got: {other:?}"
-        ),
-    }
+        })
+    );
 }
 
 #[test]
-fn validation_accepts_nodes_at_exact_max_steps_limit() {
+fn validation_accepts_nodes_at_exact_max_steps_limit() -> Result<(), Box<dyn std::error::Error>> {
     let parts = nop_parts(contract(1, 10, 10, 10, 10, 10));
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 #[test]
 fn validation_rejects_slots_exceeding_max_slots_contract() {
     // Contract allows 0 slots, but we request 1
     let parts = slot_parts(contract(10, 0, 10, 10, 10, 10), 1);
-    match CompiledWorkflow::try_from_parts(parts) {
+    assert_eq!(
+        CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Slots,
-        }) => {}
-        other => panic!(
-            "Expected ResourceContractExceeded {{ resource: \"max_slots\" }}, got: {other:?}"
-        ),
-    }
+        })
+    );
 }
 
 #[test]
-fn validation_accepts_slots_at_exact_max_slots_limit() {
+fn validation_accepts_slots_at_exact_max_slots_limit() -> Result<(), Box<dyn std::error::Error>> {
     let parts = slot_parts(contract(10, 1, 10, 10, 10, 10), 1);
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 #[test]
@@ -156,26 +148,23 @@ fn validation_rejects_constants_exceeding_max_constants_contract() {
         contract(10, 10, 0, 10, 10, 10),
         vec![ConstValue::Null].into_boxed_slice(),
     );
-    match CompiledWorkflow::try_from_parts(parts) {
+    assert_eq!(
+        CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Constants,
-        }) => {}
-        other => panic!(
-            "Expected ResourceContractExceeded {{ resource: \"max_constants\" }}, got: {other:?}"
-        ),
-    }
+        })
+    );
 }
 
 #[test]
-fn validation_accepts_constants_at_exact_max_constants_limit() {
+fn validation_accepts_constants_at_exact_max_constants_limit()
+-> Result<(), Box<dyn std::error::Error>> {
     let parts = const_parts(
         contract(10, 10, 1, 10, 10, 10),
         vec![ConstValue::Null].into_boxed_slice(),
     );
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 #[test]
@@ -189,18 +178,17 @@ fn validation_rejects_accessors_exceeding_max_accessors_contract() {
         contract(10, 10, 10, 0, 10, 10),
         vec![accessor].into_boxed_slice(),
     );
-    match CompiledWorkflow::try_from_parts(parts) {
+    assert_eq!(
+        CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Accessors,
-        }) => {}
-        other => panic!(
-            "Expected ResourceContractExceeded {{ resource: \"max_accessors\" }}, got: {other:?}"
-        ),
-    }
+        })
+    );
 }
 
 #[test]
-fn validation_accepts_accessors_at_exact_max_accessors_limit() {
+fn validation_accepts_accessors_at_exact_max_accessors_limit()
+-> Result<(), Box<dyn std::error::Error>> {
     use vb_core::{AccessorProgram, PathSegment, SlotIdx};
     let accessor = AccessorProgram {
         root: SlotIdx::new(0),
@@ -212,75 +200,67 @@ fn validation_accepts_accessors_at_exact_max_accessors_limit() {
     );
     // Ensure slot_count covers the root slot index
     parts.slot_count = 1;
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 #[test]
-fn validation_rejects_expressions_exceeding_max_expressions_contract() {
-    let expr =
-        ExprProgram::try_from_ops(vec![load(0)].into_boxed_slice()).expect("valid expression");
+fn validation_rejects_expressions_exceeding_max_expressions_contract()
+-> Result<(), Box<dyn std::error::Error>> {
+    let expr = ExprProgram::try_from_ops(vec![load(0)].into_boxed_slice())?;
     let parts = expr_parts(
         contract(10, 10, 10, 10, 0, 10),
         vec![expr].into_boxed_slice(),
     );
-    match CompiledWorkflow::try_from_parts(parts) {
+    assert_eq!(
+        CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Expressions,
-        }) => {}
-        other => panic!(
-            "Expected ResourceContractExceeded {{ resource: \"max_expressions\" }}, got: {other:?}"
-        ),
-    }
+        })
+    );
+    Ok(())
 }
 
 #[test]
-fn validation_accepts_expressions_at_exact_max_expressions_limit() {
-    let expr =
-        ExprProgram::try_from_ops(vec![load(0)].into_boxed_slice()).expect("valid expression");
+fn validation_accepts_expressions_at_exact_max_expressions_limit()
+-> Result<(), Box<dyn std::error::Error>> {
+    let expr = ExprProgram::try_from_ops(vec![load(0)].into_boxed_slice())?;
     let parts = expr_parts(
         contract(10, 10, 10, 10, 1, 10),
         vec![expr].into_boxed_slice(),
     );
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 #[test]
-fn validation_rejects_expr_stack_exceeding_max_expr_stack_contract() {
+fn validation_rejects_expr_stack_exceeding_max_expr_stack_contract()
+-> Result<(), Box<dyn std::error::Error>> {
     // Expression with max_stack=2, contract allows 1
-    let expr = ExprProgram::try_from_ops(vec![load(0), load(0), ExprOp::Eq].into_boxed_slice())
-        .expect("valid expression");
+    let expr = ExprProgram::try_from_ops(vec![load(0), load(0), ExprOp::Eq].into_boxed_slice())?;
     let parts = expr_parts(
         contract(10, 10, 10, 10, 1, 1),
         vec![expr].into_boxed_slice(),
     );
-    match CompiledWorkflow::try_from_parts(parts) {
+    assert_eq!(
+        CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::ExprStack,
-        }) => {}
-        other => panic!(
-            "Expected ResourceContractExceeded {{ resource: \"max_expr_stack\" }}, got: {other:?}"
-        ),
-    }
+        })
+    );
+    Ok(())
 }
 
 #[test]
-fn validation_accepts_expr_stack_at_exact_max_expr_stack_limit() {
-    let expr = ExprProgram::try_from_ops(vec![load(0), load(0), ExprOp::Eq].into_boxed_slice())
-        .expect("valid expression");
+fn validation_accepts_expr_stack_at_exact_max_expr_stack_limit()
+-> Result<(), Box<dyn std::error::Error>> {
+    let expr = ExprProgram::try_from_ops(vec![load(0), load(0), ExprOp::Eq].into_boxed_slice())?;
     let parts = expr_parts(
         contract(10, 10, 10, 10, 1, 2),
         vec![expr].into_boxed_slice(),
     );
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -296,104 +276,95 @@ fn validation_accepts_expr_stack_at_exact_max_expr_stack_limit() {
 #[test]
 fn validation_rejects_contract_when_max_expr_stack_exceeds_hard_limit() {
     use vb_core::limits::MAX_EXPRESSION_STACK;
-    let parts = nop_parts(contract(10, 10, 10, 10, 10, MAX_EXPRESSION_STACK + 1));
-    match CompiledWorkflow::try_from_parts(parts) {
+    let parts = nop_parts(contract(
+        10,
+        10,
+        10,
+        10,
+        10,
+        MAX_EXPRESSION_STACK.saturating_add(1),
+    ));
+    assert_eq!(
+        CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::ExprStack,
-        }) => {}
-        other => panic!(
-            "Expected ResourceContractTooLarge {{ resource: \"max_expr_stack\" }}, got: {other:?}"
-        ),
-    }
+        })
+    );
 }
 
 #[test]
-fn validation_accepts_max_expr_stack_at_hard_limit() {
+fn validation_accepts_max_expr_stack_at_hard_limit() -> Result<(), Box<dyn std::error::Error>> {
     use vb_core::limits::MAX_EXPRESSION_STACK;
     let parts = nop_parts(contract(10, 10, 10, 10, 10, MAX_EXPRESSION_STACK));
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok at hard limit for max_expr_stack, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 #[test]
-fn validation_accepts_max_steps_at_boundary() {
+fn validation_accepts_max_steps_at_boundary() -> Result<(), Box<dyn std::error::Error>> {
     let parts = nop_parts(contract(u16::MAX, 10, 10, 10, 10, 10));
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok at u16::MAX for max_steps, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 #[test]
-fn validation_accepts_max_slots_at_boundary() {
+fn validation_accepts_max_slots_at_boundary() -> Result<(), Box<dyn std::error::Error>> {
     let parts = slot_parts(contract(10, u16::MAX, 10, 10, 10, 10), 0);
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok at u16::MAX for max_slots, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 #[test]
-fn validation_accepts_max_constants_at_boundary() {
+fn validation_accepts_max_constants_at_boundary() -> Result<(), Box<dyn std::error::Error>> {
     let parts = const_parts(contract(10, 10, u16::MAX, 10, 10, 10), Box::new([]));
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok at u16::MAX for max_constants, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 #[test]
-fn validation_accepts_max_accessors_at_boundary() {
+fn validation_accepts_max_accessors_at_boundary() -> Result<(), Box<dyn std::error::Error>> {
     use vb_core::limits::MAX_ACCESSORS;
-    let max: u16 = MAX_ACCESSORS as u16;
+    let max: u16 = u16::try_from(MAX_ACCESSORS)?;
     let parts = accessor_parts(contract(10, 10, 10, max, 10, 10), Box::new([]));
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok at MAX_ACCESSORS for max_accessors, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 #[test]
-fn validation_rejects_accessors_exceeding_hard_limit() {
+fn validation_rejects_accessors_exceeding_hard_limit() -> Result<(), Box<dyn std::error::Error>> {
     use vb_core::limits::MAX_ACCESSORS;
-    let over: u16 = (MAX_ACCESSORS as u16).saturating_add(1);
+    let over: u16 = u16::try_from(MAX_ACCESSORS)?.saturating_add(1);
     let parts = accessor_parts(contract(10, 10, 10, over, 10, 10), Box::new([]));
-    match CompiledWorkflow::try_from_parts(parts) {
+    assert_eq!(
+        CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::Accessors,
-        }) => {}
-        other => {
-            panic!("Expected ResourceContractTooLarge for max_accessors at {over}, got: {other:?}")
-        }
-    }
+        })
+    );
+    Ok(())
 }
 
 #[test]
-fn validation_accepts_max_expressions_at_boundary() {
+fn validation_accepts_max_expressions_at_boundary() -> Result<(), Box<dyn std::error::Error>> {
     use vb_core::limits::MAX_EXPRESSIONS;
-    let max: u16 = MAX_EXPRESSIONS as u16;
+    let max: u16 = u16::try_from(MAX_EXPRESSIONS)?;
     let parts = expr_parts(contract(10, 10, 10, 10, max, 10), Box::new([]));
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok at MAX_EXPRESSIONS for max_expressions, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 #[test]
-fn validation_rejects_expressions_exceeding_hard_limit() {
+fn validation_rejects_expressions_exceeding_hard_limit() -> Result<(), Box<dyn std::error::Error>> {
     use vb_core::limits::MAX_EXPRESSIONS;
-    let over: u16 = (MAX_EXPRESSIONS as u16).saturating_add(1);
+    let over: u16 = u16::try_from(MAX_EXPRESSIONS)?.saturating_add(1);
     let parts = expr_parts(contract(10, 10, 10, 10, over, 10), Box::new([]));
-    match CompiledWorkflow::try_from_parts(parts) {
+    assert_eq!(
+        CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::Expressions,
-        }) => {}
-        other => panic!(
-            "Expected ResourceContractTooLarge for max_expressions at {over}, got: {other:?}"
-        ),
-    }
+        })
+    );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -401,35 +372,35 @@ fn validation_rejects_expressions_exceeding_hard_limit() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn validation_rejects_exceeded_contract_when_declared_at_hard_limit_for_constants() {
-    let hard_const: u16 = vb_core::limits::MAX_CONSTANTS as u16;
-    let constants: Vec<ConstValue> = vec![ConstValue::Null; hard_const as usize + 1];
+fn validation_rejects_exceeded_contract_when_declared_at_hard_limit_for_constants()
+-> Result<(), Box<dyn std::error::Error>> {
+    let hard_const: u16 = u16::try_from(vb_core::limits::MAX_CONSTANTS)?;
+    let constants: Vec<ConstValue> =
+        vec![ConstValue::Null; usize::from(hard_const).saturating_add(1)];
     let parts = const_parts(
         contract(10, 10, hard_const, 10, 10, 10),
         constants.into_boxed_slice(),
     );
-    match CompiledWorkflow::try_from_parts(parts) {
+    assert_eq!(
+        CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Constants,
-        }) => {}
-        other => panic!(
-            "Expected ResourceContractExceeded {{ resource: \"max_constants\" }}, got: {other:?}"
-        ),
-    }
+        })
+    );
+    Ok(())
 }
 
 #[test]
-fn validation_accepts_when_declared_at_hard_limit_and_actual_within() {
-    let hard: u16 = vb_core::limits::MAX_CONSTANTS as u16;
-    let constants: Vec<ConstValue> = vec![ConstValue::Null; hard as usize];
+fn validation_accepts_when_declared_at_hard_limit_and_actual_within()
+-> Result<(), Box<dyn std::error::Error>> {
+    let hard: u16 = u16::try_from(vb_core::limits::MAX_CONSTANTS)?;
+    let constants: Vec<ConstValue> = vec![ConstValue::Null; usize::from(hard)];
     let parts = const_parts(
         contract(10, 10, hard, 10, 10, 10),
         constants.into_boxed_slice(),
     );
-    match CompiledWorkflow::try_from_parts(parts) {
-        Ok(_) => {}
-        Err(e) => panic!("Expected Ok, got: {e:?}"),
-    }
+    let _workflow = CompiledWorkflow::try_from_parts(parts)?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -445,31 +416,33 @@ fn validation_accepts_when_declared_at_hard_limit_and_actual_within() {
 // Zero-value validation is covered by Kani harness PO-K11 and the validate_step_ceilings function.
 
 #[test]
-fn resource_contract_preserves_max_transitions_per_tick_field() {
+fn resource_contract_preserves_max_transitions_per_tick_field()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut c = contract(10, 10, 10, 10, 10, 10);
     c.max_transitions_per_tick = 42;
     let parts = nop_parts(c);
-    let workflow = CompiledWorkflow::try_from_parts(parts)
-        .expect("valid contract with max_transitions_per_tick=42");
+    let workflow = CompiledWorkflow::try_from_parts(parts)?;
     assert_eq!(
         workflow.resource_contract().max_transitions_per_tick,
         42,
         "max_transitions_per_tick must be preserved through try_from_parts"
     );
+    Ok(())
 }
 
 #[test]
-fn resource_contract_preserves_max_transitions_per_tick_at_hard_limit() {
+fn resource_contract_preserves_max_transitions_per_tick_at_hard_limit()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut c = contract(10, 10, 10, 10, 10, 10);
     c.max_transitions_per_tick = vb_core::limits::MAX_STEP_BUDGET;
     let parts = nop_parts(c);
-    let workflow = CompiledWorkflow::try_from_parts(parts)
-        .expect("valid contract with max max_transitions_per_tick");
+    let workflow = CompiledWorkflow::try_from_parts(parts)?;
     assert_eq!(
         workflow.resource_contract().max_transitions_per_tick,
         vb_core::limits::MAX_STEP_BUDGET,
         "hard-limit max_transitions_per_tick must be preserved"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -477,17 +450,18 @@ fn resource_contract_preserves_max_transitions_per_tick_at_hard_limit() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn resource_contract_preserves_max_step_budget_per_tick_field() {
+fn resource_contract_preserves_max_step_budget_per_tick_field()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut c = contract(10, 10, 10, 10, 10, 10);
     c.max_step_budget_per_tick = 500;
     let parts = nop_parts(c);
-    let workflow = CompiledWorkflow::try_from_parts(parts)
-        .expect("valid contract with max_step_budget_per_tick=500");
+    let workflow = CompiledWorkflow::try_from_parts(parts)?;
     assert_eq!(
         workflow.resource_contract().max_step_budget_per_tick,
         500,
         "max_step_budget_per_tick must be preserved through try_from_parts"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -514,41 +488,27 @@ fn validation_errors_carry_specific_resource_identifiers() {
     for (expected_resource, c, constants) in test_cases {
         let mut parts = nop_parts(*c);
         parts.constants = constants.clone();
-        match CompiledWorkflow::try_from_parts(parts) {
-            Err(WorkflowError::ResourceContractExceeded { resource }) => {
-                assert_eq!(
-                    resource, *expected_resource,
-                    "Error resource identifier must match '{expected_resource}'"
-                );
-            }
-            other => panic!(
-                "Expected ResourceContractExceeded for '{expected_resource}', got: {other:?}"
-            ),
-        }
+        assert_eq!(
+            CompiledWorkflow::try_from_parts(parts),
+            Err(WorkflowError::ResourceContractExceeded {
+                resource: *expected_resource,
+            }),
+            "Error resource identifier must match '{expected_resource}'"
+        );
     }
 }
 
 // ---------------------------------------------------------------------------
-// Additional: vacuous truth — actual at zero, declared at zero
+// Additional: zero contract rejects non-empty nop_parts cleanly
 // ---------------------------------------------------------------------------
 
 #[test]
 fn validation_accepts_when_actual_and_declared_are_both_zero() {
     let parts = nop_parts(contract(0, 0, 0, 0, 0, 0));
-    match CompiledWorkflow::try_from_parts(parts) {
-        Err(WorkflowError::EmptyNodes) => {
-            // Vacuous: 0 nodes is rejected first by EmptyNodes check
-        }
-        Err(WorkflowError::ResourceContractExceeded { .. }) => {
-            // Also valid: contract check may fire before EmptyNodes
-        }
-        Err(_) => {
-            // Any error is safe — the key is it fails cleanly
-        }
-        Ok(_) => {
-            // Acceptable if validation order allows it
-        }
-    }
+    assert!(matches!(
+        CompiledWorkflow::try_from_parts(parts),
+        Err(WorkflowError::EmptyNodes | WorkflowError::ResourceContractExceeded { .. })
+    ));
 }
 
 // ---------------------------------------------------------------------------
@@ -556,29 +516,31 @@ fn validation_accepts_when_actual_and_declared_are_both_zero() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn resource_contract_preserves_allows_secret_results_field() {
+fn resource_contract_preserves_allows_secret_results_field()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut c = contract(10, 10, 10, 10, 10, 10);
     c.allows_secret_results = SecretResultPolicy::Allow;
     let parts = nop_parts(c);
-    let workflow = CompiledWorkflow::try_from_parts(parts)
-        .expect("valid contract with allows_secret_results=true");
+    let workflow = CompiledWorkflow::try_from_parts(parts)?;
     assert_eq!(
         workflow.resource_contract().allows_secret_results,
         SecretResultPolicy::Allow,
         "allows_secret_results must be preserved through try_from_parts"
     );
+    Ok(())
 }
 
 #[test]
-fn resource_contract_preserves_allows_secret_results_false() {
+fn resource_contract_preserves_allows_secret_results_false()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut c = contract(10, 10, 10, 10, 10, 10);
     c.allows_secret_results = SecretResultPolicy::Deny;
     let parts = nop_parts(c);
-    let workflow = CompiledWorkflow::try_from_parts(parts)
-        .expect("valid contract with allows_secret_results=false");
+    let workflow = CompiledWorkflow::try_from_parts(parts)?;
     assert_eq!(
         workflow.resource_contract().allows_secret_results,
         SecretResultPolicy::Deny,
         "allows_secret_results=false must be preserved through try_from_parts"
     );
+    Ok(())
 }

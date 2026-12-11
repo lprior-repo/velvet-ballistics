@@ -6,6 +6,8 @@
 //! Covers: CoreError(40), RuntimeError(37), JournalError(47), IpcError(14).
 //! Cross-crate test that exercises every primary error enum's diagnostic_code().
 
+#![forbid(unsafe_code)]
+
 use vb_core::diagnostic::CODE_REGISTRY;
 use vb_core::errors::CoreError;
 use vb_core::ids::{

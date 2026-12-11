@@ -387,7 +387,7 @@ fn diagnostic_code_uniqueness_pairwise() {
         "wave-15 constant count drifted; update RUNTIME_ERROR_CODES and RUNTIME_ERROR_CODE_PAIRS in lockstep"
     );
     for (i, left) in RUNTIME_ERROR_CODES.iter().enumerate() {
-        for right in RUNTIME_ERROR_CODES.iter().skip(i + 1) {
+        for right in RUNTIME_ERROR_CODES.iter().skip(i.saturating_add(1)) {
             assert_ne!(
                 left.actual.code(),
                 right.actual.code(),
@@ -495,7 +495,7 @@ fn diagnostic_code_range_and_pairwise_uniqueness() {
     // Property 1, asserted again here so Property 3 is independently
     // verifiable).
     for (i, left) in RUNTIME_ERROR_CODES.iter().enumerate() {
-        for right in RUNTIME_ERROR_CODES.iter().skip(i + 1) {
+        for right in RUNTIME_ERROR_CODES.iter().skip(i.saturating_add(1)) {
             assert_ne!(
                 left.actual.code(),
                 right.actual.code(),
@@ -552,7 +552,7 @@ fn diagnostic_code_registry_cross_check() {
     // a few hundred entries so this is a few hundred comparisons,
     // all at compile-time-known addresses.
     for (i, left) in CODE_REGISTRY.iter().enumerate() {
-        for right in CODE_REGISTRY.iter().skip(i + 1) {
+        for right in CODE_REGISTRY.iter().skip(i.saturating_add(1)) {
             assert_ne!(
                 left.numeric,
                 right.numeric,
@@ -610,8 +610,9 @@ proptest! {
         (left_name, left_code) in proptest::sample::select(RUNTIME_ERROR_CODE_PAIRS),
         (right_name, right_code) in proptest::sample::select(RUNTIME_ERROR_CODE_PAIRS),
     ) {
-        prop_assert_eq!(left_code.code(), left_code.code());
-        if left_name != right_name {
+        if left_name == right_name {
+            prop_assert_eq!(left_code, right_code);
+        } else {
             prop_assert_ne!(
                 left_code,
                 right_code,

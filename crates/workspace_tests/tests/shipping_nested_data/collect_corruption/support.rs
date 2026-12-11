@@ -21,8 +21,8 @@ pub(super) enum Corruption {
     MissingFrameExtra,
 }
 
-pub(super) fn runtime(journal: Arc<FjallJournal>) -> Runtime {
-    Runtime::new(
+pub(super) fn runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
+    Ok(Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
             policy: RuntimePolicy::Strict,
@@ -30,8 +30,7 @@ pub(super) fn runtime(journal: Arc<FjallJournal>) -> Runtime {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal),
-    )
-    .expect("valid test configuration")
+    )?)
 }
 
 pub(super) fn expected_error(corruption: Corruption, error: &str) -> bool {

@@ -107,18 +107,18 @@ proptest! {
 }
 
 #[test]
-fn contiguous_completion_admitted_without_pending_capacity() {
+fn contiguous_completion_admitted_without_pending_capacity() -> Result<(), CompletionWatermarkError>
+{
     let run = RunId::new(20);
     let mut watermark = CompletionWatermark::new(run, 1, 1);
     let _ = watermark.complete(run, 2);
     assert_eq!(watermark.pending_len(), 1);
-    let drain = watermark
-        .complete(run, 1)
-        .expect("contiguous completion is admitted");
+    let drain = watermark.complete(run, 1)?;
     assert_eq!(drain.boundary, 2);
     assert_eq!(drain.drained.into_vec(), vec![1, 2]);
     assert_eq!(watermark.boundary(), 2);
     assert_eq!(watermark.pending_len(), 0);
+    Ok(())
 }
 
 #[test]
@@ -134,16 +134,15 @@ fn noncontiguous_completion_rejected_when_pending_full() {
 }
 
 #[test]
-fn contiguous_completion_satisfies_waiter_and_cascades() {
+fn contiguous_completion_satisfies_waiter_and_cascades() -> Result<(), CompletionWatermarkError> {
     let run = RunId::new(22);
     let mut watermark = CompletionWatermark::new(run, 1, 1);
     let _ = watermark.complete(run, 3);
     assert_eq!(watermark.register_waiter(1), Ok(()));
-    let drain = watermark
-        .complete(run, 1)
-        .expect("contiguous completion is admitted");
+    let drain = watermark.complete(run, 1)?;
     assert_eq!(drain.boundary, 1);
     assert_eq!(drain.drained.into_vec(), vec![1]);
     assert_eq!(watermark.waiter_len(), 0);
     assert_eq!(watermark.pending_len(), 1);
+    Ok(())
 }

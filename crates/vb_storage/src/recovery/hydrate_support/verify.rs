@@ -63,7 +63,7 @@ pub(crate) fn decode_action_envelope_slot(
     output: vb_core::SlotIdx,
     value: &[u8],
 ) -> RecoveryResult<vb_core::SlotValue> {
-    postcard::from_bytes(value).map_err(|_| RecoveryError::ReplayDivergence {
+    super::decode_postcard_exact(value).map_err(|_| RecoveryError::ReplayDivergence {
         step: ticket.step,
         detail: format!("slot value decode failed for slot {:?}", output),
     })

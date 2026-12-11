@@ -1,5 +1,7 @@
 //! Public behavior tests for bead vb-ko29.5 idempotency permutations.
 
+#![forbid(unsafe_code)]
+
 mod vb_ko29_5_fixture;
 
 use tempfile::TempDir;
@@ -384,7 +386,7 @@ fn given_completed_action_before_restart_when_replayed_then_no_redispatch_and_ev
                 None
             }
         })
-        .expect("scheduled ticket event must exist");
+        .ok_or_else(|| "scheduled ticket event must exist".to_string())?;
     let completed_abi = before
         .iter()
         .find_map(|e| {
@@ -397,7 +399,7 @@ fn given_completed_action_before_restart_when_replayed_then_no_redispatch_and_ev
                 None
             }
         })
-        .expect("completion envelope event must exist");
+        .ok_or_else(|| "completion envelope event must exist".to_string())?;
     assert_eq!(
         scheduled_abi, abi_digest,
         "scheduled ABI must equal expected"

@@ -15,7 +15,7 @@ fuzz_target!(|data: &[u8]| {
         Some((&seed, records)) => (seed, records),
         None => (0, &[]),
     };
-    let scenario = seed % 4;
+    let scenario = seed.wrapping_rem(4);
     let result = match scenario {
         0 | 1 => recover_from_journal(run, &build_full_journal_events(records, run, seed)),
         2 => recover_with_corrupt_events(run, &build_full_journal_events(records, run, seed), data),
@@ -35,7 +35,7 @@ fn build_full_journal_events(data: &[u8], run: RunId, count: u8) -> Vec<JournalE
         .map(|(index, &[mode, step_byte, _, _])| {
             let seq = EventSeq::new(index);
             let step = StepIdx::new(u16::from(step_byte));
-            match mode % 4 {
+            match mode.wrapping_rem(4) {
                 0 => JournalEvent::StepStarted {
                     run,
                     seq,

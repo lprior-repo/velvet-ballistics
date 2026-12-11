@@ -249,7 +249,7 @@ pub const CODE_REGISTRY: &[CodeEntry] = &[
         0x1315,
         CodeCategory::Accessor,
     ),
-    // ---- Runtime storage/journal errors (from RuntimeError): E20xx (0x2001–0x2029) ----
+    // ---- Runtime storage/journal errors (from RuntimeError): E20xx (0x2001–0x202B) ----
     active_code_entry("QUEUE_FULL", 0x2001, CodeCategory::Storage),
     active_code_entry("RUN_NOT_FOUND", 0x2002, CodeCategory::Storage),
     active_code_entry(
@@ -347,6 +347,8 @@ pub const CODE_REGISTRY: &[CodeEntry] = &[
         0x2029,
         CodeCategory::Storage,
     ),
+    active_code_entry("SHARD_ALLOCATION_FAILED", 0x202A, CodeCategory::Storage),
+    active_code_entry("TRACE_CAPACITY_OVERFLOW", 0x202B, CodeCategory::Storage),
     // ---- Legacy storage infrastructure codes (relocated) ----
     active_code_entry("STORAGE_UNAVAILABLE", 0x2070, CodeCategory::Storage),
     active_code_entry("STORAGE_CORRUPTION", 0x2071, CodeCategory::Storage),
@@ -1251,7 +1253,7 @@ pub fn category_from_numeric(numeric: u16) -> CodeCategory {
         0x30 => CodeCategory::Runtime,
         0x32 => CodeCategory::Ipc,
         0x33 => CodeCategory::Lifecycle,
-        0x40 => CodeCategory::RuntimeBoundary,
+        0x40 | 0x41 | 0x50 => CodeCategory::RuntimeBoundary,
         _ => CodeCategory::Internal, // unregistered high bytes → Internal
     }
 }

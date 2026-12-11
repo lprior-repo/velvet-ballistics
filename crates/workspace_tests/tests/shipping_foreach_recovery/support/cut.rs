@@ -114,7 +114,7 @@ pub(super) fn cut_with_actions_nth(
     let (live_frame, live_store, live_deadline, live_pending_boundary, live_action_ticket, events) = {
         let journal = std::sync::Arc::new(FjallJournal::open(directory.path(), None)?);
         journal.commit_run_submission(&submission, RuntimePolicy::Strict)?;
-        let mut runtime = runtime(journal.clone(), 1);
+        let mut runtime = runtime(journal.clone(), 1)?;
         runtime.activate_owned_submission(RUN, source_digest)?;
         let mut live = None;
         let mut seen = 0_usize;
@@ -283,7 +283,7 @@ pub(super) fn replay_parity(cut: &Cut) -> TestResult<vb_storage::recovery::Owned
 
 pub(super) fn recover_and_finish(cut: &Cut) -> TestResult<Vec<JournalEvent>> {
     let journal = std::sync::Arc::new(FjallJournal::open(cut.directory.path(), None)?);
-    let mut runtime = runtime(journal.clone(), 1);
+    let mut runtime = runtime(journal.clone(), 1)?;
     let product = runtime
         .recover_product(RUN)
         .map_err(|error| format!("recover_product: {error:?}"))?;

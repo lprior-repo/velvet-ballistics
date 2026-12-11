@@ -2,12 +2,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 //! E2E Tests: Full timer lifecycle scenarios.
 //!
@@ -34,7 +30,7 @@ fn full_timer_lifecycle_insert_fire_cancel_reinsert() {
     let d1 = Instant::now() + Duration::from_millis(100);
     assert_eq!(wheel.insert(run(1), d1, PendingTimerKind::Wait), Ok(()));
     assert_eq!(wheel.len(), 1);
-    assert_eq!(wheel.get_entry(run(1)).expect("entry").generation, 1);
+    assert_eq!(wheel.get_entry(run(1)).map(|e| e.generation), Some(1));
 
     // Phase 2: Cancel before fire
     assert!(wheel.cancel(run(1)));
@@ -43,7 +39,7 @@ fn full_timer_lifecycle_insert_fire_cancel_reinsert() {
     // Phase 3: Re-insert with new deadline
     let d2 = Instant::now() + Duration::from_millis(200);
     assert_eq!(wheel.insert(run(1), d2, PendingTimerKind::Ask), Ok(()));
-    assert_eq!(wheel.get_entry(run(1)).expect("entry2").generation, 1);
+    assert_eq!(wheel.get_entry(run(1)).map(|e| e.generation), Some(1));
 
     // Phase 4: Fire
     let fired = wheel.fire_expired(d2);

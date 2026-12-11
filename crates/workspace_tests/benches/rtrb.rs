@@ -37,7 +37,7 @@ fn ringbuffer_100_items() -> (TraceProducer, TraceConsumer) {
     let mut i = 0u64;
     while i < 100 {
         if let Ok(()) = prod.push(TraceEvent(i)) {
-            i += 1;
+            i = i.saturating_add(1);
         }
     }
     (prod, cons)
@@ -49,7 +49,7 @@ fn ringbuffer_50_items() -> (TraceProducer, TraceConsumer) {
     let mut i = 0u64;
     while i < 50 {
         if let Ok(()) = prod.push(TraceEvent(i)) {
-            i += 1;
+            i = i.saturating_add(1);
         }
     }
     (prod, cons)
@@ -61,7 +61,7 @@ fn ringbuffer_full() -> (TraceProducer, TraceConsumer) {
     let mut i = 0u64;
     while i < 128 {
         if let Ok(()) = prod.push(TraceEvent(i)) {
-            i += 1;
+            i = i.saturating_add(1);
         }
     }
     (prod, cons)
@@ -73,7 +73,7 @@ fn ringbuffer_1000_items() -> (TraceProducer, TraceConsumer) {
     let mut i = 0u64;
     while i < 1000 {
         if let Ok(()) = prod.push(TraceEvent(i)) {
-            i += 1;
+            i = i.saturating_add(1);
         }
     }
     (prod, cons)
@@ -120,10 +120,9 @@ fn bench_rtrb(c: &mut Criterion) {
                     let (_prod, mut cons) = ringbuffer_100_items();
                     let popped = cons.pop();
                     // Exact assertion: pop returns first item in FIFO order
-                    assert!(popped.is_ok(), "pop on non-empty buffer must return Ok");
                     assert_eq!(
-                        popped.expect("item").0,
-                        0,
+                        popped,
+                        Ok(TraceEvent(0)),
                         "first popped item must be TraceEvent(0) — FIFO order"
                     );
                     black_box(popped)
@@ -170,17 +169,17 @@ fn bench_rtrb(c: &mut Criterion) {
                         let peeked = cons.peek();
                         // Exact assertion: peek returns reference to head without removing
                         assert!(peeked.is_ok(), "peek on non-empty buffer must return Ok");
-                        let item_ref = peeked.expect("item");
-                        item_ref.0
+                        peeked.map(|item_ref| item_ref.0)
                     };
                     assert_eq!(
-                        peeked_value, 0,
+                        peeked_value,
+                        Ok(0),
                         "peeked item must be TraceEvent(0) — head of queue"
                     );
                     // Buffer unchanged after peek
                     assert_eq!(
-                        cons.pop().expect("item").0,
-                        0,
+                        cons.pop(),
+                        Ok(TraceEvent(0)),
                         "first pop after peek must still be TraceEvent(0)"
                     );
                     black_box(peeked_value)
@@ -237,7 +236,7 @@ fn bench_rtrb(c: &mut Criterion) {
                             "items must maintain circular FIFO order"
                         );
                         expected = item.0.saturating_add(1);
-                        popped += 1;
+                        popped = popped.saturating_add(1);
                     }
                     // Exact assertion: 1000 total items processed
                     assert_eq!(popped, 1000, "must process exactly 1000 items");

@@ -19,7 +19,7 @@
 #
 # Author: enforced via `.moon/tasks/all.yml:verify-verus-production-binding`
 
-set -uo pipefail
+set -euo pipefail
 
 REPO_ROOT="${1:-$(git rev-parse --show-toplevel)}"
 VERIFICATION_DIR="${REPO_ROOT}/verification/verus"
@@ -44,7 +44,7 @@ extract_path_target() {
     # leaks through unless we consume it with `.*`. The trailing `"`
     # inside the capture is part of the attribute syntax and is excluded
     # by `[^"]+`.
-    sed -nE 's|^\s*#\[path[[:space:]]*=[[:space:]]*"([^"]+)".*|\1|p' "$1" | head -1
+    sed -nE 's|^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"([^"]+)".*|\1|p; t quit; b; :quit q' "$1"
 }
 
 # Returns 0 (true) iff the given file's `#[path = "..."]` target points into
@@ -80,8 +80,8 @@ while IFS= read -r -d '' file; do
     # EXCEPT: if the path target is inside `proof_kernels/` (a verification-only
     # abstraction layer), downgrade to WEAK — the binding reaches a substitute,
     # not production source.
-    if grep -qE '^\s*#\[path\s*=\s*"[^"]*crates/' "${file}" \
-       && grep -qE '^\s*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
+    if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*crates/' "${file}" \
+       && grep -qE '^[[:space:]]*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
         if path_target_is_proof_kernels "${file}"; then
             weak_files+=("${rel}")
         else
@@ -91,24 +91,24 @@ while IFS= read -r -d '' file; do
     fi
 
     # WEAK: binds via production_inner/* mirror + assume_specification bridge
-    if grep -qE '^\s*#\[path\s*=\s*"[^"]*production_inner/' "${file}" \
-       && grep -qE '^\s*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
+    if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*production_inner/' "${file}" \
+       && grep -qE '^[[:space:]]*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
         weak_files+=("${rel}")
         continue
     fi
 
     # Companion extern pattern: spec has `#[path = "extern_*.rs"]` + assume_specification
-    if grep -qE '^\s*#\[path\s*=\s*"extern_[^"]*\.rs"' "${file}"; then
-        extern_file=$(grep -oE 'extern_[a-zA-Z0-9_]+\.rs' "${file}" | head -1)
+    if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"extern_[^"]*\.rs"' "${file}"; then
+        extern_file="$(grep -oE 'extern_[a-zA-Z0-9_]+\.rs' "${file}" | head -1 || true)"
         if [[ -n "${extern_file}" && -f "${VERIFICATION_DIR}/${extern_file}" ]]; then
-            if grep -qE '^\s*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
-                if grep -qE '^\s*#\[path\s*=\s*"[^"]*crates/' "${VERIFICATION_DIR}/${extern_file}" \
-                   || grep -qE '^\s*#\[path\s*=\s*"[^"]*production_inner/' "${VERIFICATION_DIR}/${extern_file}"; then
+            if grep -qE '^[[:space:]]*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
+                if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*crates/' "${VERIFICATION_DIR}/${extern_file}" \
+                   || grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*production_inner/' "${VERIFICATION_DIR}/${extern_file}"; then
                     # `proof_kernels/` inside the extern file's target is still WEAK:
                     # the extern file itself is a substitute, not production source.
                     if path_target_is_proof_kernels "${VERIFICATION_DIR}/${extern_file}"; then
                         weak_files+=("${rel}")
-                    elif grep -qE '^\s*#\[path\s*=\s*"[^"]*crates/' "${VERIFICATION_DIR}/${extern_file}"; then
+                    elif grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*crates/' "${VERIFICATION_DIR}/${extern_file}"; then
                         strong_files+=("${rel}")
                     else
                         weak_files+=("${rel}")

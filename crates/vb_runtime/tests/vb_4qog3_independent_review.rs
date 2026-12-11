@@ -170,7 +170,7 @@ fn produce_failed_attempt(
 
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
     runtime
         .submit_direct_with_inputs_grants_and_contracts(
             run,
@@ -217,7 +217,7 @@ fn b_independent_verify_strict_durability_barrier() -> Result<(), String> {
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
 
     // Verify recover_retry succeeds with the real checkpoint
     runtime
@@ -284,7 +284,7 @@ fn c_independent_multiple_auto_recovery_calls() -> Result<(), String> {
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
     let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
 
     let events_before = journal
         .events_for_run(run)
@@ -342,7 +342,7 @@ fn c_independent_suspended_run_still_recovers() -> Result<(), String> {
 
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
 
     runtime
         .submit_direct_with_inputs_grants_and_contracts(
@@ -389,7 +389,7 @@ fn d_independent_consumed_checkpoint_reuse_rejected() -> Result<(), String> {
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
 
     // First: valid explicit retry succeeds
     runtime
@@ -444,7 +444,7 @@ fn d_independent_cross_run_checkpoint_rejected() -> Result<(), String> {
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
 
     // Try to use run1's checkpoint for run2
     let result = runtime.recover_retry(run2, checkpoint, next_seq);
@@ -480,7 +480,7 @@ fn d_independent_wrong_prior_seq_rejected() -> Result<(), String> {
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
 
     let result = runtime.recover_retry(run, tampered, next_seq);
     assert!(
@@ -507,7 +507,7 @@ fn d_independent_wrong_run_attempt_rejected() -> Result<(), String> {
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
 
     let result = runtime.recover_retry(run, tampered, next_seq);
     assert!(
@@ -530,7 +530,7 @@ fn d_independent_valid_retry_still_works() -> Result<(), String> {
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
 
     // Valid retry with correct checkpoint
     runtime
@@ -581,7 +581,7 @@ fn cross_independent_no_mutation_on_rejected_retry() -> Result<(), String> {
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
 
     // Record state before any rejected retry attempts
     let events_before = journal

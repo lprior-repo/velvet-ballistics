@@ -27,7 +27,8 @@ use vb_compile::canonical_digest;
 /// that would produce an identical digest if only the primitive name were hashed.
 /// If the Ask arm hashes prompt+timeout, the digests MUST differ.
 #[test]
-fn digest_step_primitive_ask_produces_different_result_than_catch_all_would() {
+fn digest_step_primitive_ask_produces_different_result_than_catch_all_would() -> Result<(), String>
+{
     // Given: A source with Ask(prompt="hello", timeout=Some("30s"))
     let _ask_source = ask_source("hello", Some("30s"));
     // And: A source with a Do step using the same step ID (Do falls to catch-all)
@@ -41,8 +42,8 @@ fn digest_step_primitive_ask_produces_different_result_than_catch_all_would() {
     let source_a = ask_source("hello", None);
     let source_b = ask_source("world", None);
 
-    let digest_a = canonical_digest(&source_a).expect("valid test input");
-    let digest_b = canonical_digest(&source_b).expect("valid test input");
+    let digest_a = canonical_digest(&source_a).map_err(|e| format!("valid test input: {e:?}"))?;
+    let digest_b = canonical_digest(&source_b).map_err(|e| format!("valid test input: {e:?}"))?;
 
     // If Ask used catch-all, both digests would be identical (only "ask" name hashed).
     // With explicit arm, prompt differences change the digest.
@@ -50,66 +51,73 @@ fn digest_step_primitive_ask_produces_different_result_than_catch_all_would() {
         digest_a, digest_b,
         "TC-001: Ask must use explicit arm that hashes prompt — different prompts must yield different digests"
     );
+    Ok(())
 }
 
 /// Verify that Ask primitive reaches the explicit arm and not the catch-all
 /// by testing that prompt content affects the digest.
 #[test]
-fn digest_step_primitive_ask_hashes_prompt_proving_explicit_arm() {
+fn digest_step_primitive_ask_hashes_prompt_proving_explicit_arm() -> Result<(), String> {
     // Given: two Ask sources with same timeout but different prompts
     let source_a = ask_source("short_prompt", Some("30s"));
     let source_b = ask_source("a_different_prompt", Some("30s"));
 
-    let digest_a = canonical_digest(&source_a).expect("valid test input");
-    let digest_b = canonical_digest(&source_b).expect("valid test input");
+    let digest_a = canonical_digest(&source_a).map_err(|e| format!("valid test input: {e:?}"))?;
+    let digest_b = canonical_digest(&source_b).map_err(|e| format!("valid test input: {e:?}"))?;
 
     // If prompt content doesn't affect digest, Ask fell through to catch-all
     assert_ne!(
         digest_a, digest_b,
         "TC-001: prompt content must affect digest (explicit arm), not catch-all which ignores prompt"
     );
+    Ok(())
 }
 
 // ── B10: Empty prompt input validity ──
 
 #[test]
-fn digest_step_primitive_accepts_empty_prompt_without_panic_none_timeout() {
+fn digest_step_primitive_accepts_empty_prompt_without_panic_none_timeout() -> Result<(), String> {
     // Given: Ask with empty prompt, No timeout
     let source = ask_source("", None);
     // When/Then: must not panic
-    let digest = canonical_digest(&source).expect("valid test input");
+    let digest = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
     // And: must produce valid 32-byte digest
     assert_eq!(
         digest.as_bytes().len(),
         32,
         "TC-003: empty prompt with None timeout must produce valid 32-byte digest"
     );
+    Ok(())
 }
 
 #[test]
-fn digest_step_primitive_accepts_empty_prompt_without_panic_some_empty_timeout() {
+fn digest_step_primitive_accepts_empty_prompt_without_panic_some_empty_timeout()
+-> Result<(), String> {
     // Given: Ask with empty prompt, Some("") timeout
     let source = ask_source("", Some(""));
     // When/Then: must not panic
-    let digest = canonical_digest(&source).expect("valid test input");
+    let digest = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
     assert_eq!(
         digest.as_bytes().len(),
         32,
         "TC-003: empty prompt with Some(\"\") timeout must produce valid 32-byte digest"
     );
+    Ok(())
 }
 
 #[test]
-fn digest_step_primitive_accepts_empty_prompt_without_panic_some_nonempty_timeout() {
+fn digest_step_primitive_accepts_empty_prompt_without_panic_some_nonempty_timeout()
+-> Result<(), String> {
     // Given: Ask with empty prompt, Some("30s") timeout
     let source = ask_source("", Some("30s"));
     // When/Then: must not panic
-    let digest = canonical_digest(&source).expect("valid test input");
+    let digest = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
     assert_eq!(
         digest.as_bytes().len(),
         32,
         "TC-003: empty prompt with Some(30s) timeout must produce valid 32-byte digest"
     );
+    Ok(())
 }
 
 // ── B11: Timeout sentinel distinction ──
@@ -119,77 +127,89 @@ fn digest_step_primitive_accepts_empty_prompt_without_panic_some_nonempty_timeou
 /// Since we cannot inspect hasher internals, we verify indirectly:
 /// None vs Some("") produce distinct digests (the sentinels are different).
 #[test]
-fn digest_step_primitive_uses_distinct_sentinel_for_none_timeout() {
+fn digest_step_primitive_uses_distinct_sentinel_for_none_timeout() -> Result<(), String> {
     // Given: same prompt, None vs Some("")
     let source_none = ask_source("prompt", None);
     let source_some_empty = ask_source("prompt", Some(""));
 
-    let digest_none = canonical_digest(&source_none).expect("valid test input");
-    let digest_some_empty = canonical_digest(&source_some_empty).expect("valid test input");
+    let digest_none =
+        canonical_digest(&source_none).map_err(|e| format!("valid test input: {e:?}"))?;
+    let digest_some_empty =
+        canonical_digest(&source_some_empty).map_err(|e| format!("valid test input: {e:?}"))?;
 
     // If same sentinel were used for both, digests would be identical
     assert_ne!(
         digest_none, digest_some_empty,
         "TC-004: None timeout sentinel (b\"no_timeout\") must differ from Some(\"\") (b\"timeout\" + b\"\")"
     );
+    Ok(())
 }
 
 // ── B12: Panic freedom for all valid variants ──
 
 #[test]
-fn digest_step_primitive_does_not_panic_for_ask_normal_variant() {
+fn digest_step_primitive_does_not_panic_for_ask_normal_variant() -> Result<(), String> {
     let source = ask_source("hello", Some("30s"));
     // Must not panic
-    let _ = canonical_digest(&source).expect("valid test input");
+    let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
+    Ok(())
 }
 
 #[test]
-fn digest_step_primitive_does_not_panic_for_ask_empty_prompt_none_timeout() {
+fn digest_step_primitive_does_not_panic_for_ask_empty_prompt_none_timeout() -> Result<(), String> {
     let source = ask_source("", None);
-    let _ = canonical_digest(&source).expect("valid test input");
+    let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
+    Ok(())
 }
 
 #[test]
-fn digest_step_primitive_does_not_panic_for_ask_large_prompt() {
+fn digest_step_primitive_does_not_panic_for_ask_large_prompt() -> Result<(), String> {
     let large_prompt = "a".repeat(10240);
     let source = ask_source(&large_prompt, None);
-    let _ = canonical_digest(&source).expect("valid test input");
+    let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
+    Ok(())
 }
 
 #[test]
-fn digest_step_primitive_does_not_panic_for_ask_prompt_with_all_visible_controls() {
+fn digest_step_primitive_does_not_panic_for_ask_prompt_with_all_visible_controls()
+-> Result<(), String> {
     // Test all printable ASCII including control-looking chars
     let prompt: String = (0u8..=127).map(|c| c as char).collect();
     let source = ask_source(&prompt, None);
-    let _ = canonical_digest(&source).expect("valid test input");
+    let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
+    Ok(())
 }
 
 #[test]
-fn digest_step_primitive_does_not_panic_for_set_primitive() {
+fn digest_step_primitive_does_not_panic_for_set_primitive() -> Result<(), String> {
     let source = set_source("x", "1");
-    let _ = canonical_digest(&source).expect("valid test input");
+    let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
+    Ok(())
 }
 
 #[test]
-fn digest_step_primitive_does_not_panic_for_finish_string_primitive() {
+fn digest_step_primitive_does_not_panic_for_finish_string_primitive() -> Result<(), String> {
     let source = finish_source_string("done");
-    let _ = canonical_digest(&source).expect("valid test input");
+    let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
+    Ok(())
 }
 
 #[test]
-fn digest_step_primitive_does_not_panic_for_finish_integer_primitive() {
+fn digest_step_primitive_does_not_panic_for_finish_integer_primitive() -> Result<(), String> {
     let source = finish_source_integer(42);
-    let _ = canonical_digest(&source).expect("valid test input");
+    let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
+    Ok(())
 }
 
 #[test]
-fn digest_step_primitive_does_not_panic_for_empty_source() {
+fn digest_step_primitive_does_not_panic_for_empty_source() -> Result<(), String> {
     let source = empty_source();
-    let _ = canonical_digest(&source).expect("valid test input");
+    let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
+    Ok(())
 }
 
 #[test]
-fn digest_step_primitive_does_not_panic_for_do_primitive_catch_all() {
+fn digest_step_primitive_does_not_panic_for_do_primitive_catch_all() -> Result<(), String> {
     // Do falls through to catch-all arm — must not panic
     use vb_compile::{StepAst, TriggerAst, WorkflowSource};
     use vb_yaml::yaml_ast::types::WorkflowSourceParts;
@@ -216,17 +236,20 @@ fn digest_step_primitive_does_not_panic_for_do_primitive_catch_all() {
         result: None,
         examples: vec![],
     });
-    let _ = canonical_digest(&source).expect("valid test input");
+    let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
+    Ok(())
 }
 
 #[test]
-fn canonical_digest_does_not_panic_for_ask_with_empty_timeout() {
+fn canonical_digest_does_not_panic_for_ask_with_empty_timeout() -> Result<(), String> {
     let source = ask_source("hello", Some(""));
-    let _ = canonical_digest(&source).expect("valid test input");
+    let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
+    Ok(())
 }
 
 #[test]
-fn canonical_digest_does_not_panic_for_set_finish_source() {
+fn canonical_digest_does_not_panic_for_set_finish_source() -> Result<(), String> {
     let source = set_finish_source();
-    let _ = canonical_digest(&source).expect("valid test input");
+    let _ = canonical_digest(&source).map_err(|e| format!("valid test input: {e:?}"))?;
+    Ok(())
 }

@@ -237,12 +237,15 @@ fn assert_answer_effects(fixture: &AnswerCliFixture) -> Result<(), Box<dyn std::
             _ => None,
         })
         .collect::<Vec<_>>();
+    let [first_ask, second_ask, third_ask] = fixture.asks.as_slice() else {
+        return Err(format!("expected 3 ask steps, got {:?}", fixture.asks).into());
+    };
     assert_eq!(
         answered_slots,
         [
-            (fixture.asks[0], SlotIdx::new(1)),
-            (fixture.asks[1], SlotIdx::new(2)),
-            (fixture.asks[2], SlotIdx::new(3))
+            (*first_ask, SlotIdx::new(1)),
+            (*second_ask, SlotIdx::new(2)),
+            (*third_ask, SlotIdx::new(3))
         ]
     );
     let result_slot = events
@@ -260,7 +263,10 @@ fn assert_answer_effects(fixture: &AnswerCliFixture) -> Result<(), Box<dyn std::
 fn public_answer_cli_rejects_step_and_answers_by_slot_in_all_formats()
 -> Result<(), Box<dyn std::error::Error>> {
     let mut fixture = answer_cli_fixture()?;
-    let first = wait_for_ask(&mut fixture.runtime, fixture.run, fixture.asks[0])?;
+    let [first_ask, second_ask, third_ask] = *fixture.asks.as_slice() else {
+        return Err(format!("expected 3 ask steps, got {:?}", fixture.asks).into());
+    };
+    let first = wait_for_ask(&mut fixture.runtime, fixture.run, first_ask)?;
     for format in [None, Some("yaml"), Some("postcard")] {
         assert_legacy_answer_refusal_read_only(&mut fixture, first, format)?;
     }
@@ -273,7 +279,7 @@ fn public_answer_cli_rejects_step_and_answers_by_slot_in_all_formats()
         None,
     )?;
     assert_cli_answer(&output, fixture.run, None)?;
-    let second = wait_for_ask(&mut fixture.runtime, fixture.run, fixture.asks[1])?;
+    let second = wait_for_ask(&mut fixture.runtime, fixture.run, second_ask)?;
     assert_eq!(
         (second.ask_step(), second.answer_slot()),
         (StepIdx::new(3), SlotIdx::new(2))
@@ -290,7 +296,7 @@ fn public_answer_cli_rejects_step_and_answers_by_slot_in_all_formats()
         Some("yaml"),
     )?;
     assert_cli_answer(&output, fixture.run, Some("yaml"))?;
-    let third = wait_for_ask(&mut fixture.runtime, fixture.run, fixture.asks[2])?;
+    let third = wait_for_ask(&mut fixture.runtime, fixture.run, third_ask)?;
     let output = run_answer_cli(
         &mut fixture,
         "--slot",

@@ -3,7 +3,8 @@
 
 use super::{ExpressionReferenceResolver, split_reference_tail};
 use crate::CompileError;
-use vb_core::{AccessorIdx, AccessorProgram, ExprOp, PathSegment, SlotIdx};
+use vb_core::limits::{MAX_ACCESSORS, MAX_PATH_DEPTH};
+use vb_core::{AccessorIdx, AccessorProgram, ExprOp, PathSegment, SlotIdx, WorkflowError};
 
 #[cfg(test)]
 pub(super) struct RejectingReferenceResolver;
@@ -69,6 +70,13 @@ fn parse_slot_reference_parts(reference: &str) -> Result<(&str, &str), CompileEr
 
 #[cfg(test)]
 fn parse_slot_reference_index(reference: &str, slot: &str) -> Result<SlotIdx, CompileError> {
+    if slot.is_empty() || !slot.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(CompileError::UnknownReferenceName {
+            kind: "slot",
+            reference: Box::<str>::from(reference),
+            name: Box::<str>::from(slot),
+        });
+    }
     let parsed = slot
         .parse::<u16>()
         .map_err(|_| CompileError::UnknownReferenceName {
@@ -89,6 +97,11 @@ fn lower_accessor_reference(
     accessors: &mut Vec<AccessorProgram>,
 ) -> Result<ExprOp, CompileError> {
     let path = numeric_path_segments(reference, root, slot, path)?;
+    if accessors.len() >= MAX_ACCESSORS {
+        return Err(CompileError::ExpressionLoweringUnsupported {
+            feature: "accessor table overflow".into(),
+        });
+    }
     let index = u16::try_from(accessors.len()).map_err(|_| {
         CompileError::ExpressionLoweringUnsupported {
             feature: "accessor table overflow".into(),
@@ -109,6 +122,12 @@ fn numeric_path_segments(
 ) -> Result<Vec<PathSegment>, CompileError> {
     let mut segments = Vec::new();
     for segment in path.split('.') {
+        if segments.len() >= MAX_PATH_DEPTH {
+            return Err(CompileError::Workflow(WorkflowError::AccessorPathTooDeep {
+                depth: segments.len().saturating_add(1),
+                max: MAX_PATH_DEPTH,
+            }));
+        }
         let index = parse_list_index_segment(reference, root, slot, path, segment)?;
         segments.push(PathSegment::Index(index));
     }
@@ -123,6 +142,9 @@ fn parse_list_index_segment(
     path: &str,
     segment: &str,
 ) -> Result<u32, CompileError> {
+    if segment.is_empty() || !segment.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(unsupported_accessor_reference(reference, root, slot, path));
+    }
     segment
         .parse::<u32>()
         .map_err(|_| unsupported_accessor_reference(reference, root, slot, path))

@@ -70,7 +70,7 @@ fn legacy_action_scheduled_selects_the_generic_replay_fallback() -> TestResult {
     let directory = tempfile::tempdir()?;
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     journal.commit_run_submission(&prepared.submission, RuntimePolicy::Strict)?;
-    let live_runtime = runtime(journal.clone());
+    let live_runtime = runtime(journal.clone())?;
     live_runtime.activate_owned_submission(RUN, prepared.source_digest)?;
 
     let admitted = journal.events_for_run_full(RUN)?;
@@ -96,7 +96,7 @@ fn legacy_action_scheduled_selects_the_generic_replay_fallback() -> TestResult {
             if *run == RUN && *seq == schedule_seq && *event_step == step && *event_action == action
     ));
     drop(live_runtime);
-    let pending_runtime = runtime(journal.clone());
+    let pending_runtime = runtime(journal.clone())?;
     assert_eq!(
         pending_runtime.recover_product(RUN),
         Err(RuntimeError::RecoveryCannotResume {
@@ -158,7 +158,7 @@ fn legacy_action_scheduled_selects_the_generic_replay_fallback() -> TestResult {
             if *run == RUN && *seq == terminal_seq && *result == finish_result
     )));
     drop(pending_runtime);
-    let terminal_runtime = runtime(journal.clone());
+    let terminal_runtime = runtime(journal.clone())?;
     let terminal = terminal_runtime.recover_product(RUN)?;
     assert!(matches!(
         &terminal,

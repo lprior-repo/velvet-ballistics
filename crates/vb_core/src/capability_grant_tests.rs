@@ -424,3 +424,254 @@ fn execute_rejects_mismatched_scope_under_prod_default() {
         Err(GrantError::ScopeMismatch)
     );
 }
+
+#[test]
+fn grant_scope_admits_rejects_duplicate_element_bypass() {
+    let a = scope_at(29);
+    let b = scope_at(30);
+    // Duplicate [a, a] has the same length as [a, b] and is a subset of [a, b],
+    // but does NOT cover b — must be rejected under StrictExact and non-suspending StrictNarrow.
+    assert!(!super::verify::grant_scope_admits(
+        GrantAdmissionMode::StrictExact,
+        &[a, a],
+        &[a, b],
+        false,
+    ));
+    assert!(!super::verify::grant_scope_admits(
+        GrantAdmissionMode::StrictNarrow,
+        &[a, a],
+        &[a, b],
+        false,
+    ));
+    assert!(super::verify::grant_scope_admits(
+        GrantAdmissionMode::StrictNarrow,
+        &[a, a],
+        &[a, b],
+        true,
+    ));
+    assert!(!super::verify::grant_scope_admits(
+        GrantAdmissionMode::ProdDefault,
+        &[a, a],
+        &[a, b],
+        false,
+    ));
+    // Equal sets with duplicate representation still compare equal as sets.
+    assert!(super::verify::grant_scope_admits(
+        GrantAdmissionMode::StrictExact,
+        &[a, a],
+        &[a],
+        false,
+    ));
+}
+
+fn bound_approval_receipt() -> Result<BoundApprovalReceipt, String> {
+    use crate::manual_gate::{
+        ApprovalReceipt, ApproverRole, GateBinding, GateDecision, GateId, OpeningSeq,
+        OperatorTrust, RiskClass, SeparationOfDuties,
+    };
+
+    let approver = ApproverId::new(String::from("approver-1")).ok_or("invalid approver")?;
+    let requester = ApproverId::new(String::from("requester-1")).ok_or("invalid requester")?;
+    let role = ApproverRole::new(String::from("deploy-approver")).ok_or("invalid role")?;
+    let v1_receipt = ApprovalReceipt::bind(
+        GateId::new(1),
+        ticket().run,
+        GateDecision::Approve,
+        approver,
+        GateDigest::from_bytes([0x44u8; 32]),
+        GateDigest::from_bytes([0x55u8; 32]),
+        1_000,
+        GateDigest::from_bytes([0x66u8; 32]),
+    )
+    .ok_or("failed to bind approval receipt")?;
+
+    Ok(BoundApprovalReceipt {
+        receipt: v1_receipt,
+        action: ticket().action,
+        requester,
+        approver_role: role,
+        risk: RiskClass::High,
+        separation: SeparationOfDuties::DistinctFromRequester,
+        binding: GateBinding {
+            artifact_digest: GateDigest::from_bytes(artifact().as_bytes()),
+            policy_digest: GateDigest::from_bytes([0x77u8; 32]),
+            input_digest: GateDigest::from_bytes([0x88u8; 32]),
+            attempt: ticket().run_attempt,
+        },
+        opening_seq: OpeningSeq::new(1),
+        operator_trust: OperatorTrust::InProcessCaller,
+        digest: receipt(),
+    })
+}
+
+#[test]
+fn execute_accepts_bound_gate_grant_with_matching_receipt_digest() -> Result<(), String> {
+    let approval = bound_approval_receipt()?;
+    let bound = ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &approval)
+        .map_err(|e| e.to_string())?;
+    assert_eq!(
+        bound.authority(),
+        ScopedGrantAuthority::BoundGate {
+            receipt_digest: approval.digest,
+        }
+    );
+    assert_eq!(bound.verify_for_execute(&ctx(), &[]), Ok(()));
+    Ok(())
+}
+
+#[test]
+fn execute_rejects_bound_gate_grant_with_tampered_approval_receipt() -> Result<(), String> {
+    let approval = bound_approval_receipt()?;
+    let mut bound = ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &approval)
+        .map_err(|e| e.to_string())?;
+    bound.approval_receipt = GateDigest::from_bytes([0x99u8; 32]);
+    assert_eq!(
+        bound.verify_for_execute(&ctx(), &[]),
+        Err(GrantError::GateReceiptMismatch)
+    );
+    Ok(())
+}
+
+#[test]
+fn issue_and_verify_reject_whitespace_only_capability_name() {
+    let mut blank = params();
+    blank.capability = Capability::new(Box::from("   "), ActionId::new(0));
+    assert_eq!(
+        ScopedGrant::issue(blank, artifact(), ticket()),
+        Err(GrantError::EmptyCapability)
+    );
+
+    let mut mutated = grant();
+    mutated.capability = Capability::new(Box::from("\t "), ActionId::new(0));
+    assert_eq!(
+        mutated.verify_for_execute(&ctx(), &[]),
+        Err(GrantError::EmptyCapability)
+    );
+    assert_eq!(
+        mutated.verify_for_reconcile(&ctx()),
+        Err(GrantError::EmptyCapability)
+    );
+}
+
+#[test]
+fn verify_identity_rejects_invalid_ticket_and_empty_window() {
+    let mut zero_attempt_ticket = ticket();
+    zero_attempt_ticket.attempt = 0;
+    let mut mutated_ticket = grant();
+    mutated_ticket.ticket = zero_attempt_ticket;
+    let mut matching_ctx = ctx();
+    matching_ctx.ticket = zero_attempt_ticket;
+    assert_eq!(
+        mutated_ticket.verify_for_reconcile(&matching_ctx),
+        Err(GrantError::InvalidTicket)
+    );
+    assert_eq!(
+        mutated_ticket.verify_for_execute(&matching_ctx, &[]),
+        Err(GrantError::InvalidTicket)
+    );
+
+    let mut bad_key_ticket = ticket();
+    bad_key_ticket.idempotency_key = 0;
+    let mut mutated_key = grant();
+    mutated_key.ticket = bad_key_ticket;
+    let mut bad_key_ctx = ctx();
+    bad_key_ctx.ticket = bad_key_ticket;
+    assert_eq!(
+        mutated_key.verify_for_reconcile(&bad_key_ctx),
+        Err(GrantError::InvalidTicket)
+    );
+
+    let mut empty_window = grant();
+    empty_window.issued_at = GrantTimeMs::new(2_000);
+    empty_window.expires_at = GrantTimeMs::new(2_000);
+    assert_eq!(
+        empty_window.verify_for_reconcile(&ctx()),
+        Err(GrantError::EmptyWindow)
+    );
+    assert_eq!(
+        empty_window.verify_for_execute(&ctx(), &[]),
+        Err(GrantError::EmptyWindow)
+    );
+}
+
+#[test]
+fn issue_for_bound_gate_rejects_malformed_approval_receipt() {
+    use crate::manual_gate::{
+        ApprovalReceipt, ApproverRole, GateBinding, GateDecision, GateId, OpeningSeq,
+        OperatorTrust, RiskClass, SeparationOfDuties,
+    };
+
+    let base = BoundApprovalReceipt {
+        receipt: ApprovalReceipt {
+            gate: GateId::new(1),
+            run: ticket().run,
+            decision: GateDecision::Approve,
+            approver: ApproverId {
+                value: String::from("approver-1"),
+            },
+            evidence_bundle_digest: GateDigest::from_bytes([0x44u8; 32]),
+            prompt_digest: GateDigest::from_bytes([0x55u8; 32]),
+            decided_at_ms: 1_000,
+            digest: GateDigest::from_bytes([0x66u8; 32]),
+        },
+        action: ticket().action,
+        requester: ApproverId {
+            value: String::from("requester-1"),
+        },
+        approver_role: ApproverRole {
+            name: String::from("deploy-approver"),
+        },
+        risk: RiskClass::High,
+        separation: SeparationOfDuties::DistinctFromRequester,
+        binding: GateBinding {
+            artifact_digest: GateDigest::from_bytes(artifact().as_bytes()),
+            policy_digest: GateDigest::from_bytes([0x77u8; 32]),
+            input_digest: GateDigest::from_bytes([0x88u8; 32]),
+            attempt: ticket().run_attempt,
+        },
+        opening_seq: OpeningSeq::new(1),
+        operator_trust: OperatorTrust::InProcessCaller,
+        digest: receipt(),
+    };
+
+    let mut zero_gate = base.clone();
+    zero_gate.receipt.gate = GateId::new(0);
+    assert_eq!(
+        ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &zero_gate),
+        Err(GrantError::GateReceiptMismatch)
+    );
+
+    let mut zero_v1_digest = base.clone();
+    zero_v1_digest.receipt.digest = GateDigest::ZERO;
+    assert_eq!(
+        ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &zero_v1_digest),
+        Err(GrantError::GateReceiptMismatch)
+    );
+
+    let mut blank_approver = base.clone();
+    blank_approver.receipt.approver = ApproverId {
+        value: String::from("  "),
+    };
+    assert_eq!(
+        ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &blank_approver),
+        Err(GrantError::GateReceiptMismatch)
+    );
+
+    let mut blank_requester = base.clone();
+    blank_requester.requester = ApproverId {
+        value: String::from("  "),
+    };
+    assert_eq!(
+        ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &blank_requester),
+        Err(GrantError::GateReceiptMismatch)
+    );
+
+    let mut blank_role = base;
+    blank_role.approver_role = ApproverRole {
+        name: String::from("  "),
+    };
+    assert_eq!(
+        ScopedGrant::issue_for_bound_gate(params(), artifact(), ticket(), &blank_role),
+        Err(GrantError::GateReceiptMismatch)
+    );
+}

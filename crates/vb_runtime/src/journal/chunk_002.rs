@@ -61,6 +61,9 @@ impl StorageRuntimeJournal {
         if events.is_empty() {
             return Ok(());
         }
+        if profile == DurabilityProfile::Strict {
+            return Self::append_strict_events(journal, events, start_seq);
+        }
         let mut batch = journal.batch();
         for (offset, event) in events.iter().enumerate() {
             let seq = Self::sequence_at_offset(start_seq, offset)?;
@@ -69,10 +72,25 @@ impl StorageRuntimeJournal {
                 .append_event(&storage_event)
                 .map_err(RuntimeError::from)?;
         }
-        if profile == DurabilityProfile::Strict {
-            return batch.strict().commit().map_err(RuntimeError::from);
-        }
         batch.commit().map_err(RuntimeError::from)
+    }
+
+    fn append_strict_events(
+        journal: &FjallJournal,
+        events: &[RuntimeJournalEvent],
+        start_seq: EventSeq,
+    ) -> RuntimeResult<()> {
+        let mut storage_events = Vec::new();
+        storage_events
+            .try_reserve(events.len())
+            .map_err(|_| RuntimeError::from(vb_storage::JournalError::QueueFull))?;
+        for (offset, event) in events.iter().enumerate() {
+            let seq = Self::sequence_at_offset(start_seq, offset)?;
+            storage_events.push(Self::storage_event(event.clone(), seq)?);
+        }
+        journal
+            .append_strict_batch(&storage_events)
+            .map_err(RuntimeError::from)
     }
 
     fn append_runtime_admission_batch(

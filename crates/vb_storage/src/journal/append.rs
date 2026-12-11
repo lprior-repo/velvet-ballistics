@@ -1,114 +1,8 @@
-use crate::{
-    error::JournalError, events::JournalEvent, inputs::RunInputsRecord, journal::FjallJournal,
-    keys::run_event_key, types::DurabilityProfile,
-};
+mod ops;
+
+use crate::{error::JournalError, journal::FjallJournal};
 
 impl FjallJournal {
-    /// Appends one event without forcing a durability barrier.
-    pub fn append_journaled(&self, event: &JournalEvent) -> Result<(), JournalError> {
-        self.append_unfsynced(event)
-    }
-
-    /// Appends one event and forces a strict durability barrier before returning.
-    ///
-    /// Durability contract: this function returns `Ok(())` only after both the
-    /// staged insert into the events keyspace AND the strict fsync barrier
-    /// (`fjall::PersistMode::SyncAll`) have succeeded atomically through a
-    /// single `JournalWriteBatch::commit()`. The event is therefore never
-    /// visible to readers without being durable on success.
-    ///
-    /// Previous behaviour staged the event into the LSM memtable via
-    /// `append_unfsynced` (visible to subsequent readers) and only then
-    /// invoked `persist_strict`. If `persist_strict` failed the event was
-    /// visible-but-not-durable; a retry then observed
-    /// `events.contains_key` and returned `DuplicateEvent`, preventing the
-    /// caller from cleanly retrying the strict durability barrier. The
-    /// batched implementation closes that window: the event is staged and
-    /// committed (with `SyncAll`) atomically, and a failed commit surfaces
-    /// as `JournalError::Fjall(..)` (the underlying Fjall batch-commit
-    /// error) rather than as `DuplicateEvent`. Note:
-    /// `JournalError::StrictDurabilityFailed` is reachable only on the
-    /// legacy `persist_strict()` barrier path, NOT on this batched
-    /// `append_strict` path, because the single `OwnedWriteBatch::commit`
-    /// converts its failure via `#[from] fjall::Error`.
-    ///
-    /// Idempotency on retry: if the commit fails after staging but before
-    /// returning, the event is *not* visible because the entire batch
-    /// commit was rejected. A retry re-stages and re-commits cleanly
-    /// (returning `Ok`) — no `DuplicateEvent` from a previously-visible
-    /// but undelivered state.
-    pub fn append_strict(&self, event: &JournalEvent) -> Result<(), JournalError> {
-        // Validate first so an invalid event is rejected before any
-        // allocation; `append_event` repeats this check defensively.
-        if !event.is_valid() {
-            return Err(JournalError::InvalidEvent);
-        }
-        // Pre-check the durable duplicate key so a retry after a
-        // StrictDurabilityFailed does not race against a partially
-        // committed prior attempt. `append_event` repeats this check
-        // inside the batch boundary; both are needed for the new
-        // atomic guarantee (the second check inside the batch commits
-        // with the key, the first check guards the caller's intent).
-        let key = run_event_key(event.run_id(), event.seq())?;
-        if self.events.contains_key(key)? {
-            return Err(JournalError::DuplicateEvent {
-                run: event.run_id(),
-                seq: event.seq(),
-            });
-        }
-        let mut batch = self.batch();
-        batch.append_event(event)?;
-        batch.strict().commit()
-    }
-
-    /// Appends multiple events with a single strict durability barrier.
-    ///
-    /// Atomicity: every event in `events` either becomes durable together or
-    /// no event is made durable. Implemented via a `fjall::OwnedWriteBatch`
-    /// wrapped through [`crate::batch::JournalWriteBatch`]: events are
-    /// staged into a single cross-event batch and committed with
-    /// `PersistMode::SyncAll`, so a process crash mid-batch leaves no
-    /// partial, durable-visible record set. Master §49 Crash-Consistency
-    /// Rule requires this single-barrier semantic; the previous
-    /// per-event `append_unfsynced` loop violated it.
-    pub fn append_strict_batch(&self, events: &[JournalEvent]) -> Result<(), JournalError> {
-        if events.is_empty() {
-            return Ok(());
-        }
-        let mut batch = self.batch();
-        for event in events {
-            batch.append_event(event)?;
-        }
-        batch.strict().commit()
-    }
-    /// Atomically commits admission events and their digest-bound scalar inputs.
-    pub fn append_runtime_admission_batch(
-        &self,
-        events: &[JournalEvent],
-        inputs: &RunInputsRecord,
-        profile: DurabilityProfile,
-    ) -> Result<(), JournalError> {
-        if events.is_empty() {
-            return Err(JournalError::InvalidEvent);
-        }
-        crate::inputs::validate_admission_inputs(events, inputs)?;
-        if let Some(existing) = self.run_inputs(inputs.run())?
-            && existing != *inputs
-        {
-            return Err(JournalError::PayloadDigestMismatch);
-        }
-        let mut batch = self.batch();
-        for event in events {
-            batch.append_event(event)?;
-        }
-        batch.put_run_inputs(inputs)?;
-        if profile == DurabilityProfile::Strict {
-            batch.strict().commit()
-        } else {
-            batch.commit()
-        }
-    }
-
     /// Forces a strict durability barrier.
     pub fn persist_strict(&self) -> Result<(), JournalError> {
         #[cfg(test)]
@@ -116,6 +10,189 @@ impl FjallJournal {
             return Err(JournalError::StrictDurabilityFailed);
         }
         self.database.persist(fjall::PersistMode::SyncAll)?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Barrier};
+    use std::thread;
+
+    use crate::{
+        constants::DIGEST_BYTES, error::JournalError, events::JournalEvent, journal::FjallJournal,
+        types::EventSeq,
+    };
+    use vb_core::{RunId, WorkflowDigest};
+
+    fn run_accepted_event(run: RunId, seq: u64) -> JournalEvent {
+        JournalEvent::RunAccepted {
+            run,
+            seq: EventSeq::new(seq),
+            workflow: WorkflowDigest::from_bytes([0x11; DIGEST_BYTES]),
+        }
+    }
+
+    fn open_temp_journal() -> Result<(tempfile::TempDir, Arc<FjallJournal>), String> {
+        let dir = tempfile::tempdir().map_err(|e| format!("tempdir failed: {e}"))?;
+        let journal =
+            FjallJournal::open(dir.path(), None).map_err(|e| format!("open failed: {e}"))?;
+        Ok((dir, Arc::new(journal)))
+    }
+
+    #[test]
+    fn append_strict_concurrent_same_key_allows_only_one_winner() -> Result<(), String> {
+        let (_dir, journal) = open_temp_journal()?;
+        let run = RunId::new(41);
+        let event = run_accepted_event(run, 0);
+        let barrier = Arc::new(Barrier::new(4));
+        let mut handles = Vec::with_capacity(4);
+
+        for _ in 0..4usize {
+            let journal_ref = Arc::clone(&journal);
+            let barrier_ref = Arc::clone(&barrier);
+            let event_copy = event.clone();
+            handles.push(thread::spawn(move || {
+                let _wait = barrier_ref.wait();
+                journal_ref.append_strict(&event_copy)
+            }));
+        }
+
+        let mut ok_count = 0usize;
+        let mut dup_count = 0usize;
+        for handle in handles {
+            let outcome = handle
+                .join()
+                .map_err(|_| String::from("worker thread panicked"))?;
+            match outcome {
+                Ok(()) => ok_count = ok_count.saturating_add(1),
+                Err(JournalError::DuplicateEvent {
+                    run: dup_run,
+                    seq: dup_seq,
+                }) if dup_run == run && dup_seq == EventSeq::new(0) => {
+                    dup_count = dup_count.saturating_add(1);
+                }
+                Err(other) => return Err(format!("unexpected error: {other}")),
+            }
+        }
+
+        if ok_count != 1 || dup_count != 3 {
+            return Err(format!(
+                "expected 1 ok and 3 DuplicateEvent, got ok={ok_count} dup={dup_count}"
+            ));
+        }
+        let stored = journal
+            .events_for_run(run)
+            .map_err(|e| format!("events_for_run failed: {e}"))?;
+        if stored.len() != 1 {
+            return Err(format!("expected 1 stored event, got {}", stored.len()));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn append_strict_batch_concurrent_same_key_allows_only_one_winner() -> Result<(), String> {
+        let (_dir, journal) = open_temp_journal()?;
+        let run = RunId::new(42);
+        let event = run_accepted_event(run, 0);
+        let barrier = Arc::new(Barrier::new(4));
+        let mut handles = Vec::with_capacity(4);
+
+        for _ in 0..4usize {
+            let journal_ref = Arc::clone(&journal);
+            let barrier_ref = Arc::clone(&barrier);
+            let event_copy = event.clone();
+            handles.push(thread::spawn(move || {
+                let _wait = barrier_ref.wait();
+                journal_ref.append_strict_batch(std::slice::from_ref(&event_copy))
+            }));
+        }
+
+        let mut ok_count = 0usize;
+        let mut dup_count = 0usize;
+        for handle in handles {
+            let outcome = handle
+                .join()
+                .map_err(|_| String::from("worker thread panicked"))?;
+            match outcome {
+                Ok(()) => ok_count = ok_count.saturating_add(1),
+                Err(JournalError::DuplicateEvent {
+                    run: dup_run,
+                    seq: dup_seq,
+                }) if dup_run == run && dup_seq == EventSeq::new(0) => {
+                    dup_count = dup_count.saturating_add(1);
+                }
+                Err(other) => return Err(format!("unexpected error: {other}")),
+            }
+        }
+
+        if ok_count != 1 || dup_count != 3 {
+            return Err(format!(
+                "expected 1 ok and 3 DuplicateEvent, got ok={ok_count} dup={dup_count}"
+            ));
+        }
+        let stored = journal
+            .events_for_run(run)
+            .map_err(|e| format!("events_for_run failed: {e}"))?;
+        if stored.len() != 1 {
+            return Err(format!("expected 1 stored event, got {}", stored.len()));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn append_strict_batch_and_journaled_serialize_on_write_lock() -> Result<(), String> {
+        let (_dir, journal) = open_temp_journal()?;
+        let run = RunId::new(43);
+        let event = run_accepted_event(run, 0);
+        let barrier = Arc::new(Barrier::new(3));
+
+        let j1 = Arc::clone(&journal);
+        let b1 = Arc::clone(&barrier);
+        let e1 = event.clone();
+        let h1 = thread::spawn(move || {
+            let _wait = b1.wait();
+            j1.append_strict(&e1)
+        });
+
+        let j2 = Arc::clone(&journal);
+        let b2 = Arc::clone(&barrier);
+        let e2 = event.clone();
+        let h2 = thread::spawn(move || {
+            let _wait = b2.wait();
+            j2.append_strict_batch(std::slice::from_ref(&e2))
+        });
+
+        let j3 = Arc::clone(&journal);
+        let b3 = Arc::clone(&barrier);
+        let h3 = thread::spawn(move || {
+            let _wait = b3.wait();
+            j3.append_journaled(&event)
+        });
+
+        let mut ok_count = 0usize;
+        let mut dup_count = 0usize;
+        for handle in [h1, h2, h3] {
+            let outcome = handle
+                .join()
+                .map_err(|_| String::from("worker thread panicked"))?;
+            match outcome {
+                Ok(()) => ok_count = ok_count.saturating_add(1),
+                Err(JournalError::DuplicateEvent {
+                    run: dup_run,
+                    seq: dup_seq,
+                }) if dup_run == run && dup_seq == EventSeq::new(0) => {
+                    dup_count = dup_count.saturating_add(1);
+                }
+                Err(other) => return Err(format!("unexpected error: {other}")),
+            }
+        }
+
+        if ok_count != 1 || dup_count != 2 {
+            return Err(format!(
+                "expected 1 ok and 2 DuplicateEvent across strict/batch/journaled, got ok={ok_count} dup={dup_count}"
+            ));
+        }
         Ok(())
     }
 }

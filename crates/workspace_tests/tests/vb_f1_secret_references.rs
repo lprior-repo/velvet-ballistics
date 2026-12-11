@@ -23,7 +23,7 @@ fn missing_host_requirement_rejects_every_public_submit_before_journal() -> Test
         "SECRET_UNAVAILABLE"
     );
     let workflow = workflow()?;
-    let (runtime, journal) = runtime();
+    let (runtime, journal) = runtime()?;
     let run = RunId::new(1);
     for result in [
         runtime.submit_compiled(run, workflow.clone()),
@@ -57,7 +57,7 @@ fn available_opaque_reference_reaches_nested_action_payload_with_secret_taint() 
     assert_eq!(metadata.symbol(binding.alias()), Some("token"));
     assert_eq!(metadata.symbol(binding.requirement()), Some("TOKEN"));
     let root = binding.slot().ok_or("binding slot")?;
-    let (mut runtime, journal) = runtime();
+    let (mut runtime, journal) = runtime()?;
     runtime.set_available_secret_names(Box::new([Box::from("TOKEN")]));
     for number in [2, 3] {
         let run = RunId::new(number);
@@ -229,7 +229,7 @@ fn scalar_and_owned_roots_cannot_substitute_secret_handles_or_downgrade_taint() 
 #[test]
 fn availability_is_requirement_name_presence_and_defaults_to_empty_on_restart() -> TestResult {
     let workflow = workflow()?;
-    let (mut first, _) = runtime();
+    let (mut first, _) = runtime()?;
     first.set_available_secret_names(Box::new([Box::from("token")]));
     assert_eq!(
         first.submit_compiled(RunId::new(4), workflow.clone()),
@@ -237,7 +237,7 @@ fn availability_is_requirement_name_presence_and_defaults_to_empty_on_restart() 
     );
     first.set_available_secret_names(Box::new([Box::from("TOKEN")]));
     submit(&mut first, RunId::new(4), workflow.clone())?;
-    let (second, journal) = runtime();
+    let (second, journal) = runtime()?;
     let restored = CompiledWorkflow::try_from_parts(postcard::from_bytes(
         &postcard::to_allocvec(&workflow.to_parts())?,
     )?)?;

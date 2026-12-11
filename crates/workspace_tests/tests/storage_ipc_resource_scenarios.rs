@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 #![cfg(test)]
 
 use std::io::Cursor;

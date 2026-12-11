@@ -14,9 +14,9 @@ fn test_direct_api_answer_ask_rejects_wrong_run_ticket_without_mutating_unrelate
     let issuer_journal = Arc::new(VolatileRuntimeJournal::new());
     let receiver_journal = Arc::new(VolatileRuntimeJournal::new());
     let mut issuer = Runtime::new(shard_count(1)?, relaxed_config(), issuer_journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let mut receiver = Runtime::new(shard_count(1)?, relaxed_config(), receiver_journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let issuer_run = RunId::new(1606);
     let receiver_run = RunId::new(2606);
 

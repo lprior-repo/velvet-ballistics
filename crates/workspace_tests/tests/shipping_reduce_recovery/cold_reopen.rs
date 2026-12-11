@@ -135,7 +135,9 @@ fn source_reduce_cold_reopen_continuation_matches_uninterrupted_at_every_boundar
 fn source_reduce_cold_reopen_parity_for_empty_single_and_multiple() -> TestResult {
     let workflow = compile(SOURCE)?;
     for values in [Vec::new(), vec![value(3)], vec![value(3), value(7)]] {
-        let expected = 10 + i64::try_from(values.len())?;
+        let expected = 10_i64
+            .checked_add(i64::try_from(values.len())?)
+            .ok_or("expected value overflow")?;
         let (mut frame, mut store) = fresh(&workflow, &values)?;
         assert_eq!(
             drive(

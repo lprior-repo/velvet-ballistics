@@ -112,14 +112,24 @@ impl BoundLedger {
             existing.opening_seq,
         )?;
         Self::check_delegate(existing, record, gate_id)?;
+        check_delegation_target(record)?;
+        self.record_bound_receipt(record, gate_id)?;
+        apply_bound_outcome(&mut self.open, gate_id, record);
+        if !self.open.contains_key(&gate_id) {
+            self.closed.insert(gate_id);
+        }
+        Ok(())
+    }
+
+    fn record_bound_receipt(
+        &mut self,
+        record: &BoundGateOutcomeRecord,
+        gate_id: u64,
+    ) -> Result<(), GateError> {
         if let Some(receipt) = &record.bound_receipt
             && self.seen_receipts.insert(receipt.digest, gate_id).is_some()
         {
             return Err(GateError::ReplayDuplicateBoundReceipt { gate: gate_id });
-        }
-        apply_bound_outcome(&mut self.open, gate_id, record);
-        if !self.open.contains_key(&gate_id) {
-            self.closed.insert(gate_id);
         }
         Ok(())
     }
@@ -166,6 +176,22 @@ impl BoundLedger {
     pub(super) fn into_open(self) -> Vec<BoundOpenGate> {
         self.open.into_values().collect()
     }
+}
+
+fn check_delegation_target(record: &BoundGateOutcomeRecord) -> Result<(), GateError> {
+    if record.record.outcome != GateOutcome::Delegated {
+        return Ok(());
+    }
+    let Some(target) = &record.record.delegated_to else {
+        return Err(GateError::DelegateTargetMissing);
+    };
+    if !target.is_valid() {
+        return Err(GateError::InvalidApprover);
+    }
+    if record.record.approver.as_ref() == Some(target) {
+        return Err(GateError::DelegateTargetIsApprover);
+    }
+    Ok(())
 }
 
 fn apply_bound_outcome(

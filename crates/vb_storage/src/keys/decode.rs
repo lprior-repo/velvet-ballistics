@@ -7,10 +7,10 @@ use vb_core::{ActionId, RunId, WorkflowId};
 use crate::{
     JournalError,
     constants::{
-        DIGEST_KEY_BYTES, INDEX_STATUS_KEY_BYTES, INDEX_WORKFLOW_KEY_BYTES, JOURNAL_KEY_BYTES,
-        PREFIX_BLOB, PREFIX_COMPILED_IR, PREFIX_INDEX_ACTION, PREFIX_INDEX_STATUS,
-        PREFIX_INDEX_WORKFLOW, PREFIX_RUN_EVENT, PREFIX_RUN_HEADER, PREFIX_RUN_SNAPSHOT,
-        PREFIX_WORKFLOW_SOURCE, RUN_ONLY_KEY_BYTES,
+        DIGEST_KEY_BYTES, INDEX_ACTION_KEY_BYTES, INDEX_STATUS_KEY_BYTES, INDEX_WORKFLOW_KEY_BYTES,
+        JOURNAL_KEY_BYTES, PREFIX_BLOB, PREFIX_COMPILED_IR, PREFIX_INDEX_ACTION,
+        PREFIX_INDEX_STATUS, PREFIX_INDEX_WORKFLOW, PREFIX_RUN_EVENT, PREFIX_RUN_HEADER,
+        PREFIX_RUN_SNAPSHOT, PREFIX_WORKFLOW_SOURCE, RUN_ONLY_KEY_BYTES,
     },
     error::KeyDecodeError,
     types::{EventSeq, IndexStatusState, StorageKey},
@@ -67,7 +67,8 @@ impl KeyPrefix {
             Self::RunHeader => RUN_ONLY_KEY_BYTES,
             Self::RunEvent | Self::RunSnapshot => JOURNAL_KEY_BYTES,
             Self::IndexStatus => INDEX_STATUS_KEY_BYTES,
-            Self::IndexWorkflow | Self::IndexAction => INDEX_WORKFLOW_KEY_BYTES,
+            Self::IndexWorkflow => INDEX_WORKFLOW_KEY_BYTES,
+            Self::IndexAction => INDEX_ACTION_KEY_BYTES,
         }
     }
 }

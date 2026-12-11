@@ -1,4 +1,4 @@
-#![allow(clippy::panic, clippy::expect_used)]
+#![forbid(unsafe_code)]
 
 use proptest::prelude::*;
 use vb_core::{RunId, SlotIdx, SlotValue, StepIdx, Taint, WorkflowDigest};
@@ -184,44 +184,48 @@ red_complete_slot_contract_test!(
 );
 
 #[test]
-fn event_only_recovery_keeps_slot_taint_supported_when_value_bytes_are_valid() {
-    let events = must_postcard(complete_slot_events(
+fn event_only_recovery_keeps_slot_taint_supported_when_value_bytes_are_valid()
+-> Result<(), postcard::Error> {
+    let events = complete_slot_events(
         RunId::new(43),
         StepIdx::new(1),
         SlotIdx::new(2),
         SlotValue::I64(12),
-    ));
+    )?;
 
     assert_eq!(
         unsupported_for(&events),
         Ok(UnsupportedRecoveryState::SUPPORTED)
     );
+    Ok(())
 }
 
 #[test]
-fn deterministic_step_recovery_hydrates_exact_tainted_frame_when_slot_event_is_complete() {
-    let events = must_postcard(complete_slot_events(
+fn deterministic_step_recovery_hydrates_exact_tainted_frame_when_slot_event_is_complete()
+-> Result<(), postcard::Error> {
+    let events = complete_slot_events(
         RunId::new(44),
         StepIdx::new(2),
         SlotIdx::new(3),
         SlotValue::I64(99),
-    ));
+    )?;
     let hydrated = seed_for(&events).and_then(hydration_label);
 
     assert_eq!(
         hydrated,
         Err(String::from("recovery cannot resume: workflow_missing"))
     );
+    Ok(())
 }
 
 #[test]
-fn recovery_does_not_default_missing_durable_taint_to_clean() {
-    let events = must_postcard(complete_slot_events(
+fn recovery_does_not_default_missing_durable_taint_to_clean() -> Result<(), postcard::Error> {
+    let events = complete_slot_events(
         RunId::new(45),
         StepIdx::new(2),
         SlotIdx::new(3),
         SlotValue::I64(99),
-    ));
+    )?;
     let expected = vec![RecoveredSlotEntry {
         slot: SlotIdx::new(3),
         value: SlotValue::I64(99),
@@ -229,13 +233,7 @@ fn recovery_does_not_default_missing_durable_taint_to_clean() {
     }];
 
     assert_eq!(slots_for(&events), Ok(expected));
-}
-
-fn must_postcard<T>(result: Result<T, postcard::Error>) -> T {
-    match result {
-        Ok(value) => value,
-        Err(error) => panic!("postcard serialization failed: {error}"),
-    }
+    Ok(())
 }
 
 #[test]
@@ -323,38 +321,32 @@ fn supported_seed_hydrates_exact_derived_taint() {
 }
 
 #[test]
-fn drain_report_contract_requires_three_drained_and_three_written() {
-    let temp_dir = tempfile::tempdir().expect("tempdir must succeed");
-    let journal = FjallJournal::open(temp_dir.path(), None).expect("journal open must succeed");
-    let queue =
-        JournalWriterQueue::new(8, 8, StorageLimits::DEFAULT).expect("queue create must succeed");
+fn drain_report_contract_requires_three_drained_and_three_written()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp_dir.path(), None)?;
+    let queue = JournalWriterQueue::new(8, 8, StorageLimits::DEFAULT)?;
     let run = RunId::new(9999);
 
-    queue
-        .enqueue_journaled(JournalEvent::RunAccepted {
-            run,
-            seq: EventSeq::new(0),
-            workflow: WorkflowDigest::from_bytes([1; 32]),
-        })
-        .expect("enqueue 0 must succeed");
-    queue
-        .enqueue_journaled(JournalEvent::StepStarted {
-            run,
-            seq: EventSeq::new(1),
-            step: StepIdx::new(1),
-            attempt: 1,
-        })
-        .expect("enqueue 1 must succeed");
-    queue
-        .enqueue_journaled(JournalEvent::StepSucceeded {
-            run,
-            seq: EventSeq::new(2),
-            step: StepIdx::new(1),
-            output: SlotIdx::ZERO,
-        })
-        .expect("enqueue 2 must succeed");
+    queue.enqueue_journaled(JournalEvent::RunAccepted {
+        run,
+        seq: EventSeq::new(0),
+        workflow: WorkflowDigest::from_bytes([1; 32]),
+    })?;
+    queue.enqueue_journaled(JournalEvent::StepStarted {
+        run,
+        seq: EventSeq::new(1),
+        step: StepIdx::new(1),
+        attempt: 1,
+    })?;
+    queue.enqueue_journaled(JournalEvent::StepSucceeded {
+        run,
+        seq: EventSeq::new(2),
+        step: StepIdx::new(1),
+        output: SlotIdx::ZERO,
+    })?;
 
-    let report = queue.drain_all(&journal).expect("drain_all must succeed");
+    let report = queue.drain_all(&journal)?;
 
     assert_eq!(
         report,
@@ -363,6 +355,7 @@ fn drain_report_contract_requires_three_drained_and_three_written() {
             written: 3,
         }
     );
+    Ok(())
 }
 
 proptest! {

@@ -21,9 +21,11 @@ fn test_digest(byte: u8) -> WorkflowDigest {
 }
 
 /// Helper: opens a FjallJournal in the given temp directory.
-fn open_journal(dir: &TempDir) -> FjallJournal {
-    FjallJournal::open(dir.path(), Some(FjallConfig::default()))
-        .expect("journal open should succeed")
+fn open_journal(dir: &TempDir) -> Result<FjallJournal, Box<dyn std::error::Error>> {
+    Ok(FjallJournal::open(
+        dir.path(),
+        Some(FjallConfig::default()),
+    )?)
 }
 
 /// Helper: builds the complete set of journal events for a two-step run.
@@ -115,12 +117,14 @@ fn build_full_run_events(run: RunId, digest: WorkflowDigest) -> Vec<JournalEvent
 }
 
 /// Helper: writes events to the journal using the given durability method.
-fn write_events_strict(journal: &FjallJournal, events: &[JournalEvent]) {
+fn write_events_strict(
+    journal: &FjallJournal,
+    events: &[JournalEvent],
+) -> Result<(), Box<dyn std::error::Error>> {
     for event in events {
-        journal
-            .append_strict(event)
-            .expect("strict append should succeed");
+        journal.append_strict(event)?;
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -128,24 +132,22 @@ fn write_events_strict(journal: &FjallJournal, events: &[JournalEvent]) {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn full_round_trip_recovery_reads_all_events_in_order() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn full_round_trip_recovery_reads_all_events_in_order() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(100);
     let digest = test_digest(0xAA);
     let original_events = build_full_run_events(run, digest);
 
     // Phase 1: Write all events with strict durability.
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &original_events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &original_events)?;
     }
     // Journal is dropped here, simulating a clean shutdown.
 
     // Phase 2: Reopen and read all events back.
-    let journal = open_journal(&dir);
-    let recovered = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed");
+    let journal = open_journal(&dir)?;
+    let recovered = journal.events_for_run(run)?;
 
     assert_eq!(
         recovered.len(),
@@ -161,23 +163,23 @@ fn full_round_trip_recovery_reads_all_events_in_order() {
             "event at index {i} must match after recovery"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn full_round_trip_recovery_reconstructs_summary() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn full_round_trip_recovery_reconstructs_summary() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(101);
     let digest = test_digest(0xBB);
     let events = build_full_run_events(run, digest);
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
-    let hydration =
-        recover_runtime_summary(&journal, run).expect("recover_runtime_summary should succeed");
+    let journal = open_journal(&dir)?;
+    let hydration = recover_runtime_summary(&journal, run)?;
 
     match hydration {
         RecoveryHydration::Summary(summary) => {
@@ -195,28 +197,27 @@ fn full_round_trip_recovery_reconstructs_summary() {
             );
         }
         RecoveryHydration::FrameSeed(_) => {
-            panic!("expected Summary hydration, got FrameSeed");
+            return Err("expected Summary hydration, got FrameSeed".into());
         }
-        other => panic!("expected Summary hydration, got {other:?}"),
+        other => return Err(format!("expected Summary hydration, got {other:?}").into()),
     }
+    Ok(())
 }
 
 #[test]
-fn full_round_trip_recovery_detects_slot_writes() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn full_round_trip_recovery_detects_slot_writes() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(102);
     let digest = test_digest(0xCC);
 
     {
-        let journal = open_journal(&dir);
+        let journal = open_journal(&dir)?;
         let events = build_full_run_events(run, digest);
-        write_events_strict(&journal, &events);
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
-    let recovered = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed");
+    let journal = open_journal(&dir)?;
+    let recovered = journal.events_for_run(run)?;
 
     // Count SlotWrittenEvent variants.
     let mut slot_count = 0u64;
@@ -230,9 +231,10 @@ fn full_round_trip_recovery_detects_slot_writes() {
 
     assert_eq!(slot_count, 3, "three slot writes expected");
     assert_eq!(slot_indices.len(), 3);
-    assert_eq!(slot_indices[0], 0, "slot 0");
-    assert_eq!(slot_indices[1], 1, "slot 1");
-    assert_eq!(slot_indices[2], 2, "slot 2");
+    assert_eq!(slot_indices.first().copied(), Some(0), "slot 0");
+    assert_eq!(slot_indices.get(1).copied(), Some(1), "slot 1");
+    assert_eq!(slot_indices.get(2).copied(), Some(2), "slot 2");
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -240,8 +242,9 @@ fn full_round_trip_recovery_detects_slot_writes() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn partial_write_recovery_reads_events_written_before_crash() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn partial_write_recovery_reads_events_written_before_crash()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(200);
     let digest = test_digest(0xDD);
 
@@ -260,15 +263,13 @@ fn partial_write_recovery_reads_events_written_before_crash() {
     };
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &partial_events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &partial_events)?;
     }
 
     // Reopen and verify partial events are readable.
-    let journal = open_journal(&dir);
-    let recovered = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed for partial run");
+    let journal = open_journal(&dir)?;
+    let recovered = journal.events_for_run(run)?;
 
     assert_eq!(
         recovered.len(),
@@ -283,11 +284,12 @@ fn partial_write_recovery_reads_events_written_before_crash() {
             "partial event at index {i} must match"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn partial_write_recovery_detects_incomplete_state() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn partial_write_recovery_detects_incomplete_state() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(201);
     let digest = test_digest(0xEE);
 
@@ -307,14 +309,12 @@ fn partial_write_recovery_detects_incomplete_state() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &partial_events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &partial_events)?;
     }
 
-    let journal = open_journal(&dir);
-    let recovered = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed");
+    let journal = open_journal(&dir)?;
+    let recovered = journal.events_for_run(run)?;
 
     // Verify there is NO terminal event.
     let terminal = extract_terminal(&recovered);
@@ -324,8 +324,7 @@ fn partial_write_recovery_detects_incomplete_state() {
     );
 
     // Verify recovery summary has no terminal state.
-    let hydration = recover_runtime_summary(&journal, run)
-        .expect("recover_runtime_summary should succeed for partial run");
+    let hydration = recover_runtime_summary(&journal, run)?;
 
     match hydration {
         RecoveryHydration::Summary(summary) => {
@@ -337,33 +336,34 @@ fn partial_write_recovery_detects_incomplete_state() {
             assert_eq!(summary.steps_succeeded, 0);
         }
         RecoveryHydration::FrameSeed(_) => {
-            panic!("expected Summary hydration for partial run");
+            return Err("expected Summary hydration for partial run".into());
         }
-        other => panic!("expected Summary hydration for partial run, got {other:?}"),
+        other => {
+            return Err(
+                format!("expected Summary hydration for partial run, got {other:?}").into(),
+            );
+        }
     }
+    Ok(())
 }
 
 #[test]
-fn partial_write_with_only_run_accepted_is_recoverable() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn partial_write_with_only_run_accepted_is_recoverable() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(202);
     let digest = test_digest(0xFF);
 
     {
-        let journal = open_journal(&dir);
-        journal
-            .append_strict(&JournalEvent::RunAccepted {
-                run,
-                seq: EventSeq::new(0),
-                workflow: digest,
-            })
-            .expect("append should succeed");
+        let journal = open_journal(&dir)?;
+        journal.append_strict(&JournalEvent::RunAccepted {
+            run,
+            seq: EventSeq::new(0),
+            workflow: digest,
+        })?;
     }
 
-    let journal = open_journal(&dir);
-    let recovered = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed");
+    let journal = open_journal(&dir)?;
+    let recovered = journal.events_for_run(run)?;
 
     assert_eq!(recovered.len(), 1);
     assert!(matches!(
@@ -371,8 +371,7 @@ fn partial_write_with_only_run_accepted_is_recoverable() {
         Some(JournalEvent::RunAccepted { .. })
     ));
 
-    let hydration =
-        recover_runtime_summary(&journal, run).expect("summary recovery should succeed");
+    let hydration = recover_runtime_summary(&journal, run)?;
     match hydration {
         RecoveryHydration::Summary(summary) => {
             assert_eq!(summary.run, run);
@@ -381,10 +380,11 @@ fn partial_write_with_only_run_accepted_is_recoverable() {
             assert_eq!(summary.terminal, None);
         }
         RecoveryHydration::FrameSeed(_) => {
-            panic!("expected Summary hydration");
+            return Err("expected Summary hydration".into());
         }
-        other => panic!("expected Summary hydration, got {other:?}"),
+        other => return Err(format!("expected Summary hydration, got {other:?}").into()),
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -392,8 +392,8 @@ fn partial_write_with_only_run_accepted_is_recoverable() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn strict_durability_survives_immediate_reopen() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn strict_durability_survives_immediate_reopen() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(300);
     let digest = test_digest(0x11);
 
@@ -426,24 +426,23 @@ fn strict_durability_survives_immediate_reopen() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
-    let recovered = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed after strict writes");
+    let journal = open_journal(&dir)?;
+    let recovered = journal.events_for_run(run)?;
 
     assert_eq!(recovered.len(), events.len());
     for (i, (original, recovered_event)) in events.iter().zip(recovered.iter()).enumerate() {
         assert_eq!(original, recovered_event, "strict event {i} must match");
     }
+    Ok(())
 }
 
 #[test]
-fn journaled_durability_appears_after_flush() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn journaled_durability_appears_after_flush() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(301);
     let digest = test_digest(0x22);
 
@@ -462,28 +461,23 @@ fn journaled_durability_appears_after_flush() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        let queue = JournalWriterQueue::new(64, 16, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+        let journal = open_journal(&dir)?;
+        let queue = JournalWriterQueue::new(64, 16, StorageLimits::DEFAULT)?;
 
         // Enqueue events as journaled (not strict).
         for event in &events {
-            queue
-                .enqueue_journaled(event.clone())
-                .expect("enqueue should succeed");
+            queue.enqueue_journaled(event.clone())?;
         }
 
         // Flush the queue to persist journaled writes.
-        let report = queue.drain_all(&journal).expect("drain_all should succeed");
+        let report = queue.drain_all(&journal)?;
         assert_eq!(report.drained, 2, "both events should be drained");
         assert_eq!(report.written, 2, "both events should be written");
     }
 
     // Reopen and verify events survived.
-    let journal = open_journal(&dir);
-    let recovered = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed after journaled flush");
+    let journal = open_journal(&dir)?;
+    let recovered = journal.events_for_run(run)?;
 
     assert_eq!(
         recovered.len(),
@@ -496,11 +490,12 @@ fn journaled_durability_appears_after_flush() {
             "journaled event {i} must match after flush"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn journaled_queue_shutdown_drains_all_events() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn journaled_queue_shutdown_drains_all_events() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(302);
     let digest = test_digest(0x33);
 
@@ -527,53 +522,46 @@ fn journaled_queue_shutdown_drains_all_events() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        let queue = JournalWriterQueue::new(64, 16, StorageLimits::DEFAULT)
-            .expect("queue creation should succeed");
+        let journal = open_journal(&dir)?;
+        let queue = JournalWriterQueue::new(64, 16, StorageLimits::DEFAULT)?;
 
         for event in &events {
-            queue
-                .enqueue_journaled(event.clone())
-                .expect("enqueue should succeed");
+            queue.enqueue_journaled(event.clone())?;
         }
 
         // Shutdown drains all remaining writes.
-        let report = queue.shutdown(&journal).expect("shutdown should succeed");
+        let report = queue.shutdown(&journal)?;
         assert_eq!(report.drained, 3, "all three events should be drained");
         assert_eq!(report.written, 3, "all three events should be written");
     }
 
-    let journal = open_journal(&dir);
-    let recovered = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed");
+    let journal = open_journal(&dir)?;
+    let recovered = journal.events_for_run(run)?;
     assert_eq!(recovered.len(), events.len());
+    Ok(())
 }
 
 #[test]
-fn strict_batch_writes_are_atomic() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn strict_batch_writes_are_atomic() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(303);
     let digest = test_digest(0x44);
 
     let events = build_full_run_events(run, digest);
 
     {
-        let journal = open_journal(&dir);
-        journal
-            .append_strict_batch(&events)
-            .expect("strict batch append should succeed");
+        let journal = open_journal(&dir)?;
+        journal.append_strict_batch(&events)?;
     }
 
-    let journal = open_journal(&dir);
-    let recovered = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed after batch");
+    let journal = open_journal(&dir)?;
+    let recovered = journal.events_for_run(run)?;
 
     assert_eq!(recovered.len(), events.len());
     for (i, (original, recovered_event)) in events.iter().zip(recovered.iter()).enumerate() {
         assert_eq!(original, recovered_event, "batch event {i} must match");
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -581,8 +569,8 @@ fn strict_batch_writes_are_atomic() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn action_replay_tracker_reconstructs_from_events() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn action_replay_tracker_reconstructs_from_events() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(400);
     let digest = test_digest(0x55);
 
@@ -629,14 +617,13 @@ fn action_replay_tracker_reconstructs_from_events() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
-    let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])
-        .expect("recover_full_journal should succeed");
+    let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])?;
 
     assert_eq!(replayed.len(), events.len());
 
@@ -651,11 +638,12 @@ fn action_replay_tracker_reconstructs_from_events() {
         !tracker.is_resolved(ActionId::new(20), StepIdx::new(0)),
         "action 20 at step 0 should not be resolved"
     );
+    Ok(())
 }
 
 #[test]
-fn action_replay_tracker_tracks_failed_actions() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn action_replay_tracker_tracks_failed_actions() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(401);
     let digest = test_digest(0x66);
 
@@ -688,14 +676,13 @@ fn action_replay_tracker_tracks_failed_actions() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
-    let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])
-        .expect("recover_full_journal should succeed");
+    let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])?;
 
     assert_eq!(replayed.len(), events.len());
 
@@ -704,11 +691,12 @@ fn action_replay_tracker_tracks_failed_actions() {
         tracker.is_resolved(ActionId::new(11), StepIdx::new(0)),
         "action 11 at step 0 should be resolved (failed)"
     );
+    Ok(())
 }
 
 #[test]
-fn action_replay_blocks_duplicate_scheduled_action() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn action_replay_blocks_duplicate_scheduled_action() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(402);
     let digest = test_digest(0x77);
 
@@ -749,11 +737,11 @@ fn action_replay_blocks_duplicate_scheduled_action() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
@@ -767,25 +755,26 @@ fn action_replay_blocks_duplicate_scheduled_action() {
             assert_eq!(step, StepIdx::new(0));
         }
         Err(other) => {
-            panic!("expected NonIdempotentActionBlocked, got: {other}");
+            return Err(format!("expected NonIdempotentActionBlocked, got: {other}").into());
         }
         Ok(_) => {
-            panic!("recovery should have failed with NonIdempotentActionBlocked");
+            return Err("recovery should have failed with NonIdempotentActionBlocked".into());
         }
     }
+    Ok(())
 }
 
 #[test]
-fn empty_run_returns_no_recovery_data() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn empty_run_returns_no_recovery_data() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(999);
 
     // Open and close the journal without writing anything for this run.
     {
-        let _journal = open_journal(&dir);
+        let _journal = open_journal(&dir)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
@@ -798,17 +787,18 @@ fn empty_run_returns_no_recovery_data() {
             assert_eq!(found_run, run);
         }
         Err(other) => {
-            panic!("expected NoRecoveryData, got: {other}");
+            return Err(format!("expected NoRecoveryData, got: {other}").into());
         }
         Ok(_) => {
-            panic!("should have failed with NoRecoveryData");
+            return Err("should have failed with NoRecoveryData".into());
         }
     }
+    Ok(())
 }
 
 #[test]
-fn terminal_event_identification_after_recovery() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn terminal_event_identification_after_recovery() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run = RunId::new(500);
     let digest = test_digest(0x88);
 
@@ -839,17 +829,15 @@ fn terminal_event_identification_after_recovery() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
-    let recovered = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed");
+    let journal = open_journal(&dir)?;
+    let recovered = journal.events_for_run(run)?;
 
     // The last event should be terminal.
-    let last = recovered.last().expect("should have at least one event");
+    let last = recovered.last().ok_or("should have at least one event")?;
     assert!(
         is_terminal_event(last),
         "last event must be terminal (RunFinished)"
@@ -863,13 +851,14 @@ fn terminal_event_identification_after_recovery() {
     if let Some(JournalEvent::RunFinished { result, .. }) = terminal {
         assert_eq!(*result, SlotIdx::new(0));
     } else {
-        panic!("expected RunFinished terminal event");
+        return Err("expected RunFinished terminal event".into());
     }
+    Ok(())
 }
 
 #[test]
-fn recovery_across_multiple_runs_is_isolated() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn recovery_across_multiple_runs_is_isolated() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let run_a = RunId::new(600);
     let run_b = RunId::new(601);
     let digest_a = test_digest(0xA1);
@@ -910,32 +899,26 @@ fn recovery_across_multiple_runs_is_isolated() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events_a);
-        write_events_strict(&journal, &events_b);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events_a)?;
+        write_events_strict(&journal, &events_b)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
 
     // Run A should recover independently.
-    let recovered_a = journal
-        .events_for_run(run_a)
-        .expect("run A events should exist");
+    let recovered_a = journal.events_for_run(run_a)?;
     assert_eq!(recovered_a.len(), 3);
     assert_eq!(recovered_a.first().map(|e| e.run_id()), Some(run_a));
 
     // Run B should recover independently.
-    let recovered_b = journal
-        .events_for_run(run_b)
-        .expect("run B events should exist");
+    let recovered_b = journal.events_for_run(run_b)?;
     assert_eq!(recovered_b.len(), 2);
     assert_eq!(recovered_b.first().map(|e| e.run_id()), Some(run_b));
 
     // Verify terminal states differ.
-    let summary_a =
-        recover_runtime_summary(&journal, run_a).expect("summary for run A should succeed");
-    let summary_b =
-        recover_runtime_summary(&journal, run_b).expect("summary for run B should succeed");
+    let summary_a = recover_runtime_summary(&journal, run_a)?;
+    let summary_b = recover_runtime_summary(&journal, run_b)?;
 
     match summary_a {
         RecoveryHydration::Summary(s) => {
@@ -945,9 +928,9 @@ fn recovery_across_multiple_runs_is_isolated() {
             ));
         }
         RecoveryHydration::FrameSeed(_) => {
-            panic!("expected Summary");
+            return Err("expected Summary".into());
         }
-        other => panic!("expected Summary, got {other:?}"),
+        other => return Err(format!("expected Summary, got {other:?}").into()),
     }
 
     match summary_b {
@@ -955,10 +938,11 @@ fn recovery_across_multiple_runs_is_isolated() {
             assert_eq!(s.terminal, Some(RecoveryTerminalState::Cancelled));
         }
         RecoveryHydration::FrameSeed(_) => {
-            panic!("expected Summary");
+            return Err("expected Summary".into());
         }
-        other => panic!("expected Summary, got {other:?}"),
+        other => return Err(format!("expected Summary, got {other:?}").into()),
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

@@ -28,7 +28,7 @@ fn owned_foreach_action_recovers_recorded_completion_without_reissue() -> TestRe
         .and_then(|node| node.output.slot())
         .ok_or("missing Do output")?;
     let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
-    let mut runtime = runtime(journal.clone(), 1);
+    let mut runtime = runtime(journal.clone(), 1)?;
     assert!(matches!(
         runtime.recover_product(RUN)?,
         RuntimeRecoveryProduct::Resumable(_)
@@ -129,7 +129,7 @@ fn completed_same_step_actions_recover_through_public_runtime() -> TestResult {
         .ok_or("missing Do output")?;
     let (live_frame, live_store, live_pending_boundary, live_action_ticket, events) = {
         let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
-        let mut runtime = runtime(journal.clone(), 1);
+        let mut runtime = runtime(journal.clone(), 1)?;
         assert!(matches!(
             runtime.recover_product(RUN)?,
             RuntimeRecoveryProduct::Resumable(_)
@@ -300,7 +300,7 @@ fn completed_same_step_actions_recover_through_public_runtime() -> TestResult {
 
     // The runtime that observed two completions is gone; recovery below reopens the same Fjall database.
     let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
-    let mut runtime = runtime(journal.clone(), 1);
+    let mut runtime = runtime(journal.clone(), 1)?;
     assert!(matches!(
         runtime.recover_product(RUN)?,
         RuntimeRecoveryProduct::Resumable(_)
@@ -376,7 +376,7 @@ fn failed_owned_action_recovers_as_terminal_after_reopen() -> TestResult {
     )?;
     {
         let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
-        let mut runtime = runtime(journal, 1);
+        let mut runtime = runtime(journal, 1)?;
         assert!(matches!(
             runtime.recover_product(RUN)?,
             RuntimeRecoveryProduct::Resumable(_)
@@ -396,7 +396,7 @@ fn failed_owned_action_recovers_as_terminal_after_reopen() -> TestResult {
         assert_eq!(runtime.counters_snapshot().runs_failed, 1);
     }
     let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
-    let runtime = runtime(journal, 1);
+    let runtime = runtime(journal, 1)?;
     let product = runtime.recover_product(RUN)?;
     assert_eq!(product.cannot_resume_reason(), Some("terminal_state"));
     assert_eq!(product.summary().actions_resolved, 1);

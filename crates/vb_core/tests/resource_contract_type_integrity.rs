@@ -69,7 +69,8 @@ fn resource_contract_canonical_type_has_17_fields() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn compiled_workflow_accepts_17_field_resource_contract() {
+fn compiled_workflow_accepts_17_field_resource_contract() -> Result<(), Box<dyn std::error::Error>>
+{
     use vb_core::{
         CompiledNodeKind, CompiledWorkflow, ConstValue, StepIdx, WorkflowDigest, WorkflowParts,
     };
@@ -95,13 +96,13 @@ fn compiled_workflow_accepts_17_field_resource_contract() {
         step_names: Box::default(),
     };
 
-    let workflow = CompiledWorkflow::try_from_parts(parts)
-        .expect("CompiledWorkflow::try_from_parts must accept 17-field ResourceContract");
+    let workflow = CompiledWorkflow::try_from_parts(parts)?;
     assert_eq!(workflow.resource_contract().max_transitions_per_tick, 100);
     assert_eq!(
         workflow.resource_contract().allows_secret_results,
         SecretResultPolicy::Allow
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -109,7 +110,8 @@ fn compiled_workflow_accepts_17_field_resource_contract() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn compiled_workflow_resource_contract_returns_full_17_field_contract() {
+fn compiled_workflow_resource_contract_returns_full_17_field_contract()
+-> Result<(), Box<dyn std::error::Error>> {
     use vb_core::{
         CompiledNodeKind, CompiledWorkflow, ConstValue, StepIdx, WorkflowDigest, WorkflowParts,
     };
@@ -138,8 +140,7 @@ fn compiled_workflow_resource_contract_returns_full_17_field_contract() {
         step_names: Box::default(),
     };
 
-    let workflow =
-        CompiledWorkflow::try_from_parts(parts).expect("Valid parts with 17-field contract");
+    let workflow = CompiledWorkflow::try_from_parts(parts)?;
     let returned = workflow.resource_contract();
 
     assert_eq!(returned.max_steps, 42, "max_steps roundtrip");
@@ -171,6 +172,7 @@ fn compiled_workflow_resource_contract_returns_full_17_field_contract() {
         "max_retry_attempts roundtrip"
     );
     assert_eq!(returned.max_fanout, c.max_fanout, "max_fanout roundtrip");
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

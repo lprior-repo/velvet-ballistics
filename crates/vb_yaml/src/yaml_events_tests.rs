@@ -564,3 +564,43 @@ fn yaml_error_match_covers_all_variants() {
     }
     let _ = _exhaustive_match;
 }
+
+// -----------------------------------------------------------------------
+// Event-count and nesting-depth cap tests for collect_events
+// -----------------------------------------------------------------------
+
+#[test]
+fn collect_events_rejects_excessive_event_count() {
+    let mut yaml = String::with_capacity(800_004);
+    yaml.push_str("[0");
+    for _ in 0..399_999_usize {
+        yaml.push_str(",0");
+    }
+    yaml.push(']');
+
+    let result = collect_events(&yaml);
+    assert_eq!(
+        result,
+        Err(YamlError::NodeLimitExceeded {
+            count: 400_001,
+            max: 400_000,
+        })
+    );
+}
+
+#[test]
+fn collect_events_rejects_excessive_nesting_depth() {
+    let yaml = format!("{}{}", "[".repeat(65), "]".repeat(65));
+    let result = collect_events(&yaml);
+    assert_eq!(
+        result,
+        Err(YamlError::NestingTooDeep { depth: 65, max: 64 })
+    );
+}
+
+#[test]
+fn collect_events_accepts_nesting_depth_at_cap() {
+    let yaml = format!("{}{}", "[".repeat(64), "]".repeat(64));
+    let events = collect_ok!(&yaml);
+    assert!(!events.is_empty());
+}

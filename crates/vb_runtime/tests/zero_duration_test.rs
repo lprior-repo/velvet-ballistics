@@ -2,12 +2,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 //! PS-009: Zero-Duration Determinism — behavior tests (I1-I2).
 //!
@@ -86,17 +82,18 @@ fn zero_duration_with_various_current_ticks_always_equals_current() {
 }
 
 #[test]
-fn zero_duration_does_not_create_future_deadline() {
+fn zero_duration_does_not_create_future_deadline() -> Result<(), String> {
     let tick = TimerTick::new(100);
     let dur = TimerDuration::zero();
     let deadline = TimerDeadline::from_tick_and_duration(tick, dur);
     assert_eq!(deadline, Some(TimerDeadline::new(100)));
-    // Safe: just verified is Some
-    let deadline = deadline.expect("zero duration from_tick_and_duration should never overflow");
+    let deadline = deadline
+        .ok_or_else(|| "zero duration from_tick_and_duration should never overflow".to_owned())?;
     // Deadline is at exactly tick 100
     assert!(deadline.is_past(TimerTick::new(100)));
     assert!(deadline.is_past(TimerTick::new(101)));
     assert!(!deadline.is_past(TimerTick::new(99)));
+    Ok(())
 }
 
 // ---------- TimerDuration zero() consistency ----------
@@ -125,11 +122,13 @@ fn timer_duration_zero_as_ticks_is_zero() {
 // ---------- Non-zero durations produce future deadlines ----------
 
 #[test]
-fn non_zero_duration_produces_future_deadline_when_tick_is_zero() {
+fn non_zero_duration_produces_future_deadline_when_tick_is_zero() -> Result<(), String> {
     let tick = TimerTick::new(0);
     let dur = TimerDuration::new(10);
-    let deadline = TimerDeadline::from_tick_and_duration(tick, dur).unwrap();
+    let deadline = TimerDeadline::from_tick_and_duration(tick, dur)
+        .ok_or_else(|| "non-zero duration from tick 0 should not overflow".to_owned())?;
     assert_eq!(deadline, TimerDeadline::new(10));
     assert!(!deadline.is_past(TimerTick::new(0)));
     assert!(deadline.is_past(TimerTick::new(10)));
+    Ok(())
 }

@@ -71,38 +71,38 @@ fn compile_source_from_steps(steps: &str) -> Result<vb_core::CompiledWorkflow, S
 ///
 /// Non-vacuous: asserts inequality, not just that both compile.
 #[test]
-fn test_repeat_max_attempts_changes_digest() {
+fn test_repeat_max_attempts_changes_digest() -> Result<(), String> {
     let steps_3 = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let steps_5 = "  - id: retry\n    repeat:\n      max_attempts: 5\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    let wf3 = compile_workflow_from_steps(steps_3).expect("repeat max_attempts=3 should compile");
-    let wf5 = compile_workflow_from_steps(steps_5).expect("repeat max_attempts=5 should compile");
+    let wf3 = compile_workflow_from_steps(steps_3)?;
+    let wf5 = compile_workflow_from_steps(steps_5)?;
 
     assert_ne!(
         wf3.digest(),
         wf5.digest(),
         "repeat max_attempts 3 vs 5 must produce different WorkflowDigest"
     );
+    Ok(())
 }
 
 /// PO-008 extended: Same test through compile_source path.
 #[test]
-fn test_repeat_max_attempts_changes_digest_compile_source() {
+fn test_repeat_max_attempts_changes_digest_compile_source() -> Result<(), String> {
     let steps_3 = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let steps_5 = "  - id: retry\n    repeat:\n      max_attempts: 5\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    let wf3 = compile_source_from_steps(steps_3)
-        .expect("repeat max_attempts=3 should compile via compile_source");
-    let wf5 = compile_source_from_steps(steps_5)
-        .expect("repeat max_attempts=5 should compile via compile_source");
+    let wf3 = compile_source_from_steps(steps_3)?;
+    let wf5 = compile_source_from_steps(steps_5)?;
 
     assert_ne!(
         wf3.digest(),
         wf5.digest(),
         "repeat max_attempts 3 vs 5 must produce different WorkflowDigest (compile_source)"
     );
+    Ok(())
 }
 
 // =========================================================================
@@ -116,42 +116,40 @@ fn test_repeat_max_attempts_changes_digest_compile_source() {
 /// but with different output/value fields.
 /// Non-vacuous: asserts inequality.
 #[test]
-fn test_repeat_body_changes_digest() {
+fn test_repeat_body_changes_digest() -> Result<(), String> {
     // Single Set: output=seen, value="1"
     let steps_set = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: a_set\n          set:\n            output: seen\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
     // Single Set: output=out99, value="99" — different Set content
     let steps_diff = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: a_set\n          set:\n            output: out99\n            value: \"99\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    let wf_set = compile_workflow_from_steps(steps_set)
-        .expect("repeat with single Set body (value=1) should compile");
-    let wf_diff = compile_workflow_from_steps(steps_diff)
-        .expect("repeat with single Set body (value=99) should compile");
+    let wf_set = compile_workflow_from_steps(steps_set)?;
+    let wf_diff = compile_workflow_from_steps(steps_diff)?;
 
     assert_ne!(
         wf_set.digest(),
         wf_diff.digest(),
         "repeat body with different Set values must produce different WorkflowDigest"
     );
+    Ok(())
 }
 
 /// PO-009 extended: Same test through compile_source path.
 #[test]
-fn test_repeat_body_changes_digest_compile_source() {
+fn test_repeat_body_changes_digest_compile_source() -> Result<(), String> {
     let steps_set = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: a_set\n          set:\n            output: seen\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let steps_diff = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: a_set\n          set:\n            output: out99\n            value: \"99\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    let wf_set = compile_source_from_steps(steps_set)
-        .expect("repeat with single Set body (value=1) should compile via compile_source");
-    let wf_diff = compile_source_from_steps(steps_diff)
-        .expect("repeat with single Set body (value=99) should compile via compile_source");
+    let wf_set = compile_source_from_steps(steps_set)?;
+    let wf_diff = compile_source_from_steps(steps_diff)?;
 
     assert_ne!(
         wf_set.digest(),
         wf_diff.digest(),
         "repeat body with different Set values must produce different WorkflowDigest (compile_source)"
     );
+    Ok(())
 }
 
 // =========================================================================
@@ -164,57 +162,58 @@ fn test_repeat_body_changes_digest_compile_source() {
 /// Note: max_attempts=0 is rejected at the YAML validation layer as non-empty,
 /// so the minimum valid value is 1.
 #[test]
-fn test_repeat_max_attempts_two_differs_from_one() {
+fn test_repeat_max_attempts_two_differs_from_one() -> Result<(), String> {
     let steps_two = "  - id: retry\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let steps_one = "  - id: retry\n    repeat:\n      max_attempts: 1\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    let wf2 = compile_workflow_from_steps(steps_two).expect("repeat max_attempts=2 should compile");
-    let wf1 = compile_workflow_from_steps(steps_one).expect("repeat max_attempts=1 should compile");
+    let wf2 = compile_workflow_from_steps(steps_two)?;
+    let wf1 = compile_workflow_from_steps(steps_one)?;
 
     assert_ne!(
         wf2.digest(),
         wf1.digest(),
         "repeat max_attempts 2 vs 1 must produce different WorkflowDigest"
     );
+    Ok(())
 }
 
 /// PO-008 boundary: max_attempts=u16::MAX vs max_attempts=1 produce
 /// different digests.
 #[test]
-fn test_repeat_max_attempts_max_differs_from_one() {
+fn test_repeat_max_attempts_max_differs_from_one() -> Result<(), String> {
     let steps_max = "  - id: retry\n    repeat:\n      max_attempts: 65535\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let steps_one = "  - id: retry\n    repeat:\n      max_attempts: 1\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    let wf_max =
-        compile_workflow_from_steps(steps_max).expect("repeat max_attempts=65535 should compile");
-    let wf1 = compile_workflow_from_steps(steps_one).expect("repeat max_attempts=1 should compile");
+    let wf_max = compile_workflow_from_steps(steps_max)?;
+    let wf1 = compile_workflow_from_steps(steps_one)?;
 
     assert_ne!(
         wf_max.digest(),
         wf1.digest(),
         "repeat max_attempts u16::MAX vs 1 must produce different WorkflowDigest"
     );
+    Ok(())
 }
 
 /// PO-008 boundary: max_attempts=2 vs max_attempts=u16::MAX produce
 /// different digests (extremal pair with valid min).
 #[test]
-fn test_repeat_max_attempts_two_differs_from_max() {
+fn test_repeat_max_attempts_two_differs_from_max() -> Result<(), String> {
     let steps_two = "  - id: retry\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let steps_max = "  - id: retry\n    repeat:\n      max_attempts: 65535\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    let wf2 = compile_workflow_from_steps(steps_two).expect("repeat max_attempts=2 should compile");
-    let wf_max =
-        compile_workflow_from_steps(steps_max).expect("repeat max_attempts=65535 should compile");
+    let wf2 = compile_workflow_from_steps(steps_two)?;
+    let wf_max = compile_workflow_from_steps(steps_max)?;
 
     assert_ne!(
         wf2.digest(),
         wf_max.digest(),
         "repeat max_attempts 2 vs u16::MAX must produce different WorkflowDigest"
     );
+    Ok(())
 }
 
 // =========================================================================
@@ -443,34 +442,34 @@ fn check_repeat_finish_and_terminal(
 /// PO-010: Explicit test: repeat(3, bodyA) vs repeat(3, bodyA) produce
 /// same WorkflowDigest (idempotency preservation).
 #[test]
-fn test_repeat_same_config_same_digest() {
+fn test_repeat_same_config_same_digest() -> Result<(), String> {
     let steps = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    let wf1 = compile_workflow_from_steps(steps).expect("first compile should succeed");
-    let wf2 = compile_workflow_from_steps(steps).expect("second compile should succeed");
+    let wf1 = compile_workflow_from_steps(steps)?;
+    let wf2 = compile_workflow_from_steps(steps)?;
 
     assert_eq!(
         wf1.digest(),
         wf2.digest(),
         "identical repeat config must produce identical WorkflowDigest"
     );
+    Ok(())
 }
 
 /// PO-010 extended: Same test through compile_source path.
 #[test]
-fn test_repeat_same_config_same_digest_compile_source() {
+fn test_repeat_same_config_same_digest_compile_source() -> Result<(), String> {
     let steps = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    let wf1 =
-        compile_source_from_steps(steps).expect("first compile via compile_source should succeed");
-    let wf2 =
-        compile_source_from_steps(steps).expect("second compile via compile_source should succeed");
+    let wf1 = compile_source_from_steps(steps)?;
+    let wf2 = compile_source_from_steps(steps)?;
 
     assert_eq!(
         wf1.digest(),
         wf2.digest(),
         "identical repeat config must produce identical WorkflowDigest (compile_source)"
     );
+    Ok(())
 }
 
 // =========================================================================
@@ -483,23 +482,22 @@ fn test_repeat_same_config_same_digest_compile_source() {
 /// Repeat configs with same max_attempts but different Set output names
 /// must produce different WorkflowDigest values.
 #[test]
-fn test_repeat_different_set_output_changes_digest() {
+fn test_repeat_different_set_output_changes_digest() -> Result<(), String> {
     // Set output=out1, value="10"
     let steps_out1 = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: step_a\n          set:\n            output: out1\n            value: \"10\"\n  - id: done\n    finish:\n      result: 0\n";
 
     // Set output=out2, value="10" — only output field differs
     let steps_out2 = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: step_a\n          set:\n            output: out2\n            value: \"10\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    let wf_out1 =
-        compile_workflow_from_steps(steps_out1).expect("repeat body [out1] should compile");
-    let wf_out2 =
-        compile_workflow_from_steps(steps_out2).expect("repeat body [out2] should compile");
+    let wf_out1 = compile_workflow_from_steps(steps_out1)?;
+    let wf_out2 = compile_workflow_from_steps(steps_out2)?;
 
     assert_ne!(
         wf_out1.digest(),
         wf_out2.digest(),
         "different Set output fields in repeat body must produce different WorkflowDigest"
     );
+    Ok(())
 }
 
 // =========================================================================
@@ -510,33 +508,38 @@ fn test_repeat_different_set_output_changes_digest() {
 /// lowering with StepFieldShape because the repeat body must contain
 /// at least one Set or Do step.
 #[test]
-fn test_repeat_empty_body_rejected_with_step_field_shape() {
+fn test_repeat_empty_body_rejected_with_step_field_shape() -> Result<(), String> {
     let steps_empty = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps: []\n  - id: done\n    finish:\n      result: 0\n";
 
-    let errors = compile_workflow_errors_from_steps(steps_empty)
-        .expect("repeat with empty body (body: []) must fail to compile");
-    let first = first_compile_error(&errors).expect("compile error list must be non-empty");
+    let errors = compile_workflow_errors_from_steps(steps_empty)?;
+    let first = first_compile_error(&errors)?;
     match first {
         CompileError::StepFieldShape {
             step,
             field,
             expected,
         } => assert_eq!((*step, *field, *expected), (0, "steps", "non-empty body")),
-        other => panic!("expected StepFieldShape for empty repeat body, got {other:?}"),
+        other => {
+            return Err(format!(
+                "expected StepFieldShape for empty repeat body, got {other:?}"
+            ));
+        }
     }
+    Ok(())
 }
 
 /// PO-010 extended: Same config cross-path (compile_workflow vs compile_source).
 #[test]
-fn test_repeat_same_config_same_digest_cross_path() {
+fn test_repeat_same_config_same_digest_cross_path() -> Result<(), String> {
     let steps = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    let wf_wf = compile_workflow_from_steps(steps).expect("compile_workflow should succeed");
-    let wf_src = compile_source_from_steps(steps).expect("compile_source should succeed");
+    let wf_wf = compile_workflow_from_steps(steps)?;
+    let wf_src = compile_source_from_steps(steps)?;
 
     assert_eq!(
         wf_wf.digest(),
         wf_src.digest(),
         "compile_workflow and compile_source must produce identical digest for same input"
     );
+    Ok(())
 }

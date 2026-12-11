@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use velvet_ballistics_workspace_tests::quality::current_api_mutation_plan::{
     MissingRequirement, REQUIRED_SECTIONS, validate_plan,
 };
@@ -178,7 +180,7 @@ exclusion policy";
     assert_eq!(report.required_section_count, REQUIRED_SECTIONS.len());
     assert_eq!(
         report.covered_required_sections,
-        REQUIRED_SECTIONS.len() - 1
+        REQUIRED_SECTIONS.len().saturating_sub(1)
     );
     assert_eq!(report.missing_sections, vec!["runtime-recovery"]);
     assert_eq!(

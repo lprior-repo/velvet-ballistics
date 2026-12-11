@@ -104,7 +104,7 @@ impl Case {
 fn finish(expression: &str, expected: OwnedCompletionScalar) -> TestResult {
     let case = Case::new(expression)?;
     let journal = case.open()?;
-    let mut runtime = runtime(journal.clone());
+    let mut runtime = runtime(journal.clone())?;
     runtime.recover_and_resume(RUN)?;
     let mut slots = [CompletionObservationSlot::default()];
     let outcome = runtime

@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-use super::parse_values::parse_value;
+use super::parse_values::parse_value_with_depth;
 use super::types::{AstMapEntry, AstValue};
 use crate::CompileError;
 use saphyr::Yaml;
@@ -7,27 +7,29 @@ use vb_core::{SlotIdx, StepIdx};
 
 pub(super) fn parse_value_fields(
     body: &Yaml<'_>,
+    step: usize,
 ) -> Result<Vec<AstMapEntry<AstValue>>, CompileError> {
     let mapping = body.as_mapping().ok_or(CompileError::StepFieldShape {
-        step: 0,
+        step,
         field: "save",
         expected: "an object",
     })?;
     let mut fields = Vec::with_capacity(mapping.len());
     for (key, value) in mapping {
-        fields.push(value_field(key, value)?);
+        fields.push(value_field_with_depth(key, value, 0)?);
     }
     Ok(fields)
 }
 
-pub(super) fn value_field(
+pub(super) fn value_field_with_depth(
     key: &Yaml<'_>,
     value: &Yaml<'_>,
+    depth: u16,
 ) -> Result<AstMapEntry<AstValue>, CompileError> {
     let name = key.as_str().ok_or_else(crate::non_string_key_error)?;
     Ok(AstMapEntry {
         name: name.into(),
-        value: parse_value(value)?,
+        value: parse_value_with_depth(value, depth)?,
         mark: None,
     })
 }
@@ -56,9 +58,9 @@ pub(super) fn step_field<'a>(
         .ok_or(CompileError::MissingStepField { step, field })
 }
 
-pub(super) fn parse_step_idx(node: &Yaml<'_>) -> Result<StepIdx, CompileError> {
+pub(super) fn parse_step_idx(node: &Yaml<'_>, step: usize) -> Result<StepIdx, CompileError> {
     let value = node.as_integer().ok_or(CompileError::StepFieldShape {
-        step: 0,
+        step,
         field: "branch target",
         expected: "an integer step index",
     })?;
@@ -92,7 +94,7 @@ pub(super) fn parse_step_idx_sequence(
     })?;
     let mut targets = Vec::with_capacity(sequence.len());
     for item in sequence {
-        targets.push(parse_step_idx(item)?);
+        targets.push(parse_step_idx(item, step)?);
     }
     Ok(targets)
 }
@@ -168,62 +170,88 @@ mod tests {
     use crate::CompileError;
     use saphyr::LoadableYamlNode;
 
-    fn parse_yaml(s: &str) -> Yaml<'static> {
+    fn parse_yaml(s: &str) -> Result<Yaml<'static>, String> {
         Yaml::load_from_str(s)
-            .expect("yaml parse")
+            .map_err(|err| format!("yaml parse failed: {err}"))?
             .into_iter()
             .next()
-            .expect("single document")
+            .ok_or_else(|| "expected single yaml document".to_owned())
     }
 
     #[test]
-    fn parse_u16_field_accepts_boundary_values() {
-        let zero_node = parse_yaml("max_attempts: 0");
-        match parse_u16_field(&zero_node, 0, "max_attempts") {
-            Ok(0) => {}
-            v => panic!("expected Ok(0), got {v:?}"),
-        }
+    fn parse_u16_field_accepts_boundary_values() -> Result<(), String> {
+        let zero_node = parse_yaml("max_attempts: 0")?;
+        assert_eq!(parse_u16_field(&zero_node, 0, "max_attempts"), Ok(0));
 
-        let max_node = parse_yaml("max_attempts: 65535");
-        match parse_u16_field(&max_node, 0, "max_attempts") {
-            Ok(u16::MAX) => {}
-            v => panic!("expected Ok(u16::MAX), got {v:?}"),
-        }
+        let max_node = parse_yaml("max_attempts: 65535")?;
+        assert_eq!(parse_u16_field(&max_node, 0, "max_attempts"), Ok(u16::MAX));
+        Ok(())
     }
 
     #[test]
-    fn parse_u16_field_rejects_over_max() {
-        let over_node = parse_yaml("max_attempts: 65536");
-        match parse_u16_field(&over_node, 0, "max_attempts") {
-            Err(CompileError::PrimitiveLoweringLimitExceeded { .. }) => {}
-            v => panic!("expected PrimitiveLoweringLimitExceeded, got {v:?}"),
-        }
+    fn parse_u16_field_rejects_over_max() -> Result<(), String> {
+        let over_node = parse_yaml("max_attempts: 65536")?;
+        assert!(matches!(
+            parse_u16_field(&over_node, 0, "max_attempts"),
+            Err(CompileError::PrimitiveLoweringLimitExceeded { .. })
+        ));
+        Ok(())
     }
 
     #[test]
-    fn parse_u16_field_rejects_negative_integer() {
-        let neg_node = parse_yaml("max_attempts: -1");
-        match parse_u16_field(&neg_node, 0, "max_attempts") {
-            Err(CompileError::PrimitiveLoweringLimitExceeded { .. }) => {}
-            v => panic!("expected PrimitiveLoweringLimitExceeded, got {v:?}"),
-        }
+    fn parse_u16_field_rejects_negative_integer() -> Result<(), String> {
+        let neg_node = parse_yaml("max_attempts: -1")?;
+        assert!(matches!(
+            parse_u16_field(&neg_node, 0, "max_attempts"),
+            Err(CompileError::PrimitiveLoweringLimitExceeded { .. })
+        ));
+        Ok(())
     }
 
     #[test]
-    fn parse_u16_field_rejects_non_integer() {
-        let str_node = parse_yaml("max_attempts: hello");
-        match parse_u16_field(&str_node, 0, "max_attempts") {
-            Err(CompileError::StepFieldShape { .. }) => {}
-            v => panic!("expected StepFieldShape, got {v:?}"),
-        }
+    fn parse_u16_field_rejects_non_integer() -> Result<(), String> {
+        let str_node = parse_yaml("max_attempts: hello")?;
+        assert!(matches!(
+            parse_u16_field(&str_node, 0, "max_attempts"),
+            Err(CompileError::StepFieldShape { .. })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn parse_step_idx_reports_owning_step_index() -> Result<(), String> {
+        let str_node = parse_yaml("not_an_index")?;
+        assert!(matches!(
+            parse_step_idx(&str_node, 3),
+            Err(CompileError::StepFieldShape {
+                step: 3,
+                field: "branch target",
+                ..
+            })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn parse_value_fields_reports_owning_step_index() -> Result<(), String> {
+        let scalar_node = parse_yaml("123")?;
+        assert!(matches!(
+            parse_value_fields(&scalar_node, 4),
+            Err(CompileError::StepFieldShape {
+                step: 4,
+                field: "save",
+                ..
+            })
+        ));
+        Ok(())
     }
 
     #[test]
     fn integer_error_value_returns_value_when_in_range() {
         assert_eq!(integer_error_value(42), 42);
         assert_eq!(integer_error_value(0), 0);
-        // i64::MAX fits in usize on 64-bit, returns i64::MAX
-        assert_eq!(integer_error_value(i64::MAX), i64::MAX as usize);
+        let expected = usize::try_from(i64::MAX).map_or(usize::MAX, |value| value);
+        assert_eq!(integer_error_value(i64::MAX), expected);
     }
 
     #[test]

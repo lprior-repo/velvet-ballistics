@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // Manual QA smoke test for vb-5h50 trimming
 // Run with: cargo test -p vb_storage --test manual_qa_smoke -- --nocapture
 
@@ -6,10 +8,10 @@ use vb_storage::constants::DIGEST_BYTES;
 use vb_storage::{EventSeq, JournalEvent, RunHeaderRecord, RunSnapshot};
 use vb_storage::{FjallJournal, TrimError, TrimPolicy, TrimStatus};
 
-fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
-    let temp = tempfile::tempdir().unwrap();
-    let journal = FjallJournal::open(temp.path(), None).unwrap();
-    (temp, journal)
+fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), Box<dyn std::error::Error>> {
+    let temp = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp.path(), None)?;
+    Ok((temp, journal))
 }
 
 fn make_event(run: RunId, seq: u64) -> JournalEvent {
@@ -39,21 +41,21 @@ fn make_run_finished(run: RunId, seq: u64, attempt: u16) -> JournalEvent {
 }
 
 #[test]
-fn smoke_happy_path_trim() {
-    let (_temp, journal) = temp_journal();
+fn smoke_happy_path_trim() -> Result<(), Box<dyn std::error::Error>> {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(1);
     let digest = WorkflowDigest::from_bytes([0xAB; DIGEST_BYTES]);
 
-    let events: Vec<JournalEvent> = (0..6)
+    let events: Vec<JournalEvent> = (0u16..6u16)
         .map(|i| {
             if i == 0 {
-                make_event(run, i)
+                make_event(run, u64::from(i))
             } else {
-                make_step_started(run, i, i as u16 - 1, i as u16)
+                make_step_started(run, u64::from(i), i.saturating_sub(1), i)
             }
         })
         .collect();
-    journal.append_strict_batch(&events).unwrap();
+    journal.append_strict_batch(&events)?;
 
     let snapshot = RunSnapshot {
         run,
@@ -62,24 +64,23 @@ fn smoke_happy_path_trim() {
         slots: vec![0u8],
         taint: vec![],
     };
-    journal.put_snapshot(&snapshot).unwrap();
+    journal.put_snapshot(&snapshot)?;
 
-    let result = journal
-        .trim_events_for_run(run, TrimPolicy::default())
-        .unwrap();
+    let result = journal.trim_events_for_run(run, TrimPolicy::default())?;
     println!("Happy path trim result: {:?}", result);
     assert_eq!(result.status, TrimStatus::Trimmed);
     assert_eq!(result.deleted_count, 3);
 
-    let remaining = journal.events_for_run(run).unwrap();
+    let remaining = journal.events_for_run(run)?;
     println!("Remaining events after trim: {}", remaining.len());
     // Snapshot at seq 3 covers events 0..3; events 4,5 remain for replay
     assert_eq!(remaining.len(), 2);
+    Ok(())
 }
 
 #[test]
-fn smoke_retention_policy_blocks() {
-    let (_temp, journal) = temp_journal();
+fn smoke_retention_policy_blocks() -> Result<(), Box<dyn std::error::Error>> {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(100);
     let workflow_id = WorkflowId::new(1);
     let digest = WorkflowDigest::from_bytes([0xCD; DIGEST_BYTES]);
@@ -89,7 +90,7 @@ fn smoke_retention_policy_blocks() {
         make_step_started(run, 1, 0, 1),
         make_run_finished(run, 2, 1),
     ];
-    journal.append_strict_batch(&events).unwrap();
+    journal.append_strict_batch(&events)?;
 
     let header = RunHeaderRecord {
         run,
@@ -98,7 +99,7 @@ fn smoke_retention_policy_blocks() {
         status: 0,
         accepted_at_ms: 1000,
     };
-    journal.put_run_header(&header).unwrap();
+    journal.put_run_header(&header)?;
 
     let snapshot = RunSnapshot {
         run,
@@ -107,7 +108,7 @@ fn smoke_retention_policy_blocks() {
         slots: vec![0u8],
         taint: vec![],
     };
-    journal.put_snapshot(&snapshot).unwrap();
+    journal.put_snapshot(&snapshot)?;
 
     let policy = TrimPolicy {
         skip_noop_runs: true,
@@ -119,37 +120,39 @@ fn smoke_retention_policy_blocks() {
         result,
         Err(TrimError::RetentionPolicyBlocks { .. })
     ));
+    Ok(())
 }
 
 #[test]
-fn smoke_no_snapshot_fails_closed() {
-    let (_temp, journal) = temp_journal();
+fn smoke_no_snapshot_fails_closed() -> Result<(), Box<dyn std::error::Error>> {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(200);
 
     let events = vec![make_event(run, 0), make_step_started(run, 1, 0, 1)];
-    journal.append_strict_batch(&events).unwrap();
+    journal.append_strict_batch(&events)?;
 
     let result = journal.trim_events_for_run(run, TrimPolicy::default());
     println!("No snapshot result: {:?}", result);
     assert!(matches!(result, Err(TrimError::NoDurableSnapshot { .. })));
+    Ok(())
 }
 
 #[test]
-fn smoke_idempotency() {
-    let (_temp, journal) = temp_journal();
+fn smoke_idempotency() -> Result<(), Box<dyn std::error::Error>> {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(300);
     let digest = WorkflowDigest::from_bytes([0xEF; DIGEST_BYTES]);
 
-    let events: Vec<JournalEvent> = (0..4)
+    let events: Vec<JournalEvent> = (0u16..4u16)
         .map(|i| {
             if i == 0 {
-                make_event(run, i)
+                make_event(run, u64::from(i))
             } else {
-                make_step_started(run, i, i as u16 - 1, i as u16)
+                make_step_started(run, u64::from(i), i.saturating_sub(1), i)
             }
         })
         .collect();
-    journal.append_strict_batch(&events).unwrap();
+    journal.append_strict_batch(&events)?;
 
     let snapshot = RunSnapshot {
         run,
@@ -158,18 +161,15 @@ fn smoke_idempotency() {
         slots: vec![0u8],
         taint: vec![],
     };
-    journal.put_snapshot(&snapshot).unwrap();
+    journal.put_snapshot(&snapshot)?;
 
-    let r1 = journal
-        .trim_events_for_run(run, TrimPolicy::default())
-        .unwrap();
+    let r1 = journal.trim_events_for_run(run, TrimPolicy::default())?;
     println!("First trim: {:?}", r1);
     assert_eq!(r1.status, TrimStatus::Trimmed);
 
-    let r2 = journal
-        .trim_events_for_run(run, TrimPolicy::default())
-        .unwrap();
+    let r2 = journal.trim_events_for_run(run, TrimPolicy::default())?;
     println!("Second trim: {:?}", r2);
     assert_eq!(r2.status, TrimStatus::NoOp);
     assert_eq!(r2.deleted_count, 0);
+    Ok(())
 }

@@ -35,7 +35,7 @@ pub(crate) fn validate_trace_capacity(capacity: usize) -> crate::RuntimeResult<(
 impl TraceRing {
     /// Creates a ring after validating storage and index representability.
     ///
-    /// Zero preserves the legacy one-slot pending ring with no replay history.
+    /// Zero is clamped to one slot so pushed events remain drainable.
     /// Allocator exhaustion in rtrb's infallible allocation remains unrecoverable.
     pub fn try_new(capacity: usize) -> crate::RuntimeResult<Self> {
         validate_trace_capacity(capacity)?;
@@ -45,13 +45,14 @@ impl TraceRing {
     /// Creates a trace ring with nonzero bounded capacity.
     #[must_use]
     pub fn new(capacity: usize) -> Self {
-        let (producer, consumer) = RingBuffer::new(capacity.max(1));
+        let effective = capacity.max(1);
+        let (producer, consumer) = RingBuffer::new(effective);
         Self {
             producer,
             consumer,
-            capacity,
+            capacity: effective,
             dropped: 0,
-            history: VecDeque::with_capacity(capacity),
+            history: VecDeque::with_capacity(effective),
         }
     }
 
@@ -159,7 +160,8 @@ impl TraceRing {
         }
         while let Some(event) = preserved.pop_front() {
             if self.producer.push(event).is_err() {
-                self.dropped = self.dropped.saturating_add(1);
+                let remaining = u64::try_from(preserved.len()).unwrap_or(u64::MAX);
+                self.dropped = self.dropped.saturating_add(1).saturating_add(remaining);
                 break;
             }
         }

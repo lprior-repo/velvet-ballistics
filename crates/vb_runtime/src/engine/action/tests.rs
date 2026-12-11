@@ -458,3 +458,40 @@ fn resume_capacity_one_never_retries() {
         "capacity=1 must reject retry: {result:?}"
     );
 }
+
+#[test]
+fn execute_do_denies_when_only_subset_of_required_capabilities_granted() -> RuntimeEngineResult<()>
+{
+    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2)?;
+    run.write_slot(SlotIdx::new(0), vb_core::value::SlotValue::I64(0))?;
+    let action = ActionId::new(0);
+    let cap_a = Capability::new("net:read".into(), action);
+    let cap_b = Capability::new("net:write".into(), action);
+    let mut contract = make_contract_with_capability(action, cap_a.clone());
+    contract.required_capabilities = Box::new([cap_a.clone(), cap_b.clone()]);
+    let partial_grants = CapabilitySet::from_grants(Box::new([cap_a]));
+
+    let result = execute_do(
+        &run,
+        StepIdx::new(0),
+        action,
+        SlotIdx::new(0),
+        SeqNo::new(1),
+        &contract,
+        &[contract.clone()],
+        &partial_grants,
+        RetryPolicy::NEVER,
+        1,
+    );
+    assert!(matches!(
+        result,
+        Err(RuntimeEngineError::Core(
+            EngineError::CapabilityDenied {
+                action: denied_action,
+                required,
+                ..
+            }
+        )) if denied_action == action && required == cap_b
+    ));
+    Ok(())
+}

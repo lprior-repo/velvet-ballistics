@@ -51,7 +51,7 @@ pub fn fuzz_ipc_frame(data: &[u8]) {
         && let Ok(encoded) = decoded_header.encode()
     {
         assert_eq!(
-            &encoded[..],
+            encoded.as_slice(),
             header_bytes,
             "re-encoded header must match original bytes"
         );
@@ -64,7 +64,9 @@ pub fn fuzz_ipc_frame(data: &[u8]) {
     if !payload.is_empty()
         && let Ok(header) = header_result
     {
-        let payload_len_usize = header.payload_len as usize;
+        let Ok(payload_len_usize) = usize::try_from(header.payload_len) else {
+            return;
+        };
         let result = decode_frame_payload(&header, payload);
         match result {
             Ok(decoded) => {
@@ -104,9 +106,9 @@ pub fn fuzz_ipc_frame(data: &[u8]) {
 pub fn fuzz_ipc_decode(data: &[u8]) {
     use vb_ipc::frame::decode_frame_header;
 
-    if data.len() >= vb_ipc::IPC_HEADER_LEN {
+    if let Some(header_slice) = data.get(..vb_ipc::IPC_HEADER_LEN) {
         let mut header_bytes = [0u8; vb_ipc::IPC_HEADER_LEN];
-        header_bytes.copy_from_slice(&data[..vb_ipc::IPC_HEADER_LEN]);
+        header_bytes.copy_from_slice(header_slice);
 
         let bounds: &[usize] = &[0, 1, 16, 256, 1024, 65536, 1_048_576];
         for &b in bounds {
@@ -122,10 +124,11 @@ pub fn fuzz_ipc_decode(data: &[u8]) {
     }
 
     for len in 0..vb_ipc::IPC_HEADER_LEN {
-        if data.len() >= len {
+        if let Some(src) = data.get(..len) {
             let mut bytes = [0u8; vb_ipc::IPC_HEADER_LEN];
-            let end = len.min(data.len());
-            bytes[..end].copy_from_slice(&data[..end]);
+            if let Some(dst) = bytes.get_mut(..src.len()) {
+                dst.copy_from_slice(src);
+            }
             let _ = vb_ipc::IpcFrameHeader::decode(&bytes, vb_ipc::MaxPayloadBytes::DEFAULT);
         }
     }
@@ -159,12 +162,12 @@ pub fn fuzz_ipc_frame_boundary(data: &[u8]) {
         return;
     }
 
-    if data.len() < IPC_HEADER_LEN {
+    let Some(header_slice) = data.get(..IPC_HEADER_LEN) else {
         return;
-    }
+    };
 
     let mut header_bytes = [0u8; IPC_HEADER_LEN];
-    header_bytes.copy_from_slice(&data[..IPC_HEADER_LEN]);
+    header_bytes.copy_from_slice(header_slice);
 
     let Some(max_payload_nz) = std::num::NonZeroUsize::new(65536) else {
         return;
@@ -256,7 +259,9 @@ mod typed_ipc_error_tests {
             0x5b, 0x0a, 0x3b,
         ];
         let mut header_bytes = [0u8; vb_ipc::IPC_HEADER_LEN];
-        header_bytes.copy_from_slice(&data[..vb_ipc::IPC_HEADER_LEN]);
+        if let Some(header_slice) = data.get(..vb_ipc::IPC_HEADER_LEN) {
+            header_bytes.copy_from_slice(header_slice);
+        }
         match vb_ipc::frame::decode_frame_header(&header_bytes) {
             Ok(_) => {}
             Err(decode_error) => {

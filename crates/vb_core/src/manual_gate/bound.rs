@@ -137,11 +137,16 @@ impl BoundGateOutcomeRecord {
             && self.record.evidence_bundle_digest == bound.receipt.evidence_bundle_digest
             && self.record.prompt_digest == bound.receipt.prompt_digest
             && self.record.decided_at_ms == bound.receipt.decided_at_ms
+            && bound.digest != GateDigest::ZERO
     }
 
     /// Checks the bound record against its bound gate.
     #[must_use]
     pub fn matches_bound_gate(&self, gate: &BoundManualGate) -> bool {
-        self.record.matches_gate(&gate.gate) && self.binding == gate.binding
+        self.record.matches_gate(&gate.gate)
+            && self.binding == gate.binding
+            && self.bound_receipt.as_ref().is_none_or(|bound| {
+                bound.risk == gate.gate.risk && bound.separation == gate.gate.separation_of_duties
+            })
     }
 }

@@ -955,3 +955,25 @@ fn reduce_finish_copies_accumulator_to_output_verbatim() {
         SlotValue::Bool(false)
     );
 }
+
+#[test]
+fn reduce_finish_missing_next_does_not_mutate_output() -> Result<(), String> {
+    let mut run = fresh_frame();
+    let acc = SlotIdx::new(0);
+    let output = SlotIdx::new(1);
+    run.write_slot(acc, SlotValue::I64(42))
+        .map_err(|e| format!("{e:?}"))?;
+
+    let result = reduce_finish(&mut run, acc, Some(output), None, StepIdx::ZERO);
+    assert_eq!(
+        result,
+        Err(EngineError::MissingNextStep {
+            step: StepIdx::ZERO
+        })
+    );
+    assert_eq!(
+        run.read_slot(output),
+        Err(EngineError::SlotUninitialized { slot: output })
+    );
+    Ok(())
+}

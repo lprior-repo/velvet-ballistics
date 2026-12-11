@@ -10,7 +10,7 @@ use vb_core::{ListId, Taint};
 
 use super::helpers::{
     build_iterator_state, decode_iterator_state, empty_list, expect_list, jump_to, jump_to_next,
-    preflight_slot_writes, require_output,
+    preflight_slot_writes, require_next_step, require_output,
 };
 mod start;
 
@@ -254,10 +254,43 @@ pub fn for_each_join(
     let value = *run.read_slot(materialized)?;
     let taint = run.read_taint(materialized)?;
     expect_list(value)?;
+    let target = require_next_step(run, next, step)?;
+    preflight_slot_writes(run, &[output_slot], target)?;
     run.write_slot_with_taint(output_slot, value, taint)?;
-    jump_to_next(run, next, step)
+    jump_to_next(run, Some(target), step)
 }
 
 #[cfg(test)]
 #[path = "../for_each_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod audit_tests {
+    use super::*;
+
+    #[test]
+    fn for_each_join_missing_next_does_not_mutate_output() -> Result<(), String> {
+        let mut run = crate::test_harness::fresh_frame(4, 8);
+        let mut store = ValueStore::new();
+        let materialized = SlotIdx::new(0);
+        let output = SlotIdx::new(1);
+        let list_id = store
+            .insert_list(vec![SlotValue::I64(10)].into_boxed_slice())
+            .map_err(|e| format!("{e:?}"))?;
+        run.write_slot(materialized, SlotValue::List(list_id))
+            .map_err(|e| format!("{e:?}"))?;
+
+        let result = for_each_join(&mut run, materialized, Some(output), None, StepIdx::ZERO);
+        assert_eq!(
+            result,
+            Err(EngineError::MissingNextStep {
+                step: StepIdx::ZERO
+            })
+        );
+        assert_eq!(
+            run.read_slot(output),
+            Err(EngineError::SlotUninitialized { slot: output })
+        );
+        Ok(())
+    }
+}

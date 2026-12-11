@@ -200,7 +200,7 @@ fn section16_entries_have_correct_high_byte() {
         // At least one entry for this symbolic name must have the expected high byte.
         let has_correct_high = registry_entries
             .iter()
-            .any(|e| (e.numeric >> 8) & 0xFF == entry.expected_high_byte as u16);
+            .any(|e| (e.numeric >> 8) & 0xFF == u16::from(entry.expected_high_byte));
         assert!(
             has_correct_high,
             "Section 16 code '{}' must have an entry with high byte 0x{:02X}",

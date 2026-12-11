@@ -158,8 +158,10 @@ fn nested_parallel_for_each_lowers_at_its_own_position() -> Result<(), String> {
 }
 
 #[test]
-fn zero_at_once_keeps_exact_shape_diagnostic() {
-    let errors = compile(&source(Some("0"))).expect_err("zero at_once must fail");
+fn zero_at_once_keeps_exact_shape_diagnostic() -> Result<(), String> {
+    let Err(errors) = compile(&source(Some("0"))) else {
+        return Err("zero at_once must fail".to_owned());
+    };
 
     assert!(errors.0.iter().any(|error| matches!(
         error,
@@ -169,4 +171,5 @@ fn zero_at_once_keeps_exact_shape_diagnostic() {
             ..
         }
     )));
+    Ok(())
 }

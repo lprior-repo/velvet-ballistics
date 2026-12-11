@@ -675,3 +675,132 @@ fn mapping_with_1025_entries_rejected() {
         "mapping with 1,025 entries should be rejected with MappingTooLarge, got {result:?}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Core-tag duplicate-key normalization tests
+// ---------------------------------------------------------------------------
+
+#[test]
+fn core_tag_duplicate_keys_rejected() {
+    let cases = [
+        ("!!str name: 1\nname: 2\n", "name"),
+        ("name: 1\n!!str name: 2\n", "name"),
+        ("!!str 1: a\n\"1\": b\n", "1"),
+        ("!!int 1: a\n1: b\n", "1"),
+        ("16: a\n!!int 0x10: b\n", "0x10"),
+        ("1: a\n!!int +1: b\n", "+1"),
+        ("!!bool true: a\ntrue: b\n", "true"),
+        ("True: a\n!!bool TRUE: b\n", "TRUE"),
+        ("false: a\n!!bool FALSE: b\n", "FALSE"),
+        ("!!null ~: a\nnull: b\n", "null"),
+        ("~: a\n!!null \"\": b\n", ""),
+        ("!!float 1.5: a\n1.5: b\n", "1.5"),
+        ("1.5: a\n!!float 1.50: b\n", "1.50"),
+        ("!!float .inf: a\n.Inf: b\n", ".Inf"),
+        ("!!float .nan: a\n.NaN: b\n", ".NaN"),
+        ("0.0: a\n!!float -0.0: b\n", "-0.0"),
+        ("inf: a\n!!str inf: b\n", "inf"),
+    ];
+    for (yaml, expected_key) in cases {
+        let result = validate_yaml_profile(yaml);
+        assert!(
+            matches!(result, Err(YamlError::DuplicateKeyAt { ref key, .. }) if key.as_ref() == expected_key),
+            "expected DuplicateKeyAt({expected_key:?}) for {yaml:?}, got {result:?}"
+        );
+    }
+}
+
+#[test]
+fn core_tag_distinct_types_remain_allowed() {
+    let cases = [
+        "!!str 1: a\n1: b\n",
+        "!!str true: a\ntrue: b\n",
+        "!!str null: a\nnull: b\n",
+        "!!str 1.5: a\n1.5: b\n",
+        "!!float 1: a\n1: b\n",
+    ];
+    for yaml in cases {
+        let result = validate_yaml_profile(yaml);
+        assert_eq!(
+            result,
+            Ok(()),
+            "distinct typed keys must remain valid: {yaml:?}"
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Audit regression tests: i64::MIN dupkeys, complex-key/alias limits, trigger path
+// ---------------------------------------------------------------------------
+
+#[test]
+fn i64_min_duplicate_key_normalized_and_rejected() {
+    let cases = [
+        (
+            "-9223372036854775808: a\n!!int -9223372036854775808: b\n",
+            "-9223372036854775808",
+        ),
+        (
+            "-9223372036854775808: a\n-09223372036854775808: b\n",
+            "-09223372036854775808",
+        ),
+    ];
+    for (yaml, expected_key) in cases {
+        let result = validate_yaml_profile(yaml);
+        assert!(
+            matches!(
+                result,
+                Err(YamlError::DuplicateKeyAt { ref key, .. }) if key.as_ref() == expected_key
+            ),
+            "expected DuplicateKeyAt({expected_key:?}) for {yaml:?}, got {result:?}"
+        );
+    }
+}
+
+#[test]
+fn complex_mapping_keys_enforce_mapping_entry_limit() {
+    let mut yaml = String::from("{");
+    for idx in 0..10_usize {
+        if idx > 0 {
+            yaml.push_str(", ");
+        }
+        yaml.push_str("[]: []");
+    }
+    yaml.push_str("}\n");
+
+    let limits = YamlLimits {
+        max_mapping_entries: 5,
+        ..YamlLimits::default()
+    };
+    let result = validate_yaml_profile_with_limits(&yaml, &limits);
+    assert_eq!(result, Err(YamlError::MappingTooLarge { count: 6, max: 5 }));
+}
+
+#[test]
+fn alias_sequence_enforces_sequence_len_limit() {
+    let mut yaml = String::from("a: &x 1\nitems: [*x");
+    for _ in 0..9_usize {
+        yaml.push_str(", *x");
+    }
+    yaml.push_str("]\n");
+
+    let limits = YamlLimits {
+        max_sequence_len: 5,
+        ..YamlLimits::default()
+    };
+    let result = validate_yaml_profile_with_limits(&yaml, &limits);
+    assert_eq!(result, Err(YamlError::SequenceTooLong { len: 6, max: 5 }));
+}
+
+#[test]
+fn schedule_trigger_non_mapping_reports_exact_field_path() {
+    let yaml = "version: velvet-ballistics/v1\nname: test\nwhen:\n  schedule: \"*/5 * * * *\"\nsteps: []\n";
+    let result = crate::parse_workflow_source(yaml);
+    assert_eq!(
+        result,
+        Err(YamlError::FieldShape {
+            field: "when.schedule",
+            expected: "mapping",
+        })
+    );
+}

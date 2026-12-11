@@ -70,16 +70,16 @@ fn assert_maximum(
 #[test]
 fn outer_exact_allocation_work_one_less_and_hard_caps() -> TestResult {
     let (_, _, component, header) = fixture(false, 3)?;
-    let exact_allocation = 3 * MAX + 512;
-    let exact_work = 4 * MAX + 1024;
+    const EXACT_ALLOCATION: usize = 3 * MAX + 512;
+    const EXACT_WORK: usize = 4 * MAX + 1024;
     encode_owned_continuation(
         header,
         &component,
-        &mut Budget::new(MAX, exact_allocation, exact_work)?,
+        &mut Budget::new(MAX, EXACT_ALLOCATION, EXACT_WORK)?,
     )?;
     for (allocation, work, category) in [
-        (exact_allocation - 1, WORK, "allocation_bytes"),
-        (ALLOCATION, exact_work - 1, "work"),
+        (EXACT_ALLOCATION.saturating_sub(1), WORK, "allocation_bytes"),
+        (ALLOCATION, EXACT_WORK.saturating_sub(1), "work"),
     ] {
         let error =
             encode_owned_continuation(header, &component, &mut Budget::new(MAX, allocation, work)?);
@@ -128,9 +128,14 @@ fn assert_combined(
     field: &str,
     less: usize,
 ) -> TestResult {
-    let allocation = (3 * MAX + 512 + usage.allocation_bytes)
-        - if field == "allocation_bytes" { less } else { 0 };
-    let work = (4 * MAX + 1024 + usage.work) - if field == "work" { less } else { 0 };
+    const OUTER_ALLOCATION: usize = 3 * MAX + 512;
+    const OUTER_WORK: usize = 4 * MAX + 1024;
+    let allocation = OUTER_ALLOCATION
+        .saturating_add(usage.allocation_bytes)
+        .saturating_sub(if field == "allocation_bytes" { less } else { 0 });
+    let work = OUTER_WORK
+        .saturating_add(usage.work)
+        .saturating_sub(if field == "work" { less } else { 0 });
     let mut account = Budget::new(MAX, allocation, work)?;
     let view = decode_owned_continuation(&key(header)?, header.run(), record, &mut account)?;
     let allowance = account.component_allowance()?;
@@ -215,7 +220,7 @@ fn real_owned_blob_varint_boundaries_preserve_exact_whole_record_caps() -> TestR
         let mut exact = Budget::new(expected.len(), ALLOCATION, WORK)?;
         let actual = encode_owned_continuation(header, &component, &mut exact)?;
         assert_eq!(actual.as_bytes(), expected);
-        let mut small = Budget::new(expected.len() - 1, ALLOCATION, WORK)?;
+        let mut small = Budget::new(expected.len().saturating_sub(1), ALLOCATION, WORK)?;
         assert!(matches!(
             encode_owned_continuation(header, &component, &mut small),
             Err(CarrierError::Bounds(Bounds::Bound("whole_record")))

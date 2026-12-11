@@ -596,3 +596,34 @@ fn compile_with_resolver_uses_slots_for_multiple_refs() -> crate::ExprResult<()>
     assert!(matches!(ops.get(1), Some(ExprOp::LoadSlot(_))));
     Ok(())
 }
+
+#[test]
+fn compile_reports_stack_overflow_instead_of_bytecode_too_long() {
+    use crate::parser::{ExprAst, ExprLiteral};
+
+    let depth = usize::from(vb_core::limits::MAX_EXPRESSION_STACK);
+    let mut ast = ExprAst::Literal(ExprLiteral::I64(1));
+    for _ in 0..depth {
+        ast = ExprAst::Binary {
+            op: crate::lexer::BinaryOp::Add,
+            left: Box::new(ExprAst::Literal(ExprLiteral::I64(1))),
+            right: Box::new(ast),
+        };
+    }
+
+    let mut constants = Vec::new();
+    assert_eq!(
+        compile_expr_with_pool(&ast, &mut constants),
+        Err(ExprError::StackOverflow {
+            max: vb_core::limits::MAX_EXPRESSION_STACK,
+        })
+    );
+
+    let mut resolver_constants = Vec::new();
+    assert_eq!(
+        compile_expr_with_resolver(&ast, &mut resolver_constants, &resolve_test_reference),
+        Err(ExprError::StackOverflow {
+            max: vb_core::limits::MAX_EXPRESSION_STACK,
+        })
+    );
+}

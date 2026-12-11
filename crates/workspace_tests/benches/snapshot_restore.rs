@@ -37,6 +37,16 @@ impl BenchSnapshot {
     }
 }
 
+fn ok_or_exit<T, E: std::fmt::Debug>(result: Result<T, E>, context: &str) -> T {
+    match result {
+        Ok(value) => value,
+        Err(error) => {
+            eprintln!("bench {context} failed: {error:?}");
+            std::process::exit(1);
+        }
+    }
+}
+
 fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
     format!(
         "{name};{BENCH_METADATA};{extra};fixture_bytes={fixture_bytes}",
@@ -66,23 +76,25 @@ fn simple_workflow() -> CompiledWorkflow {
         None,
         None,
     ));
-    CompiledWorkflow::try_from_parts(WorkflowParts {
-        semantic_source_identity: None,
-        source_metadata: None,
-        input_slots: Box::new([]),
-        name: Box::from("bench_simple"),
-        digest: WorkflowDigest::from_bytes([0x11; 32]),
-        nodes: nodes.into_boxed_slice(),
-        expressions: Box::from([]),
-        accessors: Box::from([]),
-        constants: Box::from([]),
-        slot_count: 2,
-        entry: StepIdx::new(0),
-        resource_contract: ResourceContract::DEFAULT,
-        step_names: Box::default(),
-        symbols_count: 0,
-    })
-    .expect("workflow")
+    ok_or_exit(
+        CompiledWorkflow::try_from_parts(WorkflowParts {
+            semantic_source_identity: None,
+            source_metadata: None,
+            input_slots: Box::new([]),
+            name: Box::from("bench_simple"),
+            digest: WorkflowDigest::from_bytes([0x11; 32]),
+            nodes: nodes.into_boxed_slice(),
+            expressions: Box::from([]),
+            accessors: Box::from([]),
+            constants: Box::from([]),
+            slot_count: 2,
+            entry: StepIdx::new(0),
+            resource_contract: ResourceContract::DEFAULT,
+            step_names: Box::default(),
+            symbols_count: 0,
+        }),
+        "workflow",
+    )
 }
 
 /// Serializes a snapshot for restore benchmarks.
@@ -93,7 +105,7 @@ fn serialized_snapshot(pc: StepIdx, executed: u64, correlation: u64) -> Vec<u8> 
         pc: pc.get(),
         executed,
     };
-    postcard::to_allocvec(&snap).expect("serialized")
+    ok_or_exit(postcard::to_allocvec(&snap), "serialize snapshot")
 }
 
 fn bench_snapshot_restore(c: &mut Criterion) {
@@ -113,7 +125,8 @@ fn bench_snapshot_restore(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let encoded = serialized_snapshot(StepIdx::new(1), 1, 42);
-                    let decoded: BenchSnapshot = postcard::from_bytes(&encoded).expect("decode");
+                    let decoded: BenchSnapshot =
+                        ok_or_exit(postcard::from_bytes(&encoded), "decode snapshot");
                     // Exact assertions on decoded snapshot
                     assert_eq!(
                         decoded.step_idx(),
@@ -123,13 +136,15 @@ fn bench_snapshot_restore(c: &mut Criterion) {
                     assert_eq!(decoded.executed, 1, "decoded executed must be 1");
                     assert_eq!(decoded.correlation, 42, "decoded correlation must be 42");
                     // Create frame from decoded snapshot
-                    let frame = RunFrame::new(
-                        decoded.run_id(),
-                        decoded.step_idx(),
-                        workflow.node_count(),
-                        workflow.slot_count(),
-                    )
-                    .expect("frame");
+                    let frame = ok_or_exit(
+                        RunFrame::new(
+                            decoded.run_id(),
+                            decoded.step_idx(),
+                            workflow.node_count(),
+                            workflow.slot_count(),
+                        ),
+                        "create frame",
+                    );
                     // Exact assertion: frame PC matches snapshot
                     assert_eq!(
                         frame.pc(),
@@ -155,7 +170,8 @@ fn bench_snapshot_restore(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let encoded = serialized_snapshot(StepIdx::new(50), 50, 99);
-                    let decoded: BenchSnapshot = postcard::from_bytes(&encoded).expect("decode");
+                    let decoded: BenchSnapshot =
+                        ok_or_exit(postcard::from_bytes(&encoded), "decode snapshot");
                     // Exact assertions
                     assert_eq!(
                         decoded.step_idx(),
@@ -163,13 +179,15 @@ fn bench_snapshot_restore(c: &mut Criterion) {
                         "decoded PC must be StepIdx(50)"
                     );
                     assert_eq!(decoded.executed, 50, "decoded executed must be 50");
-                    let frame = RunFrame::new(
-                        decoded.run_id(),
-                        decoded.step_idx(),
-                        workflow.node_count(),
-                        workflow.slot_count(),
-                    )
-                    .expect("frame");
+                    let frame = ok_or_exit(
+                        RunFrame::new(
+                            decoded.run_id(),
+                            decoded.step_idx(),
+                            workflow.node_count(),
+                            workflow.slot_count(),
+                        ),
+                        "create frame",
+                    );
                     assert_eq!(
                         frame.pc(),
                         StepIdx::new(50),
@@ -184,7 +202,9 @@ fn bench_snapshot_restore(c: &mut Criterion) {
     // Restore with large slot values
     {
         let fixture_bytes = 10240usize;
-        group.throughput(Throughput::Bytes(fixture_bytes as u64));
+        group.throughput(Throughput::Bytes(
+            u64::try_from(fixture_bytes).unwrap_or(u64::MAX),
+        ));
         group.bench_function(
             metadata(
                 "snapshot_restore_large_slots",
@@ -194,17 +214,20 @@ fn bench_snapshot_restore(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let encoded = serialized_snapshot(StepIdx::new(5), 5, 123);
-                    let decoded: BenchSnapshot = postcard::from_bytes(&encoded).expect("decode");
+                    let decoded: BenchSnapshot =
+                        ok_or_exit(postcard::from_bytes(&encoded), "decode snapshot");
                     // Note: Large slot values are stored in ValueStore, not snapshot
                     // Snapshot only captures PC and executed count
                     assert_eq!(decoded.executed, 5, "decoded executed must be 5");
-                    let frame = RunFrame::new(
-                        decoded.run_id(),
-                        decoded.step_idx(),
-                        workflow.node_count(),
-                        workflow.slot_count(),
-                    )
-                    .expect("frame");
+                    let frame = ok_or_exit(
+                        RunFrame::new(
+                            decoded.run_id(),
+                            decoded.step_idx(),
+                            workflow.node_count(),
+                            workflow.slot_count(),
+                        ),
+                        "create frame",
+                    );
                     black_box(frame)
                 });
             },
@@ -223,7 +246,8 @@ fn bench_snapshot_restore(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let encoded = serialized_snapshot(StepIdx::new(50), 50, 99);
-                    let decoded: BenchSnapshot = postcard::from_bytes(&encoded).expect("decode");
+                    let decoded: BenchSnapshot =
+                        ok_or_exit(postcard::from_bytes(&encoded), "decode snapshot");
                     // Exact assertion: decoded must match original
                     assert_eq!(
                         decoded.step_idx(),
@@ -257,8 +281,9 @@ fn bench_snapshot_restore(c: &mut Criterion) {
                         pc: StepIdx::new(10).get(),
                         executed: 10,
                     };
-                    let encoded = postcard::to_allocvec(&snap).expect("encode");
-                    let decoded: BenchSnapshot = postcard::from_bytes(&encoded).expect("decode");
+                    let encoded = ok_or_exit(postcard::to_allocvec(&snap), "encode snapshot");
+                    let decoded: BenchSnapshot =
+                        ok_or_exit(postcard::from_bytes(&encoded), "decode snapshot");
                     // Exact assertions: correlation preserved through round-trip
                     assert_eq!(
                         decoded.correlation, 12345,

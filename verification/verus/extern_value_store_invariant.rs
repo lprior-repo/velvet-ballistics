@@ -68,11 +68,11 @@
 //   - `ObjectField::with_taint`              <- crates/vb_core/src/value_store/objects.rs:24-26
 //   - `ValueStore`                           <- crates/vb_core/src/value_store.rs:44-57
 //   - `ValueStore::with_max_slots`           <- crates/vb_core/src/value_store.rs:77-88
-//   - `ValueStore::insert_symbol`            <- crates/vb_core/src/value_store/insert.rs:15-22
-//   - `ValueStore::insert_list`              <- crates/vb_core/src/value_store/insert.rs:26-35
-//   - `ValueStore::insert_list_with_taint`   <- crates/vb_core/src/value_store/insert.rs:38-54
-//   - `ValueStore::insert_object`            <- crates/vb_core/src/value_store/insert.rs:57-83
-//   - `ValueStore::insert_blob`              <- crates/vb_core/src/value_store/insert.rs:86-93
+//   - `ValueStore::insert_symbol`            <- crates/vb_core/src/value_store/insert.rs:15-25
+//   - `ValueStore::insert_list`              <- crates/vb_core/src/value_store/insert.rs:29-48
+//   - `ValueStore::insert_list_with_taint`   <- crates/vb_core/src/value_store/insert.rs:51-73
+//   - `ValueStore::insert_object`            <- crates/vb_core/src/value_store/insert.rs:76-111
+//   - `ValueStore::insert_blob`              <- crates/vb_core/src/value_store/insert.rs:114-124
 //   - `ValueStore::total_arena_count`        <- crates/vb_core/src/value_store.rs:116-123
 //   - `ValueStore::max_arena_entries`        <- crates/vb_core/src/value_store.rs:127-129
 //   - `ValueStore::check_arena_cap`          <- crates/vb_core/src/value_store.rs:132-144

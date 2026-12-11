@@ -346,8 +346,7 @@ fn run_strict_submit_with_store(
         },
         journal.clone(),
         Arc::new(store),
-    )
-    .expect("valid test configuration");
+    )?;
     let before = snapshot(&shard, &journal)?;
     shard.enqueue(ShardCommand::SubmitPrePersisted {
         run: run_id,
@@ -961,7 +960,11 @@ fn given_raw_or_malformed_storage_bytes_when_strict_run_created_then_decode_fail
         let result = admit_artifact_run(
             &store,
             RuntimePolicy::Strict,
-            RunId::new(100 + u64::try_from(index).map_err(|error| error.to_string())?),
+            RunId::new(
+                100u64
+                    .checked_add(u64::try_from(index).map_err(|error| error.to_string())?)
+                    .ok_or_else(|| "run id overflow".to_string())?,
+            ),
             requested,
             CapabilitySet::empty(),
         );
@@ -1125,7 +1128,11 @@ fn given_cli_ipc_runtime_error_mapping_when_serialized_then_error_category_diges
     for (index, (label, store, expected)) in cases.into_iter().enumerate() {
         let (tick_result, _before, _after) = run_strict_submit_with_store(
             store,
-            RunId::new(200 + u64::try_from(index).map_err(|error| error.to_string())?),
+            RunId::new(
+                200u64
+                    .checked_add(u64::try_from(index).map_err(|error| error.to_string())?)
+                    .ok_or_else(|| "run id overflow".to_string())?,
+            ),
             workflow.clone(),
             CapabilitySet::empty(),
         )
@@ -1197,7 +1204,11 @@ fn given_any_admission_error_when_runtime_returns_then_no_frame_run_or_drive_sta
     for (index, (label, store, expected)) in cases.into_iter().enumerate() {
         let (tick_result, before, after) = run_strict_submit_with_store(
             store,
-            RunId::new(300 + u64::try_from(index).map_err(|error| error.to_string())?),
+            RunId::new(
+                300u64
+                    .checked_add(u64::try_from(index).map_err(|error| error.to_string())?)
+                    .ok_or_else(|| "run id overflow".to_string())?,
+            ),
             workflow.clone(),
             CapabilitySet::empty(),
         )
@@ -1242,7 +1253,7 @@ fn given_strict_journaled_runtime_when_constructed_then_storage_backed_artifact_
         },
         VolatileRuntimeJournal::shared(),
     )
-    .expect("valid test configuration");
+    .map_err(|error| format!("shard init failed: {error:?}"))?;
 
     shard
         .enqueue(ShardCommand::SubmitPrePersisted {

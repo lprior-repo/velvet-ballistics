@@ -22,7 +22,7 @@ mod owned;
 #[path = "vb_f4_retained_recovery/wire.rs"]
 mod wire;
 
-fn runtime(journal: Arc<FjallJournal>) -> Runtime {
+fn runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
     let mut runtime = Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
@@ -30,10 +30,9 @@ fn runtime(journal: Arc<FjallJournal>) -> Runtime {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal),
-    )
-    .expect("valid test configuration");
+    )?;
     runtime.set_available_secret_names(Box::new([KEY.into()]));
-    runtime
+    Ok(runtime)
 }
 
 fn commit_secret(path: &std::path::Path, owned: bool) -> TestResult {
@@ -98,7 +97,7 @@ fn reopen_and_finish_secret(owned: bool) -> TestResult {
     let directory = tempfile::tempdir()?;
     commit_secret(directory.path(), owned)?;
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
-    let mut runtime = runtime(journal.clone());
+    let mut runtime = runtime(journal.clone())?;
     let product = runtime.recover_product(RUN)?;
     assert!(matches!(
         product,

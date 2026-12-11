@@ -129,7 +129,7 @@ fn submit_runtime(
     submit: &SubmitRunPayload,
     resolved: ResolvedSubmission,
 ) -> Result<(), IpcResponse> {
-    let result = if resolved.contracts.is_empty() {
+    let result = if resolved.contracts.is_empty() && resolved.grants.is_empty() {
         runtime.submit_compiled_with_inputs(submit.run_id, resolved.workflow, resolved.inputs)
     } else {
         runtime.submit_direct_with_inputs_grants_and_contracts(

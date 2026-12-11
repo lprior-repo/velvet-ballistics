@@ -106,6 +106,7 @@ fn finish_empty_collect_start(
     source_taint: Taint,
     done: StepIdx,
 ) -> Result<vb_core::EngineSignal, EngineError> {
+    preflight_slot_writes(run, &[collector], done)?;
     write_empty_collector(run, store, collector, source_taint)?;
     states.remove(run.run_id(), collector);
     jump_to(run, done)
@@ -209,6 +210,7 @@ fn accept_empty_collect_page(
                 reason: "collect empty page before terminal cursor",
             });
         }
+        preflight_slot_writes(run, &[], done)?;
         states.remove(run.run_id(), collector_slot);
     }
     jump_to(run, done)
@@ -266,6 +268,7 @@ fn finish_collect_terminal(
         },
     )?;
     let taint = run.read_taint(collector_slot)?;
+    preflight_slot_writes(run, &[collector_slot], done)?;
     run.write_slot_with_taint(collector_slot, SlotValue::List(state.source), taint)?;
     states.remove(run.run_id(), collector_slot);
     jump_to(run, done)
@@ -283,9 +286,11 @@ pub fn collect_finish(
     let final_value = *run.read_slot(collector_slot)?;
     let final_taint = run.read_taint(collector_slot)?;
     let out = require_output(output, step)?;
+    let target = require_next_step(run, next, step)?;
+    preflight_slot_writes(run, &[out], target)?;
     run.write_slot_with_taint(out, final_value, final_taint)?;
     states.remove(run.run_id(), collector_slot);
-    jump_to_next(run, next, step)
+    jump_to_next(run, Some(target), step)
 }
 #[path = "execute_helpers.rs"]
 mod execute_helpers;

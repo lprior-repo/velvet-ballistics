@@ -6,7 +6,9 @@ use std::path::PathBuf;
 
 use super::answer_selector::AnswerSelector;
 use super::error::ParseError;
-use super::shared::{find_positional, named_flag, parse_output_format, validate_known_flags};
+use super::shared::{
+    find_positional, named_flag, parse_output_format, validate_known_flags, validate_run_id,
+};
 use super::types::{Command, EventStatus, OutputFormat};
 use vb_core::ids::SlotIdx;
 
@@ -24,6 +26,7 @@ pub(super) fn parse_run_db_args(
     let run_id = find_positional(args, 2)
         .and_then(|path| path.to_str().map(String::from))
         .ok_or(ParseError::MissingArgument("run_id"))?;
+    validate_run_id(&run_id)?;
     let db = named_flag(args, "--db").ok_or(ParseError::MissingArgument("--db"))?;
     let output = parse_output_format(args);
     Ok(RunDbArgs {
@@ -75,8 +78,15 @@ fn parse_event_status(raw: &str) -> Result<EventStatus, ParseError> {
 }
 
 fn parse_event_limit(raw: &str) -> Result<i64, ParseError> {
-    raw.parse::<i64>()
-        .map_err(|_| ParseError::InvalidStatusArgument("--limit must be an integer".into()))
+    let value = raw
+        .parse::<i64>()
+        .map_err(|_| ParseError::InvalidStatusArgument("--limit must be an integer".into()))?;
+    if value < 0 {
+        return Err(ParseError::InvalidStatusArgument(
+            "--limit must be non-negative".into(),
+        ));
+    }
+    Ok(value)
 }
 
 pub(super) fn parse_replay(args: &[OsString]) -> Result<Command, ParseError> {
@@ -119,6 +129,7 @@ pub(super) fn parse_cancel(args: &[OsString]) -> Result<Command, ParseError> {
     let run_id = find_positional(args, 2)
         .and_then(|path| path.to_str().map(String::from))
         .ok_or(ParseError::MissingArgument("run_id"))?;
+    validate_run_id(&run_id)?;
     let db = named_flag(args, "--db").ok_or(ParseError::MissingArgument("--db"))?;
     let reason = named_flag(args, "--reason");
     if reason.as_ref().is_some_and(|r| r.len() > 256) {
@@ -159,9 +170,11 @@ pub(super) fn parse_answer(args: &[OsString]) -> Result<Command, ParseError> {
 }
 
 fn run_id_argument(args: &[OsString]) -> Result<String, ParseError> {
-    find_positional(args, 2)
+    let run_id = find_positional(args, 2)
         .and_then(|path| path.to_str().map(String::from))
-        .ok_or(ParseError::MissingArgument("run_id"))
+        .ok_or(ParseError::MissingArgument("run_id"))?;
+    validate_run_id(&run_id)?;
+    Ok(run_id)
 }
 
 fn answer_selector_and_file(args: &[OsString]) -> Result<(AnswerSelector, String), ParseError> {

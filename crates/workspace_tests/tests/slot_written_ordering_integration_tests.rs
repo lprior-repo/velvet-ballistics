@@ -131,20 +131,24 @@ fn collect_start_node(id: u16, source: u16, output: u16, body: u16, done: u16) -
     )
 }
 
+fn err<E: std::fmt::Debug>(e: E) -> String {
+    format!("{e:?}")
+}
+
 /// Opens a temporary FjallJournal for testing.
-fn open_journal(dir: &TempDir) -> FjallJournal {
-    FjallJournal::open(dir.path(), Some(FjallConfig::default()))
-        .expect("journal open should succeed")
+fn open_journal(dir: &TempDir) -> Result<FjallJournal, String> {
+    FjallJournal::open(dir.path(), Some(FjallConfig::default())).map_err(err)
 }
 
 /// Writes events to a journal, ignoring duplicate event errors.
-fn write_events_strict(journal: &FjallJournal, events: &[JournalEvent]) {
+fn write_events_strict(journal: &FjallJournal, events: &[JournalEvent]) -> Result<(), String> {
     for event in events {
         match journal.append_strict(event) {
             Ok(()) | Err(vb_storage::JournalError::DuplicateEvent { .. }) => {}
-            Err(error) => panic!("strict append should succeed: {error:?}"),
+            Err(error) => return Err(format!("strict append should succeed: {error:?}")),
         }
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -163,7 +167,7 @@ fn write_events_strict(journal: &FjallJournal, events: &[JournalEvent]) {
 /// And:   The index of SlotWritten(0) in the evidence stream is less than
 ///         the index of StepStarted(1)
 #[test]
-fn slot_written_appears_before_next_step_started_in_evidence_stream() {
+fn slot_written_appears_before_next_step_started_in_evidence_stream() -> Result<(), String> {
     // Given: Two consecutive SetConst steps
     let constants = vec![ConstValue::I64(10), ConstValue::I64(20)];
     let wf = make_workflow(
@@ -176,10 +180,10 @@ fn slot_written_appears_before_next_step_started_in_evidence_stream() {
         constants,
         &[],
     )
-    .expect("workflow construction should succeed");
+    .map_err(err)?;
 
-    let mut run = vb_core::frame::RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 2)
-        .expect("run frame creation should succeed");
+    let mut run =
+        vb_core::frame::RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 2).map_err(err)?;
 
     let mut budget = vb_core::engine::StepBudget::new(10);
     let mut store = vb_core::value_store::ValueStore::new();
@@ -199,12 +203,12 @@ fn slot_written_appears_before_next_step_started_in_evidence_stream() {
         &CapabilitySet::empty(),
         1,
     )
-    .expect("drive should succeed");
+    .map_err(err)?;
 
     // Then: Signal should be Finished
     match sig {
         vb_runtime::engine::types::RuntimeSignal::Finished(_) => {}
-        other => panic!("expected Finished, got {other:?}"),
+        other => return Err(format!("expected Finished, got {other:?}")),
     }
 
     // Drain evidence and verify ordering
@@ -223,7 +227,7 @@ fn slot_written_appears_before_next_step_started_in_evidence_stream() {
                 } if *slot == SlotIdx::new(0)
             )
         })
-        .expect("SlotWritten(0) should be in evidence");
+        .ok_or_else(|| "SlotWritten(0) should be in evidence".to_string())?;
 
     let step_started_1_pos = events
         .iter()
@@ -235,7 +239,7 @@ fn slot_written_appears_before_next_step_started_in_evidence_stream() {
                 } if *step == StepIdx::new(1)
             )
         })
-        .expect("StepStarted(1) should be in evidence");
+        .ok_or_else(|| "StepStarted(1) should be in evidence".to_string())?;
 
     // Assert: SlotWritten(0) appears BEFORE StepStarted(1)
     assert!(
@@ -245,6 +249,7 @@ fn slot_written_appears_before_next_step_started_in_evidence_stream() {
         step_started_1_pos,
         events
     );
+    Ok(())
 }
 
 /// Verifies that for a single SetConst step, the SlotWritten event is present
@@ -256,7 +261,7 @@ fn slot_written_appears_before_next_step_started_in_evidence_stream() {
 /// Then:  The EvidenceCollector drain contains SlotWritten(slot=0) event
 /// And:   The PC has advanced to step 1 (or terminal)
 #[test]
-fn evidence_collector_emits_slot_before_next_step_begins() {
+fn evidence_collector_emits_slot_before_next_step_begins() -> Result<(), String> {
     // Given: Single SetConst step
     let constants = vec![ConstValue::I64(42)];
     let wf = make_workflow(
@@ -265,10 +270,10 @@ fn evidence_collector_emits_slot_before_next_step_begins() {
         constants,
         &[],
     )
-    .expect("workflow construction should succeed");
+    .map_err(err)?;
 
-    let mut run = vb_core::frame::RunFrame::new(RunId::new(2), StepIdx::new(0), 2, 1)
-        .expect("run frame creation should succeed");
+    let mut run =
+        vb_core::frame::RunFrame::new(RunId::new(2), StepIdx::new(0), 2, 1).map_err(err)?;
 
     let mut budget = vb_core::engine::StepBudget::new(10);
     let mut store = vb_core::value_store::ValueStore::new();
@@ -288,11 +293,11 @@ fn evidence_collector_emits_slot_before_next_step_begins() {
         &CapabilitySet::empty(),
         1,
     )
-    .expect("drive should succeed");
+    .map_err(err)?;
 
     match sig {
         vb_runtime::engine::types::RuntimeSignal::Finished(_) => {}
-        other => panic!("expected Finished, got {other:?}"),
+        other => return Err(format!("expected Finished, got {other:?}")),
     }
 
     // Then: Evidence drain contains SlotWritten(slot=0)
@@ -319,6 +324,7 @@ fn evidence_collector_emits_slot_before_next_step_begins() {
         "PC should have advanced to at least 1, got {}",
         run.pc().get()
     );
+    Ok(())
 }
 
 /// Verifies that all SlotWritten events from a Collect node appear in the
@@ -330,7 +336,7 @@ fn evidence_collector_emits_slot_before_next_step_begins() {
 ///         before StepSucceeded for the node
 /// And:   All SlotWritten events appear before any evidence from the next step
 #[test]
-fn multi_slot_node_emit_order_preserved() {
+fn multi_slot_node_emit_order_preserved() -> Result<(), String> {
     // Given: CollectStart node with a body and done path
     let wf = make_workflow(
         vec![
@@ -342,10 +348,10 @@ fn multi_slot_node_emit_order_preserved() {
         vec![],
         &[0],
     )
-    .expect("workflow construction should succeed");
+    .map_err(err)?;
 
-    let mut run = vb_core::frame::RunFrame::new(RunId::new(3), StepIdx::new(0), 3, 2)
-        .expect("run frame creation should succeed");
+    let mut run =
+        vb_core::frame::RunFrame::new(RunId::new(3), StepIdx::new(0), 3, 2).map_err(err)?;
 
     let mut budget = vb_core::engine::StepBudget::new(10);
     let mut store = vb_core::value_store::ValueStore::new();
@@ -355,12 +361,10 @@ fn multi_slot_node_emit_order_preserved() {
     // Pre-populate source list in the SAME store passed to drive
     let list_id = {
         let page = Box::from([SlotValue::I64(10), SlotValue::I64(20)]);
-        store
-            .insert_list(page)
-            .expect("list insertion should succeed")
+        store.insert_list(page).map_err(err)?
     };
     run.write_slot(SlotIdx::new(0), SlotValue::List(list_id))
-        .expect("slot write should succeed");
+        .map_err(err)?;
 
     // When: Execute collect node
     let sig = drive_deterministic_full(
@@ -375,16 +379,14 @@ fn multi_slot_node_emit_order_preserved() {
         &CapabilitySet::empty(),
         1,
     )
-    .expect("drive should succeed");
+    .map_err(err)?;
 
     let result_page = match sig {
         vb_runtime::engine::types::RuntimeSignal::Finished(SlotValue::List(page)) => page,
-        other => panic!("expected Finished(List(_)), got {other:?}"),
+        other => return Err(format!("expected Finished(List(_)), got {other:?}")),
     };
     assert_eq!(
-        store
-            .list(result_page)
-            .expect("result page should remain in store"),
+        store.list(result_page).map_err(err)?,
         &[SlotValue::I64(10)],
         "CollectStart should emit the first bounded page"
     );
@@ -404,7 +406,7 @@ fn multi_slot_node_emit_order_preserved() {
                 } if *slot == SlotIdx::new(1) && *page == result_page
             )
         })
-        .expect("CollectStart should emit SlotWritten for collector slot");
+        .ok_or_else(|| "CollectStart should emit SlotWritten for collector slot".to_string())?;
     let collect_succeeded_pos = events
         .iter()
         .position(|e| {
@@ -414,7 +416,7 @@ fn multi_slot_node_emit_order_preserved() {
                 if *step == StepIdx::new(0)
             )
         })
-        .expect("CollectStart should emit StepSucceeded");
+        .ok_or_else(|| "CollectStart should emit StepSucceeded".to_string())?;
     let next_step_started_pos = events
         .iter()
         .position(|e| {
@@ -424,7 +426,7 @@ fn multi_slot_node_emit_order_preserved() {
                 if *step == StepIdx::new(1)
             )
         })
-        .expect("next step should emit StepStarted");
+        .ok_or_else(|| "next step should emit StepStarted".to_string())?;
 
     assert!(
         slot_written_pos < collect_succeeded_pos,
@@ -436,6 +438,7 @@ fn multi_slot_node_emit_order_preserved() {
         "SlotWritten must precede next step evidence. Events: {:?}",
         events
     );
+    Ok(())
 }
 
 /// Verifies that a Copy node emits a SlotWritten event with the correct value.
@@ -444,7 +447,7 @@ fn multi_slot_node_emit_order_preserved() {
 /// When:  The drive loop executes the Copy
 /// Then:  The evidence stream contains SlotWritten(0) with the value from slot 1
 #[test]
-fn copy_node_emits_slot_written_with_correct_value() {
+fn copy_node_emits_slot_written_with_correct_value() -> Result<(), String> {
     // Given: Copy node followed by finish
     let wf = make_workflow(
         vec![copy_node(0, 1, 0, 1), finish_node(1, 0)],
@@ -452,14 +455,14 @@ fn copy_node_emits_slot_written_with_correct_value() {
         vec![],
         &[1],
     )
-    .expect("workflow construction should succeed");
+    .map_err(err)?;
 
-    let mut run = vb_core::frame::RunFrame::new(RunId::new(5), StepIdx::new(0), 2, 2)
-        .expect("run frame creation should succeed");
+    let mut run =
+        vb_core::frame::RunFrame::new(RunId::new(5), StepIdx::new(0), 2, 2).map_err(err)?;
 
     // Pre-condition: slot 1 has a value
     run.write_slot(SlotIdx::new(1), SlotValue::I64(77))
-        .expect("slot write should succeed");
+        .map_err(err)?;
 
     let mut budget = vb_core::engine::StepBudget::new(10);
     let mut store = vb_core::value_store::ValueStore::new();
@@ -479,11 +482,11 @@ fn copy_node_emits_slot_written_with_correct_value() {
         &CapabilitySet::empty(),
         1,
     )
-    .expect("drive should succeed");
+    .map_err(err)?;
 
     match sig {
         vb_runtime::engine::types::RuntimeSignal::Finished(SlotValue::I64(77)) => {}
-        other => panic!("expected Finished(I64(77)), got {other:?}"),
+        other => return Err(format!("expected Finished(I64(77)), got {other:?}")),
     }
 
     // Then: Evidence contains SlotWritten(0) with value 77
@@ -504,6 +507,7 @@ fn copy_node_emits_slot_written_with_correct_value() {
         "Evidence should contain SlotWritten(0, I64(77)). Events: {:?}",
         events
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -521,8 +525,8 @@ fn copy_node_emits_slot_written_with_correct_value() {
 /// Then:  The recovered events retain the original ordering
 /// And:   All SlotWrittenEvent records are present in the replay output
 #[test]
-fn replay_restores_slot_values_in_correct_sequence_order() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn replay_restores_slot_values_in_correct_sequence_order() -> Result<(), String> {
+    let dir = TempDir::new().map_err(err)?;
     let run = RunId::new(1001);
     let digest = vb_core::WorkflowDigest::from_bytes([0xA1; 32]);
 
@@ -542,7 +546,7 @@ fn replay_restores_slot_values_in_correct_sequence_order() {
             run,
             seq: EventSeq::new(2),
             slot: SlotIdx::new(0),
-            value: Some(postcard::to_allocvec(&SlotValue::I64(10)).unwrap()),
+            value: Some(postcard::to_allocvec(&SlotValue::I64(10)).map_err(err)?),
             extra: None,
             attempt: 1,
         },
@@ -562,7 +566,7 @@ fn replay_restores_slot_values_in_correct_sequence_order() {
             run,
             seq: EventSeq::new(5),
             slot: SlotIdx::new(1),
-            value: Some(postcard::to_allocvec(&SlotValue::I64(20)).unwrap()),
+            value: Some(postcard::to_allocvec(&SlotValue::I64(20)).map_err(err)?),
             extra: None,
             attempt: 1,
         },
@@ -581,11 +585,11 @@ fn replay_restores_slot_values_in_correct_sequence_order() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
 
     // When: Recover full journal
@@ -598,7 +602,7 @@ fn replay_restores_slot_values_in_correct_sequence_order() {
         result
     );
 
-    let replayed = result.unwrap();
+    let replayed = result.map_err(err)?;
 
     // Verify: All events present in original order
     assert_eq!(
@@ -621,13 +625,17 @@ fn replay_restores_slot_values_in_correct_sequence_order() {
         })
         .collect();
 
-    for window in slot_written_seqs.windows(2) {
+    for (prev, next) in slot_written_seqs
+        .iter()
+        .zip(slot_written_seqs.iter().skip(1))
+    {
         assert!(
-            window[0].get() < window[1].get(),
+            prev.get() < next.get(),
             "SlotWrittenEvent seq numbers should be strictly increasing: {:?}",
             slot_written_seqs
         );
     }
+    Ok(())
 }
 
 /// Verifies that recover_snapshot_plus_tail correctly replays tail slot writes
@@ -639,7 +647,7 @@ fn replay_restores_slot_values_in_correct_sequence_order() {
 ///         recovered events
 /// And:   No ReplayDivergence error occurs
 #[test]
-fn snapshot_plus_tail_replays_tail_slot_writes_after_snapshot() {
+fn snapshot_plus_tail_replays_tail_slot_writes_after_snapshot() -> Result<(), String> {
     let run = RunId::new(1002);
     let digest = vb_core::WorkflowDigest::from_bytes([0xA2; 32]);
 
@@ -664,7 +672,7 @@ fn snapshot_plus_tail_replays_tail_slot_writes_after_snapshot() {
             run,
             seq: EventSeq::new(5),
             slot: SlotIdx::new(1),
-            value: Some(postcard::to_allocvec(&SlotValue::I64(99)).unwrap()),
+            value: Some(postcard::to_allocvec(&SlotValue::I64(99)).map_err(err)?),
             extra: None,
             attempt: 1,
         },
@@ -688,7 +696,7 @@ fn snapshot_plus_tail_replays_tail_slot_writes_after_snapshot() {
         result
     );
 
-    let replayed = result.unwrap();
+    let replayed = result.map_err(err)?;
 
     // Verify: All tail events are present
     assert_eq!(
@@ -715,6 +723,7 @@ fn snapshot_plus_tail_replays_tail_slot_writes_after_snapshot() {
         "replayed events should contain tail SlotWrittenEvent(seq=5). Replayed: {:?}",
         replayed
     );
+    Ok(())
 }
 
 /// Verifies that replay_events detects decreasing step indices.
@@ -723,7 +732,7 @@ fn snapshot_plus_tail_replays_tail_slot_writes_after_snapshot() {
 /// When:  replay_events processes these events
 /// Then:  RecoveryError::ReplayDivergence is returned
 #[test]
-fn replay_detects_decreasing_step_indices() {
+fn replay_detects_decreasing_step_indices() -> Result<(), String> {
     use vb_storage::recovery::replay::core::replay_events;
 
     let run = RunId::new(1004);
@@ -768,11 +777,14 @@ fn replay_detects_decreasing_step_indices() {
                 detail
             );
         }
-        other => panic!(
-            "expected ReplayDivergence for decreasing step indices, got {:?}",
-            other
-        ),
+        other => {
+            return Err(format!(
+                "expected ReplayDivergence for decreasing step indices, got {:?}",
+                other
+            ));
+        }
     }
+    Ok(())
 }
 
 /// Verifies that replay_events correctly handles duplicate action events
@@ -782,7 +794,7 @@ fn replay_detects_decreasing_step_indices() {
 /// When:  replay_events processes these events
 /// Then:  The second completion is blocked with NonIdempotentActionBlocked
 #[test]
-fn replay_blocks_duplicate_action_completion() {
+fn replay_blocks_duplicate_action_completion() -> Result<(), String> {
     use vb_storage::recovery::replay::core::replay_events;
 
     let run = RunId::new(1005);
@@ -835,11 +847,14 @@ fn replay_blocks_duplicate_action_completion() {
             assert_eq!(action, action_id);
             assert_eq!(step, StepIdx::ZERO);
         }
-        other => panic!(
-            "expected NonIdempotentActionBlocked for duplicate action completion, got {:?}",
-            other
-        ),
+        other => {
+            return Err(format!(
+                "expected NonIdempotentActionBlocked for duplicate action completion, got {:?}",
+                other
+            ));
+        }
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -856,7 +871,7 @@ fn replay_blocks_duplicate_action_completion() {
 /// Then:  The recovered events include all tail slot writes
 /// And:   The snapshot seq equals the seq of StepSucceeded(1)
 #[test]
-fn snapshot_captures_all_preceding_slot_writes() {
+fn snapshot_captures_all_preceding_slot_writes() -> Result<(), String> {
     let run = RunId::new(2001);
     let digest = vb_core::WorkflowDigest::from_bytes([0xE1; 32]);
 
@@ -881,7 +896,7 @@ fn snapshot_captures_all_preceding_slot_writes() {
             run,
             seq: EventSeq::new(7),
             slot: SlotIdx::new(2),
-            value: Some(postcard::to_allocvec(&SlotValue::I64(30)).unwrap()),
+            value: Some(postcard::to_allocvec(&SlotValue::I64(30)).map_err(err)?),
             extra: None,
             attempt: 1,
         },
@@ -905,7 +920,7 @@ fn snapshot_captures_all_preceding_slot_writes() {
         result
     );
 
-    let replayed = result.unwrap();
+    let replayed = result.map_err(err)?;
 
     // Verify: Tail events with seq > snapshot seq are present
     for event in &tail_events {
@@ -916,6 +931,7 @@ fn snapshot_captures_all_preceding_slot_writes() {
             replayed
         );
     }
+    Ok(())
 }
 
 /// Verifies that recover_snapshot_plus_tail rejects tail events with
@@ -926,7 +942,7 @@ fn snapshot_captures_all_preceding_slot_writes() {
 /// Then:  RecoveryError::ReplayDivergence is returned
 /// And:   The error detail mentions the seq ordering violation
 #[test]
-fn corrupt_snapshot_seq_fails_gracefully() {
+fn corrupt_snapshot_seq_fails_gracefully() -> Result<(), String> {
     let run = RunId::new(2002);
     let digest = vb_core::WorkflowDigest::from_bytes([0xF1; 32]);
 
@@ -972,11 +988,14 @@ fn corrupt_snapshot_seq_fails_gracefully() {
                 detail
             );
         }
-        other => panic!(
-            "expected ReplayDivergence for tail seq <= snapshot seq, got {:?}",
-            other
-        ),
+        other => {
+            return Err(format!(
+                "expected ReplayDivergence for tail seq <= snapshot seq, got {:?}",
+                other
+            ));
+        }
     }
+    Ok(())
 }
 
 /// Verifies that recover_snapshot_plus_tail rejects tail events with
@@ -986,7 +1005,7 @@ fn corrupt_snapshot_seq_fails_gracefully() {
 /// When:  recover_snapshot_plus_tail is called
 /// Then:  RecoveryError::ReplayDivergence is returned
 #[test]
-fn tail_seq_equal_to_snapshot_seq_fails() {
+fn tail_seq_equal_to_snapshot_seq_fails() -> Result<(), String> {
     let run = RunId::new(2003);
     let digest = vb_core::WorkflowDigest::from_bytes([0x11; 32]);
 
@@ -1021,11 +1040,14 @@ fn tail_seq_equal_to_snapshot_seq_fails() {
                 detail
             );
         }
-        other => panic!(
-            "expected ReplayDivergence for tail seq == snapshot seq, got {:?}",
-            other
-        ),
+        other => {
+            return Err(format!(
+                "expected ReplayDivergence for tail seq == snapshot seq, got {:?}",
+                other
+            ));
+        }
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -1039,9 +1061,9 @@ fn tail_seq_equal_to_snapshot_seq_fails() {
 /// When:  recover_full_journal is called with a run ID not in the journal
 /// Then:  RecoveryError::NoRecoveryData is returned with the correct run ID
 #[test]
-fn recover_full_journal_returns_no_recovery_data_when_journal_is_empty() {
-    let dir = TempDir::new().expect("temp dir should be created");
-    let journal = open_journal(&dir);
+fn recover_full_journal_returns_no_recovery_data_when_journal_is_empty() -> Result<(), String> {
+    let dir = TempDir::new().map_err(err)?;
+    let journal = open_journal(&dir)?;
     let nonexistent_run = RunId::new(9999);
     let mut tracker = ActionReplayTracker::new();
 
@@ -1056,8 +1078,14 @@ fn recover_full_journal_returns_no_recovery_data_when_journal_is_empty() {
                 "NoRecoveryData should report the correct run ID"
             );
         }
-        other => panic!("expected NoRecoveryData for empty journal, got {:?}", other),
+        other => {
+            return Err(format!(
+                "expected NoRecoveryData for empty journal, got {:?}",
+                other
+            ));
+        }
     }
+    Ok(())
 }
 
 /// Verifies that recover_full_journal returns NoRecoveryData when the journal
@@ -1067,8 +1095,8 @@ fn recover_full_journal_returns_no_recovery_data_when_journal_is_empty() {
 /// When:  recover_full_journal is called
 /// Then:  RecoveryError::NoRecoveryData is returned for run B
 #[test]
-fn recover_full_journal_returns_no_recovery_data_for_wrong_run() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn recover_full_journal_returns_no_recovery_data_for_wrong_run() -> Result<(), String> {
+    let dir = TempDir::new().map_err(err)?;
     let run_a = RunId::new(3001);
     let run_b = RunId::new(3002);
 
@@ -1079,11 +1107,11 @@ fn recover_full_journal_returns_no_recovery_data_for_wrong_run() {
     }];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
 
     // When: Recover full journal for run B (not in journal)
@@ -1094,8 +1122,14 @@ fn recover_full_journal_returns_no_recovery_data_for_wrong_run() {
         Err(RecoveryError::NoRecoveryData { run }) => {
             assert_eq!(run, run_b, "NoRecoveryData should report run B as missing");
         }
-        other => panic!("expected NoRecoveryData for wrong run, got {:?}", other),
+        other => {
+            return Err(format!(
+                "expected NoRecoveryData for wrong run, got {:?}",
+                other
+            ));
+        }
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -1108,7 +1142,7 @@ fn recover_full_journal_returns_no_recovery_data_for_wrong_run() {
 /// When:  replay_events processes the empty slice
 /// Then:  The result is Ok with an empty Vec
 #[test]
-fn replay_events_handles_empty_slice() {
+fn replay_events_handles_empty_slice() -> Result<(), String> {
     use vb_storage::recovery::replay::core::replay_events;
 
     let events: Vec<JournalEvent> = vec![];
@@ -1123,9 +1157,10 @@ fn replay_events_handles_empty_slice() {
         "replay_events should succeed on empty slice"
     );
     assert!(
-        result.unwrap().is_empty(),
+        result.map_err(err)?.is_empty(),
         "replay of empty slice should be empty"
     );
+    Ok(())
 }
 
 /// Verifies that replay_events correctly filters events from older attempts
@@ -1136,7 +1171,7 @@ fn replay_events_handles_empty_slice() {
 /// Then:  Events from attempt 1 are included in output but don't affect state
 /// And:   Events from attempt 2 (latest) affect state
 #[test]
-fn replay_events_filters_older_attempts() {
+fn replay_events_filters_older_attempts() -> Result<(), String> {
     use vb_storage::recovery::replay::core::replay_events;
 
     let run = RunId::new(4001);
@@ -1158,7 +1193,7 @@ fn replay_events_filters_older_attempts() {
             run,
             seq: EventSeq::new(2),
             slot: SlotIdx::new(0),
-            value: Some(postcard::to_allocvec(&SlotValue::I64(10)).unwrap()),
+            value: Some(postcard::to_allocvec(&SlotValue::I64(10)).map_err(err)?),
             extra: None,
             attempt: 1, // Older attempt
         },
@@ -1172,7 +1207,7 @@ fn replay_events_filters_older_attempts() {
             run,
             seq: EventSeq::new(4),
             slot: SlotIdx::new(0),
-            value: Some(postcard::to_allocvec(&SlotValue::I64(20)).unwrap()),
+            value: Some(postcard::to_allocvec(&SlotValue::I64(20)).map_err(err)?),
             extra: None,
             attempt: 2, // Latest attempt
         },
@@ -1192,7 +1227,7 @@ fn replay_events_filters_older_attempts() {
     // Then: Should succeed
     assert!(result.is_ok(), "replay_events should succeed: {:?}", result);
 
-    let replayed = result.unwrap();
+    let replayed = result.map_err(err)?;
 
     // All events should be in output (older events are included for diagnostics)
     assert_eq!(
@@ -1200,6 +1235,7 @@ fn replay_events_filters_older_attempts() {
         events.len(),
         "all events should be in replayed output (filtered by attempt in logic)"
     );
+    Ok(())
 }
 
 /// Verifies that recover_full_journal correctly handles the boundary case
@@ -1209,8 +1245,8 @@ fn replay_events_filters_older_attempts() {
 /// When:  recover_full_journal is called
 /// Then:  Recovery succeeds (empty replay)
 #[test]
-fn recover_full_journal_with_single_event() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn recover_full_journal_with_single_event() -> Result<(), String> {
+    let dir = TempDir::new().map_err(err)?;
     let run = RunId::new(5001);
 
     let events = vec![JournalEvent::RunAccepted {
@@ -1220,11 +1256,11 @@ fn recover_full_journal_with_single_event() {
     }];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
 
     // When: Recover full journal
@@ -1233,8 +1269,9 @@ fn recover_full_journal_with_single_event() {
     // Then: Should succeed with single event
     assert!(result.is_ok(), "recover should succeed: {:?}", result);
     assert_eq!(
-        result.unwrap().len(),
+        result.map_err(err)?.len(),
         1,
         "single event journal should replay to single event"
     );
+    Ok(())
 }

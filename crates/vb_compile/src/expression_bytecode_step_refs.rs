@@ -3,7 +3,8 @@
 
 use super::{ExpressionReferenceResolver, split_reference_tail};
 use crate::CompileError;
-use vb_core::{AccessorIdx, AccessorProgram, ExprOp, PathSegment, SlotIdx};
+use vb_core::limits::{MAX_ACCESSORS, MAX_PATH_DEPTH};
+use vb_core::{AccessorIdx, AccessorProgram, ExprOp, PathSegment, SlotIdx, WorkflowError};
 
 /// Resolver for step references ($step.<id> and $steps.<id>).
 ///
@@ -75,6 +76,11 @@ fn lower_step_reference(
             // Step reference with field accessor: $steps.build.result
             // Create an AccessorProgram for the field path
             let path_segments = parse_field_path_segments(reference, field_path)?;
+            if accessors.len() >= MAX_ACCESSORS {
+                return Err(CompileError::ExpressionLoweringUnsupported {
+                    feature: "accessor table overflow".into(),
+                });
+            }
             let index = u16::try_from(accessors.len()).map_err(|_| {
                 CompileError::ExpressionLoweringUnsupported {
                     feature: "accessor table overflow".into(),
@@ -122,6 +128,12 @@ fn parse_field_path_segments(
 ) -> Result<Vec<PathSegment>, CompileError> {
     let mut segments = Vec::new();
     for segment in field_path.split('.') {
+        if segments.len() >= MAX_PATH_DEPTH {
+            return Err(CompileError::Workflow(WorkflowError::AccessorPathTooDeep {
+                depth: segments.len().saturating_add(1),
+                max: MAX_PATH_DEPTH,
+            }));
+        }
         // Currently only "result" field is supported, mapping to index 0
         // Other fields require a symbol table which doesn't exist yet
         if segment == "result" {

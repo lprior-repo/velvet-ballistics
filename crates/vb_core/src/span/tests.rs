@@ -256,4 +256,10 @@ mod tests {
             "display must include end: {rendered}"
         );
     }
+
+    #[test]
+    fn inverted_span_is_empty() {
+        assert!(Span::new(10, 5).is_empty());
+        assert!(Span::new(u32::MAX, 0).is_empty());
+    }
 }

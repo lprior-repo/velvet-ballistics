@@ -88,7 +88,16 @@ impl FjallRegister {
     pub fn value(&self, scope: CapabilityScopeSpec) -> Result<Option<i64>, ExecutorError> {
         self.targets
             .get(target_key(scope)?)?
-            .map(|bytes| postcard::from_bytes(&bytes).map_err(ExecutorError::from))
+            .map(|bytes| {
+                if bytes.len() > 16 {
+                    return Err(ExecutorError::Corrupt);
+                }
+                let (val, rest) = postcard::take_from_bytes::<i64>(&bytes)?;
+                if !rest.is_empty() {
+                    return Err(ExecutorError::Corrupt);
+                }
+                Ok(val)
+            })
             .transpose()
     }
 
@@ -109,7 +118,11 @@ impl FjallRegister {
         if bytes.len() > 64 {
             return Err(ExecutorError::Corrupt);
         }
-        Ok(postcard::from_bytes(&bytes)?)
+        let (meta, rest) = postcard::take_from_bytes::<Metadata>(&bytes)?;
+        if !rest.is_empty() {
+            return Err(ExecutorError::Corrupt);
+        }
+        Ok(meta)
     }
 
     fn check_metadata(&self) -> Result<(), ExecutorError> {
@@ -147,7 +160,10 @@ impl FjallRegister {
         if bytes.len() > MAX_RECEIPT_BYTES {
             return Err(ExecutorError::Corrupt);
         }
-        let record: ReceiptRecord = postcard::from_bytes(&bytes)?;
+        let (record, rest): (ReceiptRecord, _) = postcard::take_from_bytes(&bytes)?;
+        if !rest.is_empty() {
+            return Err(ExecutorError::Corrupt);
+        }
         receipt::validate_record(&record)?;
         let expected = receipt::record(grant, value, record.body.effect_ordinal)?;
         if record != expected {

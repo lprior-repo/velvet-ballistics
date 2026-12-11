@@ -5,13 +5,13 @@
 // This file is the WEAK `production_inner/` binding surface for
 // `verification/verus/cancel_kill_lattice.rs`. It mirrors the observable
 // state predicates and method names used by
-// `crates/vb_runtime/src/shard/lifecycle/chunk_002.rs:175-243`.
+// `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-116`.
 //
 // DRIFT POLICY: This file MUST be reviewed against
-// `crates/vb_runtime/src/shard/lifecycle/chunk_002.rs:175-243` whenever
+// `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-116` whenever
 // production cancel/kill lifecycle behavior changes.
 //
-// Production `crates/vb_runtime/src/shard/lifecycle/chunk_002.rs:175-243`
+// Production `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-116`
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 
@@ -64,6 +64,13 @@ impl Counters {
 }
 
 #[derive(Clone, Copy)]
+pub struct FencingTokens;
+
+impl FencingTokens {
+    pub fn remove(&mut self, _run: RunId) {}
+}
+
+#[derive(Clone, Copy)]
 pub struct TraceRing {
     pub pushed: bool,
 }
@@ -83,6 +90,7 @@ pub struct Shard {
     pub stale_authority_valid: bool,
     pub counters: Counters,
     pub trace_ring: TraceRing,
+    pub fencing_tokens: FencingTokens,
 }
 
 impl Shard {

@@ -27,6 +27,10 @@ fn hash_part(hash: &mut blake3::Hasher, bytes: &[u8]) -> Result<(), CaseFailure>
 
 pub(super) const SOURCE_FILES: &[(&str, &[u8])] = &[
     ("actions.rs", include_bytes!("actions.rs")),
+    (
+        "authorization_policy.rs",
+        include_bytes!("authorization_policy.rs"),
+    ),
     ("decode/error.rs", include_bytes!("decode/error.rs")),
     ("decode/limits.rs", include_bytes!("decode/limits.rs")),
     ("decode/number.rs", include_bytes!("decode/number.rs")),

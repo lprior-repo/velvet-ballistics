@@ -242,3 +242,44 @@ fn invalid_magic_stops_after_four_buffered_bytes() -> TestResult {
     std::fs::remove_file(path)?;
     Ok(())
 }
+
+#[test]
+fn stalled_idle_client_is_evicted_after_timeout() -> TestResult {
+    let path = path("idle_evict");
+    let mut server = IpcServer::bind(&path)?;
+    let mut config = ShardConfig::default();
+    config.policy = vb_core::policy::RuntimePolicy::Relaxed;
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)?;
+
+    let mut client = UnixStream::connect(&path)?;
+    client.write_all(&[0x54, 0x4C])?;
+    poll(&mut server, &mut runtime, 2)?;
+    assert_eq!(server.client_count(), 1);
+
+    server.set_idle_timeout(Duration::from_millis(20));
+    std::thread::sleep(Duration::from_millis(35));
+    server.poll_once(&mut runtime, Some(Duration::from_millis(1)))?;
+    assert_eq!(server.client_count(), 0);
+
+    client.set_read_timeout(Some(Duration::from_millis(50)))?;
+    assert_eq!(client.read(&mut [0; 1])?, 0);
+    drop(server);
+    Ok(())
+}
+
+#[test]
+fn bind_reclaims_stale_socket_and_preserves_active_listener() -> TestResult {
+    let path = path("stale_reclaim");
+    {
+        let _stale = std::os::unix::net::UnixListener::bind(&path)?;
+    }
+    assert!(path.exists());
+
+    let server = IpcServer::bind(&path)?;
+    assert!(matches!(
+        IpcServer::bind(&path),
+        Err(super::IpcServerError::BindFailed { .. })
+    ));
+    drop(server);
+    Ok(())
+}

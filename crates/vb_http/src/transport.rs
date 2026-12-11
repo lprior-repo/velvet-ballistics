@@ -123,7 +123,7 @@ fn exchange(
     let status = ResponseStatus(code);
     let header_capture = capture_headers
         .then(|| crate::observation::ObservedResponseHeaders::capture(response.headers()));
-    let body = read_body(response.body_mut().as_reader(), limits.body_bytes)?;
+    let body = read_body(response.body_mut().as_reader(), limits.body_bytes, declared)?;
     if matches!(declared, Some(expected) if expected != body.len()) {
         return Err(AttemptFailure::Transport);
     }
@@ -143,6 +143,14 @@ fn exchange(
 fn map_error(error: ureq::Error) -> AttemptFailure {
     match error {
         ureq::Error::Timeout(_) => AttemptFailure::Timeout,
+        ureq::Error::Io(ref io_error)
+            if matches!(
+                io_error.kind(),
+                std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+            ) =>
+        {
+            AttemptFailure::Timeout
+        }
         ureq::Error::LargeResponseHeader(_, _) => AttemptFailure::HeaderLimit,
         _ => AttemptFailure::Transport,
     }

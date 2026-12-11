@@ -131,6 +131,7 @@ macro_rules! generated_ir_observations_equal_body {
             && $left.semantic_slot_signature == $right.semantic_slot_signature
             && $left.semantic_action_signature == $right.semantic_action_signature
             && $left.semantic_suspension == $right.semantic_suspension
+            && $left.semantic_taint_signature == $right.semantic_taint_signature
     };
 }
 

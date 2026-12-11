@@ -71,10 +71,10 @@ mod tests {
     }
 
     #[test]
-    fn valid_capacity_accepted() {
-        let result = FixtureCapacity::new(100);
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap().value, 100);
+    fn valid_capacity_accepted() -> Result<(), TestSetupError> {
+        let cap = FixtureCapacity::new(100)?;
+        assert_eq!(cap.value, 100);
+        Ok(())
     }
 
     #[test]
@@ -85,7 +85,7 @@ mod tests {
 
     #[test]
     fn over_max_capacity_rejected() {
-        let result = FixtureCapacity::new(FixtureCapacity::MAX_CAPACITY + 1);
+        let result = FixtureCapacity::new(FixtureCapacity::MAX_CAPACITY.saturating_add(1));
         assert!(matches!(result, Err(TestSetupError::InvalidCapacity(_))));
     }
 }

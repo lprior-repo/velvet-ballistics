@@ -2,11 +2,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 //! Unit tests for vb-jggy: RuntimeJournalEvent attempt field.
 //!
@@ -24,7 +21,7 @@ use vb_runtime::journal::{RuntimeJournal, RuntimeJournalEvent, VolatileRuntimeJo
 
 /// B30: StepSucceeded carries attempt field and round-trips correctly
 #[test]
-fn step_succeeded_carries_attempt_and_round_trips() {
+fn step_succeeded_carries_attempt_and_round_trips() -> Result<(), String> {
     let run = RunId::new(1);
     let step = StepIdx::new(2);
     let output = SlotIdx::new(3);
@@ -50,13 +47,14 @@ fn step_succeeded_carries_attempt_and_round_trips() {
             assert_eq!(*o, output);
             assert_eq!(*a, 7);
         }
-        other => panic!("Expected StepSucceeded, got {:?}", other),
+        other => return Err(format!("Expected StepSucceeded, got {:?}", other)),
     }
 
     // Round-trip through postcard serialization
-    let encoded = postcard::to_allocvec(&event).expect("encoding should succeed");
+    let encoded =
+        postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
     let decoded: RuntimeJournalEvent =
-        postcard::from_bytes(&encoded).expect("decoding should succeed");
+        postcard::from_bytes(&encoded).map_err(|e| format!("decoding should succeed: {e:?}"))?;
 
     match decoded {
         RuntimeJournalEvent::StepSucceeded {
@@ -70,13 +68,19 @@ fn step_succeeded_carries_attempt_and_round_trips() {
             assert_eq!(o, output);
             assert_eq!(a, 7, "attempt should round-trip correctly");
         }
-        other => panic!("Expected StepSucceeded after round-trip, got {:?}", other),
+        other => {
+            return Err(format!(
+                "Expected StepSucceeded after round-trip, got {:?}",
+                other
+            ));
+        }
     }
+    Ok(())
 }
 
 /// B31: ActionFailed carries attempt field and round-trips correctly
 #[test]
-fn action_failed_carries_attempt_and_round_trips() {
+fn action_failed_carries_attempt_and_round_trips() -> Result<(), String> {
     let run = RunId::new(42);
     let step = StepIdx::new(5);
     let action = ActionId::new(99);
@@ -102,13 +106,14 @@ fn action_failed_carries_attempt_and_round_trips() {
             assert_eq!(*a, action);
             assert_eq!(*att, 13);
         }
-        other => panic!("Expected ActionFailed, got {:?}", other),
+        other => return Err(format!("Expected ActionFailed, got {:?}", other)),
     }
 
     // Round-trip through postcard serialization
-    let encoded = postcard::to_allocvec(&event).expect("encoding should succeed");
+    let encoded =
+        postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
     let decoded: RuntimeJournalEvent =
-        postcard::from_bytes(&encoded).expect("decoding should succeed");
+        postcard::from_bytes(&encoded).map_err(|e| format!("decoding should succeed: {e:?}"))?;
 
     match decoded {
         RuntimeJournalEvent::ActionFailed {
@@ -122,13 +127,19 @@ fn action_failed_carries_attempt_and_round_trips() {
             assert_eq!(a, action);
             assert_eq!(att, 13, "attempt should round-trip correctly");
         }
-        other => panic!("Expected ActionFailed after round-trip, got {:?}", other),
+        other => {
+            return Err(format!(
+                "Expected ActionFailed after round-trip, got {:?}",
+                other
+            ));
+        }
     }
+    Ok(())
 }
 
 /// StepSucceeded with attempt=1 (first attempt)
 #[test]
-fn step_succeeded_attempt_one_round_trips() {
+fn step_succeeded_attempt_one_round_trips() -> Result<(), String> {
     let event = RuntimeJournalEvent::StepSucceeded {
         run: RunId::new(1),
         step: StepIdx::ZERO,
@@ -136,21 +147,23 @@ fn step_succeeded_attempt_one_round_trips() {
         attempt: 1,
     };
 
-    let encoded = postcard::to_allocvec(&event).expect("encoding should succeed");
+    let encoded =
+        postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
     let decoded: RuntimeJournalEvent =
-        postcard::from_bytes(&encoded).expect("decoding should succeed");
+        postcard::from_bytes(&encoded).map_err(|e| format!("decoding should succeed: {e:?}"))?;
 
     match decoded {
         RuntimeJournalEvent::StepSucceeded { attempt: a, .. } => {
             assert_eq!(a, 1);
         }
-        other => panic!("Expected StepSucceeded, got {:?}", other),
+        other => return Err(format!("Expected StepSucceeded, got {:?}", other)),
     }
+    Ok(())
 }
 
 /// ActionFailed with max u16 attempt value
 #[test]
-fn action_failed_max_attempt_round_trips() {
+fn action_failed_max_attempt_round_trips() -> Result<(), String> {
     let event = RuntimeJournalEvent::ActionFailed {
         run: RunId::new(1),
         step: StepIdx::ZERO,
@@ -158,22 +171,24 @@ fn action_failed_max_attempt_round_trips() {
         attempt: u16::MAX,
     };
 
-    let encoded = postcard::to_allocvec(&event).expect("encoding should succeed");
+    let encoded =
+        postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
     let decoded: RuntimeJournalEvent =
-        postcard::from_bytes(&encoded).expect("decoding should succeed");
+        postcard::from_bytes(&encoded).map_err(|e| format!("decoding should succeed: {e:?}"))?;
 
     match decoded {
         RuntimeJournalEvent::ActionFailed { attempt: a, .. } => {
             assert_eq!(a, u16::MAX);
         }
-        other => panic!("Expected ActionFailed, got {:?}", other),
+        other => return Err(format!("Expected ActionFailed, got {:?}", other)),
     }
+    Ok(())
 }
 
 /// StepSucceeded with attempt=0 should NOT happen in practice (attempt starts at 1)
 /// but we verify the field exists and serializes correctly
 #[test]
-fn step_succeeded_attempt_zero_serializes() {
+fn step_succeeded_attempt_zero_serializes() -> Result<(), String> {
     let event = RuntimeJournalEvent::StepSucceeded {
         run: RunId::new(1),
         step: StepIdx::ZERO,
@@ -181,21 +196,23 @@ fn step_succeeded_attempt_zero_serializes() {
         attempt: 0,
     };
 
-    let encoded = postcard::to_allocvec(&event).expect("encoding should succeed");
+    let encoded =
+        postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
     let decoded: RuntimeJournalEvent =
-        postcard::from_bytes(&encoded).expect("decoding should succeed");
+        postcard::from_bytes(&encoded).map_err(|e| format!("decoding should succeed: {e:?}"))?;
 
     match decoded {
         RuntimeJournalEvent::StepSucceeded { attempt: a, .. } => {
             assert_eq!(a, 0);
         }
-        other => panic!("Expected StepSucceeded, got {:?}", other),
+        other => return Err(format!("Expected StepSucceeded, got {:?}", other)),
     }
+    Ok(())
 }
 
 /// Journal append preserves attempt field through VolatileRuntimeJournal
 #[test]
-fn volatile_journal_preserves_step_succeeded_attempt() {
+fn volatile_journal_preserves_step_succeeded_attempt() -> Result<(), String> {
     let journal = VolatileRuntimeJournal::new();
     let run = RunId::new(99);
     let step = StepIdx::new(7);
@@ -209,9 +226,13 @@ fn volatile_journal_preserves_step_succeeded_attempt() {
         attempt,
     };
 
-    journal.append(event).expect("append should succeed");
+    journal
+        .append(event)
+        .map_err(|e| format!("append should succeed: {e:?}"))?;
 
-    let events = journal.snapshot().expect("snapshot should succeed");
+    let events = journal
+        .snapshot()
+        .map_err(|e| format!("snapshot should succeed: {e:?}"))?;
     assert!(!events.is_empty(), "journal should have events");
 
     match &events[0] {
@@ -226,13 +247,14 @@ fn volatile_journal_preserves_step_succeeded_attempt() {
             assert_eq!(*o, output);
             assert_eq!(*a, attempt);
         }
-        other => panic!("Expected StepSucceeded, got {:?}", other),
+        other => return Err(format!("Expected StepSucceeded, got {:?}", other)),
     }
+    Ok(())
 }
 
 /// Journal append preserves attempt field through ActionFailed
 #[test]
-fn volatile_journal_preserves_action_failed_attempt() {
+fn volatile_journal_preserves_action_failed_attempt() -> Result<(), String> {
     let journal = VolatileRuntimeJournal::new();
     let run = RunId::new(77);
     let step = StepIdx::new(3);
@@ -246,9 +268,13 @@ fn volatile_journal_preserves_action_failed_attempt() {
         attempt,
     };
 
-    journal.append(event).expect("append should succeed");
+    journal
+        .append(event)
+        .map_err(|e| format!("append should succeed: {e:?}"))?;
 
-    let events = journal.snapshot().expect("snapshot should succeed");
+    let events = journal
+        .snapshot()
+        .map_err(|e| format!("snapshot should succeed: {e:?}"))?;
     assert!(!events.is_empty(), "journal should have events");
 
     match &events[0] {
@@ -263,13 +289,14 @@ fn volatile_journal_preserves_action_failed_attempt() {
             assert_eq!(*a, action);
             assert_eq!(*att, attempt);
         }
-        other => panic!("Expected ActionFailed, got {:?}", other),
+        other => return Err(format!("Expected ActionFailed, got {:?}", other)),
     }
+    Ok(())
 }
 
 /// Verify other RuntimeJournalEvent variants still work (regression test)
 #[test]
-fn other_journal_variants_still_work() {
+fn other_journal_variants_still_work() -> Result<(), String> {
     let journal = VolatileRuntimeJournal::new();
 
     // RunSubmitted variant (no attempt needed)
@@ -295,8 +322,11 @@ fn other_journal_variants_still_work() {
     };
     assert_eq!(journal.append(scheduled), Ok(()));
 
-    let events = journal.snapshot().expect("snapshot should succeed");
+    let events = journal
+        .snapshot()
+        .map_err(|e| format!("snapshot should succeed: {e:?}"))?;
     assert_eq!(events.len(), 3);
+    Ok(())
 }
 
 /// Verify run_id() method works for StepSucceeded and ActionFailed with attempt

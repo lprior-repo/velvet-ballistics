@@ -110,7 +110,7 @@ fn required_capability(action: ActionId) -> Capability {
 fn action_contract(action: ActionId, output_slots: u16) -> ActionContract {
     ActionContract {
         id: action,
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::from_static_infallible("test-action"),
         input_slot_count: 1,
         output_slot_count: output_slots,
         max_input_bytes: 1024,
@@ -181,7 +181,7 @@ fn action_output(value: SlotValue, taint: Taint) -> ActionOutputReady {
         output_slot: SlotIdx::new(1),
         value,
         taint,
-        encoded_len: encoded.len() as u32,
+        encoded_len: u32::try_from(encoded.len()).unwrap_or(u32::MAX),
     }
 }
 
@@ -220,7 +220,7 @@ fn test_direct_api_submit_to_finish_returns_result_and_taint() -> Result<(), Str
     // Given: SCN-VT2F-001 fresh relaxed runtime and deterministic public workflow fixture.
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1001);
     let expected_value = SlotValue::Bool(true);
     let expected_bytes = encoded(&expected_value)?;
@@ -279,7 +279,7 @@ fn test_direct_api_submit_to_finish_returns_result_and_taint() -> Result<(), Str
 fn test_direct_api_inspect_known_and_unknown_run_returns_exact_state() -> Result<(), String> {
     // Given: SCN-VT2F-002 one active suspended run and one absent run id.
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1002);
     let absent = RunId::new(9002);
     assert_eq!(
@@ -345,7 +345,7 @@ fn test_direct_api_cancel_known_run_records_cancellation() -> Result<(), String>
     // Given: SCN-VT2F-003 a known suspended run.
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1003);
     assert_eq!(
         submit_action_workflow(
@@ -396,7 +396,7 @@ fn test_direct_api_action_completion_resumes_correct_run() -> Result<(), String>
     // Given: SCN-VT2F-004 two suspended runs and a public action ticket for one run.
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1004);
     let unrelated = RunId::new(2004);
     assert_eq!(
@@ -483,7 +483,7 @@ fn test_direct_api_action_completion_resumes_correct_run() -> Result<(), String>
 fn test_direct_api_action_failure_records_typed_failure() -> Result<(), String> {
     // Given: SCN-VT2F-005 a suspended action workflow.
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1005);
     assert_eq!(
         submit_action_workflow(
@@ -533,7 +533,7 @@ fn test_direct_api_action_failure_rejects_wrong_run_ticket_without_mutating_unre
 -> Result<(), String> {
     // Given: SCN-VT2F-005 / ERR-003 one unrelated suspended action run and an absent-run ticket.
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let unrelated = RunId::new(2505);
     let absent = RunId::new(9505);
     assert_eq!(
@@ -590,7 +590,7 @@ fn test_direct_api_answer_ask_resumes_suspended_run() -> Result<(), String> {
     // Given: SCN-VT2F-006 a run suspended on Ask with an exact public AskTicket.
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1006);
     assert_eq!(
         runtime.submit_direct(run, ask_then_finish_workflow()?),
@@ -645,7 +645,7 @@ fn test_direct_api_answer_ask_rejects_stale_ticket_without_mutating_unrelated_ru
 -> Result<(), String> {
     // Given: SCN-VT2F-006 / ERR-004 a terminal stale run id and one unrelated suspended run.
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let stale = RunId::new(1606);
     let unrelated = RunId::new(2606);
     assert_eq!(
@@ -730,7 +730,7 @@ fn test_direct_api_answer_ask_rejects_stale_ticket_when_terminal_trace_was_evict
     // terminal evidence, plus one unrelated suspended run that must remain unchanged.
     let mut runtime =
         Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, trace_starved_config())
-            .expect("valid test configuration");
+            .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let stale = RunId::new(1616);
     let unrelated = RunId::new(2616);
     assert_eq!(
@@ -815,7 +815,7 @@ fn test_direct_api_answer_ask_rejects_answer_slot_mismatch_without_mutating_unre
 -> Result<(), String> {
     // Given: SCN-VT2F-006 / ERR-004 an absent wrong-run ask ticket and one unrelated suspended run.
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let unrelated = RunId::new(2607);
     assert_eq!(
         runtime.submit_direct(unrelated, ask_then_finish_workflow()?),
@@ -865,7 +865,7 @@ fn test_direct_api_answer_ask_rejects_answer_slot_mismatch_without_mutating_unre
 fn test_direct_api_list_events_and_drain_trace_have_exact_semantics() -> Result<(), String> {
     // Given: SCN-VT2F-007 two runs that each emitted distinguishable trace events.
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run_a = RunId::new(1007);
     let run_b = RunId::new(2007);
     assert_eq!(
@@ -903,7 +903,7 @@ fn test_direct_api_list_events_and_drain_trace_have_exact_semantics() -> Result<
 fn test_direct_api_health_and_shutdown_equivalent_behavior() -> Result<(), String> {
     // Given: SCN-VT2F-008 an active runtime with queued work.
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1008);
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("vt2f_finished", 0x21)?),
@@ -942,7 +942,7 @@ fn test_direct_api_health_and_shutdown_equivalent_behavior() -> Result<(), Strin
 fn test_direct_api_rejects_submission_when_accepted_artifact_required() -> Result<(), String> {
     // Given: SCN-VT2F-009 strict/admission-required policy with no accepted artifact record.
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, strict_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let workflow = finished_workflow("vt2f_finished", 0x21)?;
     let digest = workflow.digest();
     let run = RunId::new(1009);

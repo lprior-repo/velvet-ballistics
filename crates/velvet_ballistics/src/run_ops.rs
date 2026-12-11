@@ -197,19 +197,18 @@ pub(crate) fn cmd_retry(
 
     let counters = runtime.counters_snapshot();
     if output != OutputFormat::Text {
-        json_error(
-            &serde_json::json!({
-                "success": counters.runs_failed == 0,
-                "run_id": rid.get(),
-                "requested_step": requested_step,
-                "status": if counters.runs_failed != 0 { "failed" } else if counters.runs_completed != 0 { "completed" } else { "accepted" },
-                "runtime": {
-                    "completed": counters.runs_completed,
-                    "failed": counters.runs_failed
-                }
-            }),
-            output,
-        );
+        let payload = serde_json::json!({
+            "success": counters.runs_failed == 0,
+            "run_id": rid.get(),
+            "requested_step": requested_step,
+            "status": if counters.runs_failed != 0 { "failed" } else if counters.runs_completed != 0 { "completed" } else { "accepted" },
+            "runtime": { "completed": counters.runs_completed, "failed": counters.runs_failed }
+        });
+        if counters.runs_failed != 0 {
+            json_error(&payload, output);
+        } else {
+            emit_json_or_return!(&payload, output);
+        }
     } else {
         outln!(
             "run {}: retried step {} completed={} failed={}",

@@ -21,6 +21,8 @@
 //! - `encode_record_header`: header construction
 //! - `verify_digest_match`: payload digest verification
 
+#![forbid(unsafe_code)]
+
 use std::path::Path;
 use vb_core::{RunId, StepIdx, WorkflowDigest};
 use vb_storage::codec::decode_journal_event;
@@ -72,8 +74,8 @@ fn encode_valid_record(event: &JournalEvent) -> Result<Vec<u8>, JournalError> {
 /// Creates a temporary directory for test usage.
 /// Uses expect because tempdir failure in tests is an infrastructure issue,
 /// not a behavior under test.
-fn temp_dir() -> tempfile::TempDir {
-    tempfile::tempdir().expect("tempdir creation failed")
+fn temp_dir() -> Result<tempfile::TempDir, std::io::Error> {
+    tempfile::tempdir()
 }
 
 /// Opens a temporary journal at the given path and seeds it with events,
@@ -119,16 +121,15 @@ fn build_raw_header(
 
 /// Builds a valid 60-byte header for a journal event using the production
 /// `encode_record_header` function.
-fn build_valid_header(event: &JournalEvent) -> Result<Vec<u8>, JournalError> {
+fn build_valid_header(event: &JournalEvent) -> Result<[u8; RECORD_HEADER_BYTES], JournalError> {
     let payload_bytes = postcard::to_allocvec(event)?;
-    let header_arr = encode_record_header(
+    encode_record_header(
         MAGIC_JOURNAL_EVENT,
         event.record_kind(),
         event.seq().get(),
         &payload_bytes,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    )?;
-    Ok(header_arr.to_vec())
+    )
 }
 
 // ======================================================================
@@ -141,7 +142,7 @@ mod envelope_decode_tests {
     /// T8-ED-01: A valid journal event encodes and decodes correctly
     /// through the full production decode_journal_event path.
     #[test]
-    fn envelope_decode_valid_record_decodes_correctly() -> Result<(), JournalError> {
+    fn envelope_decode_valid_record_decodes_correctly() -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid journal event
         let event = make_step_started_event(42, 1, 3, 1);
         let record_bytes = encode_valid_record(&event)?;
@@ -156,7 +157,7 @@ mod envelope_decode_tests {
         // Then: it succeeds with correct envelope metadata and matching event
         let (envelope, decoded) = match result {
             Ok(pair) => pair,
-            Err(e) => panic!("expected Ok but got Err({e:?})"),
+            Err(e) => return Err(format!("expected Ok but got Err({e:?})").into()),
         };
         assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
         assert_eq!(envelope.record_kind, event.record_kind().id());
@@ -185,7 +186,7 @@ mod envelope_decode_tests {
 
     /// T8-ED-03: A header with bad magic yields BadMagic with the found value.
     #[test]
-    fn envelope_decode_bad_magic_yields_bad_magic() -> Result<(), JournalError> {
+    fn envelope_decode_bad_magic_yields_bad_magic() -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid header with the magic bytes corrupted
         let event = make_test_event(1, 0);
         let mut header = build_valid_header(&event)?;
@@ -202,7 +203,7 @@ mod envelope_decode_tests {
         // Then: BadMagic error with the correct found value
         match result {
             Err(JournalError::BadMagic { found }) => assert_eq!(found, 0xDEADBEEF),
-            other => panic!("expected BadMagic, got {other:?}"),
+            other => return Err(format!("expected BadMagic, got {other:?}").into()),
         }
         Ok(())
     }
@@ -210,8 +211,8 @@ mod envelope_decode_tests {
     /// T8-ED-04: A header with an unknown schema version yields
     /// UnsupportedSchemaVersion.
     #[test]
-    fn envelope_decode_unknown_schema_yields_unsupported_schema_version() -> Result<(), JournalError>
-    {
+    fn envelope_decode_unknown_schema_yields_unsupported_schema_version()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid header with schema_version overwritten to 999
         let event = make_test_event(2, 0);
         let mut header = build_valid_header(&event)?;
@@ -227,14 +228,15 @@ mod envelope_decode_tests {
         // Then: UnsupportedSchemaVersion with version 999
         match result {
             Err(JournalError::UnsupportedSchemaVersion { version }) => assert_eq!(version, 999),
-            other => panic!("expected UnsupportedSchemaVersion, got {other:?}"),
+            other => return Err(format!("expected UnsupportedSchemaVersion, got {other:?}").into()),
         }
         Ok(())
     }
 
     /// T8-ED-05: A header with an unknown record kind yields UnknownRecordKind.
     #[test]
-    fn envelope_decode_unknown_kind_yields_unknown_record_kind() -> Result<(), JournalError> {
+    fn envelope_decode_unknown_kind_yields_unknown_record_kind()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid header with record_kind overwritten to 9999
         let event = make_test_event(3, 0);
         let mut header = build_valid_header(&event)?;
@@ -250,7 +252,7 @@ mod envelope_decode_tests {
         // Then: UnknownRecordKind with kind 9999
         match result {
             Err(JournalError::UnknownRecordKind { kind }) => assert_eq!(kind, 9999),
-            other => panic!("expected UnknownRecordKind, got {other:?}"),
+            other => return Err(format!("expected UnknownRecordKind, got {other:?}").into()),
         }
         Ok(())
     }
@@ -258,7 +260,8 @@ mod envelope_decode_tests {
     /// T8-ED-06: A header with journal magic but an artifact-family kind
     /// yields RecordKindFamilyMismatch.
     #[test]
-    fn envelope_decode_kind_family_mismatch_yields_error() -> Result<(), JournalError> {
+    fn envelope_decode_kind_family_mismatch_yields_error() -> Result<(), Box<dyn std::error::Error>>
+    {
         // Given: a valid header with journal magic but using CompiledIr kind
         let event = make_test_event(4, 0);
         let mut header = build_valid_header(&event)?;
@@ -278,15 +281,15 @@ mod envelope_decode_tests {
                 assert_eq!(magic, MAGIC_JOURNAL_EVENT);
                 assert_eq!(kind, RecordKind::CompiledIr.id());
             }
-            other => panic!("expected RecordKindFamilyMismatch, got {other:?}"),
+            other => return Err(format!("expected RecordKindFamilyMismatch, got {other:?}").into()),
         }
         Ok(())
     }
 
     /// T8-ED-07: A header with wrong header_len yields HeaderLengthMismatch.
     #[test]
-    fn envelope_decode_wrong_header_len_yields_header_length_mismatch() -> Result<(), JournalError>
-    {
+    fn envelope_decode_wrong_header_len_yields_header_length_mismatch()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid header with header_len overwritten to 99
         let event = make_test_event(5, 0);
         let mut header = build_valid_header(&event)?;
@@ -302,7 +305,7 @@ mod envelope_decode_tests {
         // Then: HeaderLengthMismatch with found 99
         match result {
             Err(JournalError::HeaderLengthMismatch { found }) => assert_eq!(found, 99),
-            other => panic!("expected HeaderLengthMismatch, got {other:?}"),
+            other => return Err(format!("expected HeaderLengthMismatch, got {other:?}").into()),
         }
         Ok(())
     }
@@ -310,7 +313,8 @@ mod envelope_decode_tests {
     /// T8-ED-08: A header with payload_len exceeding the max bound yields
     /// PayloadTooLarge.
     #[test]
-    fn envelope_decode_payload_too_large_yields_payload_too_large() -> Result<(), JournalError> {
+    fn envelope_decode_payload_too_large_yields_payload_too_large()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid header with payload_len=9999 but max_payload=1024
         let event = make_test_event(6, 0);
         let mut header = build_valid_header(&event)?;
@@ -326,7 +330,7 @@ mod envelope_decode_tests {
                 assert_eq!(len, 9999);
                 assert_eq!(max, max_payload);
             }
-            other => panic!("expected PayloadTooLarge, got {other:?}"),
+            other => return Err(format!("expected PayloadTooLarge, got {other:?}").into()),
         }
         Ok(())
     }
@@ -334,7 +338,8 @@ mod envelope_decode_tests {
     /// T8-ED-09: A valid header with a corrupted CRC yields
     /// HeaderChecksumMismatch.
     #[test]
-    fn envelope_decode_bad_crc_yields_header_checksum_mismatch() -> Result<(), JournalError> {
+    fn envelope_decode_bad_crc_yields_header_checksum_mismatch()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid header with one byte of the CRC flipped
         let event = make_test_event(7, 0);
         let mut header = build_valid_header(&event)?;
@@ -359,13 +364,17 @@ mod envelope_decode_tests {
     /// T8-ED-10: A valid header with truncated payload yields UnexpectedEof
     /// (not PostcardDecodeFailed).
     #[test]
-    fn envelope_decode_truncated_payload_yields_unexpected_eof() -> Result<(), JournalError> {
+    fn envelope_decode_truncated_payload_yields_unexpected_eof()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid record, then truncate the payload portion
         let event = make_test_event(8, 0);
         let full_record = encode_valid_record(&event)?;
         // Create record with valid header (60 bytes) + only 20 bytes of "payload"
         let mut truncated = Vec::new();
-        truncated.extend_from_slice(&full_record[..RECORD_HEADER_BYTES]);
+        let header_slice = full_record
+            .get(..RECORD_HEADER_BYTES)
+            .ok_or("record shorter than header")?;
+        truncated.extend_from_slice(header_slice);
         truncated.extend_from_slice(&[0u8; 20]);
 
         // When: calling decode_journal_event
@@ -386,7 +395,8 @@ mod envelope_decode_tests {
     /// T8-ED-11: A valid header + valid payload with a corrupted digest yields
     /// PayloadDigestMismatch or HeaderChecksumMismatch (both pre-postcard).
     #[test]
-    fn envelope_decode_bad_digest_yields_pre_postcard_error() -> Result<(), JournalError> {
+    fn envelope_decode_bad_digest_yields_pre_postcard_error()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid record with the digest bytes corrupted in the header
         let event = make_test_event(9, 0);
         let event_payload = postcard::to_allocvec(&event)?;
@@ -416,7 +426,7 @@ mod envelope_decode_tests {
                 // CRC also broken since we corrupted digest bytes → CRC check fires first.
                 // This is still a pre-postcard error, satisfying the contract.
             }
-            other => panic!("expected pre-postcard error, got {other:?}"),
+            other => return Err(format!("expected pre-postcard error, got {other:?}").into()),
         }
         Ok(())
     }
@@ -424,7 +434,8 @@ mod envelope_decode_tests {
     /// T8-ED-12: A structurally valid (postcard-wise) but semantically invalid
     /// event (run_id=0) yields InvalidEvent.
     #[test]
-    fn envelope_decode_invalid_event_yields_invalid_event() -> Result<(), JournalError> {
+    fn envelope_decode_invalid_event_yields_invalid_event() -> Result<(), Box<dyn std::error::Error>>
+    {
         // Given: a JournalEvent with run_id=0 (semantically invalid)
         let invalid_event = JournalEvent::RunAccepted {
             run: RunId::new(0), // invalid: zero run id
@@ -451,7 +462,8 @@ mod envelope_decode_tests {
     /// T8-ED-13: A fully valid envelope + valid event decodes successfully
     /// through the full decode_journal_event chain.
     #[test]
-    fn envelope_decode_valid_envelope_and_event_returns_ok() -> Result<(), JournalError> {
+    fn envelope_decode_valid_envelope_and_event_returns_ok()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a correct JournalEvent (StepStarted with valid run_id, seq, attempt)
         let event = make_step_started_event(100, 5, 2, 1);
         let record_bytes = encode_valid_record(&event)?;
@@ -466,7 +478,7 @@ mod envelope_decode_tests {
         // Then: Ok with matching event and correct envelope
         let (envelope, decoded) = match result {
             Ok(pair) => pair,
-            Err(e) => panic!("expected Ok, got {e:?}"),
+            Err(e) => return Err(format!("expected Ok, got {e:?}").into()),
         };
         assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
         assert_eq!(envelope.schema_version, CURRENT_SCHEMA_VERSION);
@@ -487,9 +499,9 @@ mod read_only_tests {
     /// T8-RO-01: A read-only scan (events_for_run) does not append new
     /// events. Event count and data remain unchanged after repeated reads.
     #[test]
-    fn read_only_scan_does_not_append_new_events() -> Result<(), JournalError> {
+    fn read_only_scan_does_not_append_new_events() -> Result<(), Box<dyn std::error::Error>> {
         // Given: a seeded journal with 5 known events for run 10
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..5).map(|i| make_test_event(10, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
@@ -499,7 +511,7 @@ mod read_only_tests {
         // Then: count unchanged, data unchanged
         assert_eq!(read_events.len(), 5, "event count should be unchanged");
         for (i, event) in read_events.iter().enumerate() {
-            assert_eq!(*event, make_test_event(10, i as u64));
+            assert_eq!(*event, make_test_event(10, u64::try_from(i)?));
         }
 
         // Re-verify: re-reading gives same result
@@ -511,9 +523,9 @@ mod read_only_tests {
     /// T8-RO-02: A "get" operation (reading specific events) does not
     /// create new entries or mutate existing data.
     #[test]
-    fn read_only_get_does_not_write_test_entries() -> Result<(), JournalError> {
+    fn read_only_get_does_not_write_test_entries() -> Result<(), Box<dyn std::error::Error>> {
         // Given: a seeded journal with events for run 20
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..3).map(|i| make_test_event(20, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
@@ -522,7 +534,7 @@ mod read_only_tests {
 
         // Then: key count unchanged, key values unchanged
         assert_eq!(read_events.len(), 3);
-        assert_eq!(read_events[0], make_test_event(20, 0));
+        assert_eq!(read_events.first(), Some(&make_test_event(20, 0)));
 
         // Verify: re-reading gives same result
         let re_read = journal.events_for_run(RunId::new(20))?;
@@ -533,11 +545,12 @@ mod read_only_tests {
     /// T8-RO-03: Opening storage with an invalid (file-not-dir) path
     /// fails with a typed error.
     #[test]
-    fn read_only_invalid_path_fails_before_touching_storage() {
+    fn read_only_invalid_path_fails_before_touching_storage()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a regular file (not a directory) as the "database path"
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let file_path = dir.path().join("not_a_dir");
-        std::fs::write(&file_path, b"not a database").expect("write test file");
+        std::fs::write(&file_path, b"not a database")?;
 
         // When: attempting to open a journal at a path that is a file, not a directory
         let result = FjallJournal::open(&file_path, None);
@@ -553,14 +566,16 @@ mod read_only_tests {
             file_path.is_file(),
             "file should still be a file, not a directory"
         );
+        Ok(())
     }
 
     /// T8-RO-04: Deterministic read: reading the same events twice produces
     /// identical output (no timestamp/randomness leakage).
     #[test]
-    fn read_only_deterministic_read_produces_identical_output() -> Result<(), JournalError> {
+    fn read_only_deterministic_read_produces_identical_output()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a seeded journal
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..5).map(|i| make_test_event(30, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
@@ -584,9 +599,10 @@ mod read_only_tests {
     /// T8-RO-05: Read-only open: event enumeration (events_for_run) is
     /// non-mutating across reopens.
     #[test]
-    fn read_only_open_events_enumeration_is_non_mutating() -> Result<(), JournalError> {
+    fn read_only_open_events_enumeration_is_non_mutating() -> Result<(), Box<dyn std::error::Error>>
+    {
         // Given: a seeded journal with events
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..3).map(|i| make_test_event(40, i)).collect();
         // Read events from the first open, then drop before re-opening
         let read_count = {
@@ -617,14 +633,14 @@ mod bounded_scan_tests {
     /// T8-BS-01: When the limit is less than the event count,
     /// events_for_run_bounded returns TooManyEvents after collecting L events.
     #[test]
-    fn bounded_scan_limit_le_event_count_returns_error() -> Result<(), JournalError> {
+    fn bounded_scan_limit_le_event_count_returns_error() -> Result<(), Box<dyn std::error::Error>> {
         // Given: a journal with 10 events for run 50
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..10).map(|i| make_test_event(50, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
         // When: reading with a bounded limit of 5 (less than 10)
-        let limit = EventReplayLimit::new(5).expect("valid limit");
+        let limit = EventReplayLimit::new(5).ok_or("valid limit")?;
         let result = journal.events_for_run_bounded(RunId::new(50), limit);
 
         // Then: TooManyEvents error (typed, not a panic)
@@ -638,14 +654,15 @@ mod bounded_scan_tests {
     /// T8-BS-02: When the limit exceeds the event count, all events are
     /// returned (no padding, no phantom rows).
     #[test]
-    fn bounded_scan_limit_gt_event_count_returns_all_events() -> Result<(), JournalError> {
+    fn bounded_scan_limit_gt_event_count_returns_all_events()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a journal with 7 events
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..7).map(|i| make_test_event(51, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
         // When: reading with a limit of 100 (greater than 7)
-        let limit = EventReplayLimit::new(100).expect("valid limit");
+        let limit = EventReplayLimit::new(100).ok_or("valid limit")?;
         let result = journal.events_for_run_bounded(RunId::new(51), limit)?;
 
         // Then: all 7 events returned, no extras
@@ -670,14 +687,14 @@ mod bounded_scan_tests {
     /// T8-BS-04: A limit of 1 returns TooManyEvents when 2+ events exist.
     /// The bounded replay limit fires when the observed count exceeds the limit.
     #[test]
-    fn bounded_scan_limit_one_returns_typed_error() -> Result<(), JournalError> {
+    fn bounded_scan_limit_one_returns_typed_error() -> Result<(), Box<dyn std::error::Error>> {
         // Given: a journal with 5 events
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..5).map(|i| make_test_event(53, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
         // When: reading with limit=1 (less than event count)
-        let limit = EventReplayLimit::new(1).expect("valid limit");
+        let limit = EventReplayLimit::new(1).ok_or("valid limit")?;
         let result = journal.events_for_run_bounded(RunId::new(53), limit);
 
         // Then: TooManyEvents error (typed, no panic)
@@ -726,14 +743,14 @@ mod bounded_scan_tests {
 
     /// T8-BS-07: An overflow limit (usize::MAX) does not panic, hang, or OOM.
     #[test]
-    fn bounded_scan_overflow_limit_handled_safely() -> Result<(), JournalError> {
+    fn bounded_scan_overflow_limit_handled_safely() -> Result<(), Box<dyn std::error::Error>> {
         // Given: a journal with a small number of events
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..3).map(|i| make_test_event(54, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
         // When: reading with a very large limit
-        let limit = EventReplayLimit::new(usize::MAX).expect("valid limit");
+        let limit = EventReplayLimit::new(usize::MAX).ok_or("valid limit")?;
         let result = journal.events_for_run_bounded(RunId::new(54), limit)?;
 
         // Then: all 3 events returned, no crash
@@ -764,8 +781,8 @@ mod skip_decode_tests {
     /// T8-SD-01: Header-only decode (decode_record_header) extracts metadata
     /// without performing postcard decode on the payload body.
     #[test]
-    fn skip_decode_header_only_extracts_metadata_without_payload_decode() -> Result<(), JournalError>
-    {
+    fn skip_decode_header_only_extracts_metadata_without_payload_decode()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid record
         let event = make_step_started_event(60, 1, 3, 1);
         let record_bytes = encode_valid_record(&event)?;
@@ -780,7 +797,7 @@ mod skip_decode_tests {
         // Then: header decode succeeds and provides metadata
         let header = match header_result {
             Ok(h) => h,
-            Err(e) => panic!("header decode should succeed, got {e:?}"),
+            Err(e) => return Err(format!("header decode should succeed, got {e:?}").into()),
         };
         assert_eq!(header.magic, MAGIC_JOURNAL_EVENT);
         assert_eq!(header.record_kind, event.record_kind().id());
@@ -793,7 +810,7 @@ mod skip_decode_tests {
     /// A valid header with garbage payload must succeed in header-only decode
     /// but fail in full decode (without crashing).
     #[test]
-    fn skip_decode_tolerates_postcard_invalid_payloads() -> Result<(), JournalError> {
+    fn skip_decode_tolerates_postcard_invalid_payloads() -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid header with garbage postcard bytes as payload
         let event = make_test_event(61, 0);
         let garbage_payload = vec![0xFFu8; 64];
@@ -805,7 +822,7 @@ mod skip_decode_tests {
             CURRENT_SCHEMA_VERSION,
             RecordKind::RunAccepted.id(),
             RECORD_HEADER_LEN,
-            garbage_payload.len() as u32,
+            u32::try_from(garbage_payload.len())?,
             event.seq().get(),
             *garbage_hash.as_bytes(),
             0, // CRC will be wrong, but magic/schema/kind/len checks all pass
@@ -843,7 +860,8 @@ mod skip_decode_tests {
     /// T8-SD-03: Explicit full decode (decode_journal_event) produces
     /// complete event fields (run_id, seq, step_id, kind).
     #[test]
-    fn skip_decode_full_decode_produces_complete_event_fields() -> Result<(), JournalError> {
+    fn skip_decode_full_decode_produces_complete_event_fields()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid record
         let event = make_step_started_event(62, 3, 7, 1);
         let record_bytes = encode_valid_record(&event)?;
@@ -858,7 +876,7 @@ mod skip_decode_tests {
         // Then: full event fields are present
         let (envelope, decoded) = match result {
             Ok(pair) => pair,
-            Err(e) => panic!("full decode should succeed, got {e:?}"),
+            Err(e) => return Err(format!("full decode should succeed, got {e:?}").into()),
         };
         assert_eq!(envelope.record_kind, event.record_kind().id());
         assert_eq!(decoded.run_id(), RunId::new(62));
@@ -868,7 +886,7 @@ mod skip_decode_tests {
                 assert_eq!(step.get(), 7);
                 assert_eq!(*attempt, 1);
             }
-            other => panic!("expected StepStarted, got {other:?}"),
+            other => return Err(format!("expected StepStarted, got {other:?}").into()),
         }
         Ok(())
     }
@@ -876,7 +894,8 @@ mod skip_decode_tests {
     /// T8-SD-04: Full decode on a malformed payload reports a classified
     /// error (PostcardDecodeFailed or other typed error, never panics).
     #[test]
-    fn skip_decode_malformed_payload_reports_classified_error() -> Result<(), JournalError> {
+    fn skip_decode_malformed_payload_reports_classified_error()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid header + random payload bytes with matching digest
         let event = make_test_event(63, 0);
         let garbage = vec![0xFEu8; 50];
@@ -887,7 +906,7 @@ mod skip_decode_tests {
             CURRENT_SCHEMA_VERSION,
             RecordKind::RunAccepted.id(),
             RECORD_HEADER_LEN,
-            garbage.len() as u32,
+            u32::try_from(garbage.len())?,
             event.seq().get(),
             *garbage_hash.as_bytes(),
             0,
@@ -912,7 +931,7 @@ mod skip_decode_tests {
             | Err(JournalError::HeaderChecksumMismatch)
             | Err(JournalError::PayloadDigestMismatch) => { /* acceptable */ }
             Err(ref _e) => { /* any typed error is acceptable */ }
-            Ok(_) => panic!("unexpected success on malformed payload"),
+            Ok(_) => return Err(format!("unexpected success on malformed payload").into()),
         }
         Ok(())
     }
@@ -920,7 +939,8 @@ mod skip_decode_tests {
     /// T8-SD-05: Header metadata (seq, kind) matches between projection mode
     /// (header-only) and full decode mode for each record.
     #[test]
-    fn skip_decode_header_metadata_consistent_between_modes() -> Result<(), JournalError> {
+    fn skip_decode_header_metadata_consistent_between_modes()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid record
         let event = make_step_started_event(64, 10, 5, 2);
         let record_bytes = encode_valid_record(&event)?;
@@ -960,9 +980,10 @@ mod safe_numeric_tests {
     /// T8-SN-01: Sequence range filter (from=5, to=10) returns events
     /// with seq in [5,10] only, when applied as a post-read filter.
     #[test]
-    fn safe_numeric_range_from_5_to_10_returns_events_in_range() -> Result<(), JournalError> {
+    fn safe_numeric_range_from_5_to_10_returns_events_in_range()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a journal with events seq=0..=14 for run 70
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..=14).map(|i| make_test_event(70, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
@@ -987,9 +1008,9 @@ mod safe_numeric_tests {
 
     /// T8-SN-02: --from with no --to scans from the starting sequence to end.
     #[test]
-    fn safe_numeric_from_only_scans_to_end() -> Result<(), JournalError> {
+    fn safe_numeric_from_only_scans_to_end() -> Result<(), Box<dyn std::error::Error>> {
         // Given: events seq=0..=19
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..=19).map(|i| make_test_event(71, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
@@ -1007,9 +1028,9 @@ mod safe_numeric_tests {
 
     /// T8-SN-03: --to with no --from scans from beginning to the end bound.
     #[test]
-    fn safe_numeric_to_only_scans_from_beginning() -> Result<(), JournalError> {
+    fn safe_numeric_to_only_scans_from_beginning() -> Result<(), Box<dyn std::error::Error>> {
         // Given: events seq=0..=19
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..=19).map(|i| make_test_event(72, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
@@ -1027,9 +1048,9 @@ mod safe_numeric_tests {
 
     /// T8-SN-04: Range from > to yields empty result (not an error).
     #[test]
-    fn safe_numeric_from_gt_to_yields_empty_result() -> Result<(), JournalError> {
+    fn safe_numeric_from_gt_to_yields_empty_result() -> Result<(), Box<dyn std::error::Error>> {
         // Given: events seq=0..=9
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..=9).map(|i| make_test_event(73, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
@@ -1050,9 +1071,9 @@ mod safe_numeric_tests {
 
     /// T8-SN-05: Sequence from=0 is handled safely (no crash, no UB).
     #[test]
-    fn safe_numeric_from_zero_handled_safely() -> Result<(), JournalError> {
+    fn safe_numeric_from_zero_handled_safely() -> Result<(), Box<dyn std::error::Error>> {
         // Given: events with seq starting at 0
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..=4).map(|i| make_test_event(74, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
@@ -1067,9 +1088,9 @@ mod safe_numeric_tests {
     /// T8-SN-06: Sequence values at u64::MAX are handled safely
     /// (empty result or graceful handling, no panic).
     #[test]
-    fn safe_numeric_u64_max_handled_safely() -> Result<(), JournalError> {
+    fn safe_numeric_u64_max_handled_safely() -> Result<(), Box<dyn std::error::Error>> {
         // Given: events with small sequence numbers
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..=2).map(|i| make_test_event(75, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
@@ -1115,7 +1136,7 @@ mod parse_decode_error_tests {
     /// T8-PE-01: Invalid (nonexistent) keyspace path yields a typed error,
     /// no panic, and the error is a Fjall-level or I/O-level JournalError.
     #[test]
-    fn parse_decode_error_invalid_keyspace_path() {
+    fn parse_decode_error_invalid_keyspace_path() -> Result<(), Box<dyn std::error::Error>> {
         // Given: a nonexistent subdirectory path
         let nonexistent = Path::new("/nonexistent/path/12345/vb_t6hx_test");
 
@@ -1128,14 +1149,15 @@ mod parse_decode_error_tests {
         match result {
             Err(JournalError::Fjall(_)) => { /* expected: Fjall-level I/O error */ }
             Err(_) => { /* other typed error also acceptable */ }
-            Ok(_) => panic!("unexpected success"),
+            Ok(_) => return Err(format!("unexpected success").into()),
         }
+        Ok(())
     }
 
     /// T8-PE-02: Corrupt journal with bad magic bytes yields a classified
     /// error (BadMagic or other typed error), never panics.
     #[test]
-    fn parse_decode_error_corrupt_journal_bad_magic() {
+    fn parse_decode_error_corrupt_journal_bad_magic() -> Result<(), Box<dyn std::error::Error>> {
         // Given: a header with bad magic
         let bad_magic = 0xDEADBEEF_u32;
         let digest = [0x00u8; 32];
@@ -1163,8 +1185,9 @@ mod parse_decode_error_tests {
         match result {
             Err(JournalError::BadMagic { found }) => assert_eq!(found, bad_magic),
             Err(_) => { /* other typed error (e.g., CRC mismatch) acceptable */ }
-            Ok(_) => panic!("unexpected success"),
+            Ok(_) => return Err(format!("unexpected success").into()),
         }
+        Ok(())
     }
 
     /// T8-PE-03: Truncated mid-record yields UnexpectedEof (typed error,
@@ -1191,7 +1214,8 @@ mod parse_decode_error_tests {
     /// T8-PE-04: Conflicting flags concept: testing that the type system
     /// distinguishes scan vs get operations correctly at the intent level.
     #[test]
-    fn parse_decode_error_decode_vs_header_only_distinction() -> Result<(), JournalError> {
+    fn parse_decode_error_decode_vs_header_only_distinction()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a valid record
         let event = make_test_event(81, 0);
         let record_bytes = encode_valid_record(&event)?;
@@ -1232,9 +1256,9 @@ mod parse_decode_error_tests {
     /// preserved by typing it as `Err(InvalidRunId)` for the
     /// reserved value and `Ok(None)` for a missing-but-valid row.
     #[test]
-    fn parse_decode_error_missing_get_key_safe() -> Result<(), JournalError> {
+    fn parse_decode_error_missing_get_key_safe() -> Result<(), Box<dyn std::error::Error>> {
         // Given: an empty journal
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let journal = FjallJournal::open(dir.path(), None)?;
 
         // When: getting event bytes for a nonexistent run/seq
@@ -1249,9 +1273,9 @@ mod parse_decode_error_tests {
     /// that pins the typed-error contract for the reserved zero-RunId
     /// sentinel at the storage keyspace lookup boundary.
     #[test]
-    fn parse_decode_error_zero_run_id_is_typed_error() -> Result<(), JournalError> {
+    fn parse_decode_error_zero_run_id_is_typed_error() -> Result<(), Box<dyn std::error::Error>> {
         // Given: an empty journal
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let journal = FjallJournal::open(dir.path(), None)?;
 
         // When: getting event bytes for the reserved zero RunId
@@ -1265,10 +1289,13 @@ mod parse_decode_error_tests {
             Err(JournalError::InvalidRunId { run }) => {
                 assert_eq!(run, RunId::new(0));
             }
-            other => panic!(
-                "expected JournalError::InvalidRunId for zero RunId, got {:?}",
-                other
-            ),
+            other => {
+                return Err(format!(
+                    "expected JournalError::InvalidRunId for zero RunId, got {:?}",
+                    other
+                )
+                .into());
+            }
         }
         Ok(())
     }
@@ -1283,7 +1310,11 @@ mod parse_decode_error_tests {
         let chars: Vec<char> = hex_str.chars().collect();
 
         // Then: odd character count (cannot form complete bytes)
-        assert_eq!(chars.len() % 2, 1, "odd-length hex string is invalid");
+        assert_eq!(
+            chars.len().checked_rem(2),
+            Some(1),
+            "odd-length hex string is invalid"
+        );
     }
 
     /// T8-PE-07: Invalid hex key with non-hex characters is not valid hex.
@@ -1302,9 +1333,9 @@ mod parse_decode_error_tests {
     /// T8-PE-08: Valid hex key but key not found in storage.
     /// get_event_bytes returns Ok(None) for a nonexistent key.
     #[test]
-    fn parse_decode_error_valid_hex_key_not_found() -> Result<(), JournalError> {
+    fn parse_decode_error_valid_hex_key_not_found() -> Result<(), Box<dyn std::error::Error>> {
         // Given: an empty journal (no events for run 80)
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let journal = FjallJournal::open(dir.path(), None)?;
 
         // When: getting event bytes for a nonexistent (run, seq) pair
@@ -1319,9 +1350,10 @@ mod parse_decode_error_tests {
     /// using multiple storage operations in sequence produces correct
     /// results without conflict.
     #[test]
-    fn parse_decode_error_multiple_valid_operations_combined() -> Result<(), JournalError> {
+    fn parse_decode_error_multiple_valid_operations_combined()
+    -> Result<(), Box<dyn std::error::Error>> {
         // Given: a seeded journal
-        let dir = temp_dir();
+        let dir = temp_dir()?;
         let events: Vec<JournalEvent> = (0..5).map(|i| make_test_event(82, i)).collect();
         let journal = seed_and_reopen(dir.path(), &events)?;
 
@@ -1505,7 +1537,7 @@ fn journal_error_unexpected_eof_is_typed() {
 
 /// Verify that `verify_digest_match` correctly validates matching digests.
 #[test]
-fn verify_digest_match_accepts_correct_digest() -> Result<(), JournalError> {
+fn verify_digest_match_accepts_correct_digest() -> Result<(), Box<dyn std::error::Error>> {
     let payload = b"test payload data";
     let digest = blake3::hash(payload);
     let result = verify_digest_match(payload, *digest.as_bytes());
@@ -1534,8 +1566,8 @@ fn event_seq_zero_is_valid() {
 
 /// Verify that a journal can be opened and closed without seeding.
 #[test]
-fn journal_open_and_close_empty() -> Result<(), JournalError> {
-    let dir = temp_dir();
+fn journal_open_and_close_empty() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = temp_dir()?;
     let mut journal = FjallJournal::open(dir.path(), None)?;
     journal.close()?;
     Ok(())
@@ -1611,9 +1643,6 @@ proptest! {
         if data.len() < RECORD_HEADER_BYTES {
             prop_assert!(matches!(result, Err(JournalError::UnexpectedEof)));
         }
-        if result.is_err() {
-            prop_assert!(true);
-        }
     }
 }
 
@@ -1625,14 +1654,13 @@ proptest! {
         value_len in 0usize..512,
         cap in 1usize..64
     ) {
-        let mut header = vec![0u8; RECORD_HEADER_BYTES];
-        if value_len <= u32::MAX as usize {
-            let payload_len_u32 = value_len as u32;
+        let mut header = [0u8; RECORD_HEADER_BYTES];
+        if let (Ok(payload_len_u32), Ok(cap_u32)) = (u32::try_from(value_len), u32::try_from(cap)) {
             header[12..16].copy_from_slice(&payload_len_u32.to_le_bytes());
             let result = decode_record_header(
                 &header,
                 MAGIC_JOURNAL_EVENT,
-                cap as u32,
+                cap_u32,
             );
             if value_len > cap {
                 prop_assert!(result.is_err());

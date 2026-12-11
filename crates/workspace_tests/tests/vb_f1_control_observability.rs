@@ -17,7 +17,7 @@ use vb_runtime::{
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-fn runtime() -> (Runtime, Arc<VolatileRuntimeJournal>) {
+fn runtime() -> TestResult<(Runtime, Arc<VolatileRuntimeJournal>)> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let runtime = Runtime::new(
         NonZeroUsize::MIN,
@@ -26,9 +26,8 @@ fn runtime() -> (Runtime, Arc<VolatileRuntimeJournal>) {
             ..ShardConfig::default()
         },
         journal.clone(),
-    )
-    .expect("valid test configuration");
-    (runtime, journal)
+    )?;
+    Ok((runtime, journal))
 }
 
 fn submit(runtime: &mut Runtime, run: RunId, workflow: CompiledWorkflow) -> TestResult {
@@ -164,7 +163,7 @@ fn guards_dispatch_exact_action_tickets_for_scalar_and_repeat_bodies() -> TestRe
                 return Err("expected action".into());
             };
             let output = action.output.slot().ok_or("action output missing")?;
-            let (mut runtime, journal) = runtime();
+            let (mut runtime, journal) = runtime()?;
             let run = RunId::new(71);
             submit(&mut runtime, run, workflow)?;
             let expected_count = match (condition, nested) {
@@ -256,7 +255,7 @@ fn successful_retry_consumes_actual_result_and_preserves_operand_taint() -> Test
     for taint in [Taint::Clean, Taint::DerivedFromSecret, Taint::Secret] {
         for failures in [1u16, 2] {
             let source = "version: velvet-ballistics/v1\nname: observable_retry\nwhen: {manual: {}}\nsteps:\n  - id: seed\n    set: {output: seed, value: '42'}\n  - id: work\n    try_again: {max_attempts: 3, delay: '0ms'}\n    do: {action: '0', input: '$seed'}\n  - id: observed\n    set: {output: observed, value: '$work + 1'}\n  - id: done\n    finish: {result: observed}\n";
-            let (mut runtime, journal) = runtime();
+            let (mut runtime, journal) = runtime()?;
             let run = RunId::new(123);
             submit(&mut runtime, run, compile_workflow(source.as_bytes())?)?;
             let first = runtime

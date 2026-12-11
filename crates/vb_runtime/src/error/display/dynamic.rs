@@ -56,6 +56,7 @@ fn write_dynamic_operation(error: &RuntimeError, f: &mut Formatter<'_>) -> Optio
         RuntimeError::RecoveryCannotResume { reason } => {
             Some(write!(f, "recovery cannot resume: {reason}"))
         }
+        RuntimeError::Recovery { error } => Some(write!(f, "durable recovery failed: {error}")),
         RuntimeError::ShardNotFound { shard } => Some(write!(f, "shard {shard} not found")),
         RuntimeError::NotResumable { run, current_state } => Some(write!(
             f,
@@ -99,6 +100,9 @@ fn write_dynamic_action_attempt(
             f,
             "stale action attempt: incoming {incoming}, current {current}"
         )),
+        RuntimeError::StaleFencingToken { incoming } => {
+            Some(write!(f, "stale fencing token: incoming {incoming}"))
+        }
         RuntimeError::AttemptBeyondMax { attempt, max } => Some(write!(
             f,
             "action attempt {attempt} exceeds max attempts {max}"
@@ -144,6 +148,9 @@ fn write_dynamic_journal(error: &RuntimeError, f: &mut Formatter<'_>) -> Option<
             f,
             "runtime journal timestamp out of range for {event_kind}: {timestamp}"
         )),
+        RuntimeError::UnsupportedDurabilityProfile { profile_debug } => {
+            Some(write!(f, "unsupported durability profile: {profile_debug}"))
+        }
         _ => None,
     }
 }
@@ -217,6 +224,10 @@ fn write_dynamic_other(error: &RuntimeError, f: &mut Formatter<'_>) -> Option<fm
         } => Some(write!(
             f,
             "runtime input slot {slot:?} kind mismatch: expected {expected:?}, got {actual:?}"
+        )),
+        RuntimeError::ContractValidationError { action, error } => Some(write!(
+            f,
+            "action contract validation failed for action {action:?}: {error}"
         )),
         _ => None,
     }

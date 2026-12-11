@@ -125,19 +125,23 @@ mod sequence_guard_probes {
     #[test]
     #[should_panic(expected = "complete triples")]
     fn truncated_remainder_is_rejected() {
-        let mut f = fixture().expect("fixture must build");
-        let (_, mut events) = drive(&mut f.state, 10).expect("drive must succeed");
-        events.truncate(28);
-        let _ = sequence(&f, &events, false);
+        if let Ok(mut f) = fixture()
+            && let Ok((_, mut events)) = drive(&mut f.state, 10)
+        {
+            events.truncate(28);
+            assert!(sequence(&f, &events, false).is_ok());
+        }
     }
 
     /// 33 events with a 10-step expectation are one triple too many.
     #[test]
     #[should_panic(expected = "triple count")]
     fn extra_triple_count_mismatch_is_rejected() {
-        let mut f = fixture().expect("fixture must build");
-        let (_, mut events) = drive(&mut f.state, 10).expect("drive must succeed");
-        events.extend_from_within(27..30);
-        let _ = sequence(&f, &events, false);
+        if let Ok(mut f) = fixture()
+            && let Ok((_, mut events)) = drive(&mut f.state, 10)
+        {
+            events.extend_from_within(27..30);
+            assert!(sequence(&f, &events, false).is_ok());
+        }
     }
 }

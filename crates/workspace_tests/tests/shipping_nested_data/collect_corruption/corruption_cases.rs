@@ -23,7 +23,7 @@ fn public_cold_recovery_rejects_collect_extras_that_diverge_from_replay() -> Tes
     journal.commit_run_submission(&prepared.submission, RuntimePolicy::Strict)?;
     let initial_events = journal.events_for_run_full(RUN)?;
     let cut_events = {
-        let mut runtime = runtime(journal.clone());
+        let mut runtime = runtime(journal.clone())?;
         runtime.activate_owned_submission(RUN, prepared.source_digest)?;
         let mut cut = None;
         for _ in 0..512 {
@@ -68,7 +68,7 @@ fn public_cold_recovery_rejects_collect_extras_that_diverge_from_replay() -> Tes
         let durable_before = corrupt_journal.events_for_run_full(RUN)?;
         drop(corrupt_journal);
         let reopened = Arc::new(FjallJournal::open(corrupt_dir.path(), None)?);
-        let runtime = runtime(reopened.clone());
+        let runtime = runtime(reopened.clone())?;
         let boundary_before = runtime.pending_boundary_snapshot(64);
         match runtime.recover_product(RUN) {
             Err(vb_runtime::RuntimeError::Recovery { error })
@@ -104,7 +104,7 @@ fn public_cold_recovery_rejects_extra_when_collect_replay_has_no_state() -> Test
     journal.commit_run_submission(&prepared.submission, RuntimePolicy::Strict)?;
     let initial_events = journal.events_for_run_full(RUN)?;
     let cut_events = {
-        let mut runtime = runtime(journal.clone());
+        let mut runtime = runtime(journal.clone())?;
         runtime.activate_owned_submission(RUN, prepared.source_digest)?;
         let mut cut = None;
         for _ in 0..64 {
@@ -135,7 +135,7 @@ fn public_cold_recovery_rejects_extra_when_collect_replay_has_no_state() -> Test
     let before = journal.events_for_run_full(RUN)?;
     drop(journal);
     let reopened = Arc::new(FjallJournal::open(corrupt_dir.path(), None)?);
-    let runtime = runtime(reopened.clone());
+    let runtime = runtime(reopened.clone())?;
     let boundary_before = runtime.pending_boundary_snapshot(64);
     match runtime.recover_product(RUN) {
         Err(vb_runtime::RuntimeError::Recovery { error })
@@ -165,7 +165,7 @@ fn valid_empty_collect_none_capture_recovers_and_completes() -> TestResult {
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     journal.commit_run_submission(&prepared.submission, RuntimePolicy::Strict)?;
     {
-        let mut runtime = runtime(journal.clone());
+        let mut runtime = runtime(journal.clone())?;
         runtime.activate_owned_submission(RUN, prepared.source_digest)?;
         for _ in 0..64 {
             runtime.tick_all()?;
@@ -187,7 +187,7 @@ fn valid_empty_collect_none_capture_recovers_and_completes() -> TestResult {
     drop(journal);
 
     let reopened = Arc::new(FjallJournal::open(directory.path(), None)?);
-    let mut runtime = runtime(reopened.clone());
+    let mut runtime = runtime(reopened.clone())?;
     match runtime.recover_product(RUN)? {
         vb_runtime::recovery::RuntimeRecoveryProduct::Resumable(_) => {}
         other => return Err(format!("empty Collect recovery was not resumable: {other:?}").into()),

@@ -757,3 +757,43 @@ mod kani_bytecode {
         let _ = check_expr_stack_bound(&ops);
     }
 }
+
+/// ADV-BC: Bytecode lowering and constant folding enforce recursion depth limits
+/// and eager bytecode op-count bounds on programmatic ASTs.
+#[test]
+fn adversarial_bc_deeply_nested_and_wide_ast_bounds() {
+    let mut at_limit = crate::parser::ExprAst::Literal(crate::parser::ExprLiteral::Bool(true));
+    for _ in 0..256 {
+        at_limit = crate::parser::ExprAst::Unary {
+            op: crate::lexer::UnaryOp::Not,
+            expr: Box::new(at_limit),
+        };
+    }
+    assert_eq!(const_fold_expr(&at_limit), Some(ConstValue::Bool(true)));
+
+    let over_limit = crate::parser::ExprAst::Unary {
+        op: crate::lexer::UnaryOp::Not,
+        expr: Box::new(at_limit),
+    };
+    assert_eq!(const_fold_expr(&over_limit), None);
+    assert_eq!(
+        crate::bytecode::compile_expr_to_bytecode(&over_limit),
+        Err(ExprError::ParseDepthExceeded { max: 256 })
+    );
+
+    // Shallow balanced binary tree of depth 8 has 256 leaves and 511 ops,
+    // exercising the eager MAX_OPS guard without hitting MAX_LOWER_DEPTH.
+    let mut wide = crate::parser::ExprAst::Literal(crate::parser::ExprLiteral::I64(1));
+    for _ in 0..8 {
+        let right = wide.clone();
+        wide = crate::parser::ExprAst::Binary {
+            op: crate::lexer::BinaryOp::Add,
+            left: Box::new(wide),
+            right: Box::new(right),
+        };
+    }
+    assert_eq!(
+        crate::bytecode::compile_expr_to_bytecode(&wide),
+        Err(ExprError::BytecodeTooLong { len: 257, max: 256 })
+    );
+}

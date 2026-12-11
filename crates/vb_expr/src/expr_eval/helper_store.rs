@@ -2,7 +2,7 @@
 //! Store-aware helper dispatch for expression evaluation.
 
 use vb_core::value_store::ValueStore;
-use vb_core::{ExprOp, SlotValue};
+use vb_core::{ExprOp, ObjectId, SlotValue, SymbolId};
 
 use super::helper_store_values::*;
 use super::vm_stack::{VmStack, pop_pair, pop_value, push_value};
@@ -152,11 +152,8 @@ fn helper_read_taint(
     right: Option<SlotValue>,
     store: &ValueStore,
 ) -> ExprResult<Taint> {
-    let SlotValue::List(id) = value else {
-        return Ok(Taint::Clean);
-    };
-    match op {
-        ExprOp::Sum | ExprOp::Unique => {
+    match (op, value) {
+        (ExprOp::Sum | ExprOp::Unique, SlotValue::List(id)) => {
             let entries =
                 store
                     .list_items_with_taint(id)
@@ -165,7 +162,7 @@ fn helper_read_taint(
                     })?;
             Ok(entries.fold(Taint::Clean, |taint, (_, item)| join_taint(taint, item)))
         }
-        ExprOp::Contains => {
+        (ExprOp::Contains, SlotValue::List(id)) => {
             let needle = right.ok_or(ExprError::StackUnderflow)?;
             store
                 .list_contains_with_taint(id, needle)
@@ -174,9 +171,51 @@ fn helper_read_taint(
                     reference: format!("list:{id:?}"),
                 })
         }
+        (ExprOp::Has, SlotValue::Object(obj_id)) => {
+            let Some(SlotValue::Symbol(key_id)) = right else {
+                return Err(ExprError::StackUnderflow);
+            };
+            object_has_taint(store, obj_id, key_id)
+        }
+        (ExprOp::Merge, SlotValue::Object(left_id)) => {
+            let Some(SlotValue::Object(right_id)) = right else {
+                return Err(ExprError::StackUnderflow);
+            };
+            let left_taint = object_fields_taint(store, left_id)?;
+            let right_taint = object_fields_taint(store, right_id)?;
+            Ok(join_taint(left_taint, right_taint))
+        }
         _ => Ok(Taint::Clean),
     }
 }
+
+fn object_has_taint(store: &ValueStore, obj_id: ObjectId, key_id: SymbolId) -> ExprResult<Taint> {
+    let fields = store
+        .object(obj_id)
+        .map_err(|_| ExprError::InvalidReference {
+            reference: format!("object:{obj_id:?}"),
+        })?;
+    let mut taint = Taint::Clean;
+    for field in fields {
+        taint = join_taint(taint, field.taint);
+        if field.key == key_id {
+            return Ok(taint);
+        }
+    }
+    Ok(taint)
+}
+
+fn object_fields_taint(store: &ValueStore, obj_id: ObjectId) -> ExprResult<Taint> {
+    let fields = store
+        .object(obj_id)
+        .map_err(|_| ExprError::InvalidReference {
+            reference: format!("object:{obj_id:?}"),
+        })?;
+    Ok(fields
+        .iter()
+        .fold(Taint::Clean, |taint, field| join_taint(taint, field.taint)))
+}
+
 fn push_append_stack(
     stack: &mut VmStack,
     store: &mut ValueStore,

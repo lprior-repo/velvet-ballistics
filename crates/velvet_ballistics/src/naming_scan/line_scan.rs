@@ -1,8 +1,13 @@
-use std::fs;
+use std::fs::File;
+use std::io::Read;
+use std::path::Path;
 
 use super::classify_occurrence;
 use super::ordering::compare_finding;
 use super::types::*;
+
+/// Upper bound on scanned source files (16 MiB) to prevent OOM on huge files.
+const MAX_SCAN_FILE_BYTES: usize = 16_777_216;
 
 pub fn scan_file(
     input: ScanInput,
@@ -30,13 +35,34 @@ fn input_text(input: ScanInput) -> Result<(RepoPath, String), NamingScanError> {
         ScanInput::File {
             path,
             absolute_path,
-        } => fs::read_to_string(&absolute_path)
+        } => read_bounded_utf8(&absolute_path, MAX_SCAN_FILE_BYTES)
             .map(|contents| (path.clone(), contents))
-            .map_err(|source| NamingScanError::InputReadFailed {
-                path,
-                source: source.to_string(),
-            }),
+            .map_err(|source| NamingScanError::InputReadFailed { path, source }),
     }
+}
+
+fn read_bounded_utf8(path: &Path, max_bytes: usize) -> Result<String, String> {
+    let file = File::open(path).map_err(|source| source.to_string())?;
+    let max_u64 = u64::try_from(max_bytes).unwrap_or(u64::MAX);
+    if let Ok(meta) = file.metadata()
+        && meta.is_file()
+        && meta.len() > max_u64
+    {
+        return Err(format!(
+            "file exceeds maximum scan size of {max_bytes} bytes"
+        ));
+    }
+    let cap = max_u64.saturating_add(1);
+    let mut bytes = Vec::new();
+    file.take(cap)
+        .read_to_end(&mut bytes)
+        .map_err(|source| source.to_string())?;
+    if bytes.len() > max_bytes {
+        return Err(format!(
+            "file exceeds maximum scan size of {max_bytes} bytes"
+        ));
+    }
+    String::from_utf8(bytes).map_err(|_| "input is not supported UTF-8 text".to_owned())
 }
 
 fn scan_line(
@@ -241,5 +267,31 @@ fn one_based_line(zero_based: usize) -> Result<LineNumber, NamingScanError> {
 pub(crate) fn count_error() -> NamingScanError {
     NamingScanError::InvalidConfiguration {
         reason: "scan count overflow".to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_bounded_utf8;
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn read_bounded_utf8_allows_exact_limit_and_rejects_oversized() -> TestResult {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("sample.txt");
+        std::fs::write(&path, "hello")?;
+        assert_eq!(read_bounded_utf8(&path, 5)?, "hello");
+        assert!(read_bounded_utf8(&path, 4).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn read_bounded_utf8_rejects_invalid_utf8() -> TestResult {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("bad.bin");
+        std::fs::write(&path, [0xff, 0xfe])?;
+        assert!(read_bounded_utf8(&path, 16).is_err());
+        Ok(())
     }
 }

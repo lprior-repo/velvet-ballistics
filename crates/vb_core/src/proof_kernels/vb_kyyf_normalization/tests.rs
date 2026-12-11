@@ -70,3 +70,31 @@ fn replay_digest_mismatch_keeps_exact_taxonomy() {
         Err(DeterminismError::ReplayDigestMismatch)
     ));
 }
+
+#[test]
+fn compare_generated_ir_rejects_semantic_taint_signature_divergence() {
+    let ir = observation();
+    let generated = PublicObservation {
+        semantic_taint_signature: 99,
+        ..observation()
+    };
+
+    assert!(matches!(
+        compare_generated_ir(ir, generated),
+        Err(DeterminismError::GeneratedIrDivergence)
+    ));
+}
+
+#[test]
+fn compare_generated_ir_ignores_cold_metadata_when_semantic_fields_match() {
+    let ir = observation();
+    let generated = PublicObservation {
+        temp_path_signature: 40,
+        process_id_signature: 41,
+        wall_clock_signature: 42,
+        generated_run_signature: 43,
+        ..observation()
+    };
+
+    assert!(matches!(compare_generated_ir(ir, generated), Ok(())));
+}

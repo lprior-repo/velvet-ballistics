@@ -68,7 +68,7 @@ fn workflow_resolution_error_invalid_artifact_display() {
 // ── 1. bind: fixture owner removes its stale socket before re-binding ─────────
 
 #[test]
-fn bind_requires_owner_cleanup_after_previous_server_dropped()
+fn drop_removes_socket_file_and_bind_does_not_clobber_active_socket()
 -> Result<(), Box<dyn std::error::Error>> {
     use std::os::unix::fs::{FileTypeExt, MetadataExt};
     let path = temp_socket_path("bind_rebind");
@@ -76,17 +76,16 @@ fn bind_requires_owner_cleanup_after_previous_server_dropped()
     {
         let _server = IpcServer::bind(&path)?;
         assert!(path.exists());
+        let before = std::fs::symlink_metadata(&path)?;
+        assert!(before.file_type().is_socket());
+        assert!(matches!(
+            IpcServer::bind(&path),
+            Err(IpcServerError::BindFailed { .. })
+        ));
+        let after = std::fs::symlink_metadata(&path)?;
+        assert!(after.file_type().is_socket());
+        assert_eq!((after.dev(), after.ino()), (before.dev(), before.ino()));
     }
-    let before = std::fs::symlink_metadata(&path)?;
-    assert!(before.file_type().is_socket());
-    assert!(matches!(
-        IpcServer::bind(&path),
-        Err(IpcServerError::BindFailed { .. })
-    ));
-    let after = std::fs::symlink_metadata(&path)?;
-    assert!(after.file_type().is_socket());
-    assert_eq!((after.dev(), after.ino()), (before.dev(), before.ino()));
-    std::fs::remove_file(&path)?;
     assert!(!path.try_exists()?);
     let _rebound = IpcServer::bind(&path)?;
     assert!(std::fs::symlink_metadata(&path)?.file_type().is_socket());

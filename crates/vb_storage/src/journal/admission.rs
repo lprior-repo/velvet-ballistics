@@ -22,8 +22,11 @@ pub(crate) fn verify_compiled_ir_record_digest(
         return Ok(());
     }
 
-    let artifact = postcard::from_bytes::<AcceptedArtifact>(&record.ir)
+    let (artifact, trailing) = postcard::take_from_bytes::<AcceptedArtifact>(&record.ir)
         .map_err(|_| JournalError::PayloadDigestMismatch)?;
+    if !trailing.is_empty() {
+        return Err(JournalError::PayloadDigestMismatch);
+    }
     let digest = accepted_artifact_digest(&artifact)?;
     if digest == record.digest
         && artifact.digest == record.digest

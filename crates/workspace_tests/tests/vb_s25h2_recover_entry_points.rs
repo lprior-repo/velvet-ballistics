@@ -28,10 +28,10 @@ use vb_storage::recovery::recover::{
 use vb_storage::recovery::types::{RecoveryHydration, RecoveryTerminalState, RunSnapshot};
 use vb_storage::{EventSeq, FjallJournal, JournalEvent, constants::DIGEST_BYTES};
 
-fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
-    let temp = tempfile::tempdir().expect("tempdir creation should succeed");
-    let journal = FjallJournal::open(temp.path(), None).expect("journal open should succeed");
-    (temp, journal)
+fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), Box<dyn std::error::Error>> {
+    let temp = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp.path(), None)?;
+    Ok((temp, journal))
 }
 
 fn digest(byte: u8) -> WorkflowDigest {
@@ -99,7 +99,7 @@ fn make_header(run: RunId, workflow_id: u32, compiled_digest: WorkflowDigest) ->
 #[test]
 fn check_workflow_source_digest_finds_pre_snapshot_run_accepted()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(30_001);
     let wf = digest(0xA1);
     journal.append_journaled(&run_accepted(run, 0, wf))?;
@@ -113,7 +113,7 @@ fn check_workflow_source_digest_finds_pre_snapshot_run_accepted()
 #[test]
 fn recover_runtime_summary_includes_pre_snapshot_events() -> Result<(), Box<dyn std::error::Error>>
 {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(30_002);
     let wf = digest(0xA2);
     journal.append_journaled(&run_accepted(run, 0, wf))?;
@@ -139,7 +139,7 @@ fn recover_runtime_summary_includes_pre_snapshot_events() -> Result<(), Box<dyn 
 #[test]
 fn recover_runtime_summary_with_expected_sees_pre_snapshot_finish()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(30_003);
     let wf = digest(0xA3);
     journal.append_journaled(&run_accepted(run, 0, wf))?;
@@ -164,7 +164,7 @@ fn recover_runtime_summary_with_expected_sees_pre_snapshot_finish()
 #[test]
 fn recover_runtime_frame_seed_includes_pre_snapshot_events()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(30_004);
     let wf = digest(0xA4);
     journal.append_journaled(&run_accepted(run, 0, wf))?;
@@ -183,7 +183,7 @@ fn recover_runtime_frame_seed_includes_pre_snapshot_events()
 #[test]
 fn recover_run_admission_finds_pre_snapshot_admission_event()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(30_005);
     let wf = digest(0xA5);
     let artifact = digest(0xA6);
@@ -202,7 +202,7 @@ fn recover_run_admission_finds_pre_snapshot_admission_event()
 #[test]
 fn recover_all_incomplete_runs_finds_pre_snapshot_events_per_run()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run_a = RunId::new(30_006);
     let run_b = RunId::new(30_007);
     let wf_a = digest(0xA7);

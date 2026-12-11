@@ -52,7 +52,7 @@ pub(super) fn recover_no_snapshot(run: RunId, data: &[u8]) -> ScenarioResult {
     let dir = tempfile::tempdir()?;
     {
         let mut journal = FjallJournal::open(dir.path(), None)?;
-        let tail_count = data.get(1).map_or(0, |&byte| byte % 3);
+        let tail_count = data.get(1).map_or(0, |&byte| byte.wrapping_rem(3));
         (0..tail_count)
             .try_for_each(|index| journal.append_strict_batch(&[tail_event(run, index)]))?;
         journal.close()?;

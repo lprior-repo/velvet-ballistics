@@ -36,11 +36,15 @@ proptest! {
     fn try_new_is_total((s, e) in span_pair()) {
         let result = Span::try_new(s, e);
         if s <= e {
-            let span = result.expect("try_new must accept start <= end");
+            let Ok(span) = result else {
+                return Err(TestCaseError::fail("try_new must accept start <= end"));
+            };
             prop_assert_eq!(span.start, s);
             prop_assert_eq!(span.end, e);
         } else {
-            let err = result.expect_err("try_new must reject start > end");
+            let Err(err) = result else {
+                return Err(TestCaseError::fail("try_new must reject start > end"));
+            };
             prop_assert_eq!(
                 err,
                 SpanError::StartGreaterThanEnd { start: s, end: e }
@@ -63,7 +67,9 @@ proptest! {
         "inverted pair",
         |(s, e)| s > e,
     )) {
-        let err = Span::try_new(s, e).expect_err("inverted pair must be Err");
+        let Err(err) = Span::try_new(s, e) else {
+            return Err(TestCaseError::fail("inverted pair must be Err"));
+        };
         match err {
             SpanError::StartGreaterThanEnd { start, end } => {
                 prop_assert_eq!(start, s);
@@ -88,7 +94,9 @@ proptest! {
     /// `try_new(0, 0)` always returns `Span::ZERO`.
     #[test]
     fn try_new_zero_zero_is_span_zero(_unused in 0u8..1) {
-        let span = Span::try_new(0, 0).expect("0,0 must be Ok");
+        let Ok(span) = Span::try_new(0, 0) else {
+            return Err(TestCaseError::fail("0,0 must be Ok"));
+        };
         prop_assert_eq!(span, Span::ZERO);
         prop_assert!(span.is_empty());
     }
@@ -97,7 +105,9 @@ proptest! {
     /// accepted input and must produce an empty span.
     #[test]
     fn try_new_max_max_is_empty(_unused in 0u8..1) {
-        let span = Span::try_new(u32::MAX, u32::MAX).expect("MAX,MAX must be Ok");
+        let Ok(span) = Span::try_new(u32::MAX, u32::MAX) else {
+            return Err(TestCaseError::fail("MAX,MAX must be Ok"));
+        };
         prop_assert_eq!(span.start, u32::MAX);
         prop_assert_eq!(span.end, u32::MAX);
         prop_assert!(span.is_empty());
@@ -107,8 +117,9 @@ proptest! {
     /// rejection and must surface the typed error with both operands.
     #[test]
     fn try_new_max_zero_is_err(_unused in 0u8..1) {
-        let err = Span::try_new(u32::MAX, 0)
-            .expect_err("MAX,0 must be Err");
+        let Err(err) = Span::try_new(u32::MAX, 0) else {
+            return Err(TestCaseError::fail("MAX,0 must be Err"));
+        };
         prop_assert_eq!(
             err,
             SpanError::StartGreaterThanEnd { start: u32::MAX, end: 0 }

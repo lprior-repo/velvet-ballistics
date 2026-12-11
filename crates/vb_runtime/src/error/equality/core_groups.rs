@@ -77,6 +77,7 @@ pub(super) fn runtime_error_recovery_and_contract_eq(
     recovery_error_eq(left, right)
         || runtime_input_kind_mismatch_eq(left, right)
         || contract_validation_eq(left, right)
+        || unsupported_durability_profile_eq(left, right)
 }
 
 fn recovery_error_eq(left: &RuntimeError, right: &RuntimeError) -> bool {
@@ -117,5 +118,15 @@ fn contract_validation_eq(left: &RuntimeError, right: &RuntimeError) -> bool {
                 error: b_err,
             },
         ) if a_act == b_act && a_err == b_err
+    )
+}
+
+fn unsupported_durability_profile_eq(left: &RuntimeError, right: &RuntimeError) -> bool {
+    matches!(
+        (left, right),
+        (
+            RuntimeError::UnsupportedDurabilityProfile { profile_debug: a },
+            RuntimeError::UnsupportedDurabilityProfile { profile_debug: b },
+        ) if a == b
     )
 }

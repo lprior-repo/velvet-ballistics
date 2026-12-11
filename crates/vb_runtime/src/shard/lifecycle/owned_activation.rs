@@ -75,13 +75,25 @@ impl Shard {
         match self.drive_run(run) {
             Ok(()) => Ok(()),
             Err(error) => {
-                if !self.run_state_contains(run) {
-                    self.release_admission_quota(run)?;
-                    self.discard_journal_sequence(run);
-                }
+                self.release_unowned_owned_activation_after_drive_failure(run)?;
                 Err(error)
             }
         }
+    }
+
+    fn release_unowned_owned_activation_after_drive_failure(
+        &mut self,
+        run: RunId,
+    ) -> RuntimeResult<()> {
+        if self.run_state_contains(run)
+            || self.checked_out_run_contains(run)
+            || self.runtime_state_get(run).is_some()
+        {
+            return Ok(());
+        }
+        self.release_admission_quota(run)?;
+        self.discard_journal_sequence(run);
+        Ok(())
     }
 
     fn reserve_owned_activation_quota(
@@ -147,6 +159,59 @@ impl Shard {
             self.discard_journal_sequence(run);
             return Err(error);
         }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod drive_failure_cleanup_tests {
+    use super::*;
+    use crate::shard::ShardConfig;
+    use vb_storage::EventSeq;
+
+    type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+    fn test_shard() -> TestResult<Shard> {
+        Ok(Shard::new(ShardConfig {
+            command_queue_capacity: 64,
+            trace_capacity: 64,
+            step_budget_per_tick: 4,
+            max_active_runs: 8,
+            max_open_gates: 8,
+            policy: RuntimePolicy::Relaxed,
+        })?)
+    }
+
+    #[test]
+    fn owned_activation_drive_failure_retains_checked_out_and_runtime_owned_accounting()
+    -> TestResult {
+        for runtime_only in [false, true] {
+            let mut shard = test_shard()?;
+            let run = RunId::new(72_201);
+            shard.checked_out_run_insert(run)?;
+            if runtime_only {
+                shard.runtime_state_insert(run, RuntimeState::Running)?;
+                shard.checked_out_run_remove(run);
+            }
+            let tenant = Some(vb_core::ids::TenantId::new(94));
+            shard.charge_admission_quota(run, tenant, 5)?;
+            shard.seed_journal_sequence(run, EventSeq::new(50))?;
+            shard.release_unowned_owned_activation_after_drive_failure(run)?;
+            assert_eq!(shard.global_cost_usage(), 5);
+            assert_eq!(shard.journal_seq_get(run), Some(EventSeq::new(50)));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn owned_activation_drive_failure_releases_unowned_accounting() -> TestResult {
+        let mut shard = test_shard()?;
+        let run = RunId::new(72_202);
+        shard.charge_admission_quota(run, Some(vb_core::ids::TenantId::new(94)), 5)?;
+        shard.seed_journal_sequence(run, EventSeq::new(50))?;
+        shard.release_unowned_owned_activation_after_drive_failure(run)?;
+        assert_eq!(shard.global_cost_usage(), 0);
+        assert_eq!(shard.journal_seq_get(run), None);
         Ok(())
     }
 }

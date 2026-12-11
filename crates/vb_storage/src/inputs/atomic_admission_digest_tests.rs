@@ -114,7 +114,7 @@ fn hostile_record(
     assert_eq!(roundtrip_bytes, valid_bytes);
 
     // Mutate only the scalar input value; stored input_digest remains X.
-    carrier.inputs[0].1 = mutated_value;
+    carrier.inputs.first_mut().ok_or("missing input slot")?.1 = mutated_value;
     let hostile_bytes = postcard::to_allocvec(&carrier)?;
     let hostile: RunInputsRecord = postcard::from_bytes(&hostile_bytes)?;
     Ok(hostile)
@@ -126,7 +126,8 @@ fn duplicate_slot_record(
     let valid_bytes = postcard::to_allocvec(valid)?;
     let mut carrier: InputsCarrier = postcard::from_bytes(&valid_bytes)?;
     // Duplicate slot 0 so compute_input_digest detects duplicate.
-    carrier.inputs.push(carrier.inputs[0].clone());
+    let first = *carrier.inputs.first().ok_or("missing input slot")?;
+    carrier.inputs.push(first);
     let hostile_bytes = postcard::to_allocvec(&carrier)?;
     let hostile: RunInputsRecord = postcard::from_bytes(&hostile_bytes)?;
     Ok(hostile)
@@ -363,7 +364,11 @@ fn g_atomic_apis_reject_unbudgeted_unbound_and_unverified_authority_without_muta
     let artifact = artifact()?;
     for variant in 0u8..3 {
         let index = usize::from(variant);
-        let run = RunId::new(810 + u64::try_from(index)?);
+        let run = RunId::new(
+            810u64
+                .checked_add(u64::try_from(index)?)
+                .ok_or("run id overflow")?,
+        );
         let inputs = record(
             run.get(),
             Box::from([(SlotIdx::new(0), SlotValue::I64(42))]),
@@ -490,10 +495,12 @@ fn f_cold_reopen_recovers_valid_admitted_run_inputs() -> TestResult {
                 Some(RetainedRunInputs::Scalar(admitted_record)) => {
                     assert_eq!(admitted_record, valid);
                 }
-                other => panic!("expected scalar retained inputs, got {other:?}"),
+                other => {
+                    return Err(format!("expected scalar retained inputs, got {other:?}").into());
+                }
             }
         }
-        other => panic!("expected scalar retained inputs, got {other:?}"),
+        other => return Err(format!("expected scalar retained inputs, got {other:?}").into()),
     }
     Ok(())
 }

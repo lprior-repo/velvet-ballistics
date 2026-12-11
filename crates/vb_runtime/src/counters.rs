@@ -30,35 +30,38 @@ impl ShardCounters {
         }
     }
 
-    /// Increments the runs-submitted counter.
+    /// Increments the runs-submitted counter, saturating at `u64::MAX` on overflow.
     pub fn inc_submitted(&self) {
-        self.runs_submitted.fetch_add(1, Ordering::Relaxed);
+        Self::saturating_add_atomic(&self.runs_submitted, 1);
     }
 
-    /// Increments the runs-completed counter.
+    /// Increments the runs-completed counter, saturating at `u64::MAX` on overflow.
     pub fn inc_completed(&self) {
-        self.runs_completed.fetch_add(1, Ordering::Relaxed);
+        Self::saturating_add_atomic(&self.runs_completed, 1);
     }
 
-    /// Increments the runs-failed counter.
+    /// Increments the runs-failed counter, saturating at `u64::MAX` on overflow.
     pub fn inc_failed(&self) {
-        self.runs_failed.fetch_add(1, Ordering::Relaxed);
+        Self::saturating_add_atomic(&self.runs_failed, 1);
     }
 
     /// Adds to the steps-executed counter, saturating at `u64::MAX` on overflow.
     pub fn add_steps(&self, count: u64) {
-        let mut current = self.steps_executed.load(Ordering::Relaxed);
+        Self::saturating_add_atomic(&self.steps_executed, count);
+    }
+
+    fn saturating_add_atomic(counter: &AtomicU64, delta: u64) {
+        let mut current = counter.load(Ordering::Relaxed);
         loop {
-            let next = current.saturating_add(count);
-            if current == next
-                || self
-                    .steps_executed
-                    .compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed)
-                    .is_ok()
-            {
+            let next = current.saturating_add(delta);
+            if current == next {
                 return;
             }
-            current = self.steps_executed.load(Ordering::Relaxed);
+            match counter.compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed)
+            {
+                Ok(_) => return,
+                Err(actual) => current = actual,
+            }
         }
     }
 }

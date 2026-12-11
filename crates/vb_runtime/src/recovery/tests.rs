@@ -1119,3 +1119,91 @@ fn recovery_reconstructs_action_attempts_and_journal_bytes() -> Result<(), Strin
     assert!(bytes > 0);
     Ok(())
 }
+
+#[test]
+fn recovery_accounting_includes_abandoned_and_completed_and_checks_length() -> Result<(), String> {
+    let run = RunId::new(27_006);
+    let seq = vb_core::ids::SeqNo::new(1);
+    let action = ActionId::new(0);
+    let abandoned_ticket = vb_core::action::ActionTicket {
+        run,
+        step: StepIdx::ZERO,
+        seq,
+        action,
+        run_attempt: 1,
+        attempt: 4,
+        idempotency_key: vb_core::action::compute_action_idempotency_key(run, 1, seq, action),
+        capacity: 5,
+        fencing_token: 1,
+    };
+    let events = vec![
+        vb_storage::JournalEvent::ActionAbandoned {
+            run,
+            seq: EventSeq::ZERO,
+            ticket: abandoned_ticket,
+        },
+        vb_storage::JournalEvent::ActionCompletedEvent {
+            run,
+            seq: EventSeq::new(1),
+            step: StepIdx::new(1),
+            action,
+            attempt: 2,
+        },
+    ];
+    let attempts = super::recover_action_attempts(&events, 2);
+    assert_eq!(attempts.first().copied(), Some(4));
+    assert_eq!(attempts.get(1).copied(), Some(2));
+
+    let mismatched = super::recover_admission_accounting(None, Some(Box::new([1])), Some(0), 2);
+    assert_eq!(
+        mismatched,
+        Err(RuntimeError::RecoveryCannotResume {
+            reason: String::from("action_attempts_length_mismatch"),
+        })
+    );
+    Ok(())
+}
+
+#[test]
+fn classify_full_recovery_rejects_out_of_range_boundary_seq() {
+    let run = RunId::new(27_007);
+    let seed = RecoveryFrameSeed {
+        summary: RecoveryRuntimeSummary {
+            run,
+            first_seq: EventSeq::new(2),
+            last_seq: EventSeq::new(4),
+            workflow: None,
+            steps_started: 1,
+            steps_succeeded: 0,
+            actions_scheduled: 0,
+            actions_resolved: 0,
+            suspensions: 1,
+            slots_written: 0,
+            terminal: None,
+        },
+        first_step: StepIdx::ZERO,
+        step_count: 1,
+        slot_count: 1,
+        pc: StepIdx::ZERO,
+        steps: vec![RecoveredStepEntry {
+            step: StepIdx::ZERO,
+            state: RecoveredStepState::Asking,
+        }],
+        slots: Vec::new(),
+        pending_actions: Vec::new(),
+        unsupported: UnsupportedRecoveryState::SUPPORTED,
+    };
+    let out_of_range_ask = super::RecoveredRunBoundary::from_open_ask(
+        super::RecoveredOpenAsk::new(StepIdx::ZERO, EventSeq::new(9)),
+    );
+    let state = super::classify_full_recovery_resume(&seed, out_of_range_ask, &[], None);
+    assert!(state.pending_asks);
+    assert!(!state.is_resumable());
+
+    let out_of_range_timer = super::RecoveredRunBoundary::from_waiting_timer(
+        super::RecoveredTimerSuspension::new(StepIdx::ZERO, EventSeq::new(1)),
+    );
+    let timer_state = super::classify_full_recovery_resume(&seed, out_of_range_timer, &[], None);
+    assert!(timer_state.pending_timers);
+    assert!(!timer_state.is_resumable());
+}

@@ -94,7 +94,10 @@ fn recoverable_ask_schedule(
     }
     let resume_step = node.routing.next.step()?;
     match workflow.node(resume_step).map(|resume| &resume.kind) {
-        Some(CompiledNodeKind::AskResume { .. }) => pending_ask_schedule_for_step(events, step),
+        Some(CompiledNodeKind::AskResume { .. }) => {
+            pending_ask_schedule_for_step(events, seed.summary.run, step)
+                .filter(|(seq, _)| seq_in_seed_range(seed, *seq))
+        }
         _ => None,
     }
 }
@@ -113,10 +116,10 @@ pub(super) fn recoverable_open_wait_event_boundary(
     {
         return None;
     }
-    if pending_wait_schedule_for_step(events, step).is_some() {
+    if pending_wait_schedule_for_step(events, seed.summary.run, step).is_some() {
         return None;
     }
-    durable_wait_start(events, step).then_some(RecoveredOpenWaitEvent::new(step))
+    durable_wait_start(seed, events, step).then_some(RecoveredOpenWaitEvent::new(step))
 }
 
 fn untimed_wait_node(workflow: &CompiledWorkflow, step: StepIdx) -> bool {
@@ -129,9 +132,21 @@ fn untimed_wait_node(workflow: &CompiledWorkflow, step: StepIdx) -> bool {
     })
 }
 
-fn durable_wait_start(events: &[vb_storage::JournalEvent], step: StepIdx) -> bool {
+fn durable_wait_start(
+    seed: &RecoveryFrameSeed,
+    events: &[vb_storage::JournalEvent],
+    step: StepIdx,
+) -> bool {
     events.iter().any(|event| {
-        matches!(event, vb_storage::JournalEvent::StepStarted { step: started, .. } if *started == step)
+        matches!(
+            event,
+            vb_storage::JournalEvent::StepStarted {
+                run,
+                seq,
+                step: started,
+                ..
+            } if *run == seed.summary.run && *started == step && seq_in_seed_range(seed, *seq)
+        )
     })
 }
 
@@ -175,6 +190,13 @@ fn recoverable_waiting_timer(
         _ => return None,
     }
     node.routing.next.step()?;
-    let (boundary_seq, _) = pending_wait_schedule_for_step(events, step)?;
+    let (boundary_seq, _) = pending_wait_schedule_for_step(events, seed.summary.run, step)?;
+    if !seq_in_seed_range(seed, boundary_seq) {
+        return None;
+    }
     Some(RecoveredTimerSuspension::new(step, boundary_seq))
+}
+
+fn seq_in_seed_range(seed: &RecoveryFrameSeed, seq: vb_storage::EventSeq) -> bool {
+    seq >= seed.summary.first_seq && seq <= seed.summary.last_seq
 }

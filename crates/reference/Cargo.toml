@@ -26,6 +26,9 @@ vb_expr = { path = "../vb_expr" }
 vb_storage = { path = "../vb_storage" }
 proptest = "1"
 
+[lints.rust]
+unsafe_code = "forbid"
+
 [package.metadata.cargo-machete]
 ignored = ["proptest", "vb_expr"]
 

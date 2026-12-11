@@ -11,27 +11,19 @@
 //! - B06: No state mutation on limit failure
 //! - B07: Limit checked before durable write
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unimplemented,
-    clippy::indexing_slicing,
-    clippy::arithmetic_side_effects,
-    clippy::as_conversions,
-    clippy::let_underscore_must_use,
-    clippy::panic_in_result_fn
-)]
+#![forbid(unsafe_code)]
 
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::{
     EventSeq, JournalError, JournalEvent, constants::MAX_BATCH_COUNT, journal::FjallJournal,
 };
 
-fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
-    let temp = tempfile::tempdir().expect("tempdir creation should succeed");
-    let journal = FjallJournal::open(temp.path(), None).expect("journal open should succeed");
-    (temp, journal)
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+fn temp_journal() -> TestResult<(tempfile::TempDir, FjallJournal)> {
+    let temp = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp.path(), None)?;
+    Ok((temp, journal))
 }
 
 fn make_event(run: RunId, seq: u64) -> JournalEvent {
@@ -51,8 +43,8 @@ fn make_event(run: RunId, seq: u64) -> JournalEvent {
 // count limits. This test documents that behavior.
 
 #[test]
-fn batch_has_no_byte_limit_enforcement_at_storage_layer() {
-    let (_temp, journal) = temp_journal();
+fn batch_has_no_byte_limit_enforcement_at_storage_layer() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(1);
 
     let mut batch = journal.batch();
@@ -62,6 +54,7 @@ fn batch_has_no_byte_limit_enforcement_at_storage_layer() {
         matches!(result, Ok(())),
         "append_event should succeed at storage layer regardless of byte budget"
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -69,8 +62,8 @@ fn batch_has_no_byte_limit_enforcement_at_storage_layer() {
 // ============================================================================
 
 #[test]
-fn batch_append_event_returns_queue_full_at_count_limit() {
-    let (_temp, journal) = temp_journal();
+fn batch_append_event_returns_queue_full_at_count_limit() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(2);
 
     let mut batch = journal.batch();
@@ -78,7 +71,7 @@ fn batch_append_event_returns_queue_full_at_count_limit() {
     for i in 0..MAX_BATCH_COUNT {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
         let result = batch.append_event(&evt);
@@ -91,7 +84,7 @@ fn batch_append_event_returns_queue_full_at_count_limit() {
 
     let evt_over = JournalEvent::RunAccepted {
         run,
-        seq: EventSeq::new(MAX_BATCH_COUNT as u64),
+        seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT)?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let result = batch.append_event(&evt_over);
@@ -100,11 +93,12 @@ fn batch_append_event_returns_queue_full_at_count_limit() {
         "append_event at MAX_BATCH_COUNT should return QueueFull, got {:?}",
         result
     );
+    Ok(())
 }
 
 #[test]
-fn batch_queue_full_error_is_exact_variant() {
-    let (_temp, journal) = temp_journal();
+fn batch_queue_full_error_is_exact_variant() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(3);
 
     let mut batch = journal.batch();
@@ -112,26 +106,29 @@ fn batch_queue_full_error_is_exact_variant() {
     for i in 0..MAX_BATCH_COUNT {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
-        let _ = batch.append_event(&evt);
+        batch.append_event(&evt)?;
     }
 
     let evt_over = JournalEvent::RunAccepted {
         run,
-        seq: EventSeq::new(MAX_BATCH_COUNT as u64),
+        seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT)?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let result = batch.append_event(&evt_over);
 
-    let err = result.expect_err("should return error");
+    let Err(err) = result else {
+        return Err("should return error".into());
+    };
     let is_queue_full = matches!(err, JournalError::QueueFull);
     assert!(
         is_queue_full,
         "error variant must be exactly JournalError::QueueFull, got {:?}",
         err
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -191,8 +188,8 @@ fn journal_error_queue_full_display_format() {
 // ============================================================================
 
 #[test]
-fn batch_len_monotonically_increments() {
-    let (_temp, journal) = temp_journal();
+fn batch_len_monotonically_increments() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(10);
 
     let mut batch = journal.batch();
@@ -201,10 +198,10 @@ fn batch_len_monotonically_increments() {
     for i in 0..100 {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
-        batch.append_event(&evt).expect("append should succeed");
+        batch.append_event(&evt)?;
         let new_len = batch.len();
         assert!(
             new_len > prev_len,
@@ -216,11 +213,12 @@ fn batch_len_monotonically_increments() {
     }
 
     assert_eq!(prev_len, 100);
+    Ok(())
 }
 
 #[test]
-fn batch_len_never_decreases_after_successful_appends() {
-    let (_temp, journal) = temp_journal();
+fn batch_len_never_decreases_after_successful_appends() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(11);
 
     let mut batch = journal.batch();
@@ -229,20 +227,19 @@ fn batch_len_never_decreases_after_successful_appends() {
     for i in 0..50 {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
-        batch.append_event(&evt).expect("append should succeed");
+        batch.append_event(&evt)?;
         lens.push(batch.len());
     }
 
     for window in lens.windows(2) {
-        assert!(
-            window[1] >= window[0],
-            "len() should never decrease: {:?}",
-            lens
-        );
+        if let [prev, next] = window {
+            assert!(next >= prev, "len() should never decrease: {:?}", lens);
+        }
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -250,8 +247,8 @@ fn batch_len_never_decreases_after_successful_appends() {
 // ============================================================================
 
 #[test]
-fn batch_len_unchanged_after_queue_full() {
-    let (_temp, journal) = temp_journal();
+fn batch_len_unchanged_after_queue_full() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20);
 
     let mut batch = journal.batch();
@@ -259,17 +256,17 @@ fn batch_len_unchanged_after_queue_full() {
     for i in 0..MAX_BATCH_COUNT {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
-        let _ = batch.append_event(&evt);
+        batch.append_event(&evt)?;
     }
 
     let len_before = batch.len();
 
     let evt_over = JournalEvent::RunAccepted {
         run,
-        seq: EventSeq::new(MAX_BATCH_COUNT as u64),
+        seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT)?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let result = batch.append_event(&evt_over);
@@ -284,11 +281,12 @@ fn batch_len_unchanged_after_queue_full() {
         "len() must not change when limit is exceeded: before={}, after={}",
         len_before, len_after
     );
+    Ok(())
 }
 
 #[test]
-fn batch_is_empty_unchanged_after_queue_full() {
-    let (_temp, journal) = temp_journal();
+fn batch_is_empty_unchanged_after_queue_full() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(21);
 
     let mut batch = journal.batch();
@@ -296,31 +294,35 @@ fn batch_is_empty_unchanged_after_queue_full() {
     for i in 0..MAX_BATCH_COUNT {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
-        let _ = batch.append_event(&evt);
+        batch.append_event(&evt)?;
     }
 
     let is_empty_before = batch.is_empty();
 
     let evt_over = JournalEvent::RunAccepted {
         run,
-        seq: EventSeq::new(MAX_BATCH_COUNT as u64),
+        seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT)?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
-    let _ = batch.append_event(&evt_over);
+    assert!(matches!(
+        batch.append_event(&evt_over),
+        Err(JournalError::QueueFull)
+    ));
 
     let is_empty_after = batch.is_empty();
     assert_eq!(
         is_empty_before, is_empty_after,
         "is_empty() must not change when limit is exceeded"
     );
+    Ok(())
 }
 
 #[test]
-fn batch_aborted_flag_unchanged_on_queue_full() {
-    let (_temp, journal) = temp_journal();
+fn batch_aborted_flag_unchanged_on_queue_full() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(22);
 
     let mut batch = journal.batch();
@@ -328,26 +330,30 @@ fn batch_aborted_flag_unchanged_on_queue_full() {
     for i in 0..MAX_BATCH_COUNT {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
-        let _ = batch.append_event(&evt);
+        batch.append_event(&evt)?;
     }
 
     let len_before = batch.len();
 
     let evt_over = JournalEvent::RunAccepted {
         run,
-        seq: EventSeq::new(MAX_BATCH_COUNT as u64),
+        seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT)?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
-    let _ = batch.append_event(&evt_over);
+    assert!(matches!(
+        batch.append_event(&evt_over),
+        Err(JournalError::QueueFull)
+    ));
 
     assert_eq!(
         batch.len(),
         len_before,
         "batch internal state should not mutate on QueueFull"
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -355,8 +361,8 @@ fn batch_aborted_flag_unchanged_on_queue_full() {
 // ============================================================================
 
 #[test]
-fn batch_limit_checked_before_commit() {
-    let (_temp, journal) = temp_journal();
+fn batch_limit_checked_before_commit() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(30);
 
     let mut batch = journal.batch();
@@ -364,15 +370,15 @@ fn batch_limit_checked_before_commit() {
     for i in 0..MAX_BATCH_COUNT {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
-        let _ = batch.append_event(&evt);
+        batch.append_event(&evt)?;
     }
 
     let evt_over = JournalEvent::RunAccepted {
         run,
-        seq: EventSeq::new(MAX_BATCH_COUNT as u64),
+        seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT)?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let result = batch.append_event(&evt_over);
@@ -388,19 +394,18 @@ fn batch_limit_checked_before_commit() {
         commit_result
     );
 
-    let events = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed");
+    let events = journal.events_for_run(run)?;
     assert_eq!(
         events.len(),
         MAX_BATCH_COUNT,
         "exactly MAX_BATCH_COUNT events should be committed"
     );
+    Ok(())
 }
 
 #[test]
-fn batch_does_not_commit_on_limit_exceeded_append() {
-    let (_temp, journal) = temp_journal();
+fn batch_does_not_commit_on_limit_exceeded_append() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(31);
 
     let mut batch = journal.batch();
@@ -408,15 +413,15 @@ fn batch_does_not_commit_on_limit_exceeded_append() {
     for i in 0..MAX_BATCH_COUNT {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
-        let _ = batch.append_event(&evt);
+        batch.append_event(&evt)?;
     }
 
     let evt_over = JournalEvent::RunAccepted {
         run,
-        seq: EventSeq::new(MAX_BATCH_COUNT as u64),
+        seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT)?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let append_result = batch.append_event(&evt_over);
@@ -431,16 +436,15 @@ fn batch_does_not_commit_on_limit_exceeded_append() {
         "batch len should be MAX_BATCH_COUNT before commit"
     );
 
-    batch.commit().expect("commit should succeed");
+    batch.commit()?;
 
-    let events = journal
-        .events_for_run(run)
-        .expect("events_for_run should succeed");
+    let events = journal.events_for_run(run)?;
     assert_eq!(
         events.len(),
         MAX_BATCH_COUNT,
         "committed events should equal MAX_BATCH_COUNT, not exceeding"
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -448,8 +452,8 @@ fn batch_does_not_commit_on_limit_exceeded_append() {
 // ============================================================================
 
 #[test]
-fn batch_len_at_exactly_max_batch_count() {
-    let (_temp, journal) = temp_journal();
+fn batch_len_at_exactly_max_batch_count() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(40);
 
     let mut batch = journal.batch();
@@ -457,10 +461,10 @@ fn batch_len_at_exactly_max_batch_count() {
     for i in 0..MAX_BATCH_COUNT {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
-        batch.append_event(&evt).expect("append should succeed");
+        batch.append_event(&evt)?;
     }
 
     assert_eq!(
@@ -468,46 +472,48 @@ fn batch_len_at_exactly_max_batch_count() {
         MAX_BATCH_COUNT,
         "len() should equal MAX_BATCH_COUNT after exactly MAX_BATCH_COUNT appends"
     );
+    Ok(())
 }
 
 #[test]
-fn batch_len_at_max_minus_one() {
-    let (_temp, journal) = temp_journal();
+fn batch_len_at_max_minus_one() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(41);
 
     let mut batch = journal.batch();
 
-    for i in 0..(MAX_BATCH_COUNT - 1) {
+    for i in 0..(MAX_BATCH_COUNT.saturating_sub(1)) {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
-        batch.append_event(&evt).expect("append should succeed");
+        batch.append_event(&evt)?;
     }
 
     assert_eq!(
         batch.len(),
-        MAX_BATCH_COUNT - 1,
-        "len() should equal MAX_BATCH_COUNT - 1"
+        MAX_BATCH_COUNT.saturating_sub(1),
+        "len() should equal MAX_BATCH_COUNT.saturating_sub(1)"
     );
 
     let evt = JournalEvent::RunAccepted {
         run,
-        seq: EventSeq::new((MAX_BATCH_COUNT - 1) as u64),
+        seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT.saturating_sub(1))?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let result = batch.append_event(&evt);
     assert!(
         matches!(result, Ok(())),
-        "append at MAX_BATCH_COUNT - 1 should succeed, got {:?}",
+        "append at MAX_BATCH_COUNT.saturating_sub(1) should succeed, got {:?}",
         result
     );
+    Ok(())
 }
 
 #[test]
-fn batch_queue_full_after_one_over_limit() {
-    let (_temp, journal) = temp_journal();
+fn batch_queue_full_after_one_over_limit() -> TestResult {
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(42);
 
     let mut batch = journal.batch();
@@ -515,15 +521,15 @@ fn batch_queue_full_after_one_over_limit() {
     for i in 0..MAX_BATCH_COUNT {
         let evt = JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::new(i as u64),
+            seq: EventSeq::new(u64::try_from(i)?),
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
-        let _ = batch.append_event(&evt);
+        batch.append_event(&evt)?;
     }
 
     let evt_over = JournalEvent::RunAccepted {
         run,
-        seq: EventSeq::new(MAX_BATCH_COUNT as u64),
+        seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT)?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let first_result = batch.append_event(&evt_over);
@@ -534,7 +540,7 @@ fn batch_queue_full_after_one_over_limit() {
 
     let evt_over2 = JournalEvent::RunAccepted {
         run,
-        seq: EventSeq::new((MAX_BATCH_COUNT + 1) as u64),
+        seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT.saturating_add(1))?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let second_result = batch.append_event(&evt_over2);
@@ -542,4 +548,5 @@ fn batch_queue_full_after_one_over_limit() {
         matches!(second_result, Err(JournalError::QueueFull)),
         "second append over limit should also return QueueFull"
     );
+    Ok(())
 }

@@ -9,8 +9,8 @@ use vb_storage::FjallJournal;
 
 use super::support::{TestResult, terminal};
 
-fn runtime(journal: Arc<FjallJournal>) -> Runtime {
-    Runtime::new(
+fn runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
+    Ok(Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
             policy: RuntimePolicy::Strict,
@@ -18,8 +18,7 @@ fn runtime(journal: Arc<FjallJournal>) -> Runtime {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal),
-    )
-    .expect("valid test configuration")
+    )?)
 }
 
 fn direct_terminal_cold_recovery(source: &str, run: RunId) -> TestResult {
@@ -29,7 +28,7 @@ fn direct_terminal_cold_recovery(source: &str, run: RunId) -> TestResult {
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     vb_storage::admission::submit_artifact(&journal, &workflow, RuntimePolicy::Strict)?;
     {
-        let mut runtime = runtime(journal.clone());
+        let mut runtime = runtime(journal.clone())?;
         runtime.submit_compiled(run, workflow.clone())?;
         for _ in 0..1024 {
             runtime.tick_all()?;
@@ -56,7 +55,7 @@ fn direct_terminal_cold_recovery(source: &str, run: RunId) -> TestResult {
     drop(journal);
 
     let reopened = Arc::new(FjallJournal::open(directory.path(), None)?);
-    let runtime = runtime(reopened.clone());
+    let runtime = runtime(reopened.clone())?;
     if reopened.events_for_run_full(run)? != baseline {
         return Err("terminal journal changed during cold reopen".into());
     }

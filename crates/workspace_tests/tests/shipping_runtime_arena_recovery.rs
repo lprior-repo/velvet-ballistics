@@ -6,7 +6,7 @@ use vb_runtime::{journal::StorageRuntimeJournal, runtime::Runtime, shard::ShardC
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-fn open(journal: Arc<vb_storage::FjallJournal>) -> Runtime {
+fn open(journal: Arc<vb_storage::FjallJournal>) -> TestResult<Runtime> {
     let mut runtime = Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
@@ -14,10 +14,9 @@ fn open(journal: Arc<vb_storage::FjallJournal>) -> Runtime {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal),
-    )
-    .expect("valid test configuration");
+    )?;
     runtime.set_available_secret_names(Box::new([Box::from("TOKEN")]));
-    runtime
+    Ok(runtime)
 }
 
 fn check_recovery(source: &[u8], expected_taint: Taint) -> TestResult {
@@ -68,7 +67,7 @@ fn check_recovery(source: &[u8], expected_taint: Taint) -> TestResult {
             RuntimePolicy::Journaled,
             contracts.as_ref(),
         )?;
-        let mut runtime = open(journal.clone());
+        let mut runtime = open(journal.clone())?;
         runtime.submit_direct_with_grants_and_contracts(
             run,
             workflow.clone(),
@@ -106,7 +105,7 @@ fn check_recovery(source: &[u8], expected_taint: Taint) -> TestResult {
         (checkpoint, values, ticket)
     };
     let journal = Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
-    let mut runtime = open(journal.clone());
+    let mut runtime = open(journal.clone())?;
     runtime
         .recover_and_resume(run)
         .map_err(|error| format!("recover: {error:?}"))?;

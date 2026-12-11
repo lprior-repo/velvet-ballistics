@@ -12,17 +12,7 @@
 //! - B5: oversized-payload event rejected with typed `PayloadTooLarge`.
 //! - B6: second medium append rejected with typed `JournalBatchBytesExceeded`.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unimplemented,
-    clippy::indexing_slicing,
-    clippy::arithmetic_side_effects,
-    clippy::as_conversions,
-    clippy::let_underscore_must_use,
-    clippy::panic_in_result_fn
-)]
+#![forbid(unsafe_code)]
 
 use vb_core::{BoundednessPolicy, RunId, StepIdx, WorkflowDigest};
 use vb_storage::{
@@ -34,10 +24,10 @@ use vb_storage::{
     journal::FjallJournal,
 };
 
-fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
-    let temp = tempfile::tempdir().expect("tempdir creation should succeed");
-    let journal = FjallJournal::open(temp.path(), None).expect("journal open should succeed");
-    (temp, journal)
+fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), Box<dyn std::error::Error>> {
+    let temp = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp.path(), None)?;
+    Ok((temp, journal))
 }
 
 fn checkpoint_event(run: RunId, seq: u64, payload_len: usize) -> JournalEvent {
@@ -106,8 +96,8 @@ fn bridge_max_record_overshoots_default_batch_by_one_header() {
 // ============================================================================
 
 #[test]
-fn bridge_fresh_batch_limit_matches_production_default() {
-    let (_temp, journal) = temp_journal();
+fn bridge_fresh_batch_limit_matches_production_default() -> Result<(), Box<dyn std::error::Error>> {
+    let (_temp, journal) = temp_journal()?;
     let batch = journal.batch();
     assert_eq!(
         batch.byte_limit(),
@@ -133,6 +123,7 @@ fn bridge_fresh_batch_limit_matches_production_default() {
         staged <= DEFAULT_JOURNAL_BATCH_BYTE_LIMIT,
         "staged bytes must fit the production limit: staged={staged}"
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -140,12 +131,13 @@ fn bridge_fresh_batch_limit_matches_production_default() {
 // ============================================================================
 
 #[test]
-fn bridge_oversized_payload_rejected_with_typed_error() {
-    let (_temp, journal) = temp_journal();
+fn bridge_oversized_payload_rejected_with_typed_error() -> Result<(), Box<dyn std::error::Error>> {
+    let (_temp, journal) = temp_journal()?;
     let mut batch = journal.batch();
     let run = RunId::new(12);
-    let overlong =
-        usize::try_from(MAX_JOURNAL_EVENT_PAYLOAD_BYTES).expect("payload max must fit usize") + 1;
+    let overlong = usize::try_from(MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?
+        .checked_add(1)
+        .ok_or("payload length overflow")?;
     let event = checkpoint_event(run, 0, overlong);
     let result = batch.append_event(&event);
     match result {
@@ -159,7 +151,7 @@ fn bridge_oversized_payload_rejected_with_typed_error() {
                 "error len must exceed the ceiling: len={len}, max={max}"
             );
         }
-        other => panic!("expected PayloadTooLarge, got {other:?}"),
+        other => return Err(format!("expected PayloadTooLarge, got {other:?}").into()),
     }
     assert!(
         !batch.is_aborted(),
@@ -170,6 +162,7 @@ fn bridge_oversized_payload_rejected_with_typed_error() {
         0,
         "rejected event must not advance staged bytes"
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -177,8 +170,8 @@ fn bridge_oversized_payload_rejected_with_typed_error() {
 // ============================================================================
 
 #[test]
-fn bridge_second_medium_append_exceeds_batch_budget() {
-    let (_temp, journal) = temp_journal();
+fn bridge_second_medium_append_exceeds_batch_budget() -> Result<(), Box<dyn std::error::Error>> {
+    let (_temp, journal) = temp_journal()?;
     let mut batch = journal.batch();
     let run = RunId::new(13);
     // ~700 KiB payload: one fits the 1 MiB default budget, two do not.
@@ -208,11 +201,11 @@ fn bridge_second_medium_append_exceeds_batch_budget() {
             );
             assert_eq!(
                 attempted,
-                staged_after_first + staged_after_first,
+                staged_after_first.saturating_add(staged_after_first),
                 "attempted must equal twice the single encoded length"
             );
         }
-        other => panic!("expected JournalBatchBytesExceeded, got {other:?}"),
+        other => return Err(format!("expected JournalBatchBytesExceeded, got {other:?}").into()),
     }
     assert!(
         !batch.is_aborted(),
@@ -223,4 +216,5 @@ fn bridge_second_medium_append_exceeds_batch_budget() {
         staged_after_first,
         "rejected append must not advance staged bytes"
     );
+    Ok(())
 }

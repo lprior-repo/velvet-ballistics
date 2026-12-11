@@ -33,21 +33,22 @@ fn bench_replay_single_attempt(c: &mut Criterion) {
     let _workflow = test_digest(0xAB);
 
     // Build events for a single attempt
-    let events: Vec<JournalEvent> = (0..100)
+    let events: Vec<JournalEvent> = (0u16..100)
         .flat_map(|i| {
-            let action = ActionId::new((i % 10) as u16);
+            let action = ActionId::new(i.rem_euclid(10));
+            let base_seq = u64::from(i).saturating_mul(2);
             vec![
                 JournalEvent::ActionScheduled {
                     run,
-                    seq: EventSeq::new(i as u64 * 2),
-                    step: StepIdx::new((i % 5) as u16),
+                    seq: EventSeq::new(base_seq),
+                    step: StepIdx::new(i.rem_euclid(5)),
                     action,
                     attempt: 1,
                 },
                 JournalEvent::ActionCompletedEvent {
                     run,
-                    seq: EventSeq::new(i as u64 * 2 + 1),
-                    step: StepIdx::new((i % 5) as u16),
+                    seq: EventSeq::new(base_seq.saturating_add(1)),
+                    step: StepIdx::new(i.rem_euclid(5)),
                     action,
                     attempt: 1,
                 },
@@ -56,7 +57,7 @@ fn bench_replay_single_attempt(c: &mut Criterion) {
         .collect();
 
     let mut group = c.benchmark_group("vb_h6ix_replay");
-    group.throughput(Throughput::Elements(events.len() as u64));
+    group.throughput(Throughput::Elements(u64::try_from(events.len()).unwrap_or(u64::MAX)));
     group.bench_function(
         BenchmarkId::from_parameter(metadata(
             "replay_single_attempt_100",
@@ -83,22 +84,23 @@ fn bench_replay_mixed_attempts(c: &mut Criterion) {
     // Build events for two interleaved attempts
     // Attempt 1: actions 1-50 (stale)
     // Attempt 2: actions 51-100 (latest)
-    let events: Vec<JournalEvent> = (0..100)
+    let events: Vec<JournalEvent> = (0u16..100)
         .flat_map(|i| {
             let attempt = if i < 50 { 1 } else { 2 };
-            let action = ActionId::new((i % 20) as u16);
+            let action = ActionId::new(i.rem_euclid(20));
+            let base_seq = u64::from(i).saturating_mul(2);
             vec![
                 JournalEvent::ActionScheduled {
                     run,
-                    seq: EventSeq::new(i as u64 * 2),
-                    step: StepIdx::new((i % 5) as u16),
+                    seq: EventSeq::new(base_seq),
+                    step: StepIdx::new(i.rem_euclid(5)),
                     action,
                     attempt,
                 },
                 JournalEvent::ActionCompletedEvent {
                     run,
-                    seq: EventSeq::new(i as u64 * 2 + 1),
-                    step: StepIdx::new((i % 5) as u16),
+                    seq: EventSeq::new(base_seq.saturating_add(1)),
+                    step: StepIdx::new(i.rem_euclid(5)),
                     action,
                     attempt,
                 },
@@ -107,7 +109,7 @@ fn bench_replay_mixed_attempts(c: &mut Criterion) {
         .collect();
 
     let mut group = c.benchmark_group("vb_h6ix_replay");
-    group.throughput(Throughput::Elements(events.len() as u64));
+    group.throughput(Throughput::Elements(u64::try_from(events.len()).unwrap_or(u64::MAX)));
     group.bench_function(
         BenchmarkId::from_parameter(metadata(
             "replay_mixed_attempts_100",
@@ -132,22 +134,23 @@ fn bench_replay_many_stale_events(c: &mut Criterion) {
     let _workflow = test_digest(0xEF);
 
     // Build events where 90% are stale (attempt 1), only 10% are latest (attempt 2)
-    let events: Vec<JournalEvent> = (0..1000)
+    let events: Vec<JournalEvent> = (0u16..1000)
         .flat_map(|i| {
             let attempt = if i < 900 { 1 } else { 2 };
-            let action = ActionId::new((i % 50) as u16);
+            let action = ActionId::new(i.rem_euclid(50));
+            let base_seq = u64::from(i).saturating_mul(2);
             vec![
                 JournalEvent::ActionScheduled {
                     run,
-                    seq: EventSeq::new(i as u64 * 2),
-                    step: StepIdx::new((i % 10) as u16),
+                    seq: EventSeq::new(base_seq),
+                    step: StepIdx::new(i.rem_euclid(10)),
                     action,
                     attempt,
                 },
                 JournalEvent::ActionCompletedEvent {
                     run,
-                    seq: EventSeq::new(i as u64 * 2 + 1),
-                    step: StepIdx::new((i % 10) as u16),
+                    seq: EventSeq::new(base_seq.saturating_add(1)),
+                    step: StepIdx::new(i.rem_euclid(10)),
                     action,
                     attempt,
                 },
@@ -156,7 +159,7 @@ fn bench_replay_many_stale_events(c: &mut Criterion) {
         .collect();
 
     let mut group = c.benchmark_group("vb_h6ix_replay");
-    group.throughput(Throughput::Elements(events.len() as u64));
+    group.throughput(Throughput::Elements(u64::try_from(events.len()).unwrap_or(u64::MAX)));
     group.bench_function(
         BenchmarkId::from_parameter(metadata(
             "replay_900_stale_100_latest",

@@ -94,7 +94,7 @@ fn given_positive_budget_when_try_take_called_then_remaining_decrements_by_one()
     let taken = budget.try_take().map_err(|error| error.to_string())?;
 
     assert_eq!(taken, true);
-    assert_eq!(budget.remaining(), MAX_STEP_BUDGET - 1);
+    assert_eq!(budget.remaining(), MAX_STEP_BUDGET.saturating_sub(1));
     Ok(())
 }
 
@@ -212,7 +212,7 @@ proptest! {
         let taken = budget.try_take().map_err(|error| TestCaseError::fail(error.to_string()))?;
 
         prop_assert_eq!(taken, true);
-        prop_assert_eq!(budget.remaining(), requested - 1);
+        prop_assert_eq!(budget.remaining(), requested.saturating_sub(1));
     }
 
     #[test]

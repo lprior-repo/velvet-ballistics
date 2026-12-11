@@ -145,8 +145,7 @@ fn old_approval_cannot_authorize_second_real_action_occurrence() -> TestResult {
         std::num::NonZeroUsize::new(1).ok_or("shard")?,
         config,
         storage,
-    )
-    .expect("valid test configuration");
+    )?;
     runtime.configure_live_policy(
         PolicyDigest::from_bytes([4; 32]),
         PolicyRule {
@@ -305,7 +304,8 @@ fn old_approval_cannot_authorize_second_real_action_occurrence() -> TestResult {
         vb_core::ScopedDispatch::new(&fresh_bound, &second_dispatch, &[])
             .with_gate_approval(&fresh_approval),
     )?;
-    if adapter.effect_count()? != count_before + 1 || adapter.value(scope())? != Some(42) {
+    let expected_count = count_before.checked_add(1).ok_or("effect count overflow")?;
+    if adapter.effect_count()? != expected_count || adapter.value(scope())? != Some(42) {
         return Err("fresh second-ticket approval did not authorize exactly one effect".into());
     }
     Ok(())

@@ -12,21 +12,21 @@
 // so the snapshot sees the same surface the production binary sees.
 // Mirrors the fix in `aggregate_resource_budget_red.rs`.
 const BUDGET_RS: &str = concat!(
-    include_str!("../src/budget.rs"),
+    include_str!("../../vb_core/src/budget.rs"),
     "\n",
-    include_str!("../src/budget/aggregate.rs"),
+    include_str!("../../vb_core/src/budget/aggregate.rs"),
     "\n",
-    include_str!("../src/budget/aggregate_validate.rs"),
+    include_str!("../../vb_core/src/budget/aggregate_validate.rs"),
     "\n",
-    include_str!("../src/budget/compute.rs"),
+    include_str!("../../vb_core/src/budget/compute.rs"),
     "\n",
-    include_str!("../src/budget/small_linear.rs"),
+    include_str!("../../vb_core/src/budget/small_linear.rs"),
     "\n",
-    include_str!("../src/budget/validate.rs"),
+    include_str!("../../vb_core/src/budget/validate.rs"),
     "\n",
-    include_str!("../src/budget/validate_error.rs"),
+    include_str!("../../vb_core/src/budget/validate_error.rs"),
     "\n",
-    include_str!("../src/budget/traversal_error.rs"),
+    include_str!("../../vb_core/src/budget/traversal_error.rs"),
 );
 // `vb_runtime/src/admission.rs` is a 56-line shell that `include!`s
 // focused chunks from `admission/parts/`. `include_str!` of the shell

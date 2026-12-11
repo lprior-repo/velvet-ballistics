@@ -85,12 +85,14 @@ fn entry_out_of_bounds_returns_error() {
 fn step_out_of_bounds_returns_error() {
     let mut parts = minimal_valid_parts();
     let mut nodes = parts.nodes.to_vec();
-    nodes[0] = node(
-        StepIdx::new(0),
-        CompiledNodeKind::Nop,
-        None,
-        Some(StepIdx::new(99)),
-    );
+    if let Some(first) = nodes.first_mut() {
+        *first = node(
+            StepIdx::new(0),
+            CompiledNodeKind::Nop,
+            None,
+            Some(StepIdx::new(99)),
+        );
+    }
     parts.nodes = nodes.into_boxed_slice();
 
     let result = CompiledWorkflow::try_from_parts(parts);
@@ -106,12 +108,14 @@ fn step_out_of_bounds_returns_error() {
 fn slot_out_of_bounds_returns_error() {
     let mut parts = minimal_valid_parts();
     let mut nodes = parts.nodes.to_vec();
-    nodes[0] = node(
-        StepIdx::new(0),
-        CompiledNodeKind::Nop,
-        Some(SlotIdx::new(99)),
-        None,
-    );
+    if let Some(first) = nodes.first_mut() {
+        *first = node(
+            StepIdx::new(0),
+            CompiledNodeKind::Nop,
+            Some(SlotIdx::new(99)),
+            None,
+        );
+    }
     parts.nodes = nodes.into_boxed_slice();
 
     let result = CompiledWorkflow::try_from_parts(parts);
@@ -244,7 +248,9 @@ proptest! {
     fn arbitrary_invalid_slot_returns_slot_error(slot_idx in 10u16..=100u16) {
         let mut parts = minimal_valid_parts();
         let mut nodes = parts.nodes.to_vec();
-        nodes[0] = node(StepIdx::new(0), CompiledNodeKind::Nop, Some(SlotIdx::new(slot_idx)), None);
+        if let Some(first) = nodes.first_mut() {
+            *first = node(StepIdx::new(0), CompiledNodeKind::Nop, Some(SlotIdx::new(slot_idx)), None);
+        }
         parts.nodes = nodes.into_boxed_slice();
 
         let result = CompiledWorkflow::try_from_parts(parts);

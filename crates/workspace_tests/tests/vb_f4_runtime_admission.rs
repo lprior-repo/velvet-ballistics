@@ -5,17 +5,17 @@ use vb_runtime::{
     RuntimeError, journal::VolatileRuntimeJournal, runtime::Runtime, shard::ShardConfig,
 };
 
-fn runtime() -> (Runtime, Arc<VolatileRuntimeJournal>) {
+fn runtime() -> Result<(Runtime, Arc<VolatileRuntimeJournal>), Box<dyn std::error::Error>> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let config = ShardConfig {
         policy: RuntimePolicy::Relaxed,
         step_budget_per_tick: 1,
         ..ShardConfig::default()
     };
-    (
-        Runtime::new(NonZeroUsize::MIN, config, journal.clone()).expect("valid test configuration"),
+    Ok((
+        Runtime::new(NonZeroUsize::MIN, config, journal.clone())?,
         journal,
-    )
+    ))
 }
 
 fn source(schema: &str) -> String {
@@ -36,7 +36,7 @@ fn invalid_inputs_are_rejected_before_queue_or_journal_effects()
     ] {
         let workflow = compile_workflow(source(schema).as_bytes())?;
         let slot = workflow.input_slots().first().ok_or("missing input")?.slot;
-        let (mut runtime, journal) = runtime();
+        let (mut runtime, journal) = runtime()?;
         let inputs = supplied
             .map(|value| vec![(slot, value)])
             .unwrap_or_default();
@@ -101,7 +101,7 @@ fn nullable_and_secret_defaults_reach_the_actual_runtime_frame()
     ] {
         let workflow = compile_workflow(source(schema).as_bytes())?;
         let slot = workflow.input_slots().first().ok_or("missing input")?.slot;
-        let (mut runtime, _) = runtime();
+        let (mut runtime, _) = runtime()?;
         let inputs = supplied
             .map(|value| vec![(slot, value)])
             .unwrap_or_default();

@@ -10,12 +10,7 @@ fn yaml_parse_empty_source_returns_error() {
 
 #[test]
 fn yaml_parse_binary_bytes_returns_error() {
-    let mut binary = [0u8; 5];
-    binary[0] = 0xff;
-    binary[1] = 0xfe;
-    binary[2] = std::hint::black_box(0x00);
-    binary[3] = 0x01;
-    binary[4] = 0x80;
+    let binary = [0xff_u8, 0xfe, std::hint::black_box(0x00), 0x01, 0x80];
     let text = std::str::from_utf8(&binary);
     assert!(text.is_err(), "binary is not valid UTF-8");
 }

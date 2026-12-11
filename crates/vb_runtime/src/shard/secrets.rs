@@ -130,6 +130,12 @@ type ContractSecretSubmission<'a> = (
 );
 
 fn plain_secret_submission(command: &super::ShardCommand) -> Option<PlainSecretSubmission<'_>> {
+    plain_submission_without_cap(command).or_else(|| plain_submission_with_cap(command))
+}
+
+fn plain_submission_without_cap(
+    command: &super::ShardCommand,
+) -> Option<PlainSecretSubmission<'_>> {
     use super::ShardCommand;
     match command {
         ShardCommand::Submit {
@@ -137,18 +143,31 @@ fn plain_secret_submission(command: &super::ShardCommand) -> Option<PlainSecretS
             workflow,
             caps,
         }
-        | ShardCommand::SubmitWithLifetimeCap {
+        | ShardCommand::SubmitPrePersisted {
+            run,
+            workflow,
+            caps,
+        } => Some((run, workflow, caps)),
+        _ => None,
+    }
+}
+
+fn plain_submission_with_cap(command: &super::ShardCommand) -> Option<PlainSecretSubmission<'_>> {
+    use super::ShardCommand;
+    match command {
+        ShardCommand::SubmitWithLifetimeCap {
             run,
             workflow,
             caps,
             ..
         }
-        | ShardCommand::SubmitPrePersisted {
+        | ShardCommand::SubmitWithInputs {
             run,
             workflow,
             caps,
+            ..
         }
-        | ShardCommand::SubmitWithInputs {
+        | ShardCommand::SubmitTenantScoped {
             run,
             workflow,
             caps,

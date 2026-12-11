@@ -1,0 +1,38 @@
+version: velvet-ballistics/v1
+name: branching_workflow
+when:
+  manual: {}
+steps:
+  - id: compute_score
+    set:
+      output: score
+      value: "10 + 5"
+  - id: route_decision
+    choose:
+      branches:
+        - when: "$score >= 20"
+          steps:
+            - id: high_tier
+              set:
+                output: tier_code
+                value: "3"
+            - id: finish_high
+              finish:
+                result: tier_code
+        - when: "$score >= 10"
+          steps:
+            - id: mid_tier
+              set:
+                output: tier_code
+                value: "2"
+            - id: finish_mid
+              finish:
+                result: tier_code
+      otherwise: fallback_tier
+  - id: fallback_tier
+    set:
+      output: fallback_code
+      value: "1"
+  - id: done
+    finish:
+      result: fallback_code

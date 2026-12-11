@@ -40,12 +40,12 @@ proptest! {
             0,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -65,12 +65,12 @@ proptest! {
             1,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -92,12 +92,12 @@ proptest! {
             2,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -118,12 +118,12 @@ proptest! {
             3,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -144,12 +144,12 @@ proptest! {
             4,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -170,12 +170,12 @@ proptest! {
             5,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -195,12 +195,12 @@ proptest! {
             6,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -220,12 +220,12 @@ proptest! {
             7,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -245,12 +245,12 @@ proptest! {
             8,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -270,12 +270,12 @@ proptest! {
             9,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -295,12 +295,12 @@ proptest! {
             10,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -320,12 +320,12 @@ proptest! {
             11,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -344,12 +344,12 @@ proptest! {
             12,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -369,12 +369,12 @@ proptest! {
             13,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1.run_id(), run);
     }
 
@@ -394,7 +394,7 @@ proptest! {
             0,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let magic_bytes = encoded
             .get_mut(0..4)
             .ok_or_else(|| TestCaseError::fail("encoded record missing magic bytes"))?;
@@ -434,7 +434,7 @@ proptest! {
             0,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let payload_byte = encoded
             .get_mut(RECORD_HEADER_BYTES)
             .ok_or_else(|| TestCaseError::fail("encoded record missing payload byte"))?;
@@ -470,7 +470,7 @@ proptest! {
             0,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let checksum_byte = encoded
             .get_mut(CRC_OFFSET)
             .ok_or_else(|| TestCaseError::fail("encoded record missing checksum byte"))?;
@@ -511,7 +511,7 @@ proptest! {
             0,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let expected_payload_len = encoded
             .len()
             .checked_sub(RECORD_HEADER_BYTES)
@@ -586,12 +586,12 @@ proptest! {
             0,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let decoded = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("decode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("decode should succeed: {err}")))?;
         prop_assert_eq!(decoded.1, event);
     }
 
@@ -611,8 +611,11 @@ proptest! {
             0,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
-        let truncated_len = encoded.len() / 2;
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
+        let truncated_len = encoded
+            .len()
+            .checked_div(2)
+            .ok_or_else(|| TestCaseError::fail("division by zero"))?;
         let truncated = encoded
             .get(..truncated_len)
             .ok_or_else(|| TestCaseError::fail("encoded truncation slice missing"))?;
@@ -647,7 +650,7 @@ proptest! {
             0,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let checksum_byte = encoded
             .get_mut(CRC_OFFSET)
             .ok_or_else(|| TestCaseError::fail("encoded record missing checksum byte"))?;
@@ -683,7 +686,7 @@ proptest! {
             0,
             &event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ).expect("encode should succeed");
+        ).map_err(|err| TestCaseError::fail(format!("encode should succeed: {err}")))?;
         let result = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,

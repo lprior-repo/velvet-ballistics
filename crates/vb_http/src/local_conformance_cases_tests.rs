@@ -62,6 +62,7 @@ fn independent_source_fingerprint() -> Result<[u8; 32], CaseFailure> {
 fn fingerprint_binds_schema_path_content_order_and_inventory() -> Result<(), CaseFailure> {
     let expected = [
         "actions.rs",
+        "authorization_policy.rs",
         "decode/error.rs",
         "decode/limits.rs",
         "decode/number.rs",

@@ -99,7 +99,18 @@ fn finish_results(
     taint: Taint,
 ) -> Result<ReplayAction, ReplayError> {
     let output = join_output(plan, join)?;
-    let (values, taints): (Vec<_>, Vec<_>) = results.into_iter().unzip();
+    let mut values = Vec::new();
+    values
+        .try_reserve_exact(results.len())
+        .map_err(|_| invariant("concurrent result capacity"))?;
+    let mut taints = Vec::new();
+    taints
+        .try_reserve_exact(results.len())
+        .map_err(|_| invariant("concurrent result capacity"))?;
+    for (value, item_taint) in results {
+        values.push(value);
+        taints.push(item_taint);
+    }
     let list = store
         .insert_list_with_taint(values.into_boxed_slice(), taints.into_boxed_slice())
         .map_err(|_| invariant("concurrent result list"))?;

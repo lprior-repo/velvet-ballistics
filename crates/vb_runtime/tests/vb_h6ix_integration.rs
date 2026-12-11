@@ -21,18 +21,19 @@ fn test_digest(byte: u8) -> WorkflowDigest {
 }
 
 /// Helper: opens a FjallJournal in the given temp directory.
-fn open_journal(dir: &TempDir) -> FjallJournal {
+fn open_journal(dir: &TempDir) -> Result<FjallJournal, String> {
     FjallJournal::open(dir.path(), Some(FjallConfig::default()))
-        .expect("journal open should succeed")
+        .map_err(|e| format!("journal open should succeed: {e:?}"))
 }
 
 /// Helper: appends events using strict durability.
-fn write_events_strict(journal: &FjallJournal, events: &[JournalEvent]) {
+fn write_events_strict(journal: &FjallJournal, events: &[JournalEvent]) -> Result<(), String> {
     for event in events {
         journal
             .append_strict(event)
-            .expect("strict append should succeed");
+            .map_err(|e| format!("strict append should succeed: {e:?}"))?;
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -41,8 +42,8 @@ fn write_events_strict(journal: &FjallJournal, events: &[JournalEvent]) {
 
 /// recover_full_journal filters to latest attempt when journal has mixed attempts.
 #[test]
-fn recover_full_journal_filters_to_latest_attempt() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn recover_full_journal_filters_to_latest_attempt() -> Result<(), String> {
+    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
     let run = RunId::new(1001);
     let digest = test_digest(0xA1);
 
@@ -94,17 +95,20 @@ fn recover_full_journal_filters_to_latest_attempt() {
 
     // Write events to journal
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
     // Recover and verify
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
     let Ok(replayed) = result else {
-        panic!("recover_full_journal should succeed, got {:?}", result);
+        return Err(format!(
+            "recover_full_journal should succeed, got {:?}",
+            result
+        ));
     };
 
     // All events should be returned (including stale for diagnostics)
@@ -123,6 +127,7 @@ fn recover_full_journal_filters_to_latest_attempt() {
         tracker.is_resolved(ActionId::new(1), StepIdx::ZERO),
         "action 1 should also be resolved (no attempt fields in events)"
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -131,8 +136,8 @@ fn recover_full_journal_filters_to_latest_attempt() {
 
 /// Stale RunFinished does not win when latest attempt has RunFailedEvent.
 #[test]
-fn stale_terminal_does_not_win_over_failed() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn stale_terminal_does_not_win_over_failed() -> Result<(), String> {
+    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
     let run = RunId::new(1002);
     let digest = test_digest(0xA2);
 
@@ -158,16 +163,16 @@ fn stale_terminal_does_not_win_over_failed() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
     let Ok(replayed) = result else {
-        panic!("recover_full_journal should succeed");
+        return Err(format!("recover_full_journal should succeed"));
     };
 
     let terminal = extract_terminal(&replayed);
@@ -182,12 +187,16 @@ fn stale_terminal_does_not_win_over_failed() {
             // RunFailedEvent is the terminal - no attempt field in this variant
         }
         Some(other) => {
-            panic!("expected RunFailedEvent from attempt 2, got {:?}", other);
+            return Err(format!(
+                "expected RunFailedEvent from attempt 2, got {:?}",
+                other
+            ));
         }
         None => {
-            panic!("extract_terminal should not return None");
+            return Err(format!("extract_terminal should not return None"));
         }
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -196,20 +205,20 @@ fn stale_terminal_does_not_win_over_failed() {
 
 /// recover_full_journal returns NoRecoveryData when journal has no events for run.
 #[test]
-fn full_journal_recovery_with_no_data_fails() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn full_journal_recovery_with_no_data_fails() -> Result<(), String> {
+    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
 
     {
-        let _journal = open_journal(&dir);
+        let _journal = open_journal(&dir)?;
         // Don't write any events
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, RunId::new(9999), &mut tracker, &[], &[]);
 
     let Err(err) = result else {
-        panic!("empty journal should produce NoRecoveryData");
+        return Err(format!("empty journal should produce NoRecoveryData"));
     };
 
     match err {
@@ -217,9 +226,10 @@ fn full_journal_recovery_with_no_data_fails() {
             assert_eq!(run, RunId::new(9999));
         }
         other => {
-            panic!("expected NoRecoveryData, got {:?}", other);
+            return Err(format!("expected NoRecoveryData, got {:?}", other));
         }
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -228,8 +238,8 @@ fn full_journal_recovery_with_no_data_fails() {
 
 /// POST-004: All input events (including stale) are returned for diagnostics.
 #[test]
-fn all_events_returned_including_stale_integration() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn all_events_returned_including_stale_integration() -> Result<(), String> {
+    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
     let run = RunId::new(1003);
     let digest = test_digest(0xA3);
 
@@ -294,16 +304,16 @@ fn all_events_returned_including_stale_integration() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
     let Ok(replayed) = result else {
-        panic!("recover_full_journal should succeed");
+        return Err(format!("recover_full_journal should succeed"));
     };
 
     // All events must be returned (POST-004)
@@ -313,6 +323,7 @@ fn all_events_returned_including_stale_integration() {
         "all {} events should be returned including stale",
         events.len()
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -321,8 +332,8 @@ fn all_events_returned_including_stale_integration() {
 
 /// Multiple interleaved attempts: tracker only records from max attempt.
 #[test]
-fn tracker_only_records_from_max_attempt() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn tracker_only_records_from_max_attempt() -> Result<(), String> {
+    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
     let run = RunId::new(1004);
     let digest = test_digest(0xA4);
 
@@ -396,16 +407,16 @@ fn tracker_only_records_from_max_attempt() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
     let Ok(_) = result else {
-        panic!("recover_full_journal should succeed");
+        return Err(format!("recover_full_journal should succeed"));
     };
 
     // All completed actions should be resolved (no attempt-based filtering without attempt fields)
@@ -425,6 +436,7 @@ fn tracker_only_records_from_max_attempt() {
         tracker.is_resolved(ActionId::new(3), StepIdx::new(1)),
         "action 3 should also be resolved (no attempt fields in events)"
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -433,8 +445,8 @@ fn tracker_only_records_from_max_attempt() {
 
 /// Stale WaitScheduledEvent and AskScheduledEvent are excluded from pending_actions.
 #[test]
-fn stale_pending_actions_excluded_integration() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn stale_pending_actions_excluded_integration() -> Result<(), String> {
+    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
     let run = RunId::new(1005);
     let digest = test_digest(0xA5);
 
@@ -467,16 +479,16 @@ fn stale_pending_actions_excluded_integration() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
     let Ok(replayed) = result else {
-        panic!("recover_full_journal should succeed");
+        return Err(format!("recover_full_journal should succeed"));
     };
 
     // All events preserved for diagnostics
@@ -485,6 +497,7 @@ fn stale_pending_actions_excluded_integration() {
     // INV-003: stale events cannot allocate live pending actions
     // (The pending actions would be in RecoveryFrameSeed, not tracker)
     // This test verifies the replay succeeded without error
+    Ok(())
 }
 
 // ============================================================================
@@ -493,8 +506,8 @@ fn stale_pending_actions_excluded_integration() {
 
 /// INV-001: Determinism - replaying the same events twice produces identical state.
 #[test]
-fn replay_determinism_integration() {
-    let dir = TempDir::new().expect("temp dir should be created");
+fn replay_determinism_integration() -> Result<(), String> {
+    let dir = TempDir::new().map_err(|e| format!("temp dir should be created: {e}"))?;
     let run = RunId::new(1006);
     let digest = test_digest(0xA6);
 
@@ -535,25 +548,25 @@ fn replay_determinism_integration() {
     ];
 
     {
-        let journal = open_journal(&dir);
-        write_events_strict(&journal, &events);
+        let journal = open_journal(&dir)?;
+        write_events_strict(&journal, &events)?;
     }
 
     // First recovery
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker_a = ActionReplayTracker::new();
     let result_a = recover_full_journal(&journal, run, &mut tracker_a, &[], &[]);
     let Ok(replayed_a) = result_a else {
-        panic!("first recovery should succeed");
+        return Err(format!("first recovery should succeed"));
     };
 
     // Second recovery (fresh journal open)
     drop(journal);
-    let journal = open_journal(&dir);
+    let journal = open_journal(&dir)?;
     let mut tracker_b = ActionReplayTracker::new();
     let result_b = recover_full_journal(&journal, run, &mut tracker_b, &[], &[]);
     let Ok(replayed_b) = result_b else {
-        panic!("second recovery should succeed");
+        return Err(format!("second recovery should succeed"));
     };
 
     // Identical replayed event count
@@ -568,4 +581,5 @@ fn replay_determinism_integration() {
         tracker_a.is_resolved(ActionId::new(1), StepIdx::ZERO),
         tracker_b.is_resolved(ActionId::new(1), StepIdx::ZERO)
     );
+    Ok(())
 }

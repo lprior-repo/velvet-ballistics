@@ -1,4 +1,7 @@
+#![forbid(unsafe_code)]
+
 use proptest::prelude::*;
+use proptest::test_runner::TestCaseError;
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::EventSeq;
 use vb_storage::batch::JournalWriteBatch;
@@ -18,7 +21,7 @@ fn make_event(run: u64, seq: u64) -> JournalEvent {
 proptest! {
     #[test]
     fn ps006_new_empty(_dummy in proptest::bool::ANY) {
-        let batch = JournalWriteBatch::new(shared_journal());
+        let batch = JournalWriteBatch::new(shared_journal()?);
         prop_assert_eq!(batch.len(), 0);
         prop_assert!(batch.is_empty());
     }
@@ -37,11 +40,15 @@ proptest! {
     #[test]
     fn ps006_len_mono(run in 1u64..100u64) {
         let run = fresh_scope() | run;
-        let mut batch = JournalWriteBatch::new(shared_journal());
+        let mut batch = JournalWriteBatch::new(shared_journal()?);
         for i in 0u64..5u64 {
             let event = make_event(run, i);
             match batch.append_event(&event) {
-                Ok(()) => { prop_assert_eq!(batch.len(), (i + 1) as usize); }
+                Ok(()) => {
+                    let expected_len = usize::try_from(i.saturating_add(1))
+                        .map_err(|error| TestCaseError::fail(format!("len conversion failed: {error}")))?;
+                    prop_assert_eq!(batch.len(), expected_len);
+                }
                 Err(_) => break,
             }
         }
@@ -49,13 +56,19 @@ proptest! {
     #[test]
     fn ps006_commit(run in 1u64..500u64) {
         let run = fresh_scope() | run;
-        let journal = shared_journal();
+        let journal = shared_journal()?;
         let mut batch = JournalWriteBatch::new(journal);
         for i in 0u64..3u64 {
-            batch.append_event(&make_event(run, i)).expect("append");
+            batch
+                .append_event(&make_event(run, i))
+                .map_err(|error| TestCaseError::fail(format!("append failed: {error}")))?;
         }
-        batch.commit().expect("commit");
-        let events = journal.events_for_run(RunId::new(run)).expect("replay");
+        batch
+            .commit()
+            .map_err(|error| TestCaseError::fail(format!("commit failed: {error}")))?;
+        let events = journal
+            .events_for_run(RunId::new(run))
+            .map_err(|error| TestCaseError::fail(format!("replay failed: {error}")))?;
         prop_assert_eq!(events.len(), 3);
     }
     #[test]

@@ -39,7 +39,8 @@ fuzz_target!(|data: &[u8]| {
 });
 
 fn build_event_sequence(data: &[u8]) -> Vec<JournalEvent> {
-    let count = usize::from(data.first().copied().map_or(1, |byte| byte) % 8).saturating_add(1);
+    let count =
+        usize::from(data.first().copied().map_or(1, |byte| byte).wrapping_rem(8)).saturating_add(1);
     data.chunks(4)
         .take(count)
         .enumerate()
@@ -48,7 +49,7 @@ fn build_event_sequence(data: &[u8]) -> Vec<JournalEvent> {
             let run = RunId::new(u64::from(byte_at(fields, 0)).saturating_add(1));
             let slot = SlotIdx::new(u16::from(byte_at(fields, 1)));
             let seq = EventSeq::new(u64::from(byte_at(fields, 2)));
-            match mode % 8 {
+            match mode.wrapping_rem(8) {
                 MODE_COLLECT_ENVELOPE => collect_envelope_event(run, slot, seq, data, i),
                 MODE_COLLECT_LEGACY => collect_legacy_event(run, slot, seq),
                 MODE_COLLECT_CORRUPT => collect_corrupt_event(run, slot, seq),

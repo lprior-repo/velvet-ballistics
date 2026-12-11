@@ -156,7 +156,7 @@ fuzz_target!(|data: &[u8]| {
         Some(pair) => pair,
         None => return,
     };
-    match first % 3 {
+    match first.wrapping_rem(3) {
         0 => fuzz_bridge_value(rest),
         1 => fuzz_bridge_defaults(rest),
         _ => fuzz_multiple_events(rest),

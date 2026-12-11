@@ -24,14 +24,13 @@ fn stderr_contains_no_panic_text(stderr: &str) {
     );
 }
 
-fn parse_yaml_stdout(output: &std::process::Output, command: &str) -> serde_json::Value {
+fn parse_yaml_stdout(
+    output: &std::process::Output,
+    command: &str,
+) -> Result<serde_json::Value, String> {
     let stdout = output_stdout(output);
-    match serde_saphyr::from_str(&stdout) {
-        Ok(packet) => packet,
-        Err(error) => {
-            panic!("{command} did not emit parseable YAML: {error}; stdout={stdout}");
-        }
-    }
+    serde_saphyr::from_str(&stdout)
+        .map_err(|error| format!("{command} did not emit parseable YAML: {error}; stdout={stdout}"))
 }
 
 fn assert_postcard_stdout(
@@ -39,11 +38,11 @@ fn assert_postcard_stdout(
     command: &str,
     expected_payload_kind: Option<&str>,
     required_fields: &[&str],
-) {
+) -> Result<(), String> {
     assert_cli_success(output, command);
     assert_eq!(output_stderr(output), "", "{command} must not write stderr");
     let (header, packet) = cli_postcard::decode_postcard_json(&output.stdout)
-        .unwrap_or_else(|error| panic!("{command} postcard payload must decode: {error}"));
+        .map_err(|error| format!("{command} postcard payload must decode: {error}"))?;
     assert_eq!(header.magic, cli_postcard::CLI_MAGIC);
     assert_eq!(header.schema_version, cli_postcard::CLI_SCHEMA_VERSION);
     assert_eq!(header.kind, cli_postcard::CLI_POSTCARD_KIND);
@@ -66,6 +65,7 @@ fn assert_postcard_stdout(
             "{command} payload missing field {field}: {packet}"
         );
     }
+    Ok(())
 }
 
 #[test]
@@ -98,12 +98,12 @@ fn cli_help_is_bounded_and_non_interactive() {
 }
 
 #[test]
-fn cli_validate_help_short_circuits_missing_workflow_io() {
+fn cli_validate_help_short_circuits_missing_workflow_io() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_cli(&[
         std::ffi::OsStr::new("validate"),
         std::ffi::OsStr::new("--help"),
     ])
-    .expect("validate --help command must execute");
+    .ok_or("validate --help command must execute")?;
 
     assert_cli_success(&output, "validate --help");
     assert_eq!(output_stderr(&output), "");
@@ -114,16 +114,17 @@ fn cli_validate_help_short_circuits_missing_workflow_io() {
         "stdout={}",
         output_stdout(&output)
     );
+    Ok(())
 }
 
 #[test]
-fn cli_validate_unknown_flag_fails_before_workflow_io() {
+fn cli_validate_unknown_flag_fails_before_workflow_io() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_cli(&[
         std::ffi::OsStr::new("validate"),
         std::ffi::OsStr::new("missing.yaml"),
         std::ffi::OsStr::new("--bogus"),
     ])
-    .expect("validate unknown flag command must execute");
+    .ok_or("validate unknown flag command must execute")?;
 
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(output_stdout(&output), "");
@@ -132,11 +133,12 @@ fn cli_validate_unknown_flag_fails_before_workflow_io() {
         "stderr was {}",
         output_stderr(&output)
     );
+    Ok(())
 }
 
 #[test]
-fn cli_events_unknown_flag_fails_without_creating_storage_path() {
-    let temp = cli_tempdir().expect("temporary directory must be available");
+fn cli_events_unknown_flag_fails_without_creating_storage_path() -> Result<(), Box<dyn std::error::Error>> {
+    let temp = cli_tempdir()?;
     let db = temp.path().join("missing-db");
     let output = run_cli(&[
         std::ffi::OsStr::new("events"),
@@ -145,7 +147,7 @@ fn cli_events_unknown_flag_fails_without_creating_storage_path() {
         db.as_os_str(),
         std::ffi::OsStr::new("--garbage"),
     ])
-    .expect("events unknown flag command must execute");
+    .ok_or("events unknown flag command must execute")?;
 
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(output_stdout(&output), "");
@@ -155,11 +157,12 @@ fn cli_events_unknown_flag_fails_without_creating_storage_path() {
         output_stderr(&output)
     );
     assert!(!db.exists(), "parse failure must not create storage path");
+    Ok(())
 }
 
 #[test]
-fn cli_canonical_emit_yaml_covers_required_output_contract_commands() {
-    let dir = cli_tempdir().expect("tempdir for yaml output contract");
+fn cli_canonical_emit_yaml_covers_required_output_contract_commands() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cli_tempdir()?;
     let workflow_path = dir.path().join("emit-contract.yaml");
     let input_path = dir.path().join("emit-input.bin");
     let db_path = dir.path().join("emit-db");
@@ -172,10 +175,10 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("yaml"),
     ])
-    .expect("validate --emit yaml must run");
+    .ok_or("validate --emit yaml must run")?;
     assert_cli_success(&validate_output, "validate --emit yaml");
     assert_eq!(output_stderr(&validate_output), "");
-    let validate = parse_yaml_stdout(&validate_output, "validate --emit yaml");
+    let validate = parse_yaml_stdout(&validate_output, "validate --emit yaml")?;
     assert_eq!(
         validate.get("kind"),
         Some(&serde_json::json!("validate_report"))
@@ -190,10 +193,10 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("yaml"),
     ])
-    .expect("verify --emit yaml must run");
+    .ok_or("verify --emit yaml must run")?;
     assert_cli_success(&verify_output, "verify --emit yaml");
     assert_eq!(output_stderr(&verify_output), "");
-    let verify = parse_yaml_stdout(&verify_output, "verify --emit yaml");
+    let verify = parse_yaml_stdout(&verify_output, "verify --emit yaml")?;
     assert_eq!(
         verify.get("kind"),
         Some(&serde_json::json!("verify_report"))
@@ -213,10 +216,10 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("yaml"),
     ])
-    .expect("explain --emit yaml must run");
+    .ok_or("explain --emit yaml must run")?;
     assert_cli_success(&explain_output, "explain --emit yaml");
     assert_eq!(output_stderr(&explain_output), "");
-    let explain = parse_yaml_stdout(&explain_output, "explain --emit yaml");
+    let explain = parse_yaml_stdout(&explain_output, "explain --emit yaml")?;
     assert_eq!(
         explain.get("kind"),
         Some(&serde_json::json!("explain_report"))
@@ -233,7 +236,7 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() {
         std::ffi::OsStr::new("--db"),
         db_path.as_os_str(),
     ])
-    .expect("run setup for emit yaml must run");
+    .ok_or("run setup for emit yaml must run")?;
     assert_cli_success(&run_output, "run setup for emit yaml");
 
     let events_output = run_cli(&[
@@ -244,10 +247,10 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("yaml"),
     ])
-    .expect("events --emit yaml must run");
+    .ok_or("events --emit yaml must run")?;
     assert_cli_success(&events_output, "events --emit yaml");
     assert_eq!(output_stderr(&events_output), "");
-    let events = parse_yaml_stdout(&events_output, "events --emit yaml");
+    let events = parse_yaml_stdout(&events_output, "events --emit yaml")?;
     assert_eq!(
         events.get("kind"),
         Some(&serde_json::json!("events_report"))
@@ -269,10 +272,10 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("yaml"),
     ])
-    .expect("trace --emit yaml must run");
+    .ok_or("trace --emit yaml must run")?;
     assert_cli_success(&trace_output, "trace --emit yaml");
     assert_eq!(output_stderr(&trace_output), "");
-    let trace = parse_yaml_stdout(&trace_output, "trace --emit yaml");
+    let trace = parse_yaml_stdout(&trace_output, "trace --emit yaml")?;
     assert_eq!(trace.get("kind"), Some(&serde_json::json!("trace_report")));
     assert!(trace.get("trace").is_some(), "trace list missing: {trace}");
 
@@ -284,10 +287,10 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("yaml"),
     ])
-    .expect("replay --emit yaml must run");
+    .ok_or("replay --emit yaml must run")?;
     assert_cli_success(&replay_output, "replay --emit yaml");
     assert_eq!(output_stderr(&replay_output), "");
-    let replay = parse_yaml_stdout(&replay_output, "replay --emit yaml");
+    let replay = parse_yaml_stdout(&replay_output, "replay --emit yaml")?;
     assert_eq!(
         replay.get("kind"),
         Some(&serde_json::json!("replay_report"))
@@ -306,20 +309,21 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("yaml"),
     ])
-    .expect("diff --emit yaml must run");
+    .ok_or("diff --emit yaml must run")?;
     assert_cli_success(&diff_output, "diff --emit yaml");
     assert_eq!(output_stderr(&diff_output), "");
-    let diff = parse_yaml_stdout(&diff_output, "diff --emit yaml");
+    let diff = parse_yaml_stdout(&diff_output, "diff --emit yaml")?;
     assert_eq!(diff.get("kind"), Some(&serde_json::json!("diff_report")));
     assert!(
         diff.get("total_differences").is_some(),
         "diff total missing: {diff}"
     );
+    Ok(())
 }
 
 #[test]
-fn cli_canonical_emit_postcard_frames_required_output_contract_commands() {
-    let dir = cli_tempdir().expect("tempdir for postcard output contract");
+fn cli_canonical_emit_postcard_frames_required_output_contract_commands() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cli_tempdir()?;
     let workflow_path = dir.path().join("emit-postcard.yaml");
     let input_path = dir.path().join("emit-postcard-input.bin");
     let db_path = dir.path().join("emit-postcard-db");
@@ -332,13 +336,13 @@ fn cli_canonical_emit_postcard_frames_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("postcard"),
     ])
-    .expect("validate --emit postcard must run");
+    .ok_or("validate --emit postcard must run")?;
     assert_postcard_stdout(
         &validate_output,
         "validate --emit postcard",
         Some("validate_report"),
         &["schema_version", "success", "status", "exit_code"],
-    );
+    )?;
 
     let verify_output = run_cli(&[
         std::ffi::OsStr::new("verify"),
@@ -348,13 +352,13 @@ fn cli_canonical_emit_postcard_frames_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("postcard"),
     ])
-    .expect("verify --emit postcard must run");
+    .ok_or("verify --emit postcard must run")?;
     assert_postcard_stdout(
         &verify_output,
         "verify --emit postcard",
         Some("verify_report"),
         &["schema_version", "success", "artifact", "replay"],
-    );
+    )?;
 
     let explain_output = run_cli(&[
         std::ffi::OsStr::new("explain"),
@@ -362,13 +366,13 @@ fn cli_canonical_emit_postcard_frames_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("postcard"),
     ])
-    .expect("explain --emit postcard must run");
+    .ok_or("explain --emit postcard must run")?;
     assert_postcard_stdout(
         &explain_output,
         "explain --emit postcard",
         Some("explain_report"),
         &["schema_version", "success", "status", "artifact"],
-    );
+    )?;
 
     let run_output = run_cli(&[
         std::ffi::OsStr::new("run"),
@@ -380,7 +384,7 @@ fn cli_canonical_emit_postcard_frames_required_output_contract_commands() {
         std::ffi::OsStr::new("--db"),
         db_path.as_os_str(),
     ])
-    .expect("run setup for emit postcard must run");
+    .ok_or("run setup for emit postcard must run")?;
     assert_cli_success(&run_output, "run setup for emit postcard");
 
     let events_output = run_cli(&[
@@ -391,13 +395,13 @@ fn cli_canonical_emit_postcard_frames_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("postcard"),
     ])
-    .expect("events --emit postcard must run");
+    .ok_or("events --emit postcard must run")?;
     assert_postcard_stdout(
         &events_output,
         "events --emit postcard",
         Some("events_report"),
         &["schema_version", "run_id", "events", "total"],
-    );
+    )?;
 
     let trace_output = run_cli(&[
         std::ffi::OsStr::new("trace"),
@@ -407,13 +411,13 @@ fn cli_canonical_emit_postcard_frames_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("postcard"),
     ])
-    .expect("trace --emit postcard must run");
+    .ok_or("trace --emit postcard must run")?;
     assert_postcard_stdout(
         &trace_output,
         "trace --emit postcard",
         Some("trace_report"),
         &["schema_version", "run_id", "trace", "total"],
-    );
+    )?;
 
     let replay_output = run_cli(&[
         std::ffi::OsStr::new("replay"),
@@ -423,7 +427,7 @@ fn cli_canonical_emit_postcard_frames_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("postcard"),
     ])
-    .expect("replay --emit postcard must run");
+    .ok_or("replay --emit postcard must run")?;
     assert_postcard_stdout(
         &replay_output,
         "replay --emit postcard",
@@ -435,7 +439,7 @@ fn cli_canonical_emit_postcard_frames_required_output_contract_commands() {
             "events",
             "terminal",
         ],
-    );
+    )?;
 
     let diff_output = run_cli(&[
         std::ffi::OsStr::new("diff"),
@@ -446,7 +450,7 @@ fn cli_canonical_emit_postcard_frames_required_output_contract_commands() {
         std::ffi::OsStr::new("--emit"),
         std::ffi::OsStr::new("postcard"),
     ])
-    .expect("diff --emit postcard must run");
+    .ok_or("diff --emit postcard must run")?;
     assert_postcard_stdout(
         &diff_output,
         "diff --emit postcard",
@@ -458,7 +462,8 @@ fn cli_canonical_emit_postcard_frames_required_output_contract_commands() {
             "diffs",
             "total_differences",
         ],
-    );
+    )?;
+    Ok(())
 }
 
 #[test]

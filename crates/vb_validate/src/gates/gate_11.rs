@@ -106,6 +106,9 @@ pub fn validate_gate_11_loop_body_graph(parts: &WorkflowParts) -> ValidationResu
                 check_step_in_range(*body, node_count, index, "error_handler body")?;
                 check_step_in_range(*handler, node_count, index, "error_handler handler")?;
             }
+            CompiledNodeKind::Jump { target } => {
+                check_step_in_range(*target, node_count, index, "jump target")?;
+            }
             _ => {}
         }
     }

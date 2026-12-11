@@ -21,12 +21,12 @@ fn digest(byte: u8) -> GateDigest {
     GateDigest::from_bytes([byte; 32])
 }
 
-fn role() -> ApproverRole {
-    ApproverRole::new("deploy-approver".to_string()).expect("role")
+fn role() -> Result<ApproverRole, Box<dyn std::error::Error>> {
+    ApproverRole::new("deploy-approver".to_string()).ok_or_else(|| "invalid approver role".into())
 }
 
-fn person(value: &str) -> ApproverId {
-    ApproverId::new(value.to_string()).expect("person")
+fn person(value: &str) -> Result<ApproverId, Box<dyn std::error::Error>> {
+    ApproverId::new(value.to_string()).ok_or_else(|| "invalid approver id".into())
 }
 
 fn binding() -> GateBinding {
@@ -38,14 +38,14 @@ fn binding() -> GateBinding {
     }
 }
 
-fn gate(run: RunId) -> ManualGate {
-    ManualGate {
+fn gate(run: RunId) -> Result<ManualGate, Box<dyn std::error::Error>> {
+    Ok(ManualGate {
         id: GateId::new(7),
         run,
         action: ActionId::new(9),
         risk: RiskClass::High,
         compensatable: false,
-        required_role: role(),
+        required_role: role()?,
         separation_of_duties: SeparationOfDuties::DistinctFromRequester,
         evidence_bundle_digest: digest(1),
         prompt_digest: digest(2),
@@ -53,31 +53,31 @@ fn gate(run: RunId) -> ManualGate {
         escalation_policy_digest: digest(3),
         break_glass_allowed: true,
         approval_reason_required: true,
-    }
+    })
 }
 
-fn record(run: RunId) -> GateOutcomeRecord {
-    let gate = gate(run);
+fn record(run: RunId) -> Result<GateOutcomeRecord, Box<dyn std::error::Error>> {
+    let gate = gate(run)?;
     let receipt = ApprovalReceipt::bind(
         gate.id,
         gate.run,
         GateDecision::Approve,
-        person("alice"),
+        person("alice")?,
         gate.evidence_bundle_digest,
         gate.prompt_digest,
         500,
         digest(9),
     )
-    .expect("approval receipt");
-    GateOutcomeRecord {
+    .ok_or("approval receipt")?;
+    Ok(GateOutcomeRecord {
         gate: gate.id,
         run: gate.run,
         action: gate.action,
         decision: Some(GateDecision::Approve),
         outcome: GateOutcome::Approved,
-        approver: Some(person("alice")),
-        approver_role: Some(role()),
-        requester: person("bob"),
+        approver: Some(person("alice")?),
+        approver_role: Some(role()?),
+        requester: person("bob")?,
         reason: Some("checked".to_string()),
         evidence_shown: true,
         evidence_bundle_digest: gate.evidence_bundle_digest,
@@ -89,17 +89,17 @@ fn record(run: RunId) -> GateOutcomeRecord {
         opened_at_ms: 0,
         decided_at_ms: 500,
         receipt: Some(receipt),
-    }
+    })
 }
 
-fn bound_record(run: RunId) -> BoundGateOutcomeRecord {
-    let record = record(run);
-    let old_receipt = record.receipt.clone().expect("receipt");
+fn bound_record(run: RunId) -> Result<BoundGateOutcomeRecord, Box<dyn std::error::Error>> {
+    let record = record(run)?;
+    let old_receipt = record.receipt.clone().ok_or("receipt")?;
     let bound = BoundApprovalReceipt {
         receipt: old_receipt,
         action: record.action,
-        requester: person("bob"),
-        approver_role: role(),
+        requester: person("bob")?,
+        approver_role: role()?,
         risk: RiskClass::High,
         separation: SeparationOfDuties::DistinctFromRequester,
         binding: binding(),
@@ -107,13 +107,13 @@ fn bound_record(run: RunId) -> BoundGateOutcomeRecord {
         operator_trust: OperatorTrust::InProcessCaller,
         digest: digest(7),
     };
-    BoundGateOutcomeRecord {
+    Ok(BoundGateOutcomeRecord {
         record,
         binding: binding(),
         opening_seq: OpeningSeq::new(0),
         operator_trust: Some(OperatorTrust::InProcessCaller),
         bound_receipt: Some(bound),
-    }
+    })
 }
 
 #[test]
@@ -134,9 +134,9 @@ fn old_gate_opened_payload_keeps_tag_48_and_layout() -> Result<(), Box<dyn std::
     let event = JournalEvent::GateOpenedEvent {
         run,
         seq: EventSeq::new(1),
-        gate: gate(run),
+        gate: gate(run)?,
         opened_at_ms: 100,
-        requester: person("bob"),
+        requester: person("bob")?,
     };
     let bytes = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -157,7 +157,7 @@ const BASE_OPENED_HEX: &str = "454a4256010030003c0000008200000001000000000000001
 const BASE_DECISION_HEX: &str = "454a425601002c003c000000010100000200000000000000a7a07efeb33fee8701cacd2ce8e9c01ec73134fb1015fe0adf27315b7df019c73954ed622c03020703090100000105616c696365010f6465706c6f792d617070726f76657203626f620107636865636b65640101010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202030303030303030303030303030303030303030303030303030303030303030300000000f4030107030005616c69636501010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202f4030909090909090909090909090909090909090909090909090909090909090909";
 
 fn decode_hex(value: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
-    let mut bytes = Vec::with_capacity(value.len() / 2);
+    let mut bytes = Vec::with_capacity(value.len().checked_div(2).unwrap_or(0));
     let mut chars = value.as_bytes().chunks_exact(2);
     for pair in &mut chars {
         let text = std::str::from_utf8(pair)?;
@@ -208,7 +208,7 @@ fn old_gate_decision_payload_keeps_tag_44_and_layout() -> Result<(), Box<dyn std
     let event = JournalEvent::GateDecisionEvent {
         run,
         seq: EventSeq::new(2),
-        record: Box::new(record(run)),
+        record: Box::new(record(run)?),
     };
     let bytes = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -231,11 +231,11 @@ fn bound_gate_events_round_trip_under_tags_54_and_55() -> Result<(), Box<dyn std
         run,
         seq: EventSeq::new(3),
         gate: BoundManualGate {
-            gate: gate(run),
+            gate: gate(run)?,
             binding: binding(),
         },
         opened_at_ms: 100,
-        requester: person("bob"),
+        requester: person("bob")?,
     };
     let bytes = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -252,7 +252,7 @@ fn bound_gate_events_round_trip_under_tags_54_and_55() -> Result<(), Box<dyn std
     let decision = JournalEvent::GateDecisionBoundEvent {
         run,
         seq: EventSeq::new(4),
-        record: Box::new(bound_record(run)),
+        record: Box::new(bound_record(run)?),
     };
     let bytes = encode_record(
         MAGIC_JOURNAL_EVENT,

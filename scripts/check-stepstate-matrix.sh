@@ -65,13 +65,14 @@ fi
 # Extract function body for a given function name using line numbers
 extract_fn_states() {
   local fn_name="$1"
-  local start_line=$(grep -n "^pub fn ${fn_name}" "$SRC" | head -1 | cut -d: -f1)
+  local start_line
+  start_line="$(grep -n "^pub fn ${fn_name}" "$SRC" | head -1 | cut -d: -f1 || true)"
   if [[ -z "$start_line" ]]; then
-    start_line=$(grep -n "^fn ${fn_name}" "$SRC" | head -1 | cut -d: -f1)
+    start_line="$(grep -n "^fn ${fn_name}" "$SRC" | head -1 | cut -d: -f1 || true)"
   fi
   # If not a top-level fn, look for it inside impl block
   if [[ -z "$start_line" ]]; then
-    start_line=$(grep -n "fn ${fn_name}" "$SRC" | head -1 | cut -d: -f1)
+    start_line="$(grep -n "fn ${fn_name}" "$SRC" | head -1 | cut -d: -f1 || true)"
   fi
   
   if [[ -z "$start_line" ]]; then

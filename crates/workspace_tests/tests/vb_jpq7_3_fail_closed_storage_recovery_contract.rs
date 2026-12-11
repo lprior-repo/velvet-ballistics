@@ -459,12 +459,15 @@ fn given_corrupt_snapshot_taint_bytes_when_hydrating_then_exact_corrupt_snapshot
         vb_core::Taint::Clean,
     )])
     .map_err(|err| err.to_string())?;
+    let first_byte = *value
+        .first()
+        .ok_or_else(|| "encoded slot value must be non-empty".to_string())?;
     let corrupt_snapshot = RunSnapshot {
         run,
         seq: EventSeq::new(1),
         workflow: WorkflowDigest::from_bytes([0xA5; 32]),
         slots: encoded_slots,
-        taint: vec![value[0], 99, 99],
+        taint: vec![first_byte, 99, 99],
     };
 
     // When: hydrate_run_frame attempts to decode the corrupt taint bytes.

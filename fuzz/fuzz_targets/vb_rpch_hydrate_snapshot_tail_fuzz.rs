@@ -14,7 +14,7 @@ const MODE_TAIL_GAP: u8 = 3;
 const MODE_NO_DATA: u8 = 4;
 
 fuzz_target!(|data: &[u8]| {
-    let mode = data.first().copied().unwrap_or(MODE_OK) % 5;
+    let mode = data.first().copied().unwrap_or(MODE_OK).wrapping_rem(5);
     let step = data.get(1).copied().map_or(1, u16::from).saturating_add(1);
     let slot = data.get(2).copied().map_or(1, u16::from).saturating_add(1);
     assert!(hydrate_dimensions_positive(step, slot));

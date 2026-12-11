@@ -2,12 +2,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 //! Behavior tests for `TimerWheel` — wait/ask deadline tracking.
 //!
@@ -236,10 +232,7 @@ fn insert_after_cancel_succeeds_and_starts_generation_at_one() {
 
     let d2 = deadline_at(200);
     assert_eq!(wheel.insert(run(1), d2, PendingTimerKind::Ask), Ok(()));
-    let entry = wheel
-        .get_entry(run(1))
-        .expect("entry should exist after re-insert");
-    assert_eq!(entry.generation, 1);
+    assert_eq!(wheel.get_entry(run(1)).map(|e| e.generation), Some(1));
 }
 
 // ---------------------------------------------------------------------------
@@ -455,18 +448,15 @@ fn generation_increments_on_replacement() {
     let mut wheel = TimerWheel::new();
     let d1 = deadline_at(100);
     assert_eq!(wheel.insert(run(1), d1, PendingTimerKind::Wait), Ok(()));
-    assert_eq!(wheel.get_entry(run(1)).expect("first insert").generation, 1);
+    assert_eq!(wheel.get_entry(run(1)).map(|e| e.generation), Some(1));
 
     let d2 = deadline_at(200);
     assert_eq!(wheel.insert(run(1), d2, PendingTimerKind::Ask), Ok(()));
-    assert_eq!(
-        wheel.get_entry(run(1)).expect("second insert").generation,
-        2
-    );
+    assert_eq!(wheel.get_entry(run(1)).map(|e| e.generation), Some(2));
 
     let d3 = deadline_at(300);
     assert_eq!(wheel.insert(run(1), d3, PendingTimerKind::Wait), Ok(()));
-    assert_eq!(wheel.get_entry(run(1)).expect("third insert").generation, 3);
+    assert_eq!(wheel.get_entry(run(1)).map(|e| e.generation), Some(3));
 }
 
 // ---------------------------------------------------------------------------
@@ -648,7 +638,7 @@ fn default_constructor_creates_empty_wheel() {
 }
 
 #[test]
-fn get_entry_returns_correct_timer_metadata() {
+fn get_entry_returns_correct_timer_metadata() -> Result<(), String> {
     let mut wheel = TimerWheel::new();
     let deadline = deadline_at(500);
 
@@ -657,11 +647,14 @@ fn get_entry_returns_correct_timer_metadata() {
         Ok(())
     );
 
-    let entry = wheel.get_entry(run(1)).expect("entry should exist");
+    let entry = wheel
+        .get_entry(run(1))
+        .ok_or_else(|| "entry should exist".to_owned())?;
     assert_eq!(entry.run, run(1));
     assert_eq!(entry.deadline, deadline);
     assert_eq!(entry.kind, PendingTimerKind::Ask);
     assert_eq!(entry.generation, 1);
+    Ok(())
 }
 
 #[test]
@@ -717,7 +710,7 @@ fn fire_expired_after_inserting_then_replacing_same_run_returns_only_final_entry
     assert_eq!(fired.len(), 0);
     assert_eq!(wheel.len(), 1);
     assert_eq!(
-        wheel.get_entry(run(1)).expect("replaced entry").kind,
-        PendingTimerKind::Ask
+        wheel.get_entry(run(1)).map(|e| e.kind),
+        Some(PendingTimerKind::Ask)
     );
 }

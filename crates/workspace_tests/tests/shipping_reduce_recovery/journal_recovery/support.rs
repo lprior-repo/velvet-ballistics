@@ -80,16 +80,15 @@ fn contract() -> TestResult<ActionContract> {
     })
 }
 
-pub(super) fn open(journal: Arc<FjallJournal>) -> Runtime {
-    Runtime::new(
+pub(super) fn open(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
+    Ok(Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
             policy: RuntimePolicy::Strict,
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal),
-    )
-    .expect("valid test configuration")
+    )?)
 }
 
 pub(super) struct Shape {
@@ -203,7 +202,7 @@ pub(super) fn shape() -> TestResult<Shape> {
 
 pub(super) fn start(shape: &Shape) -> TestResult<(Arc<FjallJournal>, Runtime)> {
     let journal = Arc::new(FjallJournal::open(shape.directory.path(), None)?);
-    let runtime = open(Arc::clone(&journal));
+    let runtime = open(Arc::clone(&journal))?;
     runtime.activate_owned_submission(RunId::new(RUN), shape.source.digest)?;
     Ok((journal, runtime))
 }

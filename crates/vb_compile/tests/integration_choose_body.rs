@@ -47,7 +47,7 @@ steps:
 /// body step compiles successfully and produces correct IR with a
 /// ChooseSlot node and a body SetConst node.
 #[test]
-fn compile_workflow_choose_body_set_success() {
+fn compile_workflow_choose_body_set_success() -> Result<(), String> {
     // Given: YAML with choose + Set body
     let yaml = make_choose_yaml(
         r#"            - id: body_s
@@ -56,7 +56,8 @@ fn compile_workflow_choose_body_set_success() {
                 value: "42""#,
     );
     // When: compile_workflow is called
-    let wf = compile_workflow(&yaml).expect("must compile valid choose with Set body");
+    let wf = compile_workflow(&yaml)
+        .map_err(|e| format!("must compile valid choose with Set body: {e:?}"))?;
     // Then: workflow has correct structure
     let node_count = wf.node_count();
     assert!(
@@ -66,14 +67,16 @@ fn compile_workflow_choose_body_set_success() {
     // Verify the ChooseSlot node exists at index 1
     let choose_node = wf
         .node(StepIdx::new(1))
-        .expect("node at index 1 must exist");
+        .ok_or_else(|| "node at index 1 must exist".to_owned())?;
     assert!(
         matches!(choose_node.kind, CompiledNodeKind::ChooseSlot { .. }),
         "node at index 1 must be ChooseSlot, got {:?}",
         choose_node.kind
     );
     // Verify the body node exists at index 2
-    let body_node = wf.node(StepIdx::new(2)).expect("body node must exist");
+    let body_node = wf
+        .node(StepIdx::new(2))
+        .ok_or_else(|| "body node must exist".to_owned())?;
     assert!(
         matches!(body_node.kind, CompiledNodeKind::SetConst { .. }),
         "body node must be SetConst, got {:?}",
@@ -88,20 +91,23 @@ fn compile_workflow_choose_body_set_success() {
     // Verify ChooseSlot has branch target pointing to the body
     match &choose_node.kind {
         CompiledNodeKind::ChooseSlot { branches, .. } => {
-            assert!(!branches.is_empty(), "must have at least one branch");
+            let first = branches
+                .first()
+                .ok_or_else(|| "must have at least one branch".to_owned())?;
             assert_eq!(
-                branches[0].target,
+                first.target,
                 StepIdx::new(2),
                 "branch target must point to body node"
             );
             assert_eq!(
-                branches[0].condition.get(),
+                first.condition.get(),
                 0,
                 "condition must be slot 0 (setup output)"
             );
         }
-        _ => unreachable!("already asserted ChooseSlot"),
+        _ => return Err("already asserted ChooseSlot".to_owned()),
     }
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -113,7 +119,7 @@ fn compile_workflow_choose_body_set_success() {
 /// body step compiles successfully and produces a Do node with correct
 /// chain links, branch target, and node positioning in the compiled IR.
 #[test]
-fn compile_workflow_choose_body_do_success() {
+fn compile_workflow_choose_body_do_success() -> Result<(), String> {
     // Given: YAML with choose + Do body
     let yaml = make_choose_yaml(
         r#"            - id: body_do
@@ -122,7 +128,8 @@ fn compile_workflow_choose_body_do_success() {
                 input: "0""#,
     );
     // When: compile_workflow is called
-    let wf = compile_workflow(&yaml).expect("must compile valid choose with Do body");
+    let wf = compile_workflow(&yaml)
+        .map_err(|e| format!("must compile valid choose with Do body: {e:?}"))?;
     // Then: workflow has correct structure
     let node_count = wf.node_count();
     assert!(
@@ -132,14 +139,16 @@ fn compile_workflow_choose_body_do_success() {
     // Verify the ChooseSlot node exists at index 1
     let choose_node = wf
         .node(StepIdx::new(1))
-        .expect("node at index 1 must exist");
+        .ok_or_else(|| "node at index 1 must exist".to_owned())?;
     assert!(
         matches!(choose_node.kind, CompiledNodeKind::ChooseSlot { .. }),
         "node at index 1 must be ChooseSlot, got {:?}",
         choose_node.kind
     );
     // Verify the Do body node exists at index 2
-    let body_node = wf.node(StepIdx::new(2)).expect("body node must exist");
+    let body_node = wf
+        .node(StepIdx::new(2))
+        .ok_or_else(|| "body node must exist".to_owned())?;
     assert!(
         matches!(body_node.kind, CompiledNodeKind::Do { .. }),
         "body node must be Do, got {:?}",
@@ -154,18 +163,21 @@ fn compile_workflow_choose_body_do_success() {
     // Verify ChooseSlot has branch target pointing to the Do body
     match &choose_node.kind {
         CompiledNodeKind::ChooseSlot { branches, .. } => {
-            assert!(!branches.is_empty(), "must have at least one branch");
+            let first = branches
+                .first()
+                .ok_or_else(|| "must have at least one branch".to_owned())?;
             assert_eq!(
-                branches[0].target,
+                first.target,
                 StepIdx::new(2),
                 "branch target must point to Do body node"
             );
             assert_eq!(
-                branches[0].condition.get(),
+                first.condition.get(),
                 0,
                 "condition must be slot 0 (setup output)"
             );
         }
-        _ => unreachable!("already asserted ChooseSlot"),
+        _ => return Err("already asserted ChooseSlot".to_owned()),
     }
+    Ok(())
 }

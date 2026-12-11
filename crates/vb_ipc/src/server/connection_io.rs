@@ -8,6 +8,7 @@ use super::{
 use crate::{IPC_HEADER_LEN, IpcError, IpcFrameHeader, MaxPayloadBytes};
 use mio::{Interest, Token};
 use std::io::{Read, Write};
+use std::time::Instant;
 use vb_runtime::runtime::Runtime;
 
 const IO_OPERATIONS_PER_TURN: usize = 64;
@@ -85,7 +86,7 @@ impl IpcServer {
         )?;
         let response = dispatch_command_with_resolver(&request.header, &payload, runtime, resolver);
         let close = queue_response(client, registry, request.token, &request.header, &response)?;
-        self.shutdown_requested = matches!(response, IpcResponse::ShuttingDown);
+        self.shutdown_requested |= matches!(response, IpcResponse::ShuttingDown);
         Ok(close)
     }
 
@@ -122,7 +123,10 @@ impl IpcServer {
             }
             match write_pending_chunk(client)? {
                 WriteResult::Closed => return Ok(true),
-                WriteResult::Wrote => continue,
+                WriteResult::Wrote => {
+                    client.last_activity = Instant::now();
+                    continue;
+                }
                 WriteResult::WouldBlock => return Ok(false),
                 WriteResult::Interrupted => continue,
             }
@@ -200,6 +204,7 @@ fn read_request_chunk(
     match client.stream.read(writable) {
         Ok(0) => Ok(Some(ReadProgress::Closed)),
         Ok(count) => {
+            client.last_activity = Instant::now();
             super::append_read_bytes(&mut client.read_buffer, &scratch, count)?;
             Ok(None)
         }
@@ -243,6 +248,7 @@ fn queue_response(
         header,
         response,
     )?;
+    client.last_activity = Instant::now();
     client.magic_state = MagicValidationState::AwaitingMagic;
     client.read_ready = true;
     client.write_ready = !client.write_buffer.is_empty();

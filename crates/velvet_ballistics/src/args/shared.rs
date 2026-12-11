@@ -5,13 +5,15 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use super::error::ParseError;
+pub(super) use super::flag_validation::validate_known_flags;
 use super::types::OutputFormat;
 
-/// Parse --emit text|yaml|postcard output format flags.
+/// Parse `--emit text|yaml|postcard` output format flags.
+///
+/// Legacy `--json`/`--jsonl` flags remain accepted for backward compatibility
+/// with existing CLI tests and default to `OutputFormat::Text` when `--emit`
+/// is omitted, without overriding an explicit `--emit` format.
 pub(super) fn parse_output_format(args: &[OsString]) -> OutputFormat {
-    if has_flag(args, "--json") || has_flag(args, "--jsonl") {
-        return OutputFormat::Text;
-    }
     match named_flag(args, "--emit").as_deref() {
         Some("yaml") => OutputFormat::Yaml,
         Some("postcard") => OutputFormat::Postcard,
@@ -23,11 +25,33 @@ pub(super) fn parse_compile_output_format(_args: &[OsString]) -> OutputFormat {
     OutputFormat::Text
 }
 
+/// Strip any attached `=<value>` payload from an unknown flag token so error
+/// messages never echo potentially sensitive flag values.
+pub(super) fn strip_flag_value(token: &str) -> &str {
+    token.split_once('=').map_or(token, |(name, _)| name)
+}
+
+/// Reject empty, whitespace-containing, or control-character `run_id` values.
+pub(super) fn validate_run_id(run_id: &str) -> Result<(), ParseError> {
+    if run_id.is_empty() {
+        return Err(ParseError::InvalidArgument("run_id is empty".into()));
+    }
+    if run_id.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(ParseError::InvalidArgument(
+            "run_id contains whitespace or control characters".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn named_flag(args: &[OsString], flag: &str) -> Option<String> {
     for (i, arg) in args.iter().enumerate() {
         let Some(token) = arg.to_str() else {
             continue;
         };
+        if token == "--" {
+            break;
+        }
         if token == flag {
             return args
                 .get(i.checked_add(1)?)
@@ -45,20 +69,31 @@ pub(super) fn named_flag(args: &[OsString], flag: &str) -> Option<String> {
 }
 
 pub(super) fn has_flag(args: &[OsString], flag: &str) -> bool {
-    args.iter().any(|arg| arg == flag)
+    args.iter()
+        .take_while(|arg| *arg != "--")
+        .any(|arg| arg == flag)
 }
 
-/// Find the first positional argument (not starting with `--`) starting at `start_idx`.
+/// Find the first positional argument (not starting with `-`, or the first
+/// argument after `--`) starting at `start_idx`.
 /// This correctly skips over named flags and their values to locate the workflow path.
 pub(super) fn find_positional(args: &[OsString], start_idx: usize) -> Option<PathBuf> {
     let command = args.get(1)?.to_str()?;
     let mut index = start_idx;
     while index < args.len() {
         let arg = args.get(index)?.to_str()?;
+        if arg == "--" {
+            return args.get(index.checked_add(1)?).map(PathBuf::from);
+        }
         if arg.starts_with('-') {
-            let step = match super::flag_spec::known_flag_spec(command, arg) {
-                Some(super::flag_spec::FlagSpec::Switch) | None => 1_usize,
-                Some(super::flag_spec::FlagSpec::Value(_)) => 2_usize,
+            let (flag_name, attached) = match arg.split_once('=') {
+                Some((name, _)) => (name, true),
+                None => (arg, false),
+            };
+            let step = match super::flag_spec::known_flag_spec(command, flag_name) {
+                Some(super::flag_spec::FlagSpec::Value(_)) if !attached => 2_usize,
+                Some(super::flag_spec::FlagSpec::Switch | super::flag_spec::FlagSpec::Value(_))
+                | None => 1_usize,
             };
             index = index.checked_add(step)?;
         } else {
@@ -70,170 +105,20 @@ pub(super) fn find_positional(args: &[OsString], start_idx: usize) -> Option<Pat
 
 pub(super) fn has_subcommand_help(args: &[OsString]) -> bool {
     match args.get(2..) {
-        Some(rest) => rest.iter().any(|arg| arg == "--help" || arg == "-h"),
+        Some(rest) => rest
+            .iter()
+            .take_while(|arg| *arg != "--")
+            .any(|arg| arg == "--help" || arg == "-h"),
         None => false,
     }
 }
 
-/// Maximum positional arguments accepted per command, when the command's
-/// parser is positional-countable. Commands with bespoke parsers return None.
-fn max_positionals(command: &str) -> Option<usize> {
-    match command {
-        "validate" | "verify" | "explain" | "compile" | "bench-run" | "graph" | "simulate"
-        | "run" | "run-compiled" | "submit" | "inspect" | "events" | "replay" | "resume"
-        | "incident" | "retry" | "trace" | "cancel" | "answer" | "ai-context" => Some(1),
-        "diff" => Some(2),
-        "ipc-serve" | "doctor" => Some(0),
-        _ => None,
-    }
-}
-
-/// Value flags whose value is a filesystem path and must not be empty.
-const PATH_VALUE_FLAGS: &[&str] = &[
-    "--db",
-    "--against",
-    "--out",
-    "--input-bin",
-    "--socket",
-    "--value",
-    "--step-input",
-];
-
-pub(super) fn validate_known_flags(
-    args: &[OsString],
-    command: &'static str,
-) -> Result<(), ParseError> {
-    let mut index = 2_usize;
-    let mut seen_value_flags: Vec<&str> = Vec::new();
-    let mut positionals = 0_usize;
-    while index < args.len() {
-        let raw = args.get(index).ok_or_else(argument_index_overflow)?;
-        let token = raw
-            .to_str()
-            .ok_or_else(|| ParseError::InvalidArgument("invalid UTF-8 argument".into()))?;
-        if token.starts_with('-') {
-            let (flag_name, attached) = match token.split_once('=') {
-                Some((name, value)) => (name, Some(value)),
-                None => (token, None),
-            };
-            let spec = super::flag_spec::known_flag_spec(command, flag_name).ok_or_else(|| {
-                ParseError::UnknownFlag {
-                    command,
-                    flag: token.into(),
-                }
-            })?;
-            if let super::flag_spec::FlagSpec::Value(name) = spec {
-                if seen_value_flags.contains(&name) {
-                    return Err(ParseError::InvalidArgument(format!(
-                        "duplicate flag: {name}"
-                    )));
-                }
-                seen_value_flags.push(name);
-                if let Some(value) = attached {
-                    if attached_value_invalid(name, value) {
-                        return Err(invalid_flag_value(command, name, value));
-                    }
-                    validate_flag_value_domain(command, name, value)?;
-                    index = advance_arg_index(index, 1_usize)?;
-                    continue;
-                }
-            } else if attached.is_some() {
-                return Err(ParseError::InvalidArgument(format!(
-                    "flag {flag_name} does not take a value"
-                )));
-            }
-            index = validate_flag_value(args, index, command, spec)?;
-        } else {
-            positionals = positionals
-                .checked_add(1)
-                .ok_or_else(argument_index_overflow)?;
-            if let Some(max) = max_positionals(command)
-                && positionals > max
-            {
-                return Err(ParseError::InvalidArgument(format!(
-                    "unexpected argument: {token}"
-                )));
-            }
-            index = advance_arg_index(index, 1_usize)?;
-        }
-    }
-    Ok(())
-}
-
-fn attached_value_invalid(name: &str, value: &str) -> bool {
-    value.is_empty() && PATH_VALUE_FLAGS.contains(&name)
-}
-
-fn invalid_flag_value(command: &str, name: &str, value: &str) -> ParseError {
-    let _ = command;
-    ParseError::InvalidArgument(format!(
-        "empty value for {name}: a non-empty value is required (got {value:?})"
-    ))
-}
-
-fn validate_flag_value(
-    args: &[OsString],
-    index: usize,
-    command: &'static str,
-    spec: super::flag_spec::FlagSpec,
-) -> Result<usize, ParseError> {
-    match spec {
-        super::flag_spec::FlagSpec::Switch => advance_arg_index(index, 1_usize),
-        super::flag_spec::FlagSpec::Value(name) => {
-            let value_index = advance_arg_index(index, 1_usize)?;
-            let value = args
-                .get(value_index)
-                .and_then(|raw| raw.to_str())
-                .ok_or(ParseError::MissingArgument(name))?;
-            if value.starts_with("--") {
-                return Err(ParseError::MissingArgument(name));
-            }
-            if value.is_empty() && PATH_VALUE_FLAGS.contains(&name) {
-                return Err(invalid_flag_value(command, name, value));
-            }
-            validate_flag_value_domain(command, name, value)?;
-            advance_arg_index(index, 2_usize)
-        }
-    }
-}
-
-fn validate_flag_value_domain(
-    command: &'static str,
-    name: &'static str,
-    value: &str,
-) -> Result<(), ParseError> {
-    if name != "--emit" {
-        return Ok(());
-    }
-    if command == "compile" {
-        return Ok(());
-    }
-    let valid = matches!(value, "text" | "yaml" | "postcard");
-    if valid {
-        Ok(())
-    } else {
-        Err(ParseError::InvalidArgument(format!(
-            "unknown emit mode for {command}: {value}"
-        )))
-    }
-}
-
-fn advance_arg_index(index: usize, amount: usize) -> Result<usize, ParseError> {
-    index
-        .checked_add(amount)
-        .ok_or_else(argument_index_overflow)
-}
-
-fn argument_index_overflow() -> ParseError {
-    ParseError::InvalidArgument("argument index overflow".into())
-}
-
 /// Main entry point for argument parsing.
 pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, ParseError> {
-    let subcommand = args
-        .get(1)
-        .and_then(|s| s.to_str())
-        .ok_or(ParseError::NoCommand)?;
+    let raw_subcommand = args.get(1).ok_or(ParseError::NoCommand)?;
+    let subcommand = raw_subcommand
+        .to_str()
+        .ok_or_else(|| ParseError::InvalidArgument("invalid UTF-8 argument".into()))?;
 
     match subcommand {
         "help" | "--help" | "-h" => Ok(super::types::Command::Help { command: None }),
@@ -251,7 +136,7 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
         "agent-context" => super::other::parse_agent_context(args),
         "ai-context" => super::other::parse_ai_context(args),
         "status" => super::status::parse_status(args),
-        "system" => super::status::parse_system(args),
+        "system" => super::system_status::parse_system(args),
         "action" => super::action::parse_action(args),
         "verify" => super::workflow::parse_verify(args),
         "validate" => super::workflow::parse_validate(args),

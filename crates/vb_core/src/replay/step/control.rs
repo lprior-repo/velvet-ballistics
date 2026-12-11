@@ -5,7 +5,7 @@ use crate::value::SlotValue;
 use crate::workflow::{CompiledNode, CompiledWorkflow};
 
 use super::super::{ReplayError, engine_to_replay_err};
-use super::iter::replay_next;
+use super::iter::{preflight_writes, replay_next};
 use super::nodes::replay_jump;
 use super::types::ReplayAction;
 
@@ -50,6 +50,7 @@ pub(super) fn replay_retry_check(
         .ok_or(ReplayError::Internal {
             reason: "retry_attempt_overflow during replay",
         })?;
+    preflight_writes(run, &[policy_slot], target)?;
     run.write_slot(policy_slot, SlotValue::I64(i64::from(next_attempt)))
         .map_err(engine_to_replay_err)?;
     replay_jump(run, target)

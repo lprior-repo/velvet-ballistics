@@ -4,6 +4,8 @@
 //!            in CODE_REGISTRY. The code() return type is SymbolicCode.
 //! Invariant: symbolic_code() is consistent with code().
 
+#![forbid(unsafe_code)]
+
 use vb_compile::{CompileError, SourceMark};
 use vb_core::diagnostic::{CODE_REGISTRY, HasSymbolicCode, SymbolicCode};
 use vb_core::ids::ActionId;

@@ -22,16 +22,19 @@ use vb_compile::parse_workflow_source;
 use vb_core::ids::WorkflowDigest;
 
 /// Compile a YAML source string and return its compiled workflow digest.
-fn compile_and_digest(yaml: &str) -> WorkflowDigest {
-    let source = parse_workflow_source(yaml).expect("valid YAML must parse to WorkflowSource");
-    let compiled = compile_source(&source).expect("valid source must compile");
-    compiled.digest()
+fn compile_and_digest(yaml: &str) -> Result<WorkflowDigest, String> {
+    let source = parse_workflow_source(yaml)
+        .map_err(|e| format!("valid YAML must parse to WorkflowSource: {e:?}"))?;
+    let compiled =
+        compile_source(&source).map_err(|e| format!("valid source must compile: {e:?}"))?;
+    Ok(compiled.digest())
 }
 
 /// Parse YAML, compile, and return compiled workflow.
-fn compile_yaml(yaml: &str) -> vb_core::CompiledWorkflow {
-    let source = parse_workflow_source(yaml).expect("valid YAML must parse to WorkflowSource");
-    compile_source(&source).expect("valid source must compile")
+fn compile_yaml(yaml: &str) -> Result<vb_core::CompiledWorkflow, String> {
+    let source = parse_workflow_source(yaml)
+        .map_err(|e| format!("valid YAML must parse to WorkflowSource: {e:?}"))?;
+    compile_source(&source).map_err(|e| format!("valid source must compile: {e:?}"))
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -47,7 +50,7 @@ fn compile_yaml(yaml: &str) -> vb_core::CompiledWorkflow {
 /// reference a slot set by a previous Set step. The String value itself
 /// (the output name) is what gets hashed into the digest.
 #[test]
-fn finish_result_value_changes_compiled_digest_string() {
+fn finish_result_value_changes_compiled_digest_string() -> Result<(), String> {
     let yaml_a = r#"version: velvet-ballistics/v1
 name: string_test
 when:
@@ -76,18 +79,19 @@ steps:
       result: "result_b"
 "#;
 
-    let digest_a = compile_and_digest(yaml_a);
-    let digest_b = compile_and_digest(yaml_b);
+    let digest_a = compile_and_digest(yaml_a)?;
+    let digest_b = compile_and_digest(yaml_b)?;
 
     assert_ne!(
         digest_a, digest_b,
         "different Finish result output names must produce different compiled digests"
     );
+    Ok(())
 }
 
 /// Verify that changing the Finish result Integer value changes the compiled digest.
 #[test]
-fn finish_result_value_changes_compiled_digest_integer() {
+fn finish_result_value_changes_compiled_digest_integer() -> Result<(), String> {
     let yaml_a = r#"version: velvet-ballistics/v1
 name: int_test
 when:
@@ -108,20 +112,21 @@ steps:
       result: 2
 "#;
 
-    let digest_a = compile_and_digest(yaml_a);
-    let digest_b = compile_and_digest(yaml_b);
+    let digest_a = compile_and_digest(yaml_a)?;
+    let digest_b = compile_and_digest(yaml_b)?;
 
     assert_ne!(
         digest_a, digest_b,
         "different Finish result Integer values must produce different compiled digests"
     );
+    Ok(())
 }
 
 /// Verify that the digest computed during compilation matches canonical_digest(source).
 /// This is implicit: compile_source calls canonical_digest internally at part_01.rs:46.
 /// We verify determinism by compiling the same source twice.
 #[test]
-fn compiled_digest_matches_on_recompile() {
+fn compiled_digest_matches_on_recompile() -> Result<(), String> {
     let yaml = r#"version: velvet-ballistics/v1
 name: determinism_test
 when:
@@ -136,14 +141,15 @@ steps:
       result: "x"
 "#;
 
-    let c1 = compile_yaml(yaml);
-    let c2 = compile_yaml(yaml);
+    let c1 = compile_yaml(yaml)?;
+    let c2 = compile_yaml(yaml)?;
 
     assert_eq!(
         c1.digest(),
         c2.digest(),
         "compiling same source twice must produce the same digest"
     );
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -155,7 +161,7 @@ steps:
 /// Contract clause: C2 — Finish Step ID Sensitivity.
 /// Proof seed: PS-FINISH-DIGEST-003.
 #[test]
-fn finish_step_id_changes_compiled_digest() {
+fn finish_step_id_changes_compiled_digest() -> Result<(), String> {
     let yaml_last = r#"version: velvet-ballistics/v1
 name: step_id_test
 when:
@@ -176,13 +182,14 @@ steps:
       result: 0
 "#;
 
-    let digest_last = compile_and_digest(yaml_last);
-    let digest_done = compile_and_digest(yaml_done);
+    let digest_last = compile_and_digest(yaml_last)?;
+    let digest_done = compile_and_digest(yaml_done)?;
 
     assert_ne!(
         digest_last, digest_done,
         "different Finish step IDs must produce different compiled digests"
     );
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -195,7 +202,7 @@ steps:
 /// Contract clause: C5 — Hash Discrimination by ScalarValue Variant.
 /// Proof seed: PS-FINISH-DIGEST-002.
 #[test]
-fn finish_result_type_changes_compiled_digest() {
+fn finish_result_type_changes_compiled_digest() -> Result<(), String> {
     // Finish with String result — references output "my_result" by name
     let yaml_string = r#"version: velvet-ballistics/v1
 name: type_test
@@ -222,13 +229,14 @@ steps:
       result: 0
 "#;
 
-    let digest_string = compile_and_digest(yaml_string);
-    let digest_integer = compile_and_digest(yaml_integer);
+    let digest_string = compile_and_digest(yaml_string)?;
+    let digest_integer = compile_and_digest(yaml_integer)?;
 
     assert_ne!(
         digest_string, digest_integer,
         "Finish{{result: String(name)}} and Finish{{result: Integer(slot)}} must produce different digests"
     );
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -289,7 +297,7 @@ steps:
 /// Verify that the workflow name contributes to the digest.
 /// This is a defense-in-depth test confirming structural digest coverage.
 #[test]
-fn workflow_name_changes_compiled_digest() {
+fn workflow_name_changes_compiled_digest() -> Result<(), String> {
     let yaml_a = r#"version: velvet-ballistics/v1
 name: workflow_alpha
 when:
@@ -310,18 +318,19 @@ steps:
       result: 0
 "#;
 
-    let digest_a = compile_and_digest(yaml_a);
-    let digest_b = compile_and_digest(yaml_b);
+    let digest_a = compile_and_digest(yaml_a)?;
+    let digest_b = compile_and_digest(yaml_b)?;
 
     assert_ne!(
         digest_a, digest_b,
         "different workflow names must produce different compiled digests"
     );
+    Ok(())
 }
 
 /// Verify that the workflow version contributes to the digest.
 #[test]
-fn workflow_version_changes_compiled_digest() {
+fn workflow_version_changes_compiled_digest() -> Result<(), String> {
     let yaml_v1 = r#"version: velvet-ballistics/v1
 name: version_test
 when:
@@ -342,13 +351,14 @@ steps:
       result: 0
 "#;
 
-    let digest_v1 = compile_and_digest(yaml_v1);
-    let digest_v2 = compile_and_digest(yaml_v2);
+    let digest_v1 = compile_and_digest(yaml_v1)?;
+    let digest_v2 = compile_and_digest(yaml_v2)?;
 
     assert_ne!(
         digest_v1, digest_v2,
         "different workflow versions must produce different compiled digests"
     );
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -362,7 +372,7 @@ steps:
 /// Contract clause: C4 (Canonical Digest Determinism — digest must reflect
 /// all AST fields including trigger type).
 #[test]
-fn trigger_type_changes_compiled_digest() {
+fn trigger_type_changes_compiled_digest() -> Result<(), String> {
     let yaml_manual = r#"version: velvet-ballistics/v1
 name: trigger_type_test
 when:
@@ -383,13 +393,14 @@ steps:
       result: 0
 "#;
 
-    let digest_manual = compile_and_digest(yaml_manual);
-    let digest_webhook = compile_and_digest(yaml_webhook);
+    let digest_manual = compile_and_digest(yaml_manual)?;
+    let digest_webhook = compile_and_digest(yaml_webhook)?;
 
     assert_ne!(
         digest_manual, digest_webhook,
         "different trigger types (manual vs webhook) must produce different compiled digests"
     );
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -401,7 +412,7 @@ steps:
 ///
 /// Contract clause: C4 — all trigger parameters are included in digest.
 #[test]
-fn trigger_schedule_param_changes_compiled_digest() {
+fn trigger_schedule_param_changes_compiled_digest() -> Result<(), String> {
     let yaml_midnight = r#"version: velvet-ballistics/v1
 name: schedule_test
 when:
@@ -424,19 +435,20 @@ steps:
       result: 0
 "#;
 
-    let digest_midnight = compile_and_digest(yaml_midnight);
-    let digest_noon = compile_and_digest(yaml_noon);
+    let digest_midnight = compile_and_digest(yaml_midnight)?;
+    let digest_noon = compile_and_digest(yaml_noon)?;
 
     assert_ne!(
         digest_midnight, digest_noon,
         "different schedule cron expressions must produce different compiled digests"
     );
+    Ok(())
 }
 
 /// Verify that schedule vs manual trigger (another trigger pair) produces
 /// different digests. Defense-in-depth for trigger field coverage.
 #[test]
-fn trigger_schedule_vs_manual_changes_compiled_digest() {
+fn trigger_schedule_vs_manual_changes_compiled_digest() -> Result<(), String> {
     let yaml_schedule = r#"version: velvet-ballistics/v1
 name: trigger_pair_test
 when:
@@ -458,18 +470,19 @@ steps:
       result: 0
 "#;
 
-    let digest_schedule = compile_and_digest(yaml_schedule);
-    let digest_manual = compile_and_digest(yaml_manual);
+    let digest_schedule = compile_and_digest(yaml_schedule)?;
+    let digest_manual = compile_and_digest(yaml_manual)?;
 
     assert_ne!(
         digest_schedule, digest_manual,
         "schedule vs manual trigger must produce different compiled digests"
     );
+    Ok(())
 }
 
 /// Verify that event trigger with different event names produces different digests.
 #[test]
-fn trigger_event_type_changes_compiled_digest() {
+fn trigger_event_type_changes_compiled_digest() -> Result<(), String> {
     let yaml_push = r#"version: velvet-ballistics/v1
 name: event_test
 when:
@@ -492,13 +505,14 @@ steps:
       result: 0
 "#;
 
-    let digest_push = compile_and_digest(yaml_push);
-    let digest_pr = compile_and_digest(yaml_pr);
+    let digest_push = compile_and_digest(yaml_push)?;
+    let digest_pr = compile_and_digest(yaml_pr)?;
 
     assert_ne!(
         digest_push, digest_pr,
         "different event names must produce different compiled digests"
     );
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -520,7 +534,7 @@ steps:
 /// Contract clauses: C6 (Digest survives compilation), C9 (Digest is
 /// pre-validation, not post-validation).
 #[test]
-fn digest_is_computed_before_validation_error() {
+fn digest_is_computed_before_validation_error() -> Result<(), String> {
     // This YAML parses successfully but references an output name
     // ("nonexistent") that was never set by a previous step. The
     // validation in canonical_finish_slot will fail with
@@ -536,8 +550,9 @@ steps:
 "#;
 
     // Step 1: Parse must succeed (AST is valid even with invalid finish result reference)
-    let source = parse_workflow_source(yaml)
-        .expect("YAML must parse successfully even with invalid finish reference");
+    let source = parse_workflow_source(yaml).map_err(|e| {
+        format!("YAML must parse successfully even with invalid finish reference: {e:?}")
+    })?;
 
     // Step 2: Compilation must fail (lowering/validation catches the unknown output name)
     let result = compile_source(&source);
@@ -556,7 +571,7 @@ steps:
     //
     // This test documents this design contract.
     match result {
-        Ok(_) => panic!("expected compilation failure"),
+        Ok(_) => return Err("expected compilation failure".to_owned()),
         Err(errors) => {
             // Verify at least one error is present (not an empty error vec)
             assert!(
@@ -565,6 +580,7 @@ steps:
             );
         }
     }
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -581,7 +597,7 @@ steps:
 /// Contract clause: C3 (Finish Step Position Sensitivity),
 /// C2 (Step ID Sensitivity).
 #[test]
-fn multi_step_workflow_step_ordering_changes_compiled_digest() {
+fn multi_step_workflow_step_ordering_changes_compiled_digest() -> Result<(), String> {
     let yaml_a = r#"version: velvet-ballistics/v1
 name: multi_step_test
 when:
@@ -610,20 +626,21 @@ steps:
       result: 0
 "#;
 
-    let digest_a = compile_and_digest(yaml_a);
-    let digest_b = compile_and_digest(yaml_b);
+    let digest_a = compile_and_digest(yaml_a)?;
+    let digest_b = compile_and_digest(yaml_b)?;
 
     assert_ne!(
         digest_a, digest_b,
         "different Set step IDs in multi-step workflow must produce different compiled digests"
     );
+    Ok(())
 }
 
 /// Verify that compiled digest stability across independent compilations
 /// produces non-zero digests. This is a defense-in-depth check that
 /// complements `compiled_digest_matches_on_recompile`.
 #[test]
-fn compiled_digest_stable_across_independent_compilations() {
+fn compiled_digest_stable_across_independent_compilations() -> Result<(), String> {
     let yaml = r#"version: velvet-ballistics/v1
 name: stability_test
 when:
@@ -638,8 +655,8 @@ steps:
       result: "a"
 "#;
 
-    let c1 = compile_yaml(yaml);
-    let c2 = compile_yaml(yaml);
+    let c1 = compile_yaml(yaml)?;
+    let c2 = compile_yaml(yaml)?;
 
     assert_eq!(
         c1.digest(),
@@ -659,4 +676,5 @@ steps:
         zero,
         "second compilation digest must also be non-zero"
     );
+    Ok(())
 }

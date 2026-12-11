@@ -194,3 +194,93 @@ fn shard_failure_reports_completed_prefix_and_keeps_other_timer_authorities() ->
     assert!(queue.pending_profile_counts()?.journaled > 0);
     Ok(())
 }
+
+#[test]
+fn quota_release_failure_preserves_pending_timer_authority() -> TestResult {
+    let (_dir, journal, queue) = storage()?;
+    let mut runtime = runtime(&journal, &queue)?;
+    runtime.set_resource_quotas(1_000_000, 1_000_000)?;
+    let run = RunId::new(770);
+    let mut parts = waiting_workflow()?.to_parts();
+    parts.nodes = Box::from([
+        vb_core::workflow::node(
+            vb_core::ids::StepIdx::ZERO,
+            vb_core::workflow::CompiledNodeKind::SetConst {
+                value: vb_core::ids::ConstIdx::new(0),
+            },
+            Some(vb_core::ids::SlotIdx::ZERO),
+            Some(vb_core::ids::StepIdx::new(1)),
+        ),
+        vb_core::workflow::node(
+            vb_core::ids::StepIdx::new(1),
+            vb_core::workflow::CompiledNodeKind::WaitUntil {
+                deadline_slot: vb_core::ids::SlotIdx::ZERO,
+            },
+            None,
+            Some(vb_core::ids::StepIdx::new(2)),
+        ),
+        vb_core::workflow::node(
+            vb_core::ids::StepIdx::new(2),
+            vb_core::workflow::CompiledNodeKind::Do {
+                action: vb_core::ids::ActionId::new(0),
+                input: vb_core::ids::SlotIdx::ZERO,
+            },
+            Some(vb_core::ids::SlotIdx::ZERO),
+            Some(vb_core::ids::StepIdx::new(3)),
+        ),
+        vb_core::workflow::node(
+            vb_core::ids::StepIdx::new(3),
+            vb_core::workflow::CompiledNodeKind::Finish {
+                result: vb_core::ids::SlotIdx::ZERO,
+            },
+            None,
+            None,
+        ),
+    ]);
+    parts.digest = vb_core::ids::WorkflowDigest::from_bytes([0; 32]);
+    let canonical = postcard::to_allocvec(&parts)?;
+    parts.digest = vb_core::ids::WorkflowDigest::from_bytes(*blake3::hash(&canonical).as_bytes());
+    let workflow = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?;
+    let contract = vb_core::action::ActionContract {
+        id: vb_core::ids::ActionId::new(0),
+        name: vb_core::action::ActionName::new("shutdown-cost-action")
+            .map_err(|error| error.to_string())?,
+        input_slot_count: 1,
+        output_slot_count: 1,
+        max_input_bytes: 1024,
+        max_output_bytes: 1024,
+        timeout_ms: 5000,
+        idempotency: vb_core::action::Idempotency::DeterministicPure,
+        side_effect: vb_core::action::SideEffect::None,
+        retry_safety: vb_core::action::RetrySafety::Safe,
+        required_capabilities: Box::new([]),
+    };
+    accept_workflow(&journal, &workflow, std::slice::from_ref(&contract))?;
+    runtime.submit_direct_with_grants_and_contracts(
+        run,
+        workflow,
+        vb_core::capability::CapabilitySet::empty(),
+        Box::from([contract]),
+    )?;
+    assert!(runtime.tick_all()?);
+    let before = runtime.pending_boundary_snapshot(64);
+    assert_eq!(before.active_run_count(), 1);
+    assert_eq!(before.pending_timer_count(), 1);
+    let charged = runtime.global_cost_usage();
+    assert!(charged > 0);
+    runtime.quota.release(None, charged)?;
+    let failure = match runtime.shutdown_graceful() {
+        Err(failure) => failure,
+        Ok(_) => return Err("underflowed quota must fail shutdown".into()),
+    };
+    assert_eq!(failure.phase(), ShutdownPhase::QuotaRelease);
+    assert_eq!(
+        failure.cause(),
+        &RuntimeError::ResourceAccountingUnderflow {
+            resource: "global_quota_cost_units",
+        }
+    );
+    assert_eq!(failure.remaining(), &before);
+    assert_eq!(runtime.pending_boundary_snapshot(64), before);
+    Ok(())
+}

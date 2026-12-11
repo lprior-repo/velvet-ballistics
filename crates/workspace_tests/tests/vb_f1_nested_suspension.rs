@@ -77,11 +77,10 @@ fn exercise(
             ..ShardConfig::default()
         },
         journal.clone(),
-    )
-    .expect("valid test configuration");
+    )?;
     runtime.submit_direct(run, plan)?;
     let expected = if repeat { 2 } else { 1 };
-    let mut boundaries = 0;
+    let mut boundaries = 0_usize;
     let mut tickets = Vec::new();
     let mut answers = Vec::new();
     let mut timers = Vec::new();
@@ -116,7 +115,7 @@ fn exercise(
                 runtime.answer_ask(AskAnswer::new(ticket, ticket.answer_slot(), value, taint))?;
                 answers.push((value, taint));
                 tickets.push(ticket);
-                boundaries += 1;
+                boundaries = boundaries.saturating_add(1);
             } else {
                 let state = runtime.inspect_run_state(run)?;
                 if state.frame.step_state(state.frame.pc())? == vb_core::StepState::Pending {
@@ -132,7 +131,7 @@ fn exercise(
             std::thread::sleep(timer.deadline.saturating_duration_since(Instant::now()));
             runtime.timer_entry_fired(timer)?;
             timers.push(timer);
-            boundaries += 1;
+            boundaries = boundaries.saturating_add(1);
         } else {
             let state = runtime.inspect_run_state(run)?;
             if state.frame.step_state(state.frame.pc())? == vb_core::StepState::Pending {

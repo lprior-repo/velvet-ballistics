@@ -6,15 +6,15 @@ pub const MAX_APPROVER_TEXT_LEN: usize = 128;
 /// Approver role required by a gate, e.g. `deploy-approver`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApproverRole {
-    /// Role name; empty and over-long names are rejected by [`ApproverRole::new`].
+    /// Role name; empty, whitespace-only, and over-long names are rejected by [`ApproverRole::new`].
     pub name: String,
 }
 
 impl ApproverRole {
-    /// Creates a role, or `None` when the name is empty or over-long.
+    /// Creates a role, or `None` when the name is empty, whitespace-only, or over-long.
     #[must_use]
     pub fn new(name: String) -> Option<Self> {
-        if name.is_empty() || name.len() > MAX_APPROVER_TEXT_LEN {
+        if name.trim().is_empty() || name.len() > MAX_APPROVER_TEXT_LEN {
             None
         } else {
             Some(Self { name })
@@ -27,25 +27,25 @@ impl ApproverRole {
         &self.name
     }
 
-    /// Returns true when the name is non-empty and bounded.
+    /// Returns true when the name is non-blank and bounded.
     #[must_use]
     pub fn is_valid(&self) -> bool {
-        !self.name.is_empty() && self.name.len() <= MAX_APPROVER_TEXT_LEN
+        !self.name.trim().is_empty() && self.name.len() <= MAX_APPROVER_TEXT_LEN
     }
 }
 
 /// Identity of a requester or approver.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApproverId {
-    /// Identity string; empty and over-long values are rejected by [`ApproverId::new`].
+    /// Identity string; empty, whitespace-only, and over-long values are rejected by [`ApproverId::new`].
     pub value: String,
 }
 
 impl ApproverId {
-    /// Creates an identity, or `None` when the value is empty or over-long.
+    /// Creates an identity, or `None` when the value is empty, whitespace-only, or over-long.
     #[must_use]
     pub fn new(value: String) -> Option<Self> {
-        if value.is_empty() || value.len() > MAX_APPROVER_TEXT_LEN {
+        if value.trim().is_empty() || value.len() > MAX_APPROVER_TEXT_LEN {
             None
         } else {
             Some(Self { value })
@@ -58,9 +58,9 @@ impl ApproverId {
         &self.value
     }
 
-    /// Returns true when the value is non-empty and bounded.
+    /// Returns true when the value is non-blank and bounded.
     #[must_use]
     pub fn is_valid(&self) -> bool {
-        !self.value.is_empty() && self.value.len() <= MAX_APPROVER_TEXT_LEN
+        !self.value.trim().is_empty() && self.value.len() <= MAX_APPROVER_TEXT_LEN
     }
 }

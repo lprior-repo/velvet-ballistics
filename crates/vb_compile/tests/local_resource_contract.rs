@@ -11,19 +11,19 @@ fn constructors() -> [Checked; 2] {
 }
 const HEADER: &str = "version: velvet-ballistics/v1\nname: local_resources\nwhen: {manual: {}}\n";
 const INPUTS: &str = "inputs:\n  items: {is: list, of: any, max: 4}\n";
-fn ordinary_foreach() -> CompiledWorkflow {
-    vb_compile::compile_workflow(format!("{HEADER}{INPUTS}steps:\n  - id: each\n    for_each:\n      variable: entry\n      input: '$input.items'\n      steps:\n        - id: body\n          set: {{output: value, value: '$entry'}}\n  - id: done\n    finish: {{result: '$input.items'}}\n").as_bytes()).expect("compiler-derived ordinary foreach")
+fn ordinary_foreach() -> Result<CompiledWorkflow, String> {
+    vb_compile::compile_workflow(format!("{HEADER}{INPUTS}steps:\n  - id: each\n    for_each:\n      variable: entry\n      input: '$input.items'\n      steps:\n        - id: body\n          set: {{output: value, value: '$entry'}}\n  - id: done\n    finish: {{result: '$input.items'}}\n").as_bytes()).map_err(|e| format!("compiler-derived ordinary foreach: {e:?}"))
 }
-fn collect() -> CompiledWorkflow {
-    vb_compile::compile_workflow(format!("{HEADER}{INPUTS}steps:\n  - id: seed\n    set: {{output: value, value: '1'}}\n  - id: gather\n    collect:\n      variable: batch\n      source: '$input.items'\n      pages: 2\n      items: 3\n      steps:\n        - id: body\n          set: {{output: page, value: '$batch'}}\n  - id: done\n    finish: {{result: '$step.seed'}}\n").as_bytes()).expect("compiler-derived collect")
+fn collect() -> Result<CompiledWorkflow, String> {
+    vb_compile::compile_workflow(format!("{HEADER}{INPUTS}steps:\n  - id: seed\n    set: {{output: value, value: '1'}}\n  - id: gather\n    collect:\n      variable: batch\n      source: '$input.items'\n      pages: 2\n      items: 3\n      steps:\n        - id: body\n          set: {{output: page, value: '$batch'}}\n  - id: done\n    finish: {{result: '$step.seed'}}\n").as_bytes()).map_err(|e| format!("compiler-derived collect: {e:?}"))
 }
-fn together() -> CompiledWorkflow {
-    vb_compile::compile_workflow(format!("{HEADER}steps:\n  - id: fanout\n    together:\n      branches:\n        - label: a\n          steps:\n            - id: left\n              set: {{output: value, value: '1'}}\n        - label: b\n          steps:\n            - id: right\n              set: {{output: value, value: '2'}}\n  - id: done\n    finish: {{result: '$step.fanout'}}\n").as_bytes()).expect("compiler-derived together")
+fn together() -> Result<CompiledWorkflow, String> {
+    vb_compile::compile_workflow(format!("{HEADER}steps:\n  - id: fanout\n    together:\n      branches:\n        - label: a\n          steps:\n            - id: left\n              set: {{output: value, value: '1'}}\n        - label: b\n          steps:\n            - id: right\n              set: {{output: value, value: '2'}}\n  - id: done\n    finish: {{result: '$step.fanout'}}\n").as_bytes()).map_err(|e| format!("compiler-derived together: {e:?}"))
 }
 
 #[test]
-fn ordinary_foreach_checked_profiles_enforce_declared_item_limit() {
-    let workflow = ordinary_foreach();
+fn ordinary_foreach_checked_profiles_enforce_declared_item_limit() -> Result<(), String> {
+    let workflow = ordinary_foreach()?;
     assert!(
         workflow
             .to_parts()
@@ -53,11 +53,12 @@ fn ordinary_foreach_checked_profiles_enforce_declared_item_limit() {
             })
         ]
     );
+    Ok(())
 }
 
 #[test]
-fn collect_checked_profiles_bound_total_items_not_source_page_count() {
-    let workflow = collect();
+fn collect_checked_profiles_bound_total_items_not_source_page_count() -> Result<(), String> {
+    let workflow = collect()?;
     assert!(workflow.to_parts().nodes.iter().any(
         |node| matches!(node.kind, K::CollectStart { limit, page_size: 3, .. } if limit.get() == 6)
     ));
@@ -83,11 +84,12 @@ fn collect_checked_profiles_bound_total_items_not_source_page_count() {
             })
         ]
     );
+    Ok(())
 }
 
 #[test]
-fn ordinary_together_checked_profiles_enforce_declared_branch_limit() {
-    let workflow = together();
+fn ordinary_together_checked_profiles_enforce_declared_branch_limit() -> Result<(), String> {
+    let workflow = together()?;
     assert!(workflow.to_parts().nodes.iter().any(
         |node| matches!(&node.kind, K::TogetherStart { branches, .. } if branches.len() == 2)
     ));
@@ -116,18 +118,20 @@ fn ordinary_together_checked_profiles_enforce_declared_branch_limit() {
             })
         ]
     );
+    Ok(())
 }
 
-fn concurrent_foreach() -> CompiledWorkflow {
+fn concurrent_foreach() -> Result<CompiledWorkflow, String> {
     let source = format!(
         "{HEADER}{INPUTS}steps:\n  - id: each\n    for_each:\n      variable: entry\n      input: '$input.items'\n      at_once: 2\n      steps:\n        - id: body\n          set: {{output: value, value: '$entry'}}\n  - id: done\n    finish: {{result: '$input.items'}}\n"
     );
-    vb_compile::compile_workflow(source.as_bytes()).expect("concurrent foreach")
+    vb_compile::compile_workflow(source.as_bytes())
+        .map_err(|e| format!("concurrent foreach: {e:?}"))
 }
 
 #[test]
-fn concurrent_foreach_checked_profile_enforces_same_iteration_item_bound() {
-    let workflow = concurrent_foreach();
+fn concurrent_foreach_checked_profile_enforces_same_iteration_item_bound() -> Result<(), String> {
+    let workflow = concurrent_foreach()?;
     assert!(workflow.to_parts().nodes.iter().any(|node| matches!(node.kind, K::ForEachConcurrentStart { limit, at_once, .. } if limit.get() == 4 && at_once.get() == 2)));
     let mut exact = workflow.to_parts();
     exact.resource_contract.max_collect_items = 4;
@@ -140,11 +144,13 @@ fn concurrent_foreach_checked_profile_enforces_same_iteration_item_bound() {
             resource: ContractResource::CollectItems
         })
     );
+    Ok(())
 }
 
 #[test]
-fn concurrent_foreach_keeps_independent_parallelism_bound_and_profile_barrier() {
-    let workflow = concurrent_foreach();
+fn concurrent_foreach_keeps_independent_parallelism_bound_and_profile_barrier() -> Result<(), String>
+{
+    let workflow = concurrent_foreach()?;
     assert!(matches!(
         CompiledWorkflow::try_from_parts(workflow.to_parts()),
         Err(WorkflowError::ConcurrentProfileRequired { .. })
@@ -162,18 +168,19 @@ fn concurrent_foreach_keeps_independent_parallelism_bound_and_profile_barrier() 
         };
         assert_eq!(result, expected);
     }
+    Ok(())
 }
 
 #[test]
-fn unused_zero_caps_stay_valid_and_used_zero_caps_are_refused() {
-    let plain = vb_compile::compile_workflow(format!("{HEADER}steps:\n  - id: seed\n    set: {{output: value, value: '1'}}\n  - id: done\n    finish: {{result: value}}\n").as_bytes()).expect("plain workflow");
+fn unused_zero_caps_stay_valid_and_used_zero_caps_are_refused() -> Result<(), String> {
+    let plain = vb_compile::compile_workflow(format!("{HEADER}steps:\n  - id: seed\n    set: {{output: value, value: '1'}}\n  - id: done\n    finish: {{result: value}}\n").as_bytes()).map_err(|e| format!("plain workflow: {e:?}"))?;
     for checked in constructors() {
         let mut unused = plain.to_parts();
         unused.resource_contract.max_collect_items = 0;
         unused.resource_contract.max_fanout = 0;
         unused.resource_contract.max_retry_attempts = 0;
         assert!(checked(unused).is_ok());
-        let mut serial = ordinary_foreach().to_parts();
+        let mut serial = ordinary_foreach()?.to_parts();
         serial.resource_contract.max_fanout = 0;
         assert!(checked(serial.clone()).is_ok());
         serial.resource_contract.max_collect_items = 0;
@@ -183,7 +190,7 @@ fn unused_zero_caps_stay_valid_and_used_zero_caps_are_refused() {
                 resource: ContractResource::CollectItems
             })
         );
-        let mut gather = collect().to_parts();
+        let mut gather = collect()?.to_parts();
         gather.resource_contract.max_collect_items = 0;
         assert_eq!(
             checked(gather).map(|_| ()),
@@ -191,7 +198,7 @@ fn unused_zero_caps_stay_valid_and_used_zero_caps_are_refused() {
                 resource: ContractResource::CollectItems
             })
         );
-        let mut branches = together().to_parts();
+        let mut branches = together()?.to_parts();
         branches.resource_contract.max_fanout = 0;
         assert_eq!(
             checked(branches).map(|_| ()),
@@ -200,16 +207,20 @@ fn unused_zero_caps_stay_valid_and_used_zero_caps_are_refused() {
             })
         );
     }
+    Ok(())
 }
 
 #[test]
-fn compiler_retains_unknown_source_bound_and_binds_truthful_contract_to_digest() {
+fn compiler_retains_unknown_source_bound_and_binds_truthful_contract_to_digest()
+-> Result<(), String> {
     let source = format!(
         "{HEADER}{INPUTS}steps:\n  - id: each\n    for_each:\n      variable: entry\n      input: '$input.items'\n      steps:\n        - id: body\n          set: {{output: value, value: '$entry'}}\n  - id: again\n    for_each:\n      variable: another\n      input: '$step.each'\n      steps:\n        - id: copy\n          set: {{output: value, value: '$another'}}\n  - id: done\n    finish: {{result: '$input.items'}}\n"
     );
-    let workflow = vb_compile::compile_workflow(source.as_bytes()).expect("bounded unknown source");
+    let workflow = vb_compile::compile_workflow(source.as_bytes())
+        .map_err(|e| format!("bounded unknown source: {e:?}"))?;
     let mut parts = workflow.to_parts();
-    let fallback = u32::try_from(vb_core::limits::MAX_LIST_ITEMS_PER_VALUE).expect("u32 list cap");
+    let fallback = u32::try_from(vb_core::limits::MAX_LIST_ITEMS_PER_VALUE)
+        .map_err(|e| format!("u32 list cap: {e:?}"))?;
     assert!(
         parts.nodes.iter().any(
             |node| matches!(node.kind, K::ForEachStart {limit, ..} if limit.get() == fallback)
@@ -218,16 +229,18 @@ fn compiler_retains_unknown_source_bound_and_binds_truthful_contract_to_digest()
     assert_eq!(parts.resource_contract.max_collect_items, fallback);
     let digest = parts.digest;
     parts.digest = vb_core::WorkflowDigest::from_bytes([0; 32]);
-    let bytes = postcard::to_allocvec(&parts).expect("encode digest input");
+    let bytes = postcard::to_allocvec(&parts).map_err(|e| format!("encode digest input: {e:?}"))?;
     assert_eq!(
         digest,
         vb_core::WorkflowDigest::from_bytes(blake3::hash(&bytes).into())
     );
     parts.resource_contract.max_collect_items =
         vb_core::ResourceContract::DEFAULT.max_collect_items;
-    let old_bytes = postcard::to_allocvec(&parts).expect("old declared cap bytes");
+    let old_bytes =
+        postcard::to_allocvec(&parts).map_err(|e| format!("old declared cap bytes: {e:?}"))?;
     assert_ne!(blake3::hash(&old_bytes), blake3::hash(&bytes));
-    let old: WorkflowParts = postcard::from_bytes(&old_bytes).expect("unchanged parts format");
+    let old: WorkflowParts =
+        postcard::from_bytes(&old_bytes).map_err(|e| format!("unchanged parts format: {e:?}"))?;
     for checked in constructors() {
         assert_eq!(
             checked(old.clone()).map(|_| ()),
@@ -237,21 +250,25 @@ fn compiler_retains_unknown_source_bound_and_binds_truthful_contract_to_digest()
         );
     }
     assert_eq!(
-        ordinary_foreach().resource_contract().max_collect_items,
+        ordinary_foreach()?.resource_contract().max_collect_items,
         vb_core::ResourceContract::DEFAULT.max_collect_items
     );
+    Ok(())
 }
 
 #[test]
-fn compiler_inferred_local_caps_preserve_hard_and_whole_workflow_policy_refusals() {
+fn compiler_inferred_local_caps_preserve_hard_and_whole_workflow_policy_refusals()
+-> Result<(), String> {
     let collect = format!(
         "{HEADER}{INPUTS}steps:\n  - id: gather\n    collect:\n      variable: batch\n      source: '$input.items'\n      pages: 1048577\n      items: 1\n      steps:\n        - id: body\n          set: {{output: page, value: '$batch'}}\n  - id: done\n    finish: {{result: '$input.items'}}\n"
     );
     let supported = vb_compile::compile_workflow(collect.replace("1048577", "1025").as_bytes())
-        .expect("supported item requirement above default");
+        .map_err(|e| format!("supported item requirement above default: {e:?}"))?;
     assert_eq!(supported.resource_contract().max_collect_items, 1025);
     assert!(supported.to_parts().nodes.iter().any(|node| matches!(node.kind, K::CollectStart { limit, page_size: 1, .. } if limit.get() == 1025)));
-    let errors = vb_compile::compile_workflow(collect.as_bytes()).expect_err("hard item ceiling");
+    let Err(errors) = vb_compile::compile_workflow(collect.as_bytes()) else {
+        return Err("hard item ceiling".to_owned());
+    };
     assert!(matches!(
         errors.0.as_slice(),
         [vb_compile::CompileError::Workflow(
@@ -263,8 +280,9 @@ fn compiler_inferred_local_caps_preserve_hard_and_whole_workflow_policy_refusals
     let nested = format!(
         "{HEADER}inputs:\n  items: {{is: list, of: any, max: 1024}}\nsteps:\n  - id: seed\n    set: {{output: value, value: '1'}}\n  - id: outer\n    for_each:\n      variable: entry\n      input: '$input.items'\n      steps:\n        - id: inner\n          for_each:\n            variable: sub\n            input: '$input.items'\n            steps:\n              - id: body\n                set: {{output: value, value: '$sub'}}\n  - id: done\n    finish: {{result: '$step.seed'}}\n"
     );
-    let errors =
-        vb_compile::compile_workflow(nested.as_bytes()).expect_err("whole workflow policy");
+    let Err(errors) = vb_compile::compile_workflow(nested.as_bytes()) else {
+        return Err("whole workflow policy".to_owned());
+    };
     assert!(matches!(
         errors.0.as_slice(),
         [vb_compile::CompileError::UnboundedWorkflow {
@@ -275,6 +293,7 @@ fn compiler_inferred_local_caps_preserve_hard_and_whole_workflow_policy_refusals
         assert_unbounded(error, vb_core::budget::BudgetDimension::TotalSteps);
     }
     assert!(vb_compile::compile_workflow(nested.replace("max: 1024", "max: 4").as_bytes()).is_ok());
+    Ok(())
 }
 
 fn assert_unbounded(error: &vb_compile::CompileError, detail: vb_core::budget::BudgetDimension) {

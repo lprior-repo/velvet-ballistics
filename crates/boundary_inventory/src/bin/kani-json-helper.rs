@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[path = "../kani_json_helper/mod.rs"]
 mod kani_json_helper;
 

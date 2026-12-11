@@ -41,7 +41,7 @@ fn source_reduce_owned_default_survives_fjall_reopen_and_action_resume() -> Test
     drop(journal);
 
     let journal = Arc::new(FjallJournal::open(shape.directory.path(), None)?);
-    let mut runtime = open(Arc::clone(&journal));
+    let mut runtime = open(Arc::clone(&journal))?;
     assert_resumable(&runtime)?;
     runtime.recover_and_resume(RunId::new(RUN))?;
     runtime.tick_all()?;
@@ -69,7 +69,7 @@ fn source_reduce_owned_default_survives_fjall_reopen_and_action_resume() -> Test
     assert_eq!(mid.frame.read_taint(shape.accumulator)?, Taint::Secret);
     drop(runtime);
 
-    let mut runtime = open(Arc::clone(&journal));
+    let mut runtime = open(Arc::clone(&journal))?;
     assert_resumable(&runtime)?;
     runtime.recover_and_resume(RunId::new(RUN))?;
     runtime.tick_all()?;

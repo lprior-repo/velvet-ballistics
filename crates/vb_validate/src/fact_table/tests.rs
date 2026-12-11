@@ -355,3 +355,75 @@ fn facts_build_duplicate_var_last_wins() {
     assert_eq!(fact.value_type, ValueType::Boolean);
     assert_eq!(fact.taint, Taint::Clean);
 }
+
+#[test]
+fn facts_build_duplicate_input_preserves_secret_taint() {
+    let workflow = WorkflowTypes {
+        inputs: vec![
+            InputDecl {
+                name: "x".to_owned(),
+                schema_type: ValueType::Text,
+                is_secret: true,
+            },
+            InputDecl {
+                name: "x".to_owned(),
+                schema_type: ValueType::Number,
+                is_secret: false,
+            },
+        ],
+        ..WorkflowTypes::default()
+    };
+    let facts = Facts::build(&workflow);
+    let fact = facts.resolve_reference("$input.x");
+    assert_eq!(fact.value_type, ValueType::Number);
+    assert_eq!(fact.taint, Taint::Secret);
+}
+
+#[test]
+fn resolve_value_step_and_steps_references_use_slots() {
+    let workflow = WorkflowTypes {
+        steps: vec![StepTypes {
+            id: "cap".to_owned(),
+            kind: crate::type_sigs::StepKind::Save {
+                value: TypedValue::Reference("$secrets.db_password".to_owned()),
+            },
+        }],
+        secrets: vec!["db_password".to_owned()],
+        ..WorkflowTypes::default()
+    };
+    let facts = Facts::build(&workflow);
+    let slots = vec![Some(ValueFact::secret(ValueType::Text))];
+
+    let singular = resolve_value(
+        &TypedValue::Reference("$step.cap".to_owned()),
+        &facts,
+        &slots,
+    );
+    assert_eq!(singular, ValueFact::secret(ValueType::Text));
+
+    let plural = resolve_value(
+        &TypedValue::Reference("$steps.cap.field".to_owned()),
+        &facts,
+        &slots,
+    );
+    assert_eq!(plural, ValueFact::secret(ValueType::Text));
+}
+
+#[test]
+fn resolve_value_deeply_nested_composite_is_iterative() {
+    let facts = Facts::build(&sample_workflow());
+    let mut nested = TypedValue::Reference("$input.token".to_owned());
+    for _ in 0..10_000_usize {
+        nested = TypedValue::Composite(vec![nested]);
+    }
+    let fact = resolve_value(&nested, &facts, &[]);
+    assert_eq!(fact, ValueFact::secret(ValueType::Any));
+
+    let mut current = nested;
+    while let TypedValue::Composite(mut children) = current {
+        let Some(child) = children.pop() else {
+            break;
+        };
+        current = child;
+    }
+}

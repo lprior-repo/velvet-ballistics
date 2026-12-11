@@ -170,6 +170,9 @@ pub fn parse_step_reference(reference: &str) -> Option<(&str, &str)> {
         return None;
     }
     let (step_id, field) = tail.split_once('.')?;
+    if step_id.is_empty() || has_empty_segment(field) {
+        return None;
+    }
     Some((step_id, field))
 }
 
@@ -179,6 +182,11 @@ fn validate_step_reference(
     tables: &RefTables,
     current_step_index: Option<usize>,
 ) -> ValidationResult<()> {
+    if has_empty_segment(tail) {
+        return Err(ValidationError::UnknownReference {
+            reference: reference.to_owned(),
+        });
+    }
     let name = reference_name(tail);
     if let Some(step_idx) = tables.step_index(name) {
         // Step ID exists in the workflow.
@@ -212,10 +220,15 @@ fn validate_declared(
     kind: &str,
     names: &HashSet<String>,
 ) -> ValidationResult<()> {
+    if has_empty_segment(tail) {
+        return Err(ValidationError::UnknownReference {
+            reference: reference.to_owned(),
+        });
+    }
     let name = reference_name(tail);
     if names.contains(name) {
         Ok(())
-    } else if kind == "secrets" && !name.is_empty() {
+    } else if kind == "secrets" {
         Err(ValidationError::SecretNotDeclared {
             secret: name.to_owned(),
         })
@@ -224,6 +237,10 @@ fn validate_declared(
             reference: reference.to_owned(),
         })
     }
+}
+
+fn has_empty_segment(tail: &str) -> bool {
+    tail.split('.').any(str::is_empty)
 }
 
 fn reference_name(tail: &str) -> &str {

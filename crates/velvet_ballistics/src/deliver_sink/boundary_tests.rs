@@ -50,8 +50,17 @@ fn deliver_boundary_dot_parent_aliases_are_blocked_parse_only() -> TestResult {
         .file_name()
         .ok_or("fixture name")?
         .to_string_lossy();
+    let depth = dir
+        .path()
+        .components()
+        .filter(|component| matches!(component, std::path::Component::Normal(_)))
+        .count();
+    let up = "../".repeat(depth);
     for root in ["dev/shm", "proc", "sys"] {
-        let path = format!("/home/lewis/../../{root}/{unique}-never-created.jsonl");
+        let path = format!(
+            "{}/{up}{root}/{unique}-never-created.jsonl",
+            dir.path().display()
+        );
         assert_blocked_without_writing(Path::new(&path))?;
     }
     Ok(())
@@ -161,5 +170,23 @@ fn deliver_boundary_allowed_parent_alias_keeps_input_path_and_writes() -> TestRe
     assert_eq!(write_json_line(&target(&path)?, &json!("valid")), Ok(()));
     assert_eq!(fs::read(actual.join("out.jsonl"))?, b"\"valid\"\n");
     assert!(!actual.join(".out.jsonl.tmp").try_exists()?);
+    Ok(())
+}
+
+#[test]
+fn deliver_boundary_dangling_symlink_target_is_rejected_parse_only() -> TestResult {
+    let dir = directory()?;
+    let missing_target = dir.path().join("does-not-exist.jsonl");
+    let link = dir.path().join("dangling.jsonl");
+    std::os::unix::fs::symlink(&missing_target, &link)?;
+    assert_eq!(
+        parse_deliver_target(&format!("file:{}", link.to_str().ok_or("UTF-8 path")?)),
+        Err(DeliverSinkError::ExistingFile)
+    );
+    assert_eq!(
+        validate_new_file_path(&link),
+        Err(DeliverSinkError::ExistingFile)
+    );
+    assert!(!missing_target.try_exists()?);
     Ok(())
 }

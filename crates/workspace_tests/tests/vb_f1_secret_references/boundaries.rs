@@ -116,8 +116,7 @@ fn raw_shard_submission_cannot_bypass_presence_or_forge_an_opaque_root() -> Test
             ..vb_runtime::shard::ShardConfig::default()
         },
         journal.clone(),
-    )
-    .expect("valid test configuration");
+    )?;
     assert_eq!(
         shard.enqueue(vb_runtime::shard::ShardCommand::Submit {
             run: RunId::new(20),
@@ -156,7 +155,7 @@ fn restored_frame_keeps_exact_secret_handle_and_taint() -> TestResult {
         .first()
         .ok_or("binding")?;
     let root = binding.slot().ok_or("slot")?;
-    let (mut runtime, _) = runtime();
+    let (mut runtime, _) = runtime()?;
     runtime.set_available_secret_names(Box::new([Box::from("TOKEN")]));
     submit(&mut runtime, RunId::new(21), workflow.clone())?;
     let state = runtime.inspect_run_state(RunId::new(21))?;

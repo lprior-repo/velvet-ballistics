@@ -2,7 +2,6 @@
 //! Gate 7: Expression stack depth bounded.
 
 #![allow(unreachable_pub)]
-#![allow(clippy::arithmetic_side_effects)]
 
 use crate::{ValidationError, ValidationResult};
 use vb_core::workflow::{ExprOp, WorkflowParts};
@@ -56,7 +55,7 @@ pub fn compute_stack_depth(ops: &[ExprOp]) -> ValidationResult<u8> {
         depth = depth
             .checked_add(push_amount)
             .ok_or(ValidationError::ExpressionStackExceeded {
-                declared: usize::from(depth) + usize::from(push_amount),
+                declared: usize::from(depth).saturating_add(usize::from(push_amount)),
                 limit: usize::from(MAX_EXPR_STACK_DEPTH),
             })?;
         if depth > max_depth {

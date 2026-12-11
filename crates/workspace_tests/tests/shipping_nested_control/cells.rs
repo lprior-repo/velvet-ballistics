@@ -116,7 +116,7 @@ fn reopen_finish(label: &str, cut: &Cut) -> TestResult<Vec<JournalEvent>> {
         },
         StorageRuntimeJournal::shared_strict(Arc::clone(&journal)),
     )
-    .expect("valid test configuration");
+    .map_err(|e| format!("{e}"))?;
     match runtime
         .recover_product(cut.run)
         .map_err(|error| format!("{label}: recover_product: {error:?}"))?

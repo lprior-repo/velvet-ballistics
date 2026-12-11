@@ -115,12 +115,11 @@ pub(super) fn fixture(run: RunId) -> TestResult<Case> {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(Arc::clone(&journal)),
-    )
-    .expect("valid test configuration");
+    )?;
     runtime.activate_owned_submission(run, source_digest)?;
     let events = journal.events_for_run_full(run)?;
     assert!(
-        matches!(events.get(ORIGIN_SEQ as usize), Some(JournalEvent::RunBudgetOriginEvent { run: found, seq, .. }) if *found == run && seq.get() == ORIGIN_SEQ)
+        matches!(events.get(usize::try_from(ORIGIN_SEQ)?), Some(JournalEvent::RunBudgetOriginEvent { run: found, seq, .. }) if *found == run && seq.get() == ORIGIN_SEQ)
     );
     drop(runtime);
     drop(journal);
@@ -170,8 +169,7 @@ pub(super) fn cold_recover(case: &Case) -> TestResult<(Runtime, Arc<FjallJournal
                 ..ShardConfig::default()
             },
             StorageRuntimeJournal::shared_strict(Arc::clone(&journal)),
-        )
-        .expect("valid test configuration"),
+        )?,
         journal,
     ))
 }

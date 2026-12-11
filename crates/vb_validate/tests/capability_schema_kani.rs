@@ -121,7 +121,10 @@ proptest! {
             "set", "do", "choose", "for_each", "together", "collect",
             "reduce", "repeat", "wait", "ask", "finish",
         ];
-        let prim = prims[prim_idx];
+        let Some(&prim) = prims.get(prim_idx) else {
+            prop_assert!(false, "prim_idx {prim_idx} out of bounds");
+            return Ok(());
+        };
         let step = make_step(vec![
             ("id", FieldValue::String("step1".to_owned())),
             (prim, FieldValue::Empty),
@@ -154,10 +157,14 @@ proptest! {
             "reduce", "repeat", "wait", "ask", "finish",
         ];
         prop_assume!(prim1_idx != prim2_idx);
+        let (Some(&prim1), Some(&prim2)) = (prims.get(prim1_idx), prims.get(prim2_idx)) else {
+            prop_assert!(false, "prim indices out of bounds");
+            return Ok(());
+        };
         let step = make_step(vec![
             ("id", FieldValue::String("step1".to_owned())),
-            (prims[prim1_idx], FieldValue::Empty),
-            (prims[prim2_idx], FieldValue::Empty),
+            (prim1, FieldValue::Empty),
+            (prim2, FieldValue::Empty),
         ]);
         prop_assert_eq!(
             validate_single_primitive(&step),
@@ -249,11 +256,15 @@ proptest! {
             "set", "do", "choose", "for_each", "together", "collect",
             "reduce", "repeat", "wait", "ask", "finish",
         ];
+        let Some(&prim) = prims.get(prim_idx) else {
+            prop_assert!(false, "prim_idx {prim_idx} out of bounds");
+            return Ok(());
+        };
         let doc = make_doc(vec![(
             "steps",
             FieldValue::Sequence(vec![make_step(vec![
                 ("id", FieldValue::String("s1".to_owned())),
-            (prims[prim_idx], FieldValue::Empty),
+                (prim, FieldValue::Empty),
             ])]),
         )]);
         prop_assert_eq!(validate_step_fields(&doc), Ok(()));

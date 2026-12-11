@@ -244,3 +244,41 @@ fn journaled_artifact_cannot_be_committed_as_strict_or_relaxed() -> TestResult {
     assert_empty(&journal)?;
     Ok(())
 }
+
+#[test]
+fn submission_new_rejects_zero_run_id_from_deserialized_inputs() -> TestResult {
+    let workflow = super::tests::workflow()?;
+    let artifact =
+        crate::admission::prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[])?;
+    let source = b"zero run id source".to_vec();
+    let source_digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
+    let valid = RunInputsRecord::new(
+        RunId::new(7),
+        artifact.digest,
+        source_digest,
+        &workflow,
+        Box::from([(SlotIdx::new(0), SlotValue::I64(1))]),
+    )?;
+    let mut zero_inputs = valid;
+    zero_inputs.run = RunId::ZERO;
+    let result = RunSubmission::new(
+        WorkflowSourceRecord {
+            digest: source_digest,
+            source,
+        },
+        artifact,
+        zero_inputs,
+        RunHeaderRecord {
+            run: RunId::ZERO,
+            workflow_id: vb_core::WorkflowId::new(0),
+            compiled_digest: workflow.digest(),
+            status: 0,
+            accepted_at_ms: 123,
+        },
+    );
+    assert!(matches!(
+        result,
+        Err(JournalError::InvalidRunId { run }) if run == RunId::ZERO
+    ));
+    Ok(())
+}

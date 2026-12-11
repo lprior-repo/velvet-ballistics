@@ -3,11 +3,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 //! Red-phase tests for vb-qi37.16.2: durable resume transition.
 //!
@@ -31,11 +28,11 @@ fn contract_required_capability(action: ActionId) -> Capability {
     Capability::new("__contract_required__".into(), action)
 }
 
-fn suspended_action_contracts() -> Box<[ActionContract]> {
+fn suspended_action_contracts() -> Result<Box<[ActionContract]>, Box<dyn std::error::Error>> {
     let action = ActionId::new(0);
-    Box::from([ActionContract {
+    Ok(Box::from([ActionContract {
         id: action,
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -45,20 +42,23 @@ fn suspended_action_contracts() -> Box<[ActionContract]> {
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::from([contract_required_capability(action)]),
-    }])
+    }]))
 }
 
-fn submit_suspended(shard: &Shard, run: RunId, workflow: CompiledWorkflow) {
+fn submit_suspended(
+    shard: &Shard,
+    run: RunId,
+    workflow: CompiledWorkflow,
+) -> Result<(), Box<dyn std::error::Error>> {
     let action = ActionId::new(0);
-    shard
-        .enqueue(ShardCommand::SubmitWithInputsAndContracts {
-            run,
-            workflow,
-            inputs: Box::from([(SlotIdx::new(0), vb_core::value::SlotValue::Bool(false))]),
-            caps: CapabilitySet::from_grants(Box::from([contract_required_capability(action)])),
-            action_contracts: suspended_action_contracts(),
-        })
-        .unwrap();
+    shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
+        run,
+        workflow,
+        inputs: Box::from([(SlotIdx::new(0), vb_core::value::SlotValue::Bool(false))]),
+        caps: CapabilitySet::from_grants(Box::from([contract_required_capability(action)])),
+        action_contracts: suspended_action_contracts()?,
+    })?;
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
@@ -67,12 +67,11 @@ fn submit_suspended(shard: &Shard, run: RunId, workflow: CompiledWorkflow) {
 
 /// PRE-001: Resume must fail with RunIdNotFound when run_id does not exist in journal.
 #[test]
-fn resume_pre001_run_id_not_found_returns_error() {
+fn resume_pre001_run_id_not_found_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     // Given: a shard with empty journal (no run_id "run-999")
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(999);
 
     // When: handle_resume is called with non-existent run_id
@@ -80,12 +79,15 @@ fn resume_pre001_run_id_not_found_returns_error() {
 
     // Then: Error::RunIdNotFound is returned
     assert!(result.is_err(), "resume of non-existent run_id must fail");
-    let err = result.unwrap_err();
+    let Err(err) = result else {
+        return Err("expected resume error".into());
+    };
     assert!(
         matches!(err, vb_runtime::shard::ResumeError::RunIdNotFound { run_id: found } if found == run_id),
         "error must be RunIdNotFound, got: {:?}",
         err
     );
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
@@ -97,38 +99,41 @@ fn resume_pre001_run_id_not_found_returns_error() {
 /// The test below verifies that handle_resume rejects non-existent runs with
 /// the correct PRE-001 error variant before PRE-002 state checks can fire.
 #[test]
-fn resume_pre002_nonexistent_run_returns_run_id_not_found() {
+fn resume_pre002_nonexistent_run_returns_run_id_not_found() -> Result<(), Box<dyn std::error::Error>>
+{
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(101);
 
     // run_id 101 was never submitted — run does not exist in journal.
     // PRE-001 is enforced first: RunIdNotFound is returned before PRE-002 fires.
     let result = shard.handle_resume(run_id);
     assert!(result.is_err(), "resume of non-existent run_id must fail");
-    let err = result.unwrap_err();
+    let Err(err) = result else {
+        return Err("expected resume error".into());
+    };
     assert!(
         matches!(err, vb_runtime::shard::ResumeError::RunIdNotFound { run_id: found } if found == run_id),
         "error for non-existent run must be RunIdNotFound, got: {:?}",
         err
     );
+    Ok(())
 }
 
 /// PRE-002: Re-resume of an action-suspended run returns Resumed.
 #[test]
-fn resume_pre002_resumable_after_action_wait_returns_resumed() {
+fn resume_pre002_resumable_after_action_wait_returns_resumed()
+-> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(102);
 
     // First, submit a workflow that stays running (suspended on action)
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
     // After tick(), suspended_workflow is in Resumable state (suspended on action).
     // First resume: Resumable -> Running, returns Resumed
@@ -138,7 +143,7 @@ fn resume_pre002_resumable_after_action_wait_returns_resumed() {
         "first resume must succeed, got: {:?}",
         result1
     );
-    let result1 = result1.unwrap();
+    let result1 = result1.map_err(|e| format!("{e:?}"))?;
     assert!(
         matches!(result1.status, ResumeStatus::Resumed),
         "first resume must be Resumed"
@@ -151,7 +156,7 @@ fn resume_pre002_resumable_after_action_wait_returns_resumed() {
         "second resume must return Ok, got: {:?}",
         result2
     );
-    let result2 = result2.unwrap();
+    let result2 = result2.map_err(|e| format!("{e:?}"))?;
     assert!(
         matches!(result2.status, ResumeStatus::Resumed),
         "PRE-002: re-resume after AwaitingAction must return Resumed, got: {:?}",
@@ -159,6 +164,7 @@ fn resume_pre002_resumable_after_action_wait_returns_resumed() {
     );
     assert_eq!(result2.run_id, run_id, "run_id must be preserved");
     assert!(result2.timestamp > 0, "timestamp must be populated");
+    Ok(())
 }
 
 /// PRE-002: Resume from Failed state must fail with NotResumable.
@@ -167,11 +173,10 @@ fn resume_pre002_resumable_after_action_wait_returns_resumed() {
 /// The actual Failed state requires production panic/action-failure paths
 /// that suspended_workflow cannot trigger without production code changes.
 #[test]
-fn resume_pre002_from_failed_fails_not_resumable() {
+fn resume_pre002_from_failed_fails_not_resumable() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(103);
 
     // run_id 103 has never been submitted — it's not in the journal.
@@ -182,29 +187,32 @@ fn resume_pre002_from_failed_fails_not_resumable() {
         result.is_err(),
         "resume of non-existent run_id must fail (PRE-001/PRE-002 gate)"
     );
-    let err = result.unwrap_err();
+    let Err(err) = result else {
+        return Err("expected resume error".into());
+    };
     assert!(
         matches!(err, vb_runtime::shard::ResumeError::RunIdNotFound { run_id: found } if found == run_id),
         "error for non-existent run must be RunIdNotFound, got: {:?}",
         err
     );
+    Ok(())
 }
 
 /// PRE-002: Second resume of an action-suspended run is accepted again.
 /// After first resume, `drive_run` awaits the action again and keeps the run
 /// Resumable, so the next resume is a fresh Resumed transition.
 #[test]
-fn resume_pre002_second_resume_after_action_wait_returns_resumed() {
+fn resume_pre002_second_resume_after_action_wait_returns_resumed()
+-> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(104);
 
     // Submit a suspended workflow
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
     // First resume: Resumable -> Running, returns Resumed (success)
     let result1 = shard.handle_resume(run_id);
@@ -213,7 +221,7 @@ fn resume_pre002_second_resume_after_action_wait_returns_resumed() {
         "first resume must succeed, got: {:?}",
         result1
     );
-    let result1 = result1.unwrap();
+    let result1 = result1.map_err(|e| format!("{e:?}"))?;
     assert!(
         matches!(result1.status, ResumeStatus::Resumed),
         "first resume must be Resumed"
@@ -227,7 +235,7 @@ fn resume_pre002_second_resume_after_action_wait_returns_resumed() {
         "second resume must return Ok, got: {:?}",
         result2
     );
-    let result2 = result2.unwrap();
+    let result2 = result2.map_err(|e| format!("{e:?}"))?;
     assert!(
         matches!(result2.status, ResumeStatus::Resumed),
         "second resume after AwaitingAction must be Resumed, got: {:?}",
@@ -235,21 +243,21 @@ fn resume_pre002_second_resume_after_action_wait_returns_resumed() {
     );
     assert_eq!(result2.run_id, run_id, "run_id must be preserved");
     // Resumed is a success variant; the engine may immediately re-suspend.
+    Ok(())
 }
 
 /// PRE-002: Resume from Resumable state succeeds.
 #[test]
-fn resume_pre002_from_resumable_succeeds() {
+fn resume_pre002_from_resumable_succeeds() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(105);
 
     // Submit a workflow that we'll mark as Resumable
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
     // After completion/suspension, the run should be in Resumable state
     let result = shard.handle_resume(run_id);
@@ -258,13 +266,14 @@ fn resume_pre002_from_resumable_succeeds() {
         "resume from Resumable state must succeed, got: {:?}",
         result
     );
-    let result = result.unwrap();
+    let result = result.map_err(|e| format!("{e:?}"))?;
     assert_eq!(result.run_id, run_id, "run_id must be preserved");
     assert!(
         matches!(result.status, ResumeStatus::Resumed),
         "status must be Resumed"
     );
     assert!(result.timestamp > 0, "timestamp must be populated");
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
@@ -278,17 +287,16 @@ fn resume_pre002_from_resumable_succeeds() {
 /// this journal type. This test verifies the happy-path precondition: a
 /// submitted run is considered hydration-complete and resumes successfully.
 #[test]
-fn resume_pre003_incomplete_hydration_fails() {
+fn resume_pre003_incomplete_hydration_fails() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(201);
 
     // Submit a suspended workflow (suspends after tick, enters Resumable state)
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
     // VolatileRuntimeJournal considers a run hydration-complete if it exists
     // in runtime_states. is_hydration_complete_for_run checks this, so the
@@ -298,13 +306,14 @@ fn resume_pre003_incomplete_hydration_fails() {
         result.is_ok(),
         "resume must succeed for submitted run (hydration complete)"
     );
-    let result = result.unwrap();
+    let result = result.map_err(|e| format!("{e:?}"))?;
     assert_eq!(result.run_id, run_id, "run_id must be preserved");
     assert!(
         matches!(result.status, ResumeStatus::Resumed),
         "status must be Resumed"
     );
     assert!(result.timestamp > 0, "timestamp must be populated");
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
@@ -317,20 +326,19 @@ fn resume_pre003_incomplete_hydration_fails() {
 /// or other events may follow. The test checks that Resumed is present
 /// in the journal after resume (proving append-before-success ordering).
 #[test]
-fn resume_post001_journal_appended_before_success() {
+fn resume_post001_journal_appended_before_success() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(301);
 
     // Submit a suspended workflow
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
     // Record journal length before resume
-    let events_before = journal.snapshot().unwrap();
+    let events_before = journal.snapshot()?;
     let len_before = events_before.len();
 
     // Resume
@@ -338,7 +346,7 @@ fn resume_post001_journal_appended_before_success() {
     assert!(result.is_ok(), "resume must succeed");
 
     // Verify Resumed event was appended (POST-001: append-before-success)
-    let events_after = journal.snapshot().unwrap();
+    let events_after = journal.snapshot()?;
     let len_after = events_after.len();
 
     assert!(
@@ -355,6 +363,7 @@ fn resume_post001_journal_appended_before_success() {
         resumed_in_journal,
         "Resumed event must be in journal after successful resume"
     );
+    Ok(())
 }
 
 /// POST-001: If journal append fails, resume must return JournalAppendFailed.
@@ -363,17 +372,16 @@ fn resume_post001_journal_appended_before_success() {
 /// (journal append works) and documents the expected error path for when a
 /// failing journal is available.
 #[test]
-fn resume_post001_journal_append_failure_returns_error() {
+fn resume_post001_journal_append_failure_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(302);
 
     // Submit a suspended workflow
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
     // Resume succeeds with VolatileRuntimeJournal (append never fails).
     let result = shard.handle_resume(run_id);
@@ -383,6 +391,7 @@ fn resume_post001_journal_append_failure_returns_error() {
     );
     // JournalAppendFailed would be triggered by a failing journal; documented
     // here for completeness but not exercisable with VolatileRuntimeJournal.
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
@@ -391,24 +400,23 @@ fn resume_post001_journal_append_failure_returns_error() {
 
 /// POST-002: Successful resume produces structured result with run_id, status, timestamp.
 #[test]
-fn resume_post002_result_contains_required_fields() {
+fn resume_post002_result_contains_required_fields() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(401);
 
     // Submit a suspended workflow
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
     // Resume
     let result = shard.handle_resume(run_id);
     assert!(result.is_ok(), "resume must succeed");
 
     // POST-002: ResumeResult must contain run_id, status="resumed", and timestamp
-    let result = result.unwrap();
+    let result = result.map_err(|e| format!("{e:?}"))?;
     assert_eq!(
         result.run_id, run_id,
         "POST-002: run_id must be in structured output"
@@ -421,6 +429,7 @@ fn resume_post002_result_contains_required_fields() {
         result.timestamp > 0,
         "POST-002: timestamp must be populated"
     );
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
@@ -431,17 +440,16 @@ fn resume_post002_result_contains_required_fields() {
 /// Note: Full state preservation check requires internal #[cfg(test)] module access to private `runs` field.
 /// This external test verifies handle_resume returns error for invalid preconditions.
 #[test]
-fn resume_post003_error_returns_error_for_invalid_run() {
+fn resume_post003_error_returns_error_for_invalid_run() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(501);
 
     // Submit a workflow
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
     // Try to resume with non-existent run_id
     let result = shard.handle_resume(RunId::new(9999));
@@ -457,6 +465,7 @@ fn resume_post003_error_returns_error_for_invalid_run() {
         ),
         "error must be RunIdNotFound for non-existent run"
     );
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
@@ -465,28 +474,28 @@ fn resume_post003_error_returns_error_for_invalid_run() {
 
 /// POST-004: Resumed event is durable (persisted) before success is reported.
 #[test]
-fn resume_post004_resumed_event_is_durable() {
+fn resume_post004_resumed_event_is_durable() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(601);
 
     // Submit a suspended workflow
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
     // Resume
     let result = shard.handle_resume(run_id);
     assert!(result.is_ok(), "resume must succeed");
 
     // The Resumed event must be in the journal (durable evidence)
-    let events = journal.snapshot().unwrap();
+    let events = journal.snapshot()?;
     let has_resumed = events
         .iter()
         .any(|e| matches!(e, RuntimeJournalEvent::Resumed { run, .. } if *run == run_id));
     assert!(has_resumed, "Resumed event must be durable in journal");
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
@@ -495,11 +504,10 @@ fn resume_post004_resumed_event_is_durable() {
 
 /// INV-001: Running state is reached only via valid Resume transition from Resumable.
 #[test]
-fn resume_inv001_only_resumable_permits_resume() {
+fn resume_inv001_only_resumable_permits_resume() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
 
     // Resume from non-existent run fails
     let result = shard.handle_resume(RunId::new(9999));
@@ -507,6 +515,7 @@ fn resume_inv001_only_resumable_permits_resume() {
 
     // Only Resumable state should permit successful resume
     // This invariant is enforced by PRE-002
+    Ok(())
 }
 
 /// INV-001: Invalid transitions (Initial→Running, Failed→Running) must not occur.
@@ -515,7 +524,7 @@ fn resume_inv001_only_resumable_permits_resume() {
 /// - handle_resume rejects non-Resumable states with NotResumable
 /// - Only Resumable→Running is permitted (verified via successful resume)
 #[test]
-fn resume_inv001_no_invalid_transitions() {
+fn resume_inv001_no_invalid_transitions() -> Result<(), Box<dyn std::error::Error>> {
     // INV-001: Only Resumable is_resumable() returns true
     assert!(
         !RuntimeState::Initial.is_resumable(),
@@ -541,13 +550,14 @@ fn resume_inv001_no_invalid_transitions() {
     // handle_resume enforces INV-001: non-Resumable states return NotResumable
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
 
     // Non-existent run: RunIdNotFound (PRE-001 enforced first)
     let result = shard.handle_resume(RunId::new(9999));
     assert!(result.is_err(), "non-existent run must fail");
-    let err = result.unwrap_err();
+    let Err(err) = result else {
+        return Err("expected resume error".into());
+    };
     assert!(
         matches!(
             err,
@@ -556,6 +566,7 @@ fn resume_inv001_no_invalid_transitions() {
         "non-existent run must return RunIdNotFound, got: {:?}",
         err
     );
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
@@ -564,25 +575,24 @@ fn resume_inv001_no_invalid_transitions() {
 
 /// INV-002: Journal events are never reordered, deleted, or modified after append.
 #[test]
-fn resume_inv002_journal_append_is_immutable() {
+fn resume_inv002_journal_append_is_immutable() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(701);
 
     // Submit and resume multiple times
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
-    let events_before = journal.snapshot().unwrap();
+    let events_before = journal.snapshot()?;
 
     // Resume
-    shard.handle_resume(run_id).unwrap();
+    shard.handle_resume(run_id).map_err(|e| format!("{e:?}"))?;
 
     // Events before resume must still be there, unchanged
-    let events_after = journal.snapshot().unwrap();
+    let events_after = journal.snapshot()?;
     assert!(
         events_after.starts_with(&events_before),
         "existing journal events must not be modified"
@@ -591,6 +601,7 @@ fn resume_inv002_journal_append_is_immutable() {
         events_after.len() >= events_before.len(),
         "journal can only grow"
     );
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
@@ -599,24 +610,23 @@ fn resume_inv002_journal_append_is_immutable() {
 
 /// INV-003: ResumeResult always contains run_id, status, and timestamp fields.
 #[test]
-fn resume_inv003_result_fields_are_present() {
+fn resume_inv003_result_fields_are_present() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(801);
 
     // Submit a suspended workflow
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
     // Resume
     let result = shard.handle_resume(run_id);
     assert!(result.is_ok(), "resume must succeed");
 
     // INV-003: ResumeResult must have all three fields populated
-    let result = result.unwrap();
+    let result = result.map_err(|e| format!("{e:?}"))?;
     assert_eq!(
         result.run_id, run_id,
         "run_id must be preserved in ResumeResult"
@@ -629,6 +639,7 @@ fn resume_inv003_result_fields_are_present() {
         result.timestamp > 0,
         "timestamp must be populated (monotonic counter)"
     );
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------
@@ -643,22 +654,21 @@ fn resume_inv003_result_fields_are_present() {
 /// any run not in Resumable state returns NotResumable (or AlreadyRunning for
 /// Running state). This test verifies the Resumable path works correctly.
 #[test]
-fn resume_inv004_failed_run_not_resumable() {
+fn resume_inv004_failed_run_not_resumable() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let shared_journal = journal.clone();
-    let mut shard =
-        Shard::new_with_journal(small_config(), shared_journal).expect("valid test configuration");
+    let mut shard = Shard::new_with_journal(small_config(), shared_journal)?;
     let run_id = RunId::new(901);
 
     // Submit a workflow that suspends (becomes Resumable)
-    let wf = suspended_workflow().unwrap();
-    submit_suspended(&shard, run_id, wf);
-    shard.tick().unwrap();
+    let wf = suspended_workflow().ok_or("suspended workflow")?;
+    submit_suspended(&shard, run_id, wf)?;
+    shard.tick()?;
 
     // Verify the run is in Resumable state by successfully resuming it
     let result = shard.handle_resume(run_id);
     assert!(result.is_ok(), "Resumable run must be resumed successfully");
-    let result = result.unwrap();
+    let result = result.map_err(|e| format!("{e:?}"))?;
     assert_eq!(result.run_id, run_id, "run_id must be preserved");
     assert!(
         matches!(result.status, ResumeStatus::Resumed),
@@ -666,6 +676,7 @@ fn resume_inv004_failed_run_not_resumable() {
     );
     // Failed-not-resumable is enforced by handle_resume returning NotResumable
     // for any non-Resumable state; tested implicitly via other error-variant tests
+    Ok(())
 }
 
 // ----------------------------------------------------------------------------

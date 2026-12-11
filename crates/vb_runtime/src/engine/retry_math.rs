@@ -199,6 +199,7 @@ impl RetryPolicy {
         cursor: RetryCursor,
         count: u16,
     ) -> Result<RetryCursor, RetryPolicyMathError> {
+        self.validate_cursor(max_interval_ms, cursor)?;
         (0..count).try_fold(cursor, |current, _| {
             if current.exhausted {
                 Ok(current)
@@ -264,10 +265,11 @@ impl RetryPolicy {
     /// WHY saturating_mul: Prevents overflow when delay exceeds u64::MAX.
     /// When max_interval_ms is hit, we clamp rather than wrap.
     fn delay_after_valid_attempt(self, max_interval_ms: u64, attempt: u16) -> u64 {
+        let clamped_base = self.base_delay_ms.min(max_interval_ms);
         if !self.exponential_backoff {
-            return self.base_delay_ms.min(max_interval_ms);
+            return clamped_base;
         }
-        (1..attempt).fold(self.base_delay_ms, |delay, _| {
+        (1..attempt).fold(clamped_base, |delay, _| {
             delay
                 .checked_mul(2)
                 .map_or(max_interval_ms, |next| next.min(max_interval_ms))

@@ -4,7 +4,7 @@ use crate::value::SlotValue;
 use crate::workflow::CompiledNode;
 
 use super::super::{ReplayError, engine_to_replay_err};
-use super::iter::{replay_next, replay_output};
+use super::iter::{preflight_writes, replay_next, replay_output};
 use super::nodes::{advance_to_next, replay_jump};
 use super::types::ReplayAction;
 
@@ -72,6 +72,7 @@ pub(super) fn replay_repeat_start(
 ) -> Result<ReplayAction, ReplayError> {
     let attempt_output = replay_output(node, "RepeatStart node missing output slot")?;
     let state = encode_repeat_state(max_attempts, 0)?;
+    preflight_writes(run, &[attempt_output], body)?;
     run.write_slot(attempt_output, SlotValue::I64(state))
         .map_err(engine_to_replay_err)?;
     replay_jump(run, body)
@@ -102,13 +103,15 @@ pub(super) fn replay_repeat_check(
     let (max_attempts, current_attempt) = decode_repeat_state(packed)?;
     let next_attempt = current_attempt.saturating_add(1);
     let updated = encode_repeat_state(max_attempts, next_attempt)?;
+    let target = if next_attempt >= max_attempts {
+        done
+    } else {
+        replay_next(node, "RepeatCheck node missing next step")?
+    };
+    preflight_writes(run, &[attempt_slot], target)?;
     run.write_slot(attempt_slot, SlotValue::I64(updated))
         .map_err(engine_to_replay_err)?;
-    if next_attempt >= max_attempts {
-        return replay_jump(run, done);
-    }
-    let body_entry = replay_next(node, "RepeatCheck node missing next step")?;
-    replay_jump(run, body_entry)
+    replay_jump(run, target)
 }
 
 /// Replays `RepeatFinish`: writes the result value and advances.

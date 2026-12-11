@@ -71,6 +71,9 @@ impl PossiblySkippedOutputs {
             | CompiledNodeKind::EvalExpr { .. }
             | CompiledNodeKind::Choose { .. }
             | CompiledNodeKind::TogetherStart { .. }
+            | CompiledNodeKind::TogetherConcurrentStart { .. }
+            | CompiledNodeKind::FirstSuccessStart { .. }
+            | CompiledNodeKind::ConcurrentGroupJoin { .. }
             | CompiledNodeKind::RepeatStart { .. }
             | CompiledNodeKind::ErrorHandler { .. }
             | CompiledNodeKind::Jump { .. } => Ok(()),
@@ -89,6 +92,8 @@ impl PossiblySkippedOutputs {
             | CompiledNodeKind::CollectPage { .. }
             | CompiledNodeKind::CollectNext { .. }
             | CompiledNodeKind::CollectFinish { .. } => self.check_collection_kind(node),
+            CompiledNodeKind::ForEachConcurrentStart { .. }
+            | CompiledNodeKind::ConcurrentLaneEnd { .. } => self.check_concurrent_kind(node),
             CompiledNodeKind::ReduceStart { .. }
             | CompiledNodeKind::ReduceNext { .. }
             | CompiledNodeKind::ReduceFinish { .. }
@@ -103,153 +108,138 @@ impl PossiblySkippedOutputs {
             _ => self.audit_unsupported(node),
         }
     }
+}
+mod kinds;
 
-    fn check_value_kind(&self, node: &CompiledNode) -> Result<(), CompileError> {
-        match &node.kind {
-            CompiledNodeKind::Copy { source } => self.check(*source, "copy.source"),
-            CompiledNodeKind::BuildObject { fields } => self.check_build_object(fields),
-            CompiledNodeKind::BuildList { items } => self.check_build_list(items),
-            CompiledNodeKind::Do { input, .. } => self.check(*input, "do.input"),
-            CompiledNodeKind::ChooseSlot { branches, .. } => self.check_choose_slot(branches),
-            CompiledNodeKind::Finish { result } => self.check(*result, "finish.result"),
-            _ => self.audit_unsupported(node),
+#[cfg(test)]
+mod tests {
+    use super::PossiblySkippedOutputs;
+    use crate::{CompileError, compile_workflow};
+    use std::collections::HashSet;
+    use vb_core::ids::{BranchCount, FanoutLimit, SlotIdx, StepIdx};
+    use vb_core::workflow::{
+        CompiledNode, CompiledNodeKind, ErrorRouting, NodeContinuation, NodeOutput, NodeRouting,
+        WorkflowIrProfile,
+    };
+
+    fn make_node(kind: CompiledNodeKind) -> CompiledNode {
+        CompiledNode {
+            id: StepIdx::new(0),
+            kind,
+            output: NodeOutput::Discard,
+            routing: NodeRouting {
+                next: NodeContinuation::End,
+                error: ErrorRouting::None,
+            },
+            retry: None,
         }
     }
 
-    fn check_collection_kind(&self, node: &CompiledNode) -> Result<(), CompileError> {
-        match &node.kind {
-            CompiledNodeKind::ForEachStart { input, .. } => {
-                self.check(*input, "foreachstart.input")
-            }
-            CompiledNodeKind::ForEachNext { iterator_slot, .. } => {
-                self.check(*iterator_slot, "foreachnext.iterator")
-            }
-            CompiledNodeKind::ForEachJoin { output } => self.check(*output, "foreachjoin.output"),
-            CompiledNodeKind::TogetherBranch { accumulator, .. } => {
-                self.check(*accumulator, "togetherbranch.accumulator")
-            }
-            CompiledNodeKind::TogetherJoin { accumulator, .. } => {
-                self.check(*accumulator, "togetherjoin.accumulator")
-            }
-            CompiledNodeKind::CollectStart { source, .. } => {
-                self.check(*source, "collectstart.source")
-            }
-            CompiledNodeKind::CollectPage { collector_slot, .. } => {
-                self.check(*collector_slot, "collectpage.collector")
-            }
-            CompiledNodeKind::CollectNext { collector_slot, .. } => {
-                self.check(*collector_slot, "collectnext.collector")
-            }
-            CompiledNodeKind::CollectFinish { collector_slot } => {
-                self.check(*collector_slot, "collectfinish.collector")
-            }
-            _ => self.audit_unsupported(node),
-        }
-    }
+    #[test]
+    fn check_node_handles_all_concurrent_v3_variants() -> Result<(), String> {
+        let skipped = SlotIdx::new(3);
+        let safe = SlotIdx::new(1);
+        let audit = PossiblySkippedOutputs {
+            slots: HashSet::from([skipped]),
+        };
 
-    fn check_loop_kind(&self, node: &CompiledNode) -> Result<(), CompileError> {
-        match &node.kind {
-            CompiledNodeKind::ReduceStart { input, .. } => self.check(*input, "reducestart.input"),
-            CompiledNodeKind::ReduceNext {
-                iterator_slot,
-                accumulator,
-                ..
-            } => self.check_reduce_next(iterator_slot, accumulator),
-            CompiledNodeKind::ReduceFinish { accumulator } => {
-                self.check(*accumulator, "reducefinish.accumulator")
-            }
-            CompiledNodeKind::RepeatAttempt { attempt_slot, .. } => {
-                self.check(*attempt_slot, "repeatattempt.attempt")
-            }
-            CompiledNodeKind::RepeatCheck { attempt_slot, .. } => {
-                self.check(*attempt_slot, "repeatcheck.attempt")
-            }
-            CompiledNodeKind::RepeatFinish { result } => self.check(*result, "repeatfinish.result"),
-            _ => self.audit_unsupported(node),
+        let no_slot_reads = [
+            CompiledNodeKind::TogetherConcurrentStart {
+                branches: Box::from([StepIdx::new(1), StepIdx::new(2)]),
+                join: StepIdx::new(5),
+            },
+            CompiledNodeKind::FirstSuccessStart {
+                branches: Box::from([StepIdx::new(1), StepIdx::new(2)]),
+                join: StepIdx::new(5),
+            },
+            CompiledNodeKind::ConcurrentGroupJoin {
+                owner: StepIdx::new(0),
+            },
+            CompiledNodeKind::ConcurrentLaneEnd {
+                owner: StepIdx::new(0),
+                result: None,
+            },
+            CompiledNodeKind::ConcurrentLaneEnd {
+                owner: StepIdx::new(0),
+                result: Some(safe),
+            },
+            CompiledNodeKind::ForEachConcurrentStart {
+                input: safe,
+                item_slot: SlotIdx::new(2),
+                limit: FanoutLimit::new(4),
+                at_once: BranchCount::new(2),
+                body: StepIdx::new(1),
+                join: StepIdx::new(3),
+            },
+        ];
+        for kind in no_slot_reads {
+            audit
+                .check_node(&make_node(kind))
+                .map_err(|err| format!("expected Ok for safe concurrent node, got {err}"))?;
         }
-    }
 
-    fn check_suspend_kind(&self, node: &CompiledNode) -> Result<(), CompileError> {
-        match &node.kind {
-            CompiledNodeKind::WaitUntil { deadline_slot } => {
-                self.check(*deadline_slot, "waituntil.deadline")
-            }
-            CompiledNodeKind::WaitEvent {
-                event,
-                timeout_slot,
-            } => self.check_wait_event(event, timeout_slot),
-            CompiledNodeKind::Ask {
-                prompt,
-                timeout_slot,
-            } => self.check_ask(prompt, timeout_slot),
-            CompiledNodeKind::AskResume { answer } => self.check(*answer, "askresume.answer"),
-            CompiledNodeKind::RetryCheck { policy_slot, .. } => {
-                self.check(*policy_slot, "retrycheck.policy")
-            }
-            _ => self.audit_unsupported(node),
-        }
-    }
+        let bad_start = make_node(CompiledNodeKind::ForEachConcurrentStart {
+            input: skipped,
+            item_slot: SlotIdx::new(2),
+            limit: FanoutLimit::new(4),
+            at_once: BranchCount::new(2),
+            body: StepIdx::new(1),
+            join: StepIdx::new(3),
+        });
+        assert!(matches!(
+            audit.check_node(&bad_start),
+            Err(CompileError::PossiblySkippedReference {
+                slot,
+                consumer: "foreachconcurrentstart.input",
+            }) if slot == skipped
+        ));
 
-    fn audit_unsupported(&self, _node: &CompiledNode) -> Result<(), CompileError> {
-        Err(CompileError::ExpressionLoweringUnsupported {
-            feature: Box::from("skipped-output audit node kind"),
-        })
-    }
+        let bad_lane_end = make_node(CompiledNodeKind::ConcurrentLaneEnd {
+            owner: StepIdx::new(0),
+            result: Some(skipped),
+        });
+        assert!(matches!(
+            audit.check_node(&bad_lane_end),
+            Err(CompileError::PossiblySkippedReference {
+                slot,
+                consumer: "concurrentlaneend.result",
+            }) if slot == skipped
+        ));
 
-    fn check_build_object(
-        &self,
-        fields: &[(vb_core::SymbolId, SlotIdx)],
-    ) -> Result<(), CompileError> {
-        for (_name, slot) in fields.iter() {
-            self.check(*slot, "buildobject.field")?;
-        }
         Ok(())
     }
 
-    fn check_build_list(&self, items: &[SlotIdx]) -> Result<(), CompileError> {
-        for slot in items.iter() {
-            self.check(*slot, "buildlist.item")?;
-        }
-        Ok(())
-    }
-
-    fn check_choose_slot(&self, branches: &[vb_core::SlotBranch]) -> Result<(), CompileError> {
-        for branch in branches.iter() {
-            self.check(branch.condition, "chooseslot.condition")?;
-        }
-        Ok(())
-    }
-
-    fn check_reduce_next(
-        &self,
-        iterator_slot: &SlotIdx,
-        accumulator: &SlotIdx,
-    ) -> Result<(), CompileError> {
-        self.check(*iterator_slot, "reducenext.iterator")?;
-        self.check(*accumulator, "reducenext.accumulator")
-    }
-
-    fn check_wait_event(
-        &self,
-        event: &SlotIdx,
-        timeout_slot: &vb_core::Deadline,
-    ) -> Result<(), CompileError> {
-        self.check(*event, "waitevent.event")?;
-        if let Some(ts) = timeout_slot.slot() {
-            self.check(ts, "waitevent.timeout")?;
-        }
-        Ok(())
-    }
-
-    fn check_ask(
-        &self,
-        prompt: &SlotIdx,
-        timeout_slot: &vb_core::Deadline,
-    ) -> Result<(), CompileError> {
-        self.check(*prompt, "ask.prompt")?;
-        if let Some(ts) = timeout_slot.slot() {
-            self.check(ts, "ask.timeout")?;
-        }
+    #[test]
+    fn conditional_do_with_concurrent_for_each_compiles_when_unreferenced() -> Result<(), String> {
+        let source = "\
+version: velvet-ballistics/v1
+name: skipped_with_concurrent_foreach
+when: {manual: {}}
+inputs:
+  flag: {is: boolean}
+  items: {is: list, of: any, max: 4}
+steps:
+  - id: maybe_ping
+    if: '$input.flag'
+    do:
+      action: '1'
+      with: {}
+  - id: seed
+    set: {output: base, value: '42'}
+  - id: outer
+    for_each:
+      input: '$input.items'
+      variable: entry
+      at_once: 2
+      steps:
+        - id: leaf
+          set: {output: picked, value: '$entry'}
+  - id: done
+    finish: {result: '$base'}
+";
+        let workflow = compile_workflow(source.as_bytes())
+            .map_err(|err| format!("expected concurrent workflow to compile: {err}"))?;
+        assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
         Ok(())
     }
 }

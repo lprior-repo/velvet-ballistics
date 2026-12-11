@@ -254,3 +254,20 @@ fn cross_variant_gate_already_open_vs_gate_not_open() {
     };
     assert_ne!(a, b);
 }
+
+#[test]
+fn unsupported_durability_profile_equality_is_reflexive_and_field_sensitive() {
+    let a = RuntimeError::UnsupportedDurabilityProfile {
+        profile_debug: String::from("CustomProfile"),
+    };
+    let b = RuntimeError::UnsupportedDurabilityProfile {
+        profile_debug: String::from("CustomProfile"),
+    };
+    let c = RuntimeError::UnsupportedDurabilityProfile {
+        profile_debug: String::from("OtherProfile"),
+    };
+    assert_eq!(a, a);
+    assert_eq!(a, b);
+    assert_ne!(a, c);
+    assert_ne!(a, RuntimeError::RecoveryNotAvailable);
+}

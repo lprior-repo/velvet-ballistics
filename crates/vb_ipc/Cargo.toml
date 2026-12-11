@@ -3,6 +3,14 @@ name = "vb_ipc"
 edition.workspace = true
 license.workspace = true
 version.workspace = true
+description = "Bounded Unix domain socket server, client, and binary IPC protocol for velvet-ballistics."
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+exclude = ["proptest-regressions/", "src/**/proptest-regressions/", "/verification/"]
 
 [dependencies]
 arrayvec.workspace = true
@@ -13,8 +21,8 @@ mio = { workspace = true, features = ["net", "os-poll"] }
 postcard.workspace = true
 serde.workspace = true
 thiserror.workspace = true
-vb_core = { path = "../vb_core" }
-vb_runtime = { path = "../vb_runtime" }
+vb_core = { version = "0.1.0", path = "../vb_core" }
+vb_runtime = { version = "0.1.0", path = "../vb_runtime" }
 
 [dev-dependencies]
 proptest = { workspace = true }

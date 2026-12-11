@@ -124,12 +124,11 @@ impl Shard {
     pub(crate) fn await_action(
         &mut self,
         run: RunId,
-        mut state: RunState,
+        state: RunState,
         ticket: ActionTicket,
     ) -> RuntimeResult<TransitionOutcome> {
-        self.add_executed_step_delta(run, state.frame.executed());
         let step = state.frame.pc();
-        let ticket = normalize_action_ticket(&mut state, ticket)?;
+        let ticket = normalize_action_ticket(&state, ticket)?;
         let output = crate::shard::helpers::action_output_slot(&state, ticket.step)?;
         let input = crate::shard::helpers::action_input_slot(&state, ticket.step)?;
         let action_abi_digest = self.action_abi_digest_for_run_action(run, ticket.action)?;
@@ -158,6 +157,9 @@ impl Shard {
             return Err(error);
         }
         state.journal_bytes_written = projected;
+        crate::shard::helpers::record_scheduled_attempt(&mut state, ticket);
+        self.fencing_tokens.restore(run, ticket.fencing_token);
+        self.add_executed_step_delta(run, state.frame.executed());
         self.trace_ring
             .push(TraceEvent::ActionScheduled { run, step });
         if let Err(error) = self.pending_action_insert(run, ticket) {
@@ -194,10 +196,7 @@ impl Shard {
         Ok(TransitionOutcome::Applied)
     }
 }
-fn normalize_action_ticket(
-    state: &mut RunState,
-    ticket: ActionTicket,
-) -> RuntimeResult<ActionTicket> {
+fn normalize_action_ticket(state: &RunState, ticket: ActionTicket) -> RuntimeResult<ActionTicket> {
     let capacity = match crate::shard::helpers::retry_policy_after_action(state, ticket.step) {
         Ok(policy) => policy.max_attempts,
         Err(RuntimeError::UnsupportedOperation {
@@ -205,10 +204,5 @@ fn normalize_action_ticket(
         }) => ticket.capacity,
         Err(error) => return Err(error),
     };
-    let ticket = crate::shard::helpers::normalize_scheduled_ticket(
-        state,
-        ActionTicket { capacity, ..ticket },
-    )?;
-    crate::shard::helpers::record_scheduled_attempt(state, ticket);
-    Ok(ticket)
+    crate::shard::helpers::normalize_scheduled_ticket(state, ActionTicket { capacity, ..ticket })
 }

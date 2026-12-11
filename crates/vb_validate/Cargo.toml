@@ -3,10 +3,18 @@ name = "vb_validate"
 edition.workspace = true
 license.workspace = true
 version.workspace = true
+description = "Cold-path control-flow, reference, schema, and taint validation for velvet-ballistics workflows."
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+exclude = ["proptest-regressions/", "src/**/proptest-regressions/", "/verification/"]
 
 [dependencies]
 thiserror.workspace = true
-vb_core = { path = "../vb_core" }
+vb_core = { version = "0.1.0", path = "../vb_core" }
 
 [dev-dependencies]
 criterion = { workspace = true }

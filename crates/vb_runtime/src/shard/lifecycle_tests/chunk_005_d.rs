@@ -1173,3 +1173,166 @@ fn retry_checkpoint_stores_counter_including_its_own_event_bytes() -> Result<(),
     retry_checkpoint_counter_case(16_383, RunId::new(779))?;
     Ok(())
 }
+
+struct ToggleRefusingJournal {
+    refuse: std::sync::atomic::AtomicBool,
+}
+
+impl ToggleRefusingJournal {
+    fn new(refuse: bool) -> Self {
+        Self {
+            refuse: std::sync::atomic::AtomicBool::new(refuse),
+        }
+    }
+
+    fn set_refuse(&self, refuse: bool) {
+        self.refuse
+            .store(refuse, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+impl crate::journal::RuntimeJournal for ToggleRefusingJournal {
+    fn append(&self, _event: RuntimeJournalEvent) -> crate::RuntimeResult<()> {
+        if self.refuse.load(std::sync::atomic::Ordering::SeqCst) {
+            Err(RuntimeError::from(vb_storage::JournalError::QueueFull))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn append_admission_batch(
+        &self,
+        _events: &[RuntimeJournalEvent],
+        _start_seq: vb_storage::EventSeq,
+        _inputs: vb_storage::RunInputsRecord,
+    ) -> crate::RuntimeResult<()> {
+        if self.refuse.load(std::sync::atomic::Ordering::SeqCst) {
+            Err(RuntimeError::from(vb_storage::JournalError::QueueFull))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn append_sequenced_batch(
+        &self,
+        _events: &[RuntimeJournalEvent],
+        _start_seq: vb_storage::EventSeq,
+    ) -> crate::RuntimeResult<()> {
+        if self.refuse.load(std::sync::atomic::Ordering::SeqCst) {
+            Err(RuntimeError::from(vb_storage::JournalError::QueueFull))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn probe(&self) -> crate::RuntimeResult<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn await_action_journal_failure_preserves_fencing_and_step_counters() -> Result<(), String> {
+    let journal = std::sync::Arc::new(ToggleRefusingJournal::new(false));
+    let shared: SharedRuntimeJournal = journal.clone();
+    let mut shard = Shard::new_with_journal(small_config(), shared)
+        .map_err(|error| format!("shard init failed: {error:?}"))?;
+    let wf = require_workflow("two_action", two_action_workflow())?;
+    let run = RunId::new(79_001);
+    submit_run(&mut shard, run, wf, &[(SlotIdx::ZERO, SlotValue::I64(1))]);
+    let first_ticket = pending_ticket(&shard, run, StepIdx::ZERO, 1);
+    shard
+        .apply(run, RuntimeEvent::DriveContinue)
+        .map_err(|error| format!("apply DriveContinue failed: {error:?}"))?;
+    let mut state = shard
+        .take_run_state(run)
+        .map_err(|error| format!("take_run_state failed: {error:?}"))?;
+    state
+        .frame
+        .increment_executed()
+        .map_err(|error| format!("increment_executed failed: {error:?}"))?;
+    let steps_before = shard.counters().snapshot().steps_executed;
+
+    journal.set_refuse(true);
+    let mut evidence = EvidenceCollector::new();
+    let result = shard.commit_awaiting_action(run, state, first_ticket, &mut evidence);
+    assert!(result.is_err(), "refusing journal must fail await_action");
+    assert_eq!(shard.counters().snapshot().steps_executed, steps_before);
+    assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Running));
+    assert!(shard.fencing_tokens.accepts(run, first_ticket.fencing_token));
+    assert!(
+        !shard
+            .fencing_tokens
+            .accepts(run, first_ticket.fencing_token.saturating_add(1)),
+        "failed await_action must not publish staged fencing token"
+    );
+    Ok(())
+}
+
+#[test]
+fn action_failure_budget_fallback_failure_preserves_pending_action_and_frame() -> Result<(), String>
+{
+    let journal = std::sync::Arc::new(ToggleRefusingJournal::new(false));
+    let shared: SharedRuntimeJournal = journal.clone();
+    let mut shard = Shard::new_with_journal(small_config(), shared)
+        .map_err(|error| format!("shard init failed: {error:?}"))?;
+    let wf = retry_workflow()?;
+    let digest = wf.digest();
+    let run = RunId::new(79_002);
+    submit_run(&mut shard, run, wf, &[(SlotIdx::ZERO, SlotValue::I64(0))]);
+    let before = counter_before(&shard, run)?;
+    cap_journal_budget(&mut shard, run, digest, before)?;
+    let ticket = pending_ticket(&shard, run, StepIdx::new(1), 1);
+
+    journal.set_refuse(true);
+    let result = shard.handle_action_failure(ticket, retryable_failure());
+    assert!(
+        result.is_err(),
+        "refusing journal must fail budget fallback append"
+    );
+    assert_eq!(shard.pending_action_get(run), Some(ticket));
+    let step_state = shard
+        .run_state_get(run)
+        .ok_or_else(|| "run state must remain live after fallback rollback".to_string())?
+        .frame
+        .step_state(StepIdx::new(1));
+    assert_eq!(step_state, Ok(vb_core::frame::StepState::Running));
+    Ok(())
+}
+
+#[test]
+fn ask_timer_budget_fallback_failure_preserves_ask_authority() -> Result<(), String> {
+    let journal = std::sync::Arc::new(ToggleRefusingJournal::new(false));
+    let shared: SharedRuntimeJournal = journal.clone();
+    let mut shard = Shard::new_with_journal(small_config(), shared)
+        .map_err(|error| format!("shard init failed: {error:?}"))?;
+    let wf = require_workflow("two_ask", two_ask_workflow())?;
+    let digest = wf.digest();
+    let run = RunId::new(79_003);
+    submit_with_journal(&mut shard, run, wf);
+    let before = counter_before(&shard, run)?;
+    cap_journal_budget(&mut shard, run, digest, before)?;
+    let ask_ticket = shard
+        .lookup_pending_ask_ticket(run, StepIdx::new(2))
+        .ok_or_else(|| "suspended ask must issue a ticket".to_string())?;
+    let ShardCommand::TimerFired {
+        generation,
+        deadline,
+        kind,
+        ..
+    } = timer_command(&shard, run)
+    else {
+        return Err("timer_command must return TimerFired".to_string());
+    };
+
+    journal.set_refuse(true);
+    let result = shard.handle_timer(run, generation, deadline, kind);
+    assert!(
+        result.is_err(),
+        "refusing journal must fail ask timer budget fallback append"
+    );
+    assert_eq!(
+        shard.lookup_pending_ask_ticket(run, StepIdx::new(2)),
+        Some(ask_ticket)
+    );
+    Ok(())
+}

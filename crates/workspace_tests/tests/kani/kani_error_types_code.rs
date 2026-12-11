@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! PO-015: Kani harness verifying CoreError, RuntimeError, and JournalError
 //! symbolic_code() returns registered SymbolicCode.
 //!

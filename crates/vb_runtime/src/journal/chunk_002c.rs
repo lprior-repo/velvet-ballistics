@@ -214,6 +214,14 @@ impl RuntimeJournal for StorageRuntimeJournal {
         self.journal.probe_health().map_err(RuntimeError::from)
     }
 
+    fn drain_for_shutdown(&self) -> RuntimeResult<JournalWriterFlushReport> {
+        self.journal.persist_strict().map_err(RuntimeError::from)?;
+        Ok(JournalWriterFlushReport {
+            drained: 0,
+            written: 0,
+        })
+    }
+
     fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
         Some(self.profile)
     }

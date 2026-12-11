@@ -50,25 +50,31 @@ fn temp_socket_path(name: &str) -> PathBuf {
 }
 
 /// Builds a minimal runtime for tests.
-fn make_runtime() -> Runtime {
+fn make_runtime() -> Result<Runtime, Box<dyn std::error::Error>> {
     let mut config = ShardConfig::default();
     config.policy = vb_core::policy::RuntimePolicy::Relaxed;
-    Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)
-        .expect("valid test configuration")
+    Ok(Runtime::new_for_tests_and_benchmarks_only(
+        NonZeroUsize::MIN,
+        config,
+    )?)
 }
 
 /// Builds a raw IPC frame: header + payload bytes.
-fn build_frame(command: IpcCommand, correlation: u64, payload_bytes: &[u8]) -> Vec<u8> {
+fn build_frame(
+    command: IpcCommand,
+    correlation: u64,
+    payload_bytes: &[u8],
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let header = IpcFrameHeader::new(
         command,
         0,
         correlation,
         u32::try_from(payload_bytes.len()).unwrap_or(u32::MAX),
     );
-    let encoded = header.encode().expect("encode header");
+    let encoded = header.encode()?;
     let mut frame = encoded.to_vec();
     frame.extend_from_slice(payload_bytes);
-    frame
+    Ok(frame)
 }
 
 /// Reads exactly `n` bytes from the stream with yielding on would-block.
@@ -76,7 +82,13 @@ fn read_exact_timeout(stream: &mut dyn Read, n: usize) -> Result<Vec<u8>, std::i
     let mut buf = vec![0u8; n];
     let mut read_total = 0usize;
     while read_total < n {
-        match stream.read(&mut buf[read_total..]) {
+        let Some(dst) = buf.get_mut(read_total..) else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "read offset exceeded buffer length",
+            ));
+        };
+        match stream.read(dst) {
             Ok(0) => {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::UnexpectedEof,
@@ -129,33 +141,27 @@ impl Drop for CleanupPath {
 /// IpcResponse::ShuttingDown, each preserving the client-supplied
 /// correlation ID in the response header.
 #[test]
-fn ipc_health_and_shutdown_return_expected_responses() {
+fn ipc_health_and_shutdown_return_expected_responses() -> Result<(), Box<dyn std::error::Error>> {
     let path = temp_socket_path("bdd001_health_shutdown");
     let _cleanup = CleanupPath(path.clone());
 
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
-    let mut client = UnixStream::connect(&path).expect("client should connect");
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
+    let mut client = UnixStream::connect(&path)?;
 
     // Accept the connection.
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     // ── Health ──────────────────────────────────────────────────────────────
     const HEALTH_CORRELATION: u64 = 0xDEAD_BEEF;
-    let health_frame = build_frame(IpcCommand::Health, HEALTH_CORRELATION, &[]);
-    client
-        .write_all(&health_frame)
-        .expect("client should write health frame");
-    client.flush().expect("client should flush");
+    let health_frame = build_frame(IpcCommand::Health, HEALTH_CORRELATION, &[])?;
+    client.write_all(&health_frame)?;
+    client.flush()?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("process poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     // Read response header and verify correlation preserved.
-    let response_header = read_response_header(&mut client).expect("response header should decode");
+    let response_header = read_response_header(&mut client)?;
     assert_eq!(
         response_header.correlation, HEALTH_CORRELATION,
         "Health response must preserve correlation ID"
@@ -167,48 +173,40 @@ fn ipc_health_and_shutdown_return_expected_responses() {
     );
 
     // Read response payload.
-    let payload_len = response_header.payload_len as usize;
+    let payload_len = usize::try_from(response_header.payload_len)?;
     if payload_len > 0 {
-        let response_payload =
-            read_exact_timeout(&mut client, payload_len).expect("should read response payload");
-        let response: IpcResponse =
-            postcard::from_bytes(&response_payload).expect("response should decode");
+        let response_payload = read_exact_timeout(&mut client, payload_len)?;
+        let response: IpcResponse = postcard::from_bytes(&response_payload)?;
         match response {
             IpcResponse::Healthy => {}
-            other => panic!("expected Healthy response, got {other:?}"),
+            other => return Err(format!("expected Healthy response, got {other:?}").into()),
         }
     }
 
     // ── Shutdown ────────────────────────────────────────────────────────────
     const SHUTDOWN_CORRELATION: u64 = 0xCAFEBABE;
-    let shutdown_frame = build_frame(IpcCommand::Shutdown, SHUTDOWN_CORRELATION, &[]);
-    client
-        .write_all(&shutdown_frame)
-        .expect("client should write shutdown frame");
-    client.flush().expect("client should flush");
+    let shutdown_frame = build_frame(IpcCommand::Shutdown, SHUTDOWN_CORRELATION, &[])?;
+    client.write_all(&shutdown_frame)?;
+    client.flush()?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("process poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
-    let response_header =
-        read_response_header(&mut client).expect("shutdown response header should decode");
+    let response_header = read_response_header(&mut client)?;
     assert_eq!(
         response_header.correlation, SHUTDOWN_CORRELATION,
         "Shutdown response must preserve correlation ID"
     );
 
-    let payload_len = response_header.payload_len as usize;
+    let payload_len = usize::try_from(response_header.payload_len)?;
     if payload_len > 0 {
-        let response_payload =
-            read_exact_timeout(&mut client, payload_len).expect("should read shutdown payload");
-        let response: IpcResponse =
-            postcard::from_bytes(&response_payload).expect("shutdown response should decode");
+        let response_payload = read_exact_timeout(&mut client, payload_len)?;
+        let response: IpcResponse = postcard::from_bytes(&response_payload)?;
         match response {
             IpcResponse::ShuttingDown => {}
-            other => panic!("expected ShuttingDown response, got {other:?}"),
+            other => return Err(format!("expected ShuttingDown response, got {other:?}").into()),
         }
     }
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -219,17 +217,15 @@ fn ipc_health_and_shutdown_return_expected_responses() {
 /// Scenario: SubmitRun with a valid SubmitRunPayload returns
 /// IpcResponse::AcceptedRun with the client-supplied correlation preserved.
 #[test]
-fn ipc_submit_run_roundtrips_when_frame_is_valid() {
+fn ipc_submit_run_roundtrips_when_frame_is_valid() -> Result<(), Box<dyn std::error::Error>> {
     let path = temp_socket_path("bdd002_submit_run");
     let _cleanup = CleanupPath(path.clone());
 
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
-    let mut client = UnixStream::connect(&path).expect("client should connect");
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
+    let mut client = UnixStream::connect(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     // Build a valid SubmitRunPayload.
     let submit_payload = SubmitRunPayload {
@@ -237,31 +233,26 @@ fn ipc_submit_run_roundtrips_when_frame_is_valid() {
         workflow: WorkflowDigest::from_bytes([0xAB; 32]),
         input: vec![0x01, 0x02, 0x03],
     };
-    let encoded_payload = postcard::to_allocvec(&IpcPayload::SubmitRun(submit_payload))
-        .expect("postcard encode should succeed");
+    let encoded_payload = postcard::to_allocvec(&IpcPayload::SubmitRun(submit_payload))?;
     const CORRELATION: u64 = 0x1234_5678;
-    let frame = build_frame(IpcCommand::SubmitRun, CORRELATION, &encoded_payload);
+    let frame = build_frame(IpcCommand::SubmitRun, CORRELATION, &encoded_payload)?;
 
-    client.write_all(&frame).expect("client should write frame");
-    client.flush().expect("client should flush");
+    client.write_all(&frame)?;
+    client.flush()?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("process poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
-    let response_header = read_response_header(&mut client).expect("response header should decode");
+    let response_header = read_response_header(&mut client)?;
 
     assert_eq!(
         response_header.correlation, CORRELATION,
         "SubmitRun response must preserve correlation ID"
     );
 
-    let payload_len = response_header.payload_len as usize;
+    let payload_len = usize::try_from(response_header.payload_len)?;
     if payload_len > 0 {
-        let response_payload =
-            read_exact_timeout(&mut client, payload_len).expect("should read response payload");
-        let response: IpcResponse =
-            postcard::from_bytes(&response_payload).expect("response should decode");
+        let response_payload = read_exact_timeout(&mut client, payload_len)?;
+        let response: IpcResponse = postcard::from_bytes(&response_payload)?;
         match response {
             IpcResponse::AcceptedRun { run_id: _ } => {}
             IpcResponse::WorkflowResolutionRequired => {
@@ -269,10 +260,14 @@ fn ipc_submit_run_roundtrips_when_frame_is_valid() {
                 // but no crash or panic occurred.
             }
             other => {
-                panic!("expected AcceptedRun or WorkflowResolutionRequired, got {other:?}")
+                return Err(format!(
+                    "expected AcceptedRun or WorkflowResolutionRequired, got {other:?}"
+                )
+                .into());
             }
         }
     }
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -283,30 +278,27 @@ fn ipc_submit_run_roundtrips_when_frame_is_valid() {
 /// Scenario: Sending a frame whose magic bytes are invalid (not 0x5642_4C54)
 /// causes the server to disconnect before it attempts to read the payload bytes.
 #[test]
-fn ipc_rejects_bad_magic_before_payload_allocation() {
+fn ipc_rejects_bad_magic_before_payload_allocation() -> Result<(), Box<dyn std::error::Error>> {
     let path = temp_socket_path("bdd003_bad_magic");
     let _cleanup = CleanupPath(path.clone());
 
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
-    let mut client = UnixStream::connect(&path).expect("client should connect");
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
+    let mut client = UnixStream::connect(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     // Build a frame with INVALID magic bytes (0xDEAD_BEEF).
-    let mut bad_frame = build_frame(IpcCommand::Health, 0, &[]);
-    bad_frame[0..4].copy_from_slice(&0xDEAD_BEEF_u32.to_le_bytes());
+    let mut bad_frame = build_frame(IpcCommand::Health, 0, &[])?;
+    bad_frame
+        .get_mut(0..4)
+        .ok_or("frame shorter than 4 bytes")?
+        .copy_from_slice(&0xDEAD_BEEF_u32.to_le_bytes());
 
-    client
-        .write_all(&bad_frame)
-        .expect("client should write bad magic frame");
-    client.flush().expect("client should flush");
+    client.write_all(&bad_frame)?;
+    client.flush()?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("process poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     // Early validation consumes only the four magic bytes. Unix may reset a
     // socket closed with unread request bytes; both terminal outcomes must
@@ -314,35 +306,30 @@ fn ipc_rejects_bad_magic_before_payload_allocation() {
     match client.read(&mut [0; IPC_HEADER_LEN]) {
         Ok(0) => {}
         Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => {}
-        result => panic!("bad magic must disconnect with no response bytes: {result:?}"),
+        result => {
+            return Err(
+                format!("bad magic must disconnect with no response bytes: {result:?}").into(),
+            );
+        }
     }
     // Internal removal is also asserted by the production server unit test
     // server_disconnects_invalid_magic_without_response.
 
-    let mut healthy = std::os::unix::net::UnixStream::connect(&path).expect("healthy connect");
-    healthy
-        .set_read_timeout(Some(Duration::from_millis(200)))
-        .expect("bounded read");
-    healthy
-        .write_all(&build_frame(IpcCommand::Health, 91, &[]))
-        .expect("health request");
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(10)))
-        .expect("healthy poll");
+    let mut healthy = std::os::unix::net::UnixStream::connect(&path)?;
+    healthy.set_read_timeout(Some(Duration::from_millis(200)))?;
+    healthy.write_all(&build_frame(IpcCommand::Health, 91, &[])?)?;
+    server.poll_once(&mut runtime, Some(Duration::from_millis(10)))?;
     let mut bytes = [0; IPC_HEADER_LEN];
-    healthy
-        .read_exact(&mut bytes)
-        .expect("healthy response header");
-    let header = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT).expect("valid response");
-    let mut payload = vec![0; usize::try_from(header.payload_len).expect("payload length")];
-    healthy
-        .read_exact(&mut payload)
-        .expect("healthy response payload");
+    healthy.read_exact(&mut bytes)?;
+    let header = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT)?;
+    let mut payload = vec![0; usize::try_from(header.payload_len)?];
+    healthy.read_exact(&mut payload)?;
     assert_eq!(header.correlation, 91);
     assert_eq!(
-        postcard::from_bytes::<IpcResponse>(&payload).expect("typed response"),
+        postcard::from_bytes::<IpcResponse>(&payload)?,
         IpcResponse::Healthy
     );
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -360,23 +347,21 @@ fn ipc_rejects_bad_magic_before_payload_allocation() {
 /// the MemoryIngress level in UNIT-008. This integration test verifies that
 /// the IPC layer correctly propagates any runtime error without crashing.
 #[test]
-fn ipc_returns_queue_full_when_backpressure_limit_is_hit() {
+fn ipc_returns_queue_full_when_backpressure_limit_is_hit() -> Result<(), Box<dyn std::error::Error>>
+{
     let path = temp_socket_path("bdd004_queue_full");
     let _cleanup = CleanupPath(path.clone());
 
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
+    let mut server = IpcServer::bind(&path)?;
 
     // Create a runtime with minimum capacity to make backpressure observable.
     let mut config = ShardConfig::default();
     config.policy = vb_core::policy::RuntimePolicy::Relaxed;
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)
-        .expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)?;
 
-    let mut client = UnixStream::connect(&path).expect("client should connect");
+    let mut client = UnixStream::connect(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     // Build a valid SubmitRunPayload.
     let submit_payload = SubmitRunPayload {
@@ -384,28 +369,23 @@ fn ipc_returns_queue_full_when_backpressure_limit_is_hit() {
         workflow: WorkflowDigest::from_bytes([0xAB; 32]),
         input: vec![],
     };
-    let encoded_payload = postcard::to_allocvec(&IpcPayload::SubmitRun(submit_payload))
-        .expect("postcard encode should succeed");
-    let frame = build_frame(IpcCommand::SubmitRun, 1, &encoded_payload);
+    let encoded_payload = postcard::to_allocvec(&IpcPayload::SubmitRun(submit_payload))?;
+    let frame = build_frame(IpcCommand::SubmitRun, 1, &encoded_payload)?;
 
     // Submit the first frame. Without a resolver, this returns WorkflowResolutionRequired.
     // With a resolver, it would queue the run. In either case, the IPC layer must not crash.
-    client.write_all(&frame).expect("client should write frame");
-    client.flush().expect("client should flush");
+    client.write_all(&frame)?;
+    client.flush()?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("process poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     // Read the response — should be WorkflowResolutionRequired (no resolver wired)
     // or AcceptedRun (if resolver accepts the dummy digest).
-    let response_header = read_response_header(&mut client).expect("response header should decode");
-    let payload_len = response_header.payload_len as usize;
+    let response_header = read_response_header(&mut client)?;
+    let payload_len = usize::try_from(response_header.payload_len)?;
     if payload_len > 0 {
-        let response_payload =
-            read_exact_timeout(&mut client, payload_len).expect("should read response payload");
-        let response: IpcResponse =
-            postcard::from_bytes(&response_payload).expect("response should decode");
+        let response_payload = read_exact_timeout(&mut client, payload_len)?;
+        let response: IpcResponse = postcard::from_bytes(&response_payload)?;
         // Must be a valid typed response — no crash, no panic.
         match response {
             IpcResponse::AcceptedRun { .. } | IpcResponse::WorkflowResolutionRequired => {}
@@ -420,10 +400,14 @@ fn ipc_returns_queue_full_when_backpressure_limit_is_hit() {
                 );
             }
             other => {
-                panic!("unexpected response from IPC layer during backpressure test: {other:?}");
+                return Err(format!(
+                    "unexpected response from IPC layer during backpressure test: {other:?}"
+                )
+                .into());
             }
         }
     }
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -435,17 +419,15 @@ fn ipc_returns_queue_full_when_backpressure_limit_is_hit() {
 /// typed IpcResponse variant (not UnknownCommand or unhandled panic) when
 /// sent with valid encoding over the wire.
 #[test]
-fn ipc_all_11_commands_have_typed_responses() {
+fn ipc_all_11_commands_have_typed_responses() -> Result<(), Box<dyn std::error::Error>> {
     let path = temp_socket_path("bdd005_all_commands");
     let _cleanup = CleanupPath(path.clone());
 
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
-    let mut client = UnixStream::connect(&path).expect("client should connect");
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
+    let mut client = UnixStream::connect(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     // All 11 canonical v1 commands in wire order.
     let commands: &[IpcCommand] = &[
@@ -463,7 +445,7 @@ fn ipc_all_11_commands_have_typed_responses() {
     ];
 
     for (i, &command) in commands.iter().enumerate() {
-        let correlation = u64::try_from(i + 1).unwrap_or(1);
+        let correlation = u64::try_from(i.saturating_add(1))?;
 
         // Build payload for commands that need typed payloads.
         let payload_bytes: Vec<u8> = match command {
@@ -516,30 +498,25 @@ fn ipc_all_11_commands_have_typed_responses() {
             _ => vec![],
         };
 
-        let frame = build_frame(command, correlation, &payload_bytes);
+        let frame = build_frame(command, correlation, &payload_bytes)?;
 
-        client.write_all(&frame).expect("client should write frame");
-        client.flush().expect("client should flush");
+        client.write_all(&frame)?;
+        client.flush()?;
 
-        server
-            .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-            .expect("process poll should succeed");
+        server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
         // Read response.
-        let response_header = read_response_header(&mut client)
-            .expect("response header should decode for {command:?}");
+        let response_header = read_response_header(&mut client)?;
 
         assert_eq!(
             response_header.correlation, correlation,
             "command {command:?} response must preserve correlation"
         );
 
-        let payload_len = response_header.payload_len as usize;
+        let payload_len = usize::try_from(response_header.payload_len)?;
         if payload_len > 0 {
-            let response_payload =
-                read_exact_timeout(&mut client, payload_len).expect("should read response payload");
-            let response: IpcResponse = postcard::from_bytes(&response_payload)
-                .expect("response should decode for {command:?}");
+            let response_payload = read_exact_timeout(&mut client, payload_len)?;
+            let response: IpcResponse = postcard::from_bytes(&response_payload)?;
 
             // All commands must return a typed response (not an error about unknown command).
             match response {
@@ -564,6 +541,7 @@ fn ipc_all_11_commands_have_typed_responses() {
         // Note: Some commands may return zero-length payloads when the response
         // type has no fields. We accept that as a valid typed response.
     }
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -575,41 +553,34 @@ fn ipc_all_11_commands_have_typed_responses() {
 /// frames and receives each response with the identical correlation ID
 /// preserved in the response header (byte offsets 12..20).
 #[test]
-fn ipc_correlation_ids_preserved_across_roundtrip() {
+fn ipc_correlation_ids_preserved_across_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     let path = temp_socket_path("bdd006_correlation");
     let _cleanup = CleanupPath(path.clone());
 
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
-    let mut client = UnixStream::connect(&path).expect("client should connect");
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
+    let mut client = UnixStream::connect(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let correlation_ids: &[u64] = &[0x1111, 0x2222, 0x3333_4444, 0xDEAD_BEEF_CAFE];
 
     for &correlation in correlation_ids {
-        let frame = build_frame(IpcCommand::Health, correlation, &[]);
+        let frame = build_frame(IpcCommand::Health, correlation, &[])?;
 
-        client.write_all(&frame).expect("client should write frame");
-        client.flush().expect("client should flush");
+        client.write_all(&frame)?;
+        client.flush()?;
 
-        server
-            .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-            .expect("process poll should succeed");
+        server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
         // Read and verify the response header.
-        let header_array =
-            read_frame_header_bytes(&mut client).expect("response header bytes should be readable");
-        let response_header = IpcFrameHeader::decode(&header_array, MaxPayloadBytes::DEFAULT)
-            .expect("response header should decode");
+        let header_array = read_frame_header_bytes(&mut client)?;
+        let response_header = IpcFrameHeader::decode(&header_array, MaxPayloadBytes::DEFAULT)?;
 
         // Read the response payload to avoid contaminating the next read.
-        let payload_len = response_header.payload_len as usize;
+        let payload_len = usize::try_from(response_header.payload_len)?;
         if payload_len > 0 {
-            let _ = read_exact_timeout(&mut client, payload_len)
-                .expect("response payload should be readable");
+            let _ = read_exact_timeout(&mut client, payload_len)?;
         }
 
         assert_eq!(
@@ -617,6 +588,7 @@ fn ipc_correlation_ids_preserved_across_roundtrip() {
             "response correlation must exactly match request correlation {correlation:#018x}"
         );
     }
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -628,39 +600,32 @@ fn ipc_correlation_ids_preserved_across_roundtrip() {
 /// (1 MiB) returns IpcResponse::FrameError with "too large" in the message
 /// before any payload bytes are read from the socket.
 #[test]
-fn ipc_rejects_oversize_payload() {
+fn ipc_rejects_oversize_payload() -> Result<(), Box<dyn std::error::Error>> {
     let path = temp_socket_path("bdd007_oversize");
     let _cleanup = CleanupPath(path.clone());
 
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
-    let mut client = UnixStream::connect(&path).expect("client should connect");
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
+    let mut client = UnixStream::connect(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     // Build a frame with a valid header but payload_len declared as 2 MiB
     // (which exceeds MaxPayloadBytes::DEFAULT = 1 MiB).
     const OVERSIZED_PAYLOAD_LEN: u32 = 2 * 1024 * 1024; // 2 MiB
 
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 0xAB, OVERSIZED_PAYLOAD_LEN);
-    let encoded = header.encode().expect("encode should succeed");
+    let encoded = header.encode()?;
 
     // Append zero payload bytes (the server should reject before reading them).
     // Note: we send zero bytes for payload since the server should reject
     // based on the header's declared length alone.
-    client
-        .write_all(&encoded)
-        .expect("client should write oversized header");
-    client.flush().expect("client should flush");
+    client.write_all(&encoded)?;
+    client.flush()?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("process poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
-    let response_header =
-        read_response_header(&mut client).expect("error response header should decode");
+    let response_header = read_response_header(&mut client)?;
 
     assert_eq!(
         response_header.command,
@@ -668,12 +633,10 @@ fn ipc_rejects_oversize_payload() {
         "error response must use Health command"
     );
 
-    let payload_len = response_header.payload_len as usize;
+    let payload_len = usize::try_from(response_header.payload_len)?;
     if payload_len > 0 {
-        let response_payload =
-            read_exact_timeout(&mut client, payload_len).expect("should read error payload");
-        let response: IpcResponse =
-            postcard::from_bytes(&response_payload).expect("error response should decode");
+        let response_payload = read_exact_timeout(&mut client, payload_len)?;
+        let response: IpcResponse = postcard::from_bytes(&response_payload)?;
 
         match response {
             IpcResponse::FrameError { message } => {
@@ -684,7 +647,12 @@ fn ipc_rejects_oversize_payload() {
                     "oversize error message should mention 'too large', got: {message}"
                 );
             }
-            other => panic!("expected FrameError for oversize payload, got {other:?}"),
+            other => {
+                return Err(
+                    format!("expected FrameError for oversize payload, got {other:?}").into(),
+                );
+            }
         }
     }
+    Ok(())
 }

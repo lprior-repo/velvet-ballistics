@@ -116,7 +116,8 @@ fn validate_recovered_capabilities(
     granted: &CapabilitySet,
     artifact: &vb_storage::admission::AcceptedArtifact,
 ) -> RuntimeResult<()> {
-    if artifact.required_capabilities.len() != granted.len() {
+    let required_count = distinct_required_capability_count(&artifact.required_capabilities);
+    if required_count != granted.len() {
         return Err(cannot_resume_error("admission_capabilities_mismatch"));
     }
     for required in artifact.required_capabilities.iter() {
@@ -125,6 +126,21 @@ fn validate_recovered_capabilities(
         }
     }
     Ok(())
+}
+
+fn distinct_required_capability_count(required: &[vb_core::Capability]) -> usize {
+    let mut count = 0usize;
+    let mut remaining = required;
+    while let Some((first, rest)) = remaining.split_first() {
+        let duplicated_later = rest.iter().any(|candidate| {
+            candidate.action_id() == first.action_id() && candidate.name() == first.name()
+        });
+        if !duplicated_later {
+            count = count.saturating_add(1);
+        }
+        remaining = rest;
+    }
+    count
 }
 
 fn cannot_resume_error(reason: &'static str) -> RuntimeError {

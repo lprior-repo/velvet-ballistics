@@ -38,15 +38,19 @@ struct CollectExtraCase {
 
 impl CollectExtraCase {
     fn from_data(data: &[u8]) -> Self {
-        let mode = data.first().copied().unwrap_or(MODE_ENVELOPE) % 8;
+        let mode = data
+            .first()
+            .copied()
+            .unwrap_or(MODE_ENVELOPE)
+            .wrapping_rem(8);
         let run = RunId::new(u64::from(byte_at(data, 1)).saturating_add(1));
         let slot = SlotIdx::new(u16::from(byte_at(data, 2)));
         let current_page = ListId::new(u32::from(byte_at(data, 3)).saturating_add(1));
         let source = ListId::new(u32::from(byte_at(data, 4)).saturating_add(1));
-        let cursor = usize::from(byte_at(data, 5) % 8);
-        let page_size = usize::from(byte_at(data, 6) % 8).saturating_add(1);
+        let cursor = usize::from(byte_at(data, 5).wrapping_rem(8));
+        let page_size = usize::from(byte_at(data, 6).wrapping_rem(8)).saturating_add(1);
         let item_count = cursor.saturating_add(page_size);
-        let limit = item_count.saturating_add(usize::from(byte_at(data, 7) % 8));
+        let limit = item_count.saturating_add(usize::from(byte_at(data, 7).wrapping_rem(8)));
         let state = CollectPaginationState {
             run_id: run,
             collector_slot: slot,

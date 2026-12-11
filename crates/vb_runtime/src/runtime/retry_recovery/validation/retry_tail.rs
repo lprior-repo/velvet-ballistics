@@ -154,6 +154,7 @@ pub(super) fn validate_rescheduled_action(
     let next = action.ticket;
     let contract = contracts
         .get(usize::from(next.action.get()))
+        .filter(|contract| contract.id == next.action)
         .ok_or_else(|| invalid("next action contract"))?;
     let node = workflow
         .node(next.step)

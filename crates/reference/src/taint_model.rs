@@ -165,12 +165,16 @@ impl TaintModel {
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_join_commutative() {
-        let law = lattice_laws()
+    fn find_law(name: &str) -> Result<LatticeLaw, String> {
+        lattice_laws()
             .into_iter()
-            .find(|l| l.name == "commutative")
-            .unwrap();
+            .find(|l| l.name == name)
+            .ok_or_else(|| format!("missing lattice law: {name}"))
+    }
+
+    #[test]
+    fn test_join_commutative() -> Result<(), String> {
+        let law = find_law("commutative")?;
         for &a in &[
             TaintOrder::Clean,
             TaintOrder::DerivedFromSecret,
@@ -185,24 +189,23 @@ mod tests {
                 TaintOrder::Random,
                 TaintOrder::TimeDependent,
             ] {
-                assert!(
-                    law.check_two(a, b),
-                    "join({}, {}) != join({}, {})",
-                    a.rank(),
-                    b.rank(),
-                    b.rank(),
-                    a.rank()
-                );
+                if !law.check_two(a, b) {
+                    return Err(format!(
+                        "join({}, {}) != join({}, {})",
+                        a.rank(),
+                        b.rank(),
+                        b.rank(),
+                        a.rank()
+                    ));
+                }
             }
         }
+        Ok(())
     }
 
     #[test]
-    fn test_join_associative() {
-        let law = lattice_laws()
-            .into_iter()
-            .find(|l| l.name == "associative")
-            .unwrap();
+    fn test_join_associative() -> Result<(), String> {
+        let law = find_law("associative")?;
         for &a in &[
             TaintOrder::Clean,
             TaintOrder::DerivedFromSecret,
@@ -224,18 +227,18 @@ mod tests {
                     TaintOrder::Random,
                     TaintOrder::TimeDependent,
                 ] {
-                    assert!(law.check_three(a, b, c), "associativity failed");
+                    if !law.check_three(a, b, c) {
+                        return Err(format!("associativity failed for ({a:?}, {b:?}, {c:?})"));
+                    }
                 }
             }
         }
+        Ok(())
     }
 
     #[test]
-    fn test_join_idempotent() {
-        let law = lattice_laws()
-            .into_iter()
-            .find(|l| l.name == "idempotent")
-            .unwrap();
+    fn test_join_idempotent() -> Result<(), String> {
+        let law = find_law("idempotent")?;
         for &a in &[
             TaintOrder::Clean,
             TaintOrder::DerivedFromSecret,
@@ -243,16 +246,16 @@ mod tests {
             TaintOrder::Random,
             TaintOrder::TimeDependent,
         ] {
-            assert!(law.check_two(a, a), "idempotence failed for {:?}", a);
+            if !law.check_two(a, a) {
+                return Err(format!("idempotence failed for {a:?}"));
+            }
         }
+        Ok(())
     }
 
     #[test]
-    fn test_join_identity() {
-        let law = lattice_laws()
-            .into_iter()
-            .find(|l| l.name == "identity")
-            .unwrap();
+    fn test_join_identity() -> Result<(), String> {
+        let law = find_law("identity")?;
         for &a in &[
             TaintOrder::Clean,
             TaintOrder::DerivedFromSecret,
@@ -260,12 +263,11 @@ mod tests {
             TaintOrder::Random,
             TaintOrder::TimeDependent,
         ] {
-            assert!(
-                law.check_two(a, TaintOrder::Clean),
-                "identity failed for {:?}",
-                a
-            );
+            if !law.check_two(a, TaintOrder::Clean) {
+                return Err(format!("identity failed for {a:?}"));
+            }
         }
+        Ok(())
     }
 
     #[test]

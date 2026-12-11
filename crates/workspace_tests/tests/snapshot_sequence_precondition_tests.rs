@@ -84,11 +84,17 @@ proptest! {
         let mut tracker = ActionReplayTracker::new();
         let result = recover_snapshot_plus_tail(&snapshot, &tail_events, &mut tracker, &[]);
 
-        prop_assert!(result.is_ok(), "recover_snapshot_plus_tail should succeed for valid tail at seq+1");
-        let replayed = result.unwrap();
+        let replayed = result.map_err(|error| {
+            proptest::test_runner::TestCaseError::fail(format!(
+                "recover_snapshot_plus_tail should succeed for valid tail at seq+1: {error:?}"
+            ))
+        })?;
         prop_assert!(replayed.len() == 1, "exactly one event should be replayed, got {}", replayed.len());
-        prop_assert!(replayed[0].seq() == EventSeq::new(tail_seq),
-            "replayed event seq should be {}, got {}", tail_seq, replayed[0].seq().get());
+        let first = replayed.first().ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("expected one replayed event")
+        })?;
+        prop_assert!(first.seq() == EventSeq::new(tail_seq),
+            "replayed event seq should be {}, got {}", tail_seq, first.seq().get());
     }
 }
 
@@ -117,8 +123,11 @@ proptest! {
         let mut tracker = ActionReplayTracker::new();
         let result = recover_snapshot_plus_tail(&snapshot, &tail_events, &mut tracker, &[]);
 
-        prop_assert!(result.is_ok(), "StepStarted tail at seq+1 should replay successfully");
-        let replayed = result.unwrap();
+        let replayed = result.map_err(|error| {
+            proptest::test_runner::TestCaseError::fail(format!(
+                "StepStarted tail at seq+1 should replay successfully: {error:?}"
+            ))
+        })?;
         prop_assert!(replayed.len() == 1, "StepStarted tail should be replayed as single event");
     }
 }
@@ -141,7 +150,7 @@ proptest! {
         tail_seq in 0u64..500u64,
     ) {
         // Only generate overlapping cases: tail_seq <= snapshot_seq
-        let overlap_seq = tail_seq % (snapshot_seq + 1); // [0, snapshot_seq]
+        let overlap_seq = tail_seq.checked_rem(snapshot_seq.saturating_add(1)).unwrap_or(0); // [0, snapshot_seq]
 
         let run = RunId::new(1);
         let snapshot = make_snapshot(run, snapshot_seq);
@@ -182,8 +191,11 @@ proptest! {
         let mut tracker = ActionReplayTracker::new();
         let result = recover_snapshot_plus_tail(&snapshot, &tail_events, &mut tracker, &[]);
 
-        prop_assert!(result.is_ok(), "empty tail should always be valid: seq={}", snapshot_seq);
-        let replayed = result.unwrap();
+        let replayed = result.map_err(|error| {
+            proptest::test_runner::TestCaseError::fail(format!(
+                "empty tail should always be valid: seq={snapshot_seq}, error={error:?}"
+            ))
+        })?;
         prop_assert!(replayed.is_empty(), "empty tail should replay to empty vec");
     }
 }
@@ -206,7 +218,8 @@ proptest! {
         let snapshot = make_snapshot(run, snapshot_seq);
 
         // seq is always in range
-        prop_assert!(snapshot.seq.get() <= u64::MAX, "snapshot seq should always be in range");
+        prop_assert_eq!(snapshot.seq.get(), snapshot_seq);
+        prop_assert!(snapshot.seq.get() < u64::MAX, "generated snapshot seq must stay below overflow sentinel");
 
         // If seq == u64::MAX, this is the overflow sentinel
         // A snapshot at u64::MAX is a terminal/corrupt state indicator

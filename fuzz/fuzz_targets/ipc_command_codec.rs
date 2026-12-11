@@ -69,8 +69,8 @@ fuzz_target!(|data: &[u8]| {
 
     // Test 2: Command ID round-trip
     // Command IDs are u16 values; test serialization of each
-    if !data.is_empty() {
-        let cmd_id = u16::from_le_bytes([data[0], if data.len() > 1 { data[1] } else { 0 }]);
+    if let Some(&b0) = data.first() {
+        let cmd_id = u16::from_le_bytes([b0, data.get(1).copied().unwrap_or(0)]);
         match vb_ipc::IpcCommand::from_u16(cmd_id) {
             Ok(cmd) => {
                 // Round-trip: as_u16 then from_u16
@@ -86,10 +86,10 @@ fuzz_target!(|data: &[u8]| {
     }
 
     // Test 3: Command flag validation
-    if data.len() >= 4 {
-        let cmd_id = u16::from_le_bytes([data[0], data[1]]);
-        let flags = u16::from_le_bytes([data[2], data[3]]);
-        
+    if let Some(&[b0, b1, b2, b3]) = data.first_chunk::<4>() {
+        let cmd_id = u16::from_le_bytes([b0, b1]);
+        let flags = u16::from_le_bytes([b2, b3]);
+
         if let Ok(cmd) = vb_ipc::IpcCommand::from_u16(cmd_id) {
             match vb_ipc::CommandFlags::validate(cmd, flags) {
                 Ok(cf) => {
@@ -121,20 +121,19 @@ fuzz_target!(|data: &[u8]| {
     }
 
     // Test 5: IpcFrame decode with corrupted header
-    if data.len() >= vb_ipc::IPC_HEADER_LEN {
-        let header_bytes: &[u8; vb_ipc::IPC_HEADER_LEN] =
-            &data[0..vb_ipc::IPC_HEADER_LEN].try_into().expect("exact length");
-        
-        let payload_bytes = if data.len() > vb_ipc::IPC_HEADER_LEN {
-            bytes::Bytes::from(data[vb_ipc::IPC_HEADER_LEN..].to_vec())
-        } else {
+    if let Some((header_bytes, rest)) = data.split_first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>() {
+        let payload_bytes = if rest.is_empty() {
             bytes::Bytes::new()
+        } else {
+            bytes::Bytes::from(rest.to_vec())
         };
 
         match vb_ipc::decode_frame(header_bytes, payload_bytes, vb_ipc::MaxPayloadBytes::DEFAULT) {
             Ok(frame) => {
                 // Successfully decoded - verify payload bounds
-                assert!(frame.payload().bytes().len() <= frame.header().payload_len as usize);
+                if let Ok(expected_len) = usize::try_from(frame.header().payload_len) {
+                    assert!(frame.payload().bytes().len() <= expected_len);
+                }
             }
             Err(e) => {
                 assert!(fuzz_lib::assert_typed_ipc_error(e));

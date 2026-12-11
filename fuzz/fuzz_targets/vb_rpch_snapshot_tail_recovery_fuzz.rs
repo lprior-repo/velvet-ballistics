@@ -12,7 +12,7 @@ type ScenarioResult = Result<(), Box<dyn std::error::Error>>;
 
 fuzz_target!(|data: &[u8]| {
     let run = RunId::new(1);
-    let scenario = data.first().map_or(0, |&byte| byte % 5);
+    let scenario = data.first().map_or(0, |&byte| byte.wrapping_rem(5));
 
     let result = match scenario {
         0 | 1 => recover_from_snapshot_and_tail(run, data),
@@ -39,7 +39,9 @@ fn recover_from_snapshot_and_tail(run: RunId, data: &[u8]) -> ScenarioResult {
         taint: taint_data,
     };
 
-    let tail_count = data.get(1).map_or(0, |&byte| byte % MAX_TAIL_EVENTS);
+    let tail_count = data
+        .get(1)
+        .map_or(0, |&byte| byte.wrapping_rem(MAX_TAIL_EVENTS));
     let tail_events: Vec<_> = (0..tail_count)
         .map(|index| tail_event(run, index))
         .collect();

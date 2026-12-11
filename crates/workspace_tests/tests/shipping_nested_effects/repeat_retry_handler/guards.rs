@@ -128,7 +128,12 @@ fn nested_retry_exhaustion_executes_local_handler_before_next_repeat_activation(
     let retry = wait_for_retry(&mut runtime, &journal, &case, step, &timer)?;
     runtime.fail_action(retry, ActionFailure::from(ActionFailureCode::Timeout))?;
     runtime.tick_all()?;
-    let handler = match case.workflow.to_parts().nodes[step.as_usize()]
+    let handler = match case
+        .workflow
+        .to_parts()
+        .nodes
+        .get(step.as_usize())
+        .ok_or("action step missing from workflow")?
         .routing
         .error
     {

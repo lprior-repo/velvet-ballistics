@@ -160,7 +160,7 @@ fn produce_failed_attempt(
 
     let shared = vb_runtime::journal::StorageRuntimeJournal::shared_journaled(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
     runtime
         .submit_direct_with_inputs_grants_and_contracts(
             run,
@@ -200,7 +200,7 @@ fn recover_and_schedule(
     let journal = Arc::new(FjallJournal::open(path, None).map_err(|e| e.to_string())?);
     let shared = vb_runtime::journal::StorageRuntimeJournal::shared_journaled(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e}"))?;
     runtime
         .recover_retry(run, checkpoint, next_seq)
         .map_err(|e| format!("recover_retry failed: {e}"))?;

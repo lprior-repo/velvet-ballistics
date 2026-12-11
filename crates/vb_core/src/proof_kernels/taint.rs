@@ -9,6 +9,8 @@ pub enum Taint {
     Clean,
     DerivedFromSecret,
     Secret,
+    Random,
+    TimeDependent,
 }
 
 impl Taint {
@@ -17,6 +19,8 @@ impl Taint {
             Taint::Clean => 0,
             Taint::DerivedFromSecret => 1,
             Taint::Secret => 2,
+            Taint::Random => 3,
+            Taint::TimeDependent => 4,
         }
     }
 }

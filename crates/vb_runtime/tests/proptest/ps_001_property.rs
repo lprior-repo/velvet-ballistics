@@ -7,8 +7,8 @@
 use proptest::prelude::*;
 use std::time::Instant;
 use vb_core::ids::RunId;
-use vb_runtime::shard::timer_wheel::TimerWheel;
 use vb_runtime::shard::PendingTimerKind;
+use vb_runtime::shard::timer_wheel::TimerWheel;
 
 proptest! {
     #[test]
@@ -25,8 +25,7 @@ proptest! {
         prop_assert!(result.is_ok());
 
         let entry = wheel.get_entry(run);
-        prop_assert!(entry.is_some());
-        prop_assert_eq!(entry.unwrap().generation, 1);
+        prop_assert_eq!(entry.map(|e| e.generation), Some(1));
     }
 
     #[test]
@@ -38,11 +37,11 @@ proptest! {
         let now = Instant::now();
         let later = now + std::time::Duration::from_secs(1);
 
-        wheel.insert(run, now, PendingTimerKind::Wait).unwrap();
-        prop_assert_eq!(wheel.get_entry(run).unwrap().generation, 1);
+        prop_assert_eq!(wheel.insert(run, now, PendingTimerKind::Wait), Ok(()));
+        prop_assert_eq!(wheel.get_entry(run).map(|e| e.generation), Some(1));
 
-        wheel.insert(run, later, PendingTimerKind::Ask).unwrap();
-        prop_assert_eq!(wheel.get_entry(run).unwrap().generation, 2);
+        prop_assert_eq!(wheel.insert(run, later, PendingTimerKind::Ask), Ok(()));
+        prop_assert_eq!(wheel.get_entry(run).map(|e| e.generation), Some(2));
     }
 
     #[test]
@@ -54,8 +53,10 @@ proptest! {
 
         for i in 0..5u64 {
             let deadline = Instant::now();
-            wheel.insert(run, deadline, PendingTimerKind::Wait).unwrap();
-            let entry = wheel.get_entry(run).unwrap();
+            prop_assert_eq!(wheel.insert(run, deadline, PendingTimerKind::Wait), Ok(()));
+            let Some(entry) = wheel.get_entry(run) else {
+                return Err(TestCaseError::fail("timer entry missing after insert"));
+            };
             prop_assert!(entry.generation > 0, "generation={} must be > 0 after insert {}", entry.generation, i);
         }
     }

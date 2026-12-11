@@ -30,17 +30,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn seeded_bytes_determinism() {
-        let a = SeededBytes::<32>::new(42).unwrap();
-        let b = SeededBytes::<32>::new(42).unwrap();
+    fn seeded_bytes_determinism() -> Result<(), &'static str> {
+        let a = SeededBytes::<32>::new(42).ok_or("expected non-empty seeded bytes")?;
+        let b = SeededBytes::<32>::new(42).ok_or("expected non-empty seeded bytes")?;
         assert_eq!(a.bytes, b.bytes);
+        Ok(())
     }
 
     #[test]
-    fn seeded_bytes_different_seeds() {
-        let a = SeededBytes::<32>::new(42).unwrap();
-        let b = SeededBytes::<32>::new(43).unwrap();
+    fn seeded_bytes_different_seeds() -> Result<(), &'static str> {
+        let a = SeededBytes::<32>::new(42).ok_or("expected non-empty seeded bytes")?;
+        let b = SeededBytes::<32>::new(43).ok_or("expected non-empty seeded bytes")?;
         assert_ne!(a.bytes, b.bytes);
+        Ok(())
     }
 
     #[test]

@@ -897,3 +897,32 @@ fn display_with_store_nested_list() {
         .expect("insert");
     assert_eq!(SlotValue::List(outer).display_with_store(&store), "[[1]]");
 }
+
+#[test]
+fn display_with_store_object_missing_key_symbol_formats_value_and_remaining_fields()
+-> Result<(), String> {
+    let mut store = ValueStore::new();
+    let known = store.insert_symbol("known").map_err(|e| e.to_string())?;
+    let id = store
+        .insert_object(
+            vec![
+                crate::value_store::ObjectField {
+                    key: SymbolId::new(99),
+                    value: SlotValue::I64(7),
+                    taint: Taint::Clean,
+                },
+                crate::value_store::ObjectField {
+                    key: known,
+                    value: SlotValue::Bool(true),
+                    taint: Taint::Clean,
+                },
+            ]
+            .into_boxed_slice(),
+        )
+        .map_err(|e| e.to_string())?;
+    assert_eq!(
+        SlotValue::Object(id).display_with_store(&store),
+        "{99: 7, known: true}"
+    );
+    Ok(())
+}

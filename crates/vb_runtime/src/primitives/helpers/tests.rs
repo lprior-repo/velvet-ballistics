@@ -361,3 +361,52 @@ fn tc005_jump_to_body_asking_reentry_valid() -> Result<(), String> {
         format!("expected Asking (unchanged), got {state:?}"),
     )
 }
+
+fn frame_at_executed_max() -> Result<RunFrame, String> {
+    let mut cp = fresh_frame().checkpoint_v1();
+    cp.executed = u64::MAX;
+    RunFrame::from_checkpoint_v1(cp).map_err(|e| format!("restore failed: {e:?}"))
+}
+
+#[test]
+fn jump_to_step_counter_overflow_preserves_pc() -> Result<(), String> {
+    let mut run = frame_at_executed_max()?;
+    let before_pc = run.pc();
+    let result = jump_to(&mut run, StepIdx::new(2));
+    ensure(
+        result == Err(EngineError::StepCounterOverflow),
+        format!("expected StepCounterOverflow, got {result:?}"),
+    )?;
+    ensure(
+        run.pc() == before_pc,
+        format!(
+            "pc mutated on overflow: expected {before_pc:?}, got {:?}",
+            run.pc()
+        ),
+    )
+}
+
+#[test]
+fn jump_to_body_step_counter_overflow_preserves_step_state_and_pc() -> Result<(), String> {
+    let mut run = frame_at_executed_max()?;
+    let body = StepIdx::new(1);
+    run.mark_succeeded(body).map_err(|e| format!("{e:?}"))?;
+    let before_pc = run.pc();
+    let result = jump_to_body(&mut run, body);
+    ensure(
+        result == Err(EngineError::StepCounterOverflow),
+        format!("expected StepCounterOverflow, got {result:?}"),
+    )?;
+    ensure(
+        run.pc() == before_pc,
+        format!(
+            "pc mutated on overflow: expected {before_pc:?}, got {:?}",
+            run.pc()
+        ),
+    )?;
+    let state = run.step_state(body).map_err(|e| format!("{e:?}"))?;
+    ensure(
+        state == vb_core::frame::StepState::Succeeded,
+        format!("expected Succeeded preserved, got {state:?}"),
+    )
+}

@@ -84,6 +84,17 @@ pub(super) fn all_variants() -> Vec<ValidationError> {
             accessor_index: 0,
             segment_index: 1,
         },
+        ValidationError::AccessorPathTooDeep {
+            accessor_index: 0,
+            depth: 17,
+            max: 16,
+        },
+        ValidationError::AccessorSymbolOutOfBounds {
+            accessor_index: 0,
+            segment_index: 1,
+            symbol: 10,
+            symbols_count: 5,
+        },
         ValidationError::SlotReferenceOutOfRange {
             slot: 99,
             slot_count: 10,
@@ -245,6 +256,23 @@ mod tests {
         for error in all_variants() {
             let code = error_code(&error).code();
             assert!(seen.insert(code), "duplicate diagnostic code {code:#06x}");
+        }
+    }
+
+    #[test]
+    fn all_variants_covers_every_validation_error_code() {
+        assert_eq!(all_variants().len(), 58);
+    }
+
+    #[test]
+    fn all_variants_diagnostic_symbolic_code_matches_validation_error_code() {
+        for error in all_variants() {
+            let diag = diagnostic_from_error(&error);
+            assert_eq!(
+                diag.code,
+                error.code(),
+                "symbolic code mismatch for {error:?}"
+            );
         }
     }
 }

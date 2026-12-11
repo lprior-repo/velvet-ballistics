@@ -276,6 +276,7 @@ validate_source_length_ledger() {
     line_no=$((line_no + 1))
     [[ -z "$line" || "$line" == \#* ]] && continue
 
+    category_override=""
     IFS='|' read -r file owner split_bead removal_plan reason extra <<< "$line"
     if [[ -n "${extra:-}" && "${extra:-}" != *"|"* ]] \
         && [[ "$extra" =~ ^[a-z_]+$ ]]; then

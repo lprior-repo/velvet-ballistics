@@ -9,7 +9,7 @@ use super::ops::{eval_binary_op, eval_unary_op};
 use super::vm_stack::{VmStack, pop_pair, pop_value, push_value};
 use crate::lexer::{BinaryOp, UnaryOp};
 use crate::{ExprError, ExprResult};
-use vb_core::limits::MAX_EXPRESSION_STACK;
+use vb_core::limits::{MAX_EXPRESSION_OPS, MAX_EXPRESSION_STACK};
 
 /// Evaluates a compiled expression program against slot and constant pools.
 pub fn eval_expr_program(
@@ -28,6 +28,12 @@ pub fn eval_expr_program_with_store(
     constants: &[ConstValue],
     store: &mut ValueStore,
 ) -> ExprResult<SlotValue> {
+    if program.ops.len() > MAX_EXPRESSION_OPS {
+        return Err(ExprError::BytecodeTooLong {
+            len: program.ops.len(),
+            max: MAX_EXPRESSION_OPS,
+        });
+    }
     let mut stack = VmStack::new();
     let mut index = 0usize;
     while index < program.ops.len() {

@@ -130,15 +130,28 @@ pub fn fuzz_span_bridge(data: &[u8]) {
         *slot = usize::from(byte);
     }
 
+    let [
+        start_offset,
+        end_offset,
+        start_line,
+        start_col,
+        end_line,
+        end_col,
+    ] = values;
     let span = SourceSpan::new(
-        values[0], values[1], values[2], values[3], values[4], values[5],
+        start_offset,
+        end_offset,
+        start_line,
+        start_col,
+        end_line,
+        end_col,
     );
-    assert_eq!(span.start_offset, values[0]);
-    assert_eq!(span.end_offset, values[1]);
-    assert_eq!(span.start_line, values[2]);
-    assert_eq!(span.start_col, values[3]);
-    assert_eq!(span.end_line, values[4]);
-    assert_eq!(span.end_col, values[5]);
+    assert_eq!(span.start_offset, start_offset);
+    assert_eq!(span.end_offset, end_offset);
+    assert_eq!(span.start_line, start_line);
+    assert_eq!(span.start_col, start_col);
+    assert_eq!(span.end_line, end_line);
+    assert_eq!(span.end_col, end_col);
 
     let Ok(text) = std::str::from_utf8(data) else {
         return;

@@ -191,7 +191,7 @@ fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
             value: Some(bytes), ..
         } = event
         {
-            let value: SlotValue = postcard::from_bytes(bytes)
+            let value: SlotValue = crate::recovery::hydrate_support::decode_postcard_exact(bytes)
                 .map_err(|_| invalid(plan.entry(), "invalid scalar capture"))?;
             if matches!(
                 value,

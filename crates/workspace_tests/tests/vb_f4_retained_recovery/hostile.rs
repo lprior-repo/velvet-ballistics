@@ -9,7 +9,7 @@ mod unknown_arena;
 
 fn rejected(case: &Case) -> TestResult<RuntimeError> {
     let journal = case.open()?;
-    let runtime = runtime(journal.clone());
+    let runtime = runtime(journal.clone())?;
     let before = journal.events_for_run_full(RUN)?;
     let error = runtime
         .recover_and_resume(RUN)

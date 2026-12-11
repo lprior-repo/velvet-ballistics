@@ -28,10 +28,11 @@ fn arb_typed_value_strat(depth: u8, max_slots: usize) -> BoxedStrategy<TypedValu
         "[a-z][a-z0-9_]{0,15}".prop_map(|s| {
             let roots = ["$input", "$vars", "$secrets", "$unknown"];
             let idx = s.len().wrapping_rem(roots.len());
-            TypedValue::Reference(format!("{}.{s}", roots[idx]))
+            let root = roots.get(idx).copied().unwrap_or("$unknown");
+            TypedValue::Reference(format!("{root}.{s}"))
         }),
     ];
-    leaf.prop_recursive(3, 6, depth as u32, move |inner| {
+    leaf.prop_recursive(3, 6, u32::from(depth), move |inner| {
         prop::collection::vec(inner, 0..4).prop_map(TypedValue::Composite)
     })
     .boxed()

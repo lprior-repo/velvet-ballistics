@@ -15,8 +15,11 @@ use vb_storage::FjallJournal;
 pub(super) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 pub(super) const RUN: RunId = RunId::new(7_101);
 
-pub(super) fn runtime(journal: Arc<FjallJournal>, step_budget_per_tick: u64) -> Runtime {
-    Runtime::new(
+pub(super) fn runtime(
+    journal: Arc<FjallJournal>,
+    step_budget_per_tick: u64,
+) -> TestResult<Runtime> {
+    Ok(Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
             policy: RuntimePolicy::Strict,
@@ -24,8 +27,7 @@ pub(super) fn runtime(journal: Arc<FjallJournal>, step_budget_per_tick: u64) -> 
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal),
-    )
-    .expect("valid test configuration")
+    )?)
 }
 
 pub(super) fn multi_source(result: &str) -> String {

@@ -9,7 +9,9 @@ use std::collections::HashMap;
 
 use crate::ValidationResult;
 
-use crate::type_sigs::{InputDecl, Taint, TypedValue, ValueFact, ValueType, WorkflowTypes};
+use crate::type_sigs::{
+    InputDecl, StepTypes, Taint, TypedValue, ValueFact, ValueType, WorkflowTypes,
+};
 
 /// Requires a value type to be boolean (or Any).
 pub(crate) fn require_boolean(actual: ValueType) -> ValidationResult<()> {
@@ -31,7 +33,7 @@ pub(crate) fn resolve_value(
 ) -> ValueFact {
     match value {
         TypedValue::Literal(vt) => ValueFact::clean(*vt),
-        TypedValue::Reference(name) => facts.resolve_reference(name),
+        TypedValue::Reference(name) => facts.resolve_reference_with_slots(name, slots),
         TypedValue::Slot(index) => match slots.get(*index).and_then(|s| *s) {
             Some(value) => value,
             None => ValueFact::clean(ValueType::Any),
@@ -46,9 +48,25 @@ fn resolve_composite(
     slots: &[Option<ValueFact>],
 ) -> ValueFact {
     let mut taint = Taint::Clean;
-    for value in values {
-        let fact = resolve_value(value, facts, slots);
-        taint = taint.merge(fact.taint);
+    let mut stack: Vec<&TypedValue> = values.iter().collect();
+    while let Some(current) = stack.pop() {
+        match current {
+            TypedValue::Literal(_) => {}
+            TypedValue::Reference(name) => {
+                taint = taint.merge(facts.resolve_reference_with_slots(name, slots).taint);
+            }
+            TypedValue::Slot(index) => {
+                if let Some(fact) = slots.get(*index).and_then(|s| *s) {
+                    taint = taint.merge(fact.taint);
+                }
+            }
+            TypedValue::Composite(children) => {
+                stack.extend(children);
+            }
+        }
+        if taint == Taint::Secret {
+            break;
+        }
     }
     ValueFact {
         value_type: ValueType::Any,
@@ -63,11 +81,12 @@ pub(crate) fn write_slot(slots: &mut [Option<ValueFact>], index: usize, fact: Va
     }
 }
 
-/// Resolved facts for inputs, vars, and secrets.
+/// Resolved facts for inputs, vars, secrets, and step slots.
 pub(crate) struct Facts {
     inputs: HashMap<String, ValueFact>,
     vars: HashMap<String, ValueFact>,
     secrets: HashMap<String, ValueFact>,
+    step_slots: HashMap<String, usize>,
 }
 
 impl Facts {
@@ -76,10 +95,19 @@ impl Facts {
             inputs: input_facts(&workflow.inputs),
             vars: var_facts(&workflow.vars),
             secrets: secret_facts(&workflow.secrets),
+            step_slots: step_slot_indices(&workflow.steps),
         }
     }
 
     fn resolve_reference(&self, reference: &str) -> ValueFact {
+        self.resolve_reference_with_slots(reference, &[])
+    }
+
+    fn resolve_reference_with_slots(
+        &self,
+        reference: &str,
+        slots: &[Option<ValueFact>],
+    ) -> ValueFact {
         let Some(body) = reference.strip_prefix('$') else {
             return ValueFact::clean(ValueType::Text);
         };
@@ -91,6 +119,11 @@ impl Facts {
             "input" => self.inputs.get(name).copied(),
             "var" | "vars" => self.vars.get(name).copied(),
             "secrets" => self.secrets.get(name).copied(),
+            "step" | "steps" => self
+                .step_slots
+                .get(name)
+                .and_then(|&slot_idx| slots.get(slot_idx))
+                .and_then(|slot| *slot),
             _ => None,
         };
         match fact {
@@ -101,7 +134,7 @@ impl Facts {
 }
 
 fn input_facts(inputs: &[InputDecl]) -> HashMap<String, ValueFact> {
-    let mut facts = HashMap::with_capacity(inputs.len());
+    let mut facts: HashMap<String, ValueFact> = HashMap::with_capacity(inputs.len());
     for input in inputs {
         let taint = if input.is_secret {
             Taint::Secret
@@ -110,9 +143,10 @@ fn input_facts(inputs: &[InputDecl]) -> HashMap<String, ValueFact> {
         };
         match facts.entry(input.name.clone()) {
             std::collections::hash_map::Entry::Occupied(mut entry) => {
+                let merged_taint = entry.get().taint.merge(taint);
                 entry.insert(ValueFact {
                     value_type: input.schema_type,
-                    taint,
+                    taint: merged_taint,
                 });
             }
             std::collections::hash_map::Entry::Vacant(entry) => {
@@ -154,6 +188,21 @@ fn secret_facts(secrets: &[String]) -> HashMap<String, ValueFact> {
         }
     }
     facts
+}
+
+fn step_slot_indices(steps: &[StepTypes]) -> HashMap<String, usize> {
+    let mut indices = HashMap::with_capacity(steps.len());
+    for (index, step) in steps.iter().enumerate() {
+        match indices.entry(step.id.clone()) {
+            std::collections::hash_map::Entry::Occupied(mut entry) => {
+                entry.insert(index);
+            }
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(index);
+            }
+        }
+    }
+    indices
 }
 
 fn reference_name(tail: &str) -> &str {

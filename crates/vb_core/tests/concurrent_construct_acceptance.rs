@@ -155,28 +155,30 @@ fn zero_work_foreach_parts() -> WorkflowParts {
 }
 
 #[test]
-fn together_group_constructs_with_cached_frame_and_group_peaks() {
-    let workflow =
-        CompiledWorkflow::try_from_concurrent_parts(parts(together_nodes(), 3)).expect("valid");
+fn together_group_constructs_with_cached_frame_and_group_peaks()
+-> Result<(), Box<dyn std::error::Error>> {
+    let workflow = CompiledWorkflow::try_from_concurrent_parts(parts(together_nodes(), 3))?;
 
     assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
     let requirements = workflow
         .concurrent_requirements()
-        .expect("concurrent cache");
+        .ok_or("missing concurrent cache")?;
     assert_eq!(requirements.frames(), 3);
     assert_eq!(requirements.groups(), 1);
+    Ok(())
 }
 
 #[test]
-fn zero_work_foreach_constructs_with_root_frame_and_group() {
-    let workflow =
-        CompiledWorkflow::try_from_concurrent_parts(zero_work_foreach_parts()).expect("valid");
+fn zero_work_foreach_constructs_with_root_frame_and_group() -> Result<(), Box<dyn std::error::Error>>
+{
+    let workflow = CompiledWorkflow::try_from_concurrent_parts(zero_work_foreach_parts())?;
 
     let requirements = workflow
         .concurrent_requirements()
-        .expect("concurrent cache");
+        .ok_or("missing concurrent cache")?;
     assert_eq!(requirements.frames(), 1);
     assert_eq!(requirements.groups(), 1);
+    Ok(())
 }
 
 fn nested_together_in_foreach_nodes() -> Box<[CompiledNode]> {
@@ -375,27 +377,28 @@ fn legacy_foreach_in_lane_parts() -> WorkflowParts {
 }
 
 #[test]
-fn nested_concurrent_group_multiplies_frame_and_group_peaks() {
-    let workflow = CompiledWorkflow::try_from_concurrent_parts(nested_together_in_foreach_parts())
-        .expect("nested group valid");
+fn nested_concurrent_group_multiplies_frame_and_group_peaks()
+-> Result<(), Box<dyn std::error::Error>> {
+    let workflow = CompiledWorkflow::try_from_concurrent_parts(nested_together_in_foreach_parts())?;
 
     let requirements = workflow
         .concurrent_requirements()
-        .expect("concurrent cache");
+        .ok_or("missing concurrent cache")?;
     assert_eq!(requirements.frames(), 7);
     assert_eq!(requirements.groups(), 3);
+    Ok(())
 }
 
 #[test]
-fn legacy_loop_inside_lane_keeps_one_lane_frame() {
-    let workflow = CompiledWorkflow::try_from_concurrent_parts(legacy_foreach_in_lane_parts())
-        .expect("legacy loop in lane valid");
+fn legacy_loop_inside_lane_keeps_one_lane_frame() -> Result<(), Box<dyn std::error::Error>> {
+    let workflow = CompiledWorkflow::try_from_concurrent_parts(legacy_foreach_in_lane_parts())?;
 
     let requirements = workflow
         .concurrent_requirements()
-        .expect("concurrent cache");
+        .ok_or("missing concurrent cache")?;
     assert_eq!(requirements.frames(), 3);
     assert_eq!(requirements.groups(), 1);
+    Ok(())
 }
 
 #[test]
@@ -411,7 +414,8 @@ fn legacy_constructor_rejects_concurrent_graph_at_first_node() {
 }
 
 #[test]
-fn serial_workflow_stays_legacy_and_has_no_concurrent_cache() {
+fn serial_workflow_stays_legacy_and_has_no_concurrent_cache()
+-> Result<(), Box<dyn std::error::Error>> {
     let nodes = Box::new([
         n(
             0,
@@ -430,16 +434,17 @@ fn serial_workflow_stays_legacy_and_has_no_concurrent_cache() {
             None,
         ),
     ]);
-    let workflow = CompiledWorkflow::try_from_parts(parts(nodes, 2)).expect("valid serial");
+    let workflow = CompiledWorkflow::try_from_parts(parts(nodes, 2))?;
 
     assert_eq!(workflow.ir_profile(), WorkflowIrProfile::LegacyV2);
     assert_eq!(workflow.concurrent_requirements(), None);
+    Ok(())
 }
 
 #[test]
-fn lane_end_with_foreign_owner_is_rejected() {
+fn lane_end_with_foreign_owner_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut nodes = together_nodes();
-    nodes.get_mut(2).expect("lane end").kind = K::ConcurrentLaneEnd {
+    nodes.get_mut(2).ok_or("missing lane end")?.kind = K::ConcurrentLaneEnd {
         owner: StepIdx::new(5),
         result: None,
     };
@@ -450,12 +455,13 @@ fn lane_end_with_foreign_owner_is_rejected() {
             control: StepIdx::new(5)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn join_owner_mismatch_is_rejected() {
+fn join_owner_mismatch_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut nodes = together_nodes();
-    nodes.get_mut(5).expect("join").kind = K::ConcurrentGroupJoin {
+    nodes.get_mut(5).ok_or("missing join")?.kind = K::ConcurrentGroupJoin {
         owner: StepIdx::new(1),
     };
 
@@ -465,12 +471,13 @@ fn join_owner_mismatch_is_rejected() {
             control: StepIdx::new(5)
         })
     );
+    Ok(())
 }
 
 #[test]
-fn branch_entry_at_or_after_join_is_rejected() {
+fn branch_entry_at_or_after_join_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut nodes = together_nodes();
-    nodes.get_mut(0).expect("start").kind = K::TogetherConcurrentStart {
+    nodes.get_mut(0).ok_or("missing start")?.kind = K::TogetherConcurrentStart {
         branches: Box::new([StepIdx::new(1), StepIdx::new(5)]),
         join: StepIdx::new(5),
     };
@@ -483,12 +490,13 @@ fn branch_entry_at_or_after_join_is_rejected() {
             to: StepIdx::new(5),
         })
     );
+    Ok(())
 }
 
 #[test]
-fn zero_at_once_is_rejected() {
+fn zero_at_once_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut nodes = zero_work_foreach_nodes();
-    nodes.get_mut(0).expect("start").kind = K::ForEachConcurrentStart {
+    nodes.get_mut(0).ok_or("missing start")?.kind = K::ForEachConcurrentStart {
         input: SlotIdx::new(0),
         item_slot: SlotIdx::new(1),
         limit: FanoutLimit::new(0),
@@ -503,4 +511,5 @@ fn zero_at_once_is_rejected() {
             resource: vb_core::workflow::ContractResource::BranchCount
         })
     );
+    Ok(())
 }

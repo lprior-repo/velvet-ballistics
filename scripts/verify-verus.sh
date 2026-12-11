@@ -27,6 +27,7 @@ TMPDIR="$ROOT/target/gate-tools/scratch" \
   -o "$ROOT/target/gate-tools/verus-registry-targets"
 
 targets_file="$(mktemp "$ROOT/target/gate-tools/scratch/verus-targets.XXXXXXXX")"
+trap 'rm -f -- "$targets_file"' EXIT
 if "$ROOT/target/gate-tools/verus-registry-targets" "$REGISTRY" >"$targets_file"; then
   mapfile -t targets <"$targets_file"
 else

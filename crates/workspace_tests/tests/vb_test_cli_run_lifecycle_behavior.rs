@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! CLI Run and Lifecycle Behavior Tests
 //!
 //! Tests command parsing, run execution (happy and failure paths), exit code
@@ -42,18 +43,14 @@ fn run_vb_internal(args: &[&str]) -> Result<(Output, TempDir), Box<dyn std::erro
 }
 
 /// Run the velvet-ballistics binary with the given args and return the output.
-/// All fallible operations are handled by run_vb_internal; this wrapper uses
-/// a single expect for the total operation.
-fn run_vb(args: &[&str]) -> Output {
-    run_vb_internal(args)
-        .expect("failed to execute velvet-ballistics")
-        .0
+fn run_vb(args: &[&str]) -> Result<Output, Box<dyn std::error::Error>> {
+    Ok(run_vb_internal(args)?.0)
 }
 
 /// Check that velvet-ballistics prints help and exits successfully.
 #[test]
-fn cli_help_command_succeeds() {
-    let output = run_vb(&["help"]);
+fn cli_help_command_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+    let output = run_vb(&["help"])?;
     assert!(
         output.status.success(),
         "help command should succeed, but got exit code {:?}\nstderr: {}",
@@ -66,12 +63,13 @@ fn cli_help_command_succeeds() {
         "help output should contain command list: {}",
         stdout
     );
+    Ok(())
 }
 
 /// Check that velvet-ballistics prints version and exits successfully.
 #[test]
-fn cli_version_command_succeeds() {
-    let output = run_vb(&["version"]);
+fn cli_version_command_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+    let output = run_vb(&["version"])?;
     assert!(output.status.success(), "version command should succeed");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
@@ -79,21 +77,23 @@ fn cli_version_command_succeeds() {
         "version output should contain package name: {}",
         stdout
     );
+    Ok(())
 }
 
 /// Check that running with no command shows help.
 #[test]
-fn cli_no_command_shows_help() {
-    let output = run_vb(&[]);
+fn cli_no_command_shows_help() -> Result<(), Box<dyn std::error::Error>> {
+    let output = run_vb(&[])?;
     // No command should show help or error gracefully
     let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
     assert!(has_output, "should produce some output");
+    Ok(())
 }
 
 /// Check that unknown command produces an error.
 #[test]
-fn cli_unknown_command_returns_nonzero() {
-    let output = run_vb(&["foobar"]);
+fn cli_unknown_command_returns_nonzero() -> Result<(), Box<dyn std::error::Error>> {
+    let output = run_vb(&["foobar"])?;
     assert!(!output.status.success(), "unknown command should fail");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
@@ -101,34 +101,39 @@ fn cli_unknown_command_returns_nonzero() {
         "error output should mention unknown command or help: {}",
         stderr
     );
+    Ok(())
 }
 
 /// Check that --version short flag works.
 #[test]
-fn cli_version_short_flag_succeeds() {
-    let output = run_vb(&["--version"]);
+fn cli_version_short_flag_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+    let output = run_vb(&["--version"])?;
     assert!(output.status.success(), "--version flag should succeed");
+    Ok(())
 }
 
 /// Check that -V short flag works.
 #[test]
-fn cli_version_v_flag_succeeds() {
-    let output = run_vb(&["-V"]);
+fn cli_version_v_flag_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+    let output = run_vb(&["-V"])?;
     assert!(output.status.success(), "-V flag should succeed");
+    Ok(())
 }
 
 /// Check that --help short flag works.
 #[test]
-fn cli_help_short_flag_succeeds() {
-    let output = run_vb(&["--help"]);
+fn cli_help_short_flag_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+    let output = run_vb(&["--help"])?;
     assert!(output.status.success(), "--help flag should succeed");
+    Ok(())
 }
 
 /// Check that -h short flag works.
 #[test]
-fn cli_help_h_flag_succeeds() {
-    let output = run_vb(&["-h"]);
+fn cli_help_h_flag_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+    let output = run_vb(&["-h"])?;
     assert!(output.status.success(), "-h flag should succeed");
+    Ok(())
 }
 
 // ============================================================================
@@ -140,34 +145,37 @@ mod run_command {
 
     /// run without any arguments should fail with usage info.
     #[test]
-    fn cli_run_without_args_fails() {
-        let output = run_vb(&["run"]);
+    fn cli_run_without_args_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["run"])?;
         assert!(!output.status.success(), "run without args should fail");
+        Ok(())
     }
 
     /// run with workflow but missing --input-bin should fail.
     #[test]
-    fn cli_run_missing_input_bin_fails() {
-        let output = run_vb(&["run", "workflow.yaml", "--durability", "none"]);
+    fn cli_run_missing_input_bin_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["run", "workflow.yaml", "--durability", "none"])?;
         assert!(
             !output.status.success(),
             "run missing --input-bin should fail"
         );
+        Ok(())
     }
 
     /// run with workflow and --input-bin but missing --durability should fail.
     #[test]
-    fn cli_run_missing_durability_fails() {
-        let output = run_vb(&["run", "workflow.yaml", "--input-bin", "input.bin"]);
+    fn cli_run_missing_durability_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["run", "workflow.yaml", "--input-bin", "input.bin"])?;
         assert!(
             !output.status.success(),
             "run missing --durability should fail"
         );
+        Ok(())
     }
 
     /// run with --durability none but missing --db should succeed (none mode doesn't need db).
     #[test]
-    fn cli_run_durability_none_without_db_succeeds() {
+    fn cli_run_durability_none_without_db_succeeds() -> Result<(), Box<dyn std::error::Error>> {
         // This will fail at workflow validation, but not at arg parsing
         // We just verify the arg parsing succeeds
         let output = run_vb(&[
@@ -177,7 +185,7 @@ mod run_command {
             "input.bin",
             "--durability",
             "none",
-        ]);
+        ])?;
         // Should fail on file read/validation, not on missing --db
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
@@ -185,11 +193,12 @@ mod run_command {
             "durability=none should not require --db: {}",
             stderr
         );
+        Ok(())
     }
 
     /// run with --durability journaled without --db should fail.
     #[test]
-    fn cli_run_durability_journaled_requires_db() {
+    fn cli_run_durability_journaled_requires_db() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "run",
             "workflow.yaml",
@@ -197,7 +206,7 @@ mod run_command {
             "input.bin",
             "--durability",
             "journaled",
-        ]);
+        ])?;
         assert!(
             !output.status.success(),
             "run with journaled durability without --db should fail"
@@ -208,11 +217,12 @@ mod run_command {
             "should report missing --db: {}",
             stderr
         );
+        Ok(())
     }
 
     /// run with --durability strict without --db should fail.
     #[test]
-    fn cli_run_durability_strict_requires_db() {
+    fn cli_run_durability_strict_requires_db() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "run",
             "workflow.yaml",
@@ -220,7 +230,7 @@ mod run_command {
             "input.bin",
             "--durability",
             "strict",
-        ]);
+        ])?;
         assert!(
             !output.status.success(),
             "run with strict durability without --db should fail"
@@ -231,11 +241,13 @@ mod run_command {
             "should report missing --db: {}",
             stderr
         );
+        Ok(())
     }
 
     /// run with journaled durability and --db should work (up to file validation).
     #[test]
-    fn cli_run_durability_journaled_with_db_passes_arg_parsing() {
+    fn cli_run_durability_journaled_with_db_passes_arg_parsing()
+    -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "run",
             "workflow.yaml",
@@ -245,7 +257,7 @@ mod run_command {
             "journaled",
             "--db",
             "journal-db",
-        ]);
+        ])?;
         // Should fail on file not found, not arg parsing
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
@@ -253,11 +265,12 @@ mod run_command {
             "should not fail on missing args: {}",
             stderr
         );
+        Ok(())
     }
 
     /// run with invalid durability mode should fail with appropriate error.
     #[test]
-    fn cli_run_invalid_durability_mode_fails() {
+    fn cli_run_invalid_durability_mode_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "run",
             "workflow.yaml",
@@ -265,7 +278,7 @@ mod run_command {
             "input.bin",
             "--durability",
             "invalid-mode",
-        ]);
+        ])?;
         assert!(
             !output.status.success(),
             "run with invalid durability should fail"
@@ -276,11 +289,12 @@ mod run_command {
             "should report invalid durability mode: {}",
             stderr
         );
+        Ok(())
     }
 
     /// run with --step but missing --step-input should fail.
     #[test]
-    fn cli_run_step_requires_step_input() {
+    fn cli_run_step_requires_step_input() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "run",
             "workflow.yaml",
@@ -290,7 +304,7 @@ mod run_command {
             "none",
             "--step",
             "5",
-        ]);
+        ])?;
         assert!(
             !output.status.success(),
             "run with --step but no --step-input should fail"
@@ -301,11 +315,12 @@ mod run_command {
             "should report missing --step-input: {}",
             stderr
         );
+        Ok(())
     }
 
     /// run with both --step and --step-input should pass arg parsing.
     #[test]
-    fn cli_run_with_step_flags_passes_arg_parsing() {
+    fn cli_run_with_step_flags_passes_arg_parsing() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "run",
             "workflow.yaml",
@@ -317,7 +332,7 @@ mod run_command {
             "3",
             "--step-input",
             "step-data.bin",
-        ]);
+        ])?;
         // Should fail on file validation, not arg parsing
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
@@ -325,6 +340,7 @@ mod run_command {
             "should not fail on step args: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -337,18 +353,19 @@ mod validate_command {
 
     /// validate without workflow should fail.
     #[test]
-    fn cli_validate_without_workflow_fails() {
-        let output = run_vb(&["validate"]);
+    fn cli_validate_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["validate"])?;
         assert!(
             !output.status.success(),
             "validate without workflow should fail"
         );
+        Ok(())
     }
 
     /// validate with nonexistent file should fail with file error.
     #[test]
-    fn cli_validate_nonexistent_file_fails() {
-        let output = run_vb(&["validate", "nonexistent-file.yaml"]);
+    fn cli_validate_nonexistent_file_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["validate", "nonexistent-file.yaml"])?;
         assert!(
             !output.status.success(),
             "validate nonexistent file should fail"
@@ -359,6 +376,7 @@ mod validate_command {
             "should report file error: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -371,15 +389,16 @@ mod compile_command {
 
     /// compile without args should fail.
     #[test]
-    fn cli_compile_without_args_fails() {
-        let output = run_vb(&["compile"]);
+    fn cli_compile_without_args_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["compile"])?;
         assert!(!output.status.success(), "compile without args should fail");
+        Ok(())
     }
 
     /// compile missing --emit should fail.
     #[test]
-    fn cli_compile_missing_emit_fails() {
-        let output = run_vb(&["compile", "workflow.yaml", "--out", "output.vbir"]);
+    fn cli_compile_missing_emit_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["compile", "workflow.yaml", "--out", "output.vbir"])?;
         assert!(
             !output.status.success(),
             "compile missing --emit should fail"
@@ -390,12 +409,13 @@ mod compile_command {
             "should report missing --emit: {}",
             stderr
         );
+        Ok(())
     }
 
     /// compile missing --out should fail.
     #[test]
-    fn cli_compile_missing_out_fails() {
-        let output = run_vb(&["compile", "workflow.yaml", "--emit", "ir"]);
+    fn cli_compile_missing_out_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["compile", "workflow.yaml", "--emit", "ir"])?;
         assert!(
             !output.status.success(),
             "compile missing --out should fail"
@@ -406,11 +426,12 @@ mod compile_command {
             "should report missing --out: {}",
             stderr
         );
+        Ok(())
     }
 
     /// compile with unknown emit target should fail.
     #[test]
-    fn cli_compile_unknown_emit_fails() {
+    fn cli_compile_unknown_emit_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "compile",
             "workflow.yaml",
@@ -418,7 +439,7 @@ mod compile_command {
             "wasm",
             "--out",
             "output.vbir",
-        ]);
+        ])?;
         assert!(
             !output.status.success(),
             "compile with unknown emit target should fail"
@@ -429,6 +450,7 @@ mod compile_command {
             "should report unknown emit target: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -441,18 +463,19 @@ mod verify_command {
 
     /// verify without workflow should fail.
     #[test]
-    fn cli_verify_without_workflow_fails() {
-        let output = run_vb(&["verify"]);
+    fn cli_verify_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["verify"])?;
         assert!(
             !output.status.success(),
             "verify without workflow should fail"
         );
+        Ok(())
     }
 
     /// verify with unknown profile should fail.
     #[test]
-    fn cli_verify_unknown_profile_fails() {
-        let output = run_vb(&["verify", "workflow.yaml", "--profile", "thorough"]);
+    fn cli_verify_unknown_profile_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["verify", "workflow.yaml", "--profile", "thorough"])?;
         assert!(
             !output.status.success(),
             "verify with unknown profile should fail"
@@ -463,6 +486,7 @@ mod verify_command {
             "should report unknown profile: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -475,18 +499,19 @@ mod lifecycle_commands {
 
     /// cancel without run_id should fail.
     #[test]
-    fn cli_cancel_without_run_id_fails() {
-        let output = run_vb(&["cancel"]);
+    fn cli_cancel_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["cancel"])?;
         assert!(
             !output.status.success(),
             "cancel without run_id should fail"
         );
+        Ok(())
     }
 
     /// cancel without --db should fail.
     #[test]
-    fn cli_cancel_without_db_fails() {
-        let output = run_vb(&["cancel", "42"]);
+    fn cli_cancel_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["cancel", "42"])?;
         assert!(!output.status.success(), "cancel without --db should fail");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
@@ -494,11 +519,12 @@ mod lifecycle_commands {
             "should report missing --db: {}",
             stderr
         );
+        Ok(())
     }
 
     /// cancel with reason longer than 256 chars should fail.
     #[test]
-    fn cli_cancel_reason_too_long_fails() {
+    fn cli_cancel_reason_too_long_fails() -> Result<(), Box<dyn std::error::Error>> {
         let long_reason = "a".repeat(257);
         let output = run_vb(&[
             "cancel",
@@ -507,7 +533,7 @@ mod lifecycle_commands {
             "journal-db",
             "--reason",
             &long_reason,
-        ]);
+        ])?;
         assert!(
             !output.status.success(),
             "cancel with reason > 256 chars should fail"
@@ -518,37 +544,42 @@ mod lifecycle_commands {
             "should report reason length error: {}",
             stderr
         );
+        Ok(())
     }
 
     /// retry without run_id should fail.
     #[test]
-    fn cli_retry_without_run_id_fails() {
-        let output = run_vb(&["retry"]);
+    fn cli_retry_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["retry"])?;
         assert!(!output.status.success(), "retry without run_id should fail");
+        Ok(())
     }
 
     /// retry without --db should fail.
     #[test]
-    fn cli_retry_without_db_fails() {
-        let output = run_vb(&["retry", "42"]);
+    fn cli_retry_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["retry", "42"])?;
         assert!(!output.status.success(), "retry without --db should fail");
+        Ok(())
     }
 
     /// resume without run_id should fail.
     #[test]
-    fn cli_resume_without_run_id_fails() {
-        let output = run_vb(&["resume"]);
+    fn cli_resume_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["resume"])?;
         assert!(
             !output.status.success(),
             "resume without run_id should fail"
         );
+        Ok(())
     }
 
     /// resume without --db should fail.
     #[test]
-    fn cli_resume_without_db_fails() {
-        let output = run_vb(&["resume", "42"]);
+    fn cli_resume_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["resume", "42"])?;
         assert!(!output.status.success(), "resume without --db should fail");
+        Ok(())
     }
 }
 
@@ -561,14 +592,15 @@ mod answer_command {
 
     /// answer without args should fail.
     #[test]
-    fn cli_answer_without_args_fails() {
-        let output = run_vb(&["answer"]);
+    fn cli_answer_without_args_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["answer"])?;
         assert!(!output.status.success(), "answer without args should fail");
+        Ok(())
     }
 
     /// answer rejects the retired step selector before doing any work.
     #[test]
-    fn cli_answer_rejects_legacy_step_selector() {
+    fn cli_answer_rejects_legacy_step_selector() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "answer",
             "42",
@@ -578,7 +610,7 @@ mod answer_command {
             "value.bin",
             "--db",
             "journal-db",
-        ]);
+        ])?;
         assert_eq!(output.status.code(), Some(2));
         assert!(output.stdout.is_empty());
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -587,6 +619,7 @@ mod answer_command {
             "should reject the legacy selector: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -599,21 +632,23 @@ mod trace_command {
 
     /// trace without run_id should fail.
     #[test]
-    fn cli_trace_without_run_id_fails() {
-        let output = run_vb(&["trace"]);
+    fn cli_trace_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["trace"])?;
         assert!(!output.status.success(), "trace without run_id should fail");
+        Ok(())
     }
 
     /// trace without --db should fail.
     #[test]
-    fn cli_trace_without_db_fails() {
-        let output = run_vb(&["trace", "7"]);
+    fn cli_trace_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["trace", "7"])?;
         assert!(!output.status.success(), "trace without --db should fail");
+        Ok(())
     }
 
     /// trace with unknown filter flag should fail.
     #[test]
-    fn cli_trace_unknown_filter_fails() {
+    fn cli_trace_unknown_filter_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "trace",
             "7",
@@ -621,7 +656,7 @@ mod trace_command {
             "journal-db",
             "--unknown-flag",
             "value",
-        ]);
+        ])?;
         assert!(
             !output.status.success(),
             "trace with unknown filter should fail"
@@ -632,6 +667,7 @@ mod trace_command {
             "should report unknown flag: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -644,19 +680,21 @@ mod diff_command {
 
     /// diff without both run_ids should fail.
     #[test]
-    fn cli_diff_without_both_run_ids_fails() {
-        let output = run_vb(&["diff", "1"]);
+    fn cli_diff_without_both_run_ids_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["diff", "1"])?;
         assert!(
             !output.status.success(),
             "diff with only one run_id should fail"
         );
+        Ok(())
     }
 
     /// diff without --db should fail.
     #[test]
-    fn cli_diff_without_db_fails() {
-        let output = run_vb(&["diff", "1", "2"]);
+    fn cli_diff_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["diff", "1", "2"])?;
         assert!(!output.status.success(), "diff without --db should fail");
+        Ok(())
     }
 }
 
@@ -669,42 +707,46 @@ mod workflow_commands {
 
     /// simulate without workflow should fail.
     #[test]
-    fn cli_simulate_without_workflow_fails() {
-        let output = run_vb(&["simulate"]);
+    fn cli_simulate_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["simulate"])?;
         assert!(
             !output.status.success(),
             "simulate without workflow should fail"
         );
+        Ok(())
     }
 
     /// graph without workflow should fail.
     #[test]
-    fn cli_graph_without_workflow_fails() {
-        let output = run_vb(&["graph"]);
+    fn cli_graph_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["graph"])?;
         assert!(
             !output.status.success(),
             "graph without workflow should fail"
         );
+        Ok(())
     }
 
     /// explain without workflow should fail.
     #[test]
-    fn cli_explain_without_workflow_fails() {
-        let output = run_vb(&["explain"]);
+    fn cli_explain_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["explain"])?;
         assert!(
             !output.status.success(),
             "explain without workflow should fail"
         );
+        Ok(())
     }
 
     /// bench-run without workflow should fail.
     #[test]
-    fn cli_bench_run_without_workflow_fails() {
-        let output = run_vb(&["bench-run"]);
+    fn cli_bench_run_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["bench-run"])?;
         assert!(
             !output.status.success(),
             "bench-run without workflow should fail"
         );
+        Ok(())
     }
 }
 
@@ -717,8 +759,8 @@ mod doctor_command {
 
     /// doctor without --db should succeed (stateless mode).
     #[test]
-    fn cli_doctor_without_db_runs() {
-        let output = run_vb(&["doctor"]);
+    fn cli_doctor_without_db_runs() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["doctor"])?;
         // Doctor can run without a db in stateless mode
         let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
         assert!(has_output, "doctor should produce output");
@@ -729,6 +771,7 @@ mod doctor_command {
             "doctor should not require --db: {}",
             stderr
         );
+        Ok(())
     }
 
     /// Regression test: CLI commands that create database files must not
@@ -758,8 +801,8 @@ mod doctor_command {
     }
     /// doctor with --db should also work.
     #[test]
-    fn cli_doctor_with_db_runs() {
-        let output = run_vb(&["doctor", "--db", "nonexistent-db"]);
+    fn cli_doctor_with_db_runs() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["doctor", "--db", "nonexistent-db"])?;
         // Should run (may fail on actual db operations, but not arg parsing)
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
@@ -767,6 +810,7 @@ mod doctor_command {
             "doctor with --db should not fail on arg parsing: {}",
             stderr
         );
+        Ok(())
     }
     fn assert_vb_success(output: &Output, expect_stdout: fn(&str) -> bool) {
         assert!(
@@ -798,8 +842,8 @@ mod ipc_serve_command {
 
     /// ipc-serve without --socket should fail.
     #[test]
-    fn cli_ipc_serve_without_socket_fails() {
-        let output = run_vb(&["ipc-serve", "--db", "journal-db"]);
+    fn cli_ipc_serve_without_socket_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["ipc-serve", "--db", "journal-db"])?;
         assert!(
             !output.status.success(),
             "ipc-serve without --socket should fail"
@@ -810,16 +854,18 @@ mod ipc_serve_command {
             "should report missing --socket: {}",
             stderr
         );
+        Ok(())
     }
 
     /// ipc-serve without --db should fail.
     #[test]
-    fn cli_ipc_serve_without_db_fails() {
-        let output = run_vb(&["ipc-serve", "--socket", "/tmp/socket"]);
+    fn cli_ipc_serve_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["ipc-serve", "--socket", "/tmp/socket"])?;
         assert!(
             !output.status.success(),
             "ipc-serve without --db should fail"
         );
+        Ok(())
     }
 }
 
@@ -832,53 +878,59 @@ mod inspect_events_replay {
 
     /// inspect without run_id should fail.
     #[test]
-    fn cli_inspect_without_run_id_fails() {
-        let output = run_vb(&["inspect"]);
+    fn cli_inspect_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["inspect"])?;
         assert!(
             !output.status.success(),
             "inspect without run_id should fail"
         );
+        Ok(())
     }
 
     /// inspect without --db should fail.
     #[test]
-    fn cli_inspect_without_db_fails() {
-        let output = run_vb(&["inspect", "42"]);
+    fn cli_inspect_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["inspect", "42"])?;
         assert!(!output.status.success(), "inspect without --db should fail");
+        Ok(())
     }
 
     /// events without run_id should fail.
     #[test]
-    fn cli_events_without_run_id_fails() {
-        let output = run_vb(&["events"]);
+    fn cli_events_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["events"])?;
         assert!(
             !output.status.success(),
             "events without run_id should fail"
         );
+        Ok(())
     }
 
     /// events without --db should fail.
     #[test]
-    fn cli_events_without_db_fails() {
-        let output = run_vb(&["events", "42"]);
+    fn cli_events_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["events", "42"])?;
         assert!(!output.status.success(), "events without --db should fail");
+        Ok(())
     }
 
     /// replay without run_id should fail.
     #[test]
-    fn cli_replay_without_run_id_fails() {
-        let output = run_vb(&["replay"]);
+    fn cli_replay_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["replay"])?;
         assert!(
             !output.status.success(),
             "replay without run_id should fail"
         );
+        Ok(())
     }
 
     /// replay without --db should fail.
     #[test]
-    fn cli_replay_without_db_fails() {
-        let output = run_vb(&["replay", "42"]);
+    fn cli_replay_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["replay", "42"])?;
         assert!(!output.status.success(), "replay without --db should fail");
+        Ok(())
     }
 }
 
@@ -891,7 +943,7 @@ mod submit_command {
 
     /// submit without all required args should fail.
     #[test]
-    fn cli_submit_without_db_fails() {
+    fn cli_submit_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "submit",
             "workflow.yaml",
@@ -899,7 +951,7 @@ mod submit_command {
             "input.bin",
             "--durability",
             "journaled",
-        ]);
+        ])?;
         assert!(!output.status.success(), "submit without --db should fail");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
@@ -907,11 +959,12 @@ mod submit_command {
             "should report missing --db: {}",
             stderr
         );
+        Ok(())
     }
 
     /// submit with all required args should pass arg parsing.
     #[test]
-    fn cli_submit_with_all_args_passes_parsing() {
+    fn cli_submit_with_all_args_passes_parsing() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "submit",
             "workflow.yaml",
@@ -921,7 +974,7 @@ mod submit_command {
             "journaled",
             "--db",
             "journal-db",
-        ]);
+        ])?;
         // Should fail on file validation, not arg parsing
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
@@ -929,6 +982,7 @@ mod submit_command {
             "should not fail on missing args: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -941,22 +995,24 @@ mod incident_command {
 
     /// incident without run_id should fail.
     #[test]
-    fn cli_incident_without_run_id_fails() {
-        let output = run_vb(&["incident"]);
+    fn cli_incident_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["incident"])?;
         assert!(
             !output.status.success(),
             "incident without run_id should fail"
         );
+        Ok(())
     }
 
     /// incident without --db should fail.
     #[test]
-    fn cli_incident_without_db_fails() {
-        let output = run_vb(&["incident", "42"]);
+    fn cli_incident_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["incident", "42"])?;
         assert!(
             !output.status.success(),
             "incident without --db should fail"
         );
+        Ok(())
     }
 }
 
@@ -969,17 +1025,18 @@ mod agent_context_command {
 
     /// agent-context without args should succeed.
     #[test]
-    fn cli_agent_context_without_args_succeeds() {
-        let output = run_vb(&["agent-context"]);
+    fn cli_agent_context_without_args_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["agent-context"])?;
         // agent-context can run without additional args
         let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
         assert!(has_output, "agent-context should produce output");
+        Ok(())
     }
 
     /// agent-context with --deliver flag and target should work.
     #[test]
-    fn cli_agent_context_with_deliver_succeeds() {
-        let output = run_vb(&["agent-context", "--deliver", "file:/tmp/test.jsonl"]);
+    fn cli_agent_context_with_deliver_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["agent-context", "--deliver", "file:test.jsonl"])?;
         // Should either succeed or fail gracefully on file write, not arg parsing
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
@@ -987,6 +1044,7 @@ mod agent_context_command {
             "should not fail on --deliver flag: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -999,27 +1057,29 @@ mod action_command {
 
     /// action list without args should work.
     #[test]
-    fn cli_action_list_succeeds() {
-        let output = run_vb(&["action", "list"]);
+    fn cli_action_list_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["action", "list"])?;
         // action list should work and produce output
         let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
         assert!(has_output, "action list should produce output");
+        Ok(())
     }
 
     /// action inspect without action_id should fail.
     #[test]
-    fn cli_action_inspect_without_id_fails() {
-        let output = run_vb(&["action", "inspect"]);
+    fn cli_action_inspect_without_id_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["action", "inspect"])?;
         assert!(
             !output.status.success(),
             "action inspect without id should fail"
         );
+        Ok(())
     }
 
     /// action inspect with invalid id should fail.
     #[test]
-    fn cli_action_inspect_invalid_id_fails() {
-        let output = run_vb(&["action", "inspect", "not-a-number"]);
+    fn cli_action_inspect_invalid_id_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["action", "inspect", "not-a-number"])?;
         assert!(
             !output.status.success(),
             "action inspect with invalid id should fail"
@@ -1030,12 +1090,13 @@ mod action_command {
             "should report invalid action id: {}",
             stderr
         );
+        Ok(())
     }
 
     /// action with unknown subcommand should fail.
     #[test]
-    fn cli_action_unknown_subcommand_fails() {
-        let output = run_vb(&["action", "unknown"]);
+    fn cli_action_unknown_subcommand_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["action", "unknown"])?;
         assert!(
             !output.status.success(),
             "action with unknown subcommand should fail"
@@ -1046,6 +1107,7 @@ mod action_command {
             "should report unknown action command: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -1058,8 +1120,8 @@ mod system_status_command {
 
     /// system without subcommand should fail.
     #[test]
-    fn cli_system_without_subcommand_fails() {
-        let output = run_vb(&["system"]);
+    fn cli_system_without_subcommand_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["system"])?;
         assert!(
             !output.status.success(),
             "system without subcommand should fail"
@@ -1070,21 +1132,23 @@ mod system_status_command {
             "should report missing system subcommand: {}",
             stderr
         );
+        Ok(())
     }
 
     /// system status should work.
     #[test]
-    fn cli_system_status_succeeds() {
-        let output = run_vb(&["system", "status"]);
+    fn cli_system_status_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["system", "status"])?;
         // system status should work
         let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
         assert!(has_output, "system status should produce output");
+        Ok(())
     }
 
     /// system status with unknown profile should fail.
     #[test]
-    fn cli_system_status_unknown_profile_fails() {
-        let output = run_vb(&["system", "status", "--profile", "deep"]);
+    fn cli_system_status_unknown_profile_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["system", "status", "--profile", "deep"])?;
         assert!(
             !output.status.success(),
             "system status with unknown profile should fail"
@@ -1095,12 +1159,13 @@ mod system_status_command {
             "should report unknown profile: {}",
             stderr
         );
+        Ok(())
     }
 
     /// system status with unprobed server mode should fail.
     #[test]
-    fn cli_system_status_unprobed_server_mode_fails() {
-        let output = run_vb(&["system", "status", "--server", "strict"]);
+    fn cli_system_status_unprobed_server_mode_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["system", "status", "--server", "strict"])?;
         assert!(
             !output.status.success(),
             "system status with strict server mode should fail"
@@ -1111,6 +1176,7 @@ mod system_status_command {
             "should report unprobed server mode: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -1123,17 +1189,18 @@ mod status_command {
 
     /// status without args should work.
     #[test]
-    fn cli_status_without_args_succeeds() {
-        let output = run_vb(&["status"]);
+    fn cli_status_without_args_succeeds() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["status"])?;
         // status should work and produce output
         let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
         assert!(has_output, "status should produce output");
+        Ok(())
     }
 
     /// status with --queue-depth 1025 should fail (exceeds max of 1024).
     #[test]
-    fn cli_status_queue_depth_out_of_range_fails() {
-        let output = run_vb(&["status", "--queue-depth", "1025"]);
+    fn cli_status_queue_depth_out_of_range_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["status", "--queue-depth", "1025"])?;
         assert!(
             !output.status.success(),
             "status with queue-depth > 1024 should fail"
@@ -1144,26 +1211,29 @@ mod status_command {
             "should report out of range: {}",
             stderr
         );
+        Ok(())
     }
 
     /// status with --active-runs 1025 should fail.
     #[test]
-    fn cli_status_active_runs_out_of_range_fails() {
-        let output = run_vb(&["status", "--active-runs", "1025"]);
+    fn cli_status_active_runs_out_of_range_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["status", "--active-runs", "1025"])?;
         assert!(
             !output.status.success(),
             "status with active-runs > 1024 should fail"
         );
+        Ok(())
     }
 
     /// status with non-numeric value should fail.
     #[test]
-    fn cli_status_non_numeric_arg_fails() {
-        let output = run_vb(&["status", "--queue-depth", "many"]);
+    fn cli_status_non_numeric_arg_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["status", "--queue-depth", "many"])?;
         assert!(
             !output.status.success(),
             "status with non-numeric value should fail"
         );
+        Ok(())
     }
 }
 
@@ -1176,28 +1246,30 @@ mod ai_context_command {
 
     /// ai-context without run_id should fail.
     #[test]
-    fn cli_ai_context_without_run_id_fails() {
-        let output = run_vb(&["ai-context"]);
+    fn cli_ai_context_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["ai-context"])?;
         assert!(
             !output.status.success(),
             "ai-context without run_id should fail"
         );
+        Ok(())
     }
 
     /// ai-context without --db should fail.
     #[test]
-    fn cli_ai_context_without_db_fails() {
-        let output = run_vb(&["ai-context", "42"]);
+    fn cli_ai_context_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["ai-context", "42"])?;
         assert!(
             !output.status.success(),
             "ai-context without --db should fail"
         );
+        Ok(())
     }
 
     /// ai-context with all required args should pass arg parsing.
     #[test]
-    fn cli_ai_context_with_all_args_passes_parsing() {
-        let output = run_vb(&["ai-context", "42", "--db", "journal-db"]);
+    fn cli_ai_context_with_all_args_passes_parsing() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["ai-context", "42", "--db", "journal-db"])?;
         // Should fail on db operations, not arg parsing
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
@@ -1205,6 +1277,7 @@ mod ai_context_command {
             "should not fail on missing args: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -1217,8 +1290,8 @@ mod output_format {
 
     /// Commands should accept --emit yaml flag.
     #[test]
-    fn cli_validate_accepts_emit_yaml() {
-        let output = run_vb(&["validate", "--emit", "yaml", "workflow.yaml"]);
+    fn cli_validate_accepts_emit_yaml() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["validate", "--emit", "yaml", "workflow.yaml"])?;
         // Should fail on file, not arg parsing
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
@@ -1226,11 +1299,12 @@ mod output_format {
             "should accept --emit yaml: {}",
             stderr
         );
+        Ok(())
     }
 
     /// Commands should accept --json flag.
     #[test]
-    fn cli_run_accepts_json_flag() {
+    fn cli_run_accepts_json_flag() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&[
             "run",
             "workflow.yaml",
@@ -1239,7 +1313,7 @@ mod output_format {
             "--durability",
             "none",
             "--json",
-        ]);
+        ])?;
         // Should fail on file, not arg parsing
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
@@ -1247,6 +1321,7 @@ mod output_format {
             "should accept --json: {}",
             stderr
         );
+        Ok(())
     }
 }
 
@@ -1259,8 +1334,8 @@ mod subcommand_help {
 
     /// Commands should return Help when given --help.
     #[test]
-    fn cli_run_with_help_flag_shows_help() {
-        let output = run_vb(&["run", "--help"]);
+    fn cli_run_with_help_flag_shows_help() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["run", "--help"])?;
         assert!(output.status.success(), "run --help should succeed");
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(
@@ -1268,12 +1343,14 @@ mod subcommand_help {
             "help output should mention run: {}",
             stdout
         );
+        Ok(())
     }
 
     /// Commands should return Help when given -h.
     #[test]
-    fn cli_validate_with_h_flag_shows_help() {
-        let output = run_vb(&["validate", "-h"]);
+    fn cli_validate_with_h_flag_shows_help() -> Result<(), Box<dyn std::error::Error>> {
+        let output = run_vb(&["validate", "-h"])?;
         assert!(output.status.success(), "validate -h should succeed");
+        Ok(())
     }
 }

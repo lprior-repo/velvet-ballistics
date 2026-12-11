@@ -86,7 +86,12 @@ pub(super) fn parse_run(args: &[OsString]) -> Result<Command, ParseError> {
 fn parse_optional_step(args: &[OsString]) -> Result<Option<StepTarget>, ParseError> {
     let step_raw = match named_flag(args, "--step") {
         Some(s) => s,
-        None => return Ok(None),
+        None => {
+            if named_flag(args, "--step-input").is_some() {
+                return Err(ParseError::MissingArgument("--step"));
+            }
+            return Ok(None);
+        }
     };
     let step_id = step_raw
         .parse::<u16>()

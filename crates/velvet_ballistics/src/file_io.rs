@@ -1,9 +1,39 @@
 //! Module: file_io
 
+use std::io::Read;
 use std::process::ExitCode;
 
 use crate::args::OutputFormat;
 use crate::exit_code::CliExitCode;
+
+/// Upper bound on CLI input file reads (16 MiB) to prevent OOM on huge or special files.
+pub(crate) const MAX_CLI_FILE_BYTES: usize = 16_777_216;
+
+#[derive(Debug)]
+enum ReadFileError {
+    Io(std::io::Error),
+    TooLarge { max_bytes: usize },
+}
+
+fn read_bounded_bytes(path: &std::path::Path, max_bytes: usize) -> Result<Vec<u8>, ReadFileError> {
+    let file = std::fs::File::open(path).map_err(ReadFileError::Io)?;
+    let max_u64 = u64::try_from(max_bytes).unwrap_or(u64::MAX);
+    if let Ok(meta) = file.metadata()
+        && meta.is_file()
+        && meta.len() > max_u64
+    {
+        return Err(ReadFileError::TooLarge { max_bytes });
+    }
+    let cap = max_u64.saturating_add(1);
+    let mut bytes = Vec::new();
+    file.take(cap)
+        .read_to_end(&mut bytes)
+        .map_err(ReadFileError::Io)?;
+    if bytes.len() > max_bytes {
+        return Err(ReadFileError::TooLarge { max_bytes });
+    }
+    Ok(bytes)
+}
 
 // --- Helpers for reading files and printing errors ---
 
@@ -12,9 +42,18 @@ pub(crate) fn read_file(
     output: OutputFormat,
     exit_code: CliExitCode,
 ) -> Result<Vec<u8>, ExitCode> {
-    match std::fs::read(path) {
+    read_file_bounded(path, MAX_CLI_FILE_BYTES, output, exit_code)
+}
+
+pub(crate) fn read_file_bounded(
+    path: &std::path::Path,
+    max_bytes: usize,
+    output: OutputFormat,
+    exit_code: CliExitCode,
+) -> Result<Vec<u8>, ExitCode> {
+    match read_bounded_bytes(path, max_bytes) {
         Ok(bytes) => Ok(bytes),
-        Err(e) => {
+        Err(ReadFileError::Io(e)) => {
             let message = format!(
                 "error reading {}: {}: {e}",
                 path.display(),
@@ -23,6 +62,58 @@ pub(crate) fn read_file(
             write_failure_message(&message, output, exit_code);
             Err(exit_code.into())
         }
+        Err(ReadFileError::TooLarge { max_bytes }) => {
+            let message = format!(
+                "error reading {}: file_too_large: exceeds maximum allowed size of {max_bytes} bytes",
+                path.display()
+            );
+            write_failure_message(&message, output, exit_code);
+            Err(exit_code.into())
+        }
+    }
+}
+
+fn is_filesystem_loop(error: &std::io::Error) -> bool {
+    // `std::io::ErrorKind::FilesystemLoop` is still unstable (`io_error_more`, #86442).
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        #[cfg(any(target_arch = "mips", target_arch = "mips64"))]
+        const ELOOP: i32 = 90;
+        #[cfg(any(target_arch = "sparc", target_arch = "sparc64"))]
+        const ELOOP: i32 = 62;
+        #[cfg(not(any(
+            target_arch = "mips",
+            target_arch = "mips64",
+            target_arch = "sparc",
+            target_arch = "sparc64",
+        )))]
+        const ELOOP: i32 = 40;
+        error.raw_os_error() == Some(ELOOP)
+    }
+    #[cfg(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly",
+    ))]
+    {
+        error.raw_os_error() == Some(62)
+    }
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly",
+    )))]
+    {
+        let _ = error;
+        false
     }
 }
 
@@ -32,8 +123,7 @@ pub(crate) fn io_error_kind(error: &std::io::Error) -> &'static str {
         std::io::ErrorKind::NotFound => "file_not_found",
         std::io::ErrorKind::IsADirectory => "is_directory",
         std::io::ErrorKind::PermissionDenied => "permission_denied",
-        // ELOOP (40 on Linux) has no stable ErrorKind yet.
-        _ if error.raw_os_error() == Some(40) => "too_many_symlinks",
+        _ if is_filesystem_loop(error) => "too_many_symlinks",
         _ => "io_error",
     }
 }
@@ -141,4 +231,60 @@ pub(crate) fn read_journal_events(
     })
 }
 
-// --- Command implementations ---
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    #[test]
+    fn read_bounded_bytes_allows_exact_limit() -> TestResult {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("exact.bin");
+        std::fs::write(&path, b"12345")?;
+        let bytes = read_bounded_bytes(&path, 5).map_err(|e| format!("{e:?}"))?;
+        assert_eq!(bytes, b"12345");
+        Ok(())
+    }
+
+    #[test]
+    fn read_bounded_bytes_rejects_oversized_file() -> TestResult {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("too_big.bin");
+        std::fs::write(&path, b"123456")?;
+        assert!(matches!(
+            read_bounded_bytes(&path, 5),
+            Err(ReadFileError::TooLarge { max_bytes: 5 })
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn read_bounded_bytes_reports_directory_error() -> TestResult {
+        let dir = tempfile::tempdir()?;
+        match read_bounded_bytes(dir.path(), 64) {
+            Err(ReadFileError::Io(err)) => {
+                assert_eq!(io_error_kind(&err), "is_directory");
+                Ok(())
+            }
+            other => Err(format!("expected IsADirectory IO error, got {other:?}").into()),
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn io_error_kind_detects_symlink_loop() -> TestResult {
+        let dir = tempfile::tempdir()?;
+        let link_a = dir.path().join("a");
+        let link_b = dir.path().join("b");
+        std::os::unix::fs::symlink(&link_b, &link_a)?;
+        std::os::unix::fs::symlink(&link_a, &link_b)?;
+        match read_bounded_bytes(&link_a, 64) {
+            Err(ReadFileError::Io(err)) => {
+                assert_eq!(io_error_kind(&err), "too_many_symlinks");
+                Ok(())
+            }
+            other => Err(format!("expected symlink loop IO error, got {other:?}").into()),
+        }
+    }
+}

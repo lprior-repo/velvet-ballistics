@@ -84,6 +84,9 @@ fn static_runtime_message_admission(error: &RuntimeError) -> Option<&'static str
 fn static_runtime_message_recovery(error: &RuntimeError) -> Option<&'static str> {
     match error {
         RuntimeError::OpenGateCapacityZero => Some("open gate capacity cannot be zero"),
+        RuntimeError::RecoveryNotAvailable => {
+            Some("durable recovery is not available for this journal profile")
+        }
         RuntimeError::UnsupportedFullRecoveryHydration => {
             Some("full run frame recovery hydration is unsupported")
         }
@@ -117,6 +120,7 @@ impl std::error::Error for RuntimeError {
             Self::RollbackFailed { primary, .. } => Some(primary.as_ref()),
             Self::AdmissionHeaderPersistenceFailed { source } => Some(source.as_ref()),
             Self::EngineDriveFailed { source, .. } => Some(source.as_ref()),
+            Self::CompatGateBlocked { source, .. } => Some(source),
             _ => None,
         }
     }

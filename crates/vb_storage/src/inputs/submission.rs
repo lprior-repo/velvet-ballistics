@@ -87,6 +87,7 @@ impl RunSubmission {
     }
 
     fn validate_identities(&self) -> Result<(), JournalError> {
+        crate::keys::run_header_key(self.header.run)?;
         let digest = crate::admission::accepted_artifact_digest(&self.artifact)?;
         if digest != self.artifact.digest
             || digest != self.artifact.verification.digest

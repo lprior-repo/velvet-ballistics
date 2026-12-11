@@ -13,21 +13,23 @@ use crate::{
 };
 
 use crate::journal::FjallJournal;
+mod scan;
+pub use scan::RunHeaderScanError;
 
 impl FjallJournal {
-    /// Stores run metadata by run id.
+    /// Stores run metadata by run id with a strict durability barrier.
+    ///
+    /// Stages the run header into a single atomic `JournalWriteBatch` and
+    /// commits it with `PersistMode::SyncAll` under `write_lock`, so the
+    /// header is never visible to readers without being durable on disk.
     pub fn put_run_header(&self, record: &RunHeaderRecord) -> Result<(), JournalError> {
-        let key = run_header_key(record.run)?;
-        let value = crate::codec::encode_record(
-            MAGIC_INDEX_RECORD,
-            crate::records::RecordKind::RunHeader,
-            record.run.get(),
-            record,
-            crate::constants::MAX_RUN_HEADER_BYTES,
-        )?;
-        self.run_header.insert(key.to_vec(), value)?;
-        self.persist_strict()?;
-        Ok(())
+        let _guard = self
+            .write_lock
+            .lock()
+            .map_err(|_| JournalError::WriteLockPoisoned)?;
+        let mut batch = self.batch();
+        batch.put_run_header(record)?;
+        batch.strict().commit()
     }
 
     /// Loads run metadata by run id.
@@ -110,81 +112,6 @@ fn run_from_header_key(key: &[u8]) -> Result<vb_core::RunId, JournalError> {
     }
 }
 
-/// Failure of a complete bounded run-header scan or its visitor.
-#[derive(Debug, thiserror::Error)]
-pub enum RunHeaderScanError<E: std::error::Error + 'static> {
-    /// The limit cannot admit a bounded overflow probe.
-    #[error("invalid bounded run-header scan limit")]
-    InvalidLimit,
-    /// More headers exist than the scan permits.
-    #[error("run-header scan exceeds limit {limit}")]
-    LimitExceeded {
-        /// Configured maximum number of headers.
-        limit: usize,
-    },
-    /// A key, envelope or storage operation failed.
-    #[error("run-header scan failed: {0}")]
-    Storage(#[source] JournalError),
-    /// The visitor refused a validated header.
-    #[error("run-header visitor failed: {0}")]
-    Visitor(#[source] E),
-}
-
-impl FjallJournal {
-    /// Visits a complete bounded snapshot in key order after validating every row.
-    ///
-    /// Overflow or malformed rows fail before any visitor runs. Each pass decodes
-    /// one record at a time from the same pinned snapshot.
-    ///
-    /// # Examples
-    /// ```
-    /// fn scan(journal: &vb_storage::FjallJournal) -> Result<(), vb_storage::headers::RunHeaderScanError<vb_storage::JournalError>> {
-    ///     journal.try_for_each_run_header_bounded(std::num::NonZeroUsize::MIN, |_header| Ok(()))
-    /// }
-    /// ```
-    pub fn try_for_each_run_header_bounded<E, F>(
-        &self,
-        limit: std::num::NonZeroUsize,
-        mut visit: F,
-    ) -> Result<(), RunHeaderScanError<E>>
-    where
-        E: std::error::Error + 'static,
-        F: FnMut(RunHeaderRecord) -> Result<(), E>,
-    {
-        use fjall::Readable;
-        let probe = limit
-            .get()
-            .checked_add(1)
-            .ok_or(RunHeaderScanError::InvalidLimit)?;
-        let snapshot = self.database.snapshot();
-        let mut count = 0usize;
-        for item in snapshot.iter(&self.run_header).take(probe) {
-            count = count
-                .checked_add(1)
-                .ok_or(RunHeaderScanError::InvalidLimit)?;
-            if count > limit.get() {
-                return Err(RunHeaderScanError::LimitExceeded { limit: limit.get() });
-            }
-            let (key, value) = item
-                .into_inner()
-                .map_err(JournalError::from)
-                .map_err(RunHeaderScanError::Storage)?;
-            decode_scanned_header(key.as_ref(), value.as_ref())
-                .map_err(RunHeaderScanError::Storage)?;
-        }
-        for item in snapshot.iter(&self.run_header).take(limit.get()) {
-            let (key, value) = item
-                .into_inner()
-                .map_err(JournalError::from)
-                .map_err(RunHeaderScanError::Storage)?;
-            let header = decode_scanned_header(key.as_ref(), value.as_ref())
-                .map_err(RunHeaderScanError::Storage)?;
-            visit(header).map_err(RunHeaderScanError::Visitor)?;
-        }
-        Ok(())
-    }
-}
-
 pub(crate) fn decode_scanned_header(
     key: &[u8],
     value: &[u8],
@@ -208,3 +135,119 @@ pub(crate) fn decode_scanned_header(
 #[cfg(test)]
 #[path = "startup_header_scan_tests.rs"]
 mod startup_header_scan_tests;
+
+#[cfg(test)]
+mod put_run_header_atomicity_tests {
+    use std::sync::{Arc, Barrier};
+    use std::thread;
+
+    use crate::{
+        constants::DIGEST_BYTES, error::JournalError, journal::FjallJournal,
+        records::RunHeaderRecord,
+    };
+    use vb_core::{RunId, WorkflowDigest, WorkflowId};
+
+    fn make_header(run: RunId) -> RunHeaderRecord {
+        RunHeaderRecord {
+            run,
+            workflow_id: WorkflowId::new(1),
+            compiled_digest: WorkflowDigest::from_bytes([0xAB; DIGEST_BYTES]),
+            status: 1,
+            accepted_at_ms: 1_000,
+        }
+    }
+
+    fn open_temp_journal() -> Result<(tempfile::TempDir, Arc<FjallJournal>), String> {
+        let dir = tempfile::tempdir().map_err(|e| format!("tempdir failed: {e}"))?;
+        let journal =
+            FjallJournal::open(dir.path(), None).map_err(|e| format!("open failed: {e}"))?;
+        Ok((dir, Arc::new(journal)))
+    }
+
+    #[test]
+    fn put_run_header_commit_failure_leaves_header_invisible_and_retry_succeeds()
+    -> Result<(), String> {
+        let (_dir, journal) = open_temp_journal()?;
+        let run = RunId::new(501);
+        let header = make_header(run);
+
+        journal.fail_next_batch_commit_for_test();
+        let failed = journal.put_run_header(&header);
+        if !matches!(failed, Err(JournalError::Fjall(_))) {
+            return Err(format!(
+                "expected injected Fjall commit error, got {failed:?}"
+            ));
+        }
+
+        let visible_after_failure = journal
+            .run_header(run)
+            .map_err(|e| format!("run_header read failed: {e}"))?;
+        if visible_after_failure.is_some() {
+            return Err(String::from(
+                "run header must not be visible after failed atomic batch commit",
+            ));
+        }
+
+        journal
+            .put_run_header(&header)
+            .map_err(|e| format!("retry put_run_header failed: {e}"))?;
+        let loaded = journal
+            .run_header(run)
+            .map_err(|e| format!("run_header read after retry failed: {e}"))?;
+        if loaded.as_ref() != Some(&header) {
+            return Err(format!("expected {header:?}, got {loaded:?}"));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn put_run_header_rejects_zero_run_id_without_storing() -> Result<(), String> {
+        let (_dir, journal) = open_temp_journal()?;
+        let invalid = make_header(RunId::new(0));
+        let outcome = journal.put_run_header(&invalid);
+        if !matches!(
+            outcome,
+            Err(JournalError::InvalidRunId { run }) if run == RunId::new(0)
+        ) {
+            return Err(format!("expected InvalidRunId(0), got {outcome:?}"));
+        }
+        let all = journal
+            .run_headers()
+            .map_err(|e| format!("run_headers failed: {e}"))?;
+        if !all.is_empty() {
+            return Err(format!("expected 0 stored headers, got {}", all.len()));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn put_run_header_concurrent_writes_serialize_cleanly() -> Result<(), String> {
+        let (_dir, journal) = open_temp_journal()?;
+        let barrier = Arc::new(Barrier::new(4));
+        let mut handles = Vec::with_capacity(4);
+
+        for run_num in 1u64..=4u64 {
+            let journal_ref = Arc::clone(&journal);
+            let barrier_ref = Arc::clone(&barrier);
+            handles.push(thread::spawn(move || {
+                let _wait = barrier_ref.wait();
+                journal_ref.put_run_header(&make_header(RunId::new(run_num)))
+            }));
+        }
+
+        for handle in handles {
+            let outcome = handle
+                .join()
+                .map_err(|_| String::from("worker thread panicked"))?;
+            outcome.map_err(|e| format!("concurrent put_run_header failed: {e}"))?;
+        }
+
+        let all = journal
+            .run_headers()
+            .map_err(|e| format!("run_headers failed: {e}"))?;
+        if all.len() != 4 {
+            return Err(format!("expected 4 stored headers, got {}", all.len()));
+        }
+        Ok(())
+    }
+}

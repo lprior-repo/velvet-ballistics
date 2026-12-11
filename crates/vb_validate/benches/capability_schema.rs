@@ -47,7 +47,7 @@ fn parts() -> WorkflowParts {
 fn contract() -> ActionContract {
     ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::from_static_infallible("test-action"),
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,

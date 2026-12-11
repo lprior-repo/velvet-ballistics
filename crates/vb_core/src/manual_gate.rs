@@ -228,4 +228,6 @@ mod tests {
         wrong_digest.evidence_bundle_digest = digest(99);
         assert!(!wrong_digest.matches_gate(&gate));
     }
+
+    mod extra;
 }

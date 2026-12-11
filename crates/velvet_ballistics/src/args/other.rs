@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use super::error::ParseError;
 use super::flag_spec::{FlagSpec, known_flag_spec};
 use super::shared::{
-    find_positional, has_flag, named_flag, parse_output_format, validate_known_flags,
+    find_positional, has_flag, named_flag, parse_output_format, strip_flag_value,
+    validate_known_flags, validate_run_id,
 };
 use super::types::{Command, OutputFormat};
 
@@ -21,6 +22,26 @@ pub(super) fn parse_agent_context(args: &[OsString]) -> Result<Command, ParseErr
             .ok_or_else(|| {
                 ParseError::InvalidAgentContextArgument(String::from("invalid UTF-8 argument"))
             })?;
+        if token.contains('\0') {
+            return Err(ParseError::InvalidAgentContextArgument(String::from(
+                "argument contains NUL byte",
+            )));
+        }
+        if let Some(value) = token.strip_prefix("--deliver=") {
+            if deliver.is_some() {
+                return Err(ParseError::InvalidAgentContextArgument(String::from(
+                    "duplicate --deliver",
+                )));
+            }
+            if value.is_empty() || value.starts_with('-') {
+                return Err(ParseError::InvalidAgentContextArgument(String::from(
+                    "--deliver requires stdout or file:<absolute-path>",
+                )));
+            }
+            deliver = Some(String::from(value));
+            index = index.saturating_add(1);
+            continue;
+        }
         match token {
             "--deliver" => {
                 if deliver.is_some() {
@@ -28,21 +49,31 @@ pub(super) fn parse_agent_context(args: &[OsString]) -> Result<Command, ParseErr
                         "duplicate --deliver",
                     )));
                 }
-                let value = args
-                    .get(index.saturating_add(1))
-                    .and_then(|raw| raw.to_str())
-                    .filter(|raw| !raw.starts_with('-'))
-                    .ok_or_else(|| {
-                        ParseError::InvalidAgentContextArgument(String::from(
-                            "--deliver requires stdout or file:<absolute-path>",
-                        ))
-                    })?;
+                let raw = args.get(index.saturating_add(1)).ok_or_else(|| {
+                    ParseError::InvalidAgentContextArgument(String::from(
+                        "--deliver requires stdout or file:<absolute-path>",
+                    ))
+                })?;
+                let value = raw.to_str().ok_or_else(|| {
+                    ParseError::InvalidAgentContextArgument(String::from("invalid UTF-8 argument"))
+                })?;
+                if value.contains('\0') {
+                    return Err(ParseError::InvalidAgentContextArgument(String::from(
+                        "argument contains NUL byte",
+                    )));
+                }
+                if value.is_empty() || value.starts_with('-') {
+                    return Err(ParseError::InvalidAgentContextArgument(String::from(
+                        "--deliver requires stdout or file:<absolute-path>",
+                    )));
+                }
                 deliver = Some(String::from(value));
                 index = index.saturating_add(2);
             }
             other if other.starts_with('-') => {
+                let flag_name = strip_flag_value(other);
                 return Err(ParseError::InvalidAgentContextArgument(format!(
-                    "unknown flag {other}"
+                    "unknown flag {flag_name}"
                 )));
             }
             other => {
@@ -75,6 +106,7 @@ fn parse_ai_context_args(args: &[OsString]) -> Result<AiContextArgs, ParseError>
     let run_id = find_positional(args, 2)
         .and_then(|path| path.to_str().map(String::from))
         .ok_or(ParseError::MissingArgument("run_id"))?;
+    validate_run_id(&run_id)?;
     let db = named_flag(args, "--db").ok_or(ParseError::MissingArgument("--db"))?;
     let output = parse_output_format(args);
     Ok(AiContextArgs {
@@ -95,10 +127,13 @@ pub(super) fn parse_doctor(args: &[OsString]) -> Result<Command, ParseError> {
 fn diff_positionals(args: &[OsString]) -> Vec<String> {
     let mut found = Vec::new();
     let mut skip_value = false;
+    let mut after_double_dash = false;
     for token in args.iter().skip(2).filter_map(|arg| arg.to_str()) {
         if skip_value {
             skip_value = false;
-        } else if token.starts_with('-') {
+        } else if !after_double_dash && token == "--" {
+            after_double_dash = true;
+        } else if !after_double_dash && token.starts_with('-') {
             let (name, attached) = token
                 .split_once('=')
                 .map_or((token, false), |(name, _)| (name, true));
@@ -126,6 +161,8 @@ pub(super) fn parse_diff(args: &[OsString]) -> Result<Command, ParseError> {
 }
 
 fn parse_run_diff(args: &[OsString], run_a: String, run_b: String) -> Result<Command, ParseError> {
+    validate_run_id(&run_a)?;
+    validate_run_id(&run_b)?;
     if named_flag(args, "--against").is_some() {
         return Err(ParseError::InvalidArgument(
             "--against compares workflow files and cannot be combined with a run pair".into(),

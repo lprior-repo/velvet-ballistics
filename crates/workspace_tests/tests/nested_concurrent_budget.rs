@@ -72,7 +72,9 @@ fn nested_concurrent_groups_resume_under_each_small_budget() -> Result<(), Strin
         .list(outer_result)
         .map_err(|error| error.to_string())?;
     assert_eq!(outer_values.len(), 2);
-    for (ordinal, expected) in [(0_u32, [11_i64, 21]), (1_u32, [12_i64, 22])] {
+    for (ordinal, [expected_first, expected_second]) in
+        [(0_u32, [11_i64, 21]), (1_u32, [12_i64, 22])]
+    {
         let (outer_item, outer_taint) = store
             .list_item_with_taint(outer_result, ordinal)
             .map_err(|error| error.to_string())?;
@@ -87,7 +89,10 @@ fn nested_concurrent_groups_resume_under_each_small_budget() -> Result<(), Strin
             .map_err(|error| error.to_string())?;
         assert_eq!(
             inner_values,
-            &[SlotValue::I64(expected[0]), SlotValue::I64(expected[1])]
+            &[
+                SlotValue::I64(expected_first),
+                SlotValue::I64(expected_second)
+            ]
         );
         for inner_ordinal in [0_u32, 1] {
             let (_, inner_taint) = store

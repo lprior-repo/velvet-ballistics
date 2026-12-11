@@ -1,11 +1,11 @@
 //! Collect pagination fuzz target body.
 
 pub fn fuzz_collect_page_pagination(data: &[u8]) {
-    if data.is_empty() {
+    let Some(&first) = data.first() else {
         return;
-    }
-    let slot_count = u16::from(data[0].wrapping_rem(16)).saturating_add(1);
-    let list_len = usize::from(data[0].wrapping_rem(8));
+    };
+    let slot_count = u16::from(first.wrapping_rem(16)).saturating_add(1);
+    let list_len = usize::from(first.wrapping_rem(8));
     let page_size =
         usize::from(data.get(1).copied().unwrap_or(1).wrapping_rem(8)).saturating_add(1);
     let Ok(mut run) = vb_core::RunFrame::new(
@@ -69,13 +69,14 @@ fn exercise_collect_start(
         vb_core::Taint::Clean,
     );
     let mut states_zero = CollectStates::new();
+    let page_size_u32 = u32::try_from(page_size).unwrap_or(u32::MAX);
     let zero_page_result = collect_start(
         &mut run_zero,
         store,
         &mut states_zero,
         vb_core::SlotIdx::new(0),
-        page_size as u32,
-        page_size as u32,
+        page_size_u32,
+        page_size_u32,
         vb_core::StepIdx::new(1),
         vb_core::StepIdx::new(1),
         None,

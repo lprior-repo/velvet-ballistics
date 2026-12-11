@@ -87,10 +87,10 @@ fn queue_full_rejects_second_submit_and_preserves_first() -> TestResult {
     persist_artifact(&open.journal, &workflow, RuntimePolicy::Strict, &[])?;
     open.runtime
         .submit_compiled(RunId::new(201), workflow.clone())?;
-    let error = open
-        .runtime
-        .submit_compiled(RunId::new(202), workflow)
-        .expect_err("second submit must overflow the command queue");
+    let error = match open.runtime.submit_compiled(RunId::new(202), workflow) {
+        Err(error) => error,
+        Ok(()) => return Err("second submit must overflow the command queue".into()),
+    };
     assert_eq!(error, vb_runtime::RuntimeError::QueueFull);
     assert!(matches!(
         open.runtime.snapshot_run(RunId::new(202), 0)?,
@@ -115,10 +115,10 @@ fn duplicate_submit_is_rejected_by_the_owning_shard() -> TestResult {
     open.runtime.submit_compiled(run, workflow.clone())?;
     open.runtime.submit_compiled(run, workflow)?;
     assert!(open.runtime.tick_all()?);
-    let error = open
-        .runtime
-        .tick_all()
-        .expect_err("duplicate submit must be rejected");
+    let error = match open.runtime.tick_all() {
+        Err(error) => error,
+        Ok(_) => return Err("duplicate submit must be rejected".into()),
+    };
     assert_eq!(error, vb_runtime::RuntimeError::RunAlreadyExists);
     let durable = events(&open.journal, run)?;
     assert_eq!(
@@ -144,7 +144,9 @@ fn recovery_rejects_mismatched_workflow_digest_without_mutation() -> TestResult 
         .map_err(|error| format!("slot extra encode failed: {error:?}"))?;
     let bytes = postcard::to_allocvec(&SlotValue::I64(1))?;
     let mut appended = current_admission_prefix(run, &accepted, &artifact, artifact.digest)?;
-    appended[0] = JournalEvent::RunAccepted {
+    *appended
+        .first_mut()
+        .ok_or("admission prefix must contain RunAccepted")? = JournalEvent::RunAccepted {
         run,
         seq: EventSeq::new(0),
         workflow: mismatched.digest(),
@@ -169,10 +171,10 @@ fn recovery_rejects_mismatched_workflow_digest_without_mutation() -> TestResult 
         open.journal.append_strict(event)?;
     }
     let before = events(&open.journal, run)?;
-    let error = open
-        .runtime
-        .recover_product(run)
-        .expect_err("digest mismatch must fail closed");
+    let error = match open.runtime.recover_product(run) {
+        Err(error) => error,
+        Ok(_) => return Err("digest mismatch must fail closed".into()),
+    };
     assert!(
         matches!(
             &error,
@@ -215,10 +217,10 @@ fn unknown_artifact_recovery_is_typed() -> TestResult {
     }]) {
         open.journal.append_strict(&event)?;
     }
-    let error = open
-        .runtime
-        .recover_product(run)
-        .expect_err("missing artifact must fail closed");
+    let error = match open.runtime.recover_product(run) {
+        Err(error) => error,
+        Ok(_) => return Err("missing artifact must fail closed".into()),
+    };
     assert!(
         matches!(
             &error,

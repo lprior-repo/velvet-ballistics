@@ -1252,3 +1252,24 @@ fn validate_open_gate_decision_rejects_run_mismatch() -> Result<(), Box<dyn std:
     );
     Ok(())
 }
+
+#[test]
+fn terminal_finish_and_fail_retire_open_manual_gates() -> Result<(), Box<dyn std::error::Error>> {
+    for fail in [false, true] {
+        let run = RunId::new(if fail { 92_029 } else { 92_030 });
+        let (mut shard, _journal) = make_running_shard(run)?;
+        open_test_gate(&mut shard, run, 7)?;
+        assert_eq!(shard.open_gate_for(run), Some(GateId::new(7)));
+
+        let state = shard.take_run_state(run)?;
+        if fail {
+            shard.fail_run_state_after_journaled(run, state)?;
+        } else {
+            shard.finish_run_after_journaled(run, state)?;
+        }
+
+        assert_eq!(shard.open_gate_for(run), None);
+        assert_eq!(shard.open_gate_count(run), 0);
+    }
+    Ok(())
+}

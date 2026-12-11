@@ -418,3 +418,22 @@ fn counter_snapshot_saturating_add_is_commutative() {
     assert_eq!(ab.runs_submitted, 30);
     assert_eq!(ab.runs_completed, 15);
 }
+
+#[test]
+fn inc_counters_saturate_at_u64_max_on_overflow() {
+    let counters = ShardCounters {
+        runs_submitted: AtomicU64::new(u64::MAX),
+        runs_completed: AtomicU64::new(u64::MAX),
+        runs_failed: AtomicU64::new(u64::MAX),
+        steps_executed: AtomicU64::new(u64::MAX),
+    };
+    counters.inc_submitted();
+    counters.inc_completed();
+    counters.inc_failed();
+    counters.add_steps(1);
+    let snap = counters.snapshot();
+    assert_eq!(snap.runs_submitted, u64::MAX);
+    assert_eq!(snap.runs_completed, u64::MAX);
+    assert_eq!(snap.runs_failed, u64::MAX);
+    assert_eq!(snap.steps_executed, u64::MAX);
+}

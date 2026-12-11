@@ -69,15 +69,19 @@ struct ShardModel {
     flushed: bool,
 }
 
+fn err<E: std::fmt::Debug>(e: E) -> String {
+    format!("{e:?}")
+}
+
 impl ShardModel {
-    fn new(capacity: usize) -> Self {
-        Self {
+    fn new(capacity: usize) -> Result<Self, String> {
+        Ok(Self {
             state: ShardState::Running,
-            queue: BoundedActionCompletionQueue::new(capacity).unwrap(),
+            queue: BoundedActionCompletionQueue::new(capacity).map_err(err)?,
             pending_count: 0,
             journal: VecDeque::new(),
             flushed: false,
-        }
+        })
     }
 
     /// Submits a ticket. Accepted only in `Running` state.
@@ -88,7 +92,7 @@ impl ShardModel {
         self.queue
             .enqueue(ticket)
             .map_err(|_| ShutdownError::IntakeStopped)?;
-        self.pending_count += 1;
+        self.pending_count = self.pending_count.saturating_add(1);
         Ok(())
     }
 
@@ -118,9 +122,9 @@ impl ShardModel {
 
     /// Drains all remaining tickets. Returns the count drained this call.
     fn drain_all(&mut self) -> usize {
-        let mut count = 0;
+        let mut count: usize = 0;
         while self.drain_one().is_some() {
-            count += 1;
+            count = count.saturating_add(1);
         }
         count
     }
@@ -193,17 +197,17 @@ fn mk_ticket(run: u64, seq: u32) -> ActionTicket {
 
 /// Full Running → Draining → Drain → Finalize completes without error.
 #[test]
-fn full_shutdown_lifecycle_completes() {
-    let mut shard = ShardModel::new(8);
+fn full_shutdown_lifecycle_completes() -> Result<(), String> {
+    let mut shard = ShardModel::new(8)?;
     assert_eq!(shard.current_state(), ShardState::Running);
 
     // Submit work
-    shard.submit(mk_ticket(1, 1)).unwrap();
-    shard.submit(mk_ticket(1, 2)).unwrap();
+    shard.submit(mk_ticket(1, 1)).map_err(err)?;
+    shard.submit(mk_ticket(1, 2)).map_err(err)?;
     assert_eq!(shard.pending(), 2);
 
     // Begin shutdown
-    shard.begin_shutdown().unwrap();
+    shard.begin_shutdown().map_err(err)?;
     assert_eq!(shard.current_state(), ShardState::Draining);
 
     // Drain all
@@ -212,23 +216,28 @@ fn full_shutdown_lifecycle_completes() {
     assert_eq!(shard.pending(), 0);
 
     // Finalize
-    shard.finalize(1).unwrap();
+    shard.finalize(1).map_err(err)?;
     assert_eq!(shard.current_state(), ShardState::Finalized);
     assert!(shard.is_flushed());
-    let entry = shard.journal.back().unwrap();
+    let entry = shard
+        .journal
+        .back()
+        .ok_or_else(|| "missing journal entry".to_string())?;
     assert_eq!(entry.run, 1);
     assert_eq!(entry.tickets_flushed, 0);
     assert_eq!(entry.final_ticket, None);
+    Ok(())
 }
 
 /// Shutdown with no pending work: drain yields zero, finalize succeeds.
 #[test]
-fn shutdown_with_no_pending_work_succeeds() {
-    let mut shard = ShardModel::new(4);
-    shard.begin_shutdown().unwrap();
+fn shutdown_with_no_pending_work_succeeds() -> Result<(), String> {
+    let mut shard = ShardModel::new(4)?;
+    shard.begin_shutdown().map_err(err)?;
     assert_eq!(shard.drain_all(), 0);
-    shard.finalize(0).unwrap();
+    shard.finalize(0).map_err(err)?;
     assert!(shard.is_flushed());
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -237,34 +246,43 @@ fn shutdown_with_no_pending_work_succeeds() {
 
 /// New submissions after `begin_shutdown` are rejected.
 #[test]
-fn submit_rejected_after_shutdown_begins() {
-    let mut shard = ShardModel::new(4);
-    shard.begin_shutdown().unwrap();
-    let err = shard.submit(mk_ticket(99, 1)).unwrap_err();
-    assert_eq!(err, ShutdownError::IntakeStopped);
+fn submit_rejected_after_shutdown_begins() -> Result<(), String> {
+    let mut shard = ShardModel::new(4)?;
+    shard.begin_shutdown().map_err(err)?;
+    assert_eq!(
+        shard.submit(mk_ticket(99, 1)),
+        Err(ShutdownError::IntakeStopped)
+    );
+    Ok(())
 }
 
 /// Submissions during `Draining` are rejected.
 #[test]
-fn submit_rejected_during_draining() {
-    let mut shard = ShardModel::new(4);
-    shard.submit(mk_ticket(1, 1)).unwrap();
-    shard.begin_shutdown().unwrap();
+fn submit_rejected_during_draining() -> Result<(), String> {
+    let mut shard = ShardModel::new(4)?;
+    shard.submit(mk_ticket(1, 1)).map_err(err)?;
+    shard.begin_shutdown().map_err(err)?;
     assert_eq!(shard.current_state(), ShardState::Draining);
-    let err = shard.submit(mk_ticket(2, 1)).unwrap_err();
-    assert_eq!(err, ShutdownError::IntakeStopped);
+    assert_eq!(
+        shard.submit(mk_ticket(2, 1)),
+        Err(ShutdownError::IntakeStopped)
+    );
+    Ok(())
 }
 
 /// Submissions after `Finalized` are rejected.
 #[test]
-fn submit_rejected_after_finalized() {
-    let mut shard = ShardModel::new(4);
-    shard.begin_shutdown().unwrap();
+fn submit_rejected_after_finalized() -> Result<(), String> {
+    let mut shard = ShardModel::new(4)?;
+    shard.begin_shutdown().map_err(err)?;
     shard.drain_all();
-    shard.finalize(1).unwrap();
+    shard.finalize(1).map_err(err)?;
     assert_eq!(shard.current_state(), ShardState::Finalized);
-    let err = shard.submit(mk_ticket(99, 1)).unwrap_err();
-    assert_eq!(err, ShutdownError::IntakeStopped);
+    assert_eq!(
+        shard.submit(mk_ticket(99, 1)),
+        Err(ShutdownError::IntakeStopped)
+    );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -273,53 +291,62 @@ fn submit_rejected_after_finalized() {
 
 /// Drained tickets are returned in FIFO order.
 #[test]
-fn drain_preserves_fifo_order() {
-    let mut shard = ShardModel::new(8);
+fn drain_preserves_fifo_order() -> Result<(), String> {
+    let mut shard = ShardModel::new(8)?;
     let t1 = mk_ticket(1, 1);
     let t2 = mk_ticket(1, 2);
     let t3 = mk_ticket(1, 3);
-    shard.submit(t1).unwrap();
-    shard.submit(t2).unwrap();
-    shard.submit(t3).unwrap();
-    shard.begin_shutdown().unwrap();
+    shard.submit(t1).map_err(err)?;
+    shard.submit(t2).map_err(err)?;
+    shard.submit(t3).map_err(err)?;
+    shard.begin_shutdown().map_err(err)?;
 
-    let d1 = shard.drain_one().unwrap();
-    let d2 = shard.drain_one().unwrap();
-    let d3 = shard.drain_one().unwrap();
+    let d1 = shard
+        .drain_one()
+        .ok_or_else(|| "expected drained ticket".to_string())?;
+    let d2 = shard
+        .drain_one()
+        .ok_or_else(|| "expected drained ticket".to_string())?;
+    let d3 = shard
+        .drain_one()
+        .ok_or_else(|| "expected drained ticket".to_string())?;
     assert_eq!(d1, t1);
     assert_eq!(d2, t2);
     assert_eq!(d3, t3);
     assert_eq!(shard.drain_one(), None);
+    Ok(())
 }
 
 /// No tickets are silently dropped during drain.
 #[test]
-fn drain_no_silent_drops() {
-    let mut shard = ShardModel::new(64);
+fn drain_no_silent_drops() -> Result<(), String> {
+    let mut shard = ShardModel::new(64)?;
     let count = 32;
     let mut submitted = Vec::new();
     for i in 0..count {
         let t = mk_ticket(1, i);
-        shard.submit(t).unwrap();
+        shard.submit(t).map_err(err)?;
         submitted.push(t);
     }
-    shard.begin_shutdown().unwrap();
+    shard.begin_shutdown().map_err(err)?;
     let mut drained = Vec::new();
     while let Some(t) = shard.drain_one() {
         drained.push(t);
     }
-    assert_eq!(drained.len(), count as usize);
+    assert_eq!(drained.len(), usize::try_from(count).map_err(err)?);
     assert_eq!(drained, submitted);
     assert_eq!(shard.pending(), 0);
+    Ok(())
 }
 
 /// `drain_one` returns `None` when not in draining state.
 #[test]
-fn drain_one_rejected_in_running_state() {
-    let mut shard = ShardModel::new(4);
-    shard.submit(mk_ticket(1, 1)).unwrap();
+fn drain_one_rejected_in_running_state() -> Result<(), String> {
+    let mut shard = ShardModel::new(4)?;
+    shard.submit(mk_ticket(1, 1)).map_err(err)?;
     // Not in draining state
     assert_eq!(shard.drain_one(), None);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -328,13 +355,16 @@ fn drain_one_rejected_in_running_state() {
 
 /// `finalize` before `drain_all` returns `DrainNotComplete`.
 #[test]
-fn finalize_before_drain_complete_is_rejected() {
-    let mut shard = ShardModel::new(4);
-    shard.submit(mk_ticket(1, 1)).unwrap();
-    shard.begin_shutdown().unwrap();
+fn finalize_before_drain_complete_is_rejected() -> Result<(), String> {
+    let mut shard = ShardModel::new(4)?;
+    shard.submit(mk_ticket(1, 1)).map_err(err)?;
+    shard.begin_shutdown().map_err(err)?;
     // Still has pending work
-    let err = shard.finalize(1).unwrap_err();
-    assert_eq!(err, ShutdownError::DrainNotComplete { remaining: 1 });
+    assert_eq!(
+        shard.finalize(1),
+        Err(ShutdownError::DrainNotComplete { remaining: 1 })
+    );
+    Ok(())
 }
 
 /// Drain timeout errors preserve the number of unflushed tickets.
@@ -346,48 +376,48 @@ fn drain_timeout_preserves_remaining_count() {
 
 /// `finalize` from `Running` state is rejected.
 #[test]
-fn finalize_from_running_is_rejected() {
-    let mut shard = ShardModel::new(4);
-    let err = shard.finalize(1).unwrap_err();
+fn finalize_from_running_is_rejected() -> Result<(), String> {
+    let mut shard = ShardModel::new(4)?;
     assert_eq!(
-        err,
-        ShutdownError::InvalidTransition {
+        shard.finalize(1),
+        Err(ShutdownError::InvalidTransition {
             current: ShardState::Running,
             attempted: ShardState::Finalized,
-        }
+        })
     );
+    Ok(())
 }
 
 /// `begin_shutdown` from `Finalized` is rejected.
 #[test]
-fn begin_shutdown_from_finalized_is_rejected() {
-    let mut shard = ShardModel::new(4);
-    shard.begin_shutdown().unwrap();
+fn begin_shutdown_from_finalized_is_rejected() -> Result<(), String> {
+    let mut shard = ShardModel::new(4)?;
+    shard.begin_shutdown().map_err(err)?;
     shard.drain_all();
-    shard.finalize(1).unwrap();
-    let err = shard.begin_shutdown().unwrap_err();
+    shard.finalize(1).map_err(err)?;
     assert_eq!(
-        err,
-        ShutdownError::InvalidTransition {
+        shard.begin_shutdown(),
+        Err(ShutdownError::InvalidTransition {
             current: ShardState::Finalized,
             attempted: ShardState::Draining,
-        }
+        })
     );
+    Ok(())
 }
 
 /// `begin_shutdown` from `Draining` is idempotent-rejected.
 #[test]
-fn double_begin_shutdown_is_rejected() {
-    let mut shard = ShardModel::new(4);
-    shard.begin_shutdown().unwrap();
-    let err = shard.begin_shutdown().unwrap_err();
+fn double_begin_shutdown_is_rejected() -> Result<(), String> {
+    let mut shard = ShardModel::new(4)?;
+    shard.begin_shutdown().map_err(err)?;
     assert_eq!(
-        err,
-        ShutdownError::InvalidTransition {
+        shard.begin_shutdown(),
+        Err(ShutdownError::InvalidTransition {
             current: ShardState::Draining,
             attempted: ShardState::Draining,
-        }
+        })
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -396,11 +426,11 @@ fn double_begin_shutdown_is_rejected() {
 
 /// After finalize, no ticket can be submitted or resurrected.
 #[test]
-fn no_resurrection_after_finalize() {
-    let mut shard = ShardModel::new(4);
-    shard.begin_shutdown().unwrap();
+fn no_resurrection_after_finalize() -> Result<(), String> {
+    let mut shard = ShardModel::new(4)?;
+    shard.begin_shutdown().map_err(err)?;
     shard.drain_all();
-    shard.finalize(1).unwrap();
+    shard.finalize(1).map_err(err)?;
 
     // Submit rejected
     assert!(shard.submit(mk_ticket(99, 1)).is_err());
@@ -410,21 +440,23 @@ fn no_resurrection_after_finalize() {
     assert!(shard.finalize(2).is_err());
     // State unchanged
     assert_eq!(shard.current_state(), ShardState::Finalized);
+    Ok(())
 }
 
 /// No pending tickets remain after full lifecycle.
 #[test]
-fn zero_pending_after_full_lifecycle() {
-    let mut shard = ShardModel::new(8);
+fn zero_pending_after_full_lifecycle() -> Result<(), String> {
+    let mut shard = ShardModel::new(8)?;
     for i in 0..5 {
-        shard.submit(mk_ticket(1, i)).unwrap();
+        shard.submit(mk_ticket(1, i)).map_err(err)?;
     }
     assert_eq!(shard.pending(), 5);
-    shard.begin_shutdown().unwrap();
+    shard.begin_shutdown().map_err(err)?;
     assert_eq!(shard.drain_all(), 5);
     assert_eq!(shard.pending(), 0);
-    shard.finalize(1).unwrap();
+    shard.finalize(1).map_err(err)?;
     assert_eq!(shard.pending(), 0);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -433,44 +465,52 @@ fn zero_pending_after_full_lifecycle() {
 
 /// Single-ticket lifecycle: submit, drain, finalize.
 #[test]
-fn single_ticket_lifecycle() {
-    let mut shard = ShardModel::new(1);
-    shard.submit(mk_ticket(1, 0)).unwrap();
-    shard.begin_shutdown().unwrap();
-    let t = shard.drain_one().unwrap();
+fn single_ticket_lifecycle() -> Result<(), String> {
+    let mut shard = ShardModel::new(1)?;
+    shard.submit(mk_ticket(1, 0)).map_err(err)?;
+    shard.begin_shutdown().map_err(err)?;
+    let t = shard
+        .drain_one()
+        .ok_or_else(|| "expected drained ticket".to_string())?;
     assert_eq!(shard.pending(), 0);
     assert_eq!(t.seq.get(), 0);
-    shard.finalize(1).unwrap();
+    shard.finalize(1).map_err(err)?;
     assert!(shard.is_flushed());
+    Ok(())
 }
 
 /// Large batch drain validates no overflow in pending counter.
 #[test]
-fn large_batch_no_overflow() {
-    let mut shard = ShardModel::new(128);
+fn large_batch_no_overflow() -> Result<(), String> {
+    let mut shard = ShardModel::new(128)?;
     let count: usize = 64;
     for i in 0..count {
-        shard.submit(mk_ticket(1, i as u32)).unwrap();
+        shard
+            .submit(mk_ticket(1, u32::try_from(i).map_err(err)?))
+            .map_err(err)?;
     }
     assert_eq!(shard.pending(), count);
-    shard.begin_shutdown().unwrap();
+    shard.begin_shutdown().map_err(err)?;
     assert_eq!(shard.drain_all(), count);
     assert_eq!(shard.pending(), 0);
-    shard.finalize(1).unwrap();
+    shard.finalize(1).map_err(err)?;
+    Ok(())
 }
 
 /// Running shard reports correct state and is not flushed.
 #[test]
-fn running_shard_not_flushed() {
-    let shard = ShardModel::new(4);
+fn running_shard_not_flushed() -> Result<(), String> {
+    let shard = ShardModel::new(4)?;
     assert_eq!(shard.current_state(), ShardState::Running);
     assert!(!shard.is_flushed());
+    Ok(())
 }
 
 /// `drain_all` returns zero when queue is empty.
 #[test]
-fn drain_all_returns_zero_when_empty() {
-    let mut shard = ShardModel::new(4);
-    shard.begin_shutdown().unwrap();
+fn drain_all_returns_zero_when_empty() -> Result<(), String> {
+    let mut shard = ShardModel::new(4)?;
+    shard.begin_shutdown().map_err(err)?;
     assert_eq!(shard.drain_all(), 0);
+    Ok(())
 }

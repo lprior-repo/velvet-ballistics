@@ -205,6 +205,24 @@ fn mark_pending_action_range(
     {
         state.pending_actions = true;
     }
+    if let Some(ask) = boundary.open_ask()
+        && (ask.boundary_seq() < seed.summary.first_seq
+            || ask.boundary_seq() > seed.summary.last_seq)
+    {
+        state.pending_asks = true;
+    }
+    if let Some(ask) = boundary.timed_ask()
+        && (ask.boundary_seq() < seed.summary.first_seq
+            || ask.boundary_seq() > seed.summary.last_seq)
+    {
+        state.pending_asks = true;
+    }
+    if let Some(timer) = boundary.waiting_timer()
+        && (timer.boundary_seq() < seed.summary.first_seq
+            || timer.boundary_seq() > seed.summary.last_seq)
+    {
+        state.pending_timers = true;
+    }
 }
 
 fn mark_step_recovery_boundaries(

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 //! Proptest properties for journal idempotency — append/replay semantics.
 //!
 //! Bead: vb-xuzwz
@@ -9,6 +11,7 @@
 //! sequence, establishing idempotent replay as a property of the journal layer.
 
 use proptest::prelude::*;
+use proptest::test_runner::TestCaseError;
 use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_storage::{EventSeq, FjallJournal, JournalEvent};
 
@@ -21,8 +24,10 @@ proptest! {
         run_val in 1u64..10000u64,
         event_count in 1u16..50u16,
     ) {
-        let temp = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp.path(), None).expect("journal open");
+        let temp = tempfile::tempdir()
+            .map_err(|e| TestCaseError::fail(format!("tempdir: {e}")))?;
+        let journal = FjallJournal::open(temp.path(), None)
+            .map_err(|e| TestCaseError::fail(format!("journal open: {e}")))?;
         let run = RunId::new(run_val);
 
         // Build a sequence of events to append
@@ -30,7 +35,7 @@ proptest! {
         for i in 0..event_count {
             let ev = JournalEvent::StepStarted {
                 run,
-                seq: EventSeq::new(i as u64),
+                seq: EventSeq::new(u64::from(i)),
                 step: StepIdx::new(i),
                 attempt: 1,
             };
@@ -38,18 +43,24 @@ proptest! {
         }
 
         // Append and replay
-        journal.append_strict_batch(&events).expect("append batch");
-        let replayed = journal.events_for_run(run).expect("replay");
+        journal
+            .append_strict_batch(&events)
+            .map_err(|e| TestCaseError::fail(format!("append batch: {e}")))?;
+        let replayed = journal
+            .events_for_run(run)
+            .map_err(|e| TestCaseError::fail(format!("replay: {e}")))?;
 
         // Idempotency: replay must match exactly what was appended
-        assert_eq!(replayed.len(), event_count as usize,
+        prop_assert_eq!(replayed.len(), usize::from(event_count),
             "replayed event count must match appended count");
-        for (i, ev) in replayed.iter().enumerate() {
-            assert_eq!(ev.run_id(), run,
+        for (i, (ev, expected)) in replayed.iter().zip(events.iter()).enumerate() {
+            let expected_seq = u64::try_from(i)
+                .map_err(|e| TestCaseError::fail(format!("seq index overflow: {e}")))?;
+            prop_assert_eq!(ev.run_id(), run,
                 "replayed event must have same run id");
-            assert_eq!(ev.seq(), EventSeq::new(i as u64),
+            prop_assert_eq!(ev.seq(), EventSeq::new(expected_seq),
                 "replayed event must have correct sequence");
-            assert_eq!(ev, &events[i],
+            prop_assert_eq!(ev, expected,
                 "replayed event must be identical to appended event");
         }
     }
@@ -62,14 +73,15 @@ proptest! {
         run_val in 1u64..1000u64,
         event_count in 1u16..20u16,
     ) {
-        let temp = tempfile::tempdir().expect("tempdir");
+        let temp = tempfile::tempdir()
+            .map_err(|e| TestCaseError::fail(format!("tempdir: {e}")))?;
         let run = RunId::new(run_val);
 
         // Build events
         let events: Vec<JournalEvent> = (0..event_count)
             .map(|i| JournalEvent::StepStarted {
                 run,
-                seq: EventSeq::new(i as u64),
+                seq: EventSeq::new(u64::from(i)),
                 step: StepIdx::new(i),
                 attempt: 1,
             })
@@ -77,18 +89,24 @@ proptest! {
 
         // First open: append
         {
-            let journal = FjallJournal::open(temp.path(), None).expect("journal open");
-            journal.append_strict_batch(&events).expect("append batch");
+            let journal = FjallJournal::open(temp.path(), None)
+                .map_err(|e| TestCaseError::fail(format!("journal open: {e}")))?;
+            journal
+                .append_strict_batch(&events)
+                .map_err(|e| TestCaseError::fail(format!("append batch: {e}")))?;
         } // journal dropped
 
         // Second open: replay
-        let journal = FjallJournal::open(temp.path(), None).expect("journal reopen");
-        let replayed = journal.events_for_run(run).expect("replay after reopen");
+        let journal = FjallJournal::open(temp.path(), None)
+            .map_err(|e| TestCaseError::fail(format!("journal reopen: {e}")))?;
+        let replayed = journal
+            .events_for_run(run)
+            .map_err(|e| TestCaseError::fail(format!("replay after reopen: {e}")))?;
 
-        assert_eq!(replayed.len(), event_count as usize,
+        prop_assert_eq!(replayed.len(), usize::from(event_count),
             "replay after reopen must yield correct count");
-        for (i, ev) in replayed.iter().enumerate() {
-            assert_eq!(ev, &events[i],
+        for (ev, expected) in replayed.iter().zip(events.iter()) {
+            prop_assert_eq!(ev, expected,
                 "replayed event after reopen must be identical");
         }
     }
@@ -100,8 +118,10 @@ proptest! {
     fn proptest_journal_mixed_kinds_replay_idempotency(
         run_val in 1u64..1000u64,
     ) {
-        let temp = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp.path(), None).expect("journal open");
+        let temp = tempfile::tempdir()
+            .map_err(|e| TestCaseError::fail(format!("tempdir: {e}")))?;
+        let journal = FjallJournal::open(temp.path(), None)
+            .map_err(|e| TestCaseError::fail(format!("journal open: {e}")))?;
         let run = RunId::new(run_val);
         let digest = WorkflowDigest::from_bytes([0x42; 32]);
 
@@ -133,13 +153,17 @@ proptest! {
             },
         ];
 
-        journal.append_strict_batch(&events).expect("append mixed batch");
-        let replayed = journal.events_for_run(run).expect("replay mixed");
+        journal
+            .append_strict_batch(&events)
+            .map_err(|e| TestCaseError::fail(format!("append mixed batch: {e}")))?;
+        let replayed = journal
+            .events_for_run(run)
+            .map_err(|e| TestCaseError::fail(format!("replay mixed: {e}")))?;
 
-        assert_eq!(replayed.len(), 4,
+        prop_assert_eq!(replayed.len(), 4,
             "mixed-kinds replay must yield all four events");
-        for (i, ev) in replayed.iter().enumerate() {
-            assert_eq!(ev, &events[i],
+        for (i, (ev, expected)) in replayed.iter().zip(events.iter()).enumerate() {
+            prop_assert_eq!(ev, expected,
                 "mixed-kinds replay event {} must be identical", i);
         }
     }
@@ -151,8 +175,10 @@ proptest! {
     fn proptest_journal_duplicate_append_yields_distinct_events(
         run_val in 1u64..1000u64,
     ) {
-        let temp = tempfile::tempdir().expect("tempdir");
-        let journal = FjallJournal::open(temp.path(), None).expect("journal open");
+        let temp = tempfile::tempdir()
+            .map_err(|e| TestCaseError::fail(format!("tempdir: {e}")))?;
+        let journal = FjallJournal::open(temp.path(), None)
+            .map_err(|e| TestCaseError::fail(format!("journal open: {e}")))?;
         let run = RunId::new(run_val);
 
         let ev1 = JournalEvent::SlotWrittenEvent {
@@ -173,14 +199,26 @@ proptest! {
             attempt: 1,
         };
 
-        journal.append_journaled(&ev1).expect("append first");
-        journal.append_journaled(&ev2).expect("append duplicate content");
+        journal
+            .append_journaled(&ev1)
+            .map_err(|e| TestCaseError::fail(format!("append first: {e}")))?;
+        journal
+            .append_journaled(&ev2)
+            .map_err(|e| TestCaseError::fail(format!("append duplicate content: {e}")))?;
 
-        let replayed = journal.events_for_run(run).expect("replay duplicates");
+        let replayed = journal
+            .events_for_run(run)
+            .map_err(|e| TestCaseError::fail(format!("replay duplicates: {e}")))?;
 
-        assert_eq!(replayed.len(), 2,
+        prop_assert_eq!(replayed.len(), 2,
             "both duplicate-content events must be replayed");
-        assert_eq!(replayed[0].seq(), EventSeq::new(0));
-        assert_eq!(replayed[1].seq(), EventSeq::new(1));
+        let first = replayed
+            .first()
+            .ok_or_else(|| TestCaseError::fail("missing first replayed event"))?;
+        let second = replayed
+            .get(1)
+            .ok_or_else(|| TestCaseError::fail("missing second replayed event"))?;
+        prop_assert_eq!(first.seq(), EventSeq::new(0));
+        prop_assert_eq!(second.seq(), EventSeq::new(1));
     }
 }

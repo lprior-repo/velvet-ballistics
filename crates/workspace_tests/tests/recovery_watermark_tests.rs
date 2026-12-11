@@ -504,7 +504,7 @@ use proptest::prelude::*;
 fn build_contiguous_events(run: RunId, start_seq: u64, count: usize) -> Vec<JournalEvent> {
     let mut events = Vec::with_capacity(count);
     for i in 0..count {
-        let seq = start_seq + i as u64;
+        let seq = start_seq.saturating_add(u64::try_from(i).unwrap_or(u64::MAX));
         if i == 0 {
             events.push(JournalEvent::RunAccepted {
                 run,
@@ -512,8 +512,10 @@ fn build_contiguous_events(run: RunId, start_seq: u64, count: usize) -> Vec<Jour
                 workflow: sample_digest(1),
             });
         } else {
-            let step = StepIdx::new(((i - 1) / 2) as u16);
-            let event = if (i - 1) % 2 == 0 {
+            let rel = i.saturating_sub(1);
+            let step =
+                StepIdx::new(u16::try_from(rel.checked_div(2).unwrap_or(0)).unwrap_or(u16::MAX));
+            let event = if rel.checked_rem(2) == Some(0) {
                 JournalEvent::StepStarted {
                     run,
                     seq: EventSeq::new(seq),
@@ -537,9 +539,9 @@ fn build_contiguous_events(run: RunId, start_seq: u64, count: usize) -> Vec<Jour
 fn build_tail_events(run: RunId, start_seq: u64, count: usize) -> Vec<JournalEvent> {
     let mut events = Vec::with_capacity(count);
     for i in 0..count {
-        let seq = start_seq + i as u64;
-        let step = StepIdx::new((i / 2) as u16);
-        let event = if i % 2 == 0 {
+        let seq = start_seq.saturating_add(u64::try_from(i).unwrap_or(u64::MAX));
+        let step = StepIdx::new(u16::try_from(i.checked_div(2).unwrap_or(0)).unwrap_or(u16::MAX));
+        let event = if i.checked_rem(2) == Some(0) {
             JournalEvent::StepStarted {
                 run,
                 seq: EventSeq::new(seq),
@@ -570,9 +572,9 @@ proptest! {
     ) {
         let run = RunId::new(run_raw);
         let events = build_contiguous_events(run, start_seq, count);
-        let result = summarize_recovery_events(&events);
-        prop_assert!(result.is_ok(), "summarize_recovery_events failed: {:?}", result);
-        let summary = result.unwrap().summary();
+        let summary = summarize_recovery_events(&events)
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("summarize_recovery_events failed: {e:?}")))?
+            .summary();
         prop_assert!(
             summary.first_seq <= summary.last_seq,
             "first_seq {} must be <= last_seq {}",
@@ -595,19 +597,16 @@ proptest! {
             slots: vec![0, 1],
             taint: vec![0, 0],
         };
-        if tail_first_seq > snapshot_seq {
+        if tail_first_seq == snapshot_seq.saturating_add(1) {
             let tail = build_tail_events(run, tail_first_seq, tail_count);
             let mut tracker = ActionReplayTracker::new();
-            let replayed = recover_snapshot_plus_tail(&snapshot, &tail, &mut tracker, &[]);
-            prop_assert!(replayed.is_ok(), "recover_snapshot_plus_tail failed: {:?}", replayed);
-            let summary_result = summarize_recovery_events(&replayed.unwrap());
-            prop_assert!(
-                summary_result.is_ok(),
-                "summarize_recovery_events failed: {:?}",
-                summary_result
-            );
+            let replayed = recover_snapshot_plus_tail(&snapshot, &tail, &mut tracker, &[])
+                .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("recover_snapshot_plus_tail failed: {e:?}")))?;
+            let summary = summarize_recovery_events(&replayed)
+                .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("summarize_recovery_events failed: {e:?}")))?
+                .summary();
             prop_assert_eq!(
-                summary_result.unwrap().summary().first_seq,
+                summary.first_seq,
                 EventSeq::new(tail_first_seq)
             );
         } else {
@@ -616,7 +615,7 @@ proptest! {
             let result = recover_snapshot_plus_tail(&snapshot, &tail, &mut tracker, &[]);
             prop_assert!(
                 result.is_err(),
-                "expected error when tail_first_seq {} <= snapshot_seq {}",
+                "expected error when tail_first_seq {} is not snapshot_seq {} + 1",
                 tail_first_seq,
                 snapshot_seq
             );
@@ -630,14 +629,19 @@ proptest! {
         count in 5usize..=30usize,
         split_idx in 1usize..=28usize,
     ) {
-        prop_assume!(split_idx < count - 1);
+        prop_assume!(split_idx < count.saturating_sub(1));
         let run = RunId::new(run_raw);
         let events = build_contiguous_events(run, start_seq, count);
-        let full_result = summarize_recovery_events(&events);
-        prop_assert!(full_result.is_ok(), "full summary failed: {:?}", full_result);
-        let full_summary = full_result.unwrap().summary();
-        let snapshot_seq = events[split_idx - 1].seq();
-        let tail = &events[split_idx..];
+        let full_summary = summarize_recovery_events(&events)
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("full summary failed: {e:?}")))?
+            .summary();
+        let snapshot_seq = events
+            .get(split_idx.saturating_sub(1))
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing snapshot event"))?
+            .seq();
+        let tail = events
+            .get(split_idx..)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing tail slice"))?;
         let snapshot = RunSnapshot {
             run,
             seq: snapshot_seq,
@@ -646,11 +650,11 @@ proptest! {
             taint: vec![0, 0],
         };
         let mut tracker = ActionReplayTracker::new();
-        let replayed = recover_snapshot_plus_tail(&snapshot, tail, &mut tracker, &[]);
-        prop_assert!(replayed.is_ok(), "snapshot+tail replay failed: {:?}", replayed);
-        let tail_result = summarize_recovery_events(&replayed.unwrap());
-        prop_assert!(tail_result.is_ok(), "tail summary failed: {:?}", tail_result);
-        let tail_summary = tail_result.unwrap().summary();
+        let replayed = recover_snapshot_plus_tail(&snapshot, tail, &mut tracker, &[])
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("snapshot+tail replay failed: {e:?}")))?;
+        let tail_summary = summarize_recovery_events(&replayed)
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("tail summary failed: {e:?}")))?
+            .summary();
         prop_assert_eq!(
             full_summary.last_seq,
             tail_summary.last_seq,

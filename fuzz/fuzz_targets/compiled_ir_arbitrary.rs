@@ -31,8 +31,8 @@ impl<'a> arbitrary::Arbitrary<'a> for CompiledIrTestCase {
 }
 
 fuzz_target!(|case: CompiledIrTestCase| {
-    let slot_count = (case.slot_count % 16).saturating_add(1);
-    let node_count = u16::from((case.node_count % 8).saturating_add(1));
+    let slot_count = case.slot_count.wrapping_rem(16).saturating_add(1);
+    let node_count = u16::from(case.node_count.wrapping_rem(8).saturating_add(1));
 
     let slots = case
         .slot_refs

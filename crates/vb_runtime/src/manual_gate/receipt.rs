@@ -45,7 +45,11 @@ pub fn compute_receipt_digest(
 /// digests must match the gate, and its digest must equal the digest
 /// recomputed from the receipt's own bound fields.
 pub fn verify_receipt(receipt: &ApprovalReceipt, gate: &ManualGate) -> Result<bool, GateError> {
-    if receipt.gate != gate.id
+    if !matches!(
+        receipt.decision,
+        GateDecision::Approve | GateDecision::BreakGlass
+    ) || !receipt.approver.is_valid()
+        || receipt.gate != gate.id
         || receipt.run != gate.run
         || receipt.evidence_bundle_digest != gate.evidence_bundle_digest
         || receipt.prompt_digest != gate.prompt_digest
