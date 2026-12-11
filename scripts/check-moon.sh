@@ -10,7 +10,7 @@ set -euo pipefail
 #
 # Usage:
 #   MOON="$(scripts/check-moon.sh)" && "$MOON" ci ...
-#   MOON_BIN=/home/lewis/.moon/bin/moon scripts/check-moon.sh
+#   MOON_BIN="$HOME/.moon/bin/moon" scripts/check-moon.sh
 #
 # Contract:
 #   - Validates the PATH-selected `moon`, or `$MOON_BIN` when set.
@@ -51,7 +51,7 @@ main() {
   version="${version%%$'\n'*}"
   if [[ ! "$version" =~ ^moon\ [0-9]+\.[0-9]+ ]]; then
     printf 'check-moon: `%s --version` reports `%s`, not the moonrepo CLI (suspected hello-world impostor from `cargo install moon`)\n' "$resolved" "$version" >&2
-    printf 'check-moon: remediation: put mise shims ahead of ~/.cargo/bin on PATH, or set MOON_BIN to the validated moon (e.g. /home/lewis/.moon/bin/moon)\n' >&2
+    printf 'check-moon: remediation: put mise shims ahead of ~/.cargo/bin on PATH, or set MOON_BIN to the validated moon (e.g. %s/.moon/bin/moon)\n' "${HOME:-~}" >&2
     return 1
   fi
   printf 'check-moon: validated `%s` (%s)\n' "$resolved" "$version" >&2

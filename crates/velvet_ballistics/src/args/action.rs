@@ -5,13 +5,16 @@ use std::ffi::OsString;
 
 use super::error::ParseError;
 use super::flag_spec::{ActionInspectParseState, ActionListParseState};
+use super::shared::strip_flag_value;
 use super::types::{ActionRegistryMode, Command, OutputFormat};
 
 pub(super) fn parse_action(args: &[OsString]) -> Result<Command, ParseError> {
-    let action_command = args
+    let raw_command = args
         .get(2)
-        .and_then(|s| s.to_str())
         .ok_or(ParseError::MissingArgument("action subcommand"))?;
+    let action_command = raw_command
+        .to_str()
+        .ok_or_else(|| ParseError::InvalidArgument("invalid UTF-8 argument".into()))?;
     let action_args = match args.get(3..) {
         Some(values) => values,
         None => &[],
@@ -36,14 +39,23 @@ pub(super) fn parse_action(args: &[OsString]) -> Result<Command, ParseError> {
 }
 
 fn parse_action_inspect(args: &[OsString]) -> Result<Command, ParseError> {
-    let (raw_name, rest) = args
-        .split_first()
-        .ok_or(ParseError::MissingArgument("action_name"))?;
-    let action_name = raw_name
+    let (raw_name, rest, after_double_dash) = match args.split_first() {
+        Some((first, tail)) if first == "--" => {
+            let (name, remaining) = tail
+                .split_first()
+                .ok_or(ParseError::MissingArgument("action_name"))?;
+            (name, remaining, true)
+        }
+        Some((first, tail)) => (first, tail, false),
+        None => return Err(ParseError::MissingArgument("action_name")),
+    };
+    let raw_str = raw_name
         .to_str()
-        .ok_or_else(|| ParseError::InvalidActionName(format!("{raw_name:?}")))?
-        .trim()
-        .to_string();
+        .ok_or_else(|| ParseError::InvalidActionName(format!("{raw_name:?}")))?;
+    if !after_double_dash && raw_str.starts_with('-') {
+        return Err(ParseError::MissingArgument("action_name"));
+    }
+    let action_name = raw_str.trim().to_string();
     // `action list` shows numeric IDs; accept them for inspect too.
     let action_name = match action_name.parse::<u16>() {
         Ok(id) => match crate::action_specs::action_name_for_id(id) {
@@ -65,6 +77,11 @@ fn parse_action_inspect(args: &[OsString]) -> Result<Command, ParseError> {
             "action name contains whitespace".into(),
         ));
     }
+    if action_name.chars().any(char::is_control) {
+        return Err(ParseError::InvalidActionName(
+            "action name contains control characters".into(),
+        ));
+    }
     let parsed = parse_action_inspect_args(
         rest,
         ActionInspectParseState {
@@ -80,98 +97,158 @@ fn parse_action_inspect(args: &[OsString]) -> Result<Command, ParseError> {
 }
 
 fn parse_action_inspect_args(
-    args: &[OsString],
-    state: ActionInspectParseState,
+    mut args: &[OsString],
+    mut state: ActionInspectParseState,
 ) -> Result<ActionInspectParseState, ParseError> {
-    match args.split_first() {
-        None => Ok(state),
-        Some((raw, rest)) => match raw.to_str() {
-            Some("--emit") => parse_action_inspect_emit(rest, state),
-            Some("--registry") => parse_action_inspect_registry_arg(rest, state),
-            Some(flag) if flag.starts_with("--") => {
-                Err(ParseError::UnknownActionInspectFlag(flag.into()))
+    let mut seen_emit = false;
+    let mut seen_registry = false;
+    while let Some((raw, rest)) = args.split_first() {
+        match raw.to_str() {
+            Some("--emit") => {
+                if seen_emit {
+                    return Err(ParseError::InvalidActionInspectArgument(
+                        "duplicate flag: --emit".into(),
+                    ));
+                }
+                seen_emit = true;
+                let (updated, remaining) = parse_action_inspect_emit(rest, state)?;
+                state = updated;
+                args = remaining;
             }
-            Some(arg) => Err(ParseError::UnexpectedActionInspectArgument(arg.into())),
-            None => Err(ParseError::UnexpectedActionInspectArgument(format!(
-                "{raw:?}"
-            ))),
-        },
+            Some("--registry") => {
+                if seen_registry {
+                    return Err(ParseError::InvalidActionInspectArgument(
+                        "duplicate flag: --registry".into(),
+                    ));
+                }
+                seen_registry = true;
+                let (updated, remaining) = parse_action_inspect_registry_arg(rest, state)?;
+                state = updated;
+                args = remaining;
+            }
+            Some(flag) if flag.starts_with('-') => {
+                let flag_name = strip_flag_value(flag);
+                return Err(ParseError::UnknownActionInspectFlag(flag_name.into()));
+            }
+            Some(arg) => {
+                return Err(ParseError::UnexpectedActionInspectArgument(arg.into()));
+            }
+            None => {
+                return Err(ParseError::UnexpectedActionInspectArgument(format!(
+                    "{raw:?}"
+                )));
+            }
+        }
     }
+    Ok(state)
 }
 
 fn parse_action_inspect_emit(
     args: &[OsString],
     state: ActionInspectParseState,
-) -> Result<ActionInspectParseState, ParseError> {
+) -> Result<(ActionInspectParseState, &[OsString]), ParseError> {
     match args.split_first() {
         Some((raw, rest)) => match raw.to_str() {
-            Some("yaml") => parse_action_inspect_args(
-                rest,
+            Some("yaml") => Ok((
                 ActionInspectParseState {
                     output: OutputFormat::Yaml,
                     ..state
                 },
-            ),
-            Some("postcard") => parse_action_inspect_args(
                 rest,
+            )),
+            Some("postcard") => Ok((
                 ActionInspectParseState {
                     output: OutputFormat::Postcard,
                     ..state
                 },
-            ),
-            Some("text") => parse_action_inspect_args(rest, state),
+                rest,
+            )),
+            Some("text") => Ok((state, rest)),
+            Some(value) if value.starts_with("--") => Err(ParseError::MissingArgument("--emit")),
             Some(value) => Err(ParseError::InvalidActionInspectArgument(format!(
                 "unknown emit mode {value}"
             ))),
-            None => Err(ParseError::MissingArgument("--emit")),
+            None => Err(ParseError::InvalidActionInspectArgument(
+                "emit mode is not valid UTF-8".into(),
+            )),
         },
         None => Err(ParseError::MissingArgument("--emit")),
     }
 }
 
 fn parse_action_list_args(
-    args: &[OsString],
-    state: ActionListParseState,
+    mut args: &[OsString],
+    mut state: ActionListParseState,
 ) -> Result<ActionListParseState, ParseError> {
-    match args.split_first() {
-        None => Ok(state),
-        Some((raw, rest)) => match raw.to_str() {
-            Some("--emit") => parse_action_list_emit(rest, state),
-            Some("--registry") => parse_action_registry_arg(rest, state),
-            Some(flag) if flag.starts_with("--") => {
-                Err(ParseError::UnknownActionListFlag(flag.into()))
+    let mut seen_emit = false;
+    let mut seen_registry = false;
+    while let Some((raw, rest)) = args.split_first() {
+        match raw.to_str() {
+            Some("--emit") => {
+                if seen_emit {
+                    return Err(ParseError::InvalidActionListArgument(
+                        "duplicate flag: --emit".into(),
+                    ));
+                }
+                seen_emit = true;
+                let (updated, remaining) = parse_action_list_emit(rest, state)?;
+                state = updated;
+                args = remaining;
             }
-            Some(arg) => Err(ParseError::UnexpectedActionListArgument(arg.into())),
-            None => Err(ParseError::UnexpectedActionListArgument(format!("{raw:?}"))),
-        },
+            Some("--registry") => {
+                if seen_registry {
+                    return Err(ParseError::InvalidActionListArgument(
+                        "duplicate flag: --registry".into(),
+                    ));
+                }
+                seen_registry = true;
+                let (updated, remaining) = parse_action_registry_arg(rest, state)?;
+                state = updated;
+                args = remaining;
+            }
+            Some(flag) if flag.starts_with('-') => {
+                let flag_name = strip_flag_value(flag);
+                return Err(ParseError::UnknownActionListFlag(flag_name.into()));
+            }
+            Some(arg) => {
+                return Err(ParseError::UnexpectedActionListArgument(arg.into()));
+            }
+            None => {
+                return Err(ParseError::UnexpectedActionListArgument(format!("{raw:?}")));
+            }
+        }
     }
+    Ok(state)
 }
 
 fn parse_action_list_emit(
     args: &[OsString],
     state: ActionListParseState,
-) -> Result<ActionListParseState, ParseError> {
+) -> Result<(ActionListParseState, &[OsString]), ParseError> {
     match args.split_first() {
         Some((raw, rest)) => match raw.to_str() {
-            Some("yaml") => parse_action_list_args(
-                rest,
+            Some("yaml") => Ok((
                 ActionListParseState {
                     output: OutputFormat::Yaml,
                     ..state
                 },
-            ),
-            Some("postcard") => parse_action_list_args(
                 rest,
+            )),
+            Some("postcard") => Ok((
                 ActionListParseState {
                     output: OutputFormat::Postcard,
                     ..state
                 },
-            ),
-            Some("text") => parse_action_list_args(rest, state),
+                rest,
+            )),
+            Some("text") => Ok((state, rest)),
+            Some(value) if value.starts_with("--") => Err(ParseError::MissingArgument("--emit")),
             Some(value) => Err(ParseError::InvalidActionListArgument(format!(
                 "unknown emit mode {value}"
             ))),
-            None => Err(ParseError::MissingArgument("--emit")),
+            None => Err(ParseError::InvalidActionListArgument(
+                "emit mode is not valid UTF-8".into(),
+            )),
         },
         None => Err(ParseError::MissingArgument("--emit")),
     }
@@ -180,14 +257,15 @@ fn parse_action_list_emit(
 fn parse_action_registry_arg(
     args: &[OsString],
     state: ActionListParseState,
-) -> Result<ActionListParseState, ParseError> {
+) -> Result<(ActionListParseState, &[OsString]), ParseError> {
     match args.split_first() {
         Some((raw, rest)) => match raw.to_str() {
             Some(value) if value.starts_with("--") => Err(ParseError::MissingActionRegistryValue),
-            Some(value) => parse_action_registry_mode(value).and_then(|registry| {
-                parse_action_list_args(rest, ActionListParseState { registry, ..state })
-            }),
-            None => Err(ParseError::MissingActionRegistryValue),
+            Some(value) => parse_action_registry_mode(value)
+                .map(|registry| (ActionListParseState { registry, ..state }, rest)),
+            None => Err(ParseError::InvalidActionListArgument(
+                "registry mode is not valid UTF-8".into(),
+            )),
         },
         None => Err(ParseError::MissingActionRegistryValue),
     }
@@ -196,14 +274,15 @@ fn parse_action_registry_arg(
 fn parse_action_inspect_registry_arg(
     args: &[OsString],
     state: ActionInspectParseState,
-) -> Result<ActionInspectParseState, ParseError> {
+) -> Result<(ActionInspectParseState, &[OsString]), ParseError> {
     match args.split_first() {
         Some((raw, rest)) => match raw.to_str() {
             Some(value) if value.starts_with("--") => Err(ParseError::MissingActionRegistryValue),
-            Some(value) => parse_action_registry_mode(value).and_then(|registry| {
-                parse_action_inspect_args(rest, ActionInspectParseState { registry, ..state })
-            }),
-            None => Err(ParseError::MissingActionRegistryValue),
+            Some(value) => parse_action_registry_mode(value)
+                .map(|registry| (ActionInspectParseState { registry, ..state }, rest)),
+            None => Err(ParseError::InvalidActionInspectArgument(
+                "registry mode is not valid UTF-8".into(),
+            )),
         },
         None => Err(ParseError::MissingActionRegistryValue),
     }

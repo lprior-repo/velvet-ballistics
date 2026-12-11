@@ -35,9 +35,10 @@ impl Driver<'_> {
         if self.frame.step_state(step).ok() == Some(vb_core::StepState::Failed) {
             return Err(invalid(step, "failed step cannot emit output capture"));
         }
-        let value =
-            postcard::from_bytes(bytes.ok_or_else(|| invalid(step, "missing captured value"))?)
-                .map_err(|_| invalid(step, "invalid captured value"))?;
+        let value = crate::recovery::hydrate_support::decode_postcard_exact(
+            bytes.ok_or_else(|| invalid(step, "missing captured value"))?,
+        )
+        .map_err(|_| invalid(step, "invalid captured value"))?;
         let DecodedSlotWrittenExtra::Envelope(envelope) = decode_slot_written_extra(
             extra.ok_or_else(|| invalid(step, "missing captured taint"))?,
         )

@@ -270,7 +270,7 @@ fn const_value_to_slot_value_no_silent_null_fallback() {
     // Every variant is explicitly mapped. If a new variant were added and not
     // handled, the compiler would issue a non-exhaustive match error.
     // This test documents the exhaustive mapping by exercising all variants.
-    let mappings: Vec<SlotValue> = vec![
+    let mappings: [SlotValue; 5] = [
         ConstValue::Null
             .to_slot_value()
             .unwrap_or(SlotValue::Bool(false)),
@@ -289,11 +289,12 @@ fn const_value_to_slot_value_no_silent_null_fallback() {
             .unwrap_or(SlotValue::Bool(false)),
     ];
     // None of them should be a fallback -- they all return their specific variant
-    assert_eq!(mappings[0], SlotValue::Null);
-    assert_eq!(mappings[1], SlotValue::Bool(true));
-    assert_eq!(mappings[2], SlotValue::I64(0));
-    assert!(matches!(mappings[3], SlotValue::F64(_)));
-    assert_eq!(mappings[4], SlotValue::Symbol(SymbolId::new(0)));
+    let [m0, m1, m2, m3, m4] = mappings;
+    assert_eq!(m0, SlotValue::Null);
+    assert_eq!(m1, SlotValue::Bool(true));
+    assert_eq!(m2, SlotValue::I64(0));
+    assert!(matches!(m3, SlotValue::F64(_)));
+    assert_eq!(m4, SlotValue::Symbol(SymbolId::new(0)));
 }
 
 // =========================================================================
@@ -561,13 +562,13 @@ fn try_from_parts_rejects_node_id_mismatch() {
         node.id = StepIdx::new(1);
     }
     let result = CompiledWorkflow::try_from_parts(parts);
-    match result {
-        Err(WorkflowError::NodeIdMismatch { expected, actual }) => {
-            assert_eq!(expected, StepIdx::new(0));
-            assert_eq!(actual, StepIdx::new(1));
-        }
-        other => panic!("expected NodeIdMismatch, got {other:?}"),
-    }
+    assert_eq!(
+        result,
+        Err(WorkflowError::NodeIdMismatch {
+            expected: StepIdx::new(0),
+            actual: StepIdx::new(1),
+        })
+    );
 }
 
 #[test]
@@ -581,13 +582,13 @@ fn try_from_parts_rejects_backward_edge() {
         node.routing.next = NodeContinuation::Step(StepIdx::new(0));
     }
     let result = CompiledWorkflow::try_from_parts(parts);
-    match result {
-        Err(WorkflowError::BackwardEdge { from, to }) => {
-            assert_eq!(from, StepIdx::new(1));
-            assert_eq!(to, StepIdx::new(0));
-        }
-        other => panic!("expected BackwardEdge, got {other:?}"),
-    }
+    assert_eq!(
+        result,
+        Err(WorkflowError::BackwardEdge {
+            from: StepIdx::new(1),
+            to: StepIdx::new(0),
+        })
+    );
 }
 
 #[test]
@@ -629,12 +630,12 @@ fn try_from_parts_rejects_unreachable_node() {
         step_names: Box::new([]),
     };
     let result = CompiledWorkflow::try_from_parts(parts);
-    match result {
-        Err(WorkflowError::UnreachableNode { step }) => {
-            assert_eq!(step, StepIdx::new(2));
-        }
-        other => panic!("expected UnreachableNode, got {other:?}"),
-    }
+    assert_eq!(
+        result,
+        Err(WorkflowError::UnreachableNode {
+            step: StepIdx::new(2),
+        })
+    );
 }
 
 #[test]
@@ -647,12 +648,12 @@ fn try_from_parts_rejects_slot_out_of_bounds_in_node() {
         };
     }
     let result = CompiledWorkflow::try_from_parts(parts);
-    match result {
-        Err(WorkflowError::SlotOutOfBounds { slot }) => {
-            assert_eq!(slot, SlotIdx::new(99));
-        }
-        other => panic!("expected SlotOutOfBounds, got {other:?}"),
-    }
+    assert_eq!(
+        result,
+        Err(WorkflowError::SlotOutOfBounds {
+            slot: SlotIdx::new(99),
+        })
+    );
 }
 
 #[test]
@@ -663,12 +664,12 @@ fn try_from_parts_rejects_step_out_of_bounds_in_next() {
         node.routing.next = NodeContinuation::Step(StepIdx::new(99));
     }
     let result = CompiledWorkflow::try_from_parts(parts);
-    match result {
-        Err(WorkflowError::StepOutOfBounds { step }) => {
-            assert_eq!(step, StepIdx::new(99));
-        }
-        other => panic!("expected StepOutOfBounds, got {other:?}"),
-    }
+    assert_eq!(
+        result,
+        Err(WorkflowError::StepOutOfBounds {
+            step: StepIdx::new(99),
+        })
+    );
 }
 
 #[test]
@@ -681,12 +682,12 @@ fn try_from_parts_rejects_const_out_of_bounds() {
         };
     }
     let result = CompiledWorkflow::try_from_parts(parts);
-    match result {
-        Err(WorkflowError::ConstOutOfBounds { constant }) => {
-            assert_eq!(constant, ConstIdx::new(5));
-        }
-        other => panic!("expected ConstOutOfBounds, got {other:?}"),
-    }
+    assert_eq!(
+        result,
+        Err(WorkflowError::ConstOutOfBounds {
+            constant: ConstIdx::new(5),
+        })
+    );
 }
 
 #[test]
@@ -694,12 +695,12 @@ fn try_from_parts_rejects_resource_contract_exceeded_steps() {
     let mut parts = valid_parts();
     parts.resource_contract.max_steps = 1;
     let result = CompiledWorkflow::try_from_parts(parts);
-    match result {
-        Err(WorkflowError::ResourceContractExceeded { resource }) => {
-            assert_eq!(resource, ContractResource::Steps);
-        }
-        other => panic!("expected ResourceContractExceeded, got {other:?}"),
-    }
+    assert_eq!(
+        result,
+        Err(WorkflowError::ResourceContractExceeded {
+            resource: ContractResource::Steps,
+        })
+    );
 }
 
 #[test]
@@ -1169,13 +1170,11 @@ fn validate_resource_contract_rejects_oversized_max_steps() {
     // and should NOT be rejected. Test that an at-limit contract passes.
     let parts = parts_with_contract(contract);
     let result = vb_core::validate_resource_contract(&parts);
+    assert_eq!(usize::from(u16::MAX), MAX_STEPS_PER_WORKFLOW);
     assert!(
         result.is_ok(),
         "max_steps at the hard limit should be accepted"
     );
-    let _ = result;
-    let _ = contract;
-    let _ = MAX_STEPS_PER_WORKFLOW;
 }
 
 #[test]
@@ -1202,15 +1201,15 @@ fn validate_resource_contract_rejects_oversized_max_constants() {
     };
     let parts = parts_with_contract(contract);
     // max_constants == u16::MAX == MAX_CONSTANTS (65_535), at-limit passes
+    assert_eq!(usize::from(u16::MAX), MAX_CONSTANTS);
     let result = vb_core::validate_resource_contract(&parts);
     assert_eq!(result, Ok(()));
-    let _ = MAX_CONSTANTS;
 }
 
 #[test]
 fn validate_resource_contract_rejects_oversized_max_accessors() {
     use vb_core::limits::MAX_ACCESSORS;
-    let oversized: u16 = u16::try_from(MAX_ACCESSORS + 1).unwrap_or(u16::MAX);
+    let oversized: u16 = u16::try_from(MAX_ACCESSORS.saturating_add(1)).unwrap_or(u16::MAX);
     // If MAX_ACCESSORS < u16::MAX we can construct an oversized value
     let contract = ResourceContract {
         max_accessors: oversized,
@@ -1229,7 +1228,7 @@ fn validate_resource_contract_rejects_oversized_max_accessors() {
 #[test]
 fn validate_resource_contract_rejects_oversized_max_expressions() {
     use vb_core::limits::MAX_EXPRESSIONS;
-    let oversized: u16 = u16::try_from(MAX_EXPRESSIONS + 1).unwrap_or(u16::MAX);
+    let oversized: u16 = u16::try_from(MAX_EXPRESSIONS.saturating_add(1)).unwrap_or(u16::MAX);
     let contract = ResourceContract {
         max_expressions: oversized,
         ..ResourceContract::DEFAULT
@@ -1248,7 +1247,7 @@ fn validate_resource_contract_rejects_oversized_max_expressions() {
 fn validate_resource_contract_rejects_oversized_max_expr_stack() {
     use vb_core::limits::MAX_EXPRESSION_STACK;
     let contract = ResourceContract {
-        max_expr_stack: MAX_EXPRESSION_STACK + 1,
+        max_expr_stack: MAX_EXPRESSION_STACK.saturating_add(1),
         ..ResourceContract::DEFAULT
     };
     let parts = parts_with_contract(contract);
@@ -1283,7 +1282,7 @@ fn validate_resource_contract_rejects_each_resource_individually() {
     // max_accessors check
     if MAX_ACCESSORS < usize::from(u16::MAX) {
         let contract = ResourceContract {
-            max_accessors: u16::try_from(MAX_ACCESSORS + 1).unwrap_or(u16::MAX),
+            max_accessors: u16::try_from(MAX_ACCESSORS.saturating_add(1)).unwrap_or(u16::MAX),
             ..ResourceContract::DEFAULT
         };
         let parts = parts_with_contract(contract);
@@ -1293,7 +1292,7 @@ fn validate_resource_contract_rejects_each_resource_individually() {
     // max_expressions check
     if MAX_EXPRESSIONS < usize::from(u16::MAX) {
         let contract = ResourceContract {
-            max_expressions: u16::try_from(MAX_EXPRESSIONS + 1).unwrap_or(u16::MAX),
+            max_expressions: u16::try_from(MAX_EXPRESSIONS.saturating_add(1)).unwrap_or(u16::MAX),
             ..ResourceContract::DEFAULT
         };
         let parts = parts_with_contract(contract);
@@ -1424,7 +1423,7 @@ fn validate_transition_target_rejects_jump_out_of_bounds() {
 }
 
 #[test]
-fn validate_transition_target_rejects_choose_branch_out_of_bounds() {
+fn validate_transition_target_rejects_choose_branch_out_of_bounds() -> Result<(), String> {
     let mut parts = parts_with_contract(ResourceContract::DEFAULT);
     parts.nodes = vec![node(
         StepIdx::new(0),
@@ -1442,8 +1441,7 @@ fn validate_transition_target_rejects_choose_branch_out_of_bounds() {
     .into_boxed_slice();
     parts.expressions = vec![
         ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(0))].into_boxed_slice())
-            .map_err(|e| e.to_string())
-            .unwrap(),
+            .map_err(|e| e.to_string())?,
     ]
     .into_boxed_slice();
     parts.constants = vec![ConstValue::Bool(true)].into_boxed_slice();
@@ -1452,6 +1450,7 @@ fn validate_transition_target_rejects_choose_branch_out_of_bounds() {
         result.is_err(),
         "choose branch target >= node count must be rejected"
     );
+    Ok(())
 }
 
 #[test]
@@ -1749,8 +1748,9 @@ fn validate_compiled_workflow_rejects_invalid_parts() {
 
 fn budget_parts_with_steps(step_count: usize, contract: ResourceContract) -> WorkflowParts {
     let mut nodes = Vec::new();
+    let last_idx = step_count.saturating_sub(1);
     for i in 0..step_count {
-        let is_last = i == step_count - 1;
+        let is_last = i == last_idx;
         nodes.push(node(
             StepIdx::new(u16::try_from(i).unwrap_or(u16::MAX)),
             CompiledNodeKind::Nop,
@@ -1758,12 +1758,14 @@ fn budget_parts_with_steps(step_count: usize, contract: ResourceContract) -> Wor
             if is_last {
                 None
             } else {
-                Some(StepIdx::new(u16::try_from(i + 1).unwrap_or(u16::MAX)))
+                Some(StepIdx::new(
+                    u16::try_from(i.saturating_add(1)).unwrap_or(u16::MAX),
+                ))
             },
         ));
     }
-    if step_count > 0 {
-        nodes[step_count - 1].kind = CompiledNodeKind::Finish {
+    if let Some(last) = nodes.last_mut() {
+        last.kind = CompiledNodeKind::Finish {
             result: SlotIdx::new(0),
         };
     }
@@ -1817,23 +1819,28 @@ fn budget_rejects_workflow_exceeding_max_slots() {
 }
 
 #[test]
-fn budget_accepts_workflow_at_exact_limits() {
+fn budget_accepts_workflow_at_exact_limits() -> Result<(), String> {
     let contract = ResourceContract {
         max_steps: 2,
         max_slots: 1,
         ..ResourceContract::DEFAULT
     };
     let mut parts = budget_parts_with_steps(2, contract);
-    parts.nodes[0].output = NodeOutput::Slot(SlotIdx::new(0));
-    parts.constants = vec![ConstValue::I64(1)].into_boxed_slice();
-    parts.nodes[0].kind = CompiledNodeKind::SetConst {
+    let first = parts
+        .nodes
+        .first_mut()
+        .ok_or_else(|| "expected first node".to_string())?;
+    first.output = NodeOutput::Slot(SlotIdx::new(0));
+    first.kind = CompiledNodeKind::SetConst {
         value: ConstIdx::new(0),
     };
+    parts.constants = vec![ConstValue::I64(1)].into_boxed_slice();
     let result = CompiledWorkflow::try_from_parts(parts);
     assert!(
         result.is_ok(),
         "workflow at exact resource limits should be accepted"
     );
+    Ok(())
 }
 
 // =========================================================================
@@ -1855,8 +1862,8 @@ fn expression_stack_underflow_detected_on_binary_op_with_one_value() {
 #[test]
 fn expression_stack_overflow_detected() {
     // Push more values than the stack can hold
-    let ops: Vec<ExprOp> = (0..65)
-        .flat_map(|i| [ExprOp::LoadConst(ConstIdx::new(i as u16))])
+    let ops: Vec<ExprOp> = (0_u16..65)
+        .map(|i| ExprOp::LoadConst(ConstIdx::new(i)))
         .collect();
     let constants: Vec<ConstValue> = (0..65).map(ConstValue::I64).collect();
     let result = eval_expr_value(ops.into_boxed_slice(), constants.into_boxed_slice());
@@ -2206,13 +2213,7 @@ fn branch_route_rejects_empty_branches_without_otherwise() {
         step_names: Box::default(),
     };
     let result = CompiledWorkflow::try_from_parts(parts);
-    match result {
-        Err(WorkflowError::EmptyBranchTable) => {} // expected
-        Err(other) => {
-            panic!("expected EmptyBranchTable but got: {other:?}");
-        }
-        Ok(_) => panic!("empty branch table without otherwise must be rejected"),
-    }
+    assert_eq!(result, Err(WorkflowError::EmptyBranchTable));
 }
 
 #[test]
@@ -2268,14 +2269,15 @@ fn expression_rejects_program_exceeding_op_limit() {
 // =========================================================================
 
 #[test]
-fn finite_f64_display_outputs_reasonable_string() {
-    let val = FiniteF64::new(3.14_f64).map_err(|e| e.to_string()).unwrap();
+fn finite_f64_display_outputs_reasonable_string() -> Result<(), String> {
+    let val = FiniteF64::new(3.14_f64).map_err(|e| e.to_string())?;
     let displayed = format!("{val}");
     assert!(!displayed.is_empty(), "FiniteF64 display must not be empty");
     assert!(
         displayed.contains('3'),
         "FiniteF64 display should contain the number"
     );
+    Ok(())
 }
 
 #[test]
@@ -2320,14 +2322,13 @@ fn slot_value_display_with_store_returns_non_xyzzy() {
 // =========================================================================
 
 #[test]
-fn accessor_validation_rejects_accessor_index_out_of_bounds() {
+fn accessor_validation_rejects_accessor_index_out_of_bounds() -> Result<(), String> {
     let mut parts = valid_parts();
     // Create an expression that references accessor index 0 when no accessors exist
     let expr = ExprProgram::try_from_ops(
         vec![ExprOp::LoadAccessor(AccessorIdx::new(0))].into_boxed_slice(),
     )
-    .map_err(|e| e.to_string())
-    .unwrap();
+    .map_err(|e| e.to_string())?;
     parts.expressions = vec![expr].into_boxed_slice();
     parts.accessors = Box::new([]); // No accessors
     let result = CompiledWorkflow::try_from_parts(parts);
@@ -2335,10 +2336,11 @@ fn accessor_validation_rejects_accessor_index_out_of_bounds() {
         result.is_err(),
         "expression referencing out-of-bounds accessor must be rejected"
     );
+    Ok(())
 }
 
 #[test]
-fn accessor_validation_accepts_valid_accessor_reference() {
+fn accessor_validation_accepts_valid_accessor_reference() -> Result<(), String> {
     let mut parts = valid_parts();
     let accessor = AccessorProgram {
         root: SlotIdx::new(0),
@@ -2347,8 +2349,7 @@ fn accessor_validation_accepts_valid_accessor_reference() {
     let expr = ExprProgram::try_from_ops(
         vec![ExprOp::LoadAccessor(AccessorIdx::new(0))].into_boxed_slice(),
     )
-    .map_err(|e| e.to_string())
-    .unwrap();
+    .map_err(|e| e.to_string())?;
     parts.expressions = vec![expr].into_boxed_slice();
     parts.accessors = vec![accessor].into_boxed_slice();
     let result = CompiledWorkflow::try_from_parts(parts);
@@ -2356,6 +2357,7 @@ fn accessor_validation_accepts_valid_accessor_reference() {
         result.is_ok(),
         "valid accessor reference should be accepted"
     );
+    Ok(())
 }
 
 // =========================================================================
@@ -2363,7 +2365,7 @@ fn accessor_validation_accepts_valid_accessor_reference() {
 // =========================================================================
 
 #[test]
-fn accessor_root_slot_must_be_in_bounds() {
+fn accessor_root_slot_must_be_in_bounds() -> Result<(), String> {
     let mut parts = valid_parts();
     let accessor = AccessorProgram {
         root: SlotIdx::new(99), // slot_count is 1, so 99 is out of bounds
@@ -2372,8 +2374,7 @@ fn accessor_root_slot_must_be_in_bounds() {
     let expr = ExprProgram::try_from_ops(
         vec![ExprOp::LoadAccessor(AccessorIdx::new(0))].into_boxed_slice(),
     )
-    .map_err(|e| e.to_string())
-    .unwrap();
+    .map_err(|e| e.to_string())?;
     parts.expressions = vec![expr].into_boxed_slice();
     parts.accessors = vec![accessor].into_boxed_slice();
     parts.nodes = vec![node(
@@ -2390,6 +2391,7 @@ fn accessor_root_slot_must_be_in_bounds() {
         result.is_err(),
         "accessor with out-of-bounds root slot must be rejected"
     );
+    Ok(())
 }
 
 // =========================================================================

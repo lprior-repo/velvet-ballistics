@@ -202,7 +202,9 @@ pub fn fuzz_taint_propagation(data: &[u8]) {
         let Some(taint_index) = usize::from(taint_byte).checked_rem(TAINT_LEVELS_LEN) else {
             continue;
         };
-        let taint = TAINT_LEVELS[taint_index];
+        let Some(&taint) = TAINT_LEVELS.get(taint_index) else {
+            continue;
+        };
         max_input_taint = vb_core::join_taint(max_input_taint, taint);
         let slot_idx = vb_core::SlotIdx::new(u16::try_from(i).unwrap_or(0));
         let value = vb_core::SlotValue::I64(i64::try_from(i).unwrap_or(0));
@@ -267,7 +269,7 @@ pub fn fuzz_expr_eval(data: &[u8]) {
             if let Ok((slot_val, _taint)) =
                 vb_core::engine::eval_expr_with_store(&workflow, &run, &mut store, expr_idx)
             {
-                eval_count += 1;
+                eval_count = eval_count.saturating_add(1);
                 assert!(
                     !matches!(slot_val, vb_core::SlotValue::Null),
                     "eval_expr_with_store returned Ok(Null) — evaluator produced no useful result"

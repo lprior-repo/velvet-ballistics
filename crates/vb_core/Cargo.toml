@@ -3,6 +3,14 @@ name = "vb_core"
 edition.workspace = true
 license.workspace = true
 version.workspace = true
+description = "Core compiled workflow IR, bounded execution engine, value store, and diagnostics for velvet-ballistics."
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+exclude = ["proptest-regressions/", "src/**/proptest-regressions/", "/verification/"]
 
 [dependencies]
 bytes.workspace = true

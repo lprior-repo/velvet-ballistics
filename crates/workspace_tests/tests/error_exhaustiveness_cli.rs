@@ -4,34 +4,36 @@
 //! to match variants on separate lines with `#[error(...)]` attributes. The fix
 //! processes line by line, skipping attribute lines, matching the Python reference.
 
+#![forbid(unsafe_code)]
+
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-fn make_test_env(name: &str) -> PathBuf {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("system clock before UNIX epoch");
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+fn make_test_env(name: &str) -> TestResult<PathBuf> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
     let unique = format!("{}_{}", name, now.as_nanos());
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("manifest dir has parent")
+        .ok_or("manifest dir has parent")?
         .join("target")
         .join("error-exhaustiveness-tests")
         .join(&unique);
-    fs::create_dir_all(&root).expect("failed to create test environment directory");
-    root
+    fs::create_dir_all(&root)?;
+    Ok(root)
 }
 
-fn create_file(root: &PathBuf, path: &str, content: &str) -> PathBuf {
+fn create_file(root: &PathBuf, path: &str, content: &str) -> TestResult<PathBuf> {
     let full_path = root.join(path);
-    let dir = full_path.parent().expect("file path has parent directory");
-    fs::create_dir_all(dir).expect("failed to create parent directory");
-    fs::write(&full_path, content).expect("failed to write test file");
-    full_path
+    let dir = full_path.parent().ok_or("file path has parent directory")?;
+    fs::create_dir_all(dir)?;
+    fs::write(&full_path, content)?;
+    Ok(full_path)
 }
 
-fn make_enum_file(root: &PathBuf, variants: &str) -> PathBuf {
+fn make_enum_file(root: &PathBuf, variants: &str) -> TestResult<PathBuf> {
     let content = format!(
         "#[derive(Debug)]\n\
          pub enum IpcError {{\n{}\n\
@@ -43,7 +45,7 @@ fn make_enum_file(root: &PathBuf, variants: &str) -> PathBuf {
     create_file(root, "crates/vb_ipc/src/error.rs", &content)
 }
 
-fn make_oracle_file(root: &PathBuf, mentions: &str) -> PathBuf {
+fn make_oracle_file(root: &PathBuf, mentions: &str) -> TestResult<PathBuf> {
     let content = format!(
         "pub fn assert_typed_ipc_error(error: IpcError) -> bool {{\n\
          use IpcError::*;\n\
@@ -55,7 +57,7 @@ fn make_oracle_file(root: &PathBuf, mentions: &str) -> PathBuf {
     create_file(root, "fuzz/src/ipc_target.rs", &content)
 }
 
-fn make_wildcard_oracle(root: &PathBuf, wildcard: &str) -> PathBuf {
+fn make_wildcard_oracle(root: &PathBuf, wildcard: &str) -> TestResult<PathBuf> {
     let typed_content = format!(
         "pub fn assert_typed_ipc_error(error: IpcError) -> bool {{\n\
          use IpcError::*;\n\
@@ -64,7 +66,7 @@ fn make_wildcard_oracle(root: &PathBuf, wildcard: &str) -> PathBuf {
          }}",
         wildcard
     );
-    create_file(root, "fuzz/src/ipc_target.rs", &typed_content);
+    create_file(root, "fuzz/src/ipc_target.rs", &typed_content)?;
     // Also update the proptest oracle to avoid false failures
     let proptest_content = format!(
         "pub fn assert_known_ipc_error(error: IpcError) -> bool {{\n\
@@ -78,11 +80,11 @@ fn make_wildcard_oracle(root: &PathBuf, wildcard: &str) -> PathBuf {
         root,
         "fuzz/tests/proptest_ipc_error_exhaustiveness.rs",
         &proptest_content,
-    );
-    root.join("fuzz/src/ipc_target.rs")
+    )?;
+    Ok(root.join("fuzz/src/ipc_target.rs"))
 }
 
-fn make_full_oracle(root: &PathBuf, mentions: &str) {
+fn make_full_oracle(root: &PathBuf, mentions: &str) -> TestResult {
     let typed_content = format!(
         "pub fn assert_typed_ipc_error(error: IpcError) -> bool {{\n\
          use IpcError::*;\n\
@@ -91,7 +93,7 @@ fn make_full_oracle(root: &PathBuf, mentions: &str) {
          }}",
         mentions
     );
-    create_file(root, "fuzz/src/ipc_target.rs", &typed_content);
+    create_file(root, "fuzz/src/ipc_target.rs", &typed_content)?;
     // Proptest oracle uses different function name
     let proptest_content = format!(
         "pub fn assert_known_ipc_error(error: IpcError) -> bool {{\n\
@@ -105,16 +107,17 @@ fn make_full_oracle(root: &PathBuf, mentions: &str) {
         root,
         "fuzz/tests/proptest_ipc_error_exhaustiveness.rs",
         &proptest_content,
-    );
+    )?;
+    Ok(())
 }
 
-fn make_stubs(root: &PathBuf) {
+fn make_stubs(root: &PathBuf) -> TestResult {
     // JournalError enum with Foo variant
     create_file(
         root,
         "crates/vb_storage/src/error/mod.rs",
         "#[derive(Debug)]\npub enum JournalError { Foo }\n",
-    );
+    )?;
     // JournalError oracles (4 of them) - must mention Foo
     let journal_oracles = [
         "fuzz/src/journal_target/errors.rs",
@@ -135,32 +138,33 @@ fn make_stubs(root: &PathBuf) {
                 "pub fn {}(e: JournalError) -> bool {{ use JournalError::Foo; matches!(e, Foo) }}",
                 fn_name
             ),
-        );
+        )?;
     }
     // IpcError second oracle (proptest) - will be overridden by test-specific oracle
     create_file(
         root,
         "fuzz/tests/proptest_ipc_error_exhaustiveness.rs",
         "pub fn assert_known_ipc_error(e: IpcError) -> bool { true }",
-    );
+    )?;
     // ValidationError enum with Bar variant
     create_file(
         root,
         "crates/vb_validate/src/validation_errors.rs",
         "#[derive(Debug)]\npub enum ValidationError { Bar }\n",
-    );
+    )?;
     // ValidationError oracle - must mention Bar
     create_file(
         root,
         "fuzz/src/validation_target/verifier.rs",
         "pub fn assert_typed_validation_error(e: ValidationError) -> bool { use ValidationError::Bar; matches!(e, Bar) }",
-    );
+    )?;
+    Ok(())
 }
 
 #[test]
-fn attributed_multiline_enum_variants_are_parsed() {
-    let root = make_test_env("attributed_multiline");
-    make_stubs(&root);
+fn attributed_multiline_enum_variants_are_parsed() -> TestResult {
+    let root = make_test_env("attributed_multiline")?;
+    make_stubs(&root)?;
     // Production-like: each variant on its own line with #[error(...)] attribute
     make_enum_file(
         &root,
@@ -170,33 +174,33 @@ fn attributed_multiline_enum_variants_are_parsed() {
          Disconnected,\n\
          #[error(\"too large\")]\n\
          PayloadTooLarge,\n",
-    );
+    )?;
     // Oracle mentions all three with qualified names
     make_full_oracle(
         &root,
         "IpcError::Full => true,\n\
          IpcError::Disconnected => true,\n\
          IpcError::PayloadTooLarge => true\n",
-    );
+    )?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
 
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     assert!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
     );
+    Ok(())
 }
 
 #[test]
-fn removing_required_mention_fails() {
-    let root = make_test_env("removing_required_mention");
-    make_stubs(&root);
+fn removing_required_mention_fails() -> TestResult {
+    let root = make_test_env("removing_required_mention")?;
+    make_stubs(&root)?;
     make_enum_file(
         &root,
         "#[error(\"full\")]\n\
@@ -205,19 +209,18 @@ fn removing_required_mention_fails() {
          Disconnected,\n\
          #[error(\"too large\")]\n\
          PayloadTooLarge,\n",
-    );
+    )?;
     // Oracle only mentions two — PayloadTooLarge is missing
     make_oracle_file(
         &root,
         "Full => true,\n\
          Disconnected => true\n",
-    );
+    )?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
@@ -230,20 +233,20 @@ fn removing_required_mention_fails() {
         "Expected PayloadTooLarge in error. stderr: {}",
         stderr
     );
+    Ok(())
 }
 
 #[test]
-fn empty_enum_fails() {
-    let root = make_test_env("empty_enum");
-    make_stubs(&root);
-    make_enum_file(&root, "");
-    make_oracle_file(&root, "Full => true");
+fn empty_enum_fails() -> TestResult {
+    let root = make_test_env("empty_enum")?;
+    make_stubs(&root)?;
+    make_enum_file(&root, "")?;
+    make_oracle_file(&root, "Full => true")?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
@@ -256,25 +259,25 @@ fn empty_enum_fails() {
         "Expected empty variant error. stderr: {}",
         stderr
     );
+    Ok(())
 }
 
 #[test]
-fn enum_with_only_attributes_fails() {
-    let root = make_test_env("enum_only_attributes");
-    make_stubs(&root);
+fn enum_with_only_attributes_fails() -> TestResult {
+    let root = make_test_env("enum_only_attributes")?;
+    make_stubs(&root)?;
     make_enum_file(
         &root,
         "#[error(\"full\")]\n\
          // not a variant\n\
          // another comment\n",
-    );
-    make_oracle_file(&root, "Full => true");
+    )?;
+    make_oracle_file(&root, "Full => true")?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
@@ -287,12 +290,13 @@ fn enum_with_only_attributes_fails() {
         "Expected empty variant error. stderr: {}",
         stderr
     );
+    Ok(())
 }
 
 #[test]
-fn variants_with_data_fields_are_parsed() {
-    let root = make_test_env("variants_with_data");
-    make_stubs(&root);
+fn variants_with_data_fields_are_parsed() -> TestResult {
+    let root = make_test_env("variants_with_data")?;
+    make_stubs(&root)?;
     make_enum_file(
         &root,
         "#[error(\"full\")]\n\
@@ -301,31 +305,31 @@ fn variants_with_data_fields_are_parsed() {
          SizeMismatch { expected: usize, actual: usize },\n\
          #[error(\"version error\")]\n\
          VersionError(u16),\n",
-    );
+    )?;
     make_full_oracle(
         &root,
         "IpcError::Full => true,\n\
          IpcError::SizeMismatch { .. } => true,\n\
          IpcError::VersionError(_) => true\n",
-    );
+    )?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     assert!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
     );
+    Ok(())
 }
 
 #[test]
-fn block_and_line_comments_are_stripped() {
-    let root = make_test_env("comments_stripped");
-    make_stubs(&root);
+fn block_and_line_comments_are_stripped() -> TestResult {
+    let root = make_test_env("comments_stripped")?;
+    make_stubs(&root)?;
     let content = r#"#[derive(Debug)]
 pub enum IpcError {
     // Full queue
@@ -342,46 +346,45 @@ impl IpcError {
     let dir = root.join("crates/vb_ipc/src");
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("error.rs");
-    fs::write(&path, content).unwrap();
+    fs::write(&path, content)?;
 
     make_full_oracle(
         &root,
         "IpcError::Full => true,\n\
          IpcError::Disconnected => true\n",
-    );
+    )?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     assert!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
     );
+    Ok(())
 }
 
 #[test]
-fn graceful_wildcard_empty_braces_fails() {
-    let root = make_test_env("wildcard_empty_braces");
-    make_stubs(&root);
+fn graceful_wildcard_empty_braces_fails() -> TestResult {
+    let root = make_test_env("wildcard_empty_braces")?;
+    make_stubs(&root)?;
     make_enum_file(
         &root,
         "#[error(\"full\")]\n\
          Full,\n\
          #[error(\"disconnected\")]\n\
          Disconnected,\n",
-    );
+    )?;
     // Oracle uses graceful wildcard: _ => {}
-    make_wildcard_oracle(&root, "_ => {}");
+    make_wildcard_oracle(&root, "_ => {}")?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
@@ -394,26 +397,26 @@ fn graceful_wildcard_empty_braces_fails() {
         "Expected wildcard error. stderr: {}",
         stderr
     );
+    Ok(())
 }
 
 #[test]
-fn graceful_wildcard_ok_empty_tuple_fails() {
-    let root = make_test_env("wildcard_ok_empty_tuple");
-    make_stubs(&root);
+fn graceful_wildcard_ok_empty_tuple_fails() -> TestResult {
+    let root = make_test_env("wildcard_ok_empty_tuple")?;
+    make_stubs(&root)?;
     make_enum_file(
         &root,
         "#[error(\"full\")]\n\
          Full,\n\
          #[error(\"disconnected\")]\n\
          Disconnected,\n",
-    );
-    make_wildcard_oracle(&root, "_ => Ok(())");
+    )?;
+    make_wildcard_oracle(&root, "_ => Ok(())")?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
@@ -426,26 +429,26 @@ fn graceful_wildcard_ok_empty_tuple_fails() {
         "Expected wildcard error. stderr: {}",
         stderr
     );
+    Ok(())
 }
 
 #[test]
-fn graceful_wildcard_empty_tuple_fails() {
-    let root = make_test_env("wildcard_empty_tuple");
-    make_stubs(&root);
+fn graceful_wildcard_empty_tuple_fails() -> TestResult {
+    let root = make_test_env("wildcard_empty_tuple")?;
+    make_stubs(&root)?;
     make_enum_file(
         &root,
         "#[error(\"full\")]\n\
          Full,\n\
          #[error(\"disconnected\")]\n\
          Disconnected,\n",
-    );
-    make_wildcard_oracle(&root, "_ => ()");
+    )?;
+    make_wildcard_oracle(&root, "_ => ()")?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
@@ -458,23 +461,23 @@ fn graceful_wildcard_empty_tuple_fails() {
         "Expected wildcard error. stderr: {}",
         stderr
     );
+    Ok(())
 }
 
 #[test]
-fn enum_not_found_fails() {
-    let root = make_test_env("enum_not_found");
-    make_stubs(&root);
+fn enum_not_found_fails() -> TestResult {
+    let root = make_test_env("enum_not_found")?;
+    make_stubs(&root)?;
     let dir = root.join("crates/vb_ipc/src");
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("error.rs");
-    fs::write(&path, "// no enum here\n").unwrap();
-    make_oracle_file(&root, "Full => true");
+    fs::write(&path, "// no enum here\n")?;
+    make_oracle_file(&root, "Full => true")?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
@@ -482,23 +485,23 @@ fn enum_not_found_fails() {
         "Expected failure. stderr: {}",
         stderr
     );
+    Ok(())
 }
 
 #[test]
-fn function_not_found_in_oracle_fails() {
-    let root = make_test_env("function_not_found");
-    make_stubs(&root);
-    make_enum_file(&root, "#[error(\"full\")]\nFull,\n");
+fn function_not_found_in_oracle_fails() -> TestResult {
+    let root = make_test_env("function_not_found")?;
+    make_stubs(&root)?;
+    make_enum_file(&root, "#[error(\"full\")]\nFull,\n")?;
     let dir = root.join("fuzz/src");
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("ipc_target.rs");
-    fs::write(&path, "// no function here\n").unwrap();
+    fs::write(&path, "// no function here\n")?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
@@ -506,27 +509,28 @@ fn function_not_found_in_oracle_fails() {
         "Expected failure. stderr: {}",
         stderr
     );
+    Ok(())
 }
 
 #[test]
-fn missing_enum_file_fails() {
-    let root = make_test_env("missing_enum_file");
-    make_stubs(&root);
-    make_oracle_file(&root, "Full => true");
+fn missing_enum_file_fails() -> TestResult {
+    let root = make_test_env("missing_enum_file")?;
+    make_stubs(&root)?;
+    make_oracle_file(&root, "Full => true")?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     assert!(!result.status.success(), "Expected failure");
+    Ok(())
 }
 
 #[test]
-fn variant_count_in_success_output() {
-    let root = make_test_env("variant_count");
-    make_stubs(&root);
+fn variant_count_in_success_output() -> TestResult {
+    let root = make_test_env("variant_count")?;
+    make_stubs(&root)?;
     make_enum_file(
         &root,
         "#[error(\"full\")]\n\
@@ -537,20 +541,19 @@ fn variant_count_in_success_output() {
          PayloadTooLarge,\n\
          #[error(\"timeout\")]\n\
          Timeout,\n",
-    );
+    )?;
     make_full_oracle(
         &root,
         "IpcError::Full => true,\n\
          IpcError::Disconnected => true,\n\
          IpcError::PayloadTooLarge => true,\n\
          IpcError::Timeout => true\n",
-    );
+    )?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     assert!(
         result.status.success(),
@@ -563,51 +566,52 @@ fn variant_count_in_success_output() {
         "Expected variant count 4 in output. stdout: {}",
         stdout
     );
+    Ok(())
 }
 
 #[test]
-fn duplicate_mentions_count_once() {
-    let root = make_test_env("duplicate_mentions");
-    make_stubs(&root);
+fn duplicate_mentions_count_once() -> TestResult {
+    let root = make_test_env("duplicate_mentions")?;
+    make_stubs(&root)?;
     make_enum_file(
         &root,
         "#[error(\"full\")]\n\
          Full,\n\
          #[error(\"disconnected\")]\n\
          Disconnected,\n",
-    );
+    )?;
     // Oracle mentions Full twice — should still pass (set behavior)
     make_full_oracle(
         &root,
         "IpcError::Full => true,\n\
          IpcError::Full => true,\n\
          IpcError::Disconnected => true\n",
-    );
+    )?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     assert!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
     );
+    Ok(())
 }
 
 #[test]
-fn mention_outside_oracle_function_not_counted() {
-    let root = make_test_env("mention_outside_function");
-    make_stubs(&root);
+fn mention_outside_oracle_function_not_counted() -> TestResult {
+    let root = make_test_env("mention_outside_function")?;
+    make_stubs(&root)?;
     make_enum_file(
         &root,
         "#[error(\"full\")]\n\
          Full,\n\
          #[error(\"disconnected\")]\n\
          Disconnected,\n",
-    );
+    )?;
     // Oracle has Disconnected mentioned in a comment (not in function body)
     // and only Full mentioned in the actual match arms
     let content = "pub fn assert_typed_ipc_error(error: IpcError) -> bool {\n\
@@ -623,7 +627,7 @@ fn mention_outside_oracle_function_not_counted() {
     let dir = root.join("fuzz/src");
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("ipc_target.rs");
-    fs::write(&path, content).unwrap();
+    fs::write(&path, content)?;
 
     // Also update the proptest oracle
     let proptest_content = "pub fn assert_known_ipc_error(error: IpcError) -> bool {\n\
@@ -635,13 +639,12 @@ fn mention_outside_oracle_function_not_counted() {
     let proptest_dir = root.join("fuzz/tests");
     let _ = fs::create_dir_all(&proptest_dir);
     let proptest_path = proptest_dir.join("proptest_ipc_error_exhaustiveness.rs");
-    fs::write(&proptest_path, proptest_content).unwrap();
+    fs::write(&proptest_path, proptest_content)?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
@@ -654,43 +657,44 @@ fn mention_outside_oracle_function_not_counted() {
         "Expected Disconnected in error. stderr: {}",
         stderr
     );
+    Ok(())
 }
 
 #[test]
-fn nested_braces_in_enum_body() {
-    let root = make_test_env("nested_enum_braces");
-    make_stubs(&root);
+fn nested_braces_in_enum_body() -> TestResult {
+    let root = make_test_env("nested_enum_braces")?;
+    make_stubs(&root)?;
     // Enum with nested braces in variant data
     let content = "#[derive(Debug)]\npub enum IpcError {\n    Full,\n    Config { params: HashMap<String, String> }\n}\nimpl IpcError {}\n";
     let dir = root.join("crates/vb_ipc/src");
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("error.rs");
-    fs::write(&path, content).unwrap();
+    fs::write(&path, content)?;
 
     // Oracle mentions both variants
     make_full_oracle(
         &root,
         "IpcError::Full => true,\n\
          IpcError::Config { .. } => true\n",
-    );
+    )?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     assert!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
     );
+    Ok(())
 }
 
 #[test]
-fn missing_root_argument_fails() {
+fn missing_root_argument_fails() -> TestResult {
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
-    let result = Command::new(binary).output().expect("failed to run binary");
+    let result = Command::new(binary).output()?;
 
     assert!(
         !result.status.success(),
@@ -702,18 +706,19 @@ fn missing_root_argument_fails() {
         "Expected root argument error. stderr: {}",
         stderr
     );
+    Ok(())
 }
 
 #[test]
-fn duplicate_enum_variant_names_deduplicated() {
-    let root = make_test_env("duplicate_enum_variants");
-    make_stubs(&root);
+fn duplicate_enum_variant_names_deduplicated() -> TestResult {
+    let root = make_test_env("duplicate_enum_variants")?;
+    make_stubs(&root)?;
     // Enum with duplicate variant names — should deduplicate
     let content = "#[derive(Debug)]\npub enum IpcError {\n    Full,\n    Full,\n    Disconnected,\n    Disconnected,\n    Timeout\n}\nimpl IpcError {}\n";
     let dir = root.join("crates/vb_ipc/src");
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("error.rs");
-    fs::write(&path, content).unwrap();
+    fs::write(&path, content)?;
 
     // Oracle mentions all three unique variants
     make_full_oracle(
@@ -721,13 +726,12 @@ fn duplicate_enum_variant_names_deduplicated() {
         "IpcError::Full => true,\n\
          IpcError::Disconnected => true,\n\
          IpcError::Timeout => true\n",
-    );
+    )?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     assert!(
         result.status.success(),
@@ -741,12 +745,13 @@ fn duplicate_enum_variant_names_deduplicated() {
         "Expected variant count 3 (deduplicated). stdout: {}",
         stdout
     );
+    Ok(())
 }
 
 #[test]
-fn multiline_struct_field_variants_parsed() {
-    let root = make_test_env("multiline_struct_fields");
-    make_stubs(&root);
+fn multiline_struct_field_variants_parsed() -> TestResult {
+    let root = make_test_env("multiline_struct_fields")?;
+    make_stubs(&root)?;
     // Genuinely multiline struct variant with uppercase field types
     let content = "#[derive(Debug)]\npub enum IpcError {\n\
     #[error(\"size mismatch\")]\n\
@@ -760,31 +765,31 @@ fn multiline_struct_field_variants_parsed() {
     let dir = root.join("crates/vb_ipc/src");
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("error.rs");
-    fs::write(&path, content).unwrap();
+    fs::write(&path, content)?;
 
     make_full_oracle(
         &root,
         "IpcError::SizeMismatch { .. } => true,\n\
          IpcError::VersionError(_) => true\n",
-    );
+    )?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     assert!(
         result.status.success(),
         "Expected success with multiline struct variants. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
     );
+    Ok(())
 }
 
 #[test]
-fn unrelated_function_mention_not_counted() {
-    let root = make_test_env("unrelated_function");
-    make_stubs(&root);
+fn unrelated_function_mention_not_counted() -> TestResult {
+    let root = make_test_env("unrelated_function")?;
+    make_stubs(&root)?;
     // Enum with three variants
     make_enum_file(
         &root,
@@ -794,7 +799,7 @@ fn unrelated_function_mention_not_counted() {
          Disconnected,\n\
          #[error(\"timeout\")]\n\
          Timeout,\n",
-    );
+    )?;
 
     // Oracle mentions Full and Timeout, but NOT Disconnected
     // Disconnected is mentioned in a SEPARATE unrelated function
@@ -813,7 +818,7 @@ fn unrelated_function_mention_not_counted() {
     let dir = root.join("fuzz/src");
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("ipc_target.rs");
-    fs::write(&path, content).unwrap();
+    fs::write(&path, content)?;
 
     // Proptest oracle mentions all three (so it passes)
     let proptest_content = "pub fn assert_known_ipc_error(error: IpcError) -> bool {\n\
@@ -827,13 +832,12 @@ fn unrelated_function_mention_not_counted() {
     let proptest_dir = root.join("fuzz/tests");
     let _ = fs::create_dir_all(&proptest_dir);
     let proptest_path = proptest_dir.join("proptest_ipc_error_exhaustiveness.rs");
-    fs::write(&proptest_path, proptest_content).unwrap();
+    fs::write(&proptest_path, proptest_content)?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
@@ -853,11 +857,12 @@ fn unrelated_function_mention_not_counted() {
         "Full should not be reported as missing. stderr: {}",
         stderr
     );
+    Ok(())
 }
 
 #[test]
-fn all_seven_output_count_lines() {
-    let root = &make_test_env("seven_count_lines");
+fn all_seven_output_count_lines() -> TestResult {
+    let root = &make_test_env("seven_count_lines")?;
 
     // JournalError with 5 variants (multiline enum, fully qualified oracle mentions)
     let journal_enum = "#[derive(Debug)]\n\
@@ -873,7 +878,7 @@ fn all_seven_output_count_lines() {
         #[error(\"quux\")]\n\
         Quux\n\
         }\n";
-    create_file(root, "crates/vb_storage/src/error/mod.rs", journal_enum);
+    create_file(root, "crates/vb_storage/src/error/mod.rs", journal_enum)?;
 
     let journal_oracles = [
         "fuzz/src/journal_target/errors.rs",
@@ -894,7 +899,7 @@ fn all_seven_output_count_lines() {
         }}",
             fn_name
         );
-        create_file(root, path, oracle_content);
+        create_file(root, path, oracle_content)?;
     }
 
     // IpcError with 3 variants
@@ -907,7 +912,7 @@ fn all_seven_output_count_lines() {
         #[error(\"c\")]\n\
         C\n\
         }\n";
-    create_file(root, "crates/vb_ipc/src/error.rs", ipc_enum);
+    create_file(root, "crates/vb_ipc/src/error.rs", ipc_enum)?;
     let ipc_oracles = [
         "fuzz/src/ipc_target.rs",
         "fuzz/tests/proptest_ipc_error_exhaustiveness.rs",
@@ -925,7 +930,7 @@ fn all_seven_output_count_lines() {
         }}",
             fn_name
         );
-        create_file(root, path, oracle_content);
+        create_file(root, path, oracle_content)?;
     }
 
     // ValidationError with 2 variants
@@ -940,18 +945,17 @@ fn all_seven_output_count_lines() {
         root,
         "crates/vb_validate/src/validation_errors.rs",
         val_enum,
-    );
+    )?;
     let val_oracle = "pub fn assert_typed_validation_error(e: ValidationError) -> bool {\n\
         use ValidationError::*;\n\
         matches!(e, ValidationError::X | ValidationError::Y)\n\
     }";
-    create_file(root, "fuzz/src/validation_target/verifier.rs", val_oracle);
+    create_file(root, "fuzz/src/validation_target/verifier.rs", val_oracle)?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     assert!(
         result.status.success(),
@@ -999,18 +1003,19 @@ fn all_seven_output_count_lines() {
         "Expected exactly 7 variant count lines. stdout: {}",
         stdout
     );
+    Ok(())
 }
 
 #[test]
-fn multiple_independent_failures_all_reported() {
-    let root = &make_test_env("multiple_failures");
+fn multiple_independent_failures_all_reported() -> TestResult {
+    let root = &make_test_env("multiple_failures")?;
 
     // JournalError: parse failure (empty enum)
     create_file(
         root,
         "crates/vb_storage/src/error/mod.rs",
         "#[derive(Debug)]\npub enum JournalError {}\n",
-    );
+    )?;
     for (i, path) in [
         "fuzz/src/journal_target/errors.rs",
         "fuzz/fuzz_targets/decode_record.rs",
@@ -1029,7 +1034,7 @@ fn multiple_independent_failures_all_reported() {
             root,
             path,
             &format!("pub fn {}(e: JournalError) -> bool {{ true }}", fn_name),
-        );
+        )?;
     }
 
     // IpcError: coverage failure (missing variant) — multiline enum, fully qualified mentions
@@ -1042,7 +1047,7 @@ fn multiple_independent_failures_all_reported() {
         #[error(\"c\")]\n\
         C\n\
         }\n";
-    create_file(root, "crates/vb_ipc/src/error.rs", ipc_enum);
+    create_file(root, "crates/vb_ipc/src/error.rs", ipc_enum)?;
     create_file(
         root,
         "fuzz/src/ipc_target.rs",
@@ -1050,7 +1055,7 @@ fn multiple_independent_failures_all_reported() {
         use IpcError::*;\n\
         matches!(e, IpcError::A | IpcError::B)\n\
     }",
-    );
+    )?;
     create_file(
         root,
         "fuzz/tests/proptest_ipc_error_exhaustiveness.rs",
@@ -1058,7 +1063,7 @@ fn multiple_independent_failures_all_reported() {
         use IpcError::*;\n\
         matches!(e, IpcError::A | IpcError::B | IpcError::C)\n\
     }",
-    );
+    )?;
 
     // ValidationError: success
     let val_enum = "#[derive(Debug)]\n\
@@ -1070,7 +1075,7 @@ fn multiple_independent_failures_all_reported() {
         root,
         "crates/vb_validate/src/validation_errors.rs",
         val_enum,
-    );
+    )?;
     create_file(
         root,
         "fuzz/src/validation_target/verifier.rs",
@@ -1078,13 +1083,12 @@ fn multiple_independent_failures_all_reported() {
         use ValidationError::*;\n\
         matches!(e, ValidationError::X)\n\
     }",
-    );
+    )?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     assert_eq!(
         result.status.code(),
@@ -1123,12 +1127,13 @@ fn multiple_independent_failures_all_reported() {
         "Expected ValidationError OK line. stdout: {}",
         stdout
     );
+    Ok(())
 }
 
 #[test]
-fn sorted_missing_variants_in_error_message() {
-    let root = make_test_env("sorted_missing");
-    make_stubs(&root);
+fn sorted_missing_variants_in_error_message() -> TestResult {
+    let root = make_test_env("sorted_missing")?;
+    make_stubs(&root)?;
     // Enum variants in reverse alphabetical order
     make_enum_file(
         &root,
@@ -1140,16 +1145,15 @@ fn sorted_missing_variants_in_error_message() {
          Xray,\n\
          #[error(\"w\")]\n\
          Whiskey,\n",
-    );
+    )?;
 
     // Oracle only mentions the first one (Zebra)
-    make_oracle_file(&root, "Zebra => true");
+    make_oracle_file(&root, "Zebra => true")?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary)
-        .args([root.to_str().unwrap()])
-        .output()
-        .expect("failed to run binary");
+        .args([root.to_str().ok_or("root path must be valid UTF-8")?])
+        .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
@@ -1164,4 +1168,5 @@ fn sorted_missing_variants_in_error_message() {
         "Expected sorted missing variants. stderr: {}",
         stderr
     );
+    Ok(())
 }

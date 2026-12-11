@@ -51,7 +51,7 @@ mod cancel_kill_lattice_props {
         #[test]
         fn prop_runkilled_valid_event_passes_validation(
             run_val in 1u64..u64::MAX,
-            seq_val in 0u64..(u64::MAX - 1),
+            seq_val in 0u64..(u64::MAX.saturating_sub(1)),
             attempt_val in 1u16..1000u16,
         ) {
             let event = JournalEvent::RunKilled {
@@ -300,7 +300,7 @@ mod cancel_kill_lattice_props {
         #[test]
         fn prop_runkilled_fields_preserved_through_construction(
             run_val in 1u64..u64::MAX,
-            seq_val in 0u64..(u64::MAX - 1),
+            seq_val in 0u64..(u64::MAX.saturating_sub(1)),
             attempt_val in 1u16..u16::MAX,
         ) {
             let event = JournalEvent::RunKilled {

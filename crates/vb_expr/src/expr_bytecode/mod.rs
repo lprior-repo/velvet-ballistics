@@ -1,12 +1,14 @@
 #![forbid(unsafe_code)]
 //! Cold-path expression AST to bytecode compiler with constant folding.
 
-use crate::lexer::{BinaryOp, UnaryOp};
-use crate::parser::{ExprAst, ExprHelper, ExprLiteral};
+use crate::parser::ExprAst;
 use crate::{ExprError, ExprResult};
 use vb_core::{ConstIdx, ConstValue, CoreError, ExprOp, ExprProgram, SlotIdx};
 
 pub mod fold;
+mod lower;
+use lower::{lower_expr, validate_op_count};
+#[cfg(test)]
 pub mod tests;
 
 #[cfg(test)]
@@ -16,6 +18,10 @@ mod bytecode_ast_equiv_tests;
 const MAX_OPS: usize = 256;
 /// Maximum constant pool entries.
 const MAX_CONSTANTS: usize = 65_535;
+/// Maximum AST recursion depth permitted during bytecode lowering.
+const MAX_LOWER_DEPTH: usize = 256;
+/// Maximum AST recursion depth permitted during constant folding.
+const MAX_FOLD_DEPTH: usize = 256;
 
 /// Compiles an expression AST into bounded bytecode and its ordered constants.
 pub fn compile_expr_to_bytecode(ast: &ExprAst) -> ExprResult<(ExprProgram, Vec<ConstValue>)> {
@@ -31,13 +37,9 @@ pub fn compile_expr_with_pool(
 ) -> ExprResult<ExprProgram> {
     let mut ops = Vec::new();
     let resolver = RejectingResolver;
-    lower_expr(ast, constants, &mut ops, &resolver)?;
-    let op_count = ops.len();
+    lower_expr(ast, constants, &mut ops, &resolver, 0)?;
     validate_op_count(&ops)?;
-    ExprProgram::try_from_ops(ops.into_boxed_slice()).map_err(|_| ExprError::BytecodeTooLong {
-        len: op_count,
-        max: MAX_OPS,
-    })
+    ExprProgram::try_from_ops(ops.into_boxed_slice()).map_err(core_to_expr)
 }
 
 /// Resolves a source reference into a numeric runtime slot.
@@ -85,21 +87,24 @@ where
     R: ReferenceResolver,
 {
     let mut ops = Vec::new();
-    lower_expr(ast, constants, &mut ops, resolver)?;
-    let op_count = ops.len();
+    lower_expr(ast, constants, &mut ops, resolver, 0)?;
     validate_op_count(&ops)?;
-    ExprProgram::try_from_ops(ops.into_boxed_slice()).map_err(|_| ExprError::BytecodeTooLong {
-        len: op_count,
-        max: MAX_OPS,
-    })
+    ExprProgram::try_from_ops(ops.into_boxed_slice()).map_err(core_to_expr)
 }
 
 /// Attempts constant folding on an expression AST.
 pub fn const_fold_expr(ast: &ExprAst) -> Option<ConstValue> {
+    const_fold_expr_depth(ast, 0)
+}
+
+fn const_fold_expr_depth(ast: &ExprAst, depth: usize) -> Option<ConstValue> {
+    if depth > MAX_FOLD_DEPTH {
+        return None;
+    }
     match ast {
         ExprAst::Literal(lit) => fold::fold_literal(lit),
-        ExprAst::Unary { op, expr } => fold::fold_unary(*op, expr),
-        ExprAst::Binary { op, left, right } => fold::fold_binary(*op, left, right),
+        ExprAst::Unary { op, expr } => fold::fold_unary_depth(*op, expr, depth),
+        ExprAst::Binary { op, left, right } => fold::fold_binary_depth(*op, left, right, depth),
         ExprAst::Reference(_) | ExprAst::Helper { .. } => None,
     }
 }
@@ -114,163 +119,15 @@ pub fn push_constant(value: ConstValue, constants: &mut Vec<ConstValue>) -> Expr
     Ok(ConstIdx::new(index))
 }
 
-fn lower_expr(
-    expr: &ExprAst,
-    constants: &mut Vec<ConstValue>,
-    ops: &mut Vec<ExprOp>,
-    resolver: &impl ReferenceResolver,
-) -> ExprResult<()> {
-    match expr {
-        ExprAst::Literal(lit) => lower_literal(lit, constants, ops),
-        ExprAst::Reference(reference) => lower_reference(reference, ops, resolver),
-        ExprAst::Unary { op, expr: inner } => lower_unary(*op, inner, constants, ops, resolver),
-        ExprAst::Binary { op, left, right } => {
-            lower_binary(*op, left, right, constants, ops, resolver)
-        }
-        ExprAst::Helper { name, args } => lower_helper(*name, args, constants, ops, resolver),
-    }
-}
-
-fn lower_literal(
-    lit: &ExprLiteral,
-    constants: &mut Vec<ConstValue>,
-    ops: &mut Vec<ExprOp>,
-) -> ExprResult<()> {
-    let value = literal_to_const(lit)?;
-    let idx = push_constant(value, constants)?;
-    ops.push(ExprOp::LoadConst(idx));
-    Ok(())
-}
-
-fn literal_to_const(lit: &ExprLiteral) -> ExprResult<ConstValue> {
-    match lit {
-        ExprLiteral::Null => Ok(ConstValue::Null),
-        ExprLiteral::Bool(v) => Ok(ConstValue::Bool(*v)),
-        ExprLiteral::I64(v) => Ok(ConstValue::I64(*v)),
-        ExprLiteral::Text(_) => Err(ExprError::UnsupportedLiteral {
-            literal: "text".into(),
-        }),
-        ExprLiteral::F64(v) => Ok(ConstValue::F64(*v)),
-    }
-}
-
-fn lower_reference(
-    reference: &str,
-    ops: &mut Vec<ExprOp>,
-    resolver: &impl ReferenceResolver,
-) -> ExprResult<()> {
-    if let Some(slot) = resolver.resolve_reference(reference) {
-        ops.push(ExprOp::LoadSlot(slot));
-        Ok(())
-    } else {
-        Err(ExprError::InvalidReference {
-            reference: reference.into(),
-        })
-    }
-}
-
-fn lower_unary(
-    op: UnaryOp,
-    inner: &ExprAst,
-    constants: &mut Vec<ConstValue>,
-    ops: &mut Vec<ExprOp>,
-    resolver: &impl ReferenceResolver,
-) -> ExprResult<()> {
-    match op {
-        UnaryOp::Not => {
-            lower_expr(inner, constants, ops, resolver)?;
-            ops.push(ExprOp::Not);
-            Ok(())
-        }
-        UnaryOp::Neg => lower_negation(inner, constants, ops, resolver),
-    }
-}
-
-fn lower_negation(
-    inner: &ExprAst,
-    constants: &mut Vec<ConstValue>,
-    ops: &mut Vec<ExprOp>,
-    resolver: &impl ReferenceResolver,
-) -> ExprResult<()> {
-    let negative_one = push_constant(ConstValue::I64(-1), constants)?;
-    ops.push(ExprOp::LoadConst(negative_one));
-    lower_expr(inner, constants, ops, resolver)?;
-    ops.push(ExprOp::Mul);
-    Ok(())
-}
-
-fn lower_binary(
-    op: BinaryOp,
-    left: &ExprAst,
-    right: &ExprAst,
-    constants: &mut Vec<ConstValue>,
-    ops: &mut Vec<ExprOp>,
-    resolver: &impl ReferenceResolver,
-) -> ExprResult<()> {
-    lower_expr(left, constants, ops, resolver)?;
-    lower_expr(right, constants, ops, resolver)?;
-    ops.push(binary_op(op));
-    Ok(())
-}
-
-fn lower_helper(
-    name: ExprHelper,
-    args: &[ExprAst],
-    constants: &mut Vec<ConstValue>,
-    ops: &mut Vec<ExprOp>,
-    resolver: &impl ReferenceResolver,
-) -> ExprResult<()> {
-    for arg in args {
-        lower_expr(arg, constants, ops, resolver)?;
-    }
-    ops.push(helper_op(name));
-    Ok(())
-}
-
-const fn binary_op(op: BinaryOp) -> ExprOp {
-    match op {
-        BinaryOp::Or => ExprOp::Or,
-        BinaryOp::And => ExprOp::And,
-        BinaryOp::Eq => ExprOp::Eq,
-        BinaryOp::NotEq => ExprOp::NotEq,
-        BinaryOp::Lt => ExprOp::Lt,
-        BinaryOp::Lte => ExprOp::Lte,
-        BinaryOp::Gt => ExprOp::Gt,
-        BinaryOp::Gte => ExprOp::Gte,
-        BinaryOp::Add => ExprOp::Add,
-        BinaryOp::Sub => ExprOp::Sub,
-        BinaryOp::Mul => ExprOp::Mul,
-        BinaryOp::Div => ExprOp::Div,
-    }
-}
-
-const fn helper_op(helper: ExprHelper) -> ExprOp {
-    match helper {
-        ExprHelper::Contains => ExprOp::Contains,
-        ExprHelper::StartsWith => ExprOp::StartsWith,
-        ExprHelper::EndsWith => ExprOp::EndsWith,
-        ExprHelper::Has => ExprOp::Has,
-        ExprHelper::Exists => ExprOp::Exists,
-        ExprHelper::Length => ExprOp::Length,
-        ExprHelper::Empty => ExprOp::Empty,
-        ExprHelper::Append => ExprOp::Append,
-        ExprHelper::AppendIf => ExprOp::AppendIf,
-        ExprHelper::Merge => ExprOp::Merge,
-        ExprHelper::Sum => ExprOp::Sum,
-        ExprHelper::Count => ExprOp::Count,
-        ExprHelper::Unique => ExprOp::Unique,
-    }
-}
-
-fn validate_op_count(ops: &[ExprOp]) -> ExprResult<()> {
-    if ops.len() > MAX_OPS {
-        Err(ExprError::BytecodeTooLong {
-            len: ops.len(),
+fn push_op(ops: &mut Vec<ExprOp>, op: ExprOp) -> ExprResult<()> {
+    if ops.len() >= MAX_OPS {
+        return Err(ExprError::BytecodeTooLong {
+            len: ops.len().saturating_add(1),
             max: MAX_OPS,
-        })
-    } else {
-        Ok(())
+        });
     }
+    ops.push(op);
+    Ok(())
 }
 
 /// Validates bytecode stack usage against the expression stack limit.

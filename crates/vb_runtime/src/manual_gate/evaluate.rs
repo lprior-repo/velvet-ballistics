@@ -45,6 +45,9 @@ fn validate_decision_identity(
     requester: &ApproverId,
     input: &GateDecisionInput,
 ) -> Result<(), GateError> {
+    if !gate.is_structurally_valid() {
+        return Err(GateError::InvalidGate);
+    }
     if !input.approver.is_valid() {
         return Err(GateError::InvalidApprover);
     }
@@ -178,6 +181,9 @@ fn apply_delegation(
         .delegated_to
         .clone()
         .ok_or(GateError::DelegateTargetMissing)?;
+    if !target.is_valid() {
+        return Err(GateError::InvalidApprover);
+    }
     if target == input.approver {
         return Err(GateError::DelegateTargetIsApprover);
     }
@@ -272,6 +278,12 @@ pub fn evaluate_timeout(
     opened_at_ms: u64,
     now_ms: u64,
 ) -> Result<GateOutcomeRecord, GateError> {
+    if !gate.is_structurally_valid() {
+        return Err(GateError::InvalidGate);
+    }
+    if !requester.is_valid() {
+        return Err(GateError::InvalidRequester);
+    }
     check_escalation_window(gate, opened_at_ms, now_ms)?;
     Ok(timeout_record(GateRecordContext {
         gate,

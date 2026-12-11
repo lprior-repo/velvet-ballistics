@@ -97,6 +97,9 @@ fn validate_loop_transition_targets(
         | CompiledNodeKind::RepeatAttempt { body, done, .. } => {
             validate_two_step_targets(*body, *done, node_count)
         }
+        CompiledNodeKind::ForEachConcurrentStart { body, join, .. } => {
+            validate_two_step_targets(*body, *join, node_count)
+        }
         _ => Ok(()),
     }
 }
@@ -106,7 +109,9 @@ fn validate_together_transition_targets(
     node_count: usize,
 ) -> Result<(), WorkflowError> {
     match kind {
-        CompiledNodeKind::TogetherStart { branches, join } => {
+        CompiledNodeKind::TogetherStart { branches, join }
+        | CompiledNodeKind::TogetherConcurrentStart { branches, join }
+        | CompiledNodeKind::FirstSuccessStart { branches, join } => {
             for branch in branches {
                 if branch.as_usize() >= node_count {
                     return Err(WorkflowError::StepOutOfBounds { step: *branch });
@@ -119,6 +124,13 @@ fn validate_together_transition_targets(
         }
         CompiledNodeKind::TogetherBranch { entry, join, .. } => {
             validate_two_step_targets(*entry, *join, node_count)
+        }
+        CompiledNodeKind::ConcurrentLaneEnd { owner, .. }
+        | CompiledNodeKind::ConcurrentGroupJoin { owner } => {
+            if owner.as_usize() >= node_count {
+                return Err(WorkflowError::StepOutOfBounds { step: *owner });
+            }
+            Ok(())
         }
         _ => Ok(()),
     }

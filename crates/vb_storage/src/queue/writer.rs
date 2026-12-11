@@ -190,7 +190,7 @@ impl JournalWriterQueue {
         if state.shutdown {
             return Err(JournalError::QueueShutdown);
         }
-        if state.pending.len() >= self.capacity {
+        if state.pending.len() >= self.capacity || state.pending_bytes >= self.max_pending_bytes {
             return Err(JournalError::QueueFull);
         }
         Ok(())
@@ -251,6 +251,11 @@ pub(super) fn check_event_payload_size(
     event: &JournalEvent,
     max_payload_bytes: u32,
 ) -> Result<u64, JournalError> {
+    if event.run_id().get() == 0 {
+        return Err(JournalError::InvalidRunId {
+            run: event.run_id(),
+        });
+    }
     let size = postcard::experimental::serialized_size(event).map_err(JournalError::Encode)?;
     crate::codec::payload::payload_len_u32(size, max_payload_bytes)?;
     u64::try_from(size)

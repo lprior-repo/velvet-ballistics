@@ -118,7 +118,7 @@ fn test_envelope_with_corrupted_postcard(event: &vb_storage::JournalEvent, data:
 
     if let Ok(mut envelope_bytes) = envelope {
         let payload_offset = RECORD_HEADER_BYTES;
-        if envelope_bytes.len() > payload_offset + 1 {
+        if envelope_bytes.len() > payload_offset.saturating_add(1) {
             let flip_seed = match data.first() {
                 Some(byte) => usize::from(*byte),
                 None => 0,

@@ -1,18 +1,17 @@
 //! PS-004 proptest: Generation advancement (POB-vb-fzgdn-018)
 //! Production binding: checked_add arithmetic pattern used in Shard::next_pending_timer_generation
 //!
-//! Property: checked_add(1) on values < u64::MAX always succeeds an yields gen+1.
+//! Property: checked_add(1) on values < u64::MAX always succeeds and yields generation+1.
 
 use proptest::prelude::*;
 
 proptest! {
     #[test]
     fn ps_004_checked_add_within_bounds(
-        gen in 0u64..(u64::MAX - 1),
+        generation in 0u64..(u64::MAX - 1),
     ) {
-        let next = gen.checked_add(1);
-        prop_assert!(next.is_some());
-        prop_assert_eq!(next.unwrap(), gen + 1);
+        let next = generation.checked_add(1);
+        prop_assert_eq!(next, Some(generation.saturating_add(1)));
     }
 
     #[test]
@@ -22,10 +21,12 @@ proptest! {
 
     #[test]
     fn ps_004_increment_is_strictly_monotonic(
-        gen in 0u64..(u64::MAX - 1),
+        generation in 0u64..(u64::MAX - 1),
     ) {
-        let next = gen.checked_add(1).unwrap();
-        prop_assert!(next > gen);
+        let Some(next) = generation.checked_add(1) else {
+            return Err(TestCaseError::fail("checked_add(1) unexpectedly overflowed"));
+        };
+        prop_assert!(next > generation);
     }
 
     #[test]

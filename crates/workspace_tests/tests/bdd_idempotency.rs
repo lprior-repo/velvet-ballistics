@@ -8,6 +8,8 @@
 //! Each scenario follows the Given/When/Then pattern and asserts on
 //! concrete error variants and state invariants.
 
+#![forbid(unsafe_code)]
+
 #[cfg(test)]
 mod bdd_idempotency {
     use vb_core::action::{ActionError, ActionTicket, Idempotency};

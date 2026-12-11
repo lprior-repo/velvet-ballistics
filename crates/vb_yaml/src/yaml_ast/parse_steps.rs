@@ -2,16 +2,19 @@
 //! Step parsing logic.
 
 use super::parse::{
-    lookup, mapping, opt_control_str, opt_str, opt_u32, reject_unknown_fields, require_scalar_in,
-    require_str_in, require_u16, sequence,
+    MAX_AST_DEPTH, lookup, mapping, opt_control_str, opt_str, opt_u32, reject_unknown_fields,
+    require_scalar_in, require_str_in, require_u16, sequence,
 };
 use super::types::*;
 use crate::yaml_error::{YamlError, YamlResult};
 
+mod primitives;
 mod tail;
-use tail::{
-    parse_ask, parse_body_steps, parse_error_handler, parse_finish, parse_retry, parse_wait,
+use primitives::{
+    parse_choose, parse_collect, parse_do, parse_foreach, parse_reduce, parse_repeat, parse_set,
+    parse_together,
 };
+use tail::{parse_ask, parse_error_handler, parse_finish, parse_retry, parse_wait};
 
 pub(super) fn parse_steps(node: &saphyr::Yaml<'_>) -> YamlResult<Vec<StepAst>> {
     let Some(node) = lookup(node, "steps") else {
@@ -19,17 +22,23 @@ pub(super) fn parse_steps(node: &saphyr::Yaml<'_>) -> YamlResult<Vec<StepAst>> {
     };
     let mut steps = Vec::new();
     for item in sequence(node, "steps")? {
-        steps.push(parse_step(item)?);
+        steps.push(parse_step_depth(item, 1)?);
     }
     Ok(steps)
 }
 
-fn parse_step(yaml: &saphyr::Yaml<'_>) -> YamlResult<StepAst> {
+fn parse_step_depth(yaml: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<StepAst> {
+    if depth > MAX_AST_DEPTH {
+        return Err(YamlError::NestingTooDeep {
+            depth,
+            max: MAX_AST_DEPTH,
+        });
+    }
     reject_unknown_step_fields(yaml)?;
     let id = require_str_in(yaml, "id", "step.id")?;
     let name = opt_str(yaml, "name")?;
     let condition = opt_str(yaml, "if")?;
-    let primitive = parse_step_primitive(yaml)?;
+    let primitive = parse_step_primitive(yaml, depth)?;
     let outer = lookup(yaml, "with");
     let inner = lookup(yaml, "do")
         .or_else(|| lookup(yaml, "run"))
@@ -42,7 +51,7 @@ fn parse_step(yaml: &saphyr::Yaml<'_>) -> YamlResult<StepAst> {
     }
     let with = outer
         .or(inner)
-        .map(super::parse_fields::parse_author_value)
+        .map(|val| super::parse_fields::parse_author_value_depth(val, depth))
         .transpose()?;
     if with.is_some() && !matches!(primitive, StepPrimitive::Do { .. }) {
         return Err(YamlError::FieldShape {
@@ -73,7 +82,7 @@ fn parse_step(yaml: &saphyr::Yaml<'_>) -> YamlResult<StepAst> {
     })
 }
 
-fn parse_step_primitive(node: &saphyr::Yaml<'_>) -> YamlResult<StepPrimitive> {
+fn parse_step_primitive(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<StepPrimitive> {
     let mut selected: Option<(&str, &saphyr::Yaml<'_>)> = None;
     for (key, value) in mapping(node, "step")? {
         let Some(key) = key.as_str() else {
@@ -120,12 +129,12 @@ fn parse_step_primitive(node: &saphyr::Yaml<'_>) -> YamlResult<StepPrimitive> {
         "set" => parse_set(sub, "set"),
         "save" => parse_set(sub, "save"),
         "do" | "run" => parse_do(sub, kind),
-        "choose" => parse_choose(sub),
-        "foreach" | "for_each" => parse_foreach(sub),
-        "together" => parse_together(sub),
-        "collect" => parse_collect(sub),
-        "reduce" => parse_reduce(sub),
-        "repeat" => parse_repeat(sub),
+        "choose" => parse_choose(sub, depth),
+        "for_each" => parse_foreach(sub, depth),
+        "together" => parse_together(sub, depth),
+        "collect" => parse_collect(sub, depth),
+        "reduce" => parse_reduce(sub, depth),
+        "repeat" => parse_repeat(sub, depth),
         "wait" => parse_wait(sub),
         "ask" => parse_ask(sub),
         "finish" => parse_finish(sub),
@@ -141,7 +150,6 @@ fn is_primitive(field: &str) -> bool {
             | "do"
             | "run"
             | "choose"
-            | "foreach"
             | "for_each"
             | "together"
             | "collect"
@@ -182,116 +190,4 @@ fn reject_unknown_step_fields(node: &saphyr::Yaml<'_>) -> YamlResult<()> {
             "then",
         ],
     )
-}
-
-fn parse_set(sub: &saphyr::Yaml<'_>, primitive: &'static str) -> YamlResult<StepPrimitive> {
-    reject_unknown_fields(sub, &["output", "value"])?;
-    let output = require_str_in(sub, "output", "set.output")?;
-    let value = require_str_in(sub, "value", "set.value")?;
-    if primitive == "save" && output.is_empty() {
-        return Err(YamlError::FieldShape {
-            field: "save.output",
-            expected: "non-empty string",
-        });
-    }
-    Ok(StepPrimitive::Set { output, value })
-}
-
-fn parse_do(sub: &saphyr::Yaml<'_>, primitive: &str) -> YamlResult<StepPrimitive> {
-    reject_unknown_fields(sub, &["action", "input", "with"])?;
-    let action = require_str_in(sub, "action", "do.action")?;
-    let input = match lookup(sub, "input") {
-        Some(_) => require_str_in(sub, "input", "do.input")?,
-        None => String::new(),
-    };
-    if primitive == "run" && action.is_empty() {
-        return Err(YamlError::FieldShape {
-            field: "run.action",
-            expected: "non-empty string",
-        });
-    }
-    Ok(StepPrimitive::Do { action, input })
-}
-
-fn parse_choose(node: &saphyr::Yaml<'_>) -> YamlResult<StepPrimitive> {
-    reject_unknown_fields(node, &["branches", "otherwise"])?;
-    let mut branches = Vec::new();
-    if let Some(seq) = lookup(node, "branches") {
-        for item in sequence(seq, "choose.branches")? {
-            reject_unknown_fields(item, &["when", "steps"])?;
-            let when = require_str_in(item, "when", "choose.branches[].when")?;
-            let steps = parse_body_steps(item)?;
-            branches.push(ChooseBranch { when, steps });
-        }
-    }
-    let otherwise = opt_control_str(node, "otherwise")?;
-    Ok(StepPrimitive::Choose {
-        branches,
-        otherwise,
-    })
-}
-
-fn parse_foreach(node: &saphyr::Yaml<'_>) -> YamlResult<StepPrimitive> {
-    reject_unknown_fields(node, &["variable", "input", "at_once", "steps"])?;
-    let variable = require_str_in(node, "variable", "foreach.variable")?;
-    let input = require_str_in(node, "input", "foreach.input")?;
-    let at_once = opt_u32(node, "at_once")?;
-    let body = parse_body_steps(node)?;
-    Ok(StepPrimitive::ForEach {
-        variable,
-        input,
-        at_once,
-        body,
-    })
-}
-
-fn parse_together(node: &saphyr::Yaml<'_>) -> YamlResult<StepPrimitive> {
-    reject_unknown_fields(node, &["branches"])?;
-    let mut branches = Vec::new();
-    if let Some(seq) = lookup(node, "branches") {
-        for item in sequence(seq, "together.branches")? {
-            reject_unknown_fields(item, &["label", "steps"])?;
-            let label = require_str_in(item, "label", "together.branches[].label")?;
-            let steps = parse_body_steps(item)?;
-            branches.push(TogetherBranch { label, steps });
-        }
-    }
-    Ok(StepPrimitive::Together { branches })
-}
-
-fn parse_collect(node: &saphyr::Yaml<'_>) -> YamlResult<StepPrimitive> {
-    reject_unknown_fields(node, &["variable", "source", "pages", "items", "steps"])?;
-    let variable = require_str_in(node, "variable", "collect.variable")?;
-    let source = require_str_in(node, "source", "collect.source")?;
-    let pages = opt_u32(node, "pages")?;
-    let items = opt_u32(node, "items")?;
-    let body = parse_body_steps(node)?;
-    Ok(StepPrimitive::Collect {
-        variable,
-        source,
-        pages,
-        items,
-        body,
-    })
-}
-
-fn parse_reduce(node: &saphyr::Yaml<'_>) -> YamlResult<StepPrimitive> {
-    reject_unknown_fields(node, &["variable", "input", "initial", "steps"])?;
-    let variable = require_str_in(node, "variable", "reduce.variable")?;
-    let input = require_str_in(node, "input", "reduce.input")?;
-    let initial = require_str_in(node, "initial", "reduce.initial")?;
-    let body = parse_body_steps(node)?;
-    Ok(StepPrimitive::Aggregate {
-        variable,
-        input,
-        initial,
-        body,
-    })
-}
-
-fn parse_repeat(node: &saphyr::Yaml<'_>) -> YamlResult<StepPrimitive> {
-    reject_unknown_fields(node, &["max_attempts", "steps"])?;
-    let max_attempts = require_u16(node, "max_attempts")?;
-    let body = parse_body_steps(node)?;
-    Ok(StepPrimitive::Repeat { max_attempts, body })
 }

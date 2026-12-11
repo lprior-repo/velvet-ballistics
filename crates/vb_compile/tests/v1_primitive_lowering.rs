@@ -898,7 +898,7 @@ fn yaml_compiler_compile_returns_canonical_yaml_when_source_parse_fails() -> Res
 
 #[test]
 fn public_lowering_helpers_return_exact_range_and_flow_errors() -> Result<(), String> {
-    let many_branches = vec![StepIdx::new(0); usize::from(u16::MAX) + 1];
+    let many_branches = vec![StepIdx::new(0); usize::from(u16::MAX).saturating_add(1)];
     let mut builder = vb_compile::SlotCompiler::new();
     match lower_together(
         StepIdx::new(0),
@@ -958,7 +958,7 @@ fn lower_choose_rejects_more_than_64_branches() -> Result<(), String> {
     let too_many_branches: Vec<SlotBranch> = (0..65u16)
         .map(|i| SlotBranch {
             condition: SlotIdx::new(i),
-            target: StepIdx::new(100u16 + i),
+            target: StepIdx::new(100u16.saturating_add(i)),
         })
         .collect();
     let mut builder = vb_compile::SlotCompiler::new();
@@ -2186,8 +2186,16 @@ fn compile_workflow_choose_64_branches_accepted() -> Result<(), String> {
         2,
         "64-branch choose must compile to exactly 2 nodes (ChooseSlot + Finish)"
     );
-    assert_eq!(kinds[0], "ChooseSlot", "first node must be ChooseSlot");
-    assert_eq!(kinds[1], "Finish", "second node must be Finish");
+    assert_eq!(
+        kinds.first().copied(),
+        Some("ChooseSlot"),
+        "first node must be ChooseSlot"
+    );
+    assert_eq!(
+        kinds.get(1).copied(),
+        Some("Finish"),
+        "second node must be Finish"
+    );
     Ok(())
 }
 

@@ -442,3 +442,82 @@ steps:
 
     ensure_pair(source, ensure_self_target)
 }
+
+#[test]
+fn parse_ast_rejects_together_backward_branch_target() -> Result<(), String> {
+    let source = br#"version: velvet-ballistics/v1
+name: control_flow_together_backward
+when:
+  manual: {}
+steps:
+  - id: first
+    save:
+      value: 1
+  - id: fanout
+    together:
+      branches: [0, 2]
+  - id: done
+    finish:
+      result: 0
+"#;
+
+    let error = parse_error(source)?;
+    ensure_backward_target(error)
+}
+
+#[test]
+fn parse_ast_rejects_together_self_branch_target() -> Result<(), String> {
+    let source = br#"version: velvet-ballistics/v1
+name: control_flow_together_self
+when:
+  manual: {}
+steps:
+  - id: first
+    save:
+      value: 1
+  - id: fanout
+    together:
+      branches: [1]
+  - id: done
+    finish:
+      result: 0
+"#;
+
+    let error = parse_error(source)?;
+    ensure_self_target(error)
+}
+
+#[test]
+fn parse_ast_rejects_together_unknown_branch_target_with_owner_step() -> Result<(), String> {
+    let source = br#"version: velvet-ballistics/v1
+name: control_flow_together_unknown
+when:
+  manual: {}
+steps:
+  - id: first
+    save:
+      value: 1
+  - id: fanout
+    together:
+      branches: [3]
+  - id: done
+    finish:
+      result: 0
+"#;
+
+    match YamlCompiler::default().parse_ast(source) {
+        Ok(ast) => Err(format!("parse_ast unexpectedly succeeded: {ast:?}")),
+        Err(errors) => {
+            ensure(
+                errors.0.len() == 1,
+                "expected single unknown-target diagnostic without duplicate reachability error",
+            )?;
+            let error = errors
+                .0
+                .into_iter()
+                .next()
+                .ok_or_else(|| "parse_ast failed with no errors".to_owned())?;
+            ensure_unknown_target(error)
+        }
+    }
+}

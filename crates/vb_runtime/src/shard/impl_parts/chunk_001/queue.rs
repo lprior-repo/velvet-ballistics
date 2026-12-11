@@ -36,27 +36,36 @@ impl Shard {
             ShardCommand::Submit { workflow, .. }
             | ShardCommand::SubmitWithLifetimeCap { workflow, .. }
             | ShardCommand::SubmitPrePersisted { workflow, .. }
-            | ShardCommand::SubmitWithContracts { workflow, .. } => {
-                let inputs = self.prepare_secret_inputs(workflow, &[])?;
-                crate::shard::helpers::prepare_input_slots(&inputs, workflow)?;
+            | ShardCommand::SubmitWithContracts { workflow, .. }
+            | ShardCommand::SubmitTenantScoped { workflow, .. } => {
+                self.prepare_workflow_inputs(workflow, &[])
             }
             ShardCommand::SubmitWithInputs {
                 workflow, inputs, ..
             }
             | ShardCommand::SubmitWithInputsAndContracts {
                 workflow, inputs, ..
-            } => {
-                let inputs = self.prepare_secret_inputs(workflow, inputs)?;
-                crate::shard::helpers::prepare_input_slots(&inputs, workflow)?;
             }
+            | ShardCommand::SubmitTenantWithInputsAndContracts {
+                workflow, inputs, ..
+            } => self.prepare_workflow_inputs(workflow, inputs),
             ShardCommand::OpenBoundGate {
                 gate,
                 opened_at_ms,
                 requester,
-            } => Self::validate_open_bound_gate_submission(gate, *opened_at_ms, requester)?,
-            ShardCommand::EscalateBoundGate { now_ms, .. } => Self::check_not_future(*now_ms)?,
-            _ => {}
+            } => Self::validate_open_bound_gate_submission(gate, *opened_at_ms, requester),
+            ShardCommand::EscalateBoundGate { now_ms, .. } => Self::check_not_future(*now_ms),
+            _ => Ok(()),
         }
+    }
+
+    fn prepare_workflow_inputs(
+        &self,
+        workflow: &vb_core::workflow::CompiledWorkflow,
+        inputs: &[(vb_core::SlotIdx, vb_core::SlotValue)],
+    ) -> RuntimeResult<()> {
+        let inputs = self.prepare_secret_inputs(workflow, inputs)?;
+        crate::shard::helpers::prepare_input_slots(&inputs, workflow)?;
         Ok(())
     }
 
@@ -77,7 +86,9 @@ impl Shard {
             | ShardCommand::SubmitPrePersisted { .. }
             | ShardCommand::SubmitWithInputs { .. }
             | ShardCommand::SubmitWithContracts { .. }
-            | ShardCommand::SubmitWithInputsAndContracts { .. } => {
+            | ShardCommand::SubmitWithInputsAndContracts { .. }
+            | ShardCommand::SubmitTenantScoped { .. }
+            | ShardCommand::SubmitTenantWithInputsAndContracts { .. } => {
                 // Probe journal health before accepting the command.
                 self.journal.probe()?;
             }

@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Property tests for vb_boundary_inventory — additional coverage beyond vb_y1zq_boundary_inventory_properties.
 //!
 //! Uses individual `#[test]` functions with `proptest::proptest!` strategy blocks.
@@ -22,16 +23,16 @@ proptest::proptest! {
     fn discover_boundaries_returns_candidates_with_valid_marker_strings(
         source in "[a-z][a-z0-9_-]{0,64}",
     ) {
-        let dir = tempfile::tempdir().expect("tempdir");
-        std::fs::create_dir_all(dir.path().join("crates/vb_test/src")).expect("crates dir");
-        std::fs::create_dir_all(dir.path().join("fuzz")).expect("fuzz dir");
-        std::fs::create_dir_all(dir.path().join("scripts")).expect("scripts dir");
-        std::fs::write(dir.path().join("Cargo.toml"), "# auto").expect("Cargo.toml");
-        std::fs::write(dir.path().join("boundary-surfaces.txt"), "decoder-byte-ingest-boundary\n").expect("surfaces");
+        let dir = tempfile::tempdir().map_err(|err| proptest::test_runner::TestCaseError::fail(format!("tempdir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("crates/vb_test/src")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("crates dir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("fuzz")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("fuzz dir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("scripts")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("scripts dir: {err:?}")))?;
+        std::fs::write(dir.path().join("Cargo.toml"), "# auto").map_err(|err| proptest::test_runner::TestCaseError::fail(format!("Cargo.toml: {err:?}")))?;
+        std::fs::write(dir.path().join("boundary-surfaces.txt"), "decoder-byte-ingest-boundary\n").map_err(|err| proptest::test_runner::TestCaseError::fail(format!("surfaces: {err:?}")))?;
 
         let candidate_marker = format!("{source}");
         let candidate_path = "crates/vb_test/src/lib.rs";
-        std::fs::write(dir.path().join(candidate_path), &candidate_marker).expect("write marker file");
+        std::fs::write(dir.path().join(candidate_path), &candidate_marker).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("write marker file: {err:?}")))?;
 
         let result = discover_boundaries(WorkspaceRoot::new(dir.path().to_path_buf()));
 
@@ -62,15 +63,15 @@ proptest::proptest! {
         source in "[a-z]{1,32}",
         marker in "[a-z][a-z0-9_-]{0,32}",
     ) {
-        let dir = tempfile::tempdir().expect("tempdir");
-        std::fs::create_dir_all(dir.path().join("crates/vb_test/src")).expect("crates dir");
-        std::fs::create_dir_all(dir.path().join("fuzz")).expect("fuzz dir");
-        std::fs::create_dir_all(dir.path().join("scripts")).expect("scripts dir");
-        std::fs::write(dir.path().join("Cargo.toml"), "# auto").expect("Cargo.toml");
-        std::fs::write(dir.path().join("boundary-surfaces.txt"), "decoder-byte-ingest-boundary\n").expect("surfaces");
+        let dir = tempfile::tempdir().map_err(|err| proptest::test_runner::TestCaseError::fail(format!("tempdir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("crates/vb_test/src")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("crates dir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("fuzz")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("fuzz dir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("scripts")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("scripts dir: {err:?}")))?;
+        std::fs::write(dir.path().join("Cargo.toml"), "# auto").map_err(|err| proptest::test_runner::TestCaseError::fail(format!("Cargo.toml: {err:?}")))?;
+        std::fs::write(dir.path().join("boundary-surfaces.txt"), "decoder-byte-ingest-boundary\n").map_err(|err| proptest::test_runner::TestCaseError::fail(format!("surfaces: {err:?}")))?;
 
         let rel_path = format!("crates/vb_test/src/{source}.rs");
-        std::fs::write(dir.path().join(&rel_path), &marker).expect("write marker");
+        std::fs::write(dir.path().join(&rel_path), &marker).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("write marker: {err:?}")))?;
 
         let result = discover_boundaries(WorkspaceRoot::new(dir.path().to_path_buf()));
 
@@ -90,16 +91,16 @@ proptest::proptest! {
 proptest::proptest! {
     #[test]
     fn discover_boundaries_rejects_workspace_with_no_marker_files(count in 0_u64..20_u64) {
-        let dir = tempfile::tempdir().expect("tempdir");
-        std::fs::create_dir_all(dir.path().join("crates/vb_test/src")).expect("crates dir");
-        std::fs::create_dir_all(dir.path().join("fuzz")).expect("fuzz dir");
-        std::fs::create_dir_all(dir.path().join("scripts")).expect("scripts dir");
-        std::fs::write(dir.path().join("Cargo.toml"), "# auto").expect("Cargo.toml");
-        std::fs::write(dir.path().join("boundary-surfaces.txt"), "decoder-byte-ingest-boundary\n").expect("surfaces");
+        let dir = tempfile::tempdir().map_err(|err| proptest::test_runner::TestCaseError::fail(format!("tempdir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("crates/vb_test/src")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("crates dir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("fuzz")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("fuzz dir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("scripts")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("scripts dir: {err:?}")))?;
+        std::fs::write(dir.path().join("Cargo.toml"), "# auto").map_err(|err| proptest::test_runner::TestCaseError::fail(format!("Cargo.toml: {err:?}")))?;
+        std::fs::write(dir.path().join("boundary-surfaces.txt"), "decoder-byte-ingest-boundary\n").map_err(|err| proptest::test_runner::TestCaseError::fail(format!("surfaces: {err:?}")))?;
 
         for i in 0..count {
             let path = dir.path().join(format!("crates/vb_test/src/clean_{i}.rs"));
-            std::fs::write(&path, "fn clean_code() {}\n").expect("write");
+            std::fs::write(&path, "fn clean_code() {}\n").map_err(|err| proptest::test_runner::TestCaseError::fail(format!("write: {err:?}")))?;
         }
 
         let result = discover_boundaries(WorkspaceRoot::new(dir.path().to_path_buf()));
@@ -117,16 +118,16 @@ proptest::proptest! {
         source in "[a-z]{1,16}",
         marker in "[a-z][a-z0-9_-]{0,16}",
     ) {
-        let dir = tempfile::tempdir().expect("tempdir");
-        std::fs::create_dir_all(dir.path().join("crates/vb_test/src")).expect("crates dir");
-        std::fs::create_dir_all(dir.path().join("fuzz")).expect("fuzz dir");
-        std::fs::create_dir_all(dir.path().join("scripts")).expect("scripts dir");
-        std::fs::write(dir.path().join("Cargo.toml"), "# auto").expect("Cargo.toml");
-        std::fs::write(dir.path().join("boundary-surfaces.txt"), "decoder-byte-ingest-boundary\n").expect("surfaces");
+        let dir = tempfile::tempdir().map_err(|err| proptest::test_runner::TestCaseError::fail(format!("tempdir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("crates/vb_test/src")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("crates dir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("fuzz")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("fuzz dir: {err:?}")))?;
+        std::fs::create_dir_all(dir.path().join("scripts")).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("scripts dir: {err:?}")))?;
+        std::fs::write(dir.path().join("Cargo.toml"), "# auto").map_err(|err| proptest::test_runner::TestCaseError::fail(format!("Cargo.toml: {err:?}")))?;
+        std::fs::write(dir.path().join("boundary-surfaces.txt"), "decoder-byte-ingest-boundary\n").map_err(|err| proptest::test_runner::TestCaseError::fail(format!("surfaces: {err:?}")))?;
 
         let rel_path = format!("crates/vb_test/src/{source}.rs");
         for _ in 0..3 {
-            std::fs::write(dir.path().join(&rel_path), &marker).expect("write marker");
+            std::fs::write(dir.path().join(&rel_path), &marker).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("write marker: {err:?}")))?;
         }
 
         let result = discover_boundaries(WorkspaceRoot::new(dir.path().to_path_buf()));
@@ -180,10 +181,12 @@ proptest::proptest! {
             "extern-c-boundary",
         );
 
-        let result = classify_boundary(candidate);
-
-        prop_assert!(result.is_ok(), "classify_boundary should succeed for known marker");
-        let id = result.unwrap().id;
+        let classified = classify_boundary(candidate).map_err(|err| {
+            proptest::test_runner::TestCaseError::fail(format!(
+                "classify_boundary should succeed for known marker: {err:?}"
+            ))
+        })?;
+        let id = classified.id;
         prop_assert!(id.starts_with("vb-y1zq-"), "id {:?} must start with vb-y1zq-", id);
         prop_assert!(!id.contains('/'), "id {:?} should not contain / after sanitization", id);
     }
@@ -204,7 +207,7 @@ proptest::proptest! {
         let marker = "extern-c-boundary";
         let candidate = BoundaryCandidate::new(source, marker);
 
-        let result = classify_boundary(candidate).expect("known class should classify");
+        let result = classify_boundary(candidate).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("known class should classify: {err:?}")))?;
 
         prop_assert!(matches!(
             result.exposure.risk,
@@ -279,7 +282,7 @@ proptest::proptest! {
             .map(|i| {
                 // Cycle through known safe classes; skip UnsafeAdjacentDependency
                 // which would trigger UnsafeForbiddenViolation when source starts with "crates".
-                let class = match i % 6 {
+                let class = match i.rem_euclid(6) {
                     0 => BoundaryClass::CAbi,
                     1 => BoundaryClass::Ffi,
                     2 => BoundaryClass::Ipc,
@@ -325,7 +328,7 @@ proptest::proptest! {
             records.push(r);
         }
 
-        let inventory = validated_inventory(records, valid_count + unknown_count);
+        let inventory = validated_inventory(records, valid_count.saturating_add(unknown_count));
         let result = inventory_completion_status(inventory);
 
         prop_assert_eq!(result, Err(BoundaryInventoryError::UnknownBoundaryClass));
@@ -351,7 +354,7 @@ proptest::proptest! {
         unsafe_record.source_path = PathBuf::from("crates/vb_boundary_inventory/src/lib.rs");
         records.push(unsafe_record);
 
-        let inventory = validated_inventory_unsafe_first_party(records, valid_count + 1);
+        let inventory = validated_inventory_unsafe_first_party(records, valid_count.saturating_add(1));
         let result = inventory_completion_status(inventory);
 
         prop_assert_eq!(result, Err(BoundaryInventoryError::UnsafeForbiddenViolation));
@@ -389,7 +392,7 @@ proptest::proptest! {
             .collect();
 
         let inventory = validated_inventory(records.clone(), valid_count);
-        let result = inventory_completion_status(inventory).expect("should be valid");
+        let result = inventory_completion_status(inventory).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("should be valid: {err:?}")))?;
 
         match result {
             UnsafeIsolationStatus::Complete { boundary_count } => {

@@ -12,10 +12,12 @@ use vb_storage::{EventSeq, FjallJournal, JournalEvent};
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn run_cli(args: &[&std::ffi::OsStr]) -> Option<std::process::Output> {
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+fn run_cli(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::Output> {
     let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"));
     command.args(args);
-    command.output().ok()
+    command.output()
 }
 
 fn output_stdout(output: &std::process::Output) -> String {
@@ -50,8 +52,8 @@ fn assert_cli_exit_code(output: &std::process::Output, expected_exit: i32) {
 // Integration: trace command with real journal
 // ---------------------------------------------------------------------------
 
-fn setup_trace_journal(dir: &std::path::Path) -> vb_core::RunId {
-    let journal = FjallJournal::open(dir, None).expect("journal should open");
+fn setup_trace_journal(dir: &std::path::Path) -> TestResult<vb_core::RunId> {
+    let journal = FjallJournal::open(dir, None)?;
     let run_id = vb_core::RunId::new(1);
     let workflow_digest = WorkflowDigest::from_bytes([9u8; 32]);
 
@@ -81,14 +83,12 @@ fn setup_trace_journal(dir: &std::path::Path) -> vb_core::RunId {
             attempt: 1,
         },
     ];
-    journal
-        .append_strict_batch(&events)
-        .expect("append should succeed");
-    run_id
+    journal.append_strict_batch(&events)?;
+    Ok(run_id)
 }
 
-fn setup_action_trace_journal(dir: &std::path::Path) -> vb_core::RunId {
-    let journal = FjallJournal::open(dir, None).expect("journal should open");
+fn setup_action_trace_journal(dir: &std::path::Path) -> TestResult<vb_core::RunId> {
+    let journal = FjallJournal::open(dir, None)?;
     let run_id = vb_core::RunId::new(2);
     let workflow_digest = WorkflowDigest::from_bytes([8u8; 32]);
     let events = vec![
@@ -119,10 +119,8 @@ fn setup_action_trace_journal(dir: &std::path::Path) -> vb_core::RunId {
             attempt: 1,
         },
     ];
-    journal
-        .append_strict_batch(&events)
-        .expect("append should succeed");
-    run_id
+    journal.append_strict_batch(&events)?;
+    Ok(run_id)
 }
 
 // ---------------------------------------------------------------------------
@@ -130,19 +128,16 @@ fn setup_action_trace_journal(dir: &std::path::Path) -> vb_core::RunId {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn cmd_trace_with_events_returns_all_entries_in_order() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let run_id = setup_trace_journal(dir.path());
+fn cmd_trace_with_events_returns_all_entries_in_order() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = setup_trace_journal(dir.path())?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
         OsStr::new(&run_id.get().to_string()),
         OsStr::new("--db"),
         dir.path().as_os_str(),
-    ]);
-
-    assert!(output.is_some(), "trace command should execute");
-    let output = output.unwrap();
+    ])?;
     assert_cli_success(&output, "trace");
 
     let stdout = output_stdout(&output);
@@ -179,22 +174,20 @@ fn cmd_trace_with_events_returns_all_entries_in_order() {
         stdout.contains("4 event(s) total"),
         "stdout should report 4 events: {stdout}"
     );
+    Ok(())
 }
 
 #[test]
-fn cmd_trace_text_format_structure() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let run_id = setup_trace_journal(dir.path());
+fn cmd_trace_text_format_structure() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = setup_trace_journal(dir.path())?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
         OsStr::new(&run_id.get().to_string()),
         OsStr::new("--db"),
         dir.path().as_os_str(),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_success(&output, "trace");
 
     let stdout = output_stdout(&output);
@@ -213,12 +206,13 @@ fn cmd_trace_text_format_structure() {
         stdout.contains("event(s) total"),
         "text output should have total: {stdout}"
     );
+    Ok(())
 }
 
 #[test]
-fn cmd_trace_json_format_structure() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let run_id = setup_trace_journal(dir.path());
+fn cmd_trace_json_format_structure() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = setup_trace_journal(dir.path())?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
@@ -227,10 +221,7 @@ fn cmd_trace_json_format_structure() {
         dir.path().as_os_str(),
         OsStr::new("--emit"),
         OsStr::new("yaml"),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_success(&output, "trace --emit yaml");
 
     let stdout = output_stdout(&output);
@@ -250,12 +241,13 @@ fn cmd_trace_json_format_structure() {
         stdout.contains("total: 4"),
         "YAML should contain total: 4; got: {stdout}"
     );
+    Ok(())
 }
 
 #[test]
-fn cmd_trace_jsonl_format_structure() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let run_id = setup_trace_journal(dir.path());
+fn cmd_trace_jsonl_format_structure() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = setup_trace_journal(dir.path())?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
@@ -264,10 +256,7 @@ fn cmd_trace_jsonl_format_structure() {
         dir.path().as_os_str(),
         OsStr::new("--emit"),
         OsStr::new("yaml"),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_success(&output, "trace --emit yaml");
 
     let stdout = output_stdout(&output);
@@ -283,12 +272,13 @@ fn cmd_trace_jsonl_format_structure() {
         stdout.contains("total: 4"),
         "YAML should contain total: 4; got: {stdout}"
     );
+    Ok(())
 }
 
 #[test]
-fn cmd_trace_step_filter_returns_only_matching_step() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let run_id = setup_trace_journal(dir.path());
+fn cmd_trace_step_filter_returns_only_matching_step() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = setup_trace_journal(dir.path())?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
@@ -299,10 +289,7 @@ fn cmd_trace_step_filter_returns_only_matching_step() {
         OsStr::new("0"),
         OsStr::new("--emit"),
         OsStr::new("yaml"),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_success(&output, "trace --step 0 --emit yaml");
     let stdout = output_stdout(&output);
     assert!(
@@ -313,12 +300,13 @@ fn cmd_trace_step_filter_returns_only_matching_step() {
         stdout.contains("trace:"),
         "YAML should contain trace: ; got: {stdout}"
     );
+    Ok(())
 }
 
 #[test]
-fn cmd_trace_action_filter_returns_only_matching_action() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let run_id = setup_action_trace_journal(dir.path());
+fn cmd_trace_action_filter_returns_only_matching_action() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = setup_action_trace_journal(dir.path())?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
@@ -329,10 +317,7 @@ fn cmd_trace_action_filter_returns_only_matching_action() {
         OsStr::new("17"),
         OsStr::new("--emit"),
         OsStr::new("yaml"),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_success(&output, "trace --action 17 --emit yaml");
     let stdout = output_stdout(&output);
     assert!(
@@ -343,12 +328,13 @@ fn cmd_trace_action_filter_returns_only_matching_action() {
         stdout.contains("trace:"),
         "YAML should contain trace: ; got: {stdout}"
     );
+    Ok(())
 }
 
 #[test]
-fn cmd_trace_status_filter_returns_only_active_events() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let run_id = setup_trace_journal(dir.path());
+fn cmd_trace_status_filter_returns_only_active_events() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = setup_trace_journal(dir.path())?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
@@ -359,10 +345,7 @@ fn cmd_trace_status_filter_returns_only_active_events() {
         OsStr::new("active"),
         OsStr::new("--emit"),
         OsStr::new("yaml"),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_success(&output, "trace --status active --emit yaml");
     let stdout = output_stdout(&output);
     assert!(
@@ -373,12 +356,13 @@ fn cmd_trace_status_filter_returns_only_active_events() {
         stdout.contains("StepStarted"),
         "YAML should contain StepStarted; got: {stdout}"
     );
+    Ok(())
 }
 
 #[test]
-fn cmd_trace_sequence_range_filter_is_inclusive() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let run_id = setup_trace_journal(dir.path());
+fn cmd_trace_sequence_range_filter_is_inclusive() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = setup_trace_journal(dir.path())?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
@@ -391,10 +375,7 @@ fn cmd_trace_sequence_range_filter_is_inclusive() {
         OsStr::new("2"),
         OsStr::new("--emit"),
         OsStr::new("yaml"),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_success(&output, "trace --since-seq 1 --until-seq 2 --emit yaml");
     let stdout = output_stdout(&output);
     assert!(
@@ -405,12 +386,13 @@ fn cmd_trace_sequence_range_filter_is_inclusive() {
         stdout.contains("seq: 2"),
         "YAML should contain seq: 2; got: {stdout}"
     );
+    Ok(())
 }
 
 #[test]
-fn cmd_trace_limit_bounds_filtered_output() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let run_id = setup_action_trace_journal(dir.path());
+fn cmd_trace_limit_bounds_filtered_output() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = setup_action_trace_journal(dir.path())?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
@@ -423,10 +405,7 @@ fn cmd_trace_limit_bounds_filtered_output() {
         OsStr::new("1"),
         OsStr::new("--emit"),
         OsStr::new("yaml"),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_success(&output, "trace --status active --limit 1 --emit yaml");
     let stdout = output_stdout(&output);
     assert!(
@@ -437,13 +416,14 @@ fn cmd_trace_limit_bounds_filtered_output() {
         stdout.contains("trace:"),
         "YAML should contain trace: ; got: {stdout}"
     );
+    Ok(())
 }
 
 #[test]
-fn cmd_trace_empty_run_returns_success() {
-    let dir = tempfile::tempdir().expect("temp dir");
+fn cmd_trace_empty_run_returns_success() -> TestResult {
+    let dir = tempfile::tempdir()?;
     // Create an empty journal (no events for run_id=99)
-    let journal = FjallJournal::open(dir.path(), None).expect("journal should open");
+    let journal = FjallJournal::open(dir.path(), None)?;
     // Don't write any events for run 99
     drop(journal);
 
@@ -452,47 +432,41 @@ fn cmd_trace_empty_run_returns_success() {
         OsStr::new("99"),
         OsStr::new("--db"),
         dir.path().as_os_str(),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     // Empty run should return success with "no events found" message
     assert_cli_success(&output, "trace on empty run");
+    Ok(())
 }
 
 #[test]
-fn cmd_trace_invalid_db_path_returns_storage_error() {
+fn cmd_trace_invalid_db_path_returns_storage_error() -> TestResult {
     let output = run_cli(&[
         OsStr::new("trace"),
         OsStr::new("1"),
         OsStr::new("--db"),
         OsStr::new("/nonexistent/path/that/does/not/exist"),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_exit_code(&output, 5); // CliExitCode::StorageError = 5
+    Ok(())
 }
 
 #[test]
-fn cmd_trace_invalid_run_id_format_returns_validation_failed() {
-    let dir = tempfile::tempdir().expect("temp dir");
+fn cmd_trace_invalid_run_id_format_returns_validation_failed() -> TestResult {
+    let dir = tempfile::tempdir()?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
         OsStr::new("not-a-number"),
         OsStr::new("--db"),
         dir.path().as_os_str(),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_exit_code(&output, 2); // CliExitCode::ValidationFailed = 2
+    Ok(())
 }
 
 #[test]
-fn read_journal_events_returns_storage_error_when_dir_not_found() {
-    let dir = tempfile::tempdir().expect("temp dir");
+fn read_journal_events_returns_storage_error_when_dir_not_found() -> TestResult {
+    let dir = tempfile::tempdir()?;
     // Journal was never created at this path
     let nonexistent = dir.path().join("truly_nonexistent_journal_db");
 
@@ -501,11 +475,9 @@ fn read_journal_events_returns_storage_error_when_dir_not_found() {
         OsStr::new("1"),
         OsStr::new("--db"),
         nonexistent.as_os_str(),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_exit_code(&output, 5); // CliExitCode::StorageError
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -513,35 +485,31 @@ fn read_journal_events_returns_storage_error_when_dir_not_found() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn cli_trace_command_exit_code_success() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let run_id = setup_trace_journal(dir.path());
+fn cli_trace_command_exit_code_success() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = setup_trace_journal(dir.path())?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
         OsStr::new(&run_id.get().to_string()),
         OsStr::new("--db"),
         dir.path().as_os_str(),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_exit_code(&output, 0);
+    Ok(())
 }
 
 #[test]
-fn cli_trace_command_on_nonexistent_run_exit_code_zero() {
+fn cli_trace_command_on_nonexistent_run_exit_code_zero() -> TestResult {
     // Per POST-006: non-existent run is treated as empty trace, exit 0
-    let dir = tempfile::tempdir().expect("temp dir");
+    let dir = tempfile::tempdir()?;
 
     let output = run_cli(&[
         OsStr::new("trace"),
         OsStr::new("999999"),
         OsStr::new("--db"),
         dir.path().as_os_str(),
-    ]);
-
-    assert!(output.is_some());
-    let output = output.unwrap();
+    ])?;
     assert_cli_exit_code(&output, 0);
+    Ok(())
 }

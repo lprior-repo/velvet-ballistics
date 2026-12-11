@@ -666,3 +666,46 @@ fn reference_table_constructors_keep_owned_names() {
         );
     }
 }
+
+#[test]
+fn malformed_trailing_or_double_dot_references_are_rejected() {
+    let tables = make_tables(&["user"], &["count"], &["token"], &["step1", "step2"]);
+    for reference in [
+        "$input.user.",
+        "$input.user..name",
+        "$vars.count.",
+        "$vars.count..value",
+        "$secrets.token.",
+        "$secrets.token..raw",
+        "$secrets.undeclared.",
+        "$steps.step1.",
+        "$steps.step1..output",
+    ] {
+        assert_eq!(
+            validate_single_reference(reference, &tables),
+            Err(ValidationError::UnknownReference {
+                reference: reference.to_owned(),
+            }),
+            "expected UnknownReference for malformed reference {reference}"
+        );
+        assert_eq!(
+            validate_single_reference_with_context(reference, &tables, Some(1)),
+            Err(ValidationError::UnknownReference {
+                reference: reference.to_owned(),
+            }),
+            "expected UnknownReference with step context for malformed reference {reference}"
+        );
+    }
+}
+
+#[test]
+fn parse_step_reference_rejects_empty_segments() {
+    assert_eq!(parse_step_reference("$steps..output"), None);
+    assert_eq!(parse_step_reference("$steps.build."), None);
+    assert_eq!(parse_step_reference("$steps.build..output"), None);
+    assert_eq!(parse_step_reference("$steps.."), None);
+    assert_eq!(
+        parse_step_reference("$steps.build.nested.field"),
+        Some(("build", "nested.field"))
+    );
+}

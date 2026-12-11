@@ -2,16 +2,15 @@ use super::*;
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_runtime::{journal::StorageRuntimeJournal, runtime::Runtime, shard::ShardConfig};
 
-fn open(journal: Arc<vb_storage::FjallJournal>) -> Runtime {
-    Runtime::new(
+fn open(journal: Arc<vb_storage::FjallJournal>) -> TestResult<Runtime> {
+    Ok(Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
             policy: vb_core::RuntimePolicy::Journaled,
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal),
-    )
-    .expect("valid test configuration")
+    )?)
 }
 
 #[test]
@@ -49,7 +48,7 @@ fn durable_ask_recovery_rechecks_presence_before_any_new_journal_event() -> Test
     )?;
     let run = RunId::new(70);
     {
-        let mut runtime = open(journal.clone());
+        let mut runtime = open(journal.clone())?;
         runtime.set_available_secret_names(Box::new([Box::from("TOKEN")]));
         runtime.submit_compiled(run, workflow.clone())?;
         runtime.tick_all()?;
@@ -59,7 +58,7 @@ fn durable_ask_recovery_rechecks_presence_before_any_new_journal_event() -> Test
         assert_eq!(ticket.run(), run);
     }
     let before = journal.events_for_run_full(run)?;
-    let mut runtime = open(journal.clone());
+    let mut runtime = open(journal.clone())?;
     assert_eq!(
         runtime.recover_and_resume(run),
         Err(RuntimeError::SecretUnavailable)

@@ -3,7 +3,7 @@ use vb_core::frame::RunFrameCheckpointV1;
 
 type Checkpoints = Vec<(RunFrameCheckpointV1, ValueStoreCheckpointV1)>;
 
-fn runtime_at(journal: Arc<FjallJournal>, quantum: u64) -> Runtime {
+fn runtime_at(journal: Arc<FjallJournal>, quantum: u64) -> TestResult<Runtime> {
     Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
@@ -13,7 +13,7 @@ fn runtime_at(journal: Arc<FjallJournal>, quantum: u64) -> Runtime {
         },
         StorageRuntimeJournal::shared_strict(journal),
     )
-    .expect("valid test configuration")
+    .map_err(|error| format!("valid test configuration: {error:?}"))
 }
 
 fn trace(
@@ -23,7 +23,7 @@ fn trace(
 ) -> TestResult<(Checkpoints, Vec<JournalEvent>)> {
     let case = case(accepted_at_ms)?;
     let mut journal = open_journal(&case)?;
-    let mut runtime = runtime_at(journal.clone(), quantum);
+    let mut runtime = runtime_at(journal.clone(), quantum)?;
     runtime
         .activate_owned_submission(RUN, case.source_digest)
         .map_err(|e| format!("activate: {e:?}"))?;
@@ -55,7 +55,7 @@ fn trace(
                 drop(runtime);
                 drop(journal);
                 journal = open_journal(&case)?;
-                runtime = runtime_at(journal.clone(), quantum);
+                runtime = runtime_at(journal.clone(), quantum)?;
                 let pending = runtime.pending_boundary_snapshot(64);
                 let product = runtime
                     .recover_product(RUN)

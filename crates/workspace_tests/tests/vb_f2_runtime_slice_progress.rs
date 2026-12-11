@@ -13,9 +13,9 @@ use vb_runtime::{
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-fn runtime(quantum: u64) -> (Runtime, Arc<VolatileRuntimeJournal>) {
+fn runtime(quantum: u64) -> TestResult<(Runtime, Arc<VolatileRuntimeJournal>)> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
-    (
+    Ok((
         Runtime::new(
             NonZeroUsize::MIN,
             ShardConfig {
@@ -24,10 +24,9 @@ fn runtime(quantum: u64) -> (Runtime, Arc<VolatileRuntimeJournal>) {
                 ..ShardConfig::default()
             },
             journal.clone(),
-        )
-        .expect("valid test configuration"),
+        )?,
         journal,
-    )
+    ))
 }
 
 #[test]
@@ -54,7 +53,7 @@ steps:
             .ok_or("Ask")?
             .id;
         let run = RunId::new(1);
-        let (mut runtime, journal) = runtime(quantum);
+        let (mut runtime, journal) = runtime(quantum)?;
         runtime.submit_direct(run, plan)?;
         let mut ticket = None;
         for _ in 0..8 {
@@ -111,7 +110,7 @@ steps:
 "#,
     )?;
     let runs = [RunId::new(1), RunId::new(2), RunId::new(3)];
-    let (mut runtime, _) = runtime(1);
+    let (mut runtime, _) = runtime(1)?;
     for run in runs {
         runtime.submit_direct(run, plan.clone())?;
     }
@@ -168,7 +167,7 @@ steps:
         .ok_or("Do")?;
     let output = action.output.slot().ok_or("output")?;
     let run = RunId::new(1);
-    let (mut runtime, journal) = runtime(1);
+    let (mut runtime, journal) = runtime(1)?;
     runtime.submit_direct_with_inputs_grants_and_contracts(
         run,
         plan,

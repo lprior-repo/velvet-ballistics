@@ -4,11 +4,15 @@
 use vb_core::errors::EngineError;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{BranchCount, BranchIdx, SlotIdx, StepIdx};
-use vb_core::value::{SlotValue, join_taint};
+use vb_core::value::SlotValue;
 use vb_core::value_store::ValueStore;
-use vb_core::{ListId, Taint};
 
-use super::helpers::{expect_list, jump_to, require_next_step, require_output};
+use super::helpers::{
+    expect_list, jump_to, preflight_slot_writes, require_next_step, require_output,
+};
+
+mod accumulator;
+use accumulator::{append_to_accumulator, collect_join_result};
 
 /// Executes TogetherStart: forks into the first branch.
 ///
@@ -109,6 +113,8 @@ pub fn together_branch(
     if !branch.is_first() {
         let branch_output = require_output(output, run.pc())?;
         let previous_result = *run.read_slot(branch_output)?;
+        expect_list(*run.read_slot(accumulator)?)?;
+        preflight_slot_writes(run, &[accumulator], entry)?;
         append_to_accumulator(run, store, accumulator, previous_result, branch_output)?;
     }
     jump_to(run, entry)
@@ -133,76 +139,92 @@ pub fn together_join(
             reason: "parallel_in_flight underflow".into(),
         });
     }
+    preflight_slot_writes(run, &[out], target)?;
     let (final_list, combined_taint) = collect_join_result(run, store, accumulator, out)?;
     run.write_slot_with_taint(out, final_list, combined_taint)?;
     run.sub_parallel_in_flight(count)?;
     jump_to(run, target)
 }
 
-fn collect_join_result(
-    run: &mut RunFrame,
-    store: &mut ValueStore,
-    accumulator: SlotIdx,
-    output: SlotIdx,
-) -> Result<(SlotValue, Taint), EngineError> {
-    let acc_value = *run.read_slot(accumulator)?;
-    let final_list = if matches!(acc_value, SlotValue::List(_)) && output != accumulator {
-        let last_result = *run.read_slot(output)?;
-        append_to_accumulator(run, store, accumulator, last_result, output)?;
-        *run.read_slot(accumulator)?
-    } else {
-        acc_value
-    };
-    let acc_taint = run.read_taint(accumulator)?;
-    let out_taint = run.read_taint(output)?;
-    Ok((final_list, join_taint(acc_taint, out_taint)))
-}
-
-/// Reads the current accumulator list from the accumulator slot,
-/// appends the given value, and writes the updated list back.
-///
-/// The accumulator slot must hold a `SlotValue::List`. A new list is
-/// allocated in the store containing all existing elements plus the
-/// new value, and the updated list handle is written back to the
-/// accumulator slot.
-fn append_to_accumulator(
-    run: &mut RunFrame,
-    store: &mut ValueStore,
-    accumulator: SlotIdx,
-    value: SlotValue,
-    branch_output: SlotIdx,
-) -> Result<(), EngineError> {
-    let current = *run.read_slot(accumulator)?;
-    let acc_taint = run.read_taint(accumulator)?;
-    let branch_taint = run.read_taint(branch_output)?;
-    let combined_taint = join_taint(acc_taint, branch_taint);
-    let list_id = expect_list(current)?;
-    let updated = append_list_value(store, list_id, value, branch_taint)?;
-    run.write_slot_with_taint(accumulator, SlotValue::List(updated), combined_taint)?;
-    Ok(())
-}
-
-fn append_list_value(
-    store: &mut ValueStore,
-    list_id: ListId,
-    value: SlotValue,
-    branch_taint: Taint,
-) -> Result<ListId, EngineError> {
-    let existing = store.list(list_id)?;
-    let mut items = existing.to_vec();
-    let mut taints = (0..existing.len())
-        .map(|index| {
-            let index = u32::try_from(index).map_err(|_| EngineError::AllocationFailed)?;
-            store
-                .list_item_with_taint(list_id, index)
-                .map(|(_, taint)| taint)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    items.push(value);
-    taints.push(branch_taint);
-    store.insert_list_with_taint(items.into_boxed_slice(), taints.into_boxed_slice())
-}
-
 #[cfg(test)]
 #[path = "../together_tests/mod.rs"]
 mod tests;
+
+#[cfg(test)]
+mod audit_tests {
+    use super::*;
+
+    #[test]
+    fn together_branch_invalid_entry_does_not_mutate_accumulator() -> Result<(), String> {
+        let mut run = crate::test_harness::fresh_frame(4, 8);
+        let mut store = ValueStore::new();
+        let acc = SlotIdx::new(0);
+        let out = SlotIdx::new(1);
+        let initial_id = store
+            .insert_list(Vec::<SlotValue>::new().into_boxed_slice())
+            .map_err(|e| format!("{e:?}"))?;
+        run.write_slot(acc, SlotValue::List(initial_id))
+            .map_err(|e| format!("{e:?}"))?;
+        run.write_slot(out, SlotValue::I64(42))
+            .map_err(|e| format!("{e:?}"))?;
+
+        let oob_entry = StepIdx::new(99);
+        let result = together_branch(
+            &mut run,
+            &mut store,
+            BranchIdx::new(1),
+            oob_entry,
+            StepIdx::new(3),
+            acc,
+            Some(out),
+        );
+        assert_eq!(
+            result,
+            Err(EngineError::InvalidProgramCounter { step: oob_entry })
+        );
+        let acc_after = *run.read_slot(acc).map_err(|e| format!("{e:?}"))?;
+        assert_eq!(acc_after, SlotValue::List(initial_id));
+        Ok(())
+    }
+
+    #[test]
+    fn together_join_step_counter_overflow_preserves_state() -> Result<(), String> {
+        let mut base = crate::test_harness::fresh_frame(4, 8);
+        let mut store = ValueStore::new();
+        let acc = SlotIdx::new(0);
+        let out = SlotIdx::new(1);
+        let acc_id = store
+            .insert_list(vec![SlotValue::I64(1)].into_boxed_slice())
+            .map_err(|e| format!("{e:?}"))?;
+        base.write_slot(acc, SlotValue::List(acc_id))
+            .map_err(|e| format!("{e:?}"))?;
+        base.write_slot(out, SlotValue::I64(2))
+            .map_err(|e| format!("{e:?}"))?;
+        base.add_parallel_in_flight(2)
+            .map_err(|e| format!("{e:?}"))?;
+        let mut cp = base.checkpoint_v1();
+        cp.executed = u64::MAX;
+        let mut run = RunFrame::from_checkpoint_v1(cp).map_err(|e| format!("{e:?}"))?;
+
+        let result = together_join(
+            &mut run,
+            &mut store,
+            BranchCount::new(2),
+            acc,
+            Some(out),
+            Some(StepIdx::new(2)),
+            StepIdx::ZERO,
+        );
+        assert_eq!(result, Err(EngineError::StepCounterOverflow));
+        assert_eq!(run.parallel_in_flight(), 2);
+        assert_eq!(
+            *run.read_slot(acc).map_err(|e| format!("{e:?}"))?,
+            SlotValue::List(acc_id)
+        );
+        assert_eq!(
+            *run.read_slot(out).map_err(|e| format!("{e:?}"))?,
+            SlotValue::I64(2)
+        );
+        Ok(())
+    }
+}

@@ -1,6 +1,6 @@
 use std::ffi::OsString;
 use std::fmt;
-use std::fs::{File, OpenOptions, hard_link, remove_file};
+use std::fs::{File, OpenOptions, hard_link, remove_file, symlink_metadata};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -98,8 +98,11 @@ fn validate_new_file_path(path: &Path) -> Result<(), DeliverSinkError> {
     if path.is_dir() {
         return Err(DeliverSinkError::Directory);
     }
-    if path.try_exists().map_err(to_io_error)? {
-        return Err(DeliverSinkError::ExistingFile);
+    // Use symlink_metadata so dangling symlinks at the target path are also rejected.
+    match symlink_metadata(path) {
+        Ok(_) => return Err(DeliverSinkError::ExistingFile),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(to_io_error(error)),
     }
     validate_parent(path)
 }

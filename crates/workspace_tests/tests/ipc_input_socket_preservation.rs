@@ -108,17 +108,14 @@ fn workflow(default_flag: bool) -> TestResult<CompiledWorkflow> {
     })?)
 }
 
-fn runtime() -> (Runtime, Arc<VolatileRuntimeJournal>) {
+fn runtime() -> Result<(Runtime, Arc<VolatileRuntimeJournal>), vb_runtime::RuntimeError> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let config = ShardConfig {
         policy: RuntimePolicy::Relaxed,
         ..ShardConfig::default()
     };
-    (
-        Runtime::new(NonZeroUsize::MIN, config, shared).expect("valid test configuration"),
-        journal,
-    )
+    Ok((Runtime::new(NonZeroUsize::MIN, config, shared)?, journal))
 }
 
 fn submit(
@@ -179,7 +176,7 @@ fn assert_copied_inputs(events: &[RuntimeJournalEvent], run: RunId) -> TestResul
 #[test]
 fn both_submit_commands_preserve_positional_values_in_sparse_compiled_slots() -> TestResult {
     for command in [IpcCommand::SubmitRun, IpcCommand::SubmitRunInline] {
-        let (mut runtime, journal) = runtime();
+        let (mut runtime, journal) = runtime()?;
         let mut resolver = Resolver::new(workflow(false)?);
         let run = RunId::new(71);
         let values: Box<[SlotValue]> = Box::from([SlotValue::I64(37), SlotValue::Bool(true)]);
@@ -202,7 +199,7 @@ fn both_submit_commands_preserve_positional_values_in_sparse_compiled_slots() ->
 #[test]
 fn both_submit_commands_fill_omitted_scalar_defaults() -> TestResult {
     for command in [IpcCommand::SubmitRun, IpcCommand::SubmitRunInline] {
-        let (mut runtime, journal) = runtime();
+        let (mut runtime, journal) = runtime()?;
         let mut resolver = Resolver::new(workflow(true)?);
         let run = RunId::new(72);
         let values: Box<[SlotValue]> = Box::from([SlotValue::I64(37)]);
@@ -238,7 +235,7 @@ fn assert_input_refusal(
     expected: IpcResponse,
     expected_resolutions: usize,
 ) -> TestResult<Vec<RuntimeJournalEvent>> {
-    let (mut runtime, journal) = runtime();
+    let (mut runtime, journal) = runtime()?;
     let mut resolver = Resolver::new(workflow);
     let run = RunId::new(73);
     let before = runtime.pending_boundary_snapshot(4);
@@ -451,14 +448,17 @@ fn occupied_live_socket_preserves_inode_and_original_listener() -> TestResult {
 }
 
 #[test]
-fn occupied_stale_socket_preserves_inode() -> TestResult {
+fn occupied_stale_socket_is_reclaimed_only_when_no_listener_remains() -> TestResult {
     let dir = socket_dir()?;
     let path = dir.path().join("stale.sock");
     drop(UnixListener::bind(&path)?);
-    let before = inode(&path)?;
-    assert_bind_refused(&path);
-    assert_eq!(inode(&path)?, before);
+    let server = IpcServer::bind(&path)?;
     assert!(std::fs::symlink_metadata(&path)?.file_type().is_socket());
+    let bound = inode(&path)?;
+    assert_bind_refused(&path);
+    assert_eq!(inode(&path)?, bound);
+    drop(server);
+    assert!(!path.exists());
     Ok(())
 }
 
@@ -498,15 +498,14 @@ fn occupied_directory_preserves_contents() -> TestResult {
 }
 
 #[test]
-fn fresh_socket_is_created_and_only_fixture_owner_cleans_it() -> TestResult {
+fn fresh_socket_is_created_and_removed_by_its_owning_server() -> TestResult {
     let dir = socket_dir()?;
     let path = dir.path().join("fresh.sock");
     let server = IpcServer::bind(&path)?;
     assert!(std::fs::symlink_metadata(&path)?.file_type().is_socket());
     drop(server);
-    assert!(std::fs::symlink_metadata(&path)?.file_type().is_socket());
-    dir.close()?;
     assert!(!path.exists());
+    dir.close()?;
     Ok(())
 }
 
@@ -663,7 +662,7 @@ fn socket_submit(
 fn real_socket_both_submit_commands_preserve_three_scalar_kinds_and_finish_output() -> TestResult {
     let float = SlotValue::F64(vb_core::FiniteF64::new(4.5)?);
     for command in [IpcCommand::SubmitRun, IpcCommand::SubmitRunInline] {
-        let (mut runtime, journal) = runtime();
+        let (mut runtime, journal) = runtime()?;
         let mut resolver = Resolver::new(transport_workflow()?);
         let run = RunId::new(81);
         let values: Box<[SlotValue]> =
@@ -750,7 +749,7 @@ fn real_socket_rejects_malformed_trailing_type_and_range_before_admission() -> T
     ];
     for command in [IpcCommand::SubmitRun, IpcCommand::SubmitRunInline] {
         for input in &cases {
-            let (mut runtime, journal) = runtime();
+            let (mut runtime, journal) = runtime()?;
             let mut resolver = Resolver::new(transport_workflow()?);
             let before = runtime.pending_boundary_snapshot(4);
             let before_events = journal.snapshot()?;

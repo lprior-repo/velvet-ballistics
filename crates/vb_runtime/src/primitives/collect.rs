@@ -5,9 +5,7 @@
 use std::collections::BTreeMap as Map;
 #[cfg(not(kani))]
 use std::collections::HashMap as Map;
-use std::time::SystemTime;
-
-use vb_core::time::{DeterministicTimeSource, TimeSource};
+use vb_core::time::{DeterministicTimeSource, RealTimeSource, TimeError, TimeSource};
 
 use serde::{Deserialize, Serialize};
 use vb_core::errors::{
@@ -19,7 +17,10 @@ use vb_core::value::{SlotValue, Taint};
 use vb_core::value_store::ValueStore;
 use vb_storage::JournalEvent;
 
-use super::helpers::{expect_list, jump_to, jump_to_body, jump_to_next, require_output};
+use super::helpers::{
+    expect_list, jump_to, jump_to_body, jump_to_next, preflight_slot_writes, require_next_step,
+    require_output,
+};
 
 mod checkpoint;
 mod checkpoint_restore;

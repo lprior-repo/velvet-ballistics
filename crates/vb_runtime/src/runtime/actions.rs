@@ -129,6 +129,13 @@ impl Runtime {
         opened_at_ms: u64,
         requester: vb_core::manual_gate::ApproverId,
     ) -> RuntimeResult<()> {
+        if gate.gate.run != run {
+            return Err(RuntimeError::GateRunMismatch {
+                gate: gate.gate.id,
+                expected: run,
+                actual: gate.gate.run,
+            });
+        }
         let shard = self.shard_for_run(run)?;
         shard.enqueue(ShardCommand::OpenBoundGate {
             gate,

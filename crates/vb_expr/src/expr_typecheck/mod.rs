@@ -5,7 +5,11 @@ use crate::parser::{ExprAst, ExprHelper, ExprLiteral, helper_arity, helper_name}
 use crate::{ExprError, ExprResult};
 
 mod helper_typecheck;
+#[cfg(test)]
 pub mod tests;
+
+/// Maximum AST recursion depth permitted during type checking.
+const MAX_TYPECHECK_DEPTH: usize = 256;
 
 /// Inferred expression type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,12 +72,25 @@ impl Default for TypeContext {
 
 /// Infers the result type of an expression AST.
 pub fn typecheck_expr(expr: &ExprAst, context: &TypeContext) -> ExprResult<ExprType> {
+    typecheck_expr_depth(expr, context, 0)
+}
+
+fn typecheck_expr_depth(
+    expr: &ExprAst,
+    context: &TypeContext,
+    depth: usize,
+) -> ExprResult<ExprType> {
+    if depth > MAX_TYPECHECK_DEPTH {
+        return Err(ExprError::ParseDepthExceeded {
+            max: MAX_TYPECHECK_DEPTH,
+        });
+    }
     match expr {
         ExprAst::Literal(lit) => Ok(infer_literal(lit)),
         ExprAst::Reference(name) => Ok(context.lookup(name)),
-        ExprAst::Unary { op, expr: inner } => typecheck_unary(*op, inner, context),
-        ExprAst::Binary { op, left, right } => typecheck_binary(*op, left, right, context),
-        ExprAst::Helper { name, args } => typecheck_helper(*name, args, context),
+        ExprAst::Unary { op, expr: inner } => typecheck_unary(*op, inner, context, depth),
+        ExprAst::Binary { op, left, right } => typecheck_binary(*op, left, right, context, depth),
+        ExprAst::Helper { name, args } => typecheck_helper(*name, args, context, depth),
     }
 }
 
@@ -91,8 +108,9 @@ fn typecheck_unary(
     op: crate::lexer::UnaryOp,
     inner: &ExprAst,
     ctx: &TypeContext,
+    depth: usize,
 ) -> ExprResult<ExprType> {
-    let inner_ty = typecheck_expr(inner, ctx)?;
+    let inner_ty = typecheck_expr_depth(inner, ctx, depth.saturating_add(1))?;
     match op {
         crate::lexer::UnaryOp::Not => {
             if inner_ty == ExprType::Bool || inner_ty == ExprType::Unknown {
@@ -122,9 +140,11 @@ fn typecheck_binary(
     left: &ExprAst,
     right: &ExprAst,
     ctx: &TypeContext,
+    depth: usize,
 ) -> ExprResult<ExprType> {
-    let left_ty = typecheck_expr(left, ctx)?;
-    let right_ty = typecheck_expr(right, ctx)?;
+    let next_depth = depth.saturating_add(1);
+    let left_ty = typecheck_expr_depth(left, ctx, next_depth)?;
+    let right_ty = typecheck_expr_depth(right, ctx, next_depth)?;
     match op {
         crate::lexer::BinaryOp::And | crate::lexer::BinaryOp::Or => {
             expect_bool_pair(left_ty, right_ty)?;
@@ -152,6 +172,7 @@ fn typecheck_helper(
     helper: ExprHelper,
     args: &[ExprAst],
     ctx: &TypeContext,
+    depth: usize,
 ) -> ExprResult<ExprType> {
     let expected = helper_arity(helper);
     if args.len() != expected {
@@ -162,9 +183,10 @@ fn typecheck_helper(
         });
     }
 
+    let next_depth = depth.saturating_add(1);
     let arg_types = args
         .iter()
-        .map(|a| typecheck_expr(a, ctx))
+        .map(|a| typecheck_expr_depth(a, ctx, next_depth))
         .collect::<ExprResult<Vec<_>>>()?;
 
     helper_typecheck::check_helper_positions(helper, &arg_types)?;

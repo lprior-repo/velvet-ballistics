@@ -3,12 +3,20 @@ name = "vb_expr"
 edition.workspace = true
 license.workspace = true
 version.workspace = true
+description = "Expression lexer, parser, type checker, bytecode compiler, and evaluator for velvet-ballistics."
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+exclude = ["proptest-regressions/", "src/**/proptest-regressions/", "/verification/"]
 
 [dependencies]
 arrayvec.workspace = true
 logos.workspace = true
 thiserror.workspace = true
-vb_core = { path = "../vb_core" }
+vb_core = { version = "0.1.0", path = "../vb_core" }
 
 [dev-dependencies]
 criterion = { workspace = true }

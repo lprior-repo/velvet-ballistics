@@ -12,7 +12,7 @@ fn compile(body: &str) -> Result<vb_core::CompiledWorkflow, String> {
 }
 
 #[test]
-fn qa_nested_step_ids_are_lexically_scoped() {
+fn qa_nested_step_ids_are_lexically_scoped() -> Result<(), String> {
     // Branch bodies may reuse outer step IDs (scoped shadowing); only
     // same-list duplicates are errors and those predate this change.
     let body = "steps:\n  - id: a\n    set: {output: x, value: '1'}\n  - id: r\n    choose:\n      branches: [{when: 'true', steps: [{id: a, set: {output: y1, value: '2'}}]}]\n      otherwise: done\n  - id: done\n    finish: {result: x}\n";
@@ -20,19 +20,25 @@ fn qa_nested_step_ids_are_lexically_scoped() {
     assert_eq!(result.is_ok(), true, "scoped shadow rejected: {result:?}");
     let dup_top =
         "steps:\n  - id: a\n    set: {output: x, value: '1'}\n  - id: a\n    finish: {result: x}\n";
-    let err = compile(dup_top).expect_err("top-level duplicate must fail");
+    let Err(err) = compile(dup_top) else {
+        return Err("top-level duplicate must fail".to_owned());
+    };
     assert!(err.contains("duplicate step id: a"), "got {err}");
+    Ok(())
 }
 
 #[test]
-fn qa_set_output_shadowing_input_rejected() {
+fn qa_set_output_shadowing_input_rejected() -> Result<(), String> {
     let body = "inputs:\n  needed: {is: text}\nsteps:\n  - id: first\n    set: {output: needed, value: '1'}\n  - id: done\n    finish: {result: needed}\n";
-    let err = compile(body).expect_err("shadow must fail");
+    let Err(err) = compile(body) else {
+        return Err("shadow must fail".to_owned());
+    };
     assert!(err.contains("shadows declared input"), "got {err}");
+    Ok(())
 }
 
 #[test]
-fn qa_choose_empty_branches_rules() {
+fn qa_choose_empty_branches_rules() -> Result<(), String> {
     let no_otherwise =
         "steps:\n  - id: pick\n    choose: {branches: []}\n  - id: done\n    finish: {result: 0}\n";
     assert_eq!(compile(no_otherwise).is_err(), true);
@@ -43,10 +49,11 @@ fn qa_choose_empty_branches_rules() {
         true,
         "else-only choose rejected: {result:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn qa_constant_faults_rejected_at_compile() {
+fn qa_constant_faults_rejected_at_compile() -> Result<(), String> {
     for value in [
         "1 / 0",
         "9223372036854775807 + 1",
@@ -55,7 +62,9 @@ fn qa_constant_faults_rejected_at_compile() {
         let body = format!(
             "steps:\n  - id: first\n    set: {{output: x, value: '{value}'}}\n  - id: done\n    finish: {{result: x}}\n"
         );
-        let err = compile(&body).expect_err("constant fault must fail");
+        let Err(err) = compile(&body) else {
+            return Err("constant fault must fail".to_owned());
+        };
         assert!(
             err.contains("constant expression"),
             "value {value} got {err}"
@@ -63,13 +72,16 @@ fn qa_constant_faults_rejected_at_compile() {
     }
     let ok = "steps:\n  - id: first\n    set: {output: x, value: '1 + 2'}\n  - id: done\n    finish: {result: x}\n";
     assert_eq!(compile(ok).is_ok(), true);
+    Ok(())
 }
 
 #[test]
-fn qa_integer_overflow_scalar_not_float_error() {
+fn qa_integer_overflow_scalar_not_float_error() -> Result<(), String> {
     let body = "steps:\n  - id: done\n    finish: {result: 9223372036854775808}\n";
     let yaml = workflow(body);
-    let errors = compile_workflow(yaml.as_bytes()).expect_err("overflow must fail");
+    let Err(errors) = compile_workflow(yaml.as_bytes()) else {
+        return Err("overflow must fail".to_owned());
+    };
     let text = errors.to_string();
     assert!(
         errors
@@ -83,13 +95,17 @@ fn qa_integer_overflow_scalar_not_float_error() {
         !text.contains("floating-point"),
         "float misdiagnosis: {text}"
     );
+    Ok(())
 }
 
 #[test]
-fn qa_repeat_zero_attempts_value_message() {
+fn qa_repeat_zero_attempts_value_message() -> Result<(), String> {
     let body = "steps:\n  - id: retry\n    repeat:\n      max_attempts: 0\n      steps: [{id: inner, set: {output: x, value: '1'}}]\n  - id: done\n    finish: {result: x}\n";
-    let err = compile(body).expect_err("zero attempts must fail");
+    let Err(err) = compile(body) else {
+        return Err("zero attempts must fail".to_owned());
+    };
     assert!(err.contains("at least 1 (got 0)"), "got {err}");
+    Ok(())
 }
 
 #[test]
@@ -143,7 +159,7 @@ fn qa_vars_non_scalar_names_field() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn qa_core_tags_consistent_across_apis() {
+fn qa_core_tags_consistent_across_apis() -> Result<(), String> {
     let yaml = "version: !!str velvet-ballistics/v1\nname: qa_wf\nwhen:\n  manual: {}\nsteps:\n  - id: first\n    set: {output: x, value: '1'}\n  - id: done\n    finish: {result: x}\n";
     let compiled = compile_workflow(yaml.as_bytes());
     assert_eq!(compiled.is_ok(), true, "compile_workflow: {compiled:?}");
@@ -161,4 +177,5 @@ fn qa_core_tags_consistent_across_apis() {
     let custom = yaml.replace("!!str", "!mytag");
     assert_eq!(compile_workflow(custom.as_bytes()).is_err(), true);
     assert_eq!(compiler.parse_ast(custom.as_bytes()).is_err(), true);
+    Ok(())
 }

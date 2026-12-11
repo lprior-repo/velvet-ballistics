@@ -14,16 +14,15 @@ use tempfile::tempdir;
 
 const MINIMAL_YAML: &str = "version: velvet-ballistics/v1\nname: minimal_workflow\nwhen:\n  manual: {}\nsteps:\n  - id: step_hello\n    set:\n      output: greeting\n      value: \"1\"\n  - id: done\n    finish:\n      result: greeting\n";
 
-fn cli(args: &[&str]) -> (bool, String, String) {
+fn cli(args: &[&str]) -> std::io::Result<(bool, String, String)> {
     let output = Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"))
         .args(args)
-        .output()
-        .expect("failed to spawn velvet-ballistics");
-    (
+        .output()?;
+    Ok((
         output.status.success(),
         String::from_utf8_lossy(&output.stdout).into_owned(),
         String::from_utf8_lossy(&output.stderr).into_owned(),
-    )
+    ))
 }
 
 fn first_stdout_line(stdout: &str) -> &str {
@@ -55,7 +54,7 @@ fn run_twice_into_same_db_succeeds_with_distinct_ids() -> Result<(), Box<dyn std
         ])
     };
 
-    let (first_ok, first_out, first_err) = run_once();
+    let (first_ok, first_out, first_err) = run_once()?;
     assert!(
         first_ok,
         "first run failed: stdout={first_out} stderr={first_err}"
@@ -66,7 +65,7 @@ fn run_twice_into_same_db_succeeds_with_distinct_ids() -> Result<(), Box<dyn std
         "first run into a fresh db keeps run 1, got: {first_line}"
     );
 
-    let (second_ok, second_out, second_err) = run_once();
+    let (second_ok, second_out, second_err) = run_once()?;
     assert!(
         second_ok,
         "second run into the same db failed: stdout={second_out} stderr={second_err}"
@@ -91,7 +90,7 @@ fn read_commands_reject_missing_db_directory() -> Result<(), Box<dyn std::error:
     assert!(!Path::new(missing_str).exists());
 
     for command in ["inspect", "events", "replay"] {
-        let (ok, stdout, stderr) = cli(&[command, "1", "--db", missing_str]);
+        let (ok, stdout, stderr) = cli(&[command, "1", "--db", missing_str])?;
         assert!(!ok, "{command} unexpectedly succeeded against a missing db");
         let combined = format!("{stdout}{stderr}");
         assert!(
@@ -104,7 +103,7 @@ fn read_commands_reject_missing_db_directory() -> Result<(), Box<dyn std::error:
 
 #[test]
 fn subcommand_help_is_scoped_to_command() -> Result<(), Box<dyn std::error::Error>> {
-    let (ok, stdout, stderr) = cli(&["validate", "--help"]);
+    let (ok, stdout, stderr) = cli(&["validate", "--help"])?;
     assert!(
         ok,
         "validate --help failed: stdout={stdout} stderr={stderr}"
@@ -118,7 +117,7 @@ fn subcommand_help_is_scoped_to_command() -> Result<(), Box<dyn std::error::Erro
         "scoped help must not dump the full command list, got: {stdout}"
     );
 
-    let (full_ok, full_out, _) = cli(&["help"]);
+    let (full_ok, full_out, _) = cli(&["help"])?;
     assert!(full_ok, "bare help failed");
     assert!(
         full_out.contains("ipc-serve") && full_out.contains("validate"),

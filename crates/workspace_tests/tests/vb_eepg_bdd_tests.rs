@@ -17,8 +17,11 @@ use vb_storage::{
 
 /// Builds a properly encoded record header for testing.
 /// Uses encode_record to create a valid header, then corrupts the kind to test rejection.
-#[allow(dead_code)]
-fn make_header_with_kind(_kind: u16) -> Vec<u8> {
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+/// Builds a properly encoded record header for testing.
+/// Uses encode_record to create a valid header, then corrupts the kind to test rejection.
+fn make_header_with_kind(_kind: u16) -> Result<Vec<u8>, JournalError> {
     // Create a minimal valid header by encoding an event
     // The kind will be corrupted later by corrupt_kind_in_header
     let event = vb_storage::JournalEvent::RunCancelled {
@@ -36,17 +39,58 @@ fn make_header_with_kind(_kind: u16) -> Vec<u8> {
         &event,
         vb_storage::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )
-    .expect("encoding should succeed")
 }
 
 /// Corrupts the kind in a header to the specified value and recomputes CRC.
-fn corrupt_kind_in_header(header: &mut [u8], new_kind: u16) {
+fn corrupt_kind_in_header(header: &mut [u8], new_kind: u16) -> Result<(), String> {
     // Kind is at offset 6 (2 bytes, little-endian)
-    header[6..8].copy_from_slice(&new_kind.to_le_bytes());
+    header
+        .get_mut(6..8)
+        .ok_or_else(|| "header too short for kind field".to_owned())?
+        .copy_from_slice(&new_kind.to_le_bytes());
     // Recompute CRC (at offset CRC_OFFSET = 56)
-    let checksum = crc32c::crc32c(&header[..vb_storage::constants::CRC_OFFSET]);
-    header[vb_storage::constants::CRC_OFFSET..vb_storage::constants::CRC_OFFSET + 4]
+    let crc_prefix = header
+        .get(..vb_storage::constants::CRC_OFFSET)
+        .ok_or_else(|| "header too short for crc prefix".to_owned())?;
+    let checksum = crc32c::crc32c(crc_prefix);
+    let crc_end = vb_storage::constants::CRC_OFFSET.saturating_add(4);
+    header
+        .get_mut(vb_storage::constants::CRC_OFFSET..crc_end)
+        .ok_or_else(|| "header too short for crc field".to_owned())?
         .copy_from_slice(&checksum.to_le_bytes());
+    Ok(())
+}
+
+fn key_byte(key: &[u8], idx: usize) -> Result<u8, String> {
+    key.get(idx)
+        .copied()
+        .ok_or_else(|| format!("missing byte at index {idx} in key of len {}", key.len()))
+}
+
+fn key_slice(key: &[u8], range: std::ops::Range<usize>) -> Result<&[u8], String> {
+    key.get(range.clone())
+        .ok_or_else(|| format!("missing slice {range:?} in key of len {}", key.len()))
+}
+
+fn read_be_u16(key: &[u8], range: std::ops::Range<usize>) -> Result<u16, String> {
+    let bytes: [u8; 2] = key_slice(key, range)?
+        .try_into()
+        .map_err(|e| format!("invalid u16 slice: {e}"))?;
+    Ok(u16::from_be_bytes(bytes))
+}
+
+fn read_be_u32(key: &[u8], range: std::ops::Range<usize>) -> Result<u32, String> {
+    let bytes: [u8; 4] = key_slice(key, range)?
+        .try_into()
+        .map_err(|e| format!("invalid u32 slice: {e}"))?;
+    Ok(u32::from_be_bytes(bytes))
+}
+
+fn read_be_u64(key: &[u8], range: std::ops::Range<usize>) -> Result<u64, String> {
+    let bytes: [u8; 8] = key_slice(key, range)?
+        .try_into()
+        .map_err(|e| format!("invalid u64 slice: {e}"))?;
+    Ok(u64::from_be_bytes(bytes))
 }
 
 /// Returns true if the kind is NOT a known record kind.
@@ -63,7 +107,7 @@ mod run_id_roundtrip {
     use super::*;
 
     #[test]
-    fn run_header_key_preserves_run_id_bytes() -> Result<(), JournalError> {
+    fn run_header_key_preserves_run_id_bytes() -> TestResult {
         // Given: a RunId constructed from any u64 value
         let run_id = RunId::new(0xDEAD_BEEF_CAFE_BABE);
 
@@ -72,24 +116,24 @@ mod run_id_roundtrip {
 
         // Then: the resulting key bytes are exactly [0x10] followed by the big-endian u64 bytes
         assert_eq!(
-            key[0],
+            key_byte(&key, 0)?,
             vb_storage::constants::PREFIX_RUN_HEADER,
             "prefix must be 0x10"
         );
         assert_eq!(
-            &key[1..9],
+            key_slice(&key, 1..9)?,
             run_id.get().to_be_bytes(),
             "run_id bytes must be preserved in big-endian"
         );
 
         // And: the first 9 bytes decode back to the original RunId
-        let recovered_run_id = RunId::new(u64::from_be_bytes(key[1..9].try_into().unwrap()));
+        let recovered_run_id = RunId::new(read_be_u64(&key, 1..9)?);
         assert_eq!(recovered_run_id, run_id);
         Ok(())
     }
 
     #[test]
-    fn run_header_key_prefix_is_0x10() -> Result<(), JournalError> {
+    fn run_header_key_prefix_is_0x10() -> TestResult {
         // Given: a non-zero RunId (PO-cn2v4-001: zero is reserved)
         let run_id = RunId::new(1);
 
@@ -97,9 +141,9 @@ mod run_id_roundtrip {
         let key = keys::run_header_key(run_id)?;
 
         // Then: key[0] equals 0x10 (PREFIX_RUN_HEADER)
-        assert_eq!(key[0], 0x10, "prefix byte must be 0x10");
+        assert_eq!(key_byte(&key, 0)?, 0x10, "prefix byte must be 0x10");
         assert_eq!(
-            key[0],
+            key_byte(&key, 0)?,
             vb_storage::constants::PREFIX_RUN_HEADER,
             "prefix must match constant"
         );
@@ -107,7 +151,7 @@ mod run_id_roundtrip {
     }
 
     #[test]
-    fn run_header_key_zero_run_id() -> Result<(), JournalError> {
+    fn run_header_key_zero_run_id() -> TestResult {
         // Given: RunId::new(0)
         let run_id = RunId::new(0);
 
@@ -121,16 +165,18 @@ mod run_id_roundtrip {
             Err(JournalError::InvalidRunId { run }) => {
                 assert_eq!(run, RunId::new(0), "the run must round-trip back as zero");
             }
-            other => panic!(
-                "expected JournalError::InvalidRunId for zero RunId, got {:?}",
-                other
-            ),
+            other => {
+                return Err(format!(
+                    "expected JournalError::InvalidRunId for zero RunId, got {other:?}"
+                )
+                .into());
+            }
         }
         Ok(())
     }
 
     #[test]
-    fn run_header_key_max_run_id() -> Result<(), JournalError> {
+    fn run_header_key_max_run_id() -> TestResult {
         // Given: RunId::new(u64::MAX)
         let run_id = RunId::new(u64::MAX);
 
@@ -139,7 +185,7 @@ mod run_id_roundtrip {
 
         // Then: key[1..9] equals u64::MAX.to_be_bytes()
         assert_eq!(
-            &key[1..9],
+            key_slice(&key, 1..9)?,
             u64::MAX.to_be_bytes(),
             "max run_id must encode as all-0xFF bytes"
         );
@@ -155,7 +201,7 @@ mod workflow_id_roundtrip {
     use super::*;
 
     #[test]
-    fn index_workflow_key_preserves_workflow_id_bytes() -> Result<(), JournalError> {
+    fn index_workflow_key_preserves_workflow_id_bytes() -> TestResult {
         // Given: a WorkflowId constructed from any u32 value and a RunId
         let workflow_id = WorkflowId::new(0x1234_5678);
         let run_id = RunId::new(0xAABB_CCDD_EEFF_0011);
@@ -165,24 +211,24 @@ mod workflow_id_roundtrip {
 
         // Then: the resulting key bytes are [0x31][workflow_u32_be][run_u64_be]
         assert_eq!(
-            key[0],
+            key_byte(&key, 0)?,
             vb_storage::constants::PREFIX_INDEX_WORKFLOW,
             "prefix must be 0x31"
         );
         assert_eq!(
-            &key[1..5],
+            key_slice(&key, 1..5)?,
             workflow_id.get().to_be_bytes(),
             "workflow_id bytes must be preserved in big-endian"
         );
         assert_eq!(
-            &key[5..13],
+            key_slice(&key, 5..13)?,
             run_id.get().to_be_bytes(),
             "run_id bytes must be preserved in big-endian"
         );
 
         // And: each field decodes to its original value
-        let recovered_workflow = WorkflowId::new(u32::from_be_bytes(key[1..5].try_into().unwrap()));
-        let recovered_run_id = RunId::new(u64::from_be_bytes(key[5..13].try_into().unwrap()));
+        let recovered_workflow = WorkflowId::new(read_be_u32(&key, 1..5)?);
+        let recovered_run_id = RunId::new(read_be_u64(&key, 5..13)?);
         assert_eq!(recovered_workflow, workflow_id);
         assert_eq!(recovered_run_id, run_id);
         Ok(())
@@ -208,7 +254,7 @@ mod workflow_id_roundtrip {
     }
 
     #[test]
-    fn index_workflow_key_zero_values() -> Result<(), JournalError> {
+    fn index_workflow_key_zero_values() -> TestResult {
         // Given: WorkflowId::new(0) and RunId::new(0)
         let workflow_id = WorkflowId::new(0);
         let run_id = RunId::new(0);
@@ -226,28 +272,30 @@ mod workflow_id_roundtrip {
             Err(JournalError::InvalidRunId { run }) => {
                 assert_eq!(run, RunId::new(0), "the run must round-trip back as zero");
             }
-            other => panic!(
-                "expected JournalError::InvalidRunId for zero RunId, got {:?}",
-                other
-            ),
+            other => {
+                return Err(format!(
+                    "expected JournalError::InvalidRunId for zero RunId, got {other:?}"
+                )
+                .into());
+            }
         }
         Ok(())
     }
 
     #[test]
-    fn index_workflow_key_zero_workflow_id() -> Result<(), JournalError> {
+    fn index_workflow_key_zero_workflow_id() -> TestResult {
         // Companion that pins the (workflow=0, run=nonzero) byte
         // layout the previous test used to cover.
         let workflow_id = WorkflowId::new(0);
         let run_id = RunId::new(1);
         let key = keys::index_workflow_key(workflow_id, run_id)?;
         assert_eq!(
-            &key[1..5],
+            key_slice(&key, 1..5)?,
             0u32.to_be_bytes(),
             "zero workflow_id must encode as all-zero bytes"
         );
         assert_eq!(
-            &key[5..13],
+            key_slice(&key, 5..13)?,
             1u64.to_be_bytes(),
             "non-zero run_id bytes must encode as big-endian u64"
         );
@@ -264,7 +312,7 @@ mod action_ticket_key_roundtrip {
     use super::*;
 
     #[test]
-    fn index_action_key_preserves_all_fields() -> Result<(), JournalError> {
+    fn index_action_key_preserves_all_fields() -> TestResult {
         // Given: ActionId, RunId, and StepIdx with arbitrary values
         let action_id = ActionId::new(0x1234);
         let run_id = RunId::new(0xDEAD_BEEF_CAFE_BABE);
@@ -275,30 +323,30 @@ mod action_ticket_key_roundtrip {
 
         // Then: key = [0x32][action_u16_be][run_u64_be][step_u16_be]
         assert_eq!(
-            key[0],
+            key_byte(&key, 0)?,
             vb_storage::constants::PREFIX_INDEX_ACTION,
             "prefix must be 0x32"
         );
         assert_eq!(
-            &key[1..3],
+            key_slice(&key, 1..3)?,
             action_id.get().to_be_bytes(),
             "action_id bytes must be preserved"
         );
         assert_eq!(
-            &key[3..11],
+            key_slice(&key, 3..11)?,
             run_id.get().to_be_bytes(),
             "run_id bytes must be preserved"
         );
         assert_eq!(
-            &key[11..13],
+            key_slice(&key, 11..13)?,
             step_idx.get().to_be_bytes(),
             "step_idx bytes must be preserved"
         );
 
         // And: each field decodes to its original value
-        let recovered_action = ActionId::new(u16::from_be_bytes(key[1..3].try_into().unwrap()));
-        let recovered_run_id = RunId::new(u64::from_be_bytes(key[3..11].try_into().unwrap()));
-        let recovered_step = StepIdx::new(u16::from_be_bytes(key[11..13].try_into().unwrap()));
+        let recovered_action = ActionId::new(read_be_u16(&key, 1..3)?);
+        let recovered_run_id = RunId::new(read_be_u64(&key, 3..11)?);
+        let recovered_step = StepIdx::new(read_be_u16(&key, 11..13)?);
         assert_eq!(recovered_action, action_id);
         assert_eq!(recovered_run_id, run_id);
         assert_eq!(recovered_step, step_idx);
@@ -306,7 +354,7 @@ mod action_ticket_key_roundtrip {
     }
 
     #[test]
-    fn index_action_key_max_values() -> Result<(), JournalError> {
+    fn index_action_key_max_values() -> TestResult {
         // Given: ActionId::new(u16::MAX), RunId::new(u64::MAX), StepIdx::new(u16::MAX)
         let action_id = ActionId::new(u16::MAX);
         let run_id = RunId::new(u64::MAX);
@@ -317,17 +365,17 @@ mod action_ticket_key_roundtrip {
 
         // Then: all field bytes equal their type::MAX in big-endian
         assert_eq!(
-            &key[1..3],
+            key_slice(&key, 1..3)?,
             u16::MAX.to_be_bytes(),
             "max action_id must encode as 0xFFFF"
         );
         assert_eq!(
-            &key[3..11],
+            key_slice(&key, 3..11)?,
             u64::MAX.to_be_bytes(),
             "max run_id must encode as all 0xFF"
         );
         assert_eq!(
-            &key[11..13],
+            key_slice(&key, 11..13)?,
             u16::MAX.to_be_bytes(),
             "max step_idx must encode as 0xFFFF"
         );
@@ -390,7 +438,10 @@ mod seqno_overflow_rejection {
         let c = SeqNo::new(25);
 
         let ab = a.checked_add(b.get()).and_then(|x| x.checked_add(c.get()));
-        let ac = a.checked_add((b.get() + c.get()) as u64);
+        let ac = b
+            .get()
+            .checked_add(c.get())
+            .and_then(|sum| a.checked_add(sum));
 
         assert_eq!(
             ab, ac,
@@ -407,10 +458,10 @@ mod unknown_record_kind_rejection {
     use super::*;
 
     #[test]
-    fn decode_rejects_unknown_record_kind() -> Result<(), JournalError> {
+    fn decode_rejects_unknown_record_kind() -> TestResult {
         // Given: a record header with kind = 255 (unknown)
-        let mut header = make_header_with_kind(255);
-        corrupt_kind_in_header(&mut header, 255);
+        let mut header = make_header_with_kind(255)?;
+        corrupt_kind_in_header(&mut header, 255)?;
 
         // When: decode_record_header is called
         let result = decode_record_header(
@@ -424,21 +475,21 @@ mod unknown_record_kind_rejection {
             Err(JournalError::UnknownRecordKind { kind }) => {
                 assert_eq!(kind, 255, "unknown kind must be 255");
             }
-            other => panic!("expected UnknownRecordKind(255), got {:?}", other),
+            other => return Err(format!("expected UnknownRecordKind(255), got {other:?}").into()),
         }
         Ok(())
     }
 
     #[test]
-    fn decode_accepts_all_known_journal_event_kinds() -> Result<(), JournalError> {
+    fn decode_accepts_all_known_journal_event_kinds() -> TestResult {
         // Given: record headers with kinds 10..=29, 31, and 38 (valid for MAGIC_JOURNAL_EVENT)
         let known_journal_kinds: Vec<u16> = vec![
             10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 31, 38,
         ];
 
         for &kind in &known_journal_kinds {
-            let mut header = make_header_with_kind(kind);
-            corrupt_kind_in_header(&mut header, kind);
+            let mut header = make_header_with_kind(kind)?;
+            corrupt_kind_in_header(&mut header, kind)?;
 
             let result = decode_record_header(
                 &header,
@@ -457,9 +508,9 @@ mod unknown_record_kind_rejection {
 
         // Explicit positive assertion: kind 38 (PolicyDecision) must decode Ok
         // under journal magic with record_kind 38.
-        let kind38_header = make_header_with_kind(38);
+        let kind38_header = make_header_with_kind(38)?;
         let mut kind38_corrupted = kind38_header;
-        corrupt_kind_in_header(&mut kind38_corrupted, 38);
+        corrupt_kind_in_header(&mut kind38_corrupted, 38)?;
         let decoded = decode_record_header(
             &kind38_corrupted,
             vb_storage::constants::MAGIC_JOURNAL_EVENT,
@@ -475,7 +526,7 @@ mod unknown_record_kind_rejection {
     }
 
     #[test]
-    fn is_known_record_kind_returns_true_for_valid_kinds() {
+    fn is_known_record_kind_returns_true_for_valid_kinds() -> TestResult {
         // Given: persisted kinds include gate, tenant, and retry-timer authority.
         // We test through decode_record_header which calls is_known_record_kind internally.
         // Note: Some kinds will fail with RecordKindFamilyMismatch because they don't
@@ -485,8 +536,8 @@ mod unknown_record_kind_rejection {
             29, 30, 31, 32, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
         ];
         for &kind in &valid_kinds {
-            let mut header = make_header_with_kind(kind);
-            corrupt_kind_in_header(&mut header, kind);
+            let mut header = make_header_with_kind(kind)?;
+            corrupt_kind_in_header(&mut header, kind)?;
 
             let result = decode_record_header(
                 &header,
@@ -504,10 +555,11 @@ mod unknown_record_kind_rejection {
                 result
             );
         }
+        Ok(())
     }
 
     #[test]
-    fn is_known_record_kind_returns_false_for_invalid_kinds() {
+    fn is_known_record_kind_returns_false_for_invalid_kinds() -> TestResult {
         // Given: kind values that are truly unknown (not in from_id).
         // GateOpened (48), TenantAdmission (49), IndexUpdate (50), and RetryTimerScheduled (51) are known.
         // 36 (RunAdmissionBound), 37 (RetryCheckpoint), 38 (PolicyDecision),
@@ -519,8 +571,8 @@ mod unknown_record_kind_rejection {
         // 47 (RunAdmissionBudget) is a journal-event kind since §77.18.
         let truly_unknown_kinds: Vec<u16> = vec![0, 5, 6, 7, 8, 9, 52, 53, 100, 255, 65535];
         for &kind in &truly_unknown_kinds {
-            let mut header = make_header_with_kind(kind);
-            corrupt_kind_in_header(&mut header, kind);
+            let mut header = make_header_with_kind(kind)?;
+            corrupt_kind_in_header(&mut header, kind)?;
 
             let result = decode_record_header(
                 &header,
@@ -540,9 +592,9 @@ mod unknown_record_kind_rejection {
         // Kind 4 is a known compiled-artifact kind (MAGIC_COMPILED_ARTIFACT).
         // When used with MAGIC_JOURNAL_EVENT, it must produce RecordKindFamilyMismatch,
         // not UnknownRecordKind.
-        let kind4_header = make_header_with_kind(4);
+        let kind4_header = make_header_with_kind(4)?;
         let mut kind4_corrupted = kind4_header;
-        corrupt_kind_in_header(&mut kind4_corrupted, 4);
+        corrupt_kind_in_header(&mut kind4_corrupted, 4)?;
 
         let result = decode_record_header(
             &kind4_corrupted,
@@ -561,6 +613,7 @@ mod unknown_record_kind_rejection {
             "kind 4 with journal magic must produce RecordKindFamilyMismatch, got {:?}",
             result
         );
+        Ok(())
     }
 }
 
@@ -691,7 +744,7 @@ mod storage_key_family_separation {
     use super::*;
 
     #[test]
-    fn all_key_prefixes_are_distinct() -> Result<(), JournalError> {
+    fn all_key_prefixes_are_distinct() -> TestResult {
         // Given: all key constructor functions with fixed inputs
         let run_id = RunId::new(1);
         let seq = EventSeq::new(1);
@@ -702,24 +755,26 @@ mod storage_key_family_separation {
 
         // When: each is called and the first byte (prefix) is extracted
         let prefixes = [
-            keys::run_header_key(run_id)?[0],
-            keys::run_event_key(run_id, seq)?[0],
-            keys::run_snapshot_key(run_id, seq)?[0],
-            keys::workflow_source_key(digest)?[0],
-            keys::compiled_ir_key(digest)?[0],
-            keys::blob_key(digest)?[0],
-            keys::index_status_key(vb_storage::types::IndexStatusState::Submitted, 0, run_id)?[0],
-            keys::index_workflow_key(workflow_id, run_id)?[0],
-            keys::index_action_key(action_id, run_id, step_idx)?[0],
+            key_byte(&keys::run_header_key(run_id)?, 0)?,
+            key_byte(&keys::run_event_key(run_id, seq)?, 0)?,
+            key_byte(&keys::run_snapshot_key(run_id, seq)?, 0)?,
+            key_byte(&keys::workflow_source_key(digest)?, 0)?,
+            key_byte(&keys::compiled_ir_key(digest)?, 0)?,
+            key_byte(&keys::blob_key(digest)?, 0)?,
+            key_byte(
+                &keys::index_status_key(vb_storage::types::IndexStatusState::Submitted, 0, run_id)?,
+                0,
+            )?,
+            key_byte(&keys::index_workflow_key(workflow_id, run_id)?, 0)?,
+            key_byte(&keys::index_action_key(action_id, run_id, step_idx)?, 0)?,
         ];
 
         // Then: all prefixes are pairwise distinct
-        for i in 0..prefixes.len() {
-            for j in (i + 1)..prefixes.len() {
+        for (i, &prefix_i) in prefixes.iter().enumerate() {
+            for (j, &prefix_j) in prefixes.iter().enumerate().skip(i.saturating_add(1)) {
                 assert_ne!(
-                    prefixes[i], prefixes[j],
-                    "prefix at index {} ({:#04x}) must differ from prefix at index {} ({:#04x})",
-                    i, prefixes[i], j, prefixes[j]
+                    prefix_i, prefix_j,
+                    "prefix at index {i} ({prefix_i:#04x}) must differ from prefix at index {j} ({prefix_j:#04x})",
                 );
             }
         }
@@ -727,15 +782,15 @@ mod storage_key_family_separation {
     }
 
     #[test]
-    fn run_family_prefixes_distinct() -> Result<(), JournalError> {
+    fn run_family_prefixes_distinct() -> TestResult {
         // Given: run_header_key, run_event_key, run_snapshot_key
         let run_id = RunId::new(1);
         let seq = EventSeq::new(1);
 
         // When: each is called with valid inputs
-        let header_prefix = keys::run_header_key(run_id)?[0];
-        let event_prefix = keys::run_event_key(run_id, seq)?[0];
-        let snapshot_prefix = keys::run_snapshot_key(run_id, seq)?[0];
+        let header_prefix = key_byte(&keys::run_header_key(run_id)?, 0)?;
+        let event_prefix = key_byte(&keys::run_event_key(run_id, seq)?, 0)?;
+        let snapshot_prefix = key_byte(&keys::run_snapshot_key(run_id, seq)?, 0)?;
 
         // Then: the three prefixes are 0x10, 0x11, 0x12 respectively
         // And: no two are equal
@@ -766,7 +821,7 @@ mod min_max_numeric_id_roundtrip {
     use super::*;
 
     #[test]
-    fn run_id_zero_roundtrip() -> Result<(), JournalError> {
+    fn run_id_zero_roundtrip() -> TestResult {
         // Given: RunId::new(0)
         let run_id = RunId::new(0);
 
@@ -781,27 +836,29 @@ mod min_max_numeric_id_roundtrip {
             Err(JournalError::InvalidRunId { run }) => {
                 assert_eq!(run, RunId::new(0));
             }
-            other => panic!(
-                "expected JournalError::InvalidRunId for zero RunId, got {:?}",
-                other
-            ),
+            other => {
+                return Err(format!(
+                    "expected JournalError::InvalidRunId for zero RunId, got {other:?}"
+                )
+                .into());
+            }
         }
         Ok(())
     }
 
     #[test]
-    fn run_id_nonzero_roundtrip() -> Result<(), JournalError> {
+    fn run_id_nonzero_roundtrip() -> TestResult {
         // Companion to `run_id_zero_roundtrip` that covers the
         // big-endian 8-byte layout for a non-zero RunId.
         let run_id = RunId::new(42);
         let key = keys::run_header_key(run_id)?;
-        let decoded = RunId::new(u64::from_be_bytes(key[1..9].try_into().unwrap()));
+        let decoded = RunId::new(read_be_u64(&key, 1..9)?);
         assert_eq!(decoded, run_id, "non-zero RunId must roundtrip correctly");
         Ok(())
     }
 
     #[test]
-    fn run_id_max_roundtrip() -> Result<(), JournalError> {
+    fn run_id_max_roundtrip() -> TestResult {
         // Given: RunId::new(u64::MAX)
         let run_id = RunId::new(u64::MAX);
 
@@ -809,13 +866,13 @@ mod min_max_numeric_id_roundtrip {
         let key = keys::run_header_key(run_id)?;
 
         // Then: the decoded RunId equals the original
-        let decoded = RunId::new(u64::from_be_bytes(key[1..9].try_into().unwrap()));
+        let decoded = RunId::new(read_be_u64(&key, 1..9)?);
         assert_eq!(decoded, run_id, "max RunId must roundtrip correctly");
         Ok(())
     }
 
     #[test]
-    fn workflow_id_extents_roundtrip() -> Result<(), JournalError> {
+    fn workflow_id_extents_roundtrip() -> TestResult {
         // Given: WorkflowId::new(0) and WorkflowId::new(u32::MAX)
         let run_id = RunId::new(42);
         let min_workflow = WorkflowId::new(0);
@@ -826,8 +883,8 @@ mod min_max_numeric_id_roundtrip {
         let key_max = keys::index_workflow_key(max_workflow, run_id)?;
 
         // Then: each decoded WorkflowId equals its original
-        let decoded_min = WorkflowId::new(u32::from_be_bytes(key_min[1..5].try_into().unwrap()));
-        let decoded_max = WorkflowId::new(u32::from_be_bytes(key_max[1..5].try_into().unwrap()));
+        let decoded_min = WorkflowId::new(read_be_u32(&key_min, 1..5)?);
+        let decoded_max = WorkflowId::new(read_be_u32(&key_max, 1..5)?);
 
         assert_eq!(
             decoded_min, min_workflow,
@@ -849,13 +906,13 @@ mod integration_full_roundtrip {
     use super::*;
 
     #[test]
-    fn full_run_id_to_key_to_decode_roundtrip() -> Result<(), JournalError> {
+    fn full_run_id_to_key_to_decode_roundtrip() -> TestResult {
         // Given: a valid RunId value
         let original = RunId::new(0x1234_5678_ABCD_EF00);
 
         // When: run_header_key is constructed, and the key bytes are decoded back
         let key = keys::run_header_key(original)?;
-        let recovered = RunId::new(u64::from_be_bytes(key[1..9].try_into().unwrap()));
+        let recovered = RunId::new(read_be_u64(&key, 1..9)?);
 
         // Then: the decoded RunId equals the original
         assert_eq!(recovered, original);
@@ -863,7 +920,7 @@ mod integration_full_roundtrip {
     }
 
     #[test]
-    fn full_workflow_id_index_key_roundtrip() -> Result<(), JournalError> {
+    fn full_workflow_id_index_key_roundtrip() -> TestResult {
         // Given: WorkflowId::new(12345) and RunId::new(67890)
         let workflow_id = WorkflowId::new(12345);
         let run_id = RunId::new(67890);
@@ -872,8 +929,8 @@ mod integration_full_roundtrip {
         let key = keys::index_workflow_key(workflow_id, run_id)?;
 
         // Then: the extracted workflow_id matches 12345 and run_id matches 67890
-        let extracted_workflow = WorkflowId::new(u32::from_be_bytes(key[1..5].try_into().unwrap()));
-        let extracted_run_id = RunId::new(u64::from_be_bytes(key[5..13].try_into().unwrap()));
+        let extracted_workflow = WorkflowId::new(read_be_u32(&key, 1..5)?);
+        let extracted_run_id = RunId::new(read_be_u64(&key, 5..13)?);
 
         assert_eq!(extracted_workflow, workflow_id);
         assert_eq!(extracted_run_id, run_id);
@@ -906,7 +963,7 @@ mod e2e_fromstr_cold_path {
         // And: run_header_key produces correct key bytes
         let key = vb_storage::keys::run_header_key(run_id).map_err(|e| e.to_string())?;
         assert_eq!(
-            &key[1..9],
+            super::key_slice(&key, 1..9)?,
             18446744073709551615u64.to_be_bytes(),
             "key bytes must match max u64"
         );

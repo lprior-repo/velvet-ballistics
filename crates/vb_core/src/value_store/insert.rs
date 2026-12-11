@@ -17,6 +17,9 @@ impl ValueStore {
         validate_symbol_len(value.len())?;
         self.check_arena_cap()?;
         let id = next_symbol_id(self.symbols.len())?;
+        self.symbols
+            .try_reserve(1)
+            .map_err(|_| CoreError::AllocationFailed)?;
         self.symbols.push(value);
         Ok(id)
     }
@@ -28,8 +31,18 @@ impl ValueStore {
         validate_list_len(values.len())?;
         self.check_arena_cap()?;
         let id = next_list_id(self.lists.len())?;
-        let taints = vec![Taint::Clean; values.len()].into_boxed_slice();
-        self.list_taints.push(taints);
+        let mut taints = Vec::new();
+        taints
+            .try_reserve_exact(values.len())
+            .map_err(|_| CoreError::AllocationFailed)?;
+        taints.resize(values.len(), Taint::Clean);
+        self.list_taints
+            .try_reserve(1)
+            .map_err(|_| CoreError::AllocationFailed)?;
+        self.lists
+            .try_reserve(1)
+            .map_err(|_| CoreError::AllocationFailed)?;
+        self.list_taints.push(taints.into_boxed_slice());
         self.lists.push(values);
         Ok(id)
     }
@@ -48,6 +61,12 @@ impl ValueStore {
         }
         self.check_arena_cap()?;
         let id = next_list_id(self.lists.len())?;
+        self.list_taints
+            .try_reserve(1)
+            .map_err(|_| CoreError::AllocationFailed)?;
+        self.lists
+            .try_reserve(1)
+            .map_err(|_| CoreError::AllocationFailed)?;
         self.list_taints.push(taints);
         self.lists.push(values);
         Ok(id)
@@ -76,6 +95,15 @@ impl ValueStore {
                     reason: "object field index overflow".into(),
                 })?;
         }
+        self.object_field_index
+            .try_reserve(1)
+            .map_err(|_| CoreError::AllocationFailed)?;
+        self.object_taint_index
+            .try_reserve(1)
+            .map_err(|_| CoreError::AllocationFailed)?;
+        self.objects
+            .try_reserve(1)
+            .map_err(|_| CoreError::AllocationFailed)?;
         self.object_field_index.push(index);
         self.object_taint_index.push(taint_index);
         self.objects.push(fields);
@@ -88,6 +116,9 @@ impl ValueStore {
         validate_blob_len(bytes.len())?;
         self.check_arena_cap()?;
         let id = next_blob_id(self.blobs.len())?;
+        self.blobs
+            .try_reserve(1)
+            .map_err(|_| CoreError::AllocationFailed)?;
         self.blobs.push(bytes);
         Ok(id)
     }

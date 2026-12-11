@@ -27,12 +27,12 @@ fn eval_ops(
 }
 
 /// Evaluates a sequence of ops with pre-populated slot values.
-fn eval_ops_with_slots(
+fn eval_ops_with_slots_and_taint(
     ops: Vec<ExprOp>,
     slots: Vec<SlotValue>,
     constants: Vec<ConstValue>,
     store: &mut ValueStore,
-) -> Result<SlotValue, String> {
+) -> Result<(SlotValue, Taint), String> {
     let max_stack =
         check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK).map_err(|e| e.to_string())?;
     let expr = ExprProgram::try_from_parts(ops.into_boxed_slice(), max_stack)
@@ -66,10 +66,17 @@ fn eval_ops_with_slots(
         run.write_slot(SlotIdx::new(idx), *value)
             .map_err(|e| e.to_string())?;
     }
-    let (value, _taint) =
-        crate::engine::expr_eval::eval_expr_with_store(&workflow, &run, store, ExprIdx::new(0))
-            .map_err(|e| e.to_string())?;
-    Ok(value)
+    crate::engine::expr_eval::eval_expr_with_store(&workflow, &run, store, ExprIdx::new(0))
+        .map_err(|e| e.to_string())
+}
+
+fn eval_ops_with_slots(
+    ops: Vec<ExprOp>,
+    slots: Vec<SlotValue>,
+    constants: Vec<ConstValue>,
+    store: &mut ValueStore,
+) -> Result<SlotValue, String> {
+    eval_ops_with_slots_and_taint(ops, slots, constants, store).map(|(value, _taint)| value)
 }
 
 // ===== Eq / NotEq =====
@@ -539,6 +546,51 @@ fn merge_combines_two_objects_with_right_overlapping_key() -> Result<(), String>
     ensure_equal(fields.len(), 1)?;
     // Right side overwrites
     ensure_equal(fields[0].value, SlotValue::I64(99))
+}
+
+#[test]
+fn merge_propagates_field_level_taint_to_result_slot() -> Result<(), String> {
+    let mut store = ValueStore::new();
+    let sym_a = store.insert_symbol("a").map_err(|e| e.to_string())?;
+    let sym_b = store.insert_symbol("b").map_err(|e| e.to_string())?;
+    let obj1 = store
+        .insert_object(
+            vec![crate::value_store::ObjectField {
+                key: sym_a,
+                value: SlotValue::I64(1),
+                taint: Taint::Secret,
+            }]
+            .into_boxed_slice(),
+        )
+        .map_err(|e| e.to_string())?;
+    let obj2 = store
+        .insert_object(
+            vec![crate::value_store::ObjectField {
+                key: sym_b,
+                value: SlotValue::I64(2),
+                taint: Taint::Clean,
+            }]
+            .into_boxed_slice(),
+        )
+        .map_err(|e| e.to_string())?;
+
+    let (result, taint) = eval_ops_with_slots_and_taint(
+        vec![
+            ExprOp::LoadSlot(SlotIdx::new(0)),
+            ExprOp::LoadSlot(SlotIdx::new(1)),
+            ExprOp::Merge,
+        ],
+        vec![SlotValue::Object(obj1), SlotValue::Object(obj2)],
+        vec![],
+        &mut store,
+    )?;
+    let merged_id = match result {
+        SlotValue::Object(id) => id,
+        other => return Err(format!("expected Object, got {other:?}")),
+    };
+    let fields = store.object(merged_id).map_err(|e| e.to_string())?;
+    ensure_equal(fields.len(), 2)?;
+    ensure_equal(taint, Taint::Secret)
 }
 
 // ===== LoadSlot/LoadConst dispatch rejection =====

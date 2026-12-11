@@ -4,6 +4,8 @@
 //! six error types: ValidationError, CompileError, YamlError, CoreError,
 //! RuntimeError, JournalError.
 
+#![forbid(unsafe_code)]
+
 use vb_compile::YamlError;
 use vb_core::diagnostic::{HasSymbolicCode, SymbolicCode};
 use vb_core::errors::CoreError;

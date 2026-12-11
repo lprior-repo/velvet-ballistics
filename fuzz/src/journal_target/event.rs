@@ -102,7 +102,7 @@ pub fn fuzz_action_tracker(data: &[u8]) {
         };
         let action = vb_core::ActionId::new(u16::from(action));
         let step = vb_core::StepIdx::new(u16::from(step));
-        match mode % 3 {
+        match mode.wrapping_rem(3) {
             0 => {
                 let was_resolved = tracker.is_resolved(action, step);
                 tracker.mark_completed(action, step);

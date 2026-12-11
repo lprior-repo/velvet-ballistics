@@ -3,6 +3,8 @@
 //! These are slow, obvious, allocation-friendly reference implementations.
 //! They serve as the golden reference for differential testing.
 
+#![forbid(unsafe_code)]
+
 pub mod engine_model;
 pub mod replay_model;
 pub mod resource_model;

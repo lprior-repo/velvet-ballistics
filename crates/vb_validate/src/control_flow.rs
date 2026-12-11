@@ -38,7 +38,7 @@ pub fn validate_reachability(flow: &WorkflowFlow) -> ValidationResult<()> {
         });
     }
     let mut reachable = vec![false; flow.steps.len()];
-    mark_reachable(flow, &mut reachable)?;
+    mark_reachable(flow, &mut reachable);
     reject_unreachable(flow, &reachable)
 }
 
@@ -61,39 +61,40 @@ fn validate_forward_target(
     Ok(())
 }
 
-fn mark_reachable(flow: &WorkflowFlow, reachable: &mut [bool]) -> ValidationResult<()> {
+fn mark_reachable(flow: &WorkflowFlow, reachable: &mut [bool]) {
     let mut stack = Vec::with_capacity(flow.steps.len());
-    stack.push(0_usize);
+    push_if_unvisited(0_usize, reachable, &mut stack);
     while let Some(index) = stack.pop() {
-        if *reachable
-            .get(index)
-            .ok_or(ValidationError::InvalidThenTarget)?
-        {
-            continue;
-        }
-        *reachable
-            .get_mut(index)
-            .ok_or(ValidationError::InvalidThenTarget)? = true;
-        push_successors(flow, index, &mut stack);
+        push_successors(flow, index, reachable, &mut stack);
     }
-    Ok(())
 }
 
-fn push_successors(flow: &WorkflowFlow, index: usize, stack: &mut Vec<usize>) {
+fn push_successors(
+    flow: &WorkflowFlow,
+    index: usize,
+    reachable: &mut [bool],
+    stack: &mut Vec<usize>,
+) {
     let Some(step) = flow.steps.get(index) else {
         return;
     };
     for &target in &step.branch_targets {
-        if target < flow.steps.len() {
-            stack.push(target);
-        }
+        push_if_unvisited(target, reachable, stack);
     }
     if let Some(then_target) = step.then_target {
-        if then_target < flow.steps.len() {
-            stack.push(then_target);
-        }
-    } else if let Some(next) = index.checked_add(1).filter(|&n| n < flow.steps.len()) {
-        stack.push(next);
+        push_if_unvisited(then_target, reachable, stack);
+    } else if let Some(next) = index.checked_add(1) {
+        push_if_unvisited(next, reachable, stack);
+    }
+}
+
+fn push_if_unvisited(target: usize, reachable: &mut [bool], stack: &mut Vec<usize>) {
+    let Some(visited) = reachable.get_mut(target) else {
+        return;
+    };
+    if !*visited {
+        *visited = true;
+        stack.push(target);
     }
 }
 

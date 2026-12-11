@@ -354,19 +354,18 @@ fn assert_invalid_version(
     result: Result<vb_core::CompiledWorkflow, CompileErrors>,
     expected: &str,
 ) {
-    match result {
-        Err(CompileErrors(errors)) => {
-            assert!(
-                errors.iter().any(|error| matches!(
+    assert!(
+        matches!(
+            result,
+            Err(CompileErrors(ref errors))
+                if errors.iter().any(|error| matches!(
                     error,
                     CompileError::InvalidVersion { actual }
                         if actual.as_ref() == expected && error.code().as_str() == "INVALID_VERSION"
-                )),
-                "expected INVALID_VERSION for {expected}, got {errors:?}"
-            );
-        }
-        Ok(_) => panic!("expected compile_workflow to reject version {expected}"),
-    }
+                ))
+        ),
+        "expected INVALID_VERSION for {expected}, got {result:?}"
+    );
 }
 
 // ---------------------------------------------------------------------------

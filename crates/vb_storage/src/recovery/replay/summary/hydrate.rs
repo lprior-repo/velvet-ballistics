@@ -15,9 +15,14 @@ use vb_core::value_store::ValueStore;
 use vb_core::{CompiledWorkflow, SlotIdx, SlotValue, StepIdx, Taint};
 
 use crate::recovery::types::{RecoveredSlotEntry, RecoveryError, RecoveryResult};
-use crate::slot_extra::DecodedSlotWrittenExtra;
 
 use super::accumulator::FrameSeedAccumulator;
+
+mod taint;
+
+#[cfg(test)]
+pub(crate) use taint::legacy_slot_taint;
+pub(super) use taint::record_slot_write;
 
 /// Step-index maximum combiner used by the accumulator's step recorders.
 pub(super) fn max_step(current: Option<StepIdx>, candidate: StepIdx) -> Option<StepIdx> {
@@ -73,11 +78,12 @@ fn merge_recovered_slots(
             None => base.entries.push(override_entry),
         }
     }
+    base.entries.sort_by_key(|entry| entry.slot);
     base
 }
 
 fn recovered_event_slots(accumulator: &FrameSeedAccumulator) -> Vec<RecoveredSlotEntry> {
-    accumulator
+    let mut entries: Vec<RecoveredSlotEntry> = accumulator
         .slot_values
         .iter()
         .map(|(slot, value)| RecoveredSlotEntry {
@@ -89,7 +95,9 @@ fn recovered_event_slots(accumulator: &FrameSeedAccumulator) -> Vec<RecoveredSlo
                 .copied()
                 .map_or(Taint::Secret, |taint| taint),
         })
-        .collect()
+        .collect();
+    entries.sort_by_key(|entry| entry.slot);
+    entries
 }
 
 fn recover_slots_through_step(
@@ -202,67 +210,6 @@ pub(crate) fn replay_error_to_recovery(error: ReplayError) -> RecoveryError {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub(super) struct RecoveredSlotTaint {
-    pub(super) taint: Taint,
-    pub(super) unsupported: bool,
-}
-
-pub(super) fn recovered_slot_taint(
-    slot: SlotIdx,
-    value: SlotValue,
-    extra: &Option<Vec<u8>>,
-) -> RecoveryResult<RecoveredSlotTaint> {
-    match extra {
-        Some(bytes) => decoded_slot_taint(slot, value, bytes),
-        None => Ok(legacy_recovered_slot_taint(value)),
-    }
-}
-
-fn decoded_slot_taint(
-    slot: SlotIdx,
-    value: SlotValue,
-    bytes: &[u8],
-) -> RecoveryResult<RecoveredSlotTaint> {
-    match crate::slot_extra::decode_slot_written_extra(bytes) {
-        Ok(DecodedSlotWrittenExtra::Envelope(envelope)) => Ok(RecoveredSlotTaint {
-            taint: envelope.taint,
-            unsupported: false,
-        }),
-        Ok(DecodedSlotWrittenExtra::LegacyFrameExtra(_)) => {
-            Ok(legacy_frame_extra_recovered_slot_taint(value))
-        }
-        Err(_) => Err(RecoveryError::CorruptSlotTaint { slot }),
-    }
-}
-
-fn legacy_recovered_slot_taint(value: SlotValue) -> RecoveredSlotTaint {
-    RecoveredSlotTaint {
-        taint: legacy_slot_taint(value),
-        unsupported: false,
-    }
-}
-
-fn legacy_frame_extra_recovered_slot_taint(value: SlotValue) -> RecoveredSlotTaint {
-    RecoveredSlotTaint {
-        taint: legacy_slot_taint(value),
-        unsupported: true,
-    }
-}
-
-pub(crate) fn legacy_slot_taint(_value: SlotValue) -> Taint {
-    // vb-i21a2 (SR-013): `Bool(false)` MUST NOT downgrade to `Taint::Clean`.
-    // Master §47 declares `Clean < DerivedFromSecret < Secret` and forbids
-    // any asymmetric downgrade from secret-provenance frames. Legacy
-    // frames lack a taint sidecar, so their taint provenance is unknown —
-    // the lattice-preserving choice is the most restrictive variant for
-    // the variant family rather than collapsing `Bool(false)` to Clean
-    // while `Bool(true)` stays `DerivedFromSecret`. We collapse every
-    // legacy `Bool` and `Null` to `Secret` so the recovered run never
-    // under-taints a value whose source provenance is unprovable.
-    Taint::Secret
-}
-
 impl FrameSeedAccumulator {
     /// Records a `RunFinished` slot index onto the accumulator, bumping
     /// the maximum slot index and returning the accumulator for chaining.
@@ -272,29 +219,34 @@ impl FrameSeedAccumulator {
     }
 }
 
-/// Records a `SlotWrittenEvent` payload onto the accumulator, decoding
-/// the postcard value and recovering the per-slot taint.
-pub(super) fn record_slot_write(
-    mut accumulator: FrameSeedAccumulator,
-    slot: SlotIdx,
-    value: &Option<Vec<u8>>,
-    extra: &Option<Vec<u8>>,
-) -> RecoveryResult<FrameSeedAccumulator> {
-    accumulator.max_slot_idx = max_slot(accumulator.max_slot_idx, slot);
-    match value
-        .as_ref()
-        .map(|bytes| postcard::from_bytes::<SlotValue>(bytes))
-    {
-        Some(Ok(slot_value)) => {
-            let recovered_taint = recovered_slot_taint(slot, slot_value, extra)?;
-            accumulator.slot_values.insert(slot, slot_value);
-            accumulator.slot_taint.insert(slot, recovered_taint.taint);
-            accumulator.event_slot_taint_unsupported |= recovered_taint.unsupported;
-            Ok(accumulator)
+#[cfg(test)]
+mod tests {
+    use crate::recovery::replay::recover_raw_runtime_frame_seed_from_events;
+    use crate::{EventSeq, JournalEvent};
+    use vb_core::{RunId, SlotIdx, SlotValue};
+
+    #[test]
+    fn record_slot_write_rejects_trailing_postcard_bytes() -> Result<(), String> {
+        let run = RunId::new(501);
+        let mut bytes = postcard::to_allocvec(&SlotValue::I64(42))
+            .map_err(|e| format!("encode slot value: {e}"))?;
+        bytes.push(0x99);
+        let events = [JournalEvent::SlotWrittenEvent {
+            run,
+            seq: EventSeq::ZERO,
+            slot: SlotIdx::new(0),
+            value: Some(bytes),
+            extra: None,
+            attempt: 1,
+        }];
+        let seed = recover_raw_runtime_frame_seed_from_events(&events)
+            .map_err(|e| format!("recover_raw_runtime_frame_seed_from_events: {e:?}"))?;
+        if !seed.unsupported.slot_values || !seed.slots.is_empty() {
+            return Err(format!(
+                "expected unsupported.slot_values=true and empty slots, got unsupported={:?} slots={:?}",
+                seed.unsupported, seed.slots
+            ));
         }
-        Some(Err(_)) | None => {
-            accumulator.missing_slot_values = true;
-            Ok(accumulator)
-        }
+        Ok(())
     }
 }

@@ -658,3 +658,114 @@ fn step_reference_in_binary_expression() -> Result<(), String> {
     }
     Ok(())
 }
+
+#[test]
+fn slot_accessor_rejects_path_exceeding_max_depth() -> Result<(), String> {
+    let segments = std::iter::repeat_n("0", vb_core::limits::MAX_PATH_DEPTH.saturating_add(1))
+        .collect::<Vec<_>>()
+        .join(".");
+    let reference = format!("$slots.0.{segments}");
+    let expr = crate::expression::ParsedExpression::Reference(reference.into_boxed_str());
+    let mut constants = Vec::new();
+    let mut accessors = Vec::new();
+    match compile_expr_to_bytecode_with_accessors(&expr, &mut constants, &mut accessors) {
+        Err(CompileError::Workflow(vb_core::WorkflowError::AccessorPathTooDeep { .. })) => {
+            adv_ensure(
+                accessors.is_empty(),
+                "rejected deep slot accessor must not mutate table",
+            )
+        }
+        other => Err(format!("expected AccessorPathTooDeep, got {other:?}")),
+    }
+}
+
+#[test]
+fn step_accessor_rejects_path_exceeding_max_depth() -> Result<(), String> {
+    let segments =
+        std::iter::repeat_n("result", vb_core::limits::MAX_PATH_DEPTH.saturating_add(1))
+            .collect::<Vec<_>>()
+            .join(".");
+    let reference = format!("$steps.build.{segments}");
+    let expr = crate::expression::ParsedExpression::Reference(reference.into_boxed_str());
+    let step_slots: [(Box<str>, SlotIdx); 1] = [(Box::from("build"), SlotIdx::new(0))];
+    let mut constants = Vec::new();
+    let mut accessors = Vec::new();
+    match compile_expr_to_bytecode_with_step_slots(
+        &expr,
+        &mut constants,
+        &mut accessors,
+        &step_slots,
+    ) {
+        Err(CompileError::Workflow(vb_core::WorkflowError::AccessorPathTooDeep { .. })) => {
+            adv_ensure(
+                accessors.is_empty(),
+                "rejected deep step accessor must not mutate table",
+            )
+        }
+        other => Err(format!("expected AccessorPathTooDeep, got {other:?}")),
+    }
+}
+
+#[test]
+fn slot_and_step_accessors_reject_table_overflow_at_max_accessors() -> Result<(), String> {
+    let dummy = AccessorProgram {
+        root: SlotIdx::new(0),
+        path: vec![PathSegment::Index(0)].into_boxed_slice(),
+    };
+    let mut accessors = vec![dummy; vb_core::limits::MAX_ACCESSORS];
+    let mut constants = Vec::new();
+    let slot_expr = parse_expression("$slots.0.0").map_err(|e| e.to_string())?;
+    let slot_err =
+        compile_expr_to_bytecode_with_accessors(&slot_expr, &mut constants, &mut accessors);
+    adv_ensure(
+        matches!(
+            slot_err,
+            Err(CompileError::ExpressionLoweringUnsupported { ref feature })
+                if feature.as_ref() == "accessor table overflow"
+        ),
+        "slot accessor did not reject at MAX_ACCESSORS",
+    )?;
+
+    let step_slots: [(Box<str>, SlotIdx); 1] = [(Box::from("build"), SlotIdx::new(0))];
+    let step_expr = parse_expression("$steps.build.result").map_err(|e| e.to_string())?;
+    let step_err = compile_expr_to_bytecode_with_step_slots(
+        &step_expr,
+        &mut constants,
+        &mut accessors,
+        &step_slots,
+    );
+    adv_ensure(
+        matches!(
+            step_err,
+            Err(CompileError::ExpressionLoweringUnsupported { ref feature })
+                if feature.as_ref() == "accessor table overflow"
+        ),
+        "step accessor did not reject at MAX_ACCESSORS",
+    )
+}
+
+#[test]
+fn slot_reference_rejects_plus_prefixed_indices() -> Result<(), String> {
+    let mut constants = Vec::new();
+    let mut accessors = Vec::new();
+    let bad_slot = crate::expression::ParsedExpression::Reference(Box::from("$slot.+0"));
+    let res_slot =
+        compile_expr_to_bytecode_with_accessors(&bad_slot, &mut constants, &mut accessors);
+    adv_ensure(
+        matches!(
+            res_slot,
+            Err(CompileError::UnknownReferenceName { kind: "slot", .. })
+        ),
+        "+0 slot index must be rejected",
+    )?;
+
+    let bad_seg = crate::expression::ParsedExpression::Reference(Box::from("$slot.0.+0"));
+    let res_seg = compile_expr_to_bytecode_with_accessors(&bad_seg, &mut constants, &mut accessors);
+    adv_ensure(
+        matches!(
+            res_seg,
+            Err(CompileError::UnsupportedAccessorReference { .. })
+        ),
+        "+0 list index segment must be rejected",
+    )
+}

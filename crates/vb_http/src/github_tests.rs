@@ -548,3 +548,32 @@ fn workflow_action_constructor_uses_real_repository_and_peer_validation()
     }
     Ok(())
 }
+
+#[test]
+fn pinned_peer_rejects_ipv4_mapped_ipv6_link_local_ula_and_metadata_ips() {
+    let uri = "https://api.github.com/observed";
+    let mapped_and_special_v6 = [
+        Ipv6Addr::UNSPECIFIED,
+        Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0x7f00, 0x0001), // ::ffff:127.0.0.1
+        Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0x0101, 0x0101), // ::ffff:1.1.1.1
+        Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0xa9fe, 0xa9fe), // ::ffff:169.254.169.254
+        Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 1),           // link-local
+        Ipv6Addr::new(0xfc00, 0, 0, 0, 0, 0, 0, 1),           // ULA
+        Ipv6Addr::new(0xfd12, 0x3456, 0x789a, 0, 0, 0, 0, 1), // ULA
+    ];
+    for address in mapped_and_special_v6 {
+        assert_eq!(
+            PinnedGet::https(uri, SocketAddr::from((address, 443)), JsonMediaType::GitHub).err(),
+            Some(RequestRejection::Peer),
+        );
+    }
+    assert_eq!(
+        PinnedGet::https(
+            uri,
+            SocketAddr::from(([169, 254, 169, 254], 443)),
+            JsonMediaType::GitHub,
+        )
+        .err(),
+        Some(RequestRejection::Peer),
+    );
+}

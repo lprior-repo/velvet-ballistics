@@ -68,17 +68,17 @@ fn together_branch_yaml(labels_and_outputs: &[(&str, &str, &str)]) -> String {
 
 /// Generate a label string: 1-16 public-name-safe chars, no YAML ambiguity.
 fn label_strategy() -> impl Strategy<Value = String> {
-    proptest::string::string_regex("[a-z][a-z0-9_]{0,15}").expect("label regex is valid")
+    "[a-z][a-z0-9_]{0,15}"
 }
 
 /// Generate an output name: public-name-safe lowercase alphanumeric/underscore.
 fn output_strategy() -> impl Strategy<Value = String> {
-    proptest::string::string_regex("[a-z][a-z0-9_]{0,7}").expect("output regex is valid")
+    "[a-z][a-z0-9_]{0,7}"
 }
 
 /// Generate a value string: 1-4 digit non-empty numeric string.
 fn value_strategy() -> impl Strategy<Value = String> {
-    proptest::string::string_regex("[0-9]{1,4}").expect("value regex is valid")
+    "[0-9]{1,4}"
 }
 
 // ---------------------------------------------------------------------------
@@ -329,14 +329,14 @@ proptest! {
         let mut more_yaml = String::from(
             "  - id: fanout\n    together:\n      branches:\n"
         );
-        for i in 0..(count + 1) {
+        for i in 0..count.saturating_add(1) {
             more_yaml.push_str(&format!(
                 "        - label: \"br{i}\"\n          steps:\n            - id: set_{i}\n              set:\n                output: \"o{i}\"\n                value: \"{i}\"\n"
             ));
         }
         let yaml_more = together_workflow_yaml(&more_yaml);
         let d_more = compile_and_digest(&yaml_more).map_err(|e| TestCaseError::fail(e))?;
-        let more_count = count + 1;
+        let more_count = count.saturating_add(1);
         prop_assert_ne!(d1, d_more,
             "{}-branch and {}-branch digests must differ", count, more_count);
     }
@@ -352,10 +352,8 @@ proptest! {
     /// hashed via `hasher.update(branch.label.as_bytes())`.
     #[test]
     fn proptest_branch_label_length_produces_different_digest(
-        la in proptest::string::string_regex("[a-z][a-z0-9_]{0,255}")
-            .expect("label regex valid"),
-        lb in proptest::string::string_regex("[a-z][a-z0-9_]{0,255}")
-            .expect("label regex valid"),
+        la in "[a-z][a-z0-9_]{0,255}",
+        lb in "[a-z][a-z0-9_]{0,255}",
         o1 in output_strategy(),
         o2 in output_strategy(),
         v1 in value_strategy(),

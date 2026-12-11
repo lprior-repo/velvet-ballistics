@@ -36,8 +36,7 @@ fn open(path: &Path) -> TestResult<(Arc<FjallJournal>, Runtime)> {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(Arc::clone(&journal)),
-    )
-    .expect("valid test configuration");
+    )?;
     Ok((journal, runtime))
 }
 
@@ -234,13 +233,16 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
         })
         .collect();
     assert_eq!(completed.len(), 1);
-    assert_eq!(completed[0].0, &ticket);
-    assert_eq!(completed[0].1, &SlotIdx::new(1));
+    let first = completed
+        .first()
+        .ok_or("expected one ActionCompletedEnvelope")?;
+    assert_eq!(first.0, &ticket);
+    assert_eq!(first.1, &SlotIdx::new(1));
     assert_eq!(
-        postcard::from_bytes::<SlotValue>(completed[0].2)?,
+        postcard::from_bytes::<SlotValue>(first.2)?,
         SlotValue::I64(42)
     );
-    assert_eq!(completed[0].3, &Taint::Clean);
+    assert_eq!(first.3, &Taint::Clean);
     assert_eq!(recorded.iter().filter(|event| matches!(event, JournalEvent::RunFinished { run: r, result, attempt: 1, .. } if *r == run && *result == SlotIdx::new(1))).count(), 1);
     assert_eq!(runtime.lookup_pending_action_ticket(run, 1), None);
     let completed_pending = runtime.pending_boundary_snapshot(16);
@@ -424,7 +426,7 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
         },
         IpcPayload::FailAction {
             run_id: target,
-            ticket: u64::from(ticket.step.get()) + 1,
+            ticket: u64::from(ticket.step.get()).saturating_add(1),
             error: b"wrong-step".to_vec(),
         },
         IpcPayload::InspectRun {
@@ -458,7 +460,9 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
             &mut runtime,
             &path,
             command,
-            71100 + u64::try_from(index)?,
+            71100_u64
+                .checked_add(u64::try_from(index)?)
+                .ok_or("correlation overflow")?,
             payload,
         )?;
         let expected = match index {

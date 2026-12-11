@@ -92,10 +92,9 @@ pub(crate) fn grant_scope_admits(
     required: &[CapabilityScopeSpec],
     can_suspend_at_missing_grant_gates: bool,
 ) -> bool {
-    let sets_equal =
-        granted.len() == required.len() && granted.iter().all(|scope| required.contains(scope));
     let granted_subset = granted.iter().all(|scope| required.contains(scope));
     let required_subset = required.iter().all(|scope| granted.contains(scope));
+    let sets_equal = granted_subset && required_subset;
     match mode {
         GrantAdmissionMode::StrictExact => sets_equal,
         GrantAdmissionMode::StrictNarrow => {
@@ -124,7 +123,7 @@ impl ScopedGrant {
         if !params.subject.is_valid() {
             return Err(GrantError::InvalidSubject);
         }
-        if params.capability.name().is_empty() {
+        if params.capability.name().trim().is_empty() {
             return Err(GrantError::EmptyCapability);
         }
         if params.capability.action_id() != ticket.action {
@@ -181,6 +180,11 @@ impl ScopedGrant {
             (approval.receipt.decision == GateDecision::BreakGlass) == params.break_glass;
         if !approved
             || !break_glass_matches
+            || approval.receipt.gate.get() == 0
+            || approval.receipt.digest == GateDigest::ZERO
+            || !approval.receipt.approver.is_valid()
+            || !approval.requester.is_valid()
+            || !approval.approver_role.is_valid()
             || approval.receipt.run != ticket.run
             || approval.action != ticket.action
             || approval.binding.artifact_digest.as_bytes() != artifact.as_bytes()
@@ -211,7 +215,7 @@ impl ScopedGrant {
         if self.subject != ctx.expected_subject {
             return Err(GrantError::SubjectMismatch);
         }
-        if self.capability.name().is_empty() {
+        if self.capability.name().trim().is_empty() {
             return Err(GrantError::EmptyCapability);
         }
         if self.capability.action_id() != self.ticket.action {
@@ -222,6 +226,15 @@ impl ScopedGrant {
         }
         if self.ticket != ctx.ticket {
             return Err(GrantError::TicketMismatch);
+        }
+        if !action_ticket_has_valid_key(self.ticket)
+            || self.ticket.attempt == 0
+            || self.ticket.attempt > self.ticket.capacity
+        {
+            return Err(GrantError::InvalidTicket);
+        }
+        if self.issued_at.get() >= self.expires_at.get() {
+            return Err(GrantError::EmptyWindow);
         }
         if !grant_scope_admits(
             self.mode,
@@ -264,8 +277,16 @@ impl ScopedGrant {
         if revoked_ids.contains(&self.id) {
             return Err(GrantError::Revoked);
         }
-        if self.authority == super::ScopedGrantAuthority::Untrusted {
-            return Err(GrantError::UntrustedAuthority);
+        match self.authority {
+            super::ScopedGrantAuthority::TrustedNonGate => {}
+            super::ScopedGrantAuthority::BoundGate { receipt_digest } => {
+                if receipt_digest != self.approval_receipt {
+                    return Err(GrantError::GateReceiptMismatch);
+                }
+            }
+            super::ScopedGrantAuthority::Untrusted => {
+                return Err(GrantError::UntrustedAuthority);
+            }
         }
         Ok(())
     }

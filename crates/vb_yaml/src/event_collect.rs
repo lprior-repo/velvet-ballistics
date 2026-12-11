@@ -49,6 +49,7 @@ impl EventCollectionState {
             saphyr_parser::Event::Scalar(..)
                 | saphyr_parser::Event::MappingStart(..)
                 | saphyr_parser::Event::SequenceStart(..)
+                | saphyr_parser::Event::Alias(_)
         );
         let is_key =
             self.in_mapping.last() == Some(&true) && self.expecting_key.last() == Some(&true);
@@ -81,9 +82,9 @@ impl EventCollectionState {
             saphyr_parser::Event::StreamStart
             | saphyr_parser::Event::StreamEnd
             | saphyr_parser::Event::DocumentEnd
-            | saphyr_parser::Event::Alias(_)
             | saphyr_parser::Event::Nothing => Ok(()),
             saphyr_parser::Event::DocumentStart(_) => self.record_document(),
+            saphyr_parser::Event::Alias(_) => self.record_alias(limits),
             saphyr_parser::Event::MappingStart(_, _) => self.start_mapping(limits),
             saphyr_parser::Event::SequenceStart(_, _) => self.start_sequence(limits),
             saphyr_parser::Event::Scalar(value, _, _, _) => self.record_scalar(value, limits),
@@ -100,8 +101,18 @@ impl EventCollectionState {
         Ok(())
     }
 
+    fn record_alias(&mut self, limits: &YamlLimits) -> YamlResult<()> {
+        if let Some(&true) = self.in_mapping.last() {
+            self.record_mapping_scalar(limits)?;
+        } else if self.in_mapping.last().is_some() {
+            self.record_sequence_scalar(limits)?;
+        }
+        self.found_content = true;
+        Ok(())
+    }
+
     fn start_mapping(&mut self, limits: &YamlLimits) -> YamlResult<()> {
-        self.record_sequence_element(limits)?;
+        self.record_container_in_parent(limits)?;
         self.increment_depth(limits)?;
         self.in_mapping.push(true);
         self.expecting_key.push(true);
@@ -111,7 +122,7 @@ impl EventCollectionState {
     }
 
     fn start_sequence(&mut self, limits: &YamlLimits) -> YamlResult<()> {
-        self.record_sequence_element(limits)?;
+        self.record_container_in_parent(limits)?;
         self.increment_depth(limits)?;
         self.in_mapping.push(false);
         self.seq_counters.push(0);
@@ -151,20 +162,25 @@ impl EventCollectionState {
         Ok(())
     }
 
+    fn increment_mapping_counter(&mut self, limits: &YamlLimits) -> YamlResult<()> {
+        if let Some(counter) = self.map_counters.last_mut() {
+            *counter = counter.checked_add(1).ok_or(YamlError::NodeLimitExceeded {
+                count: u32::MAX,
+                max: limits.max_nodes,
+            })?;
+            if *counter > limits.max_mapping_entries {
+                return Err(YamlError::MappingTooLarge {
+                    count: *counter,
+                    max: limits.max_mapping_entries,
+                });
+            }
+        }
+        Ok(())
+    }
+
     fn record_mapping_scalar(&mut self, limits: &YamlLimits) -> YamlResult<()> {
         if self.expecting_key.last() == Some(&true) {
-            if let Some(counter) = self.map_counters.last_mut() {
-                *counter = counter.checked_add(1).ok_or(YamlError::NodeLimitExceeded {
-                    count: u32::MAX,
-                    max: limits.max_nodes,
-                })?;
-                if *counter > limits.max_mapping_entries {
-                    return Err(YamlError::MappingTooLarge {
-                        count: *counter,
-                        max: limits.max_mapping_entries,
-                    });
-                }
-            }
+            self.increment_mapping_counter(limits)?;
             if let Some(expecting) = self.expecting_key.last_mut() {
                 *expecting = false;
             }
@@ -197,32 +213,36 @@ impl EventCollectionState {
         self.in_mapping.pop();
         self.expecting_key.pop();
         self.depth = self.depth.saturating_sub(1);
-        self.complete_parent_mapping_value();
+        self.advance_parent_mapping_state();
         Ok(())
     }
 
-    fn record_sequence_element(&mut self, limits: &YamlLimits) -> YamlResult<()> {
-        // A mapping or sequence nested in a sequence is one element of the
-        // parent sequence, counted like a scalar element.
-        if self.in_mapping.last() == Some(&false) {
-            self.record_sequence_scalar(limits)?;
+    fn record_container_in_parent(&mut self, limits: &YamlLimits) -> YamlResult<()> {
+        // A mapping or sequence nested in a sequence counts as an element of
+        // the parent sequence; a container in mapping-key position counts as
+        // a mapping entry so complex-key floods cannot bypass limits.
+        match self.in_mapping.last() {
+            Some(&false) => self.record_sequence_scalar(limits),
+            Some(&true) if self.expecting_key.last() == Some(&true) => {
+                self.increment_mapping_counter(limits)
+            }
+            _ => Ok(()),
         }
-        Ok(())
     }
 
     fn end_sequence(&mut self, _limits: &YamlLimits) -> YamlResult<()> {
         self.seq_counters.pop();
         self.in_mapping.pop();
         self.depth = self.depth.saturating_sub(1);
-        self.complete_parent_mapping_value();
+        self.advance_parent_mapping_state();
         Ok(())
     }
 
-    fn complete_parent_mapping_value(&mut self) {
+    fn advance_parent_mapping_state(&mut self) {
         if self.in_mapping.last() == Some(&true)
             && let Some(expecting_key) = self.expecting_key.last_mut()
         {
-            *expecting_key = true;
+            *expecting_key = !*expecting_key;
         }
     }
 

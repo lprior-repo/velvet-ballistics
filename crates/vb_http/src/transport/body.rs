@@ -52,9 +52,14 @@ pub(super) fn json_media(headers: &HeaderMap) -> bool {
     }
 }
 
-pub(super) fn read_body(mut reader: impl Read, limit: usize) -> Result<Vec<u8>, AttemptFailure> {
+pub(super) fn read_body(
+    mut reader: impl Read,
+    limit: usize,
+    declared: Option<usize>,
+) -> Result<Vec<u8>, AttemptFailure> {
     let mut body = Vec::new();
-    body.try_reserve_exact(limit)
+    let initial = declared.unwrap_or(0).min(limit).min(4096);
+    body.try_reserve_exact(initial)
         .map_err(|_| AttemptFailure::Resources)?;
     let mut buffer = [0_u8; 4096];
     for _ in 0..=crate::limits::MAX_BODY_BYTES {
@@ -73,7 +78,10 @@ pub(super) fn read_body(mut reader: impl Read, limit: usize) -> Result<Vec<u8>, 
         if read > remaining {
             return Err(AttemptFailure::BodyLimit);
         }
-        body.extend_from_slice(destination.get(..read).ok_or(AttemptFailure::Transport)?);
+        let chunk = destination.get(..read).ok_or(AttemptFailure::Transport)?;
+        body.try_reserve(chunk.len())
+            .map_err(|_| AttemptFailure::Resources)?;
+        body.extend_from_slice(chunk);
     }
     Err(AttemptFailure::BodyLimit)
 }

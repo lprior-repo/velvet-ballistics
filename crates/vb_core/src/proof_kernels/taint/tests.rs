@@ -349,3 +349,48 @@ fn test_join_taint_equal_ranks_keeps_first() {
     );
     assert_eq!(join_taint(Taint::Secret, Taint::Secret), Taint::Secret);
 }
+
+// ── Live Taint alignment (Random & TimeDependent) ────────────────────────
+
+#[test]
+fn test_random_and_time_dependent_ranks_match_live_taint() {
+    assert_eq!(Taint::Clean.rank(), 0);
+    assert_eq!(Taint::DerivedFromSecret.rank(), 1);
+    assert_eq!(Taint::Secret.rank(), 2);
+    assert_eq!(Taint::Random.rank(), 3);
+    assert_eq!(Taint::TimeDependent.rank(), 4);
+}
+
+#[test]
+fn test_join_taint_five_variant_total_order_and_top_absorption() {
+    let ordered = [
+        Taint::Clean,
+        Taint::DerivedFromSecret,
+        Taint::Secret,
+        Taint::Random,
+        Taint::TimeDependent,
+    ];
+    for &a in &ordered {
+        assert_eq!(join_taint(a, Taint::TimeDependent), Taint::TimeDependent);
+        assert_eq!(join_taint(Taint::TimeDependent, a), Taint::TimeDependent);
+        for &b in &ordered {
+            let expected = if a.rank() >= b.rank() { a } else { b };
+            assert_eq!(join_taint(a, b), expected);
+            for &c in &ordered {
+                assert!(all_lattice_laws(a, b, c));
+            }
+        }
+    }
+}
+
+#[test]
+fn test_join_many_with_random_and_time_dependent() {
+    assert_eq!(
+        join_many(&[Taint::Clean, Taint::Secret, Taint::Random]),
+        Taint::Random
+    );
+    assert_eq!(
+        join_many(&[Taint::Random, Taint::TimeDependent, Taint::Secret]),
+        Taint::TimeDependent
+    );
+}

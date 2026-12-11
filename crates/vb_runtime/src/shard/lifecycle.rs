@@ -33,6 +33,7 @@ include!("lifecycle/chunk_001/resume_helpers.rs");
 include!("lifecycle/chunk_001/completion.rs");
 include!("lifecycle/chunk_001/ticket.rs");
 include!("lifecycle/chunk_002.rs");
+include!("lifecycle/chunk_002_run_control.rs");
 include!("lifecycle/timer_resolution.rs");
 include!("lifecycle/chunk_006.rs");
 include!("lifecycle/chunk_005_prepare.rs");

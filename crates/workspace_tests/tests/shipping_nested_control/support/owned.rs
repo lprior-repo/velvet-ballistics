@@ -1,7 +1,7 @@
 use super::*;
 
-fn runtime(journal: Arc<FjallJournal>) -> Runtime {
-    Runtime::new(
+fn runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
+    Ok(Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
             policy: RuntimePolicy::Strict,
@@ -10,7 +10,7 @@ fn runtime(journal: Arc<FjallJournal>) -> Runtime {
         },
         StorageRuntimeJournal::shared_strict(journal),
     )
-    .expect("valid test configuration")
+    .map_err(|e| format!("{e}"))?)
 }
 
 pub(crate) struct Cut {
@@ -104,7 +104,7 @@ pub(crate) fn cut_at_leaf(cell: Cell) -> TestResult<Cut> {
         journal
             .commit_run_submission(&submission, RuntimePolicy::Strict)
             .map_err(|error| format!("commit: {error:?}"))?;
-        let mut runtime = runtime(Arc::clone(&journal));
+        let mut runtime = runtime(Arc::clone(&journal))?;
         runtime
             .activate_owned_submission(run, source_digest)
             .map_err(|error| format!("activate: {error:?}"))?;

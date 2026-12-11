@@ -27,6 +27,7 @@ fn finish_nonempty_collect_start(
     mut plan: CollectStartPlan,
     finish: CollectStartFinishRequest,
 ) -> Result<vb_core::EngineSignal, EngineError> {
+    preflight_slot_writes(run, &[plan.collector], finish.body)?;
     let current_page = write_initial_collect_page(run, store, &mut plan)?;
     finish_collect_start_page(
         run,
@@ -82,6 +83,7 @@ pub(super) fn finish_collect_next_plan<P: crate::primitives::body_entry::BodyEnt
     let Some((state, page, page_len)) = plan else {
         return finish_collect_terminal(run, states, collector_slot, done);
     };
+    preflight_slot_writes(run, &[collector_slot], body)?;
     commit_collect_next_page(
         run,
         store,

@@ -65,11 +65,10 @@ impl fmt::Display for SlotValueDisplay<'_> {
                             write!(f, ", ")?;
                         }
                         first = false;
-                        let key_display = match self.1.symbol(field.key) {
-                            Ok(s) => s,
-                            Err(_) => return write!(f, "{}:", field.key.get()),
-                        };
-                        write!(f, "{key_display}: ")?;
+                        match self.1.symbol(field.key) {
+                            Ok(s) => write!(f, "{s}: ")?,
+                            Err(_) => write!(f, "{}: ", field.key.get())?,
+                        }
                         SlotValueDisplay::new(&field.value, self.1).fmt(f)?;
                     }
                     write!(f, "}}")

@@ -162,6 +162,7 @@ pub(super) fn validate_failed_prefix(
     let schedule = failed_ticket_schedule(events, index, ticket)?;
     let contract = contracts
         .get(usize::from(ticket.action.get()))
+        .filter(|contract| contract.id == ticket.action)
         .ok_or_else(|| invalid("action contract"))?;
     validate_failed_schedule_identity(ticket, workflow, schedule, contract)
 }

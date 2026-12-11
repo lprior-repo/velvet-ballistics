@@ -84,17 +84,26 @@ fn validate_action_capabilities(
     granted: &CapabilitySet,
 ) -> RuntimeEngineResult<()> {
     for required in contract.required_capabilities.iter() {
-        if let Err(crate::admission::AdmissionError::CapabilityDenied {
-            required: req,
-            granted: grant,
-            ..
-        }) = check_capability(action, required, granted)
-        {
-            return Err(RuntimeEngineError::Core(EngineError::CapabilityDenied {
-                action,
+        match check_capability(action, required, granted) {
+            Ok(()) => {}
+            Err(crate::admission::AdmissionError::CapabilityDenied {
                 required: req,
                 granted: grant,
-            }));
+                ..
+            }) => {
+                return Err(RuntimeEngineError::Core(EngineError::CapabilityDenied {
+                    action,
+                    required: req,
+                    granted: grant,
+                }));
+            }
+            Err(_) => {
+                return Err(RuntimeEngineError::Core(EngineError::CapabilityDenied {
+                    action,
+                    required: required.clone(),
+                    granted: granted.clone(),
+                }));
+            }
         }
     }
     Ok(())

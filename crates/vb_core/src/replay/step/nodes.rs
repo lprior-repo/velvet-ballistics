@@ -187,6 +187,12 @@ pub(super) fn replay_build_list(
         .map_err(|_| ReplayError::Internal {
             reason: "allocation failed",
         })?;
+    let mut taints = Vec::new();
+    taints
+        .try_reserve_exact(items.len())
+        .map_err(|_| ReplayError::Internal {
+            reason: "allocation failed",
+        })?;
     let mut accumulated_taint = Taint::Clean;
     let mut index = 0usize;
     while index < items.len() {
@@ -203,16 +209,16 @@ pub(super) fn replay_build_list(
         let slot_taint = run.read_taint(*slot).map_err(engine_to_replay_err)?;
         accumulated_taint = join_taint(accumulated_taint, slot_taint);
         values.push(value);
+        taints.push(slot_taint);
         index = index.checked_add(1).ok_or(ReplayError::Internal {
             reason: "build_list item index overflow",
         })?;
     }
-    let handle =
-        store
-            .insert_list(values.into_boxed_slice())
-            .map_err(|_| ReplayError::Internal {
-                reason: "insert_list failed",
-            })?;
+    let handle = store
+        .insert_list_with_taint(values.into_boxed_slice(), taints.into_boxed_slice())
+        .map_err(|_| ReplayError::Internal {
+            reason: "insert_list failed",
+        })?;
     let output = node.output.slot().ok_or(ReplayError::Internal {
         reason: "BuildList node missing output slot",
     })?;

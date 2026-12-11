@@ -2,7 +2,7 @@
 
 **Date**: 2026-05-24  
 **Scope**: Full repository audit of all verification, testing, proof, fuzzing, and contract artifacts  
-**Repository**: `/home/lewis/src/velvet-ballistics`
+**Repository**: `velvet-ballistics`
 
 ---
 

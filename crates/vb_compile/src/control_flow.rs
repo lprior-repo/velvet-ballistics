@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 //! Control-flow validation for compiled workflow ASTs.
 //!
-//! Validates choose branch targets, rejects backward branches (cycles), and
-//! checks that all steps are reachable from the workflow entry.
+//! Validates choose and together branch targets, rejects backward branches
+//! (cycles), and checks that all steps are reachable from the workflow entry.
 //!
 //! NOTE: This module performs the same *logical* checks as
 //! `vb_validate::control_flow`, but operates on the compiler's `StepKindAst`
@@ -55,12 +55,19 @@ impl<'a> StepTable<'a> {
 
 fn validate_targets(table: &StepTable<'_>, errors: &mut Vec<CompileError>) {
     for (index, step) in table.steps.iter().enumerate() {
-        if let StepKindAst::Choose {
-            on_true, on_false, ..
-        } = step.kind
-        {
-            collect(errors, validate_target(table, index, on_true.as_usize()));
-            collect(errors, validate_target(table, index, on_false.as_usize()));
+        match &step.kind {
+            StepKindAst::Choose {
+                on_true, on_false, ..
+            } => {
+                collect(errors, validate_target(table, index, on_true.as_usize()));
+                collect(errors, validate_target(table, index, on_false.as_usize()));
+            }
+            StepKindAst::Together { branches } => {
+                for branch in branches {
+                    collect(errors, validate_target(table, index, branch.as_usize()));
+                }
+            }
+            _ => {}
         }
     }
 }
@@ -130,22 +137,24 @@ fn push_successors(table: &StepTable<'_>, index: usize, stack: &mut Vec<usize>) 
         }
         Some(StepKindAst::Together { branches }) => {
             push_next(table, index, stack);
-            let mut branch_index = 0usize;
-            while branch_index < branches.len() {
-                if let Some(branch) = branches.get(branch_index) {
-                    stack.push(branch.as_usize());
-                }
-                match branch_index.checked_add(1) {
-                    Some(next) => branch_index = next,
-                    None => return,
+            for branch in branches {
+                let target = branch.as_usize();
+                if table.contains_index(target) {
+                    stack.push(target);
                 }
             }
         }
         Some(StepKindAst::Choose {
             on_true, on_false, ..
         }) => {
-            stack.push(on_false.as_usize());
-            stack.push(on_true.as_usize());
+            let false_target = on_false.as_usize();
+            if table.contains_index(false_target) {
+                stack.push(false_target);
+            }
+            let true_target = on_true.as_usize();
+            if table.contains_index(true_target) {
+                stack.push(true_target);
+            }
         }
         Some(StepKindAst::Finish { .. }) | None => {}
     }

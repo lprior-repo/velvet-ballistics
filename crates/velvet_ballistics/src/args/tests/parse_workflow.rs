@@ -121,3 +121,44 @@ fn parse_compile_rejects_deferred_rust_emit_target() {
         "expected UnknownEmitTarget(rust), got {parsed:?}"
     );
 }
+
+#[test]
+fn parse_emit_takes_precedence_over_legacy_json_flags() {
+    for legacy in ["--json", "--jsonl"] {
+        let parsed = parse_args(&args(&[
+            "velvet-ballistics",
+            "verify",
+            "workflow.yaml",
+            "--emit",
+            "yaml",
+            legacy,
+        ]));
+        assert!(
+            matches!(
+                parsed,
+                Ok(Command::Verify {
+                    output: OutputFormat::Yaml,
+                    ..
+                })
+            ),
+            "{legacy} must not override explicit --emit yaml: {parsed:?}"
+        );
+
+        let fallback = parse_args(&args(&[
+            "velvet-ballistics",
+            "verify",
+            "workflow.yaml",
+            legacy,
+        ]));
+        assert!(
+            matches!(
+                fallback,
+                Ok(Command::Verify {
+                    output: OutputFormat::Text,
+                    ..
+                })
+            ),
+            "{legacy} alone should default to text output: {fallback:?}"
+        );
+    }
+}

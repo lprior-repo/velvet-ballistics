@@ -24,7 +24,9 @@ fn binary_ipc_submit_health_shutdown_and_cold_replay() -> TestResult {
         .enumerate()
     {
         let run = if index == 0 { run_a } else { run_b };
-        let correlation = 0x5150 + u64::try_from(index)?;
+        let correlation = 0x5150_u64
+            .checked_add(u64::try_from(index)?)
+            .ok_or("correlation overflow")?;
         let body = SubmitRunPayload {
             run_id: run,
             workflow: workflow.digest(),

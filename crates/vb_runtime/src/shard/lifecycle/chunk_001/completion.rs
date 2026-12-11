@@ -136,9 +136,14 @@ impl Shard {
         let retry_timer = self.prepare_retry_timer(run, &preflight)?;
         let budget_exceeded =
             self.append_action_failure_events(run, &preflight, retry_timer.as_ref())?;
+        if budget_exceeded {
+            // Retain live frame and pending action authority until the fallback
+            // terminal append commits.
+            return self.fail_command_run_on_journal_budget(run);
+        }
         self.apply_action_failure_frame(run, &preflight)?;
         self.record_action_failure(run, &preflight, code);
-        self.finish_action_failure(run, preflight, retry_timer, budget_exceeded)
+        self.finish_action_failure(run, preflight, retry_timer)
     }
 
     fn append_action_failure_events(
@@ -183,16 +188,12 @@ impl Shard {
         run: RunId,
         preflight: ActionFailurePreflight,
         retry_timer: Option<RetryTimerPlan>,
-        budget_exceeded: bool,
     ) -> RuntimeResult<()> {
         if let Some(plan) = retry_timer {
-            return self.finish_delayed_action_retry(run, plan.timer, budget_exceeded);
+            return self.finish_delayed_action_retry(run, plan.timer);
         }
         match preflight.outcome {
             ActionFailureOutcome::RetryNow | ActionFailureOutcome::DriveHandler => {
-                if budget_exceeded {
-                    return self.fail_command_run_on_journal_budget(run);
-                }
                 self.drive_run(run)
             }
             ActionFailureOutcome::FailRun => {
@@ -206,11 +207,7 @@ impl Shard {
         &mut self,
         run: RunId,
         timer: PendingTimer,
-        budget_exceeded: bool,
     ) -> RuntimeResult<()> {
-        if budget_exceeded {
-            return self.fail_command_run_on_journal_budget(run);
-        }
         let state = self
             .run_state_get_mut(run)
             .ok_or(RuntimeError::RunNotFound)?;

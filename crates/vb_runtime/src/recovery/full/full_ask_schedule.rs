@@ -1,4 +1,4 @@
-use vb_core::ids::StepIdx;
+use vb_core::ids::{RunId, StepIdx};
 
 #[derive(Clone, Copy)]
 enum AskScheduleMutation {
@@ -9,10 +9,12 @@ enum AskScheduleMutation {
 
 pub(crate) fn pending_ask_schedule_for_step(
     events: &[vb_storage::JournalEvent],
+    run: RunId,
     step: StepIdx,
 ) -> Option<(vb_storage::EventSeq, u16)> {
     events
         .iter()
+        .filter(|event| event.run_id() == run)
         .filter_map(|event| ask_schedule_mutation(event, step))
         .fold(None, apply_ask_schedule_mutation)
 }

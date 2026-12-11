@@ -29,15 +29,58 @@ impl JournalEvent {
                         max: max_bytes,
                     });
                 }
-                // Decode with typed error propagation instead of silent erasure.
-                postcard::from_bytes(bytes)
-                    .map(Some)
-                    .map_err(JournalError::PostcardDecodeFailed)
+                // Decode with typed error propagation and reject trailing bytes.
+                let (slot_value, rest) = postcard::take_from_bytes::<SlotValue>(bytes)
+                    .map_err(JournalError::PostcardDecodeFailed)?;
+                if !rest.is_empty() {
+                    return Err(JournalError::PostcardDecodeFailed(
+                        postcard::Error::DeserializeBadEncoding,
+                    ));
+                }
+                Ok(Some(slot_value))
             }
             // Explicit absent branch for optional payloads.
             Self::SlotWrittenEvent { value: None, .. } => Ok(None),
             // Non-SlotWrittenEvent variants have no slot value.
             _ => Ok(None),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::EventSeq;
+    use vb_core::{RunId, SlotIdx};
+
+    #[test]
+    fn slot_value_decodes_exact_bytes_and_rejects_trailing_bytes()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let valid_bytes = postcard::to_allocvec(&SlotValue::I64(42))?;
+        let valid_event = JournalEvent::SlotWrittenEvent {
+            run: RunId::new(1),
+            seq: EventSeq::new(1),
+            slot: SlotIdx::new(0),
+            value: Some(valid_bytes.clone()),
+            extra: None,
+            attempt: 1,
+        };
+        assert_eq!(valid_event.slot_value()?, Some(SlotValue::I64(42)));
+
+        let mut trailing_bytes = valid_bytes;
+        trailing_bytes.push(0xAA);
+        let trailing_event = JournalEvent::SlotWrittenEvent {
+            run: RunId::new(1),
+            seq: EventSeq::new(2),
+            slot: SlotIdx::new(0),
+            value: Some(trailing_bytes),
+            extra: None,
+            attempt: 1,
+        };
+        assert!(matches!(
+            trailing_event.slot_value(),
+            Err(JournalError::PostcardDecodeFailed(_))
+        ));
+        Ok(())
     }
 }

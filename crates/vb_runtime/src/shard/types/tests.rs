@@ -879,4 +879,31 @@ mod tests {
             self.next_epoch
         }
     }
+
+    #[test]
+    fn terminal_remove_preserves_fifo_eviction_order() -> Result<(), Box<dyn std::error::Error>> {
+        let mut agg = RunAggregate::try_with_timer_capacity(4)?;
+        let runs: IndexMap<RunId, RunState> = IndexMap::new();
+        let r1 = RunId::new(9401);
+        let r2 = RunId::new(9402);
+        let r3 = RunId::new(9403);
+        let r4 = RunId::new(9404);
+        let r5 = RunId::new(9405);
+
+        for run in [r1, r2, r3] {
+            agg.checked_out_insert(run, 3)?;
+            let _inserted = agg.terminal_insert(&runs, run, 3)?;
+        }
+        agg.terminal_remove(r1);
+        agg.checked_out_insert(r4, 3)?;
+        let _inserted = agg.terminal_insert(&runs, r4, 3)?;
+        agg.checked_out_insert(r5, 3)?;
+        let _inserted = agg.terminal_insert(&runs, r5, 3)?;
+
+        assert!(!agg.terminal_contains(r2));
+        assert!(agg.terminal_contains(r3));
+        assert!(agg.terminal_contains(r4));
+        assert!(agg.terminal_contains(r5));
+        Ok(())
+    }
 }

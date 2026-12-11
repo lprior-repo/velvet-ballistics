@@ -44,7 +44,7 @@ fn code_registry_has_no_duplicate_symbolic_numeric_pairs() {
 }
 
 #[test]
-fn code_registry_category_matches_numeric_high_byte() {
+fn code_registry_category_matches_numeric_high_byte() -> Result<(), String> {
     for entry in CODE_REGISTRY {
         let high = (entry.numeric >> 8) & 0xFF;
         let legacy = match entry.symbolic {
@@ -93,7 +93,12 @@ fn code_registry_category_matches_numeric_high_byte() {
             CodeCategory::Ipc => 0x32,
             CodeCategory::Lifecycle => 0x33,
             CodeCategory::RuntimeBoundary => legacy.map_or(0x40, |(_, high)| high),
-            _ => panic!("unknown CodeCategory variant: {:?}", entry.category),
+            _ => {
+                return Err(format!(
+                    "unknown CodeCategory variant: {:?}",
+                    entry.category
+                ));
+            }
         };
         assert_eq!(
             high, expected,
@@ -101,26 +106,20 @@ fn code_registry_category_matches_numeric_high_byte() {
             entry.symbolic, entry.numeric, expected, high
         );
     }
+    Ok(())
 }
 
 #[test]
-fn code_registry_bijection_symbolic_to_numeric_round_trip() {
+fn code_registry_bijection_symbolic_to_numeric_round_trip() -> Result<(), String> {
     for entry in CODE_REGISTRY {
-        let num = symbolic_to_numeric(entry.symbolic);
-        assert!(
-            num.is_some(),
-            "symbolic_to_numeric returned None for '{}'",
-            entry.symbolic
-        );
-        let num = num.unwrap();
-        let sym = numeric_to_symbolic(num);
-        assert!(
-            sym.is_some(),
-            "numeric_to_symbolic returned None for 0x{:04X} ('{}')",
-            num,
-            entry.symbolic
-        );
-        let sym_str = sym.unwrap();
+        let num = symbolic_to_numeric(entry.symbolic)
+            .ok_or_else(|| format!("symbolic_to_numeric returned None for '{}'", entry.symbolic))?;
+        let sym_str = numeric_to_symbolic(num).ok_or_else(|| {
+            format!(
+                "numeric_to_symbolic returned None for 0x{:04X} ('{}')",
+                num, entry.symbolic
+            )
+        })?;
         // Verify round-trip: symbolic_to_numeric(sym_str) should give back num
         let num2 = symbolic_to_numeric(sym_str);
         assert_eq!(
@@ -133,26 +132,28 @@ fn code_registry_bijection_symbolic_to_numeric_round_trip() {
             num2
         );
     }
+    Ok(())
 }
 
 #[test]
-fn code_registry_from_static_reachable_for_all_numeric() {
+fn code_registry_from_static_reachable_for_all_numeric() -> Result<(), String> {
     // Every numeric code that has a symbolic entry must be reachable
     // via numeric_to_symbolic and from_static.
     for entry in CODE_REGISTRY {
-        let sym = numeric_to_symbolic(entry.numeric);
-        assert!(
-            sym.is_some(),
-            "numeric_to_symbolic({:#06X}) should return Some",
-            entry.numeric
-        );
-        let reconstructed = SymbolicCode::from_static(sym.unwrap());
+        let sym = numeric_to_symbolic(entry.numeric).ok_or_else(|| {
+            format!(
+                "numeric_to_symbolic({:#06X}) should return Some",
+                entry.numeric
+            )
+        })?;
+        let reconstructed = SymbolicCode::from_static(sym);
         assert!(
             reconstructed.is_some(),
             "from_static should work for numeric_to_symbolic result of {:#06X}",
             entry.numeric
         );
     }
+    Ok(())
 }
 
 #[test]

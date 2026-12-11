@@ -438,3 +438,36 @@ fn diagnostic_returns_empty_for_empty_journal() {
     assert_eq!(diag.total_events_trimmable, 0);
     assert!(diag.runs.is_empty());
 }
+
+#[test]
+fn diagnostic_fails_closed_on_corrupt_snapshot_value() -> Result<(), Box<dyn std::error::Error>> {
+    let temp = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp.path(), None)?;
+    let run = RunId::new(17_000);
+    let digest = WorkflowDigest::from_bytes([0xCC; DIGEST_BYTES]);
+
+    let events = [make_event(run, 0), make_step_started(run, 1, 0)];
+    journal.append_strict_batch(&events)?;
+    let header = RunHeaderRecord {
+        run,
+        workflow_id: WorkflowId::new(0),
+        compiled_digest: digest,
+        status: 0,
+        accepted_at_ms: 0,
+    };
+    journal.put_run_header(&header)?;
+
+    // Write a valid snapshot key with a corrupt value that cannot decode.
+    let corrupt_key = crate::keys::run_snapshot_key(run, EventSeq::new(2))?;
+    journal
+        .run_snapshot
+        .insert(corrupt_key.as_slice(), [0xDE, 0xAD, 0xBE, 0xEF])?;
+
+    match journal.trim_eligibility_diagnostic(TrimPolicy::default()) {
+        Err(JournalError::UnexpectedEof | JournalError::BadMagic { .. }) => Ok(()),
+        Err(other) => Err(format!("expected corrupt snapshot decode error, got {other:?}").into()),
+        Ok(diag) => {
+            Err(format!("corrupt snapshot value must not report Eligible: {diag:?}").into())
+        }
+    }
+}

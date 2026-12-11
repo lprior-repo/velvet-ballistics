@@ -45,7 +45,7 @@ fn cold_reopen_reconstructs_together_outcome_from_journal() -> TestResult {
         })
     );
     assert_eq!(
-        summary.steps_succeeded as usize,
+        usize::try_from(summary.steps_succeeded)?,
         succeeded(&after).len(),
         "summary counts every recorded Together step success"
     );

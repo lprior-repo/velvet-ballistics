@@ -194,7 +194,7 @@ fn verify_admission_capabilities(
     for required_cap in artifact.required_capabilities.iter() {
         check_capability(required_cap.action_id(), required_cap, caps)?;
     }
-    let required_count = artifact.required_capabilities.len();
+    let required_count = distinct_required_capability_count(&artifact.required_capabilities);
     let granted_count = caps.len();
     if required_count != granted_count {
         return Err(AdmissionError::CapabilityCountMismatch {
@@ -203,6 +203,21 @@ fn verify_admission_capabilities(
         });
     }
     Ok(())
+}
+
+fn distinct_required_capability_count(required: &[Capability]) -> usize {
+    let mut count = 0usize;
+    let mut remaining = required;
+    while let Some((first, rest)) = remaining.split_first() {
+        let duplicated_later = rest.iter().any(|candidate| {
+            candidate.action_id() == first.action_id() && candidate.name() == first.name()
+        });
+        if !duplicated_later {
+            count = count.saturating_add(1);
+        }
+        remaining = rest;
+    }
+    count
 }
 
 fn admission_from_artifact(

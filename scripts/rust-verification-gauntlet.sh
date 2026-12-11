@@ -1,10 +1,9 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Rust verification gauntlet for vb_compile proof obligations.
 #
 # Bead: vb-core-cli-accepted-path
-# Workspace: /home/lewis/src/vb-go-skill/p0-wave-20260515/vb-core-cli-accepted-path
+# Workspace: resolved dynamically via WS_DIR (defaults to repo root)
 # Bead: vb-core-lower-values-actions-refs
-# Workspace: /tmp/vb-ws/vb-core-lower-values-actions-refs
 #
 # Usage: scripts/rust-verification-gauntlet.sh <mode>
 #
@@ -20,7 +19,7 @@ set -euo pipefail
 MODE="${1:-fast}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WS_DIR="$(dirname "$SCRIPT_DIR")"
+WS_DIR="${WS_DIR:-$(dirname "$SCRIPT_DIR")}"
 
 if [ -n "${TMPDIR:-}" ] && [[ "$TMPDIR" != /* ]]; then
     mkdir -p "$WS_DIR/$TMPDIR"
@@ -38,10 +37,10 @@ fail() { echo -e "${RED}[FAIL]${NC} $1"; }
 info() { echo -e "${YELLOW}[INFO]${NC} $1"; }
 
 run_cargo() {
-    local cmd="$1"
-    local label="$2"
-    info "Running: $cmd"
-    if cd "$WS_DIR" && env -u RUSTC_WRAPPER SCCACHE_DISABLE=1 $cmd; then
+    local label="$1"
+    shift
+    info "Running: $*"
+    if (cd "$WS_DIR" && env -u RUSTC_WRAPPER SCCACHE_DISABLE=1 "$@"); then
         pass "$label"
         return 0
     else
@@ -67,21 +66,21 @@ case "$MODE" in
   fast)
     info "Mode: fast (clippy + unit tests)"
     run_ignored_fallible_gate || exit 1
-    run_cargo "cargo clippy -p vb_compile --lib -- -D warnings -A unsafe_code" "STATIC-LINT-001" || FAILED=1
-    run_cargo "cargo test -p vb_compile --lib expression_bytecode -- --nocapture" "UNIT-EXPR-BYTESTACK-001 + UNIT-ACCESSOR-REF-001 + ERR-TAXONOMY-001" || FAILED=1
-    run_cargo "cargo test -p vb_compile --lib slot_compiler -- --nocapture" "UNIT-SLOT-COMPILER-001 + UNIT-BUILD-PARTS-001" || FAILED=1
-    run_cargo "cargo test -p vb_compile --lib lower -- --nocapture" "UNIT-LOWER-DO-001 + INV-006-ORDER-001" || FAILED=1
-    run_cargo "cargo test -p vb_compile --lib lower_steps -- --nocapture" "POST-009-VALIDATE-001" || FAILED=1
+    run_cargo "STATIC-LINT-001" cargo clippy -p vb_compile --lib -- -D warnings -A unsafe_code || FAILED=1
+    run_cargo "UNIT-EXPR-BYTESTACK-001 + UNIT-ACCESSOR-REF-001 + ERR-TAXONOMY-001" cargo test -p vb_compile --lib expression_bytecode -- --nocapture || FAILED=1
+    run_cargo "UNIT-SLOT-COMPILER-001 + UNIT-BUILD-PARTS-001" cargo test -p vb_compile --lib slot_compiler -- --nocapture || FAILED=1
+    run_cargo "UNIT-LOWER-DO-001 + INV-006-ORDER-001" cargo test -p vb_compile --lib lower -- --nocapture || FAILED=1
+    run_cargo "POST-009-VALIDATE-001" cargo test -p vb_compile --lib lower_steps -- --nocapture || FAILED=1
     ;;
 
   standard)
     info "Mode: standard (fast + Kani expression/slot/constant/accessor)"
     run_ignored_fallible_gate || exit 1
-    run_cargo "cargo clippy -p vb_compile --lib -- -D warnings -A unsafe_code" "STATIC-LINT-001" || FAILED=1
-    run_cargo "cargo test -p vb_compile --lib expression_bytecode -- --nocapture" "UNIT-EXPR-BYTESTACK-001" || FAILED=1
-    run_cargo "cargo test -p vb_compile --lib slot_compiler -- --nocapture" "UNIT-SLOT-COMPILER-001" || FAILED=1
-    run_cargo "cargo test -p vb_compile --lib lower -- --nocapture" "UNIT-LOWER-DO-001" || FAILED=1
-    run_cargo "cargo test -p vb_compile --lib lower_steps -- --nocapture" "POST-009-VALIDATE-001" || FAILED=1
+    run_cargo "STATIC-LINT-001" cargo clippy -p vb_compile --lib -- -D warnings -A unsafe_code || FAILED=1
+    run_cargo "UNIT-EXPR-BYTESTACK-001" cargo test -p vb_compile --lib expression_bytecode -- --nocapture || FAILED=1
+    run_cargo "UNIT-SLOT-COMPILER-001" cargo test -p vb_compile --lib slot_compiler -- --nocapture || FAILED=1
+    run_cargo "UNIT-LOWER-DO-001" cargo test -p vb_compile --lib lower -- --nocapture || FAILED=1
+    run_cargo "POST-009-VALIDATE-001" cargo test -p vb_compile --lib lower_steps -- --nocapture || FAILED=1
     # vb_compile Kani harnesses RETIRED (vb-5jdaz, ex vb-tkcc7): the harness
     # files were deleted as stale pre-refactor StepAst refs with zero definitions,
     # so these gates were unwinnable harness-not-found failures. Re-harness against
@@ -91,9 +90,9 @@ case "$MODE" in
   deep)
     info "Mode: deep (standard + node dedup)"
     # Run standard first (abbreviated output)
-    cargo test -p vb_compile --lib expression_bytecode -- --nocapture > /dev/null 2>&1 || FAILED=1
-    cargo test -p vb_compile --lib slot_compiler -- --nocapture > /dev/null 2>&1 || FAILED=1
-    cargo test -p vb_compile --lib lower -- --nocapture > /dev/null 2>&1 || FAILED=1
+    (cd "$WS_DIR" && cargo test -p vb_compile --lib expression_bytecode -- --nocapture) > /dev/null 2>&1 || FAILED=1
+    (cd "$WS_DIR" && cargo test -p vb_compile --lib slot_compiler -- --nocapture) > /dev/null 2>&1 || FAILED=1
+    (cd "$WS_DIR" && cargo test -p vb_compile --lib lower -- --nocapture) > /dev/null 2>&1 || FAILED=1
     # vb_compile Kani node-dedup harnesses RETIRED (vb-5jdaz, ex vb-tkcc7):
     # harness files deleted, zero definitions. Re-harness to re-enable.
     ;;
@@ -101,13 +100,13 @@ case "$MODE" in
   proof|all)
     info "Mode: proof/all (deep + full verification)"
     # StepState matrix drift check (vb-o4zx)
-    run_cargo "bash scripts/check-stepstate-matrix.sh" "DRIFT-STEPSTATE-001" || FAILED=1
+    run_cargo "DRIFT-STEPSTATE-001" bash scripts/check-stepstate-matrix.sh || FAILED=1
     # Currently: same as deep. Full Verus proofs deferred until toolchain installed.
     # vb_compile Kani harnesses RETIRED here too (vb-5jdaz, ex vb-tkcc7).
     # vb_runtime harnesses below are live and untouched.
-    run_cargo "cargo kani --package vb_runtime --harness strict_admission_invalid_artifact_cases_reject --default-unwind 1 --quiet" "KANI-ADMISSION-001-MALFORMED-GATE-PROOF-REJECT" || FAILED=1
-    run_cargo "cargo kani --package vb_runtime --harness strict_admission_invalid_capability_rejects --default-unwind 1 --quiet" "KANI-ADMISSION-001-CAPABILITY-REJECT" || FAILED=1
-    run_cargo "cargo kani --package vb_runtime --harness strict_admission_valid_artifact_admits --default-unwind 1 --quiet" "KANI-ADMISSION-001-VALID-ACCEPT" || FAILED=1
+    run_cargo "KANI-ADMISSION-001-MALFORMED-GATE-PROOF-REJECT" cargo kani --package vb_runtime --harness strict_admission_invalid_artifact_cases_reject --default-unwind 1 --quiet || FAILED=1
+    run_cargo "KANI-ADMISSION-001-CAPABILITY-REJECT" cargo kani --package vb_runtime --harness strict_admission_invalid_capability_rejects --default-unwind 1 --quiet || FAILED=1
+    run_cargo "KANI-ADMISSION-001-VALID-ACCEPT" cargo kani --package vb_runtime --harness strict_admission_valid_artifact_admits --default-unwind 1 --quiet || FAILED=1
     info "NOTE: Verus proofs (VERUS-EXPR-STACK-001, VERUS-SLOT-MAX-001) are WAIVED — toolchain not installed"
     ;;
 

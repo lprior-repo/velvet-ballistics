@@ -10,7 +10,10 @@ fn durable_nonapproval_decisions_refuse_approved_caller_receipts_before_effects(
     .into_iter()
     .enumerate()
     {
-        refuse_nonapproval(11_710 + u64::try_from(offset)?, decision)?;
+        let run_id = 11_710u64
+            .checked_add(u64::try_from(offset)?)
+            .ok_or("run id overflow")?;
+        refuse_nonapproval(run_id, decision)?;
     }
     Ok(())
 }
@@ -41,7 +44,7 @@ fn refuse_nonapproval(run_number: u64, decision: GateDecision) -> TestResult {
     let shard_count = std::num::NonZeroUsize::new(1).ok_or("shard count")?;
     let mut config = crate::common::runtime_fixture::strict_config();
     config.step_budget_per_tick = 1;
-    let mut runtime = Runtime::new(shard_count, config, storage).expect("valid test configuration");
+    let mut runtime = Runtime::new(shard_count, config, storage)?;
     runtime.configure_live_policy(
         PolicyDigest::from_bytes([4; 32]),
         PolicyRule {

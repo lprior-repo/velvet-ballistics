@@ -175,3 +175,10 @@ pub use workflow::{
     PathSegment, Presence, ResourceContract, Secretness, SlotBranch, WorkflowError, WorkflowParts,
     check_expr_stack_bound, node, node_with_handler,
 };
+
+/// Local source slices hashed into `vb_storage`'s verifier digest without cross-crate paths.
+pub const VERIFIER_SOURCE_FINGERPRINT_PARTS: &[&[u8]] = &[
+    include_bytes!("workflow/mod.rs"),
+    include_bytes!("budget.rs"),
+    include_bytes!("action/registry.rs"),
+];

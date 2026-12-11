@@ -71,7 +71,7 @@ impl FrameSeedAccumulator {
         taint: Taint,
     ) -> RecoveryResult<Self> {
         self.max_slot_idx = max_slot(self.max_slot_idx, slot);
-        match postcard::from_bytes::<SlotValue>(value) {
+        match crate::recovery::hydrate_support::decode_postcard_exact::<SlotValue>(value) {
             Ok(slot_value) => {
                 self.slot_values.insert(slot, slot_value);
                 self.slot_taint.insert(slot, taint);

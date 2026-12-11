@@ -43,8 +43,14 @@ impl ValueStore {
     /// Rebuilds secondary indexes after validating arena bounds and references.
     pub fn from_checkpoint_v1(checkpoint: ValueStoreCheckpointV1) -> CoreResult<Self> {
         validate_checkpoint(&checkpoint)?;
-        let mut object_field_index = Vec::with_capacity(checkpoint.objects.len());
-        let mut object_taint_index = Vec::with_capacity(checkpoint.objects.len());
+        let mut object_field_index = Vec::new();
+        object_field_index
+            .try_reserve_exact(checkpoint.objects.len())
+            .map_err(|_| CoreError::AllocationFailed)?;
+        let mut object_taint_index = Vec::new();
+        object_taint_index
+            .try_reserve_exact(checkpoint.objects.len())
+            .map_err(|_| CoreError::AllocationFailed)?;
         for fields in &checkpoint.objects {
             let mut field_index = indexmap::IndexMap::new();
             let mut taint_index = indexmap::IndexMap::new();

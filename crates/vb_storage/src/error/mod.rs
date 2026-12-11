@@ -190,7 +190,7 @@ pub enum JournalError {
         source: std::io::Error,
     },
     #[error("trim operation failed: {0}")]
-    Trim(Box<crate::TrimError>),
+    Trim(#[source] Box<crate::TrimError>),
     #[error("emergency deny marker has unsupported version: {version}")]
     EmergencyDenyMarkerUnsupportedVersion { version: u8 },
     #[error("emergency deny marker is malformed (wrong length or encoding)")]
@@ -207,3 +207,24 @@ pub enum JournalError {
 
 #[path = "conversions.rs"]
 mod conversions;
+
+#[cfg(test)]
+mod trim_source_tests {
+    use super::JournalError;
+    use std::error::Error as _;
+    use vb_core::RunId;
+
+    #[test]
+    fn journal_error_trim_exposes_source() {
+        let err = JournalError::Trim(Box::new(crate::TrimError::NoDurableSnapshot {
+            run: RunId::new(7),
+        }));
+        let source = err.source();
+        assert!(source.is_some());
+        assert!(
+            source
+                .map(ToString::to_string)
+                .is_some_and(|msg| msg.contains("no durable snapshot"))
+        );
+    }
+}

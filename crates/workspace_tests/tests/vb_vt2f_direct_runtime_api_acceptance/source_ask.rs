@@ -63,7 +63,7 @@ steps:
 
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(2001);
     runtime
         .submit_direct(run, compiled)

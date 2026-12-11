@@ -524,11 +524,7 @@ fn velvet_ballistics_binary_name_is_correct() -> Result<(), Box<dyn std::error::
         .and_then(|b| b.as_array())
         .ok_or_else(|| "[[bin]] section not found or not an array")?;
 
-    if bins.is_empty() {
-        return Err("No [[bin]] entries found".into());
-    }
-
-    let first_bin = &bins[0];
+    let first_bin = bins.first().ok_or("No [[bin]] entries found")?;
     let bin_name = first_bin
         .get("name")
         .and_then(|n| n.as_str())

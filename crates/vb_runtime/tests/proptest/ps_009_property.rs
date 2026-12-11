@@ -4,30 +4,37 @@
 //! Property: Timer at exact current deadline fires immediately; future timers preserved.
 
 use proptest::prelude::*;
-use vb_runtime::shard::timer_wheel::TimerWheel;
 use vb_runtime::shard::PendingTimerKind;
+use vb_runtime::shard::timer_wheel::TimerWheel;
 
 proptest! {
     #[test]
     fn ps_009_exact_deadline_fires(
-        n_runs in 1usize..10,
+        n_runs in 1u16..10,
     ) {
         let mut wheel = TimerWheel::new();
         let deadline = std::time::Instant::now();
 
         for i in 0..n_runs {
-            wheel.insert(vb_core::ids::RunId::new(i as u64 + 1), deadline, PendingTimerKind::Wait).unwrap();
+            prop_assert_eq!(
+                wheel.insert(
+                    vb_core::ids::RunId::new(u64::from(i).saturating_add(1)),
+                    deadline,
+                    PendingTimerKind::Wait,
+                ),
+                Ok(())
+            );
         }
 
         let fired = wheel.fire_expired(deadline);
-        prop_assert_eq!(fired.len(), n_runs);
+        prop_assert_eq!(fired.len(), usize::from(n_runs));
         prop_assert!(wheel.is_empty());
     }
 
     #[test]
     fn ps_009_partial_fire_preserves_future(
-        n_past in 0usize..5,
-        n_future in 0usize..5,
+        n_past in 0u16..5,
+        n_future in 0u16..5,
     ) {
         let mut wheel = TimerWheel::new();
         let now = std::time::Instant::now();
@@ -35,14 +42,28 @@ proptest! {
         let future = now + std::time::Duration::from_secs(60);
 
         for i in 0..n_past {
-            wheel.insert(vb_core::ids::RunId::new(i as u64 + 1), past, PendingTimerKind::Wait).unwrap();
+            prop_assert_eq!(
+                wheel.insert(
+                    vb_core::ids::RunId::new(u64::from(i).saturating_add(1)),
+                    past,
+                    PendingTimerKind::Wait,
+                ),
+                Ok(())
+            );
         }
         for i in 0..n_future {
-            wheel.insert(vb_core::ids::RunId::new(100 + i as u64), future, PendingTimerKind::Ask).unwrap();
+            prop_assert_eq!(
+                wheel.insert(
+                    vb_core::ids::RunId::new(100u64.saturating_add(u64::from(i))),
+                    future,
+                    PendingTimerKind::Ask,
+                ),
+                Ok(())
+            );
         }
 
         let fired = wheel.fire_expired(now);
-        prop_assert_eq!(fired.len(), n_past);
-        prop_assert_eq!(wheel.len(), n_future);
+        prop_assert_eq!(fired.len(), usize::from(n_past));
+        prop_assert_eq!(wheel.len(), usize::from(n_future));
     }
 }

@@ -30,36 +30,42 @@ fn fixture_path() -> PathBuf {
 /// Ensures the genuine persistent fixture exists with correct provenance
 /// bindings. Uses OnceLock to write exactly once per test binary process,
 /// and waits for the write to complete before any test proceeds.
-static FIXTURE_READY: OnceLock<()> = OnceLock::new();
+static FIXTURE_READY: OnceLock<Result<(), String>> = OnceLock::new();
 
-fn ensure_fixture() {
-    FIXTURE_READY.get_or_init(|| {
-        let path = fixture_path();
-        let dir = path.parent().expect("parent directory");
-        fs::create_dir_all(dir).expect("create fixture directory");
-        fs::write(
-            &path,
-            "command: cargo test\n\
-             cwd: .\n\
-             timestamp: 2026-01-01T00:00:00Z\n\
-             exit_code: 0\n\
-             stdout: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; finished in 0.01s\n",
-        )
-        .expect("write fixture raw log");
-        // OnceLock guarantees this completes before returning to caller.
-    });
+fn ensure_fixture() -> Result<(), String> {
+    FIXTURE_READY
+        .get_or_init(|| {
+            let path = fixture_path();
+            let dir = path
+                .parent()
+                .ok_or_else(|| "fixture path has no parent directory".to_string())?;
+            fs::create_dir_all(dir)
+                .map_err(|err| format!("create fixture directory failed: {err}"))?;
+            fs::write(
+                &path,
+                "command: cargo test\n\
+                 cwd: .\n\
+                 timestamp: 2026-01-01T00:00:00Z\n\
+                 exit_code: 0\n\
+                 stdout: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; finished in 0.01s\n",
+            )
+            .map_err(|err| format!("write fixture raw log failed: {err}"))?;
+            // OnceLock guarantees this completes before returning to caller.
+            Ok(())
+        })
+        .clone()
 }
 
 fn fixture_raw_log_string() -> String {
     fixture_path().to_string_lossy().to_string()
 }
 
-fn make_row(fields: &[(&str, serde_json::Value)]) -> serde_json::Value {
+fn make_row(fields: &[(&str, serde_json::Value)]) -> serde_json::Map<String, serde_json::Value> {
     let mut obj = serde_json::Map::new();
     for (key, value) in fields {
         obj.insert(key.to_string(), value.clone());
     }
-    serde_json::Value::Object(obj)
+    obj
 }
 
 fn baseline_row_fields() -> Vec<(&'static str, serde_json::Value)> {
@@ -80,29 +86,30 @@ fn baseline_row_fields() -> Vec<(&'static str, serde_json::Value)> {
 }
 
 fn set_field(
-    fields: &mut Vec<(&'static str, serde_json::Value)>,
+    fields: &mut [(&'static str, serde_json::Value)],
     name: &'static str,
     value: serde_json::Value,
-) {
+) -> Result<(), String> {
     let entry = fields
         .iter_mut()
         .find(|(k, _)| *k == name)
-        .expect("field not found");
+        .ok_or_else(|| format!("field not found: {name}"))?;
     entry.1 = value;
+    Ok(())
 }
 
 #[test]
-fn baseline_row_shape_is_valid() {
-    ensure_fixture();
+fn baseline_row_shape_is_valid() -> Result<(), String> {
+    ensure_fixture()?;
     let fields = baseline_row_fields();
-    let row = make_row(&fields);
-    let obj = row.as_object().expect("object");
-    let failures = validate_row_shape(&fixture_root(), 1, obj);
+    let obj = make_row(&fields);
+    let failures = validate_row_shape(&fixture_root(), 1, &obj);
     assert!(
         failures.is_empty(),
         "baseline row must have zero failures: {:?}",
         failures
     );
+    Ok(())
 }
 
 // All eleven required STRING fields from the schema (exit_code is integer, not string).
@@ -121,14 +128,13 @@ const REQUIRED_STRING_FIELDS: &[&str] = &[
 ];
 
 #[test]
-fn all_required_string_fields_reject_number_zero() {
-    ensure_fixture();
+fn all_required_string_fields_reject_number_zero() -> Result<(), String> {
+    ensure_fixture()?;
     for field in REQUIRED_STRING_FIELDS {
         let mut fields = baseline_row_fields();
-        set_field(&mut fields, field, serde_json::json!(0));
-        let row = make_row(&fields);
-        let obj = row.as_object().expect("object");
-        let failures = validate_row_shape(&fixture_root(), 1, obj);
+        set_field(&mut fields, field, serde_json::json!(0))?;
+        let obj = make_row(&fields);
+        let failures = validate_row_shape(&fixture_root(), 1, &obj);
         assert!(
             failures
                 .iter()
@@ -138,17 +144,17 @@ fn all_required_string_fields_reject_number_zero() {
             failures
         );
     }
+    Ok(())
 }
 
 #[test]
-fn all_required_string_fields_reject_boolean_false() {
-    ensure_fixture();
+fn all_required_string_fields_reject_boolean_false() -> Result<(), String> {
+    ensure_fixture()?;
     for field in REQUIRED_STRING_FIELDS {
         let mut fields = baseline_row_fields();
-        set_field(&mut fields, field, serde_json::json!(false));
-        let row = make_row(&fields);
-        let obj = row.as_object().expect("object");
-        let failures = validate_row_shape(&fixture_root(), 1, obj);
+        set_field(&mut fields, field, serde_json::json!(false))?;
+        let obj = make_row(&fields);
+        let failures = validate_row_shape(&fixture_root(), 1, &obj);
         assert!(
             failures
                 .iter()
@@ -158,17 +164,17 @@ fn all_required_string_fields_reject_boolean_false() {
             failures
         );
     }
+    Ok(())
 }
 
 #[test]
-fn all_required_string_fields_reject_empty_array() {
-    ensure_fixture();
+fn all_required_string_fields_reject_empty_array() -> Result<(), String> {
+    ensure_fixture()?;
     for field in REQUIRED_STRING_FIELDS {
         let mut fields = baseline_row_fields();
-        set_field(&mut fields, field, serde_json::json!([]));
-        let row = make_row(&fields);
-        let obj = row.as_object().expect("object");
-        let failures = validate_row_shape(&fixture_root(), 1, obj);
+        set_field(&mut fields, field, serde_json::json!([]))?;
+        let obj = make_row(&fields);
+        let failures = validate_row_shape(&fixture_root(), 1, &obj);
         assert!(
             failures
                 .iter()
@@ -178,17 +184,17 @@ fn all_required_string_fields_reject_empty_array() {
             failures
         );
     }
+    Ok(())
 }
 
 #[test]
-fn all_required_string_fields_reject_empty_object() {
-    ensure_fixture();
+fn all_required_string_fields_reject_empty_object() -> Result<(), String> {
+    ensure_fixture()?;
     for field in REQUIRED_STRING_FIELDS {
         let mut fields = baseline_row_fields();
-        set_field(&mut fields, field, serde_json::json!({}));
-        let row = make_row(&fields);
-        let obj = row.as_object().expect("object");
-        let failures = validate_row_shape(&fixture_root(), 1, obj);
+        set_field(&mut fields, field, serde_json::json!({}))?;
+        let obj = make_row(&fields);
+        let failures = validate_row_shape(&fixture_root(), 1, &obj);
         assert!(
             failures
                 .iter()
@@ -198,11 +204,12 @@ fn all_required_string_fields_reject_empty_object() {
             failures
         );
     }
+    Ok(())
 }
 
 #[test]
-fn missing_required_field_is_still_detected() {
-    ensure_fixture();
+fn missing_required_field_is_still_detected() -> Result<(), String> {
+    ensure_fixture()?;
     let fields = baseline_row_fields();
     let mut obj: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
     for (k, v) in fields {
@@ -218,16 +225,16 @@ fn missing_required_field_is_still_detected() {
         "missing command should still be detected: {:?}",
         failures
     );
+    Ok(())
 }
 
 #[test]
-fn null_required_field_is_missing() {
-    ensure_fixture();
+fn null_required_field_is_missing() -> Result<(), String> {
+    ensure_fixture()?;
     let mut fields = baseline_row_fields();
-    set_field(&mut fields, "tool_version", serde_json::json!(null));
-    let row = make_row(&fields);
-    let obj = row.as_object().expect("object");
-    let failures = validate_row_shape(&fixture_root(), 1, obj);
+    set_field(&mut fields, "tool_version", serde_json::json!(null))?;
+    let obj = make_row(&fields);
+    let failures = validate_row_shape(&fixture_root(), 1, &obj);
     assert!(
         failures
             .iter()
@@ -235,16 +242,16 @@ fn null_required_field_is_missing() {
         "null tool_version should be reported as missing: {:?}",
         failures
     );
+    Ok(())
 }
 
 #[test]
-fn whitespace_only_required_field_is_missing() {
-    ensure_fixture();
+fn whitespace_only_required_field_is_missing() -> Result<(), String> {
+    ensure_fixture()?;
     let mut fields = baseline_row_fields();
-    set_field(&mut fields, "timestamp", serde_json::json!("   "));
-    let row = make_row(&fields);
-    let obj = row.as_object().expect("object");
-    let failures = validate_row_shape(&fixture_root(), 1, obj);
+    set_field(&mut fields, "timestamp", serde_json::json!("   "))?;
+    let obj = make_row(&fields);
+    let failures = validate_row_shape(&fixture_root(), 1, &obj);
     assert!(
         failures
             .iter()
@@ -252,16 +259,16 @@ fn whitespace_only_required_field_is_missing() {
         "whitespace timestamp should be reported as missing: {:?}",
         failures
     );
+    Ok(())
 }
 
 #[test]
-fn exit_code_non_integer_handled_by_dedicated_check() {
-    ensure_fixture();
+fn exit_code_non_integer_handled_by_dedicated_check() -> Result<(), String> {
+    ensure_fixture()?;
     let mut fields = baseline_row_fields();
-    set_field(&mut fields, "exit_code", serde_json::json!("0"));
-    let row = make_row(&fields);
-    let obj = row.as_object().expect("object");
-    let failures = validate_row_shape(&fixture_root(), 1, obj);
+    set_field(&mut fields, "exit_code", serde_json::json!("0"))?;
+    let obj = make_row(&fields);
+    let failures = validate_row_shape(&fixture_root(), 1, &obj);
     assert!(
         failures
             .iter()
@@ -269,11 +276,12 @@ fn exit_code_non_integer_handled_by_dedicated_check() {
         "string exit_code should fail dedicated integer check: {:?}",
         failures
     );
+    Ok(())
 }
 
 #[test]
-fn exit_code_missing_gets_both_diagnostics() {
-    ensure_fixture();
+fn exit_code_missing_gets_both_diagnostics() -> Result<(), String> {
+    ensure_fixture()?;
     let fields = baseline_row_fields();
     let mut obj: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
     for (k, v) in fields {
@@ -298,16 +306,16 @@ fn exit_code_missing_gets_both_diagnostics() {
         "missing exit_code should also fail integer check: {:?}",
         failures
     );
+    Ok(())
 }
 
 #[test]
-fn type_error_reports_json_type_name() {
-    ensure_fixture();
+fn type_error_reports_json_type_name() -> Result<(), String> {
+    ensure_fixture()?;
     let mut fields = baseline_row_fields();
-    set_field(&mut fields, "bead_id", serde_json::json!(42));
-    let row = make_row(&fields);
-    let obj = row.as_object().expect("object");
-    let failures = validate_row_shape(&fixture_root(), 1, obj);
+    set_field(&mut fields, "bead_id", serde_json::json!(42))?;
+    let obj = make_row(&fields);
+    let failures = validate_row_shape(&fixture_root(), 1, &obj);
     assert!(
         failures
             .iter()
@@ -315,4 +323,5 @@ fn type_error_reports_json_type_name() {
         "type error should report actual JSON type name: {:?}",
         failures
     );
+    Ok(())
 }

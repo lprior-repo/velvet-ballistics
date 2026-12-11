@@ -22,7 +22,7 @@ use vb_validate::shared::{ValidationPipeline, validate, validate_with_contracts}
 // ---------------------------------------------------------------------------
 
 #[test]
-fn yaml_parses_minimal_valid_workflow() {
+fn yaml_parses_minimal_valid_workflow() -> Result<(), Box<dyn std::error::Error>> {
     let yaml = r#"version: velvet-ballistics/v1
 name: minimal
 when:
@@ -37,8 +37,9 @@ steps:
         result.is_ok(),
         "minimal valid workflow should parse: {result:?}"
     );
-    let source = result.unwrap();
+    let source = result?;
     assert_eq!(source.name(), "minimal");
+    Ok(())
 }
 
 #[test]
@@ -98,7 +99,7 @@ steps:
 }
 
 #[test]
-fn yaml_events_parse_valid_document() {
+fn yaml_events_parse_valid_document() -> Result<(), Box<dyn std::error::Error>> {
     let yaml = r#"version: velvet-ballistics/v1
 name: events_test
 when:
@@ -113,11 +114,12 @@ steps:
         result.is_ok(),
         "valid YAML should produce events: {result:?}"
     );
-    let events = result.unwrap();
+    let events = result?;
     assert!(
         !events.is_empty(),
         "events should not be empty for valid YAML"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -289,15 +291,15 @@ fn resource_contract_default_has_consistent_bounds() {
 }
 
 #[test]
-fn resource_contract_serialization_parity() {
+fn resource_contract_serialization_parity() -> Result<(), Box<dyn std::error::Error>> {
     let contract = ResourceContract::DEFAULT;
-    let serialized = postcard::to_allocvec(&contract).expect("DEFAULT should serialize");
-    let deserialized: ResourceContract =
-        postcard::from_bytes(&serialized).expect("DEFAULT should deserialize");
+    let serialized = postcard::to_allocvec(&contract)?;
+    let deserialized: ResourceContract = postcard::from_bytes(&serialized)?;
     assert_eq!(
         contract, deserialized,
         "ResourceContract DEFAULT must survive round-trip"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -305,10 +307,10 @@ fn resource_contract_serialization_parity() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn action_contract_complete_construction() {
+fn action_contract_complete_construction() -> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(42),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 3,
         output_slot_count: 2,
         max_input_bytes: 4096,
@@ -330,13 +332,14 @@ fn action_contract_complete_construction() {
     assert_eq!(contract.side_effect, SideEffect::Writes);
     assert_eq!(contract.retry_safety, RetrySafety::KeyRequired);
     assert_eq!(contract.required_capabilities.len(), 1);
+    Ok(())
 }
 
 #[test]
-fn action_contract_serialization_parity() {
+fn action_contract_serialization_parity() -> Result<(), Box<dyn std::error::Error>> {
     let contract = ActionContract {
         id: ActionId::new(10),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -348,17 +351,18 @@ fn action_contract_serialization_parity() {
         required_capabilities: Box::new([]),
     };
 
-    let serialized = postcard::to_allocvec(&contract).expect("ActionContract should serialize");
-    let deserialized: ActionContract =
-        postcard::from_bytes(&serialized).expect("ActionContract should deserialize");
+    let serialized = postcard::to_allocvec(&contract)?;
+    let deserialized: ActionContract = postcard::from_bytes(&serialized)?;
     assert_eq!(
         contract, deserialized,
         "ActionContract must survive round-trip"
     );
+    Ok(())
 }
 
 #[test]
-fn action_contract_all_idempotency_variants_constructable() {
+fn action_contract_all_idempotency_variants_constructable() -> Result<(), Box<dyn std::error::Error>>
+{
     let variants = [
         Idempotency::DeterministicPure,
         Idempotency::IdempotentExternal,
@@ -367,7 +371,7 @@ fn action_contract_all_idempotency_variants_constructable() {
     for variant in variants {
         let contract = ActionContract {
             id: ActionId::new(1),
-            name: ActionName::new("test-action").unwrap(),
+            name: ActionName::new("test-action")?,
             input_slot_count: 0,
             output_slot_count: 0,
             max_input_bytes: 0,
@@ -380,10 +384,12 @@ fn action_contract_all_idempotency_variants_constructable() {
         };
         assert_eq!(contract.idempotency, variant);
     }
+    Ok(())
 }
 
 #[test]
-fn action_contract_all_side_effect_variants_constructable() {
+fn action_contract_all_side_effect_variants_constructable() -> Result<(), Box<dyn std::error::Error>>
+{
     let variants = [
         SideEffect::None,
         SideEffect::Writes,
@@ -394,7 +400,7 @@ fn action_contract_all_side_effect_variants_constructable() {
     for variant in variants {
         let contract = ActionContract {
             id: ActionId::new(1),
-            name: ActionName::new("test-action").unwrap(),
+            name: ActionName::new("test-action")?,
             input_slot_count: 0,
             output_slot_count: 0,
             max_input_bytes: 0,
@@ -407,10 +413,12 @@ fn action_contract_all_side_effect_variants_constructable() {
         };
         assert_eq!(contract.side_effect, variant);
     }
+    Ok(())
 }
 
 #[test]
-fn action_contract_all_retry_safety_variants_constructable() {
+fn action_contract_all_retry_safety_variants_constructable()
+-> Result<(), Box<dyn std::error::Error>> {
     let variants = [
         RetrySafety::Safe,
         RetrySafety::KeyRequired,
@@ -419,7 +427,7 @@ fn action_contract_all_retry_safety_variants_constructable() {
     for variant in variants {
         let contract = ActionContract {
             id: ActionId::new(1),
-            name: ActionName::new("test-action").unwrap(),
+            name: ActionName::new("test-action")?,
             input_slot_count: 0,
             output_slot_count: 0,
             max_input_bytes: 0,
@@ -432,6 +440,7 @@ fn action_contract_all_retry_safety_variants_constructable() {
         };
         assert_eq!(contract.retry_safety, variant);
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -528,7 +537,8 @@ fn validate_with_contracts_rejects_missing_action_contract() {
 }
 
 #[test]
-fn validate_with_contracts_rejects_orphan_action_contract() {
+fn validate_with_contracts_rejects_orphan_action_contract() -> Result<(), Box<dyn std::error::Error>>
+{
     use vb_core::ids::{SlotIdx, StepIdx};
     use vb_core::workflow::{CompiledNodeKind, node};
 
@@ -566,7 +576,7 @@ fn validate_with_contracts_rejects_orphan_action_contract() {
     // Contract for action 99, but no Do node uses action 99
     let orphan_contract = ActionContract {
         id: ActionId::new(99),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -587,10 +597,11 @@ fn validate_with_contracts_rejects_orphan_action_contract() {
         ),
         "expected ActionContractOrphan{{action_id: 99}}, got: {result:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn validate_with_contracts_accepts_matching_contract() {
+fn validate_with_contracts_accepts_matching_contract() -> Result<(), Box<dyn std::error::Error>> {
     use vb_core::ids::{SlotIdx, StepIdx};
     use vb_core::workflow::{CompiledNodeKind, node};
 
@@ -637,7 +648,7 @@ fn validate_with_contracts_accepts_matching_contract() {
     // Contract for action 42 matching the Do node
     let matching_contract = ActionContract {
         id: ActionId::new(42),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -654,6 +665,7 @@ fn validate_with_contracts_accepts_matching_contract() {
         result.is_ok(),
         "matching contract should pass validation: {result:?}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -676,12 +688,12 @@ fn resource_contract_default_matches_compiled_default() {
 }
 
 #[test]
-fn action_contract_idempotency_determinism_parity() {
+fn action_contract_idempotency_determinism_parity() -> Result<(), Box<dyn std::error::Error>> {
     // When side_effect is None, idempotency should be DeterministicPure
     // This is a semantic contract requirement
     let contract = ActionContract {
         id: ActionId::new(1),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 0,
         output_slot_count: 0,
         max_input_bytes: 0,
@@ -697,14 +709,16 @@ fn action_contract_idempotency_determinism_parity() {
     assert_eq!(contract.side_effect, SideEffect::None);
     assert_eq!(contract.idempotency, Idempotency::DeterministicPure);
     assert_eq!(contract.retry_safety, RetrySafety::Safe);
+    Ok(())
 }
 
 #[test]
-fn action_contract_side_effects_require_key_when_not_safe() {
+fn action_contract_side_effects_require_key_when_not_safe() -> Result<(), Box<dyn std::error::Error>>
+{
     // Actions with side effects that are not Safe must require key
     let contract = ActionContract {
         id: ActionId::new(2),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action")?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -725,6 +739,7 @@ fn action_contract_side_effects_require_key_when_not_safe() {
         contract.retry_safety,
         RetrySafety::KeyRequired | RetrySafety::Unsafe
     ));
+    Ok(())
 }
 
 #[test]
@@ -772,7 +787,7 @@ fn workflow_parts_accepts_resource_contract_at_exact_usage_bounds() {
 }
 
 #[test]
-fn compiled_workflow_carries_resource_contract() {
+fn compiled_workflow_carries_resource_contract() -> Result<(), Box<dyn std::error::Error>> {
     let yaml = r#"version: velvet-ballistics/v1
 name: contract_carrier_test
 when:
@@ -783,17 +798,18 @@ steps:
       result: 0
 "#;
 
-    let workflow = compile_workflow(yaml.as_bytes()).expect("should compile");
+    let workflow = compile_workflow(yaml.as_bytes())?;
     let contract = workflow.resource_contract();
 
     // The compiled workflow must carry a valid resource contract
     assert_eq!(contract.max_steps, 10_000);
     assert_eq!(contract.max_slots, 1_024);
     assert_eq!(contract.max_expr_stack, 64);
+    Ok(())
 }
 
 #[test]
-fn compiled_workflow_to_parts_preserves_contract() {
+fn compiled_workflow_to_parts_preserves_contract() -> Result<(), Box<dyn std::error::Error>> {
     let yaml = r#"version: velvet-ballistics/v1
 name: parts_preservation_test
 when:
@@ -804,17 +820,18 @@ steps:
       result: 0
 "#;
 
-    let workflow = compile_workflow(yaml.as_bytes()).expect("should compile");
+    let workflow = compile_workflow(yaml.as_bytes())?;
     let parts = workflow.to_parts();
 
     // to_parts must preserve the resource contract
     assert_eq!(parts.resource_contract.max_steps, 10_000);
     assert_eq!(parts.resource_contract.max_slots, 1_024);
     assert_eq!(parts.resource_contract.max_expr_stack, 64);
+    Ok(())
 }
 
 #[test]
-fn compiled_workflow_try_from_parts_validates_contract() {
+fn compiled_workflow_try_from_parts_validates_contract() -> Result<(), Box<dyn std::error::Error>> {
     let yaml = r#"version: velvet-ballistics/v1
 name: parts_validation_test
 when:
@@ -825,7 +842,7 @@ steps:
       result: 0
 "#;
 
-    let workflow = compile_workflow(yaml.as_bytes()).expect("should compile");
+    let workflow = compile_workflow(yaml.as_bytes())?;
     let parts = workflow.to_parts();
 
     // try_from_parts must succeed for valid parts
@@ -834,6 +851,7 @@ steps:
         result.is_ok(),
         "valid parts should produce CompiledWorkflow: {result:?}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

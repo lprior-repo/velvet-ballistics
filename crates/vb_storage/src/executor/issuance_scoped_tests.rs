@@ -139,3 +139,54 @@ fn scoped_issuance_rejects_foreign_register_grant() -> TestResult {
     );
     Ok(())
 }
+
+/// Tampering with artifact contracts after register-grant issuance is rejected.
+#[test]
+fn scoped_issuance_rejects_tampered_artifact_capabilities() -> TestResult {
+    let fixture = PackedFixture::new()?;
+    let (_dir, journal) = open_test_journal()?;
+    let mut artifact = fixture.submit(&journal, RuntimePolicy::Strict)?;
+    let register = fixture
+        .catalog
+        .issue_register_grant(&artifact, ticket(), register_scope())?;
+    let forged_cap = vb_core::Capability::new("velvet.forged.write".into(), ActionId::new(0));
+    let first_contract = artifact
+        .action_contracts
+        .first_mut()
+        .ok_or("missing action contract")?;
+    first_contract.required_capabilities = vec![forged_cap.clone()].into_boxed_slice();
+    let mut forged_params = params()?;
+    forged_params.capability = forged_cap;
+    let result = fixture
+        .catalog
+        .issue_scoped_grant(&artifact, &register, forged_params);
+    assert!(
+        matches!(result, Err(ExecutorError::PackMismatch)),
+        "expected PackMismatch for tampered artifact, got: {result:?}"
+    );
+    Ok(())
+}
+
+/// Tickets with a zero run_attempt are rejected at register-grant issuance.
+#[test]
+fn register_grant_rejects_zero_run_attempt() -> TestResult {
+    let fixture = PackedFixture::new()?;
+    let (_dir, journal) = open_test_journal()?;
+    let artifact = fixture.submit(&journal, RuntimePolicy::Strict)?;
+    let mut zero_run_ticket = ticket();
+    zero_run_ticket.run_attempt = 0;
+    zero_run_ticket.idempotency_key = compute_action_idempotency_key(
+        zero_run_ticket.run,
+        0,
+        zero_run_ticket.seq,
+        zero_run_ticket.action,
+    );
+    let result = fixture
+        .catalog
+        .issue_register_grant(&artifact, zero_run_ticket, register_scope());
+    assert!(
+        matches!(result, Err(ExecutorError::InvalidTicket)),
+        "expected InvalidTicket for zero run_attempt, got: {result:?}"
+    );
+    Ok(())
+}

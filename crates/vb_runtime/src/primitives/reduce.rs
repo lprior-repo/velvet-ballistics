@@ -10,7 +10,7 @@ use vb_core::workflow::CompiledWorkflow;
 
 use super::helpers::{
     build_iterator_state, decode_iterator_state, expect_list, jump_to, jump_to_next,
-    preflight_slot_writes, require_output,
+    preflight_slot_writes, require_next_step, require_output,
 };
 mod start;
 
@@ -249,8 +249,10 @@ pub fn reduce_finish(
     let value = *run.read_slot(accumulator)?;
     let taint = run.read_taint(accumulator)?;
     let out = require_output(output, step)?;
+    let target = require_next_step(run, next, step)?;
+    preflight_slot_writes(run, &[out], target)?;
     run.write_slot_with_taint(out, value, taint)?;
-    jump_to_next(run, next, step)
+    jump_to_next(run, Some(target), step)
 }
 
 #[cfg(test)]

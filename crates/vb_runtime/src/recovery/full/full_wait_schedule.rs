@@ -1,4 +1,4 @@
-use vb_core::ids::StepIdx;
+use vb_core::ids::{RunId, StepIdx};
 
 /// Folds journal events into the currently unresolved wait schedule for one step.
 ///
@@ -10,10 +10,12 @@ use vb_core::ids::StepIdx;
 /// unresolved wait at the recovery point.
 pub(crate) fn pending_wait_schedule_for_step(
     events: &[vb_storage::JournalEvent],
+    run: RunId,
     step: StepIdx,
 ) -> Option<(vb_storage::EventSeq, u16)> {
     events
         .iter()
+        .filter(|event| event.run_id() == run)
         .filter_map(|event| wait_schedule_mutation(event, step))
         .fold(None, apply_wait_schedule_mutation)
 }
@@ -111,7 +113,7 @@ mod tests {
     fn unresolved_wait_schedule_reports_boundary() {
         let events = [scheduled(3, 0, 1)];
         assert_eq!(
-            pending_wait_schedule_for_step(&events, StepIdx::ZERO),
+            pending_wait_schedule_for_step(&events, vb_core::ids::RunId::new(1), StepIdx::ZERO),
             Some((vb_storage::EventSeq::new(3), 1))
         );
     }
@@ -119,14 +121,17 @@ mod tests {
     #[test]
     fn resolved_wait_schedule_clears_boundary() {
         let events = [scheduled(3, 0, 1), resolved(4, 0, 1)];
-        assert_eq!(pending_wait_schedule_for_step(&events, StepIdx::ZERO), None);
+        assert_eq!(
+            pending_wait_schedule_for_step(&events, vb_core::ids::RunId::new(1), StepIdx::ZERO),
+            None
+        );
     }
 
     #[test]
     fn mismatched_resolution_keeps_pending_schedule() {
         let events = [scheduled(3, 0, 1), resolved(4, 0, 2)];
         assert_eq!(
-            pending_wait_schedule_for_step(&events, StepIdx::ZERO),
+            pending_wait_schedule_for_step(&events, vb_core::ids::RunId::new(1), StepIdx::ZERO),
             Some((vb_storage::EventSeq::new(3), 1))
         );
     }
@@ -134,6 +139,28 @@ mod tests {
     #[test]
     fn other_step_schedule_is_ignored() {
         let events = [scheduled(3, 1, 1)];
-        assert_eq!(pending_wait_schedule_for_step(&events, StepIdx::ZERO), None);
+        assert_eq!(
+            pending_wait_schedule_for_step(&events, vb_core::ids::RunId::new(1), StepIdx::ZERO),
+            None
+        );
+    }
+
+    #[test]
+    fn other_run_schedule_and_resolution_are_ignored() {
+        let foreign_resolved = vb_storage::JournalEvent::WaitResolvedEvent {
+            run: vb_core::ids::RunId::new(2),
+            seq: vb_storage::EventSeq::new(4),
+            step: StepIdx::ZERO,
+            attempt: 1,
+        };
+        let events = [scheduled(3, 0, 1), foreign_resolved];
+        assert_eq!(
+            pending_wait_schedule_for_step(&events, vb_core::ids::RunId::new(1), StepIdx::ZERO),
+            Some((vb_storage::EventSeq::new(3), 1))
+        );
+        assert_eq!(
+            pending_wait_schedule_for_step(&events, vb_core::ids::RunId::new(2), StepIdx::ZERO),
+            None
+        );
     }
 }

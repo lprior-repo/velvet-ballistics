@@ -253,7 +253,7 @@ pub open spec fn spec_execute_do_without_contract_decision(
 }
 
 /// Spec-side mirror of `execute_retry_check_pure_decision`.
-/// Mirrors the production body at crates/vb_runtime/src/engine/action/mod.rs:109-120.
+/// Mirrors the production body at crates/vb_runtime/src/engine/action/mod.rs:177-188.
 pub open spec fn spec_execute_retry_check_decision(
     current_attempt: u16,
     max_attempts: u16,
@@ -690,7 +690,7 @@ pub exec fn checked_prod_execute_do_without_contract(input_taint_disc: u8) -> (o
 
 /// Production-bound exec wrapper that exercises
 /// `execute_retry_check_pure_decision`. Mirrors the production body at
-/// crates/vb_runtime/src/engine/action/mod.rs:109-120.
+/// crates/vb_runtime/src/engine/action/mod.rs:177-188.
 pub exec fn checked_prod_execute_retry_check(
     current_attempt: u16,
     max_attempts: u16,

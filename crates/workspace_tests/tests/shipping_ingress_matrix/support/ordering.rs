@@ -65,7 +65,7 @@ pub(crate) fn assert_ordering(events: &[JournalEvent], run: RunId) -> TestResult
     if let Some(finished) = events.iter().position(
         |event| matches!(event, JournalEvent::RunFinished { run: actual, .. } if *actual == run),
     ) {
-        if let JournalEvent::RunFinished { result, .. } = &events[finished] {
+        if let Some(JournalEvent::RunFinished { result, .. }) = events.get(finished) {
             let write = events.iter().position(|event| {
                 matches!(
                     event,

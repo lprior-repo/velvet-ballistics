@@ -4,6 +4,8 @@
 //! contracted public API. They are intentionally compile-red until State 3 adds
 //! `quality::test_loop_inventory` and its public domain types.
 
+#![forbid(unsafe_code)]
+
 use proptest::prelude::*;
 use velvet_ballistics_workspace_tests::quality::test_loop_inventory::{
     AssignmentEvidence, BehaviorEvidence, CaseEvidence, CaseLabel, Disposition, DispositionKind,

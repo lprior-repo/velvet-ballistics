@@ -161,12 +161,12 @@ fn exhaustive_all_bounded_simple_graphs_match_general_at_resource_extremes() {
                 entry: StepIdx::new(0)
             })
         );
-        let mut cases = 0;
+        let mut cases = 0_usize;
         for first in 0..6 {
             for next in [None, Some(0)] {
                 for error in [None, Some(0)] {
                     compare(&[make_node(0, first, next, error)], 0, &contract);
-                    cases += 1;
+                    cases = cases.saturating_add(1);
                 }
             }
             for second in 0..6 {
@@ -180,7 +180,7 @@ fn exhaustive_all_bounded_simple_graphs_match_general_at_resource_extremes() {
                                 ];
                                 for entry in [0, 1] {
                                     compare(&nodes, entry, &contract);
-                                    cases += 1;
+                                    cases = cases.saturating_add(1);
                                 }
                             }
                         }

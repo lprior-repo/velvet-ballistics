@@ -233,3 +233,110 @@ fn zero_binding_is_rejected_at_decision_and_recovery() {
         );
     }
 }
+
+#[test]
+fn delegate_rejects_invalid_target_on_evaluation_and_replay()
+-> Result<(), Box<dyn std::error::Error>> {
+    let gate = bound_gate();
+    for bad_target in [
+        ApproverId {
+            value: String::new(),
+        },
+        ApproverId {
+            value: "a".repeat(129),
+        },
+    ] {
+        let mut delegation = input(GateDecision::Delegate);
+        delegation.delegated_to = Some(bad_target);
+        let err = evaluate_bound_decision(
+            &gate,
+            OPENED_AT_MS,
+            OPENING_SEQ,
+            &person("bob"),
+            OperatorTrust::InProcessCaller,
+            &delegation,
+        )
+        .err()
+        .ok_or("invalid delegation target was accepted")?;
+        assert_eq!(err, GateError::InvalidApprover);
+    }
+
+    let mut valid_delegation = input(GateDecision::Delegate);
+    valid_delegation.delegated_to = Some(person("carol"));
+    let base = evaluate_bound_decision(
+        &gate,
+        OPENED_AT_MS,
+        OPENING_SEQ,
+        &person("bob"),
+        OperatorTrust::InProcessCaller,
+        &valid_delegation,
+    )?;
+
+    let mut forged_empty = base.clone();
+    forged_empty.record.delegated_to = Some(ApproverId {
+        value: String::new(),
+    });
+    let mut empty_journal = opened_journal(&gate);
+    empty_journal.push(bound_gate_decision_event(
+        gate.gate.run,
+        vb_storage::EventSeq::new(2),
+        forged_empty,
+    ));
+    assert_eq!(
+        replay_bound_gate_history(&empty_journal),
+        Err(GateError::InvalidRecord)
+    );
+    assert!(matches!(
+        reconstruct_bound_open_gates(&empty_journal),
+        Err(GateError::InvalidRecord)
+    ));
+
+    let mut forged_self = base;
+    forged_self.record.delegated_to = Some(person("alice"));
+    let mut self_journal = opened_journal(&gate);
+    self_journal.push(bound_gate_decision_event(
+        gate.gate.run,
+        vb_storage::EventSeq::new(2),
+        forged_self,
+    ));
+    assert_eq!(
+        replay_bound_gate_history(&self_journal),
+        Err(GateError::DelegateTargetIsApprover)
+    );
+    assert!(matches!(
+        reconstruct_bound_open_gates(&self_journal),
+        Err(GateError::DelegateTargetIsApprover)
+    ));
+    Ok(())
+}
+
+#[test]
+fn timeout_and_legacy_decision_reject_invalid_gate_or_requester()
+-> Result<(), Box<dyn std::error::Error>> {
+    let gate = bound_gate();
+    let empty_requester = ApproverId {
+        value: String::new(),
+    };
+    assert_eq!(
+        evaluate_bound_timeout(&gate, &empty_requester, OPENED_AT_MS, OPENING_SEQ, 2_000).err(),
+        Some(GateError::InvalidRequester)
+    );
+    assert_eq!(
+        evaluate_timeout(&gate.gate, &empty_requester, OPENED_AT_MS, 2_000).err(),
+        Some(GateError::InvalidRequester)
+    );
+
+    let mut invalid_gate = gate.gate;
+    invalid_gate.id = GateId::new(0);
+    assert_eq!(
+        evaluate_timeout(&invalid_gate, &person("bob"), OPENED_AT_MS, 2_000).err(),
+        Some(GateError::InvalidGate)
+    );
+    let mut decision_input = input(GateDecision::Approve);
+    decision_input.gate = GateId::new(0);
+    assert_eq!(
+        evaluate_decision(&invalid_gate, OPENED_AT_MS, &person("bob"), &decision_input).err(),
+        Some(GateError::InvalidGate)
+    );
+    Ok(())
+}

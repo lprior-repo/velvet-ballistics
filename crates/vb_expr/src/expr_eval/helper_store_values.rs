@@ -1,13 +1,17 @@
 #![forbid(unsafe_code)]
 //! Store-aware helper implementations for expression evaluation.
 
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+
 use super::environment::{expect_i64, expect_list, expect_object, expect_symbol};
 pub(super) use super::helper_store_lists::{
     eval_helper_append_if_with_store, eval_helper_append_with_store, eval_helper_unique_with_store,
 };
 use crate::{ExprError, ExprResult};
-use vb_core::SlotValue;
+use vb_core::value::join_taint;
 use vb_core::value_store::{ObjectField, ValueStore};
+use vb_core::{SlotValue, SymbolId};
 
 pub(super) fn eval_helper_exists_with_store(
     value: &SlotValue,
@@ -206,14 +210,36 @@ pub(super) fn eval_helper_merge_with_store(
         .map_err(|_| ExprError::InvalidReference {
             reference: format!("object:{right_id:?}"),
         })?;
-    let mut merged: Vec<ObjectField> = left_fields.to_vec();
+    let capacity = left_fields.len().saturating_add(right_fields.len());
+    let mut merged: Vec<ObjectField> = Vec::new();
+    let mut index_by_key: HashMap<SymbolId, usize> = HashMap::new();
+    merged
+        .try_reserve(capacity)
+        .map_err(|_| ExprError::IntegerOverflow)?;
+    index_by_key
+        .try_reserve(capacity)
+        .map_err(|_| ExprError::IntegerOverflow)?;
+    for &field in left_fields {
+        let pos = merged.len();
+        merged.push(field);
+        index_by_key.entry(field.key).or_insert(pos);
+    }
     for &field in right_fields {
-        if let Some(pos) = merged.iter().position(|f| f.key == field.key) {
-            if let Some(entry) = merged.get_mut(pos) {
-                *entry = field;
+        match index_by_key.entry(field.key) {
+            Entry::Occupied(entry) => {
+                if let Some(slot) = merged.get_mut(*entry.get()) {
+                    *slot = ObjectField {
+                        key: field.key,
+                        value: field.value,
+                        taint: join_taint(slot.taint, field.taint),
+                    };
+                }
             }
-        } else {
-            merged.push(field);
+            Entry::Vacant(entry) => {
+                let pos = merged.len();
+                merged.push(field);
+                entry.insert(pos);
+            }
         }
     }
     let new_object = store

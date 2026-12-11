@@ -69,14 +69,15 @@ fn fallible_trace_preserves_fifo_full_and_history() -> RuntimeResult<()> {
 }
 
 #[test]
-fn fallible_zero_trace_preserves_legacy_behavior() -> RuntimeResult<()> {
+fn fallible_zero_trace_clamps_to_one_and_drains_cleanly() -> RuntimeResult<()> {
     let mut ring = TraceRing::try_new(0)?;
-    assert_eq!(ring.capacity(), 0);
-    assert!(ring.push(TraceEvent::RunSubmitted { run: RunId::new(7) }));
+    assert_eq!(ring.capacity(), 1);
+    let event = TraceEvent::RunSubmitted { run: RunId::new(7) };
+    assert!(ring.push(event.clone()));
     assert_eq!(ring.pending_len(), 1);
-    assert!(ring.history_is_empty());
-    assert!(ring.drain().is_empty());
-    assert_eq!(ring.pending_len(), 1);
+    assert_eq!(ring.drain(), vec![event]);
+    assert!(ring.pending_is_empty());
+    assert_eq!(ring.history_len(), 1);
     Ok(())
 }
 

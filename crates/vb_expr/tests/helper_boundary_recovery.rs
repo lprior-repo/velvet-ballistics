@@ -65,7 +65,7 @@ fn has_distinguishes_present_and_valid_missing_keys() -> Result<(), Box<dyn std:
 #[test]
 fn count_and_length_wrong_arity_report_the_called_helper() {
     for (helper, name) in [(ExprHelper::Count, "count"), (ExprHelper::Length, "length")] {
-        for args in [&[][..], &[SlotValue::Null, SlotValue::Null][..]] {
+        for args in [[].as_slice(), [SlotValue::Null, SlotValue::Null].as_slice()] {
             assert_eq!(
                 eval_helper(helper, args),
                 Err(ExprError::HelperArityMismatch {

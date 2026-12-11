@@ -34,7 +34,7 @@ fn contract(
 ) -> ActionContract {
     ActionContract {
         id,
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::from_static_infallible("test-action"),
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1_024,
@@ -880,14 +880,17 @@ proptest! {
         taint_pattern in 0..=255u8,
     ) {
         let candidate = contract(ActionId::new(0), side_effect, idempotency, RetrySafety::KeyRequired);
-        let key_slots: Vec<SlotIdx> = (0..key_count as u16).map(SlotIdx::new).collect();
+        let key_slots: Vec<SlotIdx> = (0..u16::from(key_count)).map(SlotIdx::new).collect();
 
-        let mut frame = RunFrame::new(RunId::ZERO, StepIdx::ZERO, 8, 8)
-            .unwrap();
+        let Ok(mut frame) = RunFrame::new(RunId::ZERO, StepIdx::ZERO, 8, 8) else {
+            prop_assert!(false, "RunFrame::new failed");
+            return Ok(());
+        };
         for (i, &slot_idx) in key_slots.iter().enumerate() {
             let taint_bit = (taint_pattern >> i) & 1;
             let taint = if taint_bit == 0 { Taint::Clean } else { Taint::Secret };
-            let _ = frame.write_slot_with_taint(slot_idx, SlotValue::I64(i as i64), taint);
+            let val = i64::try_from(i).unwrap_or(0);
+            let _ = frame.write_slot_with_taint(slot_idx, SlotValue::I64(val), taint);
         }
 
         let result1 = verify_idempotency(&candidate, &key_slots, &frame);

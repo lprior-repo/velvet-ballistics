@@ -12,7 +12,7 @@ fn owned_foreach_pending_ask_hydrates_without_reissue() -> TestResult {
     )?;
     replay_parity(&cut)?;
     let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
-    let mut runtime = runtime(journal.clone(), 1);
+    let mut runtime = runtime(journal.clone(), 1)?;
     assert!(matches!(
         runtime.recover_product(RUN)?,
         RuntimeRecoveryProduct::Resumable(_)
@@ -131,7 +131,7 @@ fn timed_out_owned_ask_recovers_as_terminal_after_reopen() -> TestResult {
     )?;
     {
         let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
-        let mut runtime = runtime(journal, 1);
+        let mut runtime = runtime(journal, 1)?;
         assert!(matches!(
             runtime.recover_product(RUN)?,
             RuntimeRecoveryProduct::Resumable(_)
@@ -146,7 +146,7 @@ fn timed_out_owned_ask_recovers_as_terminal_after_reopen() -> TestResult {
         assert_eq!(runtime.counters_snapshot().runs_failed, 1);
     }
     let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
-    let runtime = runtime(journal, 1);
+    let runtime = runtime(journal, 1)?;
     let product = runtime.recover_product(RUN)?;
     assert_eq!(product.cannot_resume_reason(), Some("terminal_state"));
     assert_eq!(
@@ -168,7 +168,7 @@ fn owned_replay_without_step_start_uses_default_source_store() -> TestResult {
             .any(|event| matches!(event, JournalEvent::StepStarted { .. })),
         "accepted-only journal must have no StepStarted event"
     );
-    let mut runtime = runtime(journal.clone(), 1);
+    let mut runtime = runtime(journal.clone(), 1)?;
     let product = runtime.recover_product(RUN)?;
     assert!(matches!(product, RuntimeRecoveryProduct::Resumable(_)));
     assert_eq!(
@@ -233,7 +233,7 @@ fn owned_foreach_pending_wait_restores_timer_authority() -> TestResult {
     let live_deadline = cut
         .live_deadline
         .ok_or("pending wait cut lacks its live deadline")?;
-    let mut runtime = runtime(journal.clone(), 1);
+    let mut runtime = runtime(journal.clone(), 1)?;
     let recovery_started = std::time::Instant::now();
     assert!(matches!(
         runtime

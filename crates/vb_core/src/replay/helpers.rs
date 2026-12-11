@@ -189,6 +189,9 @@ fn eval_sum(stack: &mut ReplayExprStack, store: &mut ValueStore) -> Result<(), R
 
 fn eval_count(stack: &mut ReplayExprStack, store: &mut ValueStore) -> Result<(), ReplayError> {
     let value = stack.pop()?;
+    if value == SlotValue::Null {
+        return stack.push(SlotValue::I64(0));
+    }
     let list_id = expect_list(value)?;
     let items = store.list(list_id).map_err(|_| failed())?;
     let count = i64::try_from(items.len()).map_err(|_| failed())?;
@@ -235,7 +238,13 @@ fn eval_merge(stack: &mut ReplayExprStack, store: &mut ValueStore) -> Result<(),
     let right_id = expect_object(right)?;
     let left_fields = store.object(left_id).map_err(|_| failed())?;
     let right_fields = store.object(right_id).map_err(|_| failed())?;
-    let mut merged: Vec<crate::value_store::ObjectField> = left_fields.to_vec();
+    let capacity = left_fields
+        .len()
+        .checked_add(right_fields.len())
+        .ok_or_else(failed)?;
+    let mut merged: Vec<crate::value_store::ObjectField> = Vec::new();
+    merged.try_reserve(capacity).map_err(|_| failed())?;
+    merged.extend_from_slice(left_fields);
     for field in right_fields {
         if let Some(position) = merged.iter().position(|existing| existing.key == field.key) {
             if let Some(entry) = merged.get_mut(position) {
@@ -244,6 +253,9 @@ fn eval_merge(stack: &mut ReplayExprStack, store: &mut ValueStore) -> Result<(),
         } else {
             merged.push(*field);
         }
+    }
+    for field in &merged {
+        stack.join_operand_taint(field.taint);
     }
     let new_object = store
         .insert_object(merged.into_boxed_slice())

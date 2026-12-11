@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use vb_compile::{CompileError, CompileErrors, YamlCompiler, YamlError, YamlLimits};
 
 const SOURCE: &str = "version: velvet-ballistics/v1\nname: bom_limits\nwhen: {manual: {}}\nsteps:\n  - id: first\n    set: {output: x, value: '1'}\n  - id: done\n    finish: {result: 0}\n# café 🦀\n";

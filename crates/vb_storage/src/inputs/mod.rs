@@ -85,6 +85,9 @@ impl RunInputsRecord {
 
     /// Checks the normative admission receipt before using retained inputs for recovery.
     pub fn validate_admission(&self, event: &crate::JournalEvent) -> Result<(), JournalError> {
+        if compute_input_digest(&self.inputs)? != self.input_digest {
+            return Err(JournalError::PayloadDigestMismatch);
+        }
         match event {
             crate::JournalEvent::RunAdmissionBudget {
                 run,

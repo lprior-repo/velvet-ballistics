@@ -40,7 +40,7 @@ proptest! {
         match (max_index, result) {
             (None, Ok(count)) => prop_assert_eq!(count, 0),
             (Some(u16::MAX), Err(_)) => {}
-            (Some(index), Ok(count)) => prop_assert_eq!(count, index + 1),
+            (Some(index), Ok(count)) => prop_assert_eq!(Some(count), index.checked_add(1)),
             other => prop_assert!(false, "unexpected dimension result: {other:?}"),
         }
     }

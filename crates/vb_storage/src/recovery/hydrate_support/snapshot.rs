@@ -19,11 +19,11 @@ pub(crate) fn decode_snapshot_slots(
     }
 
     let slots: Vec<(vb_core::SlotIdx, vb_core::SlotValue, vb_core::Taint)> =
-        postcard::from_bytes(slots_bytes)
+        super::decode_postcard_exact(slots_bytes)
             .map_err(|_| RecoveryError::CorruptSnapshot { run, seq })?;
 
     let taint: Vec<(vb_core::SlotIdx, vb_core::SlotValue, vb_core::Taint)> =
-        postcard::from_bytes(taint_bytes)
+        super::decode_postcard_exact(taint_bytes)
             .map_err(|_| RecoveryError::CorruptSnapshot { run, seq })?;
 
     // Merge slots and taint, preferring explicit taint from the taint vector.

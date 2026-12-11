@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Behavior tests for vb_cli diff and incident report functionality.
 //!
 //! Tests the pure computation logic in commands_diff and commands_incident modules.
@@ -129,66 +130,75 @@ fn diff_identical_streams() {
 
 /// Events only in stream A produce "only_in_a" diff entries.
 #[test]
-fn diff_only_in_a() {
+fn diff_only_in_a() -> Result<(), Box<dyn std::error::Error>> {
     let events_a = vec![step_event(1, 1, 1)];
     let events_b: &[JournalEvent] = &[];
     let result = compute_diff(&events_a, events_b);
     assert_eq!(result.diffs.len(), 1);
-    assert_eq!(result.diffs[0]["kind"], "only_in_a");
-    assert_eq!(result.diffs[0]["index"], 0);
+    let first = result.diffs.first().ok_or("expected diff entry")?;
+    assert_eq!(first["kind"], "only_in_a");
+    assert_eq!(first["index"], 0);
+    Ok(())
 }
 
 /// Events only in stream B produce "only_in_b" diff entries.
 #[test]
-fn diff_only_in_b() {
+fn diff_only_in_b() -> Result<(), Box<dyn std::error::Error>> {
     let events_a: &[JournalEvent] = &[];
     let events_b = vec![step_event(1, 1, 1)];
     let result = compute_diff(events_a, &events_b);
     assert_eq!(result.diffs.len(), 1);
-    assert_eq!(result.diffs[0]["kind"], "only_in_b");
-    assert_eq!(result.diffs[0]["index"], 0);
+    let first = result.diffs.first().ok_or("expected diff entry")?;
+    assert_eq!(first["kind"], "only_in_b");
+    assert_eq!(first["index"], 0);
+    Ok(())
 }
 
 /// Changed events produce "changed" diff entries.
 #[test]
-fn diff_changed_events() {
+fn diff_changed_events() -> Result<(), Box<dyn std::error::Error>> {
     let events_a = vec![step_event(1, 1, 1)];
     let events_b = vec![step_event(1, 1, 2)]; // Different step
     let result = compute_diff(&events_a, &events_b);
     assert_eq!(result.diffs.len(), 1);
-    assert_eq!(result.diffs[0]["kind"], "changed");
-    assert_eq!(result.diffs[0]["index"], 0);
+    let first = result.diffs.first().ok_or("expected diff entry")?;
+    assert_eq!(first["kind"], "changed");
+    assert_eq!(first["index"], 0);
+    Ok(())
 }
 
 /// Step outcomes diff: step in A but not in B.
 #[test]
-fn diff_step_missing_in_b() {
+fn diff_step_missing_in_b() -> Result<(), Box<dyn std::error::Error>> {
     let events_a = vec![step_succeeded(1, 1, 1, 10)];
     let events_b: &[JournalEvent] = &[];
     let result = compute_diff(&events_a, events_b);
-    let step_diff = result
+    let diff = result
         .diffs
         .iter()
-        .find(|d| d["kind"] == "step_missing_in_b");
-    assert!(step_diff.is_some());
-    let diff = step_diff.unwrap();
+        .find(|d| d["kind"] == "step_missing_in_b")
+        .ok_or("expected step_missing_in_b diff")?;
     assert_eq!(diff["step"], 1);
-    assert!(diff["outcome_a"].as_str().unwrap().contains("succeeded"));
+    let outcome_a = diff["outcome_a"]
+        .as_str()
+        .ok_or("expected outcome_a string")?;
+    assert!(outcome_a.contains("succeeded"));
+    Ok(())
 }
 
 /// Step outcomes diff: step in B but not in A.
 #[test]
-fn diff_step_missing_in_a() {
+fn diff_step_missing_in_a() -> Result<(), Box<dyn std::error::Error>> {
     let events_a: &[JournalEvent] = &[];
     let events_b = vec![step_succeeded(1, 1, 1, 10)];
     let result = compute_diff(&events_a, &events_b);
-    let step_diff = result
+    let diff = result
         .diffs
         .iter()
-        .find(|d| d["kind"] == "step_missing_in_a");
-    assert!(step_diff.is_some());
-    let diff = step_diff.unwrap();
+        .find(|d| d["kind"] == "step_missing_in_a")
+        .ok_or("expected step_missing_in_a diff")?;
     assert_eq!(diff["step"], 1);
+    Ok(())
 }
 
 /// Step outcomes diff: same step but different outcome.
@@ -206,53 +216,53 @@ fn diff_step_outcome_differs() {
 
 /// Slot values diff: slot in A but not in B.
 #[test]
-fn diff_slot_missing_in_b() {
+fn diff_slot_missing_in_b() -> Result<(), Box<dyn std::error::Error>> {
     let events_a = vec![slot_written(1, 1, 3, Some(&[0x01, 0x02]))];
     let events_b: &[JournalEvent] = &[];
     let result = compute_diff(&events_a, events_b);
-    let slot_diff = result
+    let diff = result
         .diffs
         .iter()
-        .find(|d| d["kind"] == "slot_missing_in_b");
-    assert!(slot_diff.is_some());
-    let diff = slot_diff.unwrap();
+        .find(|d| d["kind"] == "slot_missing_in_b")
+        .ok_or("expected slot_missing_in_b diff")?;
     assert_eq!(diff["slot"], 3);
+    Ok(())
 }
 
 /// Slot values diff: slot in B but not in A.
 #[test]
-fn diff_slot_missing_in_a() {
+fn diff_slot_missing_in_a() -> Result<(), Box<dyn std::error::Error>> {
     let events_a: &[JournalEvent] = &[];
     let events_b = vec![slot_written(1, 1, 3, Some(&[0x01, 0x02]))];
     let result = compute_diff(&events_a, &events_b);
-    let slot_diff = result
+    let diff = result
         .diffs
         .iter()
-        .find(|d| d["kind"] == "slot_missing_in_a");
-    assert!(slot_diff.is_some());
-    let diff = slot_diff.unwrap();
+        .find(|d| d["kind"] == "slot_missing_in_a")
+        .ok_or("expected slot_missing_in_a diff")?;
     assert_eq!(diff["slot"], 3);
+    Ok(())
 }
 
 /// Slot values diff: same slot but different value.
 #[test]
-fn diff_slot_value_differs() {
+fn diff_slot_value_differs() -> Result<(), Box<dyn std::error::Error>> {
     // Create valid postcard-encoded SlotValue bytes
     let value_a = vb_core::SlotValue::I64(42);
     let value_b = vb_core::SlotValue::I64(99);
-    let bytes_a = postcard::to_allocvec(&value_a).expect("must serialize");
-    let bytes_b = postcard::to_allocvec(&value_b).expect("must serialize");
+    let bytes_a = postcard::to_allocvec(&value_a)?;
+    let bytes_b = postcard::to_allocvec(&value_b)?;
 
     let events_a = vec![slot_written(1, 1, 3, Some(&bytes_a))];
     let events_b = vec![slot_written(1, 1, 3, Some(&bytes_b))];
     let result = compute_diff(&events_a, &events_b);
-    let slot_diff = result
+    let diff = result
         .diffs
         .iter()
-        .find(|d| d["kind"] == "slot_value_differs");
-    assert!(slot_diff.is_some());
-    let diff = slot_diff.unwrap();
+        .find(|d| d["kind"] == "slot_value_differs")
+        .ok_or("expected slot_value_differs diff")?;
     assert_eq!(diff["slot"], 3);
+    Ok(())
 }
 
 // =============================================================================
@@ -465,24 +475,34 @@ fn incident_run_cancelled() {
 
 /// ActionCompletedEvent produces confirmed side effect.
 #[test]
-fn incident_action_completed_side_effects() {
+fn incident_action_completed_side_effects() -> Result<(), Box<dyn std::error::Error>> {
     let events = vec![action_completed(1, 2, 1, 100)];
     let report = build_incident_report("run-1", &events);
     assert!(!report.failure_found);
     assert_eq!(report.side_effects.len(), 1);
-    assert_eq!(report.side_effects[0]["step"], 1);
-    assert_eq!(report.side_effects[0]["action"], 100);
-    assert_eq!(report.side_effects[0]["certainty"], "confirmed");
+    let first = report
+        .side_effects
+        .first()
+        .ok_or("expected side effect entry")?;
+    assert_eq!(first["step"], 1);
+    assert_eq!(first["action"], 100);
+    assert_eq!(first["certainty"], "confirmed");
+    Ok(())
 }
 
 /// ActionFailedEvent produces failed side effect.
 #[test]
-fn incident_action_failed_side_effects() {
+fn incident_action_failed_side_effects() -> Result<(), Box<dyn std::error::Error>> {
     let events = vec![action_failed(1, 2, 2, 200)];
     let report = build_incident_report("run-1", &events);
     assert!(!report.failure_found);
     assert_eq!(report.side_effects.len(), 1);
-    assert_eq!(report.side_effects[0]["certainty"], "failed");
+    let first = report
+        .side_effects
+        .first()
+        .ok_or("expected side effect entry")?;
+    assert_eq!(first["certainty"], "failed");
+    Ok(())
 }
 
 /// Multiple events with RunFailed produce full report.
@@ -542,7 +562,7 @@ fn incident_run_failed_repair_hints() {
 
 /// RunCancelled produces appropriate repair hints.
 #[test]
-fn incident_run_cancelled_repair_hints() {
+fn incident_run_cancelled_repair_hints() -> Result<(), Box<dyn std::error::Error>> {
     let events = vec![
         step_event(1, 1, 1),
         action_completed(1, 2, 1, 10),
@@ -553,8 +573,13 @@ fn incident_run_cancelled_repair_hints() {
     assert_eq!(report.failure_code, "RunCancelled");
     assert!(!report.repair_hints.is_empty());
     // First hint should mention cancellation
-    let first_hint = report.repair_hints[0].as_str().unwrap();
+    let first_hint = report
+        .repair_hints
+        .first()
+        .and_then(|v| v.as_str())
+        .ok_or("expected first repair hint string")?;
     assert!(first_hint.contains("cancelled"));
+    Ok(())
 }
 
 /// Incident report run_id is correctly set.
@@ -593,12 +618,14 @@ fn incident_side_effects_no_failure() {
 
 /// Diff with mismatched stream lengths handles the gap correctly.
 #[test]
-fn diff_mixed_only_and_changed() {
+fn diff_mixed_only_and_changed() -> Result<(), Box<dyn std::error::Error>> {
     let events_a = vec![step_event(1, 1, 1), step_event(1, 2, 2)];
     let events_b = vec![step_event(1, 1, 1), step_event(1, 2, 3)]; // step 2 vs step 3
     let result = compute_diff(&events_a, &events_b);
     assert_eq!(result.diffs.len(), 1);
-    assert_eq!(result.diffs[0]["kind"], "changed");
+    let first = result.diffs.first().ok_or("expected diff entry")?;
+    assert_eq!(first["kind"], "changed");
+    Ok(())
 }
 
 /// ActionFailedEvent with StepSucceeded produce step_outcome_differs.

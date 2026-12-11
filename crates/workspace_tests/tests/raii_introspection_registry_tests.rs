@@ -42,7 +42,7 @@ use common::workflow_fixture::finished_workflow;
 fn raii_registry_register_handle_makes_run_visible_to_snapshot() -> Result<(), String> {
     // Given: a fresh runtime and a submitted run
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e:?}"))?;
     let run = RunId::new(1001);
 
     // Submit a simple workflow that finishes immediately
@@ -181,7 +181,7 @@ fn raii_registry_overlapping_registration_replaces_with_new_epoch() -> Result<()
                 return Err(format!(
                     "expected old_epoch={}, new_epoch={}, got old={}, new={}",
                     epoch1,
-                    epoch1 + 1,
+                    epoch1.saturating_add(1),
                     old_epoch,
                     new_epoch
                 ));
@@ -393,7 +393,7 @@ fn raii_registry_snapshot_formatting_stays_cold_path() -> Result<(), String> {
 fn raii_registry_full_lifecycle_with_inspect() -> Result<(), String> {
     // Given: a fresh runtime and registry
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|e| format!("valid test configuration: {e:?}"))?;
     let mut registry = IntrospectionRegistry::new();
 
     let run = RunId::new(1040);

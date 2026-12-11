@@ -146,15 +146,14 @@ proptest! {
         let result = compile_workflow(yaml.as_bytes());
 
         // Source parsing can fail; skip invalid source strings
-        if result.is_ok() {
-            let wf = result.unwrap();
+        if let Ok(wf) = result {
             // Expect at least 5 nodes (4 collect + 1 finish)
             prop_assert!(wf.node_count() >= 5,
                 "workflow with collect should have at least 5 nodes, got {}",
                 wf.node_count());
 
             // Node 0 must be CollectStart
-            let start = node_at(&wf, 0).expect("node 0 must exist");
+            let start = node_at(&wf, 0).ok_or_else(|| TestCaseError::fail("node 0 must exist"))?;
             prop_assert_eq!(start.id.get(), 0,
                 "CollectStart must have ID 0");
             prop_assert!(
@@ -163,7 +162,7 @@ proptest! {
             );
 
             // Node 1 must be SetConst (body step)
-            let set_node = node_at(&wf, 1).expect("node 1 must exist");
+            let set_node = node_at(&wf, 1).ok_or_else(|| TestCaseError::fail("node 1 must exist"))?;
             prop_assert_eq!(set_node.id.get(), 1,
                 "body node must have ID 1 (id+1)");
             prop_assert!(
@@ -172,7 +171,7 @@ proptest! {
             );
 
             // Node 2 must be CollectNext
-            let page = node_at(&wf, 2).expect("node 2 must exist");
+            let page = node_at(&wf, 2).ok_or_else(|| TestCaseError::fail("node 2 must exist"))?;
             prop_assert_eq!(page.id.get(), 2,
                 "CollectNext must have ID 2 (id+2)");
             prop_assert!(
@@ -181,7 +180,7 @@ proptest! {
             );
 
             // Node 3 must be CollectFinish
-            let finish_node = node_at(&wf, 3).expect("node 3 must exist");
+            let finish_node = node_at(&wf, 3).ok_or_else(|| TestCaseError::fail("node 3 must exist"))?;
             prop_assert_eq!(finish_node.id.get(), 3,
                 "CollectFinish must have ID 3 (id+3)");
             prop_assert!(
@@ -203,8 +202,7 @@ proptest! {
         let yaml = collect_yaml_with_preamble(&source, pages, items);
         let result = compile_workflow(yaml.as_bytes());
 
-        if result.is_ok() {
-            let wf = result.unwrap();
+        if let Ok(wf) = result {
             // Preamble takes IDs 0,1. Collect starts at ID 2.
             let base: u16 = 2;
 
@@ -213,7 +211,7 @@ proptest! {
                 wf.node_count());
 
             // CollectStart at base
-            let start = node_at(&wf, base).expect("CollectStart must exist");
+            let start = node_at(&wf, base).ok_or_else(|| TestCaseError::fail("CollectStart must exist"))?;
             prop_assert_eq!(start.id.get(), base);
             prop_assert!(
                 matches!(&start.kind, CompiledNodeKind::CollectStart { .. }),
@@ -221,24 +219,24 @@ proptest! {
             );
 
             // SetConst at base+1
-            let body_node = node_at(&wf, base + 1).expect("body SetConst must exist");
-            prop_assert_eq!(body_node.id.get(), base + 1);
+            let body_node = node_at(&wf, base.saturating_add(1)).ok_or_else(|| TestCaseError::fail("body SetConst must exist"))?;
+            prop_assert_eq!(body_node.id.get(), base.saturating_add(1));
             prop_assert!(
                 matches!(&body_node.kind, CompiledNodeKind::SetConst { .. }),
                 "node at base+1 must be SetConst"
             );
 
             // CollectNext at base+2
-            let page = node_at(&wf, base + 2).expect("CollectNext must exist");
-            prop_assert_eq!(page.id.get(), base + 2);
+            let page = node_at(&wf, base.saturating_add(2)).ok_or_else(|| TestCaseError::fail("CollectNext must exist"))?;
+            prop_assert_eq!(page.id.get(), base.saturating_add(2));
             prop_assert!(
                 matches!(&page.kind, CompiledNodeKind::CollectNext { .. }),
                 "node at base+2 must be CollectNext"
             );
 
             // CollectFinish at base+3
-            let finish_node = node_at(&wf, base + 3).expect("CollectFinish must exist");
-            prop_assert_eq!(finish_node.id.get(), base + 3);
+            let finish_node = node_at(&wf, base.saturating_add(3)).ok_or_else(|| TestCaseError::fail("CollectFinish must exist"))?;
+            prop_assert_eq!(finish_node.id.get(), base.saturating_add(3));
             prop_assert!(
                 matches!(&finish_node.kind, CompiledNodeKind::CollectFinish { .. }),
                 "node at base+3 must be CollectFinish"
@@ -278,17 +276,15 @@ fn collect_start_fields_match_input_and_offsets_correct(
 // =========================================================================
 
 #[test]
-fn collect_defaults_missing_items_to_one() {
+fn collect_defaults_missing_items_to_one() -> Result<(), String> {
     let yaml = collect_yaml_pages_only();
     let result = compile_workflow(yaml.as_bytes());
 
-    assert!(
-        result.is_ok(),
-        "collect with explicit pages and default items should compile"
-    );
-    let wf = result.unwrap();
+    let wf = result.map_err(|e| {
+        format!("collect with explicit pages and default items should compile: {e:?}")
+    })?;
 
-    let start = node_at(&wf, 0).expect("CollectStart must exist");
+    let start = node_at(&wf, 0).ok_or_else(|| "CollectStart must exist".to_owned())?;
     match &start.kind {
         CompiledNodeKind::CollectStart {
             limit, page_size, ..
@@ -305,6 +301,7 @@ fn collect_defaults_missing_items_to_one() {
         }
         other => assert!(false, "expected CollectStart, got {other:?}"),
     }
+    Ok(())
 }
 
 // =========================================================================
@@ -359,32 +356,28 @@ fn step_idx_max_is_u16_max_minus_three_for_offset_three() {
 /// B-013/B-015 with N = 2: a two-step lexical body emits N + 3 nodes and
 /// the advance/done edges scale (advance = id+3, done = id+4).
 #[test]
-fn collect_two_step_body_scales_edges() {
+fn collect_two_step_body_scales_edges() -> Result<(), String> {
     let yaml = String::from(
         "version: velvet-ballistics/v1\nname: collect_two\nwhen:\n  manual: {}\nsteps:\n  - id: collect_pages\n    collect:\n      variable: batch\n      source: \"0\"\n      pages: 1\n      items: 1\n      steps:\n        - id: first_page\n          set:\n            output: seen_a\n            value: \"7\"\n        - id: second_page\n          set:\n            output: seen_b\n            value: \"8\"\n  - id: done\n    finish:\n      result: 0\n",
     );
 
     let result = compile_workflow(yaml.as_bytes());
-    assert!(
-        result.is_ok(),
-        "two-step collect should compile: {:?}",
-        result.err()
-    );
-    let wf = result.unwrap();
+    let wf = result.map_err(|e| format!("two-step collect should compile: {e:?}"))?;
     assert_eq!(
         wf.node_count(),
         6,
         "N=2 body emits 5 collect nodes + finish"
     );
 
-    let start = node_at(&wf, 0).expect("CollectStart must exist at id 0");
+    let start = node_at(&wf, 0).ok_or_else(|| "CollectStart must exist at id 0".to_owned())?;
     assert!(matches!(&start.kind, CompiledNodeKind::CollectStart { .. }));
-    let advance = node_at(&wf, 3).expect("CollectNext must exist at id 3");
+    let advance = node_at(&wf, 3).ok_or_else(|| "CollectNext must exist at id 3".to_owned())?;
     assert!(matches!(
         &advance.kind,
         CompiledNodeKind::CollectNext { .. }
     ));
-    let finish_node = node_at(&wf, 4).expect("CollectFinish must exist at id 4");
+    let finish_node =
+        node_at(&wf, 4).ok_or_else(|| "CollectFinish must exist at id 4".to_owned())?;
     assert!(matches!(
         &finish_node.kind,
         CompiledNodeKind::CollectFinish { .. }
@@ -404,6 +397,7 @@ fn collect_two_step_body_scales_edges() {
         }
         _ => assert!(false, "expected CollectNext"),
     }
+    Ok(())
 }
 
 /// B-017: With a moderate preamble (100 steps), verify the collect step
@@ -411,7 +405,7 @@ fn collect_two_step_body_scales_edges() {
 /// at u16::MAX - 3 is tested by `step_idx_checked_add_three_at_boundary`
 /// and `step_idx_max_is_u16_max_minus_three_for_offset_three`.
 #[test]
-fn collect_with_moderate_preamble_has_correct_offsets() {
+fn collect_with_moderate_preamble_has_correct_offsets() -> Result<(), String> {
     let mut yaml = String::from(
         "version: velvet-ballistics/v1\nname: collect_mod\nwhen:\n  manual: {}\ninputs:\n  pages: {is: list, of: number, max: 1}\nsteps:\n",
     );
@@ -436,28 +430,25 @@ fn collect_with_moderate_preamble_has_correct_offsets() {
     yaml.push_str("  - id: done\n    finish:\n      result: 0\n");
 
     let result = compile_workflow(yaml.as_bytes());
-    assert!(
-        result.is_ok(),
-        "collect after 100-step preamble should compile: {:?}",
-        result.err()
-    );
-    let wf = result.unwrap();
+    let wf =
+        result.map_err(|e| format!("collect after 100-step preamble should compile: {e:?}"))?;
 
     // CollectStart at ID 100
-    let start = node_at(&wf, 100).expect("CollectStart must exist at id 100");
+    let start = node_at(&wf, 100).ok_or_else(|| "CollectStart must exist at id 100".to_owned())?;
     assert!(matches!(&start.kind, CompiledNodeKind::CollectStart { .. }));
     assert_eq!(start.id.get(), 100);
 
     // SetConst at ID 101
-    let set_node = node_at(&wf, 101).expect("SetConst must exist at id 101");
+    let set_node = node_at(&wf, 101).ok_or_else(|| "SetConst must exist at id 101".to_owned())?;
     assert!(matches!(&set_node.kind, CompiledNodeKind::SetConst { .. }));
 
     // CollectNext at ID 102
-    let page = node_at(&wf, 102).expect("CollectNext must exist at id 102");
+    let page = node_at(&wf, 102).ok_or_else(|| "CollectNext must exist at id 102".to_owned())?;
     assert!(matches!(&page.kind, CompiledNodeKind::CollectNext { .. }));
 
     // CollectFinish at ID 103
-    let finish_node = node_at(&wf, 103).expect("CollectFinish must exist at id 103");
+    let finish_node =
+        node_at(&wf, 103).ok_or_else(|| "CollectFinish must exist at id 103".to_owned())?;
     assert!(matches!(
         &finish_node.kind,
         CompiledNodeKind::CollectFinish { .. }
@@ -470,6 +461,7 @@ fn collect_with_moderate_preamble_has_correct_offsets() {
         }
         _ => assert!(false, "expected CollectStart"),
     }
+    Ok(())
 }
 
 fn assert_canonical_collect_roles(

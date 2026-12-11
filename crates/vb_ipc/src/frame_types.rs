@@ -129,7 +129,8 @@ pub struct IpcFrame {
 }
 
 impl IpcFrame {
-    /// Builds a frame after enforcing header/payload length agreement.
+    /// Builds a frame after enforcing header/payload length agreement,
+    /// payload size bounds, and command flag validity.
     pub fn new(
         header: IpcFrameHeader,
         payload: Bytes,
@@ -144,9 +145,12 @@ impl IpcFrame {
             });
         }
 
+        let bounded = BoundedPayload::new(payload, max_payload)?;
+        CommandFlags::validate(header.command, header.flags)?;
+
         Ok(Self {
             header,
-            payload: BoundedPayload::new(payload, max_payload)?,
+            payload: bounded,
         })
     }
 

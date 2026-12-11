@@ -28,23 +28,15 @@ pub(crate) fn cmd_answer(
         }
     };
 
-    // Read value_file as bytes (expected to be postcard-encoded SlotValue)
-    let answer_bytes = match std::fs::read(value_file) {
+    // Read value_file as bytes (expected to be postcard-encoded SlotValue), bounded to IPC limit.
+    let answer_bytes = match crate::file_io::read_file_bounded(
+        value_file,
+        vb_ipc::MaxPayloadBytes::DEFAULT.get(),
+        output,
+        CliExitCode::ValidationFailed,
+    ) {
         Ok(bytes) => bytes,
-        Err(e) => {
-            if output != OutputFormat::Text {
-                json_error(
-                    &serde_json::json!({
-                        "success": false,
-                        "error": format!("error reading value file {}: {e}", value_file.display())
-                    }),
-                    output,
-                );
-            } else {
-                errln!("error reading value file {}: {e}", value_file.display());
-            }
-            return CliExitCode::ValidationFailed.into();
-        }
+        Err(code) => return code,
     };
 
     // Derive IPC socket path from db path: <db_parent>/<db_stem>.sock

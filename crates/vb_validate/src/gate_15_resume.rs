@@ -1,20 +1,21 @@
 #![forbid(unsafe_code)]
 //! Gate 15: Suspension resume target validation.
 //!
-//! Validates that every suspension point (Do/Ask node) has a valid resume
-//! target: either terminal (next == None) or a forward node index within
-//! bounds. This is a bounded structural check using actual IR guarantees
-//! (node index bounds and forward progression) without claiming durability
-//! or replay proof.
+//! Validates that every suspension/resume point (Do/Ask/WaitUntil/WaitEvent/ConcurrentGroupJoin
+//! node) has a valid resume target: either terminal (next == None) or a forward
+//! node index within bounds. This is a bounded structural check using actual IR
+//! guarantees (node index bounds and forward progression) without claiming
+//! durability or replay proof.
 
 use crate::{ValidationError, ValidationResult};
 use vb_core::workflow::{CompiledNodeKind, WorkflowParts};
 
-/// Validates that all suspension points have valid resume targets.
+/// Validates that all suspension/resume points have valid resume targets.
 ///
-/// Every Do/Ask node must either be terminal (next == None) or have a next
-/// target that is a valid node index strictly greater than the source node's
-/// enumeration index (forward-only, no self/backward unmarked loop escape).
+/// Every Do/Ask/WaitUntil/WaitEvent/ConcurrentGroupJoin node must either be
+/// terminal (next == None) or have a next target that is a valid node index
+/// strictly greater than the source node's enumeration index (forward-only, no
+/// self or backward unmarked loop escape).
 pub(crate) fn validate_resume_targets(parts: &WorkflowParts) -> ValidationResult<()> {
     let node_count = parts.nodes.len();
 
@@ -43,7 +44,11 @@ pub(crate) fn validate_resume_targets(parts: &WorkflowParts) -> ValidationResult
 fn is_suspension_point(kind: &CompiledNodeKind) -> bool {
     matches!(
         kind,
-        CompiledNodeKind::Do { .. } | CompiledNodeKind::Ask { .. }
+        CompiledNodeKind::Do { .. }
+            | CompiledNodeKind::Ask { .. }
+            | CompiledNodeKind::WaitUntil { .. }
+            | CompiledNodeKind::WaitEvent { .. }
+            | CompiledNodeKind::ConcurrentGroupJoin { .. }
     )
 }
 

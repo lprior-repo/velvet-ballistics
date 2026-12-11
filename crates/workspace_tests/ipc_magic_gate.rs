@@ -22,6 +22,7 @@ use vb_ipc::{
     IpcError, IpcFrameHeader, IpcServer, MaxPayloadBytes,
     IPC_HEADER_LEN, IPC_MAGIC,
 };
+use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 use vb_runtime::runtime::Runtime;
@@ -59,21 +60,20 @@ fn send_and_receive_response(
 /// And: the client is removed from the server (handle_readable returns true)
 /// And: the server does not read additional bytes from the socket
 #[test]
-fn invalid_magic_connection_closed_immediately_without_further_reads() {
+fn invalid_magic_connection_closed_immediately_without_further_reads() -> Result<(), Box<dyn std::error::Error>> {
     let socket_path = std::env::temp_dir().join("vb54mw_test_invalid_magic.sock");
     let _ = std::fs::remove_file(&socket_path);
 
     let (mut server, mut client, mut runtime) =
-        setup_server_and_client(&socket_path).expect("setup failed");
+        setup_server_and_client(&socket_path)?;
 
     // Send invalid magic (all zeros)
     let invalid_magic = [0x00, 0x00, 0x00, 0x00];
-    client.write_all(&invalid_magic).expect("write failed");
+    client.write_all(&invalid_magic)?;
 
     // Poll once — this should process the invalid magic and close the connection
     let should_remove = server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("poll_once failed");
+        .poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     // The server should signal to remove the client
     assert!(
@@ -93,6 +93,7 @@ fn invalid_magic_connection_closed_immediately_without_further_reads() {
     }
 
     let _ = std::fs::remove_file(&socket_path);
+    Ok(())
 }
 
 /// Given: a running IpcServer with one connected client
@@ -102,21 +103,20 @@ fn invalid_magic_connection_closed_immediately_without_further_reads() {
 /// And: a FrameError response is sent with InvalidMagic detail
 /// And: the client is removed
 #[test]
-fn invalid_magic_sends_frame_error_response_before_closing() {
+fn invalid_magic_sends_frame_error_response_before_closing() -> Result<(), Box<dyn std::error::Error>> {
     let socket_path = std::env::temp_dir().join("vb54mw_test_frame_error.sock");
     let _ = std::fs::remove_file(&socket_path);
 
     let (mut server, mut client, mut runtime) =
-        setup_server_and_client(&socket_path).expect("setup failed");
+        setup_server_and_client(&socket_path)?;
 
     // Send invalid magic that is not zero but also not IPC_MAGIC
     let invalid_magic = [0xFF, 0xFF, 0xFF, 0xFF];
-    client.write_all(&invalid_magic).expect("write failed");
+    client.write_all(&invalid_magic)?;
 
     // Poll — should process invalid magic and send FrameError
     let should_remove = server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("poll_once failed");
+        .poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     assert!(
         should_remove,
@@ -131,11 +131,12 @@ fn invalid_magic_sends_frame_error_response_before_closing() {
     // We expect a response was sent (FrameError with InvalidMagic)
     // The exact format depends on the IPC protocol encoding
     assert!(
-        read_result.is_ok() && read_result.unwrap() > 0,
+        matches!(read_result, Ok(n) if n > 0),
         "FrameError response should be sent before connection closes"
     );
 
     let _ = std::fs::remove_file(&socket_path);
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -148,21 +149,20 @@ fn invalid_magic_sends_frame_error_response_before_closing() {
 /// Then: append_read_bytes returns ReadBufferTooLarge BEFORE validate_magic_early is called
 /// And: the client is removed
 #[test]
-fn server_rejects_buffer_growth_beyond_4_bytes_in_awaiting_magic_state() {
+fn server_rejects_buffer_growth_beyond_4_bytes_in_awaiting_magic_state() -> Result<(), Box<dyn std::error::Error>> {
     let socket_path = std::env::temp_dir().join("vb54mw_test_buffer_cap.sock");
     let _ = std::fs::remove_file(&socket_path);
 
     let (mut server, mut client, mut runtime) =
-        setup_server_and_client(&socket_path).expect("setup failed");
+        setup_server_and_client(&socket_path)?;
 
     // First, send exactly 4 bytes (partial magic — should accumulate)
     let partial = [0x00, 0x00, 0x00, 0x00];
-    client.write_all(&partial).expect("write failed");
+    client.write_all(&partial)?;
 
     // Poll — should accumulate 4 bytes but not yet validate
     let should_remove_1 = server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("poll_once failed");
+        .poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     // With only 4 bytes accumulated and no valid magic yet, server should continue waiting
     // (unless the 4 bytes are validated as invalid magic)
@@ -171,7 +171,7 @@ fn server_rejects_buffer_growth_beyond_4_bytes_in_awaiting_magic_state() {
     // Now send MORE data — should be rejected because we're in AwaitingMagic
     // and already at 4 bytes (the cap before magic validation)
     let excess = [0xFF; 4096];
-    client.write_all(&excess).expect("write failed");
+    client.write_all(&excess)?;
 
     // Poll — should reject the excess data before any magic validation
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
@@ -198,6 +198,7 @@ fn server_rejects_buffer_growth_beyond_4_bytes_in_awaiting_magic_state() {
     }
 
     let _ = std::fs::remove_file(&socket_path);
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -209,16 +210,16 @@ fn server_rejects_buffer_growth_beyond_4_bytes_in_awaiting_magic_state() {
 /// Then: temp_buf is filled with exactly 4096 bytes
 /// And: read_buffer does not exceed 4096 before magic validation
 #[test]
-fn first_read_chunk_respects_read_chunk_bytes_bound() {
+fn first_read_chunk_respects_read_chunk_bytes_bound() -> Result<(), Box<dyn std::error::Error>> {
     let socket_path = std::env::temp_dir().join("vb54mw_test_chunk_bound.sock");
     let _ = std::fs::remove_file(&socket_path);
 
     let (mut server, mut client, mut runtime) =
-        setup_server_and_client(&socket_path).expect("setup failed");
+        setup_server_and_client(&socket_path)?;
 
     // Send exactly 4096 bytes (the READ_CHUNK_BYTES limit)
     let chunk = vec![0xAB; 4096];
-    client.write_all(&chunk).expect("write failed");
+    client.write_all(&chunk)?;
 
     // Poll — should read at most 4096 bytes in first read
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
@@ -227,7 +228,7 @@ fn first_read_chunk_respects_read_chunk_bytes_bound() {
     // But the CRITICAL invariant: server did NOT read more than 4096 bytes
     // We can verify this by checking if another poll reads more data
     let more = [0xCD; 100];
-    client.write_all(&more).expect("write failed");
+    client.write_all(&more)?;
 
     let result2 = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
 
@@ -236,6 +237,7 @@ fn first_read_chunk_respects_read_chunk_bytes_bound() {
     // (or the client was removed if the 4096 bytes were invalid magic)
 
     let _ = std::fs::remove_file(&socket_path);
+    Ok(())
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -293,7 +295,7 @@ fn validate_magic_early_rejects_max_u32() {
 /// B4: validate_magic_early rejects near-miss values
 #[test]
 fn validate_magic_early_rejects_one_below_ipc_magic() {
-    let one_below = (IPC_MAGIC - 1).to_le_bytes();
+    let one_below = IPC_MAGIC.saturating_sub(1).to_le_bytes();
     let result = vb_ipc::server::helpers::validate_magic_early(&one_below);
     assert!(
         result.is_err(),
@@ -303,7 +305,7 @@ fn validate_magic_early_rejects_one_below_ipc_magic() {
 
 #[test]
 fn validate_magic_early_rejects_one_above_ipc_magic() {
-    let one_above = (IPC_MAGIC + 1).to_le_bytes();
+    let one_above = IPC_MAGIC.saturating_add(1).to_le_bytes();
     let result = vb_ipc::server::helpers::validate_magic_early(&one_above);
     assert!(
         result.is_err(),
@@ -374,7 +376,7 @@ fn append_read_bytes_magic_validated_accepts_large_chunk() {
 fn append_read_bytes_magic_validated_rejects_overflow() {
     use vb_ipc::server::impl_::MagicValidationState;
 
-    let max_len = IPC_HEADER_LEN + MaxPayloadBytes::DEFAULT.get();
+    let max_len = IPC_HEADER_LEN.saturating_add(MaxPayloadBytes::DEFAULT.get());
     let mut read_buffer = vec![0u8; max_len];
     let temp_buf = [0xAB; 4096];
     let state = MagicValidationState::MagicValidated;

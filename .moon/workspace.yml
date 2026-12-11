@@ -19,16 +19,18 @@ versionConstraint: '>=1.0.0'
 # `compression: zstd` — small blobs, modest CPU cost.
 # `localReadOnly: false` — local dev uploads (CI just reads).
 # `instanceName` — distinguishes this repo's cache from any other.
-# Managed by the user-systemd unit `bazel-remote.service`; it must be
-# running for this section to be useful. Service file lives at
-# ~/.config/systemd/user/bazel-remote.service.
-remote:
-  host: 'grpc://127.0.0.1:9092'
-  cache:
-    compression: 'zstd'
-    instanceName: 'velvet-ballistics'
-    verifyIntegrity: false
-    localReadOnly: false
+#
+# Disabled by default so `moon` does not fail for external contributors without
+# a local `bazel-remote` daemon. Developers running a local `bazel-remote`
+# daemon (e.g. via ~/.config/systemd/user/bazel-remote.service) can uncomment
+# the `remote` section below to enable it.
+# remote:
+#   host: 'grpc://127.0.0.1:9092'
+#   cache:
+#     compression: 'zstd'
+#     instanceName: 'velvet-ballistics'
+#     verifyIntegrity: false
+#     localReadOnly: false
 
 # `hasher.optimization: performance` skips lockfile-version-based hashing
 # and reuses the manifest hash. Trades micro-precision for measurably

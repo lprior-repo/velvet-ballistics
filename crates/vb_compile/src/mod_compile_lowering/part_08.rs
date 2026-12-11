@@ -147,7 +147,7 @@ impl SlotCompiler {
 
     /// Pushes a compiled node into the node array.
     pub fn push_node(&mut self, node: CompiledNode) {
-        local_resource_contract::include(&mut self.resource_contract, &node.kind);
+        local_resource_contract::include(&mut self.resource_contract, &node);
         self.nodes.push(node);
     }
 

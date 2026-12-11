@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Behavior tests proving harness↔production agreement for vb-94w9z.
 //!
 //! The kani harnesses under `crates/vb_core/src/kani/` now execute the
@@ -128,12 +129,14 @@ mod registry_bijection {
 
     #[test]
     fn no_zero_code_and_no_duplicates() {
-        let mut seen_numeric = [false; 65536];
+        let mut seen_numeric = std::collections::HashSet::new();
         for entry in CODE_REGISTRY {
             assert_ne!(entry.numeric, 0, "zero code is reserved");
-            let slot: usize = usize::from(entry.numeric);
-            assert!(!seen_numeric[slot], "duplicate {:04X}", entry.numeric);
-            seen_numeric[slot] = true;
+            assert!(
+                seen_numeric.insert(entry.numeric),
+                "duplicate {:04X}",
+                entry.numeric
+            );
         }
     }
 }

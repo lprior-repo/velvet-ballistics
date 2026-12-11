@@ -33,8 +33,11 @@ fn e2e_yaml_duplicate_key_chain() {
 
     // And: the symbolic code is registered and reconstuctible
     let reconstructed = SymbolicCode::from_static(code.as_str());
-    assert!(reconstructed.is_some(), "DUPLICATE_KEY must be registered");
-    assert_eq!(reconstructed.unwrap(), code);
+    assert_eq!(
+        reconstructed,
+        Some(code),
+        "DUPLICATE_KEY must be registered"
+    );
 }
 
 #[test]
@@ -96,9 +99,10 @@ fn e2e_validation_error_to_diagnostic_chain() {
     assert_eq!(dc.code(), 0x0101);
 
     // And: the symbolic lookup works
-    let symbolic = dc.symbolic_code();
-    assert!(symbolic.is_some());
-    assert_eq!(symbolic.unwrap().as_str(), "DUPLICATE_KEY");
+    assert_eq!(
+        dc.symbolic_code().map(SymbolicCode::as_str),
+        Some("DUPLICATE_KEY")
+    );
 }
 
 #[test]
@@ -109,7 +113,10 @@ fn e2e_validation_error_code_type_mismatch_chain() {
     };
     let dc = vb_validate::diagnostic::error_code(error);
     assert_eq!(dc.code(), 0x0407);
-    assert_eq!(dc.symbolic_code().unwrap().as_str(), "TYPE_MISMATCH");
+    assert_eq!(
+        dc.symbolic_code().map(SymbolicCode::as_str),
+        Some("TYPE_MISMATCH")
+    );
 }
 
 #[test]
@@ -147,8 +154,7 @@ fn e2e_core_error_chain() {
 
     // Verify we can reconstruct from string
     let reconstructed = SymbolicCode::from_static(code.as_str());
-    assert!(reconstructed.is_some());
-    assert_eq!(reconstructed.unwrap(), code);
+    assert_eq!(reconstructed, Some(code));
 }
 
 // ---------------------------------------------------------------------------
@@ -178,7 +184,7 @@ fn e2e_journal_error_chain() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn e2e_symbolic_to_numeric_to_symbolic_round_trip() {
+fn e2e_symbolic_to_numeric_to_symbolic_round_trip() -> Result<(), Box<dyn std::error::Error>> {
     // For every unique symbolic name in the registry, verify
     // symbolic → numeric → symbolic round-trip works.
     use vb_core::diagnostic::{CODE_REGISTRY, numeric_to_symbolic};
@@ -190,27 +196,29 @@ fn e2e_symbolic_to_numeric_to_symbolic_round_trip() {
         }
         seen.push(entry.symbolic);
 
-        let code = SymbolicCode::from_static(entry.symbolic).expect("registered");
-        let num = code
-            .numeric_code()
-            .expect("registered code must have numeric code");
-        let back = numeric_to_symbolic(num);
-        assert!(
-            back.is_some(),
-            "numeric_to_symbolic({:#06X}) should return Some for '{}'",
-            num,
-            entry.symbolic
-        );
-
+        let code = SymbolicCode::from_static(entry.symbolic)
+            .ok_or_else(|| format!("symbolic code '{}' must be registered", entry.symbolic))?;
+        let num = code.numeric_code().ok_or_else(|| {
+            format!(
+                "registered code '{}' must have numeric code",
+                entry.symbolic
+            )
+        })?;
         // The reverse lookup may return a different symbolic name if there
         // are cross-category duplicates. Verify that from_static works.
-        let back_str = back.unwrap();
+        let back_str = numeric_to_symbolic(num).ok_or_else(|| {
+            format!(
+                "numeric_to_symbolic({num:#06X}) should return Some for '{}'",
+                entry.symbolic
+            )
+        })?;
         let reconstructed = SymbolicCode::from_static(back_str);
         assert!(
             reconstructed.is_some(),
             "from_static('{back_str}') should return Some"
         );
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -218,7 +226,7 @@ fn e2e_symbolic_to_numeric_to_symbolic_round_trip() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn e2e_diagnostic_code_display_formats_correctly() {
+fn e2e_diagnostic_code_display_formats_correctly() -> Result<(), Box<dyn std::error::Error>> {
     use core::str::FromStr;
     use vb_core::diagnostic::DiagnosticCode;
 
@@ -242,11 +250,13 @@ fn e2e_diagnostic_code_display_formats_correctly() {
     ];
 
     for (input, expected) in inputs {
-        let dc = DiagnosticCode::from_str(input).expect(input);
+        let dc = DiagnosticCode::from_str(input)
+            .map_err(|err| format!("failed to parse DiagnosticCode '{input}': {err:?}"))?;
         assert_eq!(
             format!("{dc}"),
             *expected,
             "Display for {input} should be {expected}"
         );
     }
+    Ok(())
 }

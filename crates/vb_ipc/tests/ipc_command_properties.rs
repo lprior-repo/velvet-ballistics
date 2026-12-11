@@ -26,14 +26,11 @@ fn test_eleven_commands_parse_ok() {
 #[test]
 fn test_removed_commands_return_unknown_command() {
     for i in 12..=16 {
-        let result = IpcCommand::from_u16(i);
-        assert!(
-            result.is_ok(),
-            "Expected Ok for removed command {}, got {:?}",
-            i,
-            result
+        assert_eq!(
+            IpcCommand::from_u16(i),
+            Ok(IpcCommand::UnknownCommand(i)),
+            "Expected Ok(UnknownCommand({i})) for removed command {i}"
         );
-        assert_eq!(result.unwrap(), IpcCommand::UnknownCommand(i));
     }
 }
 

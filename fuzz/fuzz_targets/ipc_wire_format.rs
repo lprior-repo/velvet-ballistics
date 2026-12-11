@@ -32,8 +32,9 @@ fuzz_target!(|data: &[u8]| {
 
     // Test 2: Header decode with exact-length data
     if data.len() == vb_ipc::IPC_HEADER_LEN {
-        let header_bytes: &[u8; vb_ipc::IPC_HEADER_LEN] =
-            data.try_into().expect("exact length checked");
+        let Ok(header_bytes): Result<&[u8; vb_ipc::IPC_HEADER_LEN], _> = data.try_into() else {
+            return;
+        };
         match vb_ipc::decode_frame_header(header_bytes) {
             Ok(decoded) => {
                 // Valid header - verify round-trip
@@ -46,15 +47,18 @@ fuzz_target!(|data: &[u8]| {
                         );
 
                         // Verify version is correct in re-encoded form
-                        let version_slot = &encoded[4..6];
-                        let version = u16::from_le_bytes(
-                            version_slot.try_into().expect("2 bytes")
-                        );
-                        assert_eq!(
-                            version,
-                            vb_ipc::IPC_VERSION,
-                            "re-encoded version must match IPC_VERSION"
-                        );
+                        if let Some(version_bytes) = encoded
+                            .as_slice()
+                            .get(4..6)
+                            .and_then(|s| <[u8; 2]>::try_from(s).ok())
+                        {
+                            let version = u16::from_le_bytes(version_bytes);
+                            assert_eq!(
+                                version,
+                                vb_ipc::IPC_VERSION,
+                                "re-encoded version must match IPC_VERSION"
+                            );
+                        }
                     }
                     Err(e) => {
                         assert!(fuzz_lib::assert_typed_ipc_error(e));
@@ -69,42 +73,35 @@ fuzz_target!(|data: &[u8]| {
     }
 
     // Test 3: Full frame encode/decode round-trip for short payloads
-    if data.len() >= vb_ipc::IPC_HEADER_LEN {
-        // Try to decode header
-        let header_bytes: &[u8; vb_ipc::IPC_HEADER_LEN] =
-            &data[0..vb_ipc::IPC_HEADER_LEN].try_into().expect("exact length");
-        
-        if let Ok(header) = vb_ipc::decode_frame_header(header_bytes) {
-            let payload = &data[vb_ipc::IPC_HEADER_LEN..];
-            
-            // Verify payload length consistency
-            if payload.len() as u32 != header.payload_len {
-                // Length mismatch should be caught by decode_frame_payload
-                if payload.len() > 0 {
-                    let result = vb_ipc::decode_frame_payload(&header, payload);
-                    // May be ok if payload_len is large enough, or may error
-                    // Either way, no panic
-                    if let Err(e) = result {
-                        assert!(fuzz_lib::assert_typed_ipc_error(e));
-                    }
+    if let Some((header_bytes, payload)) = data.split_first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>()
+        && let Ok(header) = vb_ipc::decode_frame_header(header_bytes)
+    {
+        // Verify payload length consistency
+        let payload_len_matches =
+            usize::try_from(header.payload_len).is_ok_and(|expected| payload.len() == expected);
+        if !payload_len_matches {
+            // Length mismatch should be caught by decode_frame_payload
+            if !payload.is_empty() {
+                let result = vb_ipc::decode_frame_payload(&header, payload);
+                // May be ok if payload_len is large enough, or may error
+                // Either way, no panic
+                if let Err(e) = result {
+                    assert!(fuzz_lib::assert_typed_ipc_error(e));
                 }
             }
         }
     }
 
     // Test 4: Bounds validation
-    if data.len() >= vb_ipc::IPC_HEADER_LEN {
-        let header_bytes: &[u8; vb_ipc::IPC_HEADER_LEN] =
-            &data[0..vb_ipc::IPC_HEADER_LEN].try_into().expect("exact length");
-        
-        if let Ok(header) = vb_ipc::decode_frame_header(header_bytes) {
-            match vb_ipc::validate_frame_bounds(&header, vb_ipc::MaxPayloadBytes::DEFAULT) {
-                Ok(()) => {
-                    // Bounds are valid
-                }
-                Err(e) => {
-                    assert!(fuzz_lib::assert_typed_ipc_error(e));
-                }
+    if let Some(header_bytes) = data.first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>()
+        && let Ok(header) = vb_ipc::decode_frame_header(header_bytes)
+    {
+        match vb_ipc::validate_frame_bounds(&header, vb_ipc::MaxPayloadBytes::DEFAULT) {
+            Ok(()) => {
+                // Bounds are valid
+            }
+            Err(e) => {
+                assert!(fuzz_lib::assert_typed_ipc_error(e));
             }
         }
     }

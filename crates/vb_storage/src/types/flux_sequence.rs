@@ -37,7 +37,7 @@ fn model_event_seq_new_is_valid(v: u64) -> EventSeqRefined {
 /// invariant.
 #[flux_rs::trusted]
 #[flux_rs::sig(fn(s: EventSeqRefined[v]) -> u64[v])]
-fn model_event_seq_get_preserves_invariant(s: EventSeqRefined<u64>) -> u64 {
+fn model_event_seq_get_preserves_invariant(s: EventSeqRefined) -> u64 {
     s.raw
 }
 
@@ -60,68 +60,55 @@ fn model_event_seq_max_is_max() -> bool {
 // ============================================================================
 
 /// A sequence of u64 values is contiguous when each element is exactly one
-/// greater than the previous (using saturating arithmetic).
+/// greater than the previous (checked against `u64::MAX` overflow).
 #[flux_rs::sig(fn(seqs: &[u64]) -> bool[is_contiguous_seq_array(seqs)])]
 fn model_is_contiguous_seq_array(seqs: &[u64]) -> bool {
-    if seqs.len() <= 1 {
-        return true;
-    }
-    for i in 0..seqs.len() - 1 {
-        if seqs[i].saturating_add(1) != seqs[i + 1] {
-            return false;
-        }
-    }
-    true
+    seqs.iter()
+        .zip(seqs.iter().skip(1))
+        .all(|(&prev, &next)| prev.checked_add(1) == Some(next))
 }
 
 /// A sequence with a gap (non-contiguous) is detected when any adjacent pair
-/// fails the saturating-add-one check.
+/// fails the checked-add-one check.
 #[flux_rs::sig(fn(seqs: &[u64]) -> bool[has_sequence_gap(seqs)])]
 fn model_has_sequence_gap(seqs: &[u64]) -> bool {
-    if seqs.len() < 2 {
-        return false;
-    }
-    for i in 0..seqs.len() - 1 {
-        if seqs[i].saturating_add(1) != seqs[i + 1] {
-            return true;
-        }
-    }
-    false
+    seqs.iter()
+        .zip(seqs.iter().skip(1))
+        .any(|(&prev, &next)| prev.checked_add(1) != Some(next))
 }
 
 /// A sequence contains a duplicate when any two distinct positions hold the
 /// same value. Duplicate detection implies non-contiguity for length >= 2.
 #[flux_rs::sig(fn(seqs: &[u64]) -> bool[has_sequence_duplicate(seqs)])]
 fn model_has_sequence_duplicate(seqs: &[u64]) -> bool {
-    if seqs.len() < 2 {
-        return false;
-    }
-    let mut i = 0usize;
-    while i < seqs.len() {
-        let mut j = i + 1;
-        while j < seqs.len() {
-            if seqs[i] == seqs[j] {
-                return true;
+    for (i, &left) in seqs.iter().enumerate() {
+        if let Some(skip) = i.checked_add(1) {
+            for &right in seqs.iter().skip(skip) {
+                if left == right {
+                    return true;
+                }
             }
-            j += 1;
         }
-        i += 1;
     }
     false
 }
 
 /// Contiguity is transitive: if a prefix is contiguous and the next element
-/// extends it by exactly one, the full prefix is contiguous.
+/// extends it by exactly one without overflowing `u64::MAX`, the full sequence
+/// is contiguous.
 #[flux_rs::sig(
     fn(prefix: &[u64], next_val: u64) -> bool[
-        is_contiguous_seq_array(prefix) && (prefix.is_empty() || prefix[prefix.len() - 1].saturating_add(1) == next_val)
+        is_contiguous_seq_array(prefix) && (prefix.is_empty() || prefix[prefix.len() - 1] < u64::MAX && prefix[prefix.len() - 1] + 1 == next_val)
     ]
 )]
 fn model_contiguity_extends(prefix: &[u64], next_val: u64) -> bool {
-    if prefix.is_empty() {
-        return true;
+    if !model_is_contiguous_seq_array(prefix) {
+        return false;
     }
-    prefix[prefix.len() - 1].saturating_add(1) == next_val
+    match prefix.last() {
+        None => true,
+        Some(&last) => last.checked_add(1) == Some(next_val),
+    }
 }
 
 // ============================================================================

@@ -170,3 +170,100 @@ fn reduce_rejects_oversized_source_before_accumulator_write() -> TestResult {
     assert_eq!(store.checkpoint_v1(), before_store);
     Ok(())
 }
+
+#[test]
+fn together_branch_and_join_preserve_state_on_preflight_failure() -> TestResult {
+    let mut store = ValueStore::new();
+    let acc = store.insert_list(Box::from([SlotValue::I64(1)]))?;
+    let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 4)?;
+    run.set_max_parallel_in_flight(2);
+    run.add_parallel_in_flight(2)?;
+    run.write_slot(SlotIdx::ZERO, SlotValue::List(acc))?;
+    run.write_slot(SlotIdx::new(1), SlotValue::I64(2))?;
+    let before = run.checkpoint_v1();
+    let before_store = store.checkpoint_v1();
+
+    let bad_branch = crate::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::TogetherBranch {
+            branch: 1.into(),
+            entry: StepIdx::new(9),
+            accumulator: SlotIdx::ZERO,
+            join: StepIdx::new(1),
+        },
+        Some(SlotIdx::new(1)),
+        None,
+    );
+    let branch_err = super::together::replay_together_branch(
+        &mut run,
+        &mut store,
+        &bad_branch,
+        1,
+        StepIdx::new(9),
+        SlotIdx::ZERO,
+    );
+    if branch_err.is_ok() || run.checkpoint_v1() != before || store.checkpoint_v1() != before_store
+    {
+        return Err("TogetherBranch mutated state on out-of-bounds entry".into());
+    }
+
+    let bad_join = crate::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::TogetherJoin {
+            branch_count: 2.into(),
+            accumulator: SlotIdx::ZERO,
+        },
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(9)),
+    );
+    let join_err =
+        super::together::replay_together_join(&mut run, &mut store, &bad_join, 2, SlotIdx::ZERO);
+    if join_err.is_ok() || run.checkpoint_v1() != before || store.checkpoint_v1() != before_store {
+        return Err("TogetherJoin mutated state on out-of-bounds continuation".into());
+    }
+    Ok(())
+}
+
+#[test]
+fn repeat_and_retry_preserve_state_on_preflight_failure() -> TestResult {
+    let plan = constant_plan()?;
+    let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 4)?;
+    // Seed packed repeat state: max_attempts=3, current_attempt=0.
+    let packed = i64::from(3_u16)
+        .checked_shl(32)
+        .ok_or("repeat shift overflow")?;
+    run.write_slot(SlotIdx::ZERO, SlotValue::I64(packed))?;
+    run.write_slot(SlotIdx::new(1), SlotValue::I64(0))?;
+    let before = run.checkpoint_v1();
+
+    let bad_repeat_check = crate::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::RepeatCheck {
+            attempt_slot: SlotIdx::ZERO,
+            done: StepIdx::new(1),
+        },
+        None,
+        None,
+    );
+    let check_err = super::repeat::replay_repeat_check(
+        &mut run,
+        &bad_repeat_check,
+        SlotIdx::ZERO,
+        StepIdx::new(1),
+    );
+    if check_err.is_ok() || run.checkpoint_v1() != before {
+        return Err("RepeatCheck mutated attempt_slot when next step was missing".into());
+    }
+
+    let retry_err = super::control::replay_retry_check(
+        &mut run,
+        &plan,
+        SlotIdx::new(1),
+        StepIdx::new(9),
+        StepIdx::new(1),
+    );
+    if retry_err.is_ok() || run.checkpoint_v1() != before {
+        return Err("RetryCheck mutated policy_slot on out-of-bounds body target".into());
+    }
+    Ok(())
+}

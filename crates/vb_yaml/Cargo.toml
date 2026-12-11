@@ -3,9 +3,17 @@ name = "vb_yaml"
 edition.workspace = true
 license.workspace = true
 version.workspace = true
+description = "Cold-path strict YAML parser, AST, and source maps for velvet-ballistics."
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+exclude = ["proptest-regressions/", "src/**/proptest-regressions/", "/verification/"]
 
 [dependencies]
-vb_core = { path = "../vb_core" }
+vb_core = { version = "0.1.0", path = "../vb_core" }
 arrayvec.workspace = true
 saphyr.workspace = true
 saphyr-parser.workspace = true

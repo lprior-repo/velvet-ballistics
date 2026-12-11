@@ -1,144 +1,288 @@
-use crate::recovery::replay::attempt::compute_max_attempt;
-use crate::recovery::types::{ActionReplayTracker, RecoveryError, RecoveryResult};
-use crate::{EventSeq, FjallJournal, JournalEvent};
-use vb_core::{ActionId, RunId, StepIdx, WorkflowDigest};
+mod recover;
+mod snapshot;
+mod terminal;
 
-use super::{replay_events, replay_events_with_schedule_requirement};
+#[cfg(test)]
+use super::replay_events;
+pub use recover::recover_full_journal;
+#[cfg(test)]
+use recover::verify_expected_policy_digests;
+pub use snapshot::{load_snapshot, recover_snapshot_plus_tail};
+pub use terminal::{extract_terminal, is_terminal_event};
 
-/// Replays a full journal for a run when no snapshot is available.
-/// Returns the ordered sequence of journal events and populates the action tracker.
-///
-/// ## GAP-3: Policy Digest Verification
-///
-/// When `expected_policy_digests` is empty and `RunAdmission` is absent,
-/// return `PolicyDigestMismatch` because the policy digest cannot be verified.
-/// vb-xk9y9: Action ABI digest verification. When expected_action_abi_digests
-/// is non-empty, the journal must contain at least one ActionScheduled event,
-/// otherwise the action ABI digests cannot be verified and we return
-/// ActionAbiMismatch for the first expected action. This is the symmetric
-/// contract to GAP-3 (policy digest verification).
-pub fn recover_full_journal(
-    journal: &FjallJournal,
-    run: RunId,
-    tracker: &mut ActionReplayTracker,
-    expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
-    expected_policy_digests: &[(StepIdx, WorkflowDigest)],
-) -> RecoveryResult<Vec<JournalEvent>> {
-    let events = journal.events_for_run_full(run)?;
-    if events.is_empty() {
-        return Err(RecoveryError::NoRecoveryData { run });
+#[cfg(test)]
+mod tests {
+    use super::{
+        recover_full_journal, recover_snapshot_plus_tail, replay_events,
+        verify_expected_policy_digests,
+    };
+    use crate::recovery::types::{ActionReplayTracker, RecoveryError, RunSnapshot};
+    use crate::{EventSeq, FjallJournal, JournalEvent, RunInputBinding, RunPolicyPin};
+    use vb_core::{
+        AggregateResourceBudget, CapabilitySet, RunId, RuntimePolicy, StepIdx, WorkflowDigest,
+    };
+
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+    fn sample_digest(byte: u8) -> WorkflowDigest {
+        WorkflowDigest::from_bytes([byte; 32])
     }
 
-    let has_run_admission = events.iter().any(|e| {
-        matches!(
-            e,
-            JournalEvent::RunAdmission { .. } | JournalEvent::RunAdmissionBudget { .. }
-        )
-    });
-
-    if !has_run_admission && !expected_policy_digests.is_empty() {
-        return Err(RecoveryError::PolicyDigestMismatch {
-            step: StepIdx::ZERO,
-        });
+    fn admission_event(run: RunId, seq: EventSeq, policy_pin: RunPolicyPin) -> JournalEvent {
+        JournalEvent::RunAdmission {
+            run,
+            seq,
+            artifact_digest: sample_digest(0x11),
+            input_digest: RunInputBinding::LegacyUnbound,
+            policy_pin,
+            granted_capabilities: CapabilitySet::empty(),
+            policy: RuntimePolicy::Strict,
+        }
     }
 
-    let missing_required_action_schedule = !expected_action_abi_digests.is_empty()
-        && !events.iter().any(|e| {
-            matches!(
-                e,
-                JournalEvent::ActionScheduled { .. } | JournalEvent::ActionScheduledTicket { .. }
+    fn budgeted_admission_event(
+        run: RunId,
+        seq: EventSeq,
+        policy_pin: RunPolicyPin,
+    ) -> JournalEvent {
+        let budget = AggregateResourceBudget {
+            max_steps_executable: 3,
+            max_action_tickets: 2,
+            max_parallel_in_flight: 1,
+            max_retries_per_action: 1,
+            max_gather_pages: 0,
+            max_gather_items: 0,
+            max_for_each_iterations: 0,
+            max_together_branches: 0,
+            max_repeat_attempts: 0,
+            max_run_time_seconds: 60,
+            max_result_bytes: 0,
+            max_total_slots_written: 0,
+            max_timer_entries: 0,
+            max_trace_events: 0,
+            max_queue_depth: 0,
+            max_journal_batch_bytes: 0,
+            max_ipc_payload_bytes: 0,
+            max_blob_bytes: 0,
+            max_input_bytes: 0,
+            max_step_budget_per_tick: 0,
+            max_transitions_per_tick: 0,
+            max_open_gates: 0,
+            max_signal_subscriptions: 0,
+            max_incident_emissions: 0,
+            max_transitions: 0,
+            max_journal_bytes_total: 0,
+            max_value_store_entries: 0,
+            max_cost_units: 42,
+        };
+        JournalEvent::RunAdmissionBudget {
+            run,
+            seq,
+            artifact_digest: sample_digest(0x12),
+            input_digest: RunInputBinding::LegacyUnbound,
+            policy_pin,
+            granted_capabilities: CapabilitySet::empty(),
+            policy: RuntimePolicy::Strict,
+            budget,
+        }
+    }
+
+    #[test]
+    fn recover_full_journal_rejects_mismatched_and_unverified_policy_digests() -> TestResult {
+        let temp_dir = tempfile::tempdir()?;
+        let journal = FjallJournal::open(temp_dir.path(), None)?;
+        let run = RunId::new(410);
+        let pinned = sample_digest(0xA1);
+        let wrong = sample_digest(0xB2);
+
+        journal.append_journaled(&JournalEvent::RunAccepted {
+            run,
+            seq: EventSeq::new(0),
+            workflow: sample_digest(0x01),
+        })?;
+        journal.append_journaled(&admission_event(
+            run,
+            EventSeq::new(1),
+            RunPolicyPin::Pinned(pinned),
+        ))?;
+
+        let mut tracker = ActionReplayTracker::new();
+        let mismatch = recover_full_journal(
+            &journal,
+            run,
+            &mut tracker,
+            &[],
+            &[(StepIdx::new(0), pinned), (StepIdx::new(3), wrong)],
+        );
+        if !matches!(
+            mismatch,
+            Err(RecoveryError::PolicyDigestMismatch { step }) if step == StepIdx::new(3)
+        ) {
+            return Err(
+                format!("expected PolicyDigestMismatch at step 3, got {mismatch:?}").into(),
+            );
+        }
+
+        let mut tracker_ok = ActionReplayTracker::new();
+        let matched = recover_full_journal(
+            &journal,
+            run,
+            &mut tracker_ok,
+            &[],
+            &[(StepIdx::new(0), pinned)],
+        )?;
+        if matched.len() != 2 {
+            return Err(format!("expected 2 replayed events, got {}", matched.len()).into());
+        }
+
+        Ok(())
+    }
+
+    #[test]
+    fn verify_expected_policy_digests_covers_unverified_zero_and_budgeted() -> TestResult {
+        let run = RunId::new(411);
+        let pinned = sample_digest(0xC3);
+        let zero = WorkflowDigest::from_bytes([0; 32]);
+
+        let unverified = [admission_event(
+            run,
+            EventSeq::new(0),
+            RunPolicyPin::Unverified,
+        )];
+        let res_unverified =
+            verify_expected_policy_digests(&unverified, &[(StepIdx::new(2), pinned)]);
+        if !matches!(
+            res_unverified,
+            Err(RecoveryError::PolicyDigestMismatch { step }) if step == StepIdx::new(2)
+        ) {
+            return Err(format!(
+                "expected PolicyDigestMismatch for unverified, got {res_unverified:?}"
             )
-        });
-    if missing_required_action_schedule
-        && let Some((action_id, _)) = expected_action_abi_digests.first()
-    {
-        return Err(RecoveryError::ActionAbiMismatch {
-            action_id: *action_id,
-        });
-    }
-
-    replay_events(&events, tracker, expected_action_abi_digests)
-}
-
-/// Loads a snapshot from the journal.
-///
-/// Translates the journal result into a typed recovery error:
-/// - `Ok(Some(snapshot))` → snapshot returned.
-/// - `Ok(None)` (no record in keyspace) → `RecoveryError::MissingSnapshot`
-///   so callers can pick snapshot-plus-tail recovery or full-journal
-///   recovery without conflating "absent" with "unreadable".
-/// - `Err(JournalError::PostcardDecodeFailed(_))` (record present but
-///   envelope / payload bytes undecodable) → `RecoveryError::CorruptSnapshot`.
-/// - any other journal error → `RecoveryError::Journal(other)`.
-pub fn load_snapshot(
-    journal: &FjallJournal,
-    run: RunId,
-    seq: EventSeq,
-) -> RecoveryResult<crate::recovery::types::RunSnapshot> {
-    match journal.snapshot(run, seq) {
-        Ok(Some(snapshot)) => Ok(snapshot),
-        Ok(None) => Err(RecoveryError::MissingSnapshot { run, seq }),
-        Err(crate::JournalError::PostcardDecodeFailed(_)) => {
-            Err(RecoveryError::CorruptSnapshot { run, seq })
+            .into());
         }
-        Err(other) => Err(RecoveryError::Journal(other)),
-    }
-}
 
-/// Replays from a snapshot plus tail events.
-/// The snapshot provides the base state, and tail events are replayed on top.
-pub fn recover_snapshot_plus_tail(
-    snapshot: &crate::recovery::types::RunSnapshot,
-    tail_events: &[JournalEvent],
-    tracker: &mut ActionReplayTracker,
-    expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
-) -> RecoveryResult<Vec<JournalEvent>> {
-    let snapshot_seq = snapshot.seq;
-    for event in tail_events {
-        if event.seq() <= snapshot_seq {
-            return Err(RecoveryError::ReplayDivergence {
+        let zero_pinned = [admission_event(
+            run,
+            EventSeq::new(0),
+            RunPolicyPin::Pinned(zero),
+        )];
+        let res_zero = verify_expected_policy_digests(&zero_pinned, &[(StepIdx::new(1), zero)]);
+        if !matches!(
+            res_zero,
+            Err(RecoveryError::PolicyDigestMismatch { step }) if step == StepIdx::new(1)
+        ) {
+            return Err(
+                format!("expected PolicyDigestMismatch for zero digest, got {res_zero:?}").into(),
+            );
+        }
+
+        let budgeted = [budgeted_admission_event(
+            run,
+            EventSeq::new(0),
+            RunPolicyPin::Pinned(pinned),
+        )];
+        verify_expected_policy_digests(&budgeted, &[(StepIdx::new(0), pinned)])?;
+
+        Ok(())
+    }
+
+    #[test]
+    fn replay_events_rejects_max_seq_sentinel_duplicates_and_mixed_runs() -> TestResult {
+        let run_a = RunId::new(412);
+        let run_b = RunId::new(413);
+        let max_event = JournalEvent::StepStarted {
+            run: run_a,
+            seq: EventSeq::MAX,
+            step: StepIdx::ZERO,
+            attempt: 1,
+        };
+
+        let mut tracker = ActionReplayTracker::new();
+        let dup_max = replay_events(&[max_event.clone(), max_event.clone()], &mut tracker, &[]);
+        if !matches!(dup_max, Err(RecoveryError::ReplayDivergence { .. })) {
+            return Err(
+                format!("expected ReplayDivergence for duplicate MAX, got {dup_max:?}").into(),
+            );
+        }
+
+        let single_max = replay_events(&[max_event], &mut tracker, &[]);
+        if !matches!(single_max, Err(RecoveryError::ReplayDivergence { .. })) {
+            return Err(
+                format!("expected ReplayDivergence for single MAX, got {single_max:?}").into(),
+            );
+        }
+
+        let mixed = replay_events(
+            &[
+                JournalEvent::StepStarted {
+                    run: run_a,
+                    seq: EventSeq::ZERO,
+                    step: StepIdx::ZERO,
+                    attempt: 1,
+                },
+                JournalEvent::StepStarted {
+                    run: run_b,
+                    seq: EventSeq::new(1),
+                    step: StepIdx::ZERO,
+                    attempt: 1,
+                },
+            ],
+            &mut tracker,
+            &[],
+        );
+        if !matches!(mixed, Err(RecoveryError::ReplayDivergence { .. })) {
+            return Err(format!("expected ReplayDivergence for mixed runs, got {mixed:?}").into());
+        }
+
+        Ok(())
+    }
+
+    #[test]
+    fn recover_snapshot_plus_tail_rejects_gap_and_wrong_run() -> TestResult {
+        let run = RunId::new(414);
+        let snapshot = RunSnapshot {
+            run,
+            seq: EventSeq::new(5),
+            workflow: sample_digest(0x22),
+            slots: Vec::new(),
+            taint: Vec::new(),
+        };
+        let mut tracker = ActionReplayTracker::new();
+
+        let gap = recover_snapshot_plus_tail(
+            &snapshot,
+            &[JournalEvent::StepStarted {
+                run,
+                seq: EventSeq::new(7),
                 step: StepIdx::ZERO,
-                detail: format!(
-                    "tail event seq {} is not after snapshot seq {}",
-                    event.seq().get(),
-                    snapshot_seq.get()
-                ),
-            });
+                attempt: 1,
+            }],
+            &mut tracker,
+            &[],
+        );
+        if !matches!(gap, Err(RecoveryError::ReplayDivergence { .. })) {
+            return Err(
+                format!("expected ReplayDivergence for snapshot-tail gap, got {gap:?}").into(),
+            );
         }
-    }
-    replay_events_with_schedule_requirement(
-        tail_events,
-        tracker,
-        false,
-        expected_action_abi_digests,
-    )
-}
-/// Checks whether a run has reached a terminal state.
-///
-/// The set of terminal variants matches every variant of
-/// [`crate::recovery::types::RecoveryTerminalState`]; an inconsistency here
-/// causes `extract_terminal` to drop `RunKilled` events, `has_terminal_event`
-/// to misclassify killed runs as in-progress for retention-policy purposes,
-/// and `recover_all_incomplete_runs` to incorrectly include them.
-#[must_use]
-pub fn is_terminal_event(event: &JournalEvent) -> bool {
-    matches!(
-        event,
-        JournalEvent::RunFinished { .. }
-            | JournalEvent::RunCancelled { .. }
-            | JournalEvent::RunKilled { .. }
-            | JournalEvent::RunFailedEvent { .. }
-    )
-}
 
-/// Extracts the terminal event from a replay sequence, if any.
-///
-/// Only considers terminal events from the latest execution attempt.
-/// Terminal events from older (stale) attempts are ignored.
-pub fn extract_terminal(events: &[JournalEvent]) -> Option<&JournalEvent> {
-    let max_attempt = compute_max_attempt(events);
-    events
-        .iter()
-        .rev()
-        .find(|event| is_terminal_event(event) && event.attempt().unwrap_or(1) == max_attempt)
+        let wrong_run = recover_snapshot_plus_tail(
+            &snapshot,
+            &[JournalEvent::StepStarted {
+                run: RunId::new(415),
+                seq: EventSeq::new(6),
+                step: StepIdx::ZERO,
+                attempt: 1,
+            }],
+            &mut tracker,
+            &[],
+        );
+        if !matches!(wrong_run, Err(RecoveryError::ReplayDivergence { .. })) {
+            return Err(
+                format!("expected ReplayDivergence for wrong run, got {wrong_run:?}").into(),
+            );
+        }
+
+        Ok(())
+    }
 }

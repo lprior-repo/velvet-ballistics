@@ -43,7 +43,7 @@ fn simple_workflow() -> CompiledWorkflow {
         None,
         None,
     )];
-    CompiledWorkflow::try_from_parts(WorkflowParts {
+    match CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: Box::new([]),
@@ -58,18 +58,33 @@ fn simple_workflow() -> CompiledWorkflow {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::default(),
         symbols_count: 0,
-    })
-    .expect("workflow")
+    }) {
+        Ok(workflow) => workflow,
+        Err(error) => {
+            eprintln!("bench workflow must build: {error}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn new_queue(capacity: usize) -> ShardCommandQueue {
+    match ShardCommandQueue::new(capacity) {
+        Ok(queue) => queue,
+        Err(error) => {
+            eprintln!("bench command queue must build: {error:?}");
+            std::process::exit(1);
+        }
+    }
 }
 
 /// Creates an empty queue with capacity 1024.
 fn empty_queue_1024() -> ShardCommandQueue {
-    ShardCommandQueue::new(1024).expect("queue")
+    new_queue(1024)
 }
 
 /// Creates a queue with 100 items.
 fn queue_100_items() -> ShardCommandQueue {
-    let queue = ShardCommandQueue::new(1024).expect("queue");
+    let queue = new_queue(1024);
     let mut i = 0u64;
     while i < 100 {
         let cmd = make_submit_command(i);
@@ -81,7 +96,7 @@ fn queue_100_items() -> ShardCommandQueue {
 
 /// Creates a full queue (capacity 1, 1 item).
 fn full_queue_1() -> ShardCommandQueue {
-    let queue = ShardCommandQueue::new(1).expect("queue");
+    let queue = new_queue(1);
     let cmd = make_submit_command(0);
     let _ = queue.enqueue(cmd);
     queue
@@ -89,7 +104,7 @@ fn full_queue_1() -> ShardCommandQueue {
 
 /// Creates a queue with 1024 items.
 fn queue_1024_items() -> ShardCommandQueue {
-    let queue = ShardCommandQueue::new(1024).expect("queue");
+    let queue = new_queue(1024);
     let mut i = 0u64;
     while i < 1024 {
         let cmd = make_submit_command(i);
@@ -174,11 +189,11 @@ fn bench_action_queuing(c: &mut Criterion) {
                     let cmd = make_submit_command(999);
                     let result = queue.enqueue(cmd);
                     // Exact assertion: full queue must reject with QueueFull
-                    assert!(result.is_err(), "enqueue on full queue must return Err");
-                    match result.expect_err("err") {
-                        RuntimeError::QueueFull => {}
-                        other => panic!("expected RuntimeError::QueueFull, got {:?}", other),
-                    }
+                    assert!(
+                        matches!(result, Err(RuntimeError::QueueFull)),
+                        "expected RuntimeError::QueueFull, got {:?}",
+                        result
+                    );
                     // Queue unchanged
                     assert_eq!(
                         queue.len(),

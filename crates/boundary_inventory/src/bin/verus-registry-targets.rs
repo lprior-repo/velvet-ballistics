@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[path = "../verus_registry_targets/mod.rs"]
 mod verus_registry_targets;
 

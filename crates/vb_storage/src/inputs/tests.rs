@@ -384,3 +384,38 @@ fn retained_mapping_rejects_workflow_digest_drift_before_execution() -> TestResu
     ));
     Ok(())
 }
+
+#[test]
+fn owned_run_inputs_debug_redacts_secret_roots_and_checkpoint() -> TestResult {
+    let mut parts = workflow()?.to_parts();
+    for input in &mut parts.input_slots {
+        input.kind = InputSlotKind::Any;
+    }
+    parts.digest = WorkflowDigest::from_bytes([0; 32]);
+    parts.digest = WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&parts)?).into());
+    let workflow = CompiledWorkflow::try_from_parts(parts)?;
+
+    let mut store = vb_core::ValueStore::with_max_slots(workflow.resource_contract().max_slots);
+    let secret_sym = store.insert_symbol("super_secret_token_value")?;
+    let bundle = vb_core::root_bundle::OwnedRootBundle::new(
+        Box::from([(
+            SlotIdx::new(0),
+            SlotValue::Symbol(secret_sym),
+            vb_core::Taint::Secret,
+        )]),
+        store.checkpoint_v1(),
+        &workflow,
+    )?;
+    let owned = OwnedRunInputsRecordV1::new(
+        RunId::new(7),
+        WorkflowDigest::from_bytes([1; 32]),
+        WorkflowDigest::from_bytes([2; 32]),
+        &bundle,
+        &workflow,
+    )?;
+    let debug = format!("{owned:?}");
+    assert!(debug.contains("OwnedRunInputsRecordV1"));
+    assert!(debug.contains("<redacted>"));
+    assert!(!debug.contains("super_secret_token_value"));
+    Ok(())
+}

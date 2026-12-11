@@ -104,6 +104,12 @@ pub(in crate::mod_compile_lowering) fn complete(
     for node in builder.nodes.iter_mut().skip(control.first_node) {
         if node.id == control.body && matches!(node.kind, CompiledNodeKind::Do { .. }) {
             node.retry = control.retry;
+            if let Some(policy) = control.retry {
+                builder.resource_contract.max_retry_attempts = builder
+                    .resource_contract
+                    .max_retry_attempts
+                    .max(policy.max_attempts);
+            }
         }
     }
     for node in builder.nodes.iter().skip(control.first_node) {

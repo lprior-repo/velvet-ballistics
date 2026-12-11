@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 use std::collections::HashSet;
 
 use velvet_ballistics_workspace_tests::test_util::fixture::FixtureCapacity;
@@ -5,44 +6,48 @@ use velvet_ballistics_workspace_tests::test_util::seed::SeededBytes;
 use velvet_ballistics_workspace_tests::test_util::temp_keyspace::TempKeyspace;
 
 #[test]
-fn seeded_bytes_determinism() {
-    let a = SeededBytes::<32>::new(12345).unwrap();
-    let b = SeededBytes::<32>::new(12345).unwrap();
+fn seeded_bytes_determinism() -> Result<(), Box<dyn std::error::Error>> {
+    let a = SeededBytes::<32>::new(12345).ok_or("SeededBytes::new should succeed")?;
+    let b = SeededBytes::<32>::new(12345).ok_or("SeededBytes::new should succeed")?;
     assert_eq!(a.bytes, b.bytes, "same seed must produce same bytes");
+    Ok(())
 }
 
 #[test]
-fn seeded_bytes_different_seeds() {
-    let a = SeededBytes::<32>::new(1).unwrap();
-    let b = SeededBytes::<32>::new(2).unwrap();
+fn seeded_bytes_different_seeds() -> Result<(), Box<dyn std::error::Error>> {
+    let a = SeededBytes::<32>::new(1).ok_or("SeededBytes::new should succeed")?;
+    let b = SeededBytes::<32>::new(2).ok_or("SeededBytes::new should succeed")?;
     assert_ne!(
         a.bytes, b.bytes,
         "different seeds must produce different bytes"
     );
+    Ok(())
 }
 
 #[test]
-fn temp_keyspace_cleanup() {
-    let temp = TempKeyspace::open().unwrap();
+fn temp_keyspace_cleanup() -> Result<(), Box<dyn std::error::Error>> {
+    let temp = TempKeyspace::open()?;
     let path = temp.path().to_path_buf();
     drop(temp);
     assert!(
         !path.exists(),
         "temp keyspace directory must be removed on drop"
     );
+    Ok(())
 }
 
 #[test]
-fn temp_keyspace_uniqueness() {
+fn temp_keyspace_uniqueness() -> Result<(), Box<dyn std::error::Error>> {
     let mut paths = HashSet::new();
     for _ in 0..100 {
-        let temp = TempKeyspace::open().unwrap();
+        let temp = TempKeyspace::open()?;
         let path = temp.path().to_path_buf();
         assert!(
             paths.insert(path),
             "each temp keyspace must have a unique path"
         );
     }
+    Ok(())
 }
 
 #[test]
@@ -55,10 +60,10 @@ fn zero_capacity_rejected() {
 }
 
 #[test]
-fn valid_capacity_accepted() {
-    let result = FixtureCapacity::new(100);
-    assert!(result.is_ok(), "valid capacity must be accepted");
-    assert_eq!(result.unwrap().value, 100);
+fn valid_capacity_accepted() -> Result<(), Box<dyn std::error::Error>> {
+    let cap = FixtureCapacity::new(100)?;
+    assert_eq!(cap.value, 100);
+    Ok(())
 }
 
 #[test]

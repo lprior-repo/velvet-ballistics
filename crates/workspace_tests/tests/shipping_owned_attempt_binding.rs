@@ -98,8 +98,8 @@ fn prepared_submission(
     ))
 }
 
-fn runtime(journal: Arc<FjallJournal>) -> Runtime {
-    Runtime::new(
+fn runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
+    Ok(Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
             policy: RuntimePolicy::Strict,
@@ -107,8 +107,7 @@ fn runtime(journal: Arc<FjallJournal>) -> Runtime {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal),
-    )
-    .expect("valid test configuration")
+    )?)
 }
 
 fn recorded_cut(source: &str, events: &[JournalEvent]) -> TestResult<tempfile::TempDir> {
@@ -130,7 +129,7 @@ fn live_cut(source: &str) -> TestResult<(tempfile::TempDir, Vec<JournalEvent>, S
     let events = {
         let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
         journal.commit_run_submission(&submission, RuntimePolicy::Strict)?;
-        let mut runtime = runtime(Arc::clone(&journal));
+        let mut runtime = runtime(Arc::clone(&journal))?;
         runtime.activate_owned_submission(RUN, source_digest)?;
         let mut reached = false;
         for _ in 0..128 {
@@ -155,7 +154,7 @@ fn pending_ticket_run_attempt_matches_latest_step_start_after_cold_reopen() -> T
     let (directory, original, work) = live_cut(SOURCE)?;
     let baseline_journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let baseline_before = baseline_journal.events_for_run_full(RUN)?;
-    let baseline_runtime = runtime(Arc::clone(&baseline_journal));
+    let baseline_runtime = runtime(Arc::clone(&baseline_journal))?;
     let baseline = baseline_runtime.recover_product(RUN)?;
     assert!(
         baseline.is_resumable(),
@@ -166,14 +165,14 @@ fn pending_ticket_run_attempt_matches_latest_step_start_after_cold_reopen() -> T
     drop(baseline_journal);
 
     let mut malformed = original;
-    let mut changed = 0;
+    let mut changed = 0_usize;
     for event in &mut malformed {
         if let JournalEvent::StepStarted { step, attempt, .. } = event
             && *step == work
         {
             assert_eq!(*attempt, 1);
             *attempt = 2;
-            changed += 1;
+            changed = changed.checked_add(1).ok_or("changed count overflow")?;
         }
     }
     assert_eq!(changed, 1);
@@ -181,7 +180,7 @@ fn pending_ticket_run_attempt_matches_latest_step_start_after_cold_reopen() -> T
     let rejected_directory = recorded_cut(SOURCE, &malformed)?;
     let rejected_journal = Arc::new(FjallJournal::open(rejected_directory.path(), None)?);
     let rejected_before = rejected_journal.events_for_run_full(RUN)?;
-    let rejected_runtime = runtime(Arc::clone(&rejected_journal));
+    let rejected_runtime = runtime(Arc::clone(&rejected_journal))?;
     assert!(matches!(
         rejected_runtime.inspect_run_state(RUN),
         Err(vb_runtime::RuntimeError::RunNotFound)
@@ -218,7 +217,7 @@ fn pending_ticket_capacity_matches_compiled_retry_policy_after_cold_reopen() -> 
     assert_eq!(capacity, 2);
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let before = journal.events_for_run_full(RUN)?;
-    let runtime = runtime(Arc::clone(&journal));
+    let runtime = runtime(Arc::clone(&journal))?;
     let result = runtime.recover_product(RUN)?;
     assert!(
         result.is_resumable(),
@@ -231,14 +230,14 @@ fn pending_ticket_capacity_matches_compiled_retry_policy_after_cold_reopen() -> 
 #[test]
 fn pending_ticket_capacity_must_match_compiled_no_retry_policy() -> TestResult {
     let (_directory, mut events, work) = live_cut(SOURCE)?;
-    let mut changed = 0;
+    let mut changed = 0_usize;
     for event in &mut events {
         if let JournalEvent::ActionScheduledTicket { ticket, .. } = event
             && ticket.step == work
         {
             assert_eq!(ticket.capacity, 1);
             ticket.capacity = 2;
-            changed += 1;
+            changed = changed.checked_add(1).ok_or("changed count overflow")?;
         }
     }
     assert_eq!(changed, 1);
@@ -246,7 +245,7 @@ fn pending_ticket_capacity_must_match_compiled_no_retry_policy() -> TestResult {
     let directory = recorded_cut(SOURCE, &events)?;
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let before = journal.events_for_run_full(RUN)?;
-    let runtime = runtime(Arc::clone(&journal));
+    let runtime = runtime(Arc::clone(&journal))?;
     assert!(matches!(
         runtime.inspect_run_state(RUN),
         Err(vb_runtime::RuntimeError::RunNotFound)

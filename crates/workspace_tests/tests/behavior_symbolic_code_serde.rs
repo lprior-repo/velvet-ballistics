@@ -5,6 +5,8 @@
 //! - Deserialize accepts registered symbolic names and rejects unknown names
 //! - Deserialize rejects malformed JSON
 
+#![forbid(unsafe_code)]
+
 use vb_core::diagnostic::{CODE_REGISTRY, SymbolicCode};
 
 // ---------------------------------------------------------------------------
@@ -12,10 +14,11 @@ use vb_core::diagnostic::{CODE_REGISTRY, SymbolicCode};
 // ---------------------------------------------------------------------------
 
 #[test]
-fn symbolic_code_serialize_produces_json_string_of_symbolic_name() {
+fn symbolic_code_serialize_produces_json_string_of_symbolic_name()
+-> Result<(), Box<dyn std::error::Error>> {
     for entry in CODE_REGISTRY.iter().take(30) {
-        let code = SymbolicCode::from_static(entry.symbolic).expect("registered");
-        let json = serde_json::to_string(&code).expect("serialize should succeed");
+        let code = SymbolicCode::from_static(entry.symbolic).ok_or("registered")?;
+        let json = serde_json::to_string(&code)?;
         let expected = format!("\"{}\"", entry.symbolic);
         assert_eq!(
             json, expected,
@@ -23,21 +26,24 @@ fn symbolic_code_serialize_produces_json_string_of_symbolic_name() {
             entry.symbolic
         );
     }
+    Ok(())
 }
 
 #[test]
-fn symbolic_code_serialize_never_outputs_numeric_format() {
-    let code = SymbolicCode::from_static("DUPLICATE_KEY").expect("registered");
-    let json = serde_json::to_string(&code).expect("serialize");
+fn symbolic_code_serialize_never_outputs_numeric_format() -> Result<(), Box<dyn std::error::Error>>
+{
+    let code = SymbolicCode::from_static("DUPLICATE_KEY").ok_or("registered")?;
+    let json = serde_json::to_string(&code)?;
     let num = code
         .numeric_code()
-        .expect("DUPLICATE_KEY must be registered");
+        .ok_or("DUPLICATE_KEY must be registered")?;
     let numeric_fmt = format!("\"E{:04X}\"", num);
     assert_ne!(
         json, numeric_fmt,
         "Serialize must NOT produce numeric format '{}'",
         numeric_fmt
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -45,37 +51,41 @@ fn symbolic_code_serialize_never_outputs_numeric_format() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn symbolic_code_deserialize_accepts_registered_name() {
-    let result: SymbolicCode =
-        serde_json::from_str("\"DUPLICATE_KEY\"").expect("should deserialize registered name");
+fn symbolic_code_deserialize_accepts_registered_name() -> Result<(), Box<dyn std::error::Error>> {
+    let result: SymbolicCode = serde_json::from_str("\"DUPLICATE_KEY\"")?;
     assert_eq!(result.as_str(), "DUPLICATE_KEY");
+    Ok(())
 }
 
 #[test]
-fn symbolic_code_deserialize_accepts_all_registered_names_sample() {
+fn symbolic_code_deserialize_accepts_all_registered_names_sample()
+-> Result<(), Box<dyn std::error::Error>> {
     for entry in CODE_REGISTRY.iter().take(50) {
         let json = format!("\"{}\"", entry.symbolic);
-        let result: SymbolicCode = serde_json::from_str(&json).expect(&format!(
-            "should deserialize registered name '{}'",
-            entry.symbolic
-        ));
+        let result: SymbolicCode = serde_json::from_str(&json).map_err(|err| {
+            format!(
+                "should deserialize registered name '{}': {err}",
+                entry.symbolic
+            )
+        })?;
         assert_eq!(result.as_str(), entry.symbolic);
     }
+    Ok(())
 }
 
 #[test]
-fn symbolic_code_serde_round_trip_all_registered_names() {
+fn symbolic_code_serde_round_trip_all_registered_names() -> Result<(), Box<dyn std::error::Error>> {
     for entry in CODE_REGISTRY {
-        let code = SymbolicCode::from_static(entry.symbolic).expect("registered");
-        let json = serde_json::to_string(&code).unwrap();
-        let deserialized: SymbolicCode =
-            serde_json::from_str(&json).expect("deserialize should succeed");
+        let code = SymbolicCode::from_static(entry.symbolic).ok_or("registered")?;
+        let json = serde_json::to_string(&code)?;
+        let deserialized: SymbolicCode = serde_json::from_str(&json)?;
         assert_eq!(
             deserialized, code,
             "serde round-trip must preserve identity for '{}'",
             entry.symbolic
         );
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

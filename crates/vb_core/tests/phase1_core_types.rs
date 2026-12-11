@@ -138,7 +138,7 @@ fn spans_locations_and_source_map_are_constructible() {
 }
 
 #[test]
-fn diagnostics_parse_display_and_own_messages() {
+fn diagnostics_parse_display_and_own_messages() -> Result<(), Box<dyn std::error::Error>> {
     let code = DiagnosticCode::new(0x0101);
     let diagnostic = Diagnostic::from_numeric(
         code,
@@ -147,7 +147,7 @@ fn diagnostics_parse_display_and_own_messages() {
         Span::ZERO,
         None,
     )
-    .expect("0x0101 should be registered in CODE_REGISTRY");
+    .ok_or("0x0101 should be registered in CODE_REGISTRY")?;
 
     assert_eq!(code.code(), 0x0101);
     assert_eq!(code.to_string(), "E0101");
@@ -157,9 +157,10 @@ fn diagnostics_parse_display_and_own_messages() {
         Err(vb_core::diagnostic::DiagnosticCodeParseError::UnsupportedCode)
     ));
     assert_eq!(diagnostic.severity, Severity::Error);
-    assert_eq!(Severity::Warning, Severity::Warning);
-    assert_eq!(Severity::Info, Severity::Info);
+    assert_ne!(Severity::Warning, Severity::Error);
+    assert_ne!(Severity::Info, Severity::Warning);
     assert_eq!(diagnostic.message.as_ref(), "invalid program counter");
+    Ok(())
 }
 
 #[test]

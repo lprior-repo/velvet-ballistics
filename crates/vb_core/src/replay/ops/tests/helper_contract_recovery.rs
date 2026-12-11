@@ -226,3 +226,101 @@ fn recovered_length_keeps_scalar_and_dangling_handle_errors() -> Result<(), Core
     }
     Ok(())
 }
+
+#[test]
+fn recovered_count_matches_forward_null_and_list() -> Result<(), CoreError> {
+    let mut store = ValueStore::new();
+    let list = store.insert_list(Box::from([SlotValue::I64(1), SlotValue::I64(2)]))?;
+    for (value, expected) in [(SlotValue::Null, 0), (SlotValue::List(list), 2)] {
+        let (forward, replay) =
+            helper_contract_results(ExprOp::Count, &mut store, &[(value, Taint::Secret)])?;
+        if forward != Ok((SlotValue::I64(expected), Taint::Secret)) {
+            return Err(CoreError::InternalInvariantViolation {
+                reason: "forward count mismatch".into(),
+            });
+        }
+        if replay != Ok((SlotValue::I64(expected), Taint::Secret)) {
+            return Err(CoreError::InternalInvariantViolation {
+                reason: "replay count mismatch".into(),
+            });
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn recovered_merge_propagates_object_field_taints_like_forward() -> Result<(), CoreError> {
+    let mut forward_store = ValueStore::new();
+    let key_a = forward_store.insert_symbol("a")?;
+    let key_b = forward_store.insert_symbol("b")?;
+    let left = forward_store.insert_object(Box::from([
+        crate::value_store::ObjectField::with_taint(key_a, SlotValue::I64(1), Taint::Secret),
+    ]))?;
+    let right = forward_store.insert_object(Box::from([
+        crate::value_store::ObjectField::with_taint(
+            key_b,
+            SlotValue::I64(2),
+            Taint::TimeDependent,
+        ),
+    ]))?;
+    let mut replay_store = forward_store.clone();
+
+    let expression = make_expr_program(vec![
+        ExprOp::LoadSlot(SlotIdx::new(0)),
+        ExprOp::LoadSlot(SlotIdx::new(1)),
+        ExprOp::Merge,
+    ])?;
+    let plan = make_plan(
+        vec![
+            node(
+                StepIdx::ZERO,
+                CompiledNodeKind::Nop,
+                None,
+                Some(StepIdx::new(1)),
+            ),
+            node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
+        ],
+        vec![],
+        vec![expression],
+        vec![],
+    )?;
+    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(1), 2, 8)?;
+    run.write_slot_with_taint(SlotIdx::new(0), SlotValue::Object(left), Taint::Clean)?;
+    run.write_slot_with_taint(SlotIdx::new(1), SlotValue::Object(right), Taint::Clean)?;
+
+    let (fwd_val, fwd_taint) = crate::engine::eval_expr_with_store(
+        &plan,
+        &run,
+        &mut forward_store,
+        ExprIdx::new(0),
+    )?;
+    let mut stack = ReplayExprStack::new(8).map_err(replay_err_to_core)?;
+    stack
+        .push_tainted(SlotValue::Object(left), Taint::Clean)
+        .map_err(replay_err_to_core)?;
+    stack
+        .push_tainted(SlotValue::Object(right), Taint::Clean)
+        .map_err(replay_err_to_core)?;
+    let mut replay_taint = Taint::Clean;
+    eval_replay_op(
+        &plan,
+        &run,
+        &mut replay_store,
+        ExprOp::Merge,
+        &mut stack,
+        &mut replay_taint,
+    )
+    .map_err(replay_err_to_core)?;
+    let (rep_val, rep_stack_taint) = stack.pop_tainted().map_err(replay_err_to_core)?;
+
+    if fwd_taint != Taint::TimeDependent
+        || rep_stack_taint != fwd_taint
+        || replay_taint != fwd_taint
+        || rep_val != fwd_val
+    {
+        return Err(CoreError::InternalInvariantViolation {
+            reason: "replay merge taint or handle diverged from forward".into(),
+        });
+    }
+    Ok(())
+}

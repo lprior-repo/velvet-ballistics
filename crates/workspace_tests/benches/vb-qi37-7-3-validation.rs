@@ -100,11 +100,11 @@ pub fn bench_gate_08_multiple_field_segments(c: &mut Criterion) {
 // ---------------------------------------------------------------------------
 
 pub fn bench_gate_08_many_accessors(c: &mut Criterion) {
-    let accessors: Vec<_> = (0..10)
+    let accessors: Vec<_> = (0u16..10)
         .map(|i| {
             accessor(
-                i as u16 % 5,
-                vec![PathSegment::Field(SymbolId::new(i as u32 % 10))],
+                i.rem_euclid(5),
+                vec![PathSegment::Field(SymbolId::new(u32::from(i.rem_euclid(10))))],
             )
         })
         .collect();
@@ -136,7 +136,7 @@ pub fn bench_resource_contract_within_bounds(c: &mut Criterion) {
 
 pub fn bench_resource_contract_max_steps_at_limit(c: &mut Criterion) {
     let mut parts = make_parts(1, 0, vec![]);
-    parts.resource_contract.max_steps = vb_core::limits::MAX_STEPS_PER_WORKFLOW as u16;
+    parts.resource_contract.max_steps = u16::try_from(vb_core::limits::MAX_STEPS_PER_WORKFLOW).unwrap_or(u16::MAX);
     let mut group = c.benchmark_group("validate_resource_contract/max_steps_at_limit");
     group.throughput(Throughput::Elements(1));
     group.bench_function("validate_resource_contract", |b| {
@@ -151,11 +151,11 @@ pub fn bench_resource_contract_max_steps_at_limit(c: &mut Criterion) {
 pub fn bench_resource_contract_all_at_limit(c: &mut Criterion) {
     let mut parts = make_parts(1, 0, vec![]);
     parts.resource_contract = ResourceContract {
-        max_steps: vb_core::limits::MAX_STEPS_PER_WORKFLOW as u16,
-        max_slots: vb_core::limits::MAX_SLOTS_PER_WORKFLOW as u16,
-        max_constants: vb_core::limits::MAX_CONSTANTS as u16,
-        max_accessors: vb_core::limits::MAX_ACCESSORS as u16,
-        max_expressions: vb_core::limits::MAX_EXPRESSIONS as u16,
+        max_steps: u16::try_from(vb_core::limits::MAX_STEPS_PER_WORKFLOW).unwrap_or(u16::MAX),
+        max_slots: u16::try_from(vb_core::limits::MAX_SLOTS_PER_WORKFLOW).unwrap_or(u16::MAX),
+        max_constants: u16::try_from(vb_core::limits::MAX_CONSTANTS).unwrap_or(u16::MAX),
+        max_accessors: u16::try_from(vb_core::limits::MAX_ACCESSORS).unwrap_or(u16::MAX),
+        max_expressions: u16::try_from(vb_core::limits::MAX_EXPRESSIONS).unwrap_or(u16::MAX),
         max_expr_stack: vb_core::limits::MAX_EXPRESSION_STACK,
         ..ResourceContract::DEFAULT
     };

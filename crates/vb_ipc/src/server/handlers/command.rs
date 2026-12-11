@@ -48,11 +48,12 @@ pub fn handle_answer_ask(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
         }
     };
     // Decode the caller's answer bytes as a postcard-serialized SlotValue.
-    // The bytes are expected to be valid postcard-encoded SlotValue; if decode
-    // fails, return an error rather than silently discarding the payload.
-    let value = match postcard::from_bytes::<SlotValue>(&answer) {
-        Ok(v) => v,
-        Err(_) => {
+    // The bytes are expected to be valid postcard-encoded SlotValue with no
+    // trailing bytes; if decode fails, return an error rather than silently
+    // discarding data.
+    let value = match postcard::take_from_bytes::<SlotValue>(&answer) {
+        Ok((v, [])) => v,
+        Ok(_) | Err(_) => {
             return IpcResponse::RuntimeError {
                 message: String::from("answer bytes are not valid postcard-encoded SlotValue"),
             };
@@ -94,9 +95,6 @@ pub fn handle_complete_action(payload: &[u8], runtime: &mut Runtime) -> IpcRespo
         return IpcResponse::BadRequest;
     };
 
-    let Some(action_ticket) = runtime.lookup_pending_action_ticket(run_id, ticket) else {
-        return IpcResponse::BadRequest;
-    };
     if output.len() > MAX_ACTION_OUTPUT_LEN {
         return IpcResponse::PayloadError {
             diagnostic: crate::IpcError::PayloadDecodeFailed
@@ -105,6 +103,9 @@ pub fn handle_complete_action(payload: &[u8], runtime: &mut Runtime) -> IpcRespo
             message: String::from("action output exceeds maximum allowed size"),
         };
     }
+    let Some(action_ticket) = runtime.lookup_pending_action_ticket(run_id, ticket) else {
+        return IpcResponse::BadRequest;
+    };
     let decoded_output = match decode_payload::<crate::IpcActionOutputPayload>(&output) {
         Ok(d) => d,
         Err(response) => return response,
@@ -162,9 +163,6 @@ pub fn handle_fail_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
         return IpcResponse::BadRequest;
     };
 
-    let Some(action_ticket) = runtime.lookup_pending_action_ticket(run_id, ticket) else {
-        return IpcResponse::BadRequest;
-    };
     if error.len() > MAX_ACTION_ERROR_LEN {
         return IpcResponse::PayloadError {
             diagnostic: crate::IpcError::PayloadDecodeFailed
@@ -173,6 +171,9 @@ pub fn handle_fail_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
             message: String::from("action error payload exceeds maximum allowed size"),
         };
     }
+    let Some(action_ticket) = runtime.lookup_pending_action_ticket(run_id, ticket) else {
+        return IpcResponse::BadRequest;
+    };
     let failure = ActionFailure {
         code: ActionFailureCode::Unknown,
         retry_policy: RetryPolicy::NonRetryable,

@@ -262,11 +262,15 @@ fn given_public_constructors_when_adversarial_workflow_built_then_no_private_inv
 fn given_adversarial_size_parameters_when_generators_run_then_all_allocations_are_prebounded() {
     let accepted_symbol_len =
         bounded_fixture_len(MAX_SYMBOL_BYTES_PER_VALUE, MAX_SYMBOL_BYTES_PER_VALUE);
-    let rejected_symbol_len =
-        bounded_fixture_len(MAX_SYMBOL_BYTES_PER_VALUE + 1, MAX_SYMBOL_BYTES_PER_VALUE);
+    let rejected_symbol_len = bounded_fixture_len(
+        MAX_SYMBOL_BYTES_PER_VALUE.saturating_add(1),
+        MAX_SYMBOL_BYTES_PER_VALUE,
+    );
     let accepted_list_len = bounded_fixture_len(MAX_LIST_ITEMS_PER_VALUE, MAX_LIST_ITEMS_PER_VALUE);
-    let rejected_list_len =
-        bounded_fixture_len(MAX_LIST_ITEMS_PER_VALUE + 1, MAX_LIST_ITEMS_PER_VALUE);
+    let rejected_list_len = bounded_fixture_len(
+        MAX_LIST_ITEMS_PER_VALUE.saturating_add(1),
+        MAX_LIST_ITEMS_PER_VALUE,
+    );
 
     assert_eq!(accepted_symbol_len, Ok(MAX_SYMBOL_BYTES_PER_VALUE));
     assert_eq!(
@@ -321,7 +325,7 @@ fn given_any_u64_budget_when_step_budget_new_then_remaining_is_clamped_and_try_t
 
     assert_eq!(budget.remaining(), MAX_STEP_BUDGET);
     assert_eq!(budget.try_take().map_err(|error| error.to_string())?, true);
-    assert_eq!(budget.remaining(), MAX_STEP_BUDGET - 1);
+    assert_eq!(budget.remaining(), MAX_STEP_BUDGET.saturating_sub(1));
 
     let mut zero = StepBudget::new(0);
     assert_eq!(zero.remaining(), 0);
@@ -344,91 +348,91 @@ fn given_each_policy_dimension_above_limit_when_validate_runs_then_matching_budg
     let policy = BoundednessPolicy::DEFAULT;
 
     let mut budget = policy_limit_budget(policy);
-    budget.max_total_steps = policy.max_total_steps + 1;
+    budget.max_total_steps = policy.max_total_steps.saturating_add(1);
     assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::TotalStepsExceeded {
-            actual: policy.max_total_steps + 1,
+            actual: policy.max_total_steps.saturating_add(1),
             limit: policy.max_total_steps,
         })
     );
 
     let mut budget = policy_limit_budget(policy);
-    budget.max_total_slots = policy.max_total_slots + 1;
+    budget.max_total_slots = policy.max_total_slots.saturating_add(1);
     assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::TotalSlotsExceeded {
-            actual: policy.max_total_slots + 1,
+            actual: policy.max_total_slots.saturating_add(1),
             limit: policy.max_total_slots,
         })
     );
 
     let mut budget = policy_limit_budget(policy);
-    budget.max_fanout = policy.max_fanout + 1;
+    budget.max_fanout = policy.max_fanout.saturating_add(1);
     assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::FanoutExceeded {
-            actual: policy.max_fanout + 1,
+            actual: policy.max_fanout.saturating_add(1),
             limit: policy.max_fanout,
         })
     );
 
     let mut budget = policy_limit_budget(policy);
-    budget.max_nesting_depth = policy.max_nesting_depth + 1;
+    budget.max_nesting_depth = policy.max_nesting_depth.saturating_add(1);
     assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::NestingDepthExceeded {
-            actual: policy.max_nesting_depth + 1,
+            actual: policy.max_nesting_depth.saturating_add(1),
             limit: policy.max_nesting_depth,
         })
     );
 
     let mut budget = policy_limit_budget(policy);
-    budget.max_parallel_in_flight = policy.absolute_max_parallel + 1;
+    budget.max_parallel_in_flight = policy.absolute_max_parallel.saturating_add(1);
     assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::ParallelExceeded {
-            actual: policy.absolute_max_parallel + 1,
+            actual: policy.absolute_max_parallel.saturating_add(1),
             limit: policy.absolute_max_parallel,
         })
     );
 
     let mut budget = policy_limit_budget(policy);
-    budget.max_action_tickets = policy.absolute_max_action_tickets + 1;
+    budget.max_action_tickets = policy.absolute_max_action_tickets.saturating_add(1);
     assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::ActionTicketsExceeded {
-            actual: policy.absolute_max_action_tickets + 1,
+            actual: policy.absolute_max_action_tickets.saturating_add(1),
             limit: policy.absolute_max_action_tickets,
         })
     );
 
     let mut budget = policy_limit_budget(policy);
-    budget.max_run_time_seconds = policy.absolute_max_run_time_seconds + 1;
+    budget.max_run_time_seconds = policy.absolute_max_run_time_seconds.saturating_add(1);
     assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::RunTimeExceeded {
-            actual: policy.absolute_max_run_time_seconds + 1,
+            actual: policy.absolute_max_run_time_seconds.saturating_add(1),
             limit: policy.absolute_max_run_time_seconds,
         })
     );
 
     let mut budget = policy_limit_budget(policy);
-    budget.max_result_bytes = policy.absolute_max_result_bytes + 1;
+    budget.max_result_bytes = policy.absolute_max_result_bytes.saturating_add(1);
     assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::ResultBytesExceeded {
-            actual: policy.absolute_max_result_bytes + 1,
+            actual: policy.absolute_max_result_bytes.saturating_add(1),
             limit: policy.absolute_max_result_bytes,
         })
     );
 
     let mut budget = policy_limit_budget(policy);
-    budget.max_steps_executable = policy.absolute_max_steps_executable + 1;
+    budget.max_steps_executable = policy.absolute_max_steps_executable.saturating_add(1);
     assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::StepsExecutableExceeded {
-            actual: policy.absolute_max_steps_executable + 1,
+            actual: policy.absolute_max_steps_executable.saturating_add(1),
             limit: policy.absolute_max_steps_executable,
         })
     );
@@ -551,11 +555,11 @@ fn given_each_adversarial_failure_path_when_executed_then_result_is_typed_not_pa
     );
     assert_eq!(
         BoundednessPolicy::DEFAULT.validate(&WholeWorkflowBudget {
-            max_total_steps: BoundednessPolicy::DEFAULT.max_total_steps + 1,
+            max_total_steps: BoundednessPolicy::DEFAULT.max_total_steps.saturating_add(1),
             ..policy_limit_budget(BoundednessPolicy::DEFAULT)
         }),
         Err(BudgetError::TotalStepsExceeded {
-            actual: BoundednessPolicy::DEFAULT.max_total_steps + 1,
+            actual: BoundednessPolicy::DEFAULT.max_total_steps.saturating_add(1),
             limit: BoundednessPolicy::DEFAULT.max_total_steps,
         })
     );
@@ -665,7 +669,7 @@ fn given_value_growth_at_cap_when_next_insert_attempted_then_budget_exceeded_and
 #[test]
 fn given_overlarge_payloads_when_inserted_then_resource_limit_exceeded_names_dimension() {
     let mut symbol_store = ValueStore::with_max_slots(u16::MAX);
-    let symbol = "x".repeat(MAX_SYMBOL_BYTES_PER_VALUE + 1);
+    let symbol = "x".repeat(MAX_SYMBOL_BYTES_PER_VALUE.saturating_add(1));
     assert_eq!(
         symbol_store.insert_symbol(symbol),
         Err(CoreError::ResourceLimitExceeded {
@@ -674,7 +678,7 @@ fn given_overlarge_payloads_when_inserted_then_resource_limit_exceeded_names_dim
     );
 
     let mut list_store = ValueStore::with_max_slots(u16::MAX);
-    let list = vec![SlotValue::Null; MAX_LIST_ITEMS_PER_VALUE + 1].into_boxed_slice();
+    let list = vec![SlotValue::Null; MAX_LIST_ITEMS_PER_VALUE.saturating_add(1)].into_boxed_slice();
     assert_eq!(
         list_store.insert_list(list),
         Err(CoreError::ResourceLimitExceeded {
@@ -684,7 +688,7 @@ fn given_overlarge_payloads_when_inserted_then_resource_limit_exceeded_names_dim
 
     let mut object_store = ValueStore::with_max_slots(u16::MAX);
     let field = ObjectField::clean(vb_core::SymbolId::new(0), SlotValue::Null);
-    let fields = vec![field; MAX_OBJECT_FIELDS_PER_VALUE + 1].into_boxed_slice();
+    let fields = vec![field; MAX_OBJECT_FIELDS_PER_VALUE.saturating_add(1)].into_boxed_slice();
     assert_eq!(
         object_store.insert_object(fields),
         Err(CoreError::ResourceLimitExceeded {
@@ -693,7 +697,7 @@ fn given_overlarge_payloads_when_inserted_then_resource_limit_exceeded_names_dim
     );
 
     let mut blob_store = ValueStore::with_max_slots(u16::MAX);
-    let blob = Bytes::from(vec![0_u8; MAX_BLOB_BYTES_PER_VALUE + 1]);
+    let blob = Bytes::from(vec![0_u8; MAX_BLOB_BYTES_PER_VALUE.saturating_add(1)]);
     assert_eq!(
         blob_store.insert_blob(blob),
         Err(CoreError::ResourceLimitExceeded {
@@ -822,40 +826,40 @@ proptest! {
 
         match dimension {
             0 => {
-                budget.max_total_steps = policy.max_total_steps + 1;
-                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::TotalStepsExceeded { actual: policy.max_total_steps + 1, limit: policy.max_total_steps }));
+                budget.max_total_steps = policy.max_total_steps.saturating_add(1);
+                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::TotalStepsExceeded { actual: policy.max_total_steps.saturating_add(1), limit: policy.max_total_steps }));
             }
             1 => {
-                budget.max_total_slots = policy.max_total_slots + 1;
-                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::TotalSlotsExceeded { actual: policy.max_total_slots + 1, limit: policy.max_total_slots }));
+                budget.max_total_slots = policy.max_total_slots.saturating_add(1);
+                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::TotalSlotsExceeded { actual: policy.max_total_slots.saturating_add(1), limit: policy.max_total_slots }));
             }
             2 => {
-                budget.max_fanout = policy.max_fanout + 1;
-                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::FanoutExceeded { actual: policy.max_fanout + 1, limit: policy.max_fanout }));
+                budget.max_fanout = policy.max_fanout.saturating_add(1);
+                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::FanoutExceeded { actual: policy.max_fanout.saturating_add(1), limit: policy.max_fanout }));
             }
             3 => {
-                budget.max_nesting_depth = policy.max_nesting_depth + 1;
-                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::NestingDepthExceeded { actual: policy.max_nesting_depth + 1, limit: policy.max_nesting_depth }));
+                budget.max_nesting_depth = policy.max_nesting_depth.saturating_add(1);
+                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::NestingDepthExceeded { actual: policy.max_nesting_depth.saturating_add(1), limit: policy.max_nesting_depth }));
             }
             4 => {
-                budget.max_action_tickets = policy.absolute_max_action_tickets + 1;
-                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::ActionTicketsExceeded { actual: policy.absolute_max_action_tickets + 1, limit: policy.absolute_max_action_tickets }));
+                budget.max_action_tickets = policy.absolute_max_action_tickets.saturating_add(1);
+                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::ActionTicketsExceeded { actual: policy.absolute_max_action_tickets.saturating_add(1), limit: policy.absolute_max_action_tickets }));
             }
             5 => {
-                budget.max_parallel_in_flight = policy.absolute_max_parallel + 1;
-                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::ParallelExceeded { actual: policy.absolute_max_parallel + 1, limit: policy.absolute_max_parallel }));
+                budget.max_parallel_in_flight = policy.absolute_max_parallel.saturating_add(1);
+                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::ParallelExceeded { actual: policy.absolute_max_parallel.saturating_add(1), limit: policy.absolute_max_parallel }));
             }
             6 => {
-                budget.max_run_time_seconds = policy.absolute_max_run_time_seconds + 1;
-                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::RunTimeExceeded { actual: policy.absolute_max_run_time_seconds + 1, limit: policy.absolute_max_run_time_seconds }));
+                budget.max_run_time_seconds = policy.absolute_max_run_time_seconds.saturating_add(1);
+                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::RunTimeExceeded { actual: policy.absolute_max_run_time_seconds.saturating_add(1), limit: policy.absolute_max_run_time_seconds }));
             }
             7 => {
-                budget.max_result_bytes = policy.absolute_max_result_bytes + 1;
-                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::ResultBytesExceeded { actual: policy.absolute_max_result_bytes + 1, limit: policy.absolute_max_result_bytes }));
+                budget.max_result_bytes = policy.absolute_max_result_bytes.saturating_add(1);
+                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::ResultBytesExceeded { actual: policy.absolute_max_result_bytes.saturating_add(1), limit: policy.absolute_max_result_bytes }));
             }
             _ => {
-                budget.max_steps_executable = policy.absolute_max_steps_executable + 1;
-                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::StepsExecutableExceeded { actual: policy.absolute_max_steps_executable + 1, limit: policy.absolute_max_steps_executable }));
+                budget.max_steps_executable = policy.absolute_max_steps_executable.saturating_add(1);
+                prop_assert_eq!(policy.validate(&budget), Err(BudgetError::StepsExecutableExceeded { actual: policy.absolute_max_steps_executable.saturating_add(1), limit: policy.absolute_max_steps_executable }));
             }
         }
     }

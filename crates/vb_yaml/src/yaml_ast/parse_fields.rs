@@ -3,7 +3,7 @@
 
 use crate::yaml_error::{YamlError, YamlResult};
 
-use super::parse::{lookup, mapping, reject_unknown_fields, sequence};
+use super::parse::{MAX_AST_DEPTH, lookup, mapping, reject_unknown_fields, sequence};
 use super::types::*;
 
 // ---------------------------------------------------------------------------
@@ -155,6 +155,13 @@ pub(super) fn parse_examples(node: &saphyr::Yaml<'_>) -> YamlResult<Vec<ExampleA
 }
 
 pub(super) fn parse_author_value(node: &saphyr::Yaml<'_>) -> YamlResult<AuthorValue> {
+    parse_author_value_depth(node, 0)
+}
+
+pub(super) fn parse_author_value_depth(
+    node: &saphyr::Yaml<'_>,
+    depth: u16,
+) -> YamlResult<AuthorValue> {
     if node.is_null() {
         Ok(AuthorValue::Null)
     } else if let Some(value) = node.as_bool() {
@@ -164,13 +171,33 @@ pub(super) fn parse_author_value(node: &saphyr::Yaml<'_>) -> YamlResult<AuthorVa
     } else if let Some(value) = node.as_str() {
         Ok(AuthorValue::Text(value.to_string()))
     } else if let Some(values) = node.as_sequence() {
-        let mut out = Vec::new();
+        let next_depth = depth.checked_add(1).ok_or(YamlError::NestingTooDeep {
+            depth,
+            max: MAX_AST_DEPTH,
+        })?;
+        if next_depth > MAX_AST_DEPTH {
+            return Err(YamlError::NestingTooDeep {
+                depth: next_depth,
+                max: MAX_AST_DEPTH,
+            });
+        }
+        let mut out = Vec::with_capacity(values.len());
         for value in values {
-            out.push(parse_author_value(value)?);
+            out.push(parse_author_value_depth(value, next_depth)?);
         }
         Ok(AuthorValue::Sequence(out))
     } else if let Some(map) = node.as_mapping() {
-        let mut out = Vec::new();
+        let next_depth = depth.checked_add(1).ok_or(YamlError::NestingTooDeep {
+            depth,
+            max: MAX_AST_DEPTH,
+        })?;
+        if next_depth > MAX_AST_DEPTH {
+            return Err(YamlError::NestingTooDeep {
+                depth: next_depth,
+                max: MAX_AST_DEPTH,
+            });
+        }
+        let mut out = Vec::with_capacity(map.len());
         for (key, value) in map {
             let Some(key) = key.as_str() else {
                 return Err(YamlError::FieldShape {
@@ -180,7 +207,7 @@ pub(super) fn parse_author_value(node: &saphyr::Yaml<'_>) -> YamlResult<AuthorVa
             };
             out.push(AuthorEntry {
                 key: key.to_string(),
-                value: parse_author_value(value)?,
+                value: parse_author_value_depth(value, next_depth)?,
             });
         }
         Ok(AuthorValue::Mapping(out))

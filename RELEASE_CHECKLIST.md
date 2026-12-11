@@ -1,0 +1,101 @@
+# Release Checklist
+
+Use this checklist before cutting any release of `velvet-ballistics`.
+
+## 1. Version & Changelog Preparation
+
+- [ ] Confirm target version (`X.Y.Z`) follows [Semantic Versioning](https://semver.org/).
+- [ ] Update `[workspace.package].version` in `Cargo.toml` (and verify member crates inherit `version.workspace = true`).
+- [ ] Update `Cargo.lock` (`cargo check --workspace`) so lockfile versions match `Cargo.toml`.
+- [ ] Move finalized entries in `CHANGELOG.md` from `[Unreleased]` into `[X.Y.Z] - YYYY-MM-DD`, and update comparison links at the bottom of `CHANGELOG.md`.
+- [ ] Run `./scripts/prepare-public-release.sh` (dry-run audit) and verify no internal tracking/evidence bloat directories, stray crash/log files, or personal host paths (`/home/...`, `/Users/...`) remain in the release tree.
+
+## 2. Tests & Canonical Gate
+
+- [ ] Run the canonical project gate (if `moon` is installed):
+  ```bash
+  moon ci
+  ```
+- [ ] Verify build, tests, and benchmark harness compilation individually if needed:
+  ```bash
+  moon run :check
+  moon run :test
+  moon run :bench-build
+  ```
+- [ ] Run the full workspace check, test, and doctest suite matching `.github/workflows/ci.yml`:
+  ```bash
+  cargo check --workspace --all-targets
+  cargo test --workspace --all-features
+  cargo test --workspace --all-targets
+  cargo test --doc
+  ```
+- [ ] Confirm `release` and `hardened` profiles build cleanly:
+  ```bash
+  cargo build --workspace --release
+  cargo build --workspace --profile hardened
+  ```
+
+## 3. Lints & Safety Invariants
+
+- [ ] Run zero-tolerance source linting:
+  ```bash
+  moon run :lint-src
+  ```
+- [ ] Run Clippy across the workspace with warnings denied (matching CI and full targets):
+  ```bash
+  cargo clippy --workspace --lib --bins --examples --all-features -- -D warnings
+  cargo clippy --workspace --all-targets -- -D warnings
+  ```
+- [ ] Verify workspace safety lints in `Cargo.toml` remain intact (`unsafe_code = "forbid"`, `unwrap_used = "forbid"`, `expect_used = "forbid"`, `panic = "forbid"`, `panic_in_result_fn = "forbid"`, `string_slice = "forbid"`, `arithmetic_side_effects = "deny"`, `as_conversions = "deny"`, `indexing_slicing = "deny"`).
+- [ ] Verify formatting is clean (`cargo fmt --all --check`).
+
+## 4. Security, Supply-Chain & External Verification Audits
+
+- [ ] Run RustSec advisory audit (matches the `audit` job in `.github/workflows/ci.yml`):
+  ```bash
+  cargo audit
+  ```
+- [ ] Run license, ban, and advisory checks against `deny.toml`:
+  ```bash
+  cargo deny check
+  ```
+- [ ] If using `cargo-vet`, verify supply-chain audits against `cargo-vet.toml`:
+  ```bash
+  cargo vet
+  ```
+- [ ] Confirm no open, unaddressed private security advisories block the release.
+- [ ] *(External verification — not executed during the codebase audit)* If formal proof, UB, model-checking, or fuzzing sign-off is required for this release, run **Kani**, **Verus**, **TLC**, **Miri**, and **`cargo-fuzz`** separately on a provisioned verification host and record the results before tagging.
+
+## 5. Public Release Scrubbing & Packaging Verification
+
+- [ ] Review `./scripts/prepare-public-release.sh` dry-run output (and `--print-filter-repo` if scrubbing history or cutting an orphan-branch public release) to strip internal directories (`.beads`, `.evidence`, `evidence`, `to-fix`, `local`, `bd`, `config.yaml`, `RULES-README.md`, `AGENTS.md`, `restate`, root `crash-*`, root `vb-*`) and check whether any other internal files (e.g., `.omp/`, `reports/`) should be excluded.
+- [ ] Dry-run packaging for publishable crates (and the `velvet-ballistics` binary crate):
+  ```bash
+  cargo package --workspace --locked --allow-dirty
+  ```
+  *(Drop `--allow-dirty` once all release commits are finalized on a clean tree.)*
+- [ ] Verify the packaged tarball includes `LICENSE-MIT`, `LICENSE-APACHE`, `README.md`, and excludes unintended local/test artifacts.
+
+## 6. Licenses & Documentation Check
+
+- [ ] Confirm `LICENSE-MIT` and `LICENSE-APACHE` are present at repo root and match `license = "MIT OR Apache-2.0"` in `Cargo.toml`.
+- [ ] Confirm `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `README.md`, and `examples/README.md` are up to date with the release milestone, CLI commands, and have no broken local links or host-specific paths.
+- [ ] Verify `docs/compiled-ir.md` and rustdoc build without broken intra-doc links:
+  ```bash
+  cargo doc --workspace --no-deps
+  ```
+
+## 7. Tag & GitHub Release
+
+- [ ] Merge the release preparation PR to `main` and verify all `.github/workflows/ci.yml` jobs (`Format`, `Check, Clippy & Test`, `Security Audit`) pass on the merge commit.
+- [ ] Create a signed/annotated tag on the release commit:
+  ```bash
+  git tag -a vX.Y.Z -m "velvet-ballistics vX.Y.Z"
+  git push origin vX.Y.Z
+  ```
+- [ ] Create the GitHub Release on `lprior-repo/velvet-ballistics` for tag `vX.Y.Z`:
+  - Copy the `[X.Y.Z]` section from `CHANGELOG.md` into the release notes.
+  - Attach any release binaries and SHA-256 checksums (if distributing prebuilt binaries).
+  - Mark as pre-release if applicable (`0.x` or `-rc.*`).
+- [ ] (Optional) If publishing crates to crates.io, publish in dependency order (`cargo publish --locked`).
+- [ ] Verify the published GitHub Release page, tag links in `CHANGELOG.md`, and clean post-release state on `main`.

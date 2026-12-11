@@ -68,10 +68,11 @@ fn gate_07_policy_rule_rejects_contract_exceeding_protocol_limit() {
 
 /// Policy rule: expression max_stack must match computed stack depth.
 #[test]
-fn gate_07_policy_rule_rejects_mismatched_declared_stack() {
+fn gate_07_policy_rule_rejects_mismatched_declared_stack() -> Result<(), Box<dyn std::error::Error>>
+{
     // Given an expression with declared max_stack=2 but actual computed=1
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0))];
-    let expr = ExprProgram::try_from_ops(ops.into_boxed_slice()).expect("valid");
+    let expr = ExprProgram::try_from_ops(ops.into_boxed_slice())?;
     let mut parts = make_parts(
         vec![finish_node(0, 0)],
         1,
@@ -99,18 +100,20 @@ fn gate_07_policy_rule_rejects_mismatched_declared_stack() {
             computed: 1,
         })
     ));
+    Ok(())
 }
 
 /// Policy rule: expression stack depth must not exceed contract.
 #[test]
-fn gate_07_policy_rule_rejects_expression_exceeding_contract() {
+fn gate_07_policy_rule_rejects_expression_exceeding_contract()
+-> Result<(), Box<dyn std::error::Error>> {
     // Given an expression that exceeds the resource contract limit
     let ops = vec![
         ExprOp::LoadSlot(SlotIdx::new(0)),
         ExprOp::LoadSlot(SlotIdx::new(1)),
         ExprOp::Eq,
     ];
-    let expr = ExprProgram::try_from_ops(ops.into_boxed_slice()).expect("valid");
+    let expr = ExprProgram::try_from_ops(ops.into_boxed_slice())?;
     let mut parts = make_parts(
         vec![finish_node(0, 0)],
         2,
@@ -133,6 +136,7 @@ fn gate_07_policy_rule_rejects_expression_exceeding_contract() {
         result,
         Err(ValidationError::ExpressionStackExceeded { .. })
     ));
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -239,8 +243,8 @@ fn gate_08_policy_rule_rejects_sentinel_index_segment() {
 #[test]
 fn gate_08_policy_rule_rejects_accessor_path_too_deep() {
     // Given an accessor with path depth exceeding 16
-    let path: Vec<PathSegment> = (0..20)
-        .map(|i| PathSegment::Field(SymbolId::new(i as u32)))
+    let path: Vec<PathSegment> = (0_u32..20)
+        .map(|i| PathSegment::Field(SymbolId::new(i)))
         .collect();
     let accessor = AccessorProgram {
         root: SlotIdx::ZERO,
@@ -337,10 +341,11 @@ fn gate_09_policy_rule_rejects_error_slot_out_of_range() {
 
 /// Policy rule: expression LoadSlot must reference valid slot.
 #[test]
-fn gate_09_policy_rule_rejects_expr_load_slot_out_of_range() {
+fn gate_09_policy_rule_rejects_expr_load_slot_out_of_range()
+-> Result<(), Box<dyn std::error::Error>> {
     // Given an expression with LoadSlot referencing beyond slot_count
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(99))];
-    let expr = ExprProgram::try_from_ops(ops.into_boxed_slice()).expect("valid");
+    let expr = ExprProgram::try_from_ops(ops.into_boxed_slice())?;
     let parts = make_parts(
         vec![finish_node(0, 0)],
         1,
@@ -363,6 +368,7 @@ fn gate_09_policy_rule_rejects_expr_load_slot_out_of_range() {
             context: _,
         })
     ));
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

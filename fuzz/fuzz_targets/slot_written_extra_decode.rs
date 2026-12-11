@@ -56,7 +56,7 @@ fuzz_target!(|data: &[u8]| {
             match encode_slot_written_extra(vb_core::Taint::Clean, payload.map(<[u8]>::to_vec)) {
                 Ok(mut envelope) => {
                     if let Some(bytes) = envelope.get_mut(SLOT_WRITTEN_EXTRA_PREFIX.len()..) {
-                        let middle = bytes.len() / 2;
+                        let middle = bytes.len().wrapping_div(2);
                         if let Some(byte) = bytes.get_mut(middle) {
                             *byte ^= 0xFF;
                         }

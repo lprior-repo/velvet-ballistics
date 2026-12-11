@@ -1,4 +1,4 @@
-//! Iterative step-tree checks: empty choose bodies and constant faults.
+//! Iterative step-tree checks: empty choose/together bodies and constant faults.
 
 use crate::mod_compile_errors::CompileError;
 
@@ -36,6 +36,13 @@ pub(super) fn check_step_tree(step: &crate::StepAst, errors: &mut Vec<CompileErr
                 }
             }
             crate::StepPrimitive::Together { branches } => {
+                if branches.is_empty() {
+                    errors.push(CompileError::StepFieldShape {
+                        step: 0,
+                        field: "together.branches",
+                        expected: "at least one branch",
+                    });
+                }
                 for branch in branches.iter().rev() {
                     for nested in branch.steps.iter().rev() {
                         stack.push(nested);
@@ -78,5 +85,35 @@ fn check_constant_fault(step: &crate::StepAst, value: &str, errors: &mut Vec<Com
             step: 0,
             reason: Box::from(format!("step {} value {trimmed:?}: {error}", step.id)),
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_step_tree;
+    use crate::mod_compile_errors::CompileError;
+
+    #[test]
+    fn check_step_tree_rejects_empty_together_branches() {
+        let empty_together = crate::StepAst {
+            id: "fan".to_owned(),
+            name: None,
+            condition: None,
+            primitive: crate::StepPrimitive::Together { branches: vec![] },
+            with: None,
+            retry: None,
+            on_error: None,
+            then: None,
+        };
+        let mut errors = Vec::new();
+        check_step_tree(&empty_together, &mut errors);
+        assert!(errors.iter().any(|err| matches!(
+            err,
+            CompileError::StepFieldShape {
+                field: "together.branches",
+                expected: "at least one branch",
+                ..
+            }
+        )));
     }
 }

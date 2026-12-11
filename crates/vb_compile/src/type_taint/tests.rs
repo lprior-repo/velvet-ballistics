@@ -854,3 +854,231 @@ steps:
 
     ensure_pair(source, ensure_choose_type_mismatch)
 }
+
+#[test]
+fn taint_propagates_through_vars_run_foreach_collect_and_reduce() -> Result<(), String> {
+    let ast = WorkflowAst {
+        version: "velvet-ballistics/v1".into(),
+        name: "taint_propagation_case".into(),
+        trigger: TriggerAst::Manual { mark: None },
+        inputs: Vec::new(),
+        vars: vec![AstMapEntry {
+            name: "leaked".into(),
+            value: AstValue::Reference("$secrets.token".into()),
+            mark: None,
+        }],
+        secrets: vec![AstMapEntry {
+            name: "token".into(),
+            value: "TOKEN".into(),
+            mark: None,
+        }],
+        result: Vec::new(),
+        examples: Vec::new(),
+        steps: vec![
+            StepAst {
+                id: "s0".into(),
+                name: None,
+                primitive: StepPrimitiveAst::Save,
+                kind: StepKindAst::Save {
+                    fields: vec![AstMapEntry {
+                        name: "value".into(),
+                        value: AstValue::Reference("$vars.leaked".into()),
+                        mark: None,
+                    }],
+                },
+                mark: None,
+            },
+            StepAst {
+                id: "s1".into(),
+                name: None,
+                primitive: StepPrimitiveAst::Run,
+                kind: StepKindAst::Run {
+                    action: vb_core::ActionId::new(1),
+                    input: SlotIdx::new(0),
+                },
+                mark: None,
+            },
+            StepAst {
+                id: "s2".into(),
+                name: None,
+                primitive: StepPrimitiveAst::ForEach,
+                kind: StepKindAst::ForEach {
+                    input: SlotIdx::new(1),
+                    item: SlotIdx::new(3),
+                    limit: 10,
+                },
+                mark: None,
+            },
+            StepAst {
+                id: "s3".into(),
+                name: None,
+                primitive: StepPrimitiveAst::Collect,
+                kind: StepKindAst::Collect {
+                    source: SlotIdx::new(2),
+                    limit: 10,
+                    page_size: 5,
+                },
+                mark: None,
+            },
+            StepAst {
+                id: "s4".into(),
+                name: None,
+                primitive: StepPrimitiveAst::Save,
+                kind: StepKindAst::Save {
+                    fields: vec![AstMapEntry {
+                        name: "value".into(),
+                        value: AstValue::I64(1),
+                        mark: None,
+                    }],
+                },
+                mark: None,
+            },
+            StepAst {
+                id: "s5".into(),
+                name: None,
+                primitive: StepPrimitiveAst::Reduce,
+                kind: StepKindAst::Reduce {
+                    input: SlotIdx::new(4),
+                    accumulator: SlotIdx::new(5),
+                    initial: AstValue::Reference("$secrets.token".into()),
+                },
+                mark: None,
+            },
+        ],
+        mark: None,
+    };
+
+    let taints = super::slot_taints_for_test(&ast).map_err(|e| format!("{e:?}"))?;
+    let expected = [
+        (0usize, vb_validate::type_taint::Taint::Secret),
+        (1usize, vb_validate::type_taint::Taint::Secret),
+        (2usize, vb_validate::type_taint::Taint::Secret),
+        (3usize, vb_validate::type_taint::Taint::Secret),
+        (4usize, vb_validate::type_taint::Taint::Clean),
+        (5usize, vb_validate::type_taint::Taint::Secret),
+    ];
+    for (idx, expected_taint) in expected {
+        let actual = taints.get(idx).copied().flatten();
+        if actual != Some(expected_taint) {
+            return Err(format!(
+                "slot {idx} taint mismatch: expected Some({expected_taint:?}), got {actual:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn slot_and_step_references_enforce_type_and_propagate_taint() -> Result<(), String> {
+    let ast = WorkflowAst {
+        version: "velvet-ballistics/v1".into(),
+        name: "ref_type_case".into(),
+        trigger: TriggerAst::Manual { mark: None },
+        inputs: Vec::new(),
+        vars: Vec::new(),
+        secrets: Vec::new(),
+        result: Vec::new(),
+        examples: Vec::new(),
+        steps: vec![
+            StepAst {
+                id: "num_step".into(),
+                name: None,
+                primitive: StepPrimitiveAst::Save,
+                kind: StepKindAst::Save {
+                    fields: vec![AstMapEntry {
+                        name: "value".into(),
+                        value: AstValue::I64(42),
+                        mark: None,
+                    }],
+                },
+                mark: None,
+            },
+            StepAst {
+                id: "route_slot".into(),
+                name: None,
+                primitive: StepPrimitiveAst::Choose,
+                kind: StepKindAst::Choose {
+                    condition: parsed_reference_expression("$slot.0"),
+                    on_true: StepIdx::new(2),
+                    on_false: StepIdx::new(2),
+                },
+                mark: None,
+            },
+            StepAst {
+                id: "route_step".into(),
+                name: None,
+                primitive: StepPrimitiveAst::Choose,
+                kind: StepKindAst::Choose {
+                    condition: parsed_reference_expression("$steps.num_step"),
+                    on_true: StepIdx::new(2),
+                    on_false: StepIdx::new(2),
+                },
+                mark: None,
+            },
+        ],
+        mark: None,
+    };
+
+    match validate_workflow_ast(&ast) {
+        Err(errors) => {
+            if errors.len() != 2 {
+                return Err(format!("expected 2 type mismatches, got {:?}", errors.0));
+            }
+            for error in errors.iter() {
+                ensure_choose_type_mismatch(error.clone())?;
+            }
+            Ok(())
+        }
+        Ok(()) => Err("non-boolean $slot/$steps conditions unexpectedly passed".to_owned()),
+    }
+}
+
+#[test]
+fn deeply_nested_parsed_expression_rejected_by_type_taint_depth_limit() -> Result<(), String> {
+    let mut expr = ParsedExpression::Literal(ExpressionLiteral::Bool(true));
+    for _ in 0..260usize {
+        expr = ParsedExpression::Unary {
+            op: crate::expression::UnaryOp::Not,
+            expr: Box::new(expr),
+        };
+    }
+    let ast = WorkflowAst {
+        version: "velvet-ballistics/v1".into(),
+        name: "deep_expr_case".into(),
+        trigger: TriggerAst::Manual { mark: None },
+        inputs: Vec::new(),
+        vars: Vec::new(),
+        secrets: Vec::new(),
+        result: Vec::new(),
+        examples: Vec::new(),
+        steps: vec![StepAst {
+            id: "route".into(),
+            name: None,
+            primitive: StepPrimitiveAst::Choose,
+            kind: StepKindAst::Choose {
+                condition: AstExpression::Parsed(Box::new(expr)),
+                on_true: StepIdx::new(0),
+                on_false: StepIdx::new(0),
+            },
+            mark: None,
+        }],
+        mark: None,
+    };
+
+    match validate_workflow_ast(&ast) {
+        Err(errors)
+            if matches!(
+                errors.first(),
+                Some(CompileError::ExpressionLimitExceeded {
+                    limit: "type-check depth",
+                    ..
+                })
+            ) =>
+        {
+            Ok(())
+        }
+        other => Err(format!(
+            "expected type-check depth limit error, got {other:?}"
+        )),
+    }
+}

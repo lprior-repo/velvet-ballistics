@@ -2,11 +2,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 //! Property-based tests for vb-jggy invariants.
 //!
@@ -359,8 +356,8 @@ proptest! {
 // =============================================================================
 
 #[test]
-fn record_scheduled_attempt_zero_attempt_is_noop() {
-    let mut state = make_run_state(3, &[5, 5, 5]).unwrap();
+fn record_scheduled_attempt_zero_attempt_is_noop() -> Result<(), String> {
+    let mut state = make_run_state(3, &[5, 5, 5])?;
     let ticket = make_ticket(StepIdx::ZERO, 0, 10); // attempt = 0
 
     record_scheduled_attempt(&mut state, ticket);
@@ -368,67 +365,75 @@ fn record_scheduled_attempt_zero_attempt_is_noop() {
     assert_eq!(state.action_attempts.get(0).copied(), Some(5));
     assert_eq!(state.action_attempts.get(1).copied(), Some(5));
     assert_eq!(state.action_attempts.get(2).copied(), Some(5));
+    Ok(())
 }
 
 #[test]
-fn record_scheduled_attempt_ignores_lower_attempt() {
-    let mut state = make_run_state(1, &[5]).unwrap();
+fn record_scheduled_attempt_ignores_lower_attempt() -> Result<(), String> {
+    let mut state = make_run_state(1, &[5])?;
     let ticket = make_ticket(StepIdx::ZERO, 3, 10); // lower than current 5
 
     record_scheduled_attempt(&mut state, ticket);
 
     assert_eq!(state.action_attempts.get(0).copied(), Some(5));
+    Ok(())
 }
 
 #[test]
-fn record_scheduled_attempt_updates_to_higher_attempt() {
-    let mut state = make_run_state(1, &[2]).unwrap();
+fn record_scheduled_attempt_updates_to_higher_attempt() -> Result<(), String> {
+    let mut state = make_run_state(1, &[2])?;
     let ticket = make_ticket(StepIdx::ZERO, 7, 10);
 
     record_scheduled_attempt(&mut state, ticket);
 
     assert_eq!(state.action_attempts.get(0).copied(), Some(7));
+    Ok(())
 }
 
 #[test]
-fn record_scheduled_attempt_oob_step_is_noop() {
-    let mut state = make_run_state(2, &[0, 0]).unwrap();
+fn record_scheduled_attempt_oob_step_is_noop() -> Result<(), String> {
+    let mut state = make_run_state(2, &[0, 0])?;
     let ticket = make_ticket(StepIdx::new(99), 1, 10); // OOB step
 
     record_scheduled_attempt(&mut state, ticket);
 
     assert_eq!(state.action_attempts.get(0).copied(), Some(0));
     assert_eq!(state.action_attempts.get(1).copied(), Some(0));
+    Ok(())
 }
 
 #[test]
-fn normalize_scheduled_ticket_first_attempt_becomes_one() {
-    let state = make_run_state(1, &[0]).unwrap(); // current = 0
+fn normalize_scheduled_ticket_first_attempt_becomes_one() -> Result<(), String> {
+    let state = make_run_state(1, &[0])?; // current = 0
     let ticket = make_ticket(StepIdx::ZERO, 0, 3); // attempt = 0
 
-    let result = normalize_scheduled_ticket(&state, ticket).expect("should succeed");
+    let result =
+        normalize_scheduled_ticket(&state, ticket).map_err(|e| format!("should succeed: {e:?}"))?;
 
     assert_eq!(result.attempt, 1, "first attempt should normalize to 1");
+    Ok(())
 }
 
 #[test]
-fn normalize_scheduled_ticket_preserves_higher_attempt() {
-    let state = make_run_state(1, &[2]).unwrap(); // current = 2
+fn normalize_scheduled_ticket_preserves_higher_attempt() -> Result<(), String> {
+    let state = make_run_state(1, &[2])?; // current = 2
     let ticket = make_ticket(StepIdx::ZERO, 1, 5); // attempt = 1 (lower)
 
-    let result = normalize_scheduled_ticket(&state, ticket).expect("should succeed");
+    let result =
+        normalize_scheduled_ticket(&state, ticket).map_err(|e| format!("should succeed: {e:?}"))?;
 
     assert_eq!(
         result.attempt, 2,
         "should preserve max(current, ticket.attempt)"
     );
+    Ok(())
 }
 
 #[test]
 fn new_action_attempts_all_zeros() {
     for step_count in 0..=100 {
         let attempts = new_action_attempts(step_count);
-        assert_eq!(attempts.len(), step_count as usize);
+        assert_eq!(attempts.len(), usize::from(step_count));
         assert!(attempts.iter().all(|&a| a == 0), "all should be 0");
     }
 }

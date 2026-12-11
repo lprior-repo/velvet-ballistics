@@ -108,7 +108,9 @@ fn bench_cold_start(c: &mut Criterion) {
     // Small workflow cold start
     if let Ok(ref plan) = small_workflow {
         let wf_bytes = SMALL_WORKFLOW_YAML.len();
-        group.throughput(Throughput::Bytes(wf_bytes as u64));
+        group.throughput(Throughput::Bytes(
+            u64::try_from(wf_bytes).unwrap_or(u64::MAX),
+        ));
         group.bench_function(
             metadata(
                 "cold_start_small",
@@ -124,14 +126,15 @@ fn bench_cold_start(c: &mut Criterion) {
                         frame.is_ok(),
                         "new_run_frame must succeed for small workflow"
                     );
-                    let f = frame.expect("ok");
-                    assert_eq!(
-                        f.slot_count(),
-                        2,
-                        "small workflow frame must have slot_count=2"
-                    );
-                    assert_eq!(f.pc(), StepIdx::new(0), "initial PC must be StepIdx(0)");
-                    black_box(f)
+                    if let Ok(ref f) = frame {
+                        assert_eq!(
+                            f.slot_count(),
+                            2,
+                            "small workflow frame must have slot_count=2"
+                        );
+                        assert_eq!(f.pc(), StepIdx::new(0), "initial PC must be StepIdx(0)");
+                    }
+                    let _ = black_box(frame);
                 });
             },
         );
@@ -140,7 +143,9 @@ fn bench_cold_start(c: &mut Criterion) {
     // 100-step chain cold start
     if let Some(ref plan) = chain_100 {
         let wf_bytes = 1024usize;
-        group.throughput(Throughput::Bytes(wf_bytes as u64));
+        group.throughput(Throughput::Bytes(
+            u64::try_from(wf_bytes).unwrap_or(u64::MAX),
+        ));
         group.bench_function(
             metadata(
                 "cold_start_100_steps",
@@ -156,13 +161,14 @@ fn bench_cold_start(c: &mut Criterion) {
                         frame.is_ok(),
                         "new_run_frame must succeed for 100-step chain"
                     );
-                    let f = frame.expect("ok");
-                    assert_eq!(
-                        f.step_count(),
-                        101,
-                        "100-step chain frame must have step_count=101"
-                    );
-                    black_box(f)
+                    if let Ok(ref f) = frame {
+                        assert_eq!(
+                            f.step_count(),
+                            101,
+                            "100-step chain frame must have step_count=101"
+                        );
+                    }
+                    let _ = black_box(frame);
                 });
             },
         );
@@ -171,7 +177,9 @@ fn bench_cold_start(c: &mut Criterion) {
     // 1000-step chain cold start
     if let Some(ref plan) = chain_1000 {
         let wf_bytes = 10240usize;
-        group.throughput(Throughput::Bytes(wf_bytes as u64));
+        group.throughput(Throughput::Bytes(
+            u64::try_from(wf_bytes).unwrap_or(u64::MAX),
+        ));
         group.bench_function(
             metadata(
                 "cold_start_1000_steps",
@@ -187,13 +195,14 @@ fn bench_cold_start(c: &mut Criterion) {
                         frame.is_ok(),
                         "new_run_frame must succeed for 1000-step chain"
                     );
-                    let f = frame.expect("ok");
-                    assert_eq!(
-                        f.step_count(),
-                        1001,
-                        "1000-step chain frame must have step_count=1001"
-                    );
-                    black_box(f)
+                    if let Ok(ref f) = frame {
+                        assert_eq!(
+                            f.step_count(),
+                            1001,
+                            "1000-step chain frame must have step_count=1001"
+                        );
+                    }
+                    let _ = black_box(frame);
                 });
             },
         );
@@ -201,7 +210,9 @@ fn bench_cold_start(c: &mut Criterion) {
 
     // Full pipeline: YAML parse → compile → new_run_frame
     {
-        group.throughput(Throughput::Bytes(yaml_100_bytes as u64));
+        group.throughput(Throughput::Bytes(
+            u64::try_from(yaml_100_bytes).unwrap_or(u64::MAX),
+        ));
         group.bench_function(
             metadata(
                 "cold_start_full_pipeline",
@@ -244,7 +255,9 @@ fn bench_cold_start(c: &mut Criterion) {
                         let run_id = RunId::new(i);
                         let frame = new_run_frame(run_id, black_box(plan));
                         assert!(frame.is_ok(), "sequential run {} must succeed", i);
-                        frames.push(frame.expect("ok"));
+                        if let Ok(f) = frame {
+                            frames.push(f);
+                        }
                         i = i.saturating_add(1);
                     }
                     // Exact assertion: 10 frames created

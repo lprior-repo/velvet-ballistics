@@ -170,9 +170,11 @@ fn all_validation_error_variant_codes() -> Vec<(String, u16)> {
         .map(|v| {
             let code = v.code();
             let name = code.as_str().to_string();
-            let numeric = code
-                .numeric_code()
-                .expect("all validation error codes must be registered");
+            let numeric = code.numeric_code().unwrap_or(0);
+            assert!(
+                code.numeric_code().is_some(),
+                "validation error code '{name}' must be registered"
+            );
             (name, numeric)
         })
         .collect()
@@ -197,16 +199,17 @@ fn diag_codes_each_numeric_code_has_registry_entry() {
             found.is_some(),
             "ValidationError code '{symbolic}' (0x{numeric:04X}): no registry entry with matching numeric code"
         );
-        let entry = found.unwrap();
-        // At least one entry with this numeric should have the matching symbolic name
-        let name_match = CODE_REGISTRY
-            .iter()
-            .any(|e| e.numeric == *numeric && e.symbolic == symbolic);
-        assert!(
-            name_match,
-            "ValidationError code '{symbolic}' (0x{numeric:04X}): registry entry has symbolic '{}' instead",
-            entry.symbolic
-        );
+        if let Some(entry) = found {
+            // At least one entry with this numeric should have the matching symbolic name
+            let name_match = CODE_REGISTRY
+                .iter()
+                .any(|e| e.numeric == *numeric && e.symbolic == symbolic);
+            assert!(
+                name_match,
+                "ValidationError code '{symbolic}' (0x{numeric:04X}): registry entry has symbolic '{}' instead",
+                entry.symbolic
+            );
+        }
     }
 }
 

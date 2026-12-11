@@ -223,7 +223,7 @@ pub struct EventReplayLimit {
 }
 
 impl EventReplayLimit {
-    /// Mirror of `EventReplayLimit::DEFAULT` (crates/vb_storage/src/journal/core.rs:28 = 65_536).
+    /// Mirror of `EventReplayLimit::DEFAULT` (crates/vb_storage/src/journal/core.rs:19 = 65_536).
     pub const DEFAULT: Self = Self { max_events: 65_536 };
 
     pub const fn new(max_events: usize) -> Option<Self> {

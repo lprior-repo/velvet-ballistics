@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use vb_core::InputSlotKind;
 
 fn source(schema: &str) -> String {
@@ -161,7 +163,9 @@ fn roundtrip_preserves_constraints() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 fn dangling_from_reference_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let yaml = full_source("  b: {is: number, from: ghost}\n");
-    let errors = vb_compile::compile_workflow(yaml.as_bytes()).expect_err("must reject");
+    let Err(errors) = vb_compile::compile_workflow(yaml.as_bytes()) else {
+        return Err("must reject dangling inputs.from reference".into());
+    };
     assert!(
         errors
             .0

@@ -186,3 +186,168 @@ fn blackhat_input_and_secrets_same_name_secret_finishes_tainted() {
     );
 }
 
+
+// ---------------------------------------------------------------------------
+// Step reference ($step.* and $steps.*) resolution tests
+// ---------------------------------------------------------------------------
+
+#[test]
+fn blackhat_step_reference_rejects_non_boolean_in_choose() {
+    let wf = make_workflow(vec![
+        save_step("num", TypedValue::Literal(ValueType::Number)),
+        choose_step("route", TypedValue::Reference("$step.num".into())),
+    ]);
+    assert_eq!(
+        validate_types(&wf),
+        Err(ValidationError::TypeMismatch {
+            expected: "boolean".to_owned(),
+            found: "number".to_owned(),
+        }),
+        "blackhat: $step.<id> must resolve saved step type in choose"
+    );
+}
+
+#[test]
+fn blackhat_steps_plural_reference_rejects_non_boolean_in_choose() {
+    let wf = make_workflow(vec![
+        save_step("txt", TypedValue::Literal(ValueType::Text)),
+        choose_step("route", TypedValue::Reference("$steps.txt.value".into())),
+    ]);
+    assert_eq!(
+        validate_types(&wf),
+        Err(ValidationError::TypeMismatch {
+            expected: "boolean".to_owned(),
+            found: "text".to_owned(),
+        }),
+        "blackhat: $steps.<id>.<field> must resolve saved step type in choose"
+    );
+}
+
+#[test]
+fn blackhat_step_reference_accepts_boolean_in_choose() {
+    let wf = make_workflow(vec![
+        save_step("flag", TypedValue::Literal(ValueType::Boolean)),
+        choose_step("route", TypedValue::Reference("$step.flag".into())),
+    ]);
+    assert_eq!(
+        validate_types(&wf),
+        Ok(()),
+        "blackhat: $step.<id> pointing to boolean save step must pass choose"
+    );
+}
+
+#[test]
+fn blackhat_step_reference_propagates_secret_taint() {
+    let mut wf = make_workflow(vec![
+        save_step("cap", TypedValue::Reference("$secrets.token".into())),
+        save_step("relay", TypedValue::Reference("$step.cap".into())),
+        save_step("relay_plural", TypedValue::Reference("$steps.relay.field".into())),
+    ]);
+    wf.secrets.push("token".to_owned());
+
+    let facts = super::facts::Facts::build(&wf);
+    let mut slots = vec![None::<ValueFact>; wf.steps.len()];
+    assert_eq!(super::steps::validate_step_taint(&wf, &facts, &mut slots), Ok(()));
+    assert_eq!(
+        slots.get(1).copied().flatten(),
+        Some(ValueFact::secret(ValueType::Any)),
+        "blackhat: $step.cap must propagate Secret taint rather than falling through to Clean"
+    );
+    assert_eq!(
+        slots.get(2).copied().flatten(),
+        Some(ValueFact::secret(ValueType::Any)),
+        "blackhat: $steps.relay.field must propagate Secret taint transitively"
+    );
+
+    let composite = TypedValue::Composite(vec![
+        TypedValue::Literal(ValueType::Number),
+        TypedValue::Reference("$step.cap".into()),
+    ]);
+    let composite_fact = super::steps::resolve_value(&composite, &facts, &slots);
+    assert_eq!(
+        composite_fact.taint,
+        Taint::Secret,
+        "blackhat: composite containing $step.<secret> must carry Secret taint"
+    );
+}
+
+#[test]
+fn blackhat_step_reference_forward_or_unknown_falls_back_to_clean_any() {
+    let mut wf = make_workflow(vec![
+        save_step("first", TypedValue::Reference("$step.second".into())),
+        save_step("second", TypedValue::Reference("$secrets.token".into())),
+        save_step("missing", TypedValue::Reference("$step.nonexistent".into())),
+    ]);
+    wf.secrets.push("token".to_owned());
+
+    let facts = super::facts::Facts::build(&wf);
+    let mut slots = vec![None::<ValueFact>; wf.steps.len()];
+    assert_eq!(super::steps::validate_step_taint(&wf, &facts, &mut slots), Ok(()));
+    assert_eq!(
+        slots.first().copied().flatten(),
+        Some(ValueFact::clean(ValueType::Any)),
+        "blackhat: forward $step reference before slot initialization falls back to Clean Any"
+    );
+    assert_eq!(
+        slots.get(1).copied().flatten(),
+        Some(ValueFact::secret(ValueType::Any))
+    );
+    assert_eq!(
+        slots.get(2).copied().flatten(),
+        Some(ValueFact::clean(ValueType::Any)),
+        "blackhat: unknown $step reference falls back to Clean Any"
+    );
+}
+
+#[test]
+fn blackhat_duplicate_input_preserves_secret_taint() {
+    let wf = WorkflowTypes {
+        inputs: vec![
+            InputDecl {
+                name: "cred".to_owned(),
+                schema_type: ValueType::Text,
+                is_secret: true,
+            },
+            InputDecl {
+                name: "cred".to_owned(),
+                schema_type: ValueType::Number,
+                is_secret: false,
+            },
+        ],
+        ..WorkflowTypes::default()
+    };
+    let facts = super::facts::Facts::build(&wf);
+    let fact = facts.resolve_reference("$input.cred", &[]);
+    assert_eq!(fact.value_type, ValueType::Number);
+    assert_eq!(
+        fact.taint,
+        Taint::Secret,
+        "blackhat: duplicate non-secret input declaration must not clear prior Secret taint"
+    );
+}
+
+#[test]
+fn blackhat_deeply_nested_composite_resolves_iteratively_without_stack_overflow() {
+    let mut wf = make_workflow(vec![]);
+    wf.secrets.push("deep".to_owned());
+    let facts = super::facts::Facts::build(&wf);
+
+    let mut nested = TypedValue::Reference("$secrets.deep".into());
+    for _ in 0..10_000_usize {
+        nested = TypedValue::Composite(vec![nested]);
+    }
+    let fact = super::steps::resolve_value(&nested, &facts, &[]);
+    assert_eq!(
+        fact,
+        ValueFact::secret(ValueType::Any),
+        "blackhat: deeply nested composite must propagate Secret taint without stack overflow"
+    );
+
+    let mut current = nested;
+    while let TypedValue::Composite(mut children) = current {
+        let Some(child) = children.pop() else {
+            break;
+        };
+        current = child;
+    }
+}

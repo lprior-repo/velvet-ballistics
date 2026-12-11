@@ -88,9 +88,11 @@ fn step_id_at<'a>(
 ) -> &'a str {
     let mut cursor = 0_usize;
     for (position, step) in steps.iter().enumerate() {
-        let width = layout.get(position).map_or(1, |entry| entry.width);
-        let end = cursor.saturating_add(width);
-        if index >= cursor && index < end {
+        let (start, width) = layout
+            .get(position)
+            .map_or((cursor, 1), |entry| (entry.start.as_usize(), entry.width));
+        let end = start.saturating_add(width);
+        if index >= start && index < end {
             return step.id.as_str();
         }
         cursor = end;
@@ -106,4 +108,67 @@ pub(in crate::mod_compile_lowering) fn next_layout_start(
         .checked_add(1)
         .ok_or(CompileError::StepIndexOutOfRange { value: index })?;
     Ok(layout.get(next).map(|entry| entry.start))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set_step(id: &str) -> crate::StepAst {
+        crate::StepAst {
+            id: id.to_owned(),
+            name: None,
+            condition: None,
+            primitive: crate::StepPrimitive::Set {
+                output: id.to_owned(),
+                value: "1".to_owned(),
+            },
+            with: None,
+            retry: None,
+            on_error: None,
+            then: None,
+        }
+    }
+
+    #[test]
+    fn named_workflow_error_respects_prelude_prefix_offset() -> Result<(), CompileError> {
+        let steps = [set_step("first"), set_step("second")];
+        let layout = canonical_layout(&steps, 2)?;
+        let error = named_workflow_error(
+            CompileError::Workflow(vb_core::WorkflowError::BackwardEdge {
+                from: StepIdx::new(3),
+                to: StepIdx::new(2),
+            }),
+            &steps,
+            &layout,
+        );
+        assert!(matches!(
+            error,
+            CompileError::BackwardEdgeNamed {
+                from: 3,
+                to: 2,
+                ref from_name,
+                ref to_name,
+            } if from_name.as_ref() == "second" && to_name.as_ref() == "first"
+        ));
+
+        let prelude_edge = named_workflow_error(
+            CompileError::Workflow(vb_core::WorkflowError::BackwardEdge {
+                from: StepIdx::new(2),
+                to: StepIdx::new(0),
+            }),
+            &steps,
+            &layout,
+        );
+        assert!(matches!(
+            prelude_edge,
+            CompileError::BackwardEdgeNamed {
+                from: 2,
+                to: 0,
+                ref from_name,
+                ref to_name,
+            } if from_name.as_ref() == "first" && to_name.as_ref() == "?"
+        ));
+        Ok(())
+    }
 }

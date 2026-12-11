@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use vb_compile::{CompileError, CompileErrors, YamlCompiler, YamlLimits};
 
 const SOURCE: &str = "version: velvet-ballistics/v1\nname: limits_test\nwhen: {manual: {}}\nsteps:\n  - id: first\n    set: {output: x, value: '1'}\n  - id: done\n    finish: {result: 0}\n";
@@ -22,9 +24,10 @@ fn valid_yaml_passes_both_public_paths() {
 }
 
 #[test]
-fn source_bytes_include_unicode_comments() {
+fn source_bytes_include_unicode_comments() -> Result<(), Box<dyn std::error::Error>> {
     let source = format!("{SOURCE}# café 🦀\n");
     let size = source.len();
+    let limit = size.checked_sub(1).ok_or("empty fixture")?;
     check_both(
         &source,
         YamlLimits {
@@ -36,14 +39,15 @@ fn source_bytes_include_unicode_comments() {
     check_both(
         &source,
         YamlLimits {
-            max_source_bytes: size - 1,
+            max_source_bytes: limit,
             ..YamlLimits::default()
         },
         Some(CompileError::SourceTooLarge {
             actual: size,
-            limit: size - 1,
+            limit,
         }),
     );
+    Ok(())
 }
 
 #[test]
@@ -67,8 +71,9 @@ fn depth_boundary_is_shared() {
 }
 
 #[test]
-fn node_boundary_is_shared() {
-    let count = 15;
+fn node_boundary_is_shared() -> Result<(), Box<dyn std::error::Error>> {
+    let count: u32 = 15;
+    let limit = count.checked_sub(1).ok_or("zero node count")?;
     check_both(
         SOURCE,
         YamlLimits {
@@ -80,11 +85,12 @@ fn node_boundary_is_shared() {
     check_both(
         SOURCE,
         YamlLimits {
-            max_nodes: count - 1,
+            max_nodes: limit,
             ..YamlLimits::default()
         },
-        Some(CompileError::NodeLimit { limit: count - 1 }),
+        Some(CompileError::NodeLimit { limit }),
     );
+    Ok(())
 }
 
 #[test]

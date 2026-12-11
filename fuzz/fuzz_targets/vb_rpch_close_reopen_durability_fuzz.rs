@@ -10,7 +10,7 @@ const MAX_BATCH_SIZE: u16 = 12;
 fuzz_target!(|data: &[u8]| {
     let run = RunId::new(1);
     let mode = data.first().map_or(0, |&byte| byte);
-    let scenario = mode % 4;
+    let scenario = mode.wrapping_rem(4);
 
     let dir = tempfile::tempdir();
     assert!(dir.is_ok(), "durability scenario {scenario}: {dir:?}");

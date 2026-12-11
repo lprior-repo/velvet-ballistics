@@ -29,10 +29,10 @@ use vb_storage::{
     records::RecordKind,
 };
 
-fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
-    let temp = tempfile::tempdir().expect("tempdir creation should succeed");
-    let journal = FjallJournal::open(temp.path(), None).expect("journal open should succeed");
-    (temp, journal)
+fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), Box<dyn std::error::Error>> {
+    let temp = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp.path(), None)?;
+    Ok((temp, journal))
 }
 
 fn digest(byte: u8) -> WorkflowDigest {
@@ -101,18 +101,24 @@ fn write_full_run(
 ) -> Result<usize, vb_storage::JournalError> {
     journal.append_journaled(&run_accepted(run, 0))?;
     for step in 0..step_count {
-        journal.append_journaled(&step_started(run, 1 + u64::from(step), step))?;
+        journal.append_journaled(&step_started(
+            run,
+            1_u64.saturating_add(u64::from(step)),
+            step,
+        ))?;
     }
     for step in 0..step_count {
-        let seq = 1 + u64::from(step_count) + u64::from(step);
+        let seq = 1_u64
+            .saturating_add(u64::from(step_count))
+            .saturating_add(u64::from(step));
         journal.append_journaled(&step_succeeded(run, seq, step, step))?;
     }
-    Ok(usize::from(step_count) * 2 + 1)
+    Ok(usize::from(step_count).saturating_mul(2).saturating_add(1))
 }
 
 #[test]
 fn events_for_run_full_returns_pre_snapshot_events() -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20_001);
     let total = write_full_run(&journal, run, 5)?;
     assert_eq!(total, 11);
@@ -136,7 +142,7 @@ fn events_for_run_full_returns_pre_snapshot_events() -> Result<(), Box<dyn std::
 
 #[test]
 fn snapshot_plus_tail_equals_full_journal_event_set() -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20_002);
     let total = write_full_run(&journal, run, 4)?;
     assert_eq!(total, 9);
@@ -145,26 +151,34 @@ fn snapshot_plus_tail_equals_full_journal_event_set() -> Result<(), Box<dyn std:
 
     let full = journal.events_for_run_full(run)?;
     let tail = journal.events_for_run(run)?;
-    let pre_snapshot_len = (snapshot_seq as usize) + 1;
+    let pre_snapshot_len = usize::try_from(snapshot_seq)?
+        .checked_add(1)
+        .ok_or("pre_snapshot_len overflow")?;
     assert_eq!(
         tail.len(),
-        total - pre_snapshot_len,
+        total
+            .checked_sub(pre_snapshot_len)
+            .ok_or("tail length underflow")?,
         "tail length must equal total minus pre-snapshot events"
     );
 
     let mut expected_pre = Vec::with_capacity(pre_snapshot_len);
     expected_pre.push(run_accepted(run, 0));
     for step in 0..snapshot_seq {
-        expected_pre.push(step_started(run, 1 + step, step as u16));
+        expected_pre.push(step_started(
+            run,
+            1_u64.saturating_add(step),
+            u16::try_from(step)?,
+        ));
     }
-    assert_eq!(&full[..pre_snapshot_len], &expected_pre[..]);
-    assert_eq!(&full[pre_snapshot_len..], &tail[..]);
+    assert_eq!(full.get(..pre_snapshot_len), Some(expected_pre.as_slice()));
+    assert_eq!(full.get(pre_snapshot_len..), Some(tail.as_slice()));
     Ok(())
 }
 
 #[test]
 fn recover_full_journal_includes_pre_snapshot_events() -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20_003);
     let total = write_full_run(&journal, run, 3)?;
     assert_eq!(total, 7);
@@ -183,7 +197,9 @@ fn recover_full_journal_includes_pre_snapshot_events() -> Result<(), Box<dyn std
             assert_eq!(seq.get(), 0);
             assert_eq!(*workflow, digest(0x42));
         }
-        other => panic!("first replayed event must be RunAccepted, got {other:?}"),
+        other => {
+            return Err(format!("first replayed event must be RunAccepted, got {other:?}").into());
+        }
     }
     Ok(())
 }
@@ -191,7 +207,7 @@ fn recover_full_journal_includes_pre_snapshot_events() -> Result<(), Box<dyn std
 #[test]
 fn recover_snapshot_plus_tail_returns_only_post_snapshot_events()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20_004);
     let total = write_full_run(&journal, run, 4)?;
     assert_eq!(total, 9);
@@ -204,17 +220,24 @@ fn recover_snapshot_plus_tail_returns_only_post_snapshot_events()
     let replayed_tail = recover_snapshot_plus_tail(&snapshot, &tail, &mut tracker, &[])?;
 
     let full = journal.events_for_run_full(run)?;
-    let pre_snapshot_len = (snapshot_seq as usize) + 1;
-    assert_eq!(replayed_tail.len(), total - pre_snapshot_len);
+    let pre_snapshot_len = usize::try_from(snapshot_seq)?
+        .checked_add(1)
+        .ok_or("pre_snapshot_len overflow")?;
+    assert_eq!(
+        replayed_tail.len(),
+        total
+            .checked_sub(pre_snapshot_len)
+            .ok_or("replayed tail length underflow")?
+    );
     assert_eq!(replayed_tail.len(), tail.len());
-    assert_eq!(&full[pre_snapshot_len..], &replayed_tail[..]);
+    assert_eq!(full.get(pre_snapshot_len..), Some(replayed_tail.as_slice()));
     Ok(())
 }
 
 #[test]
 fn load_snapshot_returns_missing_snapshot_for_unknown_run_seq()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20_005);
     let result = load_snapshot(&journal, run, EventSeq::new(0));
     match result {
@@ -222,8 +245,10 @@ fn load_snapshot_returns_missing_snapshot_for_unknown_run_seq()
             assert_eq!(r, run);
             assert_eq!(seq.get(), 0);
         }
-        Err(other) => panic!("expected MissingSnapshot, got {other:?}"),
-        Ok(snapshot) => panic!("expected MissingSnapshot, got snapshot {snapshot:?}"),
+        Err(other) => return Err(format!("expected MissingSnapshot, got {other:?}").into()),
+        Ok(snapshot) => {
+            return Err(format!("expected MissingSnapshot, got snapshot {snapshot:?}").into());
+        }
     }
     Ok(())
 }
@@ -251,8 +276,10 @@ fn load_snapshot_returns_corrupt_snapshot_for_unreadable_payload()
             assert_eq!(r, run);
             assert_eq!(seq.get(), 7);
         }
-        Err(other) => panic!("expected CorruptSnapshot, got {other:?}"),
-        Ok(snapshot) => panic!("expected CorruptSnapshot, got snapshot {snapshot:?}"),
+        Err(other) => return Err(format!("expected CorruptSnapshot, got {other:?}").into()),
+        Ok(snapshot) => {
+            return Err(format!("expected CorruptSnapshot, got snapshot {snapshot:?}").into());
+        }
     }
     Ok(())
 }
@@ -277,7 +304,7 @@ fn missing_snapshot_and_corrupt_snapshot_are_distinct_variants() {
 #[test]
 fn load_snapshot_returns_snapshot_when_record_is_present() -> Result<(), Box<dyn std::error::Error>>
 {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20_007);
     let snapshot = make_snapshot(run, 3);
     journal.put_snapshot(&snapshot)?;
@@ -290,14 +317,16 @@ fn load_snapshot_returns_snapshot_when_record_is_present() -> Result<(), Box<dyn
 
 #[test]
 fn recover_full_journal_rejects_empty_journal() -> Result<(), Box<dyn std::error::Error>> {
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20_008);
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
     match result {
         Err(RecoveryError::NoRecoveryData { run: r }) => assert_eq!(r, run),
-        Err(other) => panic!("expected NoRecoveryData, got {other:?}"),
-        Ok(events) => panic!("expected NoRecoveryData, got {} events", events.len()),
+        Err(other) => return Err(format!("expected NoRecoveryData, got {other:?}").into()),
+        Ok(events) => {
+            return Err(format!("expected NoRecoveryData, got {} events", events.len()).into());
+        }
     }
     Ok(())
 }

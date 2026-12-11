@@ -54,7 +54,7 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
                 ticket,
                 completion(
                     first_output,
-                    SlotValue::I64(values[0]),
+                    SlotValue::I64(*values.first().ok_or("missing first test value")?),
                     Taint::DerivedFromSecret,
                 )?,
             )?;
@@ -135,7 +135,11 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
             second_ticket = Some(ticket.clone());
             runtime.complete_action_with_output(
                 ticket,
-                completion(second_output, SlotValue::I64(values[1]), Taint::Clean)?,
+                completion(
+                    second_output,
+                    SlotValue::I64(*values.get(1).ok_or("missing second test value")?),
+                    Taint::Clean,
+                )?,
             )?;
             completed = completed.checked_add(1).ok_or("completion overflow")?;
         }
@@ -215,7 +219,7 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
         first_step,
         first_action,
         first_output,
-        SlotValue::I64(values[0]),
+        SlotValue::I64(*values.first().ok_or("missing first test value")?),
         Taint::DerivedFromSecret,
     )?;
     assert_action_completion(
@@ -224,7 +228,7 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
         second_step,
         second_action,
         second_output,
-        SlotValue::I64(values[1]),
+        SlotValue::I64(*values.get(1).ok_or("missing second test value")?),
         Taint::Clean,
     )?;
     // together.[0] = explicit 88 outer tail after outputless Choose;

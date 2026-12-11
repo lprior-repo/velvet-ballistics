@@ -1121,3 +1121,26 @@ steps:
         "undeclared secret did not produce exact UnknownReferenceName",
     )
 }
+
+#[test]
+fn inputs_plural_root_with_accessor_rejected_as_unknown_root() -> Result<(), String> {
+    let source = br#"version: velvet-ballistics/v1
+name: inputs_plural_accessor
+when:
+  manual: {}
+inputs:
+  user: text
+examples:
+  - name: fixture
+    value: $inputs.user.email
+steps:
+  - id: done
+    finish:
+      result: 0
+"#;
+    let error = adv_ref_parse_error(source)?;
+    adv_ensure(
+        matches!(error, CompileError::UnknownReferenceRoot { root, .. } if root.as_ref() == "inputs"),
+        "$inputs.user.email should be rejected as UnknownReferenceRoot",
+    )
+}

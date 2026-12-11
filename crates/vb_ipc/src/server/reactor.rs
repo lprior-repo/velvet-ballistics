@@ -5,6 +5,7 @@ use super::impl_::{MAX_CLIENTS, SERVER_TOKEN};
 use super::{ClientConnection, ClosePolicy, IpcServer, IpcServerError, WorkflowResolver};
 use arrayvec::ArrayVec;
 use mio::{Interest, Token};
+use std::time::{Duration, Instant};
 use vb_runtime::runtime::Runtime;
 
 impl IpcServer {
@@ -30,20 +31,57 @@ impl IpcServer {
     pub(super) fn poll_turn(
         &mut self,
         runtime: &mut Runtime,
-        timeout: Option<std::time::Duration>,
+        timeout: Option<Duration>,
         resolver: Option<&mut dyn WorkflowResolver>,
     ) -> Result<(), IpcServerError> {
         let timeout = if self.has_ready_work() {
-            Some(std::time::Duration::ZERO)
+            Some(Duration::ZERO)
         } else {
-            timeout
+            self.effective_poll_timeout(timeout, Instant::now())
         };
         self.poll
             .poll(&mut self.events, timeout)
             .map_err(|source| IpcServerError::PollFailed { source })?;
         self.record_events();
         self.accept_pending()?;
-        self.service_clients(runtime, resolver)
+        self.service_clients(runtime, resolver)?;
+        self.evict_idle_clients(Instant::now());
+        Ok(())
+    }
+
+    fn effective_poll_timeout(
+        &self,
+        requested: Option<Duration>,
+        now: Instant,
+    ) -> Option<Duration> {
+        let min_remaining = self
+            .clients
+            .values()
+            .map(|client| {
+                let elapsed = now.saturating_duration_since(client.last_activity);
+                self.idle_timeout.saturating_sub(elapsed)
+            })
+            .min();
+        match (requested, min_remaining) {
+            (Some(req), Some(rem)) => Some(req.min(rem)),
+            (Some(req), None) => Some(req),
+            (None, Some(rem)) => Some(rem),
+            (None, None) => None,
+        }
+    }
+
+    fn evict_idle_clients(&mut self, now: Instant) {
+        let mut expired = ArrayVec::<usize, MAX_CLIENTS>::new();
+        for (&token, client) in &self.clients {
+            if now.saturating_duration_since(client.last_activity) >= self.idle_timeout
+                && expired.try_push(token).is_err()
+            {
+                break;
+            }
+        }
+        for token in expired {
+            self.remove_client(token);
+        }
     }
 
     fn has_ready_work(&self) -> bool {
@@ -204,5 +242,6 @@ fn new_client(stream: mio::net::UnixStream) -> ClientConnection {
         read_ready: true,
         write_ready: false,
         close_policy: ClosePolicy::KeepAlive,
+        last_activity: Instant::now(),
     }
 }

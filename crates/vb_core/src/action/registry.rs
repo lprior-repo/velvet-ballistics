@@ -1,5 +1,5 @@
 //! Cold-path validation for the dense registry used by numeric action dispatch.
-use super::{ActionContract, ActionName, ActionNameError};
+use super::{ActionContract, ActionNameError};
 use crate::ActionId;
 
 /// A contract registry cannot be used by the production numeric dispatcher.
@@ -38,12 +38,61 @@ pub fn validate_action_registry(contracts: &[ActionContract]) -> Result<(), Acti
                 actual: contract.id,
             });
         }
-        ActionName::new(contract.name.as_str()).map_err(|source| {
-            ActionRegistryError::InvalidName {
+        contract
+            .name
+            .validate_stored()
+            .map_err(|source| ActionRegistryError::InvalidName {
                 action: contract.id,
                 source,
-            }
-        })?;
+            })?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ActionRegistryError, validate_action_registry};
+    use crate::ActionId;
+    use crate::action::{
+        ActionContract, ActionName, ActionNameError, Idempotency, RetrySafety, SideEffect,
+    };
+
+    fn contract_with_name(id: ActionId, name: ActionName) -> ActionContract {
+        ActionContract {
+            id,
+            name,
+            input_slot_count: 1,
+            output_slot_count: 1,
+            max_input_bytes: 1024,
+            max_output_bytes: 1024,
+            timeout_ms: 5000,
+            idempotency: Idempotency::DeterministicPure,
+            side_effect: SideEffect::None,
+            retry_safety: RetrySafety::Safe,
+            required_capabilities: Box::new([]),
+        }
+    }
+
+    #[test]
+    fn registry_rejects_deserialized_untrimmed_action_name() {
+        let contract = contract_with_name(
+            ActionId::new(0),
+            ActionName::from_static_infallible("  send-email  "),
+        );
+        assert_eq!(
+            validate_action_registry(&[contract]),
+            Err(ActionRegistryError::InvalidName {
+                action: ActionId::new(0),
+                source: ActionNameError::ContainsWhitespace,
+            })
+        );
+    }
+
+    #[test]
+    fn registry_accepts_canonical_trimmed_action_name() -> Result<(), Box<dyn std::error::Error>> {
+        let name = ActionName::new("  send-email  ")?;
+        let contract = contract_with_name(ActionId::new(0), name);
+        validate_action_registry(&[contract])?;
+        Ok(())
+    }
 }

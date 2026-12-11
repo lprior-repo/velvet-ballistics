@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # =============================================================================
 # Meta-lint check: STEP_PRIMITIVES and ALLOWED_STEP_FIELDS must NOT contain
 # legacy primitive names "parallel" or "aggregate".
@@ -83,9 +83,9 @@ fi
 
 echo ""
 
-# Check vb_validate/src/schema_fields.rs
-echo "Checking vb_validate/src/schema_fields.rs..."
-SCHEMA_FIELDS_FILE="$REPO_ROOT/crates/vb_validate/src/schema_fields.rs"
+# Check vb_validate/src/schema_support/schema_fields.rs
+echo "Checking vb_validate/src/schema_support/schema_fields.rs..."
+SCHEMA_FIELDS_FILE="$REPO_ROOT/crates/vb_validate/src/schema_support/schema_fields.rs"
 
 if [ ! -f "$SCHEMA_FIELDS_FILE" ]; then
     echo -e "${RED}ERROR: $SCHEMA_FIELDS_FILE not found${NC}"

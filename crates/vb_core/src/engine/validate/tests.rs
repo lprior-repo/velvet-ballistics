@@ -908,6 +908,160 @@ fn all_validators_accept_three_node_linear_chain() {
     assert_eq!(validate_transition_target(&parts), Ok(()));
 }
 
+#[test]
+fn validate_transition_target_checks_concurrent_v3_targets() {
+    use crate::ids::{BranchCount, FanoutLimit};
+
+    let bad_foreach_body = WorkflowParts {
+        semantic_source_identity: None,
+        source_metadata: None,
+        nodes: vec![node(
+            StepIdx::new(0),
+            CompiledNodeKind::ForEachConcurrentStart {
+                input: SlotIdx::new(0),
+                item_slot: SlotIdx::new(0),
+                limit: FanoutLimit::new(2),
+                at_once: BranchCount::new(1),
+                body: StepIdx::new(9),
+                join: StepIdx::new(0),
+            },
+            None,
+            None,
+        )]
+        .into_boxed_slice(),
+        ..valid_parts()
+    };
+    assert_eq!(
+        validate_transition_target(&bad_foreach_body),
+        Err(WorkflowError::StepOutOfBounds {
+            step: StepIdx::new(9)
+        })
+    );
+
+    let bad_together_branch = WorkflowParts {
+        semantic_source_identity: None,
+        source_metadata: None,
+        nodes: vec![node(
+            StepIdx::new(0),
+            CompiledNodeKind::TogetherConcurrentStart {
+                branches: Box::new([StepIdx::new(7)]),
+                join: StepIdx::new(0),
+            },
+            None,
+            None,
+        )]
+        .into_boxed_slice(),
+        ..valid_parts()
+    };
+    assert_eq!(
+        validate_transition_target(&bad_together_branch),
+        Err(WorkflowError::StepOutOfBounds {
+            step: StepIdx::new(7)
+        })
+    );
+
+    let bad_first_success_join = WorkflowParts {
+        semantic_source_identity: None,
+        source_metadata: None,
+        nodes: vec![node(
+            StepIdx::new(0),
+            CompiledNodeKind::FirstSuccessStart {
+                branches: Box::new([StepIdx::new(0)]),
+                join: StepIdx::new(8),
+            },
+            None,
+            None,
+        )]
+        .into_boxed_slice(),
+        ..valid_parts()
+    };
+    assert_eq!(
+        validate_transition_target(&bad_first_success_join),
+        Err(WorkflowError::StepOutOfBounds {
+            step: StepIdx::new(8)
+        })
+    );
+
+    let bad_lane_end_owner = WorkflowParts {
+        semantic_source_identity: None,
+        source_metadata: None,
+        nodes: vec![node(
+            StepIdx::new(0),
+            CompiledNodeKind::ConcurrentLaneEnd {
+                owner: StepIdx::new(5),
+                result: None,
+            },
+            None,
+            None,
+        )]
+        .into_boxed_slice(),
+        ..valid_parts()
+    };
+    assert_eq!(
+        validate_transition_target(&bad_lane_end_owner),
+        Err(WorkflowError::StepOutOfBounds {
+            step: StepIdx::new(5)
+        })
+    );
+
+    let bad_group_join_owner = WorkflowParts {
+        semantic_source_identity: None,
+        source_metadata: None,
+        nodes: vec![node(
+            StepIdx::new(0),
+            CompiledNodeKind::ConcurrentGroupJoin {
+                owner: StepIdx::new(6),
+            },
+            None,
+            None,
+        )]
+        .into_boxed_slice(),
+        ..valid_parts()
+    };
+    assert_eq!(
+        validate_transition_target(&bad_group_join_owner),
+        Err(WorkflowError::StepOutOfBounds {
+            step: StepIdx::new(6)
+        })
+    );
+
+    let valid_concurrent = WorkflowParts {
+        semantic_source_identity: None,
+        source_metadata: None,
+        nodes: vec![
+            node(
+                StepIdx::new(0),
+                CompiledNodeKind::TogetherConcurrentStart {
+                    branches: Box::new([StepIdx::new(1)]),
+                    join: StepIdx::new(2),
+                },
+                None,
+                None,
+            ),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::ConcurrentLaneEnd {
+                    owner: StepIdx::new(0),
+                    result: None,
+                },
+                None,
+                None,
+            ),
+            node(
+                StepIdx::new(2),
+                CompiledNodeKind::ConcurrentGroupJoin {
+                    owner: StepIdx::new(0),
+                },
+                None,
+                None,
+            ),
+        ]
+        .into_boxed_slice(),
+        ..valid_parts()
+    };
+    assert_eq!(validate_transition_target(&valid_concurrent), Ok(()));
+}
+
 // RED PHASE: additional resource contract tests
 mod red_phase_behavior_tests;
 mod red_phase_cycle_detection_tests;

@@ -3,7 +3,7 @@
 // Registry: PO-VERUS cancel/kill lattice.
 // Production mirror: `extern_cancel_kill_lattice.rs` ->
 // `production_inner/cancel_kill_lattice_production.rs`, bound to
-// `crates/vb_runtime/src/shard/lifecycle/chunk_002.rs:183-243`.
+// `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-116`.
 use vstd::prelude::*;
 
 verus! {
@@ -203,6 +203,7 @@ pub proof fn proof_cancel_then_kill_single_terminal_winner(s: production::Shard)
                 stale_authority_valid: next_stale_authority(s),
                 counters: s.counters,
                 trace_ring: s.trace_ring,
+                fencing_tokens: production::production_inner::FencingTokens,
             },
         ) == next_terminal_event(s),
 {
@@ -214,6 +215,7 @@ pub proof fn proof_cancel_then_kill_single_terminal_winner(s: production::Shard)
         stale_authority_valid: next_stale_authority(s),
         counters: s.counters,
         trace_ring: s.trace_ring,
+        fencing_tokens: production::production_inner::FencingTokens,
     };
     assert(next_terminal_event(s)) by (compute);
     assert(next_terminal_event(after_cancel) == next_terminal_event(s)) by (compute);

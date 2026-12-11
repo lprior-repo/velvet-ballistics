@@ -176,7 +176,7 @@ pub fn verify_compiled_artifact(
     contracts: &[ActionContract],
 ) -> Result<VerifiedCompilation, ArtifactVerificationError> {
     let mut parts = workflow.to_parts();
-    let workflow = CompiledWorkflow::try_from_parts(parts.clone())?;
+    let workflow = crate::mod_compile_lowering::checked_workflow(parts.clone())?;
     vb_validate::shared::validate_with_contracts(&parts, contracts)?;
     vb_core::action::validate_action_registry(contracts)?;
     check_idempotency_gates(contracts)?;
@@ -218,4 +218,58 @@ fn check_digest(
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SourceProvenance, compile_verified_artifact, verify_compiled_artifact};
+    use vb_core::workflow::WorkflowIrProfile;
+
+    const CONCURRENT_SOURCE: &str = "\
+version: velvet-ballistics/v1
+name: concurrent_artifact
+when: {manual: {}}
+inputs:
+  items: {is: list, of: any, max: 4}
+steps:
+  - id: seed
+    set: {output: base, value: '42'}
+  - id: outer
+    for_each:
+      input: '$input.items'
+      variable: entry
+      at_once: 2
+      steps:
+        - id: leaf
+          set: {output: picked, value: '$entry'}
+  - id: done
+    finish: {result: '$base'}
+";
+
+    #[test]
+    fn compile_and_verify_artifact_accept_concurrent_v3_workflow() -> Result<(), String> {
+        let compiled = compile_verified_artifact(CONCURRENT_SOURCE.as_bytes(), &[])
+            .map_err(|err| format!("compile_verified_artifact failed: {err}"))?;
+        assert_eq!(
+            compiled.workflow().ir_profile(),
+            WorkflowIrProfile::ConcurrentV3
+        );
+        assert!(matches!(
+            compiled.source_provenance(),
+            SourceProvenance::CompiledSourceSpec(_)
+        ));
+
+        let rechecked = verify_compiled_artifact(compiled.workflow(), &[])
+            .map_err(|err| format!("verify_compiled_artifact failed: {err}"))?;
+        assert_eq!(
+            rechecked.workflow().ir_profile(),
+            WorkflowIrProfile::ConcurrentV3
+        );
+        assert_eq!(
+            rechecked.source_provenance(),
+            SourceProvenance::CompiledIrOnly
+        );
+        assert_eq!(rechecked.payload_digest(), compiled.payload_digest());
+        Ok(())
+    }
 }

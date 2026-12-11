@@ -101,8 +101,8 @@ fn prepared_action() -> TestResult<PreparedAction> {
     })
 }
 
-fn action_runtime(journal: Arc<FjallJournal>) -> Runtime {
-    Runtime::new(
+fn action_runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
+    Ok(Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
             policy: RuntimePolicy::Strict,
@@ -110,15 +110,14 @@ fn action_runtime(journal: Arc<FjallJournal>) -> Runtime {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal),
-    )
-    .expect("valid test configuration")
+    )?)
 }
 
 fn completed_trace(value: SlotValue) -> TestResult<(tempfile::TempDir, Vec<JournalEvent>)> {
     let prepared = prepared_action()?;
     let journal = Arc::new(FjallJournal::open(prepared.directory.path(), None)?);
     journal.commit_run_submission(&prepared.submission, RuntimePolicy::Strict)?;
-    let mut runtime = action_runtime(journal.clone());
+    let mut runtime = action_runtime(journal.clone())?;
     runtime.activate_owned_submission(ACTION_RUN, prepared.source_digest)?;
     let mut scheduled = None;
     for _ in 0..16 {
@@ -230,7 +229,7 @@ fn scheduled_do_with_unknown_arena_handle_is_refused_after_cold_reopen() -> Test
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let before = journal.events_for_run_full(ACTION_RUN)?;
     let before_bytes = postcard::to_allocvec(&before)?;
-    let valid_runtime = runtime(journal.clone());
+    let valid_runtime = runtime(journal.clone())?;
     let product = valid_runtime.recover_product(ACTION_RUN);
     assert!(
         matches!(product, Ok(RuntimeRecoveryProduct::CannotResume(ref product)) if product.reason() == "store_missing"),
@@ -273,7 +272,7 @@ fn standalone_slot_capture_without_step_start_is_exact_divergence() -> TestResul
     let journal = Arc::new(FjallJournal::open(case.directory.path(), None)?);
     let before = journal.events_for_run_full(RUN)?;
     let before_bytes = postcard::to_allocvec(&before)?;
-    let runtime = runtime(journal.clone());
+    let runtime = runtime(journal.clone())?;
     let result = runtime.recover_product(RUN);
     assert!(matches!(
         result,

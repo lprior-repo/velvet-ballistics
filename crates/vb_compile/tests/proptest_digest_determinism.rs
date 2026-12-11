@@ -51,7 +51,7 @@ fn workflow_source_strategy() -> BoxedStrategy<WorkflowSource> {
                     } else {
                         StepPrimitive::Set {
                             output: format!("out_{i}"),
-                            value: (i as i64).to_string(),
+                            value: i.to_string(),
                         }
                     },
                     with: None,

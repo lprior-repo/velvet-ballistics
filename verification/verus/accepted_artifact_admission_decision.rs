@@ -177,7 +177,7 @@ pub open spec fn spec_outcome_run_state_inserted(err: SpecArtifactEnvelopeError)
 /// run, acknowledges it, and inserts run state. Mirrors the production
 /// `RunAdmission::with_idempotency_evidence(...)` construction in
 /// `admission_from_artifact` at
-/// `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:215-221`,
+/// `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:223-239`,
 /// returned as `Ok(...)` by `admit_strict_artifact_run`.
 pub open spec fn spec_outcome_admitted_ok() -> bool {
     true

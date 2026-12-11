@@ -25,14 +25,15 @@ fn digest(byte: u8) -> GateDigest {
     GateDigest::from_bytes([byte; 32])
 }
 
-fn fixture_gate(run: RunId) -> ManualGate {
-    ManualGate {
+fn fixture_gate(run: RunId) -> Result<ManualGate, Box<dyn std::error::Error>> {
+    Ok(ManualGate {
         id: GateId::new(7),
         run,
         action: ActionId::new(9),
         risk: RiskClass::High,
         compensatable: false,
-        required_role: ApproverRole::new("deploy-approver".to_string()).unwrap(),
+        required_role: ApproverRole::new("deploy-approver".to_string())
+            .ok_or("invalid approver role")?,
         separation_of_duties: SeparationOfDuties::DistinctFromRequester,
         evidence_bundle_digest: digest(1),
         prompt_digest: digest(2),
@@ -40,22 +41,22 @@ fn fixture_gate(run: RunId) -> ManualGate {
         escalation_policy_digest: digest(3),
         break_glass_allowed: true,
         approval_reason_required: true,
-    }
+    })
 }
 
-fn opened_event(run: RunId, seq: u64) -> JournalEvent {
-    JournalEvent::GateOpenedEvent {
+fn opened_event(run: RunId, seq: u64) -> Result<JournalEvent, Box<dyn std::error::Error>> {
+    Ok(JournalEvent::GateOpenedEvent {
         run,
         seq: EventSeq::new(seq),
-        gate: fixture_gate(run),
+        gate: fixture_gate(run)?,
         opened_at_ms: 100,
-        requester: ApproverId::new("bob".to_string()).unwrap(),
-    }
+        requester: ApproverId::new("bob".to_string()).ok_or("invalid requester")?,
+    })
 }
 
 #[test]
 fn gate_opened_event_round_trip() -> Result<(), Box<dyn std::error::Error>> {
-    let event = opened_event(RunId::new(100), 42);
+    let event = opened_event(RunId::new(100), 42)?;
 
     assert_eq!(event.record_kind(), RecordKind::GateOpened);
     assert_eq!(event.record_kind().id(), 48);
@@ -89,7 +90,7 @@ fn gate_opened_event_round_trip() -> Result<(), Box<dyn std::error::Error>> {
         } => {
             assert_eq!(*r, RunId::new(100));
             assert_eq!(*s, EventSeq::new(42));
-            assert_eq!(*gate, fixture_gate(RunId::new(100)));
+            assert_eq!(*gate, fixture_gate(RunId::new(100))?);
             assert_eq!(*opened_at_ms, 100);
             assert_eq!(requester.value(), "bob");
         }
@@ -102,8 +103,8 @@ fn gate_opened_event_round_trip() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn gate_opened_event_rejects_run_mismatch() {
-    let mut event = opened_event(RunId::new(100), 0);
+fn gate_opened_event_rejects_run_mismatch() -> Result<(), Box<dyn std::error::Error>> {
+    let mut event = opened_event(RunId::new(100), 0)?;
     if let JournalEvent::GateOpenedEvent { ref mut gate, .. } = event {
         gate.run = RunId::new(101);
     }
@@ -118,6 +119,7 @@ fn gate_opened_event_rejects_run_mismatch() {
         encoded.is_err(),
         "outer run must equal gate.run on the wire"
     );
+    Ok(())
 }
 
 #[test]
@@ -126,7 +128,7 @@ fn fjall_persistence_survives_reopen() -> Result<(), Box<dyn std::error::Error>>
     let dir = temp.path();
 
     let run = RunId::new(1);
-    let event = opened_event(run, 0);
+    let event = opened_event(run, 0)?;
 
     let journal = FjallJournal::open(dir, None)?;
     journal.append_strict(&event)?;
@@ -142,8 +144,8 @@ fn fjall_persistence_survives_reopen() -> Result<(), Box<dyn std::error::Error>>
 }
 
 #[test]
-fn gate_opened_event_is_lifecycle_neutral() {
-    let opened = opened_event(RunId::new(100), 0);
+fn gate_opened_event_is_lifecycle_neutral() -> Result<(), Box<dyn std::error::Error>> {
+    let opened = opened_event(RunId::new(100), 0)?;
     assert_eq!(
         derive_lifecycle_state_from_events(std::slice::from_ref(&opened)),
         LifecycleState::Pending,
@@ -160,4 +162,5 @@ fn gate_opened_event_is_lifecycle_neutral() {
         LifecycleState::Failed,
         "a later opened gate must not overwrite a failed lifecycle"
     );
+    Ok(())
 }

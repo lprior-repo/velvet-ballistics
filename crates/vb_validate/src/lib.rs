@@ -128,5 +128,21 @@ mod gate_tests;
 #[cfg(test)]
 mod test_helpers;
 
-#[cfg(test)]
-mod type_taint_tests;
+/// Local source slices hashed into `vb_storage`'s verifier digest without cross-crate paths.
+pub const VERIFIER_SOURCE_FINGERPRINT_PARTS: &[&[u8]] = &[
+    include_bytes!("shared.rs"),
+    include_bytes!("gates/mod.rs"),
+    include_bytes!("gates/gate_07.rs"),
+    include_bytes!("gates/gate_08.rs"),
+    include_bytes!("gates/gate_09.rs"),
+    include_bytes!("gates/gate_10.rs"),
+    include_bytes!("gates/gate_10_refs.rs"),
+    include_bytes!("gates/gate_10/flow.rs"),
+    include_bytes!("gates/gate_10/values.rs"),
+    include_bytes!("gates/gate_11.rs"),
+    include_bytes!("gates/gate_11_spans.rs"),
+    include_bytes!("gates/gate_12.rs"),
+    include_bytes!("gates/gate_13.rs"),
+    include_bytes!("gates/gate_14.rs"),
+    include_bytes!("gates/gate_15.rs"),
+];

@@ -1,4 +1,7 @@
+#![forbid(unsafe_code)]
+
 use proptest::prelude::*;
+use proptest::test_runner::TestCaseError;
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::EventSeq;
 use vb_storage::batch::JournalWriteBatch;
@@ -23,11 +26,13 @@ proptest! {
     #[test]
     fn ps009_dup_rejected(run in 1u64..1000u64, seq in 0u64..100u64) {
         let run = fresh_scope() | run;
-        let journal = shared_journal();
+        let journal = shared_journal()?;
         let event = make_event(run, seq);
         let mut b1 = JournalWriteBatch::new(journal);
-        b1.append_event(&event).expect("first");
-        b1.commit().expect("commit");
+        b1.append_event(&event)
+            .map_err(|error| TestCaseError::fail(format!("first append failed: {error}")))?;
+        b1.commit()
+            .map_err(|error| TestCaseError::fail(format!("commit failed: {error}")))?;
         let mut b2 = JournalWriteBatch::new(journal);
         let result = b2.append_event(&event);
         let is_dup = matches!(result, Err(JournalError::DuplicateEvent { .. }));
@@ -44,9 +49,8 @@ proptest! {
             MAGIC_JOURNAL_EVENT, RecordKind::RunAccepted, seq,
             &event, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        match (r1, r2) {
-            (Ok(v1), Ok(v2)) => { prop_assert_eq!(v1, v2); }
-            _ => {}
+        if let (Ok(v1), Ok(v2)) = (r1, r2) {
+            prop_assert_eq!(v1, v2);
         }
     }
     #[test]

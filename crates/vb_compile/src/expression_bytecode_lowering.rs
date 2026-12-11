@@ -4,7 +4,10 @@
 use super::ExpressionReferenceResolver;
 use crate::CompileError;
 use crate::expression::{BinaryOp, ExpressionHelper, ExpressionLiteral, ParsedExpression, UnaryOp};
-use vb_core::{ConstIdx, ConstValue, ExprOp, WorkflowError};
+use vb_core::limits::{MAX_CONSTANTS, MAX_EXPRESSION_OPS};
+use vb_core::{ConstIdx, ConstValue, CoreError, ExprOp, WorkflowError};
+
+const MAX_LOWER_DEPTH: usize = 256;
 
 pub(super) fn lower_expr(
     expression: &ParsedExpression,
@@ -12,17 +15,49 @@ pub(super) fn lower_expr(
     ops: &mut Vec<ExprOp>,
     resolver: &mut impl ExpressionReferenceResolver,
 ) -> Result<(), CompileError> {
+    lower_expr_depth(expression, constants, ops, resolver, 0)
+}
+
+fn lower_expr_depth(
+    expression: &ParsedExpression,
+    constants: &mut Vec<ConstValue>,
+    ops: &mut Vec<ExprOp>,
+    resolver: &mut impl ExpressionReferenceResolver,
+    depth: usize,
+) -> Result<(), CompileError> {
+    if depth > MAX_LOWER_DEPTH {
+        return Err(CompileError::ExpressionLimitExceeded {
+            expression: Box::from("<ast>"),
+            limit: "lowering depth",
+            max: MAX_LOWER_DEPTH,
+        });
+    }
+    let next_depth = depth.saturating_add(1);
     match expression {
         ParsedExpression::Literal(literal) => lower_literal(literal, constants, ops, resolver),
-        ParsedExpression::Unary { op, expr } => lower_unary(*op, expr, constants, ops, resolver),
+        ParsedExpression::Unary { op, expr } => {
+            lower_unary(*op, expr, constants, ops, resolver, next_depth)
+        }
         ParsedExpression::Binary { op, left, right } => {
-            lower_binary(*op, left, right, constants, ops, resolver)
+            lower_binary(*op, left, right, constants, ops, resolver, next_depth)
         }
         ParsedExpression::HelperCall { name, args } => {
-            lower_helper(*name, args, constants, ops, resolver)
+            lower_helper(*name, args, constants, ops, resolver, next_depth)
         }
         ParsedExpression::Reference(reference) => lower_reference(reference, ops, resolver),
     }
+}
+
+fn push_op(ops: &mut Vec<ExprOp>, op: ExprOp) -> Result<(), CompileError> {
+    if ops.len() >= MAX_EXPRESSION_OPS {
+        return Err(CompileError::Workflow(WorkflowError::Expression(
+            CoreError::ResourceLimitExceeded {
+                resource: "expression ops",
+            },
+        )));
+    }
+    ops.push(op);
+    Ok(())
 }
 
 fn lower_reference(
@@ -30,8 +65,7 @@ fn lower_reference(
     ops: &mut Vec<ExprOp>,
     resolver: &mut impl ExpressionReferenceResolver,
 ) -> Result<(), CompileError> {
-    ops.push(resolver.resolve_reference(reference)?);
-    Ok(())
+    push_op(ops, resolver.resolve_reference(reference)?)
 }
 
 fn lower_literal(
@@ -48,8 +82,7 @@ fn lower_literal(
         ExpressionLiteral::Text(text) => ConstValue::Symbol(resolver.resolve_text(text)?),
     };
     let constant = push_expression_constant(value, constants)?;
-    ops.push(ExprOp::LoadConst(constant));
-    Ok(())
+    push_op(ops, ExprOp::LoadConst(constant))
 }
 
 fn lower_unary(
@@ -58,14 +91,14 @@ fn lower_unary(
     constants: &mut Vec<ConstValue>,
     ops: &mut Vec<ExprOp>,
     resolver: &mut impl ExpressionReferenceResolver,
+    depth: usize,
 ) -> Result<(), CompileError> {
     match op {
         UnaryOp::Not => {
-            lower_expr(expr, constants, ops, resolver)?;
-            ops.push(ExprOp::Not);
-            Ok(())
+            lower_expr_depth(expr, constants, ops, resolver, depth)?;
+            push_op(ops, ExprOp::Not)
         }
-        UnaryOp::Neg => lower_numeric_negation(expr, constants, ops, resolver),
+        UnaryOp::Neg => lower_numeric_negation(expr, constants, ops, resolver, depth),
     }
 }
 
@@ -74,12 +107,12 @@ fn lower_numeric_negation(
     constants: &mut Vec<ConstValue>,
     ops: &mut Vec<ExprOp>,
     resolver: &mut impl ExpressionReferenceResolver,
+    depth: usize,
 ) -> Result<(), CompileError> {
     let negative_one = push_expression_constant(ConstValue::I64(-1), constants)?;
-    ops.push(ExprOp::LoadConst(negative_one));
-    lower_expr(expr, constants, ops, resolver)?;
-    ops.push(ExprOp::Mul);
-    Ok(())
+    push_op(ops, ExprOp::LoadConst(negative_one))?;
+    lower_expr_depth(expr, constants, ops, resolver, depth)?;
+    push_op(ops, ExprOp::Mul)
 }
 
 fn lower_binary(
@@ -89,11 +122,11 @@ fn lower_binary(
     constants: &mut Vec<ConstValue>,
     ops: &mut Vec<ExprOp>,
     resolver: &mut impl ExpressionReferenceResolver,
+    depth: usize,
 ) -> Result<(), CompileError> {
-    lower_expr(left, constants, ops, resolver)?;
-    lower_expr(right, constants, ops, resolver)?;
-    ops.push(binary_op(op));
-    Ok(())
+    lower_expr_depth(left, constants, ops, resolver, depth)?;
+    lower_expr_depth(right, constants, ops, resolver, depth)?;
+    push_op(ops, binary_op(op))
 }
 
 fn lower_helper(
@@ -102,19 +135,24 @@ fn lower_helper(
     constants: &mut Vec<ConstValue>,
     ops: &mut Vec<ExprOp>,
     resolver: &mut impl ExpressionReferenceResolver,
+    depth: usize,
 ) -> Result<(), CompileError> {
     validate_helper_arity(name, args.len())?;
     for arg in args {
-        lower_expr(arg, constants, ops, resolver)?;
+        lower_expr_depth(arg, constants, ops, resolver, depth)?;
     }
-    ops.push(helper_op(name));
-    Ok(())
+    push_op(ops, helper_op(name))
 }
 
 fn push_expression_constant(
     value: ConstValue,
     constants: &mut Vec<ConstValue>,
 ) -> Result<ConstIdx, CompileError> {
+    if constants.len() >= MAX_CONSTANTS {
+        return Err(CompileError::Workflow(WorkflowError::ConstOutOfBounds {
+            constant: ConstIdx::new(u16::MAX),
+        }));
+    }
     let index = u16::try_from(constants.len()).map_err(|_| {
         CompileError::Workflow(WorkflowError::ConstOutOfBounds {
             constant: ConstIdx::new(u16::MAX),

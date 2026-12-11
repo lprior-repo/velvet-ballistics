@@ -1,4 +1,5 @@
 //! Shared fuzz target bodies for Velvet Ballistics evidence gates.
+#![forbid(unsafe_code)]
 #![allow(clippy::indexing_slicing)]
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::must_use_candidate)]

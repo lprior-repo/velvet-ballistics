@@ -3,6 +3,14 @@ name = "vb_storage"
 edition.workspace = true
 license.workspace = true
 version.workspace = true
+description = "Fjall-backed append-only journal, cryptographic envelopes, snapshots, and recovery for velvet-ballistics."
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+exclude = ["proptest-regressions/", "src/**/proptest-regressions/", "/verification/"]
 
 [dependencies]
 arrayvec.workspace = true
@@ -15,12 +23,11 @@ rustix.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tempfile.workspace = true
-vb_core = { path = "../vb_core" }
-vb_validate = { path = "../vb_validate" }
+vb_core = { version = "0.1.0", path = "../vb_core" }
+vb_validate = { version = "0.1.0", path = "../vb_validate" }
 
 [dev-dependencies]
 proptest = { workspace = true }
-tempfile.workspace = true
 
 [features]
 default = []

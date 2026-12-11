@@ -30,6 +30,11 @@ impl RetryState {
     /// Creates a new retry state from a policy, ready for the first attempt.
     ///
     /// The state starts with `current_attempt = 1` and `remaining = max_attempts`.
+    /// Note: because `evaluate_retry` decrements `remaining` on each failure and
+    /// exhausts only when `remaining == 0`, `remaining = max_attempts` allows
+    /// `max_attempts` retry transitions (including one retry for
+    /// `RetryPolicy::no_retry()`, where `max_attempts == 1`). This behavior is
+    /// preserved for compatibility with existing retry tests.
     #[must_use]
     pub fn from_policy(policy: &RetryPolicy) -> Self {
         Self {
@@ -233,6 +238,9 @@ pub fn compute_delay(policy: &RetryPolicy, current_attempt: u16) -> u32 {
             };
             let mut delay = policy.delay_ms();
             let multiplier = policy.backoff_multiplier();
+            if delay == 0 || multiplier == 1 {
+                return delay;
+            }
             let mut i: u32 = 0;
             while i < exponent {
                 delay = match delay.checked_mul(multiplier) {

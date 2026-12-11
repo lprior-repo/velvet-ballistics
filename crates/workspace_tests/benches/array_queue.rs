@@ -72,10 +72,9 @@ fn bench_array_queue(c: &mut Criterion) {
                     // Pop one
                     let popped = queue.pop();
                     // Exact assertion: popped item must be first (FIFO)
-                    assert!(popped.is_some(), "pop on non-empty queue must return Some");
                     assert_eq!(
-                        popped.expect("item").0,
-                        0,
+                        popped,
+                        Some(QueueItem(0)),
                         "first popped item must be QueueItem(0) — FIFO order"
                     );
                     assert_eq!(queue.len(), 99, "queue len must be 99 after one pop");
@@ -106,12 +105,11 @@ fn bench_array_queue(c: &mut Criterion) {
                     // Push second item — must return Err with item
                     let item = QueueItem(999);
                     let result = queue.push(item);
-                    assert!(result.is_err(), "push on full ArrayQueue must return Err");
                     // Item NOT lost — returned in Err
-                    let returned_item = result.expect_err("err");
                     assert_eq!(
-                        returned_item.0, 999,
-                        "Err variant must contain the rejected item"
+                        result,
+                        Err(QueueItem(999)),
+                        "push on full ArrayQueue must return Err with the rejected item"
                     );
                     // Original item still in queue
                     assert_eq!(
@@ -121,8 +119,8 @@ fn bench_array_queue(c: &mut Criterion) {
                     );
                     let original = queue.pop();
                     assert_eq!(
-                        original.expect("item").0,
-                        0,
+                        original,
+                        Some(QueueItem(0)),
                         "original item QueueItem(0) must still be in queue"
                     );
                     black_box(result)

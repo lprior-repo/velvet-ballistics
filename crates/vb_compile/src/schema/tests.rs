@@ -214,3 +214,33 @@ fn vb_yd5x_legacy_diagnostic_codes_remain_stable() -> Result<(), String> {
     }
     Ok(())
 }
+
+#[test]
+fn input_schema_rejects_excessive_nesting_depth() -> Result<(), String> {
+    let mut inputs = String::new();
+    for level in 0_usize..=64_usize {
+        let key_indent = level
+            .checked_mul(4)
+            .and_then(|n| n.checked_add(2))
+            .ok_or_else(|| "key indent overflow".to_owned())?;
+        let body_indent = key_indent
+            .checked_add(2)
+            .ok_or_else(|| "body indent overflow".to_owned())?;
+        inputs.push_str(&" ".repeat(key_indent));
+        inputs.push_str("nested:\n");
+        inputs.push_str(&" ".repeat(body_indent));
+        inputs.push_str("is: object\n");
+        inputs.push_str(&" ".repeat(body_indent));
+        inputs.push_str("fields:\n");
+    }
+    let leaf_indent = 65_usize
+        .checked_mul(4)
+        .and_then(|n| n.checked_add(2))
+        .ok_or_else(|| "leaf indent overflow".to_owned())?;
+    inputs.push_str(&" ".repeat(leaf_indent));
+    inputs.push_str("leaf: text\n");
+
+    let result = validate_inputs(&inputs);
+    assert!(matches!(result, Err(CompileError::DepthLimit { .. })));
+    Ok(())
+}

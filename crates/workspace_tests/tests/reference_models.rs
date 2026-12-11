@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[path = "../../reference/src/lib.rs"]
 mod reference_models;
 

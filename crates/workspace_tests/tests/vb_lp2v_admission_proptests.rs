@@ -70,18 +70,10 @@ fn minimal_workflow(value: i64) -> Result<CompiledWorkflow, String> {
     CompiledWorkflow::try_from_parts(parts).map_err(|e| e.to_string())
 }
 
-/// Owns both a temporary directory path and a FjallJournal.
+/// Owns both a FjallJournal and its backing temporary directory (dropped after journal).
 struct TestJournal {
-    path: std::path::PathBuf,
     journal: FjallJournal,
-}
-
-impl Drop for TestJournal {
-    fn drop(&mut self) {
-        if let Err(error) = std::fs::remove_dir_all(&self.path) {
-            std::hint::black_box(error.kind());
-        }
-    }
+    _dir: tempfile::TempDir,
 }
 
 impl std::ops::Deref for TestJournal {
@@ -93,9 +85,8 @@ impl std::ops::Deref for TestJournal {
 
 fn temp_journal() -> Result<TestJournal, vb_storage::JournalError> {
     let dir = tempfile::tempdir().map_err(|_| vb_storage::JournalError::ArtifactMalformed)?;
-    let path = dir.keep();
-    let journal = FjallJournal::open(&path, None)?;
-    Ok(TestJournal { path, journal })
+    let journal = FjallJournal::open(dir.path(), None)?;
+    Ok(TestJournal { journal, _dir: dir })
 }
 
 // ============================================================================
@@ -170,17 +161,21 @@ fn pi_01_gate_zero_is_invalid() {
 
 /// PI-01 explicit boundary: gate=16 must be invalid
 #[test]
-fn pi_01_gate_one_past_max_is_invalid() {
+fn pi_01_gate_one_past_max_is_invalid() -> Result<(), Box<dyn std::error::Error>> {
+    let past_max = VerificationWarning::MAX_GATE
+        .checked_add(1)
+        .ok_or("MAX_GATE overflow")?;
     let warning = VerificationWarning {
         code: 1,
         message: Box::from("one past max gate boundary"),
-        gate: VerificationWarning::MAX_GATE + 1,
+        gate: past_max,
     };
     assert!(
         !warning.is_valid(),
         "gate {} (MAX_GATE+1) must be invalid",
-        VerificationWarning::MAX_GATE + 1
+        past_max
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -193,7 +188,14 @@ proptest! {
     fn pi_02_digest_roundtrip_relaxed(seed in 0u64..1000u64) {
         let _rng = StdRng::seed_from_u64(seed);
         let value_base = 42i64;
-        let value = value_base + (seed % 10) as i64;
+        let rem = seed
+            .checked_rem(10)
+            .ok_or_else(|| TestCaseError::fail("remainder failed"))?;
+        let offset = i64::try_from(rem)
+            .map_err(|e| TestCaseError::fail(format!("seed offset conversion failed: {e}")))?;
+        let value = value_base
+            .checked_add(offset)
+            .ok_or_else(|| TestCaseError::fail("value overflow"))?;
         std::hint::black_box(value);
         let journal = match temp_journal() {
             Ok(j) => j,
@@ -205,9 +207,8 @@ proptest! {
         };
         let expected_source_digest = workflow.digest();
 
-        let result = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Relaxed);
-        prop_assert!(result.is_ok(), "submit_artifact(relaxed) should succeed: {:?}", result);
-        let artifact = result.unwrap();
+        let artifact = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Relaxed)
+            .map_err(|e| TestCaseError::fail(format!("submit_artifact(relaxed) should succeed: {e:?}")))?;
         let artifact_digest = artifact.digest;
         prop_assert_eq!(
             artifact.source_digest,
@@ -222,10 +223,9 @@ proptest! {
 
         let loaded = journal
             .compiled_ir(artifact_digest)
-            .map_err(|e| format!("compiled_ir read failed: {}", e))
-            .unwrap();
-        prop_assert!(loaded.is_some(), "artifact must be readable after submit_artifact");
-        let record = loaded.unwrap();
+            .map_err(|e| TestCaseError::fail(format!("compiled_ir read failed: {e}")))?;
+        let record = loaded
+            .ok_or_else(|| TestCaseError::fail("artifact must be readable after submit_artifact"))?;
         prop_assert_eq!(record.digest, artifact_digest);
     }
 }
@@ -236,7 +236,14 @@ proptest! {
     fn pi_02_digest_roundtrip_journaled(seed in 0u64..1000u64) {
         let _rng = StdRng::seed_from_u64(seed);
         let value_base = 42i64;
-        let value = value_base + (seed % 10) as i64;
+        let rem = seed
+            .checked_rem(10)
+            .ok_or_else(|| TestCaseError::fail("remainder failed"))?;
+        let offset = i64::try_from(rem)
+            .map_err(|e| TestCaseError::fail(format!("seed offset conversion failed: {e}")))?;
+        let value = value_base
+            .checked_add(offset)
+            .ok_or_else(|| TestCaseError::fail("value overflow"))?;
         std::hint::black_box(value);
         let journal = match temp_journal() {
             Ok(j) => j,
@@ -248,19 +255,17 @@ proptest! {
         };
         let expected_source_digest = workflow.digest();
 
-        let result = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Journaled);
-        prop_assert!(result.is_ok(), "submit_artifact(journaled) should succeed: {:?}", result);
-        let artifact = result.unwrap();
+        let artifact = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Journaled)
+            .map_err(|e| TestCaseError::fail(format!("submit_artifact(journaled) should succeed: {e:?}")))?;
         let artifact_digest = artifact.digest;
         prop_assert_eq!(artifact.source_digest, expected_source_digest);
         prop_assert_eq!(artifact.verification.digest, artifact_digest);
 
         let loaded = journal
             .compiled_ir(artifact_digest)
-            .map_err(|e| format!("compiled_ir read failed: {}", e))
-            .unwrap();
-        prop_assert!(loaded.is_some(), "artifact must be readable from journal");
-        let record = loaded.unwrap();
+            .map_err(|e| TestCaseError::fail(format!("compiled_ir read failed: {e}")))?;
+        let record = loaded
+            .ok_or_else(|| TestCaseError::fail("artifact must be readable from journal"))?;
         prop_assert_eq!(record.digest, artifact_digest);
     }
 }
@@ -271,7 +276,14 @@ proptest! {
     fn pi_02_digest_roundtrip_strict(seed in 0u64..1000u64) {
         let _rng = StdRng::seed_from_u64(seed);
         let value_base = 42i64;
-        let value = value_base + (seed % 10) as i64;
+        let rem = seed
+            .checked_rem(10)
+            .ok_or_else(|| TestCaseError::fail("remainder failed"))?;
+        let offset = i64::try_from(rem)
+            .map_err(|e| TestCaseError::fail(format!("seed offset conversion failed: {e}")))?;
+        let value = value_base
+            .checked_add(offset)
+            .ok_or_else(|| TestCaseError::fail("value overflow"))?;
         std::hint::black_box(value);
         let journal = match temp_journal() {
             Ok(j) => j,
@@ -283,19 +295,17 @@ proptest! {
         };
         let expected_source_digest = workflow.digest();
 
-        let result = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Strict);
-        prop_assert!(result.is_ok(), "submit_artifact(strict) should succeed: {:?}", result);
-        let artifact = result.unwrap();
+        let artifact = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Strict)
+            .map_err(|e| TestCaseError::fail(format!("submit_artifact(strict) should succeed: {e:?}")))?;
         let artifact_digest = artifact.digest;
         prop_assert_eq!(artifact.source_digest, expected_source_digest);
         prop_assert_eq!(artifact.verification.digest, artifact_digest);
 
         let loaded = journal
             .compiled_ir(artifact_digest)
-            .map_err(|e| format!("compiled_ir read failed: {}", e))
-            .unwrap();
-        prop_assert!(loaded.is_some(), "artifact must be readable from journal");
-        let record = loaded.unwrap();
+            .map_err(|e| TestCaseError::fail(format!("compiled_ir read failed: {e}")))?;
+        let record = loaded
+            .ok_or_else(|| TestCaseError::fail("artifact must be readable from journal"))?;
         prop_assert_eq!(record.digest, artifact_digest);
     }
 }
@@ -303,10 +313,10 @@ proptest! {
 /// PI-02 anti-invariant: tampered workflow digest is rejected by Journaled/Strict.
 /// (Unit test — tampering requires structured construction, not arbitrary input.)
 #[test]
-fn pi_02_antiinvariant_tampered_digest_rejected() {
+fn pi_02_antiinvariant_tampered_digest_rejected() -> Result<(), Box<dyn std::error::Error>> {
     use vb_core::RuntimePolicy;
 
-    let journal = temp_journal().expect("journal should open");
+    let journal = temp_journal()?;
 
     // Build a structurally-valid workflow with an incorrect digest.
     let parts = WorkflowParts {
@@ -342,7 +352,7 @@ fn pi_02_antiinvariant_tampered_digest_rejected() {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::new([]),
     };
-    let tampered = CompiledWorkflow::try_from_parts(parts).expect("structurally valid");
+    let tampered = CompiledWorkflow::try_from_parts(parts)?;
 
     // Journaled/Strict must reject tampered digest
     let result_journaled = submit_artifact(&journal, &tampered, RuntimePolicy::Journaled);
@@ -375,4 +385,5 @@ fn pi_02_antiinvariant_tampered_digest_rejected() {
         "Relaxed must reject tampered digest, got {:?}",
         result_relaxed
     );
+    Ok(())
 }

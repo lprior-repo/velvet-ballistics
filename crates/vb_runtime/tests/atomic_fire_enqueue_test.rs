@@ -2,12 +2,8 @@
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
-    clippy::expect_used,
     clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
+    clippy::indexing_slicing
 )]
 //! PS-010: Atomic Fire+Enqueue — behavior tests (J1-J3).
 //!
@@ -129,8 +125,8 @@ fn replaced_timer_fires_only_latest_entry() {
     assert_eq!(fired.len(), 0);
     assert_eq!(wheel.len(), 1);
     assert_eq!(
-        wheel.get_entry(run(1)).expect("entry").kind,
-        PendingTimerKind::Ask
+        wheel.get_entry(run(1)).map(|e| e.kind),
+        Some(PendingTimerKind::Ask)
     );
 }
 

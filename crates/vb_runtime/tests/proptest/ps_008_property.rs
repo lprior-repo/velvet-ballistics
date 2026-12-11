@@ -4,34 +4,41 @@
 //! Property: TimerWheel len always equals number of distinct run entries.
 
 use proptest::prelude::*;
-use vb_runtime::shard::timer_wheel::TimerWheel;
 use vb_runtime::shard::PendingTimerKind;
+use vb_runtime::shard::timer_wheel::TimerWheel;
 
 proptest! {
     #[test]
     fn ps_008_len_equals_distinct_runs(
-        n_runs in 0usize..20,
+        n_runs in 0u16..20,
     ) {
         let mut wheel = TimerWheel::new();
         let now = std::time::Instant::now();
 
         for i in 0..n_runs {
-            let run = vb_core::ids::RunId::new(i as u64 + 1);
-            wheel.insert(run, now, PendingTimerKind::Wait).unwrap();
+            let run = vb_core::ids::RunId::new(u64::from(i).saturating_add(1));
+            prop_assert_eq!(wheel.insert(run, now, PendingTimerKind::Wait), Ok(()));
         }
-        prop_assert_eq!(wheel.len(), n_runs);
+        prop_assert_eq!(wheel.len(), usize::from(n_runs));
         prop_assert_eq!(wheel.is_empty(), n_runs == 0);
     }
 
     #[test]
     fn ps_008_cancel_decrements_len(
-        n_runs in 1usize..10,
+        n_runs in 1u16..10,
     ) {
         let mut wheel = TimerWheel::new();
         let now = std::time::Instant::now();
 
         for i in 0..n_runs {
-            wheel.insert(vb_core::ids::RunId::new(i as u64 + 1), now, PendingTimerKind::Wait).unwrap();
+            prop_assert_eq!(
+                wheel.insert(
+                    vb_core::ids::RunId::new(u64::from(i).saturating_add(1)),
+                    now,
+                    PendingTimerKind::Wait,
+                ),
+                Ok(())
+            );
         }
         let initial = wheel.len();
         wheel.cancel(vb_core::ids::RunId::new(1));

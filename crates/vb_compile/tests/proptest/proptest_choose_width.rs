@@ -55,7 +55,7 @@ proptest! {
             let nc = workflow.node_count();
             // Expected nodes: 1 Setup + 1 ChooseSlot + sum(body steps) + 1 Finish
             let total_body: u16 = body_counts.iter().map(|&c| u16::from(c)).sum();
-            let expected = 3u16 + total_body;
+            let expected = 3u16.saturating_add(total_body);
             prop_assert_eq!(nc, expected,
                 "node_count {} must equal expected {} (Setup + ChooseSlot + body + Finish)",
                 nc, expected);

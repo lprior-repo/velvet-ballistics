@@ -31,14 +31,15 @@ fn nop_node(index: u16) -> CompiledNode {
 
 /// Gate 7: expression stack depth mismatch at declared boundary.
 #[test]
-fn gate_7_rejects_expression_stack_mismatch_at_boundary() {
+fn gate_7_rejects_expression_stack_mismatch_at_boundary() -> Result<(), Box<dyn std::error::Error>>
+{
     // Build an expression with actual max_stack = 2 but declared = 1
     let ops = vec![
         ExprOp::LoadSlot(SlotIdx::new(0)),
         ExprOp::LoadSlot(SlotIdx::new(1)),
         ExprOp::Eq,
     ];
-    let expr = ExprProgram::try_from_ops(ops.into_boxed_slice()).expect("valid");
+    let expr = ExprProgram::try_from_ops(ops.into_boxed_slice())?;
     let parts = make_parts(
         vec![finish_node(0, 0)],
         2,
@@ -60,6 +61,7 @@ fn gate_7_rejects_expression_stack_mismatch_at_boundary() {
         result,
         Err(ValidationError::ExpressionStackMismatch { .. })
     ));
+    Ok(())
 }
 
 /// Gate 7: empty expressions pass.
@@ -84,9 +86,9 @@ fn gate_7_accepts_empty_expressions() {
 
 /// Gate 7: single-slot load passes.
 #[test]
-fn gate_7_accepts_single_slot_load() {
+fn gate_7_accepts_single_slot_load() -> Result<(), Box<dyn std::error::Error>> {
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0))];
-    let expr = ExprProgram::try_from_ops(ops.into_boxed_slice()).expect("valid");
+    let expr = ExprProgram::try_from_ops(ops.into_boxed_slice())?;
     let parts = make_parts(
         vec![finish_node(0, 0)],
         1,
@@ -98,6 +100,7 @@ fn gate_7_accepts_single_slot_load() {
     );
     let result = validate(&parts);
     assert!(result.is_ok(), "single slot load should pass: {:?}", result);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -108,8 +111,8 @@ fn gate_7_accepts_single_slot_load() {
 #[test]
 fn gate_8_accepts_accessor_path_at_max_depth() {
     // Build an accessor with depth = 16 (exactly at typical max)
-    let path: Vec<PathSegment> = (0..16)
-        .map(|i| PathSegment::Field(SymbolId::new(i as u32)))
+    let path: Vec<PathSegment> = (0u32..16)
+        .map(|i| PathSegment::Field(SymbolId::new(i)))
         .collect();
 
     let accessor = AccessorProgram {

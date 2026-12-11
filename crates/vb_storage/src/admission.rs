@@ -216,9 +216,16 @@ pub fn admit_compiled_artifact(
 ) -> Result<vb_core::WorkflowDigest, JournalError> {
     let parts = workflow.to_parts();
 
-    // Structure validation: must reconstruct successfully.
-    vb_core::CompiledWorkflow::try_from_parts(parts.clone())
-        .map_err(JournalError::WorkflowReconstruction)?;
+    // Structure validation: must reconstruct successfully under its IR profile.
+    match workflow.ir_profile() {
+        vb_core::workflow::WorkflowIrProfile::LegacyV2 => {
+            vb_core::CompiledWorkflow::try_from_parts(parts.clone())
+        }
+        vb_core::workflow::WorkflowIrProfile::ConcurrentV3 => {
+            vb_core::CompiledWorkflow::try_from_concurrent_parts(parts.clone())
+        }
+    }
+    .map_err(JournalError::WorkflowReconstruction)?;
 
     // Checksum validation: hash content fields (digest zeroed) and compare
     // to the claimed digest to avoid the circular dependency where the digest

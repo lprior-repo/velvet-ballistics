@@ -158,10 +158,15 @@ impl ExecutorCatalog {
         register: &RegisterGrant,
         params: &vb_core::ScopedGrantParams,
     ) -> Result<(), ExecutorError> {
+        self.verify_artifact(artifact, vb_core::RuntimePolicy::Strict)?;
+        register.validate(register.ticket)?;
         if register.artifact_digest() != artifact.digest || params.scope != register.scope {
             return Err(ExecutorError::Unauthorized);
         }
         let pack = self.pack_for(artifact, register.ticket.action)?;
+        if pack_digest(pack)? != register.pack {
+            return Err(ExecutorError::Unauthorized);
+        }
         let contract = artifact
             .action_contracts
             .iter()

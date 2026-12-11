@@ -90,6 +90,15 @@ mod tests {
         assert_eq!(validate_types(&wf), Ok(()));
     }
 
+    #[test]
+    fn accepts_boolean_steps_plural_reference_in_choose() {
+        let wf = make_workflow(vec![
+            save_step("flag", TypedValue::Literal(ValueType::Boolean)),
+            choose_step("route", TypedValue::Reference("$steps.flag.ok".to_owned())),
+        ]);
+        assert_eq!(validate_types(&wf), Ok(()));
+    }
+
     // -- Fail cases --
 
     #[test]
@@ -166,6 +175,21 @@ mod tests {
         let wf = make_workflow(vec![
             save_step("val", TypedValue::Literal(ValueType::Number)),
             choose_step("route", TypedValue::Slot(0)),
+        ]);
+        assert_eq!(
+            validate_types(&wf),
+            Err(ValidationError::TypeMismatch {
+                expected: "boolean".to_owned(),
+                found: "number".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_non_boolean_step_reference_in_choose() {
+        let wf = make_workflow(vec![
+            save_step("count", TypedValue::Literal(ValueType::Number)),
+            choose_step("route", TypedValue::Reference("$step.count".to_owned())),
         ]);
         assert_eq!(
             validate_types(&wf),

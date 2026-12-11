@@ -19,11 +19,13 @@ pub(crate) fn recover_action_attempts(
     for event in events {
         let (step, attempt) = match event {
             vb_storage::JournalEvent::ActionScheduled { step, attempt, .. }
+            | vb_storage::JournalEvent::ActionCompletedEvent { step, attempt, .. }
             | vb_storage::JournalEvent::ActionFailedEvent { step, attempt, .. } => {
                 (*step, *attempt)
             }
             vb_storage::JournalEvent::ActionScheduledTicket { ticket, .. }
-            | vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. } => {
+            | vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. }
+            | vb_storage::JournalEvent::ActionAbandoned { ticket, .. } => {
                 (ticket.step, ticket.attempt)
             }
             _ => continue,
@@ -69,7 +71,12 @@ pub(crate) fn recover_admission_accounting(
 ) -> RuntimeResult<(Box<[u16]>, u64)> {
     let budgeted = admission.is_some_and(|value| value.budget().is_some());
     let action_attempts = match (action_attempts, budgeted) {
-        (Some(attempts), _) => attempts,
+        (Some(attempts), _) => {
+            if attempts.len() != usize::from(step_count) {
+                return Err(missing_accounting("action_attempts_length_mismatch"));
+            }
+            attempts
+        }
         (None, true) => return Err(missing_accounting("action_attempts_missing")),
         (None, false) => crate::shard::helpers::new_action_attempts(step_count),
     };

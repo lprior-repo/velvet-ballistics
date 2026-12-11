@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 //! Property test: Every JournalError::diagnostic_code() returns the correct
 //! documented constant (all variants).
 //!

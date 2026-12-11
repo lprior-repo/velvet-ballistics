@@ -27,19 +27,62 @@ impl StrictYamlProfile {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Container {
+    Mapping { expecting_key: bool },
+    Sequence,
+}
+
 fn event_profile(text: &str) -> Result<StrictYamlProfile, CompileError> {
     let mut parser = Parser::new_from_str(text);
-    std::iter::from_fn(|| match parser.next_event().transpose() {
-        Ok(Some(event)) => Some(Ok(event)),
-        Ok(None) => None,
-        Err(error) => Some(Err(error)),
-    })
-    .try_fold(0_usize, |count, item| {
-        let (event, mark) = item?;
+    let mut stack = Vec::new();
+    let mut document_count = 0_usize;
+    while let Some((event, mark)) = parser.next_event().transpose()? {
         validate_event(&event, mark)?;
-        count_document(count, &event)
-    })
-    .map(|document_count| StrictYamlProfile { document_count })
+        track_containers(&event, mark, &mut stack)?;
+        document_count = count_document(document_count, &event)?;
+    }
+    Ok(StrictYamlProfile { document_count })
+}
+
+fn advance_parent_mapping(stack: &mut [Container]) {
+    if let Some(Container::Mapping { expecting_key }) = stack.last_mut() {
+        *expecting_key = !*expecting_key;
+    }
+}
+
+fn track_containers(
+    event: &Event<'_>,
+    mark: Span,
+    stack: &mut Vec<Container>,
+) -> Result<(), CompileError> {
+    match event {
+        Event::MappingStart(_, _) => {
+            advance_parent_mapping(stack);
+            stack.push(Container::Mapping {
+                expecting_key: true,
+            });
+        }
+        Event::SequenceStart(_, _) => {
+            advance_parent_mapping(stack);
+            stack.push(Container::Sequence);
+        }
+        Event::MappingEnd | Event::SequenceEnd => {
+            stack.pop();
+        }
+        Event::Scalar(value, _, _, _) => {
+            if let Some(Container::Mapping { expecting_key }) = stack.last_mut() {
+                if *expecting_key && value.as_ref() == "<<" {
+                    return Err(CompileError::MergeKeyForbidden {
+                        mark: SourceMark::from_parser_span(mark),
+                    });
+                }
+                *expecting_key = !*expecting_key;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 fn validate_event(event: &Event<'_>, mark: Span) -> Result<(), CompileError> {
@@ -80,11 +123,19 @@ fn reject_anchor(anchor: usize, mark: Span) -> Result<(), CompileError> {
 fn reject_tag(tag: Option<&saphyr_parser::Tag>, mark: Span) -> Result<(), CompileError> {
     match tag {
         None => Ok(()),
+        Some(tag) if is_merge_tag(tag) => Err(CompileError::MergeKeyForbidden {
+            mark: SourceMark::from_parser_span(mark),
+        }),
         Some(tag) if is_core_tag(tag) => Ok(()),
         Some(_) => Err(CompileError::TagForbidden {
             mark: SourceMark::from_parser_span(mark),
         }),
     }
+}
+
+fn is_merge_tag(tag: &saphyr_parser::Tag) -> bool {
+    let core_handle = tag.handle == "tag:yaml.org,2002:" || tag.handle == "!!";
+    core_handle && tag.suffix == "merge"
 }
 
 /// YAML core-schema tags (`!!str`, `!!int`, ...) are allowed everywhere in
@@ -125,5 +176,32 @@ mod tests {
             Err(CompileError::AnchorForbidden { mark })
                 if mark == SourceMark::from_parser_span(Span::empty(Marker::new(2, 1, 3)))
         ));
+    }
+
+    #[test]
+    fn rejects_merge_key_in_mapping() {
+        let result = reject_unsupported_profile_events("a: 1\n<<:\n  b: 2\n");
+
+        assert!(matches!(
+            result,
+            Err(CompileError::MergeKeyForbidden { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_explicit_merge_tag() {
+        let result = reject_unsupported_profile_events("a: !!merge foo\n");
+
+        assert!(matches!(
+            result,
+            Err(CompileError::MergeKeyForbidden { .. })
+        ));
+    }
+
+    #[test]
+    fn allows_double_lt_as_mapping_value() {
+        let result = reject_unsupported_profile_events("op: \"<<\"\n");
+
+        assert!(result.is_ok());
     }
 }

@@ -15,8 +15,8 @@ use crate::support::{
     Observed, Prepared, RUN, TestResult, leaf_step, nested_source, prepare, succeeded, terminal,
 };
 
-fn runtime(journal: Arc<FjallJournal>) -> Runtime {
-    Runtime::new(
+fn runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
+    Ok(Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
             policy: RuntimePolicy::Strict,
@@ -24,8 +24,7 @@ fn runtime(journal: Arc<FjallJournal>) -> Runtime {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal),
-    )
-    .expect("valid test configuration")
+    )?)
 }
 
 /// Runs one owned cell through a nonterminal inner-progress cut, drop, reopen,
@@ -55,7 +54,7 @@ pub(crate) fn run_cell_source(outer: &str, inner: &str, source: &str) -> TestRes
     let (cut_frame, cut_store, cut_events, cut_completed) = {
         let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
         journal.commit_run_submission(&submission, RuntimePolicy::Strict)?;
-        let mut runtime = runtime(journal.clone());
+        let mut runtime = runtime(journal.clone())?;
         runtime.activate_owned_submission(RUN, source_digest)?;
         let mut live = None;
         for _ in 0..512 {
@@ -91,7 +90,7 @@ pub(crate) fn run_cell_source(outer: &str, inner: &str, source: &str) -> TestRes
         }
     }
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
-    let mut runtime = runtime(journal.clone());
+    let mut runtime = runtime(journal.clone())?;
     match runtime.recover_product(RUN)? {
         RuntimeRecoveryProduct::Resumable(_) => {}
         other => return Err(format!("{outer}/{inner}: recovery not resumable: {other:?}").into()),
@@ -179,7 +178,7 @@ pub(crate) fn one_over_refusal(outer: &str, inner: &str) -> TestResult<Option<St
     if let Err(error) = journal.commit_run_submission(&prepared.submission, RuntimePolicy::Strict) {
         return Ok(Some(format!("commit:{error}")));
     }
-    let mut runtime = runtime(journal);
+    let mut runtime = runtime(journal)?;
     if let Err(error) = runtime.activate_owned_submission(RUN, prepared.source_digest) {
         return Ok(Some(format!("activate:{error}")));
     }

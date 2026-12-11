@@ -258,20 +258,43 @@ fn validate_contiguous_sequences(events: &[JournalEvent]) -> RecoveryResult<()> 
     let Some(first) = events.first() else {
         return Ok(());
     };
-    let mut expected = first.seq();
+    let expected_run = first.run_id();
+    let mut expected = Some(first.seq());
     for event in events {
+        if event.run_id() != expected_run {
+            return Err(RecoveryError::ReplayDivergence {
+                step: StepIdx::ZERO,
+                detail: format!(
+                    "journal run mismatch: expected {:?}, found {:?}",
+                    expected_run,
+                    event.run_id()
+                ),
+            });
+        }
         let seq = event.seq();
-        if seq != expected {
+        if seq == EventSeq::MAX {
+            return Err(RecoveryError::ReplayDivergence {
+                step: StepIdx::ZERO,
+                detail: format!("overflow sentinel sequence {} is not valid", seq.get()),
+            });
+        }
+        let Some(expected_seq) = expected else {
+            return Err(RecoveryError::ReplayDivergence {
+                step: StepIdx::ZERO,
+                detail: format!("journal sequence overflow before sequence {}", seq.get()),
+            });
+        };
+        if seq != expected_seq {
             return Err(RecoveryError::ReplayDivergence {
                 step: StepIdx::ZERO,
                 detail: format!(
                     "journal sequence violation: expected {}, found {}",
-                    expected.get(),
+                    expected_seq.get(),
                     seq.get()
                 ),
             });
         }
-        expected = EventSeq::new(expected.get().saturating_add(1));
+        expected = expected_seq.get().checked_add(1).map(EventSeq::new);
     }
     Ok(())
 }

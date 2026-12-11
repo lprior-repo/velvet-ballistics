@@ -79,18 +79,19 @@ fn agent_context_has_required_top_level_fields() {
 }
 
 #[test]
-fn agent_context_has_agent_context_command() {
+fn agent_context_has_agent_context_command() -> Result<(), &'static str> {
     let output = run_cli(&[OsStr::new("agent-context")]);
     let actual = parse_json(&output.stdout, "stdout");
 
     let commands = actual
         .get("commands")
         .and_then(Value::as_object)
-        .expect("commands must be an object");
+        .ok_or("commands must be an object")?;
     assert!(
         commands.contains_key("agent-context"),
         "commands must include agent-context"
     );
+    Ok(())
 }
 
 #[test]

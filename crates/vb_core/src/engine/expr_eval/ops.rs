@@ -105,8 +105,16 @@ fn eval_merge_get_fields(
 fn eval_merge_combine_fields(
     left_fields: &[crate::value_store::ObjectField],
     right_fields: &[crate::value_store::ObjectField],
-) -> Vec<crate::value_store::ObjectField> {
-    let mut merged: Vec<_> = left_fields.to_vec();
+) -> Result<Vec<crate::value_store::ObjectField>, EngineError> {
+    let capacity = left_fields
+        .len()
+        .checked_add(right_fields.len())
+        .ok_or(EngineError::AllocationFailed)?;
+    let mut merged = Vec::new();
+    merged
+        .try_reserve(capacity)
+        .map_err(|_| EngineError::AllocationFailed)?;
+    merged.extend_from_slice(left_fields);
     for &field in right_fields {
         if let Some(pos) = merged.iter().position(|&f| f.key == field.key) {
             if let Some(entry) = merged.get_mut(pos) {
@@ -116,7 +124,7 @@ fn eval_merge_combine_fields(
             merged.push(field);
         }
     }
-    merged
+    Ok(merged)
 }
 
 fn eval_merge_insert_and_push(
@@ -124,6 +132,9 @@ fn eval_merge_insert_and_push(
     store: &mut ValueStore,
     merged: Vec<crate::value_store::ObjectField>,
 ) -> Result<(), EngineError> {
+    for field in &merged {
+        stack.join_operand_taint(field.taint);
+    }
     let new_object = store
         .insert_object(merged.into_boxed_slice())
         .map_err(|_| EngineError::AllocationFailed)?;
@@ -133,7 +144,7 @@ fn eval_merge_insert_and_push(
 fn eval_merge(stack: &mut ExprStack, store: &mut ValueStore) -> Result<(), EngineError> {
     let (left, right) = pop_pair(stack)?;
     let (left_fields, right_fields) = eval_merge_get_fields(store, left, right)?;
-    let merged = eval_merge_combine_fields(left_fields, right_fields);
+    let merged = eval_merge_combine_fields(left_fields, right_fields)?;
     eval_merge_insert_and_push(stack, store, merged)
 }
 

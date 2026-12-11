@@ -291,7 +291,9 @@ fn bench_ir_traversal(c: &mut Criterion) {
     // Depth-first small
     if let Some(ref wf) = small_wf {
         let wf_bytes = 64usize;
-        group.throughput(Throughput::Bytes(wf_bytes as u64));
+        group.throughput(Throughput::Bytes(
+            u64::try_from(wf_bytes).unwrap_or(u64::MAX),
+        ));
         group.bench_function(
             metadata(
                 "ir_traverse_df_small",
@@ -310,7 +312,9 @@ fn bench_ir_traversal(c: &mut Criterion) {
     // Depth-first 100 steps
     if let Some(ref wf) = chain_100 {
         let wf_bytes = 1024usize;
-        group.throughput(Throughput::Bytes(wf_bytes as u64));
+        group.throughput(Throughput::Bytes(
+            u64::try_from(wf_bytes).unwrap_or(u64::MAX),
+        ));
         group.bench_function(
             metadata(
                 "ir_traverse_df_100_steps",
@@ -329,7 +333,9 @@ fn bench_ir_traversal(c: &mut Criterion) {
     // Depth-first 1000 steps
     if let Some(ref wf) = chain_1000 {
         let wf_bytes = 10240usize;
-        group.throughput(Throughput::Bytes(wf_bytes as u64));
+        group.throughput(Throughput::Bytes(
+            u64::try_from(wf_bytes).unwrap_or(u64::MAX),
+        ));
         group.bench_function(
             metadata(
                 "ir_traverse_df_1000_steps",

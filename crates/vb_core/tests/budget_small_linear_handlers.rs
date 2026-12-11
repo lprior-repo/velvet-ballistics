@@ -142,10 +142,16 @@ fn all_simple_normal_pairs_preserve_the_complete_general_budget() -> TestResult 
             let actual = compute(&nodes, 0)?;
             assert_eq!(actual, general(&nodes, 0)?);
             assert_eq!(actual.max_total_steps, 2);
-            assert_eq!(actual.max_action_tickets, actions + more_actions);
-            assert_eq!(actual.max_timer_entries, timers + more_timers);
-            assert_eq!(actual.max_open_gates, gates + more_gates);
-            assert_eq!(actual.max_signal_subscriptions, signals + more_signals);
+            assert_eq!(
+                actual.max_action_tickets,
+                actions.saturating_add(more_actions)
+            );
+            assert_eq!(actual.max_timer_entries, timers.saturating_add(more_timers));
+            assert_eq!(actual.max_open_gates, gates.saturating_add(more_gates));
+            assert_eq!(
+                actual.max_signal_subscriptions,
+                signals.saturating_add(more_signals)
+            );
         }
     }
     Ok(())
@@ -154,8 +160,8 @@ fn all_simple_normal_pairs_preserve_the_complete_general_budget() -> TestResult 
 #[test]
 fn forward_and_backward_error_handlers_reserve_all_resource_kinds() -> TestResult {
     for (handler_kind, actions, timers, gates, signals) in kinds() {
-        for entry in [0, 1] {
-            let handler = 1 - entry;
+        for entry in [0_u16, 1_u16] {
+            let handler = 1_u16.saturating_sub(entry);
             let nodes = if entry == 0 {
                 [
                     simple(0, action(), None, Some(handler)),
@@ -170,7 +176,7 @@ fn forward_and_backward_error_handlers_reserve_all_resource_kinds() -> TestResul
             let actual = compute(&nodes, entry)?;
             assert_eq!(actual, general(&nodes, entry)?);
             assert_eq!(actual.max_total_steps, 2);
-            assert_eq!(actual.max_action_tickets, 1 + actions);
+            assert_eq!(actual.max_action_tickets, actions.saturating_add(1));
             assert_eq!(actual.max_timer_entries, timers);
             assert_eq!(actual.max_open_gates, gates);
             assert_eq!(actual.max_signal_subscriptions, signals);

@@ -8,9 +8,9 @@ pub(crate) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 pub(crate) fn workflow() -> TestResult<CompiledWorkflow> {
     Ok(compile_workflow(b"version: velvet-ballistics/v1\nname: secret_reference\nwhen: {manual: {}}\nsecrets: {token: TOKEN}\nsteps:\n  - id: invoke\n    do:\n      action: '0'\n      with: {auth: '$secrets.token', nested: {auth: '$secrets.token'}}\n  - id: done\n    finish: {result: '$step.invoke'}\n")?)
 }
-pub(crate) fn runtime() -> (Runtime, Arc<VolatileRuntimeJournal>) {
+pub(crate) fn runtime() -> TestResult<(Runtime, Arc<VolatileRuntimeJournal>)> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
-    (
+    Ok((
         Runtime::new(
             NonZeroUsize::new(2).unwrap_or(NonZeroUsize::MIN),
             ShardConfig {
@@ -18,10 +18,9 @@ pub(crate) fn runtime() -> (Runtime, Arc<VolatileRuntimeJournal>) {
                 ..ShardConfig::default()
             },
             journal.clone(),
-        )
-        .expect("valid test configuration"),
+        )?,
         journal,
-    )
+    ))
 }
 pub(crate) fn contracts() -> TestResult<Box<[ActionContract]>> {
     Ok(Box::new([ActionContract {

@@ -13,25 +13,25 @@ mod aggregate_budget_kani_harnesses {
     // tokens these harnesses require.
     // Concatenate them, mirroring `aggregate_resource_budget_red.rs`.
     const BUDGET_RS: &str = concat!(
-        include_str!("../src/budget.rs"),
+        include_str!("../../vb_core/src/budget.rs"),
         "\n",
-        include_str!("../src/budget/usage.rs"),
+        include_str!("../../vb_core/src/budget/usage.rs"),
         "\n",
-        include_str!("../src/budget/usage_arith.rs"),
+        include_str!("../../vb_core/src/budget/usage_arith.rs"),
         "\n",
-        include_str!("../src/budget/aggregate.rs"),
+        include_str!("../../vb_core/src/budget/aggregate.rs"),
         "\n",
-        include_str!("../src/budget/aggregate_validate.rs"),
+        include_str!("../../vb_core/src/budget/aggregate_validate.rs"),
         "\n",
-        include_str!("../src/budget/compute.rs"),
+        include_str!("../../vb_core/src/budget/compute.rs"),
         "\n",
-        include_str!("../src/budget/small_linear.rs"),
+        include_str!("../../vb_core/src/budget/small_linear.rs"),
         "\n",
-        include_str!("../src/budget/validate.rs"),
+        include_str!("../../vb_core/src/budget/validate.rs"),
         "\n",
-        include_str!("../src/budget/validate_error.rs"),
+        include_str!("../../vb_core/src/budget/validate_error.rs"),
         "\n",
-        include_str!("../src/budget/traversal_error.rs"),
+        include_str!("../../vb_core/src/budget/traversal_error.rs"),
     );
     const ADMISSION_RS: &str = include_str!("../../vb_runtime/src/admission.rs");
     const ADMISSION_ERRORS_RS: &str =

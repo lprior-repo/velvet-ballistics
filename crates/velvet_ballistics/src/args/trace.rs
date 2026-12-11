@@ -7,6 +7,7 @@ use crate::commands_journal::{TraceFilters, TraceStatus};
 
 use super::error::ParseError;
 use super::run_ops::parse_run_db_args;
+use super::shared::named_flag;
 use super::types::Command;
 
 pub(super) fn parse_trace(args: &[OsString]) -> Result<Command, ParseError> {
@@ -21,62 +22,95 @@ pub(super) fn parse_trace(args: &[OsString]) -> Result<Command, ParseError> {
     })
 }
 
+fn canonical_trace_value_flag(flag: &str) -> Option<&'static str> {
+    match flag {
+        "--db" => Some("--db"),
+        "--step" => Some("--step"),
+        "--action" => Some("--action"),
+        "--status" => Some("--status"),
+        "--since-seq" => Some("--since-seq"),
+        "--until-seq" => Some("--until-seq"),
+        "--limit" => Some("--limit"),
+        "--emit" => Some("--emit"),
+        _ => None,
+    }
+}
+
 fn validate_trace_args(args: &[OsString]) -> Result<(), ParseError> {
-    let mut index = 3_usize;
+    let mut index = 2_usize;
+    let mut positionals = 0_usize;
+    let mut after_double_dash = false;
     while index < args.len() {
         let Some(raw) = args.get(index).and_then(|arg| arg.to_str()) else {
             return Err(ParseError::InvalidTraceArgument(
                 "argument is not valid UTF-8".into(),
             ));
         };
-        match raw {
-            "--db" | "--step" | "--action" | "--status" | "--since-seq" | "--until-seq"
-            | "--limit" | "--emit" => {
-                let Some(value) = args
-                    .get(index.saturating_add(1))
-                    .and_then(|arg| arg.to_str())
-                else {
-                    return Err(ParseError::MissingArgument(match raw {
-                        "--db" => "--db",
-                        "--step" => "--step",
-                        "--action" => "--action",
-                        "--status" => "--status",
-                        "--since-seq" => "--since-seq",
-                        "--until-seq" => "--until-seq",
-                        "--limit" => "--limit",
-                        "--emit" => "--emit",
-                        _ => "trace flag value",
-                    }));
-                };
-                if value.starts_with("--") {
-                    return Err(ParseError::MissingArgument(match raw {
-                        "--db" => "--db",
-                        "--step" => "--step",
-                        "--action" => "--action",
-                        "--status" => "--status",
-                        "--since-seq" => "--since-seq",
-                        "--until-seq" => "--until-seq",
-                        "--limit" => "--limit",
-                        "--emit" => "--emit",
-                        _ => "trace flag value",
-                    }));
+        if raw.contains('\0') {
+            return Err(ParseError::InvalidTraceArgument(
+                "argument contains NUL byte".into(),
+            ));
+        }
+        if !after_double_dash && raw == "--" {
+            after_double_dash = true;
+            index = index.saturating_add(1);
+            continue;
+        }
+        if !after_double_dash && raw.starts_with('-') {
+            let (flag_name, attached) = match raw.split_once('=') {
+                Some((name, value)) => (name, Some(value)),
+                None => (raw, None),
+            };
+            if matches!(flag_name, "--json" | "--jsonl") {
+                if attached.is_some() {
+                    return Err(ParseError::InvalidTraceArgument(format!(
+                        "flag {flag_name} does not take a value"
+                    )));
                 }
-                if raw == "--emit" {
+                index = index.saturating_add(1);
+                continue;
+            }
+            if let Some(canonical) = canonical_trace_value_flag(flag_name) {
+                if let Some(value) = attached {
+                    if canonical == "--emit" {
+                        validate_flag_value_domain("trace", "--emit", value)?;
+                    }
+                    index = index.saturating_add(1);
+                    continue;
+                }
+                let Some(raw_value) = args.get(index.saturating_add(1)) else {
+                    return Err(ParseError::MissingArgument(canonical));
+                };
+                let Some(value) = raw_value.to_str() else {
+                    return Err(ParseError::InvalidTraceArgument(
+                        "argument is not valid UTF-8".into(),
+                    ));
+                };
+                if value.contains('\0') {
+                    return Err(ParseError::InvalidTraceArgument(
+                        "argument contains NUL byte".into(),
+                    ));
+                }
+                if value.starts_with("--") {
+                    return Err(ParseError::MissingArgument(canonical));
+                }
+                if canonical == "--emit" {
                     validate_flag_value_domain("trace", "--emit", value)?;
                 }
                 index = index.saturating_add(2);
+                continue;
             }
-            other if other.starts_with("--") => {
-                return Err(ParseError::InvalidTraceArgument(format!(
-                    "unknown trace flag: {other}"
-                )));
-            }
-            other => {
-                return Err(ParseError::InvalidTraceArgument(format!(
-                    "unexpected positional argument: {other}"
-                )));
-            }
+            return Err(ParseError::InvalidTraceArgument(format!(
+                "unknown trace flag: {flag_name}"
+            )));
         }
+        positionals = positionals.saturating_add(1);
+        if positionals > 1 {
+            return Err(ParseError::InvalidTraceArgument(format!(
+                "unexpected positional argument: {raw}"
+            )));
+        }
+        index = index.saturating_add(1);
     }
     Ok(())
 }
@@ -103,27 +137,27 @@ fn validate_flag_value_domain(
 }
 
 fn parse_trace_filters(args: &[OsString]) -> Result<TraceFilters, ParseError> {
-    let step = match optional_named_flag(args, "--step")? {
+    let step = match named_flag(args, "--step") {
         Some(raw) => Some(parse_trace_u16("--step", &raw)?),
         None => None,
     };
-    let action = match optional_named_flag(args, "--action")? {
+    let action = match named_flag(args, "--action") {
         Some(raw) => Some(parse_trace_u16("--action", &raw)?),
         None => None,
     };
-    let status = match optional_named_flag(args, "--status")? {
+    let status = match named_flag(args, "--status") {
         Some(raw) => Some(parse_trace_status(&raw)?),
         None => None,
     };
-    let since_seq = match optional_named_flag(args, "--since-seq")? {
+    let since_seq = match named_flag(args, "--since-seq") {
         Some(raw) => Some(parse_trace_u64("--since-seq", &raw)?),
         None => None,
     };
-    let until_seq = match optional_named_flag(args, "--until-seq")? {
+    let until_seq = match named_flag(args, "--until-seq") {
         Some(raw) => Some(parse_trace_u64("--until-seq", &raw)?),
         None => None,
     };
-    let limit = match optional_named_flag(args, "--limit")? {
+    let limit = match named_flag(args, "--limit") {
         Some(raw) => Some(parse_trace_limit(&raw)?),
         None => None,
     };
@@ -136,25 +170,6 @@ fn parse_trace_filters(args: &[OsString]) -> Result<TraceFilters, ParseError> {
         until_seq,
         limit,
     })
-}
-
-fn optional_named_flag(
-    args: &[OsString],
-    flag: &'static str,
-) -> Result<Option<String>, ParseError> {
-    for (index, arg) in args.iter().enumerate() {
-        if arg == flag {
-            let value = args
-                .get(index.saturating_add(1))
-                .and_then(|raw| raw.to_str())
-                .ok_or(ParseError::MissingArgument(flag))?;
-            if value.starts_with("--") {
-                return Err(ParseError::MissingArgument(flag));
-            }
-            return Ok(Some(value.to_string()));
-        }
-    }
-    Ok(None)
 }
 
 fn parse_trace_u16(flag: &'static str, raw: &str) -> Result<u16, ParseError> {

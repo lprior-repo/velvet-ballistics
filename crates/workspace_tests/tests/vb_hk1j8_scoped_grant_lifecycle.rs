@@ -4,6 +4,8 @@
 //! typed dispatch view. Wrong bindings, expired windows, and revocation
 //! reject before any effect; recovery reads stay identity-gated only.
 
+#![forbid(unsafe_code)]
+
 use std::sync::Arc;
 
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -191,8 +193,7 @@ fn setup() -> TestResult<Fixture> {
         journal.clone(),
         Arc::new(catalog.clone()),
     );
-    let mut runtime =
-        Runtime::new(shard_count(1)?, strict_config(), storage).expect("valid test configuration");
+    let mut runtime = Runtime::new(shard_count(1)?, strict_config(), storage)?;
     runtime.configure_live_policy(
         PolicyDigest::from_bytes([0x11u8; 32]),
         PolicyRule {

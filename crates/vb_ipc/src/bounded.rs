@@ -17,7 +17,7 @@ impl QueueCapacity {
         Self(value)
     }
 
-    pub(crate) fn get(self) -> usize {
+    pub fn get(self) -> usize {
         self.0.get()
     }
 }
@@ -39,7 +39,8 @@ impl MaxPayloadBytes {
         Self(value)
     }
 
-    pub(crate) fn get(self) -> usize {
+    /// Returns the maximum payload size in bytes.
+    pub const fn get(self) -> usize {
         self.0.get()
     }
 }

@@ -36,29 +36,36 @@ proptest! {
             StepIdx::new(0),
             step_count,
             slot_count,
-        ).unwrap();
+        )
+        .map_err(|e| TestCaseError::fail(format!("RunFrame::new failed: {e:?}")))?;
 
         // Initialize all slots to false
         for i in 0..slot_count {
-            let _ = frame.write_slot(SlotIdx::new(i), SlotValue::Bool(false));
+            frame
+                .write_slot(SlotIdx::new(i), SlotValue::Bool(false))
+                .map_err(|e| TestCaseError::fail(format!("write_slot failed: {e:?}")))?;
         }
 
         // Pick which slots will have true values
-        let true_slots: Vec<u16> = (0..true_count.min(slot_count as usize))
-            .map(|i| i as u16)
-            .collect();
+        let true_limit = u16::try_from(true_count.min(usize::from(slot_count)))
+            .map_err(|e| TestCaseError::fail(format!("slot count overflow: {e}")))?;
+        let true_slots: Vec<u16> = (0..true_limit).collect();
 
         // Set true values
         for &s in &true_slots {
-            let _ = frame.write_slot(SlotIdx::new(s), SlotValue::Bool(true));
+            frame
+                .write_slot(SlotIdx::new(s), SlotValue::Bool(true))
+                .map_err(|e| TestCaseError::fail(format!("write_slot failed: {e:?}")))?;
         }
 
         // Generate branches pointing at various slots
         let mut branches: Vec<SlotBranch> = Vec::new();
         for i in 0..branch_count {
+            let idx = u16::try_from(i)
+                .map_err(|e| TestCaseError::fail(format!("branch index overflow: {e}")))?;
             branches.push(SlotBranch {
-                condition: SlotIdx::new(i as u16),
-                target: StepIdx::new(100 + i as u16),
+                condition: SlotIdx::new(idx),
+                target: StepIdx::new(100_u16.saturating_add(idx)),
             });
         }
 
@@ -79,16 +86,19 @@ proptest! {
                     });
 
                 if let Some(idx) = first_true_idx {
-                    assert_eq!(target, branches[idx].target,
+                    let Some(branch) = branches.get(idx) else {
+                        return Err(TestCaseError::fail("branch index out of bounds"));
+                    };
+                    prop_assert_eq!(target, branch.target,
                         "selected target must match first true branch");
                 } else {
                     // No true branch — falls through to otherwise
-                    assert_eq!(target, StepIdx::new(199),
+                    prop_assert_eq!(target, StepIdx::new(199),
                         "no true branch must fall through to otherwise");
                 }
 
                 // PC must match the target
-                assert_eq!(frame.pc(), target);
+                prop_assert_eq!(frame.pc(), target);
             }
             Err(ReplayError::Internal { .. }) => {
                 // Only expected when no branch matched and no otherwise

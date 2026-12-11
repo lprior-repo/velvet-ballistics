@@ -52,8 +52,9 @@ impl Driver<'_> {
                 "action completion evidence mismatch",
             ));
         }
-        let decoded: SlotValue = postcard::from_bytes(completion.value)
-            .map_err(|_| invalid(completion.ticket.step, "invalid action output payload"))?;
+        let decoded: SlotValue =
+            crate::recovery::hydrate_support::decode_postcard_exact(completion.value)
+                .map_err(|_| invalid(completion.ticket.step, "invalid action output payload"))?;
         let next = self
             .plan
             .node(completion.ticket.step)

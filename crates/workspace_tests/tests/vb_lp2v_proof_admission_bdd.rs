@@ -22,13 +22,13 @@ fn granted_capabilities(required: Capability) -> CapabilitySet {
     CapabilitySet::from_grants(Box::new([required]))
 }
 
-fn compile_fixture(_source_digest: WorkflowDigest) -> vb_core::CompiledWorkflow {
+fn compile_fixture(_source_digest: WorkflowDigest) -> Result<vb_core::CompiledWorkflow, String> {
     let source = "version: velvet-ballistics/v1\nname: lp2v_fixture\nwhen: { manual: {} }\nsteps:\n  - id: make\n    set: { output: answer, value: \"42\" }\n  - id: done\n    finish: { result: answer }\n";
-    vb_compile::compile_workflow(source.as_bytes()).expect("compile fixture")
+    vb_compile::compile_workflow(source.as_bytes()).map_err(|error| error.to_string())
 }
 
 fn accepted_artifact(source_digest: WorkflowDigest) -> Result<AcceptedArtifact, String> {
-    let workflow = compile_fixture(source_digest);
+    let workflow = compile_fixture(source_digest)?;
     let artifact = prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[])
         .map_err(|error| error.to_string())?;
     Ok(artifact)

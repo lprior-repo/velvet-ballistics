@@ -12,27 +12,29 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use std::io::{Cursor, Read, Write};
+use std::io::Cursor;
 
 fuzz_target!(|data: &[u8]| {
+    let [m0, m1, m2, m3] = vb_ipc::IPC_MAGIC.to_le_bytes();
+    let [v0, v1] = vb_ipc::IPC_VERSION.to_le_bytes();
+    let payload_len_byte = u8::try_from(data.len()).unwrap_or(255);
+
     // Test 1: Full frame encoding with arbitrary data as payload
     // Verify the frame is well-formed even with corrupted payload bytes
     let header_bytes = [
-        vb_ipc::IPC_MAGIC.to_le_bytes()[0],
-        vb_ipc::IPC_MAGIC.to_le_bytes()[1],
-        vb_ipc::IPC_MAGIC.to_le_bytes()[2],
-        vb_ipc::IPC_MAGIC.to_le_bytes()[3],
-        (vb_ipc::IPC_VERSION & 0xFF) as u8,
-        ((vb_ipc::IPC_VERSION >> 8) & 0xFF) as u8,
-        1, 0,  // SubmitRun command
-        0, 0,  // flags
-        0, 0,  // padding
-        1, 0, 0, 0, 0, 0, 0, 0,  // correlation = 1
-        if data.len() < 256 { data.len() as u8 } else { 255 }, 0, 0, 0,  // payload_len
+        m0, m1, m2, m3,
+        v0, v1,
+        1, 0, // SubmitRun command
+        0, 0, // flags
+        0, 0, // padding
+        1, 0, 0, 0, 0, 0, 0, 0, // correlation = 1
+        payload_len_byte, 0, 0, 0, // payload_len
     ];
 
     // Try to decode the header
-    let h: &[u8; vb_ipc::IPC_HEADER_LEN] = &header_bytes[..vb_ipc::IPC_HEADER_LEN].try_into().expect("IPC header bytes");
+    let Some(h) = header_bytes.first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>() else {
+        return;
+    };
     match vb_ipc::decode_frame_header(h) {
         Ok(decoded) => {
             // Verify correlation round-trips
@@ -43,14 +45,15 @@ fuzz_target!(|data: &[u8]| {
             match decoded.encode() {
                 Ok(reencoded) => {
                     // The re-encoded header should decode to the same values
-                    let h2: &[u8; vb_ipc::IPC_HEADER_LEN] = &reencoded[..vb_ipc::IPC_HEADER_LEN].try_into().expect("IPC header bytes");
-                    match vb_ipc::decode_frame_header(h2) {
-                        Ok(decoded2) => {
-                            assert_eq!(decoded2.correlation, decoded.correlation);
-                            assert_eq!(decoded2.command, decoded.command);
-                        }
-                        Err(e) => {
-                            assert!(fuzz_lib::assert_typed_ipc_error(e));
+                    if let Some(h2) = reencoded.as_slice().first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>() {
+                        match vb_ipc::decode_frame_header(h2) {
+                            Ok(decoded2) => {
+                                assert_eq!(decoded2.correlation, decoded.correlation);
+                                assert_eq!(decoded2.command, decoded.command);
+                            }
+                            Err(e) => {
+                                assert!(fuzz_lib::assert_typed_ipc_error(e));
+                            }
                         }
                     }
                 }
@@ -66,21 +69,18 @@ fuzz_target!(|data: &[u8]| {
 
     // Test 2: Health check command framing (empty payload)
     let health_header = [
-        vb_ipc::IPC_MAGIC.to_le_bytes()[0],
-        vb_ipc::IPC_MAGIC.to_le_bytes()[1],
-        vb_ipc::IPC_MAGIC.to_le_bytes()[2],
-        vb_ipc::IPC_MAGIC.to_le_bytes()[3],
-        (vb_ipc::IPC_VERSION & 0xFF) as u8,
-        ((vb_ipc::IPC_VERSION >> 8) & 0xFF) as u8,
-        10, 0,  // Health command
+        m0, m1, m2, m3,
+        v0, v1,
+        10, 0, // Health command
         0, 0,  // flags
         0, 0,  // padding
-        42, 0, 0, 0, 0, 0, 0, 0,  // correlation = 42
-        0, 0, 0, 0,  // payload_len = 0
+        42, 0, 0, 0, 0, 0, 0, 0, // correlation = 42
+        0, 0, 0, 0, // payload_len = 0
     ];
 
-    let h: &[u8; vb_ipc::IPC_HEADER_LEN] = &health_header[..vb_ipc::IPC_HEADER_LEN].try_into().expect("IPC header bytes");
-    if let Ok(decoded) = vb_ipc::decode_frame_header(h) {
+    if let Some(h) = health_header.first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>()
+        && let Ok(decoded) = vb_ipc::decode_frame_header(h)
+    {
         assert_eq!(decoded.command, vb_ipc::IpcCommand::Health);
         assert_eq!(decoded.correlation, 42);
         assert_eq!(decoded.payload_len, 0);
@@ -111,35 +111,40 @@ fuzz_target!(|data: &[u8]| {
 
     // Test 3: Corrupted magic bytes detection
     let mut corrupted = header_bytes;
-    corrupted[0] = 0xFF;  // Wrong magic
-    let hc: &[u8; vb_ipc::IPC_HEADER_LEN] = &corrupted[..vb_ipc::IPC_HEADER_LEN].try_into().expect("IPC header bytes");
-    match vb_ipc::decode_frame_header(hc) {
-        Ok(_) => {
-            // If magic validation is lenient, this could pass
-            // But most magic checks should fail
-        }
-        Err(e) => {
-            assert!(fuzz_lib::assert_typed_ipc_error(e));
+    if let Some(first) = corrupted.first_mut() {
+        *first = 0xFF; // Wrong magic
+    }
+    if let Some(hc) = corrupted.first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>() {
+        match vb_ipc::decode_frame_header(hc) {
+            Ok(_) => {
+                // If magic validation is lenient, this could pass
+                // But most magic checks should fail
+            }
+            Err(e) => {
+                assert!(fuzz_lib::assert_typed_ipc_error(e));
+            }
         }
     }
 
     // Test 4: Version mismatch
     let mut wrong_version = header_bytes;
-    wrong_version[4] = 0xFF;  // Wrong version byte
-    wrong_version[5] = 0xFF;
-    let hv: &[u8; vb_ipc::IPC_HEADER_LEN] = &wrong_version[..vb_ipc::IPC_HEADER_LEN].try_into().expect("IPC header bytes");
-    match vb_ipc::decode_frame_header(hv) {
-        Ok(_) => {
-            // Version check might be lenient in some configurations
-        }
-        Err(e) => {
-            assert!(fuzz_lib::assert_typed_ipc_error(e));
+    if let Some(version_slot) = wrong_version.get_mut(4..6) {
+        version_slot.copy_from_slice(&[0xFF, 0xFF]); // Wrong version bytes
+    }
+    if let Some(hv) = wrong_version.first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>() {
+        match vb_ipc::decode_frame_header(hv) {
+            Ok(_) => {
+                // Version check might be lenient in some configurations
+            }
+            Err(e) => {
+                assert!(fuzz_lib::assert_typed_ipc_error(e));
+            }
         }
     }
 
     // Test 5: Large correlation values
     let large_corr: u64 = u64::from_le_bytes([
-        data.get(0).copied().unwrap_or(0xFF),
+        data.first().copied().unwrap_or(0xFF),
         data.get(1).copied().unwrap_or(0xFF),
         data.get(2).copied().unwrap_or(0xFF),
         data.get(3).copied().unwrap_or(0xFF),
@@ -151,11 +156,21 @@ fuzz_target!(|data: &[u8]| {
 
     // Create header with large correlation
     let mut corr_header = [0u8; vb_ipc::IPC_HEADER_LEN];
-    corr_header[0..4].copy_from_slice(&vb_ipc::IPC_MAGIC.to_le_bytes());
-    corr_header[4..6].copy_from_slice(&vb_ipc::IPC_VERSION.to_le_bytes());
-    corr_header[6..8].copy_from_slice(&1u16.to_le_bytes());  // SubmitRun
-    corr_header[10..12].copy_from_slice(&0u16.to_le_bytes());  // padding
-    corr_header[12..20].copy_from_slice(&large_corr.to_le_bytes());
+    if let Some(slot) = corr_header.get_mut(0..4) {
+        slot.copy_from_slice(&vb_ipc::IPC_MAGIC.to_le_bytes());
+    }
+    if let Some(slot) = corr_header.get_mut(4..6) {
+        slot.copy_from_slice(&vb_ipc::IPC_VERSION.to_le_bytes());
+    }
+    if let Some(slot) = corr_header.get_mut(6..8) {
+        slot.copy_from_slice(&1u16.to_le_bytes()); // SubmitRun
+    }
+    if let Some(slot) = corr_header.get_mut(10..12) {
+        slot.copy_from_slice(&0u16.to_le_bytes()); // padding
+    }
+    if let Some(slot) = corr_header.get_mut(12..20) {
+        slot.copy_from_slice(&large_corr.to_le_bytes());
+    }
 
     match vb_ipc::decode_frame_header(&corr_header) {
         Ok(decoded) => {
@@ -164,8 +179,9 @@ fuzz_target!(|data: &[u8]| {
             // Round-trip
             match decoded.encode() {
                 Ok(reencoded) => {
-                    let redecoded: &[u8; vb_ipc::IPC_HEADER_LEN] = &reencoded[..vb_ipc::IPC_HEADER_LEN].try_into().expect("IPC header bytes");
-                    if let Ok(d2) = vb_ipc::decode_frame_header(redecoded) {
+                    if let Some(redecoded) = reencoded.as_slice().first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>()
+                        && let Ok(d2) = vb_ipc::decode_frame_header(redecoded)
+                    {
                         assert_eq!(d2.correlation, large_corr);
                     }
                 }
@@ -180,16 +196,14 @@ fuzz_target!(|data: &[u8]| {
     }
 
     // Test 6: Bounded header reading with size limits
-    if data.len() >= vb_ipc::IPC_HEADER_LEN {
-        let header_bytes: &[u8; vb_ipc::IPC_HEADER_LEN] =
-            &data[0..vb_ipc::IPC_HEADER_LEN].try_into().expect("exact length");
-        
+    if let Some(header_bytes) = data.first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>() {
         match vb_ipc::decode_frame_header(header_bytes) {
             Ok(decoded) => {
                 // Validate with strict bounds
-                let strict = vb_ipc::MaxPayloadBytes::new(
-                    std::num::NonZeroUsize::new(64).unwrap(),
-                );
+                let Some(limit) = std::num::NonZeroUsize::new(64) else {
+                    return;
+                };
+                let strict = vb_ipc::MaxPayloadBytes::new(limit);
                 match vb_ipc::validate_frame_bounds(&decoded, strict) {
                     Ok(()) => {
                         // Payload fits within 64 bytes

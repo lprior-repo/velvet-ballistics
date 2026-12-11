@@ -106,8 +106,8 @@ proptest! {
         value in arb_set_value(),
     ) {
         let yaml = repeat_workflow_yaml(max_attempts, &id, &output, &value);
-        let wf1 = try_compile(&yaml).expect("first compile should succeed");
-        let wf2 = try_compile(&yaml).expect("second compile should succeed");
+        let wf1 = try_compile(&yaml).map_err(TestCaseError::fail)?;
+        let wf2 = try_compile(&yaml).map_err(TestCaseError::fail)?;
 
         prop_assert_eq!(
             wf1.digest(),
@@ -142,8 +142,8 @@ proptest! {
         let yaml1 = repeat_workflow_yaml(max1, &id, &output, &value);
         let yaml2 = repeat_workflow_yaml(max2, &id, &output, &value);
 
-        let wf1 = try_compile(&yaml1).expect("compile with max1 should succeed");
-        let wf2 = try_compile(&yaml2).expect("compile with max2 should succeed");
+        let wf1 = try_compile(&yaml1).map_err(TestCaseError::fail)?;
+        let wf2 = try_compile(&yaml2).map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(
             wf1.digest(),
@@ -176,8 +176,8 @@ proptest! {
         let yaml1 = repeat_workflow_yaml(max_attempts, &id, &output1, &value);
         let yaml2 = repeat_workflow_yaml(max_attempts, &id, &output2, &value);
 
-        let wf1 = try_compile(&yaml1).expect("compile with output1 should succeed");
-        let wf2 = try_compile(&yaml2).expect("compile with output2 should succeed");
+        let wf1 = try_compile(&yaml1).map_err(TestCaseError::fail)?;
+        let wf2 = try_compile(&yaml2).map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(
             wf1.digest(),
@@ -210,8 +210,8 @@ proptest! {
         let yaml1 = repeat_workflow_yaml(max_attempts, &id, &output, &value1);
         let yaml2 = repeat_workflow_yaml(max_attempts, &id, &output, &value2);
 
-        let wf1 = try_compile(&yaml1).expect("compile with value1 should succeed");
-        let wf2 = try_compile(&yaml2).expect("compile with value2 should succeed");
+        let wf1 = try_compile(&yaml1).map_err(TestCaseError::fail)?;
+        let wf2 = try_compile(&yaml2).map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(
             wf1.digest(),
@@ -242,8 +242,8 @@ proptest! {
         let yaml1 = repeat_workflow_yaml(max_attempts, &id, &output, &value);
         let yaml2 = repeat_workflow_yaml_alt(max_attempts, &id, &output, &value);
 
-        let wf1 = try_compile(&yaml1).expect("compile name='repeat_proptest' should succeed");
-        let wf2 = try_compile(&yaml2).expect("compile name='repeat_proptest_alt' should succeed");
+        let wf1 = try_compile(&yaml1).map_err(TestCaseError::fail)?;
+        let wf2 = try_compile(&yaml2).map_err(TestCaseError::fail)?;
 
         prop_assert_ne!(
             wf1.digest(),

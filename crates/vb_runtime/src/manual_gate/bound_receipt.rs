@@ -75,6 +75,22 @@ const fn trust_byte(trust: OperatorTrust) -> u8 {
     }
 }
 
+fn receipt_respects_gate_policy(receipt: &BoundApprovalReceipt, gate: &BoundManualGate) -> bool {
+    match receipt.receipt.decision {
+        GateDecision::Approve => {
+            receipt.approver_role == gate.gate.required_role
+                && (!gate.gate.separation_applies()
+                    || receipt.requester != receipt.receipt.approver)
+        }
+        GateDecision::BreakGlass => {
+            gate.gate.break_glass_allowed
+                && (!matches!(gate.gate.risk, RiskClass::High)
+                    || receipt.requester != receipt.receipt.approver)
+        }
+        GateDecision::Deny | GateDecision::RequestMoreEvidence | GateDecision::Delegate => false,
+    }
+}
+
 /// Verifies a bound receipt against its bound gate: every bound field must
 /// match the gate and the V2 digest must recompute. The embedded V1 receipt is
 /// also verified so an old-digest tamper cannot hide under the new wrapper.
@@ -89,12 +105,7 @@ pub fn verify_bound_receipt(
         || !receipt.approver_role.is_valid()
         || !receipt.requester.is_valid()
         || !receipt.receipt.approver.is_valid()
-        || !matches!(
-            receipt.receipt.decision,
-            GateDecision::Approve | GateDecision::BreakGlass
-        )
-        || (receipt.receipt.decision != GateDecision::BreakGlass
-            && receipt.approver_role != gate.gate.required_role)
+        || !receipt_respects_gate_policy(receipt, gate)
         || receipt.risk != gate.gate.risk
         || receipt.separation != gate.gate.separation_of_duties
         || receipt.binding != gate.binding

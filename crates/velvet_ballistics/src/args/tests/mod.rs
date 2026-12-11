@@ -11,6 +11,7 @@ fn args(parts: &[&str]) -> Vec<OsString> {
 }
 
 mod agent_context_metadata;
+mod audit_edge_cases;
 mod parse_answer;
 mod parse_misc;
 mod parse_misc2;

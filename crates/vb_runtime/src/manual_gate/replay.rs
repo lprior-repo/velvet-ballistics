@@ -31,11 +31,11 @@ pub fn replay_gate_outcome(
     record: &GateOutcomeRecord,
     gate: &ManualGate,
 ) -> Result<GateReplay, GateError> {
-    if !record.is_structurally_valid() {
-        return Err(GateError::InvalidRecord);
-    }
     if !record.matches_gate(gate) {
         return Err(GateError::RecordGateMismatch);
+    }
+    if !record.is_structurally_valid() {
+        return Err(GateError::InvalidRecord);
     }
     let receipt_digest = match (&record.receipt, record.outcome) {
         (Some(receipt), GateOutcome::Approved | GateOutcome::BreakGlassApproved) => {

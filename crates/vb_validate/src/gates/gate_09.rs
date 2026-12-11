@@ -21,6 +21,15 @@ pub fn validate_gate_09_slot_references(parts: &WorkflowParts) -> ValidationResu
     for (expr_index, expr) in parts.expressions.iter().enumerate() {
         validate_expr_slots(expr, expr_index, slot_count)?;
     }
+    for (input_index, input_slot) in parts.input_slots.iter().enumerate() {
+        if input_slot.slot.as_usize() >= slot_count {
+            return Err(ValidationError::SlotReferenceOutOfRange {
+                slot: input_slot.slot.as_usize(),
+                slot_count,
+                context: format!("input_slot {input_index}"),
+            });
+        }
+    }
     Ok(())
 }
 

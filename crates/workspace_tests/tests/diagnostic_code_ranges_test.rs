@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use core::str::FromStr;
 
 use vb_core::{CoreError, DiagnosticCode, SlotIdx, StepIdx};

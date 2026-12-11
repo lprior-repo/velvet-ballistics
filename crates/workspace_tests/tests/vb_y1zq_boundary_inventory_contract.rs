@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Boundary inventory contract tests for bead vb-y1zq.
 
 #[path = "vb_y1zq_boundary_inventory_contract/classification_evidence.rs"]

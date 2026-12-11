@@ -136,10 +136,10 @@ fn drive_with_contracts(
     .map_err(|error| error.to_string())
 }
 
-fn action_contract(action: ActionId) -> ActionContract {
-    ActionContract {
+fn action_contract(action: ActionId) -> Result<ActionContract, String> {
+    Ok(ActionContract {
         id: action,
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|error| error.to_string())?,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,
@@ -149,7 +149,7 @@ fn action_contract(action: ActionId) -> ActionContract {
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Safe,
         required_capabilities: Box::new([]),
-    }
+    })
 }
 
 #[test]
@@ -319,7 +319,7 @@ fn given_action_suspension_when_drive_returns_then_signal_is_awaiting_action_and
     let mut store = ValueStore::new();
     let mut budget = StepBudget::new(1);
     let mut evidence = EvidenceCollector::new();
-    let contracts = [action_contract(action)];
+    let contracts = [action_contract(action)?];
 
     let signal = drive_with_contracts(
         &workflow,
@@ -371,7 +371,7 @@ fn given_runtime_step_budget_exhausted_when_apply_drive_result_then_run_is_kept_
         max_open_gates: 1024,
         policy: RuntimePolicy::Relaxed,
     };
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config).map_err(|error| error.to_string())?;
     let run = RunId::new(5810);
     let workflow = const_then_finish_workflow(ConstValue::I64(33))?;
 
@@ -410,7 +410,7 @@ fn given_terminal_run_when_resume_attempted_then_invalid_resume_error() -> Resul
         max_open_gates: 1024,
         policy: RuntimePolicy::Relaxed,
     };
-    let mut shard = Shard::new(config).expect("valid test configuration");
+    let mut shard = Shard::new(config).map_err(|error| error.to_string())?;
     let run = RunId::new(5811);
     let workflow = const_then_finish_workflow(ConstValue::I64(34))?;
 

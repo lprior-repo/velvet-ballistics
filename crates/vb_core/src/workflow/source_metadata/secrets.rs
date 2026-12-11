@@ -123,7 +123,9 @@ fn writes(parts: &WorkflowParts, node: &crate::CompiledNode, slot: SlotIdx) -> b
         return true;
     }
     match node.kind {
-        K::ForEachStart { item_slot, .. } => item_slot == slot,
+        K::ForEachStart { item_slot, .. } | K::ForEachConcurrentStart { item_slot, .. } => {
+            item_slot == slot
+        }
         K::ForEachNext { iterator_slot, .. } | K::ReduceNext { iterator_slot, .. } => {
             iterator_slot == slot
         }
@@ -144,12 +146,121 @@ fn writes(parts: &WorkflowParts, node: &crate::CompiledNode, slot: SlotIdx) -> b
             .and_then(|next| parts.nodes.get(next.as_usize()))
             .is_some_and(|resume| matches!(resume.kind, K::AskResume {answer} if answer == slot)),
         K::ErrorHandler { error_slot, .. } => error_slot.slot() == Some(slot),
-        _ => false,
+        K::Nop
+        | K::SetConst { .. }
+        | K::Copy { .. }
+        | K::EvalExpr { .. }
+        | K::BuildObject { .. }
+        | K::BuildList { .. }
+        | K::Do { .. }
+        | K::Choose { .. }
+        | K::ChooseSlot { .. }
+        | K::ForEachJoin { .. }
+        | K::TogetherStart { .. }
+        | K::CollectPage { .. }
+        | K::CollectFinish { .. }
+        | K::ReduceFinish { .. }
+        | K::RepeatStart { .. }
+        | K::RepeatAttempt { .. }
+        | K::RepeatFinish { .. }
+        | K::WaitUntil { .. }
+        | K::WaitEvent { .. }
+        | K::AskResume { .. }
+        | K::Jump { .. }
+        | K::Finish { .. }
+        | K::TogetherConcurrentStart { .. }
+        | K::FirstSuccessStart { .. }
+        | K::ConcurrentLaneEnd { .. }
+        | K::ConcurrentGroupJoin { .. } => false,
     }
 }
 
 fn invalid() -> WorkflowError {
     WorkflowError::SourceMetadata {
         detail: "invalid immutable secret input binding".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ids::{BranchCount, FanoutLimit, StepIdx, SymbolId, WorkflowDigest};
+    use crate::workflow::source_metadata::{CompiledSecretRequirement, WorkflowSourceMetadata};
+    use crate::workflow::{CompiledInputSlot, ResourceContract, node};
+
+    #[test]
+    fn for_each_concurrent_start_item_slot_writes_secret_slot() {
+        let secret_slot = SlotIdx::new(0);
+        let list_slot = SlotIdx::new(1);
+        let metadata = WorkflowSourceMetadata::try_new(
+            vec![Box::<str>::from("token"), Box::<str>::from("TOKEN")].into_boxed_slice(),
+            vec![CompiledSecretRequirement::with_slot(
+                SymbolId::new(0),
+                SymbolId::new(1),
+                secret_slot,
+            )]
+            .into_boxed_slice(),
+        );
+        let Ok(metadata) = metadata else {
+            return;
+        };
+        let parts = WorkflowParts {
+            name: "concurrent_secret_write".into(),
+            digest: WorkflowDigest::from_bytes([19; 32]),
+            semantic_source_identity: None,
+            source_metadata: Some(Box::new(metadata)),
+            nodes: vec![
+                node(
+                    StepIdx::new(0),
+                    K::ForEachConcurrentStart {
+                        input: list_slot,
+                        item_slot: secret_slot,
+                        limit: FanoutLimit::new(4),
+                        at_once: BranchCount::new(2),
+                        body: StepIdx::new(1),
+                        join: StepIdx::new(2),
+                    },
+                    None,
+                    None,
+                ),
+                node(
+                    StepIdx::new(1),
+                    K::ConcurrentLaneEnd {
+                        owner: StepIdx::new(0),
+                        result: None,
+                    },
+                    None,
+                    None,
+                ),
+                node(
+                    StepIdx::new(2),
+                    K::Finish {
+                        result: secret_slot,
+                    },
+                    None,
+                    None,
+                ),
+            ]
+            .into_boxed_slice(),
+            expressions: Box::from([]),
+            accessors: Box::from([]),
+            constants: Box::from([]),
+            slot_count: 2,
+            symbols_count: 2,
+            entry: StepIdx::new(0),
+            resource_contract: ResourceContract::DEFAULT,
+            step_names: Box::from([]),
+            input_slots: vec![CompiledInputSlot {
+                slot: secret_slot,
+                kind: InputSlotKind::Symbol,
+                constraint: CompiledInputConstraint {
+                    secretness: true.into(),
+                    default_cold: Some(crate::InputDefaultValue::Text("TOKEN".into())),
+                    ..CompiledInputConstraint::required()
+                },
+            }]
+            .into_boxed_slice(),
+        };
+        assert_eq!(validate(&parts), Err(invalid()));
     }
 }

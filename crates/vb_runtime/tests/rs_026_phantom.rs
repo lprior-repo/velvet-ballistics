@@ -1,14 +1,4 @@
 #![forbid(unsafe_code)]
-#![allow(
-    clippy::arithmetic_side_effects,
-    clippy::as_conversions,
-    clippy::expect_used,
-    clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
 //! RS-026 PHANTOM BEAD: `SlotSet::ensure_insert_slot` was deleted from main.
 //!
 //! PHANTOM BEAD: The original bug-hunt-2026-06-21 finding RS-026

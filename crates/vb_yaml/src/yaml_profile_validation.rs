@@ -220,8 +220,12 @@ pub fn reject_yaml_1_1_ambiguous_scalars(scalars: &[&str]) -> YamlResult<()> {
 
 /// Check if a scalar value is a YAML 1.1 ambiguous boolean.
 fn is_yaml_1_1_ambiguous(scalar: &str) -> bool {
-    let lower = scalar.to_ascii_lowercase();
-    matches!(lower.as_str(), "yes" | "no" | "on" | "off" | "y" | "n")
+    scalar.eq_ignore_ascii_case("yes")
+        || scalar.eq_ignore_ascii_case("no")
+        || scalar.eq_ignore_ascii_case("on")
+        || scalar.eq_ignore_ascii_case("off")
+        || scalar.eq_ignore_ascii_case("y")
+        || scalar.eq_ignore_ascii_case("n")
 }
 
 /// Check collected scalar events for YAML 1.1 ambiguous values.

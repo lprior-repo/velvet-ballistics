@@ -86,7 +86,7 @@ fn test_full_frame_corruption(data: &[u8]) {
     };
 
     let payload = [1u8, 2, 3, 4];
-    let mut frame = Vec::with_capacity(IPC_HEADER_LEN + 4);
+    let mut frame = Vec::with_capacity(IPC_HEADER_LEN.saturating_add(4));
     frame.extend_from_slice(&encoded_header);
     frame.extend_from_slice(&payload);
 

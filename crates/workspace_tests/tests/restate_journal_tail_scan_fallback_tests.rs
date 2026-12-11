@@ -20,6 +20,8 @@
 //! They target the contract-defined behavior through the public API surface.
 //! Some tests may fail until the corresponding implementation exists.
 
+#![forbid(unsafe_code)]
+
 use proptest::prelude::*;
 use vb_core::RunId;
 use vb_storage::constants::{PREFIX_RUN_EVENT, PREFIX_RUN_HEADER};
@@ -36,23 +38,26 @@ use vb_storage::{EventReplayLimit, FjallJournal, JournalError, JournalEvent, Rec
 // Test helpers
 // ============================================================================
 
+fn err<E: std::fmt::Debug>(e: E) -> String {
+    format!("{e:?}")
+}
+
 /// Create a temporary directory for journal storage, rooted in the target dir.
-fn test_tempdir() -> tempfile::TempDir {
+fn test_tempdir() -> Result<tempfile::TempDir, String> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../target/vb-om21-tail-scan-tests-tmp");
-    std::fs::create_dir_all(&root).expect("test tmp dir must exist");
+    std::fs::create_dir_all(&root).map_err(err)?;
     tempfile::Builder::new()
         .prefix("vb-om21-tail-scan-")
         .tempdir_in(root)
-        .expect("tempdir must be available")
+        .map_err(err)
 }
 
 /// Open a fresh FjallJournal in a temp directory.
-fn open_test_journal() -> (FjallJournal, tempfile::TempDir) {
-    let dir = test_tempdir();
-    let journal =
-        FjallJournal::open(dir.path(), None).expect("test journal must open successfully");
-    (journal, dir)
+fn open_test_journal() -> Result<(FjallJournal, tempfile::TempDir), String> {
+    let dir = test_tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None).map_err(err)?;
+    Ok((journal, dir))
 }
 
 /// Construct a RunId from a u64 for deterministic test values.
@@ -75,12 +80,12 @@ fn build_run_prefix(run: RunId) -> [u8; 9] {
 }
 
 /// Extract the prefix bytes from a full run_event_key.
-fn event_key_prefix(key: &[u8]) -> &[u8] {
+fn event_key_prefix(key: &[u8; 17]) -> &[u8] {
     &key[..9]
 }
 
 /// Extract sequence bytes (bytes 9..17) from a full run_event_key.
-fn event_key_seq_bytes(key: &[u8]) -> [u8; 8] {
+fn event_key_seq_bytes(key: &[u8; 17]) -> [u8; 8] {
     let mut seq = [0u8; 8];
     seq.copy_from_slice(&key[9..17]);
     seq
@@ -97,21 +102,19 @@ fn make_run_accepted(run: RunId, seq: EventSeq) -> JournalEvent {
 }
 
 /// Write events seq 0..n for a given run using append_journaled.
-fn seed_contiguous_events(journal: &FjallJournal, run: RunId, n: u64) {
+fn seed_contiguous_events(journal: &FjallJournal, run: RunId, n: u64) -> Result<(), String> {
     for i in 0..=n {
         let event = make_run_accepted(run, event_seq(i));
-        journal
-            .append_journaled(&event)
-            .expect("seeding event must succeed");
+        journal.append_journaled(&event).map_err(err)?;
     }
+    Ok(())
 }
 
 /// Write a single event at a specific sequence using append_journaled.
-fn seed_single_event(journal: &FjallJournal, run: RunId, seq: u64) {
+fn seed_single_event(journal: &FjallJournal, run: RunId, seq: u64) -> Result<(), String> {
     let event = make_run_accepted(run, event_seq(seq));
-    journal
-        .append_journaled(&event)
-        .expect("seeding event must succeed");
+    journal.append_journaled(&event).map_err(err)?;
+    Ok(())
 }
 
 // ============================================================================
@@ -119,20 +122,20 @@ fn seed_single_event(journal: &FjallJournal, run: RunId, seq: u64) {
 // ============================================================================
 
 #[test]
-fn replay_returns_only_target_run_events_when_other_runs_exist() {
+fn replay_returns_only_target_run_events_when_other_runs_exist() -> Result<(), String> {
     // Given: two runs with events in the same keyspace
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run_a = run_id(100);
     let run_b = run_id(200);
 
-    seed_contiguous_events(&journal, run_a, 2); // seq 0,1,2 for run_a
-    seed_contiguous_events(&journal, run_b, 4); // seq 0..4 for run_b
+    seed_contiguous_events(&journal, run_a, 2)?; // seq 0,1,2 for run_a
+    seed_contiguous_events(&journal, run_b, 4)?; // seq 0..4 for run_b
 
     // When: replaying events for run_a
     let result = journal.events_for_run(run_a);
 
     // Then: only run_a events are returned, count=3, tail=3
-    let events = result.expect("events_for_run must succeed");
+    let events = result.map_err(err)?;
     assert_eq!(
         events.len(),
         3,
@@ -147,45 +150,45 @@ fn replay_returns_only_target_run_events_when_other_runs_exist() {
             event.run_id()
         );
     }
+    Ok(())
 }
 
 #[test]
-fn replay_returns_empty_when_target_run_has_no_events_but_other_runs_exist() {
+fn replay_returns_empty_when_target_run_has_no_events_but_other_runs_exist() -> Result<(), String> {
     // Given: two runs, only run_b has events
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run_a = run_id(100);
     let run_b = run_id(200);
 
-    seed_contiguous_events(&journal, run_b, 3); // only run_b events
+    seed_contiguous_events(&journal, run_b, 3)?; // only run_b events
 
     // When: replaying events for run_a
     let result = journal.events_for_run(run_a);
 
     // Then: empty events, no error
-    let events = result.expect("events_for_run must succeed for empty run");
+    let events = result.map_err(err)?;
     assert_eq!(
         events.len(),
         0,
         "must return zero events for run with no events, observed {}",
         events.len()
     );
+    Ok(())
 }
 
 #[test]
-fn replay_prefix_scan_terminates_when_run_b_keys_sort_after_run_a() {
+fn replay_prefix_scan_terminates_when_run_b_keys_sort_after_run_a() -> Result<(), String> {
     // Given: run_a with a lower run_id than run_b
     // Keys: [0x11][run_a=50]... < [0x11][run_b=100]...
     // When scan reaches run_b keys, starts_with(run_a_prefix) returns false
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run_a = run_id(50);
     let run_b = run_id(100);
 
-    seed_contiguous_events(&journal, run_a, 1); // seq 0,1
-    seed_contiguous_events(&journal, run_b, 5); // seq 0..5
+    seed_contiguous_events(&journal, run_a, 1)?; // seq 0,1
+    seed_contiguous_events(&journal, run_b, 5)?; // seq 0..5
 
-    let events = journal
-        .events_for_run(run_a)
-        .expect("events_for_run(run_a) must succeed");
+    let events = journal.events_for_run(run_a).map_err(err)?;
 
     assert_eq!(
         events.len(),
@@ -196,23 +199,22 @@ fn replay_prefix_scan_terminates_when_run_b_keys_sort_after_run_a() {
     for event in &events {
         assert_eq!(event.run_id(), run_a, "event must belong to run_a");
     }
+    Ok(())
 }
 
 #[test]
-fn replay_prefix_scan_terminates_when_run_a_keys_sort_after_run_b() {
+fn replay_prefix_scan_terminates_when_run_a_keys_sort_after_run_b() -> Result<(), String> {
     // Given: run_a with a higher run_id than run_b
     // Keys: [0x11][run_b=100]... < [0x11][run_a=200]...
     // Run_a keys start after run_b, but scan starts from run_a prefix
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run_a = run_id(200);
     let run_b = run_id(100);
 
-    seed_contiguous_events(&journal, run_a, 2); // seq 0,1,2
-    seed_contiguous_events(&journal, run_b, 3); // seq 0..3
+    seed_contiguous_events(&journal, run_a, 2)?; // seq 0,1,2
+    seed_contiguous_events(&journal, run_b, 3)?; // seq 0..3
 
-    let events = journal
-        .events_for_run(run_a)
-        .expect("events_for_run(run_a) must succeed");
+    let events = journal.events_for_run(run_a).map_err(err)?;
 
     assert_eq!(
         events.len(),
@@ -223,6 +225,7 @@ fn replay_prefix_scan_terminates_when_run_a_keys_sort_after_run_b() {
     for event in &events {
         assert_eq!(event.run_id(), run_a, "event must belong to run_a");
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -230,13 +233,12 @@ fn replay_prefix_scan_terminates_when_run_a_keys_sort_after_run_b() {
 // ============================================================================
 
 #[test]
-fn run_event_key_ordering_matches_numeric_comparison() {
+fn run_event_key_ordering_matches_numeric_comparison() -> Result<(), String> {
     // Given: keys for different run/seq combinations
     let run = run_id(42);
-    let key0 = run_event_key(run, event_seq(0)).expect("key at seq=0 must encode");
-    let key255 = run_event_key(run, event_seq(255)).expect("key at seq=255 must encode");
-    let key_max_valid =
-        run_event_key(run, event_seq(u64::MAX - 1)).expect("key at seq=u64::MAX - 1 must encode");
+    let key0 = run_event_key(run, event_seq(0)).map_err(err)?;
+    let key255 = run_event_key(run, event_seq(255)).map_err(err)?;
+    let key_max_valid = run_event_key(run, event_seq(u64::MAX - 1)).map_err(err)?;
 
     // When: comparing lexicographically
     // Then: ordering matches numeric comparison
@@ -250,10 +252,11 @@ fn run_event_key_ordering_matches_numeric_comparison() {
         key255 < key_max_valid,
         "key(seq=255) must sort before key(seq=u64::MAX - 1)"
     );
+    Ok(())
 }
 
 #[test]
-fn sequence_bytes_decoded_to_correct_u64_values() {
+fn sequence_bytes_decoded_to_correct_u64_values() -> Result<(), String> {
     // Given: keys at known sequence positions
     let run = run_id(1);
     let tests = [
@@ -265,7 +268,7 @@ fn sequence_bytes_decoded_to_correct_u64_values() {
     ];
 
     for &(seq_val, label) in &tests {
-        let key = run_event_key(run, event_seq(seq_val)).expect("key must encode successfully");
+        let key = run_event_key(run, event_seq(seq_val)).map_err(err)?;
         let seq_bytes = event_key_seq_bytes(&key);
         let decoded = u64::from_be_bytes(seq_bytes);
 
@@ -281,15 +284,16 @@ fn sequence_bytes_decoded_to_correct_u64_values() {
         matches!(max_result, Err(JournalError::SequenceOverflow)),
         "seq=MAX is reserved and must return SequenceOverflow"
     );
+    Ok(())
 }
 
 #[test]
-fn max_sequence_selection_returns_largest_value() {
+fn max_sequence_selection_returns_largest_value() -> Result<(), String> {
     // Given: multiple event keys for the same run at different sequences
     let run = run_id(7);
-    let key_a = run_event_key(run, event_seq(5)).expect("key at seq=5");
-    let key_b = run_event_key(run, event_seq(42)).expect("key at seq=42");
-    let key_c = run_event_key(run, event_seq(3)).expect("key at seq=3");
+    let key_a = run_event_key(run, event_seq(5)).map_err(err)?;
+    let key_b = run_event_key(run, event_seq(42)).map_err(err)?;
+    let key_c = run_event_key(run, event_seq(3)).map_err(err)?;
 
     // When: comparing decoded sequence bytes
     let seq_a = u64::from_be_bytes(event_key_seq_bytes(&key_a));
@@ -305,6 +309,7 @@ fn max_sequence_selection_returns_largest_value() {
         "key at declared seq=42 must decode to 42, got {}",
         seq_b
     );
+    Ok(())
 }
 
 #[test]
@@ -342,37 +347,36 @@ fn big_endian_byte_ordering_preserves_numeric_ordering_for_all_u64_pairs() {
 // ============================================================================
 
 #[test]
-fn sequence_gap_returned_when_declared_tail_below_actual_keys() {
+fn sequence_gap_returned_when_declared_tail_below_actual_keys() -> Result<(), String> {
     // Given: events at seq 0..5 (implied tail = 6)
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(1);
-    seed_contiguous_events(&journal, run, 5); // events at seq 0..5
+    seed_contiguous_events(&journal, run, 5)?; // events at seq 0..5
 
     // When: requesting replay (which internally computes tail from keys)
     // Then: replay succeeds with all 6 events (contract: no tail metadata comparison exists yet)
-    let events = journal
-        .events_for_run(run)
-        .expect("events_for_run must succeed for contiguous events");
+    let events = journal.events_for_run(run).map_err(err)?;
     assert_eq!(
         events.len(),
         6,
         "replay of contiguous 0..5 must return 6 events, observed {}",
         events.len()
     );
+    Ok(())
 }
 
 #[test]
-fn sequence_gap_detected_when_gap_exists_in_keyspace() {
+fn sequence_gap_detected_when_gap_exists_in_keyspace() -> Result<(), String> {
     // Given: events at seq 0,1,2,4,5 (gap at seq=3)
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(1);
 
-    seed_single_event(&journal, run, 0);
-    seed_single_event(&journal, run, 1);
-    seed_single_event(&journal, run, 2);
+    seed_single_event(&journal, run, 0)?;
+    seed_single_event(&journal, run, 1)?;
+    seed_single_event(&journal, run, 2)?;
     // gap at seq=3
-    seed_single_event(&journal, run, 4);
-    seed_single_event(&journal, run, 5);
+    seed_single_event(&journal, run, 4)?;
+    seed_single_event(&journal, run, 5)?;
 
     // When: replaying events
     let result = journal.events_for_run(run);
@@ -394,35 +398,35 @@ fn sequence_gap_detected_when_gap_exists_in_keyspace() {
             );
         }
         other => {
-            panic!("expected SequenceGap at seq=3, got {:?}", other);
+            return Err(format!("expected SequenceGap at seq=3, got {:?}", other));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn replay_consistent_when_declared_and_actual_agree() {
+fn replay_consistent_when_declared_and_actual_agree() -> Result<(), String> {
     // Given: events at seq 0..3 (implied tail = 4)
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(1);
-    seed_contiguous_events(&journal, run, 3);
+    seed_contiguous_events(&journal, run, 3)?;
 
     // When: replaying
-    let events = journal
-        .events_for_run(run)
-        .expect("replay must succeed for contiguous events");
+    let events = journal.events_for_run(run).map_err(err)?;
 
     // Then: all 4 events returned in order
     assert_eq!(events.len(), 4, "must return 4 events");
     for (i, event) in events.iter().enumerate() {
         assert_eq!(
             event.seq().get(),
-            i as u64,
+            u64::try_from(i).map_err(err)?,
             "event at index {} must have seq {}, got {}",
             i,
             i,
             event.seq().get()
         );
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -430,38 +434,39 @@ fn replay_consistent_when_declared_and_actual_agree() {
 // ============================================================================
 
 #[test]
-fn empty_events_returned_when_run_has_no_journal_entries() {
+fn empty_events_returned_when_run_has_no_journal_entries() -> Result<(), String> {
     // Given: a fresh journal with no events for RUN_X
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(99);
 
     // When: requesting events_for_run
     let result = journal.events_for_run(run);
 
     // Then: succeeds with empty vec, not an error
-    let events = result.expect("events_for_run on empty journal must succeed");
+    let events = result.map_err(err)?;
     assert_eq!(
         events.len(),
         0,
         "empty journal must return zero events, observed {}",
         events.len()
     );
+    Ok(())
 }
 
 #[test]
-fn empty_events_for_run_x_when_run_y_has_events() {
+fn empty_events_for_run_x_when_run_y_has_events() -> Result<(), String> {
     // Given: events for RUN_Y but not RUN_X
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run_x = run_id(1);
     let run_y = run_id(2);
 
-    seed_contiguous_events(&journal, run_y, 3);
+    seed_contiguous_events(&journal, run_y, 3)?;
 
     // When: requesting events for RUN_X
     let result = journal.events_for_run(run_x);
 
     // Then: succeeds with empty events for RUN_X
-    let events = result.expect("events_for_run for run_x must succeed");
+    let events = result.map_err(err)?;
     assert_eq!(
         events.len(),
         0,
@@ -470,21 +475,20 @@ fn empty_events_for_run_x_when_run_y_has_events() {
     );
 
     // Verify run_y still has its events
-    let y_events = journal
-        .events_for_run(run_y)
-        .expect("events_for_run for run_y must succeed");
+    let y_events = journal.events_for_run(run_y).map_err(err)?;
     assert_eq!(
         y_events.len(),
         4,
         "run_y must still return 4 events, observed {}",
         y_events.len()
     );
+    Ok(())
 }
 
 #[test]
-fn empty_events_returned_when_only_header_keyspace_has_data() {
+fn empty_events_returned_when_only_header_keyspace_has_data() -> Result<(), String> {
     // Given: a journal with run_header entries but no run_event entries for the target run
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(42);
 
     // Write a run header (different keyspace prefix 0x10)
@@ -492,13 +496,14 @@ fn empty_events_returned_when_only_header_keyspace_has_data() {
     // but since we can't easily access the run_header keyspace from tests,
     // we verify that having NO events in run_event keyspace returns empty.
     let result = journal.events_for_run(run);
-    let events = result.expect("events_for_run must succeed with empty");
+    let events = result.map_err(err)?;
     assert_eq!(
         events.len(),
         0,
         "no run_event entries must return zero events, observed {}",
         events.len()
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -506,15 +511,13 @@ fn empty_events_returned_when_only_header_keyspace_has_data() {
 // ============================================================================
 
 #[test]
-fn replay_returns_empty_when_target_run_has_zero_events() {
+fn replay_returns_empty_when_target_run_has_zero_events() -> Result<(), String> {
     // Given: fresh journal, no events
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(10);
 
     // When: replaying
-    let events = journal
-        .events_for_run(run)
-        .expect("events_for_run on empty must succeed");
+    let events = journal.events_for_run(run).map_err(err)?;
 
     // Then: zero events, no fabricated data
     assert_eq!(
@@ -522,12 +525,13 @@ fn replay_returns_empty_when_target_run_has_zero_events() {
         0,
         "empty run must return zero events, not fabricating a zero-sequence event"
     );
+    Ok(())
 }
 
 #[test]
-fn events_for_run_returns_empty_not_error_for_empty_journal() {
+fn events_for_run_returns_empty_not_error_for_empty_journal() -> Result<(), String> {
     // Given: a journal that has been opened and immediately queried
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(0xDEAD);
 
     let result = journal.events_for_run(run);
@@ -538,28 +542,28 @@ fn events_for_run_returns_empty_not_error_for_empty_journal() {
             assert_eq!(events.len(), 0, "must return Ok with empty vec");
         }
         Err(e) => {
-            panic!("empty journal must not return error, got {:?}", e);
+            return Err(format!("empty journal must not return error, got {:?}", e));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn zero_tail_consistent_across_multiple_empty_queries() {
+fn zero_tail_consistent_across_multiple_empty_queries() -> Result<(), String> {
     // Given: fresh journal
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(100);
 
     // When/Then: repeated queries return consistent empty results
     for _ in 0..3 {
-        let events = journal
-            .events_for_run(run)
-            .expect("repeated query on empty must succeed");
+        let events = journal.events_for_run(run).map_err(err)?;
         assert_eq!(
             events.len(),
             0,
             "repeated empty query must consistently return zero events"
         );
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -567,17 +571,15 @@ fn zero_tail_consistent_across_multiple_empty_queries() {
 // ============================================================================
 
 #[test]
-fn single_event_at_seq_zero_replays_with_one_event() {
+fn single_event_at_seq_zero_replays_with_one_event() -> Result<(), String> {
     // Given: exactly one event at seq=0
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(42);
 
-    seed_single_event(&journal, run, 0);
+    seed_single_event(&journal, run, 0)?;
 
     // When: replaying
-    let events = journal
-        .events_for_run(run)
-        .expect("replay of single event must succeed");
+    let events = journal.events_for_run(run).map_err(err)?;
 
     // Then: exactly 1 event, with seq=0 (implied tail=1)
     assert_eq!(
@@ -592,15 +594,16 @@ fn single_event_at_seq_zero_replays_with_one_event() {
         "event must have seq=0, got {}",
         events[0].seq().get()
     );
+    Ok(())
 }
 
 #[test]
-fn single_event_at_seq_seven_replays_with_one_event() {
+fn single_event_at_seq_seven_replays_with_one_event() -> Result<(), String> {
     // Given: exactly one event at seq=7 (non-zero start)
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(99);
 
-    seed_single_event(&journal, run, 7);
+    seed_single_event(&journal, run, 7)?;
 
     // When: replaying
     let result = journal.events_for_run(run);
@@ -628,26 +631,25 @@ fn single_event_at_seq_seven_replays_with_one_event() {
             assert!(!events.is_empty(), "must return at least one event");
         }
         Err(other) => {
-            panic!(
+            return Err(format!(
                 "expected SequenceGap for non-zero first event, got {:?}",
                 other
-            );
+            ));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn two_contiguous_events_replay_with_tail_two() {
+fn two_contiguous_events_replay_with_tail_two() -> Result<(), String> {
     // Given: events at seq=0 and seq=1
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(1);
 
-    seed_contiguous_events(&journal, run, 1); // seq 0,1
+    seed_contiguous_events(&journal, run, 1)?; // seq 0,1
 
     // When: replaying
-    let events = journal
-        .events_for_run(run)
-        .expect("replay of contiguous events must succeed");
+    let events = journal.events_for_run(run).map_err(err)?;
 
     // Then: exactly 2 events, tail implied = 2
     assert_eq!(
@@ -656,14 +658,23 @@ fn two_contiguous_events_replay_with_tail_two() {
         "two contiguous events must return 2 events, observed {}",
         events.len()
     );
-    assert_eq!(events[0].seq().get(), 0, "first event must be seq=0");
-    assert_eq!(events[1].seq().get(), 1, "second event must be seq=1");
+    assert_eq!(
+        events.first().map(|e| e.seq().get()),
+        Some(0),
+        "first event must be seq=0"
+    );
+    assert_eq!(
+        events.get(1).map(|e| e.seq().get()),
+        Some(1),
+        "second event must be seq=1"
+    );
+    Ok(())
 }
 
 #[test]
-fn single_event_at_max_minus_one_replays_correctly() {
+fn single_event_at_max_minus_one_replays_correctly() -> Result<(), String> {
     // Given: a single event at seq=u64::MAX - 1
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(1);
 
     // Use inject_raw_event because append_journaled may have constraints
@@ -676,8 +687,7 @@ fn single_event_at_max_minus_one_replays_correctly() {
     match result {
         Ok(()) => {
             // If injection succeeded, verify key creation for this sequence
-            let key = run_event_key(run, event_seq(u64::MAX - 1))
-                .expect("run_event_key at seq=MAX-1 must encode");
+            let key = run_event_key(run, event_seq(u64::MAX - 1)).map_err(err)?;
             let seq_bytes = event_key_seq_bytes(&key);
             let decoded = u64::from_be_bytes(seq_bytes);
             assert_eq!(
@@ -690,6 +700,7 @@ fn single_event_at_max_minus_one_replays_correctly() {
             // injection failure is also acceptable for edge-case sequences
         }
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -697,7 +708,7 @@ fn single_event_at_max_minus_one_replays_correctly() {
 // ============================================================================
 
 #[test]
-fn max_sequence_key_is_rejected_without_panic() {
+fn max_sequence_key_is_rejected_without_panic() -> Result<(), String> {
     // Given: seq=u64::MAX is reserved as the overflow sentinel
     let run = run_id(1);
     let seq = event_seq(u64::MAX);
@@ -712,14 +723,14 @@ fn max_sequence_key_is_rejected_without_panic() {
     );
 
     // And: the largest valid sequence still roundtrips through key encoding
-    let key = run_event_key(run, event_seq(u64::MAX - 1))
-        .expect("run_event_key at seq=u64::MAX - 1 must encode");
+    let key = run_event_key(run, event_seq(u64::MAX - 1)).map_err(err)?;
     let seq_bytes = event_key_seq_bytes(&key);
     assert_eq!(
         seq_bytes,
         (u64::MAX - 1).to_be_bytes(),
         "seq bytes at u64::MAX - 1 must match big-endian largest valid sequence"
     );
+    Ok(())
 }
 
 #[test]
@@ -739,27 +750,28 @@ fn sequence_overflow_detected_when_checked_add_would_wrap() {
 }
 
 #[test]
-fn sequence_below_max_does_not_overflow() {
+fn sequence_below_max_does_not_overflow() -> Result<(), String> {
     // Given: seq at reasonable values
     let test_cases = [0u64, 1, 42, u64::MAX - 1];
 
     for &seq_val in &test_cases {
         let tail = seq_val.checked_add(1);
         let Some(tail_val) = tail else {
-            panic!(
+            return Err(format!(
                 "checked_add({}, 1) must not overflow, but returned None",
                 seq_val
-            );
+            ));
         };
         assert_eq!(
             tail_val,
-            seq_val + 1,
+            seq_val.saturating_add(1),
             "tail must be {} + 1 = {}, got {}",
             seq_val,
-            seq_val + 1,
+            seq_val.saturating_add(1),
             tail_val
         );
     }
+    Ok(())
 }
 
 #[test]
@@ -783,7 +795,14 @@ fn max_seq_plus_one_does_not_wrap_to_zero() {
 fn run_event_key_construction_with_various_sequences_does_not_panic() {
     // Given: various sequence values including boundaries
     let run = run_id(42);
-    let test_seqs = [0u64, 1, 255, u16::MAX as u64, u32::MAX as u64, u64::MAX];
+    let test_seqs = [
+        0u64,
+        1,
+        255,
+        u64::from(u16::MAX),
+        u64::from(u32::MAX),
+        u64::MAX,
+    ];
 
     // When: constructing keys
     for &seq_val in &test_seqs {
@@ -814,14 +833,13 @@ fn run_event_key_construction_with_various_sequences_does_not_panic() {
 }
 
 #[test]
-fn run_event_key_has_correct_byte_length_for_all_boundary_sequences() {
+fn run_event_key_has_correct_byte_length_for_all_boundary_sequences() -> Result<(), String> {
     // Given: boundary sequence values
     let run = run_id(0xABCD);
     let boundaries = [(0u64, "zero"), (1, "one"), (u64::MAX - 1, "max valid")];
 
     for &(seq_val, label) in &boundaries {
-        let key = run_event_key(run, event_seq(seq_val))
-            .expect("run_event_key at boundary must encode without error");
+        let key = run_event_key(run, event_seq(seq_val)).map_err(err)?;
 
         assert_eq!(
             key.len(),
@@ -842,6 +860,7 @@ fn run_event_key_has_correct_byte_length_for_all_boundary_sequences() {
         matches!(max_result, Err(JournalError::SequenceOverflow)),
         "reserved max sequence must return SequenceOverflow"
     );
+    Ok(())
 }
 
 #[test]
@@ -857,11 +876,11 @@ fn build_run_prefix_has_correct_format() {
 }
 
 #[test]
-fn prefix_extraction_from_full_key_matches_manual_prefix() {
+fn prefix_extraction_from_full_key_matches_manual_prefix() -> Result<(), String> {
     // Given: a full run_event key and manually constructed prefix
     let run = run_id(0x1234);
     let seq = event_seq(99);
-    let full_key = run_event_key(run, seq).expect("key must encode");
+    let full_key = run_event_key(run, seq).map_err(err)?;
 
     let extracted_prefix = event_key_prefix(&full_key);
     let manual_prefix = build_run_prefix(run);
@@ -872,13 +891,14 @@ fn prefix_extraction_from_full_key_matches_manual_prefix() {
         &manual_prefix[..],
         "extracted prefix from full key must match manually built prefix"
     );
+    Ok(())
 }
 
 #[test]
-fn prefix_check_correctly_rejects_wrong_prefix() {
+fn prefix_check_correctly_rejects_wrong_prefix() -> Result<(), String> {
     // Given: a run_event key (prefix 0x11) and a run_header key format (prefix 0x10)
     let run = run_id(42);
-    let event_key = run_event_key(run, event_seq(0)).expect("event key must encode");
+    let event_key = run_event_key(run, event_seq(0)).map_err(err)?;
     let _event_prefix = build_run_prefix(run);
 
     // A hypothetical key starting with 0x10 (run_header prefix) would not match
@@ -890,10 +910,11 @@ fn prefix_check_correctly_rejects_wrong_prefix() {
     assert_eq!(event_key[0], PREFIX_RUN_EVENT);
     assert_eq!(header_style_prefix[0], PREFIX_RUN_HEADER);
     assert_ne!(event_key[0], header_style_prefix[0]);
+    Ok(())
 }
 
 #[test]
-fn sequence_bytes_at_offset_9_to_17_are_correct_for_all_boundary_values() {
+fn sequence_bytes_at_offset_9_to_17_are_correct_for_all_boundary_values() -> Result<(), String> {
     // Given: various sequences
     let run = run_id(1);
     let test_cases = [
@@ -911,7 +932,7 @@ fn sequence_bytes_at_offset_9_to_17_are_correct_for_all_boundary_values() {
     ];
 
     for &(seq_val, ref expected_bytes) in &test_cases {
-        let key = run_event_key(run, event_seq(seq_val)).expect("key at test sequence must encode");
+        let key = run_event_key(run, event_seq(seq_val)).map_err(err)?;
         let seq_bytes = event_key_seq_bytes(&key);
         assert_eq!(
             &seq_bytes[..],
@@ -920,6 +941,7 @@ fn sequence_bytes_at_offset_9_to_17_are_correct_for_all_boundary_values() {
             seq_val
         );
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -927,14 +949,14 @@ fn sequence_bytes_at_offset_9_to_17_are_correct_for_all_boundary_values() {
 // ============================================================================
 
 #[test]
-fn replay_returns_contiguous_events_in_sequence_order() {
+fn replay_returns_contiguous_events_in_sequence_order() -> Result<(), String> {
     // Given: events at seq 0..5
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(42);
-    seed_contiguous_events(&journal, run, 5);
+    seed_contiguous_events(&journal, run, 5)?;
 
     // When: replaying
-    let events = journal.events_for_run(run).expect("replay must succeed");
+    let events = journal.events_for_run(run).map_err(err)?;
 
     // Then: all 6 events returned in sequential order
     assert_eq!(
@@ -945,7 +967,7 @@ fn replay_returns_contiguous_events_in_sequence_order() {
     for (i, event) in events.iter().enumerate() {
         assert_eq!(
             event.seq().get(),
-            i as u64,
+            u64::try_from(i).map_err(err)?,
             "event at position {} must have seq {}, got {}",
             i,
             i,
@@ -959,10 +981,11 @@ fn replay_returns_contiguous_events_in_sequence_order() {
             event.run_id()
         );
     }
+    Ok(())
 }
 
 #[test]
-fn replay_detects_wrong_run_when_event_run_field_differs_from_expected() {
+fn replay_detects_wrong_run_when_event_run_field_differs_from_expected() -> Result<(), String> {
     // Given: two runs, each with their own events
     // THEORY: If an attacker or bug injects a record under run_a's key prefix
     // but with run_b in the JournalEvent metadata, replay must detect it.
@@ -975,18 +998,16 @@ fn replay_detects_wrong_run_when_event_run_field_differs_from_expected() {
     //
     // CURRENT EVIDENCE: The correct per-prefix isolation is verified by
     // `replay_returns_only_target_run_events_when_other_runs_exist`.
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run_a = run_id(100);
     let run_b = run_id(200);
 
     // Write correct events for both runs
-    seed_contiguous_events(&journal, run_a, 2);
-    seed_contiguous_events(&journal, run_b, 1);
+    seed_contiguous_events(&journal, run_a, 2)?;
+    seed_contiguous_events(&journal, run_b, 1)?;
 
     // When: replaying run_a
-    let events = journal
-        .events_for_run(run_a)
-        .expect("events_for_run must succeed");
+    let events = journal.events_for_run(run_a).map_err(err)?;
 
     // Then: only run_a events returned (prefix scan already isolates per-run)
     for event in &events {
@@ -998,9 +1019,7 @@ fn replay_detects_wrong_run_when_event_run_field_differs_from_expected() {
     }
 
     // separately, confirming run_b events are also correct
-    let b_events = journal
-        .events_for_run(run_b)
-        .expect("events_for_run(run_b) must succeed");
+    let b_events = journal.events_for_run(run_b).map_err(err)?;
     for event in &b_events {
         assert_eq!(
             event.run_id(),
@@ -1013,17 +1032,18 @@ fn replay_detects_wrong_run_when_event_run_field_differs_from_expected() {
     // which checks `event.run_id() != run` and returns JournalError::WrongRun.
     // This is verified in vb_storage unit tests and Kani harness
     // `kani_vb_om21_replay_parity`.
+    Ok(())
 }
 
 #[test]
-fn replay_detects_sequence_gap_in_contiguous_keyspace() {
+fn replay_detects_sequence_gap_in_contiguous_keyspace() -> Result<(), String> {
     // Given: events at seq 0,1,2 then 4,5 (gap at 3)
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(1);
 
-    seed_contiguous_events(&journal, run, 2); // seq 0,1,2
-    seed_single_event(&journal, run, 4); // seq 4 (gap!)
-    seed_single_event(&journal, run, 5); // seq 5
+    seed_contiguous_events(&journal, run, 2)?; // seq 0,1,2
+    seed_single_event(&journal, run, 4)?; // seq 4 (gap!)
+    seed_single_event(&journal, run, 5)?; // seq 5
 
     // When: replaying
     let result = journal.events_for_run(run);
@@ -1035,17 +1055,18 @@ fn replay_detects_sequence_gap_in_contiguous_keyspace() {
             assert_eq!(actual.get(), 4, "actual next seq must be 4");
         }
         other => {
-            panic!("expected SequenceGap, got {:?}", other);
+            return Err(format!("expected SequenceGap, got {:?}", other));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn get_event_bytes_retrieves_individual_events_by_key() {
+fn get_event_bytes_retrieves_individual_events_by_key() -> Result<(), String> {
     // Given: events written at specific sequences
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(42);
-    seed_contiguous_events(&journal, run, 3); // seq 0,1,2,3
+    seed_contiguous_events(&journal, run, 3)?; // seq 0,1,2,3
 
     // When: querying individual events
     let event_0 = journal.get_event_bytes(run, event_seq(0));
@@ -1055,25 +1076,32 @@ fn get_event_bytes_retrieves_individual_events_by_key() {
     // Then: present events return Some(bytes), absent returns None
     match event_0 {
         Ok(Some(_bytes)) => { /* expected */ }
-        other => panic!(
-            "get_event_bytes(seq=0) must return Some(bytes), got {:?}",
-            other
-        ),
+        other => {
+            return Err(format!(
+                "get_event_bytes(seq=0) must return Some(bytes), got {:?}",
+                other
+            ));
+        }
     }
     match event_3 {
         Ok(Some(_bytes)) => { /* expected */ }
-        other => panic!(
-            "get_event_bytes(seq=3) must return Some(bytes), got {:?}",
-            other
-        ),
+        other => {
+            return Err(format!(
+                "get_event_bytes(seq=3) must return Some(bytes), got {:?}",
+                other
+            ));
+        }
     }
     match event_99 {
         Ok(None) => { /* expected - no event at seq=99 */ }
-        other => panic!(
-            "get_event_bytes(seq=99) must return Ok(None), got {:?}",
-            other
-        ),
+        other => {
+            return Err(format!(
+                "get_event_bytes(seq=99) must return Ok(None), got {:?}",
+                other
+            ));
+        }
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -1081,14 +1109,14 @@ fn get_event_bytes_retrieves_individual_events_by_key() {
 // ============================================================================
 
 #[test]
-fn events_for_run_bounded_returns_error_when_exceeding_limit() {
+fn events_for_run_bounded_returns_error_when_exceeding_limit() -> Result<(), String> {
     // Given: many events (10) and a tight bound (limit=5)
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(42);
-    seed_contiguous_events(&journal, run, 9); // 10 events, seq 0..9
+    seed_contiguous_events(&journal, run, 9)?; // 10 events, seq 0..9
 
     // When: replaying with limit=5
-    let limit = EventReplayLimit::new(5).expect("limit=5 must be non-zero");
+    let limit = EventReplayLimit::new(5).ok_or_else(|| "limit=5 must be non-zero".to_string())?;
     let result = journal.events_for_run_bounded(run, limit);
 
     // Then: TooManyEvents error
@@ -1107,26 +1135,25 @@ fn events_for_run_bounded_returns_error_when_exceeding_limit() {
             );
         }
         other => {
-            panic!(
+            return Err(format!(
                 "expected TooManyEvents with limit=5 for 10 events, got {:?}",
                 other
-            );
+            ));
         }
     }
+    Ok(())
 }
 
 #[test]
-fn events_for_run_bounded_returns_events_within_limit() {
+fn events_for_run_bounded_returns_events_within_limit() -> Result<(), String> {
     // Given: 3 events and limit=10
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(42);
-    seed_contiguous_events(&journal, run, 2); // 3 events
+    seed_contiguous_events(&journal, run, 2)?; // 3 events
 
     // When: replaying with generous limit
-    let limit = EventReplayLimit::new(10).expect("limit=10 must be non-zero");
-    let events = journal
-        .events_for_run_bounded(run, limit)
-        .expect("replay within limit must succeed");
+    let limit = EventReplayLimit::new(10).ok_or_else(|| "limit=10 must be non-zero".to_string())?;
+    let events = journal.events_for_run_bounded(run, limit).map_err(err)?;
 
     // Then: all 3 events returned
     assert_eq!(
@@ -1134,20 +1161,19 @@ fn events_for_run_bounded_returns_events_within_limit() {
         3,
         "bounded replay within limit must return all 3 events"
     );
+    Ok(())
 }
 
 #[test]
-fn events_for_run_bounded_limit_equals_event_count_succeeds() {
+fn events_for_run_bounded_limit_equals_event_count_succeeds() -> Result<(), String> {
     // Given: 5 events and limit=5
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(42);
-    seed_contiguous_events(&journal, run, 4); // 5 events
+    seed_contiguous_events(&journal, run, 4)?; // 5 events
 
     // When: replaying with limit exactly matching event count
-    let limit = EventReplayLimit::new(5).expect("limit=5 must be non-zero");
-    let events = journal
-        .events_for_run_bounded(run, limit)
-        .expect("replay with limit=event_count must succeed");
+    let limit = EventReplayLimit::new(5).ok_or_else(|| "limit=5 must be non-zero".to_string())?;
+    let events = journal.events_for_run_bounded(run, limit).map_err(err)?;
 
     // Then: all 5 events returned
     assert_eq!(
@@ -1155,6 +1181,7 @@ fn events_for_run_bounded_limit_equals_event_count_succeeds() {
         5,
         "limit=5 with 5 events must return all events"
     );
+    Ok(())
 }
 
 // ============================================================================
@@ -1162,26 +1189,31 @@ fn events_for_run_bounded_limit_equals_event_count_succeeds() {
 // ============================================================================
 
 #[test]
-fn distinct_error_types_differ_for_different_failure_conditions() {
+fn distinct_error_types_differ_for_different_failure_conditions() -> Result<(), String> {
     // Given: scenarios producing different errors
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(42);
 
     // Scenario A: no events → Ok(empty)
     let result_a = journal.events_for_run(run);
     match result_a {
         Ok(events) => assert_eq!(events.len(), 0, "no events must return empty Ok"),
-        Err(e) => panic!("no events must not error, got {:?}", e),
+        Err(e) => return Err(format!("no events must not error, got {:?}", e)),
     }
 
     // Scenario B: write events 0,1,2,4 (gap at 3) → SequenceGap
-    seed_contiguous_events(&journal, run, 2); // seq 0,1,2
-    seed_single_event(&journal, run, 4); // seq 4 (gap!)
+    seed_contiguous_events(&journal, run, 2)?; // seq 0,1,2
+    seed_single_event(&journal, run, 4)?; // seq 4 (gap!)
 
     let result_b = journal.events_for_run(run);
     match result_b {
         Err(JournalError::SequenceGap { .. }) => { /* expected */ }
-        other => panic!("expected SequenceGap for gap scenario, got {:?}", other),
+        other => {
+            return Err(format!(
+                "expected SequenceGap for gap scenario, got {:?}",
+                other
+            ));
+        }
     }
 
     // Verify SequenceGap is distinct from SequenceOverflow
@@ -1189,6 +1221,7 @@ fn distinct_error_types_differ_for_different_failure_conditions() {
         !matches!(&result_b, Err(JournalError::SequenceOverflow)),
         "SequenceGap must be distinct from SequenceOverflow"
     );
+    Ok(())
 }
 
 #[test]
@@ -1238,16 +1271,14 @@ fn wrong_run_must_be_distinct_from_sequence_gap() {
 }
 
 #[test]
-fn duplicate_event_error_is_distinct_from_other_insert_errors() {
+fn duplicate_event_error_is_distinct_from_other_insert_errors() -> Result<(), String> {
     // Given: a journal with an existing event, attempting to re-append same run+seq
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(99);
 
     // Append event at seq=0
     let event = make_run_accepted(run, event_seq(0));
-    journal
-        .append_journaled(&event)
-        .expect("first append must succeed");
+    journal.append_journaled(&event).map_err(err)?;
 
     // When: attempting duplicate
     let result = journal.append_journaled(&event);
@@ -1270,16 +1301,17 @@ fn duplicate_event_error_is_distinct_from_other_insert_errors() {
             // but the contract may require rejection
         }
     }
+    Ok(())
 }
 
 #[test]
-fn too_many_events_is_distinct_from_sequence_related_errors() {
+fn too_many_events_is_distinct_from_sequence_related_errors() -> Result<(), String> {
     // Given: many events and a tight bound
-    let (journal, _dir) = open_test_journal();
+    let (journal, _dir) = open_test_journal()?;
     let run = run_id(42);
-    seed_contiguous_events(&journal, run, 9); // 10 events
+    seed_contiguous_events(&journal, run, 9)?; // 10 events
 
-    let limit = EventReplayLimit::new(3).expect("limit=3 must be non-zero");
+    let limit = EventReplayLimit::new(3).ok_or_else(|| "limit=3 must be non-zero".to_string())?;
     let result = journal.events_for_run_bounded(run, limit);
 
     // Then: TooManyEvents is returned, which must be distinct from SequenceGap
@@ -1294,8 +1326,9 @@ fn too_many_events_is_distinct_from_sequence_related_errors() {
                 "TooManyEvents must be distinct from SequenceOverflow"
             );
         }
-        other => panic!("expected TooManyEvents, got {:?}", other),
+        other => return Err(format!("expected TooManyEvents, got {:?}", other)),
     }
+    Ok(())
 }
 
 // ============================================================================
@@ -1334,9 +1367,9 @@ proptest! {
         prop_assume!(r2 != 0, "r2 must be non-zero");
 
         let key1 = run_event_key(RunId::new(r1), EventSeq::new(s1))
-            .expect("key1 must encode");
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
         let key2 = run_event_key(RunId::new(r2), EventSeq::new(s2))
-            .expect("key2 must encode");
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
         let expected_ordering = r1 < r2 || (r1 == r2 && s1 < s2);
 
@@ -1358,7 +1391,7 @@ proptest! {
         let run = RunId::new(run_val);
         let seq = EventSeq::new(seq_val);
         let key = run_event_key(run, seq)
-            .expect("key must encode for any valid run/seq");
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
         let decoded = u64::from_be_bytes(event_key_seq_bytes(&key));
         prop_assert_eq!(
@@ -1374,7 +1407,7 @@ proptest! {
         prop_assume!(run_val != 0, "run_id must be non-zero");
 
         let key = run_event_key(RunId::new(run_val), EventSeq::new(seq_val))
-            .expect("key must encode for valid inputs");
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
         prop_assert_eq!(
             key.len(),
@@ -1391,7 +1424,7 @@ proptest! {
         prop_assume!(run_val != 0, "run_id must be non-zero");
 
         let key = run_event_key(RunId::new(run_val), EventSeq::new(seq_val))
-            .expect("key must encode for valid inputs");
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
         prop_assert_eq!(
             key[0], PREFIX_RUN_EVENT,
@@ -1408,9 +1441,9 @@ proptest! {
         prop_assume!(r1 != r2, "r1 and r2 must be different runs");
 
         let key1 = run_event_key(RunId::new(r1), EventSeq::new(s1))
-            .expect("key1 must encode");
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
         let key2 = run_event_key(RunId::new(r2), EventSeq::new(s2))
-            .expect("key2 must encode");
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
         // The first 9 bytes (prefix + run_id) must differ
         let prefix1 = &key1[..9];
@@ -1429,9 +1462,9 @@ proptest! {
         prop_assume!(s1 != s2, "sequences must differ");
 
         let key1 = run_event_key(RunId::new(run_val), EventSeq::new(s1))
-            .expect("key1 must encode");
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
         let key2 = run_event_key(RunId::new(run_val), EventSeq::new(s2))
-            .expect("key2 must encode");
+            .map_err(|e| proptest::test_runner::TestCaseError::fail(format!("{e:?}")))?;
 
         // First 9 bytes (prefix + run) must be identical
         prop_assert_eq!(

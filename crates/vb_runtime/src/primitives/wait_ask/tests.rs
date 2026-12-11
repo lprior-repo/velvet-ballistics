@@ -614,3 +614,52 @@ fn ask_with_bool_prompt_returns_type_mismatch() {
         })
     );
 }
+
+#[test]
+fn ask_resume_missing_next_does_not_mutate_output() -> Result<(), String> {
+    let mut run = fresh_frame();
+    let answer = SlotIdx::new(0);
+    let output = SlotIdx::new(1);
+    run.write_slot(answer, SlotValue::I64(42))
+        .map_err(|e| format!("{e:?}"))?;
+
+    let result = ask_resume(&mut run, answer, Some(output), None, StepIdx::ZERO);
+    assert_eq!(
+        result,
+        Err(EngineError::MissingNextStep {
+            step: StepIdx::ZERO
+        })
+    );
+    assert_eq!(
+        run.read_slot(output),
+        Err(EngineError::SlotUninitialized { slot: output })
+    );
+    Ok(())
+}
+
+#[test]
+fn ask_resume_step_counter_overflow_preserves_output_and_pc() -> Result<(), String> {
+    let mut base = fresh_frame();
+    let answer = SlotIdx::new(0);
+    let output = SlotIdx::new(1);
+    base.write_slot(answer, SlotValue::I64(99))
+        .map_err(|e| format!("{e:?}"))?;
+    let mut cp = base.checkpoint_v1();
+    cp.executed = u64::MAX;
+    let mut run = RunFrame::from_checkpoint_v1(cp).map_err(|e| format!("{e:?}"))?;
+
+    let result = ask_resume(
+        &mut run,
+        answer,
+        Some(output),
+        Some(StepIdx::new(2)),
+        StepIdx::ZERO,
+    );
+    assert_eq!(result, Err(EngineError::StepCounterOverflow));
+    assert_eq!(run.pc(), StepIdx::ZERO);
+    assert_eq!(
+        run.read_slot(output),
+        Err(EngineError::SlotUninitialized { slot: output })
+    );
+    Ok(())
+}

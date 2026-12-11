@@ -1182,3 +1182,40 @@ fn admit_artifact_run_returns_digest_mismatch() -> Result<(), String> {
     );
     Ok(())
 }
+
+#[test]
+fn admit_artifact_run_rejects_extra_cap_when_required_capabilities_has_duplicates()
+-> Result<(), String> {
+    let action = ActionId::new(7);
+    let required = Capability::new("network".into(), action);
+    let extra = Capability::new("storage".into(), ActionId::new(8));
+    let mut artifact = accepted_artifact_with_caps(Box::new([required.clone()]))?;
+    artifact.required_capabilities = Box::new([required.clone(), required.clone()]);
+    let granted = CapabilitySet::from_grants(Box::new([required, extra]));
+
+    let result = super::verify_admission_capabilities(&artifact, &granted);
+
+    assert_eq!(
+        result,
+        Err(AdmissionError::CapabilityCountMismatch {
+            required_count: 1,
+            granted_count: 2,
+        })
+    );
+    Ok(())
+}
+
+#[test]
+fn admit_artifact_run_accepts_distinct_cap_when_required_capabilities_has_duplicates()
+-> Result<(), String> {
+    let action = ActionId::new(7);
+    let required = Capability::new("network".into(), action);
+    let mut artifact = accepted_artifact_with_caps(Box::new([required.clone()]))?;
+    artifact.required_capabilities = Box::new([required.clone(), required.clone()]);
+    let granted = CapabilitySet::from_grants(Box::new([required]));
+
+    let result = super::verify_admission_capabilities(&artifact, &granted);
+
+    assert!(result.is_ok(), "expected exact distinct capability set to admit, got {result:?}");
+    Ok(())
+}

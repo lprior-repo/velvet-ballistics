@@ -1,4 +1,7 @@
+#![forbid(unsafe_code)]
+
 use proptest::prelude::*;
+use proptest::test_runner::TestCaseError;
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::EventSeq;
 use vb_storage::batch::JournalWriteBatch;
@@ -51,10 +54,12 @@ proptest! {
     #[test]
     fn ps003_dup_fields(run in 1u64..1000u64, seq in 0u64..100u64) {
         let e = make_event(fresh_scope() | run, seq);
-        let journal = shared_journal();
+        let journal = shared_journal()?;
         let mut b1 = JournalWriteBatch::new(journal);
-        b1.append_event(&e).expect("first");
-        b1.commit().expect("commit");
+        b1.append_event(&e)
+            .map_err(|error| TestCaseError::fail(format!("first append failed: {error}")))?;
+        b1.commit()
+            .map_err(|error| TestCaseError::fail(format!("commit failed: {error}")))?;
         let mut b2 = JournalWriteBatch::new(journal);
         let result = b2.append_event(&e);
         let is_dup = matches!(result, Err(JournalError::DuplicateEvent { .. }));

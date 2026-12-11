@@ -12,21 +12,22 @@ use vb_core::diagnostic::{CODE_REGISTRY, SymbolicCode};
 // ---------------------------------------------------------------------------
 
 #[test]
-fn serde_round_trip_preserves_code_for_all_registered_strings() {
+fn serde_round_trip_preserves_code_for_all_registered_strings()
+-> Result<(), Box<dyn std::error::Error>> {
     for entry in CODE_REGISTRY {
         // Skip duplicate symbolic names (cross-category duplicates return
         // the first match's SymbolicCode, so round-trip may not be identity
         // for later entries with the same symbolic name).
-        let code = SymbolicCode::from_static(entry.symbolic).expect("registered");
-        let json = serde_json::to_string(&code).expect("serialize should succeed");
+        let code = SymbolicCode::from_static(entry.symbolic)
+            .ok_or_else(|| format!("'{}' must be registered", entry.symbolic))?;
+        let json = serde_json::to_string(&code)?;
         let expected_json = format!("\"{}\"", entry.symbolic);
         assert_eq!(
             json, expected_json,
             "serialized JSON for '{}' must be '\"{}\"'",
             entry.symbolic, entry.symbolic
         );
-        let deserialized: SymbolicCode =
-            serde_json::from_str(&json).expect("deserialize should succeed");
+        let deserialized: SymbolicCode = serde_json::from_str(&json)?;
         assert_eq!(
             deserialized, code,
             "serde round-trip must preserve identity for '{}'",
@@ -34,20 +35,23 @@ fn serde_round_trip_preserves_code_for_all_registered_strings() {
         );
         assert_eq!(deserialized.as_str(), entry.symbolic);
     }
+    Ok(())
 }
 
 #[test]
-fn serialize_produces_json_string_of_symbolic_name() {
+fn serialize_produces_json_string_of_symbolic_name() -> Result<(), Box<dyn std::error::Error>> {
     // Spot-check a few entries.
     for name in &["DUPLICATE_KEY", "TYPE_MISMATCH", "LIMIT_EXCEEDED"] {
-        let code = SymbolicCode::from_static(name).expect("registered");
-        let json = serde_json::to_string(&code).expect("serialize");
+        let code = SymbolicCode::from_static(name)
+            .ok_or_else(|| format!("'{name}' must be registered"))?;
+        let json = serde_json::to_string(&code)?;
         assert_eq!(
             json,
             format!("\"{name}\""),
             "serialize for {name} must produce JSON string \"{name}\""
         );
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

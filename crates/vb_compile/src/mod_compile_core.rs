@@ -240,12 +240,19 @@ pub fn check_idempotency_gates(contracts: &[ActionContract]) -> Result<(), Compi
                      without guaranteed idempotent retry",
                 ),
             });
-        }
-        if contract.idempotency == Idempotency::DeterministicPure {
+        } else if contract.idempotency == Idempotency::DeterministicPure {
             errors.push(CompileError::IdempotencyViolation {
                 action: contract.id,
                 side_effect: contract.side_effect,
                 reason: Box::from("side-effecting action declares Idempotency::DeterministicPure"),
+            });
+        } else {
+            errors.push(CompileError::IdempotencyViolation {
+                action: contract.id,
+                side_effect: contract.side_effect,
+                reason: Box::from(
+                    "side-effecting action does not satisfy compile idempotency gate",
+                ),
             });
         }
         i = match i.checked_add(1) {

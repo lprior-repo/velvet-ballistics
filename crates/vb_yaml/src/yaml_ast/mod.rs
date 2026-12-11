@@ -15,6 +15,7 @@
 
 pub(crate) mod parse;
 pub(crate) mod parse_fields;
+mod parse_helpers;
 pub(crate) mod parse_steps;
 pub(crate) mod parse_trigger;
 pub mod types;

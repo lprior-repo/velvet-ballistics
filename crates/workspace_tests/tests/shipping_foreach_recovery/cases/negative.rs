@@ -180,7 +180,7 @@ fn corrupt_owned_foreach_evidence_is_rejected_typed() -> TestResult {
             .collect::<TestResult<Vec<_>>>()
     };
     let tampered_prefix_bytes = snapshot_bytes()?;
-    let runtime = runtime(journal.clone(), 1);
+    let runtime = runtime(journal.clone(), 1)?;
     assert!(
         matches!(
             runtime.inspect_run_state(RUN),
@@ -361,7 +361,7 @@ fn assert_malformed_pending_prefix_is_nonmutating(
         "every prefix event must have raw bytes"
     );
 
-    let runtime = runtime(Arc::clone(&journal), 1);
+    let runtime = runtime(Arc::clone(&journal), 1)?;
     let before_boundary = runtime.pending_boundary_snapshot(64);
     assert_eq!(before_boundary.active_run_count(), 0);
     assert_eq!(before_boundary.pending_action_count(), 0);

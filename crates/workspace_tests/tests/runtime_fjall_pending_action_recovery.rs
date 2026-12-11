@@ -780,7 +780,7 @@ fn assert_pending_recovery_rejects(
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     assert_cannot_resume(recovered.recover_and_resume(run), expected_reason)
 }
 
@@ -802,7 +802,7 @@ fn runtime_submit_drive_persists_recoverable_fjall_pending_action_abi_digest() -
 
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let mut runtime =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     runtime
         .submit_direct_with_inputs_grants_and_contracts(
             run,
@@ -826,7 +826,7 @@ fn runtime_submit_drive_persists_recoverable_fjall_pending_action_abi_digest() -
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let mut recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     recovered
         .recover_and_resume(run)
         .map_err(|err| err.to_string())?;
@@ -906,7 +906,7 @@ fn strict_submit_rejects_unbound_action_abi_before_ticket_persist() -> Result<()
 
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let mut runtime =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     let result = runtime.submit_direct_with_inputs_grants_and_contracts(
         run,
         workflow,
@@ -1033,7 +1033,7 @@ fn recover_and_resume_rehydrates_fjall_pending_action_ticket_after_reopen() -> R
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let mut recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     recovered
         .recover_and_resume(run)
         .map_err(|err| err.to_string())?;
@@ -1091,7 +1091,7 @@ fn recovered_fjall_pending_action_can_complete_after_reopen() -> Result<(), Stri
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let mut recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     recovered
         .recover_and_resume(run)
         .map_err(|err| err.to_string())?;
@@ -1148,7 +1148,7 @@ fn recover_and_resume_fails_closed_for_store_dependent_fjall_pending_action_afte
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     assert_product_cannot_resume(
         recovered
             .recover_product(run)
@@ -1181,7 +1181,7 @@ fn recovered_fjall_wait_timer_resumes_after_reopen() -> Result<(), String> {
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let mut recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
 
     match recovered
         .recover_product(run)
@@ -1236,7 +1236,7 @@ fn recovered_fjall_open_ask_can_answer_after_reopen() -> Result<(), String> {
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let mut recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
 
     match recovered
         .recover_product(run)
@@ -1263,7 +1263,7 @@ fn recovered_fjall_open_ask_can_answer_after_reopen() -> Result<(), String> {
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let mut recovered_again =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     recovered_again
         .recover_and_resume(run)
         .map_err(|err| err.to_string())?;
@@ -1309,7 +1309,7 @@ fn recovered_fjall_open_ask_with_scalar_prompt_can_answer_after_reopen() -> Resu
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let mut recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
 
     match recovered
         .recover_product(run)
@@ -1372,7 +1372,7 @@ fn recover_and_resume_fails_closed_for_store_dependent_fjall_open_ask_after_reop
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     assert_product_cannot_resume(
         recovered
             .recover_product(run)
@@ -1415,7 +1415,7 @@ fn recovered_fjall_timed_ask_can_answer_after_reopen() -> Result<(), String> {
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let mut recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
 
     match recovered
         .recover_product(run)
@@ -1549,7 +1549,7 @@ fn recover_store_missing_probe(
     let storage_requires_value_store = storage_seed_requires_value_store(&journal, run)?;
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     let product = recovered
         .recover_product(run)
         .map_err(|err| err.to_string())?;
@@ -1677,7 +1677,7 @@ fn runtime_recover_product_refines_pending_timers_to_resumable_timer() -> Result
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
 
     let product = recovered
         .recover_product(run)
@@ -1731,7 +1731,7 @@ fn runtime_recover_product_refines_pending_asks_to_resumable_timer() -> Result<(
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
 
     let product = recovered
         .recover_product(run)
@@ -1771,7 +1771,7 @@ fn runtime_records_actual_action_abi_at_schedule_boundary() -> Result<(), String
 
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let mut runtime =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     runtime
         .submit_direct_with_inputs_grants_and_contracts(
             run,
@@ -1936,7 +1936,7 @@ fn recovered_fjall_owned_arena_ask_resumes_after_reopen() -> Result<(), String> 
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let mut recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
 
     // Reaching Resumable (rather than `store_missing`) proves the arena
     // restored: the prompt root is a `List` handle that only resolves
@@ -1984,7 +1984,7 @@ fn chain_then_finish_workflow() -> Result<CompiledWorkflow, String> {
         nodes.push(node(
             index,
             Some(0),
-            Some(index + 1),
+            Some(index.saturating_add(1)),
             CompiledNodeKind::SetConst {
                 value: ConstIdx::new(0),
             },
@@ -2061,7 +2061,7 @@ fn runtime_recovers_bound_gate_and_blocks_resume_after_fjall_reopen() -> Result<
             .map_err(|err| err.to_string())?;
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let mut runtime =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     runtime
         .submit_direct_with_grants_and_contracts(
             run,
@@ -2086,16 +2086,21 @@ fn runtime_recovers_bound_gate_and_blocks_resume_after_fjall_reopen() -> Result<
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict(journal);
     let mut recovered =
-        Runtime::new(shard_count(1)?, strict_config(), shared).expect("valid test configuration");
+        Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
     recovered
         .recover_and_resume(run)
         .map_err(|err| err.to_string())?;
     recovered.tick_all().map_err(|err| err.to_string())?;
 
     recovered.resume_run(run).map_err(|err| err.to_string())?;
-    let err = recovered
-        .tick_all()
-        .expect_err("resume must not bypass a recovered bound gate");
+    let err = match recovered.tick_all() {
+        Err(err) => err,
+        Ok(_) => {
+            return Err(String::from(
+                "resume must not bypass a recovered bound gate",
+            ));
+        }
+    };
     assert!(matches!(
         err,
         RuntimeError::GateOpenBlocksResume { run: blocked, gate }

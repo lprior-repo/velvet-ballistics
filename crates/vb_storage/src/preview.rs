@@ -101,9 +101,11 @@ pub fn preview_keyspace(
         }
 
         // Byte cap: HARD cap — do NOT include this record if it would
-        // cause bytes_accumulated to exceed max_bytes.
-        // Uses saturating_add as defensive coding (GOD RULE 3).
-        let projected = bytes_accumulated.saturating_add(payload_len);
+        // cause bytes_accumulated to exceed max_bytes (or overflow u32).
+        let Some(projected) = bytes_accumulated.checked_add(payload_len) else {
+            truncated = true;
+            break;
+        };
         if projected > max_bytes_val {
             truncated = true;
             break;

@@ -59,10 +59,14 @@ fn write_slot(slots: &mut [Option<ValueFact>], index: usize, fact: ValueFact) {
     }
 }
 
-fn resolve_value(value: &TypedValue, facts: &Facts, slots: &[Option<ValueFact>]) -> ValueFact {
+pub(crate) fn resolve_value(
+    value: &TypedValue,
+    facts: &Facts,
+    slots: &[Option<ValueFact>],
+) -> ValueFact {
     match value {
         TypedValue::Literal(vt) => ValueFact::clean(*vt),
-        TypedValue::Reference(name) => facts.resolve_reference(name),
+        TypedValue::Reference(name) => facts.resolve_reference(name, slots),
         TypedValue::Slot(index) => match slots.get(*index).and_then(|s| *s) {
             Some(value) => value,
             None => ValueFact::clean(ValueType::Any),
@@ -77,9 +81,25 @@ fn resolve_composite(
     slots: &[Option<ValueFact>],
 ) -> ValueFact {
     let mut taint = Taint::Clean;
-    for value in values {
-        let fact = resolve_value(value, facts, slots);
-        taint = taint.merge(fact.taint);
+    let mut stack: Vec<&TypedValue> = values.iter().collect();
+    while let Some(current) = stack.pop() {
+        match current {
+            TypedValue::Literal(_) => {}
+            TypedValue::Reference(name) => {
+                taint = taint.merge(facts.resolve_reference(name, slots).taint);
+            }
+            TypedValue::Slot(index) => {
+                if let Some(fact) = slots.get(*index).and_then(|s| *s) {
+                    taint = taint.merge(fact.taint);
+                }
+            }
+            TypedValue::Composite(children) => {
+                stack.extend(children);
+            }
+        }
+        if taint == Taint::Secret {
+            break;
+        }
     }
     ValueFact {
         value_type: ValueType::Any,

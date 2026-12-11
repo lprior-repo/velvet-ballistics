@@ -612,3 +612,97 @@ fn drain_for_shutdown_empties_pending_writes_and_makes_them_durable() -> Result<
     assert_eq!(events.len(), 4);
     Ok(())
 }
+
+#[test]
+fn charged_batch_bytes_does_not_spurious_overflow_on_final_u64_max_event() -> Result<(), String> {
+    let journal = VolatileRuntimeJournal::new();
+    let event = RuntimeJournalEvent::RunFailed {
+        run: RunId::new(2_010),
+        attempt: 1,
+    };
+
+    let single = crate::journal::charged_batch_bytes(&journal, std::slice::from_ref(&event), EventSeq::new(u64::MAX - 1))
+        .map_err(|error| error.to_string())?;
+    assert!(single > 0);
+
+    let pair = [event.clone(), event];
+    let overflow = crate::journal::charged_batch_bytes(&journal, &pair, EventSeq::new(u64::MAX - 1));
+    assert!(matches!(
+        overflow,
+        Err(crate::RuntimeError::StorageJournalAppend { source })
+            if matches!(source.as_ref(), vb_storage::JournalError::SequenceOverflow)
+    ));
+    Ok(())
+}
+
+#[test]
+fn storage_runtime_journal_journaled_drain_for_shutdown_persists_events() -> Result<(), String> {
+    let (dir, journal) = temp_journal()?;
+    let journal_path = dir.path().to_path_buf();
+    let adapter = StorageRuntimeJournal::journaled(journal.clone());
+    let run = RunId::new(2_011);
+
+    adapter
+        .append_sequenced(
+            RuntimeJournalEvent::StepStarted {
+                run,
+                step: StepIdx::new(0),
+                attempt: 1,
+            },
+            EventSeq::new(0),
+        )
+        .map_err(|error| error.to_string())?;
+
+    let report = adapter
+        .drain_for_shutdown()
+        .map_err(|error| error.to_string())?;
+    assert_eq!(report.drained, 0);
+    assert_eq!(report.written, 0);
+
+    drop(adapter);
+    drop(journal);
+
+    let reopened = FjallJournal::open(&journal_path, None).map_err(|error| error.to_string())?;
+    let events = reopened
+        .events_for_run(run)
+        .map_err(|error| error.to_string())?;
+    assert_eq!(events.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn storage_runtime_journal_strict_batch_commits_atomically_and_rejects_duplicate()
+-> Result<(), String> {
+    let (_dir, journal) = temp_journal()?;
+    let adapter = StorageRuntimeJournal::strict(journal.clone());
+    let run = RunId::new(2_012);
+    let batch = [
+        RuntimeJournalEvent::StepStarted {
+            run,
+            step: StepIdx::new(0),
+            attempt: 1,
+        },
+        RuntimeJournalEvent::StepFailed {
+            run,
+            step: StepIdx::new(0),
+            attempt: 1,
+        },
+    ];
+
+    adapter
+        .append_sequenced_batch(&batch, EventSeq::new(0))
+        .map_err(|error| error.to_string())?;
+
+    let dup = adapter.append_sequenced_batch(&batch, EventSeq::new(0));
+    assert!(matches!(
+        dup,
+        Err(crate::RuntimeError::StorageJournalAppend { source })
+            if matches!(source.as_ref(), vb_storage::JournalError::DuplicateEvent { .. })
+    ));
+
+    let events = journal
+        .events_for_run(run)
+        .map_err(|error| error.to_string())?;
+    assert_eq!(events.len(), 2);
+    Ok(())
+}

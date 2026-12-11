@@ -70,7 +70,10 @@ impl FjallJournal {
         self.check_retention_policy(run, &policy)?;
 
         let prefix_key = crate::keys::run_prefix_key(run)?;
-        let mut batch = self.database.batch();
+        let mut batch = self
+            .database
+            .batch()
+            .durability(Some(fjall::PersistMode::SyncAll));
         let mut deleted_count: u64 = 0;
 
         // CC-003 fix: hoist a single scratch key buffer outside the trim
@@ -171,6 +174,19 @@ impl FjallJournal {
                     return Err(JournalError::from(e));
                 }
             };
+
+            // Crash-consistency parity with `trim_events_for_run`: a present
+            // snapshot key does not prove its value is readable. Fail closed
+            // on corrupt snapshot values rather than reporting the run as
+            // eligible, and treat a missing value as NoDurableSnapshot.
+            if self.snapshot(header.run, safe_point)?.is_none() {
+                blocked_runs = blocked_runs.saturating_add(1);
+                runs.push(TrimEligibility::Blocked {
+                    run: header.run,
+                    blocker: TrimBlocker::NoDurableSnapshot,
+                });
+                continue;
+            }
 
             // Check retention policy (reuses internal logic)
             match self.check_retention_policy(header.run, &policy) {

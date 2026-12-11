@@ -89,8 +89,7 @@ fn repeat_action_outcomes_are_recorded_once_per_attempt() -> TestResult {
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal.clone()),
-    )
-    .expect("valid test configuration");
+    )?;
     runtime.submit_direct_with_inputs_grants_and_contracts(
         RUN,
         workflow.clone(),
@@ -105,7 +104,14 @@ fn repeat_action_outcomes_are_recorded_once_per_attempt() -> TestResult {
         assert_eq!(ticket.step, action_step_id);
         runtime.complete_action_with_output(
             ticket,
-            output(action_slot, SlotValue::I64(100 + attempt))?,
+            output(
+                action_slot,
+                SlotValue::I64(
+                    100_i64
+                        .checked_add(attempt)
+                        .ok_or("attempt value overflow")?,
+                ),
+            )?,
         )?;
     }
     for _ in 0..128 {

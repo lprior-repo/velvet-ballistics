@@ -1,7 +1,5 @@
 use super::*;
 
-use super::*;
-
 #[test]
 fn contiguous_sequence_valid() {
     assert!(model_is_contiguous_seq_array(&[0, 1, 2, 3, 4]));
@@ -35,6 +33,14 @@ fn contiguity_extends_valid() {
 #[test]
 fn contiguity_extends_fails() {
     assert!(!model_contiguity_extends(&[0, 1, 2], 5));
+    assert!(!model_contiguity_extends(&[0, 2], 3));
+}
+
+#[test]
+fn sequence_contiguity_rejects_u64_max_overflow() {
+    assert!(!model_is_contiguous_seq_array(&[u64::MAX, u64::MAX]));
+    assert!(model_has_sequence_gap(&[u64::MAX, u64::MAX]));
+    assert!(!model_contiguity_extends(&[u64::MAX], u64::MAX));
 }
 
 #[test]

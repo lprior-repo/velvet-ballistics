@@ -125,7 +125,7 @@ fn check_accessor_path(
     };
     // Check if the root+name is declared; if so, the trailing path is unsupported
     let is_declared = match root {
-        "input" | "inputs" => tables.contains_input(name),
+        "input" => tables.contains_input(name),
         "var" | "vars" => tables.contains_var(name),
         "secrets" => tables.contains_secret(name),
         _ => return None,

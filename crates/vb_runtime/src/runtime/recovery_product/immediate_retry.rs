@@ -93,11 +93,11 @@ fn selected_failure_outcome(
     workflow: &CompiledWorkflow,
     ticket: ActionTicket,
 ) -> bool {
-    let next = failed
+    let mut tail = failed
         .tail
         .iter()
-        .find(|event| !matches!(event, JournalEvent::RunResumed { .. }));
-    match next {
+        .filter(|event| !matches!(event, JournalEvent::RunResumed { .. }));
+    match tail.next() {
         Some(JournalEvent::RunFailedEvent { run, attempt, .. }) => {
             *run == failed.run && *attempt == ticket.run_attempt
         }
@@ -108,18 +108,174 @@ fn selected_failure_outcome(
                 && *attempt == ticket.run_attempt
                 && (crate::recovery::handler_route_for_failure(workflow, failed.step)
                     .is_some_and(|route| route.handler == *step)
-                    || selected_retry_ticket(failed, ticket, *step))
+                    || selected_retry_ticket(failed, ticket, *step, tail.next()))
         }
         _ => false,
     }
 }
 
-fn selected_retry_ticket(failed: &FailedAction<'_>, previous: ActionTicket, step: StepIdx) -> bool {
+fn selected_retry_ticket(
+    failed: &FailedAction<'_>,
+    previous: ActionTicket,
+    step: StepIdx,
+    following: Option<&JournalEvent>,
+) -> bool {
     if step != failed.step {
         return false;
     }
-    matches!(failed.tail.get(1), Some(JournalEvent::ActionScheduledTicket { run, ticket, .. })
+    matches!(following, Some(JournalEvent::ActionScheduledTicket { run, ticket, .. })
         if *run == failed.run && ticket.run == failed.run && ticket.step == step
             && ticket.action == previous.action && ticket.run_attempt == previous.run_attempt
             && previous.attempt.checked_add(1) == Some(ticket.attempt))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate;
+    use crate::RuntimeError;
+    use vb_core::workflow::{
+        CompiledNode, CompiledNodeKind, CompiledRetryPolicy, CompiledWorkflow, ErrorRouting,
+        NodeContinuation, NodeOutput, NodeRouting, ResourceContract, WorkflowParts,
+    };
+    use vb_core::{ActionId, ActionTicket, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
+    use vb_storage::{EventSeq, JournalEvent};
+
+    fn immediate_retry_workflow() -> Result<CompiledWorkflow, vb_core::WorkflowError> {
+        CompiledWorkflow::try_from_parts(WorkflowParts {
+            semantic_source_identity: None,
+            source_metadata: None,
+            input_slots: Box::from([vb_core::CompiledInputSlot {
+                slot: SlotIdx::ZERO,
+                kind: vb_core::InputSlotKind::Any,
+                constraint: vb_core::CompiledInputConstraint::required(),
+            }]),
+            name: Box::from("immediate_retry_test"),
+            digest: WorkflowDigest::from_bytes([1; 32]),
+            nodes: Box::from([CompiledNode {
+                retry: Some(CompiledRetryPolicy {
+                    max_attempts: 2,
+                    delay_ms: 0,
+                }),
+                id: StepIdx::ZERO,
+                output: NodeOutput::Slot(SlotIdx::ZERO),
+                routing: NodeRouting {
+                    next: NodeContinuation::End,
+                    error: ErrorRouting::None,
+                },
+                kind: CompiledNodeKind::Do {
+                    action: ActionId::new(0),
+                    input: SlotIdx::ZERO,
+                },
+            }]),
+            expressions: Box::new([]),
+            accessors: Box::new([]),
+            constants: Box::new([]),
+            slot_count: 1,
+            symbols_count: 0,
+            entry: StepIdx::ZERO,
+            step_names: Box::new([]),
+            resource_contract: ResourceContract::DEFAULT,
+        })
+    }
+
+    fn ticket(attempt: u16) -> ActionTicket {
+        ActionTicket {
+            run: RunId::new(1),
+            step: StepIdx::ZERO,
+            seq: SeqNo::new(u64::from(attempt)),
+            action: ActionId::new(0),
+            run_attempt: 1,
+            attempt,
+            idempotency_key: 7,
+            capacity: 2,
+            fencing_token: 1,
+        }
+    }
+
+    #[test]
+    fn immediate_retry_with_interleaved_run_resumed_is_accepted()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let workflow = immediate_retry_workflow()?;
+        let run = RunId::new(1);
+        let events = [
+            JournalEvent::ActionScheduledTicket {
+                run,
+                seq: EventSeq::new(0),
+                ticket: ticket(1),
+                input: SlotIdx::ZERO,
+                output: SlotIdx::ZERO,
+                action_abi_digest: WorkflowDigest::from_bytes([2; 32]),
+            },
+            JournalEvent::ActionFailedEvent {
+                run,
+                seq: EventSeq::new(1),
+                step: StepIdx::ZERO,
+                action: ActionId::new(0),
+                attempt: 1,
+            },
+            JournalEvent::RunResumed {
+                run,
+                seq: EventSeq::new(2),
+                timestamp: chrono::Utc::now(),
+            },
+            JournalEvent::StepStarted {
+                run,
+                seq: EventSeq::new(3),
+                step: StepIdx::ZERO,
+                attempt: 1,
+            },
+            JournalEvent::ActionScheduledTicket {
+                run,
+                seq: EventSeq::new(4),
+                ticket: ticket(2),
+                input: SlotIdx::ZERO,
+                output: SlotIdx::ZERO,
+                action_abi_digest: WorkflowDigest::from_bytes([2; 32]),
+            },
+        ];
+        validate(&events, &workflow)?;
+        Ok(())
+    }
+
+    #[test]
+    fn immediate_retry_missing_rescheduled_ticket_after_run_resumed_is_rejected()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let workflow = immediate_retry_workflow()?;
+        let run = RunId::new(1);
+        let events = [
+            JournalEvent::ActionScheduledTicket {
+                run,
+                seq: EventSeq::new(0),
+                ticket: ticket(1),
+                input: SlotIdx::ZERO,
+                output: SlotIdx::ZERO,
+                action_abi_digest: WorkflowDigest::from_bytes([2; 32]),
+            },
+            JournalEvent::ActionFailedEvent {
+                run,
+                seq: EventSeq::new(1),
+                step: StepIdx::ZERO,
+                action: ActionId::new(0),
+                attempt: 1,
+            },
+            JournalEvent::RunResumed {
+                run,
+                seq: EventSeq::new(2),
+                timestamp: chrono::Utc::now(),
+            },
+            JournalEvent::StepStarted {
+                run,
+                seq: EventSeq::new(3),
+                step: StepIdx::ZERO,
+                attempt: 1,
+            },
+        ];
+        assert_eq!(
+            validate(&events, &workflow),
+            Err(RuntimeError::RecoveryCannotResume {
+                reason: String::from("immediate_retry_decision_missing"),
+            })
+        );
+        Ok(())
+    }
 }

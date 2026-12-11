@@ -14,6 +14,18 @@ pub(super) use apply::apply_tail_events;
 pub(super) use snapshot::{decode_snapshot_slots, derive_dimensions_from_snapshot_and_tail};
 pub(crate) use verify::{verified_action_envelope_digest, verify_action_ticket_event};
 
+/// Decodes a postcard payload and rejects any trailing unconsumed bytes.
+pub(crate) fn decode_postcard_exact<T: serde::de::DeserializeOwned>(
+    bytes: &[u8],
+) -> Result<T, postcard::Error> {
+    let (value, remainder) = postcard::take_from_bytes(bytes)?;
+    if remainder.is_empty() {
+        Ok(value)
+    } else {
+        Err(postcard::Error::DeserializeBadEncoding)
+    }
+}
+
 use crate::recovery::types::{RecoveryError, RecoveryResult};
 
 /// Copy-only observation of `RunFrame::read_taint` for fail-closed replay.

@@ -17,10 +17,10 @@ pub(super) fn parse_step_kind(
         return Err(CompileError::MissingStepPrimitive { step: index });
     };
     match field {
-        "set" => parse_save(body).map(|kind| (StepPrimitiveAst::Set, kind)),
+        "set" => parse_save(body, index).map(|kind| (StepPrimitiveAst::Set, kind)),
         "run" => parse_run(body, index).map(|kind| (StepPrimitiveAst::Run, kind)),
         "do" => parse_run(body, index).map(|kind| (StepPrimitiveAst::Do, kind)),
-        "save" => parse_save(body).map(|kind| (StepPrimitiveAst::Save, kind)),
+        "save" => parse_save(body, index).map(|kind| (StepPrimitiveAst::Save, kind)),
         "choose" => parse_choose(body, index).map(|kind| (StepPrimitiveAst::Choose, kind)),
         "for_each" => parse_for_each(body, index).map(|kind| (StepPrimitiveAst::ForEach, kind)),
         "together" | "parallel" => {
@@ -83,17 +83,17 @@ fn parse_run(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError>
     })
 }
 
-fn parse_save(body: &Yaml<'_>) -> Result<StepKindAst, CompileError> {
+fn parse_save(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError> {
     Ok(StepKindAst::Save {
-        fields: parse_value_fields(body)?,
+        fields: parse_value_fields(body, index)?,
     })
 }
 
 fn parse_choose(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError> {
     Ok(StepKindAst::Choose {
         condition: parse_expression(step_field(body, index, "condition")?)?,
-        on_true: parse_step_idx(step_field(body, index, "on_true")?)?,
-        on_false: parse_step_idx(step_field(body, index, "on_false")?)?,
+        on_true: parse_step_idx(step_field(body, index, "on_true")?, index)?,
+        on_false: parse_step_idx(step_field(body, index, "on_false")?, index)?,
     })
 }
 

@@ -114,13 +114,21 @@ impl FjallJournal {
                 MAX_COMPILED_IR_BYTES,
             )?;
             validate_compiled_ir_read(key_digest, &record)?;
-            let artifact = match postcard::from_bytes::<crate::admission::AcceptedArtifact>(
-                record.ir.as_slice(),
-            ) {
-                Ok(artifact) => artifact,
+            let (artifact, trailing) = match postcard::take_from_bytes::<
+                crate::admission::AcceptedArtifact,
+            >(record.ir.as_slice())
+            {
+                Ok(decoded) => decoded,
                 Err(_) => continue,
             };
-            if artifact.source_digest == source_digest {
+            if !trailing.is_empty() {
+                continue;
+            }
+            if artifact.source_digest == source_digest
+                && artifact.digest == record.digest
+                && artifact.verification.digest == record.digest
+                && crate::admission::accepted_artifact_digest(&artifact)? == record.digest
+            {
                 return Ok(Some(record));
             }
         }
@@ -157,5 +165,129 @@ fn compiled_ir_digest_from_key(key: &[u8]) -> Result<vb_core::WorkflowDigest, Jo
             expected_len: DIGEST_KEY_BYTES,
             actual_len: key.len(),
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        admission::{AcceptedArtifact, VerificationProof, accepted_artifact_digest},
+        compat::CURRENT_IR_VERSION,
+        constants::DIGEST_BYTES,
+        journal::FjallJournal,
+        records::CompiledIrRecord,
+        types::EventSeq,
+    };
+    use vb_core::WorkflowDigest;
+
+    fn make_unbound_artifact(source_digest: WorkflowDigest) -> AcceptedArtifact {
+        let zero = WorkflowDigest::from_bytes([0u8; DIGEST_BYTES]);
+        AcceptedArtifact {
+            digest: zero,
+            source_digest,
+            policy_digest: WorkflowDigest::from_bytes([0x5A; DIGEST_BYTES]),
+            ir: b"compiled ir bytes".to_vec(),
+            verification: VerificationProof::new(zero, 15, false),
+            accepted_at_seq: EventSeq::new(1),
+            required_capabilities: Box::new([]),
+            action_contracts: Box::new([]),
+            artifact_version: CURRENT_IR_VERSION,
+        }
+    }
+
+    fn make_bound_artifact(source_digest: WorkflowDigest) -> Result<AcceptedArtifact, String> {
+        let mut artifact = make_unbound_artifact(source_digest);
+        let digest = accepted_artifact_digest(&artifact)
+            .map_err(|e| format!("accepted_artifact_digest failed: {e}"))?;
+        artifact.digest = digest;
+        artifact.verification.digest = digest;
+        Ok(artifact)
+    }
+
+    fn open_temp_journal() -> Result<(tempfile::TempDir, FjallJournal), String> {
+        let dir = tempfile::tempdir().map_err(|e| format!("tempdir failed: {e}"))?;
+        let journal =
+            FjallJournal::open(dir.path(), None).map_err(|e| format!("open failed: {e}"))?;
+        Ok((dir, journal))
+    }
+
+    #[test]
+    fn compiled_ir_for_source_digest_ignores_raw_record_with_trailing_bytes() -> Result<(), String>
+    {
+        let (_dir, journal) = open_temp_journal()?;
+        let source_digest = WorkflowDigest::from_bytes([0x41; DIGEST_BYTES]);
+        let artifact = make_bound_artifact(source_digest)?;
+        let mut ir =
+            postcard::to_allocvec(&artifact).map_err(|e| format!("postcard encode failed: {e}"))?;
+        ir.extend_from_slice(&[0xDE, 0xAD]);
+        let raw_digest = WorkflowDigest::from_bytes(blake3::hash(&ir).into());
+        let record = CompiledIrRecord {
+            digest: raw_digest,
+            ir,
+        };
+        journal
+            .put_compiled_ir(&record)
+            .map_err(|e| format!("put_compiled_ir failed: {e}"))?;
+
+        let found = journal
+            .compiled_ir_for_source_digest(source_digest)
+            .map_err(|e| format!("compiled_ir_for_source_digest failed: {e}"))?;
+        if found.is_some() {
+            return Err(String::from(
+                "raw compiled IR record with trailing bytes must not match as AcceptedArtifact",
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn compiled_ir_for_source_digest_ignores_unbound_raw_artifact_record() -> Result<(), String> {
+        let (_dir, journal) = open_temp_journal()?;
+        let source_digest = WorkflowDigest::from_bytes([0x42; DIGEST_BYTES]);
+        let artifact = make_unbound_artifact(source_digest);
+        let ir =
+            postcard::to_allocvec(&artifact).map_err(|e| format!("postcard encode failed: {e}"))?;
+        let raw_digest = WorkflowDigest::from_bytes(blake3::hash(&ir).into());
+        let record = CompiledIrRecord {
+            digest: raw_digest,
+            ir,
+        };
+        journal
+            .put_compiled_ir(&record)
+            .map_err(|e| format!("put_compiled_ir failed: {e}"))?;
+
+        let found = journal
+            .compiled_ir_for_source_digest(source_digest)
+            .map_err(|e| format!("compiled_ir_for_source_digest failed: {e}"))?;
+        if found.is_some() {
+            return Err(String::from(
+                "unbound raw compiled IR record must not match as AcceptedArtifact",
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn compiled_ir_for_source_digest_returns_valid_bound_artifact() -> Result<(), String> {
+        let (_dir, journal) = open_temp_journal()?;
+        let source_digest = WorkflowDigest::from_bytes([0x43; DIGEST_BYTES]);
+        let artifact = make_bound_artifact(source_digest)?;
+        let ir =
+            postcard::to_allocvec(&artifact).map_err(|e| format!("postcard encode failed: {e}"))?;
+        let record = CompiledIrRecord {
+            digest: artifact.digest,
+            ir,
+        };
+        journal
+            .put_compiled_ir(&record)
+            .map_err(|e| format!("put_compiled_ir failed: {e}"))?;
+
+        let found = journal
+            .compiled_ir_for_source_digest(source_digest)
+            .map_err(|e| format!("compiled_ir_for_source_digest failed: {e}"))?;
+        if found.as_ref() != Some(&record) {
+            return Err(format!("expected bound artifact record, got {found:?}"));
+        }
+        Ok(())
     }
 }

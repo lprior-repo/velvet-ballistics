@@ -1,14 +1,4 @@
 #![forbid(unsafe_code)]
-#![allow(
-    clippy::arithmetic_side_effects,
-    clippy::as_conversions,
-    clippy::expect_used,
-    clippy::get_first,
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::panic_in_result_fn,
-    clippy::unwrap_used
-)]
 //! vb-r7o2a PHANTOM BEAD: `SlotSet::ensure_insert_slot` is absent from main.
 //!
 //! PHANTOM BEAD: The wave-15 bug-hunt follow-up sub-bead `vb-r7o2a` was

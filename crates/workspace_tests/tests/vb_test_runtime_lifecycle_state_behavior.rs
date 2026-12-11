@@ -52,7 +52,7 @@ fn action_contract(
 ) -> vb_core::action::ActionContract {
     vb_core::action::ActionContract {
         id: action,
-        name: vb_core::action::ActionName::new("test-action").unwrap(),
+        name: vb_core::action::ActionName::from_static_infallible("test-action"),
         input_slot_count: input_slots,
         output_slot_count: output_slots,
         max_input_bytes: 1024,
@@ -115,7 +115,7 @@ fn submit_action_then_finish(
 fn submit_transitions_run_from_absent_to_initial() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10001);
 
     // Submit a finished workflow
@@ -149,7 +149,7 @@ fn submit_transitions_run_from_absent_to_initial() -> Result<(), String> {
 fn action_suspension_transitions_run_to_resumable() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10002);
 
     // Submit workflow that suspends on action
@@ -194,7 +194,7 @@ fn action_suspension_transitions_run_to_resumable() -> Result<(), String> {
 fn action_completion_transitions_run_from_resumable_to_finished() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10003);
 
     // Submit and tick to suspend
@@ -241,7 +241,7 @@ fn action_completion_transitions_run_from_resumable_to_finished() -> Result<(), 
 fn fail_action_transitions_run_to_failed() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10004);
 
     // Submit and tick to suspend
@@ -292,7 +292,7 @@ fn fail_action_transitions_run_to_failed() -> Result<(), String> {
 fn cancel_run_transitions_run_to_failed() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10005);
 
     // Submit and tick to make active
@@ -338,7 +338,7 @@ fn cancel_run_transitions_run_to_failed() -> Result<(), String> {
 #[test]
 fn terminal_state_is_final_no_further_transitions() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10006);
 
     // Submit and wait for completion
@@ -388,7 +388,7 @@ fn terminal_state_is_final_no_further_transitions() -> Result<(), String> {
 fn submit_lifecycle_event_recorded_before_tick() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20001);
 
     // Submit - event is recorded when the shard processes the queued command.
@@ -416,7 +416,7 @@ fn submit_lifecycle_event_recorded_before_tick() -> Result<(), String> {
 fn action_scheduled_lifecycle_event_recorded() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20002);
 
     // Submit workflow that suspends
@@ -453,7 +453,7 @@ fn action_scheduled_lifecycle_event_recorded() -> Result<(), String> {
 fn step_started_lifecycle_event_recorded() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20003);
 
     // Submit workflow that suspends on action
@@ -486,7 +486,7 @@ fn step_started_lifecycle_event_recorded() -> Result<(), String> {
 fn run_finished_lifecycle_event_recorded() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20004);
 
     // Submit and complete a simple workflow
@@ -514,7 +514,7 @@ fn run_finished_lifecycle_event_recorded() -> Result<(), String> {
 fn run_failed_lifecycle_event_recorded() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20005);
 
     // Submit and fail
@@ -562,7 +562,7 @@ fn run_failed_lifecycle_event_recorded() -> Result<(), String> {
 #[test]
 fn frame_released_on_run_finish() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30001);
 
     // Submit and complete
@@ -591,7 +591,7 @@ fn frame_released_on_run_finish() -> Result<(), String> {
 #[test]
 fn pending_timers_cleaned_up_on_run_finish() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30002);
 
     // Submit and complete - no pending timers for simple workflow
@@ -611,7 +611,7 @@ fn pending_timers_cleaned_up_on_run_finish() -> Result<(), String> {
 #[test]
 fn counters_updated_on_submit() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     // Submit multiple runs
     assert_eq!(
@@ -648,7 +648,7 @@ fn counters_updated_on_submit() -> Result<(), String> {
 #[test]
 fn counters_updated_on_completion() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     // Submit and tick to complete
     assert_eq!(
@@ -673,7 +673,7 @@ fn counters_updated_on_completion() -> Result<(), String> {
 fn counters_updated_on_failure() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30030);
 
     // Submit, suspend, then fail
@@ -711,7 +711,7 @@ fn counters_updated_on_failure() -> Result<(), String> {
 #[test]
 fn trace_events_recorded_for_run_lifecycle() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30040);
 
     // Submit
@@ -749,7 +749,7 @@ fn trace_events_recorded_for_run_lifecycle() -> Result<(), String> {
 fn shutdown_drains_before_journal_drain() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30050);
 
     // Submit a run that will complete
@@ -788,7 +788,7 @@ fn shutdown_drains_before_journal_drain() -> Result<(), String> {
 #[test]
 fn snapshot_run_returns_not_found_for_finished_run() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(40001);
 
     assert_eq!(
@@ -814,7 +814,7 @@ fn snapshot_run_returns_not_found_for_finished_run() -> Result<(), String> {
 fn snapshot_run_returns_found_with_exact_fields() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(40002);
 
     // Submit a suspended workflow
@@ -854,7 +854,7 @@ fn snapshot_run_returns_found_with_exact_fields() -> Result<(), String> {
 #[test]
 fn counters_return_exact_zero_initially() -> Result<(), String> {
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     let counters = runtime.counters_snapshot();
     assert_eq!(counters.runs_submitted, 0, "runs_submitted must be 0");
@@ -868,7 +868,7 @@ fn counters_return_exact_zero_initially() -> Result<(), String> {
 #[test]
 fn tick_all_returns_exact_true_when_alive() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     let result = runtime.tick_all();
     assert_eq!(result, Ok(true), "tick_all must return Ok(true) when alive");
@@ -879,7 +879,7 @@ fn tick_all_returns_exact_true_when_alive() -> Result<(), String> {
 #[test]
 fn tick_all_returns_exact_false_after_shutdown() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
     assert_eq!(
@@ -902,7 +902,7 @@ fn submit_returns_exact_queue_full_on_full_queue() -> Result<(), String> {
         policy: RuntimePolicy::Relaxed,
     };
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, config)
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     // Fill the queue
     assert_eq!(
@@ -923,7 +923,7 @@ fn submit_returns_exact_queue_full_on_full_queue() -> Result<(), String> {
 #[test]
 fn tick_shard_returns_exact_shard_not_found() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     // Invalid shard index
     let result = runtime.tick_shard(99, ShardDirective::Continue);
@@ -973,7 +973,7 @@ fn runtime_state_is_resumable_is_exact() -> Result<(), String> {
 #[test]
 fn shard_directive_continue_processes_one_command() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(50001);
 
     assert_eq!(
@@ -999,7 +999,7 @@ fn shard_directive_continue_processes_one_command() -> Result<(), String> {
 #[test]
 fn shard_directive_suspend_preserves_queue() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(50002);
 
     assert_eq!(
@@ -1031,7 +1031,7 @@ fn shard_directive_suspend_preserves_queue() -> Result<(), String> {
 #[test]
 fn shard_directive_shutdown_drains_and_returns_false() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     // Shutdown directive
     let result = runtime.tick_shard(0, ShardDirective::Shutdown);
@@ -1051,7 +1051,7 @@ fn shard_directive_shutdown_drains_and_returns_false() -> Result<(), String> {
 #[test]
 fn shard_directive_migrate_to_self_returns_migrate_self() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     // Migrate to self is an error
     let result = runtime.tick_shard(0, ShardDirective::Migrate { target: 0 });
@@ -1067,7 +1067,7 @@ fn shard_directive_migrate_to_self_returns_migrate_self() -> Result<(), String> 
 #[test]
 fn shard_directive_migrate_to_invalid_returns_shard_not_found() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     // Migrate to non-existent shard
     let result = runtime.tick_shard(0, ShardDirective::Migrate { target: 99 });
@@ -1086,7 +1086,7 @@ fn shard_directive_migrate_to_invalid_returns_shard_not_found() -> Result<(), St
 #[test]
 fn shard_directive_cancel_is_unsupported() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     let result = runtime.tick_shard(0, ShardDirective::Cancel);
     match result {
@@ -1106,7 +1106,7 @@ fn shard_directive_cancel_is_unsupported() -> Result<(), String> {
 #[test]
 fn shard_directive_barrier_is_unsupported() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     let result = runtime.tick_shard(0, ShardDirective::Barrier);
     match result {
@@ -1133,7 +1133,7 @@ fn shard_directive_barrier_is_unsupported() -> Result<(), String> {
 #[test]
 fn same_run_id_routes_to_same_shard() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(7); // 7 % 2 = 1 (shard 1)
 
     // Submit and complete
@@ -1173,7 +1173,7 @@ fn same_run_id_routes_to_same_shard() -> Result<(), String> {
 #[test]
 fn tick_all_processes_one_command_per_shard() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(3)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     // Submit 3 runs to 3 different shards (run_id % 3 = shard)
     // Run 0 -> shard 0, Run 1 -> shard 1, Run 2 -> shard 2
@@ -1203,7 +1203,7 @@ fn tick_all_processes_one_command_per_shard() -> Result<(), String> {
 #[test]
 fn shutdown_processes_all_shards() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(3)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     // Shutdown all shards
     assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
@@ -1227,7 +1227,7 @@ fn active_runs_tracked_per_shard_independently() -> Result<(), String> {
         policy: RuntimePolicy::Relaxed,
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, config)
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     // Submit 2 runs (both go to shard 0)
     assert_eq!(
@@ -1281,7 +1281,7 @@ fn active_runs_tracked_per_shard_independently() -> Result<(), String> {
 #[test]
 fn trace_events_appear_in_deterministic_order() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(70001);
 
     // Submit and complete
@@ -1322,7 +1322,7 @@ fn trace_events_appear_in_deterministic_order() -> Result<(), String> {
 #[test]
 fn list_events_is_non_destructive() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(70002);
 
     assert_eq!(
@@ -1351,7 +1351,7 @@ fn list_events_is_non_destructive() -> Result<(), String> {
 #[test]
 fn drain_trace_removes_events() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
-        .expect("valid test configuration");
+        .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(70003);
 
     assert_eq!(

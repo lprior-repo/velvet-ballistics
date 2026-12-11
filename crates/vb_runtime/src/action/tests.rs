@@ -854,3 +854,45 @@ fn len_counts_registered_actions_not_sparse_slots_vb_atmh2() {
     assert_eq!(registry.register(contract_fixture(high_id)), Ok(()));
     assert_eq!(registry.len(), 1);
 }
+
+#[test]
+fn dispatch_preserves_ticket_capacity_and_fencing_token() -> ActionResult<()> {
+    let mut registry = ActionRegistry::new();
+    let contract = contract_fixture(12);
+    assert_eq!(registry.register(contract.clone()), Ok(()));
+    let ticket = ActionTicket {
+        run: RunId::new(42),
+        step: StepIdx::new(2),
+        seq: SeqNo::new(9),
+        action: ActionId::new(12),
+        run_attempt: 3,
+        attempt: 4,
+        idempotency_key: 777,
+        capacity: 8,
+        fencing_token: 99_001,
+    };
+    let input = input_fixture_with_contract(12, 1, &contract, ticket)?;
+    let outcome = registry.dispatch(&input, &contract)?;
+    assert_eq!(outcome, ActionOutcome::Suspended(ticket));
+    Ok(())
+}
+
+#[test]
+fn rejected_duplicate_name_does_not_grow_slot_table() {
+    let mut registry = ActionRegistry::new();
+    assert_eq!(registry.register(contract_fixture(1)), Ok(()));
+    let slots_before = registry.slots.len();
+
+    let duplicate_name = ActionContract {
+        id: ActionId::new(10_000),
+        ..contract_fixture(1)
+    };
+    assert_eq!(
+        registry.register(duplicate_name),
+        Err(ActionError::UnknownAction {
+            action: ActionId::new(10_000)
+        })
+    );
+    assert_eq!(registry.slots.len(), slots_before);
+    assert_eq!(registry.len(), 1);
+}

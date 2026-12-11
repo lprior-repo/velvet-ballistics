@@ -93,7 +93,9 @@ fn bench_memory_footprint(c: &mut Criterion) {
     // Small workflow memory footprint
     if let Ok(ref _plan) = small_workflow {
         let wf_bytes = SMALL_WORKFLOW_YAML.len();
-        group.throughput(Throughput::Bytes(wf_bytes as u64));
+        group.throughput(Throughput::Bytes(
+            u64::try_from(wf_bytes).unwrap_or(u64::MAX),
+        ));
         group.bench_function(
             metadata(
                 "memory_small_workflow_peak",
@@ -114,14 +116,13 @@ fn bench_memory_footprint(c: &mut Criterion) {
                         // Allocate a fresh ValueStore for each iteration
                         let mut store = vb_core::ValueStore::new();
                         // Write some values to measure allocation growth
-                        let mut i = 0usize;
+                        let mut i = 0i64;
                         while i < 10 {
-                            let val = SlotValue::I64(i as i64);
+                            let val = SlotValue::I64(i);
                             // These allocations contribute to memory footprint
-                            let list_id = store
-                                .insert_list(vec![val].into_boxed_slice())
-                                .expect("list");
-                            black_box(list_id);
+                            if let Ok(list_id) = store.insert_list(vec![val].into_boxed_slice()) {
+                                black_box(list_id);
+                            }
                             i = i.saturating_add(1);
                         }
                         // Get approximate allocation count as memory proxy
@@ -133,7 +134,9 @@ fn bench_memory_footprint(c: &mut Criterion) {
 
                     // Report peak allocation per iteration as proxy metric
                     // This satisfies Criterion format while measuring memory behavior
-                    let avg_bytes = total_alloc_bytes / iterations.max(1);
+                    let avg_bytes = total_alloc_bytes
+                        .checked_div(iterations.max(1))
+                        .unwrap_or(0);
                     std::time::Duration::from_nanos(avg_bytes)
                 });
             },
@@ -143,7 +146,9 @@ fn bench_memory_footprint(c: &mut Criterion) {
     // Save chain 1000 memory
     if let Some(ref _plan) = chain_1000 {
         let wf_bytes = 10240usize;
-        group.throughput(Throughput::Bytes(wf_bytes as u64));
+        group.throughput(Throughput::Bytes(
+            u64::try_from(wf_bytes).unwrap_or(u64::MAX),
+        ));
         group.bench_function(
             metadata(
                 "memory_save_chain_1000_peak",
@@ -158,9 +163,9 @@ fn bench_memory_footprint(c: &mut Criterion) {
                     while iter < iterations {
                         let mut store = vb_core::ValueStore::new();
                         // Allocate slot values
-                        let mut i = 0usize;
+                        let mut i = 0i64;
                         while i < 1000 {
-                            let val = SlotValue::I64(i as i64);
+                            let val = SlotValue::I64(i);
                             let _ = store.insert_list(vec![val].into_boxed_slice());
                             i = i.saturating_add(1);
                         }
@@ -169,7 +174,7 @@ fn bench_memory_footprint(c: &mut Criterion) {
                         iter = iter.saturating_add(1);
                     }
 
-                    let avg_bytes = total_bytes / iterations.max(1);
+                    let avg_bytes = total_bytes.checked_div(iterations.max(1)).unwrap_or(0);
                     std::time::Duration::from_nanos(avg_bytes)
                 });
             },
@@ -193,9 +198,9 @@ fn bench_memory_footprint(c: &mut Criterion) {
                     let mut iter = 0u64;
                     while iter < iterations {
                         let mut store = vb_core::ValueStore::new();
-                        let mut i = 0usize;
+                        let mut i = 0i64;
                         while i < 1000 {
-                            let val = SlotValue::I64(i as i64);
+                            let val = SlotValue::I64(i);
                             let _ = store.insert_list(vec![val].into_boxed_slice());
                             i = i.saturating_add(1);
                         }
@@ -209,7 +214,7 @@ fn bench_memory_footprint(c: &mut Criterion) {
                         iter = iter.saturating_add(1);
                     }
 
-                    let avg_bytes = total_bytes / iterations.max(1);
+                    let avg_bytes = total_bytes.checked_div(iterations.max(1)).unwrap_or(0);
                     std::time::Duration::from_nanos(avg_bytes)
                 });
             },
@@ -246,7 +251,7 @@ fn bench_memory_footprint(c: &mut Criterion) {
                         iter = iter.saturating_add(1);
                     }
 
-                    let avg_bytes = total_bytes / iterations.max(1);
+                    let avg_bytes = total_bytes.checked_div(iterations.max(1)).unwrap_or(0);
                     std::time::Duration::from_nanos(avg_bytes)
                 });
             },

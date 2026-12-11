@@ -125,6 +125,9 @@ tasks:
       - 'crates/*/Cargo.toml'
       - 'fuzz/Cargo.toml'
       - '.moon/tasks/kani.yml'
+    outputs:
+      - '.evidence/kani/baseline/vb_core.log'
+      - '.evidence/kani/baseline/vb_validate.log'
     options:
       runInCI: true
       cache: false
@@ -165,8 +168,7 @@ tasks:
       - '.evidence/kani/baseline/baseline-harnesses.json'
       - '.moon/tasks/kani.yml'
     outputs:
-      - '.evidence/kani/baseline/vb_core.log'
-      - '.evidence/kani/baseline/vb_validate.log'
+      - '.evidence/kani/baseline/vb_core_heavy.log'
     options:
       runInCI: true
       cache: false

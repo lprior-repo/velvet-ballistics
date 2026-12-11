@@ -108,7 +108,7 @@ fn real_storage_open_failure_keeps_exit_five_and_file_bytes() -> TestResult {
     let error = FjallJournal::open(&path, None)
         .err()
         .ok_or("file opened as database")?;
-    assert!(matches!(&error, JournalError::Fjall(_)));
+    assert!(matches!(&error, JournalError::ProcessLockIo { .. }));
     let fixture = Fixture::at_path(path);
     let message = format!(
         "error opening journal at {}: {error}",

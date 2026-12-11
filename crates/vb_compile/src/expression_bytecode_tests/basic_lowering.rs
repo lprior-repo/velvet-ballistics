@@ -641,3 +641,57 @@ fn deeply_nested_mixed_arithmetic_and_negation() -> Result<(), String> {
 }
 
 // 7. BinaryOp edge cases (division, multiplication, subtraction)
+
+#[test]
+fn lowering_rejects_excessive_ast_depth() -> Result<(), String> {
+    let mut expr = crate::expression::ParsedExpression::Literal(
+        crate::expression::ExpressionLiteral::Bool(true),
+    );
+    for _ in 0..260usize {
+        expr = crate::expression::ParsedExpression::Unary {
+            op: crate::expression::UnaryOp::Not,
+            expr: Box::new(expr),
+        };
+    }
+    let mut constants = Vec::new();
+    match compile_expr_to_bytecode(&expr, &mut constants) {
+        Err(CompileError::ExpressionLimitExceeded {
+            limit: "lowering depth",
+            ..
+        }) => Ok(()),
+        other => Err(format!("expected lowering depth limit error, got {other:?}")),
+    }
+}
+
+#[test]
+fn lowering_rejects_ops_exceeding_max_expression_ops() -> Result<(), String> {
+    // 130 nested unary negations expand to 261 ops (> MAX_EXPRESSION_OPS = 256)
+    let mut expr = crate::expression::ParsedExpression::Literal(
+        crate::expression::ExpressionLiteral::I64(1),
+    );
+    for _ in 0..130usize {
+        expr = crate::expression::ParsedExpression::Unary {
+            op: crate::expression::UnaryOp::Neg,
+            expr: Box::new(expr),
+        };
+    }
+    let mut constants = Vec::new();
+    match compile_expr_to_bytecode(&expr, &mut constants) {
+        Err(CompileError::Workflow(vb_core::WorkflowError::Expression(
+            vb_core::CoreError::ResourceLimitExceeded {
+                resource: "expression ops",
+            },
+        ))) => Ok(()),
+        other => Err(format!("expected expression ops limit error, got {other:?}")),
+    }
+}
+
+#[test]
+fn constant_pool_rejects_push_at_max_constants_boundary() -> Result<(), String> {
+    let expr = parse_expression("1").map_err(|e| e.to_string())?;
+    let mut constants = vec![ConstValue::Null; vb_core::limits::MAX_CONSTANTS];
+    match compile_expr_to_bytecode(&expr, &mut constants) {
+        Err(CompileError::Workflow(vb_core::WorkflowError::ConstOutOfBounds { .. })) => Ok(()),
+        other => Err(format!("expected ConstOutOfBounds at MAX_CONSTANTS, got {other:?}")),
+    }
+}

@@ -62,10 +62,12 @@ fn dummy_digest() -> WorkflowDigest {
 }
 
 /// Creates a tempfile-backed FjallJournal for test isolation.
-fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
-    let temp = tempfile::tempdir().expect("tempdir creation should succeed");
-    let journal = FjallJournal::open(temp.path(), None).expect("journal open should succeed");
-    (temp, journal)
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+fn temp_journal() -> TestResult<(tempfile::TempDir, FjallJournal)> {
+    let temp = tempfile::tempdir()?;
+    let journal = FjallJournal::open(temp.path(), None)?;
+    Ok((temp, journal))
 }
 
 /// Creates a valid ActionTicket for testing.
@@ -92,7 +94,7 @@ fn make_action_ticket(run: RunId, step: StepIdx, action: ActionId) -> vb_core::A
 /// When: derive_status_from_events is called
 /// Then: the status is WaitingAction with pending action index
 #[test]
-fn derive_status_waiting_action_from_pending_action_index() {
+fn derive_status_waiting_action_from_pending_action_index() -> TestResult {
     // Given: ActionScheduled at step 2, action 5, with no completion
     let events = vec![
         JournalEvent::RunAccepted {
@@ -132,19 +134,20 @@ fn derive_status_waiting_action_from_pending_action_index() {
             assert_eq!(pending_step, make_step_idx(2), "pending step must be 2");
         }
         other => {
-            panic!(
+            return Err(format!(
                 "expected DerivedStatus::WaitingAction{{pending_action:5, pending_step:2}}, got {:?}",
                 other
-            );
+            ).into());
         }
     }
+    Ok(())
 }
 
 /// Given: a run with ActionScheduledTicket (ticket-based action) pending
 /// When: derive_status_from_events is called
 /// Then: the status is WaitingAction
 #[test]
-fn derive_status_waiting_action_from_ticket_action() {
+fn derive_status_waiting_action_from_ticket_action() -> TestResult {
     // Given: ActionScheduledTicket with no completion envelope
     let run = make_run_id(1);
     let events = vec![
@@ -190,12 +193,14 @@ fn derive_status_waiting_action_from_ticket_action() {
             );
         }
         other => {
-            panic!(
+            return Err(format!(
                 "expected DerivedStatus::WaitingAction from ticket, got {:?}",
                 other
-            );
+            )
+            .into());
         }
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -206,11 +211,11 @@ fn derive_status_waiting_action_from_ticket_action() {
 /// When: replay_explain is called
 /// Then: output includes snapshot boundary then journal tail sequence
 #[test]
-fn replay_explain_prints_snapshot_boundary_then_journal_tail() {
+fn replay_explain_prints_snapshot_boundary_then_journal_tail() -> TestResult {
     // Given: journal with snapshot and tail events
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = make_run_id(42);
-    create_run_header(&journal, run).expect("create_run_header for test setup");
+    create_run_header(&journal, run)?;
 
     // Write events: RunAccepted -> StepStarted -> ActionScheduled (tail)
     let events = vec![
@@ -236,35 +241,30 @@ fn replay_explain_prints_snapshot_boundary_then_journal_tail() {
 
     for event in &events {
         let mut batch = vb_storage::JournalWriteBatch::new(&journal);
-        batch
-            .append_event(event)
-            .expect("append_event must succeed");
-        batch.commit().expect("commit must succeed");
+        batch.append_event(event)?;
+        batch.commit()?;
     }
 
     // When: replay_explain is called
     let timeline =
-        velvet_ballistics::status::replay_explain(&journal).expect("replay_explain must succeed");
+        velvet_ballistics::status::replay_explain(&journal).map_err(|e| format!("{e:?}"))?;
 
     // Then: timeline has snapshot boundary marker then events in sequence
     match timeline {
         ReplayTimeline::Valid { runs } => {
-            assert!(!runs.is_empty(), "timeline must contain at least one run");
-            let run_timeline = &runs[0];
-            assert!(
-                run_timeline.snapshot_boundary.is_some(),
-                "run timeline must have snapshot_boundary marker"
-            );
-            assert!(
-                !run_timeline.entries.is_empty(),
-                "run timeline must have journal tail entries"
-            );
-
-            // Verify sequence: boundary marker indicates the starting point
-            // The boundary seq represents where replay starts; if first entry is
-            // the snapshot, boundary.seq == first_entry.seq (boundary at start of journal)
-            let boundary_seq = run_timeline.snapshot_boundary.as_ref().unwrap().seq;
-            let first_entry_seq = run_timeline.entries[0].seq;
+            let run_timeline = runs
+                .first()
+                .ok_or("timeline must contain at least one run")?;
+            let boundary_seq = run_timeline
+                .snapshot_boundary
+                .as_ref()
+                .ok_or("run timeline must have snapshot_boundary marker")?
+                .seq;
+            let first_entry_seq = run_timeline
+                .entries
+                .first()
+                .ok_or("run timeline must have journal tail entries")?
+                .seq;
             assert!(
                 boundary_seq <= first_entry_seq,
                 "snapshot boundary ({}) must be at or before first tail entry ({})",
@@ -273,22 +273,23 @@ fn replay_explain_prints_snapshot_boundary_then_journal_tail() {
             );
         }
         ReplayTimeline::Empty => {
-            panic!("expected non-empty ReplayTimeline::Valid, got Empty");
+            return Err(format!("expected non-empty ReplayTimeline::Valid, got Empty").into());
         }
     }
+    Ok(())
 }
 
 /// Given: a journal with multiple runs
 /// When: replay_explain is called
 /// Then: each run has its own snapshot boundary and tail entries
 #[test]
-fn replay_explain_handles_multiple_runs() {
+fn replay_explain_handles_multiple_runs() -> TestResult {
     // Given: journal with two runs
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run1 = make_run_id(1);
     let run2 = make_run_id(2);
-    create_run_header(&journal, run1).expect("create_run_header for test setup");
-    create_run_header(&journal, run2).expect("create_run_header for test setup");
+    create_run_header(&journal, run1)?;
+    create_run_header(&journal, run2)?;
 
     // Run 1: completed
     let run1_events = vec![
@@ -329,22 +330,18 @@ fn replay_explain_handles_multiple_runs() {
 
     for event in run1_events {
         let mut batch = vb_storage::JournalWriteBatch::new(&journal);
-        batch
-            .append_event(&event)
-            .expect("append_event must succeed");
-        batch.commit().expect("commit must succeed");
+        batch.append_event(&event)?;
+        batch.commit()?;
     }
     for event in run2_events {
         let mut batch = vb_storage::JournalWriteBatch::new(&journal);
-        batch
-            .append_event(&event)
-            .expect("append_event must succeed");
-        batch.commit().expect("commit must succeed");
+        batch.append_event(&event)?;
+        batch.commit()?;
     }
 
     // When: replay_explain is called
     let timeline =
-        velvet_ballistics::status::replay_explain(&journal).expect("replay_explain must succeed");
+        velvet_ballistics::status::replay_explain(&journal).map_err(|e| format!("{e:?}"))?;
 
     // Then: timeline has two runs
     match timeline {
@@ -352,9 +349,10 @@ fn replay_explain_handles_multiple_runs() {
             assert_eq!(runs.len(), 2, "timeline must contain 2 runs");
         }
         ReplayTimeline::Empty => {
-            panic!("expected non-empty ReplayTimeline::Valid, got Empty");
+            return Err(format!("expected non-empty ReplayTimeline::Valid, got Empty").into());
         }
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -365,9 +363,9 @@ fn replay_explain_handles_multiple_runs() {
 /// When: replay_explain_for_run is called
 /// Then: returns NotFound diagnostic with run identifier
 #[test]
-fn replay_explain_missing_run_header_returns_typed_not_found() {
+fn replay_explain_missing_run_header_returns_typed_not_found() -> TestResult {
     // Given: empty journal (no run headers)
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = make_run_id(999); // Does not exist
 
     // When: replay_explain_for_run is called for missing run
@@ -379,15 +377,17 @@ fn replay_explain_missing_run_header_returns_typed_not_found() {
             assert_eq!(run_id, run, "error must contain the requested run id");
         }
         Ok(_) => {
-            panic!("expected Err(RunNotFound), got Ok");
+            return Err(format!("expected Err(RunNotFound), got Ok").into());
         }
         Err(other) => {
-            panic!(
+            return Err(format!(
                 "expected Err(StatusError::RunNotFound), got Err({:?})",
                 other
-            );
+            )
+            .into());
         }
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -405,7 +405,7 @@ fn replay_explain_missing_run_header_returns_typed_not_found() {
 /// this function returns is "stale pending action after completed run" (tested
 /// separately in derive_status_stale_pending_action_reports_index_drift).
 #[test]
-fn derive_status_waiting_action_from_action_scheduled_event() {
+fn derive_status_waiting_action_from_action_scheduled_event() -> TestResult {
     // Given: events with ActionScheduled (no RunFinished, so no inconsistency possible)
     let events = vec![
         JournalEvent::RunAccepted {
@@ -439,12 +439,13 @@ fn derive_status_waiting_action_from_action_scheduled_event() {
             assert_eq!(pending_step, make_step_idx(0), "pending step must be 0");
         }
         DerivedStatus::Inconsistency(_) => {
-            panic!("Inconsistency cannot occur without RunFinished terminal state");
+            return Err("Inconsistency cannot occur without RunFinished terminal state".into());
         }
         other => {
-            panic!("expected DerivedStatus::WaitingAction, got {:?}", other);
+            return Err(format!("expected DerivedStatus::WaitingAction, got {:?}", other).into());
         }
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -455,7 +456,7 @@ fn derive_status_waiting_action_from_action_scheduled_event() {
 /// When: derive_status_from_events is called
 /// Then: the status is BackingOff with retry step
 #[test]
-fn derive_status_backing_off_from_retry_timer() {
+fn derive_status_backing_off_from_retry_timer() -> TestResult {
     // Given: RunFailedEvent followed by RetryScheduledEvent
     let events = vec![
         JournalEvent::RunAccepted {
@@ -491,19 +492,21 @@ fn derive_status_backing_off_from_retry_timer() {
             assert_eq!(retry_step, make_step_idx(1), "retry step must be 1");
         }
         other => {
-            panic!(
+            return Err(format!(
                 "expected DerivedStatus::BackingOff{{retry_step:1}}, got {:?}",
                 other
-            );
+            )
+            .into());
         }
     }
+    Ok(())
 }
 
 /// Given: failed run without retry timer
 /// When: derive_status_from_events is called
 /// Then: the status is Failed (not BackingOff)
 #[test]
-fn derive_status_failed_without_retry_timer_is_not_backing_off() {
+fn derive_status_failed_without_retry_timer_is_not_backing_off() -> TestResult {
     // Given: RunFailedEvent with no retry
     let events = vec![
         JournalEvent::RunAccepted {
@@ -525,12 +528,13 @@ fn derive_status_failed_without_retry_timer_is_not_backing_off() {
     match status {
         DerivedStatus::Failed => {}
         DerivedStatus::BackingOff { .. } => {
-            panic!("expected Failed (no retry timer), got BackingOff");
+            return Err(format!("expected Failed (no retry timer), got BackingOff").into());
         }
         other => {
-            panic!("expected DerivedStatus::Failed, got {:?}", other);
+            return Err(format!("expected DerivedStatus::Failed, got {:?}", other).into());
         }
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -541,7 +545,7 @@ fn derive_status_failed_without_retry_timer_is_not_backing_off() {
 /// When: derive_status_from_events is called
 /// Then: returns Inconsistency with index drift report
 #[test]
-fn derive_status_stale_pending_action_reports_index_drift() {
+fn derive_status_stale_pending_action_reports_index_drift() -> TestResult {
     // Given: RunFinished followed by ActionScheduled (impossible sequence - stale)
     // This simulates a corrupted or incorrectly ordered journal
     let events = vec![
@@ -582,19 +586,21 @@ fn derive_status_stale_pending_action_reports_index_drift() {
             );
         }
         other => {
-            panic!(
+            return Err(format!(
                 "expected Completed or Inconsistency for stale action, got {:?}",
                 other
-            );
+            )
+            .into());
         }
     }
+    Ok(())
 }
 
 /// Given: a completed run with no pending actions
 /// When: derive_status_from_events is called
 /// Then: the status is Completed (no inconsistency)
 #[test]
-fn derive_status_completed_clean_no_inconsistency() {
+fn derive_status_completed_clean_no_inconsistency() -> TestResult {
     // Given: RunFinished with no pending actions
     let events = vec![
         JournalEvent::RunAccepted {
@@ -623,12 +629,13 @@ fn derive_status_completed_clean_no_inconsistency() {
     match status {
         DerivedStatus::Completed => {}
         DerivedStatus::Inconsistency(_) => {
-            panic!("expected Completed (clean), got Inconsistency");
+            return Err(format!("expected Completed (clean), got Inconsistency").into());
         }
         other => {
-            panic!("expected DerivedStatus::Completed, got {:?}", other);
+            return Err(format!("expected DerivedStatus::Completed, got {:?}", other).into());
         }
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -680,11 +687,11 @@ fn status_derivation_is_pure_no_yaml_access() {
 
 /// Contract: replay_explain must not mutate the journal.
 #[test]
-fn replay_explain_is_read_only_no_journal_mutation() {
+fn replay_explain_is_read_only_no_journal_mutation() -> TestResult {
     // Given: journal with events
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = make_run_id(1);
-    create_run_header(&journal, run).expect("create_run_header for test setup");
+    create_run_header(&journal, run)?;
 
     let events = vec![JournalEvent::RunAccepted {
         run,
@@ -694,26 +701,25 @@ fn replay_explain_is_read_only_no_journal_mutation() {
 
     for event in &events {
         let mut batch = vb_storage::JournalWriteBatch::new(&journal);
-        batch
-            .append_event(event)
-            .expect("append_event must succeed");
-        batch.commit().expect("commit must succeed");
+        batch.append_event(event)?;
+        batch.commit()?;
     }
 
     // Read the journal state
-    let headers_before = journal.run_headers().expect("run_headers must succeed");
+    let headers_before = journal.run_headers()?;
 
     // When: replay_explain is called
     let _timeline =
-        velvet_ballistics::status::replay_explain(&journal).expect("replay_explain must succeed");
+        velvet_ballistics::status::replay_explain(&journal).map_err(|e| format!("{e:?}"))?;
 
     // Then: journal state is unchanged
-    let headers_after = journal.run_headers().expect("run_headers must succeed");
+    let headers_after = journal.run_headers()?;
     assert_eq!(
         headers_before.len(),
         headers_after.len(),
         "journal must not be mutated by replay_explain"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -724,11 +730,11 @@ fn replay_explain_is_read_only_no_journal_mutation() {
 /// When: replay_explain is called
 /// Then: each entry in the timeline has digest or record_kind
 #[test]
-fn replay_timeline_includes_digest_or_record_kind_per_event() {
+fn replay_timeline_includes_digest_or_record_kind_per_event() -> TestResult {
     // Given: journal with events that have different digest/record_kind properties
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = make_run_id(77);
-    create_run_header(&journal, run).expect("create_run_header for test setup");
+    create_run_header(&journal, run)?;
 
     let events = vec![
         JournalEvent::RunAccepted {
@@ -755,15 +761,13 @@ fn replay_timeline_includes_digest_or_record_kind_per_event() {
 
     for event in &events {
         let mut batch = vb_storage::JournalWriteBatch::new(&journal);
-        batch
-            .append_event(event)
-            .expect("append_event must succeed");
-        batch.commit().expect("commit must succeed");
+        batch.append_event(event)?;
+        batch.commit()?;
     }
 
     // When: replay_explain is called
     let timeline =
-        velvet_ballistics::status::replay_explain(&journal).expect("replay_explain must succeed");
+        velvet_ballistics::status::replay_explain(&journal).map_err(|e| format!("{e:?}"))?;
 
     // Then: each entry has either digest or record_kind
     match timeline {
@@ -782,20 +786,21 @@ fn replay_timeline_includes_digest_or_record_kind_per_event() {
             }
         }
         ReplayTimeline::Empty => {
-            panic!("expected non-empty ReplayTimeline::Valid, got Empty");
+            return Err(format!("expected non-empty ReplayTimeline::Valid, got Empty").into());
         }
     }
+    Ok(())
 }
 
 /// Given: a run with RunAccepted (has workflow digest)
 /// When: replay_explain entry is generated
 /// Then: entry.workflow_digest is Some
 #[test]
-fn replay_timeline_entry_has_digest_for_run_accepted() {
+fn replay_timeline_entry_has_digest_for_run_accepted() -> TestResult {
     // Given: journal with RunAccepted event
-    let (_temp, journal) = temp_journal();
+    let (_temp, journal) = temp_journal()?;
     let run = make_run_id(88);
-    create_run_header(&journal, run).expect("create_run_header for test setup");
+    create_run_header(&journal, run)?;
 
     let digest = WorkflowDigest::from_bytes([0x1A_u8; 32]);
     let events = vec![JournalEvent::RunAccepted {
@@ -806,35 +811,35 @@ fn replay_timeline_entry_has_digest_for_run_accepted() {
 
     for event in &events {
         let mut batch = vb_storage::JournalWriteBatch::new(&journal);
-        batch
-            .append_event(event)
-            .expect("append_event must succeed");
-        batch.commit().expect("commit must succeed");
+        batch.append_event(event)?;
+        batch.commit()?;
     }
 
     // When: replay_explain is called
     let timeline =
-        velvet_ballistics::status::replay_explain(&journal).expect("replay_explain must succeed");
+        velvet_ballistics::status::replay_explain(&journal).map_err(|e| format!("{e:?}"))?;
 
     // Then: entry has the workflow digest
     match timeline {
         ReplayTimeline::Valid { runs } => {
-            let run_entry = &runs[0];
-            let entry = &run_entry.entries[0];
-            assert!(
-                entry.workflow_digest.is_some(),
-                "RunAccepted entry must have workflow_digest"
-            );
+            let run_entry = runs
+                .first()
+                .ok_or("timeline must contain at least one run")?;
+            let entry = run_entry
+                .entries
+                .first()
+                .ok_or("run entry must have at least one journal entry")?;
             assert_eq!(
-                entry.workflow_digest.unwrap(),
-                digest,
+                entry.workflow_digest,
+                Some(digest),
                 "workflow_digest must match"
             );
         }
         ReplayTimeline::Empty => {
-            panic!("expected non-empty ReplayTimeline::Valid, got Empty");
+            return Err(format!("expected non-empty ReplayTimeline::Valid, got Empty").into());
         }
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -845,7 +850,7 @@ fn replay_timeline_entry_has_digest_for_run_accepted() {
 /// When: derive_status_from_events is called
 /// Then: returns Pending
 #[test]
-fn derive_status_empty_events_returns_pending() {
+fn derive_status_empty_events_returns_pending() -> TestResult {
     let events: Vec<JournalEvent> = vec![];
 
     let status = derive_status_from_events(&events);
@@ -853,19 +858,21 @@ fn derive_status_empty_events_returns_pending() {
     match status {
         DerivedStatus::Pending => {}
         other => {
-            panic!(
+            return Err(format!(
                 "expected DerivedStatus::Pending for empty events, got {:?}",
                 other
-            );
+            )
+            .into());
         }
     }
+    Ok(())
 }
 
 /// Given: run in Active state (StepStarted but not blocked)
 /// When: derive_status_from_events is called
 /// Then: returns Active
 #[test]
-fn derive_status_active_state() {
+fn derive_status_active_state() -> TestResult {
     let events = vec![
         JournalEvent::RunAccepted {
             run: make_run_id(1),
@@ -885,16 +892,17 @@ fn derive_status_active_state() {
     match status {
         DerivedStatus::Active => {}
         other => {
-            panic!("expected DerivedStatus::Active, got {:?}", other);
+            return Err(format!("expected DerivedStatus::Active, got {:?}", other).into());
         }
     }
+    Ok(())
 }
 
 /// Given: run in Cancelled state
 /// When: derive_status_from_events is called
 /// Then: returns Cancelled
 #[test]
-fn derive_status_cancelled_state() {
+fn derive_status_cancelled_state() -> TestResult {
     let events = vec![
         JournalEvent::RunAccepted {
             run: make_run_id(1),
@@ -914,16 +922,17 @@ fn derive_status_cancelled_state() {
     match status {
         DerivedStatus::Cancelled => {}
         other => {
-            panic!("expected DerivedStatus::Cancelled, got {:?}", other);
+            return Err(format!("expected DerivedStatus::Cancelled, got {:?}", other).into());
         }
     }
+    Ok(())
 }
 
 /// Given: run waiting for answer (AskScheduled)
 /// When: derive_status_from_events is called
 /// Then: returns WaitingAnswer
 #[test]
-fn derive_status_waiting_answer_state() {
+fn derive_status_waiting_answer_state() -> TestResult {
     let events = vec![
         JournalEvent::RunAccepted {
             run: make_run_id(1),
@@ -945,7 +954,8 @@ fn derive_status_waiting_answer_state() {
             assert_eq!(pending_step, make_step_idx(0));
         }
         other => {
-            panic!("expected DerivedStatus::WaitingAnswer, got {:?}", other);
+            return Err(format!("expected DerivedStatus::WaitingAnswer, got {:?}", other).into());
         }
     }
+    Ok(())
 }

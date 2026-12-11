@@ -187,7 +187,8 @@ mod tests {
                 terminal
             );
             assert_eq!(
-                next[0], terminal,
+                next.first().copied(),
+                Some(terminal),
                 "Terminal {:?} should only transition to itself",
                 terminal
             );

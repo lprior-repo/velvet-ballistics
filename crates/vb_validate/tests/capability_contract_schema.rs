@@ -66,7 +66,7 @@ fn capability(name: &str, action: u16) -> Capability {
 fn action_contract(action: u16, required_capabilities: Box<[Capability]>) -> ActionContract {
     ActionContract {
         id: ActionId::new(action),
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::from_static_infallible("test-action"),
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,

@@ -17,6 +17,8 @@
 //! API and asserts the exact typed rejection for incompatible payload layout.
 //!
 //! not establish universal legacy compatibility for all event kinds or schemas.
+
+#![forbid(unsafe_code)]
 use std::path::{Path, PathBuf};
 
 use std::fs;

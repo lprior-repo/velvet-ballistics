@@ -576,3 +576,86 @@ fn replay_build_list_propagates_taint() -> Result<(), CoreError> {
     }
     Ok(())
 }
+
+#[test]
+fn replay_build_list_preserves_per_element_taint() -> Result<(), CoreError> {
+    let plan = make_plan(
+        vec![
+            crate::workflow::node(
+                StepIdx::new(0),
+                CompiledNodeKind::SetConst {
+                    value: ConstIdx::new(0),
+                },
+                Some(SlotIdx::new(0)),
+                Some(StepIdx::new(1)),
+            ),
+            crate::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::SetConst {
+                    value: ConstIdx::new(1),
+                },
+                Some(SlotIdx::new(1)),
+                Some(StepIdx::new(2)),
+            ),
+            crate::workflow::node(
+                StepIdx::new(2),
+                CompiledNodeKind::BuildList {
+                    items: vec![SlotIdx::new(0), SlotIdx::new(1)].into(),
+                },
+                Some(SlotIdx::new(2)),
+                Some(StepIdx::new(3)),
+            ),
+            crate::workflow::node(
+                StepIdx::new(3),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::new(2),
+                },
+                None,
+                None,
+            ),
+        ],
+        vec![ConstValue::I64(1), ConstValue::I64(2)],
+        vec![],
+    )?;
+
+    let mut run = RunFrame::new(
+        RunId::new(0),
+        StepIdx::new(0),
+        plan.node_count(),
+        plan.slot_count(),
+    )?;
+    let mut store = ValueStore::new();
+
+    for idx in 0..2 {
+        let node = plan
+            .node(StepIdx::new(idx))
+            .ok_or(CoreError::InternalInvariantViolation {
+                reason: "node missing".into(),
+            })?;
+        replay_step(node, &mut run, &mut store, &plan).map_err(replay_err_to_core)?;
+    }
+    run.write_taint(SlotIdx::new(1), Taint::Secret)?;
+
+    let build_node = plan
+        .node(StepIdx::new(2))
+        .ok_or(CoreError::InternalInvariantViolation {
+            reason: "node 2 missing".into(),
+        })?;
+    replay_step(build_node, &mut run, &mut store, &plan).map_err(replay_err_to_core)?;
+
+    assert_eq!(run.read_taint(SlotIdx::new(2))?, Taint::Secret);
+    let SlotValue::List(list_id) = *run.read_slot(SlotIdx::new(2))? else {
+        return Err(CoreError::InternalInvariantViolation {
+            reason: "expected list handle".into(),
+        });
+    };
+    assert_eq!(
+        store.list_item_with_taint(list_id, 0)?,
+        (SlotValue::I64(1), Taint::Clean)
+    );
+    assert_eq!(
+        store.list_item_with_taint(list_id, 1)?,
+        (SlotValue::I64(2), Taint::Secret)
+    );
+    Ok(())
+}

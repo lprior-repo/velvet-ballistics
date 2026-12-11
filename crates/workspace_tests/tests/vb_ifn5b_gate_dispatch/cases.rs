@@ -33,13 +33,16 @@ fn role(value: &str) -> Result<ApproverRole, Box<dyn std::error::Error>> {
 fn workflow() -> Result<CompiledWorkflow, String> {
     let mut nodes = Vec::new();
     for index in 0..9_u16 {
+        let next = index
+            .checked_add(1)
+            .ok_or_else(|| "step index overflow".to_string())?;
         nodes.push(vb_core::workflow::node(
             StepIdx::new(index),
             CompiledNodeKind::SetConst {
                 value: ConstIdx::new(0),
             },
             Some(SlotIdx::new(1)),
-            Some(StepIdx::new(index + 1)),
+            Some(StepIdx::new(next)),
         ));
     }
     nodes.push(vb_core::workflow::node(
@@ -135,13 +138,24 @@ fn scope() -> CapabilityScopeSpec {
     }
 }
 
-fn storage_dir() -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
-    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../.evidence/r6")
-        .join(format!("gate-dispatch-{}-{nonce}", std::process::id()));
-    std::fs::create_dir_all(&path)?;
-    Ok(path)
+struct StorageDir(tempfile::TempDir);
+
+impl std::ops::Deref for StorageDir {
+    type Target = std::path::Path;
+
+    fn deref(&self) -> &Self::Target {
+        self.0.path()
+    }
+}
+
+impl AsRef<std::path::Path> for StorageDir {
+    fn as_ref(&self) -> &std::path::Path {
+        self.0.path()
+    }
+}
+
+fn storage_dir() -> Result<StorageDir, Box<dyn std::error::Error>> {
+    Ok(StorageDir(tempfile::tempdir()?))
 }
 
 fn approval_for(

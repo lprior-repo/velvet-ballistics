@@ -326,3 +326,77 @@ fn adversarial_source_map_large_input_tracked() {
         Err(e) => fail_assert!("expected Ok, got Err: {e}"),
     }
 }
+
+#[test]
+fn source_map_strips_leading_utf8_bom() {
+    let plain = "version: velvet-ballistics/v1\nname: bom_test\nwhen:\n  manual: {}\nsteps:\n  - id: step1\n    finish:\n      result: ok\n";
+    let with_bom = format!("\u{feff}{plain}");
+
+    let map_plain = build_ok!(plain);
+    let map_bom = build_ok!(&with_bom);
+    assert_eq!(map_bom, map_plain);
+
+    let Ok(sem_plain) = build_semantic_source_map(plain) else {
+        fail_assert!("plain semantic source map failed");
+        return;
+    };
+    let Ok(sem_bom) = build_semantic_source_map(&with_bom) else {
+        fail_assert!("BOM semantic source map failed");
+        return;
+    };
+    assert_eq!(sem_bom, sem_plain);
+}
+
+#[test]
+fn source_map_line_col_exact_for_multiline_and_unicode() {
+    let yaml = "first: \u{00E9}clat\nsecond: ok\n";
+    let Ok(sem) = build_semantic_source_map(yaml) else {
+        fail_assert!("semantic source map failed");
+        return;
+    };
+    let Some(first) = sem.span_for_path("$.first") else {
+        fail_assert!("missing $.first span");
+        return;
+    };
+    assert_eq!(first.start_line, 1);
+    assert_eq!(first.end_line, 1);
+    // saphyr reports end offset as char count (12); LineIndex advances by UTF-8 bytes
+    // (exact parity with the original linear scan), stopping at col 12 before the final byte.
+    assert_eq!(first.end_col, 12);
+
+    let Some(second) = sem.span_for_path("$.second") else {
+        fail_assert!("missing $.second span");
+        return;
+    };
+    assert_eq!(second.start_line, 2);
+    assert_eq!(second.end_line, 2);
+    // Line 1's 2-byte UTF-8 char shifts saphyr's char-index end offset by 1 relative
+    // to UTF-8 bytes; LineIndex preserves exact parity with the original byte scanner.
+    assert_eq!(second.end_col, 10);
+}
+
+#[test]
+fn semantic_source_map_records_root_container_span() {
+    let Ok(map_root) = build_semantic_source_map("key: value\n") else {
+        fail_assert!("mapping semantic source map failed");
+        return;
+    };
+    let Some(root_span) = map_root.span_for_path("$") else {
+        fail_assert!("expected root '$' span for mapping document");
+        return;
+    };
+    assert_eq!(root_span.start_line, 1);
+    assert_eq!(map_root.span_for_path("$.nonexistent"), None);
+
+    let Ok(seq_root) = build_semantic_source_map("- a\n- b\n") else {
+        fail_assert!("sequence semantic source map failed");
+        return;
+    };
+    let Some(seq_span) = seq_root.span_for_path("$") else {
+        fail_assert!("expected root '$' span for sequence document");
+        return;
+    };
+    assert_eq!(seq_span.start_line, 1);
+    assert!(seq_root.span_for_path("$[0]").is_some());
+    assert!(seq_root.span_for_path("$[1]").is_some());
+}

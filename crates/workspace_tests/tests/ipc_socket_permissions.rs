@@ -4,17 +4,13 @@ use std::io::Write;
 use std::num::NonZeroUsize;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
+use tempfile::TempDir;
 use vb_ipc::server::{IpcResponse, IpcServer, IpcServerError};
 use vb_ipc::{IpcCommand, IpcFrameHeader, IpcPayload};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-fn fixture_path(label: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("ipc60-{}-{label}", std::process::id()))
-}
 
 fn write_new(path: &std::path::Path, contents: &[u8]) -> TestResult {
     std::fs::OpenOptions::new()
@@ -67,8 +63,10 @@ fn bind_is_owner_only_under_permissive_umask() -> TestResult {
         assert!(output.status.success(), "child failed: {output:?}");
         return Ok(());
     }
-    let socket = fixture_path("socket");
-    let owner = fixture_path("owner");
+    let dir = TempDir::new()?;
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700))?;
+    let socket = dir.path().join("socket");
+    let owner = dir.path().join("owner");
     write_new(&owner, b"owner control")?;
     let mut server = IpcServer::bind(&socket)?;
     let metadata = std::fs::metadata(&socket)?;
@@ -89,7 +87,8 @@ fn bind_is_owner_only_under_permissive_umask() -> TestResult {
 
 #[test]
 fn bind_failure_preserves_existing_file_permissions_and_bytes() -> TestResult {
-    let path = fixture_path("file");
+    let dir = TempDir::new()?;
+    let path = dir.path().join("file");
     write_new(&path, b"existing owned contents")?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640))?;
     let before = std::fs::metadata(&path)?;
@@ -108,7 +107,8 @@ fn bind_failure_preserves_existing_file_permissions_and_bytes() -> TestResult {
 
 #[test]
 fn bind_failure_does_not_create_missing_parent() -> TestResult {
-    let parent = fixture_path("missing");
+    let dir = TempDir::new()?;
+    let parent = dir.path().join("missing");
     let socket = parent.join("socket");
     assert!(!parent.exists());
     assert!(matches!(

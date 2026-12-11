@@ -57,24 +57,52 @@ impl Runtime {
         limit: u32,
         workflow_filter: Option<vb_core::WorkflowDigest>,
     ) -> Vec<ActiveRunSummary> {
-        let max = match usize::try_from(limit) {
-            Ok(value) => value,
-            Err(_) => usize::MAX,
-        };
-        let mut summaries = Vec::new();
+        let max = usize::try_from(limit).unwrap_or(usize::MAX);
+        if max == 0 {
+            return Vec::new();
+        }
+        let mut top = std::collections::BinaryHeap::<ActiveRunById>::new();
         for shard in &self.shards {
             for (run_id, state) in shard.active_runs_iter() {
-                if summaries.len() >= max {
-                    break;
+                if top.len() >= max
+                    && top.peek().is_some_and(|largest| *run_id >= largest.0.run_id)
+                {
+                    continue;
                 }
                 if let Some(summary) = active_run_summary(*run_id, state, workflow_filter) {
-                    summaries.push(summary);
+                    top.push(ActiveRunById(summary));
+                    if top.len() > max {
+                        let _ = top.pop();
+                    }
                 }
             }
         }
-        summaries.sort_by_key(|s| s.run_id);
-        summaries.truncate(max);
-        summaries
+        top.into_sorted_vec()
+            .into_iter()
+            .map(|entry| entry.0)
+            .collect()
+    }
+}
+
+struct ActiveRunById(ActiveRunSummary);
+
+impl PartialEq for ActiveRunById {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.run_id == other.0.run_id
+    }
+}
+
+impl Eq for ActiveRunById {}
+
+impl PartialOrd for ActiveRunById {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for ActiveRunById {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0.run_id.cmp(&other.0.run_id)
     }
 }
 
@@ -145,7 +173,18 @@ fn trace_fill_percent(trace_capacity: usize, trace_len: usize) -> f32 {
     if trace_capacity == 0 {
         return 0.0;
     }
-    let cap_u32 = u32::try_from(trace_capacity).unwrap_or(0);
-    let len_u32 = u32::try_from(trace_len).unwrap_or(0);
+    let mut cap = trace_capacity;
+    let mut len = trace_len;
+    while u32::try_from(cap).is_err() || u32::try_from(len).is_err() {
+        cap = cap.checked_shr(1).unwrap_or(0);
+        len = len.checked_shr(1).unwrap_or(0);
+    }
+    let Ok(cap_u32) = u32::try_from(cap) else {
+        return 0.0;
+    };
+    if cap_u32 == 0 {
+        return 0.0;
+    }
+    let len_u32 = u32::try_from(len).unwrap_or(0);
     (u32_to_f32_exact(len_u32) / u32_to_f32_exact(cap_u32)) * 100.0
 }

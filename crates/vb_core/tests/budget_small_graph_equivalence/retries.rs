@@ -59,7 +59,7 @@ fn retry_timers_are_additive_to_wait_and_ask_timers_on_normal_routes() {
             assert_eq!(
                 WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &ResourceContract::DEFAULT)
                     .map(|budget| budget.max_timer_entries),
-                Ok(own + delayed)
+                Ok(own.saturating_add(delayed))
             );
         }
     }
@@ -69,7 +69,8 @@ fn retry_timers_are_additive_to_wait_and_ask_timers_on_normal_routes() {
 fn all_simple_graphs_and_retry_metadata_preserve_every_general_budget_field() {
     let policies = policies();
     let contract = ResourceContract::DEFAULT;
-    let mut cases = 0;
+    const EXPECTED_CASES: usize = 24 * 17 + 5832 * 17 * 17;
+    let mut cases = 0_usize;
     for first_tag in 0..6 {
         for next in [None, Some(0)] {
             for error in [None, Some(0)] {
@@ -77,7 +78,7 @@ fn all_simple_graphs_and_retry_metadata_preserve_every_general_budget_field() {
                     let mut first = make_node(0, first_tag, next, error);
                     first.retry = *retry;
                     compare(&[first], 0, &contract);
-                    cases += 1;
+                    cases = cases.saturating_add(1);
                 }
             }
         }
@@ -92,7 +93,7 @@ fn all_simple_graphs_and_retry_metadata_preserve_every_general_budget_field() {
                             second.retry = *retry1;
                             for entry in [0, 1] {
                                 compare(&[first.clone(), second.clone()], entry, &contract);
-                                cases += 1;
+                                cases = cases.saturating_add(1);
                             }
                         }
                     }
@@ -100,7 +101,7 @@ fn all_simple_graphs_and_retry_metadata_preserve_every_general_budget_field() {
             }
         }
     }
-    assert_eq!(cases, 24 * 17 + 5832 * 17 * 17);
+    assert_eq!(cases, EXPECTED_CASES);
 }
 
 #[test]

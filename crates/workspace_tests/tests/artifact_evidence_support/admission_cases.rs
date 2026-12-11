@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use super::*;
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::{ActionId, RunId};

@@ -2,7 +2,7 @@ use super::{RunSubmission, SubmissionInputs};
 use crate::{
     FjallJournal, JournalError, OwnedRunInputsRecordV1, RunHeaderRecord, WorkflowSourceRecord,
 };
-use vb_core::{AggregateResourceBudget, CapabilitySet, RuntimePolicy};
+use vb_core::{AggregateResourceBudget, Capability, CapabilitySet, RuntimePolicy};
 
 /// Transient trusted inputs for one packed registered-artifact submission.
 pub struct ExecutorCatalogSubmissionContext<'a> {
@@ -78,15 +78,35 @@ impl RunSubmission {
     }
 
     fn validate_catalog_capabilities(&self) -> Result<(), JournalError> {
-        let required = &self.artifact.required_capabilities;
-        let all_required_granted = required
-            .iter()
-            .all(|capability| self.granted_capabilities.grants(capability));
-        if !all_required_granted || self.granted_capabilities.len() != required.len() {
+        validate_capability_grants(
+            &self.artifact.required_capabilities,
+            &self.granted_capabilities,
+        )
+    }
+}
+
+fn validate_capability_grants(
+    required: &[Capability],
+    granted: &CapabilitySet,
+) -> Result<(), JournalError> {
+    let mut unique_required: usize = 0;
+    for (idx, capability) in required.iter().enumerate() {
+        if !granted.grants(capability) {
             return Err(JournalError::CapabilityDenied);
         }
-        Ok(())
+        let seen_before = required
+            .get(..idx)
+            .is_some_and(|prefix| prefix.iter().any(|prev| prev == capability));
+        if !seen_before {
+            unique_required = unique_required
+                .checked_add(1)
+                .ok_or(JournalError::CapabilityDenied)?;
+        }
     }
+    if granted.len() != unique_required {
+        return Err(JournalError::CapabilityDenied);
+    }
+    Ok(())
 }
 
 impl FjallJournal {
@@ -106,5 +126,45 @@ fn artifact_policy(artifact: &crate::AcceptedArtifact) -> RuntimePolicy {
         vb_core::artifact::ArtifactEvidence::Packed(packed) => packed.base.admission_policy,
         vb_core::artifact::ArtifactEvidence::Verified(evidence) => evidence.admission_policy,
         vb_core::artifact::ArtifactEvidence::Unverified => RuntimePolicy::Strict,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_capability_grants;
+    use crate::JournalError;
+    use vb_core::{ActionId, Capability, CapabilitySet};
+
+    fn cap(name: &str, action: u16) -> Capability {
+        Capability::new(name.into(), ActionId::new(action))
+    }
+
+    #[test]
+    fn duplicate_required_capabilities_cannot_smuggle_unrequested_grants() {
+        let write = cap("velvet.register.write", 0);
+        let extra = cap("velvet.admin.override", 1);
+        let duplicated_required = [write.clone(), write.clone()];
+
+        assert!(matches!(
+            validate_capability_grants(
+                &duplicated_required,
+                &CapabilitySet::from_grants(Box::from([write.clone(), extra])),
+            ),
+            Err(JournalError::CapabilityDenied)
+        ));
+        assert!(matches!(
+            validate_capability_grants(
+                &duplicated_required,
+                &CapabilitySet::from_grants(Box::from([write.clone(), write.clone()])),
+            ),
+            Err(JournalError::CapabilityDenied)
+        ));
+        assert!(
+            validate_capability_grants(
+                &duplicated_required,
+                &CapabilitySet::from_grants(Box::from([write])),
+            )
+            .is_ok()
+        );
     }
 }

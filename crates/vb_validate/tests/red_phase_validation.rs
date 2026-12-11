@@ -97,20 +97,17 @@ fn pipeline_validate_rejects_accessor_symbol_out_of_bounds() {
     parts.accessors = Box::new([accessor(0, vec![PathSegment::Field(SymbolId::new(7))])]);
 
     let result = validate(&parts);
-    assert!(result.is_err(), "expected Err, got Ok");
-    let err = result.unwrap_err();
-
     assert!(
         matches!(
-            &err,
-            vb_validate::ValidationError::AccessorSymbolOutOfBounds {
+            &result,
+            Err(vb_validate::ValidationError::AccessorSymbolOutOfBounds {
                 accessor_index: 0,
                 segment_index: 0,
                 symbol: 7,
                 symbols_count: 5,
-            }
+            })
         ),
-        "expected AccessorSymbolOutOfBounds for accessor_index=0, symbol=7, symbols_count=5, got {err:?}"
+        "expected AccessorSymbolOutOfBounds for accessor_index=0, symbol=7, symbols_count=5, got {result:?}"
     );
 }
 
@@ -124,19 +121,17 @@ fn pipeline_validate_rejects_second_accessor_symbol_out_of_bounds() {
     ]);
 
     let result = validate(&parts);
-    assert!(result.is_err(), "expected Err, got Ok");
-    let err = result.unwrap_err();
     assert!(
         matches!(
-            &err,
-            vb_validate::ValidationError::AccessorSymbolOutOfBounds {
+            &result,
+            Err(vb_validate::ValidationError::AccessorSymbolOutOfBounds {
                 accessor_index: 1,
                 segment_index: 0,
                 symbol: 99,
                 symbols_count: 3,
-            }
+            })
         ),
-        "expected AccessorSymbolOutOfBounds for accessor_index=1, symbol=99, symbols_count=3, got {err:?}"
+        "expected AccessorSymbolOutOfBounds for accessor_index=1, symbol=99, symbols_count=3, got {result:?}"
     );
 }
 
@@ -154,19 +149,17 @@ fn pipeline_validate_rejects_deep_accessor_segment_symbol_out_of_bounds() {
     )]);
 
     let result = validate(&parts);
-    assert!(result.is_err(), "expected Err, got Ok");
-    let err = result.unwrap_err();
     assert!(
         matches!(
-            &err,
-            vb_validate::ValidationError::AccessorSymbolOutOfBounds {
+            &result,
+            Err(vb_validate::ValidationError::AccessorSymbolOutOfBounds {
                 accessor_index: 0,
                 segment_index: 1,
                 symbol: 10,
                 symbols_count: 5,
-            }
+            })
         ),
-        "expected AccessorSymbolOutOfBounds at segment_index=1, symbol=10, symbols_count=5, got {err:?}"
+        "expected AccessorSymbolOutOfBounds at segment_index=1, symbol=10, symbols_count=5, got {result:?}"
     );
 }
 
@@ -192,18 +185,16 @@ fn pipeline_validate_rejects_accessor_root_out_of_range() {
     parts.accessors = Box::new([accessor(5, vec![])]); // root=5, slot_count=1
 
     let result = validate(&parts);
-    assert!(result.is_err(), "expected Err, got Ok");
-    let err = result.unwrap_err();
     assert!(
         matches!(
-            &err,
-            vb_validate::ValidationError::AccessorSlotOutOfRange {
+            &result,
+            Err(vb_validate::ValidationError::AccessorSlotOutOfRange {
                 accessor_index: 0,
                 slot: 5,
                 slot_count: 1,
-            }
+            })
         ),
-        "expected AccessorSlotOutOfRange, got {err:?}"
+        "expected AccessorSlotOutOfRange, got {result:?}"
     );
 }
 
@@ -227,10 +218,10 @@ fn pipeline_validate_runs_gates_in_order_short_circuits() {
     // Gate 8 runs before Gate 9, so AccessorSlotOutOfRange is the first error
     assert!(
         matches!(
-            &result.unwrap_err(),
-            vb_validate::ValidationError::AccessorSlotOutOfRange { .. }
+            &result,
+            Err(vb_validate::ValidationError::AccessorSlotOutOfRange { .. })
         ),
-        "expected first error from gate 8 (accessor root), got different error"
+        "expected first error from gate 8 (accessor root), got {result:?}"
     );
 }
 
@@ -278,18 +269,16 @@ fn pipeline_validate_rejects_slot_reference_out_of_range() {
     };
 
     let result = validate(&parts);
-    assert!(result.is_err(), "expected Err, got Ok");
-    let err = result.unwrap_err();
     assert!(
         matches!(
-            &err,
-            vb_validate::ValidationError::SlotReferenceOutOfRange {
+            &result,
+            Err(vb_validate::ValidationError::SlotReferenceOutOfRange {
                 slot: 99,
                 slot_count: 1,
                 ..
-            }
+            })
         ),
-        "expected SlotReferenceOutOfRange, got {err:?}"
+        "expected SlotReferenceOutOfRange, got {result:?}"
     );
 }
 
@@ -308,17 +297,15 @@ fn pipeline_validate_rejects_expression_stack_exceeds_limit() {
     parts.resource_contract = contract;
 
     let result = validate(&parts);
-    assert!(result.is_err(), "expected Err, got Ok");
-    let err = result.unwrap_err();
     assert!(
         matches!(
-            &err,
-            vb_validate::ValidationError::ExpressionStackExceeded {
+            &result,
+            Err(vb_validate::ValidationError::ExpressionStackExceeded {
                 declared: 128,
                 limit: 64
-            }
+            })
         ),
-        "expected ExpressionStackExceeded {{ declared: 128, limit: 64 }}, got {err:?}"
+        "expected ExpressionStackExceeded {{ declared: 128, limit: 64 }}, got {result:?}"
     );
 }
 

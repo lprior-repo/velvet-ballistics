@@ -33,11 +33,18 @@ impl FencingTokens {
     }
 
     /// Mints the next token for `run` and records it as the accepted token.
+    #[cfg(test)]
     pub(crate) fn mint(&mut self, run: RunId) -> FencingToken {
         self.next = self.next.saturating_add(1);
         let token = self.next;
         self.current.insert(run, token);
         token
+    }
+
+    /// Removes any recorded fencing token for `run`, keeping `current` bounded
+    /// by live runs without resetting the monotonic `next` counter.
+    pub(crate) fn remove(&mut self, run: RunId) {
+        self.current.remove(&run);
     }
 
     pub(crate) fn prepare_mint(&mut self, run: RunId) -> crate::RuntimeResult<FencingToken> {
@@ -159,5 +166,16 @@ mod tests {
         );
         assert!(tokens.accepts(RUN, u64::MAX));
         assert_eq!(tokens.next, u64::MAX);
+    }
+
+    #[test]
+    fn remove_clears_run_entry_without_rewinding_counter() {
+        let mut tokens = FencingTokens::new();
+        let first = tokens.mint(RUN);
+        assert!(tokens.current.contains_key(&RUN));
+        tokens.remove(RUN);
+        assert!(!tokens.current.contains_key(&RUN));
+        let second = tokens.mint(RunId::new(8));
+        assert!(second > first, "removing a run must not rewind next");
     }
 }

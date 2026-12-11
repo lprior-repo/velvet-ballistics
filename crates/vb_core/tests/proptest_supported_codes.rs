@@ -29,16 +29,15 @@ fn all_registry_numeric_codes() -> Vec<u16> {
 fn from_str_accepts_all_registry_numeric_codes_in_e_format() {
     for code in all_registry_numeric_codes() {
         let input = format!("E{code:04X}");
-        let result = DiagnosticCode::from_str(&input);
-        if result.is_err() {
+        let Ok(parsed) = DiagnosticCode::from_str(&input) else {
             // Some registry codes (e.g. 0x1030 CANONICAL_YAML_PARSE) have
             // numeric values outside the is_supported_code() ranges that
             // from_str uses. These codes exist in the registry for reverse
             // lookup but are not parseable via the E-hex format.
             continue;
-        }
+        };
         assert_eq!(
-            result.unwrap().code(),
+            parsed.code(),
             code,
             "from_str({input:?}) should return DiagnosticCode(0x{code:04X})"
         );

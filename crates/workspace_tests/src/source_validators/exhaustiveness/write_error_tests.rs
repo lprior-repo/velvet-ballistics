@@ -20,7 +20,7 @@ impl Write for FailingWriter {
 }
 
 #[test]
-fn report_success_failing_write_returns_error() {
+fn report_success_failing_write_returns_error() -> Result<(), String> {
     let mut writer = FailingWriter;
     let result = report_success(
         &Check {
@@ -35,24 +35,28 @@ fn report_success_failing_write_returns_error() {
         3,
         &mut writer,
     );
-    assert!(result.is_err());
-    let err_msg = result.unwrap_err();
+    let Err(err_msg) = result else {
+        return Err("expected write error from report_success".to_string());
+    };
     assert!(
         err_msg.contains("write error"),
         "Expected write error message. Got: {}",
         err_msg
     );
+    Ok(())
 }
 
 #[test]
-fn report_results_failing_write_returns_error() {
+fn report_results_failing_write_returns_error() -> Result<(), String> {
     let mut writer = FailingWriter;
     let result = report_results(&mut writer, &[]);
-    assert!(result.is_err());
-    let err_msg = result.unwrap_err();
+    let Err(err_msg) = result else {
+        return Err("expected write error from report_results".to_string());
+    };
     assert!(
         err_msg.contains("write error"),
         "Expected write error message. Got: {}",
         err_msg
     );
+    Ok(())
 }

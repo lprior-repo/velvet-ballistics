@@ -20,17 +20,19 @@ fn parse_error(source: &[u8]) -> Result<CompileError, String> {
     }
 }
 
-fn all_errors(source: &[u8]) -> Vec<CompileError> {
+fn all_errors(source: &[u8]) -> Result<Vec<CompileError>, String> {
     match YamlCompiler::default().parse_ast(source) {
-        Ok(ast) => panic!("parse_ast unexpectedly succeeded: {ast:?}"),
-        Err(CompileErrors(errors)) => errors,
+        Ok(ast) => Err(format!("parse_ast unexpectedly succeeded: {ast:?}")),
+        Err(CompileErrors(errors)) => Ok(errors),
     }
 }
 
-fn compile_errors(source: &[u8]) -> Vec<CompileError> {
+fn compile_errors(source: &[u8]) -> Result<Vec<CompileError>, String> {
     match compile_workflow(source) {
-        Ok(workflow) => panic!("compile_workflow unexpectedly succeeded: {workflow:?}"),
-        Err(CompileErrors(errors)) => errors,
+        Ok(workflow) => Err(format!(
+            "compile_workflow unexpectedly succeeded: {workflow:?}"
+        )),
+        Err(CompileErrors(errors)) => Ok(errors),
     }
 }
 
@@ -39,15 +41,17 @@ fn compile_errors(source: &[u8]) -> Vec<CompileError> {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn parse_rejects_totally_empty_source() {
+fn parse_rejects_totally_empty_source() -> Result<(), Box<dyn std::error::Error>> {
     let result = YamlCompiler::default().parse_ast(b"");
-    assert!(result.is_err(), "empty source should fail parsing");
-    let err = result.unwrap_err();
+    let Err(err) = result else {
+        return Err("empty source should fail parsing".into());
+    };
     let msg = err.to_string();
     assert!(
         msg.contains("empty") || msg.contains("document"),
         "EmptySource error should mention empty/document: {msg}"
     );
+    Ok(())
 }
 
 #[test]
@@ -61,19 +65,22 @@ fn parse_rejects_whitespace_only_source() {
 }
 
 #[test]
-fn parse_rejects_source_too_large() {
+fn parse_rejects_source_too_large() -> Result<(), Box<dyn std::error::Error>> {
     let compiler = YamlCompiler::new(vb_compile::YamlLimits {
         max_source_bytes: 10,
         ..Default::default()
     });
     let source = b"this exceeds the limit";
     let result = compiler.parse_ast(source);
-    assert!(result.is_err(), "source exceeding byte limit should fail");
-    let msg = result.unwrap_err().to_string();
+    let Err(err) = result else {
+        return Err("source exceeding byte limit should fail".into());
+    };
+    let msg = err.to_string();
     assert!(
         msg.contains("limit") || msg.contains("exceed"),
         "error should mention limit: {msg}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -81,7 +88,7 @@ fn parse_rejects_source_too_large() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn parse_rejects_multiple_documents() {
+fn parse_rejects_multiple_documents() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: first
@@ -100,7 +107,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let doc_count = errors
         .iter()
         .find(|e| matches!(e, CompileError::DocumentCount { .. }));
@@ -111,6 +118,7 @@ steps:
     if let Some(CompileError::DocumentCount { count }) = doc_count {
         assert_eq!(*count, 2, "DocumentCount should report 2");
     }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -118,26 +126,28 @@ steps:
 // ---------------------------------------------------------------------------
 
 #[test]
-fn parse_rejects_top_level_scalar() {
+fn parse_rejects_top_level_scalar() -> Result<(), Box<dyn std::error::Error>> {
     let source = b"just a scalar\n";
-    let error = parse_error(source).expect("expected error");
+    let error = parse_error(source)?;
     assert!(
         matches!(error, CompileError::TopLevelNotMapping),
         "top-level scalar should produce TopLevelNotMapping, got: {error:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_invalid_yaml_syntax() {
+fn parse_rejects_invalid_yaml_syntax() -> Result<(), Box<dyn std::error::Error>> {
     // Missing colon after key at top level produces TopLevelNotMapping
     // since the parser treats it as a scalar key
     let source = b"version velvet-ballistics/v1\n";
-    let error = parse_error(source).expect("expected error");
+    let error = parse_error(source)?;
     // TopLevelNotMapping is the error for this malformed YAML
     assert!(
         matches!(error, CompileError::TopLevelNotMapping),
         "Invalid YAML syntax at top level should produce error, got: {error:?}"
     );
+    Ok(())
 }
 
 #[test]
@@ -161,32 +171,36 @@ steps:
 }
 
 #[test]
-fn strict_yaml_rejects_anchor() {
+fn strict_yaml_rejects_anchor() -> Result<(), Box<dyn std::error::Error>> {
     let source = r#"
 anchor_test: &anchor
 key: value
 "#;
     let result = strict_yaml::reject_unsupported_profile_events(source);
-    assert!(result.is_err(), "YAML anchor should be rejected");
-    let err = result.unwrap_err();
+    let Err(err) = result else {
+        return Err("YAML anchor should be rejected".into());
+    };
     assert!(
         matches!(err, CompileError::AnchorForbidden { .. }),
         "expected AnchorForbidden, got: {err:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn strict_yaml_rejects_tag() {
+fn strict_yaml_rejects_tag() -> Result<(), Box<dyn std::error::Error>> {
     let source = r#"
 key: !custom_tag value
 "#;
     let result = strict_yaml::reject_unsupported_profile_events(source);
-    assert!(result.is_err(), "YAML tag should be rejected");
-    let err = result.unwrap_err();
+    let Err(err) = result else {
+        return Err("YAML tag should be rejected".into());
+    };
     assert!(
         matches!(err, CompileError::TagForbidden { .. }),
         "expected TagForbidden, got: {err:?}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -194,7 +208,7 @@ key: !custom_tag value
 // ---------------------------------------------------------------------------
 
 #[test]
-fn parse_rejects_duplicate_top_level_key() {
+fn parse_rejects_duplicate_top_level_key() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: first
@@ -206,7 +220,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let dup = errors
         .iter()
         .find(|e| matches!(e, CompileError::DuplicateKey { .. }));
@@ -217,10 +231,11 @@ steps:
     if let Some(CompileError::DuplicateKey { key, .. }) = dup {
         assert_eq!(key.as_ref(), "name", "duplicate key should be 'name'");
     }
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_duplicate_step_id() {
+fn parse_rejects_duplicate_step_id() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -232,15 +247,16 @@ steps:
   - id: step_a
     finish: { result: 1 }
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let dup = errors
         .iter()
         .find(|e| matches!(e, CompileError::DuplicateStepId { .. }));
     assert!(dup.is_some(), "duplicate step id should error: {errors:?}");
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_duplicate_key_in_nested_mapping() {
+fn parse_rejects_duplicate_key_in_nested_mapping() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -253,7 +269,7 @@ steps:
       output: b
       value: "1"
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let dup = errors
         .iter()
         .find(|e| matches!(e, CompileError::DuplicateKey { .. }));
@@ -261,6 +277,7 @@ steps:
         dup.is_some(),
         "duplicate key in nested mapping should error: {errors:?}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -268,7 +285,7 @@ steps:
 // ---------------------------------------------------------------------------
 
 #[test]
-fn parse_rejects_name_with_spaces() {
+fn parse_rejects_name_with_spaces() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: "invalid name with spaces"
@@ -279,7 +296,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let invalid = errors
         .iter()
         .find(|e| matches!(e, CompileError::InvalidName { .. }));
@@ -287,10 +304,11 @@ steps:
         invalid.is_some(),
         "name with spaces should produce InvalidName: {errors:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_name_starting_with_uppercase() {
+fn parse_rejects_name_starting_with_uppercase() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: InvalidName
@@ -301,7 +319,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let invalid = errors
         .iter()
         .find(|e| matches!(e, CompileError::InvalidName { .. }));
@@ -309,10 +327,11 @@ steps:
         invalid.is_some(),
         "uppercase-starting name should produce InvalidName: {errors:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_name_with_special_chars() {
+fn parse_rejects_name_with_special_chars() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: "name@#!"
@@ -323,7 +342,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let invalid = errors
         .iter()
         .find(|e| matches!(e, CompileError::InvalidName { .. }));
@@ -331,10 +350,11 @@ steps:
         invalid.is_some(),
         "name with special chars should produce InvalidName: {errors:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_reserved_name_step_id() {
+fn parse_rejects_reserved_name_step_id() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -345,7 +365,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let invalid = errors
         .iter()
         .find(|e| matches!(e, CompileError::InvalidName { .. }));
@@ -353,6 +373,7 @@ steps:
         invalid.is_some(),
         "reserved name 'set' as step id should error: {errors:?}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -360,7 +381,7 @@ steps:
 // ---------------------------------------------------------------------------
 
 #[test]
-fn parse_rejects_missing_version() {
+fn parse_rejects_missing_version() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 name: no_version
 when:
@@ -370,12 +391,13 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let has_error = !errors.is_empty();
     assert!(
         has_error,
         "missing version should produce an error: {errors:?}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -383,7 +405,7 @@ steps:
 // ---------------------------------------------------------------------------
 
 #[test]
-fn parse_rejects_multiple_triggers() {
+fn parse_rejects_multiple_triggers() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -396,7 +418,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let multi_trigger = errors
         .iter()
         .find(|e| matches!(e, CompileError::InvalidTriggerCount { .. }));
@@ -404,10 +426,11 @@ steps:
         multi_trigger.is_some(),
         "multiple triggers should error: {errors:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_unknown_trigger_kind() {
+fn parse_rejects_unknown_trigger_kind() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -418,7 +441,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let unknown = errors
         .iter()
         .find(|e| matches!(e, CompileError::UnknownTriggerKind { .. }));
@@ -426,6 +449,7 @@ steps:
         unknown.is_some(),
         "unknown trigger kind should error: {errors:?}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -433,7 +457,7 @@ steps:
 // ---------------------------------------------------------------------------
 
 #[test]
-fn parse_rejects_empty_steps() {
+fn parse_rejects_empty_steps() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -441,15 +465,16 @@ when:
   manual: {}
 steps: []
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let empty = errors
         .iter()
         .find(|e| matches!(e, CompileError::EmptySteps));
     assert!(empty.is_some(), "empty steps should error: {errors:?}");
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_missing_step_id() {
+fn parse_rejects_missing_step_id() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -459,7 +484,7 @@ steps:
   - finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let missing = errors
         .iter()
         .find(|e| matches!(e, CompileError::MissingStepId { .. }));
@@ -467,10 +492,11 @@ steps:
         missing.is_some(),
         "missing step id should error: {errors:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_step_without_primitive() {
+fn parse_rejects_step_without_primitive() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -479,7 +505,7 @@ when:
 steps:
   - id: orphan
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let missing = errors
         .iter()
         .find(|e| matches!(e, CompileError::MissingStepPrimitive { .. }));
@@ -487,10 +513,11 @@ steps:
         missing.is_some(),
         "step without primitive should error: {errors:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_step_with_multiple_primitives() {
+fn parse_rejects_step_with_multiple_primitives() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -502,7 +529,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let multi = errors
         .iter()
         .find(|e| matches!(e, CompileError::MultipleStepPrimitives { .. }));
@@ -510,10 +537,11 @@ steps:
         multi.is_some(),
         "step with multiple primitives should error: {errors:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_unknown_step_field() {
+fn parse_rejects_unknown_step_field() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -525,7 +553,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let unknown = errors
         .iter()
         .find(|e| matches!(e, CompileError::UnknownStepField { .. }));
@@ -533,10 +561,11 @@ steps:
         unknown.is_some(),
         "unknown step field should error: {errors:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_non_mapping_step() {
+fn parse_rejects_non_mapping_step() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -545,11 +574,12 @@ when:
 steps:
   - "not a mapping"
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let shape = errors
         .iter()
         .find(|e| matches!(e, CompileError::StepShape { .. }));
     assert!(shape.is_some(), "non-mapping step should error: {errors:?}");
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -557,7 +587,7 @@ steps:
 // ---------------------------------------------------------------------------
 
 #[test]
-fn parse_rejects_finish_not_last() {
+fn parse_rejects_finish_not_last() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -572,15 +602,16 @@ steps:
       output: a
       value: "1"
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let shape = errors
         .iter()
         .find(|e| matches!(e, CompileError::StepFieldShape { .. }));
     assert!(shape.is_some(), "finish not last should error: {errors:?}");
+    Ok(())
 }
 
 #[test]
-fn parse_rejects_finish_missing_result() {
+fn parse_rejects_finish_missing_result() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -590,7 +621,7 @@ steps:
   - id: done
     finish:
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     // The error could be StepFieldShape (if it parses as non-mapping) or MissingStepField
     let has_expected_error = errors.iter().any(|e| {
         matches!(e, CompileError::MissingStepField { .. })
@@ -600,6 +631,7 @@ steps:
         has_expected_error,
         "finish missing result should error: {errors:?}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -630,7 +662,8 @@ steps:
 // ---------------------------------------------------------------------------
 
 #[test]
-fn compile_produces_valid_workflow_for_minimal_manual_trigger() {
+fn compile_produces_valid_workflow_for_minimal_manual_trigger()
+-> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: minimal_workflow
@@ -642,15 +675,13 @@ steps:
       result: 0
 "#;
     let result = compile_workflow(source);
-    assert!(
-        result.is_ok(),
-        "minimal manual workflow should compile: {result:?}"
-    );
-    let workflow = result.unwrap();
+    let workflow =
+        result.map_err(|err| format!("minimal manual workflow should compile: {err:?}"))?;
     assert!(
         workflow.name().contains("minimal_workflow"),
         "workflow should preserve name"
     );
+    Ok(())
 }
 
 #[test]
@@ -698,7 +729,8 @@ steps:
 }
 
 #[test]
-fn compile_rejects_webhook_trigger_configuration_fields() {
+fn compile_rejects_webhook_trigger_configuration_fields() -> Result<(), Box<dyn std::error::Error>>
+{
     let source = br#"
 version: velvet-ballistics/v1
 name: webhook_with_path
@@ -710,7 +742,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = compile_errors(source);
+    let errors = compile_errors(source)?;
     let rejected_extra_field = errors.iter().any(|error| match error {
         CompileError::UnknownTriggerField {
             trigger: "webhook",
@@ -725,6 +757,7 @@ steps:
         rejected_extra_field,
         "webhook trigger must stay empty per master contract: {errors:?}"
     );
+    Ok(())
 }
 
 #[test]
@@ -781,7 +814,8 @@ steps:
 }
 
 #[test]
-fn compile_workflow_rejects_legacy_choose_condition_shape() {
+fn compile_workflow_rejects_legacy_choose_condition_shape() -> Result<(), Box<dyn std::error::Error>>
+{
     let source = br#"
 version: velvet-ballistics/v1
 name: legacy_choose_workflow
@@ -797,17 +831,19 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = compile_errors(source);
+    let errors = compile_errors(source)?;
     assert!(
         errors
             .iter()
             .any(|error| error.to_string().contains("condition")),
         "legacy choose.condition field should be rejected: {errors:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn compile_workflow_rejects_non_string_choose_otherwise() {
+fn compile_workflow_rejects_non_string_choose_otherwise() -> Result<(), Box<dyn std::error::Error>>
+{
     let source = br#"
 version: velvet-ballistics/v1
 name: choose_bad_otherwise
@@ -832,7 +868,7 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = compile_errors(source);
+    let errors = compile_errors(source)?;
     assert!(
         errors.iter().any(|error| matches!(
             error,
@@ -840,10 +876,12 @@ steps:
         )),
         "non-string choose.otherwise should be rejected by canonical validation: {errors:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn compile_workflow_rejects_unknown_choose_branch_field() {
+fn compile_workflow_rejects_unknown_choose_branch_field() -> Result<(), Box<dyn std::error::Error>>
+{
     let source = br#"
 version: velvet-ballistics/v1
 name: choose_bad_branch
@@ -863,13 +901,14 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = compile_errors(source);
+    let errors = compile_errors(source)?;
     assert!(
         errors
             .iter()
             .any(|error| error.to_string().contains("then")),
         "unknown choose branch field should be rejected: {errors:?}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -877,7 +916,7 @@ steps:
 // ---------------------------------------------------------------------------
 
 #[test]
-fn error_message_for_duplicate_key_contains_key_name() {
+fn error_message_for_duplicate_key_contains_key_name() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: first
@@ -889,16 +928,18 @@ steps:
     finish:
       result: 0
 "#;
-    let error = parse_error(source).expect("expected error");
+    let error = parse_error(source)?;
     let msg = error.to_string();
     assert!(
         msg.contains("duplicate") && msg.contains("name"),
         "DuplicateKey message should mention 'duplicate' and 'name': {msg}"
     );
+    Ok(())
 }
 
 #[test]
-fn error_message_for_invalid_name_contains_field_and_value() {
+fn error_message_for_invalid_name_contains_field_and_value()
+-> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: "bad name"
@@ -909,23 +950,22 @@ steps:
     finish:
       result: 0
 "#;
-    let errors = all_errors(source);
+    let errors = all_errors(source)?;
     let invalid = errors
         .iter()
         .find(|e| matches!(e, CompileError::InvalidName { .. }));
-    assert!(
-        invalid.is_some(),
-        "should have InvalidName error: {errors:?}"
-    );
-    let msg = invalid.unwrap().to_string();
+    let invalid = invalid.ok_or_else(|| format!("should have InvalidName error: {errors:?}"))?;
+    let msg = invalid.to_string();
     assert!(
         msg.contains("name"),
         "InvalidName message should mention 'name': {msg}"
     );
+    Ok(())
 }
 
 #[test]
-fn error_message_for_unknown_trigger_kind_contains_trigger_value() {
+fn error_message_for_unknown_trigger_kind_contains_trigger_value()
+-> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -936,16 +976,17 @@ steps:
     finish:
       result: 0
 "#;
-    let error = parse_error(source).expect("expected error");
+    let error = parse_error(source)?;
     let msg = error.to_string();
     assert!(
         msg.contains("trigger") || msg.contains("bad_trigger"),
         "UnknownTriggerKind message should mention trigger: {msg}"
     );
+    Ok(())
 }
 
 #[test]
-fn error_message_for_empty_steps_is_descriptive() {
+fn error_message_for_empty_steps_is_descriptive() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -953,16 +994,17 @@ when:
   manual: {}
 steps: []
 "#;
-    let error = parse_error(source).expect("expected error");
+    let error = parse_error(source)?;
     let msg = error.to_string();
     assert!(
         msg.contains("empty") || msg.contains("steps"),
         "EmptySteps message should mention empty/steps: {msg}"
     );
+    Ok(())
 }
 
 #[test]
-fn error_message_for_non_string_key_is_descriptive() {
+fn error_message_for_non_string_key_is_descriptive() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -972,16 +1014,18 @@ steps:
   - id: bad
     123: value
 "#;
-    let error = parse_error(source).expect("expected error");
+    let error = parse_error(source)?;
     let msg = error.to_string();
     assert!(
         msg.contains("key") || msg.contains("string"),
         "NonStringKey error should mention key/string: {msg}"
     );
+    Ok(())
 }
 
 #[test]
-fn error_message_for_step_shape_not_mapping_contains_step_index() {
+fn error_message_for_step_shape_not_mapping_contains_step_index()
+-> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -990,16 +1034,18 @@ when:
 steps:
   - "scalar step"
 "#;
-    let error = parse_error(source).expect("expected error");
+    let error = parse_error(source)?;
     let msg = error.to_string();
     assert!(
         msg.contains("step"),
         "StepShape error should mention 'step': {msg}"
     );
+    Ok(())
 }
 
 #[test]
-fn error_message_for_unknown_step_field_contains_field_name() {
+fn error_message_for_unknown_step_field_contains_field_name()
+-> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -1011,12 +1057,13 @@ steps:
     finish:
       result: 0
 "#;
-    let error = parse_error(source).expect("expected error");
+    let error = parse_error(source)?;
     let msg = error.to_string();
     assert!(
         msg.contains("bad_field") || msg.contains("step"),
         "UnknownStepField error should mention field: {msg}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

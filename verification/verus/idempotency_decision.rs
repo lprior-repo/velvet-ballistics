@@ -15,7 +15,7 @@
 //   1. `vb_storage::admission::is_contract_idempotency_accepted`
 //      at crates/vb_storage/src/admission.rs:189-203
 //   2. `vb_validate::idempotency_contract::is_statically_idempotent_contract`
-//      at crates/vb_validate/src/idempotency_contract.rs:140-187
+//      at crates/vb_validate/src/idempotency_contract.rs:44-91
 //
 // The companion mirror file re-exports every production enum/struct the
 // decision tables inspect (`SideEffect`, `RetrySafety`, `Idempotency`,
@@ -66,7 +66,7 @@
 //   - `is_statically_idempotent_contract` <- extern_idempotency_decision.rs
 //                                              `is_statically_idempotent_contract`
 //                                              (mirror of
-//                                              crates/vb_validate/src/idempotency_contract.rs:140-187)
+//                                              crates/vb_validate/src/idempotency_contract.rs:44-91)
 //
 // ============================================================================
 // TRUST BOUNDARY
@@ -118,7 +118,7 @@ pub use production::{
 /// (i.e. observable effect on the outside world). Mirrors the
 /// production decision-table discriminant at
 /// `crates/vb_storage/src/admission.rs:189-203` and
-/// `crates/vb_validate/src/idempotency_contract.rs:140-187`.
+/// `crates/vb_validate/src/idempotency_contract.rs:44-91`.
 pub open spec fn prod_has_external_side_effect(side_effect: SideEffect) -> bool {
     match side_effect {
         SideEffect::None => false,
@@ -155,7 +155,7 @@ pub open spec fn spec_is_contract_idempotency_accepted(
 }
 
 /// Spec model of `vb_validate::idempotency_contract::is_statically_idempotent_contract`
-/// at `crates/vb_validate/src/idempotency_contract.rs:140-187`. Returns
+/// at `crates/vb_validate/src/idempotency_contract.rs:44-91`. Returns
 /// `Ok(())` iff the action contract is statically idempotent; otherwise
 /// the discriminant that the production body would have returned. The
 /// if-else chain mirrors the production match arms line-for-line,
@@ -256,7 +256,7 @@ pub assume_specification[ production::is_contract_idempotency_accepted ](
 /// the spec model classifies the contract as statically idempotent; the
 /// discriminant matches when both are Err (the production body and the
 /// spec model select the same variant on the same input). Mirrors the
-/// production body at `crates/vb_validate/src/idempotency_contract.rs:140-187`.
+/// production body at `crates/vb_validate/src/idempotency_contract.rs:44-91`.
 pub assume_specification[ production::is_statically_idempotent_contract ](
     contract: &ActionContract,
 ) -> (result: Result<(), IdempotencyContractViolation>)
@@ -295,7 +295,7 @@ pub assume_specification[ production::is_statically_idempotent_contract ](
 /// unconditionally accepted by the production decision table. Mirrors
 /// the production first arm at
 /// `crates/vb_storage/src/admission.rs:195` and
-/// `crates/vb_validate/src/idempotency_contract.rs:148`.
+/// `crates/vb_validate/src/idempotency_contract.rs:52`.
 pub proof fn proof_none_side_effect_always_accepted(
     side_effect: SideEffect,
     retry_safety: RetrySafety,
@@ -341,7 +341,7 @@ pub proof fn proof_side_effecting_unsafe_rejected(
 /// unconditionally rejected with the `SideEffectingAtLeastOnceExternal`
 /// discriminant. Mirrors the production third arm at
 /// `crates/vb_storage/src/admission.rs:197` and
-/// `crates/vb_validate/src/idempotency_contract.rs:157-164`.
+/// `crates/vb_validate/src/idempotency_contract.rs:61-68`.
 pub proof fn proof_side_effecting_at_least_once_rejected(
     side_effect: SideEffect,
     retry_safety: RetrySafety,

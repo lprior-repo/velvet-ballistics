@@ -9,6 +9,7 @@ mod wire;
 pub use retained::RetainedRunInputs;
 pub(in crate::inputs) use submission::SubmissionInputs;
 
+use core::fmt;
 use vb_core::root_bundle::OwnedRootBundleError;
 
 /// Typed owned-input payload and ownership validation failure.
@@ -40,8 +41,23 @@ pub enum OwnedInputError {
 /// Immutable, validated version-one retained owned input record.
 ///
 /// This type intentionally has no Deserialize or mutable data access.
-#[derive(Debug, serde::Serialize)]
+#[derive(serde::Serialize)]
 #[serde(transparent)]
 pub struct OwnedRunInputsRecordV1 {
     data: Box<wire::Wire>,
+}
+
+impl fmt::Debug for OwnedRunInputsRecordV1 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OwnedRunInputsRecordV1")
+            .field("run", &self.run())
+            .field("artifact_digest", &self.artifact_digest())
+            .field("workflow_digest", &self.workflow_digest())
+            .field("source_digest", &self.source_digest())
+            .field("input_digest", &self.input_digest())
+            .field("root_count", &self.roots().len())
+            .field("roots", &"<redacted>")
+            .field("checkpoint", &"<redacted>")
+            .finish()
+    }
 }

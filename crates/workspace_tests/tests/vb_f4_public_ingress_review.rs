@@ -24,7 +24,7 @@ fn workflow(schema: &str) -> TestResult<CompiledWorkflow> {
     Ok(vb_compile::compile_workflow(source(schema).as_bytes())?)
 }
 
-fn runtime() -> (Runtime, Arc<VolatileRuntimeJournal>) {
+fn runtime() -> TestResult<(Runtime, Arc<VolatileRuntimeJournal>)> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let config = ShardConfig {
         policy: RuntimePolicy::Relaxed,
@@ -32,10 +32,10 @@ fn runtime() -> (Runtime, Arc<VolatileRuntimeJournal>) {
         step_budget_per_tick: 1,
         ..ShardConfig::default()
     };
-    (
-        Runtime::new(NonZeroUsize::MIN, config, journal.clone()).expect("valid test configuration"),
+    Ok((
+        Runtime::new(NonZeroUsize::MIN, config, journal.clone())?,
         journal,
-    )
+    ))
 }
 
 struct Resolver(CompiledWorkflow);
@@ -83,7 +83,7 @@ fn every_direct_runtime_submit_checks_inputs_before_using_queue_capacity() -> Te
     let workflow = workflow("{is: number, min: 3, max: 5}")?;
     let slot = workflow.input_slots().first().ok_or("input")?.slot;
     for method in 0..8 {
-        let (mut runtime, journal) = runtime();
+        let (mut runtime, journal) = runtime()?;
         let run = RunId::new(702);
         let invalid = Box::from([(slot, SlotValue::I64(2))]);
         let result = match method {
@@ -189,7 +189,7 @@ fn scalar_nullability_defaults_secrecy_and_bounds_reach_runtime_and_ipc_frames()
         let workflow = workflow(schema)?;
         let slot = workflow.input_slots().first().ok_or("input")?.slot;
         for ipc in [false, true] {
-            let (mut runtime, journal) = runtime();
+            let (mut runtime, journal) = runtime()?;
             if ipc {
                 let values = supplied.into_iter().collect::<Vec<_>>();
                 assert_eq!(
@@ -235,7 +235,7 @@ fn malformed_ipc_inputs_leave_no_journal_state_or_queued_command() -> TestResult
         postcard::to_allocvec(&vec![SlotValue::I64(3), SlotValue::I64(3)])?,
         trailing,
     ] {
-        let (mut runtime, journal) = runtime();
+        let (mut runtime, journal) = runtime()?;
         assert_eq!(ipc_submit(&mut runtime, &workflow, bytes), invalid_ipc());
         assert_eq!(
             journal.snapshot()?,
@@ -277,7 +277,7 @@ proptest::proptest! {
             parts.symbols_count = count;
             let workflow = CompiledWorkflow::try_from_parts(parts)?;
             let slot = workflow.input_slots().first().ok_or("input")?.slot;
-            let (mut runtime, journal) = runtime();
+            let (mut runtime, journal) = runtime()?;
             for value in [SlotValue::Symbol(vb_core::SymbolId::new(handle)), SlotValue::Symbol(vb_core::SymbolId::new(count.saturating_sub(1))), SlotValue::List(vb_core::ListId::new(handle)), SlotValue::Object(vb_core::ObjectId::new(handle)), SlotValue::Blob(vb_core::BlobId::new(u64::from(handle)))] {
                 assert!(matches!(RunInputsRecord::new(RunId::new(702), workflow.digest(), workflow.digest(), &workflow, Box::from([(slot, value)])), Err(JournalError::InputSchemaMismatch)));
                 assert_eq!(runtime.submit_compiled_with_inputs(RunId::new(702), workflow.clone(), Box::from([(slot, value)])), Err(RuntimeError::UnsupportedOperation { operation: "input_schema_mismatch" }));
@@ -316,8 +316,8 @@ fn source_backed_symbols_use_actual_utf8_payload_bounds_at_every_scalar_ingress(
             &workflow,
             Box::from([(slot, value)]),
         );
-        let (mut direct, direct_journal) = runtime();
-        let (mut ipc, ipc_journal) = runtime();
+        let (mut direct, direct_journal) = runtime()?;
+        let (mut ipc, ipc_journal) = runtime()?;
         let submitted = direct.submit_compiled_with_inputs(
             RunId::new(702),
             workflow.clone(),
@@ -470,8 +470,7 @@ fn recursive_owned_defaults_nulls_and_secret_payloads_survive_retention_and_runt
         NonZeroUsize::MIN,
         config,
         vb_runtime::journal::StorageRuntimeJournal::shared_strict(journal.clone()),
-    )
-    .expect("valid test configuration");
+    )?;
     runtime.activate_owned_submission(run, source.digest)?;
     assert_eq!(journal.events_for_run_full(run)?, before);
     runtime.tick_all()?;

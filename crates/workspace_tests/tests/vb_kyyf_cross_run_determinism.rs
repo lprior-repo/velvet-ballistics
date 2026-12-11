@@ -227,33 +227,32 @@ fn validate_required_public_scenario(
     required: RequiredScenarioSurface,
 ) -> Result<Scenario, VbKyyfScenarioDiagnostic> {
     let diagnostics = validate_vb_kyyf_scenario_strength(scenario);
-    if diagnostics.is_empty() {
-        if scenario.public_surface != required.public_surface {
-            Err(VbKyyfScenarioDiagnostic::ScenarioSurfaceUnavailable {
-                bead_id: BEAD_ID,
-                scenario_id: required.scenario_id,
-                public_surface: required.public_surface,
-            })
-        } else if scenario
-            .expected_outcome
+    if let Some(first) = diagnostics.first() {
+        return Err(first.clone());
+    }
+    if scenario.public_surface != required.public_surface {
+        Err(VbKyyfScenarioDiagnostic::ScenarioSurfaceUnavailable {
+            bead_id: BEAD_ID,
+            scenario_id: required.scenario_id,
+            public_surface: required.public_surface,
+        })
+    } else if scenario
+        .expected_outcome
+        .map(|value| value.contains(required.expected_assertion_marker))
+        != Some(true)
+        && scenario
+            .expected_error
             .map(|value| value.contains(required.expected_assertion_marker))
             != Some(true)
-            && scenario
-                .expected_error
-                .map(|value| value.contains(required.expected_assertion_marker))
-                != Some(true)
-        {
-            Err(
-                VbKyyfScenarioDiagnostic::NormalizedDigestOrMismatchMissing {
-                    bead_id: BEAD_ID,
-                    scenario_id: scenario.id,
-                },
-            )
-        } else {
-            Ok(scenario)
-        }
+    {
+        Err(
+            VbKyyfScenarioDiagnostic::NormalizedDigestOrMismatchMissing {
+                bead_id: BEAD_ID,
+                scenario_id: scenario.id,
+            },
+        )
     } else {
-        Err(diagnostics[0].clone())
+        Ok(scenario)
     }
 }
 
@@ -398,8 +397,13 @@ fn durable_runtime_public_surface(
         scenario_id,
         public_surface: "vb_storage accepted artifact for strict runtime admission",
     })?;
-    let mut runtime =
-        Runtime::new(shard_count, runtime_config(), shared).expect("valid test configuration");
+    let mut runtime = Runtime::new(shard_count, runtime_config(), shared).map_err(|_| {
+        VbKyyfScenarioDiagnostic::ScenarioSurfaceUnavailable {
+            bead_id: BEAD_ID,
+            scenario_id,
+            public_surface: "vb_runtime::Runtime::new",
+        }
+    })?;
     runtime
         .submit_compiled_with_inputs(
             run,
@@ -2153,9 +2157,11 @@ fn bdd_kyyf_007_malformed_catalog_rows_emit_exact_strength_diagnostics() {
         assert_eq!(
             (
                 label,
-                validate_vb_kyyf_scenario_strength(scenario)[0].clone()
+                validate_vb_kyyf_scenario_strength(scenario)
+                    .first()
+                    .cloned()
             ),
-            (label, expected)
+            (label, Some(expected))
         );
     }
 }

@@ -19,6 +19,7 @@ impl RegisterGrant {
             return Err(ExecutorError::Unauthorized);
         }
         if !vb_core::action::action_ticket_has_valid_key(ticket)
+            || ticket.run_attempt == 0
             || ticket.attempt == 0
             || ticket.attempt > ticket.capacity
         {

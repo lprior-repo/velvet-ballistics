@@ -598,3 +598,32 @@ fn adversarial_exact_boundary_target_equals_step_count_is_rejected() {
     // Then it returns InvalidThenTarget (E0301) -- index 2 out of bounds
     assert_eq!(result, Err(ValidationError::InvalidThenTarget));
 }
+
+#[test]
+fn validate_reachability_handles_duplicate_and_dense_forward_edges() {
+    let flow = WorkflowFlow {
+        steps: vec![
+            StepFlow {
+                id: Some("entry".to_owned()),
+                branch_targets: vec![1, 1, 2, 2, 3, 3, 3],
+                then_target: Some(1),
+            },
+            StepFlow {
+                id: Some("mid_a".to_owned()),
+                branch_targets: vec![2, 3, 3],
+                then_target: Some(2),
+            },
+            StepFlow {
+                id: Some("mid_b".to_owned()),
+                branch_targets: vec![3, 3, 3],
+                then_target: Some(3),
+            },
+            StepFlow {
+                id: Some("end".to_owned()),
+                branch_targets: vec![],
+                then_target: None,
+            },
+        ],
+    };
+    assert_eq!(validate_control_flow(&flow), Ok(()));
+}

@@ -94,6 +94,12 @@ pub(crate) fn jump_to(
     run: &mut RunFrame,
     target: StepIdx,
 ) -> Result<vb_core::EngineSignal, EngineError> {
+    if target.as_usize() >= usize::from(run.step_count()) {
+        return Err(EngineError::InvalidProgramCounter { step: target });
+    }
+    if run.executed() == u64::MAX {
+        return Err(EngineError::StepCounterOverflow);
+    }
     run.set_pc(target)?;
     run.increment_executed()?;
     Ok(vb_core::EngineSignal::Continue)
@@ -104,6 +110,9 @@ pub(crate) fn jump_to_body(
     body: StepIdx,
 ) -> Result<vb_core::EngineSignal, EngineError> {
     let current = run.step_state(body)?;
+    if run.executed() == u64::MAX {
+        return Err(EngineError::StepCounterOverflow);
+    }
     if current == vb_core::frame::StepState::Succeeded {
         run.mark_pending(body)?;
     }

@@ -27,6 +27,8 @@ mod common;
 
 use common::workflow_fixture::encoded;
 
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
 fn run_accepted_event(run: RunId, workflow: WorkflowDigest) -> JournalEvent {
     JournalEvent::RunAccepted {
         run,
@@ -50,15 +52,15 @@ fn slot_written_event(
     slot: SlotIdx,
     value: SlotValue,
     attempt: u16,
-) -> JournalEvent {
-    JournalEvent::SlotWrittenEvent {
+) -> TestResult<JournalEvent> {
+    Ok(JournalEvent::SlotWrittenEvent {
         run,
         seq: EventSeq::new(seq),
         slot,
-        value: Some(encoded(value).expect("postcard encode")),
+        value: Some(encoded(value)?),
         extra: None,
         attempt,
-    }
+    })
 }
 
 fn step_succeeded_event(run: RunId, seq: u64, step: StepIdx, output: SlotIdx) -> JournalEvent {
@@ -146,33 +148,34 @@ fn action_replay_tracker_different_actions_not_resolved() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn recovery_with_three_steps_all_succeeding() {
+fn recovery_with_three_steps_all_succeeding() -> TestResult {
     let run = RunId::new(100);
     let workflow = WorkflowDigest::from_bytes([1; 32]);
 
     let events = vec![
         run_accepted_event(run, workflow),
         step_started_event(run, 1, StepIdx::ZERO, 1),
-        slot_written_event(run, 2, SlotIdx::new(0), SlotValue::I64(10), 1),
+        slot_written_event(run, 2, SlotIdx::new(0), SlotValue::I64(10), 1)?,
         step_succeeded_event(run, 3, StepIdx::ZERO, SlotIdx::new(0)),
         step_started_event(run, 4, StepIdx::new(1), 1),
-        slot_written_event(run, 5, SlotIdx::new(1), SlotValue::I64(20), 1),
+        slot_written_event(run, 5, SlotIdx::new(1), SlotValue::I64(20), 1)?,
         step_succeeded_event(run, 6, StepIdx::new(1), SlotIdx::new(1)),
         step_started_event(run, 7, StepIdx::new(2), 1),
-        slot_written_event(run, 8, SlotIdx::new(2), SlotValue::I64(30), 1),
+        slot_written_event(run, 8, SlotIdx::new(2), SlotValue::I64(30), 1)?,
         step_succeeded_event(run, 9, StepIdx::new(2), SlotIdx::new(2)),
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
     // step_count is derived from max step index seen
     assert_eq!(seed.step_count, 3); // steps 0, 1, 2 → count is 3
     // Without a CompiledWorkflow, slot recovery behavior may vary
     // Just verify that some slots were recovered
     assert!(!seed.slots.is_empty(), "should recover at least some slots");
+    Ok(())
 }
 
 #[test]
-fn recovery_with_multiple_attempts_on_same_step() {
+fn recovery_with_multiple_attempts_on_same_step() -> TestResult {
     let run = RunId::new(102);
     let workflow = WorkflowDigest::from_bytes([3; 32]);
 
@@ -180,15 +183,17 @@ fn recovery_with_multiple_attempts_on_same_step() {
         run_accepted_event(run, workflow),
         step_started_event(run, 1, StepIdx::ZERO, 1),
         step_started_event(run, 2, StepIdx::ZERO, 2), // Second attempt without explicit failure
-        slot_written_event(run, 3, SlotIdx::ZERO, SlotValue::I64(99), 2),
+        slot_written_event(run, 3, SlotIdx::ZERO, SlotValue::I64(99), 2)?,
         step_succeeded_event(run, 4, StepIdx::ZERO, SlotIdx::ZERO),
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
     assert_eq!(seed.slots.len(), 1);
+    let first = seed.slots.first().ok_or("expected recovered slot")?;
     // Only the second attempt's value should survive
-    assert_eq!(seed.slots[0].value, SlotValue::I64(99));
-    assert_eq!(seed.slots[0].slot, SlotIdx::ZERO);
+    assert_eq!(first.value, SlotValue::I64(99));
+    assert_eq!(first.slot, SlotIdx::ZERO);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -196,7 +201,7 @@ fn recovery_with_multiple_attempts_on_same_step() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn recovery_preserves_pending_action_in_incomplete_run() {
+fn recovery_preserves_pending_action_in_incomplete_run() -> TestResult {
     let run = RunId::new(103);
     let workflow = WorkflowDigest::from_bytes([4; 32]);
 
@@ -207,13 +212,14 @@ fn recovery_preserves_pending_action_in_incomplete_run() {
         // Run ends while action is still pending - no completion event
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
     // The seed should be recoverable even with pending action
     assert_eq!(seed.summary.steps_started, 1);
+    Ok(())
 }
 
 #[test]
-fn recovery_with_action_completed_after_pending() {
+fn recovery_with_action_completed_after_pending() -> TestResult {
     let run = RunId::new(104);
     let workflow = WorkflowDigest::from_bytes([5; 32]);
 
@@ -225,8 +231,9 @@ fn recovery_with_action_completed_after_pending() {
         step_succeeded_event(run, 4, StepIdx::ZERO, SlotIdx::ZERO),
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
     assert_eq!(seed.summary.actions_resolved, 1);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -280,7 +287,7 @@ fn recovery_detects_unsupported_slot_taint() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn recovery_with_no_workflow_digest_in_summary() {
+fn recovery_with_no_workflow_digest_in_summary() -> TestResult {
     let run = RunId::new(106);
 
     let events = vec![
@@ -293,9 +300,10 @@ fn recovery_with_no_workflow_digest_in_summary() {
         step_succeeded_event(run, 2, StepIdx::ZERO, SlotIdx::ZERO),
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
     // Workflow digest is stored in summary
     assert!(seed.summary.workflow.is_some());
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -303,7 +311,7 @@ fn recovery_with_no_workflow_digest_in_summary() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn recovery_with_gaps_in_sequence_numbers() {
+fn recovery_with_gaps_in_sequence_numbers() -> TestResult {
     let run = RunId::new(107);
     let workflow = WorkflowDigest::from_bytes([8; 32]);
 
@@ -315,12 +323,13 @@ fn recovery_with_gaps_in_sequence_numbers() {
         step_succeeded_event(run, 3, StepIdx::ZERO, SlotIdx::ZERO),
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
     assert_eq!(seed.summary.last_seq.get(), 3);
+    Ok(())
 }
 
 #[test]
-fn recovery_with_zero_sequence_first_event() {
+fn recovery_with_zero_sequence_first_event() -> TestResult {
     let run = RunId::new(108);
     let workflow = WorkflowDigest::from_bytes([9; 32]);
 
@@ -334,8 +343,9 @@ fn recovery_with_zero_sequence_first_event() {
         step_succeeded_event(run, 2, StepIdx::ZERO, SlotIdx::ZERO),
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
     assert_eq!(seed.summary.first_seq, EventSeq::ZERO);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -343,19 +353,20 @@ fn recovery_with_zero_sequence_first_event() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn recovery_from_run_failure() {
+fn recovery_from_run_failure() -> TestResult {
     let run = RunId::new(109);
     let workflow = WorkflowDigest::from_bytes([10; 32]);
 
     let events = vec![
         run_accepted_event(run, workflow),
         step_started_event(run, 1, StepIdx::ZERO, 1),
-        slot_written_event(run, 2, SlotIdx::ZERO, SlotValue::I64(5), 1),
+        slot_written_event(run, 2, SlotIdx::ZERO, SlotValue::I64(5), 1)?,
         step_succeeded_event(run, 3, StepIdx::ZERO, SlotIdx::ZERO),
         step_started_event(run, 4, StepIdx::new(1), 1),
         run_failed_event(run, 5, 1),
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)?;
     assert!(seed.summary.terminal.is_some());
+    Ok(())
 }

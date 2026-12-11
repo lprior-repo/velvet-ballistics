@@ -6,18 +6,24 @@ impl Shard {
         ticket: ActionTicket,
         evidence: &mut EvidenceCollector,
     ) -> Result<(), DriveApplyFailure> {
-        let ticket = self.fenced_action_ticket(run, ticket);
+        let ticket = self
+            .prepare_fenced_action_ticket(run, ticket)
+            .map_err(DriveApplyFailure::BeforeCommit)?;
         if evidence.is_empty() && !self.resolving_retry_timer(run, &state) {
             return self.apply_unjournaled_action(run, state, ticket);
         }
         self.commit_journaled_action(run, state, ticket, evidence)
     }
 
-    fn fenced_action_ticket(&mut self, run: RunId, ticket: ActionTicket) -> ActionTicket {
-        ActionTicket {
-            fencing_token: self.fencing_tokens.mint(run),
+    fn prepare_fenced_action_ticket(
+        &mut self,
+        run: RunId,
+        ticket: ActionTicket,
+    ) -> RuntimeResult<ActionTicket> {
+        Ok(ActionTicket {
+            fencing_token: self.fencing_tokens.prepare_mint(run)?,
             ..ticket
-        }
+        })
     }
 
     fn apply_unjournaled_action(
@@ -26,17 +32,14 @@ impl Shard {
         state: RunState,
         ticket: ActionTicket,
     ) -> Result<(), DriveApplyFailure> {
-        self.apply(run, RuntimeEvent::AwaitAction)
-            .map_err(DriveApplyFailure::AfterCommit)?;
         let outcome = self
             .await_action(run, state, ticket)
             .map_err(DriveApplyFailure::AfterCommit)?;
-        match outcome {
-            TransitionOutcome::JournalBudgetExceeded(state) => {
-                self.fail_run_on_journal_budget(run, *state, Vec::new())
-            }
-            _ => Ok(()),
+        if let TransitionOutcome::JournalBudgetExceeded(state) = outcome {
+            return self.fail_run_on_journal_budget(run, *state, Vec::new());
         }
+        self.apply(run, RuntimeEvent::AwaitAction)
+            .map_err(DriveApplyFailure::AfterCommit)
     }
 
     fn commit_journaled_action(

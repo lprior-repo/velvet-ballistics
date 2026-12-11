@@ -3,161 +3,15 @@
 //! This is the canonical reference implementation for journal replay.
 //! Use this to verify replay correctness.
 
-use vb_core::{RunId, StepIdx};
-use vb_storage::JournalEvent;
+mod model;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ReplayPhase {
-    Replay,
-    Live,
-}
-
-#[derive(Debug, Clone)]
-pub struct ReplayState {
-    pub phase: ReplayPhase,
-    pub last_applied_event_index: usize,
-    pub events: Vec<JournalEvent>,
-}
-
-impl ReplayState {
-    pub fn new(events: Vec<JournalEvent>) -> Self {
-        ReplayState {
-            phase: ReplayPhase::Replay,
-            last_applied_event_index: 0,
-            events,
-        }
-    }
-
-    pub fn replay_next(&mut self) -> Option<JournalEvent> {
-        let event = self.events.get(self.last_applied_event_index)?.clone();
-        self.last_applied_event_index = self.last_applied_event_index.checked_add(1)?;
-        Some(event)
-    }
-
-    pub fn is_replay_complete(&self) -> bool {
-        self.last_applied_event_index >= self.events.len()
-    }
-
-    pub fn transition_to_live(&mut self) {
-        self.phase = ReplayPhase::Live;
-    }
-}
-
-#[derive(Default)]
-pub struct ReplayModel;
-
-impl ReplayModel {
-    pub fn new() -> Self {
-        ReplayModel
-    }
-
-    pub fn validate_journal_before_dispatch(
-        events: &[JournalEvent],
-        run_id: RunId,
-    ) -> Vec<ReplayError> {
-        let mut errors = Vec::new();
-
-        for event in events {
-            if let JournalEvent::ActionScheduled { run, .. } = event
-                && run != &run_id
-            {
-                errors.push(ReplayError::WrongRun {
-                    expected: run_id,
-                    got: *run,
-                });
-            }
-        }
-
-        errors
-    }
-
-    pub fn check_no_duplicate_non_idempotent(events: &[JournalEvent]) -> Vec<ReplayError> {
-        let mut errors = Vec::new();
-        let mut seen_actions: Vec<(RunId, StepIdx, u16)> = Vec::new();
-
-        for event in events {
-            if let JournalEvent::ActionCompletedEvent {
-                run, step, attempt, ..
-            } = event
-            {
-                let key = (*run, *step, *attempt);
-                if seen_actions.contains(&key) {
-                    errors.push(ReplayError::DuplicateNonIdempotentEffect {
-                        run: *run,
-                        step: *step,
-                        attempt: *attempt,
-                    });
-                }
-                seen_actions.push(key);
-            }
-        }
-
-        errors
-    }
-
-    pub fn check_stale_completion_rejected(
-        events: &[JournalEvent],
-        run_id: RunId,
-    ) -> Vec<ReplayError> {
-        let mut errors = Vec::new();
-        let mut latest_step_completion: Option<(usize, u16)> = None;
-
-        for (i, event) in events.iter().enumerate() {
-            if let JournalEvent::ActionCompletedEvent {
-                run,
-                step: _,
-                attempt,
-                ..
-            } = event
-                && run == &run_id
-            {
-                if let Some((prev_idx, _)) = latest_step_completion
-                    && i < prev_idx
-                {
-                    errors.push(ReplayError::StaleCompletion { event_index: i });
-                }
-                latest_step_completion = Some((i, *attempt));
-            }
-        }
-
-        errors
-    }
-
-    pub fn snapshot_plus_tail_equals_full(
-        snapshot_events: &[JournalEvent],
-        tail_events: &[JournalEvent],
-        full_journal: &[JournalEvent],
-    ) -> bool {
-        full_journal
-            .split_at_checked(snapshot_events.len())
-            .is_some_and(|(prefix, tail)| prefix == snapshot_events && tail == tail_events)
-    }
-}
-
-#[derive(Debug, Clone)]
-pub enum ReplayError {
-    WrongRun {
-        expected: RunId,
-        got: RunId,
-    },
-    DuplicateNonIdempotentEffect {
-        run: RunId,
-        step: StepIdx,
-        attempt: u16,
-    },
-    StaleCompletion {
-        event_index: usize,
-    },
-    JournalBeforeDispatchViolation {
-        event_index: usize,
-    },
-}
+pub use model::{ReplayError, ReplayModel, ReplayPhase, ReplayState};
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vb_core::WorkflowDigest;
-    use vb_storage::EventSeq;
+    use vb_core::{RunId, StepIdx, WorkflowDigest};
+    use vb_storage::{EventSeq, JournalEvent};
 
     fn accepted_event(run: u64) -> JournalEvent {
         JournalEvent::RunAccepted {
@@ -257,5 +111,80 @@ mod tests {
 
         state.transition_to_live();
         assert_eq!(state.phase, ReplayPhase::Live);
+    }
+
+    fn scheduled_event(run: u64, seq: u64, step: u16, attempt: u16) -> JournalEvent {
+        JournalEvent::ActionScheduled {
+            run: RunId::new(run),
+            seq: EventSeq::new(seq),
+            step: StepIdx::new(step),
+            action: vb_core::ActionId::new(0),
+            attempt,
+        }
+    }
+
+    fn completed_event(run: u64, seq: u64, step: u16, attempt: u16) -> JournalEvent {
+        JournalEvent::ActionCompletedEvent {
+            run: RunId::new(run),
+            seq: EventSeq::new(seq),
+            step: StepIdx::new(step),
+            action: vb_core::ActionId::new(0),
+            attempt,
+        }
+    }
+
+    #[test]
+    fn stale_completion_rejected_when_older_attempt_completes_after_newer() {
+        let events = vec![
+            scheduled_event(1, 0, 0, 1),
+            scheduled_event(1, 1, 0, 2),
+            completed_event(1, 2, 0, 1),
+            completed_event(1, 3, 0, 2),
+            completed_event(1, 4, 1, 1),
+            completed_event(2, 5, 0, 1),
+        ];
+        let errors = ReplayModel::check_stale_completion_rejected(&events, RunId::new(1));
+        assert_eq!(
+            errors,
+            vec![ReplayError::StaleCompletion { event_index: 2 }]
+        );
+    }
+
+    #[test]
+    fn monotonic_attempts_and_distinct_steps_are_not_stale() {
+        let events = vec![
+            scheduled_event(1, 0, 0, 1),
+            completed_event(1, 1, 0, 1),
+            scheduled_event(1, 2, 0, 2),
+            completed_event(1, 3, 0, 2),
+            scheduled_event(1, 4, 1, 1),
+            completed_event(1, 5, 1, 1),
+        ];
+        let errors = ReplayModel::check_stale_completion_rejected(&events, RunId::new(1));
+        assert!(errors.is_empty());
+    }
+
+    #[test]
+    fn validate_dispatch_and_duplicate_non_idempotent_detect_violations() {
+        let events = vec![
+            scheduled_event(2, 0, 0, 1),
+            completed_event(1, 1, 0, 1),
+            completed_event(1, 2, 0, 1),
+        ];
+        assert_eq!(
+            ReplayModel::validate_journal_before_dispatch(&events, RunId::new(1)),
+            vec![ReplayError::WrongRun {
+                expected: RunId::new(1),
+                got: RunId::new(2),
+            }]
+        );
+        assert_eq!(
+            ReplayModel::check_no_duplicate_non_idempotent(&events),
+            vec![ReplayError::DuplicateNonIdempotentEffect {
+                run: RunId::new(1),
+                step: StepIdx::new(0),
+                attempt: 1,
+            }]
+        );
     }
 }

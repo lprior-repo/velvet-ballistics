@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use vb_compile::{CompileError, CompileErrors, compile_source, parse_workflow_source};
 use vb_core::engine::{EngineSignal, StepBudget, new_run_frame, run_until_blocked};
 use vb_core::value_store::ValueStore;

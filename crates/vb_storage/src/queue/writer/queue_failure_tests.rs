@@ -131,3 +131,76 @@ fn shutdown_precedes_payload_validation_for_batch_enqueue() -> TestResult {
     assert_eq!(pending_bytes(&queue)?, 0);
     Ok(())
 }
+
+#[test]
+fn invalid_run_id_rejected_at_enqueue_without_poisoning_queue() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
+    let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
+    let invalid = JournalEvent::RetryCheckpoint {
+        run: RunId::new(0),
+        seq: EventSeq::new(0),
+        attempt: 1,
+        step: StepIdx::new(0),
+        payload_digest: [0; 32],
+        payload: Vec::new(),
+    };
+
+    assert!(matches!(
+        queue.enqueue_journaled(invalid.clone()),
+        Err(JournalError::InvalidRunId { run }) if run == RunId::new(0)
+    ));
+    assert!(matches!(
+        queue.enqueue_strict(invalid.clone()),
+        Err(JournalError::InvalidRunId { run }) if run == RunId::new(0)
+    ));
+    assert!(matches!(
+        queue.enqueue_journaled_batch(vec![checkpoint(0, 8), invalid]),
+        Err(JournalError::InvalidRunId { run }) if run == RunId::new(0)
+    ));
+    assert_eq!(queue.pending_profile_counts()?.journaled, 0);
+    assert_eq!(queue.pending_profile_counts()?.strict, 0);
+    assert_eq!(pending_bytes(&queue)?, 0);
+
+    let healthy = checkpoint(0, 8);
+    queue.enqueue_journaled(healthy.clone())?;
+    let report = queue.flush_batch_durable(&journal)?;
+    assert_eq!((report.written, report.drained), (1, 1));
+    assert_eq!(journal.events_for_run(RunId::new(900))?, vec![healthy]);
+    Ok(())
+}
+
+#[test]
+fn reserved_seq_max_rejected_at_flush_with_sequence_overflow() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
+    let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
+    queue.enqueue_journaled(checkpoint(u64::MAX, 8))?;
+    assert!(matches!(
+        queue.flush_batch_durable(&journal),
+        Err(JournalError::SequenceOverflow)
+    ));
+    assert_eq!(queue.pending_profile_counts()?.journaled, 1);
+    assert!(journal.events_for_run(RunId::new(900))?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn probe_accepting_writes_rejects_when_pending_bytes_at_limit() -> TestResult {
+    let queue = JournalWriterQueue::new(2, 1, StorageLimits::DEFAULT)?;
+    assert!(queue.probe_accepting_writes().is_ok());
+
+    {
+        let mut state = queue
+            .state
+            .lock()
+            .map_err(|_| std::io::Error::other("queue lock poisoned"))?;
+        state.pending_bytes = queue.max_pending_bytes;
+    }
+
+    assert!(matches!(
+        queue.probe_accepting_writes(),
+        Err(JournalError::QueueFull)
+    ));
+    Ok(())
+}

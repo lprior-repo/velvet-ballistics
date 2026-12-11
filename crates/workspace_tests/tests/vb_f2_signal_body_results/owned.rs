@@ -53,10 +53,9 @@ pub(super) fn execute_owned(source: &str, quantum: u64) -> TestResult<SlotValue>
             ..ShardConfig::default()
         },
         StorageRuntimeJournal::shared_strict(journal.clone()),
-    )
-    .expect("valid test configuration");
+    )?;
     runtime.activate_owned_submission(run, source.digest)?;
-    let mut waits = 0;
+    let mut waits = 0_usize;
     for _ in 0..512 {
         runtime.tick_all()?;
         assert_eq!(runtime.counters_snapshot().runs_failed, 0);
@@ -66,7 +65,7 @@ pub(super) fn execute_owned(source: &str, quantum: u64) -> TestResult<SlotValue>
         if let Ok(timer) = runtime.capture_timer_entry(run) {
             std::thread::sleep(timer.deadline.saturating_duration_since(Instant::now()));
             runtime.timer_entry_fired(timer)?;
-            waits += 1;
+            waits = waits.saturating_add(1);
         }
     }
     assert_eq!(waits, 2);

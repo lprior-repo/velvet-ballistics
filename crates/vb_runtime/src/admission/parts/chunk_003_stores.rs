@@ -197,8 +197,12 @@ impl AcceptedArtifactStore for StorageArtifactStore {
         // the workflow/source digest. Preserve the content-addressed key and
         // fall back to a bounded source-digest lookup for that runtime path.
         let payload = self.load_compiled_ir_payload(artifact_digest)?;
-        let artifact: vb_storage::admission::AcceptedArtifact = postcard::from_bytes(&payload)
-            .map_err(|_decode_err| ArtifactEnvelopeError::PostcardDecodeFailed)?;
+        let (artifact, trailing): (vb_storage::admission::AcceptedArtifact, &[u8]) =
+            postcard::take_from_bytes(&payload)
+                .map_err(|_decode_err| ArtifactEnvelopeError::PostcardDecodeFailed)?;
+        if !trailing.is_empty() {
+            return Err(ArtifactEnvelopeError::PostcardDecodeFailed);
+        }
 
         if artifact.digest != artifact_digest && artifact.source_digest != artifact_digest {
             return Err(ArtifactEnvelopeError::ArtifactDigestMismatch {

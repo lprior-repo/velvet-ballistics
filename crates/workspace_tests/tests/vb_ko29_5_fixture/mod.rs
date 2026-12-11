@@ -121,7 +121,7 @@ pub(crate) fn produce_completed_run_with_abi(
 
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("runtime init failed: {e}"))?;
     runtime
         .submit_direct_with_inputs_grants_and_contracts(
             run,

@@ -31,7 +31,8 @@ pub struct ApprovalReceipt {
 
 impl ApprovalReceipt {
     /// Binds a receipt, or `None` when the decision is not an approval
-    /// decision (only approve and break-glass produce receipts).
+    /// decision (only approve and break-glass produce receipts) or when
+    /// required identifiers, approver identity, or receipt digest are invalid.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
     pub fn bind(
@@ -44,6 +45,9 @@ impl ApprovalReceipt {
         decided_at_ms: u64,
         digest: GateDigest,
     ) -> Option<Self> {
+        if gate.get() == 0 || run.get() == 0 || !approver.is_valid() || digest == GateDigest::ZERO {
+            return None;
+        }
         match decision {
             GateDecision::Approve | GateDecision::BreakGlass => Some(Self {
                 gate,

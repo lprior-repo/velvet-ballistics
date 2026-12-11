@@ -17,7 +17,7 @@ pub(super) fn prepare_inputs(
     let mut remaining = declared_slots(workflow)?;
     let mut filled = Vec::new();
     filled
-        .try_reserve_exact(inputs.len())
+        .try_reserve_exact(workflow.input_slots().len())
         .map_err(JournalError::AdmissionAllocationFailed)?;
     for (slot, value) in inputs {
         let declared = remaining
@@ -94,7 +94,9 @@ fn declared_slots(
         let slot = remaining
             .get_mut(usize::from(declaration.slot.get()))
             .ok_or(JournalError::InputSchemaMismatch)?;
-        *slot = Some(declaration.clone());
+        if slot.replace(declaration.clone()).is_some() {
+            return Err(JournalError::InputSchemaMismatch);
+        }
     }
     Ok(remaining)
 }

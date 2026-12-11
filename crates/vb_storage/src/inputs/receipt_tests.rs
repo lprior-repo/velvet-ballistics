@@ -146,3 +146,27 @@ fn retained_value_tampering_with_recomputed_envelope_checksum_is_rejected() -> T
     ));
     Ok(())
 }
+
+#[test]
+fn validate_admission_rejects_self_inconsistent_and_duplicate_slot_records() -> TestResult {
+    let original = retained()?;
+    let valid_receipt = receipt(&original)?;
+
+    let mut tampered = original.clone();
+    tampered.inputs = Box::from([(SlotIdx::new(0), SlotValue::I64(10))]);
+    assert!(matches!(
+        tampered.validate_admission(&valid_receipt),
+        Err(JournalError::PayloadDigestMismatch)
+    ));
+
+    let mut duplicate = original;
+    duplicate.inputs = Box::from([
+        (SlotIdx::new(0), SlotValue::I64(9)),
+        (SlotIdx::new(0), SlotValue::I64(9)),
+    ]);
+    assert!(matches!(
+        duplicate.validate_admission(&valid_receipt),
+        Err(JournalError::InputSchemaMismatch)
+    ));
+    Ok(())
+}

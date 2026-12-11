@@ -350,11 +350,10 @@ fn per_row_shape_then_resolution_ordering() {
     assert!(row1_sha.is_some());
     assert!(row1_res.is_some());
     assert!(row2_sha.is_some());
-    let row1_sha = row1_sha.unwrap();
-    let row1_res = row1_res.unwrap();
-    let row2_sha = row2_sha.unwrap();
-    assert!(row1_sha < row1_res);
-    assert!(row1_res < row2_sha);
+    if let (Some(row1_sha), Some(row1_res), Some(row2_sha)) = (row1_sha, row1_res, row2_sha) {
+        assert!(row1_sha < row1_res);
+        assert!(row1_res < row2_sha);
+    }
 }
 
 #[test]

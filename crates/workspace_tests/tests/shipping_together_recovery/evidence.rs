@@ -64,7 +64,7 @@ fn missing_or_contradictory_together_evidence_is_rejected() -> TestResult {
     let mut contradictory = events.clone();
     contradictory.push(JournalEvent::RunFailedEvent {
         run: RUN,
-        seq: EventSeq::new(contradictory.len() as u64),
+        seq: EventSeq::new(u64::try_from(contradictory.len())?),
         attempt: 1,
     });
     assert!(matches!(

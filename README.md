@@ -37,23 +37,23 @@ YAML source (cold public authoring surface)
   -> Fjall binary persistence (9 keyspaces, blake3+crc32c envelopes)
   -> Unix domain socket IPC (bounded queue, 256 concurrent clients)
   -> SPSC trace ring (rtrb, 4096 events)
-
 ```
 
 ## Workspace
 
 ```text
-crates/vb_core         Compiled IR, engine, frame, value store, diagnostics
-crates/vb_http         Bounded cold HTTP observations
-crates/vb_compile      Strict YAML compilation pipeline and checked IR lowering
-crates/vb_yaml         Cold YAML parser, AST, and source maps
-crates/vb_validate     Control-flow, reference, schema, taint validation
-crates/vb_expr         Expression lexer, parser, bytecode, typecheck
-crates/vb_storage      Fjall journal, envelope, recovery, snapshots
-crates/vb_runtime      Shard engine, action dispatch, primitives, frame pool
-crates/vb_ipc          Unix domain socket server/client, binary protocol
-crates/workspace_tests Cross-crate integration tests and benchmark harnesses
-fuzz/                  Parser, decoder, and IR fuzz targets
+crates/vb_core            Compiled IR, engine, frame, value store, diagnostics
+crates/vb_http            Bounded cold HTTP observations
+crates/vb_yaml            Cold YAML parser, AST, and source maps
+crates/vb_validate        Control-flow, reference, schema, taint validation
+crates/vb_expr            Expression lexer, parser, bytecode, typecheck
+crates/vb_compile         Strict YAML compilation pipeline and checked IR lowering
+crates/vb_storage         Fjall journal, envelope, recovery, snapshots
+crates/vb_runtime         Shard engine, action dispatch, primitives, frame pool
+crates/vb_ipc             Unix domain socket server/client, binary protocol
+crates/velvet_ballistics  Single-binary CLI (`velvet-ballistics`) and command dispatcher
+crates/workspace_tests    Cross-crate integration tests and benchmark harnesses
+fuzz/                     Parser, decoder, and IR fuzz targets
 ```
 
 ## Safety Guarantees
@@ -65,49 +65,72 @@ fuzz/                  Parser, decoder, and IR fuzz targets
 - Bounded expression stacks (64 entries), bounded IPC frames, bounded trace rings
 - Every runtime transition has a defined error, a defined step state, and a defined journal event
 
-## Getting Started
+## Prerequisites
+
+- **Rust toolchain**: Nightly Rust pinned via `rust-toolchain.toml` (`nightly-2026-04-28`, Edition 2024). Installing [`rustup`](https://rustup.rs/) automatically selects the pinned toolchain and components (`rustfmt`, `clippy`, `rust-src`, `miri`, `llvm-tools-preview`).
+- **Platform**: Linux or Unix target (Unix domain sockets are required for `vb_ipc`; `rust-toolchain.toml` targets `x86_64-unknown-linux-gnu`).
+- **Build tools**: Standard `cargo` is sufficient to build, test, and run the binary. [`moon`](https://moonrepo.dev/) is optional for running the full verification and CI pipeline.
+
+## Quickstart
+
+Build the release binary with Cargo:
 
 ```bash
-# Build/type-check
-moon run :check
-
-# Test
-moon run :test
-
-# Lint (zero tolerance)
-moon run :lint-src
-
-# Canonical gate
-moon ci
-
-# Benchmark harness build only; performance claims require recorded evidence
-moon run :bench-build
+cargo build --release -p velvet-ballistics
 ```
 
-Compare workflow revisions with `velvet-ballistics diff new.yaml --against old.yaml` (or `--db <path>` for a stored baseline). Changes to executable strings or required action capabilities count as semantic changes (exit 1); equivalent source spelling, such as `1s` and `1000ms`, does not (exit 0).
+Run the core workflow commands against `examples/minimal.yaml`:
+
+```bash
+# Validate workflow syntax, types, references, and taint rules
+./target/release/velvet-ballistics validate examples/minimal.yaml
+
+# Run bounded verification (profiles: quick, standard, full)
+./target/release/velvet-ballistics verify examples/minimal.yaml
+
+# Compare two workflow revisions for semantic changes (exit 0 = equivalent, 1 = changed, 2 = error)
+./target/release/velvet-ballistics diff examples/minimal.yaml --against examples/minimal.yaml
+
+# Compile YAML into a validated binary IR artifact
+./target/release/velvet-ballistics compile examples/minimal.yaml --emit ir --out /tmp/minimal.vbir
+
+# Inspect the workflow execution graph
+./target/release/velvet-ballistics graph examples/minimal.yaml
+
+# Execute the workflow in-memory (empty input file when no required inputs are declared)
+: > /tmp/empty.bin
+./target/release/velvet-ballistics run examples/minimal.yaml --input-bin /tmp/empty.bin --durability none
+```
+
+Notes:
+- Workflow inputs are file-based only (no stdin or `-` path). `--input-bin` accepts an empty file when a workflow has no required inputs, or a `postcard`-encoded `SlotValue` slice otherwise.
+- `--durability` accepts `strict`, `journaled`, or `none`. Pass `--db <path>` with `strict` or `journaled` to persist runs to Fjall storage.
+- `diff` also accepts `--db <path>` to compare against a stored baseline. Changes to executable strings or required action capabilities count as semantic changes (exit `1`); equivalent source spelling, such as `1s` and `1000ms`, does not (exit `0`).
+- Run `./target/release/velvet-ballistics help` to see all subcommands and exit codes.
+
+### Development Commands
+
+```bash
+# Type-check and test the workspace with Cargo
+cargo check --workspace
+cargo test --workspace
+
+# Optional: full moon pipeline if moon is installed
+moon run :check
+moon run :test
+moon run :lint-src
+moon ci
+```
 
 ## Documentation
 
-- `/velvet-ballistics-MASTER.md` — authoritative architecture contract, phase tracker, and implementation acceptance criteria
-- [Compiled IR](docs/compiled-ir.md) — YAML lowering, input admission, artifact compatibility, and supported recovery boundaries
-- `CHANGELOG.md` — release history and notable changes
-- `RELEASE_CHECKLIST.md` — steps for future releases
-- 62 normative sections covering runtime semantics, expression grammar, taint lattice, journal schemas, IPC transport, security threat model, and more
-
-## Task Tracking
-
-This project uses [beads](https://github.com/nicholasgasior/beads) for task tracking.
-
-```bash
-bd prime          # Load workflow context
-bd ready          # Find available work
-bd show <id>      # Review issue
-bd update <id> --claim  # Claim it
-bd close <id>     # Mark done
-```
-
-Active beads Dolt remote: `https://doltremoteapi.dolthub.com/priorlewis43/velvet-ballistics`, branch `main`.
+- [velvet-ballistics-MASTER.md](velvet-ballistics-MASTER.md) — authoritative architecture contract, phase tracker, and implementation acceptance criteria (77+ normative sections covering runtime semantics, expression grammar, taint lattice, journal schemas, IPC transport, security threat model, and more)
+- [docs/compiled-ir.md](docs/compiled-ir.md) — YAML lowering, input admission, artifact compatibility, and supported recovery boundaries
+- [CHANGELOG.md](CHANGELOG.md) — release history and notable changes
+- [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) — steps for future releases
+- [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, safety standards, and pull request guidelines
+- [SECURITY.md](SECURITY.md) — security policy and vulnerability reporting
 
 ## License
 
-MIT OR Apache-2.0
+Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.

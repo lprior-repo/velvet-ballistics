@@ -166,7 +166,7 @@ fn produce_failed_run(path: &std::path::Path, run: RunId) -> Result<usize, Strin
 
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("runtime init failed: {e}"))?;
     runtime
         .submit_direct_with_inputs_grants_and_contracts(
             run,
@@ -205,7 +205,7 @@ fn produce_completed_run(path: &std::path::Path, run: RunId) -> Result<usize, St
 
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
-        .expect("valid test configuration");
+        .map_err(|e| format!("runtime init failed: {e}"))?;
     runtime
         .submit_direct(run, workflow.clone())
         .map_err(|e| format!("submit failed: {e}"))?;
@@ -218,11 +218,11 @@ fn produce_completed_run(path: &std::path::Path, run: RunId) -> Result<usize, St
     Ok(events.len())
 }
 
-fn run_cli(args: &[&std::ffi::OsStr]) -> Output {
+fn run_cli(args: &[&std::ffi::OsStr]) -> Result<Output, String> {
     std::process::Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"))
         .args(args)
         .output()
-        .expect("failed to spawn CLI binary")
+        .map_err(|e| format!("failed to spawn CLI binary: {e}"))
 }
 
 fn events_count(path: &std::path::Path, run: RunId) -> Result<usize, String> {
@@ -248,7 +248,7 @@ fn cli_retry_reexecutes_the_failed_step() -> Result<(), String> {
         std::ffi::OsStr::new("0"),
         std::ffi::OsStr::new("--db"),
         path.as_os_str(),
-    ]);
+    ])?;
     assert!(
         output.status.success(),
         "retry must succeed; stderr={}",
@@ -278,7 +278,7 @@ fn cli_retry_rejects_wrong_step_without_mutation() -> Result<(), String> {
         std::ffi::OsStr::new("7"),
         std::ffi::OsStr::new("--db"),
         path.as_os_str(),
-    ]);
+    ])?;
     assert!(
         !output.status.success(),
         "retry with a stale step must fail"
@@ -304,7 +304,7 @@ fn cli_retry_rejects_non_failed_run_without_mutation() -> Result<(), String> {
         std::ffi::OsStr::new("0"),
         std::ffi::OsStr::new("--db"),
         path.as_os_str(),
-    ]);
+    ])?;
     assert!(
         !output.status.success(),
         "retry on a completed run must fail"

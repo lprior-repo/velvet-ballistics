@@ -19,6 +19,12 @@ exclude = ["target/miri-tmp"]
 edition = "2024"
 license = "MIT OR Apache-2.0"
 version = "0.1.0"
+rust-version = "1.88"
+repository = "https://github.com/lprior-repo/velvet-ballistics"
+homepage = "https://github.com/lprior-repo/velvet-ballistics"
+readme = "README.md"
+keywords = ["workflow", "orchestration", "deterministic", "durable", "ai-agents"]
+categories = ["development-tools", "asynchronous"]
 
 [workspace.dependencies]
 arrayvec = "0.7"

@@ -580,3 +580,115 @@ fn millis_since_epoch_uses_deterministic_time_source() -> Result<(), String> {
     )?;
     Ok(())
 }
+
+/// `u64::MAX` must be representable as an injected timestamp rather than
+/// colliding with an "unset" sentinel.
+#[test]
+fn millis_since_epoch_supports_u64_max_override() -> Result<(), String> {
+    use crate::primitives::collect::{
+        install_deterministic_time_source_for_test, restore_real_time_source_for_test,
+    };
+    use vb_core::time::DeterministicTimeSource;
+
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(u64::MAX));
+    let observed = millis_since_epoch();
+    restore_real_time_source_for_test();
+    let observed = observed.map_err(|e| format!("{e:?}"))?;
+    ensure(
+        observed == u64::MAX,
+        format!("expected u64::MAX override, got {observed}"),
+    )
+}
+
+/// Installing a deterministic time source affects only the calling thread so
+/// concurrent tests observing wall-clock time do not race.
+#[test]
+fn millis_since_epoch_override_is_thread_local() -> Result<(), String> {
+    use crate::primitives::collect::{
+        install_deterministic_time_source_for_test, restore_real_time_source_for_test,
+    };
+    use vb_core::time::DeterministicTimeSource;
+
+    let injected: u64 = 42;
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(injected));
+    let other_thread_ms = std::thread::spawn(millis_since_epoch)
+        .join()
+        .map_err(|_| "worker thread panicked".to_string())?;
+    let main_thread_ms = millis_since_epoch();
+    restore_real_time_source_for_test();
+
+    let main_ms = main_thread_ms.map_err(|e| format!("{e:?}"))?;
+    let other_ms = other_thread_ms.map_err(|e| format!("{e:?}"))?;
+    ensure(
+        main_ms == injected,
+        format!("main thread expected {injected}, got {main_ms}"),
+    )?;
+    ensure(
+        other_ms > 946_684_800_000,
+        format!("other thread should observe real wall clock, got {other_ms}"),
+    )
+}
+
+#[test]
+fn validate_collect_state_rejects_zero_page_size() {
+    let state = CollectPaginationState {
+        run_id: RunId::new(1),
+        collector_slot: SlotIdx::new(0),
+        source: ListId::new(0),
+        current_page: ListId::new(0),
+        cursor: 0,
+        page_size: 0,
+        item_count: 10,
+        limit: 30,
+        time_limit_ms: None,
+        start_millis: 0,
+    };
+    assert_eq!(
+        validate_collect_state(&state, 10),
+        Err(EngineError::InvalidCompiledWorkflow {
+            reason: "collect page_size must be nonzero",
+        })
+    );
+}
+
+#[test]
+fn collect_finish_missing_next_preserves_output_and_state() -> Result<(), String> {
+    let mut run = fresh_frame();
+    let mut states = fresh_states();
+    let collector = SlotIdx::new(0);
+    let output = SlotIdx::new(1);
+    run.write_slot(collector, SlotValue::I64(77))
+        .map_err(|e| format!("{e:?}"))?;
+    let state = CollectPaginationState {
+        run_id: run.run_id(),
+        collector_slot: collector,
+        source: ListId::new(0),
+        current_page: ListId::new(0),
+        cursor: 0,
+        page_size: 10,
+        item_count: 10,
+        limit: 100,
+        time_limit_ms: None,
+        start_millis: 0,
+    };
+    states.upsert(state).map_err(|e| format!("{e:?}"))?;
+
+    let result = collect_finish(
+        &mut run,
+        &mut states,
+        collector,
+        Some(output),
+        None,
+        StepIdx::ZERO,
+    );
+    assert_eq!(result, Err(EngineError::MissingNextStep { step: StepIdx::ZERO }));
+    assert_eq!(
+        run.read_slot(output),
+        Err(EngineError::SlotUninitialized { slot: output })
+    );
+    assert_eq!(
+        states.find(run.run_id(), collector, ListId::new(0)),
+        Some(state)
+    );
+    Ok(())
+}

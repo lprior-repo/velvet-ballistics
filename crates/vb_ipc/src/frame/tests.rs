@@ -1308,7 +1308,7 @@ fn payload_len_u32_rejects_usize_max() {
         result,
         Err(IpcError::PayloadTooLarge {
             actual: usize::MAX,
-            limit: usize::MAX,
+            limit: 4_294_967_295,
         })
     );
 }

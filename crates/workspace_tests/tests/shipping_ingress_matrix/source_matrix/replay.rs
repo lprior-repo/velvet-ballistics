@@ -115,10 +115,10 @@ fn secret_answer_without_contract_opt_in_is_typed_rejection() -> TestResult {
         SlotValue::I64(5),
         Taint::Secret,
     ))?;
-    let error = open
-        .runtime
-        .tick_all()
-        .expect_err("Secret answer requires contract opt-in");
+    let error = match open.runtime.tick_all() {
+        Err(error) => error,
+        Ok(_) => return Err("Secret answer requires contract opt-in".into()),
+    };
     assert_eq!(error, vb_runtime::RuntimeError::SecretResultNotAllowed);
     Ok(())
 }

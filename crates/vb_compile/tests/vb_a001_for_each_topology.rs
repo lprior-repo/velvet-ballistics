@@ -399,7 +399,8 @@ fn vb_a001_foreachstart_fields_valid() -> Result<(), Box<dyn std::error::Error>>
     let workflow = compile_yaml(FOREACH_YAML)?;
     let parts = workflow.to_parts();
 
-    match &parts.nodes[2].kind {
+    let node2 = parts.nodes.get(2).ok_or("missing node 2")?;
+    match &node2.kind {
         CompiledNodeKind::ForEachStart {
             input,
             item_slot,
@@ -411,11 +412,11 @@ fn vb_a001_foreachstart_fields_valid() -> Result<(), Box<dyn std::error::Error>>
             assert!(body.as_usize() < parts.nodes.len(), "body in-range");
             assert!(done.as_usize() < parts.nodes.len(), "done in-range");
             assert!(
-                input.as_usize() < parts.slot_count as usize,
+                input.as_usize() < usize::from(parts.slot_count),
                 "input slot in-range"
             );
             assert!(
-                item_slot.as_usize() < parts.slot_count as usize,
+                item_slot.as_usize() < usize::from(parts.slot_count),
                 "item_slot in-range"
             );
         }
@@ -430,7 +431,8 @@ fn vb_a001_foreachnext_targets_in_bounds() -> Result<(), Box<dyn std::error::Err
     let workflow = compile_yaml(FOREACH_YAML)?;
     let parts = workflow.to_parts();
 
-    match &parts.nodes[5].kind {
+    let node5 = parts.nodes.get(5).ok_or("missing node 5")?;
+    match &node5.kind {
         CompiledNodeKind::ForEachNext { body, done, .. } => {
             assert!(
                 body.as_usize() < parts.nodes.len(),
@@ -463,7 +465,7 @@ fn vb_a001_for_each_node_count_is_four() -> Result<(), Box<dyn std::error::Error
 fn vb_a001_finish_is_last_with_no_next() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile_yaml(FOREACH_YAML)?;
     let parts = workflow.to_parts();
-    let last = parts.nodes.last().unwrap();
+    let last = parts.nodes.last().ok_or("missing last node")?;
     assert!(
         matches!(&last.kind, CompiledNodeKind::Finish { .. }),
         "last node must be Finish"
@@ -481,9 +483,25 @@ fn vb_a001_foreach_nodes_at_expected_positions() -> Result<(), Box<dyn std::erro
     let workflow = compile_yaml(FOREACH_YAML)?;
     let parts = workflow.to_parts();
 
-    assert_eq!(parts.nodes[0].id, StepIdx::new(0), "ForEachStart at 0");
-    assert_eq!(parts.nodes[1].id, StepIdx::new(1), "body SetConst at 1");
-    assert_eq!(parts.nodes[2].id, StepIdx::new(2), "ForEachNext at 2");
-    assert_eq!(parts.nodes[3].id, StepIdx::new(3), "Finish at 3");
+    assert_eq!(
+        parts.nodes.first().ok_or("missing node 0")?.id,
+        StepIdx::new(0),
+        "ForEachStart at 0"
+    );
+    assert_eq!(
+        parts.nodes.get(1).ok_or("missing node 1")?.id,
+        StepIdx::new(1),
+        "body SetConst at 1"
+    );
+    assert_eq!(
+        parts.nodes.get(2).ok_or("missing node 2")?.id,
+        StepIdx::new(2),
+        "ForEachNext at 2"
+    );
+    assert_eq!(
+        parts.nodes.get(3).ok_or("missing node 3")?.id,
+        StepIdx::new(3),
+        "Finish at 3"
+    );
     Ok(())
 }

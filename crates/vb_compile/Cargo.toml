@@ -3,6 +3,14 @@ name = "vb_compile"
 edition.workspace = true
 license.workspace = true
 version.workspace = true
+description = "Strict YAML compilation pipeline and checked numeric IR lowering for velvet-ballistics."
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+exclude = ["proptest-regressions/", "src/**/proptest-regressions/", "/verification/"]
 
 [dependencies]
 arrayvec.workspace = true
@@ -12,15 +20,15 @@ postcard.workspace = true
 saphyr.workspace = true
 saphyr-parser.workspace = true
 thiserror.workspace = true
-vb_core = { path = "../vb_core" }
-vb_yaml = { path = "../vb_yaml" }
-vb_expr = { path = "../vb_expr" }
-vb_validate = { path = "../vb_validate" }
+vb_core = { version = "0.1.0", path = "../vb_core" }
+vb_yaml = { version = "0.1.0", path = "../vb_yaml" }
+vb_expr = { version = "0.1.0", path = "../vb_expr" }
+vb_validate = { version = "0.1.0", path = "../vb_validate" }
 
 [dev-dependencies]
 proptest.workspace = true
-vb_core = { path = "../vb_core", features = ["test-util"] }
-vb_yaml = { path = "../vb_yaml", features = ["test-util"] }
+vb_core = { version = "0.1.0", path = "../vb_core", features = ["test-util"] }
+vb_yaml = { version = "0.1.0", path = "../vb_yaml", features = ["test-util"] }
 
 [features]
 default = []

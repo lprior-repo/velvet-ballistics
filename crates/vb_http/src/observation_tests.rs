@@ -163,6 +163,34 @@ fn supported_whitespace_is_preserved_and_invalid_text_rejects_whole_capture() ->
 }
 
 #[test]
+fn sensitive_response_headers_are_stripped_during_capture() -> crate::Result<()> {
+    let mut headers = HeaderMap::new();
+    append(&mut headers, "Set-Cookie", b"session=secret; HttpOnly")?;
+    append(&mut headers, "WWW-Authenticate", b"Bearer realm=\"api\"")?;
+    append(&mut headers, "Proxy-Authenticate", b"Basic realm=\"proxy\"")?;
+    append(&mut headers, "Authorization", b"Bearer leaked")?;
+    append(&mut headers, "X-Safe", b"ok")?;
+    append(&mut headers, "Content-Type", b"application/json")?;
+
+    let observation = observed(&headers)?;
+    assert_eq!(observation.header_count(), 2);
+    let mut fields = observation
+        .headers()
+        .map(|field| (field.name, field.value))
+        .collect::<Vec<_>>();
+    fields.sort_unstable();
+    assert_eq!(
+        fields,
+        [("content-type", "application/json"), ("x-safe", "ok")]
+    );
+
+    let mut invalid = HeaderMap::new();
+    append(&mut invalid, "Set-Cookie", &[0x80])?;
+    assert!(matches!(observed(&invalid), Err(AttemptFailure::Transport)));
+    Ok(())
+}
+
+#[test]
 fn workflow_projection_uses_observed_status_media_and_body_in_order() -> crate::Result<()> {
     use crate::actions::project_workflow_count;
     use crate::{DecodeLimits, WorkflowObservationFailure};
@@ -183,5 +211,35 @@ fn workflow_projection_uses_observed_status_media_and_body_in_order() -> crate::
         .get(),
         3
     );
+    Ok(())
+}
+
+#[test]
+fn extended_sensitive_auth_and_cookie_headers_are_stripped_and_validated() -> crate::Result<()> {
+    let mut headers = HeaderMap::new();
+    append(&mut headers, "Proxy-Authorization", b"Basic c2VjcmV0")?;
+    append(&mut headers, "Cookie", b"sid=leaked")?;
+    append(&mut headers, "Set-Cookie2", b"sid=legacy; Version=1")?;
+    append(&mut headers, "Authentication-Info", b"nextnonce=\"abc\"")?;
+    append(
+        &mut headers,
+        "Proxy-Authentication-Info",
+        b"nextnonce=\"def\"",
+    )?;
+    append(&mut headers, "X-Retained", b"visible")?;
+
+    let observation = observed(&headers)?;
+    assert_eq!(observation.header_count(), 1);
+    assert_eq!(
+        observation
+            .headers()
+            .map(|field| (field.name, field.value))
+            .collect::<Vec<_>>(),
+        [("x-retained", "visible")]
+    );
+
+    let mut invalid = HeaderMap::new();
+    append(&mut invalid, "Proxy-Authorization", &[0x80])?;
+    assert!(matches!(observed(&invalid), Err(AttemptFailure::Transport)));
     Ok(())
 }
