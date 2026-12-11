@@ -159,6 +159,12 @@ pub(super) fn expected_verifier_digest() -> WorkflowDigest {
     hasher.update(include_bytes!(
         "../../../vb_validate/src/gates/gate_10_refs.rs"
     ));
+    hasher.update(include_bytes!(
+        "../../../vb_validate/src/gates/gate_10/flow.rs"
+    ));
+    hasher.update(include_bytes!(
+        "../../../vb_validate/src/gates/gate_10/values.rs"
+    ));
     hasher.update(include_bytes!("../../../vb_validate/src/gates/gate_11.rs"));
     hasher.update(include_bytes!(
         "../../../vb_validate/src/gates/gate_11_spans.rs"
