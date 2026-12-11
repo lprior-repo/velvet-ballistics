@@ -11,7 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Open-source governance and legal documentation (`LICENSE-MIT`, `LICENSE-APACHE`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `RELEASE_CHECKLIST.md`).
 - Public example workflows and CLI quickstart guide (`examples/minimal.yaml`, `examples/branching.yaml`, `examples/webhook_approval.yaml`, `examples/README.md`).
-- GitHub Actions CI workflow (`.github/workflows/ci.yml`) running formatting (`cargo fmt --all --check`), workspace check/clippy (`--all-features -- -D warnings`), workspace and doc tests (`cargo test --workspace --all-features`, `cargo test --doc`), and `cargo audit`.
 - Safe-by-default public release preparation script (`scripts/prepare-public-release.sh`) to audit and strip committed internal tracking, evidence, and scratch artifacts before public release.
 - Expanded regression, boundary, and edge-case test coverage across `vb_ipc`, `vb_storage`, `vb_runtime`, `vb_http`, `vb_compile`, `vb_validate`, `velvet-ballistics`, and `workspace_tests`.
 
