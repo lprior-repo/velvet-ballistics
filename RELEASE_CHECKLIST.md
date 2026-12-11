@@ -22,7 +22,7 @@ Use this checklist before cutting any release of `velvet-ballistics`.
   moon run :test
   moon run :bench-build
   ```
-- [ ] Run the full workspace check, test, and doctest suite matching `.github/workflows/ci.yml`:
+- [ ] Run the full workspace check, test, and doctest suite:
   ```bash
   cargo check --workspace --all-targets
   cargo test --workspace --all-features
@@ -51,7 +51,7 @@ Use this checklist before cutting any release of `velvet-ballistics`.
 
 ## 4. Security, Supply-Chain & External Verification Audits
 
-- [ ] Run RustSec advisory audit (matches the `audit` job in `.github/workflows/ci.yml`):
+- [ ] Run RustSec advisory audit:
   ```bash
   cargo audit
   ```
@@ -87,7 +87,7 @@ Use this checklist before cutting any release of `velvet-ballistics`.
 
 ## 7. Tag & GitHub Release
 
-- [ ] Merge the release preparation PR to `main` and verify all `.github/workflows/ci.yml` jobs (`Format`, `Check, Clippy & Test`, `Security Audit`) pass on the merge commit.
+- [ ] Merge the release preparation PR to `main` and verify `moon ci` passes on the merge commit.
 - [ ] Create a signed/annotated tag on the release commit:
   ```bash
   git tag -a vX.Y.Z -m "velvet-ballistics vX.Y.Z"
