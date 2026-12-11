@@ -10,7 +10,8 @@
     clippy::unwrap_used
 )]
 mod index_tests {
-    use crate::{FjallJournal, IndexStatusState};
+    use crate::keys::{index_action_key, index_status_key, index_workflow_key};
+    use crate::{FjallJournal, IndexStatusState, JournalError, index_records};
     use vb_core::{ActionId, RunId, StepIdx, WorkflowId};
 
     fn temp_journal() -> (tempfile::TempDir, FjallJournal) {
@@ -185,42 +186,192 @@ mod index_tests {
     }
 
     #[test]
-    fn status_index_preserves_empty_value() {
+    fn index_records_round_trip_through_direct_and_batch_writers() {
         let (_temp, journal) = temp_journal();
         let run = RunId::new(50);
         journal
             .put_status_index(IndexStatusState::Submitted, 7000, run)
-            .expect("put should succeed");
+            .expect("direct status");
+        let mut batch = journal.batch();
+        batch
+            .put_workflow_index(WorkflowId::new(9), run)
+            .expect("stage workflow");
+        batch
+            .put_action_index(ActionId::new(11), run, StepIdx::new(3))
+            .expect("stage action");
+        batch
+            .put_status_index(IndexStatusState::Active, 7001, run)
+            .expect("stage status");
+        batch.commit().expect("commit");
 
-        for item in journal.index_status.iter() {
-            let val = item.value().expect("value should be readable");
-            assert!(val.is_empty(), "status index value should be empty bytes");
-        }
+        let direct = journal
+            .get_status_index_record(IndexStatusState::Submitted, 7000, run)
+            .expect("read")
+            .expect("present");
+        assert_eq!(direct.run_id, run);
+        assert_eq!(
+            direct.state,
+            IndexStatusState::Submitted.to_u8_checked().unwrap()
+        );
+        let staged = journal
+            .get_status_index_record(IndexStatusState::Active, 7001, run)
+            .expect("read")
+            .expect("present");
+        assert_eq!(
+            staged.state,
+            IndexStatusState::Active.to_u8_checked().unwrap()
+        );
+        let wf = journal
+            .get_workflow_index_record(WorkflowId::new(9), run)
+            .expect("read")
+            .expect("present");
+        assert_eq!((wf.workflow_id, wf.run_id), (WorkflowId::new(9), run));
+        let action = journal
+            .get_action_index_record(ActionId::new(11), run, StepIdx::new(3))
+            .expect("read")
+            .expect("present");
+        assert_eq!((action.action_id, action.run_id), (ActionId::new(11), run));
+        assert_eq!(
+            journal
+                .get_action_index_record(ActionId::new(12), run, StepIdx::new(3))
+                .expect("read"),
+            None
+        );
     }
 
     #[test]
-    fn workflow_index_preserves_empty_value() {
+    fn legacy_empty_markers_read_as_absent() {
         let (_temp, journal) = temp_journal();
+        let run = RunId::new(51);
+        let status_key = index_status_key(IndexStatusState::Active, 1, run).unwrap();
+        let wf_key = index_workflow_key(WorkflowId::new(2), run).unwrap();
+        let action_key = index_action_key(ActionId::new(3), run, StepIdx::new(4)).unwrap();
         journal
-            .put_workflow_index(WorkflowId::new(9), RunId::new(60))
-            .expect("put should succeed");
+            .index_status
+            .insert(status_key.to_vec(), Vec::<u8>::new())
+            .unwrap();
+        journal
+            .index_workflow
+            .insert(wf_key.to_vec(), Vec::<u8>::new())
+            .unwrap();
+        journal
+            .index_action
+            .insert(action_key.to_vec(), Vec::<u8>::new())
+            .unwrap();
 
-        for item in journal.index_workflow.iter() {
-            let val = item.value().expect("value should be readable");
-            assert!(val.is_empty(), "workflow index value should be empty bytes");
-        }
+        assert_eq!(
+            journal
+                .get_status_index_record(IndexStatusState::Active, 1, run)
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            journal
+                .get_workflow_index_record(WorkflowId::new(2), run)
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            journal
+                .get_action_index_record(ActionId::new(3), run, StepIdx::new(4))
+                .unwrap(),
+            None
+        );
     }
 
     #[test]
-    fn action_index_preserves_empty_value() {
+    fn payload_disagreeing_with_key_is_rejected() {
         let (_temp, journal) = temp_journal();
-        journal
-            .put_action_index(ActionId::new(11), RunId::new(70), StepIdx::new(3))
-            .expect("put should succeed");
+        let run = RunId::new(52);
 
-        for item in journal.index_action.iter() {
-            let val = item.value().expect("value should be readable");
-            assert!(val.is_empty(), "action index value should be empty bytes");
-        }
+        // Status value for Completed filed under the Active key.
+        let key = index_status_key(IndexStatusState::Active, 1, run).unwrap();
+        let value = index_records::status_value(IndexStatusState::Completed, run).unwrap();
+        journal.index_status.insert(key.to_vec(), value).unwrap();
+        assert!(matches!(
+            journal.get_status_index_record(IndexStatusState::Active, 1, run),
+            Err(JournalError::IndexRecordKeyMismatch {
+                keyspace: "index_status",
+                field: "state"
+            })
+        ));
+
+        // Workflow value for workflow 8 filed under workflow 2.
+        let key = index_workflow_key(WorkflowId::new(2), run).unwrap();
+        let value = index_records::workflow_value(WorkflowId::new(8), run).unwrap();
+        journal.index_workflow.insert(key.to_vec(), value).unwrap();
+        assert!(matches!(
+            journal.get_workflow_index_record(WorkflowId::new(2), run),
+            Err(JournalError::IndexRecordKeyMismatch {
+                keyspace: "index_workflow",
+                field: "workflow_id"
+            })
+        ));
+
+        // Action value for action 9 filed under action 3.
+        let key = index_action_key(ActionId::new(3), run, StepIdx::new(4)).unwrap();
+        let value = index_records::action_value(ActionId::new(9), run).unwrap();
+        journal.index_action.insert(key.to_vec(), value).unwrap();
+        assert!(matches!(
+            journal.get_action_index_record(ActionId::new(3), run, StepIdx::new(4)),
+            Err(JournalError::IndexRecordKeyMismatch {
+                keyspace: "index_action",
+                field: "action_id"
+            })
+        ));
+    }
+
+    #[test]
+    fn value_written_for_another_run_is_rejected() {
+        let (_temp, journal) = temp_journal();
+        let key = index_workflow_key(WorkflowId::new(2), RunId::new(1)).unwrap();
+        let value = index_records::workflow_value(WorkflowId::new(2), RunId::new(2)).unwrap();
+        journal.index_workflow.insert(key.to_vec(), value).unwrap();
+        assert!(matches!(
+            journal.get_workflow_index_record(WorkflowId::new(2), RunId::new(1)),
+            Err(JournalError::WrongRun { .. })
+        ));
+    }
+
+    #[test]
+    fn corrupted_or_foreign_value_is_rejected() {
+        let (_temp, journal) = temp_journal();
+        let run = RunId::new(53);
+        let key = index_action_key(ActionId::new(3), run, StepIdx::new(4)).unwrap();
+        let mut value = index_records::action_value(ActionId::new(3), run).unwrap();
+
+        let last = value.len() - 1;
+        value[last] ^= 0xFF;
+        journal
+            .index_action
+            .insert(key.to_vec(), value.clone())
+            .unwrap();
+        assert!(
+            journal
+                .get_action_index_record(ActionId::new(3), run, StepIdx::new(4))
+                .is_err()
+        );
+
+        value[last] ^= 0xFF;
+        value[0] ^= 0xFF;
+        journal.index_action.insert(key.to_vec(), value).unwrap();
+        assert!(
+            journal
+                .get_action_index_record(ActionId::new(3), run, StepIdx::new(4))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn delete_action_index_removes_enveloped_value() {
+        let (_temp, journal) = temp_journal();
+        let run = RunId::new(54);
+        journal
+            .put_action_index(ActionId::new(3), run, StepIdx::new(4))
+            .unwrap();
+        journal
+            .delete_action_index(ActionId::new(3), run, StepIdx::new(4))
+            .unwrap();
+        assert_eq!(journal.index_action.iter().count(), 0);
     }
 }

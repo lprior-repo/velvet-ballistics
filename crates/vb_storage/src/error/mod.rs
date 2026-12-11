@@ -155,6 +155,11 @@ pub enum JournalError {
         "IndexStatusState byte collision: 0x{byte:02x} below minimum 0x{min:02x} for named status range"
     )]
     IndexStatusStateCollision { byte: u8, min: u8 },
+    #[error("{keyspace} index record payload `{field}` disagrees with its key")]
+    IndexRecordKeyMismatch {
+        keyspace: &'static str,
+        field: &'static str,
+    },
     #[error("strict durability failed")]
     StrictDurabilityFailed,
     #[error(

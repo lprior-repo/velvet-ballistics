@@ -19,7 +19,10 @@
 
 use crate::{
     JournalError,
-    records::{BlobRecord, CompiledIrRecord, RunHeaderRecord, WorkflowSourceRecord},
+    records::{
+        BlobRecord, CompiledIrRecord, IndexActionRecord, IndexStatusRecord, IndexWorkflowRecord,
+        RunHeaderRecord, WorkflowSourceRecord,
+    },
     recovery::RunSnapshot,
     types::RecordEnvelope,
 };
@@ -87,3 +90,6 @@ impl EnforceKindParity for CompiledIrRecord {}
 impl EnforceKindParity for BlobRecord {}
 impl EnforceKindParity for RunSnapshot {}
 impl EnforceKindParity for RunHeaderRecord {}
+impl EnforceKindParity for IndexStatusRecord {}
+impl EnforceKindParity for IndexWorkflowRecord {}
+impl EnforceKindParity for IndexActionRecord {}

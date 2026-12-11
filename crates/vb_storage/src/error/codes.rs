@@ -177,7 +177,9 @@ impl JournalError {
             Self::MalformedKeyspaceRow { .. } => Self::MALFORMED_KEYSPACE_ROW_CODE,
             Self::JournalBatchBytesExceeded { .. } => Self::JOURNAL_BATCH_BYTES_EXCEEDED_CODE,
             Self::BatchAborted => Self::BATCH_ABORTED_CODE,
-            Self::IndexStatusStateCollision { .. } => Self::ARTIFACT_MALFORMED_CODE,
+            Self::IndexStatusStateCollision { .. } | Self::IndexRecordKeyMismatch { .. } => {
+                Self::ARTIFACT_MALFORMED_CODE
+            }
             Self::EmergencyDenyMarkerUnsupportedVersion { .. } => {
                 Self::EMERGENCY_DENY_UNSUPPORTED_VERSION_CODE
             }
@@ -264,6 +266,7 @@ impl JournalError {
             Self::MalformedKeyspaceRow { .. } => "MALFORMED_KEYSPACE_ROW",
             Self::BatchAborted => "BATCH_ABORTED",
             Self::IndexStatusStateCollision { .. } => "INDEX_STATUS_STATE_COLLISION",
+            Self::IndexRecordKeyMismatch { .. } => "INDEX_RECORD_KEY_MISMATCH",
             Self::EmergencyDenyMarkerUnsupportedVersion { .. } => {
                 "EMERGENCY_DENY_UNSUPPORTED_VERSION"
             }

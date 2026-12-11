@@ -639,6 +639,19 @@
         );
     }
 
+    #[test]
+    fn index_record_key_mismatch_display_and_code() {
+        let err = JournalError::IndexRecordKeyMismatch {
+            keyspace: "index_status",
+            field: "state",
+        };
+        assert_eq!(
+            err.to_string(),
+            "index_status index record payload `state` disagrees with its key"
+        );
+        assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE);
+    }
+
     // -----------------------------------------------------------------------
     // InvalidConfig
     // -----------------------------------------------------------------------

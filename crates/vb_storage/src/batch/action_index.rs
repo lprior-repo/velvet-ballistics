@@ -26,7 +26,8 @@
 //! would leave recovery scans inconsistent with the event log.
 
 use crate::{
-    error::JournalError, events::JournalEvent, journal::FjallJournal, keys::index_action_key,
+    error::JournalError, events::JournalEvent, index_records, journal::FjallJournal,
+    keys::index_action_key,
 };
 use vb_core::{ActionId, RunId, StepIdx};
 
@@ -132,7 +133,11 @@ impl FjallJournal {
         match op {
             PendingActionIndexOp::Insert { action, run, step } => {
                 let key = index_action_key(action, run, step)?;
-                batch.insert(&self.index_action, key, Vec::<u8>::new());
+                batch.insert(
+                    &self.index_action,
+                    key,
+                    index_records::action_value(action, run)?,
+                );
                 Ok(())
             }
             PendingActionIndexOp::Remove { action, run, step } => {
