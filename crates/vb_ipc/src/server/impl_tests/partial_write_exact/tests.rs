@@ -14,7 +14,6 @@ enum OracleFailure {
     Allocation,
     Arithmetic,
     SliceBounds,
-    TempDirMissing,
     SocketPathTooLong,
     Bind,
     Connect,
@@ -43,9 +42,9 @@ fn handle_writable_preserves_exact_bytes_after_positive_partial_progress() {
 }
 fn run_oracle() -> Result<(), OracleFailure> {
     let original = encoded_blocks()?;
-    let configured_temp = std::env::var_os("TMPDIR").ok_or(OracleFailure::TempDirMissing)?;
+    let configured_temp = std::env::temp_dir();
     let path = temp_socket_path("partial_write_exact");
-    if !path.starts_with(std::path::Path::new(configured_temp.as_os_str()))
+    if !path.starts_with(configured_temp.as_path())
         || path.as_os_str().as_encoded_bytes().len() >= 108
     {
         return Err(OracleFailure::SocketPathTooLong);
