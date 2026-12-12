@@ -51,6 +51,26 @@ pub struct CollectPaginationState {
     pub start_millis: u64,
 }
 
+/// Frame extra payload attached to a collect slot-write evidence event.
+///
+/// `Pagination` carries the live pagination state of the collector slot.
+/// `Finalization` is the terminal marker emitted by the CollectFinish
+/// step: it names the collector slot whose durable pagination state the
+/// journal replay must clean up, because the live path removes that state
+/// before the finish evidence is emitted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CollectFrameExtra {
+    /// Live pagination state captured for the collector slot.
+    Pagination(CollectPaginationState),
+    /// Terminal finalization marker for a collector slot.
+    Finalization {
+        /// Run owning the finalized collect.
+        run_id: RunId,
+        /// Collector slot being finalized.
+        collector_slot: SlotIdx,
+    },
+}
+
 /// Side table replacing the global Mutex. Owns pagination state per (RunId, SlotIdx).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CollectStates {

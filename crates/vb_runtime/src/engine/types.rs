@@ -9,7 +9,7 @@ use vb_core::errors::EngineError;
 use vb_core::ids::{ActionId, SlotIdx, StepIdx};
 use vb_core::value::{SlotValue, Taint};
 
-use crate::primitives::collect::CollectPaginationState;
+use crate::primitives::collect::{CollectFrameExtra, CollectPaginationState};
 
 const REQUIRED_COLLECT_SLOT_EXTRA: &str = "collect SlotWritten extra";
 const REQUIRED_STEP_STARTED: &str = "evidence StepStarted event";

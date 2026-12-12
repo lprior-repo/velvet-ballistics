@@ -161,7 +161,7 @@ impl Shard {
         slot: SlotIdx,
         value: vb_core::value::SlotValue,
         taint: vb_core::Taint,
-        extra: Option<crate::primitives::collect::CollectPaginationState>,
+        extra: Option<crate::primitives::collect::CollectFrameExtra>,
         journal_events: &mut Vec<RuntimeJournalEvent>,
         trace_events: &mut Vec<TraceEvent>,
     ) -> RuntimeResult<()> {
@@ -227,7 +227,7 @@ impl Shard {
         slot: SlotIdx,
         value: vb_core::value::SlotValue,
         taint: vb_core::Taint,
-        extra: Option<crate::primitives::collect::CollectPaginationState>,
+        extra: Option<crate::primitives::collect::CollectFrameExtra>,
         journal_events: &mut Vec<RuntimeJournalEvent>,
         trace_events: &mut Vec<TraceEvent>,
     ) -> RuntimeResult<()> {
@@ -251,13 +251,22 @@ impl Shard {
 
     fn encode_slot_written_payload(
         value: vb_core::value::SlotValue,
-        extra: Option<crate::primitives::collect::CollectPaginationState>,
+        extra: Option<crate::primitives::collect::CollectFrameExtra>,
     ) -> RuntimeResult<(Vec<u8>, Option<Vec<u8>>)> {
         let encoded = postcard::to_allocvec(&value).map_err(|_| RuntimeError::EncodeFailed)?;
-        let encoded_extra = extra
-            .map(|state| postcard::to_allocvec(&state))
-            .transpose()
-            .map_err(|_| RuntimeError::EncodeFailed)?;
+        let encoded_extra = match extra {
+            Some(crate::primitives::collect::CollectFrameExtra::Pagination(state)) => Some(
+                postcard::to_allocvec(&state).map_err(|_| RuntimeError::EncodeFailed)?,
+            ),
+            Some(crate::primitives::collect::CollectFrameExtra::Finalization {
+                collector_slot,
+                ..
+            }) => Some(
+                crate::primitives::collect::encode_finalization_extra(collector_slot)
+                    .map_err(|_| RuntimeError::EncodeFailed)?,
+            ),
+            None => None,
+        };
         Ok((encoded, encoded_extra))
     }
 

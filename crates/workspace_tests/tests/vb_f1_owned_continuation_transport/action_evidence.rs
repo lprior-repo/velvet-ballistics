@@ -5,6 +5,7 @@ use vb_core::{
     StepState, Taint,
 };
 use vb_runtime::engine::EvidenceEvent;
+use vb_runtime::primitives::collect::CollectFrameExtra;
 
 pub(super) fn compiled(workflow: &CompiledWorkflow) -> TestResult {
     assert_eq!(workflow.node_count(), 8);
@@ -160,7 +161,12 @@ fn pages(fixture: &Fixture, events: &[EvidenceEvent]) -> TestResult {
     {
         assert_eq!(fixture.state.store.list(*id)?, values);
         assert_eq!(*taint, Taint::Secret);
-        let live = extra.ok_or("live page evidence missing")?;
+        let live = match extra.ok_or("live page evidence missing")? {
+            CollectFrameExtra::Pagination(state) => state,
+            CollectFrameExtra::Finalization { .. } => {
+                return Err(format!("page evidence carries finalization marker: {id:?}").into());
+            }
+        };
         assert_eq!(live.source, ROOT);
         assert_eq!(live.current_page, *id);
         assert_eq!(live.collector_slot, collector);
