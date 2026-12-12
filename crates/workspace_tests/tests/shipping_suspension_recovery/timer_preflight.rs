@@ -1,8 +1,3 @@
-//! Public-adapter fault injection over an accepted, captured handler prefix.
-//! This is not a native Fjall failure, allocator failure, or proof that the
-//! sliced prefix is a current atomic-batch crash boundary. No private runtime
-//! state is changed; the only fault is the public journal conversion method.
-
 use super::support::*;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
@@ -205,8 +200,6 @@ fn recovered_handler_ask_conversion_failure_retains_state_and_reopens() -> TestR
     );
     assert_eq!(journal.events_for_run_full(RUN)?, before);
 
-    // Retry via a fresh public Runtime, not private checkout repair or an
-    // assertion that resume_run can retry this same live Runtime state.
     drop(runtime);
     adapter.armed.store(false, Ordering::SeqCst);
     let mut reopened = Runtime::new(NonZeroUsize::MIN, config(), adapter.clone())?;

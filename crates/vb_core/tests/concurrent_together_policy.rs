@@ -1,9 +1,3 @@
-//! R86 nested Together policy — any depth through any concurrent group mode.
-//!
-//! The policy is enforced by the checked constructor itself. This suite
-//! validates that the constructor rejects nested Together and that other
-//! mode combinations still accept.
-
 mod concurrent_together_support;
 use concurrent_together_support as support;
 use vb_core::execution_lanes::GroupMode;

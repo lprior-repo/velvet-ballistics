@@ -1,21 +1,4 @@
 #![forbid(unsafe_code)]
-//! Bead `vb-s25h2` — recovery entry points must read pre-snapshot events.
-//!
-//! Master §18 (Fjall Persistence Behavior), persistence invariant 3:
-//! "Recovery replays snapshots plus tail journal or full journal
-//! deterministically." Each of the 6 public recovery entry points in
-//! `recovery::recover` is asserted here to surface pre-snapshot events
-//! (RunAccepted, RunAdmission, step / action lifecycle prior to the
-//! durable snapshot) so that recovery is complete even when a snapshot
-//! is present. Without `events_for_run_full`, the snapshot+tail reader
-//! skips these events and every entry point below would either return
-//! `NoRecoveryData` or refuse to produce a hydration product.
-//!
-//! Each test writes a `RunAccepted` (and any required sibling) event at
-//! seq 0, appends lifecycle events, places a durable snapshot at seq >= 1,
-//! and asserts the recovery entry point can still observe the pre-snapshot
-//! events. The companion test `events_for_run_full_returns_pre_snapshot_events`
-//! in `vb_s25h2_full_journal_reader.rs` proves the underlying reader.
 
 use std::collections::BTreeSet;
 

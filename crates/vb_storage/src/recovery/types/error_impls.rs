@@ -99,15 +99,6 @@ impl std::error::Error for RecoveryError {
     }
 }
 
-// Manual `PartialEq, Eq` impl: `RecoveryError::Journal(_)` wraps
-// `JournalError`, whose variants transitively contain `fjall::Error`
-// and `std::io::Error` (neither implements `PartialEq`), so a
-// `#[derive(PartialEq, Eq)]` is infeasible without restructuring the
-// broader storage error surface. Two `Journal(_)` payloads are treated
-// as never equal (the inner `JournalError` cannot be compared); every
-// other variant is compared field-by-field. This adds the trait
-// capability without changing any variant, field, `Display`, `From`,
-// or `Error` semantic on `RecoveryError`.
 impl PartialEq for RecoveryError {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {

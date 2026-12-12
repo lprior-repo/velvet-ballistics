@@ -3,7 +3,6 @@ use super::{
 };
 use vb_core::value_store::transport::CheckpointTransportError as Error;
 
-/// Dedicated manual writer; ordinary Serde routes intentionally cannot emit43.
 pub fn encode_owned_continuation(
     header: ContinuationCarrierHeader,
     component: &[u8],

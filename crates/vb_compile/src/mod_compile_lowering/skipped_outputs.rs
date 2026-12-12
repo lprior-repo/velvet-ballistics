@@ -1,10 +1,3 @@
-//! Possibly-skipped output audit.
-//!
-//! Conservative any-read rejection: slots produced by conditional `do` steps
-//! are flagged if any emitted read references them, including reads that
-//! appear before the producer in source order. This does not infer a
-//! guaranteed execution path, nor does it permit reads under the same guard.
-
 #![forbid(unsafe_code)]
 
 use std::collections::HashSet;

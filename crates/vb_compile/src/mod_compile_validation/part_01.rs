@@ -149,8 +149,6 @@ pub(crate) fn validate_canonical_compile_scope(
         .iter()
         .map(|input| input.key.as_str())
         .collect();
-    // A top-level `set` output may not shadow a declared input. Nested
-    // bodies are lexically scoped: branch-local shadowing is intended.
     for step in source.steps() {
         if let crate::StepPrimitive::Set { output, .. } = &step.primitive
             && input_names.contains(output.as_str())

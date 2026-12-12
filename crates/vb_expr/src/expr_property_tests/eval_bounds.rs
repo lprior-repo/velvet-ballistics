@@ -1,7 +1,3 @@
-// Property tests for eval_bounds (BE) — vb_expr
-// Tests: Stack overflow, program index bounds, and expression stack enforcement.
-// Coverage: BE-1..BE-8 from test-plan §1.5.
-
 use crate::eval::{eval_binary_op, eval_unary_op};
 use crate::lexer::{BinaryOp, UnaryOp};
 use vb_core::value::FiniteF64;
@@ -9,19 +5,12 @@ use vb_core::{ExprOp, SlotValue};
 
 use proptest::prelude::*;
 
-// ---------------------------------------------------------------------------
-// BE-1..BE-4: Stack overflow — check_expr_stack_bound enforces MAX_EXPRESSION_STACK.
-// ---------------------------------------------------------------------------
-
 #[test]
 fn be_check_expr_stack_bound_rejects_100_loads_no_pop() {
-    // 100 LoadConst ops with no pops: max stack depth = 100.
-    // MAX_EXPRESSION_STACK = 64, so this must be rejected (also invalid final depth).
     let ops: Vec<ExprOp> = (0..100)
         .map(|i| ExprOp::LoadConst(vb_core::ConstIdx::new(i as u16 % 256)))
         .collect();
     let result = crate::bytecode::check_expr_stack_bound(&ops);
-    // This should fail because either the stack overflows OR final depth != 1
     assert!(
         result.is_err(),
         "100 LoadConst ops with no pops must be rejected"
@@ -30,9 +19,6 @@ fn be_check_expr_stack_bound_rejects_100_loads_no_pop() {
 
 #[test]
 fn be_check_expr_stack_bound_accepts_proper_program_depth_2() {
-    // Build program: LoadConst(0), LoadConst(1), Add
-    // Stack: LoadConst(0) -> depth 1, LoadConst(1) -> depth 2, Add -> depth 1
-    // Max stack depth = 2, final depth = 1. This is valid.
     let ops = vec![
         ExprOp::LoadConst(vb_core::ConstIdx::new(0)),
         ExprOp::LoadConst(vb_core::ConstIdx::new(1)),
@@ -47,10 +33,6 @@ fn be_check_expr_stack_bound_accepts_proper_program_depth_2() {
 
 #[test]
 fn be_check_expr_stack_bound_rejects_too_many_ops() {
-    // Verify that an ops sequence with more than MAX_EXPRESSION_OPS is rejected.
-    // MAX_EXPRESSION_OPS = 256 (from bytecode/mod.rs MAX_OPS).
-    // We'll create 300 ops that are all LoadConst - this exceeds both
-    // MAX_EXPRESSION_OPS and MAX_EXPRESSION_STACK.
     let ops: Vec<ExprOp> = (0..300)
         .map(|i| ExprOp::LoadConst(vb_core::ConstIdx::new(i as u16 % 256)))
         .collect();
@@ -61,25 +43,15 @@ fn be_check_expr_stack_bound_rejects_too_many_ops() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// BE-5..BE-6: Unary ops do not increase stack depth
-// ---------------------------------------------------------------------------
-
 #[test]
 fn be_not_operation_depth_is_one() {
-    // LoadConst, Not — stack: [val] → [result], depth = 1 throughout.
     let ops = vec![ExprOp::LoadConst(vb_core::ConstIdx::new(0)), ExprOp::Not];
     let result = crate::bytecode::check_expr_stack_bound(&ops);
     assert!(result.is_ok());
 }
 
-// ---------------------------------------------------------------------------
-// BE-7..BE-8: Division does not change stack depth behavior
-// ---------------------------------------------------------------------------
-
 #[test]
 fn be_division_depth_is_two() {
-    // LoadConst, LoadConst, Div — stack depth = 2 throughout.
     let ops = vec![
         ExprOp::LoadConst(vb_core::ConstIdx::new(10)),
         ExprOp::LoadConst(vb_core::ConstIdx::new(2)),
@@ -88,10 +60,6 @@ fn be_division_depth_is_two() {
     let result = crate::bytecode::check_expr_stack_bound(&ops);
     assert!(result.is_ok());
 }
-
-// ---------------------------------------------------------------------------
-// BE-9: eval_binary_op with mixed I64/F64 types returns TypeMismatch
-// ---------------------------------------------------------------------------
 
 proptest! {
     #[test]
@@ -117,10 +85,6 @@ proptest! {
     }
 }
 
-// ---------------------------------------------------------------------------
-// BE-10: eval_unary_op neg on bool returns TypeMismatch
-// ---------------------------------------------------------------------------
-
 proptest! {
     #[test]
     fn be_eval_neg_bool_returns_type_mismatch(val in proptest::bool::ANY) {
@@ -129,10 +93,6 @@ proptest! {
         prop_assert!(is_type_mismatch);
     }
 }
-
-// ---------------------------------------------------------------------------
-// BE-11: eval_binary_op and/or on non-bool returns TypeMismatch
-// ---------------------------------------------------------------------------
 
 proptest! {
     #[test]
@@ -157,10 +117,6 @@ proptest! {
         prop_assert!(is_type_mismatch);
     }
 }
-
-// ---------------------------------------------------------------------------
-// BE-12: Comparison ops work across all i64 values (exhaustive sample)
-// ---------------------------------------------------------------------------
 
 proptest! {
     #[test]

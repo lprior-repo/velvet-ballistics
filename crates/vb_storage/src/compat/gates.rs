@@ -1,9 +1,5 @@
-/// Domain separation for deciding-rule digests.
 const RULE_DIGEST_DOMAIN: &[u8] = b"velvet-ballistics/compat-rule/v1";
 
-/// BLAKE3 digest of the deciding rule: domain, boundary name, rule name.
-/// Distinct (boundary, rule) pairs always digest distinctly, and the
-/// digest is stable across runs.
 #[must_use]
 pub fn compat_rule_digest(boundary: CompatBoundary, rule: CompatRule) -> [u8; 32] {
     let mut bytes = Vec::with_capacity(
@@ -21,13 +17,8 @@ pub fn compat_rule_digest(boundary: CompatBoundary, rule: CompatRule) -> [u8; 32
     *blake3::hash(&bytes).as_bytes()
 }
 
-/// Domain separation for schema-version digests.
 const SCHEMA_VERSION_DIGEST_DOMAIN: &[u8] = b"velvet-ballistics/compat-schema-version/v1";
 
-/// BLAKE3 digest of one schema version: domain plus the major, minor, and
-/// patch lines as little-endian u16. Distinct versions always digest
-/// distinctly, and the digest is stable across runs, so it serves as the
-/// old/new schema digest on a decision record.
 #[must_use]
 pub fn schema_version_digest(version: SchemaVersion) -> [u8; 32] {
     let mut bytes = Vec::with_capacity(SCHEMA_VERSION_DIGEST_DOMAIN.len().saturating_add(6));
@@ -38,8 +29,6 @@ pub fn schema_version_digest(version: SchemaVersion) -> [u8; 32] {
     *blake3::hash(&bytes).as_bytes()
 }
 
-/// Classifies one boundary and builds the decision record, computing the
-/// deciding-rule digest from the decided rule.
 #[must_use]
 pub fn decide_boundary(
     inputs: CompatInputs,
@@ -57,8 +46,6 @@ pub fn decide_boundary(
     )
 }
 
-/// Appends a compatibility decision to the run journal under strict
-/// durability. Callers supply the next sequence for the run.
 pub fn journal_compat_decision(
     journal: &FjallJournal,
     run: RunId,
@@ -68,22 +55,15 @@ pub fn journal_compat_decision(
     journal.append_strict(&JournalEvent::CompatibilityDecisionEvent { run, seq, decision })
 }
 
-/// Failure of a compatibility gate: either the decision itself blocks,
-/// or journaling the decision failed.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum CompatGateError {
-    /// The decision blocks this gate.
     #[error("compatibility gate blocked: {0}")]
     Compat(#[from] CompatError),
-    /// Journaling the decision failed.
     #[error("compatibility decision journaling failed: {0}")]
     Journal(#[from] JournalError),
 }
 
-/// Admission gate seam: classifies, journals the decision, then blocks
-/// migration-required and rejected data. Replay-only data passes
-/// admission (storage for replay) and is stopped later at live dispatch.
 pub fn gate_admission(
     journal: &FjallJournal,
     run: RunId,
@@ -110,20 +90,10 @@ pub fn gate_admission(
     }
 }
 
-/// Live-dispatch gate seam: a replay-only decision never authorizes a new
-/// live effect. Callers pass the decision journaled at admission.
 pub fn gate_live_dispatch(decision: CompatDecision) -> Result<(), CompatError> {
     decision.authorize_live_effect()
 }
 
-/// One shared seam mapping u16 wire versions onto the §77.17 algebra.
-///
-/// `held` is the version on the bytes at hand; `required` is the version
-/// the consumer understands. Both map through
-/// [`SchemaVersion::from_major`]: single-number wire versions are major
-/// lines with minor and patch zero. Every version barrier in this crate
-/// routes through here instead of re-implementing the comparison, so
-/// unknown versions fail closed in exactly one place.
 #[must_use]
 pub const fn wire_version_inputs(
     boundary: CompatBoundary,
@@ -141,10 +111,6 @@ pub const fn wire_version_inputs(
     }
 }
 
-/// Inputs for one accepted artifact's IR version at the
-/// [`CompatBoundary::IrVersion`] boundary. No IR migration path and no IR
-/// replay allowance is declared anywhere in this tree, so a major-line
-/// difference classifies `Rejected` and fails closed.
 #[must_use]
 pub const fn artifact_ir_version_inputs(held: SchemaVersion) -> CompatInputs {
     CompatInputs {
@@ -156,16 +122,6 @@ pub const fn artifact_ir_version_inputs(held: SchemaVersion) -> CompatInputs {
     }
 }
 
-/// Inputs for absent or inactive SDK metadata at the
-/// [`CompatBoundary::SdkAbi`] boundary.
-///
-/// V1-min declares no SDK version line and activates no SDK, codegen, or
-/// UI, so there is no migration path and no replay allowance: absent
-/// metadata (held 0.0.0, no declared version) classifies
-/// [`CompatibilityClass::Rejected`] and fails closed. Future SDK metadata
-/// (a major line no consumer understands, no declared path) fails closed
-/// the same way; callers encode it with [`wire_version_inputs`] at the
-/// `SdkAbi` boundary.
 #[must_use]
 pub const fn sdk_absent_inputs() -> CompatInputs {
     CompatInputs {
@@ -177,9 +133,6 @@ pub const fn sdk_absent_inputs() -> CompatInputs {
     }
 }
 
-/// Reads back every journaled compatibility decision for a run, in full
-/// journal order. Full history, not snapshot+tail: admission-time
-/// decisions below a durable snapshot must stay visible to enforcement.
 pub fn compat_decisions_for_run(
     journal: &FjallJournal,
     run: RunId,
@@ -193,17 +146,6 @@ pub fn compat_decisions_for_run(
     Ok(decisions)
 }
 
-/// Run-start enforcement seam: re-checks the run's journaled decisions
-/// and blocks starting (or resuming for new live effects) when any of
-/// them forbids live effects.
-///
-/// A fresh run with no journaled decisions passes unchanged. A run whose
-/// history holds a replay-only decision cannot start new live effects;
-/// replay of that history stays governed by `authorize_replay`, not by
-/// this gate. Migration-required and rejected decisions block outright
-/// with their typed errors. Migration never silently substitutes
-/// defaults: the caller must migrate explicitly and journal a new
-/// decision before this gate passes.
 pub fn gate_run_start(
     journal: &FjallJournal,
     run: RunId,

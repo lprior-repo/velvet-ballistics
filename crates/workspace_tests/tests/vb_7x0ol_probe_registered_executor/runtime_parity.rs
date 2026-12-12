@@ -1,6 +1,3 @@
-//! Runtime parity checks for the registered executor: duplicate dispatch and
-//! cold journal reopen must both resolve to one durable effect and one receipt.
-
 use super::*;
 
 type FixtureResult = Result<Fixture, Box<dyn std::error::Error>>;

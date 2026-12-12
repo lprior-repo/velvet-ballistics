@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
-# SubagentStart hook: a subagent starts without the session's core, so it gets
-# the sections whose breach costs the most and that it cannot learn from the
-# parent's prompt (Boundaries, Security, Verification). The rest of the core
-# shapes the parent's reply and stays with the parent.
 set -euo pipefail
 cat > /dev/null || true
 root=$(cd "$(dirname "$0")/.." && pwd)
 
-# Only git and the OS shell are assumed, so the JSON string is escaped by awk.
 awk '
   /^## (Boundaries|Security|Verification)$/ { keep = 1 }
   /^## / && !/^## (Boundaries|Security|Verification)$/ { keep = 0 }

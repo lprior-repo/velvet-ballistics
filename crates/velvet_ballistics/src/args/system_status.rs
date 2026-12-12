@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! `system status` argument parsing: tokens, emit/profile/server options.
 
 use std::ffi::OsString;
 

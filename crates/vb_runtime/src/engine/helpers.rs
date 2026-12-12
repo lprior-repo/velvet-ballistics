@@ -1,18 +1,10 @@
 #![forbid(unsafe_code)]
 
-//! Helper utilities for runtime engine.
-
 use vb_core::frame::RunFrame;
 use vb_core::ids::StepIdx;
 
 use crate::engine::types::{RuntimeEngineError, RuntimeSignal};
 
-/// Marks the run frame step state after a signal is produced.
-///
-/// `UnknownEngineSignal` is never silently absorbed: the helper returns
-/// [`RuntimeEngineError::UnknownEngineSignal`] so the drive loop
-/// aborts instead of advancing the step state for an unmapped core
-/// engine variant (master §45 invalid_state_transition contract).
 pub fn mark_step_after_signal(
     run: &mut RunFrame,
     step: StepIdx,

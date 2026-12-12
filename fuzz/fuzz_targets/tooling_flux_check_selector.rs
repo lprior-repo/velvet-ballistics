@@ -1,6 +1,3 @@
-// Fuzz target F02: flux-check-package.sh selector rejection
-// Fuzzes the selector loop with arbitrary flag-like arguments, unicode,
-// case variations, and injection attempts.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 
@@ -28,7 +25,6 @@ fuzz_target!(|data: &[u8]| {
     };
     let input = utf8_prefix(input, 4096);
 
-    // Generate arguments: first arg is a package-like name, rest are selector-like flags
     let parts: Vec<&str> = input.split_whitespace().take(32).collect();
     if parts.is_empty() {
         return;
@@ -45,8 +41,6 @@ fuzz_target!(|data: &[u8]| {
     full_args.push(*package_arg);
     full_args.extend(selector_args.iter().copied());
 
-    // Capped: adversarial selectors can steer the script into real cargo
-    // work that would outlast the smoke lane's per-target budget.
     let Some(capacity) = full_args.len().checked_add(1) else {
         return;
     };

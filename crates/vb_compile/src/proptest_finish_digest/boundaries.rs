@@ -1,11 +1,8 @@
-// Boundary cases for the Finish digest properties in the parent test module.
-
 use super::{max_slots, slot_above_max, slot_below_max, yaml_with_steps};
 use crate::compile_source;
 use proptest::prelude::*;
 use vb_core::workflow::ContractResource;
 
-/// Compile and expect ResourceContractExceeded with resource=ContractResource::Slots.
 fn compile_and_expect_max_slots_error(yaml: &str) -> Result<(), String> {
     let source = crate::parse_workflow_source(yaml).map_err(|e| format!("parse error: {e:?}"))?;
     let result = compile_source(&source);
@@ -36,7 +33,6 @@ fn compile_and_expect_max_slots_error(yaml: &str) -> Result<(), String> {
     }
 }
 
-/// Compile and expect SlotIndexOutOfRange error for u16::MAX.
 fn compile_and_expect_slot_index_out_of_range(yaml: &str) -> Result<(), String> {
     let source = crate::parse_workflow_source(yaml).map_err(|e| format!("parse error: {e:?}"))?;
     let result = compile_source(&source);

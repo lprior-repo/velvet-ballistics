@@ -1,8 +1,3 @@
-//! Reference step state machine model.
-//!
-//! This is the canonical reference implementation for step state transitions.
-//! Use this to verify the optimized implementation matches this behavior.
-
 use vb_core::frame::StepState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,7 +22,6 @@ impl StepStateCategory for StepState {
             StepState::Failed => StateCategory::Terminal,
             StepState::Cancelled => StateCategory::Terminal,
             StepState::Skipped => StateCategory::Terminal,
-            // Unknown future variants stop the machine rather than drive on.
             _ => StateCategory::Terminal,
         }
     }
@@ -44,27 +38,20 @@ pub enum TransitionError {
 
 pub fn valid_transitions() -> Vec<(StepState, StepState)> {
     vec![
-        // Pending transitions
         (StepState::Pending, StepState::Running),
         (StepState::Pending, StepState::Succeeded),
         (StepState::Pending, StepState::Failed),
         (StepState::Pending, StepState::Cancelled),
         (StepState::Pending, StepState::Skipped),
-        // Running transitions
         (StepState::Running, StepState::Succeeded),
         (StepState::Running, StepState::Failed),
         (StepState::Running, StepState::Waiting),
         (StepState::Running, StepState::Asking),
         (StepState::Running, StepState::Cancelled),
         (StepState::Running, StepState::Skipped),
-        // Waiting transitions
         (StepState::Waiting, StepState::Running),
-        // Asking transitions
         (StepState::Asking, StepState::Running),
-        // Terminal transitions (idempotent re-mark allowed)
         (StepState::Succeeded, StepState::Succeeded),
-        // Master SS1940: the single terminal exception, valid only for
-        // interpreter-controlled bounded loop body re-entry.
         (StepState::Succeeded, StepState::Pending),
         (StepState::Failed, StepState::Failed),
         (StepState::Cancelled, StepState::Cancelled),

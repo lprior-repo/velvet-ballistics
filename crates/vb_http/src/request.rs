@@ -7,8 +7,6 @@ pub enum JsonMediaType {
     GitHub,
 }
 
-/// An explicit HTTPS endpoint and a single preselected public IPv4 peer.
-/// TLS still validates api.github.com; this type proves neither ownership nor authority.
 #[derive(Debug, Clone)]
 pub struct PinnedGet {
     pub(crate) uri: Uri,

@@ -1,7 +1,3 @@
-//! vb-jpq7 closure evidence checker.
-//! Validates that every closed child bead has verifiable evidence of passing or
-//! a documented followup, then outputs a machine-readable result.
-
 use std::env;
 use std::fs;
 use std::io::{self, Write};

@@ -1,6 +1,3 @@
-// =========================================================================
-// Replay engine: idempotency, equivalence, independent runs
-// =========================================================================
 
 #[test]
 fn replay_step_by_step_equals_full_replay() -> Result<(), CoreError> {
@@ -294,9 +291,6 @@ fn replay_from_intermediate_snapshot() -> Result<(), CoreError> {
     Ok(())
 }
 
-// =========================================================================
-// i64 extremes boundary tests
-// =========================================================================
 
 #[test]
 fn replay_choose_expr_i64_max_boundary_expression() -> Result<(), CoreError> {

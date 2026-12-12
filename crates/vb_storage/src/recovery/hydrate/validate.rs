@@ -42,8 +42,6 @@ fn validate_tail_events_after_snapshot(
     tail_events: &[JournalEvent],
     snapshot: &RunSnapshot,
 ) -> RecoveryResult<()> {
-    // Contiguity gate: tail events must form an unbroken, strictly increasing
-    // sequence starting at snapshot.seq + 1 without reaching EventSeq::MAX.
     let mut prev_seq = snapshot.seq;
     for event in tail_events {
         validate_tail_seq_after_snapshot(TailEventMetadata::from_event(event), snapshot.seq)

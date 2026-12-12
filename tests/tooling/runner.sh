@@ -1,15 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# runner.sh — Test runner for vb-shvxy tooling tests (State 9)
-#
-# Each test file is a self-contained bash script with a `main()` function.
-# The runner executes each file in its own bash process and reports results.
-#
-# Test file contract:
-#   - Must define `main()` that runs all tests.
-#   - `main()` must return 0 if all pass, 1 if any fail.
-#
-# usage: bash tests/tooling/runner.sh [test_file...]
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 
@@ -41,7 +31,6 @@ run_test_file() {
     GLOBAL_FAIL=$((GLOBAL_FAIL + 1))
   fi
 
-  # Print the test file's output (test results)
   if [ -n "$output" ]; then
     printf '%s\n' "$output" | while IFS= read -r line; do printf '  %s\n' "$line"; done
   fi

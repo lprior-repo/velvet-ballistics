@@ -1,10 +1,3 @@
-//! Proptest properties for shard partition math.
-//!
-//! **Obligations:**
-//! - PO-001..PO-013, PO-018: 14 proptest properties
-//!
-//! **Command:** `cargo test -p velvet-ballistics-workspace-tests --test restate_shard_partition_math_properties -- --nocapture`
-
 #![forbid(unsafe_code)]
 
 use proptest::prelude::*;
@@ -14,11 +7,6 @@ use vb_core::shard::partition::{
     KeyRange, MAX_SHARD_COUNT, PartitionConfig, PartitionError, PartitionPlan, ShardCount,
 };
 
-// ============================================================================
-// Helper: unwrap Result without expect/panic
-// ============================================================================
-
-/// Assert Ok and return value, or fail the proptest.
 fn assert_ok<T, E: std::fmt::Debug>(
     result: Result<T, E>,
     context: &str,
@@ -29,10 +17,6 @@ fn assert_ok<T, E: std::fmt::Debug>(
     }
 }
 
-// ============================================================================
-// Proptest Strategies
-// ============================================================================
-
 fn any_u64() -> impl Strategy<Value = u64> {
     proptest::num::u64::ANY
 }
@@ -42,7 +26,7 @@ fn key_range_strategy() -> impl Strategy<Value = KeyRange> {
         let (start, end) = if a <= b { (a, b) } else { (b, a) };
         match KeyRange::new(start, end) {
             Ok(kr) => kr,
-            Err(_) => KeyRange::full_keyspace(), // unreachable: start <= end by construction
+            Err(_) => KeyRange::full_keyspace(),
         }
     })
 }
@@ -50,7 +34,7 @@ fn key_range_strategy() -> impl Strategy<Value = KeyRange> {
 fn shard_count_strategy() -> impl Strategy<Value = ShardCount> {
     (1usize..=MAX_SHARD_COUNT).prop_map(|n| match ShardCount::try_new(n) {
         Ok(sc) => sc,
-        Err(_) => ShardCount::default(), // unreachable: n in [1, MAX]
+        Err(_) => ShardCount::default(),
     })
 }
 
@@ -63,10 +47,6 @@ fn partition_plan_strategy() -> impl Strategy<Value = PartitionPlan> {
         PartitionPlan::from_config(&config).ok()
     })
 }
-
-// ============================================================================
-// PO-001: Range union covers configured keyspace
-// ============================================================================
 
 proptest! {
     #[test]
@@ -88,10 +68,6 @@ proptest! {
     }
 }
 
-// ============================================================================
-// PO-002: All range pairs disjoint
-// ============================================================================
-
 proptest! {
     #[test]
     fn proptest_ranges_intersections_empty(config in partition_config_strategy()) {
@@ -103,10 +79,6 @@ proptest! {
         }
     }
 }
-
-// ============================================================================
-// PO-003: Adjacent ranges contiguous
-// ============================================================================
 
 proptest! {
     #[test]
@@ -122,10 +94,6 @@ proptest! {
         assert_eq!(ranges[ranges.len() - 1].end(), config.keyspace.end());
     }
 }
-
-// ============================================================================
-// PO-004 & PO-005: Shard index bounds (sampling-based)
-// ============================================================================
 
 proptest! {
     #[test]
@@ -152,10 +120,6 @@ proptest! {
     }
 }
 
-// ============================================================================
-// PO-006: Zero shard count rejected
-// ============================================================================
-
 proptest! {
     #[test]
     fn proptest_rejects_zero_shard_count(raw in proptest::num::usize::ANY) {
@@ -165,10 +129,6 @@ proptest! {
         }
     }
 }
-
-// ============================================================================
-// PO-007: Excessive shard count rejected
-// ============================================================================
 
 proptest! {
     #[test]
@@ -184,10 +144,6 @@ proptest! {
     }
 }
 
-// ============================================================================
-// PO-008: Inverted key range rejected
-// ============================================================================
-
 proptest! {
     #[test]
     fn proptest_rejects_inverted_range(a in any_u64(), b in any_u64()) {
@@ -200,10 +156,6 @@ proptest! {
         }
     }
 }
-
-// ============================================================================
-// PO-009: Key-to-shard lookup correctness
-// ============================================================================
 
 proptest! {
     #[test]
@@ -230,10 +182,6 @@ proptest! {
     }
 }
 
-// ============================================================================
-// PO-011: RunId::shard_index determinism
-// ============================================================================
-
 proptest! {
     #[test]
     fn proptest_shard_index_deterministic(
@@ -248,10 +196,6 @@ proptest! {
         assert_eq!(r2, r3);
     }
 }
-
-// ============================================================================
-// PO-012: ShardCount bounded invariant
-// ============================================================================
 
 proptest! {
     #[test]
@@ -275,10 +219,6 @@ fn proptest_shard_count_default() {
     assert_eq!(sc.get(), 1);
 }
 
-// ============================================================================
-// PO-013: u64::MAX key routing edge case
-// ============================================================================
-
 proptest! {
     #[test]
     fn proptest_u64_max_key_routing(sc in 1usize..=MAX_SHARD_COUNT) {
@@ -288,10 +228,6 @@ proptest! {
         assert_eq!(result, u64::MAX % (sc as u64));
     }
 }
-
-// ============================================================================
-// PO-018: KeyRange::is_adjacent_to correctness
-// ============================================================================
 
 proptest! {
     #[test]
@@ -311,12 +247,6 @@ proptest! {
     }
 }
 
-// ============================================================================
-// Deterministic unit tests (non-proptest)
-// ============================================================================
-
-/// Helper for unit tests: unwrap Result without expect/panic/unwrap.
-/// Uses process::abort() which is a valid never-return for test failures.
 fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, label: &str) -> T {
     match r {
         Ok(v) => v,

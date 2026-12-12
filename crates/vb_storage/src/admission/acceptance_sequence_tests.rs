@@ -1,5 +1,3 @@
-//! Behavioral tests for default artifact submission sequence counter.
-
 use crate::FjallJournal;
 use crate::admission::*;
 use vb_core::RuntimePolicy;

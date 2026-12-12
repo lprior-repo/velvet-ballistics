@@ -1,5 +1,3 @@
-//! Module: agent_io
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_agent_context(deliver: Option<&str>) -> ExitCode {

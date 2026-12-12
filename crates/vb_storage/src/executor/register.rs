@@ -17,8 +17,6 @@ struct Metadata {
     effects: u64,
 }
 
-/// Exclusive local adapter. Mutable ownership prevents lookup/commit races;
-/// Fjall's database lock rejects another independent opener of the same path.
 pub struct FjallRegister {
     db: Database,
     targets: Keyspace,
@@ -28,7 +26,6 @@ pub struct FjallRegister {
 }
 
 impl FjallRegister {
-    /// Open an exclusive bounded register. Capacity cannot silently change after reopen.
     pub fn open(path: &Path, capacity: u32) -> Result<Self, ExecutorError> {
         if capacity == 0 || capacity > MAX_RECEIPTS {
             return Err(ExecutorError::Capacity);
@@ -48,8 +45,6 @@ impl FjallRegister {
         Ok(store)
     }
 
-    /// Perform a desired-state write or return the identical existing receipt.
-    /// An I/O/deadline error may follow commit; use reconcile before another effect.
     pub fn execute(
         &mut self,
         grant: &RegisterGrant,
@@ -69,7 +64,6 @@ impl FjallRegister {
         Ok(result)
     }
 
-    /// Read and sync an existing matching receipt. Never writes a production target.
     pub fn reconcile(
         &mut self,
         grant: &RegisterGrant,
@@ -84,7 +78,6 @@ impl FjallRegister {
         Ok(receipt)
     }
 
-    /// Inspect the exact target. This never authorizes an effect.
     pub fn value(&self, scope: CapabilityScopeSpec) -> Result<Option<i64>, ExecutorError> {
         self.targets
             .get(target_key(scope)?)?
@@ -101,7 +94,6 @@ impl FjallRegister {
             .transpose()
     }
 
-    /// Durable number of target effects, including repeated writes to one target.
     pub fn effect_count(&self) -> Result<u64, ExecutorError> {
         Ok(self.load_metadata()?.effects)
     }

@@ -1,21 +1,13 @@
 use crate::TestSetupError;
 
-/// A capacity bound for fixture builders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FixtureCapacity {
     pub value: usize,
 }
 
 impl FixtureCapacity {
-    /// The maximum allowed fixture capacity.
-    pub const MAX_CAPACITY: usize = 1024 * 1024; // 1 MiB
+    pub const MAX_CAPACITY: usize = 1024 * 1024;
 
-    /// Create a new `FixtureCapacity`.
-    ///
-    /// # Errors
-    ///
-    /// Returns `TestSetupError::InvalidCapacity` if `cap` is zero or exceeds
-    /// `MAX_CAPACITY`.
     pub fn new(cap: usize) -> Result<Self, TestSetupError> {
         if cap == 0 {
             return Err(TestSetupError::InvalidCapacity(
@@ -33,22 +25,15 @@ impl FixtureCapacity {
     }
 }
 
-/// A builder for test fixtures with deterministic seeded contents.
 pub struct FixtureBuilder {
     capacity: FixtureCapacity,
 }
 
 impl FixtureBuilder {
-    /// Create a new `FixtureBuilder` with the given capacity.
-    ///
-    /// # Errors
-    ///
-    /// Returns `TestSetupError::InvalidCapacity` if the capacity is invalid.
     pub fn with_capacity(cap: FixtureCapacity) -> Result<Self, TestSetupError> {
         Ok(Self { capacity: cap })
     }
 
-    /// Build a byte vector of the configured capacity using the given seed.
     pub fn build_bytes(self, seed: u64) -> Vec<u8> {
         use rand::rngs::StdRng;
         use rand::{Rng, SeedableRng};

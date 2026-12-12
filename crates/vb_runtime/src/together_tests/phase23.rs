@@ -1,19 +1,11 @@
 use super::*;
 
-// ========================================================================
-// Phase 23: Together bounded branches
-// ========================================================================
-
-// -- 1. Bounded branches: together respects branch limits --
-
 #[test]
 fn phase23_together_start_accepts_max_u16_branches() {
-    // Given u16::MAX = 65535 branches (the maximum that fits in u16)
     let mut run = fresh_frame_with(u16::MAX, 2);
     let mut store = ValueStore::new();
     let output = SlotIdx::new(0);
     let branches: Vec<StepIdx> = (0..u16::MAX).map(|i| StepIdx::new(i)).collect();
-    // When calling together_start with exactly u16::MAX branches
     let result = together_start(
         &mut run,
         &mut store,
@@ -21,19 +13,16 @@ fn phase23_together_start_accepts_max_u16_branches() {
         StepIdx::new(0),
         Some(output),
     );
-    // Then it succeeds
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
 }
 
 #[test]
 fn phase23_together_start_rejects_more_than_u16_max_branches() {
-    // Given u16::MAX + 1 branches (one more than fits in u16)
     let mut run = fresh_frame_with(u16::MAX, 2);
     let mut store = ValueStore::new();
     let output = SlotIdx::new(0);
     let mut branches: Vec<StepIdx> = (0..u16::MAX).map(|i| StepIdx::new(i)).collect();
     branches.push(StepIdx::new(0));
-    // When calling together_start with u16::MAX + 1 branches
     let result = together_start(
         &mut run,
         &mut store,
@@ -41,7 +30,6 @@ fn phase23_together_start_rejects_more_than_u16_max_branches() {
         StepIdx::new(0),
         Some(output),
     );
-    // Then it returns TogetherBranchLimitExceeded
     match result {
         Err(EngineError::TogetherBranchLimitExceeded { max }) => {
             assert_eq!(max, u16::MAX);
@@ -54,12 +42,10 @@ fn phase23_together_start_rejects_more_than_u16_max_branches() {
 
 #[test]
 fn phase23_together_start_single_branch_within_limit() {
-    // Given a single branch (well within any reasonable limit)
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let output = SlotIdx::new(0);
     let branch = StepIdx::new(1);
-    // When calling together_start with 1 branch
     let result = together_start(
         &mut run,
         &mut store,
@@ -67,20 +53,17 @@ fn phase23_together_start_single_branch_within_limit() {
         StepIdx::new(2),
         Some(output),
     );
-    // Then it succeeds and jumps to the branch
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), branch);
 }
 
 #[test]
 fn phase23_together_start_many_branches_within_u16_limit() {
-    // Given 256 branches (within u16 range)
     let mut run = fresh_frame_with(300, 2);
     let mut store = ValueStore::new();
     let output = SlotIdx::new(0);
     let branches: Vec<StepIdx> = (1..=256).map(StepIdx::new).collect();
     let first_branch = branches[0];
-    // When calling together_start
     let result = together_start(
         &mut run,
         &mut store,
@@ -88,16 +71,12 @@ fn phase23_together_start_many_branches_within_u16_limit() {
         StepIdx::new(299),
         Some(output),
     );
-    // Then it succeeds and jumps to the first branch
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), first_branch);
 }
 
-// -- 2. Branch state tracking: each branch has independent state --
-
 #[test]
 fn phase23_branch_zero_independent_state_does_not_touch_accumulator() {
-    // Given an accumulator with pre-existing data and an output slot
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -105,7 +84,6 @@ fn phase23_branch_zero_independent_state_does_not_touch_accumulator() {
     let entry = StepIdx::new(5);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(100)]);
     assert_eq!(run.write_slot(output, SlotValue::I64(999)), Ok(()));
-    // When calling together_branch for branch 0
     let result = together_branch(
         &mut run,
         &mut store,
@@ -115,7 +93,6 @@ fn phase23_branch_zero_independent_state_does_not_touch_accumulator() {
         accumulator,
         Some(output),
     );
-    // Then accumulator is untouched (still has 1 item)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(accumulator)
@@ -135,7 +112,6 @@ fn phase23_branch_zero_independent_state_does_not_touch_accumulator() {
 
 #[test]
 fn phase23_branch_one_appends_own_result_independently() {
-    // Given an empty accumulator and output = I64(42)
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -143,7 +119,6 @@ fn phase23_branch_one_appends_own_result_independently() {
     let entry = StepIdx::new(5);
     list_in_slot(&mut run, &mut store, accumulator, vec![]);
     assert_eq!(run.write_slot(output, SlotValue::I64(42)), Ok(()));
-    // When calling together_branch for branch 1
     let result = together_branch(
         &mut run,
         &mut store,
@@ -153,7 +128,6 @@ fn phase23_branch_one_appends_own_result_independently() {
         accumulator,
         Some(output),
     );
-    // Then accumulator has exactly I64(42) from branch 1
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(accumulator)
@@ -173,15 +147,12 @@ fn phase23_branch_one_appends_own_result_independently() {
 
 #[test]
 fn phase23_sequential_branches_build_independent_accumulator_state() {
-    // Simulate 3 branches: branch 0 runs first, branch 1 appends result A,
-    // branch 2 appends result B. Each branch contributes independently.
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     let entry = StepIdx::new(5);
 
-    // Branch 0: does not append, just jumps to entry
     list_in_slot(&mut run, &mut store, accumulator, vec![]);
     let result0 = together_branch(
         &mut run,
@@ -194,10 +165,8 @@ fn phase23_sequential_branches_build_independent_accumulator_state() {
     );
     assert_eq!(result0, Ok(vb_core::EngineSignal::Continue));
 
-    // Simulate branch 0 body writing I64(10) to output
     assert_eq!(run.write_slot(output, SlotValue::I64(10)), Ok(()));
 
-    // Branch 1: appends I64(10)
     let result1 = together_branch(
         &mut run,
         &mut store,
@@ -209,10 +178,8 @@ fn phase23_sequential_branches_build_independent_accumulator_state() {
     );
     assert_eq!(result1, Ok(vb_core::EngineSignal::Continue));
 
-    // Simulate branch 1 body writing I64(20) to output
     assert_eq!(run.write_slot(output, SlotValue::I64(20)), Ok(()));
 
-    // Branch 2: appends I64(20)
     let result2 = together_branch(
         &mut run,
         &mut store,
@@ -224,7 +191,6 @@ fn phase23_sequential_branches_build_independent_accumulator_state() {
     );
     assert_eq!(result2, Ok(vb_core::EngineSignal::Continue));
 
-    // Accumulator now has [I64(10), I64(20)] from branches 1 and 2
     match *run
         .read_slot(accumulator)
         .ok()
@@ -244,7 +210,6 @@ fn phase23_sequential_branches_build_independent_accumulator_state() {
 
 #[test]
 fn phase23_different_branch_values_do_not_interfere() {
-    // Given an accumulator with one value and a different value in output
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -257,7 +222,6 @@ fn phase23_different_branch_values_do_not_interfere() {
         vec![SlotValue::I64(1), SlotValue::I64(2)],
     );
     assert_eq!(run.write_slot(output, SlotValue::Bool(true)), Ok(()));
-    // When branch 3 appends Bool(true)
     let result = together_branch(
         &mut run,
         &mut store,
@@ -267,7 +231,6 @@ fn phase23_different_branch_values_do_not_interfere() {
         accumulator,
         Some(output),
     );
-    // Then accumulator has [I64(1), I64(2), Bool(true)] without corruption
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(accumulator)
@@ -287,12 +250,8 @@ fn phase23_different_branch_values_do_not_interfere() {
     }
 }
 
-// -- 3. Join semantics: all branches must complete before join --
-
 #[test]
 fn phase23_join_appends_last_branch_result_to_accumulator() {
-    // Given a completed 2-branch scenario with results [I64(10)] in accumulator
-    // and I64(20) in output (the last branch result)
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -300,7 +259,6 @@ fn phase23_join_appends_last_branch_result_to_accumulator() {
     let next_step = StepIdx::new(5);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(10)]);
     assert_eq!(run.write_slot(output, SlotValue::I64(20)), Ok(()));
-    // When calling together_join
     assert!(run.add_parallel_in_flight(2).is_ok());
     let result = together_join(
         &mut run,
@@ -311,7 +269,6 @@ fn phase23_join_appends_last_branch_result_to_accumulator() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    // Then output has [I64(10), I64(20)] - all 2 branches merged
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), next_step);
     match *run
@@ -333,7 +290,6 @@ fn phase23_join_appends_last_branch_result_to_accumulator() {
 
 #[test]
 fn phase23_join_three_branches_all_results_collected() {
-    // Given 3 branches: accumulator has [I64(10), I64(20)], output has I64(30)
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -346,7 +302,6 @@ fn phase23_join_three_branches_all_results_collected() {
         vec![SlotValue::I64(10), SlotValue::I64(20)],
     );
     assert_eq!(run.write_slot(output, SlotValue::I64(30)), Ok(()));
-    // When calling together_join with branch_count=3
     assert!(run.add_parallel_in_flight(3).is_ok());
     let result = together_join(
         &mut run,
@@ -357,7 +312,6 @@ fn phase23_join_three_branches_all_results_collected() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    // Then output has all 3 branch results
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(output)
@@ -379,7 +333,6 @@ fn phase23_join_three_branches_all_results_collected() {
 
 #[test]
 fn phase23_join_produces_list_in_output_slot() {
-    // Given valid accumulator and output state
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -387,7 +340,6 @@ fn phase23_join_produces_list_in_output_slot() {
     let next_step = StepIdx::new(5);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(7)]);
     assert_eq!(run.write_slot(output, SlotValue::I64(8)), Ok(()));
-    // When calling together_join
     assert!(run.add_parallel_in_flight(2).is_ok());
     let result = together_join(
         &mut run,
@@ -398,7 +350,6 @@ fn phase23_join_produces_list_in_output_slot() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    // Then the output slot holds a SlotValue::List (the merged results)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     let final_val = *run
         .read_slot(output)
@@ -409,7 +360,6 @@ fn phase23_join_produces_list_in_output_slot() {
 
 #[test]
 fn phase23_join_merges_taint_from_accumulator_and_output() {
-    // Given an accumulator with a derived taint and output with secret taint
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -420,7 +370,6 @@ fn phase23_join_merges_taint_from_accumulator_and_output() {
         run.write_slot_with_taint(accumulator, SlotValue::I64(10), Taint::DerivedFromSecret),
         Ok(())
     );
-    // Reset accumulator to list after the overwrite
     let list_id = store
         .insert_list(vec![SlotValue::I64(10)].into_boxed_slice())
         .ok()
@@ -437,7 +386,6 @@ fn phase23_join_merges_taint_from_accumulator_and_output() {
         run.write_slot_with_taint(output, SlotValue::I64(20), Taint::Secret),
         Ok(())
     );
-    // When calling together_join
     assert!(run.add_parallel_in_flight(2).is_ok());
     let result = together_join(
         &mut run,
@@ -448,7 +396,6 @@ fn phase23_join_merges_taint_from_accumulator_and_output() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    // Then the output taint is the join of DerivedFromSecret and Secret = Secret
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     let out_taint = run
         .read_taint(output)
@@ -457,19 +404,14 @@ fn phase23_join_merges_taint_from_accumulator_and_output() {
     assert_eq!(out_taint, Taint::Secret);
 }
 
-// -- 4. Failure policy: single branch failure behavior (fail-fast) --
-
 #[test]
 fn phase23_branch_failure_when_accumulator_corrupted_propagates_error() {
-    // Given a branch operation where the accumulator is corrupted (not a list)
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     let output = SlotIdx::new(1);
-    // Accumulator holds a non-list value (simulating corruption)
     assert_eq!(run.write_slot(accumulator, SlotValue::Bool(false)), Ok(()));
     assert_eq!(run.write_slot(output, SlotValue::I64(42)), Ok(()));
-    // When calling together_branch with branch=1 (triggers append)
     let result = together_branch(
         &mut run,
         &mut store,
@@ -479,7 +421,6 @@ fn phase23_branch_failure_when_accumulator_corrupted_propagates_error() {
         accumulator,
         Some(output),
     );
-    // Then it returns TypeMismatch (fail-fast on corrupted state)
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
             assert_eq!(expected, "list");
@@ -493,15 +434,12 @@ fn phase23_branch_failure_when_accumulator_corrupted_propagates_error() {
 
 #[test]
 fn phase23_branch_failure_preserves_existing_accumulator_state() {
-    // Given an accumulator with data from a prior branch
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(10)]);
     assert_eq!(run.write_slot(output, SlotValue::Bool(false)), Ok(()));
-    // When calling together_branch with branch=1 but accumulator corrupted after
-    // First make the accumulator corrupt
     assert_eq!(run.write_slot(accumulator, SlotValue::Bool(false)), Ok(()));
     let result = together_branch(
         &mut run,
@@ -512,9 +450,7 @@ fn phase23_branch_failure_preserves_existing_accumulator_state() {
         accumulator,
         Some(output),
     );
-    // Then the error is returned (fail-fast)
     assert!(result.is_err());
-    // And the output slot still holds the value from the last successful branch
     let output_val = *run
         .read_slot(output)
         .ok()
@@ -524,12 +460,10 @@ fn phase23_branch_failure_preserves_existing_accumulator_state() {
 
 #[test]
 fn phase23_join_failure_when_output_slot_missing() {
-    // Given a valid accumulator but no output slot
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(10)]);
-    // When calling together_join with output=None
     assert!(run.add_parallel_in_flight(1).is_ok());
     let result = together_join(
         &mut run,
@@ -540,7 +474,6 @@ fn phase23_join_failure_when_output_slot_missing() {
         Some(StepIdx::new(5)),
         StepIdx::ZERO,
     );
-    // Then it returns MissingOutputSlot (fail-fast)
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -553,13 +486,10 @@ fn phase23_join_failure_when_output_slot_missing() {
 
 #[test]
 fn phase23_start_failure_when_branches_empty() {
-    // Given no branches
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let output = SlotIdx::new(0);
-    // When calling together_start with empty branches
     let result = together_start(&mut run, &mut store, &[], StepIdx::new(2), Some(output));
-    // Then it returns InvalidCompiledWorkflow (fail-fast: cannot start with 0 branches)
     match result {
         Err(EngineError::InvalidCompiledWorkflow { reason }) => {
             assert_eq!(reason, "together_start requires at least one branch");
@@ -570,19 +500,14 @@ fn phase23_start_failure_when_branches_empty() {
     }
 }
 
-// -- 5. Partial failure handling: some branches succeed, some fail --
-
 #[test]
 fn phase23_partial_failure_first_branch_succeeds_second_corrupt_accumulator() {
-    // Simulate: branch 0 succeeds, branch 1 would succeed, but then
-    // a corrupted accumulator causes failure
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     let entry = StepIdx::new(5);
 
-    // Branch 0 succeeds (no append)
     list_in_slot(&mut run, &mut store, accumulator, vec![]);
     let result0 = together_branch(
         &mut run,
@@ -595,10 +520,8 @@ fn phase23_partial_failure_first_branch_succeeds_second_corrupt_accumulator() {
     );
     assert_eq!(result0, Ok(vb_core::EngineSignal::Continue));
 
-    // Branch 0 body writes I64(10)
     assert_eq!(run.write_slot(output, SlotValue::I64(10)), Ok(()));
 
-    // Branch 1 succeeds (appends I64(10))
     let result1 = together_branch(
         &mut run,
         &mut store,
@@ -610,7 +533,6 @@ fn phase23_partial_failure_first_branch_succeeds_second_corrupt_accumulator() {
     );
     assert_eq!(result1, Ok(vb_core::EngineSignal::Continue));
 
-    // Verify accumulated state so far: [I64(10)]
     match *run
         .read_slot(accumulator)
         .ok()
@@ -626,13 +548,10 @@ fn phase23_partial_failure_first_branch_succeeds_second_corrupt_accumulator() {
         }
     }
 
-    // Branch 1 body writes I64(20)
     assert_eq!(run.write_slot(output, SlotValue::I64(20)), Ok(()));
 
-    // Corrupt the accumulator before branch 2
     assert_eq!(run.write_slot(accumulator, SlotValue::Bool(false)), Ok(()));
 
-    // Branch 2 fails due to corrupted accumulator
     let result2 = together_branch(
         &mut run,
         &mut store,
@@ -642,7 +561,6 @@ fn phase23_partial_failure_first_branch_succeeds_second_corrupt_accumulator() {
         accumulator,
         Some(output),
     );
-    // Then branch 2 returns TypeMismatch (partial failure)
     assert!(result2.is_err());
     match result2 {
         Err(EngineError::TypeMismatch { expected, found }) => {
@@ -657,17 +575,14 @@ fn phase23_partial_failure_first_branch_succeeds_second_corrupt_accumulator() {
 
 #[test]
 fn phase23_partial_failure_output_preserved_after_branch_error() {
-    // Given a scenario where branches have partially executed
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     let output = SlotIdx::new(1);
 
-    // Branch 0 writes Null to output (valid)
     list_in_slot(&mut run, &mut store, accumulator, vec![]);
     assert_eq!(run.write_slot(output, SlotValue::Null), Ok(()));
 
-    // Branch 1 appends Null
     let result = together_branch(
         &mut run,
         &mut store,
@@ -679,10 +594,8 @@ fn phase23_partial_failure_output_preserved_after_branch_error() {
     );
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
 
-    // Now corrupt the accumulator
     assert_eq!(run.write_slot(accumulator, SlotValue::I64(999)), Ok(()));
 
-    // Branch 2 fails
     let fail_result = together_branch(
         &mut run,
         &mut store,
@@ -694,7 +607,6 @@ fn phase23_partial_failure_output_preserved_after_branch_error() {
     );
     assert!(fail_result.is_err());
 
-    // The output slot still holds Null from the last successful branch
     let output_val = *run
         .read_slot(output)
         .ok()
@@ -704,7 +616,6 @@ fn phase23_partial_failure_output_preserved_after_branch_error() {
 
 #[test]
 fn phase23_join_with_single_branch_collects_one_result() {
-    // Given a single-branch together: accumulator empty, output = I64(42)
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -712,7 +623,6 @@ fn phase23_join_with_single_branch_collects_one_result() {
     let next_step = StepIdx::new(5);
     list_in_slot(&mut run, &mut store, accumulator, vec![]);
     assert_eq!(run.write_slot(output, SlotValue::I64(42)), Ok(()));
-    // When calling together_join with branch_count=1
     assert!(run.add_parallel_in_flight(1).is_ok());
     let result = together_join(
         &mut run,
@@ -723,7 +633,6 @@ fn phase23_join_with_single_branch_collects_one_result() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    // Then output has [I64(42)] (the single branch result)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(output)
@@ -743,22 +652,18 @@ fn phase23_join_with_single_branch_collects_one_result() {
 
 #[test]
 fn phase23_taint_propagation_across_branches() {
-    // Verify that taint from each branch is propagated into the accumulator
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     let entry = StepIdx::new(5);
 
-    // Start with clean accumulator
     list_in_slot(&mut run, &mut store, accumulator, vec![]);
-    // Branch 0 body writes I64(10) with Secret taint
     assert_eq!(
         run.write_slot_with_taint(output, SlotValue::I64(10), Taint::Secret),
         Ok(())
     );
 
-    // Branch 1 appends I64(10) - accumulator should pick up Secret taint
     let result = together_branch(
         &mut run,
         &mut store,
@@ -769,7 +674,6 @@ fn phase23_taint_propagation_across_branches() {
         Some(output),
     );
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    // Accumulator taint should be Secret from the branch output
     let acc_taint = run
         .read_taint(accumulator)
         .ok()
@@ -779,12 +683,10 @@ fn phase23_taint_propagation_across_branches() {
 
 #[test]
 fn phase23_start_creates_empty_list_output_even_with_multiple_branches() {
-    // Given 3 branches
     let mut run = fresh_frame_with(8, 2);
     let mut store = ValueStore::new();
     let output = SlotIdx::new(0);
     let branches = [StepIdx::new(3), StepIdx::new(4), StepIdx::new(5)];
-    // When calling together_start
     let result = together_start(
         &mut run,
         &mut store,
@@ -792,7 +694,6 @@ fn phase23_start_creates_empty_list_output_even_with_multiple_branches() {
         StepIdx::new(2),
         Some(output),
     );
-    // Then output slot has an empty list as the initial accumulator
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(output)
@@ -811,7 +712,6 @@ fn phase23_start_creates_empty_list_output_even_with_multiple_branches() {
 
 #[test]
 fn phase23_join_preserves_order_of_branch_results() {
-    // Given 4 branches with results accumulated in order
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -824,7 +724,6 @@ fn phase23_join_preserves_order_of_branch_results() {
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
     );
     assert_eq!(run.write_slot(output, SlotValue::I64(4)), Ok(()));
-    // When calling together_join with branch_count=4
     assert!(run.add_parallel_in_flight(4).is_ok());
     let result = together_join(
         &mut run,
@@ -835,7 +734,6 @@ fn phase23_join_preserves_order_of_branch_results() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    // Then the final list preserves insertion order [1, 2, 3, 4]
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(output)

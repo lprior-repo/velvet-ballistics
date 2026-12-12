@@ -198,7 +198,6 @@ impl RuntimeError {
         }
     }
 
-    /// Returns the stable symbolic diagnostic code for this error.
     #[must_use]
     pub fn symbolic_code(&self) -> SymbolicCode {
         match self.legacy_unregistered_symbolic_code() {
@@ -213,8 +212,6 @@ impl RuntimeError {
                 Some(Self::storage_append_symbolic_code())
             }
             Self::RollbackFailed { primary, .. } => Some(primary.symbolic_code()),
-            // NOTE: #[non_exhaustive] - new RuntimeError variants return None for symbolic code.
-            // Add explicit match arms for new variants.
             _ => None,
         }
     }
@@ -235,11 +232,6 @@ impl RuntimeError {
 }
 
 impl HasSymbolicCode for RuntimeError {
-    /// Returns the [`SymbolicCode`] for this runtime error.
-    ///
-    /// Delegates to the inherent [`RuntimeError::symbolic_code`] method
-    /// which uses a direct string-to-registry lookup with a fallback
-    /// to [`SymbolicCode::INTERNAL_INVARIANT`].
     fn symbolic_code(&self) -> SymbolicCode {
         self.symbolic_code()
     }

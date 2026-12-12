@@ -1,4 +1,3 @@
-//! Pure projection tests; no journal is opened and no trim eligibility is proved.
 use super::build_trim_runs_json;
 use vb_core::RunId;
 use vb_storage::{EventSeq, TrimBlocker, TrimDiagnostic, TrimEligibility};
@@ -55,6 +54,5 @@ fn trim_run_projection_preserves_exact_rows_fields_and_order() {
         serde_json::json!({"run": 74, "status": "eligible", "safe_point": 0, "events_trimmable": 0}),
     ];
     assert_eq!(build_trim_runs_json(&diagnostic), expected);
-    // Repeated projection must not consume, reorder or mutate the input rows.
     assert_eq!(build_trim_runs_json(&diagnostic), expected);
 }

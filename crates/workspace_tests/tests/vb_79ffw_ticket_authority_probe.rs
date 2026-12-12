@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cross-crate ticket authority probe test.
-//!
-//! Validates run-attempt ticket authority, stale completion rejection, and
-//! ticket serialization roundtrips through the real Runtime/Fjall public API.
-//! Strengthened with full serialized journal vector captures and exact error
-//! type assertions.
 
 use std::num::NonZeroUsize;
 use std::sync::Arc;
@@ -137,25 +131,16 @@ fn next_seq_after(events: &[JournalEvent]) -> Result<EventSeq, String> {
     Ok(EventSeq::new(next))
 }
 
-/// Serialize a vector of JournalEvent records for byte-equality comparison.
-/// The entire slice is encoded as one postcard value so record boundaries are
-/// preserved. Both before and after snapshots must use the same encoding.
 fn serialize_event_vector(events: &[JournalEvent]) -> Result<Vec<u8>, String> {
     postcard::to_allocvec(events).map_err(|e| format!("event vector serialize failed: {e}"))
 }
 
-/// Test: stale completion is rejected after 2+ retries with no state mutation.
-///
-/// Full serialized JournalEvent vectors are captured before/after stale rejection
-/// to detect missing frames or lost state. The exact queued failure tick rejection
-/// is asserted, then the current ticket is ticked and RunFinished is verified.
 #[test]
 fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| format!("tempdir failed: {e}"))?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(90001);
 
-    // First attempt: fail and checkpoint. Retain actual first-run ticket.
     let (checkpoint1, next_seq1, first_ticket) = {
         let journal =
             Arc::new(FjallJournal::open(&path, None).map_err(|e| format!("open journal: {e}"))?);
@@ -205,9 +190,7 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
         let next_seq = next_seq_after(&events)?;
         Ok::<(RunCheckpointV1, EventSeq, ActionTicket), String>((checkpoint, next_seq, ticket))
     }?;
-    // ActionTicket is Copy; use retained first ticket directly as the stale ticket.
 
-    // Second attempt: fail and checkpoint again
     let (checkpoint2, next_seq2) = {
         let journal =
             Arc::new(FjallJournal::open(&path, None).map_err(|e| format!("open journal: {e}"))?);
@@ -245,7 +228,6 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
         Ok::<(RunCheckpointV1, EventSeq), String>((checkpoint, next_seq))
     }?;
 
-    // Third attempt: verify actual first-run ticket from run_attempt=1 is rejected
     {
         let journal =
             Arc::new(FjallJournal::open(&path, None).map_err(|e| format!("open journal: {e}"))?);
@@ -268,23 +250,19 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             "third attempt must have run_attempt=3"
         );
 
-        // Stronger frozen public state: capture snapshot before stale rejection.
         let correlation = 0xDEADBEEF;
         let snapshot_before = runtime
             .snapshot_run(run, correlation)
             .map_err(|e| format!("snapshot before stale failed: {e:?}"))?;
 
-        // Capture full event vector BEFORE stale rejection.
         let events_before = journal
             .events_for_run(run)
             .map_err(|e| format!("events before stale failed: {e}"))?;
         let serialized_before = serialize_event_vector(&events_before)?;
         eprintln!("Events before stale rejection: {}", events_before.len());
 
-        // Use retained actual first-run ticket (run_attempt=1) directly as the stale ticket.
         let stale_ticket = first_ticket;
 
-        // Stale completion must be rejected with exact typed error.
         let complete_result =
             runtime.complete_action_with_output(stale_ticket, action_output(SlotValue::I64(42))?);
         match &complete_result {
@@ -304,7 +282,6 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             },
         }
 
-        // Immediately after stale completion rejection: journal must be unchanged.
         let events_after_completion_rejection = journal
             .events_for_run(run)
             .map_err(|e| format!("events after completion rejection failed: {e}"))?;
@@ -315,7 +292,6 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             "journal must be byte-identical immediately after stale completion rejection"
         );
 
-        // Verify current pending ticket is still present and unchanged via full Option equality.
         let still_pending_after_stale =
             runtime.lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()));
         assert_eq!(
@@ -324,12 +300,10 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             "current pending ticket must still be present and unchanged after stale completion rejection"
         );
 
-        // Stale failure enqueues without preflight validation (async in shard)
         runtime
             .fail_action(stale_ticket, non_retryable_failure())
             .map_err(|e| format!("stale failure enqueue failed: {e}"))?;
 
-        // Tick must process the queued failure and reject it with exact typed error.
         let tick_result = runtime.tick_all();
         match &tick_result {
             Ok(_) => {
@@ -346,7 +320,6 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             },
         }
 
-        // Capture full event vector AFTER stale rejection tick.
         let events_after_stale = journal
             .events_for_run(run)
             .map_err(|e| format!("events after stale failed: {e}"))?;
@@ -357,7 +330,6 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             "journal must be byte-identical after stale rejection (no state mutation)"
         );
 
-        // After queued stale failure tick: current pending ticket must still be present.
         let still_pending_after_tick =
             runtime.lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()));
         assert_eq!(
@@ -366,7 +338,6 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             "current pending ticket must still be present and unchanged after queued stale failure tick"
         );
 
-        // Stronger frozen public state: snapshot after stale tick must equal snapshot before.
         let snapshot_after_stale_tick = runtime
             .snapshot_run(run, correlation)
             .map_err(|e| format!("snapshot after stale tick failed: {e:?}"))?;
@@ -375,7 +346,6 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             "public inspect snapshot must be identical after stale rejection and stale tick"
         );
 
-        // Current ticket must complete successfully
         let complete_result =
             runtime.complete_action_with_output(current_ticket, action_output(SlotValue::I64(42))?);
         match &complete_result {
@@ -387,12 +357,10 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             }
         }
 
-        // Tick to process completion
         runtime
             .tick_all()
             .map_err(|e| format!("final tick failed: {e}"))?;
 
-        // Verify run reached RunFinished state with correct result slot.
         let events_after_completion = journal
             .events_for_run(run)
             .map_err(|e| format!("events after completion failed: {e}"))?;
@@ -406,7 +374,6 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             "run must have reached RunFinished state with result slot 1"
         );
 
-        // Verify the actual completion output: ticket=current_ticket, output=slot 1, value=I64(42).
         let has_correct_completes_envelope = events_after_completion.iter().any(|e| {
             if let JournalEvent::ActionCompletedEnvelope {
                 ticket,
@@ -428,7 +395,6 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             "run must have completed with the current ticket on output slot 1 with value I64(42)"
         );
 
-        // Verify current pending ticket has disappeared
         let still_pending =
             runtime.lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()));
         assert!(
@@ -440,7 +406,6 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
     Ok(())
 }
 
-/// Test: future run-attempt ticket is rejected
 #[test]
 fn future_run_attempt_ticket_rejected() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| format!("tempdir failed: {e}"))?;
@@ -478,7 +443,6 @@ fn future_run_attempt_ticket_rejected() -> Result<(), String> {
     let ticket = pending_ticket(&runtime, run)?;
     assert_eq!(ticket.run_attempt, 1);
 
-    // Craft a future ticket with run_attempt=99
     let future_ticket = ActionTicket {
         run: ticket.run,
         step: ticket.step,
@@ -510,7 +474,6 @@ fn future_run_attempt_ticket_rejected() -> Result<(), String> {
     Ok(())
 }
 
-/// Test: zero run-attempt ticket is rejected
 #[test]
 fn zero_run_attempt_ticket_rejected() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| format!("tempdir failed: {e}"))?;
@@ -547,7 +510,6 @@ fn zero_run_attempt_ticket_rejected() -> Result<(), String> {
 
     let ticket = pending_ticket(&runtime, run)?;
 
-    // Craft a zero run-attempt ticket
     let zero_ticket = ActionTicket {
         run: ticket.run,
         step: ticket.step,
@@ -577,14 +539,12 @@ fn zero_run_attempt_ticket_rejected() -> Result<(), String> {
     Ok(())
 }
 
-/// Test: cold recovery preserves current generation
 #[test]
 fn cold_recovery_preserves_run_attempt() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| format!("tempdir failed: {e}"))?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(90004);
 
-    // First attempt: fail and checkpoint
     let (checkpoint, next_seq) = {
         let journal =
             Arc::new(FjallJournal::open(&path, None).map_err(|e| format!("open journal: {e}"))?);
@@ -630,7 +590,6 @@ fn cold_recovery_preserves_run_attempt() -> Result<(), String> {
         Ok::<(RunCheckpointV1, EventSeq), String>((checkpoint, next_seq))
     }?;
 
-    // Cold reopen and recover: must preserve run_attempt=2
     {
         let journal =
             Arc::new(FjallJournal::open(&path, None).map_err(|e| format!("open journal: {e}"))?);
@@ -653,7 +612,6 @@ fn cold_recovery_preserves_run_attempt() -> Result<(), String> {
             "cold recovery must preserve run_attempt=2"
         );
 
-        // Old ticket from run_attempt=1 must be rejected
         let old_ticket = ActionTicket {
             run: ticket.run,
             step: ticket.step,
@@ -687,7 +645,6 @@ fn cold_recovery_preserves_run_attempt() -> Result<(), String> {
     Ok(())
 }
 
-/// Test: idempotency key differs across run attempts
 #[test]
 fn idempotency_key_differs_across_run_attempts() -> Result<(), String> {
     let run = RunId::new(90005);
@@ -705,7 +662,6 @@ fn idempotency_key_differs_across_run_attempts() -> Result<(), String> {
     Ok(())
 }
 
-/// Test: ticket has valid key after serialization roundtrip
 #[test]
 fn ticket_key_valid_after_serialization() -> Result<(), String> {
     let run = RunId::new(90006);
@@ -735,7 +691,6 @@ fn ticket_key_valid_after_serialization() -> Result<(), String> {
         "ticket must have valid key"
     );
 
-    // Serialize and deserialize
     let serialized =
         postcard::to_allocvec(&ticket).map_err(|e| format!("serialize failed: {e}"))?;
     let deserialized: ActionTicket =

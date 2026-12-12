@@ -1,15 +1,4 @@
 #![forbid(unsafe_code)]
-//! PO-008: Kani harness for DiagnosticCode::from_str backward compatibility.
-//!
-//! Binds directly to the production parser
-//! (`core::str::FromStr for crate::diagnostic::DiagnosticCode`) and the
-//! production `CODE_REGISTRY`. No mirrored parser, error type, or range
-//! table lives here: the harnesses execute the production `from_str`
-//! (char prefix check, hex packing with checked arithmetic, registry
-//! gate) so a passing proof constrains production behavior.
-//!
-//! Bound: Production registry size (unwind=300); full-u16 symbolic
-//! property (unwind=300).
 
 use core::str::FromStr as _;
 
@@ -17,7 +6,6 @@ use crate::diagnostic::{
     CODE_REGISTRY, DiagnosticCode, DiagnosticCodeParseError, is_registered_numeric,
 };
 
-/// Format a u16 as an "EXXXX" string.
 fn format_e_code(code: u16) -> String {
     use std::fmt::Write;
     let mut s = String::with_capacity(5);
@@ -29,8 +17,6 @@ fn format_e_code(code: u16) -> String {
 mod harnesses {
     use super::*;
 
-    /// PO-008 H1: Every production registry numeric code parses via
-    /// production `from_str` and round-trips to the same value.
     #[kani::proof]
     #[kani::unwind(300)]
     fn kani_from_str_backward_compat() {
@@ -47,7 +33,6 @@ mod harnesses {
                     );
                 }
                 Err(_) => {
-                    // If the code is registered, production from_str must succeed.
                     if is_registered_numeric(code) {
                         kani::assert(false, "registered code rejected by production from_str");
                     }
@@ -56,10 +41,6 @@ mod harnesses {
         }
     }
 
-    /// PO-008 H2 (binding): over all `u16` inputs, production `from_str`
-    /// succeeds exactly for registered codes, and the parsed value equals
-    /// the input. This binds the whole production parse path — prefix
-    /// check, hex digit packing, and registry gate — to the registry.
     #[kani::proof]
     #[kani::unwind(300)]
     fn kani_from_str_agrees_with_registry() {
@@ -85,10 +66,6 @@ mod harnesses {
         }
     }
 
-    /// PO-008 H3: Verified gap anchors stay rejected with the production
-    /// `UnsupportedCode` error. Each value below is confirmed absent from
-    /// the production registry (see bead contract); H2 above proves the
-    /// general case over all `u16`.
     #[kani::proof]
     #[kani::unwind(300)]
     fn kani_from_str_rejects_unsupported() {
@@ -98,8 +75,6 @@ mod harnesses {
             0x1300, 0x130F, 0x1310, 0x1400, 0x2000, 0x3000, 0x301C, 0x4000, 0xFFFF,
         ];
         for code in unsupported.iter() {
-            // Each anchor must genuinely be unregistered, or the anchor
-            // itself has drifted and must be refreshed.
             assert!(
                 !is_registered_numeric(*code),
                 "Anchor {:04X} became registered; refresh the anchor list",

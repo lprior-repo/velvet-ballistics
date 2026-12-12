@@ -1,8 +1,6 @@
 use super::*;
 use crate::IpcCommand;
 
-// ── append_read_bytes tests ──
-
 #[test]
 fn append_read_bytes_appends_data_to_empty_buffer() {
     let mut read_buffer = Vec::new();
@@ -40,7 +38,6 @@ fn append_read_bytes_with_zero_bytes_read() {
 fn append_read_bytes_rejects_bytes_read_exceeding_temp_buf() {
     let mut read_buffer = Vec::new();
     let temp_buf = [0u8; 4096];
-    // bytes_read > 4096 is impossible in practice but tests the guard
     let result = append_read_bytes(&mut read_buffer, &temp_buf, 5000);
     let Err(e) = result else {
         panic!("bytes_read > temp_buf size should fail");
@@ -50,8 +47,6 @@ fn append_read_bytes_rejects_bytes_read_exceeding_temp_buf() {
         "expected FrameInvalid, got {e:?}"
     );
 }
-
-// ── read_buffer_header tests ──
 
 #[test]
 fn read_buffer_header_returns_incomplete_frame_for_short_buffer() {
@@ -102,14 +97,12 @@ fn read_buffer_header_succeeds_with_extra_bytes() {
         panic!("header should encode");
     };
     let mut buf = encoded.to_vec();
-    buf.extend_from_slice(&[0xFF; 100]); // extra payload bytes
+    buf.extend_from_slice(&[0xFF; 100]);
     let result = read_buffer_header(&buf);
     let Ok(_) = result else {
         panic!("extra bytes after header should still succeed");
     };
 }
-
-// ── frame_total_len tests ──
 
 #[test]
 fn frame_total_len_header_only_zero_payload() {
@@ -140,8 +133,6 @@ fn frame_total_len_with_max_reasonable_payload() {
     };
     assert_eq!(val, IPC_HEADER_LEN + 1000);
 }
-
-// ── extract_payload tests ──
 
 #[test]
 fn extract_payload_rejects_short_frame_boundaries_without_mutation() {
@@ -226,8 +217,6 @@ fn extract_payload_returns_empty_for_zero_payload_len() {
     assert!(payload.is_empty());
 }
 
-// ── frame_error_response tests ──
-
 #[test]
 fn frame_error_response_produces_frame_error_variant() {
     let err = IpcError::InvalidMagic { actual: 0xDEAD };
@@ -258,8 +247,6 @@ fn frame_error_response_includes_display_of_source() {
     );
 }
 
-// ── borrow_workflow_resolver tests ──
-
 #[test]
 fn borrow_workflow_resolver_returns_none_for_none_outer() {
     let mut outer: Option<&mut dyn crate::server::WorkflowResolver> = None;
@@ -284,8 +271,6 @@ fn borrow_workflow_resolver_returns_some_for_some_outer() {
     let result = borrow_workflow_resolver(&mut outer);
     assert!(result.is_some());
 }
-
-// ── append_read_bytes overflow / bounds tests ──
 
 #[test]
 fn append_read_bytes_accepts_exactly_at_max() {
@@ -330,8 +315,6 @@ fn append_read_bytes_checked_add_overflow_returns_too_large() {
     );
 }
 
-// ── frame_total_len overflow test ──
-
 #[test]
 fn frame_total_len_checked_add_overflow_returns_too_large() {
     let result = frame_total_len_checked_add(usize::MAX, 1);
@@ -340,8 +323,6 @@ fn frame_total_len_checked_add_overflow_returns_too_large() {
         "expected ReadBufferTooLarge on usize overflow"
     );
 }
-
-// ── extract_payload exact-length test ──
 
 #[test]
 fn extract_payload_exact_length_clears_buffer() {
@@ -361,8 +342,6 @@ fn extract_payload_exact_length_clears_buffer() {
         "read_buffer should be empty after exact extraction"
     );
 }
-
-// ── send_response error-path tests ──
 
 use mio::Poll;
 
@@ -398,7 +377,6 @@ fn send_response_reregisters_when_written_zero_and_buffer_not_empty() {
     let (mut stream, _peer, poll, token) = setup_mio_stream_with_peer();
     let registry = poll.registry().try_clone().unwrap();
 
-    // Fill the stream's send buffer so the next write returns WouldBlock.
     let buf = [0u8; 4096];
     loop {
         match stream.write(&buf) {

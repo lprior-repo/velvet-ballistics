@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Durable record types for storage.
 
 mod index;
 mod kind;

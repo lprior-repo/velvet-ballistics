@@ -1,5 +1,3 @@
-//! Module: run_ops
-
 use crate::app_impl::prelude::*;
 
 mod construction;
@@ -15,8 +13,6 @@ pub(crate) fn cmd_retry(
         Err(code) => return code,
     };
 
-    // Open the journal once; it is used both to read evidence and to execute the
-    // recovered retry attempt through the storage-backed runtime.
     if let Err(code) = check_journal_dir(db, output) {
         return code;
     }
@@ -72,9 +68,6 @@ pub(crate) fn cmd_retry(
         return CliExitCode::LifecycleError.into();
     }
 
-    // The requested step must be the step actually observed as failed in the journal.
-    // It is never inferred from a previous successful step plus one, and a `u16::MAX`
-    // requested step is rejected by exact comparison rather than silently clamped.
     let observed_failed_step = match analysis.failed_at_step {
         Some(step) => step,
         None => {
@@ -116,7 +109,6 @@ pub(crate) fn cmd_retry(
         return CliExitCode::LifecycleError.into();
     }
 
-    // Load the latest durable retry checkpoint produced at the failure boundary.
     let checkpoint = match load_latest_retry_checkpoint(&events, rid, requested_step) {
         Ok(checkpoint) => checkpoint,
         Err(message) => {
@@ -137,7 +129,6 @@ pub(crate) fn cmd_retry(
         }
     };
 
-    // The next durable sequence is the last evidence sequence plus one (checked).
     let next_seq = match events.last().map(vb_storage::JournalEvent::seq) {
         Some(seq) => match seq.get().checked_add(1).map(vb_storage::EventSeq::new) {
             Some(next) => next,
@@ -233,8 +224,6 @@ pub(crate) fn cmd_retry(
     ExitCode::SUCCESS
 }
 
-/// Returns the latest durable retry checkpoint for `run` whose `retry_step` equals
-/// `requested_step`. Rejects a missing, undecodable, wrong-run, or wrong-step checkpoint.
 fn load_latest_retry_checkpoint(
     events: &[vb_storage::JournalEvent],
     run: vb_core::RunId,
@@ -270,8 +259,6 @@ fn load_latest_retry_checkpoint(
         ));
     }
 
-    // Reject a tampered payload before decoding: the durable digest must match the
-    // recorded payload bytes (fail-closed integrity check).
     let observed_digest = *blake3::hash(payload).as_bytes();
     if observed_digest != *payload_digest {
         return Err("retry checkpoint payload digest mismatch".to_string());

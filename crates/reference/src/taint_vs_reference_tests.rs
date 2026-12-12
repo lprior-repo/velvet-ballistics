@@ -1,7 +1,3 @@
-//! Differential test for VB-REF-002: the reference taint lattice against the
-//! production taint join over every taint level, every pair, and every
-//! triple, plus the reference lattice laws checked against production.
-
 use crate::taint_model::{TaintModel, TaintOrder, join_many_ref};
 use proptest::prelude::*;
 use vb_core::value::{Taint, join_taint};

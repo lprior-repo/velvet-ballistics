@@ -1,21 +1,9 @@
-// Verification artifact: proptest_secret_results_digest_sensitivity.rs
-// PO: PO-P03
-// Bead: vb-xi2f.35
-// Verifier: proptest
-// Command: cargo test proptest_secret_results_digest_sensitivity -- --nocapture
-// Workdir: crates/vb_compile
-//
-// Proof obligation: allows_secret_results digest sensitivity at scale.
-//
-// GOD RULE: Calls actual production encode_contract_bytes.
-
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
     use vb_core::contract_encoding::encode_contract_bytes;
     use vb_core::workflow::{ResourceContract, SecretResultPolicy};
 
-    // PO-P03: Toggling allows_secret_results changes encoding at scale.
     proptest! {
         #[test]
         fn proptest_secret_results_digest_sensitivity(

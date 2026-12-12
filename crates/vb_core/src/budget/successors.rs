@@ -1,13 +1,10 @@
 #![forbid(unsafe_code)]
-//! Successor expansion and tracked visited-path bookkeeping for workflow graph traversal.
 
 use crate::ids::StepIdx;
 use crate::workflow::CompiledNodeKind;
 
 use super::BudgetTraversalError;
 
-/// Pushes all successor StepIdx targets from a node kind onto the stack,
-/// excluding the `next` field which is handled separately.
 pub(super) fn push_successor_targets(kind: &CompiledNodeKind, stack: &mut Vec<StepIdx>) {
     if node_kind_has_no_successors(kind) {
         return;
@@ -55,7 +52,6 @@ pub(super) fn push_successor_targets(kind: &CompiledNodeKind, stack: &mut Vec<St
     }
 }
 
-/// Returns true if the node kind has no successor targets.
 #[inline]
 fn node_kind_has_no_successors(kind: &CompiledNodeKind) -> bool {
     matches!(
@@ -80,7 +76,6 @@ fn node_kind_has_no_successors(kind: &CompiledNodeKind) -> bool {
     )
 }
 
-/// Push Choose successors: all branch targets + optional fallback.
 fn push_expr_choose_successors(
     branches: &[crate::workflow::ExprBranch],
     otherwise: Option<StepIdx>,
@@ -94,7 +89,6 @@ fn push_expr_choose_successors(
     }
 }
 
-/// Push ChooseSlot successors: all slot branch targets + optional fallback.
 fn push_slot_choose_successors(
     branches: &[crate::workflow::SlotBranch],
     otherwise: Option<StepIdx>,
@@ -108,18 +102,15 @@ fn push_slot_choose_successors(
     }
 }
 
-/// Push loop successors: body + done targets.
 fn push_loop_successors(body: StepIdx, done: StepIdx, stack: &mut Vec<StepIdx>) {
     stack.push(body);
     stack.push(done);
 }
 
-/// Push RepeatCheck successor: done target only.
 fn push_repeat_check_successors(done: StepIdx, stack: &mut Vec<StepIdx>) {
     stack.push(done);
 }
 
-/// Push TogetherStart successors: all branch targets + join.
 fn push_together_start_successors(branches: &[StepIdx], join: StepIdx, stack: &mut Vec<StepIdx>) {
     for branch in branches {
         stack.push(*branch);
@@ -127,13 +118,11 @@ fn push_together_start_successors(branches: &[StepIdx], join: StepIdx, stack: &m
     stack.push(join);
 }
 
-/// Push TogetherBranch successors: entry + join.
 fn push_together_branch_successors(entry: StepIdx, join: StepIdx, stack: &mut Vec<StepIdx>) {
     stack.push(entry);
     stack.push(join);
 }
 
-/// Push ErrorHandler successors: body + handler.
 fn push_error_handler_successors(body: StepIdx, handler: StepIdx, stack: &mut Vec<StepIdx>) {
     stack.push(body);
     stack.push(handler);

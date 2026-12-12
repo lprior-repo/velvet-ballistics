@@ -1,17 +1,11 @@
 #![forbid(unsafe_code)]
-//! Taint propagation validation for workflow documents.
-
 #![allow(unreachable_pub)]
-//!
-//! Tracks secret-derived data through steps and rejects any workflow
-//! that would leak secrets into results (SECRET_RESULT_LEAK).
 
 use crate::ValidationResult;
 
 use crate::fact_table::{Facts, resolve_value, write_slot};
 use crate::type_sigs::{StepKind, Taint, ValueFact, WorkflowTypes};
 
-/// Validates secret taint tracking; rejects secret data leaking into results.
 pub fn validate_taint(workflow: &WorkflowTypes) -> ValidationResult<()> {
     let facts = Facts::build(workflow);
     let mut slots = vec![None::<ValueFact>; workflow.steps.len()];
@@ -31,8 +25,6 @@ fn validate_step_taint(
             }
             StepKind::Choose { condition } => {
                 let fact = resolve_value(condition, facts, slots);
-                // Type checking for choose is done by validate_types
-                // Here we only track taint; secret in a choose is allowed
                 let _ = fact;
             }
             StepKind::Finish { result } => {
@@ -52,8 +44,6 @@ mod tests {
     use crate::ValidationError;
     use crate::type_sigs::fixtures::{choose_step, finish_step, make_workflow, save_step};
     use crate::type_sigs::{InputDecl, TypedValue, ValueType};
-
-    // -- Pass cases --
 
     #[test]
     fn accepts_clean_finish() {
@@ -95,7 +85,6 @@ mod tests {
             choose_step("route", TypedValue::Slot(0)),
         ]);
         wf.secrets.push("token".to_owned());
-        // Secret in a choose condition does not constitute a leak
         assert_eq!(validate_taint(&wf), Ok(()));
     }
 
@@ -113,8 +102,6 @@ mod tests {
         ]);
         assert_eq!(validate_taint(&wf), Ok(()));
     }
-
-    // -- Fail cases --
 
     #[test]
     fn rejects_secret_finish_direct() {

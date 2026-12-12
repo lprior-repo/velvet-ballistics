@@ -1,6 +1,3 @@
-// =====================================================================
-// RepeatStart: zero max_attempts should not panic
-// =====================================================================
 
 #[test]
 fn execute_repeat_start_single_attempt_no_panic() -> Result<(), String> {
@@ -44,9 +41,6 @@ fn execute_repeat_start_single_attempt_no_panic() -> Result<(), String> {
     Ok(())
 }
 
-// =====================================================================
-// RepeatAttempt: errors on uninitialized attempt slot
-// =====================================================================
 
 #[test]
 fn execute_repeat_attempt_errors_on_uninitialized_attempt_slot() {
@@ -91,9 +85,6 @@ fn execute_repeat_attempt_errors_on_uninitialized_attempt_slot() {
     );
 }
 
-// =====================================================================
-// RepeatFinish: errors on uninitialized result slot
-// =====================================================================
 
 #[test]
 fn execute_repeat_finish_errors_on_uninitialized_result_slot() {
@@ -135,9 +126,6 @@ fn execute_repeat_finish_errors_on_uninitialized_result_slot() {
     );
 }
 
-// =====================================================================
-// WaitUntil: errors on uninitialized deadline slot
-// =====================================================================
 
 #[test]
 fn execute_wait_until_errors_on_uninitialized_deadline() {
@@ -179,9 +167,6 @@ fn execute_wait_until_errors_on_uninitialized_deadline() {
     );
 }
 
-// =====================================================================
-// WaitEvent: errors on uninitialized event slot
-// =====================================================================
 
 #[test]
 fn execute_wait_event_errors_on_uninitialized_event() {
@@ -224,9 +209,6 @@ fn execute_wait_event_errors_on_uninitialized_event() {
     );
 }
 
-// =====================================================================
-// Ask: errors on uninitialized prompt slot
-// =====================================================================
 
 #[test]
 fn execute_ask_errors_on_uninitialized_prompt() {
@@ -269,9 +251,6 @@ fn execute_ask_errors_on_uninitialized_prompt() {
     );
 }
 
-// =====================================================================
-// AskResume: errors on uninitialized answer slot
-// =====================================================================
 
 #[test]
 fn execute_ask_resume_errors_on_uninitialized_answer() {
@@ -313,9 +292,6 @@ fn execute_ask_resume_errors_on_uninitialized_answer() {
     );
 }
 
-// =====================================================================
-// RepeatCheck: routes to done when attempt exceeds max
-// =====================================================================
 
 #[test]
 fn execute_repeat_check_routes_forward_on_done() {
@@ -348,7 +324,6 @@ fn execute_repeat_check_routes_forward_on_done() {
         &CapabilitySet::empty(),
         1,
     );
-    // RepeatCheck reads attempt_slot, but since it is uninitialized we expect an error
     assert!(
         matches!(
             result,

@@ -1,5 +1,3 @@
-//! Test-only loopback fixture; capture does not prove response consumption.
-
 use crate::{PinnedGet, RequestRejection};
 use std::net::{Ipv4Addr, TcpListener};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -53,7 +51,6 @@ pub(crate) struct Capture {
     pub request: String,
 }
 
-// Static custody survives caller failure; an unfinished handle is never detached.
 static CUSTODY: Mutex<Owner> = Mutex::new(Owner { worker: None });
 
 struct Owner {
@@ -92,10 +89,6 @@ impl Owner {
     }
 }
 
-/// `false` sends supplied bytes then closes the response. `true`
-/// withholds all response bytes until the operation returns, then closes.
-/// The operation must itself be bounded and must not recursively call this helper.
-/// Results are returned after reaping; mutex/scheduling/join have no universal bound.
 pub(crate) fn with_response<T>(
     response: Vec<u8>,
     withhold: bool,
@@ -129,7 +122,6 @@ fn with_owned_response<T>(
     );
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(endpoint)));
     released.store(true, Ordering::Release);
-    // Cleanup failure takes precedence; a pending handle remains in static custody.
     let capture = owner.wait_reap(POLLS)?;
     result
         .map(|value| (value, capture))

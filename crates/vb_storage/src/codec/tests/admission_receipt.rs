@@ -52,7 +52,6 @@ fn bound_and_historical_admission_receipts_have_distinct_stable_wire_tags() -> T
 
 #[test]
 fn schema_one_ordinal_admission_decodes_explicitly_unbound() -> TestResult {
-    // Postcard enum ordinal 1 followed by the historical five-field payload.
     let ordinal_payload = (
         1_u8,
         RunId::new(7),

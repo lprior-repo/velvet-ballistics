@@ -1,21 +1,8 @@
-//! Replay timeline explanation with snapshot boundaries and journal tails.
-
 use vb_core::ids::RunId;
 use vb_storage::{FjallJournal, JournalEvent};
 
 use super::{ReplayExplainEntry, ReplayTimeline, RunReplayTimeline, SnapshotBoundary, StatusError};
 
-/// Explain the replay process for a journal.
-///
-/// Returns a timeline showing snapshot boundaries and journal tail events.
-///
-/// # Arguments
-///
-/// * `journal` - The journal to explain
-///
-/// # Returns
-///
-/// The replay timeline or an error
 pub fn replay_explain(journal: &FjallJournal) -> Result<ReplayTimeline, StatusError> {
     let headers = journal
         .run_headers()
@@ -43,21 +30,10 @@ pub fn replay_explain(journal: &FjallJournal) -> Result<ReplayTimeline, StatusEr
     Ok(ReplayTimeline::Valid { runs })
 }
 
-/// Explain replay for a specific run.
-///
-/// # Arguments
-///
-/// * `journal` - The journal
-/// * `run` - The run identifier to explain
-///
-/// # Returns
-///
-/// The run's replay timeline or an error
 pub fn replay_explain_for_run(
     journal: &FjallJournal,
     run: RunId,
 ) -> Result<RunReplayTimeline, StatusError> {
-    // Check if run exists
     let headers = journal
         .run_headers()
         .map_err(|e| StatusError::Inconsistency {
@@ -84,7 +60,6 @@ fn build_run_timeline(run_id: RunId, events: &[JournalEvent]) -> RunReplayTimeli
 
     for event in events {
         let entry = build_explain_entry(event);
-        // First entry is the snapshot boundary
         if snapshot_boundary.is_none() {
             snapshot_boundary = Some(SnapshotBoundary {
                 seq: entry.seq,

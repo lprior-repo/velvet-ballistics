@@ -90,7 +90,6 @@ pub(crate) fn scan_changed_entry(
     };
     let is_test = is_test_path(path);
 
-    // An added path has no base content; only delete/modify read the base blob.
     let base_bytes = if entry.status == b'A' {
         None
     } else {
@@ -235,16 +234,12 @@ pub(crate) fn scan_rename_pair(
     let old_bytes = base_file_bytes(root, base, old, vcs);
     let old_has_tests = old_bytes.as_ref().map_or(false, |b| content_has_tests(b));
     if !old_is_test && !old_has_tests {
-        // Nothing on the old side to protect: a pure non-test move or a test
-        // promotion whose source had no tests.
         return Ok(Vec::new());
     }
 
     let new_bytes = current_file_bytes(root, new);
     let new_is_test = is_test_path(new);
 
-    // Strict UTF-8/NUL validation BEFORE any relocation skip, so an identical
-    // invalid-Rust move still fails rather than being silently dropped.
     let old_invalid = old_bytes
         .as_ref()
         .map_or(false, |b| std::str::from_utf8(b).is_err());
@@ -259,15 +254,10 @@ pub(crate) fn scan_rename_pair(
         }]);
     }
 
-    // A move out of a test path into a non-test path (archive) always loses
-    // the test's location, even at 100% similarity or with no body hunks.
     if old_is_test && !new_is_test {
         return Ok(deletion_findings(old, old_bytes.as_deref()));
     }
 
-    // Test-to-test relocation (or inline-test move): an exact byte move is a
-    // pure relocation; a modified move is scanned via its actual per-pair
-    // hunks so unchanged return/comments/assertions are not re-flagged.
     if old_bytes == new_bytes {
         return Ok(Vec::new());
     }

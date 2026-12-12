@@ -1,4 +1,3 @@
-//! The host authorizes answers from the immediate AskResume, not Ask.output.
 #[path = "slot_flow_support/mod.rs"]
 mod support;
 use support::*;

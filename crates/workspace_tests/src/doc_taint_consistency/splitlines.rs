@@ -1,10 +1,3 @@
-//! Python-compatible str.splitlines() line breaking.
-//!
-//! Matches Python's universal-newline behavior: LF, CR, CRLF as one boundary,
-//! plus VT (\u{b}), FF (\u{c}), FS (\u{1c}), GS (\u{1d}), RS (\u{1e}),
-//! NEL (\u{85}), LS (\u{2028}), PS (\u{2029}). Empty input yields zero lines;
-//! a trailing boundary adds no spurious line.
-
 fn is_linebreak(ch: char) -> bool {
     matches!(
         ch,

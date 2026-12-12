@@ -34,8 +34,6 @@ fn bound_path_rejects_zero_binding_and_legacy_path_stays_legacy()
     .ok_or("zero attempt was accepted")?;
     assert_eq!(err, GateError::InvalidGate);
 
-    // A bound gate is not a legacy ManualGate; the old evaluator cannot
-    // silently approve it because the binding is not part of the old type.
     let legacy = evaluate_decision(
         &invalid.gate,
         0,

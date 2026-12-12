@@ -2,12 +2,6 @@
 use super::JournalEvent;
 
 impl JournalEvent {
-    /// Returns the attempt number for this event.
-    ///
-    /// Events that carry attempt info return `Some(attempt)`.
-    /// Events that don't carry attempt info (`RunAccepted`, `RunAdmission`,
-    /// `StepSucceeded`) return `None`; these are treated as
-    /// attempt 1 by the replay filtering logic (PRE-001).
     #[must_use]
     pub const fn attempt(&self) -> Option<u16> {
         match self {
@@ -51,26 +45,14 @@ impl JournalEvent {
         }
     }
 
-    /// Returns true if this event passes basic structural validity checks.
-    ///
-    /// A valid event has:
-    /// - A non-zero run identifier (zero is the null/placeholder value)
-    /// - A sequence number within reasonable bounds (not u64::MAX)
-    /// - Attempt numbers, when present, are non-zero (zero is ambiguous in replay)
-    ///
-    /// Note: This does NOT validate cryptographic digests or semantic consistency.
-    /// Those are enforced by the codec round-trip and replay validation.
     #[must_use]
     pub const fn is_valid(&self) -> bool {
-        // RunId(0) is the zero/placeholder value - valid events must have a real run
         if self.run_id().get() == 0 {
             return false;
         }
-        // Sequence must not be at the max value (overflow sentinel)
         if self.seq().get() == u64::MAX {
             return false;
         }
-        // Attempt numbers must be non-zero when present (zero is ambiguous)
         match self {
             Self::RunContinuation { carrier } => carrier.header().actual_attempt() != 0,
             Self::ActionScheduled { attempt, .. }

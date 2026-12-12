@@ -1,5 +1,3 @@
-//! Scoped lexical bodies. Bindings never escape their branch or loop body.
-
 use super::*;
 pub(in crate::mod_compile_lowering) const MAX_BODY_NESTING_DEPTH: u16 = 64;
 #[cfg(test)]
@@ -24,7 +22,6 @@ pub(super) fn emit_scoped_branch_body(
     body_width(body, 0).map_err(|e| CompileErrors(vec![e]))
 }
 
-/// Emit a lexical body and return its last value-producing slot.
 pub(in crate::mod_compile_lowering) fn emit_scoped_flat_body(
     body: &[crate::StepAst],
     start: StepIdx,
@@ -43,7 +40,6 @@ pub(in crate::mod_compile_lowering) fn emit_scoped_flat_body(
     ))
 }
 
-/// Emit a lexical body and return its last value-producing slot and inferred type.
 pub(in crate::mod_compile_lowering) fn emit_scoped_typed_body(
     body: &[crate::StepAst],
     start: StepIdx,

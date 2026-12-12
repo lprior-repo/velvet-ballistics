@@ -20,8 +20,6 @@ fn test_frame(slot_count: u16) -> Result<crate::frame::RunFrame, String> {
         .map_err(|e| e.to_string())
 }
 
-// ===== choose_slot_branch tests =====
-
 #[test]
 fn choose_slot_takes_first_matching_branch() -> Result<(), String> {
     let mut run = test_frame(3)?;
@@ -144,8 +142,6 @@ fn choose_slot_empty_branches_takes_otherwise() -> Result<(), String> {
 
     ensure_equal(run.pc(), StepIdx::new(2))
 }
-
-// ===== choose_expr_branch tests =====
 
 fn minimal_expr_plan() -> Result<crate::workflow::CompiledWorkflow, String> {
     use crate::ids::{ConstIdx, ExprIdx, WorkflowDigest};

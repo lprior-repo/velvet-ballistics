@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Static analysis tests (S01-S05)
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 PASSED=0; FAILED=0

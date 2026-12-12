@@ -1,8 +1,3 @@
-//! Envelope header proof kernel.
-//!
-//! This is a tiny, pure, sequential Rust kernel for envelope header verification.
-//! Suitable for Verus/Aeneas extraction to Lean.
-
 pub const HEADER_LEN: usize = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,7 +22,7 @@ impl Default for EnvelopeHeader {
 }
 
 impl EnvelopeHeader {
-    pub const MAGIC_VALUE: u32 = 0x564C5F42; // "VLB_"
+    pub const MAGIC_VALUE: u32 = 0x564C5F42;
 
     pub fn new() -> Self {
         EnvelopeHeader {

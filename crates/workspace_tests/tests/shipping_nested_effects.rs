@@ -1,11 +1,4 @@
 #![forbid(unsafe_code)]
-//! Three-level nested effect mixtures on owned public admission.
-//!
-//! Bead: vb-eirmk.4.7.3. Cells: ForEach > Repeat > Ask,
-//! Repeat > Choose > Wait, Together > Choose > Do, scoped retry/handler, and
-//! the retained NestedTogether prohibition. Existing registered pair/matrix
-//! suites stay untouched; this target adds only the three-level owned
-//! source -> accepted artifact -> Runtime -> Fjall cold-reopen behavior.
 
 #[path = "vb_f2_nested_matrix/source.rs"]
 mod source;

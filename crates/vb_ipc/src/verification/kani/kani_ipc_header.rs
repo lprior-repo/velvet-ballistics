@@ -1,14 +1,7 @@
 #![forbid(unsafe_code)]
-//! VB-IPC-DECODE-001 and VB-IPC-DECODE-003: IPC header decode verification
-//!
-//! Property: `IpcFrameHeader::decode` validates magic, version, command,
-//! flags, reserved field, correlation, and payload_len correctly without panicking.
-//!
-//! This harness verifies panic-free header decoding for valid inputs.
 
 use crate::{IPC_HEADER_LEN, IPC_MAGIC, IPC_VERSION, IpcCommand, IpcFrameHeader, MaxPayloadBytes};
 
-/// VB-IPC-DECODE-001/003 H1: decode valid header succeeds
 #[kani::proof]
 fn kani_ipc_header_decode_valid() {
     let command = IpcCommand::Health;
@@ -38,47 +31,40 @@ fn kani_ipc_header_decode_valid() {
     }
 }
 
-/// VB-IPC-DECODE-001/003 H2: decode rejects invalid magic
 #[kani::proof]
 fn kani_ipc_header_rejects_bad_magic() {
     let mut bytes = [0u8; IPC_HEADER_LEN];
-    // Set valid values except magic
-    bytes[0..4].copy_from_slice(&0x12345678u32.to_le_bytes()); // bad magic
+    bytes[0..4].copy_from_slice(&0x12345678u32.to_le_bytes());
     bytes[4..6].copy_from_slice(&IPC_VERSION.to_le_bytes());
     bytes[6..8].copy_from_slice(&IpcCommand::Health.as_u16().to_le_bytes());
-    // rest zeros (valid reserved, etc.)
 
     let decoded = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT);
     kani::assert(decoded.is_err(), "invalid magic should return error");
 }
 
-/// VB-IPC-DECODE-001/003 H3: decode rejects unsupported version
 #[kani::proof]
 fn kani_ipc_header_rejects_bad_version() {
     let mut bytes = [0u8; IPC_HEADER_LEN];
     bytes[0..4].copy_from_slice(&IPC_MAGIC.to_le_bytes());
-    bytes[4..6].copy_from_slice(&(IPC_VERSION + 1).to_le_bytes()); // bad version
+    bytes[4..6].copy_from_slice(&(IPC_VERSION + 1).to_le_bytes());
     bytes[6..8].copy_from_slice(&IpcCommand::Health.as_u16().to_le_bytes());
-    // rest zeros
 
     let decoded = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT);
     kani::assert(decoded.is_err(), "unsupported version should return error");
 }
 
-/// VB-IPC-DECODE-001/003 H4: decode rejects non-zero reserved field
 #[kani::proof]
 fn kani_ipc_header_rejects_reserved_nonzero() {
     let mut bytes = [0u8; IPC_HEADER_LEN];
     bytes[0..4].copy_from_slice(&IPC_MAGIC.to_le_bytes());
     bytes[4..6].copy_from_slice(&IPC_VERSION.to_le_bytes());
     bytes[6..8].copy_from_slice(&IpcCommand::Health.as_u16().to_le_bytes());
-    bytes[10..12].copy_from_slice(&1u16.to_le_bytes()); // non-zero reserved
+    bytes[10..12].copy_from_slice(&1u16.to_le_bytes());
 
     let decoded = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT);
     kani::assert(decoded.is_err(), "non-zero reserved should return error");
 }
 
-/// VB-IPC-DECODE-001/003 H5: decode with various valid commands
 #[kani::proof]
 #[kani::unwind(6)]
 fn kani_ipc_header_decode_various_commands() {
@@ -101,7 +87,6 @@ fn kani_ipc_header_decode_various_commands() {
     }
 }
 
-/// VB-IPC-DECODE-001/003 H6: decode preserves all header fields
 #[kani::proof]
 fn kani_ipc_header_preserves_all_fields() {
     let command = IpcCommand::SubmitRun;

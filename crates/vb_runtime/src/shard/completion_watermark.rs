@@ -1,50 +1,25 @@
 #![forbid(unsafe_code)]
 
-//! Pure shard-owned prefix completion watermark.
-
 use vb_core::RunId;
 
-/// Errors returned by the bounded completion watermark.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum CompletionWatermarkError {
-    /// Completion receipt belongs to a different run.
     #[error("completion receipt belongs to wrong run")]
-    WrongRun {
-        /// Run owned by this watermark.
-        expected: RunId,
-        /// Run carried by the receipt.
-        actual: RunId,
-    },
-    /// Sequence zero is invalid for completion receipts and waiters.
+    WrongRun { expected: RunId, actual: RunId },
     #[error("completion sequence must be one-based")]
-    InvalidSequence {
-        /// Invalid sequence.
-        seq: u64,
-    },
-    /// Sequence was already drained or is already pending.
+    InvalidSequence { seq: u64 },
     #[error("completion sequence is duplicate or already drained")]
-    Duplicate {
-        /// Duplicate sequence.
-        seq: u64,
-    },
-    /// Pending completion or waiter capacity is full.
+    Duplicate { seq: u64 },
     #[error("completion watermark queue is full")]
-    QueueFull {
-        /// Queue capacity.
-        capacity: usize,
-    },
+    QueueFull { capacity: usize },
 }
 
-/// Result of admitting a completion receipt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompletionDrain {
-    /// New prefix boundary after draining.
     pub boundary: u64,
-    /// Numeric completions drained by this receipt.
     pub drained: Box<[u64]>,
 }
 
-/// Bounded prefix-drain state for one shard-owned run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompletionWatermark {
     run: RunId,
@@ -56,7 +31,6 @@ pub struct CompletionWatermark {
 }
 
 impl CompletionWatermark {
-    /// Creates an empty watermark for one run.
     #[must_use]
     pub fn new(run: RunId, max_pending: usize, max_waiters: usize) -> Self {
         Self {
@@ -69,7 +43,6 @@ impl CompletionWatermark {
         }
     }
 
-    /// Creates a watermark from a recovered durable boundary.
     #[must_use]
     pub fn from_boundary(
         run: RunId,
@@ -87,25 +60,21 @@ impl CompletionWatermark {
         }
     }
 
-    /// Returns the drained contiguous prefix boundary.
     #[must_use]
     pub const fn boundary(&self) -> u64 {
         self.boundary
     }
 
-    /// Returns pending non-prefix completions.
     #[must_use]
     pub fn pending_len(&self) -> usize {
         self.pending.len()
     }
 
-    /// Returns registered waiter count.
     #[must_use]
     pub fn waiter_len(&self) -> usize {
         self.waiters.len()
     }
 
-    /// Registers interest in a future sequence.
     pub fn register_waiter(&mut self, seq: u64) -> Result<(), CompletionWatermarkError> {
         self.validate_sequence(seq)?;
         if seq <= self.boundary || self.waiters.contains(&seq) {
@@ -120,7 +89,6 @@ impl CompletionWatermark {
         Ok(())
     }
 
-    /// Accepts a completion and drains every now-contiguous prefix sequence.
     pub fn complete(
         &mut self,
         run: RunId,
@@ -130,8 +98,6 @@ impl CompletionWatermark {
         self.validate_sequence(seq)?;
         self.reject_duplicate_or_drained(seq)?;
         if self.boundary.checked_add(1) == Some(seq) {
-            // Contiguous with the drained prefix: admit and drain immediately
-            // without consuming pending capacity, then cascade into pending.
             self.boundary = seq;
             self.waiters.retain(|waiter| *waiter != seq);
             let mut drained = vec![seq];

@@ -49,8 +49,6 @@ fn mixed_forms() -> Result<()> {
     Ok(())
 }
 
-// The original add_argument("--budget"/"--evidence") declarations use argparse's
-// default store action, so later occurrences replace earlier path values.
 fn last_budget(args: &[&str]) -> Result<()> {
     let (b, e) = parse(args)?;
     assert_eq!(

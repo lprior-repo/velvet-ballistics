@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Diagnostic rendering for validation errors.
-
 #![allow(unreachable_pub)]
 use crate::ValidationError;
 use vb_core::diagnostic::{Diagnostic, DiagnosticCode, Severity, SymbolicCode};
@@ -9,7 +7,6 @@ use vb_core::span::Span;
 mod parts;
 use parts::error_diagnostic_parts;
 
-/// Converts a validation error into a diagnostic record.
 pub fn diagnostic_from_error(error: &ValidationError) -> Diagnostic {
     let (code, message) = error_diagnostic_parts(error);
     diagnostic_from_parts(code, message, Severity::Error, Span::ZERO)
@@ -44,7 +41,6 @@ fn diagnostic_from_parts(
     }
 }
 
-/// Returns the stable diagnostic code for a validation error.
 pub fn error_code(error: &ValidationError) -> DiagnosticCode {
     let (code, _) = error_diagnostic_parts(error);
     code

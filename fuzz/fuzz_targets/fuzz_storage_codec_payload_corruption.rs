@@ -1,10 +1,5 @@
 #![no_main]
 
-//! Fuzz target: storage_codec_payload_corruption.
-//! Oracle: generate a valid `JournalEvent`, mutate deterministic header,
-//! digest, payload, sequence, and truncation fields, then require exact
-//! `JournalError` variants from production `decode_journal_event`.
-
 use libfuzzer_sys::fuzz_target;
 use vb_core::{RunId, StepIdx};
 use vb_storage::JournalError;
@@ -25,13 +20,11 @@ fuzz_target!(|data: &[u8]| {
     let event = valid_event_from_data(data);
     let encoded = encode_valid_event(&event, magic, max_payload);
 
-    // Sanity: the freshly encoded bytes must round-trip successfully.
     assert!(
         vb_storage::decode_journal_event(&encoded, magic, max_payload).is_ok(),
         "freshly encoded event must decode"
     );
 
-    // Single-byte flip corruption across magic/schema/kind/len/seq/digest/crc.
     assert_corruption_error(
         &encoded,
         MAGIC_OFFSET,
@@ -124,7 +117,6 @@ fuzz_target!(|data: &[u8]| {
         );
     }
 
-    // Truncation at every prefix length — decoder must reject, not panic.
     let cap = encoded.len().min(vb_storage::RECORD_HEADER_BYTES);
     for truncation in 0..cap {
         let Some(prefix) = encoded.get(..truncation) else {

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Activation and step-budget behaviour around Together scopes.
 
 use super::support::*;
 use vb_core::{CapabilitySet, SlotValue, StepBudget, ValueStore, new_run_frame};

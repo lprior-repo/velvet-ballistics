@@ -1,27 +1,12 @@
-/// Preflighted outcome of an action failure, capturing every value the
-/// apply step needs without mutating state. This split keeps the durable
-/// journal append on the critical path before any frame mutation so a
-/// failed append never diverges memory-only state from durable evidence.
 pub(crate) struct ActionFailurePreflight {
     ticket: ActionTicket,
     outcome: ActionFailureOutcome,
-    /// Value to write into `state.action_attempts[step]` for `RetryNow`.
-    /// Unused for `DriveHandler` and `FailRun`.
     next_attempt: u16,
     delay_ms: u64,
-    /// Handler step for `DriveHandler`. Required when `outcome ==
-    /// ActionFailureOutcome::DriveHandler`.
     handler_pc: Option<StepIdx>,
-    /// Error slot for `DriveHandler`. `None` means no slot write is
-    /// required; `Some(slot)` triggers `write_failure_slot`.
     error_slot: Option<SlotIdx>,
 }
 
-/// Read-only preflight: validates the ticket, decides the failure
-/// outcome (Retry / DriveHandler / FailRun), and pre-computes every
-/// value the apply step will need. NEVER mutates `state`; the caller
-/// is expected to append the journal event first and only then call
-/// `apply_action_failure_preflight` on a `&mut RunState`.
 pub(crate) fn preflight_action_failure(
     state: &RunState,
     ticket: ActionTicket,
@@ -117,10 +102,6 @@ fn preflight_failure_handler(
     }
 }
 
-/// Apply the preflighted outcome to state. Pure mutation driven by
-/// the preflight decision; never touches the journal. All bounds and
-/// transition predicates for these fallible frame operations are checked in
-/// `preflight_action_failure` before the durable `ActionFailed` append.
 pub(crate) fn apply_action_failure_preflight(
     state: &mut RunState,
     preflight: &ActionFailurePreflight,
@@ -129,8 +110,6 @@ pub(crate) fn apply_action_failure_preflight(
         ActionFailureOutcome::RetryNow => apply_retry_failure(state, preflight),
         ActionFailureOutcome::DriveHandler => apply_handler_failure(state, preflight),
         ActionFailureOutcome::FailRun => {
-            // No frame mutation here; the caller drives
-            // take_run_state / apply(Fail) / fail_run_state.
             Ok(())
         }
     }

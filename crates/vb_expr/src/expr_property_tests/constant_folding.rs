@@ -1,17 +1,9 @@
-// Property tests for constant_folding (CF) — vb_expr
-// Tests: const_fold_expr returns correct Option<ConstValue> for all literal expressions.
-// Coverage: CF-1..CF-18 from test-plan §1.1.
-
 use crate::lexer::{BinaryOp, UnaryOp};
 use crate::parser::{ExprAst, ExprLiteral};
 use vb_core::ConstValue;
 use vb_core::value::FiniteF64;
 
 use proptest::prelude::*;
-
-// ---------------------------------------------------------------------------
-// CF-1..CF-5: Literal folding
-// ---------------------------------------------------------------------------
 
 proptest! {
     #[test]
@@ -45,10 +37,6 @@ proptest! {
     }
 }
 
-// ---------------------------------------------------------------------------
-// CF-6: not true = false, not false = true
-// ---------------------------------------------------------------------------
-
 proptest! {
     #[test]
     fn cf_not_true_folds_to_false(_unit in Just(())) {
@@ -65,10 +53,6 @@ proptest! {
     }
 }
 
-// ---------------------------------------------------------------------------
-// CF-7..CF-8: Reference and helper do not fold
-// ---------------------------------------------------------------------------
-
 proptest! {
     #[test]
     fn cf_reference_does_not_fold(name in "[a-z][a-z0-9_]{1,20}") {
@@ -77,10 +61,6 @@ proptest! {
         prop_assert_eq!(result, None);
     }
 }
-
-// ---------------------------------------------------------------------------
-// CF-9..CF-10: Boolean short-circuit folding
-// ---------------------------------------------------------------------------
 
 #[test]
 fn cf_and_true_true_folds_to_true() {
@@ -125,10 +105,6 @@ fn cf_or_true_any_folds_to_true() {
     let result = crate::bytecode::const_fold_expr(&ast);
     assert_eq!(result, Some(ConstValue::Bool(true)));
 }
-
-// ---------------------------------------------------------------------------
-// CF-11..CF-14: Arithmetic folding (Add, Sub, Mul, Div)
-// ---------------------------------------------------------------------------
 
 proptest! {
     #[test]
@@ -180,10 +156,6 @@ proptest! {
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// CF-15..CF-20: Comparison folding (Eq, NotEq, Lt, Lte, Gt, Gte)
-// ---------------------------------------------------------------------------
 
 proptest! {
     #[test]
@@ -241,10 +213,6 @@ proptest! {
     }
 }
 
-// ---------------------------------------------------------------------------
-// CF-21: Negation folding
-// ---------------------------------------------------------------------------
-
 proptest! {
     #[test]
     fn cf_neg_i64_folds_correctly(val in any::<i64>()) {
@@ -258,10 +226,6 @@ proptest! {
     }
 }
 
-// ---------------------------------------------------------------------------
-// CF-22..CF-23: i64::MIN / -1 and -i64::MIN overflow (special cases)
-// ---------------------------------------------------------------------------
-
 #[test]
 fn cf_div_i64_min_by_neg_one_returns_none() {
     let left = ExprAst::Literal(ExprLiteral::I64(i64::MIN));
@@ -271,7 +235,6 @@ fn cf_div_i64_min_by_neg_one_returns_none() {
         left: Box::new(left),
         right: Box::new(right),
     };
-    // i64::MIN / -1 overflows
     let result = crate::bytecode::const_fold_expr(&ast);
     assert_eq!(result, None);
 }
@@ -283,14 +246,9 @@ fn cf_neg_i64_min_returns_none() {
         op: UnaryOp::Neg,
         expr: Box::new(inner),
     };
-    // -i64::MIN overflows
     let result = crate::bytecode::const_fold_expr(&ast);
     assert_eq!(result, None);
 }
-
-// ---------------------------------------------------------------------------
-// CF-24: Non-i64 operands do not fold arithmetic
-// ---------------------------------------------------------------------------
 
 proptest! {
     #[test]
@@ -299,7 +257,6 @@ proptest! {
         let left = ExprAst::Literal(ExprLiteral::F64(f64_val));
         let right = ExprAst::Literal(ExprLiteral::I64(2));
         let ast = ExprAst::Binary { op: BinaryOp::Add, left: Box::new(left), right: Box::new(right) };
-        // Mixed types do not fold
         let result = crate::bytecode::const_fold_expr(&ast);
         prop_assert_eq!(result, None);
     }
@@ -307,7 +264,6 @@ proptest! {
 
 #[test]
 fn cf_neg_f64_does_not_fold() {
-    // F64 negation is not constant-folded (fold_unary only handles I64)
     let f64_val = FiniteF64::new(1.5).expect("valid finite f64");
     let inner = ExprAst::Literal(ExprLiteral::F64(f64_val));
     let ast = ExprAst::Unary {
@@ -315,18 +271,12 @@ fn cf_neg_f64_does_not_fold() {
         expr: Box::new(inner),
     };
     let result = crate::bytecode::const_fold_expr(&ast);
-    // fold_unary only handles Neg on I64, not F64
     assert_eq!(result, None);
 }
-
-// ---------------------------------------------------------------------------
-// CF-25: Nested expressions fold correctly
-// ---------------------------------------------------------------------------
 
 proptest! {
     #[test]
     fn cf_nested_arithmetic_folds_correctly(a: i64, b: i64, c: i64) {
-        // (a + b) * c
         let left = ExprAst::Binary {
             op: BinaryOp::Add,
             left: Box::new(ExprAst::Literal(ExprLiteral::I64(a))),

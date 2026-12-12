@@ -9,7 +9,6 @@ use vb_core::{
 
 use super::super::SlotCompiler;
 
-/// Lowers a flat list of compiled nodes into the final IR representation.
 #[allow(clippy::too_many_arguments)]
 pub fn lower_steps_to_ir(
     nodes: Vec<CompiledNode>,
@@ -41,7 +40,6 @@ pub fn lower_steps_to_ir(
     crate::mod_compile_lowering::checked_workflow(parts).map_err(|e| CompileErrors(vec![e.into()]))
 }
 
-/// Lowers a `set` (save) primitive into a `SetConst` or `Copy` node.
 pub fn lower_set(
     id: StepIdx,
     output: SlotIdx,
@@ -51,7 +49,6 @@ pub fn lower_set(
     node(id, CompiledNodeKind::SetConst { value }, Some(output), next)
 }
 
-/// Lowers a `do` (action) primitive into a `Do` node.
 pub fn lower_do(
     id: StepIdx,
     action: vb_core::ActionId,

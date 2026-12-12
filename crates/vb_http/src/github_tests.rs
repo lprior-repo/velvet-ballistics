@@ -456,7 +456,6 @@ fn pinned_endpoint_accepts_only_the_fixed_https_authority() -> Result<(), Reques
 #[test]
 fn pinned_endpoint_uri_byte_limit_is_inclusive() -> Result<(), RequestRejection> {
     let peer = SocketAddr::from(([1, 1, 1, 1], 443));
-    // Fixed prefix is 23 ASCII bytes; these are independent input-boundary fixtures.
     let exact = format!("https://api.github.com/{}", "a".repeat(2025));
     let over = format!("https://api.github.com/{}", "a".repeat(2026));
     assert_eq!(exact.len(), 2048);
@@ -554,12 +553,12 @@ fn pinned_peer_rejects_ipv4_mapped_ipv6_link_local_ula_and_metadata_ips() {
     let uri = "https://api.github.com/observed";
     let mapped_and_special_v6 = [
         Ipv6Addr::UNSPECIFIED,
-        Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0x7f00, 0x0001), // ::ffff:127.0.0.1
-        Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0x0101, 0x0101), // ::ffff:1.1.1.1
-        Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0xa9fe, 0xa9fe), // ::ffff:169.254.169.254
-        Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 1),           // link-local
-        Ipv6Addr::new(0xfc00, 0, 0, 0, 0, 0, 0, 1),           // ULA
-        Ipv6Addr::new(0xfd12, 0x3456, 0x789a, 0, 0, 0, 0, 1), // ULA
+        Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0x7f00, 0x0001),
+        Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0x0101, 0x0101),
+        Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0xa9fe, 0xa9fe),
+        Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 1),
+        Ipv6Addr::new(0xfc00, 0, 0, 0, 0, 0, 0, 1),
+        Ipv6Addr::new(0xfd12, 0x3456, 0x789a, 0, 0, 0, 0, 1),
     ];
     for address in mapped_and_special_v6 {
         assert_eq!(

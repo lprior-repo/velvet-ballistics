@@ -1,5 +1,3 @@
-//! Admission checks for the shared quota ledger.
-
 use vb_core::budget::AggregateBudgetError;
 use vb_core::ids::TenantId;
 

@@ -1,12 +1,9 @@
-//! Module: file_io
-
 use std::io::Read;
 use std::process::ExitCode;
 
 use crate::args::OutputFormat;
 use crate::exit_code::CliExitCode;
 
-/// Upper bound on CLI input file reads (16 MiB) to prevent OOM on huge or special files.
 pub(crate) const MAX_CLI_FILE_BYTES: usize = 16_777_216;
 
 #[derive(Debug)]
@@ -34,8 +31,6 @@ fn read_bounded_bytes(path: &std::path::Path, max_bytes: usize) -> Result<Vec<u8
     }
     Ok(bytes)
 }
-
-// --- Helpers for reading files and printing errors ---
 
 pub(crate) fn read_file(
     path: &std::path::Path,
@@ -74,7 +69,6 @@ pub(crate) fn read_file_bounded(
 }
 
 fn is_filesystem_loop(error: &std::io::Error) -> bool {
-    // `std::io::ErrorKind::FilesystemLoop` is still unstable (`io_error_more`, #86442).
     #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         #[cfg(any(target_arch = "mips", target_arch = "mips64"))]
@@ -117,7 +111,6 @@ fn is_filesystem_loop(error: &std::io::Error) -> bool {
     }
 }
 
-/// Stable machine-readable kind for an IO error, ahead of the OS detail.
 pub(crate) fn io_error_kind(error: &std::io::Error) -> &'static str {
     match error.kind() {
         std::io::ErrorKind::NotFound => "file_not_found",
@@ -164,11 +157,6 @@ pub(crate) fn parse_run_id(raw: &str, output: OutputFormat) -> Result<vb_core::R
     }
 }
 
-/// Rejects read commands aimed at a database directory that does not exist.
-///
-/// Opening a missing path would silently create an empty journal and report
-/// "no events found", hiding a typo'd `--db`. Writer commands (submit, run,
-/// ipc-serve) must keep creating, so they do not use this guard.
 pub(crate) fn check_journal_dir(
     db: &std::path::Path,
     output: OutputFormat,

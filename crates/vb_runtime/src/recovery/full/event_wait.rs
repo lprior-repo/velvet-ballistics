@@ -1,6 +1,5 @@
 use vb_core::ids::StepIdx;
 
-/// Durable proof that an untimed `WaitEvent` suspended the run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RecoveredOpenWaitEvent {
     step: StepIdx,

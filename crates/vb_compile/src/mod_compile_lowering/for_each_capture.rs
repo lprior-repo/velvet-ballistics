@@ -20,8 +20,6 @@ pub(in crate::mod_compile_lowering) fn validate_capture(
     variable: &str,
     body: &[StepAst],
 ) -> Result<(), CompileErrors> {
-    // Borrowed lexical scope: single-element stack slice referencing the
-    // caller variable, zero heap allocation for the root.
     let enclosing: &[&str] = &[variable];
     walk_body(body, enclosing)
 }
@@ -32,20 +30,6 @@ fn duplicate(name: &str) -> CompileErrors {
     }])
 }
 
-/// Iterative capture validation on an explicit heap stack, replacing the
-/// recursive `walk_body` -> `check_step` -> `descend` -> `walk_body` cycle
-/// (Rule 1: no recursion). Semantics are unchanged: every step id and bound
-/// variable is checked against its enclosing variables in depth-first
-/// pre-order, and the first duplicate encountered is reported.
-///
-/// Termination: every iteration advances one frame's cursor over a distinct
-/// step or branch (never revisited) or pops a finished frame, so iterations
-/// are bounded by the number of AST nodes; stack depth never exceeds AST
-/// nesting depth and lives on the heap. `enclosing` is a borrowed `&str`
-/// chain cloned per descended frame (pointer copies only, no `String`
-/// allocations), matching the old `descend` traversal shape while keeping
-/// the traversal off the call stack. This preserves the heap-stack
-/// termination proof while eliminating the per-level `String` clone cost.
 fn walk_body<'a>(body: &'a [StepAst], enclosing: &[&'a str]) -> Result<(), CompileErrors> {
     enum Frame<'a> {
         Body {
@@ -76,8 +60,6 @@ fn walk_body<'a>(body: &'a [StepAst], enclosing: &[&'a str]) -> Result<(), Compi
         enclosing: enclosing.to_vec(),
     }];
     loop {
-        // Decide the next action inside a scoped borrow, then act on the
-        // stack after the borrow ends.
         let op = match stack.last_mut() {
             None => return Ok(()),
             Some(Frame::Body {
@@ -90,7 +72,6 @@ fn walk_body<'a>(body: &'a [StepAst], enclosing: &[&'a str]) -> Result<(), Compi
                     *index = index.checked_add(1).ok_or_else(|| {
                         CompileErrors(vec![CompileError::StepIndexOutOfRange { value: *index }])
                     })?;
-                    // Borrowed slice contains: no String allocation, pointer compare only.
                     if enclosing.contains(&step.id.as_str()) {
                         return Err(duplicate(&step.id));
                     }

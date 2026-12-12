@@ -1,11 +1,6 @@
-// =====================================================================
-// Black-hat finding: idempotency key overflow graceful degradation
-// =====================================================================
 
 #[test]
 fn bh_idempotency_key_overflow_fallback_is_deterministic() {
-    // When overflow occurs, compute_idempotency_key falls back to run_part.
-    // The fallback must still be deterministic for the same inputs.
     let key1 = compute_idempotency_key(
         RunId::new(u64::MAX),
         1,
@@ -23,8 +18,6 @@ fn bh_idempotency_key_overflow_fallback_is_deterministic() {
 
 #[test]
 fn bh_idempotency_key_overflow_preserves_run_uniqueness() {
-    // Even in overflow, different run IDs must produce different keys
-    // (the fallback is run_part, which differs when run IDs differ).
     let key_a = compute_idempotency_key(
         RunId::new(100),
         1,
@@ -45,8 +38,6 @@ fn bh_idempotency_key_overflow_preserves_run_uniqueness() {
 
 #[test]
 fn bh_idempotency_key_all_three_components_contribute() {
-    // Verify that changing any single component while holding the other two
-    // constant produces a different key.
     let base_run = RunId::new(42);
     let base_seq = SeqNo::new(10);
     let base_action = ActionId::new(5);
@@ -65,19 +56,13 @@ fn bh_idempotency_key_all_three_components_contribute() {
 
 #[test]
 fn bh_idempotency_key_overflow_does_not_produce_zero_for_nonzero_run() {
-    // A non-zero run ID must never collapse to zero key even under overflow.
     let key = compute_idempotency_key(RunId::new(1), 1, SeqNo::new(u64::MAX), ActionId::new(65535));
     assert_ne!(key, 0, "non-zero run must not collapse to zero key");
 }
 
-// =====================================================================
-// Black-hat finding: RetryCheck with NEVER always exhausts at attempt 0
-// =====================================================================
 
 #[test]
 fn bh_retry_check_never_routes_to_body_at_attempt_zero() {
-    // NEVER has max_attempts=1, so attempt 0 < 1 routes to body.
-    // This is the one allowed attempt before the first execution.
     let target = execute_retry_check(0, RetryPolicy::NEVER, StepIdx::new(5), StepIdx::new(10));
     assert_eq!(
         target,
@@ -88,7 +73,6 @@ fn bh_retry_check_never_routes_to_body_at_attempt_zero() {
 
 #[test]
 fn bh_retry_check_never_routes_to_exhausted_at_attempt_zero_for_zero_max() {
-    // A policy with max_attempts=0 should exhaust immediately at attempt 0.
     let policy = RetryPolicy {
         max_attempts: 0,
         base_delay_ms: 0,
@@ -104,7 +88,6 @@ fn bh_retry_check_never_routes_to_exhausted_at_attempt_zero_for_zero_max() {
 
 #[test]
 fn bh_retry_check_default_allows_body_for_all_attempts_below_max() {
-    // DEFAULT has max_attempts=3. Attempts 0, 1, 2 should all route to body.
     for attempt in 0u16..3 {
         let target = execute_retry_check(
             attempt,
@@ -122,7 +105,6 @@ fn bh_retry_check_default_allows_body_for_all_attempts_below_max() {
 
 #[test]
 fn bh_retry_check_custom_policy_boundary() {
-    // Exact boundary: attempt == max_attempts routes to exhausted.
     let policy = RetryPolicy {
         max_attempts: 5,
         base_delay_ms: 0,
@@ -131,27 +113,19 @@ fn bh_retry_check_custom_policy_boundary() {
     let body = StepIdx::new(3);
     let exhausted = StepIdx::new(9);
 
-    // attempt 4 < 5 => body
     let t4 = execute_retry_check(4, policy, body, exhausted);
     assert_eq!(t4, body);
 
-    // attempt 5 == 5 => exhausted
     let t5 = execute_retry_check(5, policy, body, exhausted);
     assert_eq!(t5, exhausted);
 
-    // attempt 6 > 5 => exhausted
     let t6 = execute_retry_check(6, policy, body, exhausted);
     assert_eq!(t6, exhausted);
 }
 
-// =====================================================================
-// Black-hat finding: drive evidence correctness
-// =====================================================================
 
 #[test]
 fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() {
-    // When budget is zero, drive_deterministic_full returns StepBudgetExhausted
-    // immediately without executing any step. Evidence should be empty.
     let node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None);
     let parts = vb_core::workflow::WorkflowParts {
         semantic_source_identity: None,
@@ -195,7 +169,6 @@ fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() {
     );
     assert_eq!(result, Ok(RuntimeSignal::StepBudgetExhausted));
 
-    // Budget was zero so no step executed: evidence must be completely empty.
     let events = evidence.drain();
     assert!(
         events.is_empty(),
@@ -205,9 +178,6 @@ fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() {
 
 #[test]
 fn bh_drive_single_nop_emits_started_then_succeeded() {
-    // With budget > 0 and a Nop that advances to a Finish, the drive loop
-    // executes at least one step. Evidence should contain matched pairs
-    // of StepStarted/StepSucceeded.
     let node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None);
     let finish = vb_core::workflow::node(
         StepIdx::new(1),
@@ -257,11 +227,9 @@ fn bh_drive_single_nop_emits_started_then_succeeded() {
         &vb_core::capability::CapabilitySet::empty(),
         1,
     );
-    // The drive loop should have progressed (either Continue after Nop, or Finished after Finish).
     assert!(result.is_ok(), "drive should succeed, got {result:?}");
 
     let events = evidence.drain();
-    // Every executed step must have a StepStarted followed by StepSucceeded pair.
     let started_count = events
         .iter()
         .filter(|e| matches!(e, EvidenceEvent::StepStarted { .. }))
@@ -282,9 +250,6 @@ fn bh_drive_single_nop_emits_started_then_succeeded() {
 
 #[test]
 fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() {
-    // A Do node produces AwaitingAction. The drive loop must NOT emit StepSucceeded
-    // because the step did not actually complete -- it suspended waiting for an
-    // action result. Only StepStarted should be emitted for such steps.
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
@@ -318,7 +283,6 @@ fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() {
         Ok(f) => f,
         Err(_) => return,
     };
-    // Input slot must be initialized with clean taint.
     assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
     let mut store = ValueStore::new();
     let mut budget = vb_core::engine::StepBudget::new(10);
@@ -348,9 +312,6 @@ fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() {
     }
 
     let events = evidence.drain();
-    // The drive loop emits StepStarted but NOT StepSucceeded for steps
-    // that suspend with AwaitingAction. StepSucceeded is only emitted
-    // for Continue and Finished signals.
     let started_count = events
         .iter()
         .filter(|e| matches!(e, EvidenceEvent::StepStarted { .. }))
@@ -369,14 +330,9 @@ fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() {
     );
 }
 
-// =====================================================================
-// Black-hat finding: runtime signal taint preservation
-// =====================================================================
 
 #[test]
 fn bh_resume_action_outcome_ready_preserves_secret_taint() {
-    // When an action completes with a tainted output, the taint must be
-    // preserved through resume_action_outcome into the run frame.
     let ready = vb_core::action::ActionOutputReady {
         output_slot: SlotIdx::new(0),
         value: SlotValue::I64(42),
@@ -449,7 +405,6 @@ fn bh_resume_action_outcome_ready_clean_taint_preserved() {
 
 #[test]
 fn bh_resume_action_outcome_suspended_preserves_ticket_fields() {
-    // The Suspended path must pass the ticket through unchanged.
     let original_ticket = ActionTicket {
         run: RunId::new(7),
         step: StepIdx::new(3),
@@ -481,8 +436,6 @@ fn bh_resume_action_outcome_suspended_preserves_ticket_fields() {
 
 #[test]
 fn bh_resume_action_outcome_failed_retryable_preserves_signal_structure() {
-    // A retryable failure should produce an AwaitingAction with a retry ticket
-    // derived from the original ticket (incremented seq and attempt).
     let _run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
         Err(_) => return,
@@ -509,7 +462,6 @@ fn bh_resume_action_outcome_failed_retryable_preserves_signal_structure() {
     let result = resume_action_outcome(&original, outcome, &dummy_contract());
     match result {
         Ok(RuntimeSignal::AwaitingAction(ticket)) => {
-            // The retry ticket uses the run's ID, original step, incremented seq and attempt.
             assert_eq!(ticket.run, RunId::new(1));
             assert_eq!(
                 ticket.step,
@@ -540,8 +492,6 @@ fn bh_resume_action_outcome_failed_retryable_preserves_signal_structure() {
 
 #[test]
 fn bh_execute_do_propagates_taint_through_ticket_for_at_least_once() {
-    // execute_do with AtLeastOnceExternal and Secret input must succeed
-    // (no taint violation) and produce an AwaitingAction ticket.
     let mut run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
         Err(_) => return,
@@ -585,7 +535,6 @@ fn bh_execute_do_propagates_taint_through_ticket_for_at_least_once() {
             assert_eq!(ticket.run, RunId::new(1));
             assert_eq!(ticket.seq, SeqNo::new(1));
             assert_eq!(ticket.attempt, 1);
-            // The idempotency key must be non-zero for non-trivial inputs.
             assert_ne!(ticket.idempotency_key, 0);
         }
         other => {
@@ -595,15 +544,9 @@ fn bh_execute_do_propagates_taint_through_ticket_for_at_least_once() {
     }
 }
 
-// =====================================================================
-// Black-hat finding: EvidenceEvent ordering invariant
-// =====================================================================
 
 #[test]
 fn bh_evidence_events_always_alternate_started_succeeded() {
-    // For every step that completes without error, evidence must be
-    // [StepStarted(N), StepSucceeded(N)] in strict alternating order.
-    // This test uses the EvidenceCollector directly to verify the pattern.
     let mut collector = EvidenceCollector::new();
     collector.push_step_started(StepIdx::new(0)).expect("ok");
     collector
@@ -617,7 +560,6 @@ fn bh_evidence_events_always_alternate_started_succeeded() {
     let events = collector.drain();
     assert_eq!(events.len(), 4);
 
-    // Verify strict alternation: even indices are Started, odd are Succeeded.
     for (i, event) in events.iter().enumerate() {
         if i % 2 == 0 {
             assert!(

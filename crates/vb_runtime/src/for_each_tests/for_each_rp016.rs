@@ -1,7 +1,3 @@
-// RP-016 regression: the iterator slot must carry a bounded (source_id, cursor)
-// state, not a materialized tail. Assert the new state list is always 2
-// elements regardless of the source size, and that no per-step allocation
-// happens for the source list items themselves.
 #[test]
 fn rp016_iterator_state_is_bounded_cursor_not_tail() {
     const N: usize = 64;
@@ -31,8 +27,6 @@ fn rp016_iterator_state_is_bounded_cursor_not_tail() {
     );
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
 
-    // After start, the iterator slot is a 2-element state list, NOT a tail
-    // of size N-1. This is the contract: a bounded cursor, not a copy.
     let state_id = match *run
         .read_slot(iter_slot)
         .ok()
@@ -52,8 +46,6 @@ fn rp016_iterator_state_is_bounded_cursor_not_tail() {
         state_items.len()
     );
 
-    // Run the rest of the iteration; each step must also write a 2-element
-    // state list. No step ever materializes a tail.
     for _ in 1..N {
         let _ = run.set_pc(body);
         let _ = run.mark_succeeded(body);
@@ -78,7 +70,6 @@ fn rp016_iterator_state_is_bounded_cursor_not_tail() {
         );
     }
 
-    // Final step: cursor exhausts source, function jumps to done.
     let _ = run.set_pc(body);
     let _ = run.mark_succeeded(body);
     let final_step = for_each_next(&mut run, &mut store, iter_slot, body, done, Some(item_slot));

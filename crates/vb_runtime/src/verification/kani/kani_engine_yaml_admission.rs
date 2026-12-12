@@ -1,8 +1,3 @@
-//! Kani harnesses for PO-012 engine YAML artifact admission.
-//!
-//! These are `cfg(kani)` verification artifacts only. They model the runtime
-//! admission boundary using deterministic stores and the public admission API.
-
 #![forbid(unsafe_code)]
 
 use crate::admission::{

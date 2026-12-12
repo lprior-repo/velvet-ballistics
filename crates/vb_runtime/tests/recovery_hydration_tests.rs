@@ -1,16 +1,4 @@
 #![forbid(unsafe_code)]
-//! Recovery / Hydration behavior tests for vb_runtime.
-//!
-//! Covers:
-//! - Recovery from clean shutdown
-//! - Recovery from crash (partial journal)
-//! - Hydration of workflow state from journal
-//! - Hydration with missing events
-//! - Recovery with corrupted snapshot
-//! - Checkpoint creation and restore
-//! - Incremental recovery
-//! - Recovery idempotency
-//! - Recovery with max-size journal
 
 use std::ops::Deref;
 use std::sync::{Mutex, MutexGuard};
@@ -30,12 +18,6 @@ use vb_storage::recovery::{
 };
 use vb_storage::{EventSeq, FjallConfig, FjallJournal, JournalEvent};
 
-// These tests exercise real Fjall files and one test spawns this test binary
-// as a crash child. On Unix, a fork/exec window can briefly inherit open
-// flock-backed process-lock file descriptors from unrelated parallel tests.
-// Serialising journal lifetimes in this test binary keeps the durable paths
-// unique while preventing inherited descriptors from making clean reopen tests
-// observe a false ProcessLockHeld on their own TempDir.
 static JOURNAL_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 struct LockedJournal {
@@ -181,13 +163,6 @@ fn build_two_step_finished_run(run: RunId, digest: WorkflowDigest) -> Vec<Journa
     events
 }
 
-// ============================================================================
-// SECTION 1: Recovery from clean shutdown
-// ============================================================================
-
-/// Given a journal with a full two-step finished run written strictly
-/// When the journal is reopened (clean shutdown)
-/// Then all events are recovered in exact order
 #[test]
 fn clean_shutdown_recovery_reads_all_events_in_exact_order() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -218,9 +193,6 @@ fn clean_shutdown_recovery_reads_all_events_in_exact_order() {
     }
 }
 
-/// Given a journal with a full two-step finished run
-/// When the journal is reopened (clean shutdown) and summary is recovered
-/// Then summary counts exactly match events
 #[test]
 fn clean_shutdown_recovery_reconstructs_exact_summary_counts() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -251,9 +223,6 @@ fn clean_shutdown_recovery_reconstructs_exact_summary_counts() {
     );
 }
 
-/// Given a journal with a finished run
-/// When recovery is called twice on freshly opened journals
-/// Then both recoveries produce identical summaries (deterministic)
 #[test]
 fn clean_shutdown_recovery_is_deterministic_across_reopens() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -286,13 +255,6 @@ fn clean_shutdown_recovery_is_deterministic_across_reopens() {
     assert_eq!(summary_a.terminal, summary_b.terminal);
 }
 
-// ============================================================================
-// SECTION 2: Recovery from crash (partial journal)
-// ============================================================================
-
-/// Given a run that only wrote partial events before a crash
-/// When the journal is reopened
-/// Then all events written before the crash are readable
 #[test]
 fn crash_recovery_reads_partial_events_written_before_crash() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -337,9 +299,6 @@ fn crash_recovery_reads_partial_events_written_before_crash() {
     }
 }
 
-/// Given a partial run with no terminal event (crashed mid-execution)
-/// When summary is recovered
-/// Then terminal state must be None
 #[test]
 fn crash_recovery_detects_no_terminal_state_for_incomplete_run() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -378,9 +337,6 @@ fn crash_recovery_detects_no_terminal_state_for_incomplete_run() {
     assert_eq!(summary.steps_succeeded, 0);
 }
 
-/// Given only a RunAccepted event (maximally partial)
-/// When summary is recovered
-/// Then it returns a valid summary with zero steps
 #[test]
 fn crash_recovery_run_accepted_only_returns_minimal_summary() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -410,13 +366,6 @@ fn crash_recovery_run_accepted_only_returns_minimal_summary() {
     assert_eq!(summary.terminal, None);
 }
 
-// ============================================================================
-// SECTION 3: Hydration of workflow state from journal
-// ============================================================================
-
-/// Given a full journal with frame-only evidence and a missing slot payload
-/// When hydrate_run_frame_from_events is called
-/// Then recovery fails closed with exact slot_values reason
 #[test]
 fn hydration_from_events_rejects_frame_only_missing_slot_payload() {
     let run = RunId::new(10300);
@@ -453,9 +402,6 @@ fn hydration_from_events_rejects_frame_only_missing_slot_payload() {
     assert_unsupported_frame_seed(result, run, "slot_values");
 }
 
-/// Given a journal with slot writes containing values
-/// When frame seed is recovered and hydrated through runtime boundary
-/// Then slot evidence is preserved but frame-only resume is rejected
 #[test]
 fn hydration_from_frame_seed_reconstructs_slot_values_and_taint() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -503,11 +449,6 @@ fn hydration_from_frame_seed_reconstructs_slot_values_and_taint() {
     assert_eq!(slot.value, SlotValue::I64(77));
 
     let boundary = vb_runtime::recovery::DurableFrameRecoveryBoundary::from_product(seed);
-    // A frame seed product alone is never resumable: the slot bytes
-    // survive (the recovery summary preserves them) but the full
-    // RunState cannot be rebuilt from journal events only. The
-    // runtime boundary must report CannotResume and refuse
-    // hydration.
     let cannot_resume = RecoveryCannotResumeState {
         workflow_missing: true,
         store_missing: true,
@@ -530,9 +471,6 @@ fn hydration_from_frame_seed_reconstructs_slot_values_and_taint() {
     );
 }
 
-/// Given a journal with WaitScheduled and AskScheduled events
-/// When frame seed is recovered and hydrated
-/// Then step evidence is preserved but frame-only resume is rejected
 #[test]
 fn hydration_reconstructs_waiting_and_asking_step_states() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -595,10 +533,6 @@ fn hydration_reconstructs_waiting_and_asking_step_states() {
     assert_eq!(step1.state, RecoveredStepState::Asking);
 
     let boundary = vb_runtime::recovery::DurableFrameRecoveryBoundary::from_product(seed);
-    // The frame seed product alone is never resumable: it carries
-    // pending_actions, pending_timers, pending_asks, plus the
-    // seven full-RunState-missing flags. The runtime boundary
-    // must report CannotResume and refuse hydration.
     let cannot_resume = RecoveryCannotResumeState {
         pending_timers: true,
         pending_asks: true,
@@ -623,9 +557,6 @@ fn hydration_reconstructs_waiting_and_asking_step_states() {
     );
 }
 
-/// Given a journal with a RunFailed event
-/// When hydrate_run_frame_from_events is called
-/// Then frame-only recovery is rejected as missing full RunState
 #[test]
 fn hydration_reconstructs_failed_terminal_state() {
     let run = RunId::new(10303);
@@ -653,13 +584,6 @@ fn hydration_reconstructs_failed_terminal_state() {
     assert_unsupported_frame_seed(result, run, "workflow_missing");
 }
 
-// ============================================================================
-// SECTION 4: Hydration with missing events
-// ============================================================================
-
-/// Given events with a sequence gap (seq 1, then seq 3)
-/// When hydrate_run_frame_from_events is called
-/// Then it returns ReplayDivergence
 #[test]
 fn hydration_rejects_sequence_gap_in_events() {
     let run = RunId::new(10400);
@@ -676,7 +600,6 @@ fn hydration_rejects_sequence_gap_in_events() {
             step: StepIdx::ZERO,
             attempt: 1,
         },
-        // Gap: seq 2 is missing
         JournalEvent::StepSucceeded {
             run,
             seq: EventSeq::new(3),
@@ -686,18 +609,9 @@ fn hydration_rejects_sequence_gap_in_events() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    // Note: hydrate_run_frame_from_events processes available events without
-    // strictly enforcing continuity. Sequence gap detection is the caller's
-    // responsibility. With events at seq 0, 1, 3, the function hydrates from
-    // what it has (seq 0, 1) and ignores the gap. The frame seed alone
-    // is still rejected because the full RunState cannot be rebuilt
-    // from journal events only.
     assert_unsupported_frame_seed(result, run, "slot_values");
 }
 
-/// Given an empty event list
-/// When hydrate_run_frame_from_events is called
-/// Then NoRecoveryData is returned
 #[test]
 fn hydration_returns_no_recovery_data_for_empty_events() {
     let result = hydrate_run_frame_from_events(&[], RunId::new(10401));
@@ -707,9 +621,6 @@ fn hydration_returns_no_recovery_data_for_empty_events() {
     assert_eq!(run, RunId::new(10401));
 }
 
-/// Given a journal with events for a different run only
-/// When recovery is requested for a non-existent run
-/// Then NoRecoveryData is returned
 #[test]
 fn hydration_returns_no_recovery_data_for_wrong_run() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -735,13 +646,6 @@ fn hydration_returns_no_recovery_data_for_wrong_run() {
     assert_eq!(run, missing_run);
 }
 
-// ============================================================================
-// SECTION 5: Recovery with corrupted snapshot
-// ============================================================================
-
-/// Given a snapshot with a mismatched run_id
-/// When hydrate_run_frame is called with a different run
-/// Then CorruptSnapshot error is returned
 #[test]
 fn corrupt_snapshot_run_mismatch_rejected() {
     let run = RunId::new(10500);
@@ -771,9 +675,6 @@ fn corrupt_snapshot_run_mismatch_rejected() {
     ));
 }
 
-/// Given a snapshot with non-empty slots but empty taint vector
-/// When hydrate_run_frame is called
-/// Then it fails closed (taint evidence missing)
 #[test]
 fn corrupt_snapshot_missing_taint_for_non_empty_slots_fails_closed() {
     let run = RunId::new(10501);
@@ -797,9 +698,6 @@ fn corrupt_snapshot_missing_taint_for_non_empty_slots_fails_closed() {
     ));
 }
 
-/// Given a snapshot with empty slots and empty taint
-/// When hydrate_run_frame is called with a valid tail
-/// Then hydration succeeds (empty taint for empty slots is valid)
 #[test]
 fn snapshot_empty_slots_empty_taint_hydrates_successfully() {
     let run = RunId::new(10502);
@@ -835,12 +733,6 @@ fn snapshot_empty_slots_empty_taint_hydrates_successfully() {
     );
 }
 
-// ============================================================================
-// SECTION 6: Checkpoint creation and restore
-// ============================================================================
-
-/// Given a journal, when a snapshot is put and retrieved by exact seq
-/// Then the snapshot is preserved bit-for-bit
 #[test]
 fn checkpoint_snapshot_roundtrip_preserves_all_fields() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -875,9 +767,6 @@ fn checkpoint_snapshot_roundtrip_preserves_all_fields() {
     assert_eq!(loaded.taint, original.taint);
 }
 
-/// Given a journal with events AND a snapshot at seq 2
-/// When hydrate_run_frame is called with snapshot + tail events after seq 2
-/// Then hydration succeeds and applies only tail events
 #[test]
 fn checkpoint_snapshot_plus_tail_hydrates_using_snapshot_watermark() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -933,13 +822,6 @@ fn checkpoint_snapshot_plus_tail_hydrates_using_snapshot_watermark() {
     );
 }
 
-// ============================================================================
-// SECTION 7: Incremental recovery
-// ============================================================================
-
-/// Given snapshot at seq 3 and a tail slot write with no payload
-/// When hydrate_run_frame is called
-/// Then the missing slot payload is rejected exactly
 #[test]
 fn incremental_recovery_snapshot_plus_tail_applies_only_events_after_watermark() {
     let run = RunId::new(10700);
@@ -974,9 +856,6 @@ fn incremental_recovery_snapshot_plus_tail_applies_only_events_after_watermark()
     assert_unsupported_frame_seed(result, run, "slot_values");
 }
 
-/// Given snapshot at seq 2 and tail containing an event at seq 1 (before watermark)
-/// When hydrate_run_frame is called
-/// Then ReplayDivergence is returned because tail is before snapshot
 #[test]
 fn incremental_recovery_rejects_tail_event_before_watermark() {
     let run = RunId::new(10701);
@@ -1004,13 +883,6 @@ fn incremental_recovery_rejects_tail_event_before_watermark() {
     ));
 }
 
-// ============================================================================
-// SECTION 8: Recovery idempotency
-// ============================================================================
-
-/// Given a journal with a finished run
-/// When recover_full_journal is called twice with fresh trackers
-/// Then both replays produce identical event sets
 #[test]
 fn recovery_idempotency_full_journal_replayed_twice_identical() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1039,9 +911,6 @@ fn recovery_idempotency_full_journal_replayed_twice_identical() {
     assert_eq!(replay_a.len(), events.len());
 }
 
-/// Given snapshot + tail events
-/// When hydrate_run_frame is called twice with same inputs
-/// Then both results are equivalent
 #[test]
 fn recovery_idempotency_snapshot_tail_hydrated_twice_identical() {
     let run = RunId::new(10801);
@@ -1082,8 +951,6 @@ fn recovery_idempotency_snapshot_tail_hydrated_twice_identical() {
     assert_eq!(frame_a.slot_count(), frame_b.slot_count());
 }
 
-/// Given a journal with events, when recovered twice to Summary
-/// Then both summaries are identical (summary path is deterministic)
 #[test]
 fn recovery_idempotency_summary_recovered_twice_identical() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1117,13 +984,6 @@ fn recovery_idempotency_summary_recovered_twice_identical() {
     assert_eq!(s1.suspensions, s2.suspensions);
 }
 
-// ============================================================================
-// SECTION 9: Recovery with max-size journal
-// ============================================================================
-
-/// Given events with near-MAX sequence numbers
-/// When recovery is performed
-/// Then events are still recoverable
 #[test]
 fn max_size_journal_near_max_seq_events_recoverable() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1156,10 +1016,6 @@ fn max_size_journal_near_max_seq_events_recoverable() {
     }
 
     let journal = open_journal(&dir);
-    // events_for_run with near-u64::MAX sequences correctly reports a gap
-    // since the journal has no events at lower sequence numbers (the journal
-    // only contains seq u64::MAX-3..u64::MAX-1, nothing below). This is correct
-    // behavior: the journal detects the missing low-range events.
     let recovered = journal.events_for_run(run);
     assert!(
         matches!(recovered, Err(vb_storage::JournalError::SequenceGap { .. })),
@@ -1167,9 +1023,6 @@ fn max_size_journal_near_max_seq_events_recoverable() {
     );
 }
 
-/// Given 100 events for a single run
-/// When recovery is performed
-/// Then all events are recovered in order
 #[test]
 fn max_size_journal_many_events_recoverable_in_order() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1227,13 +1080,6 @@ fn max_size_journal_many_events_recoverable_in_order() {
     }
 }
 
-// ============================================================================
-// SECTION 10: Additional combinatorial coverage
-// ============================================================================
-
-/// Given events with multiple slot writes interleaved with step events
-/// When hydrate_run_frame_from_events is called
-/// Then slot_count covers the maximum slot index + 1
 #[test]
 fn multiple_noncontiguous_slot_writes_derive_correct_slot_count() {
     let run = RunId::new(11000);
@@ -1281,9 +1127,6 @@ fn multiple_noncontiguous_slot_writes_derive_correct_slot_count() {
     assert_unsupported_frame_seed(result, run, "slot_values");
 }
 
-/// Given events with actions scheduled and then completed
-/// When recover_full_journal is called
-/// Then the action is marked resolved in the tracker
 #[test]
 fn action_scheduled_then_completed_is_resolved_after_recovery() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1335,9 +1178,6 @@ fn action_scheduled_then_completed_is_resolved_after_recovery() {
     );
 }
 
-/// Given events where an action is scheduled, completed, then re-scheduled
-/// When recover_full_journal is called
-/// Then NonIdempotentActionBlocked is returned
 #[test]
 fn non_idempotent_action_rescheduled_after_completion_is_blocked() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1400,9 +1240,6 @@ fn non_idempotent_action_rescheduled_after_completion_is_blocked() {
     assert_eq!(found_step, StepIdx::ZERO);
 }
 
-/// Given a journal with RunCancelled
-/// When summary is recovered
-/// Then terminal state is Cancelled
 #[test]
 fn run_cancelled_produces_cancelled_terminal_state() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1437,9 +1274,6 @@ fn run_cancelled_produces_cancelled_terminal_state() {
     assert_eq!(summary.terminal, Some(RecoveryTerminalState::Cancelled));
 }
 
-/// Given events with RunAdmission events
-/// When summary is recovered
-/// Then admission metadata is reflected in the summary
 #[test]
 fn run_admission_metadata_preserved_in_summary() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1482,9 +1316,6 @@ fn run_admission_metadata_preserved_in_summary() {
     assert_eq!(summary.steps_succeeded, 1);
 }
 
-/// Given a journal with a single run and valid terminal state
-/// When recover_runtime_summary_with_expected is called with matching terminal
-/// Then it succeeds
 #[test]
 fn recover_runtime_summary_with_expected_terminal_matches() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1536,9 +1367,6 @@ fn recover_runtime_summary_with_expected_terminal_matches() {
     );
 }
 
-/// Given a journal with RunCancelled as terminal
-/// When recover_runtime_summary_with_expected is called with Finished
-/// Then TerminalStateMismatch is returned
 #[test]
 fn recover_runtime_summary_with_expected_terminal_mismatch() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1579,9 +1407,6 @@ fn recover_runtime_summary_with_expected_terminal_mismatch() {
     assert_eq!(found.as_str(), "Cancelled");
 }
 
-/// Given multiple runs in a journal
-/// When recovery is performed for each run
-/// Then each run's events are isolated from the others
 #[test]
 fn recovery_across_multiple_runs_is_isolated() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1656,9 +1481,6 @@ fn recovery_across_multiple_runs_is_isolated() {
     assert_eq!(summary_b.terminal, Some(RecoveryTerminalState::Cancelled));
 }
 
-/// Given a journal with events and a matching digest
-/// When verify_digests is called with WorkflowSourceOnly
-/// Then it returns Ok
 #[test]
 fn verify_digests_workflow_source_only_level_passes() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1689,9 +1511,6 @@ fn verify_digests_workflow_source_only_level_passes() {
     );
 }
 
-/// Given a journal with events and a mismatched IR digest
-/// When verify_digests is called with WorkflowAndIr
-/// Then CompiledIrDigestMismatch is returned
 #[test]
 fn verify_digests_workflow_and_ir_level_detects_ir_mismatch() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1727,13 +1546,6 @@ fn verify_digests_workflow_and_ir_level_detects_ir_mismatch() {
     assert_eq!(found, test_digest(0x25));
 }
 
-// ============================================================================
-// SECTION 11: Runtime boundary recovery tests
-// ============================================================================
-
-/// Given an UnsupportedRecoveryState with pending_actions=true
-/// When DurableFrameRecoveryBoundary hydrates
-/// Then hydration fails closed and the unsupported state remains observable
 #[test]
 fn runtime_boundary_exposes_supported_pending_actions_state() {
     let run = RunId::new(11100);
@@ -1768,9 +1580,6 @@ fn runtime_boundary_exposes_supported_pending_actions_state() {
 
     let boundary = vb_runtime::recovery::DurableFrameRecoveryBoundary::from_seed(seed);
     let result = boundary.hydrate_run_frame();
-    // A frame seed alone never carries the full RunState, so the
-    // boundary must report CannotResume with the exact reason and refuse
-    // hydration even when the storage-level unsupported state is configured.
     assert!(
         matches!(
             result,
@@ -1782,9 +1591,6 @@ fn runtime_boundary_exposes_supported_pending_actions_state() {
     assert!(boundary.unsupported_state().pending_actions);
 }
 
-/// Given a RecoveryHydration::FrameSeed with unsupported slot_taint
-/// When recovery_boundary_from_hydration is called
-/// Then boundary reports the unsupported state correctly
 #[test]
 fn runtime_boundary_exposes_unsupported_state() {
     let run = RunId::new(11101);
@@ -1837,9 +1643,6 @@ fn runtime_boundary_exposes_unsupported_state() {
     );
 }
 
-/// Given an empty journal
-/// When recovery is attempted for any run
-/// Then NoRecoveryData is returned
 #[test]
 fn empty_journal_returns_no_recovery_data_for_any_run() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1857,50 +1660,6 @@ fn empty_journal_returns_no_recovery_data_for_any_run() {
     assert_eq!(found, run);
 }
 
-// ============================================================================
-// SECTION 12: Pending action journal restart integration
-// ============================================================================
-//
-// TERMINOLOGY NOTE (FINDING-005 from vb-wy33p.11 review):
-// Round 5 took the HONEST DOWNGRADE path: renamed the clean-restart
-// test from "crash" to "persisted_restart_via_appends_with_syncall"
-// and added a TODO tracking the real crash-survival test as
-// out-of-scope. Round 6 closes the TODO by adding the genuine
-// multi-process crash-survival test
-// `pending_action_crash_via_append_journaled_then_exit_replays_to_typed_cannot_resume`
-// (with helper `crash_child_marker`) which spawns the test binary
-// itself via `std::process::Command::new(current_exe)`, writes via
-// `append_journaled` (no `SyncAll`), and exits via
-// `std::process::exit(0)` without graceful drop. The parent reopens
-// the WAL and asserts the same typed `CannotResume` contract
-// witnessed by the clean-restart test.
-
-/// Given a real `FjallJournal` with events including a
-/// `JournalEvent::ActionScheduled` for an action that never finishes
-/// When the journal is reopened on the same `TempDir` after a clean
-/// close (each event already `PersistMode::SyncAll`'d via
-/// `write_events_strict`)
-/// Then `recover_runtime_frame_seed` reconstructs the seed with the
-/// pending action recorded, `DurableFrameRecoveryBoundary::resume_status`
-/// reports `CannotResume` with `pending_actions: true` (plus the
-/// full-RunState-missing flags), and `boundary.hydrate_run_frame()`
-/// returns `Err(RuntimeError::RecoveryCannotResume { reason: "pending_actions" })`. The
-/// storage-level `hydrate_run_frame_from_events` also returns
-/// `Err(RecoveryError::UnsupportedFrameSeed)` so the fail-closed
-/// surface is uniform across the runtime and storage layers.
-///
-/// This is the typed-rejection contract test called out by
-/// FINDING-005 in `vb-wy33p.11`. The journal is opened twice on the
-/// same `TempDir` so the test exercises the actual durable boundary
-/// (no in-memory mocking). The events are written strictly so the
-/// sequences are well-defined and the assertion is reproducible
-/// without timing variance.
-///
-/// NOTE on terminology: this is the TYPED-REJECTION CONTRACT test,
-/// NOT a power-loss WAL replay test. A true power-loss test would
-/// require a multi-process harness that writes events via the
-/// non-fsync `append_journaled` path and `std::process::exit(0)`s
-/// without graceful close; that is tracked as a follow-up bead.
 #[test]
 fn pending_action_persisted_restart_via_appends_with_syncall() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -1908,9 +1667,6 @@ fn pending_action_persisted_restart_via_appends_with_syncall() {
     let digest = test_digest(0x2B);
     let action = ActionId::new(0x5A);
 
-    // First lifecycle: write events for a run whose ActionScheduled
-    // never resolves, with per-event `PersistMode::SyncAll` (clean
-    // shutdown semantics).
     {
         let journal = open_journal(&dir);
         write_events_strict(
@@ -1938,8 +1694,6 @@ fn pending_action_persisted_restart_via_appends_with_syncall() {
         );
     }
 
-    // Second lifecycle: reopen the journal on the same path. The
-    // pending action MUST still be observable.
     let journal = open_journal(&dir);
     let seed =
         recover_runtime_frame_seed(&journal, run).expect("frame seed recovery should succeed");
@@ -1977,10 +1731,6 @@ fn pending_action_persisted_restart_via_appends_with_syncall() {
         })
     );
 
-    // The storage-layer entry point must use the same typed
-    // rejection. Re-run the assertion against a fresh
-    // `hydrate_run_frame_from_events` call so the typed
-    // `UnsupportedFrameSeed` surface is verified end-to-end.
     let events: Vec<JournalEvent> = journal
         .events_for_run(run)
         .expect("events_for_run should succeed after reopen");
@@ -1995,63 +1745,16 @@ fn pending_action_persisted_restart_via_appends_with_syncall() {
     );
 }
 
-/// Real crash-replay test (FINDING-005 satisfied end-to-end).
-///
-/// Spawns a child test binary via `std::process::Command::new(current_exe)`
-/// that opens the Fjall journal, writes events via the NON-strict
-/// `append_journaled` path (no `PersistMode::SyncAll` per event), and
-/// exits via `std::process::exit(0)` WITHOUT calling `drop` on the
-/// journal. This simulates an in-flight crash where the Fjall WAL
-/// has buffered writes that have been flushed to the OS page cache
-/// (`PersistMode::Buffer` in Fjall V3 default config) but not
-/// fsynced to disk. The parent reopens the journal, recovers the
-/// frame seed via `recover_runtime_frame_seed`, and asserts the
-/// typed `CannotResume { pending_actions: true, ... }` rejection
-/// plus the storage-layer `UnsupportedFrameSeed` surface.
-///
-/// This is the test that satisfies FINDING-005's "deterministic
-/// crash/restart" requirement. It complements the existing
-/// `pending_action_persisted_restart_via_appends_with_syncall`
-/// test which exercises the clean-restart path (per-event
-/// `SyncAll` + graceful `drop`). Together they prove the
-/// typed-rejection contract holds across both crash-survival
-/// scenarios.
-///
-/// HARNESS DESIGN:
-/// 1. Parent opens `TempDir` and the journal once to materialize
-///    the Fjall partition layout, then drops the journal so the
-///    Fjall `Database` lock and our `ProcessLock` are released.
-/// 2. Parent spawns `current_exe` with env vars
-///    `VB_CRASH_CHILD=1`, `VB_CRASH_JOURNAL_DIR=<path>`,
-///    `VB_CRASH_RUN_ID=<run>` and CLI args
-///    `--ignored --exact crash_child_marker`. The `#[ignore]`
-///    attribute on `crash_child_marker` keeps it out of normal
-///    `cargo test` runs; `--ignored` plus `--exact` makes cargo
-///    run only the marker test in the child process.
-/// 3. Child detects `VB_CRASH_CHILD=1` and writes the three
-///    events (RunAccepted, StepStarted, ActionScheduled) via
-///    `append_journaled`. Then `std::process::exit(0)` without
-///    dropping the journal — this is the crash simulation.
-/// 4. Parent waits for the child, reopens the journal on the same
-///    `TempDir`, recovers the frame seed, and asserts the typed
-///    cannot-resume contract.
 #[test]
 fn pending_action_crash_via_append_journaled_then_exit_replays_to_typed_cannot_resume() {
     let dir = TempDir::new().expect("temp dir should be created");
     let run = RunId::new(11400);
     let action = ActionId::new(0xDD);
 
-    // Touch the journal so the Fjall partition layout exists before
-    // the child opens it. Drop immediately so the Fjall Database
-    // lock and our ProcessLock are released.
     {
         let _primer = open_journal(&dir);
     }
 
-    // Spawn self as child in crash mode. The child runs ONLY the
-    // `crash_child_marker` test (via `--ignored --exact`). That
-    // marker detects `VB_CRASH_CHILD=1`, performs the
-    // append_journaled + std::process::exit(0) work, and exits.
     let exe = std::env::current_exe().expect("current exe should resolve");
     let mut cmd = std::process::Command::new(exe);
     cmd.env("VB_CRASH_CHILD", "1");
@@ -2072,11 +1775,6 @@ fn pending_action_crash_via_append_journaled_then_exit_replays_to_typed_cannot_r
         );
     }
 
-    // Reopen the journal on the same path. The pending action must
-    // survive Fjall WAL replay because the child's writes were
-    // committed via `append_journaled` (writes go to WAL +
-    // memtable, flushed to OS via PersistMode::Buffer, but not
-    // fsynced — exactly the scenario the test is meant to cover).
     let journal = open_journal(&dir);
     let seed = recover_runtime_frame_seed(&journal, run)
         .expect("frame seed recovery should succeed after child crash");
@@ -2089,8 +1787,6 @@ fn pending_action_crash_via_append_journaled_then_exit_replays_to_typed_cannot_r
     assert_eq!(pending.step, StepIdx::new(2));
     assert_eq!(seed.pending_actions.len(), 1);
 
-    // Typed rejection contract — same shape as the clean-restart
-    // test, because the durable evidence is identical.
     let boundary = vb_runtime::recovery::DurableFrameRecoveryBoundary::from_product(seed);
     let cannot_resume = RecoveryCannotResumeState {
         pending_actions: true,
@@ -2116,8 +1812,6 @@ fn pending_action_crash_via_append_journaled_then_exit_replays_to_typed_cannot_r
         })
     );
 
-    // Storage-layer `UnsupportedFrameSeed` surface must match too —
-    // the durable evidence is identical regardless of crash path.
     let events: Vec<JournalEvent> = journal
         .events_for_run(run)
         .expect("events_for_run should succeed after crash reopen");
@@ -2134,38 +1828,13 @@ fn pending_action_crash_via_append_journaled_then_exit_replays_to_typed_cannot_r
     );
 }
 
-/// Marker test invoked by the crash-replay parent via
-/// `std::process::Command::new(current_exe)` with
-/// `VB_CRASH_CHILD=1` and `--ignored --exact crash_child_marker`.
-///
-/// When `VB_CRASH_CHILD=1` is set, this test performs the crash
-/// simulation: opens the journal at `VB_CRASH_JOURNAL_DIR`, writes
-/// three events via `append_journaled` (NO `PersistMode::SyncAll`),
-/// and exits via `std::process::exit(0)` WITHOUT dropping the
-/// journal. The OS closes the Fjall file descriptors during
-/// `_exit()`, the Fjall WAL replay recovers the writes on parent
-/// reopen.
-///
-/// When `VB_CRASH_CHILD` is NOT set (i.e. someone invokes this
-/// test directly), the body is a no-op so the test passes
-/// trivially. This keeps the marker harmless if it ever runs
-/// without the parent harness (e.g. during
-/// `cargo test --ignored --list` enumeration).
-///
-/// The `#[ignore]` attribute keeps this test out of normal
-/// `cargo test` runs. The parent passes `--ignored` to surface
-/// this marker specifically when it spawns the child process.
 #[test]
 #[ignore = "marker for crash-replay parent's Command::new invocation; not run directly"]
 fn crash_child_marker() {
-    // Defensive: if this test runs WITHOUT VB_CRASH_CHILD set,
-    // treat it as a no-op marker. The parent harness sets the env
-    // var and observes the exit status.
     if std::env::var("VB_CRASH_CHILD").as_deref() != Ok("1") {
         return;
     }
 
-    // Child-mode: perform the crash-survival work.
     let dir_path =
         std::env::var("VB_CRASH_JOURNAL_DIR").expect("VB_CRASH_JOURNAL_DIR must be set for child");
     let path = std::path::PathBuf::from(dir_path);
@@ -2181,10 +1850,6 @@ fn crash_child_marker() {
     let journal = FjallJournal::open(&path, Some(FjallConfig::default()))
         .expect("child: journal open should succeed");
 
-    // CRITICAL: use `append_journaled` (no SyncAll), not
-    // `append_strict`. This is what makes this a real crash
-    // simulation: the writes go to Fjall's WAL + memtable but
-    // are NOT fsynced before exit.
     journal
         .append_journaled(&JournalEvent::RunAccepted {
             run,
@@ -2210,23 +1875,9 @@ fn crash_child_marker() {
         })
         .expect("child: append_action_scheduled should succeed");
 
-    // Simulate in-flight crash: exit without dropping the journal,
-    // without SyncAll. The Fjall WAL + memtable hold the writes;
-    // the OS will close the file descriptors during _exit().
-    // The parent's reopen triggers Fjall WAL replay which surfaces
-    // the pending action to recovery.
     std::process::exit(0);
 }
 
-// ============================================================================
-// SECTION 13: Advanced hydration scenarios
-// ============================================================================
-
-/// Given events with a SlotWrittenEvent having None value (no payload)
-/// When hydrate_run_frame_from_events is called
-/// Then the storage layer rejects with `UnsupportedFrameSeed` (a
-/// `None` slot value is unsupported by the runtime hydration boundary
-/// and a frame seed alone never carries the full RunState).
 #[test]
 fn slot_written_with_none_value_is_rejected_typed() {
     let run = RunId::new(11200);
@@ -2264,9 +1915,6 @@ fn slot_written_with_none_value_is_rejected_typed() {
     assert_unsupported_frame_seed(result, run, "slot_values");
 }
 
-/// Given a full run with SlotWrittenEvent having None values
-/// When summary is recovered
-/// Then slots_written count is correct
 #[test]
 fn slot_written_presence_counted_in_summary_even_with_none_value() {
     let dir = TempDir::new().expect("temp dir should be created");
@@ -2310,9 +1958,6 @@ fn slot_written_presence_counted_in_summary_even_with_none_value() {
     assert_eq!(summary.slots_written, 2);
 }
 
-/// Given a run with a RetryScheduled event
-/// When hydrate_run_frame_from_events is called
-/// Then replay handles the retry event gracefully
 #[test]
 fn retry_scheduled_event_reconstructed_in_hydration() {
     let run = RunId::new(11202);
@@ -2354,12 +1999,6 @@ fn retry_scheduled_event_reconstructed_in_hydration() {
     assert_unsupported_frame_seed(result, run, "slot_values");
 }
 
-// ============================================================================
-// SECTION 13: Kani: recovery determinism
-// ============================================================================
-
-/// Kani verification: for any valid recovery summary, calling summary()
-/// returns the same data regardless of the hydration variant wrapping it.
 #[cfg(kani)]
 mod kani_recovery {
     use super::*;

@@ -1,4 +1,3 @@
-//! Total calculations shared by native lowering and the direct Verus inclusion.
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 

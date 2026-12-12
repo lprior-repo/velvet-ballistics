@@ -1,13 +1,8 @@
 #![forbid(unsafe_code)]
-//! Strict YAML profile event checks for the cold compiler boundary.
-//!
-//! This module intentionally lives in `vb-compiler`, not in runtime crates.
-//! Runtime crates never depend on YAML parser crates.
 
 use crate::{CompileError, SourceMark};
 use saphyr_parser::{Event, Parser, Span};
 
-/// Rejects YAML stream/profile features before semantic compilation.
 pub fn reject_unsupported_profile_events(text: &str) -> Result<(), CompileError> {
     event_profile(text).and_then(StrictYamlProfile::validate)
 }
@@ -138,8 +133,6 @@ fn is_merge_tag(tag: &saphyr_parser::Tag) -> bool {
     core_handle && tag.suffix == "merge"
 }
 
-/// YAML core-schema tags (`!!str`, `!!int`, ...) are allowed everywhere in
-/// the compiler, matching the `vb_yaml` profile.
 fn is_core_tag(tag: &saphyr_parser::Tag) -> bool {
     let core_handle = tag.handle == "tag:yaml.org,2002:" || tag.handle == "!!";
     core_handle

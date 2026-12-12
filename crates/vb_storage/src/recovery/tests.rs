@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Recovery tests for velvet-ballistics journal.
 use crate::recovery::{
     ActionAbiDigestComparison, ActionReplayTracker, DigestVerificationRequest, FullDigestEvidence,
     PolicyDigestComparison, RecoveredStepState, RecoveryError, RecoveryHydration,

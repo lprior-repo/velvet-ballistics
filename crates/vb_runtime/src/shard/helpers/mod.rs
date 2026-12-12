@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Pure helper functions for shard operations.
 
 use vb_core::frame::RunFrame;
 use vb_core::ids::{RunId, SlotIdx};
@@ -13,7 +12,6 @@ use crate::{RuntimeError, RuntimeResult};
 
 use crate::shard::types::InspectSnapshot;
 
-/// Seeds input slots on a frame before deterministic execution.
 pub fn seed_input_slots(
     frame: &mut RunFrame,
     inputs: &[(SlotIdx, SlotValue)],
@@ -95,7 +93,6 @@ pub fn make_run_state(
     })
 }
 
-/// Returns the result slot for a finished run.
 pub fn result_slot_for_finished_run(state: &crate::shard::types::RunState) -> Option<SlotIdx> {
     state
         .workflow
@@ -106,7 +103,6 @@ pub fn result_slot_for_finished_run(state: &crate::shard::types::RunState) -> Op
         })
 }
 
-/// Creates a snapshot from run state.
 pub fn snapshot_from_state(
     run: RunId,
     correlation: u64,

@@ -1,11 +1,4 @@
 #![forbid(unsafe_code)]
-//! Public durable recovery integration tests for policy pin retention
-//! through crash and restart (vb-h7rex).
-//!
-//! These tests use the real Runtime, real StorageRuntimeJournal over a real
-//! FjallJournal, and real failure-boundary checkpoint production. They verify
-//! that the policy_pin attached to RunAdmission survives checkpoint capture,
-//! journal persistence, cold reopen, and recover_retry.
 
 use std::num::NonZeroUsize;
 use std::sync::Arc;
@@ -33,7 +26,6 @@ fn shard_count() -> Result<NonZeroUsize, String> {
     NonZeroUsize::new(1).ok_or_else(|| "shard count must be non-zero".to_string())
 }
 
-/// Computes the canonical content digest for a workflow.
 fn canonical_workflow_digest(parts: &WorkflowParts) -> Result<WorkflowDigest, String> {
     let mut canonical = parts.clone();
     canonical.digest = WorkflowDigest::from_bytes([0u8; 32]);
@@ -42,7 +34,6 @@ fn canonical_workflow_digest(parts: &WorkflowParts) -> Result<WorkflowDigest, St
     Ok(WorkflowDigest::from_bytes(*blake3::hash(&bytes).as_bytes()))
 }
 
-/// Workflow with a single action step that can fail.
 fn single_action_workflow() -> Result<CompiledWorkflow, String> {
     let do_node = node(
         StepIdx::ZERO,
@@ -128,12 +119,6 @@ fn action_output(value: SlotValue) -> Result<ActionOutputReady, String> {
     })
 }
 
-/// Forges a RunAdmission with a tampered policy pin by decoding the
-/// genuine admission through its production codec, replacing only the
-/// policy pin field with a forged digest, and re-serializing. Every
-/// non-pin field — input_digest, budget, tenant, idempotency evidence,
-/// and IR compatibility decision — is preserved through the original
-/// RunAdmission object.
 fn forge_admission_with_pin(
     original: &RunAdmission,
     forged_pin: WorkflowDigest,
@@ -141,7 +126,6 @@ fn forge_admission_with_pin(
     let admission_bytes = postcard::to_allocvec(original)
         .map_err(|e| format!("original admission serialization failed: {e}"))?;
 
-    // Decode the genuine prefix (fields 1-4) to know where the pin starts.
     let mut rest = admission_bytes.as_slice();
     let _prefix_digest: WorkflowDigest = postcard::take_from_bytes(rest)
         .map(|(d, r)| {
@@ -168,10 +152,8 @@ fn forge_admission_with_pin(
         })
         .map_err(|e| format!("prefix policy decode failed: {e}"))?;
 
-    // Determine prefix byte length (fields 1-4) from original bytes.
     let prefix_len = admission_bytes.len() - rest.len();
 
-    // Decode and discard the genuine pin to find the suffix start.
     let _pin: RunPolicyPin = postcard::take_from_bytes(rest)
         .map(|(p, r)| {
             rest = r;
@@ -180,7 +162,6 @@ fn forge_admission_with_pin(
         .map_err(|e| format!("original pin decode failed: {e}"))?;
     let suffix = rest;
 
-    // Reconstruct: prefix + forged pin + genuine suffix.
     let forged_pin_value = RunPolicyPin::Pinned(forged_pin);
     let forged_pin_bytes = postcard::to_allocvec(&forged_pin_value)
         .map_err(|e| format!("forged pin encode failed: {e}"))?;
@@ -203,9 +184,6 @@ fn shard_config_for(policy: RuntimePolicy) -> ShardConfig {
     }
 }
 
-/// Creates a shared runtime journal matching the specified durability policy.
-/// Strict uses shared_strict; Journaled uses shared_journaled.
-/// Unsupported profiles are explicitly rejected.
 fn runtime_journal_for_policy(
     journal: Arc<FjallJournal>,
     policy: RuntimePolicy,
@@ -223,7 +201,6 @@ fn pending_ticket(runtime: &Runtime, run: RunId) -> Result<ActionTicket, String>
         .ok_or_else(|| format!("run {run:?} has no pending action ticket"))
 }
 
-/// Extract the RunAdmission event and its policy pin from the journal.
 fn get_run_admission_pin(
     journal: &FjallJournal,
     run: RunId,
@@ -239,7 +216,6 @@ fn get_run_admission_pin(
     Ok(None)
 }
 
-/// Extract the latest retry checkpoint from the journal and decode it.
 fn get_latest_checkpoint(
     journal: &FjallJournal,
     run: RunId,
@@ -266,9 +242,6 @@ fn next_seq_after(events: &[JournalEvent]) -> Result<EventSeq, String> {
         .ok_or_else(|| "journal sequence overflow".to_string())
 }
 
-/// Shared positive scenario for policy pin durable recovery.
-/// Both Strict and Journaled must produce a pinned policy pin that survives
-/// checkpoint capture, journal persistence, cold reopen, and recover_retry.
 fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let path = dir.path().to_path_buf();
@@ -278,18 +251,14 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
         vb_storage::admission::compute_policy_digest(&workflow).map_err(|e| e.to_string())?;
     let contracts = contracts()?;
 
-    // Build shard config with the specified policy.
     let config = shard_config_for(policy);
 
-    // ---- Scope A: produce durable failure + checkpoint ----
     let (checkpoint, next_seq) = {
         let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
 
-        // Submit the artifact first; strict/journaled policies require it.
         vb_storage::submit_artifact_with_contracts(&journal, &workflow, policy, &contracts)
             .map_err(|e| format!("artifact submit failed: {e}"))?;
 
-        // Create runtime with matching policy.
         let shared = runtime_journal_for_policy(journal.clone(), policy)?;
         let mut runtime = Runtime::new(shard_count()?, config, shared)
             .map_err(|e| format!("valid test configuration: {e}"))?;
@@ -315,7 +284,6 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
             .tick_all()
             .map_err(|e| format!("tick failed: {e}"))?;
 
-        // Verify RunAdmission has the actual policy pin.
         let admission_pin = get_run_admission_pin(&journal, run)?;
         let RunPolicyPin::Pinned(recorded_pin) =
             admission_pin.ok_or_else(|| "no RunPolicyPin found in journal")?
@@ -331,7 +299,6 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
             return Err("policy pin must differ from artifact digest".to_string());
         }
 
-        // Verify the checkpoint carries the pinned policy identity.
         let checkpoint = get_latest_checkpoint(&journal, run)?
             .ok_or_else(|| "no durable checkpoint after failure".to_string())?;
         let admission = checkpoint
@@ -347,7 +314,6 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
             ));
         }
 
-        // Verify the artifact digest is distinct from policy pin.
         if admission.artifact_digest() == policy_digest {
             return Err("artifact digest must differ from policy pin".to_string());
         }
@@ -355,17 +321,14 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
         let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
         let next_seq = next_seq_after(&events)?;
 
-        // Drop runtime and journal handles to force cold reopen.
         drop(runtime);
         drop(journal);
         (checkpoint, next_seq)
     };
 
-    // ---- Scope B: cold reopen and recover ----
     {
         let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
 
-        // Re-verify evidence survives journal reopen.
         let reopened_pin = get_run_admission_pin(&journal, run)?;
         let RunPolicyPin::Pinned(reopened_recorded) =
             reopened_pin.ok_or_else(|| "reopened journal must still have admission pin")?
@@ -394,12 +357,10 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
             ));
         }
 
-        // Create fresh runtime with matching policy for recovery.
         let shared = runtime_journal_for_policy(journal.clone(), policy)?;
         let mut runtime = Runtime::new(shard_count()?, config, shared)
             .map_err(|e| format!("valid test configuration: {e}"))?;
 
-        // Recover from the checkpoint captured in Scope A.
         runtime
             .recover_retry(run, checkpoint, next_seq)
             .map_err(|e| format!("recover_retry failed: {e}"))?;
@@ -407,7 +368,6 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
             .tick_all()
             .map_err(|e| format!("tick failed after recovery: {e}"))?;
 
-        // Verify the recovered run has a new action ticket with attempt 2.
         let retry_ticket = pending_ticket(&runtime, run)?;
         if retry_ticket.step != StepIdx::ZERO {
             return Err(format!(
@@ -428,7 +388,6 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
             ));
         }
 
-        // Complete the retried action.
         runtime
             .complete_action_with_output(retry_ticket, action_output(SlotValue::I64(42))?)
             .map_err(|e| format!("complete_action failed: {e}"))?;
@@ -444,9 +403,6 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
             ));
         }
 
-        // After recovery, the new checkpoint produced by the retry must
-        // still contain the same policy pin, proving retention through the
-        // recovery path.
         let post_recovery_checkpoint = get_latest_checkpoint(&journal, run)?
             .ok_or_else(|| "no post-recovery checkpoint found".to_string())?;
         let post_recovery_admission = post_recovery_checkpoint
@@ -463,9 +419,6 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
             ));
         }
 
-        // Verify the journal preserves the complete historical prefix:
-        // the original RunAdmission (seq 1) must still be present alongside
-        // any new events.
         let final_events = journal.events_for_run(run).map_err(|e| e.to_string())?;
         let admission_found = final_events.iter().any(|e| {
             matches!(
@@ -487,27 +440,18 @@ fn policy_pin_survives_recovery_scenario(policy: RuntimePolicy, run: RunId) -> R
     Ok(())
 }
 
-/// Positive scenario: Strict admission captures the actual policy_digest as
-/// the RunPolicyPin, which survives checkpoint capture, journal persistence,
-/// cold reopen, and recover_retry.
 #[test]
 fn strict_admission_policy_pin_survives_durable_recovery() -> Result<(), String> {
     policy_pin_survives_recovery_scenario(RuntimePolicy::Strict, RunId::new(100_001))
 }
 
-/// Positive scenario: Journaled admission also captures and preserves the
-/// policy pin through durable recovery.
 #[test]
 fn journaled_admission_policy_pin_survives_durable_recovery() -> Result<(), String> {
     policy_pin_survives_recovery_scenario(RuntimePolicy::Journaled, RunId::new(100_002))
 }
 
-/// Verify that version 1 (legacy) checkpoint payloads are rejected by the
-/// version-aware decoder, not silently migrated to carry a policy pin.
 #[test]
 fn legacy_version_1_checkpoint_is_explicitly_rejected() -> Result<(), String> {
-    // Construct a version 1 header followed by a minimal payload.
-    // VARINT encoding of 1 is just byte 1.
     let version1_payload: Vec<u8> = vec![1, 0, 0, 0, 0];
 
     let result = run_checkpoint::decode_checkpoint_payload(&version1_payload);
@@ -526,9 +470,6 @@ fn legacy_version_1_checkpoint_is_explicitly_rejected() -> Result<(), String> {
     Ok(())
 }
 
-/// Negative scenario: a supplied checkpoint with a tampered policy pin
-/// (forged to differ from the durable evidence) must be rejected by
-/// recover_retry, preserving the original state and journal.
 #[test]
 fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -540,10 +481,8 @@ fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
     let contracts = contracts()?;
     let run = RunId::new(100_003);
 
-    // Build shard config for strict policy.
     let config = shard_config_for(RuntimePolicy::Strict);
 
-    // ---- Scope A: produce durable failure + checkpoint with real pin ----
     let (original_checkpoint, next_seq) = {
         let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
 
@@ -580,7 +519,6 @@ fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
             .tick_all()
             .map_err(|e| format!("tick failed: {e}"))?;
 
-        // Verify the real checkpoint has the correct pin.
         let checkpoint = get_latest_checkpoint(&journal, run)?
             .ok_or_else(|| "no durable checkpoint after failure".to_string())?;
         let admission = checkpoint
@@ -604,9 +542,6 @@ fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
         (checkpoint, next_seq)
     };
 
-    // ---- Scope B: forge a checkpoint with a different policy pin ----
-    // We use a test-local serde DTO to produce a hostile admission with
-    // a tampered pin, then attach it to a clone of the real checkpoint.
     let original_admission = original_checkpoint
         .admission
         .as_ref()
@@ -617,7 +552,6 @@ fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
     let mut forged_checkpoint = original_checkpoint.clone();
     forged_checkpoint.admission = Some(forged_admission);
 
-    // Record the journal state before recovery to verify no mutation.
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let events_before = journal.events_for_run(run).map_err(|e| e.to_string())?;
     let event_count_before = events_before.len();
@@ -627,8 +561,6 @@ fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
         let runtime = Runtime::new(shard_count()?, config, shared)
             .map_err(|e| format!("valid test configuration: {e}"))?;
 
-        // The forged checkpoint should be rejected because its pin differs
-        // from the durable evidence.
         let result = runtime.recover_retry(run, forged_checkpoint, next_seq);
         let Err(runtime_error) = result else {
             return Err("tampered policy pin must be rejected by recover_retry".to_string());
@@ -642,7 +574,6 @@ fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
         }
     }
 
-    // Verify the journal was not mutated by the failed recovery.
     let events_after = journal.events_for_run(run).map_err(|e| e.to_string())?;
     if events_after.len() != event_count_before {
         return Err(format!(
@@ -651,7 +582,6 @@ fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
         ));
     }
 
-    // Verify the original checkpoint still has the correct pin.
     let still_original = get_latest_checkpoint(&journal, run)?
         .ok_or_else(|| "checkpoint must still exist after rejected recovery".to_string())?;
     let still_original_admission = still_original
@@ -670,11 +600,6 @@ fn tampered_policy_pin_rejected_by_recover_retry() -> Result<(), String> {
     Ok(())
 }
 
-/// vb-h7rex: A retry checkpoint whose admission policy pin differs from the
-/// durable artifact's policy_digest must be rejected by recover_retry with
-/// the admission_policy_pin_mismatch reason. The checkpoint validation
-/// validates value equality, but the shard must additionally validate the
-/// admission policy pin before restoring run state.
 #[test]
 fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -686,10 +611,8 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
     let contracts = contracts()?;
     let run = RunId::new(100_005);
 
-    // Build shard config for strict policy.
     let config = shard_config_for(RuntimePolicy::Strict);
 
-    // ---- Scope A: produce durable failure + checkpoint with correct pin ----
     let (original_checkpoint, original_events) = {
         let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
 
@@ -726,7 +649,6 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
             .tick_all()
             .map_err(|e| format!("tick failed: {e}"))?;
 
-        // Verify the real checkpoint has the correct pin.
         let checkpoint = get_latest_checkpoint(&journal, run)?
             .ok_or_else(|| "no durable checkpoint after failure".to_string())?;
         let admission = checkpoint
@@ -742,7 +664,6 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
             ));
         }
 
-        // Capture the original journal state (events before any forging).
         let original_events = journal.events_for_run(run).map_err(|e| e.to_string())?;
 
         drop(runtime);
@@ -750,18 +671,11 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
         (checkpoint, original_events)
     };
 
-    // ---- Scope B: forge a checkpoint with a wrong policy pin ----
-    // The checkpoint validation validates value equality (supplied matches durable),
-    // so we must persist the forged checkpoint as the durable checkpoint.
     let original_admission = original_checkpoint
         .admission
         .as_ref()
         .ok_or_else(|| "original checkpoint must have admission")?;
 
-    // Positive control: the same DTO helper used to construct forged admissions
-    // must produce an admission that fully matches the original when given the
-    // original (real) policy pin. This verifies the serialization/deserialization
-    // path is faithful before testing the mismatch case.
     let real_pin_reconstruction = forge_admission_with_pin(original_admission, policy_digest)?;
     if real_pin_reconstruction != *original_admission {
         return Err(
@@ -773,12 +687,10 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
     let forged_pin = WorkflowDigest::from_bytes([0xEE; 32]);
     let forged_admission = forge_admission_with_pin(original_admission, forged_pin)?;
 
-    // Verify forged pin differs from the real policy digest.
     if forged_pin == policy_digest {
         return Err("forged pin must differ from the real policy digest".to_string());
     }
 
-    // Verify the forged admission has the correct pin.
     match forged_admission.policy_pin() {
         vb_storage::RunPolicyPin::Pinned(pin) => {
             if pin != forged_pin {
@@ -795,8 +707,6 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
         }
     }
 
-    // The forged checkpoint must have an incremented run_attempt and prior_seq
-    // pointing to a new RunFailed event, so the durable chain validation passes.
     let next_attempt = original_checkpoint
         .run_attempt
         .checked_add(1)
@@ -805,12 +715,10 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
     forged_checkpoint.admission = Some(forged_admission);
     forged_checkpoint.run_attempt = next_attempt;
 
-    // ---- Scope C: persist the forged checkpoint as the durable checkpoint ----
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
     let next_seq = next_seq_after(&events)?;
 
-    // Construct the new RunFailed event (attempt = original run_attempt).
     let run_failed_seq = next_seq;
     let run_failed_event = JournalEvent::RunFailedEvent {
         run,
@@ -821,10 +729,8 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
         .append_strict(&run_failed_event)
         .map_err(|e| format!("failed to append new RunFailed event: {e}"))?;
 
-    // Update the forged checkpoint's prior_seq to the new RunFailed seq.
     forged_checkpoint.prior_seq = run_failed_seq.get();
 
-    // Append the forged checkpoint.
     let checkpoint_seq = next_seq_after(&journal.events_for_run(run).map_err(|e| e.to_string())?)?;
     let forged_payload =
         postcard::to_allocvec(&forged_checkpoint).map_err(|e| format!("encode failed: {e}"))?;
@@ -841,14 +747,9 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
         .append_strict(&forged_checkpoint_event)
         .map_err(|e| format!("failed to append forged checkpoint: {e}"))?;
 
-    // Drop all journal handles and reopen to force durability. The journal
-    // must be closed before the runtime attempts recovery, ensuring the
-    // forged checkpoint is persisted on disk and not just in the write-ahead
-    // log buffer.
     drop(journal);
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
 
-    // Verify the forged checkpoint was durably persisted and is the latest.
     let persisted_checkpoint = get_latest_checkpoint(&journal, run)?
         .ok_or_else(|| "no durable checkpoint after forging".to_string())?;
     if persisted_checkpoint != forged_checkpoint {
@@ -858,7 +759,6 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
     let next_seq_for_recovery =
         next_seq_after(&journal.events_for_run(run).map_err(|e| e.to_string())?)?;
 
-    // Record the journal state before recovery to verify no mutation on rejection.
     let events_before = journal.events_for_run(run).map_err(|e| e.to_string())?;
 
     {
@@ -866,20 +766,15 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
         let mut runtime = Runtime::new(shard_count()?, config, shared)
             .map_err(|e| format!("valid test configuration: {e}"))?;
 
-        // recover_retry enqueues the command; shard validates on processing.
         runtime
             .recover_retry(run, forged_checkpoint, next_seq_for_recovery)
             .map_err(|e| format!("recover_retry failed: {e}"))?;
 
-        // The forged checkpoint matches the durable checkpoint (value equality),
-        // so validate_retry_checkpoint_against_durable_chain passes. But the shard
-        // must reject it during tick processing due to the admission policy pin mismatch.
         let result = runtime.tick_all();
         let Err(runtime_error) = result else {
             return Err("forged policy pin must be rejected during tick processing".to_string());
         };
 
-        // Verify the error is RecoveryCannotResume with the exact expected reason.
         match runtime_error {
             RuntimeError::RecoveryCannotResume { reason } => {
                 if reason != "admission_policy_pin_mismatch" {
@@ -896,7 +791,6 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
         }
     }
 
-    // Verify the journal was not mutated by the failed recovery.
     let events_after = journal.events_for_run(run).map_err(|e| e.to_string())?;
     if events_after != events_before {
         return Err(format!(
@@ -906,8 +800,6 @@ fn admission_policy_pin_mismatch_rejected_by_recover_retry() -> Result<(), Strin
             events_after.len()
         ));
     }
-    // Verify the original prefix (events before the forged failure/checkpoint were appended)
-    // is still complete and unchanged in the final journal state.
     if !events_after
         .iter()
         .take(original_events.len())

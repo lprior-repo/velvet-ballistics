@@ -1,30 +1,14 @@
 #![forbid(unsafe_code)]
-//! Tests for LETHAL-1: validate_taint SecretResultLeak Finish Pass-Through
-//!
-//! These tests verify the compile pipeline's handling of secret taint in
-//! Finish results per Section 47 contract.
 
 use crate::{CompileError, CompileErrors, YamlCompiler};
 use proptest::prelude::*;
 
-// ----------------------------------------------------------------------------
-// Test helpers
-// ----------------------------------------------------------------------------
 
 fn compile_workflow(source: &[u8]) -> Result<vb_core::CompiledWorkflow, CompileErrors> {
     YamlCompiler::default().compile(source)
 }
 
-// ----------------------------------------------------------------------------
-// Section 47: Taint MUST pass through Finish outputs (currently buggy)
-// ----------------------------------------------------------------------------
 
-/// Given: YAML with `$secrets.token` directly in the Finish result
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation succeeds with `Ok(CompiledWorkflow)`
-///
-/// CURRENT BUG: compile returns Err(CompileErrors(...)) with SecretTaintLeak
-/// EXPECTED:   Ok(CompiledWorkflow) per Section 47
 #[test]
 fn compile_accepts_secret_finish_result() {
     let source = br#"version: velvet-ballistics/v1
@@ -46,9 +30,6 @@ steps:
     );
 }
 
-/// Given: YAML with secret-derived data via slot relay in Finish
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation succeeds
 #[test]
 fn compile_accepts_secret_slot_relay_in_finish() {
     let source = br#"version: velvet-ballistics/v1
@@ -73,9 +54,6 @@ steps:
     );
 }
 
-/// Given: YAML with composite containing secret in Finish
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation succeeds
 #[test]
 fn compile_accepts_secret_composite_in_finish() {
     let source = br#"version: velvet-ballistics/v1
@@ -98,9 +76,6 @@ steps:
     );
 }
 
-/// Given: YAML with inline list containing secret in Finish
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation succeeds
 #[test]
 fn compile_accepts_secret_list_in_finish() {
     let source = br#"version: velvet-ballistics/v1
@@ -124,9 +99,6 @@ steps:
     );
 }
 
-/// Given: YAML with clean data in Finish
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation succeeds
 #[test]
 fn compile_accepts_clean_finish() {
     let source = br#"version: velvet-ballistics/v1
@@ -148,9 +120,6 @@ steps:
     );
 }
 
-/// Given: YAML with clean literal in Finish
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation succeeds
 #[test]
 fn compile_accepts_literal_finish() {
     let source = br#"version: velvet-ballistics/v1
@@ -170,9 +139,6 @@ steps:
     );
 }
 
-/// Given: YAML with clean var in Finish
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation succeeds
 #[test]
 fn compile_accepts_var_finish() {
     let source = br#"version: velvet-ballistics/v1
@@ -194,9 +160,6 @@ steps:
     );
 }
 
-/// Given: YAML with deep slot chain ending in Finish
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation succeeds
 #[test]
 fn compile_accepts_deep_slot_chain_in_finish() {
     let source = br#"version: velvet-ballistics/v1
@@ -233,16 +196,7 @@ steps:
     );
 }
 
-// ----------------------------------------------------------------------------
-// Anti-invariant: Secret taint MUST be rejected in non-Finish steps
-// ----------------------------------------------------------------------------
 
-/// Given: YAML with secret in Save slot (not Finish)
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation returns `Err(CompileErrors(...))` with `SecretTaintLeak`
-///
-/// ANTI-INVARIANT: This ensures that fixing the Finish bug does NOT
-/// accidentally break the Save rejection logic.
 #[test]
 fn compile_rejects_secret_in_save() {
     let source = br#"version: velvet-ballistics/v1
@@ -267,9 +221,6 @@ steps:
     );
 }
 
-/// Given: YAML with secret-typed input in Save
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation returns `Err(CompileErrors(...))` with `SecretTaintLeak`
 #[test]
 fn compile_rejects_secret_input_in_save() {
     let source = br#"version: velvet-ballistics/v1
@@ -296,9 +247,6 @@ steps:
     );
 }
 
-/// Given: YAML with composite containing secret in Save slot
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation returns `Err(CompileErrors(...))` with `SecretTaintLeak`
 #[test]
 fn compile_rejects_secret_composite_in_save() {
     let source = br#"version: velvet-ballistics/v1
@@ -324,9 +272,6 @@ steps:
     );
 }
 
-/// Given: YAML with secret via two-hop relay (Save -> Save -> Finish)
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation returns `Err(CompileErrors(...))` with `SecretTaintLeak`
 #[test]
 fn compile_rejects_secret_via_two_hop_relay() {
     let source = br#"version: velvet-ballistics/v1
@@ -354,9 +299,6 @@ steps:
     );
 }
 
-/// Given: YAML with nested secret in Save (list containing secret)
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation returns `Err(CompileErrors(...))` with `SecretTaintLeak`
 #[test]
 fn compile_rejects_nested_secret_in_save() {
     let source = br#"version: velvet-ballistics/v1
@@ -382,9 +324,6 @@ steps:
     );
 }
 
-/// Given: YAML with unknown reference root in Finish
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation succeeds (unknown references resolve as clean)
 #[test]
 fn compile_accepts_unknown_reference_in_finish() {
     let source = br#"version: velvet-ballistics/v1
@@ -404,9 +343,6 @@ steps:
     );
 }
 
-/// Given: YAML with non-$ reference in Finish
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation succeeds (non-$ references are clean)
 #[test]
 fn compile_accepts_non_dollar_reference_in_finish() {
     let source = br#"version: velvet-ballistics/v1
@@ -426,14 +362,7 @@ steps:
     );
 }
 
-// ----------------------------------------------------------------------------
-// Regression: Document current (buggy) behavior
-// These tests will FAIL after the Section 47 fix - they document the bug
-// ----------------------------------------------------------------------------
 
-/// REGRESSION TEST — documents current bug (should FAIL after fix)
-/// Currently: compile returns `Err(SecretTaintLeak)` for secret in Finish
-/// After fix: should return `Ok(CompiledWorkflow)`
 #[test]
 fn regression_compile_rejects_secret_finish_incorrectly() {
     let source = br#"version: velvet-ballistics/v1
@@ -454,17 +383,7 @@ steps:
     );
 }
 
-// ----------------------------------------------------------------------------
-// UntrustedInput variant tests
-// These test the newly added UntrustedInput error variant
-// ----------------------------------------------------------------------------
 
-/// Given: YAML with untrusted input data in a non-Finish context
-/// When:  `YamlCompiler::default().compile(source)` is called
-/// Then:  The compilation returns appropriate error
-///
-/// Note: The "untrusted" concept maps to data that is neither clearly clean
-/// nor clearly secret - it may be external user data that hasn't been validated.
 #[test]
 fn compile_handles_untrusted_data_in_non_finish() {
     let source = br#"version: velvet-ballistics/v1
@@ -489,15 +408,7 @@ steps:
     );
 }
 
-// ----------------------------------------------------------------------------
-// Proptest anti-invariants (1000+ cases each)
-// ----------------------------------------------------------------------------
 
-/// ANTI-INVARIANT PROPTEST: Secret in Save is always rejected
-///
-/// For all secret names:
-///
-/// Expected: `Err(CompileErrors(...))` containing `SecretTaintLeak`
 proptest! {
     #[test]
     fn proptest_compile_rejects_secret_in_save_any_path(secret_name in "[a-z][a-z0-9_]{0,30}") {
@@ -526,7 +437,6 @@ steps:
     }
 }
 
-/// ANTI-INVARIANT PROPTEST: Secret-typed input in Save is always rejected
 proptest! {
     #[test]
     fn proptest_compile_rejects_secret_input_in_save(input_name in "[a-z][a-z0-9_]{0,30}") {
@@ -557,7 +467,6 @@ steps:
     }
 }
 
-/// PROPTEST: Clean Finish always compiles
 proptest! {
     #[test]
     fn proptest_compile_accepts_clean_finish(input_name in "[a-z][a-z0-9_]{0,30}") {
@@ -579,7 +488,6 @@ steps:
     }
 }
 
-/// PROPTEST: Clean literal Finish always compiles
 proptest! {
     #[test]
     fn proptest_compile_accepts_literal_finish(value: i32) {

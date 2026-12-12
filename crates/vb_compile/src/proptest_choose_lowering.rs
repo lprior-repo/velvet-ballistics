@@ -1,11 +1,3 @@
-//!
-//! Proptest properties for ChooseSlot lowering — supplementary to Kani harnesses.
-//!
-//! Bead: vb-282my
-//! Obligation: PO-vb282my-CL-PROP-001
-//!
-//! Placed inside the crate (not tests/) because lower_canonical_choose is pub(crate).
-
 #![cfg(test)]
 
 use crate::ChooseBranch;
@@ -14,10 +6,6 @@ use proptest::prelude::*;
 use vb_core::StepIdx;
 
 proptest! {
-    /// PO-vb282my-CL-PROP-001: Label resolution edge cases
-    /// Tests that lower_canonical_choose handles varied label sets correctly,
-    /// including empty branches, missing otherwise, valid labels, and unknown labels.
-    /// Does not panic for any valid or edge-case inputs.
     #[test]
     fn proptest_choose_lowering_label_resolution(
         branch_count in 0usize..=64usize,
@@ -53,8 +41,6 @@ proptest! {
             index, id, &branches, otherwise, next, &step_names, &mut builder,
         );
 
-        // Function must not panic for any valid input
-        // Returns Ok(()) for valid lowering, Err for invalid
         if let Ok(()) = result {
             assert!(branches.len() <= 64);
         }

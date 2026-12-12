@@ -1,4 +1,3 @@
-//! Two scoped pipe readers bound live stdout/stderr without a child log file.
 use super::{CHILD_ROOT, OwnedChild, TestResult, WaitLimits, read_capped};
 use std::io::{ErrorKind, Read};
 use std::process::{Child, Command, Stdio};
@@ -26,7 +25,6 @@ impl Capture {
     }
 }
 pub(super) fn capture(mut reader: impl Read, signals: &CaptureSignals) -> Capture {
-    // One extra byte detects overflow; valid reads make positive bounded progress.
     let mut probe = [0u8; STREAM_BYTES + 1];
     let mut used = 0usize;
     let error = loop {
@@ -90,7 +88,6 @@ fn spawn_owned(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    // No fallible operation separates successful spawn from joint custody.
     Ok(OwnedChild {
         child,
         directory,
@@ -122,7 +119,6 @@ pub(super) fn run(test_name: &str, marker_bytes: u64) -> TestResult {
             .name("watchdog-stderr".to_owned())
             .spawn_scoped(scope, move || capture(stderr, observed))?;
         let confirmed = owned.reap_observing(WaitLimits::normal(), || signals.failed());
-        // Collect both worker outcomes before fallible reporting. Scope also joins on error/unwind.
         let stdout = stdout.join();
         let stderr = stderr.join();
         let log = finish(stdout, stderr)?;

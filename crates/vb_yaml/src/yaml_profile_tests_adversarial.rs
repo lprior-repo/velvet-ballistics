@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Profile module adversarial tests.
 
 use super::super::yaml_error::YamlError;
 use super::super::yaml_limits::YamlLimits;
@@ -14,10 +13,6 @@ macro_rules! fail_assert {
         assert!(assertion_failed(format_args!($($arg)*)), $($arg)*)
     };
 }
-
-// -----------------------------------------------------------------------
-// Adversarial BDD tests - attack vector validation
-// -----------------------------------------------------------------------
 
 #[test]
 fn adversarial_duplicate_keys_nested_deep_mapping_rejected() {

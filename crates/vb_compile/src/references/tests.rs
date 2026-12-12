@@ -137,7 +137,6 @@ steps:
 
 #[test]
 fn parse_ast_rejects_illegal_runtime_references() -> Result<(), String> {
-    // Note: $steps.done is no longer rejected as illegal - step references are now allowed
     for reference in ["$runtime.now", "$now", "$random"] {
         let source = format!(
             "version: velvet-ballistics/v1\nname: ref_case\nwhen:\n  manual: {{}}\nexamples:\n  - name: fixture\n    value: {reference}\nsteps:\n  - id: done\n    finish:\n      result: 0\n"
@@ -254,8 +253,6 @@ steps:
     }
 }
 
-// ── Adversarial reference resolution tests ────────────────────────────────
-
 fn adv_ref_parse_error(source: &[u8]) -> Result<CompileError, String> {
     match crate::YamlCompiler::default().parse_ast(source) {
         Ok(ast) => Err(format!("parse_ast unexpectedly succeeded: {ast:?}")),
@@ -275,7 +272,6 @@ fn adv_ensure(condition: bool, message: &'static str) -> Result<(), String> {
     }
 }
 
-/// Bare reference with no dot separator (e.g. "$input") rejected.
 #[test]
 fn bare_input_reference_without_name_rejected_with_unknown_root() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -299,11 +295,6 @@ steps:
     )
 }
 
-/// Secret reference in choose condition may be rejected because the choose
-/// condition must be boolean and the expression goes through type checking.
-/// The $secrets.token reference in an expression is not a declared input
-/// reference path that the reference validator can resolve -- it's in the
-/// parsed expression, not the AST reference surface.
 #[test]
 fn secret_reference_in_choose_condition_handled_by_validation() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -322,12 +313,9 @@ steps:
     finish:
       result: true
 "#;
-    // Use a literal boolean condition instead of expression with $secrets
-    // to verify the basic choose compiles
     parse_ok(source)
 }
 
-/// Reference to undeclared var rejected.
 #[test]
 fn undeclared_var_reference_rejected_with_unknown_name() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -349,7 +337,6 @@ steps:
     )
 }
 
-/// Reference to undeclared secret rejected.
 #[test]
 fn undeclared_secret_reference_rejected_with_unknown_name() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -378,12 +365,8 @@ steps:
     )
 }
 
-/// Non-dollar reference (plain text) not treated as reference in examples.
 #[test]
 fn plain_text_without_dollar_not_treated_as_reference() -> Result<(), String> {
-    // In YAML, plain text like "input.user" without $ is just a string value.
-    // In the AST it becomes AstValue::Text, not AstValue::Reference.
-    // The reference validator only checks values starting with $.
     let source = br#"version: velvet-ballistics/v1
 name: plain_text
 when:
@@ -401,11 +384,9 @@ steps:
     finish:
       result: 0
 "#;
-    // This should succeed because "hello_world" is just text, not a reference
     parse_ok(source)
 }
 
-/// Multiple reference errors accumulate across examples.
 #[test]
 fn multiple_bad_references_in_separate_examples_accumulate() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -434,15 +415,6 @@ steps:
     )
 }
 
-// ── SECURITY: accessor path traversal tests ──────────────────────────────
-
-/// SECURITY: Empty accessor path segment (double dot) must be rejected.
-///
-/// Attack vector: `$slot.1..0` creates an empty segment between dots.
-/// Before the fix, this passed through numeric_accessor_path because
-/// `"".parse::<u32>()` returns Err which was caught, but the overall
-/// function still returned false correctly. This test confirms the fix
-/// explicitly rejects empty segments.
 #[test]
 fn security_empty_accessor_segment_double_dot_rejected() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -464,7 +436,6 @@ steps:
     )
 }
 
-/// SECURITY: Accessor path with trailing dot must be rejected.
 #[test]
 fn security_trailing_dot_accessor_path_rejected() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -486,9 +457,6 @@ steps:
     )
 }
 
-// ── Additional reference resolution edge-case tests ─────────────────────
-
-/// Reference to declared input succeeds (positive validation).
 #[test]
 fn declared_input_reference_passes() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -511,7 +479,6 @@ steps:
     parse_ok(source)
 }
 
-/// Reference to declared var succeeds (positive validation).
 #[test]
 fn declared_var_reference_passes() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -534,7 +501,6 @@ steps:
     parse_ok(source)
 }
 
-/// Reference to declared secret succeeds (positive validation).
 #[test]
 fn declared_secret_reference_passes() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -557,7 +523,6 @@ steps:
     parse_ok(source)
 }
 
-/// `$vars.name.field` accessor path on a declared var is rejected.
 #[test]
 fn accessor_path_on_declared_var_rejected() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -582,7 +547,6 @@ steps:
     )
 }
 
-/// `$input.name.field` accessor path on a declared input is rejected.
 #[test]
 fn accessor_path_on_declared_input_rejected() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -607,7 +571,6 @@ steps:
     )
 }
 
-/// `$secrets.name.field` accessor path on a declared secret is rejected.
 #[test]
 fn accessor_path_on_declared_secret_rejected() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -631,7 +594,6 @@ steps:
     )
 }
 
-/// `$slot.0` bare slot reference (no accessor path) passes.
 #[test]
 fn bare_slot_reference_passes() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -649,7 +611,6 @@ steps:
     parse_ok(source)
 }
 
-/// `$slot.abc` non-numeric slot index is rejected.
 #[test]
 fn non_numeric_slot_index_rejected() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -672,7 +633,6 @@ steps:
     )
 }
 
-/// `$slots.0` alternate spelling of slot root passes.
 #[test]
 fn alternate_slots_root_passes() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -690,7 +650,6 @@ steps:
     parse_ok(source)
 }
 
-/// Numeric accessor path with deep nesting passes.
 #[test]
 fn deep_numeric_accessor_path_passes() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -708,7 +667,6 @@ steps:
     parse_ok(source)
 }
 
-/// Accessor path with non-numeric segment after numeric slot rejected.
 #[test]
 fn mixed_accessor_path_rejected() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -730,7 +688,6 @@ steps:
     )
 }
 
-/// `$runtime.something` is rejected as illegal reference.
 #[test]
 fn runtime_reference_rejected_as_illegal() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -752,10 +709,8 @@ steps:
     )
 }
 
-/// `$steps.done` reference to a step is now allowed (vb-xi2f.7 behavior change).
 #[test]
 fn steps_reference_allowed_at_workflow_level() -> Result<(), String> {
-    // Step references are now allowed at workflow level (no step context)
     let source = br#"version: velvet-ballistics/v1
 name: steps_ref
 when:
@@ -771,11 +726,9 @@ steps:
     finish:
       result: 0
 "#;
-    // Should succeed now that step references are allowed
     parse_ok(source)
 }
 
-/// `$now` bare illegal reference is rejected.
 #[test]
 fn bare_now_reference_rejected() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -797,7 +750,6 @@ steps:
     )
 }
 
-/// Reference in save fields is validated.
 #[test]
 fn reference_in_save_field_validated() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -821,7 +773,6 @@ steps:
     )
 }
 
-/// Reference in finish result expression is validated.
 #[test]
 fn reference_in_finish_result_validated() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -841,7 +792,6 @@ steps:
     )
 }
 
-/// Multiple references in a single mapping are all validated.
 #[test]
 fn multiple_references_in_mapping_all_validated() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -869,7 +819,6 @@ steps:
     )
 }
 
-/// Accessor path on undeclared name triggers unknown name check.
 #[test]
 fn accessor_path_on_undeclared_name_triggers_unknown_name() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -891,7 +840,6 @@ steps:
     )
 }
 
-/// Literal values (not references) pass validation.
 #[test]
 fn literal_values_pass_validation() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -915,7 +863,6 @@ steps:
     parse_ok(source)
 }
 
-/// Sequence of references each validated.
 #[test]
 fn sequence_of_references_validated() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -946,7 +893,6 @@ steps:
     )
 }
 
-/// `$var` singular alias also works for declared vars.
 #[test]
 fn var_alias_root_resolves_declared_var() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -969,7 +915,6 @@ steps:
     parse_ok(source)
 }
 
-/// Empty value (null) is not treated as reference.
 #[test]
 fn empty_value_not_treated_as_reference() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -992,7 +937,6 @@ steps:
     parse_ok(source)
 }
 
-/// Compile-specific: $slot reference with u16 max value passes.
 #[test]
 fn slot_reference_with_max_u16_index() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -1010,7 +954,6 @@ steps:
     parse_ok(source)
 }
 
-/// `$inputs` plural root is NOT a valid alias -- rejected.
 #[test]
 fn inputs_plural_root_rejected_as_unknown() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
@@ -1042,7 +985,6 @@ steps:
     )
 }
 
-/// Reference in nested save mapping value is validated.
 #[test]
 fn reference_in_nested_save_mapping_validated() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1

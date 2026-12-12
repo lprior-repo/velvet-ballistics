@@ -1,10 +1,5 @@
-//! CLI Postcard Codec
-//!
-//! Encoding and decoding functions for CLI Postcard binary format.
-
 use super::{CLI_MAGIC, HEADER_SIZE, HEADER_SIZE_U32, MAX_PAYLOAD, PostcardError, PostcardHeader};
 
-/// Decode CLI payload from postcard-encoded bytes.
 pub(crate) fn decode_cli_payload(
     payload: &[u8],
 ) -> Result<super::CliPostcardPayload, PostcardError> {
@@ -12,15 +7,6 @@ pub(crate) fn decode_cli_payload(
         .map_err(|_| PostcardError::DecodeFailed)
 }
 
-/// Decode JSON value from postcard message.
-/// Validates header before allocating payload buffer.
-/// INV-005: Bounded allocation enforced via header validation.
-///
-/// # Arguments
-/// * `data` - Raw byte slice containing postcard message
-///
-/// # Returns
-/// `Ok((header, value))` if decode succeeds, `Err(PostcardError)` otherwise.
 pub(crate) fn decode_postcard_json(
     data: &[u8],
 ) -> Result<(PostcardHeader, serde_json::Value), PostcardError> {
@@ -33,16 +19,6 @@ pub(crate) fn decode_postcard_json(
     Ok((header, value))
 }
 
-/// Encode a Postcard message to bytes.
-/// Returns a vector containing header + payload.
-///
-/// # Arguments
-/// * `schema_version` - Schema version as u16
-/// * `kind` - Kind as u16
-/// * `payload` - Raw payload bytes
-///
-/// # Returns
-/// `Ok(Vec<u8>)` containing the encoded postcard message.
 pub(crate) fn encode_postcard(
     schema_version: u16,
     kind: u16,

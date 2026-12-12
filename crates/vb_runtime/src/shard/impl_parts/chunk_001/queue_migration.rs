@@ -1,5 +1,4 @@
 impl Shard {
-    // Transfers command custody only; source run ownership is never moved.
     pub(crate) fn transfer_pending_commands_to(&mut self, target: &mut Self) -> RuntimeResult<()> {
         self.command_queue.require_unfenced()?;
         target.command_queue.require_unfenced()?;

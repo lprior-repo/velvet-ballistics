@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Action-completion envelope summary application.
 
 use crate::recovery::types::{
     ActionReplayEffect, RecoveredStepState, RecoveryError, RecoveryResult,
@@ -24,8 +23,6 @@ pub(crate) struct ActionCompletionEnvelopeApply<'a> {
 }
 
 impl FrameSeedAccumulator {
-    /// Records a completed action envelope onto the accumulator, applying
-    /// the action-replay effect and promoting the underlying step.
     pub(crate) fn record_action_completion_envelope(
         mut self,
         envelope: ActionCompletionEnvelopeApply<'_>,

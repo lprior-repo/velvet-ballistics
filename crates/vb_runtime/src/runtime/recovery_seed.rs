@@ -5,12 +5,6 @@ mod product;
 use product::{nonresumable_product, replay_store, resumable_components, resumable_parts};
 
 impl Runtime {
-    /// Reconstructs the typed recovery seed plus any replayed frame/store
-    /// evidence for a loaded workflow.
-    ///
-    /// Deterministic owned controls and source-only traces with retained
-    /// handles replay from the input checkpoint used by the live run. Other
-    /// workflows keep the generic seed and scalar replay path.
     fn recover_seed_evidence(
         events: &[vb_storage::JournalEvent],
         workflow: &CompiledWorkflow,
@@ -46,7 +40,6 @@ impl Runtime {
             })
     }
 
-    /// Reconstructs the workflow-aware seed and repairs only a partial handler route.
     fn recover_seed_for_loaded_workflow(
         events: &[vb_storage::JournalEvent],
         workflow: &CompiledWorkflow,
@@ -77,13 +70,6 @@ impl Runtime {
         ))
     }
 
-    /// Builds the recovered live-run boundary from the typed seed product.
-    ///
-    /// Takes the typed [`vb_storage::recovery::RecoveryFrameSeedProduct`]
-    /// and deref-coerces to `&RecoveryFrameSeed` for the legacy
-    /// `pending_action_ticket_from_events` / `recovered_run_boundary_from_seed`
-    /// helpers, which still consume the raw DTO shape. The typed witness
-    /// survives in the context for `product_from_recovered_context`.
     fn recovered_boundary_from_events(
         seed: &vb_storage::recovery::RecoveryFrameSeedProduct,
         events: &[vb_storage::JournalEvent],

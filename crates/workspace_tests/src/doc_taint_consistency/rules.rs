@@ -1,5 +1,3 @@
-//! Static rule tables derived from Python source — identical wording, order, and meaning.
-
 pub(crate) struct NodeRule {
     pub(crate) name: &'static str,
     pub(crate) phrases: &'static [&'static str],

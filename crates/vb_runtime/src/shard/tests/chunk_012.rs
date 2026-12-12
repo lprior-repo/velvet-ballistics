@@ -1,6 +1,5 @@
 #[test]
 fn shard_remaining_capacity_decrements_on_enqueue() {
-    // Given a shard with capacity 4
     let config = ShardConfig {
         command_queue_capacity: 4,
         trace_capacity: 4,
@@ -11,7 +10,6 @@ fn shard_remaining_capacity_decrements_on_enqueue() {
     };
     let shard = Shard::new(config).expect("valid test configuration");
     assert_eq!(shard.remaining_capacity(), 4);
-    // When enqueuing commands
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     assert_eq!(shard.remaining_capacity(), 3);
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
@@ -20,7 +18,6 @@ fn shard_remaining_capacity_decrements_on_enqueue() {
 
 #[test]
 fn shard_remaining_capacity_is_zero_when_full() {
-    // Given a shard with capacity 2
     let config = ShardConfig {
         command_queue_capacity: 2,
         trace_capacity: 4,
@@ -30,25 +27,20 @@ fn shard_remaining_capacity_is_zero_when_full() {
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
     let shard = Shard::new(config).expect("valid test configuration");
-    // Fill the queue
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    // Then remaining capacity is 0
     assert_eq!(shard.remaining_capacity(), 0);
 }
 
 #[test]
 fn shard_is_queue_full_returns_false_initially() {
-    // Given a fresh shard
     let config = small_config();
     let shard = Shard::new(config).expect("valid test configuration");
-    // Then queue is not full
     assert_eq!(shard.is_queue_full(), false);
 }
 
 #[test]
 fn shard_is_queue_full_returns_true_when_at_capacity() {
-    // Given a shard with capacity 2
     let config = ShardConfig {
         command_queue_capacity: 2,
         trace_capacity: 4,
@@ -58,16 +50,13 @@ fn shard_is_queue_full_returns_true_when_at_capacity() {
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
     let shard = Shard::new(config).expect("valid test configuration");
-    // Fill the queue
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    // Then queue is full
     assert_eq!(shard.is_queue_full(), true);
 }
 
 #[test]
 fn shard_command_queue_capacity_returns_configured_value() {
-    // Given a shard configured with capacity 512
     let config = ShardConfig {
         command_queue_capacity: 512,
         trace_capacity: 16,
@@ -77,13 +66,11 @@ fn shard_command_queue_capacity_returns_configured_value() {
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
     let shard = Shard::new(config).expect("valid test configuration");
-    // Then the capacity method returns 512
     assert_eq!(shard.command_queue_capacity(), 512);
 }
 
 #[test]
 fn shard_remaining_capacity_after_pop() {
-    // Given a shard with capacity 4 and 2 commands enqueued
     let config = ShardConfig {
         command_queue_capacity: 4,
         trace_capacity: 4,
@@ -96,13 +83,11 @@ fn shard_remaining_capacity_after_pop() {
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     assert_eq!(shard.remaining_capacity(), 2);
-    // When popping one command
-    assert_eq!(shard.tick(), Ok(false)); // Shutdown causes tick to return false
+    assert_eq!(shard.tick(), Ok(false));
 }
 
 #[test]
 fn shard_queue_len_decrements_after_tick() {
-    // Given a shard with a Cancel command queued
     let config = ShardConfig {
         command_queue_capacity: 4,
         trace_capacity: 4,
@@ -112,7 +97,6 @@ fn shard_queue_len_decrements_after_tick() {
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
     let mut shard = Shard::new(config).expect("valid test configuration");
-    // Cancel for a non-existent run returns typed error
     assert_eq!(
         shard.enqueue(ShardCommand::Cancel {
             run: super::RunId::new(999),
@@ -121,9 +105,7 @@ fn shard_queue_len_decrements_after_tick() {
         Ok(())
     );
     assert_eq!(shard.command_queue_len(), 1);
-    // When ticking
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
-    // Then queue length is 0
     assert_eq!(shard.command_queue_len(), 0);
 }
 
@@ -254,16 +236,7 @@ fn runtime_error_active_run_capacity_zero_has_diagnostic_code() {
     );
 }
 
-// =========================================================================
-// Additional lifecycle tests — expanded coverage per handle_* method
-// =========================================================================
 
-/// Workflow: SetConst(slot1=2) -> Do(action=0, input=slot0) -> RetryCheck(policy_slot=slot1, body=step1, exhausted=step3) -> Finish(result=slot0)
-/// Layout:
-///   [0] SetConst(slot1 = const[0] = I64(2))
-///   [1] Do(action=0, input=slot0)
-///   [2] RetryCheck(policy_slot=slot1, body=step1, exhausted=step3)
-///   [3] Finish(result=slot0)
 fn do_with_retry_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let set_policy = vb_core::workflow::node(vb_core::ids::StepIdx::ZERO, CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::new(1)), Some(vb_core::ids::StepIdx::new(1)));
     let action = vb_core::workflow::node(vb_core::ids::StepIdx::new(1), CompiledNodeKind::Do { action: ActionId::new(0), input: SlotIdx::new(0), }, Some(SlotIdx::new(0)), Some(vb_core::ids::StepIdx::new(2)));

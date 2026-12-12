@@ -1,15 +1,4 @@
 #![forbid(unsafe_code)]
-//! Actor-owned pure live policy evaluator.
-//!
-//! Runtime evaluation of action tickets against live policy configuration,
-//! with pinned admission policy and emergency overlay.
-//!
-//! Plain owned state with no interior mutability, Arc, Mutex, or atomics.
-//! Configuration is applied via `configure`. Emergency deny is monotonic
-//! once activated.
-//!
-//! Produces immutable decision records that retain full identity information
-//! but cannot mint new effect authority.
 
 use crate::RuntimeResult;
 use vb_core::action::ActionTicket;
@@ -22,15 +11,8 @@ use vb_core::value::Taint;
 mod digest;
 use digest::compute_input_digest;
 
-/// Live policy evaluator maintaining live configuration and emergency
-/// overlay state.
-///
-/// Owned by a single actor. Constructor takes no admission pin — that is
-/// supplied per-run to `evaluate`.
 pub struct LivePolicy {
-    /// Current live policy configuration.
     current_live: CurrentLivePolicy,
-    /// Whether emergency deny overlay is active (monotonic).
     emergency_deny_active: bool,
 }
 
@@ -41,9 +23,6 @@ impl Default for LivePolicy {
 }
 
 impl LivePolicy {
-    /// Creates a new live policy evaluator.
-    ///
-    /// Initializes with Unconfigured live policy and inactive overlay.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -52,45 +31,24 @@ impl LivePolicy {
         }
     }
 
-    /// Returns the current live policy configuration.
     #[must_use]
     pub fn live(&self) -> &CurrentLivePolicy {
         &self.current_live
     }
 
-    /// Returns whether emergency deny overlay is active.
     #[must_use]
     pub fn emergency_active(&self) -> bool {
         self.emergency_deny_active
     }
 
-    /// Configures the live policy with a verified artifact and rule.
     pub fn configure(&mut self, digest: PolicyDigest, rule: PolicyRule) {
         self.current_live = CurrentLivePolicy::Configured { digest, rule };
     }
 
-    /// Activates the emergency deny overlay.
-    ///
-    /// Monotonic: once active, remains active for the lifetime of this
-    /// evaluator. No clear/reset API.
     pub fn activate_emergency_deny(&mut self) {
         self.emergency_deny_active = true;
     }
 
-    /// Evaluates an action ticket against live policy.
-    ///
-    /// # Arguments
-    /// - `ticket`: the action ticket to evaluate (full 8-field identity)
-    /// - `pinned_admission`: the pinned admission policy for this run
-    /// - `input_bytes`: canonical value bytes of the action input
-    /// - `taint`: taint level of the action input
-    ///
-    /// # Evaluation logic
-    /// - Emergency overlay active → Denied at Emergency layer
-    /// - Secret or secret-derived input taint → Denied at Live layer (fail-closed)
-    /// - Policy unconfigured → Denied at Live layer
-    /// - Matching rule → rule's code at Live layer
-    /// - Non-matching rule → Denied at Live layer
     pub fn evaluate(
         &self,
         ticket: ActionTicket,

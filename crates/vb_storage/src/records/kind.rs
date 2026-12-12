@@ -1,124 +1,59 @@
-/// Record kind identifiers from the storage contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u16)]
 #[non_exhaustive]
 pub enum RecordKind {
-    /// Workflow source record.
     WorkflowSource = 1,
-    /// Compiled IR record.
     CompiledIr = 2,
-    /// Run header record.
     RunHeader = 3,
-    /// Run accepted event.
     RunAccepted = 10,
-    /// Step started event.
     StepStarted = 11,
-    /// Slot written event.
     SlotWritten = 12,
-    /// Action scheduled event.
     ActionScheduled = 13,
-    /// Action scheduled event carrying the full replay ticket.
     ActionScheduledTicket = 34,
-    /// Action completed event.
     ActionCompleted = 14,
-    /// Action completed event carrying the full durable completion envelope.
     ActionCompletedEnvelope = 35,
-    /// Full runtime state at a retry boundary.
     RetryCheckpoint = 37,
-    /// Action failed event.
     ActionFailed = 15,
-    /// Wait scheduled event.
     WaitScheduled = 16,
-    /// Ask scheduled event.
     AskScheduled = 17,
-    /// Ask answered event.
     AskAnswered = 18,
-    /// Retry scheduled event.
     RetryScheduled = 19,
-    /// Step failed event.
     StepFailed = 20,
-    /// Step succeeded event.
-    ///
-    /// Distinct from `SlotWritten = 12` because a successful step transition
-    /// may be recorded without carrying the encoded slot-value payload shape.
     StepSucceeded = 33,
-    /// Run cancelled event.
     RunCancelled = 21,
-    /// Run killed event.
     RunKilled = 28,
-    /// Ask timed out event.
     AskTimedOut = 29,
-    /// Wait resolved event.
-    ///
-    /// Distinct from `RetryScheduled = 19` because a wait resolution is the
-    /// resumption of a suspended run, not a retry attempt. See bug-hunt RE-009.
     WaitResolved = 31,
-    /// Action abandoned event.
-    ///
-    /// Emitted when an in-flight `ActionScheduledTicket` is dropped
-    /// because the run was cancelled or killed before the action
-    /// boundary completed. Distinct from `ActionFailed = 15` because
-    /// the action itself never returned a typed failure code: the run
-    /// terminated the suspension.
     ActionAbandoned = 32,
-    /// Run finished event.
     RunFinished = 22,
-    /// Run failed event.
     RunFailed = 23,
-    /// Run admission metadata event.
     RunAdmission = 24,
-    /// Run resumed event.
     RunResumed = 25,
-    /// Run retried event.
     RunRetried = 26,
-    /// Run answered event.
     RunAnswered = 27,
-    /// Snapshot record.
     Snapshot = 30,
-    /// Blob record.
     Blob = 40,
-    /// Index update record.
     IndexUpdate = 50,
-    /// Retained typed run inputs (appended to preserve legacy Serde ordinals).
     RunInputs = 4,
-    /// Admission receipt carrying a canonical typed input digest.
     RunAdmissionBound = 36,
-    /// Policy decision record.
     PolicyDecision = 38,
-    /// Admission receipt carrying actual policy identity pin (unbound input).
     RunAdmissionPinned = 39,
-    /// Admission receipt carrying input digest and actual policy identity pin.
     RunAdmissionBoundPinned = 41,
-    /// Complete versioned owned inputs; appended to preserve old Serde ordinals.
     RunOwnedInputs = 42,
-    /// Bounded cold continuation carrier; appended to preserve every old ordinal.
     RunContinuation = 43,
-    /// Manual gate outcome record; appended to preserve every old ordinal.
     GateDecision = 44,
-    /// Journaled §77.17 compatibility decision; appended, no old ordinal moved.
     CompatibilityDecision = 45,
-    /// Journaled §77.10 capability grant; appended, no old ordinal moved.
     CapabilityGrant = 46,
-    /// Run admission receipt carrying the admitted aggregate budget (§77.18);
-    /// appended, no old ordinal moved.
     RunAdmissionBudget = 47,
-    /// Manual gate opened (§77.15); appended, no old ordinal moved.
     GateOpened = 48,
-    /// Tenant-scoped admission receipt (§77.18); appended, no old ordinal moved.
     TenantAdmission = 49,
-    /// Versioned action-failure checkpoint and retry deadline.
     RetryTimerScheduled = 51,
-    /// Bound manual gate opened with artifact/policy/input/attempt binding.
-    /// Appended after every assigned id; ids 52/53 stay unassigned.
     GateOpenedBound = 54,
-    /// Bound manual gate decision carrying the additive bound receipt.
     GateDecisionBound = 55,
-    /// Absolute wall-clock origin for a budgeted admission.
     RunBudgetOrigin = 56,
 }
 
 impl RecordKind {
-    /// Returns the wire identifier.
     #[must_use]
     pub const fn id(self) -> u16 {
         match self {
@@ -174,7 +109,6 @@ impl RecordKind {
         }
     }
 
-    /// Returns the typed record kind for a stable wire identifier.
     #[must_use]
     pub const fn from_id(id: u16) -> Option<Self> {
         match id {
@@ -231,7 +165,6 @@ impl RecordKind {
         }
     }
 
-    /// Returns true when this kind belongs to the durable journal-event family.
     #[must_use]
     pub const fn is_journal_event(self) -> bool {
         match self {

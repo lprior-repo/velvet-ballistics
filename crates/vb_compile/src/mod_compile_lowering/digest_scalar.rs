@@ -1,6 +1,5 @@
 use super::*;
 
-/// Hash a `ScalarValue`, failing closed on future unknown variants.
 pub(super) fn digest_scalar_value(
     hasher: &mut blake3::Hasher,
     value: &crate::ScalarValue,

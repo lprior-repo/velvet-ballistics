@@ -115,7 +115,6 @@ fn decode_rejects_corrupted_header_crc() -> Result<(), JournalError> {
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // Flip a byte in the CRC field at offset CRC_OFFSET
     if let Some(byte) = bytes.get_mut(CRC_OFFSET) {
         *byte = byte.wrapping_add(1);
     }
@@ -143,7 +142,6 @@ fn decode_rejects_corrupted_payload() -> Result<(), JournalError> {
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // Flip a byte in the payload (after header)
     if let Some(byte) = bytes.get_mut(RECORD_HEADER_BYTES) {
         *byte = byte.wrapping_add(1);
     }
@@ -171,7 +169,6 @@ fn decode_rejects_truncated_payload_bytes() -> Result<(), JournalError> {
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // Keep only header + half the payload
     let truncated_len = RECORD_HEADER_BYTES + 1;
     let truncated = &full[..truncated_len];
     let result = decode_record::<JournalEvent>(
@@ -214,14 +211,12 @@ fn encode_rejects_payload_exceeding_max() -> Result<(), JournalError> {
 
 #[test]
 fn encode_accepts_payload_at_exact_max_boundary() -> Result<(), JournalError> {
-    // Build a tiny serializable payload that fits exactly in a small max
     let event = JournalEvent::RunCancelled {
         run: RunId::new(0),
         seq: EventSeq::new(0),
         attempt: 1,
         reason: None,
     };
-    // First encode to discover the actual payload size
     let probe = encode_record(
         MAGIC_JOURNAL_EVENT,
         RecordKind::RunCancelled,
@@ -231,7 +226,6 @@ fn encode_accepts_payload_at_exact_max_boundary() -> Result<(), JournalError> {
     )?;
     let payload_len = probe.len().saturating_sub(RECORD_HEADER_BYTES);
     let max_len = u32::try_from(payload_len).unwrap_or(u32::MAX);
-    // Now encode again with exact max
     let result = encode_record(
         MAGIC_JOURNAL_EVENT,
         RecordKind::RunCancelled,
@@ -325,13 +319,11 @@ fn decode_rejects_future_schema_version() -> Result<(), JournalError> {
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // Write a future schema version at offset 4 (u16 LE)
     let future_version = (CURRENT_SCHEMA_VERSION).saturating_add(1);
     let version_bytes = future_version.to_le_bytes();
     if let Some(slice) = bytes.get_mut(4..6) {
         slice.copy_from_slice(&version_bytes);
     }
-    // Recompute CRC after modifying header
     let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = bytes.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
@@ -429,7 +421,6 @@ fn encoded_output_length_equals_header_plus_payload() -> Result<(), JournalError
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // The decoded header should report a payload_len that makes total = header + payload
     let (envelope, decoded) = decode_record::<JournalEvent>(
         &bytes,
         MAGIC_JOURNAL_EVENT,
@@ -439,7 +430,6 @@ fn encoded_output_length_equals_header_plus_payload() -> Result<(), JournalError
     assert_eq!(envelope.record_kind, RecordKind::RunCancelled.id());
     assert_eq!(envelope.sequence, 0);
     assert_eq!(decoded, event);
-    // Verify by decoding just the header
     let header =
         decode_record_header(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
     let expected_total =

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Compiled workflow IR.
 
 #[cfg(test)]
 pub(crate) use crate::errors::CoreError;

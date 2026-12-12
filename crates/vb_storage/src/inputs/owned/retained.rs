@@ -3,12 +3,9 @@ use crate::constants::{MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES};
 use crate::{FjallJournal, JournalError, RecordKind, RunInputsRecord, codec};
 use vb_core::{CompiledWorkflow, RunId, WorkflowDigest};
 
-/// Typed retained input formats; scalar bytes retain their historical layout.
 #[derive(Debug)]
 pub enum RetainedRunInputs {
-    /// Historical scalar retained inputs.
     Scalar(RunInputsRecord),
-    /// Complete validated owned inputs.
     Owned(OwnedRunInputsRecordV1),
 }
 
@@ -97,10 +94,6 @@ fn decode_for_recovery(
 }
 
 impl FjallJournal {
-    /// Reads complete inputs under independently verified admission authority.
-    ///
-    /// Owned receipts bind the entire payload, including the source digest.
-    /// Scalar receipts retain their historical input-map digest contract.
     pub fn admitted_run_inputs(
         &self,
         run: RunId,
@@ -143,7 +136,6 @@ impl FjallJournal {
         Ok(Some(record))
     }
 
-    /// Reads either retained format, checking explicit independently accepted bindings.
     pub fn retained_run_inputs(
         &self,
         run: RunId,
@@ -158,7 +150,6 @@ impl FjallJournal {
         decode(&bytes, run, artifact, source, workflow).map(Some)
     }
 
-    /// Reads only owned inputs; scalar records are never reinterpreted as owned.
     pub fn owned_run_inputs(
         &self,
         run: RunId,
@@ -176,17 +167,6 @@ impl FjallJournal {
         }
     }
 
-    /// Reads either retained format for cold recovery without a caller-supplied
-    /// source expectation.
-    ///
-    /// Production submissions bind records to the authored source digest,
-    /// which recovery cannot know out-of-band. The embedded source digest is
-    /// still covered by the tamper-evident input digest; the caller must
-    /// validate the durable admission binding
-    /// (`RunInputsRecord::validate_admission` /
-    /// `OwnedRunInputsRecordV1::validate_admission`), whose input digest
-    /// anchors the record, plus the workflow projection before trusting any
-    /// handle.
     pub fn retained_run_inputs_for_recovery(
         &self,
         run: RunId,

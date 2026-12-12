@@ -1,5 +1,3 @@
-//! Per-row validation logic.
-
 use std::path::Path;
 
 use crate::closure_evidence::checks::{

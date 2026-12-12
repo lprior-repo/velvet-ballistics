@@ -1,6 +1,3 @@
-// vb_core engine validate red-phase tests — RED PHASE
-// Tests for validate_resource_contract and symbol bounds validation paths.
-
 #![forbid(unsafe_code)]
 
 use super::validate_resource_contract;
@@ -14,10 +11,6 @@ use crate::limits::{
 use crate::workflow::{
     CompiledNodeKind, ContractResource, ResourceContract, WorkflowError, WorkflowParts, node,
 };
-
-// ---------------------------------------------------------------------------
-// Helper: minimal WorkflowParts factory
-// ---------------------------------------------------------------------------
 
 fn valid_parts() -> WorkflowParts {
     WorkflowParts {
@@ -45,17 +38,9 @@ fn valid_parts() -> WorkflowParts {
     }
 }
 
-// ---------------------------------------------------------------------------
-// RED PHASE: validate_resource_contract — ResourceContractTooLarge tests
-//
-// These prove that declared limits exceeding hard limits produce
-// WorkflowError::ResourceContractTooLarge.
-// ---------------------------------------------------------------------------
-
 mod resource_contract_too_large {
     use super::*;
 
-    /// max_steps is u16-bounded and accepts the maximum representable declaration.
     #[test]
     fn accepts_max_steps_at_type_max() {
         let mut parts = valid_parts();
@@ -64,7 +49,6 @@ mod resource_contract_too_large {
         assert_eq!(validate_resource_contract(&parts), Ok(()));
     }
 
-    /// max_slots is u16-bounded and accepts the maximum representable declaration.
     #[test]
     fn accepts_max_slots_at_type_max() {
         let mut parts = valid_parts();
@@ -73,7 +57,6 @@ mod resource_contract_too_large {
         assert_eq!(validate_resource_contract(&parts), Ok(()));
     }
 
-    /// max_constants is u16-bounded and accepts the maximum representable declaration.
     #[test]
     fn accepts_max_constants_at_type_max() {
         let mut parts = valid_parts();
@@ -82,7 +65,6 @@ mod resource_contract_too_large {
         assert_eq!(validate_resource_contract(&parts), Ok(()));
     }
 
-    /// max_accessors declared > MAX_ACCESSORS → ResourceContractTooLarge
     #[test]
     fn rejects_max_accessors_too_large() {
         let mut parts = valid_parts();
@@ -100,7 +82,6 @@ mod resource_contract_too_large {
         );
     }
 
-    /// max_expressions declared > MAX_EXPRESSIONS → ResourceContractTooLarge
     #[test]
     fn rejects_max_expressions_too_large() {
         let mut parts = valid_parts();
@@ -118,7 +99,6 @@ mod resource_contract_too_large {
         );
     }
 
-    /// max_expr_stack declared > MAX_EXPRESSION_STACK (64) → ResourceContractTooLarge
     #[test]
     fn rejects_max_expr_stack_too_large() {
         let mut parts = valid_parts();
@@ -135,7 +115,6 @@ mod resource_contract_too_large {
         );
     }
 
-    /// All limits at EXACT hard limit → Ok (not TooLarge)
     #[test]
     fn accepts_all_limits_at_hard_limit() {
         let mut parts = valid_parts();
@@ -156,7 +135,6 @@ mod resource_contract_too_large {
         );
     }
 
-    /// Default contract → Ok
     #[test]
     fn accepts_default_contract() {
         let mut parts = valid_parts();
@@ -169,7 +147,6 @@ mod resource_contract_too_large {
         );
     }
 
-    /// Multiple limits too large → first too-large representable limit in code order is returned.
     #[test]
     fn returns_first_too_large_in_code_order() {
         let mut parts = valid_parts();
@@ -190,19 +167,12 @@ mod resource_contract_too_large {
     }
 }
 
-// ---------------------------------------------------------------------------
-// RED PHASE: validate_resource_contract — exact error field values
-//
-// These prove that the error contains the exact resource name.
-// ---------------------------------------------------------------------------
-
 mod resource_contract_error_exactness {
     use super::*;
 
     #[allow(dead_code)]
     fn check_single_too_large(getter: fn(&mut WorkflowParts), resource_name: ContractResource) {
         let mut parts = valid_parts();
-        // Set only this one limit too large
         parts.resource_contract = ResourceContract::DEFAULT;
         getter(&mut parts);
 
@@ -285,16 +255,6 @@ mod resource_contract_error_exactness {
         );
     }
 }
-
-// ---------------------------------------------------------------------------
-// RED PHASE: validate_resource_contract — extended field bounds
-//
-// Localized regression coverage for fields beyond the original six (max_steps,
-// max_slots, max_constants, max_accessors, max_expressions, max_expr_stack).
-// Each declared limit is exercised against its hard limit so that an
-// `engine::validate_resource_contract` call over the public API refuses
-// contracts that the default configuration would silently accept.
-// ---------------------------------------------------------------------------
 
 mod resource_contract_extended_field_bounds {
     use super::*;

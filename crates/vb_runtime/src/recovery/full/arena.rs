@@ -1,13 +1,6 @@
 use vb_core::value::SlotValue;
 use vb_storage::recovery::RecoveryFrameSeed;
 
-/// Returns true when every arena handle in the recovered seed slots and the
-/// retained initial inputs resolves against the restored value store.
-///
-/// A run with no `List`/`Object`/`Blob` values needs no store (`None` is
-/// sufficient). A run carrying arena values resumes only when a restored
-/// store is present and every handle resolves; otherwise the frame would
-/// hold dangling handles and recovery must stay fail-closed (`store_missing`).
 pub(super) fn recovered_arena_handles_resolve(
     seed: &RecoveryFrameSeed,
     initial_inputs: &[(vb_core::SlotIdx, vb_core::SlotValue, vb_core::Taint)],

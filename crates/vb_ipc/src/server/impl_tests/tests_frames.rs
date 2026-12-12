@@ -1,4 +1,3 @@
-// ── multiple client connections ─────────────────────────────────────────────
 
 #[test]
 fn server_accepts_multiple_clients() {
@@ -11,26 +10,22 @@ fn server_accepts_multiple_clients() {
     let client2 = make_client(&path);
     let client3 = make_client(&path);
 
-    // Accept all three clients.
     for _ in 0..3 {
         server
             .poll_once(&mut runtime, Some(Duration::from_millis(100)))
             .expect("poll should succeed");
     }
 
-    // Verify server still works (all clients connected).
     let result = server.poll_once(&mut runtime, Some(Duration::ZERO));
     let Ok(_) = result else {
         panic!("poll after multiple accepts should succeed")
     };
 
-    // Explicitly keep clients alive until here.
     drop(client1);
     drop(client2);
     drop(client3);
 }
 
-// ── partial frame handling ──────────────────────────────────────────────────
 
 #[test]
 fn server_waits_for_complete_frame_when_partial_sent() {
@@ -41,19 +36,16 @@ fn server_waits_for_complete_frame_when_partial_sent() {
 
     let mut client = make_client(&path);
 
-    // Accept the client.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("accept poll should succeed");
 
-    // Send only partial header (fewer bytes than IPC_HEADER_LEN).
-    let partial = &[0x56, 0x42, 0x4C]; // 3 bytes of magic
+    let partial = &[0x56, 0x42, 0x4C];
     client
         .write_all(partial)
         .expect("client should write partial frame");
     client.flush().expect("client should flush");
 
-    // Server should handle the partial read without error.
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
     assert!(
         matches!(result, Ok(_)),
@@ -61,7 +53,6 @@ fn server_waits_for_complete_frame_when_partial_sent() {
     );
 }
 
-// ── garbage payload handling ────────────────────────────────────────────────
 
 #[test]
 fn server_responds_with_error_for_garbage_payload() {
@@ -72,12 +63,10 @@ fn server_responds_with_error_for_garbage_payload() {
 
     let mut client = make_client(&path);
 
-    // Accept the client.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("accept poll should succeed");
 
-    // Send a valid Health header with a garbage payload.
     let garbage = vec![0xFF_u8; 10];
     let frame = build_frame(IpcCommand::Health, 42, &garbage);
     client
@@ -85,15 +74,12 @@ fn server_responds_with_error_for_garbage_payload() {
         .expect("client should write garbage frame");
     client.flush().expect("client should flush");
 
-    // Server processes the readable event.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("process poll should succeed");
 
-    // Read response header.
     let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
 
-    // Read response payload and verify it is not a panic.
     let response_header = response_header_bytes.expect("should read response header");
     let payload_len = u32::from_le_bytes(
         response_header
@@ -115,7 +101,6 @@ fn server_responds_with_error_for_garbage_payload() {
     }
 }
 
-// ── pipelined commands ──────────────────────────────────────────────────────
 
 #[test]
 fn server_processes_multiple_commands_from_same_client() {
@@ -126,12 +111,10 @@ fn server_processes_multiple_commands_from_same_client() {
 
     let mut client = make_client(&path);
 
-    // Accept the client.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("accept poll should succeed");
 
-    // Send two Health frames back-to-back.
     let frame1 = build_frame(IpcCommand::Health, 1, &[]);
     let frame2 = build_frame(IpcCommand::Health, 2, &[]);
     let mut pipeline = Vec::new();
@@ -142,7 +125,6 @@ fn server_processes_multiple_commands_from_same_client() {
         .expect("client should write pipelined frames");
     client.flush().expect("client should flush");
 
-    // Each bounded turn dispatches at most one request per connection.
     for i in 1..=2 {
         server
             .poll_once(&mut runtime, Some(Duration::from_millis(100)))
@@ -178,7 +160,6 @@ fn server_processes_multiple_commands_from_same_client() {
     }
 }
 
-// ── reserved non-zero field handling ────────────────────────────────────────
 
 #[test]
 fn server_responds_with_error_for_nonzero_reserved_field() {
@@ -189,34 +170,29 @@ fn server_responds_with_error_for_nonzero_reserved_field() {
 
     let mut client = make_client(&path);
 
-    // Accept the client.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("accept poll should succeed");
 
-    // Build a header with reserved field set to non-zero.
     let mut header_bytes = [0u8; IPC_HEADER_LEN];
     header_bytes[..4].copy_from_slice(&IPC_MAGIC.to_le_bytes());
     header_bytes[4..6].copy_from_slice(&IPC_VERSION.to_le_bytes());
     header_bytes[6..8].copy_from_slice(&IpcCommand::Health.as_u16().to_le_bytes());
-    header_bytes[8..10].copy_from_slice(&0u16.to_le_bytes()); // flags
-    header_bytes[10..12].copy_from_slice(&1u16.to_le_bytes()); // reserved != 0
-    header_bytes[12..20].copy_from_slice(&1u64.to_le_bytes()); // correlation
-    header_bytes[20..24].copy_from_slice(&0u32.to_le_bytes()); // payload_len
+    header_bytes[8..10].copy_from_slice(&0u16.to_le_bytes());
+    header_bytes[10..12].copy_from_slice(&1u16.to_le_bytes());
+    header_bytes[12..20].copy_from_slice(&1u64.to_le_bytes());
+    header_bytes[20..24].copy_from_slice(&0u32.to_le_bytes());
     client
         .write_all(&header_bytes)
         .expect("client should write nonzero reserved");
     client.flush().expect("client should flush");
 
-    // Server processes the readable event.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("process poll should succeed");
 
-    // Read response header.
     let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
 
-    // Read response payload.
     let response_header = response_header_bytes.expect("should read response header");
     let payload_len = u32::from_le_bytes(
         response_header
@@ -252,7 +228,6 @@ fn server_responds_with_error_for_nonzero_reserved_field() {
     }
 }
 
-// ── error variant tests ─────────────────────────────────────────────────────
 
 #[test]
 fn ipc_server_error_bind_failed_display() {
@@ -288,5 +263,4 @@ fn ipc_server_error_too_many_clients_display() {
     );
 }
 
-// ── cleanup helper ──────────────────────────────────────────────────────────
 

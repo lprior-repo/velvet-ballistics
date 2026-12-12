@@ -1,11 +1,4 @@
-#![allow(dead_code)] // Per-target subsets: each test root imports only the builders it calls.
-//! Canonical workflow builders hoisted from per-file copies.
-//!
-//! The `node` / `workflow_from_parts` / `finished_workflow` /
-//! `action_then_finish_workflow` helpers below were byte-identical (modulo
-//! name/digest/action parameters, plus vt2f's Finish output slot) across
-//! the migrated test roots. Builders with content-hash digests keep their
-//! local copies: unifying them would change workflow bytes.
+#![allow(dead_code)]
 
 use vb_core::ids::{ActionId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::value::ConstValue;

@@ -1,5 +1,3 @@
-//! Module: incident_diff
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_incident(run_id: &str, db: &std::path::Path, output: OutputFormat) -> ExitCode {

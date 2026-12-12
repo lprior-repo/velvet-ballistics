@@ -1,9 +1,7 @@
 #![forbid(unsafe_code)]
-//! Shared helper functions for workflow analysis.
 
 use vb_core::CompiledNodeKind;
 
-/// Returns a static label string for a compiled node kind.
 pub(crate) fn node_kind_label(kind: &CompiledNodeKind) -> &'static str {
     match kind {
         CompiledNodeKind::Nop => "nop",
@@ -44,8 +42,6 @@ pub(crate) fn node_kind_label(kind: &CompiledNodeKind) -> &'static str {
     }
 }
 
-/// Saturating add that returns the new value, used instead of checked_add +
-/// unwrap/or pattern.
 pub(crate) fn saturating_add(a: usize, b: usize) -> usize {
     a.saturating_add(b)
 }

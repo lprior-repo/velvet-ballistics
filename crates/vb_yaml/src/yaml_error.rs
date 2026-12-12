@@ -1,11 +1,8 @@
 #![forbid(unsafe_code)]
 
-//! YAML parsing error types.
-
 use thiserror::Error;
 use vb_core::diagnostic::{HasSymbolicCode, SymbolicCode};
 
-/// YAML parsing error type.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum YamlError {
@@ -93,17 +90,6 @@ pub enum YamlError {
 }
 
 impl YamlError {
-    /// Returns the stable symbolic diagnostic code for this YAML error.
-    ///
-    /// Mapping matches error-taxonomy §2.3:
-    /// - `DUPLICATE_KEY`: DuplicateKey
-    /// - `FORBIDDEN_YAML_FEATURE`: ForbiddenFeature, AnchorAliasMerge, CustomTag, BinaryScalar, AmbiguousScalar, UnsupportedFeature, MultipleDocuments, ParseError, LegacyPrimitive
-    /// - `UNSUPPORTED_TRIGGER`: UnsupportedTrigger
-    /// - `PAYLOAD_TOO_LARGE`: SourceTooLarge
-    /// - `LIMIT_EXCEEDED`: NestingTooDeep, NodeLimitExceeded, ScalarTooLong, SequenceTooLong, MappingTooLarge
-    /// - `UNKNOWN_TOP_LEVEL_FIELD`: UnknownField
-    /// - `MISSING_REQUIRED_FIELD`: EmptySource, MissingField
-    /// - `TYPE_MISMATCH`: FieldShape
     #[must_use]
     pub fn code(&self) -> SymbolicCode {
         let s: &'static str = match self {
@@ -130,25 +116,14 @@ impl YamlError {
             Self::EmptySource | Self::MissingField { .. } => "MISSING_REQUIRED_FIELD",
             Self::FieldShape { .. } => "TYPE_MISMATCH",
         };
-        // Safety invariant: all YamlError symbolic codes are registered
-        // in vb_core::CODE_REGISTRY (verified by Kani).
         if let Some(code) = SymbolicCode::from_static(s) {
             return code;
         }
-        // Unreachable: all match arms use registered symbolic names.
         SymbolicCode::INTERNAL_INVARIANT
     }
 }
 
 impl HasSymbolicCode for YamlError {
-    /// Returns the [`SymbolicCode`] for this YAML error variant.
-    ///
-    /// Every variant maps to a code name registered in
-    /// `vb_core::CODE_REGISTRY`. Multiple YAML-specific variants
-    /// (e.g., `AnchorAliasMerge`, `CustomTag`, `BinaryScalar`,
-    /// `AmbiguousScalar`, `ParseError`, `UnsupportedFeature`) share the
-    /// `"FORBIDDEN_YAML_FEATURE"` code because they all represent
-    /// YAML constructs rejected by the strict profile.
     fn symbolic_code(&self) -> SymbolicCode {
         let s: &'static str = match self {
             YamlError::DuplicateKey { .. } | YamlError::DuplicateKeyAt { .. } => "DUPLICATE_KEY",
@@ -179,15 +154,10 @@ impl HasSymbolicCode for YamlError {
 }
 
 impl YamlError {
-    /// Returns the symbolic diagnostic code name for this error variant.
-    ///
-    /// Compatibility wrapper for callers that need a `&'static str`.
-    /// Prefer [`HasSymbolicCode::symbolic_code`] for new code.
     #[must_use]
     pub fn symbolic_code_name(&self) -> &'static str {
         self.symbolic_code().as_str()
     }
 }
 
-/// Alias for results using [`YamlError`].
 pub type YamlResult<T> = Result<T, YamlError>;

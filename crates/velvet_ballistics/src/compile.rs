@@ -1,5 +1,3 @@
-//! Module: compile
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_compile(
@@ -36,8 +34,6 @@ pub(crate) fn cmd_compile(
 
     match emit {
         EmitTarget::Ir => {
-            // Serialize the compiled workflow parts using postcard.
-            // WorkflowParts is Serialize+Deserialize; CompiledWorkflow itself is not.
             let parts = compiled.to_parts();
             let encoded = match postcard::to_allocvec(&parts) {
                 Ok(data) => data,

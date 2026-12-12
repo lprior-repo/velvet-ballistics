@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Integration tests for kani-list.sh (I01-I10)
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 SCRIPT="$ROOT/scripts/kani-list.sh"
@@ -30,8 +29,6 @@ test_i01() {
 }
 
 test_i02() {
-  # Behavioral test: run kani-list.sh with cargo kani unavailable
-  # Create a fake cargo that rejects everything, simulating kani missing
   local tmp; tmp="$(mktemp -d "$SCRATCH_ROOT/case.XXXXXXXX")"; trap 'rm -rf "$tmp"' RETURN
   local fake_cargo; fake_cargo="$tmp/cargo"
   cat > "$fake_cargo" <<'FAKE_CARGO'
@@ -117,8 +114,6 @@ test_i08() {
 }
 
 test_i09() {
-  # Behavioral test: simulate cargo kani list producing empty JSON file
-  # Create a fake cargo that produces real metadata but empty kani-list.json
   local tmp; tmp="$(mktemp -d "$SCRATCH_ROOT/case.XXXXXXXX")"; trap 'rm -rf "$tmp"' RETURN
   local real_cargo; real_cargo="$(command -v cargo)" || { printf 'SKIP: no cargo\n'; return 0; }
   local fake_cargo; fake_cargo="$tmp/cargo"
@@ -152,8 +147,6 @@ FAKE_CARGO
 }
 
 test_i10() {
-  # Behavioral test: simulate cargo kani list producing invalid JSON
-  # Create a fake cargo that passes metadata through but produces invalid JSON from kani list
   local tmp; tmp="$(mktemp -d "$SCRATCH_ROOT/case.XXXXXXXX")"; trap 'rm -rf "$tmp"' RETURN
   local real_cargo; real_cargo="$(command -v cargo)" || { printf 'SKIP: no cargo\n'; return 0; }
   local fake_cargo; fake_cargo="$tmp/cargo"

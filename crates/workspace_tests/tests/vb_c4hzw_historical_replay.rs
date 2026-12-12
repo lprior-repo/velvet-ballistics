@@ -103,10 +103,6 @@ fn run_historical_replay_test() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(adapter.effect_count()?, 1);
     assert_eq!(adapter.value(scope())?, Some(100));
 
-    // Crash window: real registered effect executed once, durable receipt recorded.
-    // Do NOT tick completion. Journal has scheduled PendingAction + historical Allowed.
-    // Recovery reconstructs PendingAction without re-executing nondeterministic Do.
-
     let product_before = runtime.recover_product(run)?;
     match &product_before {
         RuntimeRecoveryProduct::Resumable(product) => {

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Typed rejection of missing, contradictory or corrupt Together evidence.
 
 use super::support::*;
 use vb_core::{SlotValue, WorkflowDigest};

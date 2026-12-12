@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Attempt-filter proof helpers for journal replay.
 
 use crate::JournalEvent;
 use vb_core::StepIdx;

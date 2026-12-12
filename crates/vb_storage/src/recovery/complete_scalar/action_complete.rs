@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Durable action completion replay validation.
 
 use super::driver::Driver;
 use super::invalid;

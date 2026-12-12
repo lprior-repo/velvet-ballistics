@@ -5,7 +5,6 @@ use crate::{
 };
 use std::net::SocketAddr;
 
-/// Validated path segments, not a URL, token or proof of repository access.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepositoryRef {
     owner: String,
@@ -34,8 +33,6 @@ fn segment(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
 }
 
-/// One read-only provider operation. No workflow dispatch, pagination or hidden retries.
-/// An execution authority check and durable intent are required outside this cold adapter.
 pub struct WorkflowCountAction {
     endpoint: PinnedGet,
     http: HttpLimits,
@@ -47,7 +44,6 @@ impl WorkflowCountAction {
         self.http.deadline()
     }
 
-    /// Digest binds this exact endpoint/peer, finite profiles and projection schema.
     pub fn request_digest(&self) -> Result<vb_core::action_pack::RequestDigest, RequestRejection> {
         self.digest_with_profile(crate::request_profile::for_media(self.endpoint.media))
     }
@@ -72,7 +68,6 @@ impl WorkflowCountAction {
         ))
     }
 
-    /// Closed local-suite probe; no caller-supplied profile or execution authority.
     #[cfg(feature = "local-conformance")]
     pub(crate) fn local_profile_digest_checks(&self) -> Result<[bool; 5], RequestRejection> {
         let base = self.request_digest()?;
@@ -124,14 +119,12 @@ impl WorkflowCountAction {
         })
     }
 
-    /// Returns an observation only. It is neither persisted nor accepted by the runtime.
     pub(crate) fn observe(&self) -> Result<WorkflowCount, WorkflowObservationFailure> {
         let observed = get_once(&self.endpoint, self.http)?;
         project_workflow_count(&observed, self.decode)
     }
 }
 
-/// Failure is explicit; no variant grants automatic retry or changes runtime state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum WorkflowObservationFailure {
     #[error(transparent)]

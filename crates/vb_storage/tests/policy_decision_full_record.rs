@@ -340,7 +340,6 @@ fn envelope_kind_mismatch_rejected() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn run_envelope_mismatch_protected() -> Result<(), Box<dyn std::error::Error>> {
-    // Outer run is 999, but ticket.run is 100 — this should be rejected
     let decision = pd_helpers::make_decision(100, DecisionCode::Denied, PolicyLayer::Emergency);
     let event = JournalEvent::PolicyDecisionEvent {
         run: RunId::new(999),
@@ -371,13 +370,8 @@ fn run_envelope_mismatch_protected() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn policy_decode_rejects_mismatched_run() -> Result<(), Box<dyn std::error::Error>> {
-    // Decode boundary: serialize typed tuples directly with postcard
-    // (tag 38 = RecordKind::PolicyDecision), then verify the
-    // deserializer enforces the run-binding invariant.
-
     let decision = pd_helpers::make_decision(100, DecisionCode::Denied, PolicyLayer::Emergency);
 
-    // Positive control: valid tuple with matching runs must decode
     let valid_tuple = (RunId::new(100), EventSeq::new(0), decision.clone());
     let mut valid_wire = Vec::new();
     valid_wire.push(38);
@@ -394,7 +388,6 @@ fn policy_decode_rejects_mismatched_run() -> Result<(), Box<dyn std::error::Erro
         "full decoded event must equal expected full record"
     );
 
-    // Negative control: same layout, mismatched outer run must be rejected
     let mismatch_tuple = (RunId::new(999), EventSeq::new(0), decision.clone());
     let mut mismatch_wire = Vec::new();
     mismatch_wire.push(38);
@@ -465,7 +458,6 @@ fn journal_seq_not_ticket_seq() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn old_tag_10_fixture_unchanged() -> Result<(), Box<dyn std::error::Error>> {
-    // Legacy tag stability: RunAccepted must still encode with variant tag 10
     let event = JournalEvent::RunAccepted {
         run: RunId::new(16),
         seq: EventSeq::new(0),
@@ -476,7 +468,6 @@ fn old_tag_10_fixture_unchanged() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(event.record_kind().id(), 10);
 
     let wire = postcard::to_allocvec(&event)?;
-    // The first byte of the postcard payload must be the variant tag 10
     assert_eq!(wire.first().copied(), Some(10));
 
     let decoded: JournalEvent = postcard::from_bytes(&wire)?;
@@ -509,10 +500,6 @@ fn influence_state_values_distinct() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn all_outcome_layers_taints_round_trip() -> Result<(), Box<dyn std::error::Error>> {
-    // 5 typed cases covering all 5 taints, all 3 outcomes, all 3 layers,
-    // and all 3 influence states. Full DecisionRecord equality is
-    // verified for each case.
-
     let cases = [
         (
             DecisionCode::Allowed,
@@ -593,14 +580,9 @@ fn all_outcome_layers_taints_round_trip() -> Result<(), Box<dyn std::error::Erro
 
 #[test]
 fn neutral_policy_fact_does_not_reset_lifecycle() -> Result<(), Box<dyn std::error::Error>> {
-    // A PolicyDecisionEvent must not reset terminal lifecycle states.
-    // Policy decision is a neutral fact that should preserve the last
-    // lifecycle-determining event's state.
-
     let run = RunId::new(777);
     let decision = pd_helpers::make_decision(777, DecisionCode::Denied, PolicyLayer::Emergency);
 
-    // Case 1: Failed -> Policy -> should remain Failed
     let events_failed = vec![
         JournalEvent::RunAccepted {
             run,
@@ -626,7 +608,6 @@ fn neutral_policy_fact_does_not_reset_lifecycle() -> Result<(), Box<dyn std::err
         "Policy decision after Failed should preserve Failed state"
     );
 
-    // Case 2: Cancelled -> Policy -> should remain Cancelled
     let events_cancelled = vec![
         JournalEvent::RunAccepted {
             run,
@@ -653,7 +634,6 @@ fn neutral_policy_fact_does_not_reset_lifecycle() -> Result<(), Box<dyn std::err
         "Policy decision after Cancelled should preserve Cancelled state"
     );
 
-    // Case 3: Completed -> Policy -> should remain Completed
     let events_completed = vec![
         JournalEvent::RunAccepted {
             run,

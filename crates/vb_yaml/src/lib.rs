@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cold-path YAML parsing boundary for Velvet Ballistics.
-//!
-//! YAML parsing stays on the cold path. The hot engine consumes compiled numeric IR.
 
 pub mod yaml_ast;
 pub mod yaml_error;
@@ -18,7 +15,6 @@ pub mod yaml_kani;
 #[path = "yaml_proptest.rs"]
 mod yaml_proptest;
 
-// Re-exports for compatibility
 pub use yaml_error::{YamlError, YamlResult};
 pub use yaml_events::{EventSpan, ScalarStyle, YamlEvent, collect_events, convert_event};
 pub use yaml_profile::{
@@ -37,19 +33,16 @@ pub use yaml_ast::types::{
     VarField, WorkflowSource,
 };
 
-/// Parse YAML text into a vector of YAML events.
 pub fn parse_yaml_events(text: &str) -> YamlResult<Vec<YamlEvent>> {
     yaml_profile::validate_yaml_profile(text)?;
     let text = yaml_profile::strip_bom(text);
     yaml_events::collect_events(text)
 }
 
-/// Parse YAML text into a WorkflowSource AST.
 pub fn parse_workflow_source(text: &str) -> YamlResult<yaml_ast::WorkflowSource> {
     parse_workflow_source_with_limits(text, &yaml_limits::YamlLimits::default())
 }
 
-/// Parse a workflow with resource limits applied before AST allocation.
 pub fn parse_workflow_source_with_limits(
     text: &str,
     limits: &yaml_limits::YamlLimits,
@@ -59,12 +52,10 @@ pub fn parse_workflow_source_with_limits(
     yaml_ast::parse_workflow_ast(text)
 }
 
-/// Load a workflow source from a fixture (same as parse_workflow_source).
 pub fn load_fixture_source(text: &str) -> YamlResult<yaml_ast::WorkflowSource> {
     parse_workflow_source(text)
 }
 
-/// Reject forbidden YAML features from a list of events.
 pub fn reject_forbidden_yaml_features(events: &[YamlEvent]) -> YamlResult<()> {
     yaml_profile::reject_forbidden_features(events)
 }

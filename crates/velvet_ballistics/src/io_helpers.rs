@@ -1,5 +1,3 @@
-//! Module: io_helpers
-
 use std::io::{self, Write};
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -18,8 +16,6 @@ pub(crate) fn unique_doctor_run_id() -> u64 {
     }
 }
 
-// --- Helpers ---
-
 pub(crate) fn exit_from_io(result: &io::Result<()>, success_code: ExitCode) -> ExitCode {
     match result {
         Ok(()) => success_code,
@@ -33,11 +29,6 @@ pub(crate) fn write_help_stdout() -> io::Result<()> {
     writeln!(handle, "{HELP}")
 }
 
-/// Prints scoped usage for `<command> --help`.
-///
-/// Only the `HELP` lines whose leading command token matches `command` are
-/// shown. `None` or a name with no usage line falls back to the full help so
-/// debug surfaces without a documented line (e.g. `status`) keep working.
 pub(crate) fn write_subcommand_help(command: Option<&str>) -> io::Result<()> {
     let Some(name) = command else {
         return write_help_stdout();

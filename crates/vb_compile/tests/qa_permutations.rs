@@ -1,5 +1,3 @@
-//! vb-9y985 permutation tests for compiler semantics fixes.
-
 use vb_compile::{CompileError, compile_workflow};
 
 fn workflow(body: &str) -> String {
@@ -13,8 +11,6 @@ fn compile(body: &str) -> Result<vb_core::CompiledWorkflow, String> {
 
 #[test]
 fn qa_nested_step_ids_are_lexically_scoped() -> Result<(), String> {
-    // Branch bodies may reuse outer step IDs (scoped shadowing); only
-    // same-list duplicates are errors and those predate this change.
     let body = "steps:\n  - id: a\n    set: {output: x, value: '1'}\n  - id: r\n    choose:\n      branches: [{when: 'true', steps: [{id: a, set: {output: y1, value: '2'}}]}]\n      otherwise: done\n  - id: done\n    finish: {result: x}\n";
     let result = compile(body);
     assert_eq!(result.is_ok(), true, "scoped shadow rejected: {result:?}");

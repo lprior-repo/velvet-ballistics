@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Section digest helpers for `canonical_digest` (part_05_digest).
-//!
-//! The top-level source digest walks trigger, declaration blocks, and
-//! result mapping in a fixed canonical order; every helper below is a
-//! verbatim relocation of one former digest section, preserving the
-//! exact hasher call sequence.
 
 use super::*;
 use crate::mod_compile_errors::CompileErrors;

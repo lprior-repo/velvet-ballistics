@@ -1,5 +1,3 @@
-//! Repeat across Ask suspensions: counters, reopened trace and result taint.
-
 use vb_core::{CompiledNodeKind as K, SlotValue, StepIdx, Taint};
 use vb_runtime::{runtime::Runtime, shard::AskAnswer};
 

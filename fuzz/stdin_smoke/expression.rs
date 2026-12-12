@@ -1,4 +1,3 @@
-//! Fuzz target: expression.
 
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {

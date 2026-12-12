@@ -1,6 +1,3 @@
-// vb_validate Proptest Invariants — RED PHASE
-// Property-based tests for validate_gate_08 and pipeline validate invariants.
-
 #![forbid(unsafe_code)]
 
 use crate::gates::validate_gate_08_accessor_path_segments;
@@ -9,10 +6,6 @@ use vb_core::ids::{SlotIdx, StepIdx, SymbolId};
 use vb_core::workflow::{
     AccessorProgram, CompiledNodeKind, PathSegment, ResourceContract, WorkflowParts, node,
 };
-
-// ---------------------------------------------------------------------------
-// Helper: WorkflowParts factory
-// ---------------------------------------------------------------------------
 
 fn arb_parts(
     slot_count: u16,
@@ -51,19 +44,9 @@ fn arb_accessor(root: u16, path: Vec<PathSegment>) -> AccessorProgram {
     }
 }
 
-// ---------------------------------------------------------------------------
-// INV-01: Symbol bounds — validate_gate_08
-//
-// For any accessor with a Field segment:
-// - If symbol < symbols_count → validate returns Ok
-// - If symbol >= symbols_count → validate returns Err(AccessorSymbolOutOfBounds)
-// ---------------------------------------------------------------------------
-
 proptest! {
-    /// When symbol < symbols_count, gate_08 must return Ok.
     #[test]
     fn gate_08_symbol_in_bounds_returns_ok(
-        // Use prop_filter to ensure symbol < symbols_count
         symbol in 0u32..100u32,
         symbols_count in 1u32..200u32,
     ) {
@@ -80,13 +63,11 @@ proptest! {
         );
     }
 
-    /// When symbol >= symbols_count, gate_08 must return Err(AccessorSymbolOutOfBounds).
     #[test]
     fn gate_08_symbol_out_of_bounds_returns_err(
         symbol in 100u32..500u32,
         symbols_count in 1u32..99u32,
     ) {
-        // symbol is always >= 100 > symbols_count (which is < 99), so symbol >= symbols_count always holds
         prop_assume!(symbol >= symbols_count);
         let sym_id = SymbolId::new(symbol);
         let accessor = arb_accessor(0, vec![PathSegment::Field(sym_id)]);
@@ -114,7 +95,6 @@ proptest! {
         );
     }
 
-    /// Mixed accessors: first valid, second invalid → error is at index 1.
     #[test]
     fn gate_08_mixed_accessors_error_at_second(
         root0 in 0u16..3u16,
@@ -123,9 +103,7 @@ proptest! {
         sym1 in 50u32..200u32,
         symbols_count in 1u32..10u32,
     ) {
-        // Ensure first accessor is always valid: sym0 < symbols_count
         prop_assume!(sym0 < symbols_count);
-        // Second accessor is always invalid: sym1 >= 50 > symbols_count
         prop_assume!(sym1 >= symbols_count);
 
         let accessor0 = arb_accessor(root0, vec![PathSegment::Field(SymbolId::new(sym0))]);
@@ -153,7 +131,6 @@ proptest! {
         );
     }
 
-    /// Empty accessors always pass gate 8.
     #[test]
     fn gate_08_empty_accessors_returns_ok(symbols_count in 0u32..100u32) {
         let parts = arb_parts(1, symbols_count, vec![]);
@@ -163,7 +140,6 @@ proptest! {
         );
     }
 
-    /// Index segments do not trigger symbol bounds errors (only Field segments do).
     #[test]
     fn gate_08_index_segments_do_not_cause_symbol_error(
         root in 0u16..5u16,
@@ -175,9 +151,7 @@ proptest! {
 
         let result = validate_gate_08_accessor_path_segments(&parts);
 
-        // Index segments should never produce AccessorSymbolOutOfBounds
         if idx0 != u32::MAX {
-            // Normal index: should pass or fail for non-symbol reasons
             if result.is_err() {
                 let err = result.unwrap_err();
                 prop_assert!(
@@ -186,7 +160,6 @@ proptest! {
                 );
             }
         } else {
-            // Sentinel index: should fail with AccessorPathInvalid, not symbol error
             prop_assert!(
                 matches!(result, Err(crate::ValidationError::AccessorPathInvalid { .. })),
                 "Sentinel u32::MAX index should produce AccessorPathInvalid, got {result:?}"
@@ -195,14 +168,7 @@ proptest! {
     }
 }
 
-// ---------------------------------------------------------------------------
-// INV-02: Pipeline determinism
-//
-// validate(parts) must be deterministic: same input → same output
-// ---------------------------------------------------------------------------
-
 proptest! {
-    /// validate must be deterministic across multiple calls.
     #[test]
     fn pipeline_validate_is_deterministic(
         slot_count in 1u16..10u16,
@@ -220,25 +186,16 @@ proptest! {
         let r2 = crate::shared::validate(&parts);
         let r3 = crate::shared::validate(&parts);
 
-        // Determinism: same inputs produce same output
         prop_assert_eq!(r1.clone(), r2.clone());
         prop_assert_eq!(r2, r3);
     }
 }
 
-// ---------------------------------------------------------------------------
-// INV-03: Error ordering invariant
-//
-// Gate 8 checks root first, then symbol. If root is invalid, AccessorSlotOutOfRange
-// fires before AccessorSymbolOutOfBounds.
-// ---------------------------------------------------------------------------
-
 proptest! {
-    /// When both accessor root and symbol are invalid, root check fires first.
     #[test]
     fn gate_08_root_check_before_symbol_check(
-        acc_root in 10u16..20u16, // definitely >= slot_count (which is 1)
-        acc_sym in 100u32..200u32, // definitely >= symbols_count
+        acc_root in 10u16..20u16,
+        acc_sym in 100u32..200u32,
         symbols_count in 1u32..10u32,
     ) {
         let accessor = arb_accessor(acc_root, vec![PathSegment::Field(SymbolId::new(acc_sym))]);
@@ -249,7 +206,6 @@ proptest! {
         prop_assert!(result.is_err(), "invalid accessor should produce error");
         let err = result.unwrap_err();
 
-        // Root check (SlotOutOfRange) fires before symbol check
         prop_assert!(
             matches!(&err, crate::ValidationError::AccessorSlotOutOfRange { .. }),
             "expected AccessorSlotOutOfRange (root checked first), got {err:?}"

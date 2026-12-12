@@ -68,11 +68,6 @@ fn submit_pair_fixture(shard: &mut Shard, run: RunId) -> crate::RuntimeResult<()
     )
 }
 
-/// Contract for the suspended workflow's single Do action with a
-/// verifier-valid capability name. The shared `contracts_through`
-/// fixture names its capability `__contract_required__`, which the
-/// artifact verifier's capability-name grammar rejects, so a Strict
-/// submit needs its own contract.
 fn strict_submit_contracts() -> Box<[vb_core::action::ActionContract]> {
     Box::new([vb_core::action::ActionContract {
         id: ActionId::new(0),
@@ -98,10 +93,6 @@ fn strict_submit_caps() -> vb_core::capability::CapabilitySet {
     ]))
 }
 
-/// Replaces a fixture workflow's placeholder digest with the BLAKE3
-/// digest of its zeroed-digest serialization, so artifact preparation
-/// accepts it. The suspended-workflow fixture hardcodes a `[1; 32]`
-/// digest that does not match its contents.
 fn honest_digest_workflow(
     workflow: vb_core::workflow::CompiledWorkflow,
 ) -> Result<vb_core::workflow::CompiledWorkflow, String> {

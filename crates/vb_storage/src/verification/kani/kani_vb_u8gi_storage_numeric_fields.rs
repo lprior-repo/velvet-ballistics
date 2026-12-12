@@ -1,8 +1,6 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! Kani harness for decode error numeric-field preservation.
-
 use crate::codec::decode_record_header;
 use crate::constants::{CURRENT_SCHEMA_VERSION, MAGIC_JOURNAL_EVENT, RECORD_HEADER_LEN};
 use crate::error::JournalError;

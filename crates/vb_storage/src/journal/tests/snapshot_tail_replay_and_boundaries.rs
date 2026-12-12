@@ -1,6 +1,3 @@
-// =========================================================================
-// Edge case: snapshot with post-snapshot events starts replay after snapshot
-// =========================================================================
 
 #[test]
 fn events_for_run_starts_after_snapshot_when_pre_snapshot_trimmed() {
@@ -8,7 +5,6 @@ fn events_for_run_starts_after_snapshot_when_pre_snapshot_trimmed() {
     let run = RunId::new(10300);
     let workflow = WorkflowDigest::from_bytes([0x33; DIGEST_BYTES]);
 
-    // Write a snapshot at seq 2
     let snapshot = RunSnapshot {
         run,
         seq: EventSeq::new(2),
@@ -18,7 +14,6 @@ fn events_for_run_starts_after_snapshot_when_pre_snapshot_trimmed() {
     };
     journal.put_snapshot(&snapshot).expect("put snapshot");
 
-    // Only write events at seq 3, 4, 5 (as if snapshot-covered events were trimmed)
     for seq in 3u64..6 {
         let event = JournalEvent::StepStarted {
             run,
@@ -283,9 +278,6 @@ fn events_for_run_skips_corrupt_pre_snapshot_event_by_key_range() -> Result<(), 
     Ok(())
 }
 
-// =========================================================================
-// Edge case: compiled_ir stores multiple distinct digests
-// =========================================================================
 
 #[test]
 fn compiled_ir_stores_multiple_distinct_digests() {
@@ -318,9 +310,6 @@ fn compiled_ir_stores_multiple_distinct_digests() {
     assert_eq!(loaded_v2.ir, ir_v2);
 }
 
-// =========================================================================
-// Edge case: many distinct runs with one event each
-// =========================================================================
 
 #[test]
 fn many_runs_one_event_each_are_isolated() {
@@ -342,9 +331,6 @@ fn many_runs_one_event_each_are_isolated() {
     }
 }
 
-// =========================================================================
-// Edge case: large batch write of 500 events
-// =========================================================================
 
 #[test]
 fn large_batch_500_events_roundtrips() {
@@ -371,9 +357,6 @@ fn large_batch_500_events_roundtrips() {
     }
 }
 
-// =========================================================================
-// Edge case: boundary sequence numbers (0 and 1)
-// =========================================================================
 
 #[test]
 fn boundary_sequence_numbers_roundtrip() {
@@ -402,9 +385,6 @@ fn boundary_sequence_numbers_roundtrip() {
     assert_eq!(replayed[1].seq().get(), 1);
 }
 
-// =========================================================================
-// Edge case: blob with 16 KiB payload roundtrips
-// =========================================================================
 
 #[test]
 fn blob_large_payload_roundtrips() {
@@ -423,17 +403,6 @@ fn blob_large_payload_roundtrips() {
     assert_eq!(loaded.bytes, payload);
 }
 
-// =========================================================================
-// Edge case: batch append_event rejects duplicate key within same batch
-// =========================================================================
-//
-// SA-003: prior behavior allowed duplicate `(run, seq)` insertions
-// within a single `JournalWriteBatch`, relying on Fjall's
-// last-write-wins semantics to collapse them at commit time. That
-// silent overwrite dropped the first event's value without
-// signaling an error. The fixed behavior rejects the second
-// append with `DuplicateStagedKey` so callers can detect the
-// intra-batch collision explicitly.
 
 #[test]
 fn batch_append_event_rejects_intra_batch_duplicate() {
@@ -451,8 +420,6 @@ fn batch_append_event_rejects_intra_batch_duplicate() {
         second
     );
 
-    // The rejection must not mutate the prior staged event: the
-    // batch still contains exactly one event and commits cleanly.
     assert_eq!(
         batch.len(),
         1,
@@ -468,9 +435,6 @@ fn batch_append_event_rejects_intra_batch_duplicate() {
     );
 }
 
-// =========================================================================
-// Edge case: batch with snapshot and event for same run
-// =========================================================================
 
 #[test]
 fn batch_with_snapshot_and_event_for_same_run() {
@@ -496,14 +460,10 @@ fn batch_with_snapshot_and_event_for_same_run() {
         .expect("get snapshot")
         .expect("present");
     assert_eq!(loaded_snap.slots, vec![1, 2, 3]);
-    // Snapshot at seq 0 covers events 0..0; event at seq 1 is after snapshot
     let replayed = journal.events_for_run(run).expect("replay");
     assert_eq!(replayed.len(), 1);
 }
 
-// =========================================================================
-// Edge case: workflow source with 128 KiB payload
-// =========================================================================
 
 #[test]
 fn workflow_source_near_max_bytes_is_accepted() {
@@ -524,9 +484,6 @@ fn workflow_source_near_max_bytes_is_accepted() {
     assert_eq!(loaded.source.len(), source.len());
 }
 
-// =========================================================================
-// Edge case: run header with max field values
-// =========================================================================
 
 #[test]
 fn run_header_with_max_field_values() {
@@ -548,9 +505,6 @@ fn run_header_with_max_field_values() {
     assert_eq!(loaded.accepted_at_ms, u64::MAX);
 }
 
-// =========================================================================
-// Edge case: empty run headers list
-// =========================================================================
 
 #[test]
 fn run_headers_empty_journal_returns_empty_vec() {
@@ -559,9 +513,6 @@ fn run_headers_empty_journal_returns_empty_vec() {
     assert_eq!(headers.len(), 0, "empty journal should have no headers");
 }
 
-// =========================================================================
-// Corrupt latest snapshot: wrong run ID (WrongRun error)
-// =========================================================================
 
 #[test]
 fn events_for_run_wrong_run_in_snapshot() -> Result<(), String> {
@@ -581,7 +532,6 @@ fn events_for_run_wrong_run_in_snapshot() -> Result<(), String> {
         taint: vec![],
     };
 
-    // Encode the snapshot with other_run but write it under run's key
     let key =
         crate::keys::run_snapshot_key(run, EventSeq::new(2)).map_err(|err| err.to_string())?;
     let value = encode_record(
@@ -610,10 +560,6 @@ fn events_for_run_wrong_run_in_snapshot() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// Corrupt latest snapshot: value overwritten with valid header but
-// payload that is too short for the record kind
-// =========================================================================
 
 #[test]
 fn events_for_run_rejects_overwritten_snapshot_value() -> Result<(), String> {
@@ -634,11 +580,8 @@ fn events_for_run_rejects_overwritten_snapshot_value() -> Result<(), String> {
         .append_unfsynced(&make_step_started(run, 3, 3))
         .map_err(|err| err.to_string())?;
 
-    // Overwrite the snapshot value with a value that has valid magic
-    // but is not a properly encoded snapshot record
     let snap_key =
         crate::keys::run_snapshot_key(run, EventSeq::new(2)).map_err(|err| err.to_string())?;
-    // Create a record with correct magic but truncated payload
     let mut bad_record = vec![0u8; 32];
     bad_record[0] = (MAGIC_SNAPSHOT >> 24) as u8;
     bad_record[1] = (MAGIC_SNAPSHOT >> 16) as u8;
@@ -651,7 +594,6 @@ fn events_for_run_rejects_overwritten_snapshot_value() -> Result<(), String> {
         .map_err(|err| err.to_string())?;
 
     let result = journal.events_for_run(run);
-    // Truncated/corrupt payload fails record decode (UnexpectedEof or other decode error)
     assert!(
         result.is_err(),
         "overwritten corrupt snapshot value must fail closed, got {:?}",
@@ -660,10 +602,6 @@ fn events_for_run_rejects_overwritten_snapshot_value() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// Corrupt latest snapshot: envelope sequence mismatch
-// (write a snapshot with seq 1 but key it at seq 2)
-// =========================================================================
 
 #[test]
 fn events_for_run_snapshot_envelope_sequence_mismatch() -> Result<(), String> {
@@ -675,8 +613,6 @@ fn events_for_run_snapshot_envelope_sequence_mismatch() -> Result<(), String> {
     let run = RunId::new(10312);
     let workflow = WorkflowDigest::from_bytes([0xAA; DIGEST_BYTES]);
 
-    // Snapshot struct has seq=2, but we encode the envelope with seq=1
-    // This creates a mismatch between envelope sequence and key/struct sequence
     let snapshot = RunSnapshot {
         run,
         seq: EventSeq::new(2),
@@ -685,7 +621,6 @@ fn events_for_run_snapshot_envelope_sequence_mismatch() -> Result<(), String> {
         taint: vec![],
     };
 
-    // Manually encode with envelope seq=1, key at seq=2
     let key = crate::keys::run_snapshot_key(run, EventSeq::new(2))
         .map_err(|err| err.to_string())?;
     let value = encode_record(
@@ -710,9 +645,6 @@ fn events_for_run_snapshot_envelope_sequence_mismatch() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// Edge case: snapshot with populated slots and empty taint
-// =========================================================================
 
 #[test]
 fn snapshot_with_populated_slots_empty_taint() {
@@ -736,9 +668,6 @@ fn snapshot_with_populated_slots_empty_taint() {
     assert!(loaded.taint.is_empty());
 }
 
-// =========================================================================
-// Edge case: snapshot with empty slots and populated taint
-// =========================================================================
 
 #[test]
 fn snapshot_with_empty_slots_populated_taint() {

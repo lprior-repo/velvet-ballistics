@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Enveloped index values shared by every index writer and reader.
-//!
-//! Index keys carry the identifiers; the value repeats them inside a
-//! `RecordKind::IndexUpdate` envelope so a read can reject a corrupted or
-//! misfiled value. Pre-envelope databases hold empty markers, which readers
-//! report as absent records rather than as corruption.
 
 use crate::codec::{EnforceKindParity, decode_record, encode_record};
 use crate::constants::{KEYSPACE_INDEX_ACTION, KEYSPACE_INDEX_STATUS, KEYSPACE_INDEX_WORKFLOW};

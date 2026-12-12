@@ -1,12 +1,3 @@
-//! **PO-vb-hbav-036**: Canonical stdin-based fuzz harness runner.
-//!
-//! Exactly one `run_with_stdin` and one `write_stderr` implementation.
-//! All `src/bin/*.rs` files must delegate to this module instead of
-//! duplicating boilerplate.
-
-/// Reads from stdin and invokes the given fuzzer function.
-///
-/// Returns `ExitCode::SUCCESS` unless stdin read fails.
 #[cfg(feature = "fuzz")]
 #[must_use]
 pub fn run_with_stdin(target: fn(&[u8])) -> std::process::ExitCode {
@@ -20,7 +11,6 @@ pub fn run_with_stdin(target: fn(&[u8])) -> std::process::ExitCode {
     }
 }
 
-/// Writes a stderr message and returns FAILURE.
 #[cfg(feature = "fuzz")]
 #[must_use]
 pub fn write_stderr(error: std::io::Error) -> std::process::ExitCode {

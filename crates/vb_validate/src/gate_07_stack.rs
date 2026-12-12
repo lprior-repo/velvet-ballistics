@@ -1,17 +1,11 @@
 #![forbid(unsafe_code)]
-//! Gate 7: Expression stack depth bounded.
-
 #![allow(unreachable_pub)]
 
 use crate::{ValidationError, ValidationResult};
 use vb_core::workflow::{ExprOp, WorkflowParts};
 
-/// Maximum expression stack depth allowed by the v1 protocol.
 const MAX_EXPR_STACK_DEPTH: u8 = 64;
 
-/// Validates that every expression program's declared max_stack fits within the
-/// protocol hard limit and that the declared value matches the actual computed
-/// stack depth.
 pub fn validate_gate_07_expression_stack_depth(parts: &WorkflowParts) -> ValidationResult<()> {
     let contract_stack = parts.resource_contract.max_expr_stack;
     if contract_stack > MAX_EXPR_STACK_DEPTH {
@@ -39,7 +33,6 @@ pub fn validate_gate_07_expression_stack_depth(parts: &WorkflowParts) -> Validat
     Ok(())
 }
 
-/// Computes the maximum stack depth for a postfix expression opcode stream.
 pub fn compute_stack_depth(ops: &[ExprOp]) -> ValidationResult<u8> {
     let mut depth: u8 = 0;
     let mut max_depth: u8 = 0;

@@ -1,5 +1,3 @@
-//! Module: bench_run
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_bench_run(workflow: &std::path::Path, output: OutputFormat) -> ExitCode {
@@ -52,8 +50,6 @@ pub(crate) fn cmd_bench_run(workflow: &std::path::Path, output: OutputFormat) ->
         return CliExitCode::RuntimeFailed.into();
     };
     let config = runtime_config_for_durability(DurabilityMode::None);
-    // `cmd_bench_run` is the explicit benchmark path. The non-durable intent is
-    // documented at the call site by using the long-named test/bench-only factory.
     let mut runtime = match vb_runtime::runtime::Runtime::new_for_tests_and_benchmarks_only(
         shard_count,
         config,

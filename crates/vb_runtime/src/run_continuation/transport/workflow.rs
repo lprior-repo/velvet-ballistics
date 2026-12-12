@@ -2,8 +2,6 @@ use super::super::ContinuationAuthority;
 use super::{TransportFailure, operation::Operation};
 use vb_core::{AccessorIdx, ConstIdx, ExprIdx, StepIdx};
 
-/// Accounts for the existing validators' accepted WorkflowParts copies without
-/// first invoking to_parts. All iteration uses existing accepted resource caps.
 pub(super) fn charge(
     op: &mut Operation,
     authority: &ContinuationAuthority,
@@ -32,7 +30,6 @@ fn charge_validator_copies(op: &mut Operation, node_count: usize) -> Result<(), 
         .checked_mul(node_count)
         .and_then(|n| n.checked_mul(64))
         .ok_or(vb_core::value_store::transport::CheckpointTransportError::Overflow)?;
-    // Existing validators copy WorkflowParts and retain bounded region-pair caches.
     op.budget.reserve(node_count, 4096)?;
     op.budget.reserve(square, 256)?;
     op.budget.work(work)?;

@@ -1,9 +1,6 @@
-//! Property-based tests for boundary conditions.
-
 use crate::{FiniteF64, SlotIdx, StepIdx};
 use proptest::prelude::*;
 
-// Property: Slot index roundtrip for all valid u16 values.
 proptest! {
     #[test]
     fn slot_index_roundtrip(idx in 0u16..=u16::MAX) {
@@ -12,7 +9,6 @@ proptest! {
     }
 }
 
-// Property: Step index roundtrip for all valid u16 values.
 proptest! {
     #[test]
     fn step_index_roundtrip(idx in 0u16..=u16::MAX) {
@@ -21,7 +17,6 @@ proptest! {
     }
 }
 
-// Property: FiniteF64 accepts all finite values.
 proptest! {
     #[test]
     fn finite_f64_accepts_finite(value in -1e308f64..=1e308f64) {
@@ -31,7 +26,6 @@ proptest! {
     }
 }
 
-// Property: FiniteF64 rejects non-finite values.
 #[test]
 fn finite_f64_rejects_non_finite() {
     assert!(FiniteF64::new(f64::INFINITY).is_err());
@@ -39,7 +33,6 @@ fn finite_f64_rejects_non_finite() {
     assert!(FiniteF64::new(f64::NAN).is_err());
 }
 
-// Property: RunId roundtrip.
 proptest! {
     #[test]
     fn run_id_roundtrip(val in 1u64..=u64::MAX) {
@@ -48,7 +41,6 @@ proptest! {
     }
 }
 
-// Property: EventSeq roundtrip.
 proptest! {
     #[test]
     fn event_seq_roundtrip(val in 0u64..=u64::MAX) {
@@ -57,7 +49,6 @@ proptest! {
     }
 }
 
-// Property: SeqNo roundtrip.
 proptest! {
     #[test]
     fn seq_no_roundtrip(val in 0u64..=u64::MAX) {

@@ -1,13 +1,10 @@
 #[test]
 fn runtime_counters_snapshot_starts_at_zero() {
-    // Given a fresh runtime
     let Some(shard_count) = NonZeroUsize::new(3) else {
         return;
     };
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    // When taking counters snapshot
     let snap = runtime.counters_snapshot();
-    // Then all counters are zero
     assert_eq!(snap.runs_submitted, 0);
     assert_eq!(snap.runs_completed, 0);
     assert_eq!(snap.runs_failed, 0);
@@ -16,7 +13,6 @@ fn runtime_counters_snapshot_starts_at_zero() {
 
 #[test]
 fn runtime_submit_compiled_delegates_to_submit_direct() {
-    // Given a runtime
     let Some(shard_count) = NonZeroUsize::new(1) else {
         return;
     };
@@ -25,10 +21,8 @@ fn runtime_submit_compiled_delegates_to_submit_direct() {
         return;
     };
     let run = vb_core::ids::RunId::new(42);
-    // When using submit_compiled
     assert_eq!(runtime.submit_compiled(run, wf), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
-    // Then the run is processed
     let snap = runtime.counters_snapshot();
     assert_eq!(snap.runs_submitted, 1);
     assert_eq!(snap.runs_completed, 1);
@@ -36,7 +30,6 @@ fn runtime_submit_compiled_delegates_to_submit_direct() {
 
 #[test]
 fn runtime_fail_action_routes_to_run_shard() {
-    // Given a runtime
     let Some(shard_count) = NonZeroUsize::new(1) else {
         return;
     };
@@ -64,7 +57,6 @@ fn runtime_fail_action_routes_to_run_shard() {
 
 #[test]
 fn runtime_answer_ask_routes_to_run_shard() {
-    // Given a 1-shard runtime with an Ask-waiting run
     let Some(shard_count) = NonZeroUsize::new(1) else {
         return;
     };
@@ -74,7 +66,6 @@ fn runtime_answer_ask_routes_to_run_shard() {
         return;
     };
     assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
-    // Drive the run to the Ask-waiting state.
     assert_eq!(runtime.tick_all(), Ok(true));
     let ticket = runtime
         .lookup_pending_ask_ticket(run, StepIdx::new(2))
@@ -86,7 +77,6 @@ fn runtime_answer_ask_routes_to_run_shard() {
         taint: Taint::Clean,
         encoded_len: 1u32,
     };
-    // Then answer_ask routes to the only shard and succeeds
     assert_eq!(runtime.answer_ask(answer), Ok(()));
 }
 
@@ -412,40 +402,29 @@ fn runtime_submit_gate_decision_rejects_unknown_run() {
 
 #[test]
 fn runtime_answer_ask_finds_run_on_migrated_shard() {
-    // Given a 2-shard runtime (RA-030 regression test)
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
     let run = vb_core::ids::RunId::new(1);
-    // Pick a run that actually lives on shard 0 so the migration target
-    // (shard 1) differs from the home shard. This guarantees the
-    // hash-based shard_for() lookup would miss the run.
     let home_index = runtime.shard_index(run);
     if home_index != 0 {
-        // skip — cannot construct migration scenario on this seed
         return;
     }
     let destination = 1usize;
-    // When submitting an Ask-waiting workflow to put the run into a
-    // suspend state where answer_ask is meaningful.
     let Some(wf) = ask_waiting_workflow() else {
         return;
     };
     assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
-    // Tick until AskAwaiting (handle_ask returns AwaitingAsk).
     assert_eq!(runtime.tick_all(), Ok(true));
-    // Sanity: run is now active on home shard.
     assert!(runtime.shards[home_index].run_state_contains(run));
     let ticket_before = runtime.shards[home_index]
         .lookup_pending_ask_ticket(run, StepIdx::new(2))
         .expect("source shard must issue a ticket before migration");
-    // Simulate migration through the invariant-preserving transfer helper.
     assert_eq!(
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
     );
-    // Now answer_ask must find the run on the destination shard.
     let ticket = runtime
         .lookup_pending_ask_ticket(run, StepIdx::new(2))
         .expect("migrated suspended ask must issue a ticket");
@@ -457,18 +436,15 @@ fn runtime_answer_ask_finds_run_on_migrated_shard() {
         taint: Taint::Clean,
         encoded_len: 1u32,
     };
-    // Then answer_ask returns Ok (post-fix scans all shards).
     assert_eq!(runtime.answer_ask(answer), Ok(()));
 }
 
 #[test]
 fn runtime_answer_ask_returns_run_not_found_for_unknown_run() {
-    // Given a 2-shard runtime with no submitted runs
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    // Unknown runs cannot be used to issue an opaque ticket.
     assert_eq!(
         runtime.lookup_pending_ask_ticket(vb_core::ids::RunId::new(424242), StepIdx::ZERO),
         None
@@ -477,12 +453,10 @@ fn runtime_answer_ask_returns_run_not_found_for_unknown_run() {
 
 #[test]
 fn runtime_cancel_run_finds_run_on_migrated_shard() {
-    // Given a 2-shard runtime; run lives on shard 0 (vb-906ix).
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    // Find a run whose home shard is 0 so migration to shard 1 is real.
     let Some(run) = (1..=64)
         .map(vb_core::ids::RunId::new)
         .find(|candidate| runtime.shard_index(*candidate) == 0)
@@ -502,11 +476,8 @@ fn runtime_cancel_run_finds_run_on_migrated_shard() {
         Ok(())
     );
     assert!(runtime.shards[destination].run_state_contains(run));
-    // When cancelling, the command must reach the owning shard.
     assert_eq!(runtime.cancel_run(run), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
-    // Then the cancel took effect instead of stranding on the home shard:
-    // the migrated run must leave the owning shard's active set.
     assert!(!runtime.shards[destination].run_state_contains(run));
     let snap = runtime.counters_snapshot();
     assert_eq!(snap.runs_failed, 1);
@@ -514,12 +485,10 @@ fn runtime_cancel_run_finds_run_on_migrated_shard() {
 
 #[test]
 fn runtime_snapshot_run_finds_run_on_migrated_shard() {
-    // Given a 2-shard runtime; run lives on shard 0 (vb-906ix).
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    // Find a run whose home shard is 0 so migration to shard 1 is real.
     let Some(run) = (1..=64)
         .map(vb_core::ids::RunId::new)
         .find(|candidate| runtime.shard_index(*candidate) == 0)
@@ -546,7 +515,6 @@ fn runtime_snapshot_run_finds_run_on_migrated_shard() {
             correlation: 42
         }
     );
-    // When snapshotting, the response must come from the owning shard.
     match runtime.snapshot_run(run, 42) {
         Ok(InspectResponse::Found(snapshot)) => {
             assert_eq!(snapshot.run, run);
@@ -555,17 +523,9 @@ fn runtime_snapshot_run_finds_run_on_migrated_shard() {
     }
 }
 
-// ----------------------------------------------------------------
-// RA-030 wave-15 follow-up (vb-sxkz6) regression tests
-// Each test mirrors runtime_answer_ask_finds_run_on_migrated_shard
-// and exercises the scan-all-shards routing helper.
-// ----------------------------------------------------------------
 
-/// RA-030 wave-15: list_events must find the run on its owning shard
-/// even after migration.
 #[test]
 fn runtime_list_events_finds_run_on_migrated_shard() {
-    // Given a 2-shard runtime; run lives on shard 0.
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
@@ -582,21 +542,16 @@ fn runtime_list_events_finds_run_on_migrated_shard() {
     assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
     assert!(runtime.shards[home_index].run_state_contains(run));
-    // Simulate migration through the invariant-preserving transfer helper.
     assert_eq!(
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
     );
-    // Then list_events returns Ok on the destination shard.
     let result = runtime.list_events(run);
     assert!(matches!(result, Ok(_)));
 }
 
-/// RA-030 wave-15: take_inspect_response must drain the inspect slot
-/// of the owning shard even after migration.
 #[test]
 fn runtime_take_inspect_response_finds_run_on_migrated_shard() {
-    // Given a 2-shard runtime; run lives on shard 0.
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
@@ -613,13 +568,10 @@ fn runtime_take_inspect_response_finds_run_on_migrated_shard() {
     assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
     assert!(runtime.shards[home_index].run_state_contains(run));
-    // Simulate migration through the invariant-preserving transfer helper.
     assert_eq!(
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
     );
-    // Then take_inspect_response returns Ok on the destination shard.
-    // No inspect was issued, so the slot is None.
     let result = runtime.take_inspect_response(run);
     assert!(matches!(result, Ok(None)));
 }

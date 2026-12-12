@@ -447,9 +447,6 @@ fn write_pending_action_events_with_input(
     input_value: SlotValue,
 ) -> Result<(), String> {
     if workflow_digest == workflow.digest() && artifact_digest == artifact.digest {
-        // The admitted retained root stays schema-valid and exactly bound to
-        // the current receipt. These recovery cases exercise a later durable
-        // slot write whose arena handle cannot be resolved after reopen.
         let retained_value = match &input_value {
             SlotValue::List(_) | SlotValue::Object(_) | SlotValue::Blob(_) => SlotValue::I64(0),
             value => *value,
@@ -546,8 +543,6 @@ fn write_wait_boundary_events(
     workflow: &CompiledWorkflow,
     artifact: &vb_storage::AcceptedArtifact,
 ) -> Result<(), String> {
-    // Slot 0 carries the wait deadline (0 ms: immediately due once resumed)
-    // and doubles as the finish result slot, so a resumed run can complete.
     let deadline_bytes = encoded_slot_value(SlotValue::I64(0))?;
     let deadline_extra =
         encode_slot_written_extra(Taint::Clean, None).map_err(|err| format!("{err:?}"))?;
@@ -847,10 +842,6 @@ fn runtime_submit_drive_without_action_abi_authority_fails_before_ticket_persist
     let contracts: Box<[ActionContract]> = Box::from([]);
 
     let journal = open_journal(temp.path())?;
-    // Gate 12 (action contract completeness) is the authoritative fail-closed
-    // boundary: a Do-without-contract artifact is rejected at admission with the
-    // typed error, before any run/ticket mutation. The legacy "submit-ok then
-    // tick action_abi_digests_missing" semantics were superseded by gate 12.
     let result =
         submit_artifact_with_contracts(&journal, &workflow, RuntimePolicy::Strict, &contracts);
     match result {
@@ -869,8 +860,6 @@ fn runtime_submit_drive_without_action_abi_authority_fails_before_ticket_persist
             ));
         }
     }
-    // No mutation: the rejected artifact never reaches admission, so no run
-    // events (and no ActionScheduledTicket) are durable.
     let events = journal
         .events_for_run_full(run)
         .map_err(|err| err.to_string())?;
@@ -1160,10 +1149,6 @@ fn recover_and_resume_fails_closed_for_store_dependent_fjall_pending_action_afte
     Ok(())
 }
 
-/// Bead vb-v0y0m: a run suspended on a durable wait schedule resumes.
-/// Previously `pending_timers` was fail-closed; the wait schedule now folds
-/// into a `WaitingTimer` boundary, the shard re-arms the timer from the
-/// recovered deadline slot, and the resumed run completes once it fires.
 #[test]
 fn recovered_fjall_wait_timer_resumes_after_reopen() -> Result<(), String> {
     let temp = tempfile::tempdir().map_err(|err| err.to_string())?;
@@ -1202,11 +1187,7 @@ fn recovered_fjall_wait_timer_resumes_after_reopen() -> Result<(), String> {
     recovered
         .recover_and_resume(run)
         .map_err(|err| format!("recover_and_resume: {err:?}"))?;
-    // First tick processes the Recover command and leaves the run suspended
-    // on its re-armed timer; the timer is immediately due (0 ms deadline).
     recovered.tick_all().map_err(|err| err.to_string())?;
-    // Second tick finds an empty queue, fires the recovered timer, and drives
-    // the run to its finish step.
     recovered.tick_all().map_err(|err| err.to_string())?;
     assert_eq!(recovered.counters_snapshot().runs_completed, 1);
     assert_eq!(recovered.list_active_runs(8, None), Vec::new());
@@ -1384,11 +1365,6 @@ fn recover_and_resume_fails_closed_for_store_dependent_fjall_open_ask_after_reop
     Ok(())
 }
 
-/// Bead vb-v0y0m: a run suspended on a timed ask resumes with both ask
-/// authority and its timeout timer restored. Previously `pending_asks` was
-/// fail-closed for any ask carrying a timeout slot; the schedule now folds
-/// into a `TimedAsk` boundary, the shard re-arms the timer (required for the
-/// pending-ask ticket lookup), and the recovered ticket answers normally.
 #[test]
 fn recovered_fjall_timed_ask_can_answer_after_reopen() -> Result<(), String> {
     let temp = tempfile::tempdir().map_err(|err| err.to_string())?;
@@ -1454,42 +1430,11 @@ fn recovered_fjall_timed_ask_can_answer_after_reopen() -> Result<(), String> {
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// FINDING-002 witness-carries-through contract test (vb-w25-runtime-a2).
-//
-// Asserts that the storage-typed `RecoveryFrameSeedProduct` cannot-resume
-// witness survives the runtime classification step. The runtime API
-// (`Runtime::recover_product` → `RuntimeRecoveryProduct::CannotResume
-// { reason }`) and the storage typed entry point
-// (`vb_storage::recovery::recover_runtime_frame_seed_from_events`)
-// MUST agree on the cannot-resume flag pattern for the same journal
-// events; if the runtime classification step erased the storage
-// witness (the FINDING-002 typestate bypass) this test would fail.
-//
-// Exercises the storage-witness agreement for three durable evidences:
-//   - store_missing     — value-store-required slot values, no boundary
-//     (still fail-closed; bead vb-v0y0m refines the other two below)
-//   - pending_timers    — unresolved WaitScheduledEvent: bead vb-v0y0m
-//     refines the runtime product to Resumable(WaitingTimer) while the
-//     storage witness keeps flagging the raw schedule
-//   - pending_asks      — unresolved AskScheduledEvent (timed variant):
-//     bead vb-v0y0m refines the runtime product to Resumable(TimedAsk)
-//     while the storage witness keeps flagging the raw schedule
-// ---------------------------------------------------------------------------
-
-/// Runtime product plus the independent storage-recovered value-store
-/// evidence for a single seeded slot value, used by the FINDING-002
-/// store_missing non-tautology test.
 struct StoreMissingProbe {
     product: RuntimeRecoveryProduct,
     storage_requires_value_store: bool,
 }
 
-/// Whether the storage-recovered seed for `run` carries a slot value that
-/// requires the cold value store (`List`/`Object`/`Blob`) — the exact
-/// durable evidence the runtime uses to decide `store_missing`. Recovered
-/// independently via the storage typed entry point so the runtime decision
-/// can be checked against durable storage evidence.
 fn storage_seed_requires_value_store(
     journal: &Arc<FjallJournal>,
     run: RunId,
@@ -1507,12 +1452,6 @@ fn storage_seed_requires_value_store(
     }))
 }
 
-/// Writes a pending-action run seeded with `input_value`, reopens the
-/// journal, records the independent storage value-store evidence, and
-/// returns the runtime `recover_product` classification. The setup is
-/// byte-identical across calls except for `input_value`, so the only
-/// variable driving the runtime `store_missing` classification is the slot
-/// value type.
 fn recover_store_missing_probe(
     input_value: SlotValue,
     run: RunId,
@@ -1583,36 +1522,6 @@ fn assert_storage_typed_witness_carries_through(
 #[test]
 fn runtime_recover_product_cannot_resume_witness_carries_through_for_store_missing()
 -> Result<(), String> {
-    // FINDING-002 (bead vb-w25-runtime-a2) non-tautological closure.
-    //
-    // The prior form asserted `state.store_missing` on both the runtime
-    // product and the storage typed witness for a single List-valued run.
-    // That was tautological: the storage `RecoveryFrameSeed` classifier
-    // (`RecoveryCannotResumeState::from_seed`) marks the ENTIRE live
-    // `RunState` missing unconditionally via
-    // `mark_missing_components(MissingRunStateComponents::ALL)`, so the
-    // storage typed witness reports `store_missing = true` for ANY recovered
-    // seed regardless of slot contents. Asserting that constant proved
-    // nothing.
-    //
-    // The runtime layer REFINES that conservative storage witness: in
-    // `vb_runtime::recovery::classify_full_recovery_resume` the
-    // `store_missing` flag is retained only when a recovered slot value
-    // actually requires the cold value store (`SlotValue::List` /
-    // `Object` / `Blob`). This test drives two journal-event sets that
-    // differ ONLY in the single seeded slot value and proves the runtime
-    // product tracks the storage-recovered value-store evidence rather than
-    // a constant:
-    //   - value-store-required (List)  -> runtime `recover_product`
-    //     classifies `store_missing` and returns
-    //     `CannotResume { reason: "store_missing" }`.
-    //   - scalar (I64), byte-identical otherwise -> runtime refines
-    //     `store_missing` away and the product is `Resumable`.
-    // In both cases the storage-recovered seed's slot payloads are
-    // inspected independently so the runtime decision is proven to be
-    // derived from durable storage evidence, not invented.
-
-    // ---- value-store-required run: List slot value ----
     let list = recover_store_missing_probe(SlotValue::List(ListId::new(0)), RunId::new(7_710))?;
     if !list.storage_requires_value_store {
         return Err(String::from(
@@ -1640,7 +1549,6 @@ fn runtime_recover_product_cannot_resume_witness_carries_through_for_store_missi
         }
     }
 
-    // ---- scalar run: I64 slot value, otherwise byte-identical ----
     let scalar = recover_store_missing_probe(SlotValue::I64(101), RunId::new(7_713))?;
     if scalar.storage_requires_value_store {
         return Err(String::from(
@@ -1656,10 +1564,6 @@ fn runtime_recover_product_cannot_resume_witness_carries_through_for_store_missi
     Ok(())
 }
 
-/// Bead vb-v0y0m: the storage typed witness still flags `pending_timers`
-/// for an unresolved wait schedule, but the runtime layer now refines it
-/// into a resumable `WaitingTimer` boundary instead of `CannotResume`.
-/// The storage evidence is unchanged; only the runtime classification moved.
 #[test]
 fn runtime_recover_product_refines_pending_timers_to_resumable_timer() -> Result<(), String> {
     let temp = tempfile::tempdir().map_err(|err| err.to_string())?;
@@ -1701,10 +1605,6 @@ fn runtime_recover_product_refines_pending_timers_to_resumable_timer() -> Result
     Ok(())
 }
 
-/// Bead vb-v0y0m: the storage typed witness still flags `pending_asks`
-/// for an unresolved timed ask schedule, but the runtime layer now refines
-/// it into a resumable `TimedAsk` boundary instead of `CannotResume`.
-/// The storage evidence is unchanged; only the runtime classification moved.
 #[test]
 fn runtime_recover_product_refines_pending_asks_to_resumable_timer() -> Result<(), String> {
     let temp = tempfile::tempdir().map_err(|err| err.to_string())?;
@@ -1794,19 +1694,6 @@ fn runtime_records_actual_action_abi_at_schedule_boundary() -> Result<(), String
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Bead vb-v0y0m: arena restoration for owned retained inputs.
-//
-// A run whose prompt slot holds a `List` handle can only resume when the
-// cold value-store arenas are restored: the frame would otherwise hold a
-// dangling handle. The owned submission retains the complete validated
-// bundle (roots plus the full arena checkpoint); recovery revalidates it
-// against the independently loaded artifact and workflow, rebuilds the
-// shard store from the checkpoint, and lifts `store_missing` only when
-// every recovered handle resolves. A bare handle with no retained arena
-// (the `store_missing` tests above) stays fail-closed.
-// ---------------------------------------------------------------------------
-
 fn ask_with_list_input_workflow() -> Result<CompiledWorkflow, String> {
     workflow_from_parts_with_inputs(
         "fjall_owned_arena_ask_recovery",
@@ -1856,8 +1743,6 @@ fn recovered_fjall_owned_arena_ask_resumes_after_reopen() -> Result<(), String> 
     let run = RunId::new(7_714);
     let workflow = ask_with_list_input_workflow()?;
 
-    // Cold arenas with one list root: the durable evidence the recovery
-    // boundary restores the shard store from.
     let mut arenas = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
     let root = arenas
         .insert_list(Box::from([SlotValue::I64(1), SlotValue::I64(2)]))
@@ -1905,7 +1790,6 @@ fn recovered_fjall_owned_arena_ask_resumes_after_reopen() -> Result<(), String> 
     journal
         .commit_run_submission(&submission, RuntimePolicy::Strict)
         .map_err(|err| format!("{err}"))?;
-    // The current budgeted admission prefix includes its durable origin.
     let first_seq = journal
         .events_for_run_full(run)
         .map_err(|error| error.to_string())?
@@ -1938,9 +1822,6 @@ fn recovered_fjall_owned_arena_ask_resumes_after_reopen() -> Result<(), String> 
     let mut recovered =
         Runtime::new(shard_count(1)?, strict_config(), shared).map_err(|err| err.to_string())?;
 
-    // Reaching Resumable (rather than `store_missing`) proves the arena
-    // restored: the prompt root is a `List` handle that only resolves
-    // against the rebuilt store.
     match recovered
         .recover_product(run)
         .map_err(|err| format!("{err:?}"))?

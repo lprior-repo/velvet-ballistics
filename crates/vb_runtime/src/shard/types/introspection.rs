@@ -1,7 +1,3 @@
-/// Registry for RAII-based introspection handles.
-///
-/// Provides epoch-based registration with automatic cleanup on guard drop.
-/// Does NOT create global mutable run state - each registry instance is independent.
 #[derive(Default)]
 pub struct IntrospectionRegistry {
     inner: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<RunId, u64>>>,
@@ -9,17 +5,11 @@ pub struct IntrospectionRegistry {
 }
 
 impl IntrospectionRegistry {
-    /// Creates a new empty registry.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Acquires the registry's inner mutex, recovering from any prior
-    /// poison state. The standard `Mutex::lock` returns `PoisonError`
-    /// forever once a holder panics; this helper mirrors the recovery
-    /// pattern already used by `action_queue` so the admission gate does
-    /// not stay permanently disabled after a panic.
     fn lock_or_recover(
         inner: &std::sync::Arc<std::sync::Mutex<std::collections::HashMap<RunId, u64>>>,
     ) -> std::sync::MutexGuard<'_, std::collections::HashMap<RunId, u64>> {
@@ -37,15 +27,9 @@ impl IntrospectionRegistry {
         }
     }
 
-    /// Registers a handle for the given run.
-    ///
-    /// Returns the handle guard on success. Recovers transparently from
-    /// a poisoned mutex so a single panicking holder cannot permanently
-    /// disable the admission gate (RA-014).
     pub fn register(&mut self, run: RunId) -> RuntimeResult<InspectHandle> {
         let mut guard = Self::lock_or_recover(&self.inner);
 
-        // Check if already registered
         if guard.contains_key(&run) {
             return Err(crate::RuntimeError::RunAlreadyExists);
         }
@@ -60,9 +44,6 @@ impl IntrospectionRegistry {
         Ok(self.inspect_handle(run, epoch))
     }
 
-    /// Registers a handle for the given run, allowing epoch replacement on conflict.
-    ///
-    /// Returns outcome indicating whether registration succeeded, conflicted, or was replaced.
     pub fn register_with_overlap_policy(
         &mut self,
         run: RunId,
@@ -70,7 +51,6 @@ impl IntrospectionRegistry {
         let mut guard = Self::lock_or_recover(&self.inner);
 
         let (outcome, epoch) = if let Some(&old_epoch) = guard.get(&run) {
-            // Overlap detected - replace with new epoch
             let new_epoch = advance_registration_epoch(&mut self.next_epoch)?;
             guard.insert(run, new_epoch);
             (
@@ -88,9 +68,6 @@ impl IntrospectionRegistry {
         Ok((self.inspect_handle(run, epoch), outcome))
     }
 
-    /// Unregisters a handle for the given run.
-    ///
-    /// Returns whether the handle was found and unregistered.
     pub fn unregister(&mut self, run: RunId) -> RuntimeResult<UnregisterOutcome> {
         let mut guard = Self::lock_or_recover(&self.inner);
 
@@ -101,9 +78,6 @@ impl IntrospectionRegistry {
         }
     }
 
-    /// Unregisters all handles.
-    ///
-    /// Returns the count of handles removed.
     pub fn unregister_all(&mut self) -> RuntimeResult<usize> {
         let mut guard = Self::lock_or_recover(&self.inner);
         let count = guard.len();
@@ -111,7 +85,6 @@ impl IntrospectionRegistry {
         Ok(count)
     }
 
-    /// Returns whether a run is currently visible to introspection.
     #[must_use]
     pub fn is_visible(&self, run: RunId) -> bool {
         match self.inner.lock() {
@@ -123,9 +96,6 @@ impl IntrospectionRegistry {
 
 #[cfg(test)]
 impl IntrospectionRegistry {
-    /// Returns a clone of the inner `Arc<Mutex<...>>` for tests that need
-    /// to poison the registry from another thread. Production code MUST
-    /// NOT use this — it is compiled out of release builds.
     pub(crate) fn inner_arc_for_test(
         &self,
     ) -> std::sync::Arc<std::sync::Mutex<std::collections::HashMap<RunId, u64>>> {
@@ -140,14 +110,9 @@ fn advance_registration_epoch(next_epoch: &mut u64) -> crate::RuntimeResult<u64>
     Ok(current)
 }
 
-/// Snapshot formatting stays cold path (no computation on hot path).
 pub struct InspectSnapshotFormatter;
 
 impl InspectSnapshotFormatter {
-    /// Formats a snapshot response into a string representation.
-    ///
-    /// This is a cold-path operation - called only when formatting output,
-    /// not during the hot path of inspect operations.
     #[must_use]
     pub fn format_snapshot(response: &InspectResponse) -> String {
         match response {

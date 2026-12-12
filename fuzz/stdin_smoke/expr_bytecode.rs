@@ -1,5 +1,3 @@
-//! Fuzz target: expr_bytecode.
-
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {
     run_with_stdin(fuzz_lib::fuzz_expr_bytecode)

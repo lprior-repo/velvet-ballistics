@@ -1,5 +1,3 @@
-//! Tests for frame_types.
-
 #[cfg(test)]
 mod tests {
     use super::super::*;

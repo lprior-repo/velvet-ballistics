@@ -1,4 +1,3 @@
-/// Workflow: SetConst(slot0=true) -> Ask(prompt=slot0, timeout=Some(slot1)) -> AskResume(answer=slot2) -> Finish(result=slot2)
 fn ask_then_finish_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let set_prompt = vb_core::workflow::node(
         vb_core::ids::StepIdx::ZERO,
@@ -73,9 +72,6 @@ fn retryable_failure() -> vb_core::action::ActionFailure {
     }
 }
 
-// ---------------------------------------------------------------------------
-// handle_submit: valid workflow with inputs via SubmitWithInputs
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shard_submit_with_inputs_seeds_slots_and_drives() -> Result<(), &'static str> {
@@ -332,13 +328,9 @@ fn shard_submit_run_admission_append_failure_maps_to_admission_header_persistenc
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// handle_resume: resume a waiting run after timer was already removed
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shard_resume_on_waiting_run_after_timer_removed_still_suspends() -> Result<(), &'static str> {
-    // Submit a timed wait workflow, which enters a wait-suspended state with a pending timer.
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let workflow = timed_wait_then_finish_workflow()
@@ -356,11 +348,8 @@ fn shard_resume_on_waiting_run_after_timer_removed_still_suspends() -> Result<()
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(shard.pending_timer_count(), 1);
 
-    // When resuming while the run is waiting, drive_run re-drives and re-suspends
-    // because the WaitUntil deadline hasn't been met (no timer fire).
     assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
     assert_eq!(shard.tick(), Ok(true));
-    // Run is still active (re-suspended)
     assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
@@ -378,9 +367,6 @@ fn shard_resume_on_waiting_run_after_timer_removed_still_suspends() -> Result<()
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// handle_cancel: cancel a finished run (no-op, already removed)
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shard_cancel_on_finished_run_succeeds_silently_without_counter_increment()
@@ -401,13 +387,11 @@ fn shard_cancel_on_finished_run_succeeds_silently_without_counter_increment()
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
 
-    // When cancelling the already-finished run
     assert_eq!(
         shard.enqueue(ShardCommand::Cancel { run, reason: None }),
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then no additional counter increment
     assert_eq!(shard.counters().snapshot().runs_failed, 0);
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
     Ok(())

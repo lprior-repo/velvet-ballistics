@@ -1,10 +1,3 @@
-//! Property-based tests for cancel/kill lattice recovery
-//! Bead: vb-b8i8f
-//! PO: PO-PROP-001, PO-PROP-002, PO-PROP-003
-//!
-//! Production bindings:
-//! - RecordKind::RunKilled in crates/vb_storage/src/records.rs
-
 #![forbid(unsafe_code)]
 
 #[cfg(test)]
@@ -13,23 +6,13 @@ mod cancel_kill_lattice_props {
     use vb_core::RunId;
     use vb_storage::{EventSeq, JournalEvent, RecordKind};
 
-    // ==========================================================================
-    // PO-PROP-001: Live-Only Cancel/Kill Properties
-    // ==========================================================================
-
-    /// PO-PROP-001-P1: RecordKind::RunKilled.id() == 28 and is a valid journal event kind.
-    /// BLOCK-001/B-004 FIXED: validation.rs now accepts 10..=29 | 31.
-    /// Since is_known_record_kind is pub(crate), we verify via the public RecordKind API
-    /// and by constructing a valid JournalEvent::RunKilled that passes is_valid().
     #[test]
     fn prop_record_kind_28_is_valid() {
-        // Verify RunKilled exists in the RecordKind enum with id 28
         assert_eq!(
             RecordKind::RunKilled.id(),
             28,
             "RecordKind::RunKilled.id() must be 28 (BLOCK-001 durable storage contract)"
         );
-        // Verify a RunKilled journal event can be constructed and is valid
         let event = JournalEvent::RunKilled {
             run: RunId::new(42),
             seq: EventSeq::new(0),
@@ -47,7 +30,6 @@ mod cancel_kill_lattice_props {
     }
 
     proptest! {
-        /// PO-PROP-001-P2: RunKilled event with valid fields passes is_valid().
         #[test]
         fn prop_runkilled_valid_event_passes_validation(
             run_val in 1u64..u64::MAX,
@@ -66,7 +48,6 @@ mod cancel_kill_lattice_props {
             prop_assert_eq!(event.attempt(), Some(attempt_val));
         }
 
-        /// PO-PROP-001-P3: RunKilled with RunId(0) fails is_valid().
         #[test]
         fn prop_runkilled_zero_run_invalid(seq_val in 0u64..1000u64) {
             let event = JournalEvent::RunKilled {
@@ -77,7 +58,6 @@ mod cancel_kill_lattice_props {
             prop_assert!(!event.is_valid());
         }
 
-        /// PO-PROP-001-P4: RunKilled with attempt(0) fails is_valid().
         #[test]
         fn prop_runkilled_zero_attempt_invalid(run_val in 1u64..10000u64) {
             let event = JournalEvent::RunKilled {
@@ -88,7 +68,6 @@ mod cancel_kill_lattice_props {
             prop_assert!(!event.is_valid());
         }
 
-        /// PO-PROP-001-P5: RunKilled with EventSeq(u64::MAX) fails is_valid().
         #[test]
         fn prop_runkilled_overflow_seq_invalid(run_val in 1u64..10000u64) {
             let event = JournalEvent::RunKilled {
@@ -100,11 +79,6 @@ mod cancel_kill_lattice_props {
         }
     }
 
-    // ==========================================================================
-    // PO-PROP-002: Single Terminal Winner Properties
-    // ==========================================================================
-
-    /// PO-PROP-002-P1: RecordKind::RunKilled maps to id 28 uniquely.
     #[test]
     fn prop_record_kind_28_is_unique() {
         use std::collections::BTreeSet;
@@ -146,7 +120,6 @@ mod cancel_kill_lattice_props {
     }
 
     proptest! {
-        /// PO-PROP-002-P2: Journal event variants map to valid range.
         #[test]
         fn prop_journal_kinds_in_valid_range(run_val in 1u64..1000u64) {
             let run = RunId::new(run_val);
@@ -158,12 +131,7 @@ mod cancel_kill_lattice_props {
         }
     }
 
-    // ==========================================================================
-    // PO-PROP-003: Stale Authority Cleanup Properties
-    // ==========================================================================
-
     proptest! {
-        /// PO-PROP-003-P1: RunKilled carries attempt info correctly.
         #[test]
         fn prop_runkilled_carries_attempt(
             run_val in 1u64..10000u64,
@@ -179,7 +147,6 @@ mod cancel_kill_lattice_props {
             prop_assert!(event.is_valid());
         }
 
-        /// PO-PROP-003-P2: RunKilled record_kind always returns RunKilled.
         #[test]
         fn prop_runkilled_record_kind_consistent(
             run_val in 1u64..10000u64,
@@ -195,7 +162,6 @@ mod cancel_kill_lattice_props {
             prop_assert_eq!(event.record_kind().id(), 28);
         }
 
-        /// PO-PROP-003-P3: RunKilled distinct from RunCancelled.
         #[test]
         fn prop_runkilled_distinct_from_cancelled(
             run_val in 1u64..10000u64,
@@ -220,16 +186,9 @@ mod cancel_kill_lattice_props {
         }
     }
 
-    // ==========================================================================
-    // PO-PROP-006: is_known_record_kind Consistency (vb-b8i8f)
-    // ==========================================================================
-
     #[test]
     fn prop_is_known_record_kind_28_is_true() {
-        // We verify through RecordKind API since is_known_record_kind is pub(crate)
-        // Kind 28 (RunKilled) must be recognized
         assert_eq!(RecordKind::RunKilled.id(), 28);
-        // Construct valid RunKilled event to verify is_valid passes
         let event = JournalEvent::RunKilled {
             run: RunId::new(42),
             seq: EventSeq::new(0),
@@ -240,7 +199,6 @@ mod cancel_kill_lattice_props {
 
     #[test]
     fn prop_is_known_record_kind_known_values() {
-        // Verify boundary kinds are recognized by constructing valid events
         let known_ids = [1u16, 2, 3, 10, 21, 22, 23, 28, 29, 30, 40, 50];
         for &kid in &known_ids {
             if kid == 28 {
@@ -254,10 +212,6 @@ mod cancel_kill_lattice_props {
             }
         }
     }
-
-    // ==========================================================================
-    // PO-PROP-007: RecordKind Uniqueness across all variants (vb-b8i8f)
-    // ==========================================================================
 
     #[test]
     fn prop_all_record_kind_ids_unique() {
@@ -292,10 +246,6 @@ mod cancel_kill_lattice_props {
         }
     }
 
-    // ==========================================================================
-    // PO-PROP-008: RunKilled field consistency (vb-b8i8f)
-    // ==========================================================================
-
     proptest! {
         #[test]
         fn prop_runkilled_fields_preserved_through_construction(
@@ -316,10 +266,6 @@ mod cancel_kill_lattice_props {
             prop_assert_eq!(event.record_kind().id(), 28);
         }
     }
-
-    // ==========================================================================
-    // PO-PROP-009: Kind rejection via is_valid (vb-b8i8f)
-    // ==========================================================================
 
     #[test]
     fn prop_runkilled_zero_run_rejected() {
@@ -354,19 +300,13 @@ mod cancel_kill_lattice_props {
         assert!(!event.is_valid(), "RunKilled with max seq must be invalid");
     }
 
-    // ==========================================================================
-    // PO-PROP-011: RunKilled vs RunCancelled structural equivalence (vb-b8i8f)
-    // ==========================================================================
-
     #[test]
     fn prop_runkilled_distinct_from_runcancelled_structurally() {
-        // With same fields, RunKilled and RunCancelled must be different
         let killed = JournalEvent::RunKilled {
             run: RunId::new(77),
             seq: EventSeq::new(3),
             attempt: 2,
         };
-        // RunCancelled has an extra `reason` field, so they're structurally different
         let cancelled = JournalEvent::RunCancelled {
             run: RunId::new(77),
             seq: EventSeq::new(3),

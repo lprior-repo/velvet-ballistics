@@ -1,33 +1,21 @@
 #![forbid(unsafe_code)]
-//! Top-level workflow AST data.
 
 use super::{ExampleAst, InputField, ResultMapping, SecretField, StepAst, TriggerAst, VarField};
 
-/// Top-level workflow AST produced by parsing a workflow YAML document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkflowSource {
-    /// Language version string (e.g. "velvet-ballistics/v1").
     pub(crate) version: String,
-    /// Workflow name.
     pub(crate) name: String,
-    /// Trigger declaration.
     pub(crate) trigger: TriggerAst,
-    /// Declared input fields.
     pub(crate) inputs: Vec<InputField>,
-    /// Declared workflow-level variables.
     pub(crate) vars: Vec<VarField>,
-    /// Declared secret references.
     pub(crate) secrets: Vec<SecretField>,
-    /// Ordered step list.
     pub(crate) steps: Vec<StepAst>,
-    /// Optional result mapping.
     pub(crate) result: Option<ResultMapping>,
-    /// Inline examples / test cases.
     pub(crate) examples: Vec<ExampleAst>,
 }
 
 impl WorkflowSource {
-    /// Construct from a parts bundle.
     #[doc(hidden)]
     pub fn new(parts: WorkflowSourceParts) -> Self {
         Self::from_parts(parts)
@@ -93,25 +81,15 @@ impl WorkflowSource {
     }
 }
 
-/// Parts bundle for constructing a [`WorkflowSource`].
 #[doc(hidden)]
 pub struct WorkflowSourceParts {
-    /// Language version string.
     pub version: String,
-    /// Workflow name.
     pub name: String,
-    /// Trigger declaration.
     pub trigger: TriggerAst,
-    /// Declared input fields.
     pub inputs: Vec<InputField>,
-    /// Declared workflow-level variables.
     pub vars: Vec<VarField>,
-    /// Declared secret references.
     pub secrets: Vec<SecretField>,
-    /// Ordered step list.
     pub steps: Vec<StepAst>,
-    /// Optional result mapping.
     pub result: Option<ResultMapping>,
-    /// Inline examples / test cases.
     pub examples: Vec<ExampleAst>,
 }

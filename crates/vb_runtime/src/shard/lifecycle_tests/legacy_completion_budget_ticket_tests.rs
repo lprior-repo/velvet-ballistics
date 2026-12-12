@@ -1,5 +1,3 @@
-// Synthetic journal budget forces the legacy fallback; retained identity is synthetic.
-// This does not simulate allocation failure or exercise durable recovery.
 #[cfg(not(kani))]
 #[test]
 fn legacy_completion_budget_fallback_preserves_ticket_until_commit() -> Result<(), String> {

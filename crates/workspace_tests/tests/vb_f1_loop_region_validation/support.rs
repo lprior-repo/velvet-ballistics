@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cold constructor/cache regressions for vb-8eocj.3.7.
-//! These public-IR cases prove topology only. Nested activation, state preflight,
-//! source execution and cleanup are separate runtime acceptance obligations.
 
 pub(crate) use vb_core::workflow::{ErrorRouting, NodeContinuation, NodeOutput, node};
 pub(crate) use vb_core::{

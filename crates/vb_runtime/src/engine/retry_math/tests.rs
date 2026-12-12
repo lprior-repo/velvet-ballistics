@@ -1,16 +1,7 @@
-//! Regression tests for RE-012: retry cursor advancement must never
-//! duplicate the maximum attempt, and the cursor invariant
-//! `attempt + remaining - 1 <= max_attempts` must be upheld for every
-//! non-exhausted cursor the production path accepts.
-
 use super::{RetryCursor, RetryPolicy, RetryPolicyMathError};
 
 const MAX_INTERVAL_MS: u64 = u64::MAX;
 
-/// Regression: RE-012 — a public `RetryCursor` whose attempt/remaining
-/// window already exceeds `max_attempts` must be rejected with a typed
-/// error instead of being advanced by `saturating_add(1)` into a
-/// duplicate-attempt cursor.
 #[test]
 fn next_cursor_rejects_cursor_whose_window_exceeds_max_attempts() {
     let policy = RetryPolicy {
@@ -18,7 +9,6 @@ fn next_cursor_rejects_cursor_whose_window_exceeds_max_attempts() {
         base_delay_ms: 0,
         exponential_backoff: false,
     };
-    // attempt + remaining - 1 = 3 + 2 - 1 = 4 > max_attempts (3).
     let inconsistent_cursor = RetryCursor {
         attempt: 3,
         remaining: 2,
@@ -31,9 +21,6 @@ fn next_cursor_rejects_cursor_whose_window_exceeds_max_attempts() {
     }
 }
 
-/// Regression: RE-012 — at the `u16::MAX` boundary where `saturating_add(1)`
-/// would saturate, `next_cursor` must surface a typed error rather than
-/// silently returning a cursor with the same attempt number.
 #[test]
 fn next_cursor_at_u16_max_does_not_duplicate_attempt() {
     let policy = RetryPolicy {
@@ -55,10 +42,6 @@ fn next_cursor_at_u16_max_does_not_duplicate_attempt() {
     );
 }
 
-/// Regression: RE-012 — a non-exhausted cursor with `remaining == 0`
-/// violates the invariant that an exhausted cursor must report zero
-/// remaining. The production path must reject such cursors with a typed
-/// error rather than silently transitioning them.
 #[test]
 fn next_cursor_rejects_non_exhausted_with_zero_remaining() {
     let policy = RetryPolicy::DEFAULT;
@@ -76,8 +59,6 @@ fn next_cursor_rejects_non_exhausted_with_zero_remaining() {
     );
 }
 
-/// Regression: RE-012 — the happy path for a consistent cursor must
-/// continue to advance by one attempt without regression.
 #[test]
 fn next_cursor_advances_consistent_cursor_by_one() -> Result<(), RetryPolicyMathError> {
     let policy = RetryPolicy::DEFAULT;
@@ -89,16 +70,6 @@ fn next_cursor_advances_consistent_cursor_by_one() -> Result<(), RetryPolicyMath
     Ok(())
 }
 
-// =====================================================================
-// RE-013 regression tests: initial_cursor must reject zero-attempt
-// policies instead of silently returning a cursor with exhausted=true.
-// =====================================================================
-
-/// Regression: RE-013 — a policy with `max_attempts == 0` must be
-/// rejected by `initial_cursor` with the same typed error as
-/// `validate_against`. The previous behavior silently produced a cursor
-/// with `exhausted: true`, which the engine then treated as legitimate
-/// (silent corruption).
 #[test]
 fn initial_cursor_rejects_zero_max_attempts() {
     let policy = RetryPolicy {
@@ -112,9 +83,6 @@ fn initial_cursor_rejects_zero_max_attempts() {
     );
 }
 
-/// Regression: RE-013 — `RetryPolicy::DEFAULT` must produce a valid
-/// non-exhausted initial cursor with the documented `attempt=1` and
-/// `remaining=max_attempts` invariant.
 #[test]
 fn initial_cursor_default_policy_is_not_exhausted() -> Result<(), RetryPolicyMathError> {
     let cursor = RetryPolicy::DEFAULT.initial_cursor()?;
@@ -125,8 +93,6 @@ fn initial_cursor_default_policy_is_not_exhausted() -> Result<(), RetryPolicyMat
     Ok(())
 }
 
-/// Regression: RE-013 — `RetryPolicy::NEVER` has `max_attempts=1` and
-/// must produce a non-exhausted cursor (one attempt is allowed).
 #[test]
 fn initial_cursor_never_policy_is_not_exhausted() -> Result<(), RetryPolicyMathError> {
     let cursor = RetryPolicy::NEVER.initial_cursor()?;
@@ -137,9 +103,6 @@ fn initial_cursor_never_policy_is_not_exhausted() -> Result<(), RetryPolicyMathE
     Ok(())
 }
 
-/// Regression: RE-012 — `fast_forward_cursor` must surface the typed
-/// error when the cursor it is asked to advance is internally
-/// inconsistent.
 #[test]
 fn fast_forward_cursor_rejects_inconsistent_cursor() {
     let policy = RetryPolicy {
@@ -161,12 +124,6 @@ fn fast_forward_cursor_rejects_inconsistent_cursor() {
     );
 }
 
-// =====================================================================
-// Retry cursor iterator: one cursor per admitted attempt.
-// =====================================================================
-
-/// The iterator must yield exactly `max_attempts` cursors, starting at
-/// attempt 1 with no preceding delay.
 #[test]
 fn cursors_yield_one_cursor_per_attempt() -> Result<(), RetryPolicyMathError> {
     let policy = RetryPolicy {
@@ -193,8 +150,6 @@ fn cursors_yield_one_cursor_per_attempt() -> Result<(), RetryPolicyMathError> {
     Ok(())
 }
 
-/// Exponential policies must expose the doubling delays through the
-/// iterator, including the final exhausted cursor shape.
 #[test]
 fn cursors_apply_exponential_backoff() -> Result<(), RetryPolicyMathError> {
     let policy = RetryPolicy {
@@ -210,7 +165,6 @@ fn cursors_apply_exponential_backoff() -> Result<(), RetryPolicyMathError> {
     Ok(())
 }
 
-/// The iterator must respect the caller's timer budget cap.
 #[test]
 fn cursors_clamp_delays_to_max_interval() -> Result<(), RetryPolicyMathError> {
     let policy = RetryPolicy {
@@ -239,8 +193,6 @@ fn cursors_clamp_delays_to_max_interval() -> Result<(), RetryPolicyMathError> {
     Ok(())
 }
 
-/// A zero-attempt policy is invalid and must be rejected up front rather
-/// than yielding an empty iterator that hides the bad config.
 #[test]
 fn cursors_reject_zero_attempts() {
     let policy = RetryPolicy {
@@ -256,7 +208,6 @@ fn cursors_reject_zero_attempts() {
     );
 }
 
-/// `size_hint` must stay exact so `ExactSizeIterator` consumers are safe.
 #[test]
 fn cursors_size_hint_is_exact() -> Result<(), RetryPolicyMathError> {
     let policy = RetryPolicy {
@@ -277,11 +228,6 @@ fn cursors_size_hint_is_exact() -> Result<(), RetryPolicyMathError> {
     Ok(())
 }
 
-// =====================================================================
-// Jitter: delays stay inside the un-jittered bound.
-// =====================================================================
-
-/// Jittered delays must fall in `[0, delay_for_attempt)`.
 #[test]
 fn jittered_delay_stays_within_base_delay() -> Result<(), RetryPolicyMathError> {
     let policy = RetryPolicy {
@@ -302,13 +248,10 @@ fn jittered_delay_stays_within_base_delay() -> Result<(), RetryPolicyMathError> 
             saw_nonzero = saw_nonzero || jittered > 0;
         }
     }
-    // A jitter that always returned the lower bound would satisfy every bound
-    // above; at least one draw must land above zero.
     assert!(saw_nonzero, "jitter returned zero for every draw");
     Ok(())
 }
 
-/// A zero base delay has no span to jitter, so it must stay zero.
 #[test]
 fn jittered_delay_with_zero_base_stays_zero() -> Result<(), RetryPolicyMathError> {
     let policy = RetryPolicy {
@@ -324,8 +267,6 @@ fn jittered_delay_with_zero_base_stays_zero() -> Result<(), RetryPolicyMathError
     Ok(())
 }
 
-/// `jittered_next_cursor` must preserve the cursor's attempt bookkeeping
-/// and only replace the delay.
 #[test]
 fn jittered_next_cursor_preserves_attempt_identity() -> Result<(), RetryPolicyMathError> {
     let policy = RetryPolicy {
@@ -341,11 +282,6 @@ fn jittered_next_cursor_preserves_attempt_identity() -> Result<(), RetryPolicyMa
     assert!(next.delay_ms < 500);
     Ok(())
 }
-
-// =====================================================================
-// Audit regression tests: exponential attempt-1 clamp & fast_forward
-// cursor validation on count == 0 / exhausted cursors.
-// =====================================================================
 
 #[test]
 fn exponential_delay_clamps_first_attempt_to_max_interval() -> Result<(), RetryPolicyMathError> {

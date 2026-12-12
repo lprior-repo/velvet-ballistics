@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Expression evaluation operations for replay.
 
 use core::cmp::Ordering;
 

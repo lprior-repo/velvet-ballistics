@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Replay step execution.
 
 mod collect;
 mod concurrent;

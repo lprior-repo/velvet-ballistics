@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Evaluation environment: stack operations and type expectations.
 
 use arrayvec::ArrayVec;
 use vb_core::SlotValue;

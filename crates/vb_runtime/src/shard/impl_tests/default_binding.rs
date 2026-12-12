@@ -246,7 +246,6 @@ mod default_binding {
         Ok(())
     }
 
-    // Test-local journal wrapper: unknown durability profile (returns None).
     struct UnknownProfileJournal(SharedRuntimeJournal);
 
     impl RuntimeJournal for UnknownProfileJournal {
@@ -275,7 +274,6 @@ mod default_binding {
         }
     }
 
-    // Test-local journal wrapper: explicitly Volatile but exposes a real FjallJournal.
     struct VolatileWithStorageJournal {
         inner: SharedRuntimeJournal,
         storage: Arc<vb_storage::FjallJournal>,

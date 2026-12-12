@@ -1,10 +1,6 @@
-// --- Section 7: RunHeaderRecord Integration Tests ---
 
 #[test]
 fn run_header_overwrite_replaces_existing_header() {
-    // Given a journal with a stored run header
-    // When a new header with the same run id is stored
-    // Then the new header replaces the old one
     let (_guard, journal) = open_journal();
     let original = RunHeaderRecord {
         run: RunId::new(1),
@@ -35,9 +31,6 @@ fn run_header_overwrite_replaces_existing_header() {
 
 #[test]
 fn multiple_runs_have_independent_events() {
-    // Given a journal with 2 events for run 1 and 3 events for run 2
-    // When events_for_run is called for each
-    // Then each run returns only its own events
     let (_guard, journal) = open_journal();
     let run1 = RunId::new(1);
     let run2 = RunId::new(2);
@@ -99,9 +92,6 @@ fn multiple_runs_have_independent_events() {
 
 #[test]
 fn event_seq_ordering_is_correct() {
-    // Given two EventSeq values
-    // When compared
-    // Then ordering follows the inner u64
     assert!(EventSeq::new(0) < EventSeq::new(1));
     assert!(EventSeq::new(100) < EventSeq::new(200));
     assert_eq!(EventSeq::new(5), EventSeq::new(5));
@@ -109,9 +99,6 @@ fn event_seq_ordering_is_correct() {
 
 #[test]
 fn record_kind_all_variants_have_distinct_ids() {
-    // Given all RecordKind variants
-    // When their ids are collected
-    // Then no two variants share an id
     let ids = [
         RecordKind::WorkflowSource.id(),
         RecordKind::CompiledIr.id(),
@@ -158,9 +145,6 @@ fn record_kind_all_variants_have_distinct_ids() {
 
 #[test]
 fn constants_have_expected_values() {
-    // Given the module constants
-    // When inspected
-    // Then they match the contract values
     assert_eq!(RECORD_HEADER_LEN, 60);
     assert_eq!(CURRENT_SCHEMA_VERSION, 1);
     assert_eq!(MAGIC_COMPILED_ARTIFACT, 0x5642_4952);
@@ -174,9 +158,6 @@ fn constants_have_expected_values() {
 
 #[test]
 fn prefix_constants_have_expected_values() {
-    // Given the prefix constants
-    // When inspected
-    // Then they match the contract values
     assert_eq!(PREFIX_WORKFLOW_SOURCE, 0x01);
     assert_eq!(PREFIX_COMPILED_IR, 0x02);
     assert_eq!(PREFIX_RUN_HEADER, 0x10);
@@ -190,9 +171,6 @@ fn prefix_constants_have_expected_values() {
 
 #[test]
 fn max_payload_constants_are_sensible() {
-    // Given the max payload constants
-    // When inspected
-    // Then they are non-zero and in reasonable ranges
     assert!(MAX_JOURNAL_EVENT_PAYLOAD_BYTES > 0);
     assert!(MAX_WORKFLOW_SOURCE_BYTES > 0);
     assert!(MAX_COMPILED_IR_BYTES > 0);
@@ -203,9 +181,6 @@ fn max_payload_constants_are_sensible() {
 
 #[test]
 fn validate_replayed_event_accepts_matching_run_and_seq() {
-    // Given an event with run 42, seq 5
-    // When validate_replayed_event is called with matching expected run and seq
-    // Then it returns Ok (tested indirectly via events_for_run)
     let (_guard, journal) = open_journal();
     let run = RunId::new(42);
     let event = JournalEvent::RunAccepted {
@@ -224,9 +199,6 @@ fn validate_replayed_event_accepts_matching_run_and_seq() {
 
 #[test]
 fn journal_reopen_preserves_multiple_event_types() {
-    // Given a journal with multiple event types for a run
-    // When the journal is closed and reopened
-    // Then all events are preserved
     let temp_dir = tempfile::tempdir().expect("setup: tempdir");
     let run = RunId::new(999);
 
@@ -298,9 +270,6 @@ fn journal_reopen_preserves_multiple_event_types() {
 
 #[test]
 fn run_header_stores_all_fields_correctly() {
-    // Given a RunHeaderRecord with specific field values
-    // When stored and retrieved
-    // Then all fields match exactly
     let (_guard, journal) = open_journal();
     let record = RunHeaderRecord {
         run: RunId::new(42),
@@ -327,9 +296,6 @@ fn run_header_stores_all_fields_correctly() {
 
 #[test]
 fn journal_stores_and_retrieves_blob_with_zero_bytes() {
-    // Given a blob with zero bytes
-    // When stored and retrieved
-    // Then the record survives with empty bytes
     let (_guard, journal) = open_journal();
     let blob_bytes: Vec<u8> = vec![];
     let digest: [u8; DIGEST_BYTES] = blake3::hash(&blob_bytes).into();
@@ -346,9 +312,6 @@ fn journal_stores_and_retrieves_blob_with_zero_bytes() {
 
 #[test]
 fn workflow_source_stores_and_retrieves_empty_source() {
-    // Given a workflow source with zero source bytes
-    // When stored and retrieved
-    // Then the record survives with empty source
     let (_guard, journal) = open_journal();
     let source: Vec<u8> = vec![];
     let digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
@@ -364,9 +327,6 @@ fn workflow_source_stores_and_retrieves_empty_source() {
 
 #[test]
 fn encode_decode_roundtrip_for_wait_scheduled_record() {
-    // Given a WaitScheduledEvent
-    // When encoded and decoded
-    // Then the event survives the roundtrip exactly
     let event = JournalEvent::WaitScheduledEvent {
         run: RunId::new(10),
         seq: EventSeq::new(2),
@@ -388,9 +348,6 @@ fn encode_decode_roundtrip_for_wait_scheduled_record() {
 
 #[test]
 fn encode_decode_roundtrip_for_ask_scheduled_record() {
-    // Given an AskScheduledEvent
-    // When encoded and decoded
-    // Then the event survives the roundtrip exactly
     let event = JournalEvent::AskScheduledEvent {
         run: RunId::new(11),
         seq: EventSeq::new(3),
@@ -412,9 +369,6 @@ fn encode_decode_roundtrip_for_ask_scheduled_record() {
 
 #[test]
 fn encode_decode_roundtrip_for_ask_answered_record() {
-    // Given an AskAnsweredEvent
-    // When encoded and decoded
-    // Then the event survives the roundtrip exactly
     let event = JournalEvent::AskAnsweredEvent {
         run: RunId::new(12),
         seq: EventSeq::new(4),
@@ -466,9 +420,6 @@ fn master_wire_contract_lists_ask_timed_out_kind_29() {
 
 #[test]
 fn encode_decode_roundtrip_for_retry_scheduled_record() {
-    // Given a RetryScheduledEvent
-    // When encoded and decoded
-    // Then the event survives the roundtrip exactly
     let event = JournalEvent::RetryScheduledEvent {
         run: RunId::new(13),
         seq: EventSeq::new(5),
@@ -490,9 +441,6 @@ fn encode_decode_roundtrip_for_retry_scheduled_record() {
 
 #[test]
 fn encode_decode_roundtrip_for_run_cancelled_record() {
-    // Given a RunCancelled event
-    // When encoded and decoded
-    // Then the event survives the roundtrip exactly
     let event = JournalEvent::RunCancelled {
         run: RunId::new(14),
         seq: EventSeq::new(6),
@@ -512,9 +460,6 @@ fn encode_decode_roundtrip_for_run_cancelled_record() {
     assert_eq!(decoded, event);
 }
 
-// =========================================================================
-// Section: Adversarial Record Header Decode Tests
-// =========================================================================
 
 fn encode_and_patch_field(
     event: &JournalEvent,

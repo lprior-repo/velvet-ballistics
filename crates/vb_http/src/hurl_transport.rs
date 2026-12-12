@@ -11,7 +11,6 @@ pub enum HurlAttemptFailure {
     Evaluation(HurlEvalError),
 }
 
-/// Read one pinned target and evaluate its bounded observation. No receipt is committed.
 pub fn execute_hurl(
     plan: &HurlPlan<'_>,
     endpoint: &PinnedGet,
@@ -42,9 +41,6 @@ pub fn execute_hurl(
 #[cfg(test)]
 mod tests;
 
-/// Explicit opt-in to the supported parsed header profile; one exchange, no receipt commit.
-/// Wrong required status precedes deferred header conversion/policy errors after a
-/// successfully bounded exchange. Existing transport framing/body/deadline errors still reject.
 pub fn execute_hurl_with_headers(
     plan: &HurlPlan<'_>,
     endpoint: &PinnedGet,

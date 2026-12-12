@@ -1,11 +1,3 @@
-// Verification artifact: proptest_choose_emission.rs
-// Bead: vb-xi2f.13 | State: 5 (proof-writer)
-// PO: PO-PROPTEST-005 — Emitted node count equals choose_width(branches)
-// Command: cargo test -p vb_compile --test proptest_choose_emission -- --nocapture
-//
-// GOD RULE 1: Uses proptest strategies.
-// GOD RULE 2: Binds to compile_workflow.
-
 #![forbid(unsafe_code)]
 
 use proptest::prelude::*;
@@ -47,7 +39,7 @@ proptest! {
 
         if let Ok(workflow) = result {
             let total_body: u16 = body_counts.iter().map(|&c| u16::from(c)).sum();
-            let expected = 3u16.saturating_add(total_body); // Setup + ChooseSlot + body + Finish
+            let expected = 3u16.saturating_add(total_body);
             prop_assert_eq!(
                 workflow.node_count(), expected,
                 "node_count must equal Setup + ChooseSlot + sum(body) + Finish"
@@ -59,7 +51,6 @@ proptest! {
     fn first_node_after_setup_is_choose_slot(body_counts in body_counts_strategy()) {
         let yaml = choose_yaml(&body_counts);
         if let Ok(workflow) = vb_compile::compile_workflow(yaml.as_bytes()) {
-            // After the Setup step (node 0), the next emitted node should be ChooseSlot
             let choose_node = workflow.node(StepIdx::new(1));
             prop_assert!(choose_node.is_some(), "node 1 must exist");
             if let Some(n) = choose_node {

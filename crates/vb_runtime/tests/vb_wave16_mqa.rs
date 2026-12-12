@@ -5,13 +5,6 @@
     clippy::get_first,
     clippy::indexing_slicing
 )]
-//!
-//! Manual-QA tests for wave-16 fixes (RP-018, RP-019, RA-018).
-//!
-//! Reviewer: MQA01
-//! Three scenarios exercise the public API surface of the three wave-16
-//! fixes. Each test asserts the documented contract after the fix lands
-//! on main.
 
 use vb_core::action::{
     ActionContract, ActionName, ActionTicket, Idempotency, RetrySafety, SideEffect,
@@ -32,11 +25,6 @@ use vb_storage::admission::AcceptedArtifact;
 mod verified_artifact;
 use verified_artifact::accepted_artifact_with_caps;
 
-// ---------------------------------------------------------------------------
-// Test fixture: an `AcceptedArtifactStore` that always returns a single
-// canned artifact with the requested required capabilities.
-// ---------------------------------------------------------------------------
-
 struct FixedAcceptedStore {
     artifact: AcceptedArtifact,
 }
@@ -55,15 +43,6 @@ fn cap(name: &str, action: u16) -> Capability {
 }
 
 fn contract_with_id(id: u16) -> ActionContract {
-    // Hardcoded-valid literal name. The test calls this with fixed ids
-    // (1000 and 500) — both are known at compile time, so we can compute
-    // the name as a `&'static str` via `concat!` and pass it to the
-    // infallible constructor. Using per-id unique literals avoids the
-    // `by_name` duplicate-name rejection in `ActionRegistry::register`.
-    //
-    // We use `concat!` with the decimal expansion of each id rather than
-    // `format!()` so the result is a `&'static str` and we can rely on the
-    // infallible constructor's compile-time contract.
     let name: &'static str = match id {
         1000 => "mqa-wave16-1000",
         500 => "mqa-wave16-500",
@@ -98,32 +77,21 @@ fn make_ticket(seq: u32) -> ActionTicket {
     }
 }
 
-// ===========================================================================
-// Scenario 1 (RP-018): ActionRegistry::register with a high ID.
-//   Author: RP018Fix
-// ===========================================================================
-
 #[test]
 fn mqa01_scenario1_rp018_len_counts_registered_not_sparse_slots() {
-    // Given an empty ActionRegistry
     let mut registry = ActionRegistry::new();
 
-    // Sanity precondition: empty registry reports len == 0.
     assert_eq!(registry.len(), 0, "empty registry should report len=0");
     assert!(
         registry.is_empty(),
         "empty registry should report is_empty()=true"
     );
 
-    // When registering ONE action contract at a sparse / high id (1000)
     let high_id: u16 = 1000;
     let result = registry.register(contract_with_id(high_id));
 
-    // Then registration succeeds
     assert_eq!(result, Ok(()), "register(high_id={high_id}) should succeed");
 
-    // And the registry reports `len() == 1` (registered count), NOT
-    // `slots.len() == 1001` (the buggy pre-fix behaviour).
     assert_eq!(
         registry.len(),
         1,
@@ -135,8 +103,6 @@ fn mqa01_scenario1_rp018_len_counts_registered_not_sparse_slots() {
         "is_empty() must be false after a single register"
     );
 
-    // Register a second sparse action — len must become 2, not
-    // high_id_2 + 1.
     let second_id: u16 = 500;
     let register_result = registry.register(contract_with_id(second_id));
     assert!(
@@ -150,20 +116,8 @@ fn mqa01_scenario1_rp018_len_counts_registered_not_sparse_slots() {
     );
 }
 
-// ===========================================================================
-// Scenario 2 (RP-019): BoundedActionCompletionQueue backpressure for
-//   capacity=7 must trigger at depth=6 (ceiling of 80%) and not at
-//   depth=5 (71% — below documented threshold).
-//   Author: RP019Fix
-// ===========================================================================
-
 #[test]
 fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
-    // --- Part A: depth 6 of 7 (86%) MUST trigger a backpressure warning. ---
-    // Use the infallible constructor: capacity=7 is a hardcoded-valid literal
-    // (1..=MAX_ACTION_COMPLETION_QUEUE_CAPACITY), so the caller-bound
-    // invariant holds. The internal panic path is encapsulated inside
-    // `with_backpressure_infallible` and unreachable on this call path.
     let (queue_with_bp, rx) = BoundedActionCompletionQueue::with_backpressure_infallible(7);
     assert_eq!(queue_with_bp.capacity(), 7);
 
@@ -174,7 +128,6 @@ fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
             enqueue_result.is_ok(),
             "enqueue within capacity; got {enqueue_result:?}"
         );
-        // Drain all pending warnings each push.
         while let Ok(w) = rx.try_recv() {
             warnings.push(w);
         }
@@ -193,7 +146,6 @@ fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
     );
     assert_eq!(first_capacity, Some(7));
 
-    // --- Part B: depth 5 of 7 (71%) MUST NOT trigger a warning. ---
     let (queue_at_floor, rx_floor) = BoundedActionCompletionQueue::with_backpressure_infallible(7);
     let mut warnings_floor: Vec<BackpressureWarning> = Vec::new();
     for i in 0..5u32 {
@@ -214,7 +166,6 @@ fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
         warnings_floor
     );
 
-    // --- Part C: filling to depth=7 (full) still warns at depth>=6. ---
     let (queue_full, rx_full) = BoundedActionCompletionQueue::with_backpressure_infallible(7);
     let mut warnings_full: Vec<BackpressureWarning> = Vec::new();
     for i in 0..7u32 {
@@ -231,32 +182,12 @@ fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
         !warnings_full.is_empty(),
         "queue at depth=7 (full) MUST trigger at least one warning"
     );
-    // First warning is at depth=6 (the threshold-crossing push).
     assert_eq!(
         warnings_full.first().map(|w| w.depth),
         Some(6),
         "first warning must fire at the threshold-crossing push (depth=6)"
     );
 }
-
-// ===========================================================================
-// Scenario 3 (RA-018): admit_artifact_run_with_certificate_floor with
-//   required.len()=3 and caps.len()=2 must return a typed
-//   AdmissionError for cardinality mismatch.
-//   Author: RA018Fix
-//
-// Note: the literal shape "required=3, granted=2" is intercepted by the
-// per-capability loop in `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:194-196` (under-grant, missing the
-// third required capability). The cardinality check at `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:197-204`
-// is reachable only when granted is a SUPERSET of required. The typed
-// `CapabilityCountMismatch` variant applies to the over-grant shape. We
-// exercise both:
-//   (a) under-grant (2 caps vs 3 required) -> CapabilityDenied on the
-//       missing required capability, NOT a fabricated
-//       "__capability_count_mismatch__" sentinel.
-//   (b) over-grant (4 caps vs 3 required, subset) -> typed
-//       CapabilityCountMismatch { required_count: 3, granted_count: 4 }.
-// ===========================================================================
 
 #[test]
 fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error() -> Result<(), String> {
@@ -272,7 +203,6 @@ fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error() -> Resu
         ]))?,
     };
 
-    // --- Shape (a): under-grant (2 caps, 3 required) ---
     let granted_two =
         CapabilitySet::from_grants(Box::new([required_a.clone(), required_b.clone()]));
     let result_under = admit_artifact_run_with_certificate_floor(
@@ -284,17 +214,11 @@ fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error() -> Resu
         EventSeq::new(0),
     );
     match result_under {
-        Err(AdmissionError::CapabilityDenied { .. }) => {
-            // Per-capability loop fires first and reports the missing
-            // required_c. This is the realistic, observable shape.
-        }
+        Err(AdmissionError::CapabilityDenied { .. }) => {}
         Err(AdmissionError::CapabilityCountMismatch {
             required_count: 3,
             granted_count: 2,
-        }) => {
-            // Also acceptable (if implementation were ever to flip the
-            // ordering).
-        }
+        }) => {}
         other => {
             assert!(
                 matches!(
@@ -311,7 +235,6 @@ fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error() -> Resu
         }
     }
 
-    // --- Shape (b): over-grant (4 caps, 3 required; subset) ---
     let extra = cap("mqa.diagnostics.read", 99);
     let granted_four = CapabilitySet::from_grants(Box::new([
         required_a.clone(),
@@ -356,7 +279,6 @@ fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error() -> Resu
         }
     }
 
-    // --- Shape (c): cardinality mismatch with smaller numbers (2 vs 3) ---
     let req_a = cap("mqa.role.alpha", 10);
     let req_b = cap("mqa.role.beta", 11);
     let store_small_req = FixedAcceptedStore {
@@ -377,10 +299,7 @@ fn mqa01_scenario3_ra018_capability_count_mismatch_returns_typed_error() -> Resu
         Err(AdmissionError::CapabilityCountMismatch {
             required_count: 2,
             granted_count: 3,
-        }) => {
-            // Pinned: typed cardinality-mismatch variant for the reachable
-            // shape where granted is a strict superset of required.
-        }
+        }) => {}
         other => {
             assert!(
                 matches!(

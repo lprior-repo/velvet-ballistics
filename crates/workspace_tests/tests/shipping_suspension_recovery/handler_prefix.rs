@@ -1,6 +1,3 @@
-//! Crash-prefix recovery for handler routing: error-slot parity and the
-//! legacy wrapper surface.
-
 use vb_core::action::ActionFailureCode;
 use vb_core::workflow::{
     CompiledNodeKind, CompiledWorkflow, ErrorRouting, NodeContinuation, NodeOutput, WorkflowParts,
@@ -13,9 +10,6 @@ use super::support::{
     finish_result_slot, open, pending_ask, routed_failure_source, scratch_store, submit,
 };
 
-/// Given an artifact routing the failure to the ask with an error slot,
-/// When the prefix ends at the handler's `StepStarted`, recovery restores
-/// `I64(failed)` with `Clean` taint and resumes without reissuing.
 #[test]
 fn direct_handler_started_prefix_restores_error_slot() -> TestResult {
     let base = vb_compile::compile_workflow(routed_failure_source().as_bytes())?;
@@ -38,9 +32,6 @@ fn direct_handler_started_prefix_restores_error_slot() -> TestResult {
     Ok(())
 }
 
-/// Reviewed geometry W(1) < H(2) < failed(4), reachable through the wrapper's
-/// fall-through; the runtime accepts it, resolves the backward handler, and
-/// both crash prefixes cold-reopen to the same repaired route.
 #[test]
 fn wrapper_before_handler_prefixes_restore_and_resume() -> TestResult {
     let (workflow, failed, handler, slot) = wrapper_before_geometry()?;
@@ -194,8 +185,6 @@ fn action_slot(workflow: &CompiledWorkflow, work: StepIdx) -> TestResult<SlotIdx
         .ok_or_else(|| String::from("action output slot").into())
 }
 
-/// Truncates the live journal at the requested `n`th `StepStarted(step)` for
-/// each step, or at the last `ActionFailed` when no start is requested.
 fn truncate_at(
     events: &[JournalEvent],
     starts: &[(&StepIdx, usize)],

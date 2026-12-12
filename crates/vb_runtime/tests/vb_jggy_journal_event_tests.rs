@@ -5,21 +5,10 @@
     clippy::get_first,
     clippy::indexing_slicing
 )]
-//! Unit tests for vb-jggy: RuntimeJournalEvent attempt field.
-//!
-//! POST-003 requires:
-//! - `RuntimeJournalEvent::StepSucceeded { run, step, attempt: u16, output }`
-//! - `RuntimeJournalEvent::ActionFailed { run, step, attempt: u16, action }`
-//!
-//! These tests verify the attempt field is present, serializes correctly,
-//! and round-trip decode produces the correct value.
-//!
-//! These tests are expected to FAIL until vb-jggy implementation is complete.
 
 use vb_core::ids::{ActionId, RunId, SlotIdx, StepIdx};
 use vb_runtime::journal::{RuntimeJournal, RuntimeJournalEvent, VolatileRuntimeJournal};
 
-/// B30: StepSucceeded carries attempt field and round-trips correctly
 #[test]
 fn step_succeeded_carries_attempt_and_round_trips() -> Result<(), String> {
     let run = RunId::new(1);
@@ -31,10 +20,9 @@ fn step_succeeded_carries_attempt_and_round_trips() -> Result<(), String> {
         run,
         step,
         output,
-        attempt, // POST-003: attempt field should exist
+        attempt,
     };
 
-    // Verify the attempt field is accessible
     match &event {
         RuntimeJournalEvent::StepSucceeded {
             run: r,
@@ -50,7 +38,6 @@ fn step_succeeded_carries_attempt_and_round_trips() -> Result<(), String> {
         other => return Err(format!("Expected StepSucceeded, got {:?}", other)),
     }
 
-    // Round-trip through postcard serialization
     let encoded =
         postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
     let decoded: RuntimeJournalEvent =
@@ -78,7 +65,6 @@ fn step_succeeded_carries_attempt_and_round_trips() -> Result<(), String> {
     Ok(())
 }
 
-/// B31: ActionFailed carries attempt field and round-trips correctly
 #[test]
 fn action_failed_carries_attempt_and_round_trips() -> Result<(), String> {
     let run = RunId::new(42);
@@ -90,10 +76,9 @@ fn action_failed_carries_attempt_and_round_trips() -> Result<(), String> {
         run,
         step,
         action,
-        attempt, // POST-003: attempt field should exist
+        attempt,
     };
 
-    // Verify the attempt field is accessible
     match &event {
         RuntimeJournalEvent::ActionFailed {
             run: r,
@@ -109,7 +94,6 @@ fn action_failed_carries_attempt_and_round_trips() -> Result<(), String> {
         other => return Err(format!("Expected ActionFailed, got {:?}", other)),
     }
 
-    // Round-trip through postcard serialization
     let encoded =
         postcard::to_allocvec(&event).map_err(|e| format!("encoding should succeed: {e:?}"))?;
     let decoded: RuntimeJournalEvent =
@@ -137,7 +121,6 @@ fn action_failed_carries_attempt_and_round_trips() -> Result<(), String> {
     Ok(())
 }
 
-/// StepSucceeded with attempt=1 (first attempt)
 #[test]
 fn step_succeeded_attempt_one_round_trips() -> Result<(), String> {
     let event = RuntimeJournalEvent::StepSucceeded {
@@ -161,7 +144,6 @@ fn step_succeeded_attempt_one_round_trips() -> Result<(), String> {
     Ok(())
 }
 
-/// ActionFailed with max u16 attempt value
 #[test]
 fn action_failed_max_attempt_round_trips() -> Result<(), String> {
     let event = RuntimeJournalEvent::ActionFailed {
@@ -185,8 +167,6 @@ fn action_failed_max_attempt_round_trips() -> Result<(), String> {
     Ok(())
 }
 
-/// StepSucceeded with attempt=0 should NOT happen in practice (attempt starts at 1)
-/// but we verify the field exists and serializes correctly
 #[test]
 fn step_succeeded_attempt_zero_serializes() -> Result<(), String> {
     let event = RuntimeJournalEvent::StepSucceeded {
@@ -210,7 +190,6 @@ fn step_succeeded_attempt_zero_serializes() -> Result<(), String> {
     Ok(())
 }
 
-/// Journal append preserves attempt field through VolatileRuntimeJournal
 #[test]
 fn volatile_journal_preserves_step_succeeded_attempt() -> Result<(), String> {
     let journal = VolatileRuntimeJournal::new();
@@ -252,7 +231,6 @@ fn volatile_journal_preserves_step_succeeded_attempt() -> Result<(), String> {
     Ok(())
 }
 
-/// Journal append preserves attempt field through ActionFailed
 #[test]
 fn volatile_journal_preserves_action_failed_attempt() -> Result<(), String> {
     let journal = VolatileRuntimeJournal::new();
@@ -294,19 +272,16 @@ fn volatile_journal_preserves_action_failed_attempt() -> Result<(), String> {
     Ok(())
 }
 
-/// Verify other RuntimeJournalEvent variants still work (regression test)
 #[test]
 fn other_journal_variants_still_work() -> Result<(), String> {
     let journal = VolatileRuntimeJournal::new();
 
-    // RunSubmitted variant (no attempt needed)
     let submitted = RuntimeJournalEvent::RunSubmitted {
         run: RunId::new(1),
         workflow: vb_core::ids::WorkflowDigest::from_bytes([1; 32]),
     };
     assert_eq!(journal.append(submitted), Ok(()));
 
-    // RunFinished variant
     let finished = RuntimeJournalEvent::RunFinished {
         run: RunId::new(1),
         result: SlotIdx::ZERO,
@@ -314,7 +289,6 @@ fn other_journal_variants_still_work() -> Result<(), String> {
     };
     assert_eq!(journal.append(finished), Ok(()));
 
-    // ActionScheduled variant
     let scheduled = RuntimeJournalEvent::ActionScheduled {
         run: RunId::new(1),
         step: StepIdx::ZERO,
@@ -329,7 +303,6 @@ fn other_journal_variants_still_work() -> Result<(), String> {
     Ok(())
 }
 
-/// Verify run_id() method works for StepSucceeded and ActionFailed with attempt
 #[test]
 fn run_id_method_works_for_variants_with_attempt() {
     let run = RunId::new(123);

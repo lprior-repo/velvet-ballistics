@@ -1,24 +1,10 @@
 #![forbid(unsafe_code)]
-//! Integration tests for vb_validate + vb_yaml parsing error cases.
-//!
-//! Tests YAML error propagation through the validation pipeline with
-//! focus on edge cases not covered in vb_yaml/src/profile_error_variants_tests.rs
-//! or vb_validate/src/gate_tests.rs:
-//! - Ambiguous scalar rejection (yes/no/on/off/true/false variants)
-//! - Multiple document rejection
-//! - Forbidden feature edge cases
-//! - Unknown field error context
-//! - Parse error line number tracking
 
 use vb_compile::compile_workflow;
 use vb_compile::{
     CompileError, CompileErrors, YamlError, parse_workflow_source, parse_yaml_events,
     reject_duplicate_keys, validate_yaml_profile,
 };
-
-// ---------------------------------------------------------------------------
-// Ambiguous scalar error cases
-// ---------------------------------------------------------------------------
 
 #[test]
 fn yaml_rejects_yes_as_boolean() {
@@ -62,7 +48,6 @@ fn yaml_rejects_off_as_boolean() {
 
 #[test]
 fn yaml_accepts_explicit_true_string() {
-    // "true" with quotes is not ambiguous
     let yaml = r#"key: "true""#;
     let result = validate_yaml_profile(yaml);
     assert!(result.is_ok(), "quoted true should be accepted: {result:?}");
@@ -70,7 +55,6 @@ fn yaml_accepts_explicit_true_string() {
 
 #[test]
 fn yaml_accepts_explicit_false_string() {
-    // "false" with quotes is not ambiguous
     let yaml = r#"key: "false""#;
     let result = validate_yaml_profile(yaml);
     assert!(
@@ -78,10 +62,6 @@ fn yaml_accepts_explicit_false_string() {
         "quoted false should be accepted: {result:?}"
     );
 }
-
-// ---------------------------------------------------------------------------
-// Multiple document error cases
-// ---------------------------------------------------------------------------
 
 #[test]
 fn yaml_rejects_multiple_documents() {
@@ -130,16 +110,10 @@ steps:
     );
 }
 
-// ---------------------------------------------------------------------------
-// Forbidden feature edge cases
-// ---------------------------------------------------------------------------
-
 #[test]
 fn yaml_rejects_binary_scalar() {
-    // Binary scalars are treated as custom tags in the validation path
     let yaml = r#"key: !!binary SGVsbG8="#;
     let result = validate_yaml_profile(yaml);
-    // The actual error is CustomTag, not BinaryScalar (binary rejection is a no-op)
     assert!(matches!(result, Err(YamlError::CustomTag { .. })));
 }
 
@@ -170,13 +144,8 @@ override:
   age: 5
 "#;
     let result = validate_yaml_profile(yaml);
-    // Merge keys should be rejected
     assert!(result.is_err());
 }
-
-// ---------------------------------------------------------------------------
-// Source size and limit errors
-// ---------------------------------------------------------------------------
 
 #[test]
 fn yaml_rejects_source_too_large() {
@@ -217,10 +186,6 @@ steps:
     let result = compiler.compile(source);
     assert!(result.is_err());
 }
-
-// ---------------------------------------------------------------------------
-// Duplicate key error cases
-// ---------------------------------------------------------------------------
 
 #[test]
 fn yaml_rejects_duplicate_top_level_key() {
@@ -266,10 +231,6 @@ fn reject_duplicate_keys_helper_multiple_duplicate() {
     assert!(result.is_err());
 }
 
-// ---------------------------------------------------------------------------
-// Unknown field error context
-// ---------------------------------------------------------------------------
-
 #[test]
 fn yaml_rejects_unknown_top_level_field() {
     let yaml = br#"version: velvet-ballistics/v1
@@ -301,10 +262,6 @@ steps:
     let result = compile_workflow(yaml);
     assert!(result.is_err());
 }
-
-// ---------------------------------------------------------------------------
-// Version string validation
-// ---------------------------------------------------------------------------
 
 #[test]
 fn compile_rejects_invalid_version_string() {
@@ -368,10 +325,6 @@ fn assert_invalid_version(
     );
 }
 
-// ---------------------------------------------------------------------------
-// Field shape validation
-// ---------------------------------------------------------------------------
-
 #[test]
 fn compile_rejects_empty_wait_event() {
     let yaml = br#"version: velvet-ballistics/v1
@@ -386,7 +339,6 @@ steps:
       result: 0
 "#;
     let result = compile_workflow(yaml);
-    // Empty event string should be rejected
     assert!(result.is_err());
 }
 
@@ -403,10 +355,6 @@ steps:
     let result = compile_workflow(yaml);
     assert!(result.is_err());
 }
-
-// ---------------------------------------------------------------------------
-// Empty source handling
-// ---------------------------------------------------------------------------
 
 #[test]
 fn compile_rejects_completely_empty_source() {

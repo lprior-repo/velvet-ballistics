@@ -1,11 +1,4 @@
-    // =========================================================================
-    // SECTION 2.1: submit_artifact — Policy Tier Behavior (Unit Tests)
-    // =========================================================================
 
-    /// TEST: submit_artifact Relaxed policy skips gate validation
-    ///
-    /// Contract §2.1 Precondition (Relaxed): no gate validation is performed.
-    /// Contract §2.1 Postcondition (Relaxed): gate_count=0, durable=false.
     #[test]
     fn submit_artifact_relaxed_skips_gate_validation() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -34,9 +27,6 @@
         Ok(())
     }
 
-    /// TEST: submit_artifact Journaled policy enforces both gates
-    ///
-    /// Contract §2.1 Postcondition (Journaled): gate_count=2, durable=false.
     #[test]
     fn submit_artifact_journaled_enforces_both_gates() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -58,9 +48,6 @@
         Ok(())
     }
 
-    /// TEST: submit_artifact Strict policy enforces gates plus SyncAll
-    ///
-    /// Strict persists checked evidence; proof bytes cannot certify the persistence acknowledgement.
     #[test]
     fn submit_artifact_strict_enforces_gates_plus_syncall() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -82,9 +69,6 @@
         Ok(())
     }
 
-    /// TEST: submit_artifact Relaxed persists record
-    ///
-    /// Contract §2.1 Postcondition (Relaxed): journal.put_compiled_ir called exactly once.
     #[test]
     fn submit_artifact_relaxed_persists_record() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -102,10 +86,6 @@
         Ok(())
     }
 
-    /// TEST: submit_artifact all policies bind source and artifact digests
-    ///
-    /// Contract §2.1 Postcondition (All): source_digest == workflow.digest()
-    /// and artifact.digest binds the accepted-artifact envelope.
     #[test]
     fn submit_artifact_all_policies_set_correct_digest() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -133,9 +113,6 @@
         Ok(())
     }
 
-    /// TEST: submit_artifact all policies return non-empty ir
-    ///
-    /// Contract §2.1 Postcondition (All): artifact.ir is non-empty postcard-encoded bytes.
     #[test]
     fn submit_artifact_all_policies_return_nonempty_ir() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -156,9 +133,6 @@
         Ok(())
     }
 
-    /// TEST: submit_artifact accepted_at_seq is valid EventSeq
-    ///
-    /// Contract §2.1 Postcondition (All): accepted_at_seq is a valid EventSeq.
     #[test]
     fn accepted_at_seq_is_valid_event_seq() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -167,7 +141,6 @@
         let result = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
             .map_err(|e| format!("submit_artifact failed: {e}"))?;
 
-        // accepted_at_seq must be a valid EventSeq (non-null, properly constructed)
         assert_eq!(
             result.accepted_at_seq.get(),
             1,
@@ -176,13 +149,7 @@
         Ok(())
     }
 
-    // =========================================================================
-    // SECTION 2.2: admit_compiled_artifact — Admission Gate (Unit Tests)
-    // =========================================================================
 
-    /// TEST: admit_compiled_artifact structure gate enforced
-    ///
-    /// Contract §2.2: ArtifactMalformed when try_from_parts fails.
     #[test]
     fn admit_compiled_artifact_structure_gate_enforced() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -199,9 +166,6 @@
         Ok(())
     }
 
-    /// TEST: admit_compiled_artifact idempotent on duplicate
-    ///
-    /// Contract §2.2 Postcondition: On duplicate admission, returns same digest without error.
     #[test]
     fn admit_compiled_artifact_idempotent_on_duplicate() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -219,9 +183,6 @@
         Ok(())
     }
 
-    /// TEST: admit_compiled_artifact puts record with matching digest
-    ///
-    /// Contract §2.2 Postcondition: journal.put_compiled_ir called where record.digest == workflow.digest().
     #[test]
     fn admit_compiled_artifact_puts_record_with_matching_digest() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -240,9 +201,6 @@
         Ok(())
     }
 
-    /// TEST: admit_compiled_artifact returns compiled payload digest
-    ///
-    /// Contract §2.2 Postcondition: Returns BLAKE3 of persisted compiled payload.
     #[test]
     fn admit_compiled_artifact_returns_workflow_digest() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -259,13 +217,7 @@
         Ok(())
     }
 
-    // =========================================================================
-    // SECTION 2.3: verify_content_digest — Checksum Verification (Unit Tests)
-    // =========================================================================
 
-    /// TEST: verify_content_digest accepts matching hash
-    ///
-    /// Contract §2.3 Postcondition (Success): blake3::hash(content) == expected.
     #[test]
     fn verify_content_digest_accepts_matching_hash() -> Result<(), String> {
         let content = b"test content for hashing".to_vec();
@@ -279,9 +231,6 @@
         Ok(())
     }
 
-    /// TEST: verify_content_digest rejects mismatched hash
-    ///
-    /// Contract §2.3 Postcondition (Failure): Returns PayloadDigestMismatch.
     #[test]
     fn verify_content_digest_rejects_mismatched_hash() -> Result<(), String> {
         let content = b"test content".to_vec();
@@ -295,15 +244,11 @@
         Ok(())
     }
 
-    /// TEST: verify_content_digest never panics
-    ///
-    /// Contract §2.3: Function returns Result — no panics on any input.
     #[test]
     fn verify_content_digest_never_panics() -> Result<(), String> {
         let content = b"any content".to_vec();
         let digest = [0x42u8; 32];
 
-        // This must not panic — must return Result
         let result =
             std::panic::catch_unwind(|| crate::journal::verify_content_digest(&content, &digest));
         assert!(
@@ -313,13 +258,7 @@
         Ok(())
     }
 
-    // =========================================================================
-    // SECTION 2.4: VerificationProof Invariants (Unit Tests)
-    // =========================================================================
 
-    /// TEST: gate_count zero for Relaxed
-    ///
-    /// Contract §3.2: Relaxed → gate_count = 0.
     #[test]
     fn gate_count_zero_for_relaxed() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -335,9 +274,6 @@
         Ok(())
     }
 
-    /// TEST: gate_count two for Journaled
-    ///
-    /// Contract §3.2: Journaled → gate_count = 2.
     #[test]
     fn gate_count_two_for_journaled() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -355,9 +291,6 @@
         Ok(())
     }
 
-    /// TEST: checked evidence replaces aggregate gate counts for Strict
-    ///
-    /// Strict carries typed evidence with a conservative legacy gate count.
     #[test]
     fn strict_uses_checked_evidence_without_fabricated_count() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -375,9 +308,6 @@
         Ok(())
     }
 
-    /// TEST: proof metadata does not certify durability for any policy
-    ///
-    /// Durability is an executed journal barrier result.
     #[test]
     fn proof_metadata_does_not_certify_durability() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -407,13 +337,7 @@
         Ok(())
     }
 
-    // =========================================================================
-    // SECTION 2.5: Digest Forgery Prevention (BH-01 through BH-04)
-    // =========================================================================
 
-    /// TEST: forged_workflow_source_digest_rejected (BH-01)
-    ///
-    /// Contract §6 BH-01: Direct put_workflow_source rejects forged digest.
     #[test]
     fn forged_workflow_source_digest_rejected() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -431,9 +355,6 @@
         Ok(())
     }
 
-    /// TEST: forged_blob_digest_rejected (BH-01)
-    ///
-    /// Contract §6 BH-01: Direct put_blob rejects forged digest.
     #[test]
     fn forged_blob_digest_rejected() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -451,9 +372,6 @@
         Ok(())
     }
 
-    /// TEST: batch_forged_workflow_source_digest_rejected (BH-02)
-    ///
-    /// Contract §6 BH-02: Batch put_workflow_source rejects forged digest.
     #[test]
     fn batch_forged_workflow_source_digest_rejected() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -472,9 +390,6 @@
         Ok(())
     }
 
-    /// TEST: batch_forged_blob_digest_rejected (BH-02)
-    ///
-    /// Contract §6 BH-02: Batch put_blob rejects forged digest.
     #[test]
     fn batch_forged_blob_digest_rejected() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -492,9 +407,6 @@
         Ok(())
     }
 
-    /// TEST: all_zero_digest_rejects_nonempty_content (BH-14)
-    ///
-    /// Contract §6 BH-14: All-zero 32-byte digest rejects non-empty content.
     #[test]
     fn all_zero_digest_rejects_nonempty_content() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;

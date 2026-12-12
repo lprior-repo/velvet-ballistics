@@ -317,10 +317,6 @@ fn retry_now_action_failure_queue_full_preserves_post_failure_state() -> Result<
         retry_workflow()?,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    // Watermark contract: the retry gate flushes an undrained own-prefix, so
-    // drain the run's submit prefix first. The queue is then refilled with
-    // other runs' events and the retry drive still meets a full journal,
-    // preserving this test's QueueFull scenario under the new invariant.
     adapter.drain_all().map_err(|error| error.to_string())?;
     let filled_counts = fill_queue_to_one_free_slot(&queue, QUEUE_CAPACITY, 50_071)?;
     assert_eq!(filled_counts, QUEUE_CAPACITY - 1);
@@ -629,9 +625,6 @@ fn finish_run_append_failure_reports_rollback_failure() -> Result<(), String> {
     }
 }
 
-// =======================================================================
-// handle_action_completion terminal run fence
-// =======================================================================
 
 #[test]
 fn handle_action_completion_returns_run_not_found_when_run_missing() {
@@ -660,13 +653,11 @@ fn handle_action_completion_returns_run_not_found_when_run_cancelled() {
     };
     let run = RunId::new(421);
     submit_run(&mut shard, run, wf, &[(SlotIdx::ZERO, SlotValue::I64(0))]);
-    // Cancel the run
     assert_eq!(
         shard.enqueue(ShardCommand::Cancel { run, reason: None }),
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Now attempt action completion on cancelled run
     let output = ActionOutputReady {
         output_slot: SlotIdx::ZERO,
         value: SlotValue::I64(7),
@@ -702,7 +693,6 @@ fn handle_action_completion_returns_run_not_found_when_run_finished() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Finished workflow completes immediately — run should no longer be active
     let output = ActionOutputReady {
         output_slot: SlotIdx::ZERO,
         value: SlotValue::I64(7),
@@ -719,9 +709,6 @@ fn handle_action_completion_returns_run_not_found_when_run_finished() {
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
 }
 
-// =======================================================================
-// handle_action_failure
-// =======================================================================
 
 #[test]
 fn handle_action_failure_returns_run_not_found_when_run_missing() {
@@ -744,14 +731,12 @@ fn handle_action_failure_returns_stale_attempt_when_attempt_mismatch() {
     };
     let run = RunId::new(431);
     submit_run(&mut shard, run, wf, &[(SlotIdx::ZERO, SlotValue::I64(0))]);
-    // Set current attempt to 3
     let Some(state) = shard.run_state_get_mut(run) else {
         return;
     };
     if let Some(attempt) = state.action_attempts.get_mut(0) {
         *attempt = 3;
     }
-    // Send attempt=1 (stale) failure
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: make_ticket(run, StepIdx::ZERO, 1),

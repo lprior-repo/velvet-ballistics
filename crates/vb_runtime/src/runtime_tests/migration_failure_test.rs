@@ -1,9 +1,6 @@
 #[test]
 fn migration_failing_after_valid_prefix_restores_exact_source_and_target_fifos() -> Result<(), String> {
     let (mut runtime, cost, source, target) = migration_quota_fixture_with_capacity(8)?;
-    // Source FIFO: charged submit(28_001), inspect(28_002), inspect(28_003).
-    // The third command is refused by the target's retained per-run cap, so the
-    // staged transfer has already validated a two-command prefix when it fails.
     enqueue_migration_inspect(&runtime, source, 28_002)?;
     enqueue_migration_inspect(&runtime, source, 28_003)?;
     let blocker = migration_expected_inspect(28_003);

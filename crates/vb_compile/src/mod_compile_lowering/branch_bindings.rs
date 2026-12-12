@@ -1,5 +1,3 @@
-//! Per-body lexical bindings; only actual producers publish result slots.
-
 use super::*;
 use std::collections::{HashMap, HashSet};
 

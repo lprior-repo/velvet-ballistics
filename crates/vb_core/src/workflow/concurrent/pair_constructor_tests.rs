@@ -136,7 +136,6 @@ fn checked_ctor_rejects_missing_owner() -> Result<(), Box<dyn std::error::Error>
 #[test]
 fn checked_ctor_rejects_group_join_wrong_owner() -> Result<(), Box<dyn std::error::Error>> {
     let mut parts = valid_together_parts();
-    // Isolate numeric owner bounds before any start's backlink check.
     parts.nodes = Box::new([
         n(
             0,
@@ -192,8 +191,6 @@ fn checked_ctor_accepts_first_success() -> Result<(), Box<dyn std::error::Error>
     );
     Ok(())
 }
-
-// ORIGINAL registered cases restored using original 4-node super::build_parts() geometry
 
 #[test]
 fn concurrent_ctor_rejects_join_at_len() -> Result<(), Box<dyn std::error::Error>> {
@@ -257,8 +254,6 @@ fn legacy_ctor_rejects_concurrent_profile() -> Result<(), Box<dyn std::error::Er
 
 #[test]
 fn concurrent_ctor_keeps_bootstrap_barrier() -> Result<(), Box<dyn std::error::Error>> {
-    // Paired Together geometry with 4 nodes: start(0)->lane_end(1)->join(2)->finish(3).
-    // Valid paired loop region passes the checked constructor.
     let parts = super::build_parts();
     let parts_clone = parts.clone();
     let wf = CompiledWorkflow::try_from_concurrent_parts(parts)?;

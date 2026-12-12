@@ -1,21 +1,4 @@
 #![forbid(unsafe_code)]
-//! Behavior tests proving harness↔production agreement for vb-94w9z.
-//!
-//! The kani harnesses under `crates/vb_core/src/kani/` now execute the
-//! production diagnostic types directly. These runtime tests prove the
-//! same properties over the full production `CODE_REGISTRY` so that
-//! non-kani CI guards them too:
-//!
-//! - `SymbolicCode::from_static` / `FromStr` accept exactly the
-//!   registered symbolic names.
-//! - `DiagnosticCode::from_str` succeeds iff the code is registered
-//!   (full `u16` sweep against `is_registered_numeric`).
-//! - symbolic/numeric lookups are a bijection over the registry.
-//! - `category_from_numeric` and `DiagnosticCode::category` agree
-//!   with each registry entry's category.
-//! - `Diagnostic::new` preserves the documented
-//!   `numeric_code.symbolic_code() == Some(code)` invariant.
-//! - `SymbolicCode` serde round-trips through `serde_json`.
 
 use core::str::FromStr as _;
 

@@ -1,4 +1,3 @@
-//! Fuzz target: readback_family_set.
 
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {

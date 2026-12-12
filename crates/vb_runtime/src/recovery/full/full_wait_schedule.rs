@@ -1,13 +1,5 @@
 use vb_core::ids::{RunId, StepIdx};
 
-/// Folds journal events into the currently unresolved wait schedule for one step.
-///
-/// Mirrors `full_ask_schedule::pending_ask_schedule_for_step`: a
-/// `WaitScheduledEvent` with a nonzero attempt opens (or replaces) the pending
-/// schedule, a zero-attempt schedule clears it, and a `WaitResolvedEvent`
-/// carrying the scheduled attempt closes it. Returns the boundary sequence and
-/// attempt of the still-open schedule, or `None` when the step has no
-/// unresolved wait at the recovery point.
 pub(crate) fn pending_wait_schedule_for_step(
     events: &[vb_storage::JournalEvent],
     run: RunId,

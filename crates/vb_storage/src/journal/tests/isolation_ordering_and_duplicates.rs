@@ -1,6 +1,3 @@
-// =========================================================================
-// Keyspace isolation — different run IDs don't interfere
-// =========================================================================
 
 #[test]
 fn events_for_run_isolates_different_runs() {
@@ -8,13 +5,11 @@ fn events_for_run_isolates_different_runs() {
     let run_a = RunId::new(100);
     let run_b = RunId::new(200);
 
-    // Write events for run A
     let events_a = [make_event(run_a, 0), make_step_started(run_a, 1, 0)];
     journal
         .append_strict_batch(&events_a)
         .expect("batch A should succeed");
 
-    // Write events for run B
     let events_b = [
         make_event(run_b, 0),
         make_step_started(run_b, 1, 0),
@@ -24,7 +19,6 @@ fn events_for_run_isolates_different_runs() {
         .append_strict_batch(&events_b)
         .expect("batch B should succeed");
 
-    // Replay run A: should only get run A events
     let replayed_a = journal
         .events_for_run(run_a)
         .expect("replay A should succeed");
@@ -33,7 +27,6 @@ fn events_for_run_isolates_different_runs() {
         assert_eq!(event.run_id(), run_a, "replayed event must belong to run A");
     }
 
-    // Replay run B: should only get run B events
     let replayed_b = journal
         .events_for_run(run_b)
         .expect("replay B should succeed");
@@ -127,9 +120,6 @@ fn snapshots_isolate_different_runs() {
     assert_eq!(snap_b.slots.len(), 3);
 }
 
-// =========================================================================
-// Sequential event ordering
-// =========================================================================
 
 #[test]
 fn events_for_run_returns_events_in_sequence_order() {
@@ -166,7 +156,6 @@ fn events_for_run_rejects_sequence_gap() {
     let (_temp, journal) = temp_journal();
     let run = RunId::new(400);
 
-    // Write seq 0 and seq 2 (gap at seq 1)
     let e0 = make_event(run, 0);
     let e2 = make_event(run, 2);
     journal.append_unfsynced(&e0).expect("append 0");
@@ -189,9 +178,6 @@ fn events_for_run_returns_empty_for_unknown_run() {
     assert_eq!(result.len(), 0, "unknown run should have zero events");
 }
 
-// =========================================================================
-// Duplicate event rejection
-// =========================================================================
 
 #[test]
 fn append_strict_rejects_duplicate_event() {
@@ -316,9 +302,6 @@ fn append_strict_batch_on_empty_is_ok() {
     assert!(result.is_ok(), "empty batch should succeed");
 }
 
-// =========================================================================
-// Declared keyspaces
-// =========================================================================
 
 #[test]
 fn declared_keyspaces_match_the_exact_contract_and_open() {
@@ -343,9 +326,6 @@ fn declared_keyspaces_match_the_exact_contract_and_open() {
     let (_temp, _journal) = temp_journal();
 }
 
-// =========================================================================
-// Verify content digest
-// =========================================================================
 
 #[test]
 fn verify_content_digest_accepts_valid() {
@@ -366,9 +346,6 @@ fn verify_content_digest_rejects_mismatch() {
     );
 }
 
-// =========================================================================
-// Multiple event types round-trip through journal
-// =========================================================================
 
 #[test]
 fn all_event_variant_roundtrip_through_journal() {

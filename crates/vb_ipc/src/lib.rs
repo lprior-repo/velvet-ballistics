@@ -1,15 +1,9 @@
 #![forbid(unsafe_code)]
-// Pedantic allows: documentation-only lints that would require pervasive changes
-// with no functional impact on correctness or safety.
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::must_use_candidate)]
 #![allow(clippy::doc_markdown)]
 #![allow(clippy::return_self_not_must_use)]
 #![allow(clippy::needless_pass_by_value)]
-//! Bounded memory ingress and binary IPC for Velvet Ballastics.
-//!
-//! This crate deliberately exposes memory/IPC-shaped primitives only. HTTP is
-//! not part of the hot control plane.
 
 pub mod action_output;
 pub mod bounded;
@@ -67,6 +61,3 @@ mod tests;
 #[cfg(test)]
 #[path = "queue/tests/array_queue_tests.rs"]
 mod array_queue_tests;
-
-// #[cfg(test)]
-// mod property_tests;

@@ -1,5 +1,3 @@
-//! Numeric value parsing helpers shared by status flags (`--active-runs`,
-//! `--queue-depth`, `--trace-dropped`).
 #![forbid(unsafe_code)]
 
 use std::ffi::OsString;

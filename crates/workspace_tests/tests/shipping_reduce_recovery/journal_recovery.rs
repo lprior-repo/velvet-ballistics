@@ -1,8 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Real Fjall journal cold recovery for a source Reduce over the runtime-owned
-//! `inputs.items` list default, with a Do suspension inside the Reduce body.
-
 #[path = "journal_recovery/support.rs"]
 mod support;
 

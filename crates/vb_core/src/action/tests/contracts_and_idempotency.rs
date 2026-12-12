@@ -158,9 +158,6 @@ fn failure_code_repr(code: ActionFailureCode) -> u8 {
     }
 }
 
-// =========================================================================
-// Phase 38 tests -- SideEffect, RetrySafety, IdempotencyViolation
-// =========================================================================
 
 #[test]
 fn side_effect_repr_values_are_distinct() {

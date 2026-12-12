@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Replay module for journal recovery.
-//!
-//! Organized into:
-//! - `core`: Core replay logic (replay_events, snapshot handling)
-//! - `summary`: Summary building and frame seed construction
 
 pub mod attempt;
 pub mod core;
@@ -11,7 +6,6 @@ pub mod owned_for_each;
 mod owned_for_each_summary;
 pub mod summary;
 
-// Re-exports
 pub use core::{
     extract_terminal, is_terminal_event, load_snapshot, recover_full_journal,
     recover_snapshot_plus_tail, replay_events,

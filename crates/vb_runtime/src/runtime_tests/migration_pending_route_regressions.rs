@@ -1,5 +1,3 @@
-// Depends on migration_quota_regressions.rs. These assert existing duplicate
-// admission semantics: accept pending duplicate, reject it at dequeue.
 fn submit_public_migration_duplicate(runtime: &Runtime) -> Result<(), String> {
     submit_suspended_tenant(
         runtime,
@@ -25,8 +23,6 @@ fn migrated_pending_public_duplicate_routes_to_destination_at_exact_quota() -> R
         ),
         Ok(false)
     );
-    // No activation has occurred. Public routing must still recognize custody
-    // on the non-home shard instead of attempting a second C reservation at home.
     submit_public_migration_duplicate(&runtime)?;
     assert_eq!(runtime.global_cost_usage(), cost);
     assert_eq!(
@@ -58,7 +54,6 @@ fn migrated_pending_public_duplicate_cannot_activate_two_shard_owners() -> Resul
         ),
         Ok(false)
     );
-    // Roomy quota ensures wrong routing is not merely hidden by quota refusal.
     submit_public_migration_duplicate(&runtime)?;
     assert_eq!(runtime.tick_all(), Ok(true));
     let owners = runtime

@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Fuzz minimization wrapper.
-#
-# Cargo's TOML parser cannot simultaneously accept:
-#   [package.metadata]
-#   cargo-fuzz = true
-# and:
-#   [package.metadata.cargo-fuzz]
-#   sancov_timeout = 60
-#
-# Therefore libfuzzer minimization options are passed via command-line.
 set -euo pipefail
 
 TARGET="${1:-}"

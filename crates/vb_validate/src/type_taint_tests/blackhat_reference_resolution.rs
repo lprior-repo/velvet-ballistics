@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// BLACKHAT: Reference resolution paths
-// ---------------------------------------------------------------------------
 
 #[test]
 fn blackhat_input_reference_resolves_correct_type_and_taint() {
@@ -187,9 +184,6 @@ fn blackhat_input_and_secrets_same_name_secret_finishes_tainted() {
 }
 
 
-// ---------------------------------------------------------------------------
-// Step reference ($step.* and $steps.*) resolution tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn blackhat_step_reference_rejects_non_boolean_in_choose() {

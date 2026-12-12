@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Store-aware helper dispatch for expression evaluation.
 
 use vb_core::value_store::ValueStore;
 use vb_core::{ExprOp, ObjectId, SlotValue, SymbolId};
@@ -61,7 +60,6 @@ fn push_binary_stack(
     push_value(stack, result)
 }
 
-/// Evaluates helper functions with full `ValueStore` access.
 pub fn eval_helper_with_store(
     helper: ExprHelper,
     args: &[SlotValue],

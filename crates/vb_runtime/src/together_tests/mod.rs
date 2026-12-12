@@ -65,9 +65,7 @@ fn together_join_waits_for_all_branches() {
     let output = SlotIdx::new(1);
     let next_step = StepIdx::new(5);
 
-    // Set up accumulator with a list containing one branch result.
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(10)]);
-    // Output slot holds the last branch result (a non-list value).
     assert_eq!(run.write_slot(output, SlotValue::I64(20)), Ok(()));
 
     assert_eq!(run.add_parallel_in_flight(2), Ok(()));
@@ -83,7 +81,6 @@ fn together_join_waits_for_all_branches() {
 
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), next_step);
-    // Output slot should now hold the final merged list.
     let final_val = *run
         .read_slot(output)
         .ok()
@@ -91,17 +88,12 @@ fn together_join_waits_for_all_branches() {
     assert!(matches!(final_val, SlotValue::List(_)));
 }
 
-// BDD tests for together primitives
-
 #[test]
 fn together_start_returns_error_when_no_branches() {
-    // Given empty branches list
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let output = SlotIdx::new(0);
-    // When calling together_start with empty branches
     let result = together_start(&mut run, &mut store, &[], StepIdx::new(2), Some(output));
-    // Then it returns InvalidCompiledWorkflow
     match result {
         Err(EngineError::InvalidCompiledWorkflow { reason }) => {
             assert_eq!(reason, "together_start requires at least one branch");
@@ -114,10 +106,8 @@ fn together_start_returns_error_when_no_branches() {
 
 #[test]
 fn together_start_returns_error_when_output_missing() {
-    // Given valid branches but no output slot
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
-    // When calling together_start with output=None
     let result = together_start(
         &mut run,
         &mut store,
@@ -125,7 +115,6 @@ fn together_start_returns_error_when_output_missing() {
         StepIdx::new(2),
         None,
     );
-    // Then it returns MissingOutputSlot
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -140,11 +129,9 @@ fn together_start_returns_error_when_output_missing() {
 
 #[test]
 fn together_start_creates_empty_accumulator_list() {
-    // Given valid branches
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let output = SlotIdx::new(0);
-    // When calling together_start
     let result = together_start(
         &mut run,
         &mut store,
@@ -152,7 +139,6 @@ fn together_start_creates_empty_accumulator_list() {
         StepIdx::new(2),
         Some(output),
     );
-    // Then output slot has an empty list
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(output)
@@ -174,7 +160,6 @@ fn together_start_creates_empty_accumulator_list() {
 
 #[test]
 fn together_branch_appends_previous_result_for_nonzero_branch() {
-    // Given a frame with accumulator list and previous result in output
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -182,7 +167,6 @@ fn together_branch_appends_previous_result_for_nonzero_branch() {
     let entry = StepIdx::new(3);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(10)]);
     assert_eq!(run.write_slot(output, SlotValue::I64(20)), Ok(()));
-    // When calling together_branch with branch=1 (nonzero)
     let result = together_branch(
         &mut run,
         &mut store,
@@ -192,10 +176,8 @@ fn together_branch_appends_previous_result_for_nonzero_branch() {
         accumulator,
         Some(output),
     );
-    // Then it succeeds and jumps to entry
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), entry);
-    // And the accumulator list now has 2 items
     match *run
         .read_slot(accumulator)
         .ok()
@@ -218,12 +200,10 @@ fn together_branch_appends_previous_result_for_nonzero_branch() {
 
 #[test]
 fn together_branch_returns_error_when_output_missing_for_nonzero_branch() {
-    // Given a frame with accumulator list but no output for branch > 0
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(10)]);
-    // When calling together_branch with branch=1 and output=None
     let result = together_branch(
         &mut run,
         &mut store,
@@ -233,7 +213,6 @@ fn together_branch_returns_error_when_output_missing_for_nonzero_branch() {
         accumulator,
         None,
     );
-    // Then it returns MissingOutputSlot
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -246,12 +225,10 @@ fn together_branch_returns_error_when_output_missing_for_nonzero_branch() {
 
 #[test]
 fn together_join_returns_error_when_output_missing() {
-    // Given a frame
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(10)]);
-    // When calling together_join with output=None
     assert_eq!(run.add_parallel_in_flight(1), Ok(()));
     let result = together_join(
         &mut run,
@@ -262,7 +239,6 @@ fn together_join_returns_error_when_output_missing() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then it returns MissingOutputSlot
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -275,14 +251,12 @@ fn together_join_returns_error_when_output_missing() {
 
 #[test]
 fn together_join_returns_error_when_next_missing() {
-    // Given a frame
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     list_in_slot(&mut run, &mut store, accumulator, vec![]);
     assert_eq!(run.write_slot(output, SlotValue::I64(10)), Ok(()));
-    // When calling together_join with next=None
     assert_eq!(run.add_parallel_in_flight(1), Ok(()));
     let result = together_join(
         &mut run,
@@ -293,7 +267,6 @@ fn together_join_returns_error_when_next_missing() {
         None,
         StepIdx::ZERO,
     );
-    // Then it returns MissingNextStep
     match result {
         Err(EngineError::MissingNextStep { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -338,12 +311,10 @@ fn together_join_invalid_next_does_not_mutate_output_or_parallel_count() {
 
 #[test]
 fn together_start_increments_executed_counter() {
-    // Given a frame
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let output = SlotIdx::new(0);
     let executed_before = run.executed();
-    // When calling together_start
     let result = together_start(
         &mut run,
         &mut store,
@@ -351,21 +322,16 @@ fn together_start_increments_executed_counter() {
         StepIdx::new(2),
         Some(output),
     );
-    // Then executed counter incremented
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.executed(), executed_before + 1);
 }
 
-// ── Adversarial BDD tests for together ──────────────────────────────
-
 #[test]
 fn together_start_one_branch_jumps_to_that_branch() {
-    // Given a frame with 1 branch
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let output = SlotIdx::new(0);
     let branch_a = StepIdx::new(5);
-    // When calling together_start with exactly 1 branch
     let result = together_start(
         &mut run,
         &mut store,
@@ -373,20 +339,17 @@ fn together_start_one_branch_jumps_to_that_branch() {
         StepIdx::new(2),
         Some(output),
     );
-    // Then it jumps to that branch
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), branch_a);
 }
 
 #[test]
 fn together_start_two_branches_jumps_to_first() {
-    // Given a frame with 2 branches
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let output = SlotIdx::new(0);
     let branch_a = StepIdx::new(3);
     let branch_b = StepIdx::new(4);
-    // When calling together_start with 2 branches
     let result = together_start(
         &mut run,
         &mut store,
@@ -394,14 +357,12 @@ fn together_start_two_branches_jumps_to_first() {
         StepIdx::new(2),
         Some(output),
     );
-    // Then it jumps to the first branch
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), branch_a);
 }
 
 #[test]
 fn together_branch_zero_does_not_append_to_accumulator() {
-    // Given a frame with accumulator and output having different values
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -409,7 +370,6 @@ fn together_branch_zero_does_not_append_to_accumulator() {
     let entry = StepIdx::new(3);
     list_in_slot(&mut run, &mut store, accumulator, vec![]);
     assert_eq!(run.write_slot(output, SlotValue::I64(42)), Ok(()));
-    // When calling together_branch with branch=0
     let result = together_branch(
         &mut run,
         &mut store,
@@ -419,7 +379,6 @@ fn together_branch_zero_does_not_append_to_accumulator() {
         accumulator,
         Some(output),
     );
-    // Then accumulator still has 0 items (branch 0 skips append)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(accumulator)
@@ -444,7 +403,6 @@ fn together_branch_zero_does_not_append_to_accumulator() {
 
 #[test]
 fn together_branch_nonzero_appends_to_accumulator() {
-    // Given a frame with an empty accumulator and output = I64(99)
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -452,7 +410,6 @@ fn together_branch_nonzero_appends_to_accumulator() {
     let entry = StepIdx::new(3);
     list_in_slot(&mut run, &mut store, accumulator, vec![]);
     assert_eq!(run.write_slot(output, SlotValue::I64(99)), Ok(()));
-    // When calling together_branch with branch=1
     let result = together_branch(
         &mut run,
         &mut store,
@@ -462,7 +419,6 @@ fn together_branch_nonzero_appends_to_accumulator() {
         accumulator,
         Some(output),
     );
-    // Then accumulator has 1 item: I64(99)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(accumulator)
@@ -482,14 +438,12 @@ fn together_branch_nonzero_appends_to_accumulator() {
 
 #[test]
 fn together_branch_nonzero_returns_error_when_accumulator_is_not_list() {
-    // Given a frame where the accumulator slot holds a non-list value
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     let output = SlotIdx::new(1);
     assert_eq!(run.write_slot(accumulator, SlotValue::I64(42)), Ok(()));
     assert_eq!(run.write_slot(output, SlotValue::I64(10)), Ok(()));
-    // When calling together_branch with branch=1
     let result = together_branch(
         &mut run,
         &mut store,
@@ -499,7 +453,6 @@ fn together_branch_nonzero_returns_error_when_accumulator_is_not_list() {
         accumulator,
         Some(output),
     );
-    // Then it returns TypeMismatch (accumulator is not a list)
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
             assert_eq!(expected, "list");
@@ -513,7 +466,6 @@ fn together_branch_nonzero_returns_error_when_accumulator_is_not_list() {
 
 #[test]
 fn together_join_appends_non_null_non_list_last_result() {
-    // Given a frame with accumulator list and I64(20) in output
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -521,7 +473,6 @@ fn together_join_appends_non_null_non_list_last_result() {
     let next_step = StepIdx::new(5);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(10)]);
     assert_eq!(run.write_slot(output, SlotValue::I64(20)), Ok(()));
-    // When calling together_join
     assert_eq!(run.add_parallel_in_flight(1), Ok(()));
     let result = together_join(
         &mut run,
@@ -532,7 +483,6 @@ fn together_join_appends_non_null_non_list_last_result() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    // Then output has the accumulator list with I64(20) appended
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(output)
@@ -553,7 +503,6 @@ fn together_join_appends_non_null_non_list_last_result() {
 
 #[test]
 fn together_join_with_non_list_accumulator_uses_accumulator_value() {
-    // Given a frame where accumulator is not a list (corruption scenario)
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -561,7 +510,6 @@ fn together_join_with_non_list_accumulator_uses_accumulator_value() {
     let next_step = StepIdx::new(5);
     assert_eq!(run.write_slot(accumulator, SlotValue::I64(42)), Ok(()));
     assert_eq!(run.write_slot(output, SlotValue::I64(99)), Ok(()));
-    // When calling together_join
     assert_eq!(run.add_parallel_in_flight(1), Ok(()));
     let result = together_join(
         &mut run,
@@ -572,7 +520,6 @@ fn together_join_with_non_list_accumulator_uses_accumulator_value() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    // Then it writes the raw accumulator value to output (non-list path)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(
         *run.read_slot(output)
@@ -584,7 +531,6 @@ fn together_join_with_non_list_accumulator_uses_accumulator_value() {
 
 #[test]
 fn together_join_with_distinct_null_result_appends_null() {
-    // Given a frame with accumulator list and Null in output
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -592,7 +538,6 @@ fn together_join_with_distinct_null_result_appends_null() {
     let next_step = StepIdx::new(5);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(10)]);
     assert_eq!(run.write_slot(output, SlotValue::Null), Ok(()));
-    // When calling together_join
     assert_eq!(run.add_parallel_in_flight(1), Ok(()));
     let result = together_join(
         &mut run,
@@ -603,7 +548,6 @@ fn together_join_with_distinct_null_result_appends_null() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    // The distinct result slot contains a legitimate Null branch value.
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(output)
@@ -624,7 +568,6 @@ fn together_join_with_distinct_null_result_appends_null() {
 
 #[test]
 fn together_join_with_distinct_list_result_appends_nested_list() {
-    // A distinct result slot holds the final branch list.
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
@@ -636,7 +579,6 @@ fn together_join_with_distinct_list_result_appends_nested_list() {
         .ok()
         .unwrap_or_else(|| panic!("must insert"));
     assert_eq!(run.write_slot(output, SlotValue::List(list_id)), Ok(()));
-    // When calling together_join
     assert_eq!(run.add_parallel_in_flight(1), Ok(()));
     let result = together_join(
         &mut run,
@@ -647,7 +589,6 @@ fn together_join_with_distinct_list_result_appends_nested_list() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    // The final branch list is appended as a nested value.
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(output)

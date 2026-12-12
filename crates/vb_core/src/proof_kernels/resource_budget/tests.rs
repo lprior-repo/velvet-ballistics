@@ -87,8 +87,6 @@ fn test_policy_pass() {
     assert!(violations.is_empty());
 }
 
-// ── Budget new / default ────────────────────────────────────────────────
-
 #[test]
 fn test_budget_new_is_all_zeros() {
     let budget = Budget::new();
@@ -127,8 +125,6 @@ fn test_budget_default_equals_new() {
     assert_eq!(default_budget.slots_written, new_budget.slots_written);
 }
 
-// ── Policy default values ───────────────────────────────────────────────
-
 #[test]
 fn test_policy_default_max_actions() {
     let policy = Policy::default_policy();
@@ -158,8 +154,6 @@ fn test_policy_default_max_steps() {
     let policy = Policy::default_policy();
     assert_eq!(policy.max_steps, 1_000_000);
 }
-
-// ── Policy::within exhaustive violations ───────────────────────────────
 
 #[test]
 fn test_policy_within_violates_parallel() {
@@ -229,8 +223,6 @@ fn test_policy_within_exact_boundary_parallel() {
     assert!(violations.is_empty());
 }
 
-// ── sequential_compose ─────────────────────────────────────────────────
-
 #[test]
 fn test_sequential_compose_zero_budgets() {
     let a = Budget::new();
@@ -256,7 +248,7 @@ fn test_sequential_compose_adds_steps_and_actions() {
     let result = sequential_compose(&a, &b);
     assert_eq!(result.steps, 17);
     assert_eq!(result.actions, 8);
-    assert_eq!(result.parallel, 4); // max(3, 4)
+    assert_eq!(result.parallel, 4);
 }
 
 #[test]
@@ -305,10 +297,8 @@ fn test_sequential_compose_both_nonzero_retries() {
     let mut b = Budget::new();
     b.retries = 3;
     let result = sequential_compose(&a, &b);
-    assert_eq!(result.retries, 5); // max(5, 3)
+    assert_eq!(result.retries, 5);
 }
-
-// ── branch_compose ──────────────────────────────────────────────────────
 
 #[test]
 fn test_branch_compose_zero_budgets() {
@@ -334,10 +324,10 @@ fn test_branch_compose_takes_max_of_each_field() {
     b.retries = 1;
 
     let result = branch_compose(&a, &b);
-    assert_eq!(result.steps, 10); // max(10, 7)
-    assert_eq!(result.actions, 8); // max(5, 8)
-    assert_eq!(result.parallel, 4); // max(3, 4)
-    assert_eq!(result.retries, 2); // max(2, 1)
+    assert_eq!(result.steps, 10);
+    assert_eq!(result.actions, 8);
+    assert_eq!(result.parallel, 4);
+    assert_eq!(result.retries, 2);
 }
 
 #[test]
@@ -380,8 +370,6 @@ fn test_branch_compose_a_wins_all_fields() {
     assert_eq!(result.actions, 100);
     assert_eq!(result.parallel, 100);
 }
-
-// ── loop_compose ───────────────────────────────────────────────────────
 
 #[test]
 fn test_loop_compose_zero_iterations() {
@@ -447,8 +435,6 @@ fn test_loop_compose_large_iteration_count() {
     assert_eq!(result.actions, 1_000_000);
 }
 
-// ── Budget derived traits ────────────────────────────────────────────────
-
 #[test]
 fn test_budget_debug() {
     let budget = Budget::new();
@@ -467,8 +453,6 @@ fn test_budget_clone() {
     assert_eq!(cloned.actions, 7);
 }
 
-// ── Policy derived traits ────────────────────────────────────────────────
-
 #[test]
 fn test_policy_debug() {
     let policy = Policy::default_policy();
@@ -484,8 +468,6 @@ fn test_policy_clone() {
     assert_eq!(cloned.max_actions, policy.max_actions);
     assert_eq!(cloned.max_parallel, policy.max_parallel);
 }
-
-// ── Budget::branch_max — non-trivial field coverage ─────────────────────
 
 #[test]
 fn test_branch_max_non_trivial_parallel() {
@@ -587,8 +569,6 @@ fn test_branch_max_non_trivial_slots_written() {
     assert_eq!(a.slots_written, 500);
 }
 
-// ── Budget::sequential_add — non-trivial field coverage ───────────────
-
 #[test]
 fn test_sequential_add_non_trivial_gather_pages() {
     let mut a = Budget::new();
@@ -611,35 +591,32 @@ fn test_sequential_add_non_trivial_gather_items() {
 
 #[test]
 fn test_sequential_add_non_trivial_for_each_iters() {
-    // for_each_iters uses .max(), not saturating_add
     let mut a = Budget::new();
     a.for_each_iters = 10;
     let mut b = Budget::new();
     b.for_each_iters = 15;
     a.sequential_add(&b);
-    assert_eq!(a.for_each_iters, 15); // max(10, 15)
+    assert_eq!(a.for_each_iters, 15);
 }
 
 #[test]
 fn test_sequential_add_non_trivial_together_branches() {
-    // together_branches uses .max(), not saturating_add
     let mut a = Budget::new();
     a.together_branches = 4;
     let mut b = Budget::new();
     b.together_branches = 6;
     a.sequential_add(&b);
-    assert_eq!(a.together_branches, 6); // max(4, 6)
+    assert_eq!(a.together_branches, 6);
 }
 
 #[test]
 fn test_sequential_add_non_trivial_repeat_attempts() {
-    // repeat_attempts uses .max(), not saturating_add
     let mut a = Budget::new();
     a.repeat_attempts = 3;
     let mut b = Budget::new();
     b.repeat_attempts = 2;
     a.sequential_add(&b);
-    assert_eq!(a.repeat_attempts, 3); // max(3, 2)
+    assert_eq!(a.repeat_attempts, 3);
 }
 
 #[test]
@@ -654,13 +631,12 @@ fn test_sequential_add_non_trivial_run_time_secs() {
 
 #[test]
 fn test_sequential_add_non_trivial_result_bytes() {
-    // result_bytes uses .max(), not saturating_add
     let mut a = Budget::new();
     a.result_bytes = 256;
     let mut b = Budget::new();
     b.result_bytes = 128;
     a.sequential_add(&b);
-    assert_eq!(a.result_bytes, 256); // max(256, 128)
+    assert_eq!(a.result_bytes, 256);
 }
 
 #[test]
@@ -672,8 +648,6 @@ fn test_sequential_add_non_trivial_slots_written() {
     a.sequential_add(&b);
     assert_eq!(a.slots_written, 30);
 }
-
-// ── Budget::loop_mul — non-trivial field coverage ──────────────────────
 
 #[test]
 fn test_loop_mul_non_trivial_gather_pages() {
@@ -749,8 +723,6 @@ fn test_loop_mul_saturates_all_fields() {
     assert_eq!(body.gather_items, u64::MAX);
 }
 
-// ── Policy field accessors ─────────────────────────────────────────────
-
 #[test]
 fn test_policy_field_accessors() {
     let policy = Policy::default_policy();
@@ -760,8 +732,6 @@ fn test_policy_field_accessors() {
     assert_eq!(policy.max_result_bytes, 256 * 1024);
     assert_eq!(policy.max_steps, 1_000_000);
 }
-
-// ── Policy::within — exact boundary ────────────────────────────────────
 
 #[test]
 fn test_policy_within_exact_boundary_run_time() {
@@ -790,8 +760,6 @@ fn test_policy_within_exact_boundary_steps() {
     assert!(violations.is_empty());
 }
 
-// ── composition functions — non-trivial ────────────────────────────────
-
 #[test]
 fn test_sequential_compose_all_fields() {
     let mut a = Budget::new();
@@ -815,16 +783,14 @@ fn test_sequential_compose_all_fields() {
     b.slots_written = 150;
 
     let result = sequential_compose(&a, &b);
-    // saturating_add fields
-    assert_eq!(result.gather_pages, 7); // 5 + 2
-    assert_eq!(result.gather_items, 13); // 10 + 3
-    assert_eq!(result.run_time_secs, 150); // 100 + 50
-    assert_eq!(result.slots_written, 450); // 300 + 150
-    // max fields
-    assert_eq!(result.for_each_iters, 2); // max(2, 1)
-    assert_eq!(result.together_branches, 3); // max(3, 1)
-    assert_eq!(result.repeat_attempts, 4); // max(4, 1)
-    assert_eq!(result.result_bytes, 200); // max(200, 100)
+    assert_eq!(result.gather_pages, 7);
+    assert_eq!(result.gather_items, 13);
+    assert_eq!(result.run_time_secs, 150);
+    assert_eq!(result.slots_written, 450);
+    assert_eq!(result.for_each_iters, 2);
+    assert_eq!(result.together_branches, 3);
+    assert_eq!(result.repeat_attempts, 4);
+    assert_eq!(result.result_bytes, 200);
 }
 
 #[test]

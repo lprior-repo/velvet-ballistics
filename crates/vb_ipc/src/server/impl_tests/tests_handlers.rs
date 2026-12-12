@@ -1,6 +1,5 @@
 use super::impl_::MAX_CLIENTS;
 
-// ── 1. accept_client when max clients reached ────────────────────────────────
 
 #[test]
 fn poll_rejects_extra_client_without_stopping_when_at_capacity() {
@@ -25,7 +24,6 @@ fn poll_rejects_extra_client_without_stopping_when_at_capacity() {
     assert_eq!(extra.read(&mut [0; 1]).expect("rejected peer closes"), 0);
 }
 
-// ── 2. handle_readable when WouldBlock ───────────────────────────────────────
 
 #[test]
 fn handle_readable_returns_false_on_would_block() {
@@ -49,7 +47,6 @@ fn handle_readable_returns_false_on_would_block() {
     assert_eq!(val, false, "should return false on WouldBlock");
 }
 
-// ── 3. handle_readable when partial header ───────────────────────────────────
 
 #[test]
 fn handle_readable_returns_false_for_partial_header() {
@@ -76,7 +73,6 @@ fn handle_readable_returns_false_for_partial_header() {
     assert_eq!(val, false, "should return false for partial header");
 }
 
-// ── 4. handle_readable when complete header but partial payload ──────────────
 
 #[test]
 fn handle_readable_returns_false_for_complete_header_partial_payload() {
@@ -107,7 +103,6 @@ fn handle_readable_returns_false_for_complete_header_partial_payload() {
     );
 }
 
-// ── 5. handle_readable when read returns 0 ───────────────────────────────────
 
 #[test]
 fn handle_readable_returns_true_when_client_disconnected() {
@@ -128,7 +123,6 @@ fn handle_readable_returns_true_when_client_disconnected() {
     assert_eq!(val, true, "should return true when client disconnected");
 }
 
-// ── 6. handle_writable when WouldBlock ───────────────────────────────────────
 
 #[test]
 fn handle_writable_returns_false_on_would_block() {
@@ -169,7 +163,6 @@ fn handle_writable_returns_false_on_would_block() {
     assert_eq!(val, false, "should return false on WouldBlock");
 }
 
-// ── 7. handle_writable when write succeeds and buffer is empty ───────────────
 
 #[test]
 fn handle_writable_drains_buffer_and_reregisters_readable() {
@@ -209,7 +202,6 @@ fn handle_writable_drains_buffer_and_reregisters_readable() {
     );
 }
 
-// ── 8. handle_writable when write succeeds but buffer has remaining bytes ────
 
 #[test]
 fn handle_writable_partial_write_leaves_remaining_bytes() {
@@ -261,11 +253,8 @@ fn handle_writable_partial_write_leaves_remaining_bytes() {
         remaining > 0,
         "write_buffer should have remaining bytes after partial write"
     );
-    // Note: depending on kernel buffer state, write may return Ok(0) or a partial
-    // count. The key invariant is that the buffer is not empty after the call.
 }
 
-// ── 9. handle_writable when write fails with non-WouldBlock error ────────────
 
 #[test]
 fn handle_writable_preserves_broken_pipe_error() {
@@ -293,7 +282,6 @@ fn handle_writable_preserves_broken_pipe_error() {
     );
 }
 
-// ── 10. remove_client actually removes from internal maps ────────────────────
 
 #[test]
 fn remove_client_removes_from_internal_maps() {
@@ -316,7 +304,6 @@ fn remove_client_removes_from_internal_maps() {
     );
 }
 
-// ── 11. poll_once when a client is readable AND writable in same poll ────────
 
 #[test]
 fn poll_once_processes_readable_and_writable_for_same_client() {
@@ -340,7 +327,6 @@ fn poll_once_processes_readable_and_writable_for_same_client() {
     assert!(result.is_ok(), "poll with readable+writable should succeed");
 }
 
-// ── 12. poll_once with multiple simultaneous events ──────────────────────────
 
 #[test]
 fn poll_once_processes_multiple_simultaneous_events() {
@@ -375,9 +361,7 @@ fn poll_once_processes_multiple_simultaneous_events() {
     assert!(matches!(header2, Ok(_)), "client 2 should get response");
 }
 
-// ── cleanup helpers ──────────────────────────────────────────────────────────
 
-/// RAII guard that removes a directory on drop.
 struct CleanupDir<'a>(&'a std::path::Path);
 
 impl Drop for CleanupDir<'_> {
@@ -388,7 +372,6 @@ impl Drop for CleanupDir<'_> {
     }
 }
 
-// -- Additional coverage tests for mod.rs --
 
 #[test]
 fn poll_once_with_resolver_uses_test_poll_error_when_set() {
@@ -407,7 +390,6 @@ fn poll_once_with_resolver_uses_test_poll_error_when_set() {
     );
 }
 
-// ── 5. poll_once removes client when handle_writable returns true ────────────
 
 #[test]
 fn poll_once_removes_client_when_writable_returns_true() {
@@ -419,21 +401,17 @@ fn poll_once_removes_client_when_writable_returns_true() {
     let client = make_client(&path);
     server.accept_client().expect("accept should succeed");
 
-    // Queue data in write_buffer so handle_writable will try to write
     let write_buf = server
         .client_write_buffer_mut(1)
         .expect("client should exist");
     write_buf.extend_from_slice(&[0xFF; 100]);
 
-    // Reregister as WRITABLE so poll will call handle_writable
     server
         .reregister_client(1, mio::Interest::READABLE | mio::Interest::WRITABLE)
         .expect("reregister should succeed");
 
-    // Drop client to cause broken pipe on next write
     drop(client);
 
-    // Poll should process the writable event and remove the client
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
     assert!(result.is_ok(), "poll should succeed");
     assert_eq!(

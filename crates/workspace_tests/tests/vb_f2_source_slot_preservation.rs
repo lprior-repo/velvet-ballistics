@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! F2 source-to-runtime regression oracles for vb-8eocj.1.
-//!
-//! Every workflow comes from compile_workflow and is executed unchanged.
-//! Entry-only checks isolate clobbering from other incomplete body wiring;
-//! terminal checks separately require the emitted workflow to finish.
-//! Named and nested source coverage lives in the lexical and nested preservation targets.
 
 use vb_compile::compile_workflow;
 use vb_core::{
@@ -201,9 +195,6 @@ fn sequential_repeat_together_preserve_prior_source_values() -> Result<(), Strin
     )
 }
 
-// These fixtures isolate numeric source operands from named input admission.
-// Their values are initialized only
-// after checking that emitted state cannot own the authored operand slot.
 fn assert_role_isolation(run: &SourceRun, numeric_input: Option<SlotIdx>) -> Result<(), String> {
     let mut protected = vec![run.constant_output(42)?, run.constant_output(99)?];
     protected.extend(numeric_input);

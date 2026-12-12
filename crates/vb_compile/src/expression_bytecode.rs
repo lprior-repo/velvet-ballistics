@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cold expression bytecode lowering.
 
 use crate::CompileError;
 use crate::expression::ParsedExpression;
@@ -15,10 +14,6 @@ mod step_refs;
 #[path = "expression_bytecode_lowering.rs"]
 mod lowering;
 
-/// Lowers a parsed expression tree into bounded postfix expression bytecode.
-///
-/// String literals and source references require the later symbol/accessor tables,
-/// so Phase 10 rejects them instead of smuggling runtime string lookup into IR.
 #[cfg(test)]
 fn compile_expr_to_bytecode(
     expression: &ParsedExpression,
@@ -31,12 +26,6 @@ fn compile_expr_to_bytecode(
     )
 }
 
-/// Lowers an expression and appends slot-rooted accessor programs for direct
-/// slot references and list-index nested path references.
-///
-/// Object field segments require a compiler-owned symbol table. Until that
-/// table exists in `vb_compile`, they are rejected instead of guessing
-/// `SymbolId`s.
 #[cfg(test)]
 fn compile_expr_to_bytecode_with_accessors(
     expression: &ParsedExpression,
@@ -50,17 +39,6 @@ fn compile_expr_to_bytecode_with_accessors(
     )
 }
 
-/// Lowers an expression with step reference resolution support.
-///
-/// This function extends `compile_expr_to_bytecode_with_accessors` to also
-/// resolve `$step.<id>` and `$steps.<id>` references using the provided
-/// step name to slot mapping.
-///
-/// For bare step references like `$steps.build_result`, returns `LoadSlot(slot)`
-/// where slot is the output slot of the named step.
-///
-/// For step references with field accessors like `$steps.build.result`, creates
-/// an AccessorProgram with the step's output slot as root and the field as path.
 pub(crate) fn compile_expr_to_bytecode_with_step_slots(
     expression: &ParsedExpression,
     constants: &mut Vec<ConstValue>,
@@ -77,8 +55,6 @@ pub(crate) fn compile_expr_to_bytecode_with_step_slots(
     )
 }
 
-/// Lowers a parsed expression tree into bytecode using compiler-owned reference
-/// resolution.
 pub(crate) fn compile_expr_to_bytecode_with_resolver(
     expression: &ParsedExpression,
     constants: &mut Vec<ConstValue>,
@@ -90,7 +66,6 @@ pub(crate) fn compile_expr_to_bytecode_with_resolver(
         .map_err(|error| CompileError::Workflow(WorkflowError::Expression(error)))
 }
 
-/// Compiler reference resolver used by expression bytecode lowering.
 pub(crate) trait ExpressionReferenceResolver {
     fn resolve_text(&mut self, _text: &str) -> Result<vb_core::SymbolId, CompileError> {
         Err(CompileError::ExpressionLoweringUnsupported {
@@ -98,7 +73,6 @@ pub(crate) trait ExpressionReferenceResolver {
         })
     }
 
-    /// Returns the bytecode operation for a source reference.
     fn resolve_reference(&mut self, reference: &str) -> Result<ExprOp, CompileError>;
 }
 

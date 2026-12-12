@@ -1,6 +1,3 @@
-//! Suspension boundaries: error handler, cancel, shutdown, durability
-//! profiles, ask taint, plus wait and action submodules.
-
 #![forbid(unsafe_code)]
 
 use vb_core::value::Taint;

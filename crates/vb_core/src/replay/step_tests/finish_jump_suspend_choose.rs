@@ -1,4 +1,3 @@
-// ---- Finish step ----
 
 #[test]
 fn replay_finish_returns_finished_action() -> Result<(), CoreError> {
@@ -97,7 +96,6 @@ fn replay_finish_uninitialized_result_returns_error() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- Jump step ----
 
 #[test]
 fn replay_jump_advances_pc_to_target() -> Result<(), CoreError> {
@@ -155,9 +153,6 @@ fn replay_jump_advances_pc_to_target() -> Result<(), CoreError> {
 
 #[test]
 fn ce_004_replay_jump_out_of_bounds_yields_typed_step_not_found() -> Result<(), CoreError> {
-    // CE-004 E2E regression: a Jump node whose target is outside the run
-    // frame's step array must reach the caller as `ReplayError::StepNotFound`,
-    // not collapse to the generic `Internal` variant.
     let plan = make_plan(
         vec![
             crate::workflow::node(
@@ -187,9 +182,6 @@ fn ce_004_replay_jump_out_of_bounds_yields_typed_step_not_found() -> Result<(), 
     run.write_slot(SlotIdx::new(0), SlotValue::I64(0))?;
     let _store = ValueStore::new();
 
-    // Drive `replay_jump` with an out-of-bounds target (99) directly to
-    // exercise the `set_pc` failure path without relying on workflow
-    // validation rejecting the plan.
     let result = super::replay_jump(&mut run, StepIdx::new(99));
     match result {
         Ok(_) => Err(CoreError::InternalInvariantViolation {
@@ -202,7 +194,6 @@ fn ce_004_replay_jump_out_of_bounds_yields_typed_step_not_found() -> Result<(), 
     }
 }
 
-// ---- Suspend steps ----
 
 #[test]
 fn replay_do_suspends() -> Result<(), CoreError> {
@@ -375,7 +366,6 @@ fn replay_wait_event_suspends() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- ChooseSlot step ----
 
 #[test]
 fn replay_choose_slot_true_branch_taken() -> Result<(), CoreError> {
@@ -529,7 +519,6 @@ fn replay_choose_slot_false_falls_to_otherwise() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- Multi-step counter ----
 
 #[test]
 fn replay_multi_step_executed_counter() -> Result<(), CoreError> {

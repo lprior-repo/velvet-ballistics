@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Actual owned-process SIGKILL recovery and a separate clean-drop handle control.
 
 #[path = "bin/wal_crash_helper.rs"]
 mod wal_crash_helper;
@@ -114,7 +113,6 @@ fn in_process_strict_commit_survives_fresh_handle_replay() -> TestResult {
         for event in &expected {
             journal.append_strict(event)?;
         }
-        // This is a clean drop, intentionally separate from the SIGKILL scenario.
         drop(journal);
     }
     let journal = ReadOnlyJournal::open_inspect_view(dir.path())?;

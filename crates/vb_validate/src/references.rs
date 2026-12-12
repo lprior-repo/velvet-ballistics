@@ -1,19 +1,8 @@
 #![forbid(unsafe_code)]
-//! Reference validation for workflow documents.
-//!
-//! Builds reference tables from declared inputs, vars, secrets, and step IDs,
-//! then validates that all `$input.*`, `$vars.*`, `$secrets.*`, and `$step.*`
-//! references resolve to declared names. Rejects `$runtime.*`, `$now`, `$random`,
-//! and direct step-result references.
-//!
-//! The [`RefTables`] type and [`validate_single_reference`] function are public
-//! so that `vb_compile` can build tables from its AST and share the core
-//! reference validation logic without duplication (DRIFT-5).
 
 use crate::{ValidationError, ValidationResult};
 use std::collections::HashSet;
 
-/// Builds reference tables and validates all references in a workflow.
 pub fn validate_references(workflow: &WorkflowRefs) -> ValidationResult<()> {
     let tables = RefTables::build(workflow);
     for reference in &workflow.references {
@@ -22,11 +11,6 @@ pub fn validate_references(workflow: &WorkflowRefs) -> ValidationResult<()> {
     Ok(())
 }
 
-/// Reference tables built from declared workflow names.
-///
-/// Public so that downstream crates (e.g. `vb_compile`) can build tables from
-/// their own AST types and call [`validate_single_reference`] directly,
-/// avoiding duplicate reference validation logic.
 pub struct RefTables {
     inputs: HashSet<String>,
     vars: HashSet<String>,
@@ -36,7 +20,6 @@ pub struct RefTables {
 }
 
 impl RefTables {
-    /// Builds reference tables from a [`WorkflowRefs`] document.
     pub fn build(workflow: &WorkflowRefs) -> Self {
         Self::from_slices(
             &workflow.inputs,
@@ -46,10 +29,6 @@ impl RefTables {
         )
     }
 
-    /// Builds reference tables from individual name slices.
-    ///
-    /// This is the shared entry point used by `vb_compile` to avoid
-    /// duplicating reference validation logic.
     pub fn from_slices(
         inputs: &[String],
         vars: &[String],
@@ -67,27 +46,22 @@ impl RefTables {
         }
     }
 
-    /// Returns whether the given name is a declared input.
     pub fn contains_input(&self, name: &str) -> bool {
         self.inputs.contains(name)
     }
 
-    /// Returns whether the given name is a declared variable.
     pub fn contains_var(&self, name: &str) -> bool {
         self.vars.contains(name)
     }
 
-    /// Returns whether the given name is a declared secret.
     pub fn contains_secret(&self, name: &str) -> bool {
         self.secrets.contains(name)
     }
 
-    /// Returns whether the given name is a declared step ID.
     pub fn contains_step_id(&self, name: &str) -> bool {
         self.step_ids_set.contains(name)
     }
 
-    /// Returns the index of the given step ID, or `None` if not found.
     pub fn step_index(&self, step_id: &str) -> Option<usize> {
         self.step_ids.iter().position(|id| id == step_id)
     }
@@ -101,20 +75,10 @@ fn string_set(names: &[String]) -> HashSet<String> {
     set
 }
 
-/// Validates a single `$`-prefixed reference against the declared name tables.
-///
-/// Returns `Ok(())` for non-`$` references (they are not validated here).
-/// Returns an error for unknown roots, undeclared names, runtime references,
-/// and step-result references.
 pub fn validate_single_reference(reference: &str, tables: &RefTables) -> ValidationResult<()> {
     validate_single_reference_with_context(reference, tables, None)
 }
 
-/// Validates a single reference with optional step context.
-///
-/// When `current_step_index` is `Some(idx)`, step references are validated
-/// against prior steps only (step_idx < idx). When `None`, step references
-/// are allowed if the step ID exists (for workflow-level validation).
 pub fn validate_single_reference_with_context(
     reference: &str,
     tables: &RefTables,
@@ -158,11 +122,6 @@ fn validate_rooted_reference(
     }
 }
 
-/// Parses a step reference of the form `$<step_id>.<field>` or
-/// `$steps.<step_id>.<field>`.
-///
-/// Returns `Some((step_id, field))` if the reference is a valid step reference,
-/// or `None` if the reference is not a step reference.
 pub fn parse_step_reference(reference: &str) -> Option<(&str, &str)> {
     let body = reference.strip_prefix('$')?;
     let (root, tail) = body.split_once('.')?;
@@ -189,23 +148,17 @@ fn validate_step_reference(
     }
     let name = reference_name(tail);
     if let Some(step_idx) = tables.step_index(name) {
-        // Step ID exists in the workflow.
         match current_step_index {
             Some(current_idx) => {
                 if step_idx >= current_idx {
-                    // Future or same-step reference - not allowed at runtime
                     Err(ValidationError::FutureReference {
                         reference: reference.to_owned(),
                     })
                 } else {
-                    // Prior step reference - allowed
                     Ok(())
                 }
             }
-            None => {
-                // No step context (e.g., top-level references) - allow if step exists
-                Ok(())
-            }
+            None => Ok(()),
         }
     } else {
         Err(ValidationError::UnknownReference {
@@ -250,28 +203,14 @@ fn reference_name(tail: &str) -> &str {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Workflow reference model
-// ---------------------------------------------------------------------------
-
-/// Workflow reference data used for reference validation.
 #[derive(Debug, Clone, Default)]
 pub struct WorkflowRefs {
-    /// Declared input names.
     pub inputs: Vec<String>,
-    /// Declared variable names.
     pub vars: Vec<String>,
-    /// Declared secret names.
     pub secrets: Vec<String>,
-    /// Declared step IDs (in order).
     pub step_ids: Vec<String>,
-    /// All `$`-prefixed references found in the workflow.
     pub references: Vec<String>,
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 #[cfg(test)]
 #[path = "references/tests.rs"]

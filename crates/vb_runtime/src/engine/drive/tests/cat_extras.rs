@@ -1,8 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Additional cat1–cat9 variant tests, evidence ordering, and
-//! drive_with_actions multi-nop completion.
-
 use super::common::{askn, cpy, cslot, dd, dde, fin, mkr, mkwf, mkwfc, nop, setc, ws, wuntil};
 use crate::engine::drive::{compute_max_parallel_in_flight, drive_with_actions};
 use crate::engine::types::{EvidenceCollector, EvidenceEvent, RetryPolicy, RuntimeSignal};
@@ -31,7 +28,6 @@ mod tests {
         Ok(())
     }
 
-    /// ChooseSlot second branch matches: slot 0=false, slot 1=true -> target 2.
     #[test]
     fn cat2_choose_slot_second_branch_matches() -> Result<(), String> {
         let branches = Box::from([
@@ -63,7 +59,6 @@ mod tests {
         Ok(())
     }
 
-    /// StepStarted appears before StepSucceeded in evidence ordering.
     #[test]
     fn cat6_evidence_started_before_succeeded() -> Result<(), String> {
         let wf = mkwf(vec![nop(0, 1), fin(1, 0)], 1, &[0])?;
@@ -88,7 +83,6 @@ mod tests {
         Ok(())
     }
 
-    /// Ask node emits StepStarted but not StepSucceeded (suspends).
     #[test]
     fn cat3_ask_evidence_has_started_no_succeeded() -> Result<(), String> {
         let wf = mkwf(vec![askn(0, 0)], 1, &[0])?;
@@ -117,7 +111,6 @@ mod tests {
         Ok(())
     }
 
-    /// WaitUntil node emits StepStarted but not StepSucceeded (suspends).
     #[test]
     fn cat3_wait_evidence_has_started_no_succeeded() -> Result<(), String> {
         let wf = mkwf(vec![wuntil(0, 0)], 1, &[0])?;
@@ -146,7 +139,6 @@ mod tests {
         Ok(())
     }
 
-    /// Single Finish node completes with budget=1.
     #[test]
     fn cat1_single_finish_budget_one() -> Result<(), String> {
         let wf = mkwf(vec![fin(0, 0)], 1, &[0])?;
@@ -161,7 +153,6 @@ mod tests {
         Ok(())
     }
 
-    /// 3-step chain produces >= 3 StepStarted and >= 3 StepSucceeded.
     #[test]
     fn cat6_evidence_three_step_chain() -> Result<(), String> {
         let wf = mkwf(vec![nop(0, 1), nop(1, 2), fin(2, 0)], 1, &[0])?;
@@ -184,7 +175,6 @@ mod tests {
         Ok(())
     }
 
-    /// drive_with_actions with 4 Nop steps and adequate budget completes.
     #[test]
     fn dwa_multi_nop_completes() -> Result<(), String> {
         let wf = mkwf(vec![nop(0, 1), nop(1, 2), nop(2, 3), fin(3, 0)], 1, &[0])?;
@@ -200,7 +190,6 @@ mod tests {
         Ok(())
     }
 
-    /// compute_max_parallel_in_flight returns 0 when no TogetherStart exists.
     #[test]
     fn compute_max_parallel_returns_zero_without_together_start() -> Result<(), String> {
         let wf = mkwfc(
@@ -214,7 +203,6 @@ mod tests {
         Ok(())
     }
 
-    /// SetConst with Bool(true) produces SlotWritten evidence.
     #[test]
     fn cat9_set_const_bool_evidence() -> Result<(), String> {
         let wf = mkwfc(

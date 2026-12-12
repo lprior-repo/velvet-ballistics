@@ -5,14 +5,8 @@
     clippy::get_first,
     clippy::indexing_slicing
 )]
-//! PS-008: Capacity Bounds — behavior tests (H1-H3).
-//!
-//! Tests Shard capacity and command queue bounds alongside the numeric timer seam.
-//! The Shard's command queue capacity is bounded by MAX_COMMAND_QUEUE_CAPACITY (65,536).
 
 use vb_runtime::shard::types::{MAX_COMMAND_QUEUE_CAPACITY, Shard, ShardConfig};
-
-// ---------- Command queue capacity bounds ----------
 
 #[test]
 fn queue_capacity_one_succeeds() -> Result<(), String> {
@@ -60,8 +54,6 @@ fn queue_capacity_at_limit_accepts_enqueue() -> Result<(), String> {
     Ok(())
 }
 
-// ---------- Default capacity preserves existing behavior ----------
-
 #[test]
 fn default_config_has_expected_capacity() -> Result<(), String> {
     let shard = Shard::new(ShardConfig::default()).map_err(|e| e.to_string())?;
@@ -77,16 +69,12 @@ fn default_config_shard_is_not_full_initially() -> Result<(), String> {
     Ok(())
 }
 
-// ---------- Pending timer count starts at zero ----------
-
 #[test]
 fn shard_pending_timer_count_starts_at_zero() -> Result<(), String> {
     let shard = Shard::new(ShardConfig::default()).map_err(|e| e.to_string())?;
     assert_eq!(shard.pending_timer_count(), 0);
     Ok(())
 }
-
-// ---------- Active run count starts at zero ----------
 
 #[test]
 fn shard_active_run_count_starts_at_zero() -> Result<(), String> {
@@ -95,16 +83,12 @@ fn shard_active_run_count_starts_at_zero() -> Result<(), String> {
     Ok(())
 }
 
-// ---------- Shard shutdown state ----------
-
 #[test]
 fn shard_not_shutting_down_on_creation() -> Result<(), String> {
     let shard = Shard::new(ShardConfig::default()).map_err(|e| e.to_string())?;
     assert!(!shard.is_shutting_down());
     Ok(())
 }
-
-// ---------- Shard status reports capacity ----------
 
 #[test]
 fn shard_status_reports_command_queue_capacity() -> Result<(), String> {

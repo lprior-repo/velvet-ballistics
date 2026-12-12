@@ -77,7 +77,6 @@ fn policy(owner: u16, action: u16, total: u16) -> Result<RetryPolicyRecord, Retr
     RetryPolicyRecord::new(StepIdx::new(owner), ActionId::new(action), total)
 }
 fn golden(context: &VerifiedCompilation) -> Vec<u8> {
-    // Independent fixed wire words; digest values come from the checked provider.
     let mut bytes = vec![1, 255, 86, 66, 82, 84, 82, 89, 1, 0, 1, 0];
     bytes.extend_from_slice(&context.payload_digest().as_bytes());
     bytes.extend_from_slice(&context.action_contract_digest().as_bytes());
@@ -295,8 +294,6 @@ fn checked_historical_retry_check_profile_is_refused_by_both_planning_paths() ->
     let record = policy(2, 1, 3)?;
     assert!(encode_retry_planning(&ordinary, &[record]).is_ok());
     assert!(decode_retry_planning(&ordinary, &golden(&ordinary)).is_ok());
-    // Base426 ordinal30, then policy_slot/body/exhausted declaration order.
-    // Historical fixed bytes, not produced by the current variant encoder.
     let historical_kind: CompiledNodeKind = postcard::from_bytes(&[30, 0, 2, 2])?;
     assert_eq!(
         historical_kind,
@@ -308,8 +305,6 @@ fn checked_historical_retry_check_profile_is_refused_by_both_planning_paths() ->
     );
     let mut parts = ordinary.workflow().to_parts();
     let set_const = parts.nodes.first().ok_or("missing seed node")?.clone();
-    // Keep both action contracts referenced: the RetryCheck replaces the
-    // action-0 Do, so action 0 moves to the retry body's fall-through path.
     parts.nodes = Box::from([
         set_const,
         node(
@@ -357,7 +352,6 @@ fn checked_historical_retry_check_profile_is_refused_by_both_planning_paths() ->
         encode_retry_planning(&legacy, &[record]),
         Err(RetryPlanningError::Profile)
     );
-    // Independent golden words retain a real Do owner and both checked bindings.
     refusal(&legacy, &golden(&legacy), RetryPlanningError::Profile);
     Ok(())
 }

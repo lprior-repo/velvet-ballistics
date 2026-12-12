@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! VB-STORAGE-DECODE-002: Record schema version validation verification
-//!
-//! Property: `decode_record_header` returns `MigrationRequired` for old schema
-//! versions and `UnsupportedSchemaVersion` for future schema versions.
-//!
-//! This harness verifies schema version validation in record header decoding.
 
 use crate::codec::header::decode_record_header;
 use crate::constants::{
@@ -13,7 +7,6 @@ use crate::constants::{
 use crate::error::JournalError;
 use crate::records::RecordKind;
 
-/// VB-STORAGE-DECODE-002 H1: decode accepts current schema version
 #[kani::proof]
 fn kani_record_schema_accepts_current_version() {
     let expected_magic: u32 = 0x5650424Cu32;
@@ -30,7 +23,6 @@ fn kani_record_schema_accepts_current_version() {
     header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
 
     let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
-    // Should not fail due to schema version
     match result {
         Ok(_) => kani::assert(true, "current schema version accepted"),
         Err(JournalError::MigrationRequired { .. }) => {
@@ -43,7 +35,6 @@ fn kani_record_schema_accepts_current_version() {
     }
 }
 
-/// VB-STORAGE-DECODE-002 H2: decode rejects future schema version
 #[kani::proof]
 fn kani_record_schema_rejects_future_version() {
     let expected_magic: u32 = 0x5650424Cu32;
@@ -68,11 +59,10 @@ fn kani_record_schema_rejects_future_version() {
     }
 }
 
-/// VB-STORAGE-DECODE-002 H3: decode rejects very old schema version
 #[kani::proof]
 fn kani_record_schema_rejects_old_version() {
     let expected_magic: u32 = 0x5650424Cu32;
-    let old_version: u16 = 0; // Very old version
+    let old_version: u16 = 0;
 
     let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
     header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
@@ -98,7 +88,6 @@ fn kani_record_schema_rejects_old_version() {
     }
 }
 
-/// VB-STORAGE-DECODE-002 H4: decode with version 0 returns MigrationRequired
 #[kani::proof]
 fn kani_record_schema_zero_returns_migration_required() {
     let expected_magic: u32 = 0x5650424Cu32;

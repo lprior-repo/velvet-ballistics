@@ -1,8 +1,3 @@
-//! Reference replay model.
-//!
-//! This is the canonical reference implementation for journal replay.
-//! Use this to verify replay correctness.
-
 mod model;
 
 pub use model::{ReplayError, ReplayModel, ReplayPhase, ReplayState};

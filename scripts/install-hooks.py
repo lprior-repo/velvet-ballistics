@@ -14,9 +14,6 @@ import sys
 
 MARKER = "awesome-agents-md pre-commit"
 
-# No interpreter means the gate is skipped, not that the commit is refused: a
-# contributor without python still gets the same verdict from CI, and a hook
-# that blocks every commit on a machine it cannot run on gets uninstalled.
 STUB = f"""#!/bin/sh
 # {MARKER}: the gates CI enforces, before the commit exists.
 # Written by scripts/install-hooks.py - edit that, not this file.

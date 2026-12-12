@@ -3,9 +3,6 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-// ---------------------------------------------------------------------------
-// Real binary resolution (self-test temp commits bypass the guard wrapper)
-// ---------------------------------------------------------------------------
 
 fn is_elf(path: &Path) -> bool {
     let Ok(mut file) = fs::File::open(path) else {

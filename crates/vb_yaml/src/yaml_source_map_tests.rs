@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Source map module tests.
 
 use super::super::yaml_error::YamlError;
 use super::*;
@@ -66,10 +65,6 @@ fn default_is_empty() {
     let map = SourceMap::default();
     assert!(map.is_empty());
 }
-
-// -----------------------------------------------------------------------
-// Source Map BDD tests
-// -----------------------------------------------------------------------
 
 #[test]
 fn source_map_new_is_empty() {
@@ -193,10 +188,6 @@ fn build_source_map_for_sequence_yaml() {
         map.len()
     );
 }
-
-// -----------------------------------------------------------------------
-// Adversarial BDD tests - source map edge cases
-// -----------------------------------------------------------------------
 
 #[test]
 fn adversarial_source_map_empty_input_is_rejected_by_profile() {
@@ -360,8 +351,6 @@ fn source_map_line_col_exact_for_multiline_and_unicode() {
     };
     assert_eq!(first.start_line, 1);
     assert_eq!(first.end_line, 1);
-    // saphyr reports end offset as char count (12); LineIndex advances by UTF-8 bytes
-    // (exact parity with the original linear scan), stopping at col 12 before the final byte.
     assert_eq!(first.end_col, 12);
 
     let Some(second) = sem.span_for_path("$.second") else {
@@ -370,8 +359,6 @@ fn source_map_line_col_exact_for_multiline_and_unicode() {
     };
     assert_eq!(second.start_line, 2);
     assert_eq!(second.end_line, 2);
-    // Line 1's 2-byte UTF-8 char shifts saphyr's char-index end offset by 1 relative
-    // to UTF-8 bytes; LineIndex preserves exact parity with the original byte scanner.
     assert_eq!(second.end_col, 10);
 }
 

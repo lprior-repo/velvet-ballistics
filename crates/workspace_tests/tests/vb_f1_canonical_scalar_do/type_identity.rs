@@ -1,7 +1,3 @@
-//! F1 source-to-runtime type identity tests.
-//! Compile-time type errors for boolean arithmetic and runtime
-//! verification of numeric identity preservation.
-
 use vb_compile::{CompileError, compile_workflow};
 use vb_core::value::SlotValue;
 
@@ -42,7 +38,6 @@ fn yaml_numeric_qualified(value: &str) -> String {
     )
 }
 
-/// Negative: boolean producer, consumer arithmetic via alias.
 #[test]
 fn test_bool_producer_step_id_producer() -> Result<(), String> {
     let yaml = yaml_bool_producer_consumer("$producer + 2");
@@ -68,7 +63,6 @@ fn test_bool_producer_step_id_producer() -> Result<(), String> {
     }
 }
 
-/// Negative: consumer arithmetic via $step prefix.
 #[test]
 fn test_step_prefix_bool_producer() -> Result<(), String> {
     let yaml = yaml_bool_producer_consumer("$step.producer + 2");
@@ -96,7 +90,6 @@ fn test_step_prefix_bool_producer() -> Result<(), String> {
     }
 }
 
-/// Negative: consumer arithmetic via $steps prefix.
 #[test]
 fn test_steps_prefix_bool_producer() -> Result<(), String> {
     let yaml = yaml_steps_prefix_consumer("$steps.producer + 2");
@@ -124,7 +117,6 @@ fn test_steps_prefix_bool_producer() -> Result<(), String> {
     }
 }
 
-/// Negative: transitive copy of bool, then arithmetic on copied value.
 #[test]
 fn test_transitive_copy_bool_arithmetic() -> Result<(), String> {
     let yaml = yaml_transitive_copy("$step.producer");
@@ -152,7 +144,6 @@ fn test_transitive_copy_bool_arithmetic() -> Result<(), String> {
     }
 }
 
-/// Negative: direct boolean literal arithmetic.
 #[test]
 fn test_direct_literal_bool_arithmetic() -> Result<(), String> {
     let yaml = yaml_direct_literal();
@@ -180,7 +171,6 @@ fn test_direct_literal_bool_arithmetic() -> Result<(), String> {
     }
 }
 
-/// Positive: numeric producer, consumer arithmetic via alias.
 #[test]
 fn test_numeric_producer_alias() -> Result<(), String> {
     let yaml = yaml_numeric_producer("$producer + 2");
@@ -188,7 +178,6 @@ fn test_numeric_producer_alias() -> Result<(), String> {
     assert_finished_with_value(&mut run, SlotValue::I64(12))
 }
 
-/// Positive: numeric producer, consumer arithmetic via qualified step reference.
 #[test]
 fn test_numeric_qualified_step_reference() -> Result<(), String> {
     let yaml = yaml_numeric_qualified("$step.producer + 2");

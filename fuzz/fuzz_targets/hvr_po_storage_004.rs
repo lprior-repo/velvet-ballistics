@@ -1,13 +1,5 @@
 #![no_main]
 
-//! Fuzz target: HVR-PO-STORAGE-004 — storage layer memory-safety invariants
-//!
-//! Oracle: no panics, no out-of-bounds reads on any input for all record kinds.
-//! Decodes random byte sequences as every known record kind and asserts that
-//! successful decodes produce valid events, while failures use typed errors.
-//!
-//! Run with: cargo run --bin hvr_po_storage_004 -- < corpus
-
 use libfuzzer_sys::fuzz_target;
 use vb_storage::JournalError;
 
@@ -16,7 +8,6 @@ fuzz_target!(|data: &[u8]| {
         return;
     }
 
-    // Round-trip oracle: encode a valid event and verify it decodes correctly
     let run_id = vb_core::RunId::new(1);
     let event = vb_storage::JournalEvent::RunAccepted {
         run: run_id,
@@ -59,7 +50,6 @@ fuzz_target!(|data: &[u8]| {
         "roundtrip kind must match"
     );
 
-    // Probe decode with every known magic — must not panic for any input.
     observe_decode(vb_storage::decode_journal_event(data, magic, max_payload));
     observe_decode(vb_storage::decode_journal_event(
         data,
@@ -87,7 +77,6 @@ fuzz_target!(|data: &[u8]| {
         vb_storage::MAX_RUN_HEADER_BYTES,
     ));
 
-    // Truncated payloads: cut the input in half and decode — must not panic.
     let split = data.len() / 2;
     observe_decode(vb_storage::decode_journal_event(
         data.get(split..).unwrap_or_default(),
@@ -95,7 +84,6 @@ fuzz_target!(|data: &[u8]| {
         max_payload,
     ));
 
-    // Empty decode (edge case)
     observe_decode(vb_storage::decode_journal_event(&[], magic, max_payload));
 });
 

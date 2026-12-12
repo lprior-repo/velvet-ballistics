@@ -1,4 +1,3 @@
-//! Run operation parsers (inspect, events, replay, retry, resume, cancel, incident, answer).
 #![forbid(unsafe_code)]
 
 use std::ffi::OsString;

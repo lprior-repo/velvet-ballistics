@@ -116,7 +116,6 @@ fn action_index(event: &JournalEvent) -> TestResult<Vec<u8>> {
 
 #[test]
 fn storage_runtime_batch_commits_exact_issued_events_and_action_index() -> TestResult {
-    // Given adjacent records from a successfully completed Strict Runtime action.
     let dir = tempfile::tempdir()?;
     let run = RunId::new(12345);
     let (issuer, [started, scheduled, _]) = issued_action_events(&dir.path().join("issuer"), run)?;
@@ -130,14 +129,12 @@ fn storage_runtime_batch_commits_exact_issued_events_and_action_index() -> TestR
     let path = dir.path().join("batch");
     let journal = Arc::new(FjallJournal::open(&path, None)?);
     let adapter = StorageRuntimeJournal::strict(Arc::clone(&journal));
-    // When both issued records are appended at their original sequence positions.
     adapter.append_sequenced_batch(
         &[runtime_event(&started)?, runtime_event(&scheduled)?],
         started.seq(),
     )?;
     drop(adapter);
     drop(journal);
-    // Then cold storage retains the exact source records and automatic action index.
     let cold = FjallJournal::open(&path, None)?;
     assert_eq!(
         cold.get_event_bytes(run, started.seq())?,
@@ -153,7 +150,6 @@ fn storage_runtime_batch_commits_exact_issued_events_and_action_index() -> TestR
 
 #[test]
 fn storage_runtime_batch_late_duplicate_preserves_all_keyspaces() -> TestResult {
-    // Given an actual completed record already persisted at its issued sequence.
     let dir = tempfile::tempdir()?;
     let run = RunId::new(12345);
     let (issuer, [_, scheduled, completed]) =
@@ -172,7 +168,6 @@ fn storage_runtime_batch_late_duplicate_preserves_all_keyspaces() -> TestResult 
     let before = raw_rows(&path)?;
     let journal = Arc::new(FjallJournal::open(&path, None)?);
     let adapter = StorageRuntimeJournal::strict(Arc::clone(&journal));
-    // When the scheduled prefix stages before a second-position duplicate completion.
     let result = adapter.append_sequenced_batch(
         &[runtime_event(&scheduled)?, runtime_event(&completed)?],
         scheduled.seq(),
@@ -187,7 +182,6 @@ fn storage_runtime_batch_late_duplicate_preserves_all_keyspaces() -> TestResult 
     );
     drop(adapter);
     drop(journal);
-    // Then every declared keyspace is unchanged cold, including prefix and index absence.
     assert_eq!(raw_rows(&path)?, before);
     let cold = FjallJournal::open(&path, None)?;
     assert_eq!(cold.get_event_bytes(run, scheduled.seq())?, None);

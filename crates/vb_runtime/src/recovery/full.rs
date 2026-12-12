@@ -85,17 +85,6 @@ impl RecoveredPendingActionTicket {
     }
 }
 
-/// Hydrates a frame for the full runtime recovery path.
-///
-/// Unlike `RuntimeRecoveryBoundary::hydrate_run_frame`, this path is allowed
-/// to proceed when a pending action has durable ticket authority and the
-/// caller will hydrate the surrounding `RunState` components from artifacts.
-/// Hydrates a frame for the full runtime recovery path with initial input seeds.
-///
-/// Retained inputs are seeded into the frame BEFORE applying journal slot writes
-/// from the seed. Slots written by journal events after the initial seeding
-/// retain their values (later writes win). This ensures journal replay
-/// determinism while accepting retained typed inputs at cold startup.
 pub(crate) fn hydrate_frame_for_full_recovery_with_inputs(
     seed: &RecoveryFrameSeed,
     boundary: RecoveredRunBoundary,
@@ -143,15 +132,6 @@ pub(crate) fn classify_full_recovery_resume(
     state
 }
 
-/// Determines whether the run's latest terminal evidence belongs to its current attempt.
-///
-/// The `RetryCheckpoint` event's `attempt` field names the *authorized next* attempt (not a
-/// started attempt; see `transitions.rs::capture_retry_checkpoint`), so it is excluded when
-/// computing the current attempt. This prevents a failed run (`RunFailedEvent { attempt: N }`
-/// followed by `RetryCheckpoint { attempt: N + 1 }`, with nothing further) from being misread
-/// as "active" by the checkpoint's future attempt number: the failed run must remain terminal
-/// until an explicit `retry`, while a run that was explicitly retried and is now genuinely
-/// active (e.g. `StepStarted { attempt: N + 1 }`) is correctly treated as resumable.
 #[must_use]
 pub(crate) fn run_is_currently_terminal(events: &[vb_storage::JournalEvent]) -> bool {
     let mut current_attempt = 1u16;

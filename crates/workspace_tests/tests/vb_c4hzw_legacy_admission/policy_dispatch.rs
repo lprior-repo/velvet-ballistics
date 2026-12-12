@@ -3,9 +3,6 @@ use vb_core::ActionTicket;
 use vb_core::policy::{CurrentPolicyIdentity, PolicyDigest};
 use vb_core::value::{SlotValue, Taint};
 
-/// Oracle: compute the expected input digest independently of production code.
-/// Uses canonical I64 bytes, byte 0 for Clean taint, and all 8 ticket fields
-/// with domain separation.
 fn serialize_input_bytes(value: i64) -> Result<Vec<u8>, String> {
     postcard::to_allocvec(&SlotValue::I64(value))
         .map_err(|e| format!("failed to serialize input: {e}"))

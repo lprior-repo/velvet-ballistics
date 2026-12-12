@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Budget computation over one- and two-node simple control-flow graphs.
 
 use crate::budget::BoundednessPolicy;
 use crate::ids::StepIdx;
@@ -98,7 +97,6 @@ fn small_linear_metrics(
     nodes: &[crate::workflow::CompiledNode],
     entry: StepIdx,
 ) -> Result<SmallLinearMetrics, BudgetTraversalError> {
-    // Two first visits push at most two routes each, plus the initial entry.
     let mut pending = [Some(entry), None, None, None, None];
     let mut pending_len = 1_usize;
     let mut visited = [false; 2];

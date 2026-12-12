@@ -6,7 +6,6 @@ struct EvidenceContext<'a> {
 }
 
 impl Shard {
-    /// Builds a fail-closed legacy timer-fired command without fabricating authority.
     #[must_use]
     pub fn timer_fired_command(&self, run: RunId) -> ShardCommand {
         ShardCommand::TimerFired {
@@ -17,7 +16,6 @@ impl Shard {
         }
     }
 
-    /// Returns the current typed timer authority for explicit capture.
     #[must_use]
     pub fn timer_entry(&self, run: RunId) -> Option<crate::shard::timer_wheel::TimerEntry> {
         self.pending_timer_get(run)
@@ -29,18 +27,15 @@ impl Shard {
             })
     }
 
-    /// Returns a mutable reference to the trace ring.
     pub fn trace_ring_mut(&mut self) -> &mut TraceRing {
         &mut self.trace_ring
     }
 
-    /// Returns an immutable reference to the trace ring.
     #[must_use]
     pub const fn trace_ring(&self) -> &TraceRing {
         &self.trace_ring
     }
 
-    /// Returns a direct non-queued diagnostic snapshot for a run.
     #[must_use]
     pub fn snapshot_run(&self, run: RunId, correlation: u64) -> InspectResponse {
         match self.run_state_get(run) {
@@ -53,18 +48,15 @@ impl Shard {
         }
     }
 
-    /// Takes the latest inspect response, if one is available.
     pub fn take_inspect_response(&mut self) -> Option<InspectResponse> {
         self.control.inspect_response.take()
     }
 
-    /// Returns true if the shard is shutting down.
     #[must_use]
     pub const fn is_shutting_down(&self) -> bool {
         self.control.shutting_down
     }
 
-    /// Returns a read-only status snapshot without draining queues or mutating shard state.
     #[must_use]
     pub fn status(&self) -> ShardStatus {
         let shutting_down = self.control.shutting_down;
@@ -87,10 +79,6 @@ impl Shard {
         }
     }
 
-    /// Drains evidence events from the collector and emits them to the
-    /// journal and trace ring. This satisfies the Phase 40/44 evidence
-    /// chain requirement: StepStarted before SlotWritten for every step,
-    /// followed by StepSucceeded.
     pub(crate) fn prepare_evidence_events(
         &self,
         run: RunId,

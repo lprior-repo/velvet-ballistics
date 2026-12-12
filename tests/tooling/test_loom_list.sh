@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Integration tests for loom-list.sh (I30-I32)
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 SCRIPT="$ROOT/scripts/loom-list.sh"
@@ -21,7 +20,6 @@ test_i30() {
   local out; out="$("$SCRIPT" 2>&1)"; local rc=$?
 
   if [ "$rc" -ne 0 ]; then
-    # Distinguish xtask-not-built from real failure
     if echo "$out" | grep -qi 'could not parse\|FAIL\|failed'; then
       printf 'FAIL: loom-list.sh real failure (exit %d)\n' "$rc"
       echo "$out" | head -5 | sed 's/^/    /'
@@ -43,17 +41,14 @@ test_i30() {
 }
 
 test_i31() {
-  # Behavioral test: simulate xtask unavailable — set PATH to exclude cargo
   [ -f "$SCRIPT" ] || { printf 'SKIP: loom-list.sh not found\n'; return 0; }
   local out; out="$(PATH='/usr/bin:/bin' "$SCRIPT" 2>&1)"; local rc=$?
   [ "$rc" -eq 1 ] || { printf 'expected exit 1 when xtask unavailable, got %d\n' "$rc"; return 1; }
 }
 
 test_i32() {
-  # Behavioral test: simulate xtask producing empty model list
   [ -f "$SCRIPT" ] || { printf 'SKIP: loom-list.sh not found\n'; return 0; }
   local tmp; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
-  # Create a fake cargo xtask that produces output with no model names
   local fake_cargo; fake_cargo="$tmp/cargo"
   cat > "$fake_cargo" <<'FAKE_CARGO'
 #!/usr/bin/env bash
@@ -67,9 +62,6 @@ FAKE_CARGO
   chmod +x "$fake_cargo"
 
   local out; out="$(PATH="$tmp:/usr/bin:/bin" "$SCRIPT" 2>&1)"; local rc=$?
-  # NOTE: loom-list.sh has pipefragility — when model_names is empty,
-  # the grep -v '^$' pipeline exits 1 and set -e/pipefail kills the script
-  # before reaching the "FAIL: could not parse" printf. Exit 1 is still correct.
   [ "$rc" -eq 1 ] || { printf 'expected exit 1 for empty model list, got %d\n' "$rc"; return 1; }
 }
 

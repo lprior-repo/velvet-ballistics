@@ -1,45 +1,3 @@
-// Verus model for vb-core-atomic-admission proof obligations.
-//
-// Obligations:
-// - VERUS-PRE-001: valid accepted-run inputs contain required families.
-// - VERUS-PRE-002: coherent pure inputs preserve matching references.
-// - VERUS-SEQ-003: accepted_at_seq is non-sentinel and equals RunAccepted.seq.
-// - VERUS-ART-004: strict compiled payloads reject raw WorkflowParts.
-// - VERUS-IDX-005: required index preconditions decompose to committed-run facts.
-// - VERUS-ERR-006: model-level strict admission failures classify to Err outcomes.
-//
-// Production binding (BINDING LEDGER):
-//   - Required gate count mirrors `vb_runtime::admission::REQUIRED_GATE_COUNT` (= 15)
-//     at crates/vb_runtime/src/admission/parts/chunk_001_types_errors_traits.rs:2.
-//     Production constructs gate_count 0, not 15: `verification_proof_core`
-//     (crates/vb_storage/src/admission/proof.rs:103-118) forces gate_count 0,
-//     durable false, and all flags false; `prepare_with_profile`
-//     (crates/vb_storage/src/admission/verification.rs:30-56) sets only
-//     bounded_claimed and idempotency_verified_claimed true. The 15-gate
-//     shape exists only in the AlwaysPresentArtifactStore fixture
-//     (crates/vb_runtime/src/admission/parts/chunk_003_stores.rs:74-91).
-//   - RunAdmission struct mirrors `vb_runtime::admission::RunAdmission`
-//     at crates/vb_runtime/src/admission/parts/chunk_002_records.rs:6-34.
-//   - RunAdmission::new mirrors
-//     `vb_runtime::admission::RunAdmission::new` at
-//     crates/vb_runtime/src/admission/parts/chunk_002_records.rs:51-69;
-//     the artifact_digest accessor is at lines 161-165.
-//   - `vb_storage::admission::submit_artifact_with_contracts` at
-//     (unproved call-chain context; no submit body is mirrored here)
-//     crates/vb_storage/src/admission.rs:96-105 performs no gate/flag
-//     validation; it prepares then calls private submit_prepared_artifact
-//     (crates/vb_storage/src/admission.rs:114-136), which owns the Strict tag
-//     check, sequence issuance and readback. `verify_accepted_artifact`
-//     (crates/vb_storage/src/admission/verification.rs:60-90) enforces the
-//     prepared shape by recompute-and-compare, any deviation returned to
-//     admission callers as ArtifactEvidenceInvalid
-//     (crates/vb_runtime/src/admission/registered_verification.rs:15-22).
-//     Recovery's detailed path at
-//     crates/vb_runtime/src/admission/registered_verification.rs:24-49
-//     remains unproved call-chain context.
-//   - `vb_storage::admission::PayloadTag`, `classify_accepted_artifact`,
-//     `is_strict_accepted_artifact_tag` at
-//     crates/vb_storage/src/admission/payload_tag.rs:10-39.
 use vstd::prelude::*;
 
 verus! {
@@ -47,13 +5,6 @@ verus! {
 #[path = "extern_run_atomic_admission.rs"]
 mod production;
 
-// ============================================================
-// Production-bound exec fns (mirror production decision fns)
-// ============================================================
-// Production decision fn: is_strict_accepted_artifact_tag mirrors the
-// strict admission tag check at
-// vb_storage::admission::submit_prepared_artifact at
-// crates/vb_storage/src/admission.rs:114-136; the submit body remains unproved.
 pub fn is_strict_accepted_artifact_tag(tag: production::PayloadTag) -> bool {
     production::is_strict_accepted_artifact_tag(tag)
 }
@@ -136,14 +87,6 @@ pub fn required_index_preconditions(
     )
 }
 
-// ---------------------------------------------------------------------------
-// assume_specification bridges — production contract surface
-// ---------------------------------------------------------------------------
-//
-// These bridges attach spec contracts to the production-bound exec fns
-// in `production_inner/accepted_run_atomic_admission_production.rs`.
-// The body of each extern fn is opaque to Verus; the spec proofs
-// below exercise the contracts via the exec wrappers above.
 pub assume_specification[ production::is_strict_accepted_artifact_tag ](
     tag: production::PayloadTag,
 ) -> (r: bool)
@@ -258,9 +201,6 @@ pub assume_specification[ production::required_index_preconditions ](
         ),
 ;
 
-// ============================================================
-// Spec mirrors
-// ============================================================
 pub enum SpecPayloadTag {
     AcceptedArtifact,
     RawWorkflowParts,
@@ -313,18 +253,8 @@ pub enum SpecAdmissionOutcome {
     Err(SpecAdmissionError),
 }
 
-// `REQUIRED_GATE_COUNT` (= 15) names the legacy fixture count; it is NOT
-// the count admission requires. Production constructs gate_count 0
-// (`verification_proof_core`, crates/vb_storage/src/admission/proof.rs:103-118).
 pub const PREPARED_GATE_COUNT: u8 = 0;
 
-// Prepared-proof gate-count decision. Production constructs gate_count 0;
-// the bool is the prepared profile's claimed flags (bounded_claimed and
-// idempotency_verified_claimed, set by `prepare_with_profile` at
-// crates/vb_storage/src/admission/verification.rs:30-56). The legacy
-// 15-gate shape exists only in the AlwaysPresentArtifactStore fixture
-// (crates/vb_runtime/src/admission/parts/chunk_003_stores.rs:74-91)
-// and is rejected by real validation.
 pub open spec fn spec_all_required_gates_accepted(
     gate_count: u8,
     all_required_gate_proofs_accepted: bool,
@@ -464,10 +394,6 @@ pub open spec fn spec_error_classifies_failure(
     }
 }
 
-// ============================================================
-// Non-vacuous proofs
-// ============================================================
-// Non-vacuous: derives each required-family conjunct from spec_valid_commit_input.
 pub proof fn proof_valid_input_has_required_families(
     same_run: bool,
     same_workflow: bool,
@@ -510,7 +436,6 @@ pub proof fn proof_valid_input_has_required_families(
     assert(has_capabilities);
 }
 
-// Non-vacuous: derives same-run, same-workflow, and digest-matching conjuncts.
 pub proof fn proof_coherent_input_refs(
     same_run: bool,
     same_workflow: bool,
@@ -558,7 +483,6 @@ pub proof fn proof_coherent_input_refs(
     assert(capability_set_matches);
 }
 
-// Non-vacuous: derives all three sequence-binding conjuncts.
 pub proof fn proof_sequence_binding_preserves_truth(
     artifact_run: int,
     event_run: int,
@@ -578,7 +502,6 @@ pub proof fn proof_sequence_binding_preserves_truth(
     assert(accepted_at_seq == run_accepted_seq);
 }
 
-// Non-vacuous: case analysis over the four payload tags.
 pub proof fn proof_raw_workflow_parts_rejected()
     ensures
         !spec_strict_payload_is_accepted_artifact(SpecPayloadTag::RawWorkflowParts),
@@ -593,7 +516,6 @@ pub proof fn proof_raw_workflow_parts_rejected()
     assert(spec_strict_payload_is_accepted_artifact(SpecPayloadTag::AcceptedArtifact));
 }
 
-// Non-vacuous: a current-IR-version artifact classifies AcceptedArtifact.
 pub proof fn proof_classify_current_version_accepted()
     ensures
         spec_classify_accepted_artifact(SPEC_CURRENT_IR_VERSION)
@@ -604,7 +526,6 @@ pub proof fn proof_classify_current_version_accepted()
         == SpecPayloadTag::AcceptedArtifact);
 }
 
-// Non-vacuous: a legacy-IR-version artifact classifies LegacyCompiledIr.
 pub proof fn proof_classify_legacy_version_rejected()
     ensures
         spec_classify_accepted_artifact(SPEC_LEGACY_IR_VERSION) == SpecPayloadTag::LegacyCompiledIr,
@@ -614,8 +535,6 @@ pub proof fn proof_classify_legacy_version_rejected()
         == SpecPayloadTag::LegacyCompiledIr);
 }
 
-// Non-vacuous: strict admission accepts exactly the classify result of a
-// current-version artifact.
 pub proof fn proof_strict_accepts_only_classified_current(version: SpecSchemaVersion)
     ensures
         spec_strict_payload_is_accepted_artifact(spec_classify_accepted_artifact(version)) == (
@@ -632,7 +551,6 @@ pub proof fn proof_strict_accepts_only_classified_current(version: SpecSchemaVer
     }
 }
 
-// Non-vacuous: derives each precondition conjunct.
 pub proof fn proof_index_precondition_decomposition(
     committed: bool,
     status_points_to_run: bool,
@@ -659,9 +577,6 @@ pub proof fn proof_index_precondition_decomposition(
     assert(action_points_to_run);
 }
 
-// Non-vacuous: exhaustive case analysis over the eight SpecFailureCause variants.
-// For each variant, exhibit the matching SpecAdmissionError and assert the
-// classification conjunct, then assert the outcome is Err.
 pub proof fn proof_error_taxonomy_exhaustive(cause: SpecFailureCause)
     ensures
         exists|error: SpecAdmissionError| spec_error_classifies_failure(cause, error),
@@ -710,10 +625,6 @@ pub proof fn proof_error_taxonomy_exhaustive(cause: SpecFailureCause)
     }
 }
 
-// Non-vacuous proof 7: the legacy 15-gate count is denied by the
-// prepared-proof gate check. The old "valid" shape is the
-// AlwaysPresentArtifactStore fixture, not an admitted artifact: the
-// prepared gate count is 0.
 pub proof fn proof_legacy_fifteen_gate_count_denied()
     ensures
         !spec_all_required_gates_accepted(15, true),
@@ -723,8 +634,6 @@ pub proof fn proof_legacy_fifteen_gate_count_denied()
     assert(!spec_all_required_gates_accepted(15, true));
 }
 
-// Non-vacuous proof 8: the prepared gate count is accepted by the
-// prepared-proof gate check when the prepared profile's claimed flags hold.
 pub proof fn proof_prepared_gate_count_accepted()
     ensures
         spec_all_required_gates_accepted(0, true),
@@ -737,4 +646,4 @@ pub proof fn proof_prepared_gate_count_accepted()
 fn main() {
 }
 
-} // verus!
+}

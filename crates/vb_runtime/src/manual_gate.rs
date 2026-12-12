@@ -1,28 +1,4 @@
 #![forbid(unsafe_code)]
-//! Manual gate evaluation and enforcement (MASTER §77.15, V1-MIN).
-//!
-//! Pure functions over the value types in [`vb_core::manual_gate`]:
-//! decision evaluation, timeout/escalation enforcement, receipt digest
-//! binding, and replay reconstruction. Nothing here performs an external
-//! effect, mints a capability, or touches the journal directly; callers
-//! journal the returned [`vb_core::manual_gate::GateOutcomeRecord`] as a
-//! `JournalEvent::GateDecisionEvent`.
-//!
-//! Enforcement summary:
-//! - The submitted evidence digest must equal the gate's evidence digest.
-//! - High-risk, non-compensatable approvals require evidence display.
-//! - Separation of duties (requester != approver) always applies to
-//!   high-risk approvals and, when the gate rule requires it, to every
-//!   approval. It also applies to break-glass approvals at high risk.
-//! - Approval requires the gate's approver role and, when the gate
-//!   demands it, a non-empty reason.
-//! - Break-glass waives the role check (that is the point of break-glass)
-//!   but requires the gate to allow it, a non-empty justification, and
-//!   leaves a full audit trail in the record.
-//! - Decisions after the deadline are rejected; [`evaluate_timeout`]
-//!   produces the escalation record instead.
-//! - Replay reconstructs history from records only. It never synthesizes
-//!   a receipt and never authorizes a live effect.
 
 mod bound;
 mod bound_open;

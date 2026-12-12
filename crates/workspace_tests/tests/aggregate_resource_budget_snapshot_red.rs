@@ -1,16 +1,3 @@
-// The aggregate budget types and validation moved to `budget/aggregate.rs`
-// and `budget/aggregate_validate.rs` in the source-length split series, so
-// the shell alone no longer contains the `AggregateBudgetError` variants.
-// The boundedness policy and error taxonomy moved to `budget/validate.rs`
-// and `budget/validate_error.rs`, so the shell alone no longer contains
-// `BoundednessPolicy` or `BudgetError` either. The budget computation and
-// its small-linear fast path moved to `budget/compute.rs` and
-// `budget/small_linear.rs`, so the shell alone no longer contains
-// `WholeWorkflowBudget` either. The traversal error type and its
-// conversions moved to `budget/traversal_error.rs`, so the shell alone
-// no longer contains `BudgetTraversalError` either. Concatenate the submodules
-// so the snapshot sees the same surface the production binary sees.
-// Mirrors the fix in `aggregate_resource_budget_red.rs`.
 const BUDGET_RS: &str = concat!(
     include_str!("../../vb_core/src/budget.rs"),
     "\n",
@@ -28,11 +15,6 @@ const BUDGET_RS: &str = concat!(
     "\n",
     include_str!("../../vb_core/src/budget/traversal_error.rs"),
 );
-// `vb_runtime/src/admission.rs` is a 56-line shell that `include!`s
-// focused chunks from `admission/parts/`. `include_str!` of the shell
-// alone would miss contract tokens declared in the chunks, so we
-// concatenate the shell + all chunks into `ADMISSION_RS` here at
-// compile time. Mirrors the fix in `aggregate_resource_budget_red.rs`.
 const ADMISSION_RS: &str = concat!(
     include_str!("../../vb_runtime/src/admission.rs"),
     "\n",

@@ -85,7 +85,6 @@ impl Shard {
     }
 
     pub(crate) fn handle_kill(&mut self, run: RunId, _reason: Option<String>) -> RuntimeResult<()> {
-        // C2: Reject missing runs with a typed error.
         if !self.run_state_contains(run) && !self.terminal_runs_contains(run) {
             return Err(RuntimeError::RunNotFound);
         }
@@ -143,9 +142,6 @@ impl Shard {
         if let Err(rollback) = self.run_state_insert(run, state) {
             return Err(RuntimeError::rollback_failed("drive_run", error, rollback));
         }
-        // No drive evidence crossed the durability boundary. Keep the admitted
-        // run active but mark it retryable so submit cannot strand it in
-        // `Initial` while duplicate-submit protection rejects resubmission.
         if let Err(rollback) = self.apply(run, RuntimeEvent::ResumeRollback) {
             return Err(RuntimeError::rollback_failed(
                 "drive_run_runtime_state",

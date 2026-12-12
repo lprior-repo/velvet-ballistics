@@ -1,5 +1,3 @@
-//! Nested ForEach: scoped bodies via shared dispatch, budgets, taint.
-//! Bead: vb-eirmk.4.3. All tests drive public `compile_workflow`.
 #![forbid(unsafe_code)]
 
 use crate::{CompileError, compile_workflow};

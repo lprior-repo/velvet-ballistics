@@ -1,5 +1,3 @@
-//! Durable Repeat traces: reopen, artifact replay and evidence refusal.
-
 use vb_core::{SlotValue, Taint};
 use vb_storage::JournalEvent as E;
 

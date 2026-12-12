@@ -1,11 +1,4 @@
-// =========================================================================
-// vb-1u88: Graceful Shutdown and Cancellation Edges — RED PHASE TESTS
-// These tests compile but fail assertions until implementation matches spec.
-// =========================================================================
 
-// ---------------------------------------------------------------------------
-// Section 2: Tick and Shutdown — Postconditions
-// ---------------------------------------------------------------------------
 
 #[test]
 fn vb1u88_tick_multiple_times_after_shutdown_all_false() {
@@ -58,9 +51,6 @@ fn vb1u88_drain_for_shutdown_empty_queue_returns_shutdown_in_progress() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Section 3: Handle Cancel — Postconditions
-// ---------------------------------------------------------------------------
 
 #[test]
 fn vb1u88_cancel_unknown_run_returns_ok() {
@@ -187,7 +177,6 @@ fn vb1u88_cancel_removes_run_and_releases_frame() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Pool pre-allocated to capacity (4); one frame in use
     assert_eq!(
         shard.frame_pools.get(&(1, 1)).map(|p| p.available()),
         Some(3)
@@ -198,7 +187,6 @@ fn vb1u88_cancel_removes_run_and_releases_frame() {
     );
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(shard.run_state_get(run), None);
-    // After cancel, frame returned to pool; all 4 available
     assert_eq!(
         shard.frame_pools.get(&(1, 1)).map(|p| p.available()),
         Some(4)
@@ -233,9 +221,6 @@ fn vb1u88_cancel_removes_pending_timer() {
     assert_eq!(shard.pending_timer_count(), 0);
 }
 
-// ---------------------------------------------------------------------------
-// Section 4: Status and Health Reporting
-// ---------------------------------------------------------------------------
 
 #[test]
 fn vb1u88_status_running_when_not_shutting_down() {

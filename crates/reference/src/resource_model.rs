@@ -1,8 +1,3 @@
-//! Reference resource budget model.
-//!
-//! This is the canonical reference implementation for resource budget arithmetic.
-//! Use this to verify the optimized implementation matches this behavior.
-
 mod accumulator;
 
 pub use accumulator::BudgetAccumulator;

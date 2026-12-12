@@ -1,9 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Retry-budget handlers. Owns the attempt-counter read and the
-//! in-handler write-back that advances the retry budget on each
-//! `RetryCheck` visit.
-
 use vb_core::errors::{CoreError, EngineError};
 use vb_core::frame::RunFrame;
 use vb_core::ids::{SlotIdx, StepIdx};
@@ -13,11 +9,6 @@ use crate::engine::action::execute_retry_check;
 use crate::engine::execute::handlers::read_attempt_from_slot;
 use crate::engine::types::{RetryPolicy, RuntimeEngineError, RuntimeEngineResult, RuntimeSignal};
 
-/// Handles a `RetryCheck` node. RE-003: an uninitialized policy slot is
-/// the first-visit case (attempt = 0) — the counter is advanced via
-/// in-handler write-back so subsequent visits can terminate even when
-/// the body does not write back. `checked_add` returns a typed overflow
-/// error rather than silently saturating.
 pub(super) fn handle_retry_check(
     run: &mut RunFrame,
     policy_slot: SlotIdx,

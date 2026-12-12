@@ -1,4 +1,3 @@
-//! Public compiler, validation, constructor and interpreter slot-flow contracts.
 use vb_core::ids::{ConstIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::value::{ConstValue, SlotValue};
 use vb_core::workflow::{

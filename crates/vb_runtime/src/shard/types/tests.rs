@@ -4,7 +4,6 @@ mod tests {
     use crate::RuntimeError;
     use std::time::Instant;
 
-    // ---- PendingTimer ----
 
     #[test]
     fn pending_timer_constructor_sets_fields_correctly() {
@@ -69,7 +68,6 @@ mod tests {
         assert_eq!(t1.kind, t2.kind);
     }
 
-    // ---- PendingTimerKind ----
 
     #[test]
     fn pending_timer_kind_wait_and_ask_are_distinct() {
@@ -78,7 +76,6 @@ mod tests {
         assert_eq!(PendingTimerKind::Ask, PendingTimerKind::Ask);
     }
 
-    // ---- is_valid_command_queue_capacity ----
 
     #[test]
     fn is_valid_capacity_accepts_one() {
@@ -102,7 +99,6 @@ mod tests {
         ));
     }
 
-    // ---- ShardCommandQueue ----
 
     #[test]
     fn command_queue_new_accepts_valid_capacity() {
@@ -292,7 +288,6 @@ mod tests {
         assert_eq!(ShardCommand::Shutdown.run_id(), None);
     }
 
-    // ---- ShardConfig ----
 
     #[test]
     fn shard_config_default_has_valid_capacity() {
@@ -303,7 +298,6 @@ mod tests {
         ));
     }
 
-    // ---- RuntimeState ----
 
     #[test]
     fn runtime_state_resumable_is_resumable() {
@@ -325,7 +319,6 @@ mod tests {
         assert!(!RuntimeState::Initial.is_resumable());
     }
 
-    // ---- RuntimeEvent ----
 
     #[test]
     fn runtime_event_await_action_is_resumable() {
@@ -347,7 +340,6 @@ mod tests {
         assert!(RuntimeEvent::DriveFinished.is_terminal());
     }
 
-    // ---- Numeric Timer Types ----
 
     #[test]
     fn timer_tick_new_returns_expected_value() {
@@ -506,7 +498,6 @@ mod tests {
         assert_eq!(dl1, dl2);
     }
 
-    // ---- Numeric Timer Boundary Coverage ----
 
     #[test]
     fn timer_tick_zero_get_returns_zero() {
@@ -551,7 +542,6 @@ mod tests {
 
     #[test]
     fn timer_tick_checked_add_zero_plus_max_overflows() {
-        // 0 + u64::MAX = u64::MAX (no overflow)
         let tick = TimerTick::new(0);
         let dur = TimerDuration::new(u64::MAX);
         assert_eq!(tick.checked_add(dur), Some(TimerTick::new(u64::MAX)));
@@ -589,7 +579,6 @@ mod tests {
         assert_eq!(a.partial_cmp(&b), Some(std::cmp::Ordering::Less));
         assert_eq!(b.partial_cmp(&a), Some(std::cmp::Ordering::Greater));
         assert_eq!(a.partial_cmp(&a), Some(std::cmp::Ordering::Equal));
-        // partial_cmp of equal values
         assert_eq!(
             TimerTick::new(3).partial_cmp(&TimerTick::new(3)),
             Some(std::cmp::Ordering::Equal)
@@ -599,7 +588,6 @@ mod tests {
     #[test]
     fn timer_tick_hash_is_consistent_with_eq() {
         use std::hash::{Hash, Hasher};
-        // Two equal values should have the same hash
         let t1 = TimerTick::new(42);
         let t2 = TimerTick::new(42);
         let mut h1 = std::collections::hash_map::DefaultHasher::new();
@@ -717,7 +705,6 @@ mod tests {
         assert_eq!(h1.finish(), h2.finish());
     }
 
-    // ---- TimerKind variant coverage ----
 
     #[test]
     fn timer_kind_retry_equals_retry() {
@@ -747,7 +734,6 @@ mod tests {
         assert_eq!(k1, k2);
     }
 
-    // ---- Debug format does not panic ----
 
     #[test]
     fn timer_tick_debug_format() {
@@ -781,11 +767,7 @@ mod tests {
         assert!(s2.contains("42"));
     }
 
-    // ---- IntrospectionRegistry epoch saturation (RS-214) ----
 
-    /// Constructs an `IntrospectionRegistry` whose internal `next_epoch` is
-    /// pre-seeded to a chosen value. Used to exercise the saturation boundary
-    /// without simulating 2^64 register calls.
     fn registry_with_next_epoch(next_epoch: u64) -> IntrospectionRegistry {
         IntrospectionRegistry {
             inner: std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
@@ -793,9 +775,6 @@ mod tests {
         }
     }
 
-    /// RS-214: `register` must return `IntrospectionEpochExhausted` (typed)
-    /// once `next_epoch == u64::MAX`, instead of silently reusing the same
-    /// epoch for the new handle.
     #[test]
     fn introspection_register_returns_typed_error_when_next_epoch_is_max() {
         let mut registry = registry_with_next_epoch(u64::MAX);
@@ -812,20 +791,15 @@ mod tests {
             ),
         }
 
-        // The exhausted sentinel must persist: subsequent registers must keep
-        // failing rather than silently reusing u64::MAX.
         let again = registry.register(vb_core::ids::RunId::new(9102));
         assert!(
             matches!(again, Err(RuntimeError::IntrospectionEpochExhausted)),
             "post-exhaustion registers must also return IntrospectionEpochExhausted, got {again:?}"
         );
 
-        // No handle should have been inserted into the registry.
         assert!(!registry.is_visible(run));
     }
 
-    /// RS-214: `register_with_overlap_policy` (no overlap branch) must return
-    /// `IntrospectionEpochExhausted` at the saturation boundary.
     #[test]
     fn introspection_register_with_overlap_policy_returns_typed_error_on_saturation() {
         let mut registry = registry_with_next_epoch(u64::MAX);
@@ -842,24 +816,17 @@ mod tests {
         assert!(!registry.is_visible(run));
     }
 
-    /// RS-214: `register_with_overlap_policy` (overlap branch) must return
-    /// `IntrospectionEpochExhausted` at the saturation boundary even when the
-    /// caller supplies an existing registration. This is the precise path that
-    /// would have aliased the live handle's epoch under saturating arithmetic.
     #[test]
     fn introspection_register_with_overlap_policy_overlap_branch_returns_typed_error_on_saturation()
     {
         let mut registry = registry_with_next_epoch(u64::MAX - 1);
         let run = vb_core::ids::RunId::new(9301);
 
-        // First register succeeds and advances next_epoch to u64::MAX.
         let _first = registry
             .register(run)
             .expect("first register at u64::MAX - 1 must succeed");
         assert_eq!(registry.next_epoch_for_test(), u64::MAX);
 
-        // Second call (overlap branch) must fail with the typed exhaustion error
-        // instead of reusing u64::MAX as the new epoch for the replacement handle.
         let result = registry.register_with_overlap_policy(run);
         match result {
             Err(RuntimeError::IntrospectionEpochExhausted) => {}
@@ -869,7 +836,6 @@ mod tests {
             Ok(_) => panic!("expected IntrospectionEpochExhausted on overlap branch, got Ok(_)"),
         }
 
-        // The original handle's epoch must remain unchanged.
         assert_eq!(_first.epoch(), u64::MAX - 1);
     }
 

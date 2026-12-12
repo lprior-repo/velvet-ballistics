@@ -15,11 +15,8 @@ pub(crate) struct RegisteredActionContext {
     pub output: ActionOutputReady,
     pub value: i64,
     pub mode: crate::shard::types::RegisteredExecutionMode,
-    /// Admission policy pin converted from RunPolicyPin.
     pub admission_pin: PinnedAdmissionPolicy,
-    /// Canonical serialized bytes of the action input value.
     pub encoded_bytes: Vec<u8>,
-    /// Actual frame input taint at evaluation time.
     pub input_taint: Taint,
 }
 

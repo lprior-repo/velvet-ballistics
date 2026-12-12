@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Action completion and ticket helpers for shard operations.
 
 use vb_core::action::ActionTicket;
 use vb_core::frame::StepState;
@@ -8,7 +7,6 @@ use vb_core::workflow::CompiledNodeKind;
 
 use crate::{RuntimeError, RuntimeResult};
 
-/// Validates that an action completion matches the expected ticket.
 pub fn validate_action_completion(
     state: &crate::shard::types::RunState,
     ticket: ActionTicket,
@@ -26,7 +24,6 @@ pub fn validate_action_completion(
     }
 }
 
-/// Returns the input slot for a suspended Do step.
 pub fn action_input_slot(
     state: &crate::shard::types::RunState,
     step: StepIdx,
@@ -40,7 +37,6 @@ pub fn action_input_slot(
     }
 }
 
-/// Returns the output slot for a suspended Do step.
 pub fn action_output_slot(
     state: &crate::shard::types::RunState,
     step: StepIdx,
@@ -65,7 +61,6 @@ fn validate_ticket_attempt(
             current,
         });
     }
-    // Future-attempt rejection (G005): only the scheduled attempt may complete.
     if ticket.attempt > current {
         return Err(RuntimeError::InvalidActionCompletion);
     }
@@ -107,7 +102,6 @@ fn current_action_attempt(
         .ok_or(RuntimeError::InvalidActionCompletion)
 }
 
-/// Promotes an engine-issued ticket to the live per-step attempt counter.
 pub fn normalize_scheduled_ticket(
     state: &crate::shard::types::RunState,
     ticket: ActionTicket,
@@ -127,7 +121,6 @@ pub fn normalize_scheduled_ticket(
     Ok(ActionTicket { attempt, ..ticket })
 }
 
-/// Advances PC after an action completes successfully.
 pub fn advance_after_action_completion(
     state: &mut crate::shard::types::RunState,
     step: StepIdx,
@@ -147,7 +140,6 @@ pub fn advance_after_action_completion(
     }
 }
 
-/// Records a scheduled action attempt.
 pub fn record_scheduled_attempt(state: &mut crate::shard::types::RunState, ticket: ActionTicket) {
     if ticket.attempt == 0 {
         return;

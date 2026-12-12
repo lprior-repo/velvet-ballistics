@@ -10,18 +10,6 @@ use crate::recovery::types::{
 };
 use vb_core::RunId;
 
-/// Hydrates a live RunFrame from full journal events (no snapshot).
-///
-/// # Errors
-///
-/// Returns `RecoveryError` when:
-/// - Events are empty
-/// - Derived dimensions are zero or overflow `u16`
-/// - The recovered frame seed is cannot-resume (e.g. pending
-///   actions, pending timers, pending asks, unsupported slot
-///   values/taint/payloads, or missing full-RunState components
-///   like workflow, store, action attempts, admission, collect
-///   states, action contracts, or action ABI digests).
 pub fn hydrate_run_frame_from_events(
     events: &[JournalEvent],
     run_id: RunId,

@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Index storage operations.
-//!
-//! Provides storage of status, workflow, and action index records. Each value
-//! is an enveloped record that repeats its key's identifiers; the
-//! `get_*_index_record` readers validate them.
 
 use crate::{
     error::JournalError,
@@ -15,7 +10,6 @@ use crate::{
 use crate::journal::FjallJournal;
 
 impl FjallJournal {
-    /// Inserts an enveloped status index record.
     pub fn put_status_index(
         &self,
         state: crate::types::IndexStatusState,
@@ -28,7 +22,6 @@ impl FjallJournal {
         Ok(())
     }
 
-    /// Inserts an enveloped workflow index record.
     pub fn put_workflow_index(
         &self,
         workflow: vb_core::WorkflowId,
@@ -40,7 +33,6 @@ impl FjallJournal {
         Ok(())
     }
 
-    /// Inserts an enveloped pending action index record.
     pub fn put_action_index(
         &self,
         action: vb_core::ActionId,
@@ -53,11 +45,6 @@ impl FjallJournal {
         Ok(())
     }
 
-    /// Reads and validates a status index record.
-    ///
-    /// Returns `Ok(None)` for an absent key and for a pre-envelope empty
-    /// marker. A value whose envelope or payload disagrees with the key is an
-    /// error.
     pub fn get_status_index_record(
         &self,
         state: crate::types::IndexStatusState,
@@ -73,8 +60,6 @@ impl FjallJournal {
         }
     }
 
-    /// Reads and validates a workflow index record; see
-    /// [`Self::get_status_index_record`] for the `None` and error rules.
     pub fn get_workflow_index_record(
         &self,
         workflow: vb_core::WorkflowId,
@@ -89,8 +74,6 @@ impl FjallJournal {
         }
     }
 
-    /// Reads and validates an action index record; see
-    /// [`Self::get_status_index_record`] for the `None` and error rules.
     pub fn get_action_index_record(
         &self,
         action: vb_core::ActionId,
@@ -106,13 +89,6 @@ impl FjallJournal {
         }
     }
 
-    /// Removes the pending action index marker for the given triple.
-    ///
-    /// Idempotent: removing a non-existent key is a no-op (Fjall returns
-    /// `Ok(())` for absent keys). Used to clear the index when an action
-    /// reaches a terminal state (completed, failed, abandoned) so the
-    /// runtime journal path leaves the `index_action` keyspace
-    /// consistent with the durable event log.
     pub fn delete_action_index(
         &self,
         action: vb_core::ActionId,

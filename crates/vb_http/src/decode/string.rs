@@ -18,7 +18,6 @@ impl Parser<'_, '_> {
                     }
                 }
                 0x00..=0x1f => return Err(DecodeError::InvalidJson),
-                // The caller validates the complete body as UTF-8 before scanning.
                 byte => self.string_byte(byte, &mut decoded, &mut matches)?,
             }
         }

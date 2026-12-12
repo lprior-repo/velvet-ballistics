@@ -1,4 +1,3 @@
-// Bound-gate open submissions at the decision-deadline boundary.
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -48,7 +47,6 @@ fn assert_open_rejected_as_deadline_overflow(
     Ok(())
 }
 
-/// Running runtime with a pinned policy whose run lifetime ends at `u64::MAX`.
 fn exact_fit_runtime(run: RunId) -> Result<(Runtime, Arc<GateDecisionTestJournal>), Box<dyn std::error::Error>> {
     let shard_count = NonZeroUsize::new(1).ok_or("one shard")?;
     let journal = GateDecisionTestJournal::shared();
@@ -99,7 +97,6 @@ fn runtime_open_bound_gate_accepts_exact_deadline_fit() -> TestResult {
     let (mut runtime, _journal) = exact_fit_runtime(run)?;
     let gate = bound_gate_fixture(&runtime, run, 7);
     let timeout_ms = gate.gate.timeout_ms;
-    // Pin the clock at the latest opening instant with a representable deadline.
     let exact_clock_ms = u64::MAX
         .checked_sub(timeout_ms)
         .ok_or("timeout fits u64")?;
@@ -144,7 +141,6 @@ fn runtime_submit_bound_gate_decision_approves_at_exact_deadline() -> TestResult
         );
         assert_eq!(runtime.tick_all(), Ok(true));
     }
-    // The deadline itself is inclusive: a decision processed at u64::MAX is still live.
     let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(u64::MAX);
     let input = GateDecisionInput {
         decided_at_ms: u64::MAX,

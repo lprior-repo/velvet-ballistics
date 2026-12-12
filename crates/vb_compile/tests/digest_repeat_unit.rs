@@ -1,14 +1,3 @@
-//! Unit tests for Repeat digest coverage (bead vb-xi2f.31).
-//!
-//! Proof obligations: PO-008, PO-009, PO-010.
-//!
-//! These tests verify:
-//! - PO-008: Different max_attempts → different WorkflowDigest
-//! - PO-009: Different body steps → different WorkflowDigest
-//! - PO-010: Same config → same WorkflowDigest (idempotency)
-//!
-//! All tests use the public `compile_workflow` and `compile_source` APIs.
-
 use vb_compile::{
     CompileError, CompileErrors, compile_source, compile_workflow, parse_workflow_source,
 };
@@ -62,14 +51,6 @@ fn compile_source_from_steps(steps: &str) -> Result<vb_core::CompiledWorkflow, S
     })
 }
 
-// =========================================================================
-// PO-008: test_repeat_max_attempts_changes_digest
-// =========================================================================
-
-/// PO-008: Explicit test: repeat(3, bodyA) vs repeat(5, bodyA) produce
-/// different WorkflowDigest values.
-///
-/// Non-vacuous: asserts inequality, not just that both compile.
 #[test]
 fn test_repeat_max_attempts_changes_digest() -> Result<(), String> {
     let steps_3 = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -87,7 +68,6 @@ fn test_repeat_max_attempts_changes_digest() -> Result<(), String> {
     Ok(())
 }
 
-/// PO-008 extended: Same test through compile_source path.
 #[test]
 fn test_repeat_max_attempts_changes_digest_compile_source() -> Result<(), String> {
     let steps_3 = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -105,22 +85,10 @@ fn test_repeat_max_attempts_changes_digest_compile_source() -> Result<(), String
     Ok(())
 }
 
-// =========================================================================
-// PO-009: test_repeat_body_changes_digest
-// =========================================================================
-
-/// PO-009: Explicit test: repeat(3, bodyA) vs repeat(3, bodyB) produce
-/// different WorkflowDigest values when inner Set step values differ.
-///
-/// Each body contains Set steps for this fixture,
-/// but with different output/value fields.
-/// Non-vacuous: asserts inequality.
 #[test]
 fn test_repeat_body_changes_digest() -> Result<(), String> {
-    // Single Set: output=seen, value="1"
     let steps_set = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: a_set\n          set:\n            output: seen\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    // Single Set: output=out99, value="99" — different Set content
     let steps_diff = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: a_set\n          set:\n            output: out99\n            value: \"99\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let wf_set = compile_workflow_from_steps(steps_set)?;
@@ -134,7 +102,6 @@ fn test_repeat_body_changes_digest() -> Result<(), String> {
     Ok(())
 }
 
-/// PO-009 extended: Same test through compile_source path.
 #[test]
 fn test_repeat_body_changes_digest_compile_source() -> Result<(), String> {
     let steps_set = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: a_set\n          set:\n            output: seen\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -152,15 +119,6 @@ fn test_repeat_body_changes_digest_compile_source() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// PO-008b: Boundary tests for max_attempts
-// =========================================================================
-
-/// PO-008 boundary: max_attempts=2 vs max_attempts=1 produce different digests.
-///
-/// Proves that distinct low-attempt-count repeats are digest-distinct.
-/// Note: max_attempts=0 is rejected at the YAML validation layer as non-empty,
-/// so the minimum valid value is 1.
 #[test]
 fn test_repeat_max_attempts_two_differs_from_one() -> Result<(), String> {
     let steps_two = "  - id: retry\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -178,8 +136,6 @@ fn test_repeat_max_attempts_two_differs_from_one() -> Result<(), String> {
     Ok(())
 }
 
-/// PO-008 boundary: max_attempts=u16::MAX vs max_attempts=1 produce
-/// different digests.
 #[test]
 fn test_repeat_max_attempts_max_differs_from_one() -> Result<(), String> {
     let steps_max = "  - id: retry\n    repeat:\n      max_attempts: 65535\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -197,8 +153,6 @@ fn test_repeat_max_attempts_max_differs_from_one() -> Result<(), String> {
     Ok(())
 }
 
-/// PO-008 boundary: max_attempts=2 vs max_attempts=u16::MAX produce
-/// different digests (extremal pair with valid min).
 #[test]
 fn test_repeat_max_attempts_two_differs_from_max() -> Result<(), String> {
     let steps_two = "  - id: retry\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -216,12 +170,6 @@ fn test_repeat_max_attempts_two_differs_from_max() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// PO-009b: Multi-step body compilation acceptance test
-// =========================================================================
-
-/// PO-009 extended: flat multi-step Repeat preserves ordered values, edges,
-/// public API parity, digest sensitivity and deterministic recompilation.
 #[test]
 fn test_repeat_multi_step_body_compiles_and_changes_digest()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -435,12 +383,6 @@ fn check_repeat_finish_and_terminal(
     Ok(())
 }
 
-// =========================================================================
-// PO-010: test_repeat_same_config_same_digest
-// =========================================================================
-
-/// PO-010: Explicit test: repeat(3, bodyA) vs repeat(3, bodyA) produce
-/// same WorkflowDigest (idempotency preservation).
 #[test]
 fn test_repeat_same_config_same_digest() -> Result<(), String> {
     let steps = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -456,7 +398,6 @@ fn test_repeat_same_config_same_digest() -> Result<(), String> {
     Ok(())
 }
 
-/// PO-010 extended: Same test through compile_source path.
 #[test]
 fn test_repeat_same_config_same_digest_compile_source() -> Result<(), String> {
     let steps = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -472,21 +413,10 @@ fn test_repeat_same_config_same_digest_compile_source() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// PO-009: B-008 body content sensitivity
-// =========================================================================
-
-/// PO-009 / B-008: Different single-step Set output fields produce
-/// different digests even with same max_attempts.
-///
-/// Repeat configs with same max_attempts but different Set output names
-/// must produce different WorkflowDigest values.
 #[test]
 fn test_repeat_different_set_output_changes_digest() -> Result<(), String> {
-    // Set output=out1, value="10"
     let steps_out1 = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: step_a\n          set:\n            output: out1\n            value: \"10\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    // Set output=out2, value="10" — only output field differs
     let steps_out2 = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: step_a\n          set:\n            output: out2\n            value: \"10\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let wf_out1 = compile_workflow_from_steps(steps_out1)?;
@@ -500,13 +430,6 @@ fn test_repeat_different_set_output_changes_digest() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// PO-008 / B-007: Genuine empty repeat body (zero body steps)
-// =========================================================================
-
-/// PO-008 / B-007: Repeat with empty body (body: []) is rejected at
-/// lowering with StepFieldShape because the repeat body must contain
-/// at least one Set or Do step.
 #[test]
 fn test_repeat_empty_body_rejected_with_step_field_shape() -> Result<(), String> {
     let steps_empty = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps: []\n  - id: done\n    finish:\n      result: 0\n";
@@ -528,7 +451,6 @@ fn test_repeat_empty_body_rejected_with_step_field_shape() -> Result<(), String>
     Ok(())
 }
 
-/// PO-010 extended: Same config cross-path (compile_workflow vs compile_source).
 #[test]
 fn test_repeat_same_config_same_digest_cross_path() -> Result<(), String> {
     let steps = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";

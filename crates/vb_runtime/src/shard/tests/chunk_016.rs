@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// handle_submit: trace event includes correct run id
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shard_submit_trace_event_contains_submitted_run_id() {
@@ -28,9 +25,6 @@ fn shard_submit_trace_event_contains_submitted_run_id() {
     assert_eq!(found, true);
 }
 
-// ---------------------------------------------------------------------------
-// handle_action_failure: failure with wrong step returns invalid completion
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shard_action_failure_with_wrong_step_returns_invalid_completion() {
@@ -52,7 +46,6 @@ fn shard_action_failure_with_wrong_step_returns_invalid_completion() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Fail with a step that isn't running
     let ticket = action_ticket(run, vb_core::ids::StepIdx::new(99));
     let failure = timeout_failure();
     assert_eq!(
@@ -62,9 +55,6 @@ fn shard_action_failure_with_wrong_step_returns_invalid_completion() {
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidActionCompletion));
 }
 
-// ---------------------------------------------------------------------------
-// handle_action_completion: legacy completion with wrong step
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shard_legacy_action_completed_with_wrong_step_returns_error() {
@@ -86,7 +76,6 @@ fn shard_legacy_action_completed_with_wrong_step_returns_error() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Legacy completion with a step that isn't running
     assert_eq!(
         shard.enqueue(ShardCommand::ActionCompletedLegacy {
             run,
@@ -97,9 +86,6 @@ fn shard_legacy_action_completed_with_wrong_step_returns_error() {
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidActionCompletion));
 }
 
-// ---------------------------------------------------------------------------
-// handle_ask_answer: answering after run was cancelled returns run not found
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shard_ask_answer_after_cancel_returns_run_not_found() {
@@ -143,9 +129,6 @@ fn shard_ask_answer_after_cancel_returns_run_not_found() {
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
 }
 
-// ---------------------------------------------------------------------------
-// handle_action_failure: failure after run was cancelled
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shard_action_failure_after_cancel_returns_run_not_found() {
@@ -181,9 +164,6 @@ fn shard_action_failure_after_cancel_returns_run_not_found() {
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
 }
 
-// ---------------------------------------------------------------------------
-// handle_resume: resume after cancel returns run not found
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shard_resume_after_cancel_returns_run_not_found() {
@@ -214,33 +194,7 @@ fn shard_resume_after_cancel_returns_run_not_found() {
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
 }
 
-// ==========================================================================
-// BLACKHAT SECURITY REVIEW: shard module findings
-// ==========================================================================
-//
-// Reviewer: BLACKHAT
-// Scope: shard/{impl_,lifecycle,transitions,types,helpers,timer_wheel}.rs
-//
-// BH-SHD-01: drive_state passes empty contracts bypassing action security
-// BH-SHD-02: take_run_state removes run from map before drive (fragile)
-// BH-SHD-03: handle_action_failure trace event count
-// BH-SHD-04: find_error_handler_for_failure O(n) linear scan
-// BH-SHD-05: drain_for_shutdown processes at most capacity commands
-// BH-SHD-06: SubmitWithInputs allows arbitrary slot writes
-// BH-SHD-07: Frame pool has no hard allocation cap
-// BH-SHD-08: pending_timers allows only one timer per run (last wins)
-// BH-SHD-09: AskAnswer for non-existent run errors correctly
-// BH-SHD-10: Cancel non-existent run produces no journal event
-// BH-SHD-11: step_budget_per_tick=0 creates permanent DoS
-// BH-SHD-12: Legacy completion on finished run errors correctly
-// BH-SHD-13: TimerFire after cancel returns RunNotFound
-// BH-SHD-14: Inspect after immediate completion returns NotFound
-// ==========================================================================
 
-// BH-SHD-01: drive_state passes empty contracts, bypassing action security.
-// The shard's drive_state (lifecycle.rs:371) passes &[] to
-// drive_deterministic_full, disabling all taint/capability checks.
-// Severity: HIGH.
 #[test]
 fn bh_shd_01_shard_drive_state_uses_empty_contracts() {
     let config = small_config();

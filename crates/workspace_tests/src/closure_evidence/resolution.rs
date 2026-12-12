@@ -1,5 +1,3 @@
-//! Resolution validation for non-zero exit rows.
-
 use std::collections::HashMap;
 
 use crate::closure_evidence::checks::{exit_code_is_zero, string_field};

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cold recovery at real Together branch action failure and retry boundaries.
 
 #[path = "failure_cuts/retry.rs"]
 mod retry;

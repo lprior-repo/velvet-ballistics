@@ -1,17 +1,5 @@
 #[cfg(kani)]
 mod aggregate_budget_kani_harnesses {
-    // `budget.rs` is a shell over sibling modules in `budget/`; the checked
-    // add/subtract impls live in `budget/usage_arith.rs`, the capacity fit
-    // and boundedness-policy check live in `budget/usage.rs`, the aggregate types
-    // and validation live in `budget/aggregate.rs` and
-    // `budget/aggregate_validate.rs`, the budget computation and its
-    // small-linear fast path live in `budget/compute.rs` and
-    // `budget/small_linear.rs`, and the boundedness policy and error
-    // taxonomy live in `budget/validate.rs` and `budget/validate_error.rs`,
-    // and the traversal error type and its conversions live in
-    // `budget/traversal_error.rs`, so the shell alone would miss the
-    // tokens these harnesses require.
-    // Concatenate them, mirroring `aggregate_resource_budget_red.rs`.
     const BUDGET_RS: &str = concat!(
         include_str!("../../vb_core/src/budget.rs"),
         "\n",

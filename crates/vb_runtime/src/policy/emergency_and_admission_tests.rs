@@ -1,5 +1,3 @@
-//! Tests for admission policy pinning and emergency overlay behavior.
-
 use super::*;
 use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
 

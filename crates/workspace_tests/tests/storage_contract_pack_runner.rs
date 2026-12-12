@@ -1,12 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for Fjall table contract-pack runner.
-//!
-//! These tests verify the contract behaviors of Fjall-backed storage operations
-//! including run_event append/read patterns, blob storage contracts, and
-//! keyspace range operations.
-//!
-//! Tests are written in failing-first style to establish baseline behavior
-//! before implementing the contract-pack runner infrastructure.
 
 use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 use vb_storage::{
@@ -14,13 +6,10 @@ use vb_storage::{
     WorkflowSourceRecord,
 };
 
-/// Minimum testable run id.
 const TEST_RUN: RunId = RunId::new(1);
 
-/// Digest for test artifacts.
 const TEST_DIGEST: [u8; 32] = [0xAB; 32];
 
-/// Helper: creates a temporary journal for testing.
 fn err<E: std::fmt::Debug>(e: E) -> String {
     format!("{e:?}")
 }
@@ -31,17 +20,11 @@ fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), String> {
     Ok((temp, journal))
 }
 
-// ============================================================================
-// Happy path: run_event contract
-// ============================================================================
-
-/// Contract: run_event append + range read + point read + reopen.
 #[test]
 fn run_event_contract_append_range_point_reopen() -> Result<(), String> {
     let (temp, journal) = temp_journal()?;
     let path = temp.path().to_path_buf();
 
-    // Append multiple events for a run.
     let events = vec![
         JournalEvent::RunAccepted {
             run: TEST_RUN,
@@ -66,11 +49,9 @@ fn run_event_contract_append_range_point_reopen() -> Result<(), String> {
         journal.append_journaled(event).map_err(err)?;
     }
 
-    // Range read: fetch all events for the run.
     let all_events = journal.events_for_run(TEST_RUN).map_err(err)?;
     assert_eq!(all_events.len(), 3, "should recover all 3 events");
 
-    // Point read: fetch a specific event by sequence.
     let event_seq_1 = journal.events_for_run(TEST_RUN).map_err(err)?;
     assert_eq!(
         event_seq_1.get(1).map(|e| e.seq()),
@@ -78,7 +59,6 @@ fn run_event_contract_append_range_point_reopen() -> Result<(), String> {
         "seq 1 event should be at index 1"
     );
 
-    // Reopen the journal and verify persistence.
     drop(journal);
     let reopened = FjallJournal::open(&path, None).map_err(err)?;
     let recovered_events = reopened.events_for_run(TEST_RUN).map_err(err)?;
@@ -90,7 +70,6 @@ fn run_event_contract_append_range_point_reopen() -> Result<(), String> {
     Ok(())
 }
 
-/// Contract: blob write + read + digest check + reopen.
 #[test]
 fn blob_contract_write_read_digest_reopen() -> Result<(), String> {
     let (temp, journal) = temp_journal()?;
@@ -99,21 +78,18 @@ fn blob_contract_write_read_digest_reopen() -> Result<(), String> {
     let blob_bytes = b"test blob payload for contract verification".to_vec();
     let blob_digest: [u8; 32] = blake3::hash(&blob_bytes).into();
 
-    // Write blob.
     let record = BlobRecord {
         digest: blob_digest,
         bytes: blob_bytes.clone(),
     };
     journal.put_blob(&record).map_err(err)?;
 
-    // Read blob back.
     let loaded = journal
         .blob(blob_digest)
         .map_err(err)?
         .ok_or_else(|| "blob should exist after put".to_string())?;
     assert_eq!(loaded.bytes, blob_bytes, "blob content should match");
 
-    // Digest check: reading with wrong digest should return None.
     let wrong_digest: [u8; 32] = [0xFF; 32];
     let result = journal.blob(wrong_digest);
     assert!(
@@ -121,7 +97,6 @@ fn blob_contract_write_read_digest_reopen() -> Result<(), String> {
         "wrong digest should return None"
     );
 
-    // Reopen and verify blob persists.
     drop(journal);
     let reopened = FjallJournal::open(&path, None).map_err(err)?;
     let recovered = reopened
@@ -135,30 +110,12 @@ fn blob_contract_write_read_digest_reopen() -> Result<(), String> {
     Ok(())
 }
 
-// ============================================================================
-// Error path: invalid key prefix
-// ============================================================================
-
-/// Contract: wrong key prefix returns typed key error.
-///
-/// This test verifies the contract-pack runner's ability to detect and reject
-/// malformed keys. Since FjallJournal doesn't expose raw keyspace access via
-/// public API, we test the expected contract behavior through the existing
-/// typed APIs: inserting a run header with run_id=0 should be rejected
-/// with a typed error since run_id=0 is invalid per the contract schema.
 #[test]
 fn invalid_key_prefix_returns_typed_error() -> Result<(), String> {
     let (_temp, journal) = temp_journal()?;
 
-    // The contract-pack runner should validate that run_id=0 is invalid
-    // and return a typed error (e.g., InvalidRunId or similar).
-    // Currently, run_id=0 returns Ok(None) - this is the failing-first
-    // assertion that documents the expected contract behavior.
     let result = journal.run_header(RunId::new(0));
 
-    // This assertion SHOULD fail after contract-pack runner implementation:
-    // the contract specifies run_id=0 is invalid and must return a typed error.
-    // Currently, this passes (returns Ok(None)) but should return Err.
     assert!(
         result.is_err(),
         "run_id=0 should return a typed error (contract violation), \
@@ -167,16 +124,10 @@ fn invalid_key_prefix_returns_typed_error() -> Result<(), String> {
     Ok(())
 }
 
-/// Contract: missing compiled IR digest returns Ok(None).
-///
-/// This test verifies that querying a non-existent compiled IR digest
-/// returns Ok(None), not an error. The storage layer does not enforce
-/// artifact verification - that is a higher-level concern.
 #[test]
 fn missing_compiled_ir_digest_returns_none() -> Result<(), String> {
     let (_temp, journal) = temp_journal()?;
 
-    // Store a compiled IR with a specific digest.
     let ir_bytes = b"test compiled ir payload".to_vec();
     let ir_digest = WorkflowDigest::from_bytes(blake3::hash(&ir_bytes).into());
 
@@ -186,12 +137,9 @@ fn missing_compiled_ir_digest_returns_none() -> Result<(), String> {
     };
     journal.put_compiled_ir(&ir_record).map_err(err)?;
 
-    // Query with a different (non-existent) digest.
     let missing_digest = WorkflowDigest::from_bytes([0xCC; 32]);
     let result = journal.compiled_ir(missing_digest);
 
-    // Missing artifacts return Ok(None) - this is the correct behavior
-    // for the storage layer. Artifact verification is a higher-level concern.
     assert!(
         result.map_err(err)?.is_none(),
         "missing digest should return Ok(None), not an error"
@@ -199,21 +147,14 @@ fn missing_compiled_ir_digest_returns_none() -> Result<(), String> {
     Ok(())
 }
 
-// ============================================================================
-// Edge case: empty keyspace range
-// ============================================================================
-
-/// Contract: empty keyspace range returns no rows.
 #[test]
 fn empty_keyspace_range_returns_no_rows() -> Result<(), String> {
     let (_temp, journal) = temp_journal()?;
 
-    // Query events for a run that has no events.
     let empty_run = RunId::new(99999);
     let events = journal.events_for_run(empty_run).map_err(err)?;
     assert!(events.is_empty(), "empty run should return no events");
 
-    // Query blobs with a digest that doesn't exist.
     let missing_blob_digest: [u8; 32] = [0xAA; 32];
     let blob_result = journal.blob(missing_blob_digest);
     assert!(
@@ -221,7 +162,6 @@ fn empty_keyspace_range_returns_no_rows() -> Result<(), String> {
         "missing blob should return None"
     );
 
-    // Query compiled_ir with non-existent digest.
     let missing_ir_digest = WorkflowDigest::from_bytes([0xDD; 32]);
     let ir_result = journal.compiled_ir(missing_ir_digest);
     assert!(
@@ -229,7 +169,6 @@ fn empty_keyspace_range_returns_no_rows() -> Result<(), String> {
         "missing compiled_ir should return None"
     );
 
-    // Query run_header for non-existent run.
     let missing_run = RunId::new(88888);
     let header_result = journal.run_header(missing_run);
     assert!(
@@ -239,16 +178,10 @@ fn empty_keyspace_range_returns_no_rows() -> Result<(), String> {
     Ok(())
 }
 
-/// Contract: delete or retention boundary removes expected keys only.
-/// Contract: delete/trim boundary removes expected keys only.
-///
-/// Verifies that deleting blob2 via `trim_blob` only affects blob2
-/// while preserving blob1 and blob3.
 #[test]
 fn delete_retention_boundary_removes_expected_keys_only() -> Result<(), String> {
     let (temp, journal) = temp_journal()?;
 
-    // Write multiple blobs with different digests.
     let blob1_bytes = b"blob one".to_vec();
     let blob1_digest: [u8; 32] = blake3::hash(&blob1_bytes).into();
     let blob2_bytes = b"blob two".to_vec();
@@ -275,7 +208,6 @@ fn delete_retention_boundary_removes_expected_keys_only() -> Result<(), String> 
         })
         .map_err(err)?;
 
-    // Verify all three exist.
     assert!(
         journal.blob(blob1_digest).map_err(err)?.is_some(),
         "blob1 should exist"
@@ -289,14 +221,12 @@ fn delete_retention_boundary_removes_expected_keys_only() -> Result<(), String> 
         "blob3 should exist"
     );
 
-    // Delete blob2 using trim_blob - deletion should only affect blob2.
     let trim_result = journal.trim_blob(blob2_digest);
     assert!(
         trim_result.is_ok(),
         "trim_blob should succeed for existing blob"
     );
 
-    // Verify blob2 is deleted but blob1 and blob3 are unaffected.
     let blob2_lookup = journal.blob(blob2_digest);
     assert!(
         blob2_lookup.map_err(err)?.is_none(),
@@ -311,7 +241,6 @@ fn delete_retention_boundary_removes_expected_keys_only() -> Result<(), String> 
         "blob3 should be unaffected by blob2 deletion"
     );
 
-    // Reopen and verify deletion is durable.
     drop(journal);
     let reopened = FjallJournal::open(temp.path(), None).map_err(err)?;
     assert!(
@@ -329,16 +258,10 @@ fn delete_retention_boundary_removes_expected_keys_only() -> Result<(), String> 
     Ok(())
 }
 
-// ============================================================================
-// Contract-pack runner specific tests
-// ============================================================================
-
-/// Contract-pack runner: range scan over events with mixed prefixes.
 #[test]
 fn range_scan_detects_mixed_prefix_keys() -> Result<(), String> {
     let (_temp, journal) = temp_journal()?;
 
-    // Write events for two different runs.
     let run_a = RunId::new(100);
     let run_b = RunId::new(200);
 
@@ -357,7 +280,6 @@ fn range_scan_detects_mixed_prefix_keys() -> Result<(), String> {
         })
         .map_err(err)?;
 
-    // Query events for run_a only.
     let events_a = journal.events_for_run(run_a).map_err(err)?;
     assert_eq!(events_a.len(), 1, "run_a should have exactly 1 event");
     assert_eq!(
@@ -366,7 +288,6 @@ fn range_scan_detects_mixed_prefix_keys() -> Result<(), String> {
         "event should belong to run_a"
     );
 
-    // Query events for run_b only.
     let events_b = journal.events_for_run(run_b).map_err(err)?;
     assert_eq!(events_b.len(), 1, "run_b should have exactly 1 event");
     assert_eq!(
@@ -377,12 +298,10 @@ fn range_scan_detects_mixed_prefix_keys() -> Result<(), String> {
     Ok(())
 }
 
-/// Contract-pack runner: compiled IR artifact verification.
 #[test]
 fn compiled_ir_artifact_verification_contract() -> Result<(), String> {
     let (_temp, journal) = temp_journal()?;
 
-    // Write a compiled IR artifact.
     let ir_content = b"valid compiled workflow ir bytes".to_vec();
     let ir_digest = WorkflowDigest::from_bytes(blake3::hash(&ir_content).into());
 
@@ -392,7 +311,6 @@ fn compiled_ir_artifact_verification_contract() -> Result<(), String> {
     };
     journal.put_compiled_ir(&ir_record).map_err(err)?;
 
-    // Retrieve and verify.
     let retrieved = journal
         .compiled_ir(ir_digest)
         .map_err(err)?
@@ -406,7 +324,6 @@ fn compiled_ir_artifact_verification_contract() -> Result<(), String> {
         "retrieved digest should match original"
     );
 
-    // Verify with wrong digest should not find the artifact.
     let tampered_digest = WorkflowDigest::from_bytes([0x11; 32]);
     let tampered_result = journal.compiled_ir(tampered_digest);
     assert!(
@@ -416,12 +333,10 @@ fn compiled_ir_artifact_verification_contract() -> Result<(), String> {
     Ok(())
 }
 
-/// Contract-pack runner: workflow source artifact verification.
 #[test]
 fn workflow_source_artifact_verification_contract() -> Result<(), String> {
     let (_temp, journal) = temp_journal()?;
 
-    // Write a workflow source artifact.
     let source_content = b"version: velvet-ballistics/v1\nname: test".to_vec();
     let source_digest = WorkflowDigest::from_bytes(blake3::hash(&source_content).into());
 
@@ -431,7 +346,6 @@ fn workflow_source_artifact_verification_contract() -> Result<(), String> {
     };
     journal.put_workflow_source(&source_record).map_err(err)?;
 
-    // Retrieve and verify.
     let retrieved = journal
         .workflow_source(source_digest)
         .map_err(err)?
@@ -447,12 +361,10 @@ fn workflow_source_artifact_verification_contract() -> Result<(), String> {
     Ok(())
 }
 
-/// Contract-pack runner: run header persistence contract.
 #[test]
 fn run_header_persistence_contract() -> Result<(), String> {
     let (temp, journal) = temp_journal()?;
 
-    // Write a run header.
     let run_id = RunId::new(42);
     let workflow_id = WorkflowId::new(7);
     let compiled_digest = WorkflowDigest::from_bytes([0x99; 32]);
@@ -466,7 +378,6 @@ fn run_header_persistence_contract() -> Result<(), String> {
     };
     journal.put_run_header(&header).map_err(err)?;
 
-    // Retrieve and verify.
     let retrieved = journal
         .run_header(run_id)
         .map_err(err)?
@@ -481,7 +392,6 @@ fn run_header_persistence_contract() -> Result<(), String> {
         "compiled_digest should match"
     );
 
-    // Reopen and verify persistence.
     drop(journal);
     let reopened = FjallJournal::open(temp.path(), None).map_err(err)?;
     let recovered = reopened
@@ -496,11 +406,6 @@ fn run_header_persistence_contract() -> Result<(), String> {
     Ok(())
 }
 
-/// Contract-pack runner: multiple runs event isolation.
-///
-/// This test verifies that events for different runs are properly isolated
-/// and do not contaminate each other. Each run's events must be independent
-/// and retrievable without interference from other runs.
 #[test]
 fn multiple_runs_event_isolation_contract() -> Result<(), String> {
     let (_temp, journal) = temp_journal()?;
@@ -509,8 +414,6 @@ fn multiple_runs_event_isolation_contract() -> Result<(), String> {
     let run_2 = RunId::new(1002);
     let run_3 = RunId::new(1003);
 
-    // Append events to each run - each run starts at seq 0 per journal contract.
-    // Run 1: seq 0, 1
     journal
         .append_journaled(&JournalEvent::RunAccepted {
             run: run_1,
@@ -527,7 +430,6 @@ fn multiple_runs_event_isolation_contract() -> Result<(), String> {
         })
         .map_err(err)?;
 
-    // Run 2: seq 0, 1
     journal
         .append_journaled(&JournalEvent::RunAccepted {
             run: run_2,
@@ -544,7 +446,6 @@ fn multiple_runs_event_isolation_contract() -> Result<(), String> {
         })
         .map_err(err)?;
 
-    // Run 3: seq 0, 1
     journal
         .append_journaled(&JournalEvent::RunAccepted {
             run: run_3,
@@ -561,18 +462,15 @@ fn multiple_runs_event_isolation_contract() -> Result<(), String> {
         })
         .map_err(err)?;
 
-    // Verify each run has exactly 2 events, isolated from others.
     for run in [run_1, run_2, run_3] {
         let events = journal.events_for_run(run).map_err(err)?;
         assert_eq!(events.len(), 2, "each run should have exactly 2 events");
     }
 
-    // Verify cross-run isolation: run_1 should not see run_2's events.
     let run_1_events = journal.events_for_run(run_1).map_err(err)?;
     let run_2_events = journal.events_for_run(run_2).map_err(err)?;
     let run_3_events = journal.events_for_run(run_3).map_err(err)?;
 
-    // Each run's first event should be at seq 0
     assert_eq!(
         run_1_events.get(0).map(|e| e.seq()),
         Some(EventSeq::new(0)),
@@ -589,8 +487,6 @@ fn multiple_runs_event_isolation_contract() -> Result<(), String> {
         "run_3 first event should be at seq 0"
     );
 
-    // Verify runs are isolated - different runs have different workflow digests.
-    // Extract workflow digest via pattern matching on RunAccepted variant.
     let run_1_digest = match run_1_events
         .first()
         .ok_or_else(|| "missing run_1 first event".to_string())?

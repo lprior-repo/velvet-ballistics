@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Recovery types for velvet-ballistics journal.
-//!
-//! Provides:
-//! - Digest mismatch detection types
-//! - Recovery state types
-//! - Frame seed types for live-frame reconstruction
 
 mod cannot_resume;
 mod cannot_resume_reason;

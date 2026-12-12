@@ -1,5 +1,3 @@
-//! Typed error assertions shared by journal fuzz targets.
-
 pub(super) fn assert_typed_journal_error(error: vb_storage::JournalError) {
     use vb_storage::JournalError;
     match error {

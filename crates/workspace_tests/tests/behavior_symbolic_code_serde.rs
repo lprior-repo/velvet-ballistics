@@ -1,17 +1,6 @@
-//! Behavior tests: SymbolicCode serde integration.
-//!
-//! B-011, B-012, B-013: SymbolicCode Serialize/Deserialize
-//! - Serialize produces a JSON string of the symbolic name
-//! - Deserialize accepts registered symbolic names and rejects unknown names
-//! - Deserialize rejects malformed JSON
-
 #![forbid(unsafe_code)]
 
 use vb_core::diagnostic::{CODE_REGISTRY, SymbolicCode};
-
-// ---------------------------------------------------------------------------
-// B-011: Serialize
-// ---------------------------------------------------------------------------
 
 #[test]
 fn symbolic_code_serialize_produces_json_string_of_symbolic_name()
@@ -45,10 +34,6 @@ fn symbolic_code_serialize_never_outputs_numeric_format() -> Result<(), Box<dyn 
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// B-012: Deserialize — accepts registered names
-// ---------------------------------------------------------------------------
 
 #[test]
 fn symbolic_code_deserialize_accepts_registered_name() -> Result<(), Box<dyn std::error::Error>> {
@@ -88,10 +73,6 @@ fn symbolic_code_serde_round_trip_all_registered_names() -> Result<(), Box<dyn s
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// B-013: Deserialize — rejects unknown/malformed
-// ---------------------------------------------------------------------------
-
 #[test]
 fn symbolic_code_deserialize_rejects_unknown_code_name() {
     let result: Result<SymbolicCode, _> = serde_json::from_str("\"BOGUS_NOT_A_CODE\"");
@@ -129,7 +110,6 @@ fn symbolic_code_deserialize_rejects_whitespace_variant() {
 
 #[test]
 fn symbolic_code_deserialize_rejects_leading_trailing_spaces_in_json() {
-    // JSON string with spaces - the spaces are part of the string value
     let result: Result<SymbolicCode, _> = serde_json::from_str("\"  DUPLICATE_KEY  \"");
     assert!(result.is_err(), "should reject string with extra spaces");
 }

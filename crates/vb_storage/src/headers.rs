@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-//! Run header storage operations.
-//!
-//! Provides storage and retrieval of run metadata records.
 
 use crate::{
     codec::decode_record,
@@ -17,11 +14,6 @@ mod scan;
 pub use scan::RunHeaderScanError;
 
 impl FjallJournal {
-    /// Stores run metadata by run id with a strict durability barrier.
-    ///
-    /// Stages the run header into a single atomic `JournalWriteBatch` and
-    /// commits it with `PersistMode::SyncAll` under `write_lock`, so the
-    /// header is never visible to readers without being durable on disk.
     pub fn put_run_header(&self, record: &RunHeaderRecord) -> Result<(), JournalError> {
         let _guard = self
             .write_lock
@@ -32,10 +24,6 @@ impl FjallJournal {
         batch.strict().commit()
     }
 
-    /// Loads run metadata by run id.
-    ///
-    /// Returns `Err(InvalidRunId)` if `run` is zero, as zero is not a valid run identifier
-    /// per the storage contract.
     pub fn run_header(&self, run: vb_core::RunId) -> Result<Option<RunHeaderRecord>, JournalError> {
         if run.get() == 0 {
             return Err(JournalError::InvalidRunId { run });
@@ -50,19 +38,7 @@ impl FjallJournal {
         )
     }
 
-    /// Loads all run metadata records in key order.
-    ///
-    /// Scans the run-header keyspace with
-    /// [`KeyspaceScanPolicy::FailClosed`](crate::keys::KeyspaceScanPolicy::FailClosed)
-    /// (the production default): if a row's key is not exactly
-    /// `RUN_ONLY_KEY_BYTES` long, the scan aborts and surfaces
-    /// [`JournalError::MalformedKeyspaceRow`] instead of silently
-    /// dropping the row or producing an inconsistent `headers` vector.
     pub fn run_headers(&self) -> Result<Vec<RunHeaderRecord>, JournalError> {
-        // CC-003 capacity hint: 16 is a Holzmann-Rust bounded knowledge
-        // estimate for the typical case (per-workflow running set of
-        // active runs). The Vec grows via standard doubling if more
-        // headers exist, but this avoids the initial 0->4 doubling.
         let mut headers = Vec::with_capacity(16);
         let prefix = [PREFIX_RUN_HEADER];
         for item in self.run_header.prefix(prefix) {

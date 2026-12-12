@@ -2,8 +2,6 @@
 
 use crate::workflow::{CompiledNode, CompiledNodeKind};
 
-// The original producer has at most two nodes of these six kinds. A true
-// result implies full equality; other lengths and kinds return false.
 pub(super) fn focused_nodes_equal(left: &[CompiledNode], right: &[CompiledNode]) -> bool {
     left.len() == right.len()
         && left.len() <= 2

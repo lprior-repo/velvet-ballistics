@@ -1,16 +1,8 @@
 #![forbid(unsafe_code)]
 
-//! Action ticket in the shape written before the fencing token existed.
-
 use serde::{Deserialize, Serialize};
 use vb_core::{ActionId, ActionTicket, RunId, StepIdx};
 
-/// Action ticket as written before the fencing token existed.
-///
-/// A record in this shape decodes with [`ActionTicket::fencing_token`] zero.
-/// Fencing reads zero as "unknown", not "stale": the durable ticket identity
-/// still rejects wrong attempts, and refusing every pre-token completion would
-/// strand runs across an upgrade.
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub(crate) struct LegacyActionTicket {
     pub(crate) run: RunId,

@@ -138,9 +138,6 @@ impl FacadeKernelState {
         taint: Taint,
     ) -> Result<(), KernelRuntimeError> {
         match shape {
-            // ERR-004 / LETHAL-001 fix: Stale ask must fail with RunNotFound per contract
-            // (contract.md:64-65, vb_vt2f_direct_runtime_api_acceptance.rs:658-698).
-            // Stale means the ask ticket's run is terminal/active=false; it cannot be answered.
             TicketShape::Matching if self.target_active && self.target_asking => {
                 self.answer_value = Some(value);
                 self.answer_taint = taint;
@@ -156,8 +153,6 @@ impl FacadeKernelState {
 
     fn tick_after_answer(&mut self, shape: TicketShape) -> Result<(), KernelRuntimeError> {
         match shape {
-            // ERR-004 / LETHAL-001 fix: Stale ask must fail with RunNotFound per contract.
-            // A Stale ticket's run is no longer active, so tick cannot complete it.
             TicketShape::Matching if self.answer_value.is_some() => {
                 self.target_active = false;
                 Ok(())
@@ -165,7 +160,6 @@ impl FacadeKernelState {
             TicketShape::Stale | TicketShape::WrongRun | TicketShape::AbsentRun => {
                 Err(KernelRuntimeError::RunNotFound)
             }
-            // Matching with no answer value is also an error
             TicketShape::Matching => Err(KernelRuntimeError::RunNotFound),
         }
     }
@@ -254,15 +248,12 @@ fn vt2f_runtime_facade_semantics() {
     let value = answer_value(selector);
     let answer_result = ask_state.answer_ask(shape, value, Taint::Clean);
     let tick_result = ask_state.tick_after_answer(shape);
-    // ERR-004 / LETHAL-001 fix: Stale ask MUST return RunNotFound (matching is Ok).
-    // The else branch now correctly covers Stale, WrongRun, and AbsentRun.
     if matches!(shape, TicketShape::Matching) {
         assert!(answer_result.is_ok());
         assert!(tick_result.is_ok());
         assert_eq!(ask_state.answer_value, Some(value));
         assert_eq!(ask_state.answer_taint, Taint::Clean);
     } else {
-        // Stale/WrongRun/AbsentRun all return RunNotFound per ERR-004 contract.
         assert!(matches!(
             answer_result,
             Err(KernelRuntimeError::RunNotFound)

@@ -12,7 +12,6 @@ fn test_single_line_context() -> Result<(), String> {
 fn test_first_line_window() -> Result<(), String> {
     let lines: Vec<String> = (1..=5).map(|i| format!("line {}", i)).collect();
     let ctx = get_context(&lines, 1)?;
-    // Window for line 1 (0-based index 0): [0.saturating_sub(3)..min(5, 0+6)] = [0..5]
     assert_eq!(ctx, "line 1 line 2 line 3 line 4 line 5");
     Ok(())
 }
@@ -21,7 +20,6 @@ fn test_first_line_window() -> Result<(), String> {
 fn test_middle_line_window() -> Result<(), String> {
     let lines: Vec<String> = (1..=10).map(|i| format!("line {}", i)).collect();
     let ctx = get_context(&lines, 5)?;
-    // Window for line 5 (0-based index 4): [4-3..min(10, 4+6)] = [1..10]
     assert_eq!(
         ctx,
         "line 2 line 3 line 4 line 5 line 6 line 7 line 8 line 9 line 10"
@@ -33,7 +31,6 @@ fn test_middle_line_window() -> Result<(), String> {
 fn test_last_line_window() -> Result<(), String> {
     let lines: Vec<String> = (1..=5).map(|i| format!("line {}", i)).collect();
     let ctx = get_context(&lines, 5)?;
-    // Window for line 5 (0-based index 4): [4-3..min(5, 4+6)] = [1..5]
     assert_eq!(ctx, "line 2 line 3 line 4 line 5");
     Ok(())
 }
@@ -130,7 +127,6 @@ fn test_match_identifiers_mirrored() {
 
 #[test]
 fn test_match_identifiers_underscore_component() {
-    // components() splits on _; Foo matches Foo_Bar via component expansion
     let span = "pub fn Foo() {}";
     let ctx = "// Foo_Bar from crates/a.rs:1";
     assert!(match_identifiers(span, ctx, &[]));
@@ -138,7 +134,6 @@ fn test_match_identifiers_underscore_component() {
 
 #[test]
 fn test_match_identifiers_underscore_no_concatenation() {
-    // components() never concatenates; FooBar does NOT match Foo_Bar
     let span = "pub fn FooBar() {}";
     let ctx = "// Foo_Bar from crates/a.rs:1";
     assert!(!match_identifiers(span, ctx, &[]));
@@ -146,8 +141,6 @@ fn test_match_identifiers_underscore_no_concatenation() {
 
 #[test]
 fn test_match_identifiers_numeric_prefix() {
-    // IDENT_RE [A-Za-z_][A-Za-z0-9_]* scans for letter-start identifiers;
-    // "123alpha" yields "alpha" (letter-start), no standalone alpha in context
     let span = "pub fn alpha() {}";
     let ctx = "// see 123alpha from crates/a.rs:1";
     assert!(match_identifiers(span, ctx, &[]));
@@ -155,7 +148,6 @@ fn test_match_identifiers_numeric_prefix() {
 
 #[test]
 fn test_match_identifiers_numeric_prefix_mismatch() {
-    // "123alpha" yields "alpha"; beta does not match
     let span = "pub fn beta() {}";
     let ctx = "// see 123alpha from crates/a.rs:1";
     assert!(!match_identifiers(span, ctx, &[]));
@@ -163,7 +155,6 @@ fn test_match_identifiers_numeric_prefix_mismatch() {
 
 #[test]
 fn test_match_identifiers_numeric_only_no_match() {
-    // Numeric-only tokens are not identifiers; 123 vs 123 does not match
     let span = "123";
     let ctx = "123";
     assert!(!match_identifiers(span, ctx, &[]));
@@ -171,8 +162,6 @@ fn test_match_identifiers_numeric_only_no_match() {
 
 #[test]
 fn test_match_identifiers_mirror_underscore_order() {
-    // Mirror suffix stripped first, then components expanded:
-    // MirrorFoo_Bar → Foo_Bar → {Foo, Bar}; Foo matches
     let span = "pub fn Foo() {}";
     let ctx = "// MirrorFoo_Bar from crates/a.rs:1";
     assert!(match_identifiers(span, ctx, &[]));
@@ -180,7 +169,6 @@ fn test_match_identifiers_mirror_underscore_order() {
 
 #[test]
 fn test_match_identifiers_mirror_underscore_no_concatenation() {
-    // Even after Mirror stripping, FooBar does not match Foo_Bar
     let span = "pub fn FooBar() {}";
     let ctx = "// MirrorFoo_Bar from crates/a.rs:1";
     assert!(!match_identifiers(span, ctx, &[]));
@@ -188,7 +176,6 @@ fn test_match_identifiers_mirror_underscore_no_concatenation() {
 
 #[test]
 fn test_match_identifiers_mirror_underscore_no_match() {
-    // MirrorFoo_Bar expands to {Foo, Bar}; Baz matches neither
     let span = "pub fn Baz() {}";
     let ctx = "// MirrorFoo_Bar from crates/a.rs:1";
     assert!(!match_identifiers(span, ctx, &[]));
@@ -196,19 +183,16 @@ fn test_match_identifiers_mirror_underscore_no_match() {
 
 #[test]
 fn test_match_identifiers_short_token_casefold() {
-    // Short full token "X" matches Mirror-expanded "x" via casefold
     assert!(match_identifiers("X", "Mirrorx", &[]));
 }
 
 #[test]
 fn test_match_identifiers_short_underscore_full_token() {
-    // Full token "X_Y" matches Mirror-expanded "x_y" via casefold
     assert!(match_identifiers("X_Y", "Mirrorx_y", &[]));
 }
 
 #[test]
 fn test_match_identifiers_stopped_span_component() {
-    // "types" is STOP; span component "types" does not create a hit
     assert!(!match_identifiers("abc_types", "Mirrortypes", &["types"]));
 }
 

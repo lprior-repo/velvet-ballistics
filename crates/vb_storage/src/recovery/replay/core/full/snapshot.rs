@@ -3,16 +3,6 @@ use crate::recovery::types::{ActionReplayTracker, RecoveryError, RecoveryResult}
 use crate::{EventSeq, FjallJournal, JournalEvent};
 use vb_core::{ActionId, RunId, StepIdx, WorkflowDigest};
 
-/// Loads a snapshot from the journal.
-///
-/// Translates the journal result into a typed recovery error:
-/// - `Ok(Some(snapshot))` → snapshot returned.
-/// - `Ok(None)` (no record in keyspace) → `RecoveryError::MissingSnapshot`
-///   so callers can pick snapshot-plus-tail recovery or full-journal
-///   recovery without conflating "absent" with "unreadable".
-/// - `Err(JournalError::PostcardDecodeFailed(_))` (record present but
-///   envelope / payload bytes undecodable) → `RecoveryError::CorruptSnapshot`.
-/// - any other journal error → `RecoveryError::Journal(other)`.
 pub fn load_snapshot(
     journal: &FjallJournal,
     run: RunId,
@@ -28,8 +18,6 @@ pub fn load_snapshot(
     }
 }
 
-/// Replays from a snapshot plus tail events.
-/// The snapshot provides the base state, and tail events are replayed on top.
 pub fn recover_snapshot_plus_tail(
     snapshot: &crate::recovery::types::RunSnapshot,
     tail_events: &[JournalEvent],

@@ -208,16 +208,6 @@ mod error_code_tests {
         );
     }
 
-    // -----------------------------------------------------------------
-    // vb-1rqz7.28 / SC-009: `JournalError::Trim(inner)` must delegate
-    // the diagnostic code to the wrapped `TrimError`, so a
-    // journal-wrapped trim error still surfaces its underlying
-    // failure code (e.g. INCOMPLETE_TRIM, WRONG_RUN) instead of
-    // collapsing to the generic FJALL fallback.
-    // -----------------------------------------------------------------
-
-    /// `JournalError::Trim(TrimError::Journal(inner))` must propagate
-    /// the inner journal diagnostic code through the trim wrapper.
     #[test]
     fn journal_error_trim_wrapper_delegates_to_inner_journal_error_code() {
         let inner = JournalError::WrongRun {
@@ -238,10 +228,6 @@ mod error_code_tests {
         );
     }
 
-    /// `JournalError::Trim(TrimError::IncompleteTrim { .. })` must
-    /// surface the `INCOMPLETE_TRIM_CODE` directly rather than the
-    /// generic `FJALL_CODE`. This is the code path exercised by
-    /// `count_trimmable_events` when it observes a malformed key.
     #[test]
     fn journal_error_trim_wrapper_delegates_incomplete_trim_code() {
         let inner = TrimError::IncompleteTrim { deleted_count: 0 };
@@ -258,8 +244,6 @@ mod error_code_tests {
         );
     }
 
-    /// `JournalError::Trim(TrimError::NoDurableSnapshot { .. })` must
-    /// surface the `NO_DURABLE_SNAPSHOT_CODE`.
     #[test]
     fn journal_error_trim_wrapper_delegates_no_durable_snapshot_code() {
         let inner = TrimError::NoDurableSnapshot { run: RunId::new(7) };
@@ -271,8 +255,6 @@ mod error_code_tests {
         );
     }
 
-    /// `JournalError::Trim(TrimError::RetentionPolicyBlocks { .. })` must
-    /// surface the `RETENTION_POLICY_BLOCKS_CODE`.
     #[test]
     fn journal_error_trim_wrapper_delegates_retention_policy_code() {
         let inner = TrimError::RetentionPolicyBlocks {
@@ -286,9 +268,6 @@ mod error_code_tests {
         );
     }
 
-    /// `JournalError::symbolic_code()` for `Self::Trim(inner)` must
-    /// resolve to the inner's registered symbolic code, not
-    /// `INTERNAL_INVARIANT`.
     #[test]
     fn journal_error_trim_wrapper_symbolic_code_is_inner() {
         use vb_core::SymbolicCode;
@@ -311,10 +290,6 @@ mod error_code_tests {
         );
     }
 
-    /// Previously unregistered journal codes map to their specific
-    /// symbolic codes instead of the `INTERNAL_INVARIANT` fallback,
-    /// through both the name-based inherent `symbolic_code` and the
-    /// numeric `HasSymbolicCode` path.
     #[test]
     fn previously_unregistered_journal_codes_map_to_specific_symbolic_codes() {
         use vb_core::{HasSymbolicCode, SymbolicCode};
@@ -382,10 +357,6 @@ mod error_code_tests {
         }
     }
 
-    /// Previously unregistered trim and warning codes resolve to their
-    /// specific symbolic codes instead of the `INTERNAL_INVARIANT`
-    /// fallback: trim errors through the `JournalError::Trim` wrapper,
-    /// the warning through its numeric code.
     #[test]
     fn previously_unregistered_trim_and_warning_codes_resolve_symbolically() {
         use crate::error::warnings::VerificationWarning;

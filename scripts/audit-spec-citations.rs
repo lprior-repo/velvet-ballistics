@@ -1,21 +1,6 @@
-// Citation audit scanner entry.
-// Compiles with: rustc --edition=2024 scripts/audit-spec-citations.rs
-// Runs with: target/audit-spec-citations <repo-root> [file ...]
-//
-// Preserves all checks and reporting of scripts/audit-spec-citations.py:
-// - Citation extraction from // comment lines
-// - Path resolution: registry, explicit, suffix, basename
-// - Line range validation
-// - Contextual identifier matching
-// - Cargo.lock pin verification for registry citations
-//
-// Exit codes: 0 = pass, 1 = citation failures, 64 = usage error,
-//            2 = scanner internal error, 3 = I/O error
 
 const REGISTRY_PREFIX: &str = "/.cargo/registry/src/";
 
-// STOP set from Python source: 58 common terms that are not
-// contextual identifiers
 const STOP: &[&str] = &[
     "types",
     "rs",

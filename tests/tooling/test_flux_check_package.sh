@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Integration tests for flux-check-package.sh (I11-I20)
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 SCRIPT="$ROOT/scripts/flux-check-package.sh"
@@ -53,8 +52,6 @@ test_i17() {
   echo "$out" | grep -qi 'unsupported.*--all-targets' || { printf 'missing unsupported --all-targets\n'; return 1; }
 }
 test_i18() {
-  # Behavioral test: pass --message-format human through to cargo flux
-  # Create a fake cargo that records what it received and verify flag passthrough
   local tmp; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
   local fake_cargo; fake_cargo="$tmp/cargo"
   cat > "$fake_cargo" <<'FAKE_CARGO'
@@ -67,21 +64,15 @@ FAKE_CARGO
   rm -f /tmp/fake_cargo_args_f18.txt
 
   local out; out="$(PATH="$tmp:/usr/bin:/bin" "$SCRIPT" vb_core --message-format human 2>&1)"; local rc=$?
-  # With a fake cargo, we don't require exit 0 (script may fail earlier)
-  # But we verify --message-format was NOT rejected
   if echo "$out" | grep -qi 'unsupported'; then
     printf '--message-format incorrectly rejected\n'; return 1
   fi
-  # Verify it was passed through (the fake cargo should have received it)
   if [ -f /tmp/fake_cargo_args_f18.txt ]; then
     grep -q 'message-format' /tmp/fake_cargo_args_f18.txt || { printf '--message-format not passed through to cargo\n'; return 1; }
   else
-    # Script may have exited before reaching cargo flux; check if unsupported flag was rejected
     if echo "$out" | grep -qi 'unsupported.*message-format'; then
       printf '--message-format incorrectly rejected\n'; return 1
     fi
-    # If we get here, script exited early for other reasons (no cargo metadata, etc.)
-    # That's acceptable for a fake cargo env — the key is: --message-format is not unsupported
   fi
   rm -f /tmp/fake_cargo_args_f18.txt
 }
@@ -91,8 +82,6 @@ test_i19() {
   echo "$out" | grep -qi 'unsupported' || { printf 'missing unsupported\n'; return 1; }
 }
 test_i20() {
-  # Behavioral test (B020): cargo flux failure exit code propagation
-  # Create a fake cargo that exits with code 42, verify flux-check-package.sh exits 42
   local tmp; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
   local fake_cargo; fake_cargo="$tmp/cargo"
   cat > "$fake_cargo" <<'FAKE_CARGO'

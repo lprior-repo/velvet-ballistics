@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Program evaluation over bounded expression bytecode.
 
 use vb_core::value_store::ValueStore;
 use vb_core::{ConstValue, ExprOp, ExprProgram, SlotValue};
@@ -11,7 +10,6 @@ use crate::lexer::{BinaryOp, UnaryOp};
 use crate::{ExprError, ExprResult};
 use vb_core::limits::{MAX_EXPRESSION_OPS, MAX_EXPRESSION_STACK};
 
-/// Evaluates a compiled expression program against slot and constant pools.
 pub fn eval_expr_program(
     program: &ExprProgram,
     slots: &[Option<SlotValue>],
@@ -21,7 +19,6 @@ pub fn eval_expr_program(
     eval_expr_program_with_store(program, slots, constants, &mut store)
 }
 
-/// Evaluates a compiled expression program with access to a `ValueStore`.
 pub fn eval_expr_program_with_store(
     program: &ExprProgram,
     slots: &[Option<SlotValue>],

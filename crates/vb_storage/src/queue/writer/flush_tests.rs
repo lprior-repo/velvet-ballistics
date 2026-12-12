@@ -1,4 +1,3 @@
-//! Durable writer service behavior at the production queue boundary.
 use super::*;
 use crate::EventSeq;
 use vb_core::{RunId, StepIdx, WorkflowDigest};
@@ -193,7 +192,6 @@ fn oversized_payload_rejected_at_enqueue_leaves_queue_draining() -> TestResult {
         Err(JournalError::PayloadTooLarge { len, max: limit })
             if len == size && limit == crate::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES
     ));
-    // The rejected event never entered the queue, so healthy entries drain.
     assert_eq!(queue.pending_profile_counts()?.journaled, 0);
     queue.enqueue_journaled(event(1))?;
     let report = queue.flush_batch_durable(&journal)?;
@@ -207,10 +205,6 @@ fn payload_gate_matches_flush_boundary_exactly() -> TestResult {
     let journal = FjallJournal::open(dir.path(), None)?;
     let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)?;
     let max = max_payload_bytes()?;
-    // Fixed framing around the raw payload bytes: the empty-payload size
-    // minus its 1-byte length prefix, plus the 3-byte varint a ~1MiB length
-    // occupies. Both size asserts below pin the exact boundary, so any width
-    // change fails loudly instead of silently weakening the gate.
     let empty_size = postcard::experimental::serialized_size(&checkpoint(0, 0))?;
     let exact_fit = max - empty_size - 2;
     let fitting = checkpoint(1, exact_fit);
@@ -248,8 +242,6 @@ fn payload_check_runs_before_capacity_check() -> TestResult {
         Err(JournalError::QueueFull)
     ));
     let max = max_payload_bytes()?;
-    // Payload size is intrinsic to the event, queue occupancy is transient:
-    // the permanent rejection wins even when the queue is also full.
     assert!(matches!(
         queue.enqueue_journaled(checkpoint(3, max + 1)),
         Err(JournalError::PayloadTooLarge { .. })

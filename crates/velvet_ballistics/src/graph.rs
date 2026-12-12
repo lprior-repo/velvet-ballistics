@@ -1,5 +1,3 @@
-//! Module: graph
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_graph(workflow: &std::path::Path, output: OutputFormat) -> ExitCode {

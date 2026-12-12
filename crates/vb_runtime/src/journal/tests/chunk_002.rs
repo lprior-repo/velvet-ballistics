@@ -144,9 +144,6 @@ fn storage_runtime_journal_maps_action_wait_and_ask_events() {
     );
 }
 
-/// Regression test for bug-hunt RE-009: `WaitResolved` must map to a distinct
-/// `JournalEvent::WaitResolvedEvent` rather than being mis-attributed as a
-/// `RetryScheduledEvent`. A wait resolution is a resumption, not a retry.
 #[test]
 fn re_009_wait_resolved_maps_to_dedicated_journal_event() {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
@@ -179,8 +176,6 @@ fn re_009_wait_resolved_maps_to_dedicated_journal_event() {
         Some(value) => value,
         None => return,
     };
-    // The mis-attribution path produced RetryScheduledEvent; the fix must emit
-    // the dedicated WaitResolvedEvent variant.
     assert!(
         matches!(event, JournalEvent::WaitResolvedEvent { step, attempt, .. }
             if *step == StepIdx::new(7) && *attempt == 1),
@@ -190,7 +185,6 @@ fn re_009_wait_resolved_maps_to_dedicated_journal_event() {
         !matches!(event, JournalEvent::RetryScheduledEvent { .. }),
         "RE-009 regression: WaitResolved must not be mis-attributed as RetryScheduledEvent"
     );
-    // Record-kind parity: the envelope kind must equal the variant's record kind.
     assert_eq!(event.record_kind(), vb_storage::RecordKind::WaitResolved);
 }
 
@@ -592,11 +586,6 @@ fn runtime_journal_config_maps_profiles_to_volatile_journaled_and_strict_behavio
     ));
 }
 
-// ---------------------------------------------------------------------------
-// VB-NOORE (wildcard elimination): shared_journal must return a typed
-// RuntimeError::UnsupportedDurabilityProfile for any DurabilityProfile
-// variant the runtime does not yet implement.
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shared_journal_returns_unsupported_durability_profile_error_for_future_variant() {
@@ -632,18 +621,6 @@ fn shared_journal_returns_unsupported_durability_profile_error_for_future_varian
     }
 }
 
-// ---------------------------------------------------------------------------
-// Regression test for bug-hunt RE-020: `storage_event` previously cloned the
-// full `RuntimeJournalEvent` three times before determining the matched
-// variant. The refactor dispatches on `&event` and clones exactly once, by
-// the matched arm, via the `clone_for_dispatch` helper which is instrumented
-// with `STORAGE_EVENT_CLONE_COUNT` in test builds. This test exercises one
-// variant from each of the three dispatch arms and asserts the counter
-// advances by exactly 1 per dispatch, and that the mapped `JournalEvent` is
-// correct. A 64 KiB payload is used to make the single-clone property
-// behaviorally meaningful (the old code would have copied the full payload
-// three times).
-// ---------------------------------------------------------------------------
 
 #[test]
 fn storage_event_clones_the_event_exactly_once_per_dispatch() {
@@ -651,7 +628,6 @@ fn storage_event_clones_the_event_exactly_once_per_dispatch() {
     let workflow = WorkflowDigest::from_bytes([42; 32]);
     let seq = EventSeq::new(7);
 
-    // Arm 1: run_storage_event (via RunAdmission).
     let admission = crate::admission::RunAdmission::new(
         workflow,
         run,
@@ -679,7 +655,6 @@ fn storage_event_clones_the_event_exactly_once_per_dispatch() {
             && mapped_digest == workflow
     ));
 
-    // Arm 2: action_storage_event (via ActionScheduled).
     let action_event = RuntimeJournalEvent::ActionScheduled {
         run,
         step: StepIdx::new(2),
@@ -704,7 +679,6 @@ fn storage_event_clones_the_event_exactly_once_per_dispatch() {
         }
     );
 
-    // Arm 3: boundary_storage_event (via SlotWritten with a large payload).
     let large_payload: Vec<u8> = vec![0xAB; 64 * 1024];
     let slot_written_event = RuntimeJournalEvent::SlotWritten {
         run,

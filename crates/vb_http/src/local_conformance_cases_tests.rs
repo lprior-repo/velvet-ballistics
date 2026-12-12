@@ -36,7 +36,6 @@ fn closed_public_runner_requires_all_cases_and_binds_source() -> Result<(), Loca
 
 #[cfg(test)]
 fn independent_source_fingerprint() -> Result<[u8; 32], CaseFailure> {
-    // Separate one-shot framing oracle, not another call to the incremental helper.
     let mut frame = Vec::new();
     frame.extend_from_slice(
         &(u64::try_from(SCHEMA.len()).map_err(|_| CaseFailure::Check("oracle length"))?)
@@ -144,7 +143,6 @@ fn profile_rejects_extra_duplicate_changed_value_and_bad_framing() {
         .is_ok()
     };
     assert!(accepts(&valid));
-    // Field names are case-insensitive; field values are deliberately exact.
     assert!(accepts(&valid.replace("user-agent:", "UsEr-AgEnT:")));
     for injected in [
         "Authorization: Bearer secret",

@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Adversarial bytecode tests.
-
 #![allow(dead_code, unused_imports)]
 
 use vb_core::{ConstIdx, ConstValue, ExprOp};
@@ -153,11 +151,6 @@ fn compile_expr_to_bytecode_produces_correct_negation_ops() -> crate::ExprResult
     Ok(())
 }
 
-// =========================================================================
-// BLACKHAT security regression tests -- bytecode
-// =========================================================================
-
-/// BH-BC-001: Constant folding rejects overflow in addition.
 #[test]
 fn blackhat_bc_001_fold_rejects_overflow_add() -> crate::ExprResult<()> {
     let tokens = lex_expr("9223372036854775807 + 1")?;
@@ -167,7 +160,6 @@ fn blackhat_bc_001_fold_rejects_overflow_add() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BC-002: Constant folding rejects overflow in multiplication.
 #[test]
 fn blackhat_bc_002_fold_rejects_overflow_mul() -> crate::ExprResult<()> {
     let tokens = lex_expr("9223372036854775807 * 2")?;
@@ -177,7 +169,6 @@ fn blackhat_bc_002_fold_rejects_overflow_mul() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BC-003: Constant folding rejects division by zero.
 #[test]
 fn blackhat_bc_003_fold_rejects_div_by_zero() -> crate::ExprResult<()> {
     let tokens = lex_expr("1 / 0")?;
@@ -187,7 +178,6 @@ fn blackhat_bc_003_fold_rejects_div_by_zero() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BC-004: Constant folding accepts valid division.
 #[test]
 fn blackhat_bc_004_fold_accepts_valid_div() -> crate::ExprResult<()> {
     let tokens = lex_expr("10 / 2")?;
@@ -197,11 +187,6 @@ fn blackhat_bc_004_fold_accepts_valid_div() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BC-005: Constant folding rejects negation of i64::MIN.
-///
-/// SECURITY NOTE: Constant folding uses `checked_neg` which correctly
-/// returns None for i64::MIN. However, note that `--5` (double negation)
-/// folds correctly through the binary subtraction path as `0 - (0 - 5)`.
 #[test]
 fn blackhat_bc_005_fold_rejects_neg_i64_min() -> crate::ExprResult<()> {
     let ast = crate::parser::ExprAst::Unary {
@@ -215,7 +200,6 @@ fn blackhat_bc_005_fold_rejects_neg_i64_min() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BC-006: Constant pool overflow at max boundary.
 #[test]
 fn blackhat_bc_006_constant_pool_overflow() -> crate::ExprResult<()> {
     let mut constants: Vec<ConstValue> = Vec::new();
@@ -230,7 +214,6 @@ fn blackhat_bc_006_constant_pool_overflow() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BC-007: Stack bound validation rejects empty ops.
 #[test]
 fn blackhat_bc_007_stack_bound_rejects_empty() -> crate::ExprResult<()> {
     let ops: Vec<ExprOp> = vec![];
@@ -242,7 +225,6 @@ fn blackhat_bc_007_stack_bound_rejects_empty() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BC-008: Unresolved reference produces typed error.
 #[test]
 fn blackhat_bc_008_unresolved_reference() -> crate::ExprResult<()> {
     fn reject_all(_s: &str) -> Option<vb_core::SlotIdx> {
@@ -258,7 +240,6 @@ fn blackhat_bc_008_unresolved_reference() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BC-009: Text literals rejected in bytecode compilation.
 #[test]
 fn blackhat_bc_009_text_literal_rejected() -> crate::ExprResult<()> {
     fn reject_all(_s: &str) -> Option<vb_core::SlotIdx> {
@@ -274,15 +255,6 @@ fn blackhat_bc_009_text_literal_rejected() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// BLACKHAT security regression tests -- evaluator end-to-end
-// =========================================================================
-
-/// BH-EV-001: i64::MIN / -1 returns IntegerOverflow, NOT DivisionByZero.
-///
-/// SECURITY: The mathematical result of i64::MIN / -1 exceeds i64::MAX.
-/// The evaluator's eval_div_values checks for zero explicitly before
-/// calling checked_div, so the overflow correctly maps to IntegerOverflow.
 #[test]
 fn blackhat_ev_001_i64_min_div_neg_one_is_overflow() -> crate::ExprResult<()> {
     use crate::ExprError;
@@ -299,7 +271,6 @@ fn blackhat_ev_001_i64_min_div_neg_one_is_overflow() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-001b: End-to-end bytecode program with i64::MIN / -1.
 #[test]
 fn blackhat_ev_001b_program_i64_min_div_neg_one() -> crate::ExprResult<()> {
     use crate::ExprError;
@@ -326,7 +297,6 @@ fn blackhat_ev_001b_program_i64_min_div_neg_one() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-002: Addition overflow at boundary values.
 #[test]
 fn blackhat_ev_002_add_overflow_boundary() -> crate::ExprResult<()> {
     use crate::ExprError;
@@ -341,7 +311,6 @@ fn blackhat_ev_002_add_overflow_boundary() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-003: Subtraction overflow at boundary values.
 #[test]
 fn blackhat_ev_003_sub_overflow_boundary() -> crate::ExprResult<()> {
     use crate::ExprError;
@@ -356,7 +325,6 @@ fn blackhat_ev_003_sub_overflow_boundary() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-004: Multiplication overflow at boundary values.
 #[test]
 fn blackhat_ev_004_mul_overflow_boundary() -> crate::ExprResult<()> {
     use crate::ExprError;
@@ -373,7 +341,6 @@ fn blackhat_ev_004_mul_overflow_boundary() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-005: Negation overflow for i64::MIN.
 #[test]
 fn blackhat_ev_005_neg_overflow_i64_min() -> crate::ExprResult<()> {
     use crate::ExprError;
@@ -386,7 +353,6 @@ fn blackhat_ev_005_neg_overflow_i64_min() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-006: Division by zero returns correct error variant.
 #[test]
 fn blackhat_ev_006_div_by_zero_returns_division_by_zero() -> crate::ExprResult<()> {
     use crate::ExprError;
@@ -403,7 +369,6 @@ fn blackhat_ev_006_div_by_zero_returns_division_by_zero() -> crate::ExprResult<(
     Ok(())
 }
 
-/// BH-EV-007: Type confusion rejected for all cross-type operations.
 #[test]
 fn blackhat_ev_007_type_confusion_rejected() -> crate::ExprResult<()> {
     use crate::ExprError;
@@ -430,7 +395,6 @@ fn blackhat_ev_007_type_confusion_rejected() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-008: Stack underflow returns error, not panic.
 #[test]
 fn blackhat_ev_008_stack_underflow_no_panic() -> crate::ExprResult<()> {
     use crate::ExprError;
@@ -450,7 +414,6 @@ fn blackhat_ev_008_stack_underflow_no_panic() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-009: OOB slot/const access returns error, not panic.
 #[test]
 fn blackhat_ev_009_oob_access_no_panic() -> crate::ExprResult<()> {
     use crate::eval::eval_expr_program;
@@ -471,7 +434,6 @@ fn blackhat_ev_009_oob_access_no_panic() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-010: Division truncation toward zero is correct.
 #[test]
 fn blackhat_ev_010_division_truncation() -> crate::ExprResult<()> {
     use crate::eval::eval_binary_op;
@@ -489,7 +451,6 @@ fn blackhat_ev_010_division_truncation() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-011: End-to-end overflow in nested multiplication.
 #[test]
 fn blackhat_ev_011_e2e_overflow_nested() -> crate::ExprResult<()> {
     use crate::ExprError;
@@ -508,7 +469,6 @@ fn blackhat_ev_011_e2e_overflow_nested() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-012: End-to-end large value no wrap.
 #[test]
 fn blackhat_ev_012_e2e_large_value_no_wrap() -> crate::ExprResult<()> {
     use crate::eval::eval_expr_program;
@@ -524,7 +484,6 @@ fn blackhat_ev_012_e2e_large_value_no_wrap() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-013: Cross-type equality does not panic.
 #[test]
 fn blackhat_ev_013_cross_type_equality_no_panic() -> crate::ExprResult<()> {
     use crate::eval::eval_binary_op;
@@ -540,7 +499,6 @@ fn blackhat_ev_013_cross_type_equality_no_panic() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-014: Negation of zero and positive values does not overflow.
 #[test]
 fn blackhat_ev_014_neg_zero_no_overflow() -> crate::ExprResult<()> {
     use crate::eval::eval_unary_op;
@@ -556,11 +514,6 @@ fn blackhat_ev_014_neg_zero_no_overflow() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// Bytecode: constant folding adversarial boundary tests
-// =========================================================================
-
-/// BC-ADV-001: Constant folding rejects subtraction underflow via i64::MIN - 1.
 #[test]
 fn bcm_adv_001_fold_rejects_sub_overflow() -> crate::ExprResult<()> {
     let ast = crate::parser::ExprAst::Binary {
@@ -577,7 +530,6 @@ fn bcm_adv_001_fold_rejects_sub_overflow() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BC-ADV-002: Constant folding rejects i64::MIN * -1 as overflow.
 #[test]
 fn bcm_adv_002_fold_rejects_mul_overflow_negative() -> crate::ExprResult<()> {
     let ast = crate::parser::ExprAst::Binary {
@@ -597,7 +549,6 @@ fn bcm_adv_002_fold_rejects_mul_overflow_negative() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BC-ADV-003: Constant folding handles Boolean And.
 #[test]
 fn bcm_adv_003_fold_bool_and_true_false() -> crate::ExprResult<()> {
     let tokens = lex_expr("true and false")?;
@@ -607,7 +558,6 @@ fn bcm_adv_003_fold_bool_and_true_false() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BC-ADV-004: Constant folding handles Boolean Or.
 #[test]
 fn bcm_adv_004_fold_bool_or_true_false() -> crate::ExprResult<()> {
     let tokens = lex_expr("true or false")?;
@@ -617,7 +567,6 @@ fn bcm_adv_004_fold_bool_or_true_false() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BC-ADV-005: Constant folding handles nested boolean expression.
 #[test]
 fn bcm_adv_005_fold_nested_bool() -> crate::ExprResult<()> {
     let tokens = lex_expr("(true and false) or true")?;
@@ -627,7 +576,6 @@ fn bcm_adv_005_fold_nested_bool() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BC-ADV-006: Constant folding: Bool And/Or with non-bool returns None.
 #[test]
 fn bcm_adv_006_fold_bool_and_i64_returns_none() -> crate::ExprResult<()> {
     let tokens = lex_expr("true and 1")?;
@@ -637,7 +585,6 @@ fn bcm_adv_006_fold_bool_and_i64_returns_none() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BC-ADV-007: Constant folding: i64::MIN * -1 is overflow.
 #[test]
 fn bcm_adv_007_fold_i64_min_mul_neg_one() -> crate::ExprResult<()> {
     let ast = crate::parser::ExprAst::Binary {
@@ -654,11 +601,6 @@ fn bcm_adv_007_fold_i64_min_mul_neg_one() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// Bytecode: compilation adversarial boundary tests
-// =========================================================================
-
-/// BC-ADV-008: Compilation of exactly MAX_OPS ops with bounded stack depth succeeds.
 #[test]
 fn bcm_adv_008_compile_exactly_max_ops_succeeds() -> crate::ExprResult<()> {
     let mut ops = Vec::new();
@@ -676,11 +618,6 @@ fn bcm_adv_008_compile_exactly_max_ops_succeeds() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// BLACKHAT: evaluator additional adversarial
-// =========================================================================
-
-/// BH-EV-015: F64 addition with zero returns same value.
 #[test]
 fn blackhat_ev_015_f64_add_zero() -> crate::ExprResult<()> {
     use crate::eval::eval_binary_op;
@@ -698,7 +635,6 @@ fn blackhat_ev_015_f64_add_zero() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-EV-016: F64 subtraction with zero returns same value.
 #[test]
 fn blackhat_ev_016_f64_sub_zero() -> crate::ExprResult<()> {
     use crate::eval::eval_binary_op;
@@ -716,17 +652,12 @@ fn blackhat_ev_016_f64_sub_zero() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// Kani harnesses: bytecode compilation boundedness proofs
-// =========================================================================
-
 #[cfg(test)]
 #[cfg(kani)]
 mod kani_bytecode {
     use super::*;
     use vb_core::{ConstValue, ExprOp};
 
-    /// Kani harness: push_constant never panics for valid pool sizes.
     #[kani::proof]
     fn verify_push_constant_never_panics() {
         let count: u16 = kani::any();
@@ -738,14 +669,12 @@ mod kani_bytecode {
         let _ = push_constant(ConstValue::I64(1), &mut constants);
     }
 
-    /// Kani harness: const_fold_expr never panics on literal values.
     #[kani::proof]
     fn verify_const_fold_literal_never_panics() {
         let ast = crate::parser::ExprAst::Literal(crate::parser::ExprLiteral::I64(kani::any()));
         let _ = const_fold_expr(&ast);
     }
 
-    /// Kani harness: check_expr_stack_bound never panics for bounded ops.
     #[kani::proof]
     fn verify_check_expr_stack_bound_never_panics() {
         let op_count: usize = kani::any();
@@ -758,8 +687,6 @@ mod kani_bytecode {
     }
 }
 
-/// ADV-BC: Bytecode lowering and constant folding enforce recursion depth limits
-/// and eager bytecode op-count bounds on programmatic ASTs.
 #[test]
 fn adversarial_bc_deeply_nested_and_wide_ast_bounds() {
     let mut at_limit = crate::parser::ExprAst::Literal(crate::parser::ExprLiteral::Bool(true));
@@ -781,8 +708,6 @@ fn adversarial_bc_deeply_nested_and_wide_ast_bounds() {
         Err(ExprError::ParseDepthExceeded { max: 256 })
     );
 
-    // Shallow balanced binary tree of depth 8 has 256 leaves and 511 ops,
-    // exercising the eager MAX_OPS guard without hitting MAX_LOWER_DEPTH.
     let mut wide = crate::parser::ExprAst::Literal(crate::parser::ExprLiteral::I64(1));
     for _ in 0..8 {
         let right = wide.clone();

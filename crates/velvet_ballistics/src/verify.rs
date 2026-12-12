@@ -1,4 +1,3 @@
-//! Workflow verification command and helpers.
 #![forbid(unsafe_code)]
 
 use std::path::Path;
@@ -23,9 +22,6 @@ macro_rules! errln {
     }};
 }
 
-/// Run the `verify` command: full static analysis pipeline.
-///
-/// Returns `ExitCode` based on verification result.
 pub(crate) fn cmd_verify(
     workflow: &Path,
     profile: VerifyProfile,
@@ -192,8 +188,6 @@ pub(crate) fn verify_success_report(
 
 pub(crate) fn verify_error_message(err: &VerifyError) -> String {
     match err {
-        // NOTE: YamlParse already carries the "YAML parse error: " prefix from
-        // run_verification; do not add it again (structured-emit honesty).
         VerifyError::YamlParse(msg) => msg.clone(),
         VerifyError::Compile(errors) => {
             let mut s = String::from("compilation failed:\n");

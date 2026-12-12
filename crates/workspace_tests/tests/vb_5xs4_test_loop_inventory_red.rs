@@ -1,9 +1,3 @@
-//! RED tests for bead vb-5xs4 weak Rust test-loop inventory.
-//!
-//! Given the approved contract and test plan, these tests target only the
-//! contracted public API. They are intentionally compile-red until State 3 adds
-//! `quality::test_loop_inventory` and its public domain types.
-
 #![forbid(unsafe_code)]
 
 use proptest::prelude::*;

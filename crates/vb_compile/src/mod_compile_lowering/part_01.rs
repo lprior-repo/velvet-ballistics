@@ -28,7 +28,6 @@ use source_declarations::prepare_source_declarations;
 #[path = "compile_source_finish.rs"]
 mod compile_source_finish;
 
-/// Compile the canonical cold YAML authoring AST into numeric runtime IR.
 pub fn compile_source(source: &WorkflowSource) -> Result<CompiledWorkflow, CompileErrors> {
     validate_canonical_compile_scope(source)?;
     validate_branch_counts(source)?;
@@ -145,7 +144,6 @@ pub(super) use layout::{
     next_layout_start,
 };
 
-/// Converts a bounded cold author literal into an arena-independent payload.
 pub fn author_value_to_owned(
     value: &AuthorValue,
 ) -> Result<vb_core::InputDefaultValue, CompileError> {

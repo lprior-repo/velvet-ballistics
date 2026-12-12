@@ -95,8 +95,6 @@ fn strict_owned_resumed_retry_with_handler_is_refused_cold() -> TestResult {
 }
 
 fn ambiguous(handler: bool, resumed: bool, owned: bool) -> TestResult {
-    // Historical failure-only prefixes remain ambiguous after atomic retry issuance.
-    // The optional real resume payload is explicitly composed hostile metadata.
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("journal");
     let (journal, issued) = fixture::crashed(&path, handler, resumed, owned)?;

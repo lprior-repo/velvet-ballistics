@@ -1,8 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Reduce-node slot evidence. Emits SlotWritten events for the actual
-//! writes performed by each ReduceStart/ReduceNext branch.
-
 use vb_core::frame::RunFrame;
 use vb_core::ids::SlotIdx;
 use vb_core::workflow::{CompiledNode, CompiledNodeKind};
@@ -30,9 +27,6 @@ fn classify_reduce_node(run: &RunFrame, node: &CompiledNode) -> Option<[Option<S
     }
 }
 
-/// Emit slot-written evidence for the Reduce branch that just executed.
-/// Returns Some(()) when Reduce-specific evidence was emitted. Returns
-/// None when the node is not a Reduce control node or the PC is unexpected.
 pub(super) fn reduce_evidence(
     run: &RunFrame,
     evidence: &mut EvidenceCollector,

@@ -1,4 +1,3 @@
-// ── serve_ipc dispatch function tests ───────────────────────────────────────
 
 #[test]
 fn serve_ipc_delegates_to_poll_once() {
@@ -16,7 +15,6 @@ fn serve_ipc_delegates_to_poll_once() {
     );
 }
 
-// ── client accept + health command round-trip ───────────────────────────────
 
 #[test]
 fn server_processes_health_command_from_client() {
@@ -27,28 +25,23 @@ fn server_processes_health_command_from_client() {
 
     let mut client = make_client(&path);
 
-    // Accept the client.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("accept poll should succeed");
 
-    // Send a Health frame.
     let frame = build_frame(IpcCommand::Health, 1, &[]);
     client
         .write_all(&frame)
         .expect("client should write health frame");
     client.flush().expect("client should flush");
 
-    // Server processes the readable event.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("process poll should succeed");
 
-    // Read the response header.
     let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
     let response_header = response_header_bytes.expect("should read response header");
 
-    // Verify magic and version.
     let magic = u32::from_le_bytes(
         response_header
             .get(..4)
@@ -58,7 +51,6 @@ fn server_processes_health_command_from_client() {
     );
     assert_eq!(magic, IPC_MAGIC, "response should have valid magic");
 
-    // Decode response header to get payload length.
     let payload_len = u32::from_le_bytes(
         response_header
             .get(20..24)
@@ -67,7 +59,6 @@ fn server_processes_health_command_from_client() {
             .unwrap_or([0; 4]),
     );
 
-    // Read and decode response payload.
     let payload_len_usize = match usize::try_from(payload_len) {
         Ok(v) => v,
         Err(_) => return,
@@ -95,7 +86,6 @@ fn server_processes_health_command_from_client() {
     );
 }
 
-// ── client disconnect handling ───────────────────────────────────────────────
 
 #[test]
 fn server_handles_client_disconnect_gracefully() {
@@ -106,14 +96,11 @@ fn server_handles_client_disconnect_gracefully() {
 
     {
         let _client = make_client(&path);
-        // Accept the client.
         server
             .poll_once(&mut runtime, Some(Duration::from_millis(100)))
             .expect("accept poll should succeed");
-        // Client goes out of scope and disconnects here.
     }
 
-    // Poll again to detect the disconnect.
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
     assert!(
         result.is_ok(),
@@ -216,7 +203,6 @@ fn slow_client_oversized_frame_disconnects_without_unbounded_growth() {
     );
 }
 
-// ── invalid frame header handling ───────────────────────────────────────────
 
 #[test]
 fn server_disconnects_invalid_magic_without_response() {
@@ -227,12 +213,10 @@ fn server_disconnects_invalid_magic_without_response() {
 
     let mut client = make_client(&path);
 
-    // Accept the client.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("accept poll should succeed");
 
-    // Send a frame with bad magic (0 instead of IPC_MAGIC).
     let mut bad_header = [0u8; IPC_HEADER_LEN];
     bad_header[..4].copy_from_slice(&0u32.to_le_bytes());
     bad_header[4..6].copy_from_slice(&IPC_VERSION.to_le_bytes());
@@ -242,7 +226,6 @@ fn server_disconnects_invalid_magic_without_response() {
         .expect("client should write bad frame");
     client.flush().expect("client should flush");
 
-    // Server processes the readable event.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("process poll should succeed");
@@ -253,7 +236,6 @@ fn server_disconnects_invalid_magic_without_response() {
     );
 }
 
-// ── unsupported version handling ────────────────────────────────────────────
 
 #[test]
 fn server_responds_with_error_for_unsupported_version() {
@@ -264,12 +246,10 @@ fn server_responds_with_error_for_unsupported_version() {
 
     let mut client = make_client(&path);
 
-    // Accept the client.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("accept poll should succeed");
 
-    // Send a frame with wrong version.
     let mut bad_header = [0u8; IPC_HEADER_LEN];
     bad_header[..4].copy_from_slice(&IPC_MAGIC.to_le_bytes());
     bad_header[4..6].copy_from_slice(&99u16.to_le_bytes());
@@ -279,19 +259,16 @@ fn server_responds_with_error_for_unsupported_version() {
         .expect("client should write bad version frame");
     client.flush().expect("client should flush");
 
-    // Server processes the readable event.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("process poll should succeed");
 
-    // Read response header.
     let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
     assert!(
         response_header_bytes.is_ok(),
         "should read error response header"
     );
 
-    // Read response payload.
     let response_header = response_header_bytes.expect("header");
     let payload_len = u32::from_le_bytes(
         response_header

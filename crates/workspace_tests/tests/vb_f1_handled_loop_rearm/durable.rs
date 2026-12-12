@@ -243,7 +243,6 @@ fn reject_incomplete_projections(
     workflow: &vb_core::CompiledWorkflow,
     ask: StepIdx,
 ) -> TestResult {
-    // These are read-only corruptions of the real trace, never journal writes.
     for taint in [false, true] {
         let mut projection = events.to_vec();
         let event = projection

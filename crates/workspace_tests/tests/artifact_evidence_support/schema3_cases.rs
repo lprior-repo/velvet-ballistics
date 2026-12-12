@@ -4,15 +4,11 @@ use super::*;
 
 #[test]
 fn real_schema2_artifact_requires_migration_before_positional_ir_decode() -> TestResult {
-    // The real schema-2 wrapper bytes plus the trailing postcard-encoded
-    // `artifact_version` (1.0.0) field added at admission; the embedded IR
-    // bytes remain the untouched schema-2 positional payload below.
     let bytes = include_bytes!("../../../../.beads/vb-9agmk/schema2-fixture/artifact.postcard");
     let artifact: vb_storage::AcceptedArtifact = postcard::from_bytes(bytes)?;
     let old_ir =
         include_bytes!("../../../../.beads/vb-9agmk/schema2-fixture/workflow-parts.postcard");
     assert_eq!(artifact.ir.as_slice(), old_ir);
-    // These actual old bytes have no appended semantic_source_identity field.
     assert!(postcard::from_bytes::<vb_core::WorkflowParts>(old_ir).is_err());
     assert!(matches!(
         verify_accepted_artifact(&artifact),

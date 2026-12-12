@@ -244,8 +244,6 @@ fn parse_action_list_accepts_yaml_output() {
     }
 }
 
-// --- Cancel command parsing tests ---
-
 #[test]
 fn parse_cancel_accepts_run_id_and_db() {
     let parsed = parse_args(&args(&[

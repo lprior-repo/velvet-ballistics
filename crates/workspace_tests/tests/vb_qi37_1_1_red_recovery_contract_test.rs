@@ -75,11 +75,6 @@ fn no_output_events(run: RunId, step: StepIdx) -> Vec<JournalEvent> {
 }
 
 fn seed_for(events: &[JournalEvent]) -> Result<RecoveryFrameSeed, String> {
-    // Compat DTO surface (bead vb-sixsf): this test exercises the raw
-    // replay path because it asserts exact field-by-field reconstruction
-    // (slot bytes, taint, step states, summary dimensions) that the
-    // typed `RecoveryFrameSeedProduct` does not surface. Production
-    // recovery must NOT use the `_raw_` variant.
     recover_raw_runtime_frame_seed_from_events(events).map_err(|error| error.to_string())
 }
 

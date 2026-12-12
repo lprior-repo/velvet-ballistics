@@ -1,4 +1,3 @@
-//! Production reactor regressions discovered by vb-cyz6d / vb-2a9i3.
 use super::{IpcResponse, IpcServer};
 use crate::{IpcCommand, IpcFrameHeader, MaxPayloadBytes};
 use std::io::{Read, Write};

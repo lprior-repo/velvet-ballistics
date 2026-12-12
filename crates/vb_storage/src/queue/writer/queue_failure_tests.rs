@@ -1,4 +1,3 @@
-//! Queue reservation behavior across staging failures and batch boundaries.
 use super::*;
 use crate::EventSeq;
 use vb_core::{RunId, StepIdx};

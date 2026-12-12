@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Main drive loop orchestration.
-
 use vb_core::action::ActionContract;
 use vb_core::engine::StepBudget;
 use vb_core::frame::RunFrame;
@@ -21,12 +19,6 @@ use crate::primitives::collect::CollectStates;
 mod first_success_error;
 use first_success_error::{FirstSuccessErrorContext, route_resumed_first_success_error};
 
-/// Enhanced drive loop that handles all node kinds including
-/// iteration, compound, action, and suspension primitives.
-///
-/// Collects evidence events (StepStarted/StepSucceeded) for every step
-/// executed during the drive loop. The caller drains these events to emit
-/// them to the journal and trace ring.
 #[allow(clippy::too_many_arguments)]
 pub fn drive_deterministic_full(
     plan: &CompiledWorkflow,
@@ -55,8 +47,6 @@ pub fn drive_deterministic_full(
     })
 }
 
-/// Inner drive loop. Returns the natural `RuntimeSignal` from the
-/// drive; gap surfacing happens in [`drive_deterministic_full`].
 struct DriveLoopContext<'a> {
     plan: &'a CompiledWorkflow,
     run: &'a mut RunFrame,
@@ -76,7 +66,6 @@ enum DriveStepResult {
     Signal(RuntimeSignal),
 }
 
-/// Reports evidence gaps only after a natural terminal signal.
 fn drive_and_report_gaps(mut drive: DriveLoopContext<'_>) -> RuntimeEngineResult<RuntimeSignal> {
     initialize_drive(drive.run, drive.plan)?;
     let signal = run_drive_loop(&mut drive)?;
@@ -166,7 +155,6 @@ fn route_drive_error(
     }
 }
 
-/// Backward-compatible drive loop matching the original drive_with_actions signature.
 pub fn drive_with_actions(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,

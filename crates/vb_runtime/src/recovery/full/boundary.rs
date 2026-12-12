@@ -5,7 +5,6 @@ use vb_core::ids::StepIdx;
 use super::RecoveredPendingActionTicket;
 use super::event_wait::RecoveredOpenWaitEvent;
 
-/// Numeric authority accepted only with its failure-bound complete checkpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RecoveredRetryTimer {
     pub(crate) step: StepIdx,
@@ -13,23 +12,15 @@ pub(crate) struct RecoveredRetryTimer {
     pub(crate) deadline_unix_ms: u64,
 }
 
-/// Kind tag for a recovered external boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RecoveredRunBoundaryKind {
-    /// No suspended external boundary remains.
     None,
-    /// A durable action ticket was recovered.
     PendingAction,
-    /// An ask with no timeout was recovered from the frame state.
     OpenAsk,
-    /// An untimed event wait was recovered from its durable start event.
     OpenWaitEvent,
-    /// A versioned durable action retry timer.
     RetryTimer,
-    /// A wait suspended on a durable timer schedule was recovered.
     WaitingTimer,
-    /// An ask with timer authority was recovered from the frame state.
     TimedAsk,
 }
 
@@ -44,7 +35,6 @@ enum RecoveredRunBoundaryInner {
     TimedAsk(RecoveredTimerSuspension),
 }
 
-/// Typed recovered external-boundary authority.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecoveredRunBoundary {
     inner: RecoveredRunBoundaryInner,
@@ -231,7 +221,6 @@ impl RecoveredRunBoundary {
     }
 }
 
-/// Durable proof that a suspended ask had no timer authority to recover.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecoveredOpenAsk {
     step: StepIdx,
@@ -255,15 +244,6 @@ impl RecoveredOpenAsk {
     }
 }
 
-/// Durable proof that a suspended step held timer authority to recover.
-///
-/// Covers both waiting waits (`WaitingTimer`: the wait node registered a
-/// durable `WaitScheduledEvent`) and timed asks (`TimedAsk`: the ask node
-/// carried a timeout slot, so its `AskScheduledEvent` also armed a timer).
-/// The wall-clock deadline itself is not durable; the shard recomputes it
-/// from the recovered timeout slot with the same helper the live drive path
-/// uses, so a recovered timer is conservative (full timeout from recovery)
-/// rather than expired.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecoveredTimerSuspension {
     step: StepIdx,

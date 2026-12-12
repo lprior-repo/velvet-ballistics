@@ -1,5 +1,4 @@
 impl Shard {
-    /// Inserts a run state for the given run ID.
     pub(crate) fn run_state_insert(
         &mut self,
         run_id: RunId,
@@ -77,7 +76,6 @@ impl Shard {
         self.run_aggregate.checked_out_iter()
     }
 
-    /// Inserts a run into the terminal runs set.
     pub fn terminal_runs_insert(&mut self, run_id: RunId) -> RuntimeResult<bool> {
         self.run_aggregate
             .terminal_insert(&self.runs, run_id, self.max_active_runs)
@@ -88,7 +86,6 @@ impl Shard {
             .reserve_terminal_insert_slot(run_id, self.max_active_runs)
     }
 
-    /// Removes a run from the terminal runs set.
     pub fn terminal_runs_remove(&mut self, run_id: RunId) {
         self.run_aggregate.terminal_remove(run_id);
     }

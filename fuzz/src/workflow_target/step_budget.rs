@@ -1,5 +1,3 @@
-//! Step budget fuzz target body.
-
 pub fn fuzz_step_budget_new(data: &[u8]) {
     if data.is_empty() {
         return;

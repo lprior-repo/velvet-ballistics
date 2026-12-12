@@ -37,7 +37,6 @@ fn checked_plan(missing_input: bool) -> Result<CompiledWorkflow, String> {
             Op::Eq,
         ]
     };
-    // Add the required input before checked construction, including for the missing seed case.
     let base = concurrent_ir(
         "choose_failure",
         two_lane_nodes(true),

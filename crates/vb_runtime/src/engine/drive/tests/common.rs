@@ -1,12 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Shared behavior-test helpers for the drive loop tests.
-//!
-//! Each child module under this `tests` directory covers one test family.
-//! Helpers are kept here so the per-family files stay under the
-//! 300-line drift ceiling while sharing the same workflow/RunFrame
-//! construction helpers.
-
 use crate::engine::drive::drive_deterministic_full;
 use crate::engine::types::{EvidenceCollector, RetryPolicy, RuntimeSignal};
 use crate::primitives::collect::CollectStates;

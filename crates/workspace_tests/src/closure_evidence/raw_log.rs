@@ -1,5 +1,3 @@
-//! Raw log file validation.
-
 use std::fs;
 use std::path::Path;
 

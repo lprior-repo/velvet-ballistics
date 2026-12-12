@@ -1,4 +1,3 @@
-//! Fuzz target: vb-qi37.4.2 accepted-artifact hostile envelope bytes.
 
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {

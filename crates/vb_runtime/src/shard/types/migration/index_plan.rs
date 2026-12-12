@@ -1,4 +1,3 @@
-// Pure checked index planning for pending-command migration.
 use crate::{RuntimeError, RuntimeResult};
 use vb_core::RunId;
 

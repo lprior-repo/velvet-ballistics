@@ -1,5 +1,3 @@
-//! Contract tests for canonical compiled artifact payload digests.
-
 use vb_compile::{canonical_digest, compile_workflow, parse_workflow_source};
 use vb_core::WorkflowDigest;
 

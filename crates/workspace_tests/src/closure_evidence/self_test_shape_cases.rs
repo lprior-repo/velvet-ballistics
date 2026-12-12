@@ -1,5 +1,3 @@
-//! Shape validation test cases for self-test.
-
 use crate::closure_evidence::self_test::self_test_cases::TestCase;
 use crate::closure_evidence::self_test::self_test_fixture as fx;
 

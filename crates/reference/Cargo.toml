@@ -1,15 +1,3 @@
-# Reference Models for velvet-ballistics
-#
-# These are slow, obvious, allocation-friendly reference implementations.
-# They serve as the golden reference for differential testing.
-#
-# Rules:
-# - All public functions must be pure (no side effects)
-# - Allocation is acceptable (cold path)
-# - No unsafe, no unwrap, no panic
-# - Must be obviously correct
-#
-# Use: cargo nextest run -p velvet-ballistics-workspace-tests --test reference_models
 
 [workspace]
 

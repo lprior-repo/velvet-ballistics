@@ -219,8 +219,6 @@ fn admit_and_drive(shard: &mut Shard, run: RunId, state: RunState) -> RuntimeRes
     Ok(())
 }
 
-// Failed drive may leave checked-out or runtime ownership after a partial
-// terminal transition. Retain its accounting and cursor until cleanup resolves.
 fn release_unowned_submission_after_drive_failure(
     shard: &mut Shard,
     run: RunId,

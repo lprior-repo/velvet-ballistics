@@ -1,4 +1,3 @@
-//! Actual runtime/storage bridge; the one-shot failure is injected at its port.
 use super::fixtures::*;
 use crate::journal::{QueuedStorageRuntimeJournal, RuntimeJournal, RuntimeJournalEvent};
 use crate::runtime::{Runtime, ShutdownPhase};

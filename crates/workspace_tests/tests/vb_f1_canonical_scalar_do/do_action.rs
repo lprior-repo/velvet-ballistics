@@ -1,6 +1,3 @@
-//! Do action suspension, completion, and value verification tests.
-//! Verifies actual slot values through journal events rather than counters.
-
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, RunId, SlotIdx, StepIdx};
@@ -56,9 +53,6 @@ fn f1_contracts_through(target: ActionId) -> Result<Box<[ActionContract]>, Strin
     Ok(contracts)
 }
 
-// Positive: real Do suspension + completion to Finish
-// Proves actual slot values through journal events: input slot 0 = I64(10),
-// action completion output slot 1 = I64(999), RunFinished result slot = 1.
 #[test]
 fn test_do_action_suspension_and_completion() -> Result<(), String> {
     let workflow = compile_f1_workflow(DO_YAML)?;
@@ -66,8 +60,6 @@ fn test_do_action_suspension_and_completion() -> Result<(), String> {
     let run = RunId::new(1001);
     let action = ActionId::new(7);
 
-    // Verify compiled IR: Do node at step 1 should have input slot 0
-    // (the Set step writes to slot 0, Do reads from slot 0)
     let step_1_node = workflow
         .node(StepIdx::new(1))
         .ok_or("workflow should have step 1")?;
@@ -88,7 +80,6 @@ fn test_do_action_suspension_and_completion() -> Result<(), String> {
     let contracts = f1_contracts_through(action)?;
     let grants = f1_action_grants(action);
 
-    // Submit with empty input assignments — the source Set step owns input_val
     runtime
         .submit_direct_with_inputs_grants_and_contracts(
             run,
@@ -103,7 +94,6 @@ fn test_do_action_suspension_and_completion() -> Result<(), String> {
         .tick_all()
         .map_err(|e| format!("tick failed: {e:?}"))?;
 
-    // Verify suspension at the Do step via actual snapshot_run API
     let snap = runtime.snapshot_run(run, 1);
     match snap {
         Ok(vb_runtime::shard::InspectResponse::Found(snapshot)) => {
@@ -146,12 +136,10 @@ fn test_do_action_suspension_and_completion() -> Result<(), String> {
         .tick_all()
         .map_err(|e| format!("tick failed after completion: {e:?}"))?;
 
-    // Verify actual values through journal events rather than counters.
     let journal_events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    // 1. Verify Set step wrote I64(10) to slot 0 (the Do input slot)
     let mut found_set_slot = false;
     for event in &journal_events {
         if let vb_runtime::journal::RuntimeJournalEvent::SlotWritten {
@@ -179,7 +167,6 @@ fn test_do_action_suspension_and_completion() -> Result<(), String> {
         );
     }
 
-    // 2. Verify action completion output slot 1 has I64(999)
     let mut found_action_output = false;
     for event in &journal_events {
         if let vb_runtime::journal::RuntimeJournalEvent::ActionCompletedEnvelope {
@@ -205,7 +192,6 @@ fn test_do_action_suspension_and_completion() -> Result<(), String> {
         return Err("expected ActionCompletedEnvelope event for slot 1 in journal".to_owned());
     }
 
-    // 3. Verify RunFinished event with correct result slot
     let mut found_run_finished = false;
     for event in &journal_events {
         if let vb_runtime::journal::RuntimeJournalEvent::RunFinished { run: r, result, .. } = event
@@ -219,12 +205,9 @@ fn test_do_action_suspension_and_completion() -> Result<(), String> {
         return Err("expected RunFinished event with result slot 1 in journal".to_owned());
     }
 
-    // After completion, the run should not be found in active snapshots
     let snap = runtime.snapshot_run(run, 2);
     match snap {
-        Ok(vb_runtime::shard::InspectResponse::NotFound { .. }) => {
-            // Expected — run completed and is no longer active
-        }
+        Ok(vb_runtime::shard::InspectResponse::NotFound { .. }) => {}
         Ok(vb_runtime::shard::InspectResponse::Found(s)) => {
             return Err(format!(
                 "expected run to be completed, still active at pc={:?}",

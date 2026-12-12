@@ -46,7 +46,6 @@ fn check_crate_names(root: &Path, failures: &mut Vec<String>) {
                     "{member_path}/Cargo.toml: package.name expected {expected_name:?}, got {actual_name:?}"
                 ));
             }
-            // Product binary name check for velvet_ballistics crate
             if *member_path == "crates/velvet_ballistics" {
                 let actual_binaries = binary_names(&manifest);
                 let expected_binaries = expected_set(&["velvet-ballistics"]);

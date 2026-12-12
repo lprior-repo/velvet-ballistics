@@ -1,13 +1,9 @@
 #![forbid(unsafe_code)]
-//! Incident analysis and lifecycle state derivation for workflow runs.
-//!
-//! Domain logic for analyzing journal events.
 
 use crate::events::JournalEvent;
 #[allow(unused_imports)]
 use vb_core::{ActionId, RunId, StepIdx, workflow::LifecycleState};
 
-/// Side effect recorded from an action event.
 #[derive(Debug, Clone)]
 pub struct SideEffect {
     pub step: u16,
@@ -15,14 +11,12 @@ pub struct SideEffect {
     pub certainty: SideEffectCertainty,
 }
 
-/// Whether an action succeeded or failed.
 #[derive(Debug, Clone)]
 pub enum SideEffectCertainty {
     Confirmed,
     Failed,
 }
 
-/// Incident analysis result from scanning journal events.
 #[derive(Debug, Clone)]
 pub struct IncidentAnalysis {
     pub failure_found: bool,
@@ -31,7 +25,6 @@ pub struct IncidentAnalysis {
     pub side_effects: Vec<SideEffect>,
 }
 
-/// Build incident analysis from a run's event stream.
 pub fn analyze_incident_events(events: &[JournalEvent]) -> IncidentAnalysis {
     let mut failure_found = false;
     let mut failure_code = String::new();
@@ -59,11 +52,6 @@ pub fn analyze_incident_events(events: &[JournalEvent]) -> IncidentAnalysis {
                 });
             }
             JournalEvent::ActionAbandoned { ticket, .. } => {
-                // ActionAbandoned is a run-cancellation side effect;
-                // surface it as a confirmed side effect so downstream
-                // rollback / compensation logic sees the cancellation.
-                // The ticket carries the real step/action identity; never
-                // synthesize 0, which reads as blaming step 0.
                 side_effects.push(SideEffect {
                     step: ticket.step.get(),
                     action: ticket.action.get(),
@@ -109,7 +97,6 @@ pub fn analyze_incident_events(events: &[JournalEvent]) -> IncidentAnalysis {
     }
 }
 
-/// Build repair hints based on the failure code, side effects, and failed step.
 pub fn build_repair_hints(
     failure_code: &str,
     side_effects: &[SideEffect],
@@ -144,9 +131,6 @@ pub fn build_repair_hints(
     hints
 }
 
-/// Maps a lifecycle state to a human-readable status string for the inspect command.
-///
-/// Terminal states map to their name; Active/WaitingAnswer map to "running".
 #[must_use]
 pub fn lifecycle_state_to_inspect_status(state: LifecycleState) -> &'static str {
     match state {
@@ -160,38 +144,6 @@ pub fn lifecycle_state_to_inspect_status(state: LifecycleState) -> &'static str 
     }
 }
 
-/// Derives the final lifecycle state from a sequence of journal events.
-///
-/// Scans events in reverse and returns the lifecycle state implied by the
-/// last non-neutral event. Policy decision events (`PolicyDecisionEvent`),
-/// gate decision events (`GateDecisionEvent`), and gate opened events
-/// (`GateOpenedEvent`) are neutral facts that do not affect lifecycle; they
-/// are skipped during derivation so a terminal state such as `Failed`,
-/// `Cancelled`, or `Completed` is not overwritten by a subsequent policy or
-/// gate event.
-///
-/// Every known `JournalEvent` variant is enumerated explicitly in the
-/// `event_to_lifecycle` mapping:
-///
-/// - `RunCancelled`, `RunKilled` → `Cancelled` (terminal)
-/// - `RunFinished`, `RunAnswered` → `Completed` (terminal)
-/// - `RunFailedEvent`, `StepFailed`, `ActionFailedEvent` → `Failed` (non-terminal; retry may
-///   transition a run away from `Failed`)
-/// - `WaitScheduledEvent`, `AskScheduledEvent`, `AskAnsweredEvent` →
-///   `WaitingAnswer`
-/// - All other variants (`RunAccepted`, `RunAdmission`, `StepStarted`,
-///   `StepSucceeded`, `ActionScheduled`, `ActionScheduledTicket`,
-///   `ActionCompletedEvent`, `ActionCompletedEnvelope`, `SlotWrittenEvent`,
-///   `WaitResolvedEvent`, `RetryScheduledEvent`, `RunResumed`, `RunRetried`,
-///   `AskTimedOutEvent`) → `Active`
-///
-/// No wildcard arm is used. `JournalEvent` is `#[non_exhaustive]`, but the
-/// compiler still treats a match within the defining crate as exhaustive
-/// when every variant is enumerated. If a new variant is added later the
-/// build will fail, forcing it to be handled explicitly. Downstream crates
-/// that consume this function may keep their own wildcards.
-///
-/// If no events exist or all events are neutral, defaults to `Pending`.
 #[must_use]
 pub fn derive_lifecycle_state_from_events(events: &[JournalEvent]) -> LifecycleState {
     for event in events.iter().rev() {
@@ -202,11 +154,6 @@ pub fn derive_lifecycle_state_from_events(events: &[JournalEvent]) -> LifecycleS
     LifecycleState::Pending
 }
 
-/// Returns true if the event affects lifecycle state derivation.
-///
-/// Policy decision, gate decision, gate opened, compatibility decision,
-/// tenant admission, and capability grant events are neutral facts and do
-/// not affect lifecycle.
 #[inline]
 fn is_lifecycle_affecting(event: &JournalEvent) -> bool {
     !matches!(
@@ -222,10 +169,6 @@ fn is_lifecycle_affecting(event: &JournalEvent) -> bool {
     )
 }
 
-/// Map a single `JournalEvent` to the lifecycle state implied by that event.
-///
-/// Enumerates every known variant of `JournalEvent` so that adding a new
-/// variant produces a compile-time error in the defining crate.
 #[must_use]
 pub fn event_to_lifecycle(event: &JournalEvent) -> LifecycleState {
     match event {

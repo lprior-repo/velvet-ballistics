@@ -1,5 +1,3 @@
-//! Journal event codec and replay fuzz target bodies.
-
 use super::MAX_FUZZ_PAYLOAD;
 use super::errors::{assert_typed_journal_error, assert_typed_recovery_error};
 

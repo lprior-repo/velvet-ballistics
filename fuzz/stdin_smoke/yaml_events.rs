@@ -1,4 +1,3 @@
-//! Fuzz target: yaml_events.
 
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {

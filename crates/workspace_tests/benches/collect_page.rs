@@ -1,7 +1,3 @@
-//! Collect pagination benchmarks.
-//!
-//! Measures per-page collection overhead for paginated list materialization.
-
 #![allow(missing_docs)]
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
@@ -21,7 +17,6 @@ fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
     )
 }
 
-/// Creates a CollectStates table with `count` entries.
 fn collect_states_with_n_entries(count: usize) -> CollectStates {
     let mut states = CollectStates::new();
     let mut i = 0usize;
@@ -48,7 +43,6 @@ fn collect_states_with_n_entries(count: usize) -> CollectStates {
 fn bench_collect_page(c: &mut Criterion) {
     let mut group = c.benchmark_group("collect_page");
 
-    // First page collection — 100 items, page_size=50
     {
         let fixture_bytes = 100usize;
         group.throughput(Throughput::Bytes(fixture_bytes as u64));
@@ -63,7 +57,6 @@ fn bench_collect_page(c: &mut Criterion) {
                     let mut states = CollectStates::new();
                     let run_id = RunId::new(1);
                     let slot = SlotIdx::new(0);
-                    // Insert first page state
                     let state = CollectPaginationState {
                         run_id,
                         collector_slot: slot,
@@ -78,9 +71,7 @@ fn bench_collect_page(c: &mut Criterion) {
                     };
                     let result = states.upsert(state);
                     black_box(result.is_ok());
-                    // Find it back
                     let found = states.find(run_id, slot, ListId::new(2));
-                    // Exact assertion: must find the exact state we inserted
                     assert!(found.is_some(), "first page state must be findable");
                     let found_state = found.expect("state exists");
                     assert_eq!(found_state.cursor, 0, "cursor must be 0 on first page");
@@ -91,7 +82,6 @@ fn bench_collect_page(c: &mut Criterion) {
         );
     }
 
-    // Second page collection — cursor=50
     {
         let fixture_bytes = 100usize;
         group.bench_function(
@@ -105,7 +95,6 @@ fn bench_collect_page(c: &mut Criterion) {
                     let mut states = CollectStates::new();
                     let run_id = RunId::new(1);
                     let slot = SlotIdx::new(0);
-                    // Insert first page state
                     let first_state = CollectPaginationState {
                         run_id,
                         collector_slot: slot,
@@ -120,7 +109,6 @@ fn bench_collect_page(c: &mut Criterion) {
                     };
                     states.upsert(first_state).expect("first upsert");
 
-                    // Second page upsert
                     let second_state = CollectPaginationState {
                         run_id,
                         collector_slot: slot,
@@ -136,7 +124,6 @@ fn bench_collect_page(c: &mut Criterion) {
                     let result = states.upsert(second_state);
                     black_box(result.is_ok());
 
-                    // Find second page — exact assertion on cursor
                     let found = states.find(run_id, slot, ListId::new(3));
                     assert!(found.is_some(), "second page state must be findable");
                     let found_state = found.expect("state exists");
@@ -155,7 +142,6 @@ fn bench_collect_page(c: &mut Criterion) {
         );
     }
 
-    // Page exhausted — cursor == item_count
     {
         let fixture_bytes = 100usize;
         group.bench_function(
@@ -169,13 +155,12 @@ fn bench_collect_page(c: &mut Criterion) {
                     let mut states = CollectStates::new();
                     let run_id = RunId::new(1);
                     let slot = SlotIdx::new(0);
-                    // Insert exhausted state (cursor == item_count)
                     let state = CollectPaginationState {
                         run_id,
                         collector_slot: slot,
                         source: ListId::new(1),
                         current_page: ListId::new(2),
-                        cursor: 100, // exhausted
+                        cursor: 100,
                         page_size: 50,
                         item_count: 100,
                         limit: 100,
@@ -184,10 +169,8 @@ fn bench_collect_page(c: &mut Criterion) {
                     };
                     states.upsert(state).expect("upsert");
 
-                    // Remove on exhaustion
                     states.remove(run_id, slot);
 
-                    // Exact assertion: entry must be gone
                     let found = states.find(run_id, slot, ListId::new(2));
                     assert!(
                         found.is_none(),
@@ -199,7 +182,6 @@ fn bench_collect_page(c: &mut Criterion) {
         );
     }
 
-    // Large: 10 pages (1000 items, page_size=100)
     {
         let fixture_bytes = 1000usize;
         group.throughput(Throughput::Bytes(fixture_bytes as u64));
@@ -214,7 +196,6 @@ fn bench_collect_page(c: &mut Criterion) {
                     let mut states = CollectStates::new();
                     let run_id = RunId::new(1);
                     let slot = SlotIdx::new(0);
-                    // Simulate 10 pages
                     let mut page = 0u64;
                     let mut cursor = 0usize;
                     while page < 10 {
@@ -234,7 +215,6 @@ fn bench_collect_page(c: &mut Criterion) {
                         cursor = cursor.saturating_add(100);
                         page = page.saturating_add(1);
                     }
-                    // Exact assertion: 10 entries must exist
                     let final_found = states.find(run_id, slot, ListId::new(9));
                     assert!(final_found.is_some(), "page 9 state must be findable");
                     let final_state = final_found.expect("state");
@@ -248,7 +228,6 @@ fn bench_collect_page(c: &mut Criterion) {
         );
     }
 
-    // Find existing entry in 100-entry table
     {
         let fixture_bytes = 100usize;
         group.throughput(Throughput::Elements(100));
@@ -261,12 +240,10 @@ fn bench_collect_page(c: &mut Criterion) {
             |b| {
                 let states = collect_states_with_n_entries(100);
                 b.iter(|| {
-                    // Find entry at RunId(50), SlotIdx(50 % 256)
                     let run_id = RunId::new(50);
                     let slot = SlotIdx::new(u16::try_from(50 % 256).unwrap_or(0));
                     let found =
                         states.find(run_id, slot, ListId::new(u32::try_from(50).unwrap_or(0)));
-                    // Exact assertion: must return Some with exact cursor value
                     assert!(
                         found.is_some(),
                         "entry at (50, slot) must be findable in 100-entry table"

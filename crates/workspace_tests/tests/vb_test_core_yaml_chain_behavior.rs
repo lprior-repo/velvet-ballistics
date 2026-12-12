@@ -1,13 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Behavior tests for vb_core YAML parsing and chain contract enforcement.
-//!
-//! Tests focus on:
-//! - YAML deserialization behavior (happy and sad paths)
-//! - Chain contract enforcement behavior
-//! - Exact error variant assertions
-//! - Contract parity between spec and implementation
-
 use vb_compile::compile_workflow;
 use vb_compile::{YamlError, parse_workflow_source, parse_yaml_events, validate_yaml_profile};
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -16,10 +8,6 @@ use vb_core::ids::ActionId;
 use vb_core::workflow::ResourceContract;
 use vb_validate::ValidationError;
 use vb_validate::shared::{ValidationPipeline, validate, validate_with_contracts};
-
-// ---------------------------------------------------------------------------
-// YAML parsing happy paths
-// ---------------------------------------------------------------------------
 
 #[test]
 fn yaml_parses_minimal_valid_workflow() -> Result<(), Box<dyn std::error::Error>> {
@@ -44,7 +32,6 @@ steps:
 
 #[test]
 fn yaml_profile_validation_accepts_plain_scalar_strings() {
-    // Plain scalars are allowed for string values
     let yaml = r#"version: velvet-ballistics/v1
 name: plain_scalar_test
 when:
@@ -121,10 +108,6 @@ steps:
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// YAML parsing sad paths - exact error variant assertions
-// ---------------------------------------------------------------------------
 
 #[test]
 fn yaml_rejects_ambiguous_yes_scalar_exact_variant() {
@@ -263,15 +246,10 @@ steps:
     assert!(result.is_err(), "missing version should fail compilation");
 }
 
-// ---------------------------------------------------------------------------
-// ResourceContract enforcement behavior
-// ---------------------------------------------------------------------------
-
 #[test]
 fn resource_contract_default_has_consistent_bounds() {
     let contract = ResourceContract::DEFAULT;
 
-    // Verify DEFAULT contract has reasonable bounds
     assert_eq!(contract.max_steps, 10_000);
     assert_eq!(contract.max_slots, 1_024);
     assert_eq!(contract.max_constants, u16::MAX);
@@ -301,10 +279,6 @@ fn resource_contract_serialization_parity() -> Result<(), Box<dyn std::error::Er
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// ActionContract chain contract behavior
-// ---------------------------------------------------------------------------
 
 #[test]
 fn action_contract_complete_construction() -> Result<(), Box<dyn std::error::Error>> {
@@ -443,10 +417,6 @@ fn action_contract_all_retry_safety_variants_constructable()
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Validation pipeline chain contract enforcement
-// ---------------------------------------------------------------------------
-
 #[test]
 fn validation_pipeline_default_enables_all_gates() {
     let pipeline = ValidationPipeline::default();
@@ -480,7 +450,6 @@ fn validate_with_contracts_rejects_missing_action_contract() {
     use vb_core::ids::{SlotIdx, StepIdx};
     use vb_core::workflow::{CompiledNodeKind, node};
 
-    // Create a workflow with a Do node but no corresponding ActionContract
     let do_node = node(
         StepIdx::new(0),
         CompiledNodeKind::Do {
@@ -520,7 +489,6 @@ fn validate_with_contracts_rejects_missing_action_contract() {
         step_names: Box::new([]),
     };
 
-    // Empty contracts array - no contract for action 99
     let contracts: [ActionContract; 0] = [];
     let result = validate_with_contracts(&parts, &contracts);
 
@@ -542,7 +510,6 @@ fn validate_with_contracts_rejects_orphan_action_contract() -> Result<(), Box<dy
     use vb_core::ids::{SlotIdx, StepIdx};
     use vb_core::workflow::{CompiledNodeKind, node};
 
-    // Create a workflow with no Do nodes but a contract for action 99
     let finish_node = node(
         StepIdx::new(0),
         CompiledNodeKind::Finish {
@@ -573,7 +540,6 @@ fn validate_with_contracts_rejects_orphan_action_contract() -> Result<(), Box<dy
         step_names: Box::new([]),
     };
 
-    // Contract for action 99, but no Do node uses action 99
     let orphan_contract = ActionContract {
         id: ActionId::new(99),
         name: ActionName::new("test-action")?,
@@ -605,7 +571,6 @@ fn validate_with_contracts_accepts_matching_contract() -> Result<(), Box<dyn std
     use vb_core::ids::{SlotIdx, StepIdx};
     use vb_core::workflow::{CompiledNodeKind, node};
 
-    // Create a workflow with a Do node using action 42
     let do_node = node(
         StepIdx::new(0),
         CompiledNodeKind::Do {
@@ -645,7 +610,6 @@ fn validate_with_contracts_accepts_matching_contract() -> Result<(), Box<dyn std
         step_names: Box::new([]),
     };
 
-    // Contract for action 42 matching the Do node
     let matching_contract = ActionContract {
         id: ActionId::new(42),
         name: ActionName::new("test-action")?,
@@ -668,17 +632,10 @@ fn validate_with_contracts_accepts_matching_contract() -> Result<(), Box<dyn std
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Contract parity between spec and implementation
-// ---------------------------------------------------------------------------
-
 #[test]
 fn resource_contract_default_matches_compiled_default() {
-    // The DEFAULT contract used during compilation must match
-    // the spec-defined defaults for all fields
     let compiled_default = ResourceContract::DEFAULT;
 
-    // These are the hardcoded defaults in the spec
     assert_eq!(compiled_default.max_steps, 10_000);
     assert_eq!(compiled_default.max_slots, 1_024);
     assert_eq!(compiled_default.max_expr_stack, 64);
@@ -689,8 +646,6 @@ fn resource_contract_default_matches_compiled_default() {
 
 #[test]
 fn action_contract_idempotency_determinism_parity() -> Result<(), Box<dyn std::error::Error>> {
-    // When side_effect is None, idempotency should be DeterministicPure
-    // This is a semantic contract requirement
     let contract = ActionContract {
         id: ActionId::new(1),
         name: ActionName::new("test-action")?,
@@ -705,7 +660,6 @@ fn action_contract_idempotency_determinism_parity() -> Result<(), Box<dyn std::e
         required_capabilities: Box::new([]),
     };
 
-    // Semantic parity: DeterministicPure + None side effect = Safe retry
     assert_eq!(contract.side_effect, SideEffect::None);
     assert_eq!(contract.idempotency, Idempotency::DeterministicPure);
     assert_eq!(contract.retry_safety, RetrySafety::Safe);
@@ -715,7 +669,6 @@ fn action_contract_idempotency_determinism_parity() -> Result<(), Box<dyn std::e
 #[test]
 fn action_contract_side_effects_require_key_when_not_safe() -> Result<(), Box<dyn std::error::Error>>
 {
-    // Actions with side effects that are not Safe must require key
     let contract = ActionContract {
         id: ActionId::new(2),
         name: ActionName::new("test-action")?,
@@ -730,7 +683,6 @@ fn action_contract_side_effects_require_key_when_not_safe() -> Result<(), Box<dy
         required_capabilities: Box::new([]),
     };
 
-    // Safety contract: Writes side effect with AtLeastOnceExternal needs KeyRequired
     assert!(matches!(
         contract.side_effect,
         SideEffect::Writes | SideEffect::Sends | SideEffect::Creates | SideEffect::Destroys
@@ -747,7 +699,6 @@ fn workflow_parts_accepts_resource_contract_at_exact_usage_bounds() {
     use vb_core::ids::{SlotIdx, StepIdx};
     use vb_core::workflow::{CompiledNodeKind, node};
 
-    // Workflow with exact bounds matching DEFAULT contract
     let finish_node = node(
         StepIdx::new(0),
         CompiledNodeKind::Finish {
@@ -778,7 +729,6 @@ fn workflow_parts_accepts_resource_contract_at_exact_usage_bounds() {
         step_names: Box::new([]),
     };
 
-    // Validation should pass with DEFAULT contract
     let result = validate(&parts);
     assert!(
         result.is_ok(),
@@ -801,7 +751,6 @@ steps:
     let workflow = compile_workflow(yaml.as_bytes())?;
     let contract = workflow.resource_contract();
 
-    // The compiled workflow must carry a valid resource contract
     assert_eq!(contract.max_steps, 10_000);
     assert_eq!(contract.max_slots, 1_024);
     assert_eq!(contract.max_expr_stack, 64);
@@ -823,7 +772,6 @@ steps:
     let workflow = compile_workflow(yaml.as_bytes())?;
     let parts = workflow.to_parts();
 
-    // to_parts must preserve the resource contract
     assert_eq!(parts.resource_contract.max_steps, 10_000);
     assert_eq!(parts.resource_contract.max_slots, 1_024);
     assert_eq!(parts.resource_contract.max_expr_stack, 64);
@@ -845,7 +793,6 @@ steps:
     let workflow = compile_workflow(yaml.as_bytes())?;
     let parts = workflow.to_parts();
 
-    // try_from_parts must succeed for valid parts
     let result = vb_core::CompiledWorkflow::try_from_parts(parts);
     assert!(
         result.is_ok(),
@@ -854,16 +801,8 @@ steps:
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Error variant exhaustive checking
-// ---------------------------------------------------------------------------
-
 #[test]
 fn yaml_error_all_variants_are_exhaustive() {
-    // This test documents the complete YamlError variant surface area
-    // Any new variants added must be handled in tests
-    // Note: YamlError is marked as non_exhaustive so we use a catch-all
-
     fn check_yaml_error_variant(err: &YamlError) -> &'static str {
         match err {
             YamlError::UnsupportedTrigger { .. } => "UnsupportedTrigger",
@@ -890,7 +829,6 @@ fn yaml_error_all_variants_are_exhaustive() {
         }
     }
 
-    // Verify each error type can be matched
     let err = YamlError::EmptySource;
     assert_eq!(check_yaml_error_variant(&err), "EmptySource");
 
@@ -908,9 +846,6 @@ fn yaml_error_all_variants_are_exhaustive() {
 
 #[test]
 fn validation_error_all_contract_variants_are_exhaustive() {
-    // This test documents the complete ValidationError variant surface area
-    // related to contracts (Gate 12)
-
     fn check_contract_error_variant(err: &ValidationError) -> Option<&'static str> {
         match err {
             ValidationError::ActionContractMissing { .. } => Some("ActionContractMissing"),
@@ -920,7 +855,7 @@ fn validation_error_all_contract_variants_are_exhaustive() {
             ValidationError::CapabilityNameInvalid { .. } => Some("CapabilityNameInvalid"),
             ValidationError::CapabilityActionMismatch { .. } => Some("CapabilityActionMismatch"),
             ValidationError::CapabilityDuplicate { .. } => Some("CapabilityDuplicate"),
-            _ => None, // Non-contract errors
+            _ => None,
         }
     }
 

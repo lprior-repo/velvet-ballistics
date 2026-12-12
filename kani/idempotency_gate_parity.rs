@@ -1,16 +1,3 @@
-//! Kani harness: cross-crate parity between check_idempotency_gates (vb_compile)
-//! and is_statically_idempotent_contract (vb_validate).
-//!
-//! Both must agree on Ok/Err result for all 45 (side_effect, retry_safety, idempotency)
-//! combinations.
-//!
-//! Obligation: KANI-PARITY-001 (CRITICAL)
-//! Requirement: POST-010
-//!
-//! NOTE: This harness verifies parity on the basic Ok/Err dimension. The two
-//! functions return different error types (CompileError vs IdempotencyContractViolation),
-//! so only the boolean acceptance result is compared. Error-variant parity would
-//! require additional normalization that is out of scope for this obligation.
 
 #![forbid(unsafe_code)]
 
@@ -19,13 +6,6 @@ use vb_core::action::{ActionContract, Idempotency, RetrySafety, SideEffect};
 use vb_core::ids::ActionId;
 use vb_validate::idempotency_contract::is_statically_idempotent_contract;
 
-/// KANI-PARITY-001: check_idempotency_gates and is_statically_idempotent_contract
-/// agree on Ok/Err for all 45 combinations.
-///
-/// Combinations:
-/// - 5 SideEffect variants: None, Writes, Sends, Creates, Destroys
-/// - 3 RetrySafety variants: Safe, KeyRequired, Unsafe
-/// - 3 Idempotency variants: DeterministicPure, IdempotentExternal, AtLeastOnceExternal
 #[kani::proof]
 #[kani::unwind(8)]
 fn idempotency_gate_parity() {
@@ -66,15 +46,11 @@ fn idempotency_gate_parity() {
                     required_capabilities: Box::new([]),
                 };
 
-                // Static validation result
                 let static_result = is_statically_idempotent_contract(&contract);
 
-                // Compile-time gate result — wrap single contract in slice
                 let contracts = [contract];
                 let compile_result = check_idempotency_gates(&contracts);
 
-                // Parity: both must agree on Ok/Err
-                // (error variant types differ: IdempotencyContractViolation vs CompileError)
                 kani::assert(
                     static_result.is_ok() == compile_result.is_ok(),
                     "check_idempotency_gates and is_statically_idempotent_contract \

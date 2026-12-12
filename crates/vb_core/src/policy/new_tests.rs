@@ -1,5 +1,3 @@
-//! Tests for the new typed policy types.
-
 use super::*;
 use crate::ids::{RunId, SeqNo, StepIdx};
 

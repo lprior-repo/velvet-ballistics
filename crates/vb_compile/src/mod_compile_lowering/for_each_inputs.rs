@@ -5,10 +5,6 @@ use std::collections::HashMap;
 use crate::{AuthorEntry, AuthorValue, CompileError};
 use vb_core::SlotIdx;
 
-/// Cold readonly declared input origins for for_each lowering.
-///
-/// Records each declared input schema nonfallibly and resolves
-/// selected slots into validated u32 bounds.
 #[derive(Default)]
 pub(in crate::mod_compile_lowering) struct ForEachInputs {
     inputs: HashMap<SlotIdx, (String, AuthorValue)>,
@@ -62,7 +58,6 @@ impl ForEachInputs {
         }
     }
 
-    /// Record a declared input schema. Never errors.
     pub(in crate::mod_compile_lowering) fn record(
         &mut self,
         slot: SlotIdx,
@@ -72,7 +67,6 @@ impl ForEachInputs {
         self.inputs.insert(slot, (name.to_string(), schema.clone()));
     }
 
-    /// Resolve a selected slot into a validated u32 bound.
     pub(in crate::mod_compile_lowering) fn resolve(
         &self,
         slot: SlotIdx,

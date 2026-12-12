@@ -1,4 +1,3 @@
-//! Error types for argument parsing.
 #![forbid(unsafe_code)]
 
 use super::VALID_COMMANDS;

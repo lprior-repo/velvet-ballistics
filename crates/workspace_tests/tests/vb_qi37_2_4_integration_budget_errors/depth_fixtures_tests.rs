@@ -1,6 +1,3 @@
-//! Raw budget fixtures: sibling spans have depth one; contained spans have depth D.
-//! These assertions do not claim runtime activation or workflow admission.
-
 use vb_core::{
     budget::{BudgetError, WholeWorkflowBudget},
     ids::{SlotIdx, StepIdx},

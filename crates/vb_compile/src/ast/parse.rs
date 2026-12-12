@@ -8,7 +8,6 @@ use super::types::{AstExpression, AstMapEntry, AstValue, StepAst, WorkflowAst};
 use crate::CompileError;
 use saphyr::Yaml;
 
-/// Parses a semantically validated YAML tree into the cold typed AST.
 pub(crate) fn parse_workflow_ast(text: &str, doc: &Yaml<'_>) -> Result<WorkflowAst, CompileError> {
     let marks = AstMarks::new(text)?;
     Ok(WorkflowAst {

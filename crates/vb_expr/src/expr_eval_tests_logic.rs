@@ -1,10 +1,4 @@
-    // ===== Edge-case tests added for comprehensive coverage =====
 
-    /// Edge case: mixed F64/I64 arithmetic promotes to F64 (vb-cofe1).
-    ///
-    /// The typechecker accepts mixed numeric pairs via `coerce_numeric`, so
-    /// the evaluator promotes the I64 operand and computes in F64 instead of
-    /// failing with TypeMismatch.
     #[test]
     fn edge_f64_mixed_with_i64_addition_promotes() -> ExprResult<()> {
         let result = eval_binary_op(
@@ -26,10 +20,6 @@
         Ok(())
     }
 
-    /// Edge case: mixed F64/I64 comparisons promote operands (vb-cofe1).
-    ///
-    /// Comparison operators accept the same mixed numeric pairs as
-    /// arithmetic; the I64 operand promotes to F64 before ordering.
     #[test]
     fn edge_f64_mixed_with_i64_comparison_promotes() -> ExprResult<()> {
         let result = eval_binary_op(
@@ -48,10 +38,6 @@
         Ok(())
     }
 
-    /// Edge case: mixed arithmetic still rejects non-numeric operands.
-    ///
-    /// Promotion only covers I64/F64 pairs; a boolean or null operand must
-    /// still fail with TypeMismatch naming the right domain.
     #[test]
     fn edge_mixed_with_non_number_still_rejects() -> ExprResult<()> {
         let result = eval_binary_op(BinaryOp::Add, SlotValue::Bool(true), SlotValue::I64(1));
@@ -75,11 +61,6 @@
         Ok(())
     }
 
-    /// Edge case: Parenthesized groups override operator precedence.
-    ///
-    /// `(1 + 2) * (3 + 4)` should evaluate to `3 * 7 = 21`, not `1 + (2 * 3) + 4`.
-    /// This tests that parentheses correctly override the default precedence
-    /// where multiplication binds tighter than addition.
     #[test]
     fn edge_parenthesized_groups_override_precedence() -> ExprResult<()> {
         let tokens = crate::lexer::lex_expr("(1 + 2) * (3 + 4)")?;
@@ -91,11 +72,6 @@
         Ok(())
     }
 
-    /// Edge case: Comparison operators mixed with arithmetic in precedence.
-    ///
-    /// `1 + 2 < 3 + 4` should be parsed as `(1 + 2) < (3 + 4)` which evaluates
-    /// to `3 < 7` = true. This verifies that comparison operators have lower
-    /// precedence than arithmetic operators.
     #[test]
     fn edge_comparison_lower_precedence_than_arithmetic() -> ExprResult<()> {
         let tokens = crate::lexer::lex_expr("1 + 2 < 3 + 4")?;
@@ -107,10 +83,6 @@
         Ok(())
     }
 
-    /// Edge case: Boolean equality and inequality across same and different values.
-    ///
-    /// `true == true` should be true, `true == false` should be false,
-    /// `false != false` should be false, `true != false` should be true.
     #[test]
     fn edge_boolean_equality_and_inequality() -> ExprResult<()> {
         let tokens = crate::lexer::lex_expr("true == true")?;
@@ -143,10 +115,6 @@
         Ok(())
     }
 
-    /// Edge case: All four comparison operators on equal values.
-    ///
-    /// For `5 < 5` -> false, `5 <= 5` -> true, `5 > 5` -> false, `5 >= 5` -> true.
-    /// This verifies the boundary behavior of comparison operators.
     #[test]
     fn edge_comparison_boundary_on_equal_values() -> ExprResult<()> {
         let result = eval_binary_op(BinaryOp::Lt, SlotValue::I64(5), SlotValue::I64(5))?;
@@ -163,10 +131,6 @@
         Ok(())
     }
 
-    /// Edge case: Negation of a negative number returns the positive.
-    ///
-    /// `-(-42)` should evaluate to `42`. This exercises the unary negation
-    /// path with a non-zero, non-MIN negative operand.
     #[test]
     fn edge_negation_of_negative_returns_positive() -> ExprResult<()> {
         let result = eval_unary_op(UnaryOp::Neg, SlotValue::I64(-42))?;
@@ -174,11 +138,6 @@
         Ok(())
     }
 
-    /// Edge case: Logical AND/OR with all boolean combinations.
-    ///
-    /// Verifies `false and false` -> false, `true or true` -> true,
-    /// `false or false` -> false. Existing tests cover `true and false`
-    /// and `true or false`, but these three combinations are untested.
     #[test]
     fn edge_logical_and_or_all_combinations() -> ExprResult<()> {
         let result = eval_binary_op(
@@ -196,11 +155,6 @@
         Ok(())
     }
 
-    /// Edge case: Chained left-associative subtraction via end-to-end pipeline.
-    ///
-    /// `100 - 50 - 25` should parse as `(100 - 50) - 25 = 25`, not `100 - (50 - 25) = 75`.
-    /// This verifies that subtraction is left-associative through the full
-    /// lex -> parse -> compile -> eval pipeline.
     #[test]
     fn edge_left_associative_subtraction_e2e() -> ExprResult<()> {
         let tokens = crate::lexer::lex_expr("100 - 50 - 25")?;
@@ -212,10 +166,6 @@
         Ok(())
     }
 
-    /// Edge case: Division of negative by negative produces correct positive result.
-    ///
-    /// `-100 / -10` should yield `10`. Exercises signed division through the
-    /// end-to-end pipeline.
     #[test]
     fn edge_negative_division_e2e() -> ExprResult<()> {
         let tokens = crate::lexer::lex_expr("0 - 100")?;
@@ -228,7 +178,6 @@
         let mut constants2 = Vec::new();
         let program_neg10 = crate::bytecode::compile_expr_with_pool(&ast, &mut constants2)?;
 
-        // Use direct binary op since we cannot parse negative literals
         let neg100_result = eval_expr_program(&program_neg100, &[], &constants)?;
         let neg10_result = eval_expr_program(&program_neg10, &[], &constants2)?;
 
@@ -237,10 +186,6 @@
         Ok(())
     }
 
-    /// Edge case: `not true or true` precedence -- NOT binds tighter than OR.
-    ///
-    /// This should parse as `(not true) or true` = `false or true` = `true`.
-    /// If OR bound tighter, it would be `not (true or true)` = `not true` = `false`.
     #[test]
     fn edge_not_binds_tighter_than_or() -> ExprResult<()> {
         let tokens = crate::lexer::lex_expr("not true or true")?;
@@ -256,10 +201,6 @@
         Ok(())
     }
 
-    /// Edge case: Whitespace-only input through full pipeline returns error.
-    ///
-    /// The lexer produces only an End token for whitespace-only input.
-    /// The parser should reject this with UnexpectedToken.
     #[test]
     fn edge_whitespace_only_rejected_by_parser() -> ExprResult<()> {
         let tokens = crate::lexer::lex_expr("   \t  \n  ")?;
@@ -276,7 +217,6 @@
         Ok(())
     }
 
-    // ===== F64 arithmetic integration tests =====
 
     #[test]
     fn eval_binary_op_f64_adds_two_finite_values() -> ExprResult<()> {
@@ -674,22 +614,6 @@
         Ok(())
     }
 
-    /// NaN comparison test — POST-006 (IEEE 754 compliance).
-    ///
-    /// Per IEEE 754: NaN < x, NaN > x, NaN == x yield false for any x.
-    /// NaN != NaN is true (NaN is not equal to itself).
-    ///
-    /// NOTE: NaN cannot enter the vb_expr system via FiniteF64::new() which
-    /// rejects all NaN/Inf bit patterns at construction time. Therefore, the
-    /// comparison operators eval_lt_op, eval_gt_op, eval_gte_op, eval_lte_op
-    /// can NEVER receive NaN inputs through the public API by construction.
-    ///
-    /// This test verifies the IEEE 754 NaN comparison semantics DIRECTLY using
-    /// raw f64::NAN, demonstrating that the behavior would be correct if NaN
-    /// could somehow reach the comparison operators (which it cannot).
-    ///
-    /// The eval_*_op functions extract the inner f64 via .get() and perform
-    /// standard Rust f64 comparisons, which follow IEEE 754 semantics.
     #[test]
     fn f64_comparison_nan_yields_false() {
         let nan = f64::NAN;
@@ -713,11 +637,7 @@
         assert!(!(nan == f64::MIN), "NaN == MIN must be false");
     }
 
-    // ============================================================================
-    // AND/OR Short-Circuit Tests (LETHAL-2)
-    // ============================================================================
 
-    // --- B1: AND returns SlotValue::Bool(true) when both operands are true ---
 
     #[test]
     fn and_returns_true_when_both_operands_are_true() -> ExprResult<()> {
@@ -726,12 +646,9 @@
         Ok(())
     }
 
-    // --- B2: AND returns false when first is false but evaluates BOTH operands ---
-    // Section 46: both operands must be evaluated before boolean operator applies.
 
     #[test]
     fn and_returns_false_when_first_is_false_and_evaluates_right() -> ExprResult<()> {
-        // Section 46: left=false, right=non-bool → both evaluated → TypeMismatch
         let result = eval_binary_op(BinaryOp::And, SlotValue::Bool(false), SlotValue::I64(0));
         let Err(ExprError::TypeMismatch { expected, found }) = result else {
             return Err(ExprError::UnexpectedToken {
@@ -743,7 +660,6 @@
         Ok(())
     }
 
-    // --- B3: AND returns false when first is true and second is false ---
 
     #[test]
     fn and_returns_false_when_first_is_true_and_second_is_false() -> ExprResult<()> {
@@ -752,7 +668,6 @@
         Ok(())
     }
 
-    // --- B4: OR returns SlotValue::Bool(false) when both operands are false ---
 
     #[test]
     fn or_returns_false_when_both_operands_are_false() -> ExprResult<()> {
@@ -761,12 +676,9 @@
         Ok(())
     }
 
-    // --- B5: OR returns true when first is true but evaluates BOTH operands ---
-    // Section 46: both operands must be evaluated before boolean operator applies.
 
     #[test]
     fn or_returns_true_when_first_is_true_and_evaluates_right() -> ExprResult<()> {
-        // Section 46: left=true, right=non-bool → both evaluated → TypeMismatch
         let result = eval_binary_op(BinaryOp::Or, SlotValue::Bool(true), SlotValue::I64(0));
         let Err(ExprError::TypeMismatch { expected, found }) = result else {
             return Err(ExprError::UnexpectedToken {
@@ -778,7 +690,6 @@
         Ok(())
     }
 
-    // --- B6: OR returns true when first is false and second is true ---
 
     #[test]
     fn or_returns_true_when_first_is_false_and_second_is_true() -> ExprResult<()> {
@@ -787,11 +698,9 @@
         Ok(())
     }
 
-    // --- B7: AND evaluates BOTH operands when first produces TypeMismatch ---
 
     #[test]
     fn and_evaluates_both_operands_when_left_is_type_mismatch() -> ExprResult<()> {
-        // left = I64 (TypeMismatch), right = Bool (valid)
         let result = eval_binary_op(BinaryOp::And, SlotValue::I64(1), SlotValue::Bool(true));
         let Err(ExprError::TypeMismatch { expected, found }) = result else {
             return Err(ExprError::UnexpectedToken {
@@ -803,7 +712,6 @@
         Ok(())
     }
 
-    /// B7 error accumulation test: left=I64, right=F64 (both non-bool)
     #[test]
     fn and_evaluates_both_operands_error_accumulation_i64_left_f64_right() -> ExprResult<()> {
         let left = SlotValue::I64(1);
@@ -819,11 +727,9 @@
         Ok(())
     }
 
-    // --- B8: OR evaluates BOTH operands when first produces TypeMismatch ---
 
     #[test]
     fn or_evaluates_both_operands_when_left_is_type_mismatch() -> ExprResult<()> {
-        // left = Null (TypeMismatch), right = Bool (valid)
         let result = eval_binary_op(BinaryOp::Or, SlotValue::Null, SlotValue::Bool(false));
         let Err(ExprError::TypeMismatch { expected, found }) = result else {
             return Err(ExprError::UnexpectedToken {
@@ -835,7 +741,6 @@
         Ok(())
     }
 
-    /// B8 error accumulation test: left=Null, right=F64 (both non-bool)
     #[test]
     fn or_evaluates_both_operands_error_accumulation_null_left_f64_right() -> ExprResult<()> {
         let left = SlotValue::Null;
@@ -851,9 +756,6 @@
         Ok(())
     }
 
-    // ============================================================================
-    // Exhaustive Bool × Bool Matrix for AND
-    // ============================================================================
 
     #[test]
     fn and_false_false_returns_false() -> ExprResult<()> {
@@ -887,9 +789,6 @@
         Ok(())
     }
 
-    // ============================================================================
-    // Exhaustive Bool × Bool Matrix for OR
-    // ============================================================================
 
     #[test]
     fn or_false_false_returns_false() -> ExprResult<()> {
@@ -919,9 +818,6 @@
         Ok(())
     }
 
-    // ============================================================================
-    // Error variant tests for AND/OR TypeMismatch scenarios
-    // ============================================================================
 
     #[test]
     fn and_rejects_i64_i64() -> ExprResult<()> {
@@ -977,7 +873,6 @@
 
     #[test]
     fn or_rejects_bool_null() -> ExprResult<()> {
-        // left=false requires evaluating right, which is Null -> TypeMismatch
         let result = eval_binary_op(BinaryOp::Or, SlotValue::Bool(false), SlotValue::Null);
         let Err(ExprError::TypeMismatch { expected, found }) = result else {
             return Err(ExprError::UnexpectedToken {
@@ -1100,9 +995,6 @@
         Ok(())
     }
 
-    // ============================================================================
-    // Integration tests: full pipeline (lex → parse → compile → eval)
-    // ============================================================================
 
     #[test]
     fn integration_and_true_true() -> ExprResult<()> {
@@ -1117,8 +1009,6 @@
 
     #[test]
     fn integration_and_false_any() -> ExprResult<()> {
-        // "false and 1" — Section 46 mandates BOTH operands are evaluated.
-        // 1 is non-bool, so evaluating it produces TypeMismatch.
         let tokens = crate::lexer::lex_expr("false and 1")?;
         let ast = crate::parser::parse_expr(&tokens)?;
         let mut constants = Vec::new();
@@ -1136,8 +1026,6 @@
 
     #[test]
     fn integration_or_true_any() -> ExprResult<()> {
-        // "true or 1" — Section 46 mandates BOTH operands are evaluated.
-        // 1 is non-bool, so evaluating it produces TypeMismatch.
         let tokens = crate::lexer::lex_expr("true or 1")?;
         let ast = crate::parser::parse_expr(&tokens)?;
         let mut constants = Vec::new();
@@ -1166,7 +1054,6 @@
 
     #[test]
     fn integration_and_type_mismatch_left_i64() -> ExprResult<()> {
-        // "1 and true" should error with TypeMismatch for number
         let tokens = crate::lexer::lex_expr("1 and true")?;
         let ast = crate::parser::parse_expr(&tokens)?;
         let mut constants = Vec::new();
@@ -1184,7 +1071,6 @@
 
     #[test]
     fn integration_or_type_mismatch_left_null() -> ExprResult<()> {
-        // "null or true" should error with TypeMismatch for null
         let tokens = crate::lexer::lex_expr("null or true")?;
         let ast = crate::parser::parse_expr(&tokens)?;
         let mut constants = Vec::new();
@@ -1202,7 +1088,6 @@
 
     #[test]
     fn integration_and_both_type_mismatch() -> ExprResult<()> {
-        // "1 and 2" should error with TypeMismatch (both are non-bool)
         let tokens = crate::lexer::lex_expr("1 and 2")?;
         let ast = crate::parser::parse_expr(&tokens)?;
         let mut constants = Vec::new();
@@ -1220,7 +1105,6 @@
 
     #[test]
     fn integration_or_both_type_mismatch() -> ExprResult<()> {
-        // "1 or 2" should error with TypeMismatch (both are non-bool)
         let tokens = crate::lexer::lex_expr("1 or 2")?;
         let ast = crate::parser::parse_expr(&tokens)?;
         let mut constants = Vec::new();
@@ -1236,13 +1120,9 @@
         Ok(())
     }
 
-    // ============================================================================
-    // Chained AND/OR tests
-    // ============================================================================
 
     #[test]
     fn integration_chained_and() -> ExprResult<()> {
-        // "true and true and true" should return true
         let tokens = crate::lexer::lex_expr("true and true and true")?;
         let ast = crate::parser::parse_expr(&tokens)?;
         let mut constants = Vec::new();
@@ -1254,7 +1134,6 @@
 
     #[test]
     fn integration_chained_or() -> ExprResult<()> {
-        // "false or false or true" should return true
         let tokens = crate::lexer::lex_expr("false or false or true")?;
         let ast = crate::parser::parse_expr(&tokens)?;
         let mut constants = Vec::new();
@@ -1266,7 +1145,6 @@
 
     #[test]
     fn integration_mixed_and_or() -> ExprResult<()> {
-        // "(true and false) or true" should return true
         let tokens = crate::lexer::lex_expr("(true and false) or true")?;
         let ast = crate::parser::parse_expr(&tokens)?;
         let mut constants = Vec::new();
@@ -1276,15 +1154,10 @@
         Ok(())
     }
 
-    // ============================================================================
-    // Proptest invariants for AND/OR
-    // ============================================================================
 
     proptest! {
         #[test]
         fn proptest_and_is_commutative_for_bools(a: bool, b: bool) {
-            // For any two SlotValue::Bool values a, b:
-            // eval_binary_op(And, Bool(a), Bool(b)) == eval_binary_op(And, Bool(b), Bool(a))
             let left = SlotValue::Bool(a);
             let right = SlotValue::Bool(b);
             let result_ab = eval_binary_op(BinaryOp::And, left, right).unwrap();
@@ -1296,8 +1169,6 @@
     proptest! {
         #[test]
         fn proptest_or_is_commutative_for_bools(a: bool, b: bool) {
-            // For any two SlotValue::Bool values a, b:
-            // eval_binary_op(Or, Bool(a), Bool(b)) == eval_binary_op(Or, Bool(b), Bool(a))
             let left = SlotValue::Bool(a);
             let right = SlotValue::Bool(b);
             let result_ab = eval_binary_op(BinaryOp::Or, left, right).unwrap();
@@ -1308,14 +1179,10 @@
 
     #[test]
     fn proptest_and_false_left_always_false() {
-        // Section 46: AND with false left and valid bool right is always false.
-        // With non-bool right, Section 46 mandates evaluation → TypeMismatch.
         let left = SlotValue::Bool(false);
-        // Test with valid bool right - should return false
         let result = eval_binary_op(BinaryOp::And, left, SlotValue::Bool(true)).unwrap();
         assert_eq!(result, SlotValue::Bool(false));
 
-        // Section 46: non-bool right must be evaluated → TypeMismatch
         let result2 = eval_binary_op(BinaryOp::And, left, SlotValue::I64(0));
         assert!(matches!(result2, Err(ExprError::TypeMismatch { .. })));
 
@@ -1325,14 +1192,10 @@
 
     #[test]
     fn proptest_or_true_left_always_true() {
-        // Section 46: OR with true left and valid bool right is always true.
-        // With non-bool right, Section 46 mandates evaluation → TypeMismatch.
         let left = SlotValue::Bool(true);
-        // Test with valid bool right - should return true
         let result = eval_binary_op(BinaryOp::Or, left, SlotValue::Bool(false)).unwrap();
         assert_eq!(result, SlotValue::Bool(true));
 
-        // Section 46: non-bool right must be evaluated → TypeMismatch
         let result2 = eval_binary_op(BinaryOp::Or, left, SlotValue::I64(0));
         assert!(matches!(result2, Err(ExprError::TypeMismatch { .. })));
 
@@ -1342,7 +1205,6 @@
 
     #[test]
     fn proptest_and_requires_both_bools() {
-        // Any non-bool left OR right produces TypeMismatch
         let non_bools = [
             SlotValue::I64(1),
             SlotValue::F64(FiniteF64::new(1.0).unwrap()),
@@ -1350,7 +1212,6 @@
             SlotValue::Symbol(vb_core::ids::SymbolId::new(1)),
         ];
 
-        // left is non-bool, right is bool -> TypeMismatch
         for left in &non_bools {
             let result = eval_binary_op(BinaryOp::And, *left, SlotValue::Bool(true));
             assert!(
@@ -1359,7 +1220,6 @@
             );
         }
 
-        // left is bool, right is non-bool -> TypeMismatch
         for right in &non_bools {
             let result = eval_binary_op(BinaryOp::And, SlotValue::Bool(true), *right);
             assert!(
@@ -1371,7 +1231,6 @@
 
     #[test]
     fn proptest_or_requires_both_bools() {
-        // Any non-bool left OR right produces TypeMismatch
         let non_bools = [
             SlotValue::I64(1),
             SlotValue::F64(FiniteF64::new(1.0).unwrap()),
@@ -1379,7 +1238,6 @@
             SlotValue::Symbol(vb_core::ids::SymbolId::new(1)),
         ];
 
-        // left is non-bool, right is bool -> TypeMismatch
         for left in &non_bools {
             let result = eval_binary_op(BinaryOp::Or, *left, SlotValue::Bool(true));
             assert!(
@@ -1388,7 +1246,6 @@
             );
         }
 
-        // left is bool, right is non-bool -> TypeMismatch
         for right in &non_bools {
             let result = eval_binary_op(BinaryOp::Or, SlotValue::Bool(false), *right);
             assert!(

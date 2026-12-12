@@ -1,11 +1,9 @@
 impl Runtime {
-    /// Inspects run state.
     pub fn inspect_run(&self, run: RunId, correlation: u64) -> RuntimeResult<()> {
         let shard = self.shard_for(run)?;
         shard.enqueue(ShardCommand::Inspect { run, correlation })
     }
 
-    /// Returns a direct, non-queued run snapshot from the owning shard.
     pub fn snapshot_run(&self, run: RunId, correlation: u64) -> RuntimeResult<InspectResponse> {
         let shard = self.shard_for(run)?;
         Ok(shard.snapshot_run(run, correlation))
@@ -27,7 +25,6 @@ impl Runtime {
         RuntimePendingBoundarySnapshot::new(shards.into_boxed_slice(), totals)
     }
 
-    /// Processes one command on each shard. Returns false if any shard is shutting down.
     pub fn tick_all(&mut self) -> RuntimeResult<bool> {
         let mut alive = true;
         for shard in &mut self.shards {
@@ -89,16 +86,6 @@ impl Runtime {
         }
     }
 
-    /// Processes one command per shard with opt-in, caller-owned observations.
-    ///
-    /// Preflight rejects a short buffer first, then the lowest occupied required
-    /// slot, before processing any shard. Extra tail slots are untouched.
-    /// Each required slot captures its shard's first actual run/attempt; callers
-    /// must filter that identity. Any second capture marks a sticky conflict,
-    /// including a repeated identity, without replacing the first receipt.
-    /// Execution errors preserve earlier receipts and stop later shards. A
-    /// receipt can coexist with cleanup failure; absence on error does not prove
-    /// that no terminal event was accepted. Neither error implies retry safety.
     pub fn tick_all_observed(
         &mut self,
         slots: &mut [completion_observation::CompletionObservationSlot],
@@ -111,34 +98,6 @@ impl Runtime {
         Ok(self.tick_observed_shards(required_slots))
     }
 
-    /// Processes one tick on a specific shard with the given directive.
-    ///
-    /// This method directs a single shard's behavior for one tick. The directive
-    /// determines what work the shard performs:
-    ///
-    /// - `Continue`: Process one command from the queue normally.
-    /// - `Suspend`: Skip command processing; preserve queue depth.
-    /// - `Migrate { target }`: Transactionally transfers pending commands; commands
-    ///   tied to source-owned runs remain on the source and cause refusal.
-    /// - `Shutdown`: Drain all remaining commands and shut down the shard.
-    ///
-    /// The successful boolean depends on the directive: `Continue` reports
-    /// whether processing can continue, `Suspend` returns `true`, and `Shutdown`
-    /// returns `false`. `Migrate` reports whether the source retains active runs
-    /// or pending commands; `false` does not mean that source was shut down.
-    /// Neither a migration result nor `Suspend` certifies safe runtime disposal.
-    /// Errors include invalid shard indices and processing or migration failures.
-    ///
-    /// A migration error does not always mean rollback completed. If staging or
-    /// restoration fails, affected queues can remain fenced with commands held
-    /// in memory. Further enqueue, Continue, Shutdown and migration attempts on
-    /// those queues refuse progress; there is no public reconciliation API.
-    /// Suspend only skips work and is not a recovery or health check.
-    ///
-    /// Preserve the first full error and the requested source/target indices.
-    /// A `RollbackFailed` error carries both causes, but a plain staging error
-    /// can also leave custody fenced. This retention is not durable recovery:
-    /// dropping or restarting the runtime is not a guaranteed replay mechanism.
     pub fn tick_shard(
         &mut self,
         shard_index: u32,
@@ -149,7 +108,6 @@ impl Runtime {
         tick_validated_shard(self, shard_index_usize, shard_index, directive)
     }
 
-    /// Atomically transfers pending command custody without moving live run state.
     fn migrate_shard(&mut self, source_idx: usize, target: u32) -> RuntimeResult<bool> {
         let target_idx =
             usize::try_from(target).map_err(|_| RuntimeError::ShardNotFound { shard: target })?;
@@ -212,7 +170,6 @@ fn apply_shard_directive(
     match directive {
         ShardDirective::Continue => tick_shard_continue(runtime, shard_index, shard_id),
         ShardDirective::Suspend => {
-            // Suspend: skip processing, preserve queue, return alive
             Ok(true)
         }
         ShardDirective::Migrate { target } => runtime.migrate_shard(shard_index, target),

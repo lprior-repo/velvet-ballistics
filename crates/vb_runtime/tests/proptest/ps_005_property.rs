@@ -1,7 +1,3 @@
-//! PS-005 proptest: Duplicate key handling idempotency (POB-vb-fzgdn-022)
-//! Production binding: crates/vb_runtime/src/shard/timer_wheel.rs TimerWheel::insert
-//!
-//! Property: Duplicate run inserts always maintain exactly 1 entry and update kind.
 
 use proptest::prelude::*;
 use vb_runtime::shard::PendingTimerKind;

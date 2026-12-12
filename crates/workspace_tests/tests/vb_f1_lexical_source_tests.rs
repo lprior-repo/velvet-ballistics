@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! F1 declaration and lexical-branch acceptance through canonical source IR.
 
 use vb_compile::{CompileError, compile_workflow};
 use vb_core::{
@@ -642,7 +641,6 @@ fn selected_branch_do_completes_before_local_expression() -> Result<(), String> 
 
 #[test]
 fn unselected_branch_never_dispatches_do() -> Result<(), String> {
-    // With no contracts, reaching Do would fail rather than silently succeed.
     let (workflow, frame) = execute(
         &action_branch_source("false"),
         Some(SlotValue::I64(40)),

@@ -1,15 +1,9 @@
-//! Tests for nested `do` primitive body lowering.
-//!
-//! These tests verify that `do` primitives inside scoped primitive bodies
-//! (repeat, collect, for_each, reduce) are correctly lowered to final IR.
-
 use vb_compile::{CompileError, CompileErrors, compile_workflow};
 use vb_core::CompiledWorkflow;
 
 const HEADER: &str =
     "version: velvet-ballistics/v1\nname: nested_do_lowering\nwhen:\n  manual: {}\nsteps:\n";
 
-/// Tests that a `repeat` primitive with a `do` body lowers to final IR.
 #[test]
 fn nested_do_in_repeat_body_lowers_to_final_ir() -> Result<(), String> {
     let yaml = workflow_yaml(
@@ -81,7 +75,6 @@ fn nested_do_in_repeat_body_lowers_to_final_ir() -> Result<(), String> {
     Ok(())
 }
 
-/// Tests that a `collect` primitive with a `do` body lowers to final IR.
 #[test]
 fn nested_do_in_collect_body_lowers_to_final_ir() -> Result<(), String> {
     let yaml = workflow_yaml(
@@ -158,7 +151,6 @@ fn nested_do_in_collect_body_lowers_to_final_ir() -> Result<(), String> {
     Ok(())
 }
 
-/// Tests that a `for_each` primitive with a `do` body lowers to final IR.
 #[test]
 fn nested_do_in_for_each_body_lowers_to_final_ir() -> Result<(), String> {
     let yaml = workflow_yaml(
@@ -257,7 +249,6 @@ fn nested_do_in_for_each_body_lowers_to_final_ir() -> Result<(), String> {
     Ok(())
 }
 
-/// Tests that a `reduce` primitive with a `do` body lowers to final IR.
 #[test]
 fn nested_do_in_reduce_body_lowers_to_final_ir() -> Result<(), String> {
     let yaml = workflow_yaml(
@@ -359,10 +350,8 @@ fn nested_do_in_reduce_body_lowers_to_final_ir() -> Result<(), String> {
     Ok(())
 }
 
-/// Tests that nested do body with invalid input slot reference returns appropriate error.
 #[test]
 fn nested_do_with_invalid_input_slot_returns_error() -> Result<(), String> {
-    // The input "99999" is out of range for slot index
     let yaml = workflow_yaml(
         "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: action_step\n          do:\n            action: \"0\"\n            input: \"99999\"\n  - id: done\n    finish:\n      result: 0\n",
     );
@@ -388,7 +377,6 @@ fn nested_do_with_invalid_input_slot_returns_error() -> Result<(), String> {
     Ok(())
 }
 
-/// Tests that together branches can contain do primitives.
 #[test]
 fn nested_do_in_together_branch_lowers_to_final_ir() -> Result<(), String> {
     let yaml = workflow_yaml(
@@ -511,10 +499,6 @@ fn nested_do_in_together_branch_lowers_to_final_ir() -> Result<(), String> {
 
     Ok(())
 }
-
-// =============================================================================
-// Helper functions
-// =============================================================================
 
 fn compile_yaml(yaml: &str) -> Result<CompiledWorkflow, String> {
     compile_workflow(yaml.as_bytes()).map_err(|errors| format_compile_errors(&errors))

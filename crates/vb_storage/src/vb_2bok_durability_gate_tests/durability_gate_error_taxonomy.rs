@@ -1,10 +1,4 @@
-    // =========================================================================
-    // SECTION 3.5: Error Taxonomy — Full Coverage (Integration Tests)
-    // =========================================================================
 
-    /// TEST: artifact_malformed_error_code
-    ///
-    /// Contract §4.1: ArtifactMalformed (0x4017).
     #[test]
     fn artifact_malformed_error_code() -> Result<(), String> {
         let code = JournalError::ARTIFACT_MALFORMED_CODE;
@@ -16,9 +10,6 @@
         Ok(())
     }
 
-    /// TEST: artifact_checksum_mismatch_error_code
-    ///
-    /// Contract §4.2: ArtifactChecksumMismatch (0x4018).
     #[test]
     fn artifact_checksum_mismatch_error_code() -> Result<(), String> {
         let code = JournalError::ARTIFACT_CHECKSUM_MISMATCH_CODE;
@@ -30,9 +21,6 @@
         Ok(())
     }
 
-    /// TEST: bad_magic_error_code
-    ///
-    /// Contract §4.3: BadMagic (0x400B).
     #[test]
     fn bad_magic_error_code() -> Result<(), String> {
         let code = JournalError::BAD_MAGIC_CODE;
@@ -44,9 +32,6 @@
         Ok(())
     }
 
-    /// TEST: header_checksum_mismatch_error_code
-    ///
-    /// Contract §4.3: HeaderChecksumMismatch (0x4012).
     #[test]
     fn header_checksum_mismatch_error_code() -> Result<(), String> {
         let code = JournalError::HEADER_CHECKSUM_MISMATCH_CODE;
@@ -58,9 +43,6 @@
         Ok(())
     }
 
-    /// TEST: payload_digest_mismatch_error_code
-    ///
-    /// Contract §4.3: PayloadDigestMismatch (0x4013).
     #[test]
     fn payload_digest_mismatch_error_code() -> Result<(), String> {
         let code = JournalError::PAYLOAD_DIGEST_MISMATCH_CODE;
@@ -72,9 +54,6 @@
         Ok(())
     }
 
-    /// TEST: header_length_mismatch_error_code
-    ///
-    /// Contract §4.3: HeaderLengthMismatch (0x4010).
     #[test]
     fn header_length_mismatch_error_code() -> Result<(), String> {
         let code = JournalError::HEADER_LENGTH_MISMATCH_CODE;
@@ -86,9 +65,6 @@
         Ok(())
     }
 
-    /// TEST: payload_too_large_error_code
-    ///
-    /// Contract §4.3: PayloadTooLarge (0x4011).
     #[test]
     fn payload_too_large_error_code() -> Result<(), String> {
         let code = JournalError::PAYLOAD_TOO_LARGE_CODE;
@@ -100,9 +76,6 @@
         Ok(())
     }
 
-    /// TEST: unexpected_eof_error_code
-    ///
-    /// Contract §4.4: UnexpectedEof (0x4014).
     #[test]
     fn unexpected_eof_error_code() -> Result<(), String> {
         let code = JournalError::UNEXPECTED_EOF_CODE;
@@ -114,9 +87,6 @@
         Ok(())
     }
 
-    /// TEST: postcard_decode_failed_error_code
-    ///
-    /// Contract §4.4: PostcardDecodeFailed (0x4015).
     #[test]
     fn postcard_decode_failed_error_code() -> Result<(), String> {
         let code = JournalError::POSTCARD_DECODE_FAILED_CODE;
@@ -128,9 +98,6 @@
         Ok(())
     }
 
-    /// TEST: unknown_record_kind_error_code
-    ///
-    /// Contract §4.4: UnknownRecordKind (0x400E).
     #[test]
     fn unknown_record_kind_error_code() -> Result<(), String> {
         let code = JournalError::UNKNOWN_RECORD_KIND_CODE;
@@ -142,9 +109,6 @@
         Ok(())
     }
 
-    /// TEST: process_lock_held_error_code
-    ///
-    /// Contract §4.5: ProcessLockHeld (0x401A).
     #[test]
     fn process_lock_held_error_code() -> Result<(), String> {
         let code = JournalError::PROCESS_LOCK_HELD_CODE;
@@ -156,9 +120,6 @@
         Ok(())
     }
 
-    /// TEST: write_lock_poisoned_error_code
-    ///
-    /// Contract §4.5: WriteLockPoisoned (0x4005).
     #[test]
     fn write_lock_poisoned_error_code() -> Result<(), String> {
         let code = JournalError::WRITE_LOCK_POISONED_CODE;
@@ -170,9 +131,6 @@
         Ok(())
     }
 
-    /// TEST: unsupported_schema_version_error_code
-    ///
-    /// Contract §4.6: UnsupportedSchemaVersion (0x400C).
     #[test]
     fn unsupported_schema_version_error_code() -> Result<(), String> {
         let code = JournalError::UNSUPPORTED_SCHEMA_VERSION_CODE;
@@ -184,9 +142,6 @@
         Ok(())
     }
 
-    /// TEST: migration_required_error_code
-    ///
-    /// Contract §4.6: MigrationRequired (0x400D).
     #[test]
     fn migration_required_error_code() -> Result<(), String> {
         let code = JournalError::MIGRATION_REQUIRED_CODE;
@@ -198,11 +153,7 @@
         Ok(())
     }
 
-    // =========================================================================
-    // SECTION 5: BDD Given-When-Then Scenarios (executable)
-    // =========================================================================
 
-    /// BDD Scenario: Relaxed policy accepts artifact without gate validation
     #[test]
     fn bdd_relaxed_policy_accepts_without_gate_validation() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -226,7 +177,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Journaled policy enforces both gates
     #[test]
     fn bdd_journaled_policy_enforces_both_gates() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -246,7 +196,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Strict policy enforces gates and calls SyncAll
     #[test]
     fn bdd_strict_policy_enforces_gates_and_syncall() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -269,7 +218,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Duplicate admission is idempotent
     #[test]
     fn bdd_duplicate_admission_is_idempotent() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -285,7 +233,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Accepted artifact round-trips through postcard encode/decode
     #[test]
     fn bdd_accepted_artifact_round_trips() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -311,7 +258,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Batch commit persists all records atomically
     #[test]
     fn bdd_batch_commit_persists_all_records_atomically() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -357,7 +303,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Artifact digest binds envelope and source digest binds workflow
     #[test]
     fn bdd_artifact_digest_equals_workflow_digest() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -378,7 +323,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Event replay returns events in ascending sequence order
     #[test]
     fn bdd_event_replay_returns_ascending_sequences() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -413,7 +357,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Direct put_workflow_source rejects forged digest
     #[test]
     fn bdd_put_workflow_source_rejects_forged_digest() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -432,7 +375,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Direct put_blob rejects forged digest
     #[test]
     fn bdd_put_blob_rejects_forged_digest() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -451,7 +393,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Batch put_workflow_source rejects forged digest and stages nothing
     #[test]
     fn bdd_batch_put_workflow_source_rejects_forged_digest() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -472,7 +413,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Batch put_blob rejects forged digest and stages nothing
     #[test]
     fn bdd_batch_put_blob_rejects_forged_digest() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -492,7 +432,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: All-zero digest rejects non-empty content
     #[test]
     fn bdd_all_zero_digest_rejects_nonempty_content() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -512,7 +451,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Corrupted payload detected by BLAKE3 on decode
     #[test]
     fn bdd_corrupted_payload_detected_by_blake3() -> Result<(), String> {
         let event = JournalEvent::RunAccepted {
@@ -547,7 +485,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Wrong magic bytes detected on decode
     #[test]
     fn bdd_wrong_magic_bytes_detected() -> Result<(), String> {
         let event = JournalEvent::RunAccepted {
@@ -574,7 +511,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Corrupted header CRC detected on decode
     #[test]
     fn bdd_corrupted_header_crc_detected() -> Result<(), String> {
         let event = JournalEvent::RunAccepted {
@@ -608,7 +544,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Future schema version rejected on decode
     #[test]
     fn bdd_future_schema_version_rejected() -> Result<(), String> {
         use crate::constants::CURRENT_SCHEMA_VERSION;
@@ -653,7 +588,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Truncated record yields UnexpectedEof
     #[test]
     fn bdd_truncated_record_yields_unexpected_eof() -> Result<(), String> {
         let event = JournalEvent::RunCancelled {
@@ -685,7 +619,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Payload exceeding max allowed size is rejected
     #[test]
     fn bdd_payload_exceeding_max_size_rejected() -> Result<(), String> {
         let big_value = vec![0xFFu8; MAX_JOURNAL_EVENT_PAYLOAD_BYTES as usize + 1];
@@ -712,7 +645,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Second process cannot open same journal path (process lock)
     #[test]
     fn bdd_second_process_cannot_open_same_journal_path() -> Result<(), String> {
         let temp = tempfile::tempdir().map_err(|e| format!("tempdir failed: {e}"))?;
@@ -729,7 +661,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Sequence gap in event replay causes typed error
     #[test]
     fn bdd_sequence_gap_causes_typed_error() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -762,7 +693,6 @@
         Ok(())
     }
 
-    /// BDD Scenario: Batch with one forged item commits nothing
     #[test]
     fn bdd_batch_with_forged_item_commits_nothing() -> Result<(), String> {
         let (_temp, journal) = temp_journal().map_err(|e| format!("journal open: {e}"))?;
@@ -770,7 +700,6 @@
         let good_source = b"good source".to_vec();
         let good_digest = WorkflowDigest::from_bytes(blake3::hash(&good_source).into());
 
-        // Create a batch with valid source first, then forged blob
         let mut batch = journal.batch();
 
         batch
@@ -780,13 +709,11 @@
             })
             .map_err(|e| format!("valid put: {e}"))?;
 
-        // Forge the blob digest
         let forged_blob_result = batch.put_blob(&BlobRecord {
             digest: [0xFF; 32],
             bytes: b"forged blob".to_vec(),
         });
 
-        // If the forged blob is rejected, the batch should be empty
         if forged_blob_result.is_err() {
             assert_eq!(
                 batch.len(),

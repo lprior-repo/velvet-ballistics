@@ -1,4 +1,3 @@
-//! Lexical and counter ownership checks for nested Repeat.
 use crate::{CompileError, compile_workflow};
 use vb_core::workflow::{NodeContinuation, NodeOutput};
 use vb_core::{CompiledNode, CompiledNodeKind, CompiledWorkflow, SlotIdx, StepIdx};
@@ -43,13 +42,11 @@ fn nested_repeat_counters_do_not_alias_body_outputs() -> Result<(), String> {
     assert_ne!(outer, inner);
     assert_ne!(outer, leaf);
     assert_ne!(inner, leaf);
-    // Outer check output is outer counter, inner check output is inner counter
     assert_eq!(node(&workflow, 6)?.output, NodeOutput::Slot(outer));
     assert_eq!(node(&workflow, 4)?.output, NodeOutput::Slot(inner));
     Ok(())
 }
 
-// Lexical: duplicate output inside repeat body is rejected.
 #[test]
 fn repeat_duplicate_output_inside_body_is_rejected() -> Result<(), String> {
     let body = "        - id: a\n          set: {output: dup, value: '1'}\n        - id: b\n          set: {output: dup, value: '2'}\n";
@@ -59,7 +56,6 @@ fn repeat_duplicate_output_inside_body_is_rejected() -> Result<(), String> {
     )
 }
 
-// Lexical: duplicate step id inside repeat body.
 #[test]
 fn repeat_duplicate_step_id_inside_body_is_rejected() -> Result<(), String> {
     let body = "        - id: same\n          set: {output: a, value: '1'}\n        - id: same\n          set: {output: b, value: '2'}\n";
@@ -68,7 +64,6 @@ fn repeat_duplicate_step_id_inside_body_is_rejected() -> Result<(), String> {
     })
 }
 
-// Lexical: forward reference inside nested repeat is rejected.
 #[test]
 fn nested_repeat_forward_reference_is_rejected() -> Result<(), String> {
     let body = "        - id: outer_inner\n          repeat:\n            max_attempts: 1\n            steps:\n              - id: a\n                set: {output: x, value: '$later'}\n              - id: b\n                set: {output: later, value: '7'}\n";
@@ -78,7 +73,6 @@ fn nested_repeat_forward_reference_is_rejected() -> Result<(), String> {
     )
 }
 
-// Lexical: inner alias must not escape to outer body.
 #[test]
 fn nested_repeat_inner_alias_does_not_escape() -> Result<(), String> {
     let body = "        - id: inner\n          repeat:\n            max_attempts: 1\n            steps:\n              - id: leaf\n                set: {output: secret, value: '7'}\n        - id: grab\n          set: {output: grabbed, value: '$secret'}\n";
@@ -88,7 +82,6 @@ fn nested_repeat_inner_alias_does_not_escape() -> Result<(), String> {
     )
 }
 
-// Lexical: unknown $step reference inside nested repeat.
 #[test]
 fn nested_repeat_unknown_step_reference_is_rejected() -> Result<(), String> {
     let body = "        - id: inner\n          repeat:\n            max_attempts: 1\n            steps:\n              - id: leaf\n                set: {output: x, value: '$step.missing'}\n";
@@ -101,7 +94,6 @@ fn nested_repeat_unknown_step_reference_is_rejected() -> Result<(), String> {
     })
 }
 
-// Empty body and zero attempts are rejected with field diagnostics.
 #[test]
 fn repeat_zero_attempts_and_empty_body_are_rejected() -> Result<(), String> {
     let valid = "        - id: a\n          set: {output: x, value: '1'}\n";
@@ -118,12 +110,10 @@ fn repeat_zero_attempts_and_empty_body_are_rejected() -> Result<(), String> {
     )
 }
 
-// Check routes: outer check loops to outer body, inner check loops to inner body.
 #[test]
 fn nested_repeat_check_routes_bind_to_owning_body() -> Result<(), String> {
     let body = "        - id: inner\n          repeat:\n            max_attempts: 2\n            steps:\n              - id: leaf\n                set: {output: x, value: '1'}\n        - id: after\n          set: {output: z, value: '2'}\n";
     let workflow = compile(&repeat_source(body, 3))?;
-    // 0 seed,1 outer-start,2 inner-start,3 leaf,4 inner-check,5 inner-finish,6 after,7 outer-check,8 outer-finish,9 done
     assert_eq!(workflow.to_parts().nodes.len(), 10);
     assert_eq!(
         node(&workflow, 4)?.routing.next,
@@ -143,8 +133,6 @@ fn nested_repeat_check_routes_bind_to_owning_body() -> Result<(), String> {
     Ok(())
 }
 
-// Time/attempt caps: max_attempts=65535 is accepted; overflow beyond is not
-// attempted here. Verifies the cap is preserved through lowering.
 #[test]
 fn repeat_max_attempts_cap_is_preserved() -> Result<(), String> {
     let body = "        - id: a\n          set: {output: x, value: '1'}\n";

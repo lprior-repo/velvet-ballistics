@@ -27,8 +27,6 @@ pub(super) fn validate_public_result(
     expression: &AstExpression,
     facts: &Facts<'_>,
 ) -> Result<(), CompileError> {
-    // Section 47: No rejection of Secret or DerivedFromSecret results in Finish.
-    // Taint is tracked but does not cause rejection.
     let _fact = expression_fact(expression, facts, "finish.result")?;
     Ok(())
 }

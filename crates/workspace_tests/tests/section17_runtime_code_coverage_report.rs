@@ -1,23 +1,12 @@
 #![forbid(unsafe_code)]
-//! B-07: Section 17 runtime code coverage report (PO-012b).
-//!
-//! Documentation test that categorizes all 33 Section 17 runtime code names
-//! as MAPPED, UNMAPPED, or PARTIALLY_MAPPED, with rationale for gaps.
-//! This is a living specification test that alerts when unmapped codes
-//! gain accidental coverage or mapped codes lose their source.
 
 use std::collections::BTreeSet;
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, ConstIdx, SlotIdx, StepIdx};
 
-// ---------------------------------------------------------------------------
-// Helper: collect runtime_code strings from all error types
-// ---------------------------------------------------------------------------
-
 fn collect_all_runtime_codes() -> BTreeSet<String> {
     let mut all = BTreeSet::new();
 
-    // CoreError mapped runtime codes
     for v in [
         vb_core::errors::CoreError::ConstOutOfBounds {
             index: ConstIdx::new(0),
@@ -66,7 +55,6 @@ fn collect_all_runtime_codes() -> BTreeSet<String> {
 
     let dig = vb_core::ids::WorkflowDigest::from_bytes([0u8; 32]);
 
-    // RuntimeError mapped runtime codes
     for v in [
         vb_runtime::RuntimeError::QueueFull,
         vb_runtime::RuntimeError::ActiveRunCapacityExceeded { capacity: 1 },
@@ -102,7 +90,6 @@ fn collect_all_runtime_codes() -> BTreeSet<String> {
         }
     }
 
-    // IpcError mapped runtime codes
     for v in [
         vb_ipc::IpcError::Full,
         vb_ipc::IpcError::PayloadTooLarge {
@@ -131,10 +118,6 @@ fn collect_all_runtime_codes() -> BTreeSet<String> {
 
     all
 }
-
-// ---------------------------------------------------------------------------
-// Golden data: all 33 Section 17 runtime codes with their classification
-// ---------------------------------------------------------------------------
 
 const MAPPED_CODES: &[&str] = &[
     "INPUT_TYPE_MISMATCH",
@@ -218,10 +201,6 @@ const PARTIALLY_MAPPED_CODES: &[(&str, &str)] = &[(
     "Partially mapped: JournalError::SecretUnavailable exists at storage layer but has no runtime_code() source",
 )];
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 #[test]
 fn section17_coverage_report_mapped_codes_match_runtime() {
     let runtime_codes = collect_all_runtime_codes();
@@ -268,7 +247,6 @@ fn section17_coverage_report_counts_are_correct() {
         "expected 33 unique Section 17 codes (19 mapped + 13 unmapped + 1 partially mapped)"
     );
 
-    // Verify the mapped count against actual production runtime_codes
     let runtime_codes = collect_all_runtime_codes();
     let present_count = MAPPED_CODES
         .iter()

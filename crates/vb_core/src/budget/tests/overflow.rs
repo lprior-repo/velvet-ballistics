@@ -1,12 +1,6 @@
-// =========================================================================
-// VB-CORE-BUDGET overflow/underflow tests (BudgetArithmetic.tla)
-// =========================================================================
 
-/// UT-BUDGET-001: AggregateResourceUsage::try_add_budget returns Err on overflow.
-/// Does NOT panic; overflow propagates as AggregateBudgetError::Overflow.
 #[test]
 fn ut_budget_add_never_overflows() {
-    // Test overflow on a u64 field: u64::MAX - 1 + 2 = u64::MAX + 1 -> overflow
     let usage_near_max = AggregateResourceUsage {
         max_steps_executable: u64::MAX - 1,
         max_action_tickets: 0,
@@ -80,7 +74,6 @@ fn ut_budget_add_never_overflows() {
         other => panic!("expected AggregateBudgetError::Overflow, got {other:?}"),
     }
 
-    // Verify adding small budget to zero usage does NOT overflow for non-u64 fields
     let zero_usage = AggregateResourceUsage::default();
     let small_budget = AggregateResourceBudget {
         max_steps_executable: 1,
@@ -119,11 +112,8 @@ fn ut_budget_add_never_overflows() {
     );
 }
 
-/// UT-BUDGET-002: AggregateResourceUsage::try_subtract_budget returns Err on underflow.
-/// Subtraction of a larger budget from a smaller one returns Underflow error.
 #[test]
 fn ut_budget_sub_never_underflows() {
-    // Zero usage minus any budget should underflow
     let zero_usage = AggregateResourceUsage::default();
     let budget = AggregateResourceBudget {
         max_steps_executable: 1,
@@ -167,7 +157,6 @@ fn ut_budget_sub_never_underflows() {
         other => panic!("expected AggregateBudgetError::Underflow, got {other:?}"),
     }
 
-    // Non-zero usage subtract that results in zero is fine (no underflow)
     let usage = AggregateResourceUsage {
         max_steps_executable: 5,
         max_action_tickets: 5,
@@ -198,7 +187,7 @@ fn ut_budget_sub_never_underflows() {
         max_steps_executable: 3,
         max_action_tickets: 3,
         max_parallel_in_flight: 3,
-        max_retries_per_action: 0, // 0 subtract 0 = 0, no underflow
+        max_retries_per_action: 0,
         max_gather_pages: 3,
         max_gather_items: 3,
         max_for_each_iterations: 0,
@@ -232,10 +221,6 @@ fn ut_budget_sub_never_underflows() {
     );
 }
 
-// -------------------------------------------------------------------------
-// Proptest property: PROPTEST-POST-006
-// BoundednessPolicy::validate returns Ok for WholeWorkflowBudget within policy limits
-// -------------------------------------------------------------------------
 
 proptest::proptest! {
     #[test]
@@ -282,7 +267,6 @@ proptest::proptest! {
             max_cost_units: 0,
         };
 
-        // If all dimensions are within policy defaults, validation should pass
         let result = policy.validate(&budget);
         if max_total_steps <= policy.max_total_steps
             && max_total_slots <= policy.max_total_slots
@@ -291,23 +275,17 @@ proptest::proptest! {
         {
             prop_assert!(matches!(result, Ok(())));
         } else {
-            // If any dimension exceeds policy, validation should fail
             prop_assert!(result.is_err());
         }
     }
 }
 
-// -------------------------------------------------------------------------
-// Unit test: UNIT-POST-005
-// test_step_count_overflow — WholeWorkflowBudget::compute propagates overflow
-// -------------------------------------------------------------------------
 
 #[test]
 fn test_step_count_overflow() -> Result<(), String> {
     use crate::ids::StepIdx;
     use crate::workflow::{CompiledNodeKind, ResourceContract, WorkflowParts};
 
-    // Build a minimal 1-node workflow (a single Nop) to test the compute path.
     let nodes = vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)];
 
     let parts = WorkflowParts {
@@ -327,22 +305,17 @@ fn test_step_count_overflow() -> Result<(), String> {
         step_names: Box::new([]),
     };
 
-    // Single-node workflow should compute without overflow
     let budget = crate::budget::WholeWorkflowBudget::compute(
         &parts.nodes,
         parts.entry,
         &parts.resource_contract,
     )
     .map_err(|e| e.to_string())?;
-    // 1 node = 1 step
     assert_eq!(
         budget.max_total_steps, 1,
         "single-node workflow should have 1 step"
     );
 
-    // Verify WorkflowError::StepCountOverflow can be constructed correctly.
-    // This is the error type returned when u32::try_from(max_total_steps) fails
-    // (i.e., when step count exceeds u32::MAX).
     let overflow_err = crate::workflow::WorkflowError::StepCountOverflow { actual: u64::MAX };
     match overflow_err {
         crate::workflow::WorkflowError::StepCountOverflow { actual } => {

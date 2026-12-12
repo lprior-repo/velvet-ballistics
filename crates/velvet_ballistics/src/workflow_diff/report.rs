@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Report assembly and rendering for `diff <workflow.yaml>`.
 
 use serde_json::{Value, json};
 
@@ -7,7 +6,6 @@ use super::compare::Change;
 use super::text::LineDiff;
 use crate::cli_envelope::Kind;
 
-/// Everything `diff <workflow.yaml>` learned about the two workflows.
 pub(super) struct DiffReport {
     pub(super) workflow: String,
     pub(super) baseline: Value,
@@ -15,9 +13,7 @@ pub(super) struct DiffReport {
     pub(super) new_digest: String,
     pub(super) old_steps: u16,
     pub(super) new_steps: u16,
-    /// Compiled content (ignoring digest, source identity and source symbols) matches.
     pub(super) content_equal: bool,
-    /// `None` when the baseline has no retained YAML source (DB artifacts).
     pub(super) text: Option<LineDiff>,
     pub(super) changes: Vec<Change>,
 }
@@ -47,7 +43,6 @@ impl DiffReport {
         }
     }
 
-    /// Structured form used by `--emit yaml` and `--emit postcard`.
     pub(super) fn to_value(&self) -> Value {
         let body = json!({
             "workflow": self.workflow,
@@ -72,7 +67,6 @@ impl DiffReport {
         crate::cli_envelope::serialize_with_version(&body, Kind::WorkflowDiff)
     }
 
-    /// Human-readable lines for `--emit text`.
     pub(super) fn render_text(&self) -> Vec<String> {
         let verdict = match (self.old_digest == self.new_digest, self.content_equal) {
             (true, _) => "identical",

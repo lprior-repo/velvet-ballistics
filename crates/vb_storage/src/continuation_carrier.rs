@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cold, keyed, explicitly budgeted carrier wire. No append or runtime authority.
 mod budget;
 mod cursor;
 mod decode;
@@ -20,5 +19,4 @@ pub use owned::{
 };
 pub use vb_core::value_store::transport::TransportUsage as CarrierUsage;
 
-/// Cap on the entire new-kind record, including the 60-byte envelope.
 pub const MAX_CONTINUATION_RECORD_BYTES: usize = 1_048_576;

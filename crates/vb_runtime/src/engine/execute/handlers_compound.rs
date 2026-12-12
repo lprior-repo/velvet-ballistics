@@ -1,10 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Compound iterator handlers: ForEach, Together, Collect, Reduce.
-//! Repeat handlers live in the `repeat` submodule.
-//! Each `handle_*` helper wraps the matching primitive and converts the
-//! resulting core signal into a runtime signal.
-
 mod repeat;
 pub(super) use repeat::{
     handle_repeat_attempt, handle_repeat_check, handle_repeat_finish, handle_repeat_start,

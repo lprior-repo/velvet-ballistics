@@ -1,5 +1,3 @@
-// Direct helper coverage, not budget detection. Retained identity is synthetic.
-// This does not simulate allocation failure or exercise durable recovery.
 #[cfg(not(kani))]
 #[test]
 fn completion_budget_fallback_preserves_ticket_until_commit() -> Result<(), String> {

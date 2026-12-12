@@ -1,10 +1,6 @@
-// =====================================================================
-// Fallback dispatch: Nop falls through to step_once
-// =====================================================================
 
 #[test]
 fn execute_nop_returns_continue_or_budget_exhausted() {
-    // Nop at 0 needs next pointing forward. Use Finish at 1 as sink.
     let node0 = nop_forward(0, 1);
     let node1 = finish_node(1, 0);
     let wf = make_workflow(vec![node0, node1], 4, &[0]);
@@ -35,13 +31,9 @@ fn execute_nop_returns_continue_or_budget_exhausted() {
     }
 }
 
-// =====================================================================
-// Fallback dispatch: Jump falls through to step_once
-// =====================================================================
 
 #[test]
 fn execute_jump_falls_through_to_step_once() {
-    // Jump at 0 targeting 1 (forward edge). Finish at 1 as sink.
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::Jump {
@@ -79,14 +71,9 @@ fn execute_jump_falls_through_to_step_once() {
     }
 }
 
-// =====================================================================
-// Do node: empty contracts fails closed
-// =====================================================================
 
 #[test]
 fn execute_do_without_contract_rejects_without_ticket() {
-    // Do has no kind-specific edges. Single-node workflow with next=None is valid
-    // because the validator does not require next for Do (no kind-specific targets).
     let node = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::Do {
@@ -98,7 +85,6 @@ fn execute_do_without_contract_rejects_without_ticket() {
     );
     let wf = make_workflow(vec![node], 4, &[0]);
     let mut run = make_run(4, 2);
-    // Input slot must be initialized with clean taint for the no-contract path.
     assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
     let mut store = ValueStore::new();
     let mut cs = CollectStates::new();
@@ -130,9 +116,6 @@ fn execute_do_without_contract_rejects_without_ticket() {
     }
 }
 
-// =====================================================================
-// Do node: known contract returns AwaitingAction
-// =====================================================================
 
 #[test]
 fn execute_do_with_known_contract_returns_awaiting_action() {
@@ -205,9 +188,6 @@ fn execute_do_with_known_contract_returns_awaiting_action() {
     }
 }
 
-// =====================================================================
-// Do node: unknown contract returns UnknownAction error
-// =====================================================================
 
 #[test]
 fn execute_do_with_unknown_contract_returns_error() {
@@ -263,9 +243,6 @@ fn execute_do_with_unknown_contract_returns_error() {
     }
 }
 
-// =====================================================================
-// Do node: deterministic-pure with secret input triggers taint violation
-// =====================================================================
 
 #[test]
 fn execute_do_taint_violation_for_deterministic_pure_with_secret_input() {
@@ -325,14 +302,9 @@ fn execute_do_taint_violation_for_deterministic_pure_with_secret_input() {
     }
 }
 
-// =====================================================================
-// RetryCheck: NEVER policy routes to exhausted (attempt 0 < max 1 -> body)
-// =====================================================================
 
 #[test]
 fn execute_retry_check_never_policy_uninitialized_routes_to_body() {
-    // Uninitialized policy_slot -> attempt=0, NEVER policy: max_attempts=1
-    // 0 < 1, so routes to body (not exhausted).
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::RetryCheck {
@@ -364,14 +336,10 @@ fn execute_retry_check_never_policy_uninitialized_routes_to_body() {
         1,
     );
     assert_eq!(result, Ok(RuntimeSignal::Continue));
-    // NEVER policy: max_attempts=1, attempt=0 < 1, routes to body=step0
     let pc = run.pc();
     assert_eq!(pc, StepIdx::new(0), "expected PC routed to body step 0");
 }
 
-// =====================================================================
-// RetryCheck: NEVER policy with attempt=1 routes to exhausted
-// =====================================================================
 
 #[test]
 fn execute_retry_check_never_policy_attempt_one_routes_to_exhausted() {
@@ -388,7 +356,6 @@ fn execute_retry_check_never_policy_attempt_one_routes_to_exhausted() {
     let node1 = finish_node(1, 0);
     let wf = make_workflow(vec![node0, node1], 4, &[]);
     let mut run = make_run(4, 4);
-    // Write attempt=1 into the policy slot
     assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(1)), Ok(()));
     let mut store = ValueStore::new();
     let mut cs = CollectStates::new();
@@ -408,7 +375,6 @@ fn execute_retry_check_never_policy_attempt_one_routes_to_exhausted() {
         1,
     );
     assert_eq!(result, Ok(RuntimeSignal::Continue));
-    // NEVER policy: max_attempts=1, attempt=1 >= 1, routes to exhausted=step1
     let pc = run.pc();
     assert_eq!(
         pc,
@@ -417,9 +383,6 @@ fn execute_retry_check_never_policy_attempt_one_routes_to_exhausted() {
     );
 }
 
-// =====================================================================
-// RetryCheck: DEFAULT policy routes to body (attempt 1 < max 3)
-// =====================================================================
 
 #[test]
 fn execute_retry_check_default_policy_routes_to_body() {
@@ -455,14 +418,10 @@ fn execute_retry_check_default_policy_routes_to_body() {
         1,
     );
     assert_eq!(result, Ok(RuntimeSignal::Continue));
-    // DEFAULT policy: max_attempts=3, attempt=1 < 3, routes to body=step0
     let pc = run.pc();
     assert_eq!(pc, StepIdx::new(0), "expected PC routed to body step 0");
 }
 
-// =====================================================================
-// RetryCheck: DEFAULT policy with attempt=3 routes to exhausted
-// =====================================================================
 
 #[test]
 fn execute_retry_check_default_policy_attempt_three_routes_to_exhausted() {
@@ -498,7 +457,6 @@ fn execute_retry_check_default_policy_attempt_three_routes_to_exhausted() {
         1,
     );
     assert_eq!(result, Ok(RuntimeSignal::Continue));
-    // DEFAULT policy: max_attempts=3, attempt=3 >= 3, routes to exhausted=step1
     let pc = run.pc();
     assert_eq!(
         pc,
@@ -507,9 +465,6 @@ fn execute_retry_check_default_policy_attempt_three_routes_to_exhausted() {
     );
 }
 
-// =====================================================================
-// ErrorHandler: routes PC to body step
-// =====================================================================
 
 #[test]
 fn execute_error_handler_routes_to_body_step() {
@@ -589,13 +544,9 @@ fn execute_error_handler_with_error_slot_routes_to_body_step() {
     assert_eq!(pc, StepIdx::new(1), "expected PC routed to body step 1");
 }
 
-// =====================================================================
-// ForEachStart: errors on uninitialized input slot
-// =====================================================================
 
 #[test]
 fn execute_for_each_start_errors_on_uninitialized_input() {
-    // body=1 (forward, makes node 1 reachable), done=2 (forward)
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::ForEachStart {
@@ -640,9 +591,6 @@ fn execute_for_each_start_errors_on_uninitialized_input() {
     );
 }
 
-// =====================================================================
-// ForEachJoin: errors on missing next step
-// =====================================================================
 
 #[test]
 fn execute_for_each_join_errors_on_missing_next_step() {
@@ -695,9 +643,6 @@ fn execute_for_each_join_errors_on_missing_next_step() {
     );
 }
 
-// =====================================================================
-// ForEachNext: errors on uninitialized iterator slot
-// =====================================================================
 
 #[test]
 fn execute_for_each_next_errors_on_uninitialized_iterator() {
@@ -743,13 +688,9 @@ fn execute_for_each_next_errors_on_uninitialized_iterator() {
     );
 }
 
-// =====================================================================
-// TogetherStart: empty branches should not panic
-// =====================================================================
 
 #[test]
 fn execute_together_start_empty_branches_rejected_at_construction() {
-    // join=1 must be forward
     let node0 = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::TogetherStart {
@@ -785,9 +726,6 @@ fn execute_together_start_empty_branches_rejected_at_construction() {
     );
 }
 
-// =====================================================================
-// TogetherJoin: errors on missing next step
-// =====================================================================
 
 #[test]
 fn execute_together_join_errors_on_missing_next_step() {
@@ -849,9 +787,6 @@ fn execute_together_join_errors_on_missing_next_step() {
     );
 }
 
-// =====================================================================
-// CollectStart: errors on uninitialized source slot
-// =====================================================================
 
 #[test]
 fn execute_collect_start_errors_on_uninitialized_source() {
@@ -899,9 +834,6 @@ fn execute_collect_start_errors_on_uninitialized_source() {
     );
 }
 
-// =====================================================================
-// CollectPage: errors on uninitialized collector slot
-// =====================================================================
 
 #[test]
 fn execute_collect_page_errors_on_uninitialized_collector() {

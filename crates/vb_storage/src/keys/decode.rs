@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Storage key decoding: prefix classification and byte-slice decoding.
 
 use std::ops::Range;
 use vb_core::{ActionId, RunId, WorkflowId};
@@ -16,34 +15,21 @@ use crate::{
     types::{EventSeq, IndexStatusState, StorageKey},
 };
 
-/// Storage key prefix classification for filter-by-kind operations.
-///
-/// Each variant corresponds to one of the nine known key prefixes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum KeyPrefix {
-    /// Workflow source by digest (`0x01`).
     WorkflowSource,
-    /// Compiled IR by digest (`0x02`).
     CompiledIr,
-    /// Run header (`0x10`).
     RunHeader,
-    /// Run event journal (`0x11`).
     RunEvent,
-    /// Run snapshot (`0x12`).
     RunSnapshot,
-    /// Large blob by digest (`0x20`).
     Blob,
-    /// Status index (`0x30`).
     IndexStatus,
-    /// Workflow index (`0x31`).
     IndexWorkflow,
-    /// Action index (`0x32`).
     IndexAction,
 }
 
 impl KeyPrefix {
-    /// Returns the raw prefix byte for this variant.
     #[must_use]
     pub const fn to_u8(self) -> u8 {
         match self {
@@ -59,7 +45,6 @@ impl KeyPrefix {
         }
     }
 
-    /// Returns the expected total key length (in bytes) for this prefix variant.
     #[must_use]
     pub const fn expected_key_len(self) -> usize {
         match self {
@@ -73,20 +58,6 @@ impl KeyPrefix {
     }
 }
 
-/// Classifies the first byte of a storage key into a `KeyPrefix`.
-///
-/// Returns `Err(KeyDecodeError::EmptyKey)` for an empty slice and
-/// `Err(KeyDecodeError::UnknownPrefix)` for an unrecognised prefix byte.
-///
-/// # Examples
-///
-/// ```
-/// use vb_storage::keys::{try_key_prefix, KeyPrefix};
-///
-/// assert!(matches!(try_key_prefix(&[0x01]), Ok(KeyPrefix::WorkflowSource)));
-/// assert!(try_key_prefix(&[]).is_err());
-/// assert!(try_key_prefix(&[0xFF]).is_err());
-/// ```
 pub fn try_key_prefix(bytes: &[u8]) -> Result<KeyPrefix, KeyDecodeError> {
     let &prefix = bytes.first().ok_or(KeyDecodeError::EmptyKey)?;
     match prefix {
@@ -129,29 +100,6 @@ fn key_byte(bytes: &[u8], prefix: KeyPrefix, index: usize) -> Result<u8, KeyDeco
         .ok_or_else(|| key_length_mismatch(prefix, bytes.len()))
 }
 
-/// Decodes a raw byte slice into a typed `StorageKey`.
-///
-/// 1. Classifies the prefix byte via `try_key_prefix`.
-/// 2. Validates the key length matches the expected byte count for that prefix.
-/// 3. Decodes numeric fields from big-endian bytes.
-/// 4. Validates domain rules (RunId must be non-zero; EventSeq must not be MAX).
-///
-/// # Errors
-///
-/// Returns a `KeyDecodeError` variant for empty input, unknown prefix,
-/// length mismatch, invalid RunId (zero), or reserved seq sentinel (MAX).
-///
-/// # Examples
-///
-/// ```
-/// use vb_storage::keys::decode_storage_key;
-/// use vb_storage::StorageKey;
-/// use vb_core::RunId;
-///
-/// let bytes = [0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2A];
-/// let expected = StorageKey::RunHeader { run: RunId::new(42) };
-/// assert!(decode_storage_key(&bytes).is_ok_and(|k| k == expected));
-/// ```
 pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
     let prefix = try_key_prefix(bytes)?;
     let expected_len = prefix.expected_key_len();
@@ -242,21 +190,6 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
     }
 }
 
-/// Decodes a raw journal-event key byte slice into its typed
-/// `StorageKey::RunEvent { run, seq }` form.
-///
-/// Convenience wrapper around [`decode_storage_key`] that narrows the
-/// result to the run-event variant the journal event keyspace uses,
-/// and converts [`KeyDecodeError`] into [`JournalError`] so replay
-/// loops do not need a second `match` arm.
-///
-/// # Errors
-///
-/// Returns [`JournalError::MalformedKeyspaceRow`] for any
-/// `KeyDecodeError` (length mismatch, unknown prefix, invalid run id,
-/// reserved seq sentinel). Returns [`JournalError::MalformedKeyspaceRow`]
-/// with `actual_len == 17` shape when the prefix/format is fine but the
-/// stored shape is a different variant (e.g. RunHeader) than RunEvent.
 pub fn decode_run_event_key(
     bytes: &[u8],
     expected_run: RunId,

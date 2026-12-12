@@ -76,7 +76,6 @@ impl CutJournal {
         let index = vb_storage::keys::index_action_key(ticket.action, ticket.run, ticket.step)?;
         assert!(self.journal.has_action_index_entry(&index)?);
         assert_eq!(self.journal.get_event_bytes(ticket.run, third_seq)?, None);
-        // Hostile fixture delta only; not a partial successful retry commit.
         self.journal.append_strict(&collision)?;
         let value = self
             .journal

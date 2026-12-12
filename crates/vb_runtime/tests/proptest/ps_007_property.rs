@@ -1,7 +1,3 @@
-//! PS-007 proptest: Monotonic clock fire ordering (POB-vb-fzgdn-031)
-//! Production binding: crates/vb_runtime/src/shard/timer_wheel.rs TimerWheel::fire_expired
-//!
-//! Property: fire_expired returns only timers with deadline <= now, preserving ordering.
 
 use proptest::prelude::*;
 use vb_runtime::shard::PendingTimerKind;

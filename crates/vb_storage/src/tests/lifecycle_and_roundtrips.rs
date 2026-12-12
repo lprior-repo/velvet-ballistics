@@ -1,4 +1,3 @@
-    // --- Section 4: Journal Lifecycle BDD Tests ---
 
     fn open_journal() -> (tempfile::TempDir, FjallJournal) {
         let temp_dir = tempfile::tempdir().expect("tempdir should be created");
@@ -12,9 +11,6 @@
 
     #[test]
     fn journal_open_creates_fresh_instance_with_no_data() {
-        // Given a temporary directory
-        // When FjallJournal::open is called
-        // Then the journal has no events for any run
         let (_guard, journal) = open_journal();
         let events = journal
             .events_for_run(RunId::new(1))
@@ -24,9 +20,6 @@
 
     #[test]
     fn append_strict_writes_submitted_event_with_correct_run_id() {
-        // Given an open journal
-        // When append_strict is called with a RunAccepted event for run 42
-        // Then the stored event has run_id 42
         let (_guard, journal) = open_journal();
         let run = RunId::new(42);
         let event = JournalEvent::RunAccepted {
@@ -47,9 +40,6 @@
 
     #[test]
     fn append_strict_writes_accepted_event_after_submitted() {
-        // Given an open journal with a RunAccepted event at seq 0
-        // When a StepStarted event at seq 1 is appended
-        // Then both events are retrieved in order
         let (_guard, journal) = open_journal();
         let run = RunId::new(1);
         let accepted = JournalEvent::RunAccepted {
@@ -80,9 +70,6 @@
 
     #[test]
     fn append_strict_writes_step_started_event_with_correct_step() {
-        // Given an open journal
-        // When a StepStarted event with step 5 is appended and retrieved
-        // Then the event carries step 5
         let (_guard, journal) = open_journal();
         let run = RunId::new(10);
         let step = StepIdx::new(5);
@@ -111,9 +98,6 @@
 
     #[test]
     fn append_strict_writes_step_ended_event_with_correct_step() {
-        // Given an open journal
-        // When a StepSucceeded event with step 3 is appended and retrieved
-        // Then the event carries step 3 and output slot 7
         let (_guard, journal) = open_journal();
         let run = RunId::new(11);
         let step = StepIdx::new(3);
@@ -146,9 +130,6 @@
 
     #[test]
     fn append_strict_writes_slot_written_event_with_correct_slot() {
-        // Given an open journal
-        // When a SlotWrittenEvent with slot 9 is appended and retrieved
-        // Then the event carries slot 9
         let (_guard, journal) = open_journal();
         let run = RunId::new(12);
         let slot = vb_core::SlotIdx::new(9);
@@ -179,9 +160,6 @@
 
     #[test]
     fn append_strict_writes_action_scheduled_event_with_correct_step() {
-        // Given an open journal
-        // When an ActionScheduled event with step 4 is appended and retrieved
-        // Then the event carries step 4 and action 2
         let (_guard, journal) = open_journal();
         let run = RunId::new(13);
         let step = StepIdx::new(4);
@@ -215,9 +193,6 @@
 
     #[test]
     fn append_strict_writes_action_completed_event_with_correct_step() {
-        // Given an open journal
-        // When an ActionCompletedEvent with step 6 is appended and retrieved
-        // Then the event carries step 6 and action 3
         let (_guard, journal) = open_journal();
         let run = RunId::new(14);
         let step = StepIdx::new(6);
@@ -251,9 +226,6 @@
 
     #[test]
     fn append_strict_writes_run_finished_event_with_correct_result() {
-        // Given an open journal
-        // When a RunFinished event with result slot 15 is appended and retrieved
-        // Then the event carries result 15
         let (_guard, journal) = open_journal();
         let run = RunId::new(15);
         let result = vb_core::SlotIdx::new(15);
@@ -283,9 +255,6 @@
 
     #[test]
     fn append_strict_writes_run_failed_event() {
-        // Given an open journal
-        // When a RunFailedEvent is appended and retrieved
-        // Then the event carries the correct run
         let (_guard, journal) = open_journal();
         let run = RunId::new(16);
         let event = JournalEvent::RunFailedEvent {
@@ -306,9 +275,6 @@
 
     #[test]
     fn append_strict_assigns_monotonically_increasing_sequences() {
-        // Given an open journal
-        // When three events are appended with seq 0, 1, 2
-        // Then events_for_run returns them in contiguous order
         let (_guard, journal) = open_journal();
         let run = RunId::new(17);
         let e0 = JournalEvent::RunAccepted {
@@ -349,9 +315,6 @@
 
     #[test]
     fn append_strict_rejects_duplicate_sequence() {
-        // Given an open journal with an event at seq 0 for run 50
-        // When the same event is appended again
-        // Then DuplicateEvent is returned with exact run and seq
         let (_guard, journal) = open_journal();
         let run = RunId::new(50);
         let event = JournalEvent::RunAccepted {
@@ -377,9 +340,6 @@
 
     #[test]
     fn events_for_run_returns_events_in_sequence_order() {
-        // Given a journal with 5 events for a run
-        // When events_for_run is called
-        // Then events are returned in ascending sequence order
         let (_guard, journal) = open_journal();
         let run = RunId::new(18);
         let e0 = JournalEvent::RunAccepted {
@@ -442,9 +402,6 @@
 
     #[test]
     fn events_for_run_returns_empty_for_run_with_no_events() {
-        // Given an open journal with events for run 1
-        // When events_for_run is called for run 2
-        // Then it returns an empty vec
         let (_guard, journal) = open_journal();
         let run_a = RunId::new(1);
         let event = JournalEvent::RunAccepted {
@@ -464,9 +421,6 @@
 
     #[test]
     fn append_strict_handles_concurrent_runs_interleaved() {
-        // Given a journal with interleaved events from run A and run B
-        // When events_for_run is called for run A
-        // Then only run A events are returned in order
         let (_guard, journal) = open_journal();
         let run_a = RunId::new(100);
         let run_b = RunId::new(200);
@@ -534,9 +488,6 @@
 
     #[test]
     fn append_journaled_succeeds_without_flush() {
-        // Given an open journal
-        // When append_journaled is called
-        // Then the event is readable immediately
         let (_guard, journal) = open_journal();
         let run = RunId::new(30);
         let event = JournalEvent::RunAccepted {
@@ -557,9 +508,6 @@
 
     #[test]
     fn run_header_record_roundtrip_with_large_timestamp() {
-        // Given a run header with a large accepted_at_ms value
-        // When put and retrieved
-        // Then the timestamp survives exactly
         let (_guard, journal) = open_journal();
         let record = RunHeaderRecord {
             run: RunId::new(1),
@@ -580,9 +528,6 @@
 
     #[test]
     fn snapshot_record_roundtrip_with_nonempty_slots() {
-        // Given a snapshot with non-empty slot data
-        // When stored and retrieved
-        // Then the slot bytes survive exactly
         let (_guard, journal) = open_journal();
         let snapshot = RunSnapshot {
             run: RunId::new(1),
@@ -603,9 +548,6 @@
 
     #[test]
     fn compiled_ir_returns_none_when_different_digest_queried() {
-        // Given an open journal with a compiled IR stored at digest [1;32]
-        // When a different digest [2;32] is queried
-        // Then it returns None
         let (_guard, journal) = open_journal();
         let record = compiled_ir_record(vec![1, 2, 3]);
         journal
@@ -620,9 +562,6 @@
 
     #[test]
     fn workflow_source_returns_none_for_different_digest() {
-        // Given an open journal with one workflow source stored
-        // When a different digest is queried
-        // Then it returns None
         let (_guard, journal) = open_journal();
         let source = vec![1];
         let stored_digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
@@ -1013,9 +952,6 @@
 
     #[test]
     fn journal_event_run_id_returns_correct_run_for_all_variants() {
-        // Given every JournalEvent variant with run_id 99
-        // When run_id() is called
-        // Then each returns RunId::new(99)
         let run = RunId::new(99);
         for (event, _) in journal_event_variants_for_run_and_seq(run, EventSeq::new(0)) {
             assert_eq!(event.run_id(), run);
@@ -1024,9 +960,6 @@
 
     #[test]
     fn journal_event_seq_returns_correct_seq_for_all_variants() {
-        // Given every JournalEvent variant with seq 42
-        // When seq() is called
-        // Then each returns EventSeq::new(42)
         let seq = EventSeq::new(42);
         let run = RunId::new(1);
         for (event, _) in journal_event_variants_for_run_and_seq(run, seq) {
@@ -1036,9 +969,6 @@
 
     #[test]
     fn journal_event_record_kind_returns_correct_kind_for_all_variants() {
-        // Given every JournalEvent variant
-        // When record_kind() is called
-        // Then each returns the expected RecordKind
         let run = RunId::new(1);
         let seq = EventSeq::new(0);
         for (event, expected_kind) in journal_event_variants_for_run_and_seq(run, seq) {
@@ -1046,13 +976,9 @@
         }
     }
 
-    // --- Section 5: Encode/Decode Roundtrip Tests ---
 
     #[test]
     fn encode_decode_roundtrip_for_run_accepted_record() {
-        // Given a RunAccepted event
-        // When encoded and decoded
-        // Then the event survives the roundtrip exactly
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -1067,9 +993,6 @@
 
     #[test]
     fn encode_decode_roundtrip_for_step_started_record() {
-        // Given a StepStarted event
-        // When encoded and decoded
-        // Then the event survives the roundtrip exactly
         let event = JournalEvent::StepStarted {
             run: RunId::new(2),
             seq: EventSeq::new(1),
@@ -1085,9 +1008,6 @@
 
     #[test]
     fn encode_decode_roundtrip_for_step_ended_record() {
-        // Given a StepSucceeded event
-        // When encoded and decoded
-        // Then the event survives the roundtrip exactly
         let event = JournalEvent::StepSucceeded {
             run: RunId::new(3),
             seq: EventSeq::new(2),
@@ -1109,9 +1029,6 @@
 
     #[test]
     fn encode_decode_roundtrip_for_slot_written_record() {
-        // Given a SlotWrittenEvent
-        // When encoded and decoded
-        // Then the event survives the roundtrip exactly
         let event = JournalEvent::SlotWrittenEvent {
             run: RunId::new(4),
             seq: EventSeq::new(3),
@@ -1129,9 +1046,6 @@
 
     #[test]
     fn encode_decode_roundtrip_for_action_scheduled_record() {
-        // Given an ActionScheduled event
-        // When encoded and decoded
-        // Then the event survives the roundtrip exactly
         let event = JournalEvent::ActionScheduled {
             run: RunId::new(5),
             seq: EventSeq::new(4),
@@ -1154,9 +1068,6 @@
 
     #[test]
     fn encode_decode_roundtrip_for_action_completed_record() {
-        // Given an ActionCompletedEvent
-        // When encoded and decoded
-        // Then the event survives the roundtrip exactly
         let event = JournalEvent::ActionCompletedEvent {
             run: RunId::new(6),
             seq: EventSeq::new(5),
@@ -1179,9 +1090,6 @@
 
     #[test]
     fn encode_decode_roundtrip_for_run_finished_record() {
-        // Given a RunFinished event
-        // When encoded and decoded
-        // Then the event survives the roundtrip exactly
         let event = JournalEvent::RunFinished {
             run: RunId::new(7),
             seq: EventSeq::new(6),
@@ -1197,9 +1105,6 @@
 
     #[test]
     fn encode_decode_roundtrip_for_run_failed_record() {
-        // Given a RunFailedEvent
-        // When encoded and decoded
-        // Then the event survives the roundtrip exactly
         let event = JournalEvent::RunFailedEvent {
             run: RunId::new(8),
             seq: EventSeq::new(7),
@@ -1214,9 +1119,6 @@
 
     #[test]
     fn encode_record_rejects_record_exceeding_max_payload() {
-        // Given a workflow source with 200 bytes of source data
-        // When encode_record is called with max_payload_len of 10
-        // Then it returns PayloadTooLarge
         let source = WorkflowSourceRecord {
             digest: test_digest(1),
             source: vec![0u8; 200],
@@ -1237,9 +1139,6 @@
 
     #[test]
     fn encode_decode_roundtrip_for_action_failed_record() {
-        // Given an ActionFailedEvent
-        // When encoded and decoded
-        // Then the event survives the roundtrip exactly
         let event = JournalEvent::ActionFailedEvent {
             run: RunId::new(9),
             seq: EventSeq::new(3),
@@ -1260,16 +1159,9 @@
         assert_eq!(decoded, event);
     }
 
-    // --- Section 6: JournalError Variant Tests ---
 
     #[test]
     fn journal_error_encode_from_postcard_error() {
-        // Given a payload that causes a postcard encoding error
-        // When encode_record encounters the error
-        // Then JournalError::Encode is returned
-        // This is tested indirectly: encode_record with a valid payload succeeds,
-        // and the Encode variant exists as a From<postcard::Error> conversion.
-        // We verify the variant exists by checking the error display.
         let err = JournalError::Encode(postcard::Error::DeserializeBadVarint);
         let msg = format!("{}", err);
         assert!(!msg.is_empty());
@@ -1277,9 +1169,6 @@
 
     #[test]
     fn journal_error_key_capacity_display() {
-        // Given a JournalError::KeyCapacity
-        // When displayed
-        // Then the message is non-empty
         let err = JournalError::KeyCapacity;
         let msg = format!("{}", err);
         assert!(!msg.is_empty());
@@ -1287,9 +1176,6 @@
 
     #[test]
     fn journal_error_write_lock_poisoned_display() {
-        // Given a JournalError::WriteLockPoisoned
-        // When displayed
-        // Then the message mentions poisoned
         let err = JournalError::WriteLockPoisoned;
         let msg = format!("{}", err);
         assert!(msg.contains("poisoned"));
@@ -1297,9 +1183,6 @@
 
     #[test]
     fn journal_error_wrong_run_display() {
-        // Given a JournalError::WrongRun with expected and actual
-        // When displayed
-        // Then the message contains both run values
         let err = JournalError::WrongRun {
             expected: RunId::new(1),
             actual: RunId::new(2),
@@ -1311,9 +1194,6 @@
 
     #[test]
     fn journal_error_sequence_overflow_display() {
-        // Given a JournalError::SequenceOverflow
-        // When displayed
-        // Then the message mentions overflow
         let err = JournalError::SequenceOverflow;
         let msg = format!("{}", err);
         assert!(msg.contains("overflow"));
@@ -1321,9 +1201,6 @@
 
     #[test]
     fn journal_error_postcard_decode_failed_display() {
-        // Given a JournalError::PostcardDecodeFailed
-        // When displayed
-        // Then the message mentions postcard
         let err = JournalError::PostcardDecodeFailed(postcard::Error::DeserializeBadVarint);
         let msg = format!("{}", err);
         assert!(msg.contains("postcard"));
@@ -1331,9 +1208,6 @@
 
     #[test]
     fn journal_error_unexpected_eof_display() {
-        // Given a JournalError::UnexpectedEof
-        // When displayed
-        // Then the message mentions end of record
         let err = JournalError::UnexpectedEof;
         let msg = format!("{}", err);
         assert!(msg.contains("end"));
@@ -1341,9 +1215,6 @@
 
     #[test]
     fn journal_error_payload_digest_mismatch_display() {
-        // Given a JournalError::PayloadDigestMismatch
-        // When displayed
-        // Then the message mentions digest
         let err = JournalError::PayloadDigestMismatch;
         let msg = format!("{}", err);
         assert!(msg.contains("digest"));
@@ -1351,9 +1222,6 @@
 
     #[test]
     fn record_envelope_fields_match_encoded_values() {
-        // Given an encoded event
-        // When decoded
-        // Then the envelope contains magic, schema_version, record_kind, and sequence
         let event = JournalEvent::RunAccepted {
             run: RunId::new(77),
             seq: EventSeq::new(3),

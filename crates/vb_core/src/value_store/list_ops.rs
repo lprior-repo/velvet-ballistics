@@ -8,7 +8,6 @@ use crate::{CoreError, CoreResult, ListId, SlotValue, Taint};
 type ListPayload = (Box<[SlotValue]>, Box<[Taint]>);
 
 impl ValueStore {
-    /// Iterates corresponding stored values and their exact item taints.
     pub fn list_items_with_taint(
         &self,
         id: ListId,
@@ -27,7 +26,6 @@ impl ValueStore {
         }
         Ok(values.iter().copied().zip(taints.iter().copied()))
     }
-    /// Prepares an immutable list copy with an optional appended tainted item.
     pub fn prepare_list_append(
         &self,
         id: ListId,
@@ -53,7 +51,6 @@ impl ValueStore {
         }
         Ok((values.into_boxed_slice(), taints.into_boxed_slice()))
     }
-    /// Preserves the first occurrence order and joins duplicate item provenance.
     pub fn prepare_list_unique(&self, id: ListId) -> CoreResult<ListPayload> {
         let entries = self.list_items_with_taint(id)?;
         let mut values = Vec::new();
@@ -80,7 +77,6 @@ impl ValueStore {
         }
         Ok((values.into_boxed_slice(), taints.into_boxed_slice()))
     }
-    /// Joins provenance only for the values inspected by ordered membership.
     pub fn list_contains_with_taint(
         &self,
         id: ListId,

@@ -142,7 +142,6 @@ fn is_option(value: &str) -> Result<bool> {
     if !value.starts_with('-') || value == "-" {
         return Ok(false);
     }
-    // Known options take precedence over the space-bearing operand rule.
     let name = value.split_once('=').map_or(value, |(name, _)| name);
     if matches!(name, "--budget" | "--evidence" | "--help") || value.starts_with("-h") {
         return Ok(true);

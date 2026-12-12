@@ -8,7 +8,6 @@ use vb_core::action::ActionContract;
 use vb_core::frame::RunFrameCheckpointV1;
 use vb_core::value_store::ValueStoreCheckpointViewV1;
 
-/// Exact same field order/schema as payload::Body; only ownership differs.
 #[derive(Serialize)]
 pub(super) struct BodyRef<'a> {
     version: u16,

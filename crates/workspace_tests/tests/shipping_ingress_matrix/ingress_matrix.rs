@@ -1,6 +1,3 @@
-//! Binary IPC ingress matrix over a real Unix socket: SubmitRun,
-//! SubmitRunInline, Health, Shutdown, durable journal, and cold replay.
-
 #![forbid(unsafe_code)]
 
 use std::io::{Read, Write};
@@ -122,8 +119,6 @@ impl WorkflowResolver for Resolver {
     }
 }
 
-/// Builds a socket path relative to the current directory so the workspace
-/// scratch location stays under `sun_path` without using `/tmp`.
 fn socket_path(tag: &str) -> TestResult<PathBuf> {
     let target = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.evidence/omp/scratch");
     std::fs::create_dir_all(&target)?;

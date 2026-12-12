@@ -164,28 +164,17 @@ mod unit_tests {
         assert_eq!(queue.len() + queue.remaining_capacity(), 7);
     }
 
-    // =============================================================================
-    // Group F: Action Queue Backpressure (POST-006, INV-005)
-    // Scenario F1: Queue full returns error — covered by
-    // bounded_action_queue_enqueue_at_capacity_returns_queue_full_error
-    // Scenario F2: 80% capacity triggers backpressure warning — tested below
-    // Scenario F3: 79% does not trigger backpressure — tested below
-    // Scenario F4: Invariant — len never exceeds capacity — tested below
-    // =============================================================================
 
     #[test]
     fn action_queue_emits_backpressure_warning_at_80_percent_capacity() {
-        // Given: capacity=10, backpressure threshold = (10*8)/10 = 8 (80%)
         let capacity = 10;
         let (queue, rx) = BoundedActionCompletionQueue::with_backpressure(capacity).unwrap();
 
-        // Enqueue 7 items (70%) — no warning expected
         for i in 0..7 {
             queue.enqueue(make_ticket(i)).unwrap();
         }
         assert_eq!(rx.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty));
 
-        // Enqueue 8th item (80% exactly) — backpressure warning MUST fire
         queue.enqueue(make_ticket(7)).unwrap();
 
         let warning = rx.recv_timeout(std::time::Duration::from_millis(100));
@@ -201,17 +190,14 @@ mod unit_tests {
 
     #[test]
     fn action_queue_emits_backpressure_warning_at_80_percent_capacity_var_20() {
-        // Given: capacity=20, backpressure threshold = (20*8)/10 = 16 (80%)
         let capacity = 20;
         let (queue, rx) = BoundedActionCompletionQueue::with_backpressure(capacity).unwrap();
 
-        // Enqueue 15 items (75%) — no warning expected
         for i in 0..15 {
             queue.enqueue(make_ticket(i)).unwrap();
         }
         assert_eq!(rx.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty));
 
-        // Enqueue 16th item (80% exactly) — backpressure warning MUST fire
         queue.enqueue(make_ticket(15)).unwrap();
 
         let warning = rx.recv_timeout(std::time::Duration::from_millis(100));
@@ -227,44 +213,32 @@ mod unit_tests {
 
     #[test]
     fn action_queue_no_warning_before_80_percent_capacity() {
-        // Given: capacity=10, threshold=8
-        // At depth=7 (70%), no warning should fire
         let capacity = 10;
         let (queue, rx) = BoundedActionCompletionQueue::with_backpressure(capacity).unwrap();
 
-        // Enqueue 7 items (70%)
         for i in 0..7 {
             queue.enqueue(make_ticket(i)).unwrap();
         }
 
-        // No backpressure warning at 70% (7/10 = 70% < 80%)
         assert_eq!(
             rx.try_recv(),
             Err(std::sync::mpsc::TryRecvError::Empty),
             "no backpressure warning at 70% capacity (7/10)"
         );
 
-        // Queue state is correct
         assert_eq!(queue.len(), 7);
         assert_eq!(queue.remaining_capacity(), 3);
     }
 
     #[test]
     fn action_queue_no_warning_at_79_percent_capacity() {
-        // Given: capacity=19, threshold = ceil(19 * 8 / 10) = ceil(15.2) = 16.
-        // At depth=15: 15/19 = 78.9% < 80%, so no warning.
-        // At depth=16: 16/19 = 84.2% >= 80%, warning fires.
-        // Regression: previously the floor-division bug made threshold=15, which
-        // produced a misleading warning at 78.9% (RP-019 / bead vb-lxkqh).
         let capacity = 19;
         let (queue, rx) = BoundedActionCompletionQueue::with_backpressure(capacity).unwrap();
 
-        // Enqueue 15 items (78.9%) — below the ceiling-of-80% threshold of 16.
         for i in 0..15 {
             queue.enqueue(make_ticket(i)).unwrap();
         }
 
-        // Depth=15 < threshold=16 → no warning should be emitted.
         let warning = rx.recv_timeout(std::time::Duration::from_millis(100));
         assert_eq!(
             warning,
@@ -275,17 +249,14 @@ mod unit_tests {
 
     #[test]
     fn action_queue_backpressure_warning_fires_once_per_enqueue_at_threshold() {
-        // Verify warning fires on EACH enqueue that crosses or meets threshold
         let capacity = 10;
         let (queue, rx) = BoundedActionCompletionQueue::with_backpressure(capacity).unwrap();
 
-        // Enqueue to 7 (70%) — no warning
         for i in 0..7 {
             queue.enqueue(make_ticket(i)).unwrap();
         }
         assert_eq!(rx.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty));
 
-        // Enqueue 8th (80%) — warning fires
         queue.enqueue(make_ticket(7)).unwrap();
         assert_eq!(
             rx.recv_timeout(std::time::Duration::from_millis(100)),
@@ -295,7 +266,6 @@ mod unit_tests {
             })
         );
 
-        // Enqueue 9th (90%) — another warning fires (depth=9 >= threshold=8)
         queue.enqueue(make_ticket(8)).unwrap();
         assert_eq!(
             rx.recv_timeout(std::time::Duration::from_millis(100)),
@@ -305,12 +275,10 @@ mod unit_tests {
             })
         );
 
-        // Drain and verify no more warnings after drain
         let _ = queue.dequeue();
         let _ = queue.dequeue();
         assert_eq!(queue.len(), 7);
 
-        // Next enqueue to 8 (back at 80%) should also fire warning
         queue.enqueue(make_ticket(100)).unwrap();
         assert_eq!(
             rx.recv_timeout(std::time::Duration::from_millis(100)),
@@ -323,7 +291,6 @@ mod unit_tests {
 
     #[test]
     fn action_queue_invariant_len_never_exceeds_capacity() {
-        // INV-005: Bounded queue capacity invariant
         let capacities = [1, 2, 3, 5, 7, 10, 16, 100];
         for cap in capacities {
             let queue = BoundedActionCompletionQueue::new(cap).unwrap();
@@ -340,7 +307,6 @@ mod unit_tests {
                 cap
             );
 
-            // Exhaust the queue
             for i in 0..cap {
                 queue
                     .enqueue(make_ticket(u32::try_from(i).expect("capacity fits in u32")))
@@ -354,7 +320,6 @@ mod unit_tests {
                 );
             }
 
-            // One more should fail
             assert_eq!(
                 queue.enqueue(make_ticket(255)),
                 Err(ActionQueueError::QueueFull {
@@ -374,15 +339,12 @@ mod unit_tests {
 
     #[test]
     fn action_queue_dequeue_returns_fifo_order() {
-        // INV-004: FIFO ordering invariant
         let queue = BoundedActionCompletionQueue::new(5).unwrap();
 
-        // Enqueue with sequential seq numbers
         for i in 0..5 {
             queue.enqueue(make_ticket(i)).unwrap();
         }
 
-        // Dequeue must return in FIFO order
         assert_eq!(queue.dequeue().map(|t| t.seq.get()), Some(0));
         assert_eq!(queue.dequeue().map(|t| t.seq.get()), Some(1));
         assert_eq!(queue.dequeue().map(|t| t.seq.get()), Some(2));
@@ -393,29 +355,15 @@ mod unit_tests {
 
     #[test]
     fn action_queue_backpressure_no_warning_without_receiver() {
-        // Backpressure sender is optional — warnings can be silently dropped
         let queue = BoundedActionCompletionQueue::new(10).unwrap();
 
-        // Enqueue to 80% — should NOT panic even without a receiver
         for i in 0..8 {
             queue.enqueue(make_ticket(i)).unwrap();
         }
-        // If we get here without panic, the test passes
         assert_eq!(queue.len(), 8);
     }
     #[test]
     fn backpressure_threshold_meets_documented_80_percent_vb_lxkqh() {
-        // Regression test for RP-019 (bead vb-lxkqh).
-        // The queue documents warnings at 80% capacity, so the threshold must be
-        // the *smallest* integer >= capacity * 8 / 10 (ceiling division), not the
-        // largest integer <= capacity * 8 / 10 (floor division). Floor division
-        // causes noisy and misleading backpressure signals for capacities where
-        // capacity * 8 is not a multiple of 10 (e.g. capacity=7 warns at 5, ~71%).
-        //
-        // For every c in `capacities`, the threshold must satisfy:
-        //   threshold(c) >= c * 4 / 5            (>= 80% in integer arithmetic)
-        //   threshold(c) >= ceil(c * 8 / 10)     (ceiling of 80%)
-        // and the minimum-1 clamp must hold for c = 1.
         let capacities: &[usize] = &[1, 2, 3, 5, 7, 9, 10, 20, 100, 1_000];
         for &c in capacities {
             let threshold = backpressure_threshold(ActionQueueCapacity(c));
@@ -431,15 +379,10 @@ mod unit_tests {
             );
         }
 
-        // Minimum-1 clamp must still apply: with capacity = 1, floor(1 * 8 / 10) = 0
-        // but the queue must still warn at depth 1 (the queue itself).
         assert_eq!(backpressure_threshold(ActionQueueCapacity(1)), 1);
 
-        // Documented 80% on a capacity-100 queue must yield threshold == 80 exactly.
         assert_eq!(backpressure_threshold(ActionQueueCapacity(100)), 80);
 
-        // The original floor-division bug returned 5 for capacity = 7 (7 * 8 / 10 = 5).
-        // Ceiling division must return 6 (7 * 8 / 10 = 5.6 -> 6).
         let threshold_7 = backpressure_threshold(ActionQueueCapacity(7));
         assert!(
             threshold_7 >= 6,
@@ -494,9 +437,6 @@ mod unit_tests {
 
     #[test]
     fn backpressure_outcome_channel_full_when_channel_bound_is_smaller() {
-        // The public constructor binds the channel to queue capacity, which
-        // warnings alone cannot fill; construct with a bound of 1 to prove
-        // the Full branch surfaces instead of being silently dropped.
         let (tx, _rx) = std::sync::mpsc::sync_channel(1);
         let queue = BoundedActionCompletionQueue {
             inner: std::sync::Mutex::new(Inner {
@@ -520,17 +460,12 @@ mod unit_tests {
 
     #[test]
     fn backpressure_outcome_channel_full_via_public_api_cycling() {
-        // The warning channel is bound to queue capacity (10), so filling it
-        // through the public API requires cycling at warning depth while the
-        // receiver lags: each dequeue/enqueue pair at depth 8 emits one more
-        // warning until the channel holds 10 undelivered warnings.
         let (queue, _rx) = BoundedActionCompletionQueue::with_backpressure(10).unwrap();
         let mut seq = 0;
         for _ in 0..8 {
             queue.enqueue(make_ticket(seq)).unwrap();
             seq += 1;
         }
-        // One warning already sent at depth 8; nine more fill the channel.
         let mut outcome = BackpressureWarningOutcome::Delivered;
         for _ in 0..10 {
             assert!(queue.dequeue().is_some());

@@ -7,7 +7,6 @@ use std::time::Duration;
 fn withheld_response_times_out_in_both_observation_profiles() -> crate::Result<()> {
     for capture_headers in [false, true] {
         let limits = HttpLimits::new(8, 1024, Duration::from_millis(50))?;
-        // Newly specified fixture mode withholds until the bounded operation returns.
         let (result, capture) = with_response(Vec::new(), true, |endpoint| {
             if capture_headers {
                 get_once_with_headers(&endpoint, limits).map(|_| ())

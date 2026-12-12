@@ -8,8 +8,6 @@ use vb_core::manual_gate::{
     GateDigest, GateOutcome, OpeningSeq, OperatorTrust,
 };
 
-/// Evaluates a decision against a bound gate: the unchanged V1 evaluation
-/// runs first, then the bound receipt and trust provenance are attached.
 pub fn evaluate_bound_decision(
     gate: &BoundManualGate,
     opened_at_ms: u64,
@@ -89,7 +87,6 @@ fn validate_bound_outcome(
     Ok(outcome)
 }
 
-/// Produces the bound escalation record for a timed-out bound gate.
 pub fn evaluate_bound_timeout(
     gate: &BoundManualGate,
     requester: &ApproverId,
@@ -108,28 +105,16 @@ pub fn evaluate_bound_timeout(
     })
 }
 
-/// Reconstructed bound outcome: replay output only, never a capability.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BoundGateReplay {
-    /// Gate the replayed outcome belongs to.
     pub gate: u64,
-    /// Run the replayed outcome belongs to.
     pub run: RunId,
-    /// Replayed outcome.
     pub outcome: GateOutcome,
-    /// Replayed operator decision, if any.
     pub decision: Option<GateDecision>,
-    /// V2 receipt digest of the historical bound approval, if any.
     pub bound_receipt_digest: Option<GateDigest>,
-    /// True when the replayed outcome is an escalation.
     pub escalated: bool,
 }
 
-/// Replays bound decision events only. Old 44 records are ignored here and
-/// continue to replay through the legacy path without current-policy checks.
-///
-/// A decision with no durable opening in this stream is an
-/// error: full history must account for every bound outcome it contains.
 pub fn replay_bound_gate_history(
     events: &[vb_storage::JournalEvent],
 ) -> Result<Vec<BoundGateReplay>, GateError> {
@@ -138,7 +123,6 @@ pub fn replay_bound_gate_history(
     Ok(replays)
 }
 
-/// Builds a bound gate-opened journal event.
 pub fn bound_gate_opened_event(
     gate: BoundManualGate,
     opened_at_ms: u64,
@@ -154,7 +138,6 @@ pub fn bound_gate_opened_event(
     }
 }
 
-/// Builds a bound gate-decision journal event.
 pub fn bound_gate_decision_event(
     run: RunId,
     seq: vb_storage::EventSeq,

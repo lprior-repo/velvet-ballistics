@@ -1,4 +1,3 @@
-/// RAII guard that removes the socket path on drop.
 struct CleanupPath<'a>(&'a std::path::Path);
 
 impl Drop for CleanupPath<'_> {
@@ -9,15 +8,11 @@ impl Drop for CleanupPath<'_> {
     }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Additional coverage tests
-// ══════════════════════════════════════════════════════════════════════════════
 
 use super::dispatch::serve_ipc_with_resolver;
 use super::{WorkflowResolutionError, WorkflowResolver};
 use crate::SubmitRunPayload;
 
-// ── serve_ipc with None timeout ─────────────────────────────────────────────
 
 #[test]
 fn serve_ipc_with_none_timeout_returns_ok_when_client_connected() {
@@ -26,7 +21,6 @@ fn serve_ipc_with_none_timeout_returns_ok_when_client_connected() {
     let mut server = IpcServer::bind(&path).expect("bind should succeed");
     let mut runtime = make_runtime();
 
-    // Connect a client so the poll has an event to process and does not block.
     let _client = make_client(&path);
 
     let result = serve_ipc(&mut server, &mut runtime, None);
@@ -38,7 +32,6 @@ fn serve_ipc_with_none_timeout_returns_ok_when_client_connected() {
     );
 }
 
-// ── serve_ipc_with_resolver with None timeout and None resolver ─────────────
 
 #[test]
 fn serve_ipc_with_resolver_none_timeout_none_resolver_returns_ok_when_client_connected() {
@@ -47,7 +40,6 @@ fn serve_ipc_with_resolver_none_timeout_none_resolver_returns_ok_when_client_con
     let mut server = IpcServer::bind(&path).expect("bind should succeed");
     let mut runtime = make_runtime();
 
-    // Connect a client so the poll has an event to process and does not block.
     let _client = make_client(&path);
 
     let result = serve_ipc_with_resolver(&mut server, &mut runtime, None, None);
@@ -59,7 +51,6 @@ fn serve_ipc_with_resolver_none_timeout_none_resolver_returns_ok_when_client_con
     );
 }
 
-// ── IpcServerError Display for accept_failed ────────────────────────────────
 
 #[test]
 fn ipc_server_error_accept_failed_display() {
@@ -73,7 +64,6 @@ fn ipc_server_error_accept_failed_display() {
     );
 }
 
-// ── IpcServerError Display for response_encode_failed ───────────────────────
 
 #[test]
 fn ipc_server_error_response_encode_failed_display() {
@@ -85,7 +75,6 @@ fn ipc_server_error_response_encode_failed_display() {
     );
 }
 
-// ── IpcServerError Display for incomplete_frame ─────────────────────────────
 
 #[test]
 fn ipc_server_error_incomplete_frame_display() {
@@ -97,7 +86,6 @@ fn ipc_server_error_incomplete_frame_display() {
     );
 }
 
-// ── WorkflowResolver trait: NotFound error case ─────────────────────────────
 
 struct NotFoundResolver;
 
@@ -126,12 +114,10 @@ fn workflow_resolver_not_found_is_rejected_by_dispatch() {
 
     let mut client = make_client(&path);
 
-    // Accept the client.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("accept poll should succeed");
 
-    // Build a SubmitRun payload with a zeroed (unlikely) digest.
     let submit = SubmitRunPayload {
         run_id: vb_core::RunId::new(42u64),
         workflow: vb_core::WorkflowDigest::from_bytes([0u8; 32]),
@@ -145,7 +131,6 @@ fn workflow_resolver_not_found_is_rejected_by_dispatch() {
         .expect("client should write submit frame");
     client.flush().expect("client should flush");
 
-    // Process with a resolver that always returns NotFound.
     let mut resolver = NotFoundResolver;
     let result = server.poll_once_with_resolver(
         &mut runtime,
@@ -157,13 +142,11 @@ fn workflow_resolver_not_found_is_rejected_by_dispatch() {
         "poll_once_with_resolver should succeed"
     );
 
-    // Read response header.
     let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
     let Ok(response_header) = response_header_bytes else {
         panic!("should read response header")
     };
 
-    // Read response payload.
     let payload_len = u32::from_le_bytes(
         response_header
             .get(20..24)
@@ -188,10 +171,8 @@ fn workflow_resolver_not_found_is_rejected_by_dispatch() {
                 );
             }
             Ok(IpcResponse::WorkflowDigestMismatch) => {
-                // Also acceptable: server detected digest mismatch before calling resolver.
             }
             Ok(IpcResponse::WorkflowResolutionUnsupported) => {
-                // Also acceptable for certain code paths.
             }
             Ok(other) => {
                 assert!(

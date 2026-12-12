@@ -18,7 +18,6 @@ fn input_sources(workflow: &vb_core::CompiledWorkflow) -> TestResult<Vec<SlotIdx
     Ok(sources)
 }
 
-/// `source_reduce_two_sequential_activations_match_live_and_replay`
 #[test]
 fn source_reduce_two_sequential_activations_match_live_and_replay() -> TestResult {
     let workflow = compile(TWO)?;

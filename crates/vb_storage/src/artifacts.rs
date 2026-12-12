@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-//! Artifact storage operations for compiled IR and workflow source.
-//!
-//! Provides storage, retrieval, listing, and removal of compiled artifacts.
 
 use crate::{
     constants::{DIGEST_BYTES, PREFIX_COMPILED_IR},
@@ -12,12 +9,8 @@ use crate::{
 use crate::journal::FjallJournal;
 
 impl FjallJournal {
-    /// Returns all stored compiled IR artifact digests.
     pub fn list_artifacts(&self) -> Result<Vec<vb_core::WorkflowDigest>, JournalError> {
         let prefix = [PREFIX_COMPILED_IR];
-        // CC-003 capacity hint: 4 covers the typical "few compiled
-        // artifacts per workflow" case. Standard Vec doubling covers
-        // larger deployments without over-allocating on small ones.
         let mut digests = Vec::with_capacity(4);
         for item in self.compiled_ir.prefix(prefix) {
             let raw_key = item.key()?;
@@ -29,7 +22,6 @@ impl FjallJournal {
         Ok(digests)
     }
 
-    /// Removes a compiled IR artifact by digest.
     pub fn remove_artifact(&self, digest: vb_core::WorkflowDigest) -> Result<(), JournalError> {
         let key = compiled_ir_key(digest.as_bytes())?;
         let exists = self.compiled_ir.contains_key(key.as_slice())?;
@@ -40,7 +32,6 @@ impl FjallJournal {
         Ok(())
     }
 
-    /// Returns whether a compiled IR artifact is stored for the given digest.
     pub fn artifact_exists(&self, digest: vb_core::WorkflowDigest) -> Result<bool, JournalError> {
         let key = compiled_ir_key(digest.as_bytes())?;
         Ok(self.compiled_ir.contains_key(key.as_slice())?)

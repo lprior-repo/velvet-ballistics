@@ -1,7 +1,3 @@
-//! Snapshot save benchmarks.
-//!
-//! Measures snapshot_from_state and postcard serialization costs.
-
 #![allow(missing_docs)]
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
@@ -57,7 +53,6 @@ fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
     )
 }
 
-/// Simple 1-step workflow for testing.
 fn simple_workflow() -> CompiledWorkflow {
     let nodes = vec![node(
         StepIdx::new(0),
@@ -88,7 +83,6 @@ fn simple_workflow() -> CompiledWorkflow {
     )
 }
 
-/// Creates a RunState for a run that has executed `executed` steps.
 fn run_state_after_n_steps(workflow: &CompiledWorkflow, run_id: RunId, executed: u64) -> RunState {
     let step_count = u16::try_from(executed.saturating_add(1)).unwrap_or(u16::MAX);
     let mut frame = ok_or_exit(
@@ -122,7 +116,6 @@ fn bench_snapshot_save(c: &mut Criterion) {
 
     let mut group = c.benchmark_group("snapshot_save");
 
-    // Snapshot after 1 step
     {
         let fixture_bytes = 1usize;
         group.throughput(Throughput::Elements(1));
@@ -137,7 +130,6 @@ fn bench_snapshot_save(c: &mut Criterion) {
                     let run_id = RunId::new(1);
                     let state = run_state_after_n_steps(&workflow, run_id, 1);
                     let snap = snapshot_from_state(run_id, 42, &state);
-                    // Exact assertions on snapshot fields
                     assert_eq!(snap.run, run_id, "snapshot run_id must match");
                     assert_eq!(snap.correlation, 42, "snapshot correlation must be 42");
                     assert_eq!(
@@ -152,7 +144,6 @@ fn bench_snapshot_save(c: &mut Criterion) {
         );
     }
 
-    // Snapshot after 50 steps
     {
         let fixture_bytes = 50usize;
         group.throughput(Throughput::Elements(50));
@@ -167,7 +158,6 @@ fn bench_snapshot_save(c: &mut Criterion) {
                     let run_id = RunId::new(1);
                     let state = run_state_after_n_steps(&workflow, run_id, 50);
                     let snap = snapshot_from_state(run_id, 99, &state);
-                    // Exact assertions
                     assert_eq!(snap.run, run_id, "snapshot run_id must match");
                     assert_eq!(snap.correlation, 99, "snapshot correlation must be 99");
                     assert_eq!(snap.executed, 50, "snapshot executed must be 50");
@@ -177,7 +167,6 @@ fn bench_snapshot_save(c: &mut Criterion) {
         );
     }
 
-    // Snapshot with large slot values (10 x 1KB values)
     {
         let fixture_bytes = 10240usize;
         group.throughput(Throughput::Bytes(
@@ -194,8 +183,6 @@ fn bench_snapshot_save(c: &mut Criterion) {
                     let run_id = RunId::new(1);
                     let state = run_state_after_n_steps(&workflow, run_id, 5);
                     let snap = snapshot_from_state(run_id, 123, &state);
-                    // Snapshot captures PC and executed, not slot values
-                    // (slot values are in the frame which is part of state)
                     assert_eq!(snap.executed, 5, "snapshot executed must be 5");
                     black_box(snap)
                 });
@@ -203,7 +190,6 @@ fn bench_snapshot_save(c: &mut Criterion) {
         );
     }
 
-    // Postcard encode of small snapshot
     {
         let fixture_bytes = 1usize;
         group.throughput(Throughput::Bytes(
@@ -221,10 +207,8 @@ fn bench_snapshot_save(c: &mut Criterion) {
                     let state = run_state_after_n_steps(&workflow, run_id, 1);
                     let snap = snapshot_from_state(run_id, 42, &state);
                     let encoded = postcard::to_allocvec(&serializable_snapshot(&snap));
-                    // Exact assertion: encode must succeed
                     assert!(encoded.is_ok(), "postcard encode must succeed");
                     if let Ok(ref bytes) = encoded {
-                        // Snapshot is small, should be < 100 bytes
                         assert!(bytes.len() < 100, "encoded snapshot must be small");
                         assert!(
                             !bytes.is_empty(),
@@ -237,7 +221,6 @@ fn bench_snapshot_save(c: &mut Criterion) {
         );
     }
 
-    // Postcard encode with correlation ID = u64::MAX
     {
         let fixture_bytes = 1usize;
         group.bench_function(
@@ -257,7 +240,6 @@ fn bench_snapshot_save(c: &mut Criterion) {
                         "postcard encode with max values must succeed"
                     );
                     if let Ok(ref bytes) = encoded {
-                        // Exact assertion: encoded size must be consistent
                         assert!(
                             !bytes.is_empty(),
                             "encoded snapshot must have non-zero length"

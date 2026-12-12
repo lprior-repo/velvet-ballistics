@@ -23,7 +23,6 @@ struct AnswerCliFixture {
 fn answer_cli_fixture() -> Result<AnswerCliFixture, Box<dyn std::error::Error>> {
     let workflow = compiled_answer_workflow()?;
     let asks = compiled_ask_steps(&workflow);
-    // Unix socket paths are limited by SUN_LEN, so keep this under the short system temp root.
     let directory = tempfile::Builder::new().prefix("vb-").tempdir()?;
     let db = directory.path().canonicalize()?.join("answer.db");
     let server = IpcServer::bind(&db.with_extension("sock"))?;

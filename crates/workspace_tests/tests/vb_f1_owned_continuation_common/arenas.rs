@@ -7,7 +7,6 @@ pub(super) fn original(workflow: &CompiledWorkflow) -> TestResult<(ValueStore, S
     build(workflow, vec![3u8, 1, 4])
 }
 
-// Shared with the transport suite; this binary may not call every helper.
 #[allow(dead_code)]
 pub(super) fn original_with_blob(
     workflow: &CompiledWorkflow,

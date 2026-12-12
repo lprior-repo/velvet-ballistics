@@ -1,12 +1,4 @@
 #![forbid(unsafe_code)]
-//! Tests for `IpcServer` implementation (`impl_.rs`).
-//!
-//! Covers:
-//! - `IpcServer::bind` — socket binding and cleanup
-//! - `IpcServer::poll_once` / `poll_once_with_resolver` — event polling
-//! - `serve_ipc` — public dispatch function
-//! - Private helpers via integration: `accept_client`, `handle_readable`,
-//!   `handle_writable`, `remove_client`
 
 use std::io::{Read, Write};
 use std::num::NonZeroUsize;
@@ -29,12 +21,7 @@ use crate::IpcPayload;
 use crate::MaxPayloadBytes;
 use vb_core::{RunId, WorkflowDigest};
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
 fn temp_socket_path(name: &str) -> PathBuf {
-    // Per-test uniqueness is guaranteed by the process id (parallel cargo
-    // test workers) and a static monotonic counter (successive invocations
-    // within the same process). Each test owns cleanup of its socket path.
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let pid = std::process::id();
@@ -54,7 +41,6 @@ fn make_client(server_path: &std::path::Path) -> UnixStream {
     UnixStream::connect(server_path).expect("test client should connect to server socket")
 }
 
-/// Builds a valid IPC frame header + payload bytes for the given command and postcard payload.
 fn build_frame(command: IpcCommand, correlation: u64, payload_bytes: &[u8]) -> Vec<u8> {
     let header = IpcFrameHeader::new(
         command,
@@ -73,7 +59,6 @@ fn build_frame(command: IpcCommand, correlation: u64, payload_bytes: &[u8]) -> V
     frame
 }
 
-/// Reads exactly `n` bytes from the stream with a short timeout.
 fn read_exact_timeout(stream: &mut dyn Read, n: usize) -> Result<Vec<u8>, std::io::Error> {
     let mut buf = vec![0u8; n];
     let mut read_total = 0usize;

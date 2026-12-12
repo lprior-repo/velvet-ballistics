@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Source-driven regressions for owned-region rearm (bead vb-8eocj.3.7).
-//! All workflows are compiled from YAML via `compile_workflow`; no hand IR.
 
 use vb_compile::compile_workflow;
 use vb_core::engine::EngineError;
@@ -208,9 +206,6 @@ fn outer_state_preserved_across_rearm() -> TestResult {
     Ok(())
 }
 
-// White-box fixture exemption: the workflow is still source-compiled (no
-// hand IR); only the `RunFrame` state is hand-driven below to reach in-flight
-// mid-body state that source driving alone cannot reach.
 #[test]
 fn inflight_body_rejects_rearm_source() -> TestResult {
     let wf = compile(&repeat_source(3))?;
@@ -268,8 +263,6 @@ fn mid_repeat_budget_exhaustion_suspends_and_resumes() -> TestResult {
     let mut store = ValueStore::new();
     let mut ev = EvidenceCollector::new();
     let mut cs = CollectStates::new();
-    // Budget covers the two outer sets plus the repeat start, then exhausts
-    // inside the repeat body (pc lands within body..=control).
     let sig = drive_deterministic_full(
         &wf,
         &mut run,
@@ -289,8 +282,6 @@ fn mid_repeat_budget_exhaustion_suspends_and_resumes() -> TestResult {
         pc.get() >= body.get() && pc.get() <= control.get(),
         "exhaustion must land mid-repeat: pc={pc:?} body={body:?} control={control:?}"
     );
-    // Resume with a fresh budget on the same frame: all three attempts run
-    // and the run finishes deterministically.
     let mut ev2 = EvidenceCollector::new();
     let mut cs2 = CollectStates::new();
     let sig = drive_deterministic_full(

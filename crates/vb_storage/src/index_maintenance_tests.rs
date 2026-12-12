@@ -1,34 +1,4 @@
 #![forbid(unsafe_code)]
-//! Contract tests for vb-3wn7x: pending action index maintenance in the
-//! runtime journal path.
-//!
-//! Master §18 requires `index_action` to be the authoritative pending
-//! action cursor. The defect captured under vb-3wn7x was that the
-//! runtime's `append_journaled` / `append_strict` path only wrote the
-//! `run_event` record, leaving the index keyspace out of sync with the
-//! durable event log.
-//!
-//! These tests exercise every action-lifecycle event variant through
-//! every admission path that previously missed the index update:
-//!
-//! - `FjallJournal::append_journaled` (journaled profile)
-//! - `FjallJournal::append_strict` (strict profile)
-//! - `FjallJournal::append_strict_batch` (atomic batch insert)
-//! - `JournalWriteBatch::append_event` (cross-keyspace batch)
-//! - `JournalWriterQueue::drain_all` (queued writer)
-//!
-//! Insert-side events:
-//! - `JournalEvent::ActionScheduled`
-//! - `JournalEvent::ActionScheduledTicket`
-//!
-//! Remove-side events:
-//! - `JournalEvent::ActionCompletedEvent`
-//! - `JournalEvent::ActionCompletedEnvelope`
-//! - `JournalEvent::ActionFailedEvent`
-//! - `JournalEvent::ActionAbandoned`
-//!
-//! No-op events (run/step/wait/ask/slot/lifecycle): leave the index
-//! untouched.
 
 #[cfg(test)]
 #[allow(
@@ -101,10 +71,6 @@ mod tests {
         let [b0, b1, b2, b3, ..] = digest.as_bytes();
         WorkflowId::new(u32::from_be_bytes([b0, b1, b2, b3]))
     }
-
-    // -----------------------------------------------------------------
-    // Direct journal path: append_journaled (write_lock-bound)
-    // -----------------------------------------------------------------
 
     #[test]
     fn append_journaled_action_scheduled_creates_index_entry() {
@@ -207,10 +173,6 @@ mod tests {
         );
     }
 
-    // -----------------------------------------------------------------
-    // Direct journal path: append_strict (force fsync)
-    // -----------------------------------------------------------------
-
     #[test]
     fn append_strict_action_scheduled_creates_index_entry() {
         let (_temp, journal) = temp_journal();
@@ -232,10 +194,6 @@ mod tests {
             "append_strict ActionScheduled must add the index marker"
         );
     }
-
-    // -----------------------------------------------------------------
-    // Atomic batch insert path: append_event through JournalWriteBatch
-    // -----------------------------------------------------------------
 
     #[test]
     fn batch_append_event_action_scheduled_creates_index_entry() {
@@ -484,10 +442,6 @@ mod tests {
         );
     }
 
-    // -----------------------------------------------------------------
-    // Strict batch path: append_strict_batch
-    // -----------------------------------------------------------------
-
     #[test]
     fn append_strict_batch_action_lifecycle_maintains_index() {
         let (_temp, journal) = temp_journal();
@@ -527,10 +481,6 @@ mod tests {
         );
     }
 
-    // -----------------------------------------------------------------
-    // Queued writer path: drain_all through JournalWriterQueue
-    // -----------------------------------------------------------------
-
     #[test]
     fn queued_flush_batch_action_lifecycle_maintains_index() {
         let (_temp, journal, queue) = temp_journal_with_queue();
@@ -557,8 +507,6 @@ mod tests {
             })
             .expect("enqueue complete must succeed");
 
-        // Drain the queue into the journal — the event AND its index
-        // mutation must be visible after the drain.
         let report = queue.drain_all(&journal).expect("drain_all must succeed");
         assert_eq!(report.written, 2, "queue must report 2 events flushed");
 
@@ -597,10 +545,6 @@ mod tests {
         );
     }
 
-    // -----------------------------------------------------------------
-    // Idempotency: duplicate events at same seq are rejected.
-    // -----------------------------------------------------------------
-
     #[test]
     fn duplicate_action_scheduled_does_not_duplicate_index_entry() {
         let (_temp, journal) = temp_journal();
@@ -608,7 +552,6 @@ mod tests {
         let step = StepIdx::new(17);
         let action = ActionId::new(53);
 
-        // Successful first schedule: marker present.
         journal
             .append_journaled(&JournalEvent::ActionScheduled {
                 run,
@@ -620,9 +563,6 @@ mod tests {
             .expect("first schedule must succeed");
         assert!(has_index_entry(&journal, action, run, step));
 
-        // Duplicate at the journal-event layer is rejected, so the
-        // index is not asked to update twice. Direct path surfaces
-        // JournalError::DuplicateEvent.
         let duplicate_result = journal.append_journaled(&JournalEvent::ActionScheduled {
             run,
             seq: EventSeq::new(0),

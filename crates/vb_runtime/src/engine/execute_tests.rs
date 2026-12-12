@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Tests for [`execute_node_full`] and the execute module.
-
 use super::*;
 use crate::primitives::collect::CollectStates;
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -14,7 +12,6 @@ use vb_core::workflow::{
     CompiledNode, CompiledNodeKind, CompiledWorkflow, NodeOutput, WorkflowParts,
 };
 
-/// Terminal Finish node. Valid sink for any workflow path.
 fn finish_node(id: u16, slot: u16) -> CompiledNode {
     vb_core::workflow::node(
         StepIdx::new(id),
@@ -26,7 +23,6 @@ fn finish_node(id: u16, slot: u16) -> CompiledNode {
     )
 }
 
-/// Nop node that jumps forward to `next_id`. Used as filler.
 fn nop_forward(id: u16, next_id: u16) -> CompiledNode {
     vb_core::workflow::node(
         StepIdx::new(id),
@@ -36,13 +32,10 @@ fn nop_forward(id: u16, next_id: u16) -> CompiledNode {
     )
 }
 
-/// Build a workflow from nodes. Panics on validation failure so tests
-/// fail loudly instead of silently skipping.
 fn make_workflow(nodes: Vec<CompiledNode>, slot_count: u16, inputs: &[u16]) -> CompiledWorkflow {
     make_workflow_with_constants(nodes, slot_count, Box::from([]), inputs)
 }
 
-/// Build a workflow with a non-empty constants pool.
 fn make_workflow_with_constants(
     nodes: Vec<CompiledNode>,
     slot_count: u16,

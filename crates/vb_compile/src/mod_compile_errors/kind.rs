@@ -5,7 +5,6 @@ use std::str;
 use thiserror::Error;
 use vb_core::{ActionId, SideEffect, WorkflowError};
 
-/// YAML compiler errors.
 #[rustfmt::skip]
 #[derive(Debug, Clone, Error, PartialEq, Eq)]
 #[non_exhaustive]

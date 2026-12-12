@@ -180,7 +180,6 @@ fn socket(dir: &Path) -> TestResult<(IpcServer, std::path::PathBuf)> {
 #[test]
 fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending_recovery()
 -> TestResult {
-    // Given a durable pending Do with a genuine accepted contract and ticket.
     let dir = tempfile::tempdir()?;
     let run = RunId::new(6106);
     let (journal, mut runtime) = open(dir.path())?;
@@ -200,7 +199,6 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
         value: SlotValue::I64(42),
         taint: Taint::Clean,
     })?;
-    // When the real Unix IPC server receives CompleteAction.
     let response = request(
         &mut server,
         &mut runtime,
@@ -213,7 +211,6 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
             output: output.clone(),
         },
     )?;
-    // Then its durable completion includes the literal output and a terminal result.
     assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() });
     for _ in 0..8 {
         runtime.tick_all()?;
@@ -296,14 +293,12 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
 
 #[test]
 fn fail_action_over_socket_records_nonretryable_terminal_failure() -> TestResult {
-    // Given a pending action with strict durable admission.
     let dir = tempfile::tempdir()?;
     let run = RunId::new(6107);
     let (journal, mut runtime) = open(dir.path())?;
     submit_pending(&runtime, &journal, run)?;
     let ticket = tick_pending(&mut runtime, run)?;
     let (mut server, path) = socket(dir.path())?;
-    // When FailAction carries the v1 opaque failure bytes.
     let response = request(
         &mut server,
         &mut runtime,
@@ -316,7 +311,6 @@ fn fail_action_over_socket_records_nonretryable_terminal_failure() -> TestResult
             error: b"failure".to_vec(),
         },
     )?;
-    // Then the exact run is accepted and the terminal failure is durable exactly once.
     assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() });
     for _ in 0..8 {
         runtime.tick_all()?;
@@ -342,7 +336,6 @@ fn fail_action_over_socket_records_nonretryable_terminal_failure() -> TestResult
 
 #[test]
 fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_state() -> TestResult {
-    // Given two independently suspended actions and a real Fjall database.
     let dir = tempfile::tempdir()?;
     let (journal, mut runtime) = open(dir.path())?;
     let target = RunId::new(7107);
@@ -373,7 +366,6 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
     let control_events = events(&journal, control)?;
     let control_state = runtime.inspect_run_state(control)?.clone();
     let before_pending = runtime.pending_boundary_snapshot(16);
-    // When InspectRun is sent, it must return the addressed run without mutation.
     assert_eq!(
         request(
             &mut server,
@@ -525,7 +517,6 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
         &[target, control],
     )?;
     (journal, runtime) = (new_journal, new_runtime);
-    // When CancelRun targets only the first pending run.
     assert_eq!(
         request(
             &mut server,
@@ -587,7 +578,6 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
     let trace = runtime.drain_trace();
     assert_eq!(trace.iter().filter(|event| matches!(event, vb_runtime::trace::TraceEvent::RunCancelled { run } if *run == target)).count(), 1);
     assert_eq!(trace.iter().filter(|event| matches!(event, vb_runtime::trace::TraceEvent::RunCancelled { run } if *run == control)).count(), 0);
-    // A repeat request is acknowledged by v1, but cannot emit a second terminal effect.
     assert_eq!(
         request(
             &mut server,

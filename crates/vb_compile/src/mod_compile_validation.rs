@@ -1,5 +1,3 @@
-//! Private compile validation module.
-
 mod canonical_guarded_shape;
 mod part_01;
 mod part_02;

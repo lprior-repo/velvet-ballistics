@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Checkpoint capture and restore for collect pagination state.
 
 use vb_core::ids::{RunId, SlotIdx};
 
@@ -9,7 +8,6 @@ use super::checkpoint::{
 use super::{CollectPageLineage, CollectPaginationState, CollectStates};
 
 impl CollectStates {
-    /// Copies pagination state in stable key order for deterministic encoding.
     #[must_use]
     pub fn checkpoint_v1(&self) -> CollectStatesCheckpointV1 {
         let mut entries: Vec<_> = self.entries.values().copied().collect();
@@ -37,7 +35,6 @@ impl CollectStates {
         }
     }
 
-    /// Restores checkpoint state only when keys are unique and every lineage is owned.
     pub fn from_checkpoint_v1(
         checkpoint: CollectStatesCheckpointV1,
     ) -> Result<Self, CollectStatesCheckpointV1Error> {

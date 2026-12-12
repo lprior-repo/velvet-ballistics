@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Canonical expression type inference using shared vb_expr type checker.
-//!
-//! Converts canonical ParsedExpression to vb_expr ExprAst for shared type
-//! checking. Builds a TypeContext by resolving each reference in the
-//! expression through the canonical resolver and mapping to slot types.
 
 use crate::CompileError;
 use crate::expression::{BinaryOp, ExpressionHelper, ExpressionLiteral, ParsedExpression, UnaryOp};
@@ -15,9 +10,6 @@ use vb_expr::expr_typecheck::{ExprType, TypeContext, typecheck_expr};
 use super::canonical_references::StepReferenceResolver;
 use super::canonical_scope::CanonicalScope;
 
-/// Type-checks a canonical expression and returns its inferred type.
-/// Known static type errors (e.g., bool + number) are rejected. Dynamic
-/// action outputs remain Unknown.
 #[allow(dead_code)]
 pub(super) fn infer_canonical_expr_type(
     expr: &ParsedExpression,
@@ -29,7 +21,6 @@ pub(super) fn infer_canonical_expr_type(
     typecheck_expr(&ast, &context).map_err(vb_expr_error_to_compile)
 }
 
-/// Scoped variant using borrowed `CanonicalScope` chain for type look-ups.
 pub(super) fn infer_canonical_expr_type_scoped(
     expr: &ParsedExpression,
     scope: CanonicalScope<'_>,
@@ -40,7 +31,6 @@ pub(super) fn infer_canonical_expr_type_scoped(
     typecheck_expr(&ast, &context).map_err(vb_expr_error_to_compile)
 }
 
-/// Validates that all references resolve to known slots.
 #[allow(dead_code)]
 pub(super) fn validate_canonical_references(
     expr: &ParsedExpression,
@@ -69,7 +59,6 @@ pub(super) fn validate_canonical_references_with_resolver(
     Ok(())
 }
 
-/// Collects all reference names from an expression tree.
 fn collect_references(expr: &ParsedExpression) -> Vec<(String, bool)> {
     let mut refs = Vec::new();
     collect_refs_inner(expr, &mut refs);
@@ -96,8 +85,6 @@ fn collect_refs_inner(expr: &ParsedExpression, refs: &mut Vec<(String, bool)>) {
     }
 }
 
-/// Builds a TypeContext by resolving each reference in the expression
-/// through the canonical resolver and mapping to slot types.
 #[allow(dead_code)]
 fn build_type_context(
     expr: &ParsedExpression,
@@ -135,7 +122,6 @@ fn build_type_context_scoped(
     Ok(context)
 }
 
-/// Converts a vb_expr type-checking error to a CompileError variant.
 fn vb_expr_error_to_compile(e: vb_expr::ExprError) -> CompileError {
     match e {
         vb_expr::ExprError::TypeMismatch { expected, found } => CompileError::TypeMismatch {
@@ -213,8 +199,6 @@ fn helper_name_static(name: &str) -> &'static str {
     }
 }
 
-/// Converts canonical ParsedExpression to vb_expr ExprAst for shared type
-/// checking. Reference names are passed through with $ prefix intact.
 fn to_vb_expr_ast(expr: &ParsedExpression) -> Result<ExprAst, CompileError> {
     match expr {
         ParsedExpression::Literal(lit) => Ok(ExprAst::Literal(to_vb_expr_literal(lit)?)),

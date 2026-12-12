@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cell D: scoped action retry and error handler inside an owned Repeat body.
 
 use std::num::NonZeroUsize;
 use std::sync::Arc;

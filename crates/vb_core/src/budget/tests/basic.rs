@@ -211,25 +211,8 @@ fn whole_workflow_budget_uses_conditional_max_instead_of_branch_sum() -> Result<
     ensure_equal(actual.max_fanout, 2)
 }
 
-/// Regression: a Choose branch that enters a `ForEachStart` loop must
-/// multiply the loop body by the iteration limit in the branch's worst-case
-/// step count. Previously, branch counts used a path-counting helper that
-/// ignored loop headers, so a 1 + (10 * 1) + 1 + 1 branch was reported as
-/// 5 steps instead of 14 (1 Choose + 1 ForEachStart + 10 body
-/// iterations + 1 Finish + 1 done-continuation node 3).
 #[test]
 fn choose_branch_accounts_for_nested_for_each_loop_iterations() -> Result<(), String> {
-    // Workflow:
-    //   0: Choose { branch0 -> 1, otherwise -> 3 }
-    //   1: ForEachStart { limit = 10, body = 4, done = 2 }
-    //   2: Finish
-    //   3: Nop
-    //   4: Nop
-    // Branch 0 path worst case = 1 (Choose) + 1 (ForEachStart)
-    //                          + 10 * 1 (body iterations) + 1 (Finish)
-    //                          + 1 (push_done_continuation pushes node 3) = 14.
-    // Branch otherwise path = 1 (Choose) + 1 (Nop) = 2.
-    // Overall max_total_steps = 14.
     let nodes = vec![
         node(
             StepIdx::new(0),
@@ -494,8 +477,6 @@ fn budget_error_display_formatting() {
 
 #[test]
 fn budget_step_count_overflow_detected() {
-    // Construct a workflow where a node's next points out of bounds,
-    // verifying error propagation through the count path.
     let nodes = vec![node(
         StepIdx::new(0),
         CompiledNodeKind::Nop,

@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! RunFrame hydration from snapshot and journal events.
-//!
-//! Provides:
-//! - `hydrate_run_frame`: Reconstruct live RunFrame from snapshot + tail events
-//! - `hydrate_run_frame_from_events`: Reconstruct live RunFrame from events only
 
 mod accounting;
 mod classify;
@@ -37,52 +32,6 @@ use crate::recovery::types::{
 };
 use vb_core::RunId;
 
-/// Hydrates a live RunFrame from a snapshot plus ordered tail journal events.
-///
-/// Reconstructs the full runtime frame by decoding the snapshot's compact
-/// slot/taint data and applying tail events on top.
-///
-/// # Errors
-///
-/// Returns `RecoveryError` when:
-/// - Snapshot run_id does not match requested run_id
-/// - Tail events contain a different run_id
-/// - Tail event seq is not strictly after snapshot seq
-/// - Snapshot bytes are corrupt or undecodable
-/// - No snapshot and no tail events are provided
-/// - Derived dimensions are zero or overflow `u16`
-///
-/// Hydrates a live `RunFrame` from a snapshot plus ordered tail events.
-///
-/// The snapshot+tail path is the **lower-level** durable hydration
-/// mechanism: it consumes the snapshot bytes and reapplies tail events
-/// to derive a `RunFrame` shape with hydrated slot/taint data and a
-/// monotonically advanced program counter. The corresponding cannot-
-/// resume witness lives at the typed boundary that consumes this
-/// frame (the `RuntimeRecoveryBoundary`
-/// implementation at the runtime layer; see
-/// `DurableFrameRecoveryBoundary::hydrate_run_frame` and
-/// `summary::recover_runtime_frame_seed_from_events`). The events-only
-/// [`hydrate_run_frame_from_events`] entry point is where the typed
-/// `UnsupportedFrameSeed { run, reason }` rejection is enforced, so
-/// any caller passing a frame seed alone through the typed boundary
-/// still fails closed with the precise reason string. The
-/// snapshot+tail entry point ALSO enforces the typed cannot-resume
-/// gate up-front via [`classify_snapshot_tail_cannot_resume`] so a
-/// tail that would leave pending timers/asks/actions or carry a
-/// `SlotWrittenEvent { value: None, .. }` is rejected with
-/// `UnsupportedFrameSeed { reason }` BEFORE any frame is allocated.
-/// This closes BLOCKER 4 and matches the typed-boundary contract the
-/// events-only path already satisfies. The per-event-typed lower-
-/// level gate is also enforced inside the tail application helpers
-/// (see `hydrate_support::apply_slot_written`) so any
-/// `SlotWrittenEvent { value: None }` that slips past the up-front
-/// check (e.g. through a programmatic call path) is rejected by the
-/// helper as defense-in-depth. A valid (snapshot slot bytes + tail
-/// step lifecycle) path continues to assemble the lower-level frame
-/// successfully. This keeps the unit-level durability, taint
-/// preservation, and replay-shape tests green: they construct valid
-/// durable evidence.
 pub fn hydrate_run_frame(
     snapshot: &RunSnapshot,
     tail_events: &[JournalEvent],
@@ -145,8 +94,6 @@ fn increment_executed(
     Ok(())
 }
 
-// A cold carrier cannot authorize either legacy hydration route. Check metadata
-// only, before either route can inspect/mutate a frame or reinterpret its prefix.
 fn reject_owned_continuation_events(events: &[JournalEvent]) -> RecoveryResult<()> {
     for event in events {
         if matches!(event, JournalEvent::RunContinuation { .. }) {

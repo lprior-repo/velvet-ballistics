@@ -23,9 +23,6 @@ CORE = "AGENTS.md"
 CORE_LINE_LIMIT = 200
 CORE_BYTE_LIMIT = 32 * 1024
 INDEX_HEADING = "## On-demand rule modules"
-# The module index lives in its own file, read when a task leaves the core:
-# kept out of the always-loaded core, it costs nothing on a turn that needs
-# no module.
 INDEX_FILE = "rules/INDEX.md"
 
 
@@ -49,10 +46,6 @@ def strip_comments(line: str) -> str:
 
 
 def core_under_line_limit() -> list[str]:
-    # The cap is an instruction budget: models follow roughly 150-200
-    # instructions reliably, and the module index below the heading is a lookup
-    # table, one clause per module, not an instruction. A core that lost the
-    # heading has no index, so the whole file counts.
     sections = read(CORE).split(f"\n{INDEX_HEADING}", 1)
     lines = sections[0].rstrip("\n").count("\n") + 1
     if lines <= CORE_LINE_LIMIT:
@@ -62,10 +55,6 @@ def core_under_line_limit() -> list[str]:
 
 
 def core_under_byte_limit() -> list[str]:
-    # Codex reads project instructions up to its default project_doc_max_bytes
-    # and truncates the rest without a warning, index included. A Windows
-    # checkout with CRLF line endings is the largest form the file takes, so
-    # that is the size counted, whatever this checkout uses.
     text = (ROOT / CORE).read_bytes().replace(b"\r\n", b"\n")
     size = len(text) + text.count(b"\n")
     if size <= CORE_BYTE_LIMIT:
@@ -81,9 +70,6 @@ def markdown_has_no_ellipsis_glyph() -> list[str]:
             if "…" in line]
 
 
-# Everything from the module index down is trigger text - that is where tool
-# names belong. gitleaks and commitlint are absent from the list on purpose:
-# both appear inside an explicit presence check, which CONTRIBUTING allows.
 CORE_TOOLS = (r"ripgrep|rg --no-ignore|npm|pnpm|yarn|npx|vitest|jest|playwright|prisma|"
               r"drizzle|zod|eslint|prettier|biome|webpack|django|rails|pytest|ponytail")
 
@@ -97,12 +83,6 @@ def core_names_no_tool() -> list[str]:
     return found
 
 
-# CONTRIBUTING's stack-agnostic tests, mechanized over every module, trigger
-# lines included: no module is gated on a stack. A blocklisted name passes only
-# on a line marked as an example (e.g. / or equivalent), or on a line that
-# names two or more ecosystems side by side, which gives the advice across
-# ecosystems. Curated like the core blocklist: a name that belongs elsewhere
-# joins the exception filters here, never waved through.
 ECOSYSTEMS = {
     "js": r"TypeScript|Node\.js|npm|pnpm|yarn|npx",
     "python": r"Python|pip|PyPI|uvx|pipx",
@@ -127,9 +107,6 @@ def names_several_ecosystems(line: str) -> bool:
 
 
 def module_descriptions() -> list[tuple[str, int, str]]:
-    # Every place a module is described: its own file, its entry in the index
-    # file and in the core's pointer to it, and its entry in llms.txt. The core
-    # above the index heading has its own gate, so it is not scanned here.
     lines = [(path, number, raw) for path in modules()
              for number, raw in enumerate(read(path).splitlines(), 1)]
     core = read(CORE).splitlines()
@@ -157,9 +134,6 @@ def modules_name_no_stack() -> list[str]:
 
 
 def modules_listed_in_index() -> list[str]:
-    # A module missing from the index is never opened, since the agent picks
-    # modules from it; a core that no longer points at the index hides all of
-    # them at once.
     sections = read(CORE).split(INDEX_HEADING, 1)
     found = [] if len(sections) == 2 and INDEX_FILE in sections[1] else [
         f"{CORE} has no {INDEX_HEADING!r} section pointing at {INDEX_FILE}"]
@@ -168,8 +142,6 @@ def modules_listed_in_index() -> list[str]:
                     if path not in index]
 
 
-# A module is paid for in full each time a task opens it, so its budget counts
-# words: a line budget lets a module grow by lengthening its lines.
 MODULE_WORD_LIMIT = 3500
 
 
@@ -200,8 +172,6 @@ def llms_in_sync() -> list[str]:
 
 
 def llms_links_exist() -> list[str]:
-    # llms.txt uses absolute URLs by spec, so the relative-link gate never sees
-    # it; map each blob URL back to a repository path instead.
     return [f"llms.txt links to a missing file: {path}"
             for path in sorted(set(re.findall(r"blob/main/([^)]+)", read("llms.txt"))))
             if not (ROOT / path).is_file()]
@@ -237,16 +207,6 @@ def code_fences_balanced() -> list[str]:
     return found
 
 
-# The ruleset obeys the rule it publishes. The blocklist is read out of
-# rules/markdown.md rather than copied here, so adding a phrase there extends
-# this gate in the same edit and no second list can drift. markdown.md itself
-# is skipped: there the phrases are the list.
-#
-# Conditional entries a literal search cannot decide: the bans that hold only
-# for the figurative sense, and "complete", which markdown.md names as the
-# recommended replacement. They stay review checks. Curated like the blocklists
-# above: a phrase joins this set only when a search genuinely cannot rule on
-# it, never to wave a hit through.
 CONDITIONAL = {"navigate", "landscape", "realm", "leverage", "complete"}
 
 
@@ -255,9 +215,6 @@ def prose_obeys_markdown_rules() -> list[str]:
     block = source.split("Avoid these patterns unless the document's house style requires them:")[1]
     phrases = []
     for line in block.splitlines():
-        # The blocklist ends at the first prose line after it - the carve-out
-        # block below it is bullets too, and its quoted text names phrases
-        # rather than banning them.
         if not line.startswith("- "):
             if line.strip():
                 break
@@ -267,9 +224,6 @@ def prose_obeys_markdown_rules() -> list[str]:
     if not phrases:
         return ["no phrases parsed out of rules/markdown.md - the list moved or changed shape"]
 
-    # markdown.md exempts quoted examples and cited text, so the gate reads
-    # prose only: source-citation comments, fences, inline code and quoted
-    # spans are where a banned phrase is named rather than used.
     def prose(text: str) -> str:
         text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
         text = re.sub(r"```.*?```", " ", text, flags=re.S)
@@ -299,10 +253,6 @@ def plugin_hooks() -> list[dict]:
 
 
 def plugin_manifests_resolve() -> list[str]:
-    # Claude Code and Codex install the repository as a plugin, Gemini CLI and
-    # Qwen Code as an extension. Nothing in a session fails loudly when a manifest names a file
-    # that moved - the ruleset just goes missing - so the gate is that the
-    # manifests agree and that every path a hook runs still exists.
     plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
     codex = json.loads((ROOT / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
@@ -320,23 +270,16 @@ def plugin_manifests_resolve() -> list[str]:
     for key in ("description", "license"):
         if not plugin.get(key):
             found.append(f"plugin.json is missing {key}")
-    # version is omitted on purpose: Claude Code then tracks the commit and
-    # every push reaches installed users, with no bump to forget.
     if "version" in plugin:
         found.append("plugin.json pins a version - installed users then stay on it until the next bump")
     for source, manifest in (("plugin.json", plugin), (".codex-plugin/plugin.json", codex)):
         if manifest.get("hooks") != f"./{HOOKS_FILE}":
             found.append(f"{source} points its hooks at {manifest.get('hooks')!r}, not ./{HOOKS_FILE}")
-    # Gemini CLI runs hooks/hooks.json from an extension's root with its own
-    # event names and without the plugin-root variables these hooks rely on.
     if (ROOT / "hooks" / "hooks.json").exists():
         found.append("hooks/hooks.json exists - Gemini CLI would run it as extension hooks")
     for source, manifest in (("gemini-extension.json", gemini), ("qwen-extension.json", qwen)):
         if manifest.get("contextFileName") != CORE:
             found.append(f"{source} loads {manifest.get('contextFileName')!r}, not {CORE}")
-    # A root plugin.json makes Antigravity, Cursor and Copilot CLI read the repo
-    # as an Agent Plugin; Antigravity would then load every rules/ module as an
-    # always-on rule, the cost the on-demand index exists to avoid.
     if (ROOT / "plugin.json").exists():
         found.append("plugin.json exists - Antigravity would load every rules/ module as an always-on rule")
 
@@ -344,15 +287,11 @@ def plugin_manifests_resolve() -> list[str]:
     if not any("load-core.sh" in hook.get("command", "") for hook in hooks):
         found.append(f"no hook runs load-core.sh - an installed plugin would load no {CORE}")
     for hook in hooks:
-        # Codex runs commandWindows through PowerShell, where `bash` may resolve
-        # to WSL, so every hook carries a PowerShell twin of its script.
         script = re.search(r"hooks/([a-z-]+)\.sh", hook.get("command", ""))
         twin = hook.get("commandWindows", "")
         if script and f"hooks/{script.group(1)}.ps1" not in twin:
             found.append(f"{hook['event']} hook {script.group(0)} has no commandWindows running "
                          f"hooks/{script.group(1)}.ps1")
-    # Trailing punctuation belongs to the sentence a hook prints, not to the
-    # path: "${CLAUDE_PLUGIN_ROOT}/rules/." names rules/.
     text = " ".join(hook.get("command", "") + " " + hook.get("commandWindows", "") for hook in hooks)
     referenced = {match.rstrip("./") for match in
                   re.findall(r"\$\{(?:CLAUDE_)?PLUGIN_ROOT\}/([A-Za-z0-9._/-]+)", text)}
@@ -363,8 +302,6 @@ def plugin_manifests_resolve() -> list[str]:
 
 
 def find_bash() -> str | None:
-    # On Windows the first bash on PATH can be WSL's launcher in System32,
-    # which runs Linux paths; the hooks need the bash that ships with git.
     bash = shutil.which("bash")
     if bash and "system32" not in bash.lower():
         return bash
@@ -378,8 +315,6 @@ def find_bash() -> str | None:
 
 
 def hook_runtimes() -> tuple[list[tuple[str, list[str], str]], list[str]]:
-    # Each runtime is (name, launcher, script suffix). Both script families are
-    # shipped, so a runtime that cannot be found is a gap, never a pass.
     runtimes, missing = [], []
     bash = find_bash()
     if bash:
@@ -396,17 +331,12 @@ def hook_runtimes() -> tuple[list[tuple[str, list[str], str]], list[str]]:
 
 
 def plugin_copy(scratch: str) -> pathlib.Path:
-    # Hooks run from wherever an agent unpacked the plugin, and a user profile
-    # path with a space in it is common on Windows.
     root = pathlib.Path(scratch) / "plugin root with spaces"
     shutil.copytree(ROOT / "hooks", root / "hooks")
     shutil.copy2(ROOT / CORE, root / CORE)
     return root
 
 
-# The pre-commit hook runs with GIT_INDEX_FILE and GIT_DIR pointing at this
-# repository's commit in progress. A fixture repository's git calls would
-# otherwise inherit them and write the fixture's files into that commit.
 FIXTURE_ENV = {key: value for key, value in os.environ.items()
                if key not in subprocess.run(["git", "rev-parse", "--local-env-vars"],
                                             capture_output=True, text=True).stdout.split()}
@@ -421,9 +351,6 @@ def run_hook(runtime: tuple[str, list[str], str], root: pathlib.Path, name: str,
                           env={**FIXTURE_ENV, **(env or {})}, cwd=cwd)
 
 
-# Each case is a command the plugin's PreToolUse guard must block (True) or let
-# through (False). Each allowed one sits next to a blocked pattern: a neighbour
-# that trips the guard would stall ordinary work.
 GUARD_CASES = [
     ("printenv", True),
     ("env | grep KEY", True),
@@ -480,10 +407,6 @@ GUARD_CASES = [
 ]
 
 
-# Each case is a command and whether the guard must hand it to the user to
-# confirm: every push and every commit naming an AI agent as co-author asks,
-# whatever language the request was in; a plain commit, a human co-author and
-# a git call that only reads do not.
 GUARD_ASK_CASES = [
     ("git push --force origin main", True),
     ("git push -f", True),
@@ -509,9 +432,6 @@ GUARD_ASK_CASES = [
 ]
 
 
-# Payloads the guard cannot read: one that names a command goes to the user, so
-# a cut-off call is never waved through; one without a command field is not a
-# shell call and passes.
 GUARD_RAW_CASES = [
     ('{"tool_name":"Bash","tool_input":{"command":"rm -rf /', True),
     ('{"tool_name":"Bash","tool_input":{}}', False),
@@ -519,9 +439,6 @@ GUARD_RAW_CASES = [
 
 
 def plugin_guard_blocks_what_it_names() -> list[str]:
-    # Runs the real hook scripts the way the agents do: the tool call as JSON
-    # on stdin, exit 2 meaning blocked, a permissionDecision "ask" on stdout
-    # meaning the user confirms it.
     runtimes, found = hook_runtimes()
     with tempfile.TemporaryDirectory() as scratch:
         root = plugin_copy(scratch)
@@ -548,16 +465,10 @@ def plugin_guard_blocks_what_it_names() -> list[str]:
     return found
 
 
-# Claude Code keeps a hook's output inline only below a size limit and shows a
-# longer one as a short preview plus a file path, so the core goes out in parts.
 HOOK_OUTPUT_LIMIT = 9500
 
 
 def plugin_loads_whole_core() -> list[str]:
-    # Every part must fit under the limit, the parts in order must rebuild the
-    # core (blank lines at the cuts aside), every part needs its hook, and the
-    # PowerShell twin must print the same parts, or the tail of the core
-    # silently never reaches a session.
     runtimes, found = hook_runtimes()
     wired = {int(m) for hook in plugin_hooks() if hook["event"] == "SessionStart"
              for m in re.findall(r"load-core\.sh\"?\s+(\d+)", hook.get("command", ""))}
@@ -605,9 +516,6 @@ SUBAGENT_SECTIONS = ("## Boundaries", "## Security", "## Verification")
 
 
 def plugin_subagent_hook_carries_the_hard_rules() -> list[str]:
-    # A subagent gets the sections it cannot learn from the parent's prompt,
-    # exactly as the core states them, and nothing else, the same from every
-    # shell and under the inline output limit.
     runtimes, found = hook_runtimes()
     core = read(CORE).replace("\r\n", "\n")
     expected = "".join(section for section in re.split(r"(?m)^(?=## )", core)
@@ -663,8 +571,6 @@ GATES = [
 def main() -> int:
     failed = 0
     for title, gate in GATES:
-        # A file malformed enough to crash one gate would otherwise hide the
-        # verdict of every gate after it.
         try:
             problems = gate()
         except Exception as error:

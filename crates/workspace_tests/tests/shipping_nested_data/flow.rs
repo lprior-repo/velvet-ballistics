@@ -1,5 +1,3 @@
-//! Live owned admission, cold cut, reopen, recovery, resume, and replay.
-
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 
@@ -27,8 +25,6 @@ fn runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
     )?)
 }
 
-/// Runs one owned cell through a nonterminal inner-progress cut, drop, reopen,
-/// typed recovery, resume, and owned replay.
 pub(crate) fn run_cell(outer: &str, inner: &str) -> TestResult<Observed> {
     let source = nested_source(outer, inner)?;
     run_cell_source(outer, inner, &source)
@@ -162,7 +158,6 @@ pub(crate) fn run_cell_source(outer: &str, inner: &str, source: &str) -> TestRes
     })
 }
 
-/// Attempts a one-over input list and reports the refusing stage, if any.
 pub(crate) fn one_over_refusal(outer: &str, inner: &str) -> TestResult<Option<String>> {
     let source = nested_source(outer, inner)?;
     let prepared = match prepare(

@@ -1,7 +1,3 @@
-//! PS-009 proptest: Zero-duration / exact-deadline timer branch (POB-vb-fzgdn-040)
-//! Production binding: crates/vb_runtime/src/shard/timer_wheel.rs TimerWheel::fire_expired
-//!
-//! Property: Timer at exact current deadline fires immediately; future timers preserved.
 
 use proptest::prelude::*;
 use vb_runtime::shard::PendingTimerKind;

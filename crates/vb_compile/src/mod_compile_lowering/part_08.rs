@@ -17,7 +17,6 @@ use vb_core::{
 mod local_resource_contract;
 
 impl SlotCompiler {
-    /// Interns a cold source literal in deterministic identifier order.
     pub fn intern(&mut self, text: &str) -> Result<vb_core::SymbolId, CompileError> {
         self.symbols
             .intern(text)
@@ -26,7 +25,6 @@ impl SlotCompiler {
             })
     }
 
-    /// Creates a new empty slot compiler.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -35,11 +33,6 @@ impl SlotCompiler {
         }
     }
 
-    /// Allocates one slot above every previously recorded or reserved slot.
-    ///
-    /// The resulting slot count must remain representable as `u16`. In
-    /// particular, slot 65_535 cannot be allocated because its count would
-    /// be 65_536. Overflow leaves the builder unchanged.
     pub fn allocate_slot(&mut self) -> Result<SlotIdx, CompileError> {
         let index = self.slot_count()?;
         let count = index
@@ -51,10 +44,6 @@ impl SlotCompiler {
         Ok(SlotIdx::new(index))
     }
 
-    /// Reserves `[0, count)` without shrinking an existing reservation.
-    ///
-    /// Source-visible slots must be reserved before generated scratch slots
-    /// are allocated. Zero is a no-op; a failed check never changes state.
     pub fn reserve_slots(&mut self, count: u16) -> Result<(), CompileError> {
         if count == 0 {
             return Ok(());
@@ -69,7 +58,6 @@ impl SlotCompiler {
         Ok(())
     }
 
-    /// Pushes a constant value and returns its index.
     pub fn push_constant(&mut self, value: ConstValue) -> Result<ConstIdx, CompileError> {
         let index = u16::try_from(self.constants.len()).map_err(|_| {
             CompileError::Workflow(WorkflowError::ConstOutOfBounds {
@@ -80,7 +68,6 @@ impl SlotCompiler {
         Ok(ConstIdx::new(index))
     }
 
-    /// Pushes an expression program and returns its index.
     pub fn push_expression(&mut self, program: ExprProgram) -> Result<ExprIdx, CompileError> {
         let index = u16::try_from(self.expressions.len()).map_err(|_| {
             CompileError::ExpressionLoweringUnsupported {
@@ -91,7 +78,6 @@ impl SlotCompiler {
         Ok(ExprIdx::new(index))
     }
 
-    /// Pushes an accessor program and returns its index.
     pub fn push_accessor(
         &mut self,
         program: AccessorProgram,
@@ -105,8 +91,6 @@ impl SlotCompiler {
         Ok(vb_core::AccessorIdx::new(index))
     }
 
-    /// Compiles an expression with step slot resolution, pushing constants and
-    /// accessors into the builder's internal vectors.
     pub fn compile_expression_with_step_slots(
         &mut self,
         expr: &ParsedExpression,
@@ -121,7 +105,6 @@ impl SlotCompiler {
         self.push_expression(program)
     }
 
-    /// Records a slot reference for slot count tracking.
     pub fn record_slot(&mut self, slot: SlotIdx) {
         let value = slot.as_usize();
         self.max_slot = Some(match self.max_slot {
@@ -130,7 +113,6 @@ impl SlotCompiler {
         });
     }
 
-    /// Records an input slot with its kind classification and retained constraints.
     pub fn record_input_slot(
         &mut self,
         slot: SlotIdx,
@@ -145,13 +127,11 @@ impl SlotCompiler {
         self.input_slots.sort_unstable_by_key(|input| input.slot);
     }
 
-    /// Pushes a compiled node into the node array.
     pub fn push_node(&mut self, node: CompiledNode) {
         local_resource_contract::include(&mut self.resource_contract, &node);
         self.nodes.push(node);
     }
 
-    /// Returns the current slot count.
     pub fn slot_count(&self) -> Result<u16, CompileError> {
         match self.max_slot {
             Some(value) => {
@@ -166,7 +146,6 @@ impl SlotCompiler {
         }
     }
 
-    /// Builds the final workflow parts from accumulated state.
     pub fn build_parts(
         self,
         name: &str,

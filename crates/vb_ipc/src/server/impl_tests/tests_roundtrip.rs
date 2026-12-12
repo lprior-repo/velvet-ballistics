@@ -1,4 +1,3 @@
-// ── IpcResponse serialization roundtrip: Healthy ────────────────────────────
 
 #[test]
 fn ipc_response_roundtrip_healthy() {
@@ -8,7 +7,6 @@ fn ipc_response_roundtrip_healthy() {
     assert_eq!(decoded, original, "Healthy roundtrip should be equal");
 }
 
-// ── IpcResponse serialization roundtrip: BadRequest ─────────────────────────
 
 #[test]
 fn ipc_response_roundtrip_bad_request() {
@@ -18,7 +16,6 @@ fn ipc_response_roundtrip_bad_request() {
     assert_eq!(decoded, original, "BadRequest roundtrip should be equal");
 }
 
-// ── IpcResponse serialization roundtrip: RuntimeError ───────────────────────
 
 #[test]
 fn ipc_response_roundtrip_runtime_error() {
@@ -30,7 +27,6 @@ fn ipc_response_roundtrip_runtime_error() {
     assert_eq!(decoded, original, "RuntimeError roundtrip should be equal");
 }
 
-// ── IpcResponse serialization roundtrip: FrameError ─────────────────────────
 
 #[test]
 fn ipc_response_roundtrip_frame_error() {
@@ -42,7 +38,6 @@ fn ipc_response_roundtrip_frame_error() {
     assert_eq!(decoded, original, "FrameError roundtrip should be equal");
 }
 
-// ── WorkflowResolutionError Display messages ────────────────────────────────
 
 #[test]
 fn workflow_resolution_error_required_display() {
@@ -61,11 +56,7 @@ fn workflow_resolution_error_invalid_artifact_display() {
     assert!(msg.contains("invalid"), "expected 'invalid' in '{msg}'");
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Additional edge-case tests
-// ══════════════════════════════════════════════════════════════════════════════
 
-// ── 1. bind: fixture owner removes its stale socket before re-binding ─────────
 
 #[test]
 fn drop_removes_socket_file_and_bind_does_not_clobber_active_socket()
@@ -92,7 +83,6 @@ fn drop_removes_socket_file_and_bind_does_not_clobber_active_socket()
     Ok(())
 }
 
-// ── 2. bind: path is a directory, not a file ─────────────────────────────────
 
 #[test]
 fn bind_fails_when_path_is_existing_directory() {
@@ -111,7 +101,6 @@ fn bind_fails_when_path_is_existing_directory() {
     );
 }
 
-// ── 3. client lifecycle: connect, health, disconnect, reconnect ──────────────
 
 #[test]
 fn client_can_reconnect_after_disconnect_on_same_server() {
@@ -120,7 +109,6 @@ fn client_can_reconnect_after_disconnect_on_same_server() {
     let mut server = IpcServer::bind(&path).expect("bind should succeed");
     let mut runtime = make_runtime();
 
-    // First client connects, sends health, gets response, then disconnects.
     {
         let mut client = make_client(&path);
         server
@@ -135,22 +123,18 @@ fn client_can_reconnect_after_disconnect_on_same_server() {
             .poll_once(&mut runtime, Some(Duration::from_millis(100)))
             .expect("process health");
 
-        // Read response header.
         let response_header = read_exact_timeout(&mut client, IPC_HEADER_LEN);
         assert!(
             response_header.is_ok(),
             "should read response header from first client"
         );
 
-        // Client drops here.
     }
 
-    // Poll to detect the disconnect.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("detect disconnect");
 
-    // Second client connects on the same server socket.
     let mut client2 = make_client(&path);
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
@@ -171,7 +155,6 @@ fn client_can_reconnect_after_disconnect_on_same_server() {
     );
 }
 
-// ── 4. error handling: server survives client_drop_mid_frame ──────────────────
 
 #[test]
 fn server_survives_client_drop_mid_frame() {
@@ -185,27 +168,22 @@ fn server_survives_client_drop_mid_frame() {
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("accept client");
 
-    // Send only a partial header (fewer bytes than IPC_HEADER_LEN).
-    let partial = &[0x56, 0x42, 0x4C, 0x54, 0x01]; // 5 bytes: magic + version byte
+    let partial = &[0x56, 0x42, 0x4C, 0x54, 0x01];
     client.write_all(partial).expect("write partial");
     client.flush().expect("flush");
 
-    // Process the partial read.
     server
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("process partial frame");
 
-    // Drop the client while the server has a partial read buffered.
     drop(client);
 
-    // Poll to detect the disconnect and verify the server does not panic.
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
     assert!(
         result.is_ok(),
         "server should survive mid-frame client drop"
     );
 
-    // Server should still accept new clients.
     let _new_client = make_client(&path);
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
     assert!(
@@ -214,7 +192,6 @@ fn server_survives_client_drop_mid_frame() {
     );
 }
 
-// ── 5. frame encoding edge case: zero-length correlation round-trips ─────────
 
 #[test]
 fn health_command_with_zero_correlation_round_trips() {
@@ -228,7 +205,6 @@ fn health_command_with_zero_correlation_round_trips() {
         .poll_once(&mut runtime, Some(Duration::from_millis(100)))
         .expect("accept client");
 
-    // Send health with correlation=0.
     let frame = build_frame(IpcCommand::Health, 0, &[]);
     client.write_all(&frame).expect("write health frame");
     client.flush().expect("flush");
@@ -240,7 +216,6 @@ fn health_command_with_zero_correlation_round_trips() {
     let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
 
     let response_header = response_header_bytes.expect("should read response header");
-    // Verify correlation field (bytes 12..20) is zero.
     let correlation = u64::from_le_bytes(
         response_header
             .get(12..20)
@@ -250,7 +225,6 @@ fn health_command_with_zero_correlation_round_trips() {
     assert_eq!(correlation, 0, "correlation should be zero in response");
 }
 
-// ── 6. IpcResponse variant: CommandPayloadMismatch round-trips ───────────────
 
 #[test]
 fn ipc_response_roundtrip_command_payload_mismatch() {
@@ -264,7 +238,6 @@ fn ipc_response_roundtrip_command_payload_mismatch() {
     );
 }
 
-// ── 7. IpcResponse variant: WorkflowResolutionRequired round-trips ────────────
 
 #[test]
 fn ipc_response_roundtrip_workflow_resolution_required() {
@@ -278,7 +251,6 @@ fn ipc_response_roundtrip_workflow_resolution_required() {
     );
 }
 
-// ── 8. IpcResponse variant: CountOutOfRange round-trips ──────────────────────
 
 #[test]
 fn ipc_response_roundtrip_count_out_of_range() {
@@ -294,7 +266,6 @@ fn ipc_response_roundtrip_count_out_of_range() {
     );
 }
 
-// ── 9. IpcResponse variant: PayloadError round-trips ─────────────────────────
 
 #[test]
 fn ipc_response_roundtrip_payload_error() {
@@ -307,7 +278,6 @@ fn ipc_response_roundtrip_payload_error() {
     assert_eq!(decoded, original, "PayloadError roundtrip should be equal");
 }
 
-// ── 10. IpcServerError Display: ReadBufferTooLarge ───────────────────────────
 
 #[test]
 fn ipc_server_error_read_buffer_too_large_display() {
@@ -319,7 +289,6 @@ fn ipc_server_error_read_buffer_too_large_display() {
     );
 }
 
-// ── 11. IpcServerError Display: ResponseWriteFailed ──────────────────────────
 
 #[test]
 fn ipc_server_error_response_write_failed_display() {
@@ -333,7 +302,6 @@ fn ipc_server_error_response_write_failed_display() {
     );
 }
 
-// ── 12. Multiple sequential clients: three clients connect, each sends health ─
 
 #[test]
 fn sequential_clients_each_get_health_response() {
@@ -345,23 +313,19 @@ fn sequential_clients_each_get_health_response() {
     for i in 0..3u64 {
         let mut client = make_client(&path);
 
-        // Accept the client.
         server
             .poll_once(&mut runtime, Some(Duration::from_millis(100)))
             .expect("accept poll should succeed");
 
-        // Send health frame with correlation = i.
         let correlation = i.saturating_add(100);
         let frame = build_frame(IpcCommand::Health, correlation, &[]);
         client.write_all(&frame).expect("write health frame");
         client.flush().expect("flush");
 
-        // Process the command.
         server
             .poll_once(&mut runtime, Some(Duration::from_millis(100)))
             .expect("process poll should succeed");
 
-        // Read response.
         let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
         assert!(
             response_header_bytes.is_ok(),
@@ -369,7 +333,6 @@ fn sequential_clients_each_get_health_response() {
         );
         let response_header = response_header_bytes.expect("header");
 
-        // Verify magic.
         let magic = u32::from_le_bytes(
             response_header
                 .get(..4)
@@ -381,7 +344,6 @@ fn sequential_clients_each_get_health_response() {
             "response magic should be valid for client {i}"
         );
 
-        // Read and verify payload.
         let payload_len = u32::from_le_bytes(
             response_header
                 .get(20..24)
@@ -414,17 +376,14 @@ fn sequential_clients_each_get_health_response() {
             }
         }
 
-        // Drop the client to test sequential lifecycle.
         drop(client);
 
-        // Poll to clean up the disconnect.
         server
             .poll_once(&mut runtime, Some(Duration::from_millis(100)))
             .expect("disconnect poll should succeed");
     }
 }
 
-// ── 13. IpcPayload serialization edge case: Health payload round-trips ────────
 
 #[test]
 fn ipc_payload_health_roundtrip_via_frame() {
@@ -438,7 +397,6 @@ fn ipc_payload_health_roundtrip_via_frame() {
     );
 }
 
-// ── IpcResponse serialization roundtrip: AcceptedRun ─────────────────────────
 
 #[test]
 fn ipc_response_roundtrip_accepted_run() {
@@ -448,7 +406,6 @@ fn ipc_response_roundtrip_accepted_run() {
     assert_eq!(decoded, original, "AcceptedRun roundtrip should be equal");
 }
 
-// ── IpcResponse serialization roundtrip: ShuttingDown ────────────────────────
 
 #[test]
 fn ipc_response_roundtrip_shutting_down() {
@@ -458,7 +415,6 @@ fn ipc_response_roundtrip_shutting_down() {
     assert_eq!(decoded, original, "ShuttingDown roundtrip should be equal");
 }
 
-// ── IpcResponse serialization roundtrip: TraceCount ──────────────────────────
 
 #[test]
 fn ipc_response_roundtrip_trace_count() {
@@ -468,7 +424,6 @@ fn ipc_response_roundtrip_trace_count() {
     assert_eq!(decoded, original, "TraceCount roundtrip should be equal");
 }
 
-// ── IpcResponse serialization roundtrip: Events ──────────────────────────────
 
 #[test]
 fn ipc_response_roundtrip_events_empty() {
@@ -501,7 +456,6 @@ fn ipc_response_roundtrip_events_with_items() {
     assert_eq!(decoded, original, "Events roundtrip should be equal");
 }
 
-// ── IpcResponse serialization roundtrip: Inspected ───────────────────────────
 
 #[test]
 fn ipc_response_roundtrip_inspected() {
@@ -511,7 +465,6 @@ fn ipc_response_roundtrip_inspected() {
     assert_eq!(decoded, original, "Inspected roundtrip should be equal");
 }
 
-// ── IpcResponse serialization roundtrip: WorkflowResolutionUnsupported ───────
 
 #[test]
 fn ipc_response_roundtrip_workflow_resolution_unsupported() {
@@ -525,7 +478,6 @@ fn ipc_response_roundtrip_workflow_resolution_unsupported() {
     );
 }
 
-// ── IpcResponse serialization roundtrip: WorkflowDigestMismatch ──────────────
 
 #[test]
 fn ipc_response_roundtrip_workflow_digest_mismatch() {
@@ -539,7 +491,4 @@ fn ipc_response_roundtrip_workflow_digest_mismatch() {
     );
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Coverage tests for impl_.rs branches
-// ══════════════════════════════════════════════════════════════════════════════
 

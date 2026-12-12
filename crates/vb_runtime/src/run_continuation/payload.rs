@@ -10,12 +10,9 @@ use vb_core::{StepIdx, WorkflowDigest};
 pub(super) const VERSION: u16 = 1;
 const DOMAIN: &str = "velvet-ballistics/run-continuation/v1";
 
-/// Two supported quiescent cuts, identified from actual compiled edges.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ContinuationCut {
-    /// Terminal CollectNext completed; CollectFinish has not run.
     BeforeCollectFinish,
-    /// CollectFinish completed; the compiled exit has not run.
     AfterCollectFinish,
 }
 
@@ -27,7 +24,6 @@ pub(super) struct Boundary {
     pub(super) exit: StepIdx,
 }
 
-/// Complete versioned preimage; it deliberately excludes its own digest.
 #[derive(Debug, Serialize, Deserialize)]
 pub(super) struct Body {
     pub(super) version: u16,

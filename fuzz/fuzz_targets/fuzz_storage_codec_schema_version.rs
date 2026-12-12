@@ -1,18 +1,5 @@
 #![no_main]
 
-//! Fuzz target: storage_codec_schema_version
-//!
-//! Split from `vb_storage_codec` (PO-vb-y9d3v-0041). Oracle: mutating the
-//! schema-version field (bytes 4..6) of a freshly encoded record, with the
-//! CRC32C checksum recomputed over the prefix bytes, must cause the decoder
-//! to return a typed `JournalError::UnsupportedSchemaVersion`. The same
-//! applies to an unknown record-kind (bytes 6..8 → `UnknownRecordKind`) and
-//! a wrong header-length field (bytes 8..12 → `HeaderLengthMismatch`).
-//! A regression that silently accepts any of these mutations is a critical
-//! storage-layer soundness bug.
-//!
-//! Run with: cargo fuzz run fuzz_storage_codec_schema_version -- -max_len=4096 -runs=100000
-
 use libfuzzer_sys::fuzz_target;
 use vb_core::{RunId, StepIdx};
 use vb_storage::JournalError;
@@ -38,7 +25,6 @@ fuzz_target!(|data: &[u8]| {
     }
     let base_encoded = encoded;
 
-    // Schema version +1 (with recomputed CRC over the checked prefix).
     let next = schema_version.wrapping_add(1);
     let mut encoded = base_encoded.clone();
     write_u16_at_must(&mut encoded, SCHEMA_VERSION_OFFSET, next);
@@ -50,7 +36,6 @@ fuzz_target!(|data: &[u8]| {
         ExpectedDecodeError::UnsupportedSchemaVersion(next),
     );
 
-    // Schema version -1 (with recomputed CRC).
     let prev = schema_version.checked_sub(1);
     assert!(
         prev.is_some(),
@@ -72,7 +57,6 @@ fuzz_target!(|data: &[u8]| {
         },
     );
 
-    // Unknown record-kind wire id 999 (with recomputed CRC).
     let unknown_kind: u16 = 999;
     let mut encoded = base_encoded.clone();
     write_u16_at_must(&mut encoded, RECORD_KIND_OFFSET, unknown_kind);
@@ -84,7 +68,6 @@ fuzz_target!(|data: &[u8]| {
         ExpectedDecodeError::UnknownRecordKind(unknown_kind),
     );
 
-    // Wrong header-length field 99 (with recomputed CRC).
     let wrong_header_len: u32 = 99;
     let mut encoded = base_encoded;
     write_u32_at_must(&mut encoded, HEADER_LENGTH_OFFSET, wrong_header_len);

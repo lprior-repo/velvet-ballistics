@@ -3,38 +3,19 @@ use super::decode_scanned_header;
 use crate::records::RunHeaderRecord;
 use crate::{error::JournalError, journal::FjallJournal};
 
-/// Failure of a complete bounded run-header scan or its visitor.
 #[derive(Debug, thiserror::Error)]
 pub enum RunHeaderScanError<E: std::error::Error + 'static> {
-    /// The limit cannot admit a bounded overflow probe.
     #[error("invalid bounded run-header scan limit")]
     InvalidLimit,
-    /// More headers exist than the scan permits.
     #[error("run-header scan exceeds limit {limit}")]
-    LimitExceeded {
-        /// Configured maximum number of headers.
-        limit: usize,
-    },
-    /// A key, envelope or storage operation failed.
+    LimitExceeded { limit: usize },
     #[error("run-header scan failed: {0}")]
     Storage(#[source] JournalError),
-    /// The visitor refused a validated header.
     #[error("run-header visitor failed: {0}")]
     Visitor(#[source] E),
 }
 
 impl FjallJournal {
-    /// Visits a complete bounded snapshot in key order after validating every row.
-    ///
-    /// Overflow or malformed rows fail before any visitor runs. Each pass decodes
-    /// one record at a time from the same pinned snapshot.
-    ///
-    /// # Examples
-    /// ```
-    /// fn scan(journal: &vb_storage::FjallJournal) -> Result<(), vb_storage::headers::RunHeaderScanError<vb_storage::JournalError>> {
-    ///     journal.try_for_each_run_header_bounded(std::num::NonZeroUsize::MIN, |_header| Ok(()))
-    /// }
-    /// ```
     pub fn try_for_each_run_header_bounded<E, F>(
         &self,
         limit: std::num::NonZeroUsize,

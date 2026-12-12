@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Primitive step parsers (`set`, `do`, `choose`, `foreach`, `together`,
-//! `collect`, `reduce`, `repeat`) lowered from YAML mapping nodes.
 
 use super::super::types::*;
 use super::tail::parse_body_steps;

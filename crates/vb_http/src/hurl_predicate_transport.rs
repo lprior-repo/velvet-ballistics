@@ -1,4 +1,3 @@
-//! Explicit typed predicates over one bounded, pinned HTTP exchange.
 use crate::hurl::{HurlEvalError, HurlPlan, HurlPredicateEvalError, ResponseHeader};
 use crate::observation::MAX_OBSERVED_HEADERS;
 use crate::{AttemptFailure, HttpLimits, HttpObservationWithHeaders, PinnedGet};
@@ -14,8 +13,6 @@ pub enum HurlPredicateAttemptFailure {
     Evaluation(HurlPredicateEvalError),
 }
 
-/// Required status precedes deferred header conversion after a bounded exchange.
-/// Transport failures precede evaluation; no receipt or runtime grant is created.
 pub fn execute_hurl_with_header_predicates(
     plan: &HurlPlan<'_>,
     endpoint: &PinnedGet,

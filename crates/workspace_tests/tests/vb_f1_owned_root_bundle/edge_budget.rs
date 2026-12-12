@@ -32,7 +32,6 @@ fn build_roots(list_ids: &[ListId]) -> TestResult<Box<[(SlotIdx, SlotValue, Tain
 
 #[test]
 fn exact_one_million_edges_accepted() -> TestResult<()> {
-    // Given: 15 lists of 65535 + 1 list of 16975 = 1,000,000 edges
     let (lists, taints) = build_lists();
     let mut cp = checkpoint(16);
     cp.lists = lists;
@@ -49,9 +48,7 @@ fn exact_one_million_edges_accepted() -> TestResult<()> {
     let roots = build_roots(&list_ids)?;
     let roots_clone = roots.clone();
     let cp_clone = cp.clone();
-    // When
     let bundle = OwnedRootBundle::new(roots, cp, &wf)?;
-    // Then: full retention verified
     assert_eq!(bundle.roots().len(), LIST_COUNT);
     for (i, root) in bundle.roots().iter().enumerate() {
         let expected = roots_clone.get(i).ok_or("missing root")?;
@@ -67,7 +64,6 @@ fn exact_one_million_edges_accepted() -> TestResult<()> {
 
 #[test]
 fn one_million_plus_one_edges_rejected() -> TestResult<()> {
-    // Given: 15 lists of 65535 + 1 list of 16976 = 1,000,001 edges
     let mut lists = Vec::with_capacity(LIST_COUNT);
     let mut taints = Vec::with_capacity(LIST_COUNT);
     for _ in 0..15 {
@@ -93,9 +89,7 @@ fn one_million_plus_one_edges_rejected() -> TestResult<()> {
     let wf = fixture(16, inputs, 16, 4)?;
     let list_ids: Vec<ListId> = (0..16_u32).map(|i| ListId::new(i)).collect();
     let roots = build_roots(&list_ids)?;
-    // When
     let result = OwnedRootBundle::new(roots, cp, &wf);
-    // Then
     let err = result.err().ok_or("expected error")?;
     match err {
         OwnedRootBundleError::GraphEdgeWorkExceeded { edges, limit } => {

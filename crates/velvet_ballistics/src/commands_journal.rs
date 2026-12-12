@@ -1,16 +1,7 @@
 #![forbid(unsafe_code)]
-//! Pure journal analysis logic for trace, retry, resume, answer commands.
-//!
-//! All functions in this module are pure: they accept `&[JournalEvent]` and
-//! return structured data. No I/O, no formatting, no side effects.
 
 use vb_storage::JournalEvent;
 
-// ---------------------------------------------------------------------------
-// Trace
-// ---------------------------------------------------------------------------
-
-/// Structured trace entry produced by [`build_trace`].
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TraceEntry {
     pub index: usize,
@@ -19,11 +10,9 @@ pub(crate) struct TraceEntry {
     pub status: Option<TraceStatus>,
     pub action: Option<u16>,
     pub seq: u64,
-    /// Extra key-value pairs for JSON output (variant-specific fields).
     pub extra_json: Vec<(&'static str, serde_json::Value)>,
 }
 
-/// Trace status categories used by CLI filters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TraceStatus {
     Pending,
@@ -47,7 +36,6 @@ impl TraceStatus {
     }
 }
 
-/// Optional trace filters. All populated filters must match.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct TraceFilters {
     pub(crate) step: Option<u16>,
@@ -58,7 +46,6 @@ pub(crate) struct TraceFilters {
     pub(crate) limit: Option<usize>,
 }
 
-/// Scan a slice of journal events and return one structured entry per event.
 pub(crate) fn build_trace(events: &[JournalEvent]) -> Vec<TraceEntry> {
     events
         .iter()
@@ -67,7 +54,6 @@ pub(crate) fn build_trace(events: &[JournalEvent]) -> Vec<TraceEntry> {
         .collect()
 }
 
-/// Apply trace filters while preserving the surviving entries' original order and index.
 pub(crate) fn filter_trace(entries: Vec<TraceEntry>, filters: TraceFilters) -> Vec<TraceEntry> {
     let filtered = entries
         .into_iter()
@@ -566,11 +552,6 @@ fn trace_one(idx: usize, event: &JournalEvent) -> TraceEntry {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Retry
-// ---------------------------------------------------------------------------
-
-/// Analysis result produced by [`analyze_retry`].
 #[derive(Debug, Clone)]
 pub(crate) struct RetryAnalysis {
     pub failed_at_step: Option<u16>,
@@ -579,14 +560,7 @@ pub(crate) struct RetryAnalysis {
     pub reason: String,
 }
 
-/// Scan a journal and decide whether a retry is possible.
-///
-/// Returns structured data; the caller is responsible for formatting.
 pub(crate) fn analyze_retry(events: &[JournalEvent]) -> RetryAnalysis {
-    // `RetryCheckpoint` is retry-authority evidence, not an execution-attempt
-    // transition. It is excluded from attempt selection so a trailing checkpoint
-    // (captured at the failure boundary) does not masquerade as an executed next
-    // attempt.
     let latest_attempt = events
         .iter()
         .filter(|event| !matches!(event, JournalEvent::RetryCheckpoint { .. }))
@@ -616,8 +590,6 @@ pub(crate) fn analyze_retry(events: &[JournalEvent]) -> RetryAnalysis {
 
     let (last_successful_step, pending_step) = state;
 
-    // The run is retryable when the last execution evidence for the latest attempt
-    // is its durable `RunFailedEvent`, allowing a trailing retry checkpoint.
     let is_failed = events
         .iter()
         .rev()
@@ -642,10 +614,6 @@ pub(crate) fn analyze_retry(events: &[JournalEvent]) -> RetryAnalysis {
         reason: String::new(),
     }
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 #[cfg(test)]
 #[path = "commands_journal/tests.rs"]

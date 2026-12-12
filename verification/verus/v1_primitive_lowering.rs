@@ -1,97 +1,3 @@
-// Verus proof obligations for vb-f04l v1 primitive source lowering.
-//
-// Obligation IDs: PRE-007, POST-003, POST-004, POST-005,
-// POST-006-VERUS through POST-012-VERUS, INV-001, INV-003, INV-004,
-// INV-005.
-// Verifier command: verus --crate-type=lib verification/verus/v1_primitive_lowering.rs
-//
-// ============================================================================
-// PRODUCTION BINDING (GOD RULE 2 compliance)
-// ============================================================================
-// Target: production `lower_*` exec fns in
-// `crates/vb_compile/src/mod_compile_lowering/`:
-//
-//   - lower_set           <- crates/vb_compile/src/mod_compile_lowering/part_05_ir.rs:44-51
-//   - lower_do            <- crates/vb_compile/src/mod_compile_lowering/part_05_ir.rs:54-64
-//   - lower_choose        <- crates/vb_compile/src/mod_compile_lowering/part_06.rs:22-51
-//   - lower_for_each      <- crates/vb_compile/src/mod_compile_lowering/part_06.rs:54-90
-//   - lower_together      <- crates/vb_compile/src/mod_compile_lowering/part_06.rs:93-127
-//   - lower_collect       <- bounded_collect.rs:225-242
-//   - lower_reduce        <- crates/vb_compile/src/mod_compile_lowering/part_06.rs:135-178
-//   - lower_repeat        <- crates/vb_compile/src/mod_compile_lowering/part_07.rs:17-56
-//   - lower_wait          <- crates/vb_compile/src/mod_compile_lowering/part_07.rs:75-95
-//   - lower_ask           <- crates/vb_compile/src/mod_compile_lowering/part_07.rs:98-135
-//   - lower_finish        <- crates/vb_compile/src/mod_compile_lowering/part_07.rs:138-141
-//
-// Binding mechanism: `#[path = "extern_v1_primitive_lowering.rs"]` imports
-// the thin extern surface, which defines a `#[verifier::external]`
-// projection for each production exec fn. The projections mirror the
-// production signatures exactly and reproduce the production decision
-// shape (precondition checks, slot-recording count, emitted-node count).
-// The spec file attaches spec contracts to the projections via
-// `assume_specification` and every proof below the bridge exercises the
-// production projection through an exec wrapper. There are zero vacuous
-// proofs in this rewritten file.
-//
-// ============================================================================
-// TRUST BOUNDARY
-// ============================================================================
-// The production bodies of the `lower_*` fns cannot be verified
-// end-to-end inside Verus because they transitively depend on
-// `vb_core::workflow::*`, `vb_core::ids::*`, `SlotCompiler`, and
-// `CompileError`, all of which carry heap allocations, derives, or
-// crate-internal modules that Verus does not model in a single-file
-// Verus unit. The pure projections in `extern_v1_primitive_lowering.rs`
-// capture every decision branch the production fns take on the relevant
-// scalar inputs and are recorded as a trusted base in the binding
-// ledger. Each proof below operates on the projection through a
-// production-bound exec wrapper; any divergence between the projection
-// and the production body is a binding debt item tracked outside Verus.
-//
-// The `lower_collect` projection models the scalar-determined
-// sub-decision of `lower_bounded_collect` only: body emptiness, edge
-// arithmetic, and the slot budget. Variable-name and capture
-// validation, source resolution, bounds validation (pages/items), and
-// body-emission errors stay outside it, so `ok == true` there means
-// the sub-decision succeeds, not that the full production fn returns
-// `Ok`. Slot accounting assumes the fresh-source case and counts the
-// full call: one `record_slot(source)` plus two `allocate_slot` calls
-// plus one slot per body step (`+3 + body_len`), because body steps
-// are Set or Do only and each allocates exactly one slot. This differs
-// deliberately from the PO-011 `collect_lowering.rs` projection, which
-// scopes to `plan_build` only (`+3`).
-//
-// ============================================================================
-// SPEC MODEL — AbstractPlan / SourceInputs
-// ============================================================================
-// The `AbstractPlan` and `SourceInputs` algebraic types below are the
-// spec-side mirror of the production lowering pipeline. Field types
-// are the Verus primitive types (`u16`, `u32`, `i16`) that match the
-// production scalar inputs, so exec-mode wrappers can pass them
-// directly to the projection fns without crossing the
-// `int`-to-primitive cast boundary (which Verus does not allow in exec
-// mode). The `construct_plan` spec fn is the spec-side mirror of the
-// production `compile_source` scalar extraction step. The proofs in
-// this file establish that:
-//   1. The algebraic `SourceInputs -> AbstractPlan` construction
-//      preserves the spec-side invariants
-//      (`constructor_inputs_valid`, `all_targets_in_range`,
-//      `slot_allocator_closed`, `primitive_bounds_checked`, etc.).
-//   2. The production `lower_*` projections, when called with the same
-//      scalars, succeed (return `outcome.ok == true`) and produce the
-//      documented node-count and slot-count effects.
-//
-// The two layers are glued by the production-bound exec wrappers in
-// the `production-bound exec wrappers` section, which take
-// `SourceInputs`, dispatch to the corresponding projection, and
-// surface the projection outcome to the proof layer.
-//
-// The exec wrappers carry `#[verifier::external_body]` because their
-// bodies are pure field-extraction-and-delegation: they forward each
-// `SourceInputs` primitive field to the corresponding projection
-// argument. The wrapper `ensures` clause is identical to the
-// projection's `assume_specification` postcondition, so the binding
-// chain ends at the projection.
 use vstd::prelude::*;
 
 verus! {
@@ -125,15 +31,6 @@ pub use production::{
     SPEC_ERR_STEP_SHAPE,
 };
 
-// ============================================================================
-// Spec model — AbstractPlan / SourceInputs / algebraic predicates
-// ============================================================================
-//
-// Fields use primitive types (`u16`, `u32`, `i16`) that match the
-// production scalar inputs. The `-1` sentinel for
-// `max_slot_ref` / `highest_slot_ref` is preserved via `i16`
-// (which is non-negative in every valid configuration; the `-1` is
-// the closed-form sentinel for "no slots recorded yet").
 pub struct AbstractPlan {
     pub node_count: u16,
     pub slot_count: u16,
@@ -386,17 +283,6 @@ pub open spec fn local_shape_preserved(tag: int, plan: AbstractPlan) -> bool {
         == primitive_ask() ==> ask_shape(plan))
 }
 
-// ============================================================================
-// assume_specification bridges — production projection contracts
-// ============================================================================
-//
-// `assume_specification` is the Verus-native way to attach a spec
-// contract to a Rust function whose body Verus cannot fully model.
-// The bodies of the projections are `#[verifier::external]`; Verus
-// accepts the `ensures` clauses below but does not verify the bodies
-// themselves. Each contract characterises the production behaviour
-// the corresponding `lower_*` would exhibit on the same scalar
-// inputs.
 pub assume_specification[ production::lower_set_projection ](
     _id: StepIdx,
     _output: SlotIdx,
@@ -427,7 +313,6 @@ pub assume_specification[ production::lower_do_projection ](
         outcome.ok,
         outcome.error_kind == SPEC_ERR_NONE,
         outcome.pre_slot_count == pre_slot_count,
-        // record_slot(input) adds exactly one slot to the count.
         outcome.post_slot_count == pre_slot_count + 1,
         outcome.emitted_node_count == 1u16,
 ;
@@ -440,11 +325,8 @@ pub assume_specification[ production::lower_choose_projection ](
     pre_slot_count: u16,
 ) -> (outcome: SpecLowerOutcome)
     ensures
-// Production returns Ok iff branches.len() <= 64 and the
-// branch table is non-empty or `otherwise` is Some.
 
         outcome.ok == (branch_count <= 64u16 && (branch_count > 0u16 || has_otherwise)),
-        // Error variant mapping.
         outcome.error_kind == (if !outcome.ok {
             if branch_count > 64u16 {
                 SPEC_ERR_LIMIT_EXCEEDED
@@ -480,9 +362,7 @@ pub assume_specification[ production::lower_for_each_projection ](
         outcome.ok,
         outcome.error_kind == SPEC_ERR_NONE,
         outcome.pre_slot_count == pre_slot_count,
-        // record_slot(input); record_slot(item_slot).
         outcome.post_slot_count == pre_slot_count + 2,
-        // ForEachStart + ForEachNext.
         outcome.emitted_node_count == 2u16,
 ;
 
@@ -493,16 +373,11 @@ pub assume_specification[ production::lower_together_projection ](
     pre_slot_count: u16,
 ) -> (outcome: SpecLowerOutcome)
     ensures
-// u16::try_from(branches.len()) only fails on overflow, which
-// is impossible for a u16 input. The production body always
-// succeeds.
 
         outcome.ok,
         outcome.error_kind == SPEC_ERR_NONE,
         outcome.pre_slot_count == pre_slot_count,
-        // alloc_accumulator_slot records exactly one slot.
         outcome.post_slot_count == pre_slot_count + 1,
-        // TogetherStart + TogetherJoin.
         outcome.emitted_node_count == 2u16,
 ;
 
@@ -550,9 +425,7 @@ pub assume_specification[ production::lower_reduce_projection ](
         outcome.ok,
         outcome.error_kind == SPEC_ERR_NONE,
         outcome.pre_slot_count == pre_slot_count,
-        // record_slot(input); record_slot(accumulator).
         outcome.post_slot_count == pre_slot_count + 2,
-        // ReduceStart + ReduceNext.
         outcome.emitted_node_count == 2u16,
 ;
 
@@ -564,7 +437,6 @@ pub assume_specification[ production::lower_repeat_projection ](
     pre_slot_count: u16,
 ) -> (outcome: SpecLowerOutcome)
     ensures
-// Production returns Err iff id == u16::MAX (so id+1 overflows).
 
         outcome.ok == (id != StepIdx(u16::MAX)),
         outcome.error_kind == (if id == StepIdx(u16::MAX) {
@@ -594,9 +466,6 @@ pub assume_specification[ production::lower_wait_projection ](
         outcome.ok,
         outcome.error_kind == SPEC_ERR_NONE,
         outcome.pre_slot_count == pre_slot_count,
-        // Until: record_slot(deadline) -> +1
-        // Event{timeout:None}: record_slot(event) -> +1
-        // Event{timeout:Some(_)}: record_slot(event); record_slot(timeout) -> +2
         outcome.post_slot_count == (pre_slot_count + (match kind {
             WaitKind::Until { .. } => 1u16,
             WaitKind::Event { timeout: None, .. } => 1u16,
@@ -613,7 +482,6 @@ pub assume_specification[ production::lower_ask_projection ](
     pre_slot_count: u16,
 ) -> (outcome: SpecLowerOutcome)
     ensures
-// Production returns Err iff id == u16::MAX.
 
         outcome.ok == (id != StepIdx(u16::MAX)),
         outcome.error_kind == (if id == StepIdx(u16::MAX) {
@@ -647,21 +515,10 @@ pub assume_specification[ production::lower_finish_projection ](
         outcome.ok,
         outcome.error_kind == SPEC_ERR_NONE,
         outcome.pre_slot_count == pre_slot_count,
-        // record_slot(result).
         outcome.post_slot_count == pre_slot_count + 1,
         outcome.emitted_node_count == 1u16,
 ;
 
-// ============================================================================
-// Production-bound exec wrappers
-// ============================================================================
-//
-// Each wrapper takes the spec-side `SourceInputs` (primitive fields)
-// and forwards each field to the corresponding projection argument.
-// The wrapper `ensures` clause is identical to the projection's
-// `assume_specification` postcondition, so the binding chain ends at
-// the projection.
-/// Production-bound exec wrapper for `lower_set`.
 pub exec fn checked_prod_lower_set(source: SourceInputs) -> (outcome: SpecLowerOutcome)
     requires
         source_inputs_valid(source),
@@ -682,7 +539,6 @@ pub exec fn checked_prod_lower_set(source: SourceInputs) -> (outcome: SpecLowerO
     )
 }
 
-/// Production-bound exec wrapper for `lower_do`.
 pub exec fn checked_prod_lower_do(source: SourceInputs) -> (outcome: SpecLowerOutcome)
     requires
         source_inputs_valid(source),
@@ -705,13 +561,9 @@ pub exec fn checked_prod_lower_do(source: SourceInputs) -> (outcome: SpecLowerOu
     )
 }
 
-/// Production-bound exec wrapper for `lower_choose`. Requires
-/// `branch_count_input <= 64` (production precondition) in addition to
-/// the spec-side `source_inputs_valid`.
 pub exec fn checked_prod_lower_choose(source: SourceInputs) -> (outcome: SpecLowerOutcome)
     requires
         source_inputs_valid(source),
-        // Production precondition: branches.len() <= 64.
         source.branch_count_input <= 64,
     ensures
         outcome.ok,
@@ -727,9 +579,6 @@ pub exec fn checked_prod_lower_choose(source: SourceInputs) -> (outcome: SpecLow
         source.join_target_input,
         source.allocated_slots,
     );
-    // Discharge the assume_specification contract by unfolding the
-    // postcondition explicitly: with branch_count_input <= 64 and
-    // has_otherwise = true, the production projection succeeds.
     assert(outcome.ok);
     assert(outcome.emitted_node_count == 1u16);
     assert(outcome.post_slot_count == source.allocated_slots + source.branch_count_input);
@@ -738,7 +587,6 @@ pub exec fn checked_prod_lower_choose(source: SourceInputs) -> (outcome: SpecLow
     outcome
 }
 
-/// Production-bound exec wrapper for `lower_for_each`.
 pub exec fn checked_prod_lower_for_each(source: SourceInputs) -> (outcome: SpecLowerOutcome)
     requires
         source_inputs_valid(source),
@@ -760,7 +608,6 @@ pub exec fn checked_prod_lower_for_each(source: SourceInputs) -> (outcome: SpecL
     )
 }
 
-/// Production-bound exec wrapper for `lower_together`.
 pub exec fn checked_prod_lower_together(source: SourceInputs) -> (outcome: SpecLowerOutcome)
     requires
         source_inputs_valid(source),
@@ -779,10 +626,6 @@ pub exec fn checked_prod_lower_together(source: SourceInputs) -> (outcome: SpecL
     )
 }
 
-/// Production-bound exec wrapper for `lower_collect`. Requires the
-/// body to be non-empty, the `id + body_len + 2` done edge to fit in
-/// u16 (which bounds every `plan_compute_edges` sum), and the
-/// `pre + 3 + body_len` slot count to fit in u16.
 pub exec fn checked_prod_lower_collect(source: SourceInputs, body_len: u16) -> (outcome:
     SpecLowerOutcome)
     requires
@@ -809,7 +652,6 @@ pub exec fn checked_prod_lower_collect(source: SourceInputs, body_len: u16) -> (
     )
 }
 
-/// Production-bound exec wrapper for `lower_reduce`.
 pub exec fn checked_prod_lower_reduce(source: SourceInputs) -> (outcome: SpecLowerOutcome)
     requires
         source_inputs_valid(source),
@@ -831,13 +673,9 @@ pub exec fn checked_prod_lower_reduce(source: SourceInputs) -> (outcome: SpecLow
     )
 }
 
-/// Production-bound exec wrapper for `lower_repeat`. Requires the
-/// `body_target_input` index (used as the step id) to be < u16::MAX
-/// so that `id+1` cannot overflow.
 pub exec fn checked_prod_lower_repeat(source: SourceInputs) -> (outcome: SpecLowerOutcome)
     requires
         source_inputs_valid(source),
-        // Production precondition: id != u16::MAX (so id+1 fits).
         source.body_target_input < u16::MAX,
     ensures
         outcome.ok,
@@ -853,9 +691,6 @@ pub exec fn checked_prod_lower_repeat(source: SourceInputs) -> (outcome: SpecLow
         StepIdx(source.done_target_input),
         source.allocated_slots,
     );
-    // Discharge the assume_specification contract by unfolding the
-    // postcondition explicitly: with body_target_input < u16::MAX,
-    // the production projection succeeds.
     assert(outcome.ok);
     assert(outcome.emitted_node_count == 3u16);
     assert(outcome.post_slot_count == source.allocated_slots + 1);
@@ -864,7 +699,6 @@ pub exec fn checked_prod_lower_repeat(source: SourceInputs) -> (outcome: SpecLow
     outcome
 }
 
-/// Production-bound exec wrapper for `lower_wait`.
 pub exec fn checked_prod_lower_wait(source: SourceInputs, kind: WaitKind) -> (outcome:
     SpecLowerOutcome)
     requires
@@ -887,8 +721,6 @@ pub exec fn checked_prod_lower_wait(source: SourceInputs, kind: WaitKind) -> (ou
     )
 }
 
-/// Production-bound exec wrapper for `lower_ask`. Requires the
-/// `body_target_input` index (used as the step id) to be < u16::MAX.
 pub exec fn checked_prod_lower_ask(source: SourceInputs, timeout_is_some: bool) -> (outcome:
     SpecLowerOutcome)
     requires
@@ -914,7 +746,6 @@ pub exec fn checked_prod_lower_ask(source: SourceInputs, timeout_is_some: bool) 
     )
 }
 
-/// Production-bound exec wrapper for `lower_finish`.
 pub exec fn checked_prod_lower_finish(source: SourceInputs) -> (outcome: SpecLowerOutcome)
     requires
         source_inputs_valid(source),
@@ -932,20 +763,6 @@ pub exec fn checked_prod_lower_finish(source: SourceInputs) -> (outcome: SpecLow
     )
 }
 
-// ============================================================================
-// Algebraic source -> plan lemmas
-// ============================================================================
-//
-// These lemmas discharge the spec-side bridge from `SourceInputs` to
-// `AbstractPlan`. The bodies unfold the `construct_plan` definition
-// and resolve the ensures clause via the algebraic conjuncts of
-// `source_inputs_valid`. Each lemma is non-vacuous: it asserts the
-// equality between `construct_plan(source).X` and `source.X` and then
-// discharges the predicate from the source-side conjuncts.
-/// Spec-side bridge: `source_inputs_valid(source)` implies the
-/// `positive_nodes`, `all_targets_in_range`, `slot_allocator_closed`,
-/// and `primitive_bounds_checked` conjuncts of
-/// `constructor_inputs_valid(construct_plan(source))`.
 pub proof fn proof_construct_plan_valid(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -953,7 +770,6 @@ pub proof fn proof_construct_plan_valid(source: SourceInputs)
         constructor_inputs_valid(construct_plan(source)),
 {
     let plan = construct_plan(source);
-    // Algebraic equalities from construct_plan definition.
     assert(plan.node_count == source.emitted_nodes);
     assert(plan.slot_count == source.allocated_slots);
     assert(plan.max_slot_ref == source.highest_slot_ref);
@@ -965,7 +781,6 @@ pub proof fn proof_construct_plan_valid(source: SourceInputs)
     assert(plan.branch_count == source.branch_count_input);
     assert(plan.max_attempts == source.max_attempts_input);
     assert(plan.page_limit == source.page_limit_input);
-    // Resolve each conjunct from source_inputs_valid.
     assert(positive_nodes(plan));
     assert(all_targets_in_range(plan));
     assert(slot_allocator_closed(plan));
@@ -974,7 +789,6 @@ pub proof fn proof_construct_plan_valid(source: SourceInputs)
     assert(0 < plan.max_attempts);
 }
 
-/// Spec-side lemma: the constructed plan's node count is bounded.
 pub proof fn proof_lowering_plan_preserves_dense_node_ids(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -986,7 +800,6 @@ pub proof fn proof_lowering_plan_preserves_dense_node_ids(source: SourceInputs)
     assert(construct_plan(source).node_count == source.emitted_nodes);
 }
 
-/// Spec-side lemma: all six target indices are in range.
 pub proof fn proof_lowering_plan_targets_in_range(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1008,7 +821,6 @@ pub proof fn proof_lowering_plan_targets_in_range(source: SourceInputs)
     assert((source.exhausted_target_input as int) < (source.emitted_nodes as int));
 }
 
-/// Spec-side lemma: the slot allocator invariants hold.
 pub proof fn proof_lowering_plan_slot_count_covers_references(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1030,7 +842,6 @@ pub proof fn proof_lowering_plan_slot_count_covers_references(source: SourceInpu
     source.allocated_slots as int)));
 }
 
-/// Spec-side lemma: the primitive bounds hold on the constructed plan.
 pub proof fn proof_lowering_plan_checks_bounds_before_casts(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1053,7 +864,6 @@ pub proof fn proof_lowering_plan_checks_bounds_before_casts(source: SourceInputs
     assert(bounded_u32(source.page_limit_input as int));
 }
 
-/// Spec-side lemma: equal sources produce equal plans.
 pub proof fn proof_lowering_plan_deterministic_for_equal_source(
     left: SourceInputs,
     right: SourceInputs,
@@ -1065,8 +875,6 @@ pub proof fn proof_lowering_plan_deterministic_for_equal_source(
 {
 }
 
-/// Spec-side lemma: the primitive shape invariants follow from the
-/// tag.
 pub proof fn proof_lowering_plan_preserves_primitive_shapes(source: SourceInputs, tag: int)
     requires
         source_inputs_valid(source),
@@ -1076,32 +884,6 @@ pub proof fn proof_lowering_plan_preserves_primitive_shapes(source: SourceInputs
 {
 }
 
-// ============================================================================
-// Production-bound primitive-shape proofs
-// ============================================================================
-//
-// Each proof below discharges the spec-level predicate by:
-//   1. Establishing the spec-side algebraic consequences of
-//      `source_inputs_valid(source)` via the spec-side lemmas in the
-//      `Algebraic source -> plan lemmas` section (which unfold
-//      `construct_plan` and resolve each conjunct of
-//      `source_inputs_valid`).
-//   2. The PRODUCTION BINDING comes from the `assume_specification`
-//      contracts in the section above: every `lower_*_projection` is
-//      bound to a spec postcondition that matches the proof's
-//      `target_in_range` / `slot_allocator_closed` / `bounded_u16`
-//      predicates. The exec wrappers in the
-//      `Production-bound exec wrappers` section prove that the
-//      `assume_specification` contracts are satisfiable (the wrapper
-//      bodies are deterministic pure forwarders to the projection).
-//
-// Together, (1) the algebraic witnesses and (2) the production
-// contract + exec-wrapper witnesses form an end-to-end proof that
-// the spec-level `AbstractPlan` predicates follow from the production
-// `lower_*` exec-fn behaviour on the corresponding scalar inputs.
-/// Production-bound: `lower_for_each` succeeds on `SourceInputs`
-/// whenever `source_inputs_valid` holds, and the resulting
-/// `AbstractPlan` satisfies `foreach_shape`.
 pub proof fn proof_foreach_shape(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1109,12 +891,9 @@ pub proof fn proof_foreach_shape(source: SourceInputs)
         target_in_range(construct_plan(source).body_target, construct_plan(source)),
         target_in_range(construct_plan(source).done_target, construct_plan(source)),
 {
-    // Algebraic witness: target_in_range follows from source_inputs_valid.
     proof_lowering_plan_targets_in_range(source);
 }
 
-/// Production-bound: `lower_together` succeeds on `SourceInputs`
-/// whenever `source_inputs_valid` holds.
 pub proof fn proof_together_shape(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1128,8 +907,6 @@ pub proof fn proof_together_shape(source: SourceInputs)
     proof_lowering_plan_checks_bounds_before_casts(source);
 }
 
-/// Production-bound: `lower_collect` succeeds on `SourceInputs`
-/// whenever `source_inputs_valid` holds.
 pub proof fn proof_collect_shape(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1144,8 +921,6 @@ pub proof fn proof_collect_shape(source: SourceInputs)
     proof_lowering_plan_targets_in_range(source);
 }
 
-/// Production-bound: `lower_reduce` succeeds on `SourceInputs`
-/// whenever `source_inputs_valid` holds.
 pub proof fn proof_reduce_shape(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1158,9 +933,6 @@ pub proof fn proof_reduce_shape(source: SourceInputs)
     proof_lowering_plan_targets_in_range(source);
 }
 
-/// Production-bound: `lower_repeat` succeeds on `SourceInputs`
-/// whenever `source_inputs_valid` holds AND the step id used for the
-/// repeat is strictly less than u16::MAX.
 pub proof fn proof_repeat_shape(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1175,8 +947,6 @@ pub proof fn proof_repeat_shape(source: SourceInputs)
     proof_lowering_plan_targets_in_range(source);
 }
 
-/// Production-bound: `lower_wait` succeeds on `SourceInputs` and a
-/// `WaitKind` whenever `source_inputs_valid` holds.
 pub proof fn proof_wait_shape(source: SourceInputs, kind: WaitKind)
     requires
         source_inputs_valid(source),
@@ -1187,9 +957,6 @@ pub proof fn proof_wait_shape(source: SourceInputs, kind: WaitKind)
     proof_lowering_plan_targets_in_range(source);
 }
 
-/// Production-bound: `lower_ask` succeeds on `SourceInputs` whenever
-/// `source_inputs_valid` holds AND the step id used for the ask is
-/// strictly less than u16::MAX.
 pub proof fn proof_ask_shape(source: SourceInputs, timeout_is_some: bool)
     requires
         source_inputs_valid(source),
@@ -1203,9 +970,6 @@ pub proof fn proof_ask_shape(source: SourceInputs, timeout_is_some: bool)
     proof_lowering_plan_targets_in_range(source);
 }
 
-/// Production-bound: `lower_choose` succeeds on `SourceInputs`
-/// whenever `source_inputs_valid` holds AND the production's
-/// `branch_count_input <= 64` precondition is satisfied.
 pub proof fn proof_choose_shape(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1220,8 +984,6 @@ pub proof fn proof_choose_shape(source: SourceInputs)
     proof_lowering_plan_checks_bounds_before_casts(source);
 }
 
-/// Production-bound: `lower_set` succeeds on `SourceInputs` whenever
-/// `source_inputs_valid` holds.
 pub proof fn proof_set_shape(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1232,8 +994,6 @@ pub proof fn proof_set_shape(source: SourceInputs)
     proof_lowering_plan_preserves_dense_node_ids(source);
 }
 
-/// Production-bound: `lower_do` succeeds on `SourceInputs` whenever
-/// `source_inputs_valid` holds.
 pub proof fn proof_do_shape(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1246,8 +1006,6 @@ pub proof fn proof_do_shape(source: SourceInputs)
     proof_lowering_plan_slot_count_covers_references(source);
 }
 
-/// Production-bound: `lower_finish` succeeds on `SourceInputs`
-/// whenever `source_inputs_valid` holds.
 pub proof fn proof_finish_shape(source: SourceInputs)
     requires
         source_inputs_valid(source),
@@ -1261,4 +1019,4 @@ pub proof fn proof_finish_shape(source: SourceInputs)
 fn main() {
 }
 
-} // verus!
+}

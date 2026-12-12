@@ -1,5 +1,3 @@
-//! Characterization archive issued by the current storage/runtime authorities.
-
 #[path = "retained_retry.rs"]
 mod retained_retry;
 

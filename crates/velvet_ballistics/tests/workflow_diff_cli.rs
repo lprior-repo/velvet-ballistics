@@ -1,6 +1,3 @@
-//! Process-level contract of `diff <workflow.yaml> (--against | --db)`:
-//! exit 0 no semantic changes, 1 semantic changes, 2 error.
-
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -48,7 +45,6 @@ fn against(new: &Path, old: &Path, extra: &[&str]) -> TestResult<Output> {
     diff(&[new, Path::new("--against"), old], extra)
 }
 
-/// Decodes a `--emit yaml|postcard` stream into its JSON document.
 fn decode(bytes: &[u8], emit: &str) -> TestResult<Value> {
     if emit == "yaml" {
         return Ok(serde_saphyr::from_str(std::str::from_utf8(bytes)?)?);

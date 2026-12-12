@@ -1,13 +1,10 @@
 #![forbid(unsafe_code)]
-//! Event collection with strict YAML profile resource accounting.
 
 use super::{check_null_bytes, check_scalar_length};
 use crate::yaml_error::{YamlError, YamlResult};
 use crate::yaml_events::{YamlEvent, convert_event};
 use crate::yaml_limits::YamlLimits;
 
-/// Collect events from the parser while tracking depth, node counts, and
-/// sequence/mapping entry counts for enforcing YamlLimits.
 pub(crate) fn collect_and_validate_events(
     text: &str,
     limits: &YamlLimits,
@@ -152,10 +149,6 @@ impl EventCollectionState {
         } else if self.in_mapping.last().is_some() {
             self.record_sequence_scalar(limits)?;
         }
-        // A null scalar at document root is saphyr's synthesized placeholder
-        // for a contentless document (`---`, `--- ...`, explicit null): it is
-        // not workflow content, so it must not satisfy the `finish` content
-        // gate. Nested nulls are legitimate values and still count.
         if self.in_mapping.last().is_some() || !is_root_null(value) {
             self.found_content = true;
         }
@@ -207,8 +200,6 @@ impl EventCollectionState {
     }
 
     fn end_mapping(&mut self, _limits: &YamlLimits) -> YamlResult<()> {
-        // Mapping entries count per mapping only; a child mapping must not
-        // inflate its parent's entry count.
         self.map_counters.pop();
         self.in_mapping.pop();
         self.expecting_key.pop();
@@ -218,9 +209,6 @@ impl EventCollectionState {
     }
 
     fn record_container_in_parent(&mut self, limits: &YamlLimits) -> YamlResult<()> {
-        // A mapping or sequence nested in a sequence counts as an element of
-        // the parent sequence; a container in mapping-key position counts as
-        // a mapping entry so complex-key floods cannot bypass limits.
         match self.in_mapping.last() {
             Some(&false) => self.record_sequence_scalar(limits),
             Some(&true) if self.expecting_key.last() == Some(&true) => {
@@ -271,9 +259,6 @@ impl EventCollectionState {
     }
 }
 
-/// Null spellings that carry no workflow content at document root. Kept in
-/// sync with the null arm of duplicate-key identity so the profile treats
-/// "no content" the same everywhere.
 fn is_root_null(value: &str) -> bool {
     matches!(value, "" | "~" | "null" | "Null" | "NULL")
 }

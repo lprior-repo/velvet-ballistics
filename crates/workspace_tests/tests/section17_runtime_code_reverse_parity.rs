@@ -1,15 +1,9 @@
 #![forbid(unsafe_code)]
-//! B-06: Section 17 runtime code reverse parity (PO-012).
-//!
-//! Verifies that every mapped Section 17 code name has at least one
-//! runtime_code() source across CoreError, RuntimeError, and IpcError.
-//! Unmapped codes are documented with their rationale.
 
 use std::collections::BTreeSet;
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, ConstIdx, SlotIdx, StepIdx};
 
-/// Golden set of all 33 Section 17 runtime code names per velvet-ballistics-MASTER.md.
 const SECTION_17_MAPPED: &[&str] = &[
     "INPUT_TYPE_MISMATCH",
     "COLLECT_LIMIT_REACHED",
@@ -44,16 +38,14 @@ const SECTION_17_UNMAPPED: &[&str] = &[
     "COLLECT_PAGE_FAILED",
     "REDUCE_ITEM_FAILED",
     "RESULT_REFERENCE_MISSING",
-    "PAYLOAD_TOO_LARGE", // runtime-specific (diff from Section 16 PAYLOAD_TOO_LARGE)
+    "PAYLOAD_TOO_LARGE",
     "REPLAY_DIVERGED",
     "SECRET_UNAVAILABLE",
 ];
 
-/// Collect all unique runtime_code values returned by CoreError variants.
 fn core_error_runtime_codes() -> BTreeSet<String> {
     let mut codes = BTreeSet::new();
 
-    // Mapped variants
     let variants: Vec<vb_core::errors::CoreError> = vec![
         vb_core::errors::CoreError::ConstOutOfBounds {
             index: ConstIdx::new(0),
@@ -103,7 +95,6 @@ fn core_error_runtime_codes() -> BTreeSet<String> {
     codes
 }
 
-/// Collect all unique runtime_code values returned by RuntimeError variants.
 fn runtime_error_runtime_codes() -> BTreeSet<String> {
     let mut codes = BTreeSet::new();
 
@@ -147,7 +138,6 @@ fn runtime_error_runtime_codes() -> BTreeSet<String> {
     codes
 }
 
-/// Collect all unique runtime_code values returned by IpcError variants.
 fn ipc_error_runtime_codes() -> BTreeSet<String> {
     let mut codes = BTreeSet::new();
 
@@ -182,7 +172,6 @@ fn ipc_error_runtime_codes() -> BTreeSet<String> {
 
 #[test]
 fn section17_reverse_parity_mapped_codes_have_sources() {
-    // Collect all unique runtime codes from all three error types.
     let mut all_codes = BTreeSet::new();
     for code in core_error_runtime_codes() {
         all_codes.insert(code);
@@ -194,7 +183,6 @@ fn section17_reverse_parity_mapped_codes_have_sources() {
         all_codes.insert(code);
     }
 
-    // Every mapped Section 17 code must have at least one source.
     let mut missing: Vec<&str> = Vec::new();
     for name in SECTION_17_MAPPED {
         if !all_codes.contains(*name) {
@@ -225,7 +213,6 @@ fn section17_reverse_parity_unmapped_codes_have_no_sources() {
         all_codes.insert(code);
     }
 
-    // Unmapped Section 17 codes must NOT appear in runtime_code() output.
     let mut unexpectedly_mapped: Vec<&str> = Vec::new();
     for name in SECTION_17_UNMAPPED {
         if all_codes.contains(*name) {

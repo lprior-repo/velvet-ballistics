@@ -8,7 +8,6 @@ use super::support::{TestResult, checkpoint, fixture};
 
 #[test]
 fn shared_cyclic_node_reachable_via_two_roots() -> TestResult<()> {
-    // Given: workflow declares two List input slots
     let wf = fixture(
         2,
         vec![
@@ -27,14 +26,12 @@ fn shared_cyclic_node_reachable_via_two_roots() -> TestResult<()> {
         4,
     )?;
 
-    // Given: two lists both containing a reference to list 1 (cycle)
     let mut cp = checkpoint(8);
     cp.lists.push(Box::from([SlotValue::List(ListId::new(1))]));
     cp.list_taints.push(Box::from([Taint::Clean]));
     cp.lists.push(Box::from([SlotValue::List(ListId::new(1))]));
     cp.list_taints.push(Box::from([Taint::Clean]));
 
-    // When: bundle is constructed with both lists as roots
     let roots: Box<[(SlotIdx, SlotValue, Taint)]> = Box::from([
         (
             SlotIdx::new(0),
@@ -50,7 +47,6 @@ fn shared_cyclic_node_reachable_via_two_roots() -> TestResult<()> {
 
     let result = OwnedRootBundle::new(roots, cp, &wf);
 
-    // Then: cycle is detected at the shared node
     let err = result.err().ok_or("expected cycle error")?;
     match err {
         OwnedRootBundleError::GraphCycle { node } => {
@@ -66,7 +62,6 @@ fn shared_cyclic_node_reachable_via_two_roots() -> TestResult<()> {
 
 #[test]
 fn object_field_taint_propagation() -> TestResult<()> {
-    // Given: workflow declares one Object input slot
     let wf = fixture(
         1,
         vec![CompiledInputSlot {
@@ -78,7 +73,6 @@ fn object_field_taint_propagation() -> TestResult<()> {
         4,
     )?;
 
-    // Given: object with a Secret-tainted field
     let mut cp = checkpoint(8);
     cp.symbols.push(Box::from("k"));
     cp.objects.push(Box::from([ObjectField::with_taint(
@@ -87,7 +81,6 @@ fn object_field_taint_propagation() -> TestResult<()> {
         Taint::Secret,
     )]));
 
-    // When: bundle is constructed with Clean root (mismatch)
     let roots_clean: Box<[(SlotIdx, SlotValue, Taint)]> = Box::from([(
         SlotIdx::new(0),
         SlotValue::Object(ObjectId::new(0)),
@@ -96,7 +89,6 @@ fn object_field_taint_propagation() -> TestResult<()> {
 
     let result_clean = OwnedRootBundle::new(roots_clean, cp.clone(), &wf);
 
-    // Then: taint mismatch error
     let err = result_clean.err().ok_or("expected taint mismatch error")?;
     match err {
         OwnedRootBundleError::TaintMismatch {
@@ -113,7 +105,6 @@ fn object_field_taint_propagation() -> TestResult<()> {
         }
     }
 
-    // When: bundle is constructed with Secret root (match)
     let roots_secret: Box<[(SlotIdx, SlotValue, Taint)]> = Box::from([(
         SlotIdx::new(0),
         SlotValue::Object(ObjectId::new(0)),
@@ -122,7 +113,6 @@ fn object_field_taint_propagation() -> TestResult<()> {
 
     let bundle = OwnedRootBundle::new(roots_secret.clone(), cp.clone(), &wf)?;
 
-    // Then: bundle accepts and preserves the root
     assert!(bundle.matches_workflow(&wf));
     assert_eq!(bundle.roots(), roots_secret.as_ref());
     assert_eq!(bundle.checkpoint(), &cp);

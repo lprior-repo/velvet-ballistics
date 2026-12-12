@@ -1,5 +1,3 @@
-//! Pure validation checks for closure evidence fields.
-
 use chrono::{DateTime, Utc};
 
 pub(crate) fn is_valid_sha(s: &str) -> bool {

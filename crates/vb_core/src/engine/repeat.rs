@@ -1,19 +1,14 @@
 #![forbid(unsafe_code)]
-//! Shared numeric Repeat transitions; callers retain body-entry policy.
 
 use crate::{EngineError, RunFrame, SlotIdx, SlotValue, StepIdx};
 
-/// Selected edge after a numeric Repeat transition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RepeatFlow {
-    /// Ordinary continuation without entry reactivation.
     Forward(StepIdx),
-    /// Body continuation requiring the caller's entry policy.
     Body(StepIdx),
 }
 
 impl RepeatFlow {
-    /// Selected program counter.
     #[must_use]
     pub const fn target(self) -> StepIdx {
         match self {
@@ -24,7 +19,6 @@ impl RepeatFlow {
 
 const REPEAT_SHIFT: u32 = 32;
 
-/// Encodes maximum and current attempts in the existing packed I64 layout.
 pub fn encode_repeat_state(max_attempts: u16, current_attempt: u16) -> Result<i64, EngineError> {
     if max_attempts == 0 || current_attempt > max_attempts {
         return Err(invalid_repeat_state());
@@ -42,7 +36,6 @@ pub fn encode_repeat_state(max_attempts: u16, current_attempt: u16) -> Result<i6
     Ok(packed)
 }
 
-/// Decodes and validates the packed I64 attempt state.
 pub fn decode_repeat_state(packed: i64) -> Result<(u16, u16), EngineError> {
     let Ok(bits) = u64::try_from(packed) else {
         return Err(invalid_repeat_state());
@@ -64,7 +57,6 @@ pub fn decode_repeat_state(packed: i64) -> Result<(u16, u16), EngineError> {
     Ok((max_attempts, current_attempt))
 }
 
-/// Initializes the attempt slot and selects the initial body edge.
 pub fn repeat_start(
     run: &mut RunFrame,
     max_attempts: u16,
@@ -77,7 +69,6 @@ pub fn repeat_start(
     Ok(RepeatFlow::Forward(body))
 }
 
-/// Validates the existing attempt state and selects body reentry.
 pub fn repeat_attempt(
     run: &mut RunFrame,
     attempt_slot: SlotIdx,
@@ -88,7 +79,6 @@ pub fn repeat_attempt(
     Ok(RepeatFlow::Body(body))
 }
 
-/// Increments the packed attempt state and selects completion or body reentry.
 pub fn repeat_check(
     run: &mut RunFrame,
     attempt_slot: SlotIdx,
@@ -111,7 +101,6 @@ pub fn repeat_check(
     }
 }
 
-/// Copies the final value and taint before selecting the next step.
 pub fn repeat_finish(
     run: &mut RunFrame,
     result: SlotIdx,

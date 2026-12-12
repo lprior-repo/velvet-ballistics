@@ -1,14 +1,9 @@
 #![forbid(unsafe_code)]
-//! Field parsing logic for inputs, vars, secrets, result, and examples.
 
 use crate::yaml_error::{YamlError, YamlResult};
 
 use super::parse::{MAX_AST_DEPTH, lookup, mapping, reject_unknown_fields, sequence};
 use super::types::*;
-
-// ---------------------------------------------------------------------------
-// Inputs
-// ---------------------------------------------------------------------------
 
 pub(super) fn parse_inputs(node: &saphyr::Yaml<'_>) -> YamlResult<Vec<InputField>> {
     let Some(inputs) = lookup(node, "inputs") else {
@@ -30,10 +25,6 @@ pub(super) fn parse_inputs(node: &saphyr::Yaml<'_>) -> YamlResult<Vec<InputField
     Ok(out)
 }
 
-// ---------------------------------------------------------------------------
-// Vars
-// ---------------------------------------------------------------------------
-
 pub(super) fn parse_vars(node: &saphyr::Yaml<'_>) -> YamlResult<Vec<VarField>> {
     let Some(vars) = lookup(node, "vars") else {
         return Ok(Vec::new());
@@ -53,10 +44,6 @@ pub(super) fn parse_vars(node: &saphyr::Yaml<'_>) -> YamlResult<Vec<VarField>> {
     }
     Ok(out)
 }
-
-// ---------------------------------------------------------------------------
-// Secrets
-// ---------------------------------------------------------------------------
 
 pub(super) fn parse_secrets(node: &saphyr::Yaml<'_>) -> YamlResult<Vec<SecretField>> {
     let Some(secrets) = lookup(node, "secrets") else {
@@ -90,10 +77,6 @@ pub(super) fn parse_secrets(node: &saphyr::Yaml<'_>) -> YamlResult<Vec<SecretFie
     Ok(out)
 }
 
-// ---------------------------------------------------------------------------
-// Result
-// ---------------------------------------------------------------------------
-
 pub(super) fn parse_result(node: &saphyr::Yaml<'_>) -> YamlResult<Option<ResultMapping>> {
     let Some(sub) = lookup(node, "result") else {
         return Ok(None);
@@ -113,10 +96,6 @@ pub(super) fn parse_result(node: &saphyr::Yaml<'_>) -> YamlResult<Option<ResultM
     }
     Ok(Some(ResultMapping { fields }))
 }
-
-// ---------------------------------------------------------------------------
-// Examples
-// ---------------------------------------------------------------------------
 
 pub(super) fn parse_examples(node: &saphyr::Yaml<'_>) -> YamlResult<Vec<ExampleAst>> {
     let Some(node) = lookup(node, "examples") else {

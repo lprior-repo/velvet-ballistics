@@ -1,41 +1,8 @@
-// Verus spec for vb_qi37.16.5 lifecycle journal storage.
-//
-// MODEL-ONLY. This file is a standalone mathematical model of the lifecycle
-// state machine and its journal-append discipline (LifecycleState,
-// LifecycleCommand, validate_command, journal_after_command). It is NOT
-// bound to production code, and it must never be presented as bound:
-//
-//   - The `#[path]` import this file used to carry pointed at
-//     `verification/verus/extern_lifecycle_journal.rs`, which does not exist
-//     on main; the extern module was never landed.
-//   - Production `RunId` (`vb_core::ids::RunId`) is a u64 newtype with
-//     `RunId::ZERO`; it has no `Run` variant, so `RunId::Run(0)` is fictional.
-//   - Production `RuntimeJournalEvent::StepStarted` carries
-//     `{ run, step, attempt }`; there is no bare-run form.
-//   - Production has no `journal_append_accepts` decision fn. The old header
-//     BINDING LEDGER cites into `crates/vb_runtime/src/journal/chunk_001.rs`
-//     resolve onto event-variant lines, not onto a `run_id` or `append` fn,
-//     because neither fn exists in that file.
-//   - The bead's own trusted boundary
-//     (`.beads/vb-qi37.16.5/proof-obligations.jsonl`, VERUS-INV-001 /
-//     VERUS-PRE-002 / VERUS-POST-001 / VERUS-POST-003 / VERUS-POST-004 /
-//     VERUS-POST-005) already records this file as a minimal standalone
-//     mathematical model with storage I/O and production crate context
-//     excluded. This header now says the same.
-//
-// Do NOT recreate the missing extern module as a shadow binding: a
-// hand-written `extern_lifecycle_journal.rs` with no production counterpart
-// would be a VACUUM binding under the repo's Verus production-binding gate.
 #![allow(unused_imports)]
 use vstd::prelude::*;
 
 verus! {
 
-// ============================================================
-// Model types (no production binding)
-// ============================================================
-// Model run identifier. Mirrors the production shape only in that it is a
-// u64 newtype with a zero value; it is not the production type.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct RunId(pub u64);
 
@@ -43,17 +10,11 @@ impl RunId {
     pub const ZERO: RunId = RunId(0);
 }
 
-// Model journal event. Minimal by design: only the run field the proofs
-// need. Production `RuntimeJournalEvent::StepStarted` carries step and
-// attempt as well; this model does not mirror it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum RuntimeJournalEvent {
     StepStarted { run: RunId },
 }
 
-// ============================================================
-// Spec mirrors
-// ============================================================
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LifecycleState {
     Pending,
@@ -168,10 +129,6 @@ pub open spec fn validate_command(
     }
 }
 
-// ============================================================
-// Non-vacuous proofs
-// ============================================================
-// Non-vacuous: case analysis over all six LifecycleState variants.
 pub proof fn proof_single_canonical_state(state: LifecycleState)
     ensures
         valid_state(state),
@@ -187,8 +144,6 @@ pub proof fn proof_single_canonical_state(state: LifecycleState)
     }
 }
 
-// Non-vacuous: when transition_valid, validate_command returns the canonical
-// Accepted(command_next(command)) result.
 pub proof fn proof_validate_command_precondition(state: LifecycleState, command: LifecycleCommand)
     requires
         transition_valid(state, command),
@@ -200,8 +155,6 @@ pub proof fn proof_validate_command_precondition(state: LifecycleState, command:
     assert(validate_command(state, command) == CommandResult::Accepted(command_next(command)));
 }
 
-// Non-vacuous: journal_append_accepts holds exactly when validate_command
-// accepts the command.
 pub proof fn proof_journal_append_accepts_iff_accepted(
     state: LifecycleState,
     command: LifecycleCommand,
@@ -217,7 +170,6 @@ pub proof fn proof_journal_append_accepts_iff_accepted(
     assert(validate_command(state, command) == CommandResult::Accepted(command_next(command)));
 }
 
-// Non-vacuous: case analysis on the journal event structure.
 pub proof fn proof_append_event_injective(
     journal: Seq<RuntimeJournalEvent>,
     event: RuntimeJournalEvent,
@@ -228,8 +180,6 @@ pub proof fn proof_append_event_injective(
         forall|i: int|
             0 <= i && i < journal.len() ==> #[trigger] journal.push(event)[i] == journal[i],
 {
-    // The Seq::push definition makes the first two conjuncts immediate; the
-    // third (preservation of prefix) is also immediate by Seq axioms.
     assert(journal.push(event).len() == journal.len() + 1);
     assert(journal.push(event)[journal.len() as int] == event);
     assert_forall_by(
@@ -241,9 +191,6 @@ pub proof fn proof_append_event_injective(
     );
 }
 
-// Non-vacuous: when all three refutation preconditions hold, validate_command
-// returns Rejected(InvalidTransition) and journal_after_command is the
-// original journal.
 pub proof fn proof_invalid_transition_error(
     bead: int,
     journal: Seq<RuntimeJournalEvent>,
@@ -271,8 +218,6 @@ pub proof fn proof_invalid_transition_error(
     assert(journal_after_command(journal, bead, state, command) == journal);
 }
 
-// Non-vacuous: when command is already advanced, validate_command returns
-// Rejected(DuplicateRequest).
 pub proof fn proof_duplicate_request_error(
     bead: int,
     journal: Seq<RuntimeJournalEvent>,
@@ -297,8 +242,6 @@ pub proof fn proof_duplicate_request_error(
     assert(journal_after_command(journal, bead, state, command) == journal);
 }
 
-// Non-vacuous: when command is stale but not already advanced, validate_command
-// returns Rejected(StaleRequest).
 pub proof fn proof_stale_request_error(
     bead: int,
     journal: Seq<RuntimeJournalEvent>,
@@ -340,4 +283,4 @@ pub open spec fn journal_after_command(
 fn main() {
 }
 
-} // verus!
+}

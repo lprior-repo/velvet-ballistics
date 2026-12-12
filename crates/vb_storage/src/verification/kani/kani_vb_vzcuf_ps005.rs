@@ -1,24 +1,3 @@
-// Kani proof harness for encoded byte accounting (PS-005, C2).
-//
-// Obligation ID: POB-vb-vzcuf-018
-// Verifier: kani
-// Command: cargo kani --harness check_encoded_length_accounting -p vb_storage
-//
-// Domain claim: Encoded byte accounting uses full encoded journal event
-// value length returned by encode_record, not payload-only length.
-//
-// PRODUCTION BINDING:
-//   Directly tests encode_record from crates/vb_storage/src/codec/mod.rs:20-32.
-//   Tests the full Vec<u8>.len() output against RECORD_HEADER_LEN constant.
-//   The production append_event uses value.len() for byte accounting.
-//
-//   Production constants used:
-//     - RECORD_HEADER_LEN = 60 (constants.rs:46)
-//     - MAX_JOURNAL_EVENT_PAYLOAD_BYTES = 1_048_576 (constants.rs:78)
-//     - MAGIC_JOURNAL_EVENT = 0x5642_4A45 (constants.rs:52)
-//
-// Source: .beads/vb-vzcuf/proof-obligations.planned.jsonl POB-vb-vzcuf-018
-
 #[cfg(kani)]
 mod kani_encoding_ps005 {
     use crate::codec::encode_record;
@@ -30,8 +9,6 @@ mod kani_encoding_ps005 {
     use crate::types::EventSeq;
     use vb_core::{RunId, WorkflowDigest};
 
-    /// C2: encode_record output length >= RECORD_HEADER_LEN.
-    /// The full Vec<u8>.len() always includes the 60-byte header.
     #[kani::proof]
     fn check_encoded_length_minimum() {
         let run: u64 = kani::any();
@@ -57,7 +34,6 @@ mod kani_encoding_ps005 {
                     len >= RECORD_HEADER_LEN as usize,
                     "encoded record len {len} must be >= RECORD_HEADER_LEN (60)"
                 );
-                // Verify that len includes header overhead
                 assert!(
                     len > RECORD_HEADER_LEN as usize,
                     "encoded record len {len} must be > 60 due to payload content"
@@ -67,8 +43,6 @@ mod kani_encoding_ps005 {
         }
     }
 
-    /// C2: Payload-only accounting underestimates by RECORD_HEADER_LEN.
-    /// Proves that using only payload bytes is incorrect.
     #[kani::proof]
     fn check_payload_only_underestimates() {
         let event = JournalEvent::RunAccepted {
@@ -86,15 +60,12 @@ mod kani_encoding_ps005 {
         ) {
             Ok(value) => {
                 let full_len = value.len();
-                // Serialize just the payload (without header)
                 if let Ok(payload_only) = postcard::to_allocvec(&event) {
                     let payload_len = payload_only.len();
-                    // Full encoded length must exceed payload-only length
                     assert!(
                         full_len > payload_len,
                         "full_len={full_len} must exceed payload_len={payload_len}"
                     );
-                    // Difference should be RECORD_HEADER_LEN (60 bytes)
                     assert_eq!(
                         full_len - payload_len,
                         RECORD_HEADER_LEN as usize,
@@ -106,7 +77,6 @@ mod kani_encoding_ps005 {
         }
     }
 
-    /// C2: Multiple event kinds produce valid encoded output.
     #[kani::proof]
     fn check_multiple_event_kinds_encode() {
         let run = RunId::new(1);
@@ -152,8 +122,6 @@ mod kani_encoding_ps005 {
         }
     }
 
-    /// C2: Maximum payload produces encoded length < u64::MAX.
-    /// Ensures accumulated byte accounting cannot overflow u64.
     #[kani::proof]
     fn check_max_encoded_fits_u64() {
         use crate::constants::RECORD_HEADER_LEN;
@@ -164,7 +132,6 @@ mod kani_encoding_ps005 {
         );
     }
 
-    /// C2: encode_record with exact kind mapping.
     #[kani::proof]
     fn check_record_kind_mapping() {
         let event = JournalEvent::RunAccepted {

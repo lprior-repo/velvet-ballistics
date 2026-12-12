@@ -1,11 +1,3 @@
-//! Property test: All diagnostic_code() values returned by primary error types
-//! are non-zero.
-//!
-//! PO-023 / PS-023: Hot-path zero-alloc — non-zero diagnostic_code assertion.
-//!
-//! Covers: CoreError(40), RuntimeError(37), JournalError(47), IpcError(14).
-//! Cross-crate test that exercises every primary error enum's diagnostic_code().
-
 #![forbid(unsafe_code)]
 
 use vb_core::diagnostic::CODE_REGISTRY;
@@ -17,10 +9,6 @@ use vb_ipc::IpcError;
 use vb_runtime::RuntimeError;
 use vb_storage::JournalError;
 use vb_storage::error::ArtifactInvalidSource;
-
-// ---------------------------------------------------------------------------
-// CoreError
-// ---------------------------------------------------------------------------
 
 fn all_core_error_variants() -> Vec<CoreError> {
     vec![
@@ -173,10 +161,6 @@ fn all_core_error_variants() -> Vec<CoreError> {
     ]
 }
 
-// ---------------------------------------------------------------------------
-// RuntimeError
-// ---------------------------------------------------------------------------
-
 fn all_runtime_error_variants() -> Vec<RuntimeError> {
     let boxed_core = Box::new(CoreError::QueueFull);
     let build_result: Vec<RuntimeError> = vec![
@@ -268,14 +252,8 @@ fn all_runtime_error_variants() -> Vec<RuntimeError> {
     build_result
 }
 
-// ---------------------------------------------------------------------------
-// JournalError
-// ---------------------------------------------------------------------------
-
 fn all_journal_error_variants() -> Vec<JournalError> {
     vec![
-        // Fjall and Encode require fjall::Error / postcard::Error which we
-        // cannot construct directly. Skip for the variant enumeration.
         JournalError::KeyCapacity,
         JournalError::DuplicateEvent {
             run: RunId::new(1),
@@ -349,10 +327,6 @@ fn all_journal_error_variants() -> Vec<JournalError> {
     ]
 }
 
-// ---------------------------------------------------------------------------
-// IpcError
-// ---------------------------------------------------------------------------
-
 fn all_ipc_error_variants() -> Vec<IpcError> {
     vec![
         IpcError::Full,
@@ -377,10 +351,6 @@ fn all_ipc_error_variants() -> Vec<IpcError> {
         IpcError::ResponseDecodeFailed,
     ]
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn all_core_error_diagnostic_codes_are_nonzero() {
@@ -475,13 +445,6 @@ fn all_journal_error_diagnostic_codes_registered_in_registry() {
 
 #[test]
 fn all_ipc_error_diagnostic_codes_registered_in_registry() {
-    // Note: IpcError diagnostic codes (0x3001-0x300E) are allocated in the
-    // Runtime E30xx range, not the IPC E32xx range. This is an existing design
-    // characteristic; the codes are registered under IPC_* names with
-    // CodeCategory::Runtime. This helper covers the legacy range; flag variants
-    // at 0x3023/0x3024 are registered and covered by
-    // ipc_flag_error_codes_are_registered_under_ipc_symbolic_names in
-    // restate_ipc_flag_matrix_tests.rs.
     for error in &all_ipc_error_variants() {
         let code = error.diagnostic_code();
         let hex = code.code();

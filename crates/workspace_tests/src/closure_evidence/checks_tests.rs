@@ -1,5 +1,3 @@
-//! Pure unit tests for closure evidence checks.
-
 use super::*;
 
 #[test]

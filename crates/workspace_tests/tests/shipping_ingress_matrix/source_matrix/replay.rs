@@ -1,5 +1,3 @@
-//! Cold replay of completed terminals and ask-answer taint propagation.
-
 #![forbid(unsafe_code)]
 
 use vb_core::value::Taint;

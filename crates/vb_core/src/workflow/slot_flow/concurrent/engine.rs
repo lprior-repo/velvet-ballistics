@@ -74,7 +74,6 @@ fn bound(parts: &WorkflowParts, groups: usize) -> FlowResult<usize> {
         .checked_mul(11)
         .and_then(|n| n.checked_add(1))
         .ok_or_else(capacity)?;
-    // Incoming slots have ten growing bits; each group adds one observation and ten bits.
     parts
         .nodes
         .len()

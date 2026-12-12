@@ -1,5 +1,4 @@
 impl Runtime {
-    /// Installs names available to secret declarations on each shard.
     pub fn set_available_secret_names(&mut self, names: Box<[Box<str>]>) {
         let names: std::sync::Arc<[Box<str>]> = names.into();
         for shard in &mut self.shards {
@@ -7,17 +6,6 @@ impl Runtime {
         }
     }
 
-    /// Creates a new runtime with the given number of shards, per-shard configuration, and
-    /// explicit [`SharedRuntimeJournal`].
-    ///
-    /// The journal argument is **required**: this constructor will not silently pick a
-    /// non-durable default. Master §18 requires Fjall-backed persistence for recovery,
-    /// so production callers must wire a [`crate::journal::StorageRuntimeJournal`] (strict
-    /// barrier) or [`crate::journal::QueuedStorageRuntimeJournal`] (group-committed).
-    /// Tests and benchmarks that do not need durability should pass
-    /// [`crate::journal::VolatileRuntimeJournal::shared`] or
-    /// [`crate::journal::NoopRuntimeJournal::shared_for_tests_and_benchmarks`] so the
-    /// call site documents the non-durable intent.
     pub fn new(
         shard_count: NonZeroUsize,
         config: ShardConfig,
@@ -59,12 +47,6 @@ impl Runtime {
         Ok(shards)
     }
 
-    /// Creates a new runtime whose journal events survive only until process exit.
-    ///
-    /// This is the **test/benchmark-only** non-durable path. It is intentionally named
-    /// long and explicit so every call site self-documents the trade-off. Production
-    /// callers must use [`Runtime::new`] with a storage-backed
-    /// [`SharedRuntimeJournal`].
     pub fn new_for_tests_and_benchmarks_only(
         shard_count: NonZeroUsize,
         config: ShardConfig,
@@ -76,9 +58,6 @@ impl Runtime {
         )
     }
 
-    /// Configures the live policy with a verified artifact and rule.
-    ///
-    /// Updates actor-owned runtime state; does not persist to durable storage.
     pub fn configure_live_policy(
         &mut self,
         digest: vb_core::policy::PolicyDigest,
@@ -88,11 +67,6 @@ impl Runtime {
         Ok(())
     }
 
-    /// Activates the emergency deny overlay with strict durability.
-    ///
-    /// Persists the emergency marker, verifies the returned state is Active,
-    /// then mirrors into owned live policy state. Fails on corruption or
-    /// unsupported marker versions.
     pub fn activate_emergency_deny(&mut self) -> RuntimeResult<()> {
         self.activate_emergency_deny_helper()
     }

@@ -1,5 +1,3 @@
-//! Generated IR comparison fuzz target body.
-
 pub fn fuzz_generated_compare(data: &[u8]) {
     if let Ok(parts) = postcard::from_bytes::<vb_core::WorkflowParts>(data) {
         let parts_clone = parts.clone();

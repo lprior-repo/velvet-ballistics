@@ -1,7 +1,3 @@
-//! Action queuing benchmarks.
-//!
-//! Measures ShardCommandQueue enqueue/dequeue throughput.
-
 #![allow(missing_docs)]
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
@@ -25,7 +21,6 @@ fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
     )
 }
 
-/// Creates a ShardCommand::Submit for benchmarking.
 fn make_submit_command(run_id: u64) -> ShardCommand {
     ShardCommand::Submit {
         run: RunId::new(run_id),
@@ -77,12 +72,10 @@ fn new_queue(capacity: usize) -> ShardCommandQueue {
     }
 }
 
-/// Creates an empty queue with capacity 1024.
 fn empty_queue_1024() -> ShardCommandQueue {
     new_queue(1024)
 }
 
-/// Creates a queue with 100 items.
 fn queue_100_items() -> ShardCommandQueue {
     let queue = new_queue(1024);
     let mut i = 0u64;
@@ -94,7 +87,6 @@ fn queue_100_items() -> ShardCommandQueue {
     queue
 }
 
-/// Creates a full queue (capacity 1, 1 item).
 fn full_queue_1() -> ShardCommandQueue {
     let queue = new_queue(1);
     let cmd = make_submit_command(0);
@@ -102,7 +94,6 @@ fn full_queue_1() -> ShardCommandQueue {
     queue
 }
 
-/// Creates a queue with 1024 items.
 fn queue_1024_items() -> ShardCommandQueue {
     let queue = new_queue(1024);
     let mut i = 0u64;
@@ -117,7 +108,6 @@ fn queue_1024_items() -> ShardCommandQueue {
 fn bench_action_queuing(c: &mut Criterion) {
     let mut group = c.benchmark_group("action_queuing");
 
-    // Enqueue on empty queue
     {
         let fixture_bytes = 1usize;
         group.throughput(Throughput::Elements(1));
@@ -132,7 +122,6 @@ fn bench_action_queuing(c: &mut Criterion) {
                     let queue = empty_queue_1024();
                     let cmd = make_submit_command(42);
                     let result = queue.enqueue(cmd);
-                    // Exact assertion: enqueue must succeed, len must be 1
                     assert!(result.is_ok(), "enqueue on empty queue must succeed");
                     assert_eq!(queue.len(), 1, "queue len must be 1 after single enqueue");
                     black_box(queue)
@@ -141,7 +130,6 @@ fn bench_action_queuing(c: &mut Criterion) {
         );
     }
 
-    // Dequeue on non-empty queue
     {
         let fixture_bytes = 100usize;
         group.throughput(Throughput::Elements(100));
@@ -155,14 +143,12 @@ fn bench_action_queuing(c: &mut Criterion) {
                 b.iter(|| {
                     let queue = queue_100_items();
                     let initial_len = queue.len();
-                    // Exact assertion: initial len must be 100
                     assert_eq!(initial_len, 100, "pre-filled queue must have len=100");
                     let mut dequeued = 0usize;
                     while let Some(cmd) = queue.pop() {
                         black_box(cmd);
                         dequeued = dequeued.saturating_add(1);
                     }
-                    // Exact assertion: all 100 items dequeued in FIFO order
                     assert_eq!(dequeued, 100, "must dequeue exactly 100 items");
                     assert!(
                         queue.is_empty(),
@@ -174,7 +160,6 @@ fn bench_action_queuing(c: &mut Criterion) {
         );
     }
 
-    // Enqueue on full queue — error path
     {
         let fixture_bytes = 1usize;
         group.bench_function(
@@ -188,19 +173,16 @@ fn bench_action_queuing(c: &mut Criterion) {
                     let queue = full_queue_1();
                     let cmd = make_submit_command(999);
                     let result = queue.enqueue(cmd);
-                    // Exact assertion: full queue must reject with QueueFull
                     assert!(
                         matches!(result, Err(RuntimeError::QueueFull)),
                         "expected RuntimeError::QueueFull, got {:?}",
                         result
                     );
-                    // Queue unchanged
                     assert_eq!(
                         queue.len(),
                         1,
                         "queue len must remain 1 after rejected enqueue"
                     );
-                    // Item not lost
                     let retained = queue.pop();
                     assert!(
                         retained.is_some(),
@@ -212,7 +194,6 @@ fn bench_action_queuing(c: &mut Criterion) {
         );
     }
 
-    // Batch 100 enqueues on empty queue
     {
         let fixture_bytes = 100usize;
         group.throughput(Throughput::Elements(100));
@@ -232,7 +213,6 @@ fn bench_action_queuing(c: &mut Criterion) {
                         assert!(result.is_ok(), "enqueue {} must succeed", i);
                         i = i.saturating_add(1);
                     }
-                    // Exact assertion: 100 items enqueued
                     assert_eq!(
                         queue.len(),
                         100,
@@ -244,7 +224,6 @@ fn bench_action_queuing(c: &mut Criterion) {
         );
     }
 
-    // is_full and len consistency on 1024-capacity queue with 1024 items
     {
         let fixture_bytes = 1024usize;
         group.throughput(Throughput::Elements(1024));
@@ -257,7 +236,6 @@ fn bench_action_queuing(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let queue = queue_1024_items();
-                    // Exact assertions on full queue state
                     assert!(queue.is_full(), "queue with 1024 items must be full");
                     assert_eq!(queue.len(), 1024, "queue len must be 1024");
                     assert_eq!(queue.capacity(), 1024, "queue capacity must be 1024");

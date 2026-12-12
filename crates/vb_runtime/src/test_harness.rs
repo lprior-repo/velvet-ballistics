@@ -27,9 +27,6 @@ pub(crate) fn list_in_slot(
         .unwrap_or_else(|| panic!("write_slot list"));
 }
 
-/// Inserts a source list and writes a 2-element `(source_id, cursor)`
-/// iterator-state list into `slot`. Returns the source `ListId`.
-/// Mirrors the new RP-016 compact cursor state used by ForEach/Reduce.
 pub(crate) fn iterator_state_in_slot(
     run: &mut RunFrame,
     store: &mut ValueStore,

@@ -1,9 +1,3 @@
-// Verus proof obligations for cancel/kill lifecycle lattice.
-//
-// Registry: PO-VERUS cancel/kill lattice.
-// Production mirror: `extern_cancel_kill_lattice.rs` ->
-// `production_inner/cancel_kill_lattice_production.rs`, bound to
-// `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-116`.
 use vstd::prelude::*;
 
 verus! {
@@ -224,4 +218,4 @@ pub proof fn proof_cancel_then_kill_single_terminal_winner(s: production::Shard)
 fn main() {
 }
 
-} // verus!
+}

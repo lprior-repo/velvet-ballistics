@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# SessionStart hook: prints part N of AGENTS.md. Claude Code keeps a hook's
-# output inline only up to a size limit and replaces a longer one with a short
-# preview plus a file path the agent never reads, so the core goes out in
-# parts, cut at "## " headings, each under PART_LIMIT characters.
 set -euo pipefail
 
 part=${1:?usage: load-core.sh PART}

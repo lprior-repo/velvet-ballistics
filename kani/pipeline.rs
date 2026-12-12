@@ -1,8 +1,3 @@
-//! Kani harness for Pipeline composition soundness.
-//!
-//! K30: Pipeline composition soundness
-//!
-//! GOD RULE 1: Uses kani::Arbitrary for WorkflowParts - no hardcoded shapes.
 
 #![forbid(unsafe_code)]
 
@@ -26,15 +21,10 @@ fn make_contract(action_id: u16) -> ActionContract {
     }
 }
 
-/// K30: validate_with_contracts returns Ok implies all gates pass.
-///
-/// Conjunction of all gate postconditions.
 #[kani::proof]
 fn kani_pipeline_composition_soundness() {
-    // GOD RULE 1: Use kani::Arbitrary for WorkflowParts
     let parts: WorkflowParts = kani::any();
 
-    // Extract action_ids from Do nodes to build matching contracts
     let mut action_ids: Vec<u16> = Vec::new();
     for node in parts.nodes.iter() {
         if let CompiledNodeKind::Do { action, .. } = &node.kind {
@@ -45,7 +35,6 @@ fn kani_pipeline_composition_soundness() {
         }
     }
 
-    // Build contracts for all action_ids in the workflow
     let contracts: Vec<ActionContract> = action_ids
         .iter()
         .map(|id| make_contract(*id))
@@ -54,9 +43,7 @@ fn kani_pipeline_composition_soundness() {
     let pipeline = ValidationPipeline::default();
     let result = pipeline.validate_with_contracts(&parts, &contracts);
 
-    // If result is Ok, all gates passed
     if result.is_ok() {
-        // All structural invariants hold when validation passes
         kani::assert(
             parts.entry.as_usize() < parts.nodes.len(),
             "entry must be valid when validation passes",

@@ -2,8 +2,6 @@ use super::ExecutorError;
 use vb_core::action_pack::{ActionPackDigest, CapabilityScopeSpec};
 use vb_core::{ActionTicket, WorkflowDigest};
 
-/// Opaque exact operator-issued permission. Runtime rechecks the canonical live ticket.
-/// This narrow local permission does not implement expiry/revocation/remote grant lifecycle.
 #[derive(Debug, Clone)]
 pub struct RegisterGrant {
     pub(super) artifact: WorkflowDigest,
@@ -28,12 +26,10 @@ impl RegisterGrant {
         Ok(())
     }
 
-    /// Exact artifact authorized by the local operator.
     pub const fn artifact_digest(&self) -> WorkflowDigest {
         self.artifact
     }
 
-    /// Exact resource scope authorized by the local operator.
     pub const fn scope(&self) -> CapabilityScopeSpec {
         self.scope
     }

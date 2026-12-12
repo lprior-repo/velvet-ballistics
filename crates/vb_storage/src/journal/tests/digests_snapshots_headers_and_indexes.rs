@@ -1,6 +1,3 @@
-// =========================================================================
-// put_workflow_source with valid and invalid digests
-// =========================================================================
 
 #[test]
 fn workflow_source_rejects_digest_mismatch() {
@@ -22,7 +19,6 @@ fn workflow_source_rejects_digest_mismatch() {
 #[test]
 fn workflow_source_accepts_large_valid_payload() {
     let (_temp, journal) = temp_journal();
-    // Build a source that is near but under the max (use 64 KiB)
     let source = vec![0x41u8; 65536];
     let digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
     let record = WorkflowSourceRecord {
@@ -73,9 +69,6 @@ fn workflow_source_stores_multiple_distinct_digests() {
     assert_eq!(loaded_b.source, source_b);
 }
 
-// =========================================================================
-// put_snapshot with various sequence numbers
-// =========================================================================
 
 #[test]
 fn snapshot_multiple_sequences_same_run() {
@@ -92,7 +85,6 @@ fn snapshot_multiple_sequences_same_run() {
         };
         journal.put_snapshot(&snapshot).expect("put should succeed");
     }
-    // Each snapshot should be retrievable independently
     for seq_val in 0u64..5 {
         let loaded = journal
             .snapshot(run, EventSeq::new(seq_val))
@@ -108,7 +100,6 @@ fn snapshot_returns_none_for_missing_sequence() {
     let (_temp, journal) = temp_journal();
     let run = RunId::new(101);
     let workflow = WorkflowDigest::from_bytes([0; DIGEST_BYTES]);
-    // Write seq 0 and seq 5
     let snap0 = RunSnapshot {
         run,
         seq: EventSeq::new(0),
@@ -125,12 +116,10 @@ fn snapshot_returns_none_for_missing_sequence() {
     };
     journal.put_snapshot(&snap0).expect("put 0");
     journal.put_snapshot(&snap5).expect("put 5");
-    // seq 3 should be missing
     let result = journal
         .snapshot(run, EventSeq::new(3))
         .expect("get should succeed");
     assert_eq!(result, None, "missing snapshot seq should return None");
-    // but seq 0 and 5 are present
     assert!(
         journal
             .snapshot(run, EventSeq::new(0))
@@ -168,9 +157,6 @@ fn snapshot_preserves_large_slots_and_taint() {
     assert_eq!(loaded.taint, taint);
 }
 
-// =========================================================================
-// get_run_header / put_run_header extended round-trips
-// =========================================================================
 
 #[test]
 fn run_header_overwrite_updates_status() {
@@ -205,7 +191,6 @@ fn run_header_overwrite_updates_status() {
 fn run_headers_returns_all_headers_in_order() {
     let (_temp, journal) = temp_journal();
     let digest = WorkflowDigest::from_bytes([0; DIGEST_BYTES]);
-    // Insert in non-sorted order (run IDs 30, 10, 20)
     for run_id in [30u64, 10u64, 20u64] {
         let record = RunHeaderRecord {
             run: RunId::new(run_id),
@@ -218,16 +203,12 @@ fn run_headers_returns_all_headers_in_order() {
     }
     let headers = journal.run_headers().expect("run_headers should succeed");
     assert_eq!(headers.len(), 3, "should have 3 headers");
-    // run_headers are returned in key order (big-endian run IDs)
     let run_ids: Vec<u64> = headers.iter().map(|h| h.run.get()).collect();
     let mut sorted = run_ids.clone();
     sorted.sort();
     assert_eq!(run_ids, sorted, "headers should be in key order");
 }
 
-// =========================================================================
-// Event append and sequential read edge cases
-// =========================================================================
 
 #[test]
 fn append_queued_unfsynced_allows_idempotent_duplicate() {
@@ -251,7 +232,6 @@ fn append_queued_unfsynced_rejects_different_duplicate() {
     let run = RunId::new(1101);
     let event_a = make_event(run, 0);
     let mut event_b = make_event(run, 0);
-    // Change the workflow digest so event_b differs
     if let JournalEvent::RunAccepted {
         ref mut workflow, ..
     } = event_b
@@ -293,16 +273,12 @@ fn events_for_run_with_many_events() {
     }
 }
 
-// =========================================================================
-// Status index construction
-// =========================================================================
 
 #[test]
 fn status_index_stores_and_scans_markers() {
     let (_temp, journal) = temp_journal();
     let run_a = RunId::new(2000);
     let run_b = RunId::new(2001);
-    // Insert status markers for different states
     journal
         .put_status_index(IndexStatusState::Active, 1000, run_a)
         .expect("status A");
@@ -312,7 +288,6 @@ fn status_index_stores_and_scans_markers() {
     journal
         .put_status_index(IndexStatusState::Active, 3000, run_b)
         .expect("status C");
-    // Scan the entire keyspace
     let mut count = 0usize;
     for item in journal.index_status.iter() {
         assert!(item.key().is_ok());
@@ -321,9 +296,6 @@ fn status_index_stores_and_scans_markers() {
     assert_eq!(count, 3, "should have 3 status index markers");
 }
 
-// =========================================================================
-// Workflow and action index construction
-// =========================================================================
 
 #[test]
 fn workflow_index_stores_markers() {
@@ -368,9 +340,6 @@ fn action_index_stores_markers() {
     assert_eq!(count, 3, "should have 3 action index markers");
 }
 
-// =========================================================================
-// Cross-keyspace batch operations
-// =========================================================================
 
 #[test]
 fn batch_commits_across_multiple_keyspaces() {
@@ -438,7 +407,6 @@ fn batch_commits_across_multiple_keyspaces() {
         batch.commit().expect("batch commit should succeed");
     }
 
-    // Verify all keyspaces have the data
     assert!(
         journal
             .workflow_source(source_digest)

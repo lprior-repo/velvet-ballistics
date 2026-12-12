@@ -1,5 +1,3 @@
-//! `do` action completion, duplicate rejection, and typed failure scenarios.
-
 #![forbid(unsafe_code)]
 
 use vb_core::action::{

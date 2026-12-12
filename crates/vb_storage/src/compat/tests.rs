@@ -485,8 +485,6 @@ fn sdk_absent_and_future_metadata_fail_closed() {
     assert!(absent.blocks_dispatch());
     assert!(absent.authorize_live_effect().is_err());
     assert!(absent.authorize_replay().is_err());
-    // Future SDK metadata: a major line no consumer understands, with
-    // no declared migration or replay path, fails closed identically.
     for future in [2, 99, u16::MAX] {
         let inputs = CompatInputs {
             boundary: CompatBoundary::SdkAbi,
@@ -508,10 +506,7 @@ fn gate_run_start_blocks_journaled_replay_only_and_migration()
 -> Result<(), Box<dyn std::error::Error>> {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(31);
-    // Fresh runs with no journaled decisions pass unchanged.
     assert!(super::gate_run_start(&journal, run)?.is_empty());
-    // A journaled replay-only decision passes admission (storage for
-    // replay) but blocks run start for new live effects.
     let replay_only = super::gate_admission(
         &journal,
         run,
@@ -536,11 +531,7 @@ fn gate_run_start_blocks_journaled_replay_only_and_migration()
         ),
         "journaled replay-only decision must block run start"
     );
-    // Replay of that history is still allowed: the start gate governs
-    // new live effects only.
     assert!(replay_only.authorize_replay().is_ok());
-    // A journaled migration-required decision blocks run start with
-    // its typed error; nothing is silently defaulted.
     let migration_run = RunId::new(32);
     assert!(
         super::gate_admission(
@@ -605,8 +596,6 @@ fn reopen_preserves_decision_rule_and_schema_digests() -> Result<(), Box<dyn std
         for (boundary, held, required, migration, replay) in wanted {
             let seq = EventSeq::new(seq_no);
             seq_no = seq_no.saturating_add(1);
-            // Blocked decisions are journaled before enforcement
-            // refuses them, so even the refusal is on the record.
             let _ = super::gate_admission(
                 &journal,
                 run,

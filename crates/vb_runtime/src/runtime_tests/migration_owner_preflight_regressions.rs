@@ -1,5 +1,3 @@
-// Synthetic partial-ownership tests, not proof these states arose in execution.
-// Depends on migration_quota_regressions.rs. No Store-backed receipt fixture.
 fn assert_migration_owner_refusal(
     runtime: &mut Runtime,
     source: usize,
@@ -62,8 +60,6 @@ fn migration_orphan_charged_source_owner_refuses_without_releasing_charge() -> R
     let run = RunId::new(28_001);
     let tenant = Some(vb_core::ids::TenantId::new(281));
     let shard = runtime.shards.get_mut(source).ok_or("source shard")?;
-    // A separate positive reservation represents an orphan owner. The queued
-    // submission still holds its own C; both charges must remain intact.
     shard
         .reserve_admission_quota(run, tenant, cost)
         .map_err(|error| error.to_string())?;
@@ -91,8 +87,6 @@ fn migration_owned_activation_preflight_refusal_preserves_earlier_charged_comman
         run: RunId::new(28_009),
         expected_source_digest: WorkflowDigest::from_bytes([29; 32]),
     };
-    // Raw queue injection supplies no receipt. Relaxed destination must fail
-    // strict-policy preflight before any Store lookup or publication.
     runtime
         .shards
         .get(source)
@@ -132,8 +126,6 @@ fn migration_source_terminal_marker_refuses_to_create_shadowed_target_owner() ->
 {
     let (mut runtime, cost, source, target) = migration_quota_fixture()?;
     let run = RunId::new(28_001);
-    // Synthetic terminal marker represents old home routing authority. Moving
-    // only the new queued submission would leave that home marker behind.
     runtime
         .shards
         .get_mut(source)

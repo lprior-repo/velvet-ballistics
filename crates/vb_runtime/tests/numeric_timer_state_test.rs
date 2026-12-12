@@ -9,19 +9,11 @@
     clippy::panic_in_result_fn,
     clippy::unwrap_used
 )]
-//! PS-002: Numeric-Only Timer State — behavior tests (B1-B2).
-//!
-//! Tests that the new numeric timer types are purely data-driven:
-//! - `TimerTick`, `TimerDuration`, `TimerDeadline` are all u64-based
-//! - `TimerKind` is an enum with no Instant dependency
-//! - `PendingTimer` fields are inspectable with numeric generation
 
 use vb_core::ids::{ActionId, StepIdx};
 use vb_runtime::shard::types::{
     PendingTimer, PendingTimerKind, TimerDeadline, TimerDuration, TimerKind, TimerTick,
 };
-
-// ---------- TimerTick is a pure numeric newtype ----------
 
 #[test]
 fn timer_tick_is_u64_wrapper_with_get() {
@@ -41,8 +33,6 @@ fn timer_tick_max_is_max() {
     assert_eq!(TimerTick::new(u64::MAX).get(), u64::MAX);
 }
 
-// ---------- TimerDuration is a pure numeric newtype ----------
-
 #[test]
 fn timer_duration_is_u64_wrapper() {
     for val in [0u64, 1, 100, u64::MAX / 2, u64::MAX] {
@@ -59,8 +49,6 @@ fn timer_duration_zero_is_not_one() {
     assert_ne!(zero, TimerDuration::new(1));
 }
 
-// ---------- TimerDeadline is a pure numeric newtype ----------
-
 #[test]
 fn timer_deadline_is_u64_wrapper() {
     for val in [0u64, 1, 500, u64::MAX / 2, u64::MAX] {
@@ -68,8 +56,6 @@ fn timer_deadline_is_u64_wrapper() {
         assert_eq!(dl.get(), val);
     }
 }
-
-// ---------- TimerKind has no Instant dependency ----------
 
 #[test]
 fn timer_kind_retry_and_delayed_action_are_distinct() {
@@ -88,14 +74,10 @@ fn timer_kind_delayed_action_preserves_action_id() {
 
 #[test]
 fn timer_kind_non_exhaustive_prevents_external_match_coercion() {
-    // TimerKind is #[non_exhaustive] — this test exercises that the enum
-    // compiles and its variants are constructable from external crates.
     let k1 = TimerKind::Retry;
     let k2 = TimerKind::DelayedAction(ActionId::new(7));
     assert_ne!(k1, k2);
 }
-
-// ---------- PendingTimer has numeric generation ----------
 
 #[test]
 fn pending_timer_generation_is_u64() {
@@ -141,8 +123,6 @@ fn pending_timer_generation_can_be_max() {
     assert_eq!(timer.generation, u64::MAX);
 }
 
-// ---------- PendingTimer step is a StepIdx ----------
-
 #[test]
 fn pending_timer_step_is_step_idx() {
     let timer = PendingTimer {
@@ -164,8 +144,6 @@ fn pending_timer_step_can_be_zero() {
     };
     assert_eq!(timer.step, StepIdx::ZERO);
 }
-
-// ---------- PendingTimerKind roundtrips ----------
 
 #[test]
 fn pending_timer_kind_wait_roundtrips() {
@@ -193,8 +171,6 @@ fn pending_timer_kind_ask_roundtrips() {
 fn pending_timer_kind_wait_and_ask_are_distinct() {
     assert_ne!(PendingTimerKind::Wait, PendingTimerKind::Ask);
 }
-
-// ---------- Equality and copy for numeric timer types ----------
 
 #[test]
 fn timer_tick_eq_is_value_based() {

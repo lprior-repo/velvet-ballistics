@@ -1,5 +1,3 @@
-//! Module: run
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_run(

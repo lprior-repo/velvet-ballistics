@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for workflow execution, errors, and taint propagation.
 
 use crate::errors::EngineError;
 use crate::frame::StepState;
@@ -11,8 +10,6 @@ use crate::workflow::{
 
 use super::{ensure_equal, test_frame, test_store};
 use crate::engine::{EngineSignal, StepBudget, run_until_blocked, step_once};
-
-// ===== Workflow error handling =====
 
 #[test]
 fn step_once_with_invalid_pc_rejected_by_set_pc() -> Result<(), String> {
@@ -210,8 +207,6 @@ fn copy_from_uninitialized_source_slot_returns_slot_uninitialized() -> Result<()
     }
 }
 
-// ===== Awaiting signals =====
-
 #[test]
 fn drive_deterministic_stops_on_awaiting_action_signal() -> Result<(), String> {
     let parts = WorkflowParts {
@@ -324,8 +319,6 @@ fn drive_deterministic_stops_on_awaiting_ask_signal() -> Result<(), String> {
     ensure_equal(run.step_state(StepIdx::new(0)), Ok(StepState::Asking))?;
     Ok(())
 }
-
-// ===== Taint propagation =====
 
 #[test]
 fn eval_expr_with_secret_tainted_slot_produces_derived_from_secret_taint() -> Result<(), String> {
@@ -824,8 +817,6 @@ fn engine_signal_finished_carries_correct_derived_from_secret_taint() -> Result<
     }
 }
 
-// ===== join_taint tests =====
-
 #[test]
 fn join_taint_clean_plus_clean_is_clean() {
     assert_eq!(join_taint(Taint::Clean, Taint::Clean), Taint::Clean);
@@ -872,8 +863,6 @@ fn join_taint_derived_from_secret_plus_secret_is_secret() {
         Taint::Secret
     );
 }
-
-// ===== Workflow helpers =====
 
 fn tiny_workflow(value: ConstValue) -> Result<CompiledWorkflow, crate::WorkflowError> {
     CompiledWorkflow::try_from_parts(WorkflowParts {

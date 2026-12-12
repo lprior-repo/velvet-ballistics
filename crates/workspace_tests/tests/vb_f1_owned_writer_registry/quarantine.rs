@@ -59,7 +59,6 @@ fn lease_retains_store_and_only_complete_teardown_allows_fresh_registry() -> Tes
         }
     );
     drop(handle);
-    // The lease is the last Arc until it is dropped; it preserves the old store.
     drop(owner);
     let reopened = Arc::new(FjallJournal::open(directory.path(), None)?);
     reopened.probe_health()?;

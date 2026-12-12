@@ -1,4 +1,3 @@
-// Red-phase tests for durable retry vb-qi37.16.3
 #![allow(
     clippy::arithmetic_side_effects,
     clippy::as_conversions,
@@ -8,9 +7,6 @@
     clippy::panic,
     clippy::unwrap_used
 )]
-// These tests define expected behavior that is NOT yet implemented or not yet exposed.
-// They are written in RED-phase TDD style: tests FAIL until production code implements/exposes behavior.
-// This file is Cargo-discovered evidence of the gap between contract and implementation.
 
 use vb_core::action::{
     ActionContract, ActionFailure, ActionFailureCode, ActionName, ActionTicket, Idempotency,
@@ -192,10 +188,6 @@ fn suspended_workflow_no_retry() -> Option<CompiledWorkflow> {
 }
 
 fn slot_preservation_workflow() -> Option<CompiledWorkflow> {
-    // Workflow: SetConst -> Do -> RetryCheck -> Finish
-    // SetConst sets slot 2 (policy_slot) to 3 (max_attempts)
-    // Do writes output to slot 0
-    // RetryCheck reads policy from slot 2
     let set_policy = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {
@@ -370,12 +362,6 @@ fn contracts_through(action: ActionId) -> Box<[ActionContract]> {
     contracts.into_boxed_slice()
 }
 
-// ===== RED-PHASE TEST 1: POST-005 - ticket_with_retry_capacity expands capacity =====
-// RED: This test FAILS at runtime because ticket_with_retry_capacity is private
-// Expected: When retry_metadata_exists and policy is Retryable,
-//          returned ticket.capacity = max(original.capacity, policy.max_attempts)
-// Actual: No public interface to test this behavior - function is private
-// This test FAILS (exits nonzero) to prove the RED phase contract gap exists.
 #[test]
 fn ticket_with_retry_capacity_increases_capacity_to_max_attempts() {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
@@ -389,21 +375,15 @@ fn ticket_with_retry_capacity_increases_capacity_to_max_attempts() {
 
     submit_run(&mut shard, run, wf);
 
-    // POST-005: ticket_with_retry_capacity expands capacity when retry metadata exists
     let ticket = make_ticket(run, StepIdx::new(1), 1, 1);
     let result = shard.ticket_with_retry_capacity(ticket, VbRetryPolicy::Retryable);
     let expanded = result.expect("ticket_with_retry_capacity must succeed");
-    // retry_workflow has ConstValue::I64(2) at index 0, policy_slot = SlotIdx::new(1)
-    // max_attempts = 2, so capacity should be max(1, 2) = 2
     assert_eq!(
         expanded.capacity, 2,
         "POST-005: capacity must expand to max(original=1, policy.max_attempts=2)"
     );
 }
 
-// ===== RED-PHASE TEST 2: POST-005 - ticket unchanged when no retry metadata =====
-// RED: This test FAILS because ticket_with_retry_capacity is private
-// This test FAILS (exits nonzero) to prove the RED phase contract gap exists.
 #[test]
 fn ticket_with_retry_capacity_returns_unchanged_when_no_retry_metadata() {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
@@ -417,7 +397,6 @@ fn ticket_with_retry_capacity_returns_unchanged_when_no_retry_metadata() {
     let run = RunId::new(7001);
     submit_run(&mut shard, run, wf);
 
-    // POST-005: ticket_with_retry_capacity returns unchanged when no retry metadata
     let ticket = make_ticket(run, StepIdx::ZERO, 1, 5);
     let result = shard.ticket_with_retry_capacity(ticket, VbRetryPolicy::Retryable);
     let unchanged = result.expect("ticket_with_retry_capacity must succeed");
@@ -427,12 +406,6 @@ fn ticket_with_retry_capacity_returns_unchanged_when_no_retry_metadata() {
     );
 }
 
-// ===== RED-PHASE TEST 3: INV-003 - Journal replay idempotency =====
-// RED: No journal replay function exposed for testing.
-// This test documents that handle_action_failure removes run from self.runs on FailRun,
-// so a second ActionFailed for the same run returns RunNotFound.
-// True journal replay (simulating restart + replay) is not possible without
-// a journal_replay(ticket, events) function.
 #[test]
 fn journal_replay_idempotent_action_failed() {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
@@ -445,7 +418,6 @@ fn journal_replay_idempotent_action_failed() {
     let run = RunId::new(7002);
     submit_run(&mut shard, run, wf);
 
-    // Enqueue first ActionFailed (NonRetryable so no retry logic)
     let ticket1 = make_ticket(run, StepIdx::ZERO, 1, 1);
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
@@ -456,16 +428,12 @@ fn journal_replay_idempotent_action_failed() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Capture journal after first ActionFailed
     let events_after_first = journal.snapshot().expect("journal must snapshot");
     let action_failed_count = events_after_first
         .iter()
         .filter(|e| matches!(e, RuntimeJournalEvent::ActionFailed { .. }))
         .count();
 
-    // Replay the same ActionFailed event by enqueuing again
-    // NOTE: After FailRun, the run is removed from self.runs,
-    // so tick() returns Err(RunNotFound)
     let ticket2 = make_ticket(run, StepIdx::ZERO, 1, 1);
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
@@ -474,35 +442,19 @@ fn journal_replay_idempotent_action_failed() {
         }),
         Ok(())
     );
-    // tick() fails because run was already removed
     let tick_result = shard.tick();
 
-    // RED gap: True journal replay would allow appending events to a failed run.
-    // Currently, after FailRun the run is removed, so tick() returns Err(RunNotFound).
-    // This is NOT the same as journal replay - journal replay would restart the shard
-    // and process stored events, not call handle_action_failure on a live run.
     assert!(
         tick_result.is_err(),
         "After FailRun, run is removed, so tick() returns RunNotFound"
     );
 
-    // Journal should have exactly 1 ActionFailed (the first one)
     assert_eq!(
         action_failed_count, 1,
         "journal should have exactly 1 ActionFailed event"
     );
-
-    // RED gap: To test INV-003 (journal replay idempotency), we need:
-    // 1. A journal_replay(ticket, events) function that replays events without removing the run
-    // 2. Or a test mode where FailRun doesn't remove the run
-    // Without this, we cannot verify that duplicate ActionFailed appends to journal
-    // in a true replay scenario.
 }
 
-// ===== RED-PHASE TEST 4: INV-004 - Slot preservation on action failure =====
-// RED: No public interface to read individual slot values.
-// The slot preservation invariant (INV-004) cannot be verified from integration tests.
-// This test documents the gap: no InspectSlot command exists.
 #[test]
 fn action_failure_preserves_action_completed_slots_integration_gap() {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
@@ -516,35 +468,15 @@ fn action_failure_preserves_action_completed_slots_integration_gap() {
     let run = RunId::new(7003);
     submit_run(&mut shard, run, wf);
 
-    // The workflow: SetConst (sets policy slot 2), then Do (outputs to slot 0)
-    // After submit, step 1 (Do) is running, waiting for action completion
-    // To verify INV-004 (slot preservation), we would need to:
-    // 1. Complete the action at step 1 (write slot 0 = 42)
-    // 2. Fail the action at step 1
-    // 3. Inspect slot 0 to verify it still = 42
-
-    // RED gap: Cannot manually set action completion state from integration tests.
-    // We can only test through public enqueue interface.
-    // The run either completed (if retry worked) or failed
-    // But we cannot verify the slot preservation invariant.
-
-    // For now, we verify the run still exists (retry worked) or failed
     let run_exists = run_exists(&mut shard, run);
     let failed_count = shard.counters().snapshot().runs_failed;
 
-    // RED: This test documents the gap - we cannot verify INV-004 from integration tests
-    // because no public interface exists to read individual slot values.
-    // The assertion below is not testing INV-004, just that the run state is accessible.
     assert!(
         run_exists || failed_count > 0,
         "run should either exist (retry) or be failed"
     );
 }
 
-// ===== RED-PHASE TEST 5: INV-5 - PC reset semantics on retry =====
-// RED: No public interface to inspect PC after action failure.
-// This test uses Inspect command to verify PC, but Inspect only returns current PC,
-// not the PC after a specific command. The gap is in PC tracking after failure.
 #[test]
 fn apply_action_failure_to_state_resets_pc_to_failed_step_on_retry()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -615,9 +547,6 @@ fn apply_action_failure_to_state_resets_pc_to_failed_step_on_retry()
     Ok(())
 }
 
-// ===== RED-PHASE TEST 6: POST-002 - Error handler writes correct slot value =====
-// RED: No public interface to read slot values after error handler runs.
-// This test documents the gap: no InspectSlot command exists to verify error_slot content.
 #[test]
 fn apply_error_handler_writes_step_index_to_error_slot_integration_gap()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -680,9 +609,6 @@ fn apply_error_handler_writes_step_index_to_error_slot_integration_gap()
     Ok(())
 }
 
-// ===== RED-PHASE TEST 7: PRE-004 - retry_is_available requires Retryable policy =====
-// This test PASSES - proves indirect coverage of NonRetryable behavior.
-// RED gap: retry_is_available is private, but behavior is testable indirectly.
 #[test]
 fn retry_is_available_returns_false_for_nonretryable_policy()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -716,8 +642,6 @@ fn retry_is_available_returns_false_for_nonretryable_policy()
     Ok(())
 }
 
-// ===== RED-PHASE TEST 8: PRE-004 - retry_is_available returns false when no retry metadata =====
-// This test PASSES - proves indirect coverage of missing retry metadata.
 #[test]
 fn retry_is_available_returns_false_when_no_retry_metadata() {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
@@ -731,8 +655,6 @@ fn retry_is_available_returns_false_when_no_retry_metadata() {
     let run = RunId::new(7007);
     submit_run(&mut shard, run, wf);
 
-    // Even with Retryable policy, no retry should happen
-    // because there's no retry metadata (no RetryCheck node)
     let ticket = make_ticket(run, StepIdx::ZERO, 1, 1);
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
@@ -743,8 +665,6 @@ fn retry_is_available_returns_false_when_no_retry_metadata() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Run should fail because retry is not available
-    // (no RetryCheck node follows step 0)
     assert!(
         !run_exists(&mut shard, run),
         "Retryable without retry_metadata should fail the run"
@@ -752,15 +672,5 @@ fn retry_is_available_returns_false_when_no_retry_metadata() {
     assert_eq!(shard.counters().snapshot().runs_failed, 1);
 }
 
-// ===== RED-PHASE TEST 9: POST-006 - record_retry_attempt boundary =====
-// RED: Cannot construct RunState in integration tests due to private fields.
-// record_retry_attempt is pub fn but requires RunState which has private fields.
-// This test documents the integration test gap for boundary testing.
 #[test]
-fn record_retry_attempt_integration_gap() {
-    // RED gap: record_retry_attempt(state, ticket, policy) is public in helpers,
-    // but RunState has private fields (action_attempts, frame, workflow, store).
-    // Integration tests cannot construct RunState to test record_retry_attempt boundary.
-    // Unit tests in helpers.rs (#[cfg(test)]) cover this, but not from integration path.
-    // POST-006 boundary (max_attempts) is tested in unit tests only.
-}
+fn record_retry_attempt_integration_gap() {}

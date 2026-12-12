@@ -54,7 +54,6 @@ fn accepted_item(field: &str, token: &str, expected: &str) -> Result<()> {
     Ok(())
 }
 
-// Original parse_scalar returns these unquoted tokens unchanged as strings.
 #[test]
 fn accepts_deferred_bare_null_as_original_literal() -> Result<()> {
     accepted_item("deferred_modes", "null", "null")

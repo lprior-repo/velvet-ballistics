@@ -1,16 +1,10 @@
 #![no_main]
 
-//! **Hardened (PO-vb-hbav-020)**: All `.ok()` suppression replaced with exhaustive
-//! `match` on `JournalError` variants. On `Ok`, event must pass `is_valid()`.
-//! Exercises `decode_record` with all known MAGIC constants and verifies
-//! that every error path is a known typed variant.
-
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
     let max_payload_len = 1024u32;
 
-    // Exercise decode_record_header with MAGIC_JOURNAL_EVENT.
     match vb_storage::decode_record_header(data, vb_storage::MAGIC_JOURNAL_EVENT, max_payload_len) {
         Ok(_header) => {}
         Err(error) => {
@@ -18,7 +12,6 @@ fuzz_target!(|data: &[u8]| {
         }
     }
 
-    // Exercise decode_record with all known MAGIC constants.
     let magics: [u32; 6] = [
         vb_storage::MAGIC_JOURNAL_EVENT,
         vb_storage::MAGIC_BLOB,
@@ -33,7 +26,6 @@ fuzz_target!(|data: &[u8]| {
             vb_storage::decode_record::<vb_storage::JournalEvent>(data, magic, max_payload_len);
         match result {
             Ok((_envelope, event)) => {
-                // On success, event must pass is_valid().
                 assert!(event.is_valid(), "decoded event must be structurally valid");
             }
             Err(error) => {
@@ -42,7 +34,6 @@ fuzz_target!(|data: &[u8]| {
         }
     }
 
-    // Exercise with boundary magic values.
     for magic in [0xFFFF_FFFFu32, 0x0000_0000u32] {
         let result =
             vb_storage::decode_record::<vb_storage::JournalEvent>(data, magic, max_payload_len);
@@ -57,14 +48,9 @@ fuzz_target!(|data: &[u8]| {
     }
 });
 
-/// Asserts that a journal error is a known current typed variant.
-///
-/// The CI exhaustiveness script enforces that every current production variant
-/// appears in this oracle body. New variants must be handled explicitly.
 fn assert_typed_journal_error(error: vb_storage::JournalError) {
     use vb_storage::JournalError;
     match error {
-        // Decode/parse errors
         JournalError::UnexpectedEof
         | JournalError::HeaderChecksumMismatch
         | JournalError::PayloadDigestMismatch
@@ -83,7 +69,6 @@ fn assert_typed_journal_error(error: vb_storage::JournalError) {
         | JournalError::SequenceGap { .. }
         | JournalError::ReplayKeyMismatch { .. }
         | JournalError::ReplayEnvelopeSequenceMismatch { .. }
-        // Internal/operational errors
         | JournalError::Fjall(_)
         | JournalError::Encode(_)
         | JournalError::KeyCapacity

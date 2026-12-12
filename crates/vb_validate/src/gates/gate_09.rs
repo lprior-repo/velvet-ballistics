@@ -4,15 +4,6 @@ use crate::{ValidationError, ValidationResult};
 use vb_core::ids::SlotIdx;
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, ExprOp, ExprProgram, WorkflowParts};
 
-// ---------------------------------------------------------------------------
-// Gate 9: All referenced slots exist within declared slot_count
-// ---------------------------------------------------------------------------
-
-/// Validates that every slot reference in the compiled IR is within the
-/// declared `slot_count`.
-///
-/// Gate 9 (contracts): no node, expression, accessor, or structural reference
-/// may refer to a slot index >= slot_count.
 pub fn validate_gate_09_slot_references(parts: &WorkflowParts) -> ValidationResult<()> {
     let slot_count = usize::from(parts.slot_count);
     for (node_index, node) in parts.nodes.iter().enumerate() {

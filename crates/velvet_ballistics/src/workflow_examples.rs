@@ -1,5 +1,3 @@
-//! Bounded execution of source examples during verification.
-
 use vb_compile::{AuthorValue, WorkflowSource, author_value_to_owned};
 use vb_core::{
     CompiledWorkflow, InputDefaultValue, RunId, SlotValue, StepBudget, Taint, ValueStore,
@@ -25,7 +23,6 @@ fn run(
 ) -> Result<(), String> {
     let mut checkpoint =
         ValueStore::with_max_slots(workflow.resource_contract().max_slots).checkpoint_v1();
-    // Canonical lowering puts numeric ports before named inputs and secret ports after them.
     let end = workflow
         .input_slots()
         .len()

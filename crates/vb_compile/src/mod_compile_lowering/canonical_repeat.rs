@@ -1,5 +1,3 @@
-//! Bounded Repeat bodies with lexical bindings.
-
 use crate::mod_compile_errors::{CompileError, CompileErrors};
 use crate::mod_compile_lowering::part_14::{emit_body_result, emit_scoped_typed_body};
 use crate::mod_compile_lowering::{CanonicalScope, SlotCompiler, body_width, checked_step_offset};

@@ -1,31 +1,24 @@
 #[path = "states_helpers.rs"]
 mod helpers;
 impl CollectStates {
-    /// Cold transport may borrow an empty terminal table without cloning it.
     pub(crate) fn transport_tables_empty(&self) -> bool {
         self.entries.is_empty() && self.lineages.is_empty()
     }
 
-    /// Create an empty state table.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Items consumed by every collect page delivered so far, including
-    /// collects whose pagination state was already removed at completion.
     #[must_use]
     pub fn total_items_consumed(&self) -> u64 {
         self.total_items_consumed
     }
 
-    /// Pages delivered by every collect so far, including collects whose
-    /// pagination state was already removed at completion.
     #[must_use]
     pub fn total_pages_delivered(&self) -> u64 {
         self.total_pages_delivered
     }
 
-    /// Insert or replace the state for the given key.
     pub fn upsert(&mut self, state: CollectPaginationState) -> Result<(), EngineError> {
         let key = (state.run_id, state.collector_slot);
         let (total, pages_total) = self.updated_totals(key, &state)?;
@@ -81,7 +74,6 @@ impl CollectStates {
         Ok(())
     }
 
-    /// Find the state matching (run_id, collector_slot, current_page).
     pub fn find(
         &self,
         run_id: RunId,
@@ -118,7 +110,6 @@ impl CollectStates {
         })
     }
 
-    /// Remove state for the given key.
     pub fn remove(&mut self, run_id: RunId, collector_slot: SlotIdx) {
         let key = (run_id, collector_slot);
         self.entries.remove(&key);
@@ -142,7 +133,6 @@ impl CollectStates {
         CollectPageOrderViolationKind::OutOfOrder
     }
 
-    /// Serialize the active state for a collector slot as durable frame extra data.
     pub fn capture_extra(
         &self,
         run_id: RunId,
@@ -157,7 +147,6 @@ impl CollectStates {
             })
     }
 
-    /// Capture the active state for a collector slot.
     #[must_use]
     pub fn capture_state(
         &self,
@@ -167,7 +156,6 @@ impl CollectStates {
         self.entries.get(&(run_id, collector_slot)).copied()
     }
 
-    /// Hydrate durable frame extra data into the pagination side table.
     pub fn hydrate_extra(
         &mut self,
         run_id: RunId,
@@ -215,7 +203,6 @@ impl CollectStates {
         })
     }
 
-    /// Hydrate durable pagination extras carried by slot-write journal events.
     pub fn hydrate_journal_events(&mut self, events: &[JournalEvent]) -> Result<(), EngineError> {
         events
             .iter()

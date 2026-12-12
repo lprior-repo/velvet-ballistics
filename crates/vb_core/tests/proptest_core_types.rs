@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Proptest property tests for core types: FiniteF64, Taint lattice, ValueStore, SlotValue.
 
 use proptest::prelude::*;
 use vb_core::Taint::{Clean, DerivedFromSecret, Secret};
@@ -8,21 +7,14 @@ use vb_core::ids::{BlobId, ListId, ObjectId, SymbolId};
 use vb_core::value::{FiniteF64, SlotValue, Taint, join_taint};
 use vb_core::value_store::ValueStore;
 
-// ---------------------------------------------------------------------------
-// Strategies
-// ---------------------------------------------------------------------------
-
 fn any_taint() -> impl Strategy<Value = Taint> {
     prop_oneof![Just(Clean), Just(DerivedFromSecret), Just(Secret)]
 }
 
 fn any_finite_bits() -> impl Strategy<Value = u64> {
-    // Generate a random u64 and clear the exponent-all-ones pattern that
-    // encodes NaN or infinity.  This guarantees a finite f64 every time.
     (any::<u64>()).prop_map(|bits| {
         let exp = (bits >> 52) & 0x7FF;
         if exp == 0x7FF {
-            // Replace NaN/Inf exponent with a normal number exponent.
             (bits & !(0x7FF_u64 << 52)) | (0x3FF_u64 << 52)
         } else {
             bits
@@ -34,9 +26,6 @@ fn any_non_clean_taint() -> impl Strategy<Value = Taint> {
     prop_oneof![Just(DerivedFromSecret), Just(Secret)]
 }
 
-/// Helper that inserts into the store by type index (0=symbol, 1=list,
-/// 2=object, 3=blob), returning a uniform `CoreResult<()>` so the caller
-/// does not need to handle different handle types.
 fn insert_by_type(store: &mut ValueStore, typ: u8) -> Result<(), CoreError> {
     match typ % 4 {
         0 => store.insert_symbol("s").map(|_| ()),
@@ -46,13 +35,7 @@ fn insert_by_type(store: &mut ValueStore, typ: u8) -> Result<(), CoreError> {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 1. FiniteF64 properties
-// ---------------------------------------------------------------------------
-
 proptest! {
-    /// Any bit-pattern that represents a finite f64 can be successfully
-    /// constructed as a FiniteF64.
     #[test]
     fn finite_f64_accepts_all_finite_bit_patterns(bits in any_finite_bits()) {
         let val = f64::from_bits(bits);
@@ -67,12 +50,8 @@ proptest! {
         prop_assert_eq!(finite.get(), val);
     }
 
-    /// NaN bit-patterns (quiet and signaling, positive and negative) are
-    /// always rejected by FiniteF64::new.
     #[test]
     fn finite_f64_rejects_all_nan_variants(payload in 1u64..0x0040_0000_0000_0000u64) {
-        // Construct a NaN by setting the exponent to all-ones and ensuring
-        // a non-zero mantissa.  Test both sign bits.
         for sign in [0u64, 1u64 << 63] {
             let nan_bits = sign | 0x7FF0_0000_0000_0000 | (payload & 0x000F_FFFF_FFFF_FFFF);
             let nan_val = f64::from_bits(nan_bits);
@@ -87,7 +66,6 @@ proptest! {
         }
     }
 
-    /// +/- infinity are always rejected regardless of sign.
     #[test]
     fn finite_f64_rejects_positive_and_negative_infinity(sign in 0u64..=1u64) {
         let inf_bits = (sign << 63) | 0x7FF0_0000_0000_0000u64;
@@ -102,18 +80,12 @@ proptest! {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 2. Taint lattice properties
-// ---------------------------------------------------------------------------
-
 proptest! {
-    /// join_taint is commutative: join(a, b) == join(b, a).
     #[test]
     fn taint_join_is_commutative(a in any_taint(), b in any_taint()) {
         prop_assert_eq!(join_taint(a, b), join_taint(b, a));
     }
 
-    /// join_taint is associative: join(join(a, b), c) == join(a, join(b, c)).
     #[test]
     fn taint_join_is_associative(
         a in any_taint(),
@@ -126,33 +98,23 @@ proptest! {
         );
     }
 
-    /// join_taint is idempotent: join(a, a) == a.
     #[test]
     fn taint_join_is_idempotent(a in any_taint()) {
         prop_assert_eq!(join_taint(a, a), a);
     }
 
-    /// join_taint(Clean, x) == x for any taint level x.
     #[test]
     fn taint_join_clean_is_identity(x in any_taint()) {
         prop_assert_eq!(join_taint(Clean, x), x);
     }
 
-    /// join_taint(Secret, x) == Secret for any non-Clean x.
     #[test]
     fn taint_join_secret_absorbs_non_clean(x in any_non_clean_taint()) {
         prop_assert_eq!(join_taint(Secret, x), Secret);
     }
 }
 
-// ---------------------------------------------------------------------------
-// 3. ValueStore arena cap properties
-// ---------------------------------------------------------------------------
-
 proptest! {
-    /// Inserting entries of mixed types until the cap is reached causes the
-    /// next insert (of any type) to fail with BudgetExceeded.  The cap is
-    /// never exceeded regardless of insertion order or type.
     #[test]
     fn arena_cap_is_never_exceeded_mixed_types(
         cap in 2u16..10u16,
@@ -163,7 +125,6 @@ proptest! {
 
         for typ in type_sequence {
             if store.total_arena_count() >= cap_u64 {
-                // Store is full; any insert must fail.
                 let result = insert_by_type(&mut store, typ);
                 prop_assert!(
                     matches!(
@@ -188,7 +149,6 @@ proptest! {
         }
     }
 
-    /// An uncapped store (cap == 0) accepts any number of inserts.
     #[test]
     fn arena_uncapped_allows_unlimited_inserts(count in 1u16..50u16) {
         let mut store = ValueStore::new();
@@ -204,8 +164,6 @@ proptest! {
         );
     }
 
-    /// Different value types (symbol, list, object, blob) all count toward
-    /// the same cap.
     #[test]
     fn arena_cap_counts_all_types_toward_same_limit(
         n_symbols in 0u16..3u16,
@@ -217,8 +175,6 @@ proptest! {
             .saturating_add(u64::from(n_lists))
             .saturating_add(u64::from(n_objects))
             .saturating_add(u64::from(n_blobs));
-        // Use cap = total so all should succeed.  Skip when total == 0 because
-        // a cap of 0 means "uncapped" in ValueStore's convention.
         let cap = u16::try_from(total).unwrap_or(u16::MAX);
         if cap == 0 {
             return Ok(());
@@ -244,7 +200,6 @@ proptest! {
 
         prop_assert_eq!(store.total_arena_count(), total);
 
-        // One more insert of any type must fail.
         let result = store.insert_symbol("overflow");
         prop_assert!(
             matches!(result, Err(CoreError::BudgetExceeded { .. })),
@@ -254,19 +209,12 @@ proptest! {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 4. SlotValue handle properties
-// ---------------------------------------------------------------------------
-
 proptest! {
-    /// Symbol values store a SymbolId handle (u32), not an inline string.
-    /// Round-tripping the handle through SlotValue::Symbol preserves the ID.
     #[test]
     fn slot_value_symbol_stores_handle_id(id in 0u32..1000u32) {
         let handle = SymbolId::new(id);
         let val = SlotValue::Symbol(handle);
         prop_assert_eq!(val.type_name(), "symbol");
-        // Verify the handle is the correct type by matching.
         let SlotValue::Symbol(recovered) = val else {
             return Err(proptest::test_runner::TestCaseError::fail(
                 "expected Symbol variant",
@@ -276,7 +224,6 @@ proptest! {
         prop_assert_eq!(recovered.get(), id);
     }
 
-    /// List values store a ListId handle (u32).
     #[test]
     fn slot_value_list_stores_handle_id(id in 0u32..1000u32) {
         let handle = ListId::new(id);
@@ -290,7 +237,6 @@ proptest! {
         prop_assert_eq!(recovered, handle);
     }
 
-    /// Object values store an ObjectId handle (u32).
     #[test]
     fn slot_value_object_stores_handle_id(id in 0u32..1000u32) {
         let handle = ObjectId::new(id);
@@ -304,7 +250,6 @@ proptest! {
         prop_assert_eq!(recovered, handle);
     }
 
-    /// Blob values store a BlobId handle (u64).
     #[test]
     fn slot_value_blob_stores_handle_id(id in 0u64..1000u64) {
         let handle = BlobId::new(id);
@@ -318,8 +263,6 @@ proptest! {
         prop_assert_eq!(recovered, handle);
     }
 
-    /// SlotValue handles remain distinct across different handle types --
-    /// a SymbolId(0) is never equal to a ListId(0) slot value.
     #[test]
     fn slot_value_handles_are_type_distinct(id in 0u32..100u32) {
         let sym = SlotValue::Symbol(SymbolId::new(id));

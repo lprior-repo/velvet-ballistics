@@ -22,7 +22,6 @@ impl OwnedRunInputsRecordV1 {
         Ok(record)
     }
 
-    /// Retains the complete validated bundle and exact accepted projection.
     pub fn new(
         run: RunId,
         artifact: WorkflowDigest,
@@ -54,7 +53,6 @@ impl OwnedRunInputsRecordV1 {
         Ok(record)
     }
 
-    /// Decodes an exact envelope and reconstructs through the real bundle validator.
     pub fn decode(
         bytes: &[u8],
         run: RunId,
@@ -80,12 +78,6 @@ impl OwnedRunInputsRecordV1 {
         Ok(record)
     }
 
-    /// Decodes for cold recovery: checks run and artifact identity plus the
-    /// full bundle validation, without a caller-supplied source expectation.
-    ///
-    /// The embedded source digest is covered by the tamper-evident input
-    /// digest; the caller must additionally validate the durable admission
-    /// binding (`validate_admission`), whose input digest anchors the record.
     pub fn decode_without_source(
         bytes: &[u8],
         run: RunId,
@@ -130,7 +122,6 @@ impl OwnedRunInputsRecordV1 {
         Ok(record)
     }
 
-    /// Revalidates all stored data against an independently accepted workflow.
     pub fn restore(&self, workflow: &CompiledWorkflow) -> Result<OwnedRootBundle, JournalError> {
         self.data.validate_integrity()?;
         let body = &self.data.body;
@@ -155,12 +146,10 @@ impl OwnedRunInputsRecordV1 {
         Ok(bundle)
     }
 
-    /// Checks projection, roots, arenas, references, taints, caps and digest.
     pub fn validate_workflow(&self, workflow: &CompiledWorkflow) -> Result<(), JournalError> {
         self.restore(workflow).map(drop)
     }
 
-    /// Validates the actual admission's run/artifact/complete-input binding.
     pub fn validate_admission(&self, event: &JournalEvent) -> Result<(), JournalError> {
         self.data.validate_integrity()?;
         match event {
@@ -191,31 +180,24 @@ impl OwnedRunInputsRecordV1 {
         .map(drop)
     }
 
-    /// Run owning all retained values.
     pub const fn run(&self) -> RunId {
         self.data.body.run
     }
-    /// Accepted artifact identity.
     pub const fn artifact_digest(&self) -> WorkflowDigest {
         self.data.body.artifact
     }
-    /// Complete retained workflow identity.
     pub const fn workflow_digest(&self) -> WorkflowDigest {
         self.data.body.workflow
     }
-    /// Original authored source identity.
     pub const fn source_digest(&self) -> WorkflowDigest {
         self.data.body.source
     }
-    /// Domain-separated complete owned-input identity.
     pub const fn input_digest(&self) -> WorkflowDigest {
         self.data.digest
     }
-    /// Canonical roots and their aggregate taints.
     pub fn roots(&self) -> &[(SlotIdx, SlotValue, Taint)] {
         &self.data.body.roots
     }
-    /// Complete identifier-ordered arenas and per-item taints.
     pub fn checkpoint(&self) -> &ValueStoreCheckpointV1 {
         &self.data.body.checkpoint
     }

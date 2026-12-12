@@ -1,5 +1,4 @@
 impl Shard {
-    /// Transitions a run to awaiting a timer (wait or ask timeout).
     pub(crate) fn await_timer(
         &mut self,
         run: RunId,

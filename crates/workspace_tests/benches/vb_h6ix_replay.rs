@@ -1,10 +1,3 @@
-//! vb-h6ix benchmarks: Replay Latest Execution Attempt Only
-//!
-//! Criterion benchmarks for the latest-attempt filtering replay logic.
-//!
-//! RED PHASE: These benchmarks will fail to compile until the implementation adds:
-//!   1. `attempt: u16` field to JournalEvent variants
-//!   2. Latest-attempt filtering logic in replay_events()
 
 #![allow(missing_docs)]
 
@@ -14,25 +7,19 @@ use vb_core::{ActionId, RunId, StepIdx, WorkflowDigest};
 use vb_storage::recovery::{ActionReplayTracker, replay_events};
 use vb_storage::{EventSeq, JournalEvent};
 
-/// Benchmark metadata format.
 fn metadata(_name: &str, extra: &str) -> String {
     format!("profile=bench;tool=criterion;bead=vb-h6ix;{}", extra)
 }
 
-/// Helper: create a test digest.
 fn test_digest(byte: u8) -> WorkflowDigest {
     WorkflowDigest::from_bytes([byte; 32])
 }
 
-// ============================================================================
-// Benchmark: replay_events with single attempt (baseline)
-// ============================================================================
 
 fn bench_replay_single_attempt(c: &mut Criterion) {
     let run = RunId::new(1);
     let _workflow = test_digest(0xAB);
 
-    // Build events for a single attempt
     let events: Vec<JournalEvent> = (0u16..100)
         .flat_map(|i| {
             let action = ActionId::new(i.rem_euclid(10));
@@ -73,17 +60,11 @@ fn bench_replay_single_attempt(c: &mut Criterion) {
     group.finish();
 }
 
-// ============================================================================
-// Benchmark: replay_events with mixed attempts (vb_h6ix core scenario)
-// ============================================================================
 
 fn bench_replay_mixed_attempts(c: &mut Criterion) {
     let run = RunId::new(1);
     let _workflow = test_digest(0xCD);
 
-    // Build events for two interleaved attempts
-    // Attempt 1: actions 1-50 (stale)
-    // Attempt 2: actions 51-100 (latest)
     let events: Vec<JournalEvent> = (0u16..100)
         .flat_map(|i| {
             let attempt = if i < 50 { 1 } else { 2 };
@@ -125,15 +106,11 @@ fn bench_replay_mixed_attempts(c: &mut Criterion) {
     group.finish();
 }
 
-// ============================================================================
-// Benchmark: replay_events with many stale events (worst case filtering)
-// ============================================================================
 
 fn bench_replay_many_stale_events(c: &mut Criterion) {
     let run = RunId::new(1);
     let _workflow = test_digest(0xEF);
 
-    // Build events where 90% are stale (attempt 1), only 10% are latest (attempt 2)
     let events: Vec<JournalEvent> = (0u16..1000)
         .flat_map(|i| {
             let attempt = if i < 900 { 1 } else { 2 };
@@ -175,9 +152,6 @@ fn bench_replay_many_stale_events(c: &mut Criterion) {
     group.finish();
 }
 
-// ============================================================================
-// Benchmark: tracker operations (isolated from replay)
-// ============================================================================
 
 fn bench_tracker_operations(c: &mut Criterion) {
     let mut group = c.benchmark_group("vb_h6ix_tracker");
@@ -210,9 +184,6 @@ fn bench_tracker_operations(c: &mut Criterion) {
     group.finish();
 }
 
-// ============================================================================
-// Criterion entry point
-// ============================================================================
 
 criterion::criterion_group!(
     vb_h6ix_benches,

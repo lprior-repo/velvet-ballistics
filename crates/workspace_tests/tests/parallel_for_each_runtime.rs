@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! End-to-end execution of whole-source parallel `for_each` through the runtime.
 
 use vb_compile::compile_workflow;
 use vb_core::engine::StepBudget;
@@ -63,8 +62,6 @@ fn drive_signal(
     .map_err(|error| format!("{error}"))
 }
 
-/// F1 regression: lane work consumes the drive-step budget exactly like the
-/// serial lowering, so a parallel `for_each` cannot run for free.
 #[test]
 fn parallel_for_each_exhausts_the_drive_step_budget() -> Result<(), String> {
     let parallel = compile("2")?;

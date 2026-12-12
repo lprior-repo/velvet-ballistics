@@ -1,4 +1,3 @@
-//! Checked source-to-IR layout, widths, and diagnostic names.
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -231,8 +230,6 @@ pub(in crate::mod_compile_lowering) fn layout_width(
         .ok_or(CompileError::StepIndexOutOfRange { value: index })
 }
 
-/// Name steps in backward-edge errors by walking the source layout; no
-/// compiled parts are cloned to build the diagnostic.
 pub(in crate::mod_compile_lowering) fn named_workflow_error(
     error: CompileError,
     steps: &[crate::StepAst],

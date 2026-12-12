@@ -1,5 +1,3 @@
-//! Allocate declarations before lowering any source expression or scratch state.
-
 use super::{ForEachInputs, SlotCompiler, constraint_from_input_schema, kind_from_input_schema};
 use crate::{AuthorValue, CompileError, CompileErrors, WorkflowSource};
 use std::collections::HashMap;
@@ -72,8 +70,6 @@ pub(super) fn prepare_source_declarations(
     Ok(names)
 }
 
-/// Rejects a `from` schema reference that names no declared input, variable,
-/// or secret. Only provably dangling references fail closed here.
 fn reject_dangling_schema_source(
     source: &WorkflowSource,
     schema: &AuthorValue,

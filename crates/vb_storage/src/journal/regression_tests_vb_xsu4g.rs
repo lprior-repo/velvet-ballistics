@@ -1,27 +1,3 @@
-//! Regression tests for bead vb-xsu4g: P0 durable action events must
-//! preserve the full `ActionTicket` (and specifically the
-//! `idempotency_key`) through the journal codec. The legacy
-//! `ActionCompletedEvent` variant dropped the ticket on the floor, so
-//! durable action events could not be matched with their scheduled
-//! ticket on replay. The fix introduced `ActionCompletedEnvelope`
-//! which carries the full ticket payload. These tests pin the
-//! encoding contract so any future field-shape change or
-//! `#[serde(...)]` attribute regression is caught by CI.
-//!
-//! Two layers are exercised:
-//!
-//! 1. Postcard-level roundtrip through the journal envelope using
-//!    `encode_record` + `parse_event`. This is the canonical decode
-//!    path for untrusted journal input streams and enforces the
-//!    `JournalEvent::is_valid()` and envelope/payload parity checks.
-//! 2. Fjall-backed journal roundtrip using `append_strict_batch`
-//!    plus `events_for_run`. This is the full durable path the
-//!    runtime actually uses when persisting `ActionCompletedEnvelope`.
-//!
-//! Both layers must preserve every `ActionTicket` field, including
-//! `idempotency_key`, otherwise recovery cannot dedupe a replayed
-//! completion against the scheduled ticket.
-
 #![forbid(unsafe_code)]
 
 use crate::{
@@ -34,10 +10,6 @@ use vb_core::{
     ActionId, ActionTicket, RunId, SlotIdx, StepIdx, WorkflowDigest, ids::SeqNo, value::Taint,
 };
 
-/// Construct a `ActionCompletedEnvelope` with distinctive, non-default
-/// values for every field. In particular the `idempotency_key` is
-/// non-zero and arbitrary, so a silent drop of the field during
-/// roundtrip will be caught by the equality assertion.
 fn sample_completed_envelope() -> JournalEvent {
     JournalEvent::ActionCompletedEnvelope {
         run: RunId::new(0x0123_4567_89AB_CDEF_u64),
@@ -63,8 +35,6 @@ fn sample_completed_envelope() -> JournalEvent {
     }
 }
 
-// ----- Postcard-level roundtrip through the journal envelope ------------
-
 #[test]
 fn action_completed_envelope_roundtrips_through_parse_event() {
     let original = sample_completed_envelope();
@@ -81,7 +51,6 @@ fn action_completed_envelope_roundtrips_through_parse_event() {
     let parsed = parse_event(&bytes)
         .expect("parse_event must decode ActionCompletedEnvelope after encode_record");
 
-    // Exact-shape match: this is the precise contract under test.
     match parsed {
         JournalEvent::ActionCompletedEnvelope {
             run,
@@ -102,9 +71,6 @@ fn action_completed_envelope_roundtrips_through_parse_event() {
             );
             assert_eq!(seq, EventSeq::new(1), "seq must survive");
 
-            // Full ticket must survive verbatim: same run, same step, same
-            // seq, same action, same attempt, same idempotency_key, same
-            // capacity. A field drop or rename fails this equality.
             let expected_ticket = ActionTicket {
                 run: RunId::new(0x0123_4567_89AB_CDEF_u64),
                 step: StepIdx::new(0x00C3),
@@ -145,8 +111,6 @@ fn action_completed_envelope_roundtrips_through_parse_event() {
     }
 }
 
-// ----- Fjall-backed durable journal roundtrip ----------------------------
-
 fn temp_journal() -> (tempfile::TempDir, crate::FjallJournal) {
     let temp = tempfile::tempdir().expect("tempdir creation must succeed");
     let journal =
@@ -159,8 +123,6 @@ fn action_completed_envelope_roundtrips_through_fjall_journal() {
     let (temp, journal) = temp_journal();
     let original = sample_completed_envelope();
 
-    // The journal enforces a contiguous per-run sequence starting at 0,
-    // so seed a `RunAccepted` event before the completion envelope.
     let run_accepted = JournalEvent::RunAccepted {
         run: original.run_id(),
         seq: EventSeq::new(0),
@@ -188,9 +150,6 @@ fn action_completed_envelope_roundtrips_through_fjall_journal() {
         "replayed ActionCompletedEnvelope must equal original including full ticket"
     );
 
-    // Defense in depth: the replayed ticket is the exact ticket, with
-    // the exact idempotency_key. This is the field recovery needs to
-    // match the completion back to its scheduled action.
     match replayed_envelope {
         JournalEvent::ActionCompletedEnvelope { ticket, .. } => {
             assert_eq!(
@@ -223,7 +182,5 @@ fn action_completed_envelope_roundtrips_through_fjall_journal() {
         other => panic!("expected ActionCompletedEnvelope, got {other:?}"),
     }
 
-    // Hold the temp dir alive until assertions are complete so the
-    // Fjall backing store is not dropped mid-test.
     drop(temp);
 }

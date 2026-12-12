@@ -1,4 +1,3 @@
-//! Closed local-only cases. Witness construction follows all cases and confirmed reap.
 use super::*;
 use crate::{
     DecodeError, DecodeLimits, HttpLimits, WorkflowCountAction, WorkflowObservationFailure,
@@ -18,20 +17,6 @@ impl From<FixtureFailure> for CaseFailure {
     }
 }
 
-/// Evidence of this process executing the closed local profile and reaping its worker.
-/// Not TLS/remote qualification, persistence, cryptographic attestation or authority.
-/// No public constructor, report conversion, Deserialize, Default or Clone exists.
-///
-/// ```compile_fail
-/// use vb_http::ExecutedLocalHttpConformance;
-/// let forged = ExecutedLocalHttpConformance {
-///     receipts: Vec::new(), schema: "caller report", source_fingerprint: [0; 32],
-/// };
-/// ```
-///
-/// ```compile_fail
-/// let forged: vb_http::ExecutedLocalHttpConformance = Default::default();
-/// ```
 #[derive(Debug)]
 pub struct ExecutedLocalHttpConformance {
     receipts: Vec<&'static str>,
@@ -51,7 +36,6 @@ impl ExecutedLocalHttpConformance {
     }
 }
 
-/// Failures contain static case labels only, never response bodies or credentials.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LocalConformanceFailure {
     Case(&'static str),
@@ -98,10 +82,6 @@ impl From<CaseFailure> for LocalConformanceFailure {
     }
 }
 
-/// Explicitly execute only the fixed local-loopback profile. Opens ephemeral local
-/// listeners and uses the production HTTP adapter. Never grants runtime admission.
-/// CleanupPending retains worker custody; use poll_local_conformance_cleanup.
-/// There is no universal bound on mutex acquisition, scheduling or OS join.
 pub fn run_local_conformance() -> Result<ExecutedLocalHttpConformance, LocalConformanceFailure> {
     run_local_stage().map_err(LocalConformanceFailure::from)
 }

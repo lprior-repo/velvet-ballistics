@@ -1,14 +1,3 @@
-//! Owned root bundle: validated, immutable root value set bound to a workflow projection.
-//!
-//! An `OwnedRootBundle` is constructed from a complete set of root values, a
-//! checkpointed value store, and a compiled workflow. The constructor validates
-//! the entire input set through eight phases before producing the bundle.
-//!
-//! The bundle is valid only against its retained input projection (digest, frame
-//! slot count, input slots, resource contract). It is not artifact authority and
-//! does not constitute a full runtime. Downstream consumers must compare the
-//! exact projection before use.
-
 mod binding;
 pub mod errors;
 mod graph;
@@ -31,10 +20,6 @@ use crate::workflow::{CompiledInputSlot, CompiledWorkflow, ResourceContract};
 use binding::Binding;
 mod source_prefix;
 
-/// Immutable owned root bundle.
-///
-/// Private fields; no Default, no Deserialize, no Clone.
-/// Valid only against the retained input projection.
 pub struct OwnedRootBundle {
     binding: Binding,
     checkpoint: ValueStoreCheckpointV1,
@@ -42,12 +27,6 @@ pub struct OwnedRootBundle {
 }
 
 impl OwnedRootBundle {
-    /// Construct an owned root bundle from roots, checkpoint, and workflow.
-    ///
-    /// Consumes all inputs. Validates through eight phases in strict order.
-    /// On success returns the immutable bundle. On failure returns a typed
-    /// error; no partial state is exposed. Equal text payloads are interned to
-    /// one admitted symbol identity, whether or not source metadata exists.
     pub fn new(
         mut roots: Box<[(SlotIdx, SlotValue, Taint)]>,
         mut checkpoint: ValueStoreCheckpointV1,
@@ -66,7 +45,6 @@ impl OwnedRootBundle {
             .map_err(OwnedRootBundleError::Checkpoint)?;
         validation::preflight(&checkpoint, workflow)?;
         roots::validate(&roots, workflow, &checkpoint)?;
-        // Preserve root kind/reference error precedence when no source prefix exists.
         if workflow.source_metadata().is_none() {
             source_prefix::relocate(&mut roots, &mut checkpoint, None)
                 .map_err(OwnedRootBundleError::Checkpoint)?;
@@ -93,49 +71,38 @@ impl OwnedRootBundle {
         })
     }
 
-    /// Workflow digest retained from input projection.
     pub fn digest(&self) -> WorkflowDigest {
         self.binding.workflow_digest()
     }
 
-    /// Frame slot count from workflow.
     pub fn frame_slot_count(&self) -> u16 {
         self.binding.slot_count()
     }
 
-    /// Input slots from workflow.
     pub fn input_slots(&self) -> &[CompiledInputSlot] {
         self.binding.input_slots()
     }
 
-    /// Resource contract from workflow.
     pub fn resource_contract(&self) -> &ResourceContract {
         self.binding.resource_contract()
     }
 
-    /// Checkpoint retained from input.
     pub fn checkpoint(&self) -> &ValueStoreCheckpointV1 {
         &self.checkpoint
     }
 
-    /// Declared input slot count (roots.len()).
     pub fn input_slot_count(&self) -> usize {
         self.roots.len()
     }
 
-    /// Roots as slice of (SlotIdx, SlotValue, Taint).
     pub fn roots(&self) -> &[(SlotIdx, SlotValue, Taint)] {
         &self.roots
     }
 
-    /// Check if a slot index is a declared root.
     pub fn has_root(&self, slot: SlotIdx) -> bool {
         self.root(slot).is_some()
     }
 
-    /// Get root value and taint for a declared root slot.
-    ///
-    /// Uses binary search on the canonical sorted roots.
     pub fn root(&self, slot: SlotIdx) -> Option<(SlotValue, Taint)> {
         let idx = slot.get();
         let pos = self
@@ -147,8 +114,6 @@ impl OwnedRootBundle {
             .map(|(_, value, taint)| (*value, *taint))
     }
 
-    /// Pure binding comparison: exact digest, frame count, input slots,
-    /// and entire ResourceContract equality. No digest alone, no activation.
     pub fn matches_workflow(&self, wf: &CompiledWorkflow) -> bool {
         self.binding.matches(wf)
     }

@@ -1,10 +1,6 @@
 use super::{InputDecl, StepTypes, Taint, ValueFact, ValueType, WorkflowTypes};
 use std::collections::HashMap;
 
-// ---------------------------------------------------------------------------
-// Internal: fact table
-// ---------------------------------------------------------------------------
-
 pub(crate) struct Facts {
     inputs: HashMap<String, ValueFact>,
     vars: HashMap<String, ValueFact>,

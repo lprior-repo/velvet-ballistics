@@ -1,5 +1,3 @@
-//! Fuzz target: storage_envelope_fuzz_boundary.
-
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {
     run_with_stdin(fuzz_lib::fuzz_storage_envelope_boundary)

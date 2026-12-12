@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-//! Frame-seed assembly and the [`RecoveryFrameSeedBuilder`] compatibility adapter.
-//!
-//! Also exposes admission recovery and dimension proof helpers for production bindings.
 
 use vb_core::{CompiledWorkflow, RunId, StepIdx, WorkflowDigest};
 
@@ -15,31 +12,22 @@ use super::accumulator::FrameSeedAccumulator;
 use super::derive_entries::{dimension_count, recovered_pending_actions, recovered_steps};
 use super::hydrate::RecoveredSlots;
 
-/// Builder that constructs a raw [`RecoveryFrameSeed`] from journal events.
-///
-/// This compatibility adapter is for low-level replay tests and verifier
-/// bridges that need the DTO shape directly. Normal recovery callers should use
-/// [`recover_runtime_frame_seed_from_events`] and receive a typed
-/// [`RecoveryFrameSeedProduct`].
 pub struct RecoveryFrameSeedBuilder<'a> {
     workflow: Option<&'a CompiledWorkflow>,
 }
 
 impl<'a> RecoveryFrameSeedBuilder<'a> {
-    /// Creates a frame seed builder without compiled workflow replay support.
     #[must_use]
     pub const fn new() -> Self {
         Self { workflow: None }
     }
 
-    /// Adds a compiled workflow used to reconstruct deterministic slot values.
     #[must_use]
     pub const fn with_workflow(mut self, workflow: &'a CompiledWorkflow) -> Self {
         self.workflow = Some(workflow);
         self
     }
 
-    /// Build a frame seed from a pre-collected event slice.
     pub fn build(&self, events: &[JournalEvent]) -> RecoveryResult<RecoveryFrameSeed> {
         match self.workflow {
             Some(workflow) => {
@@ -56,26 +44,18 @@ impl Default for RecoveryFrameSeedBuilder<'_> {
     }
 }
 
-/// Recovers a typed frame-seed product from ordered journal events.
-///
-/// Reconstructs step states, dimensions, and program counter from the
-/// durable event sequence, then immediately classifies the raw DTO so public
-/// callers cannot confuse replay shape with live-run resume authority.
 pub fn recover_runtime_frame_seed_from_events(
     events: &[JournalEvent],
 ) -> RecoveryResult<RecoveryFrameSeedProduct> {
     recover_raw_runtime_frame_seed_from_events(events).map(RecoveryFrameSeedProduct::from_seed)
 }
 
-/// Compatibility/raw replay DTO recovery for verifier and low-level callers.
 pub fn recover_raw_runtime_frame_seed_from_events(
     events: &[JournalEvent],
 ) -> RecoveryResult<RecoveryFrameSeed> {
     recover_runtime_frame_seed_from_events_inner(events, None)
 }
 
-/// Recovers a typed frame-seed product and reconstructs deterministic slot state
-/// from a compiled workflow before classification.
 pub fn recover_runtime_frame_seed_from_events_with_workflow(
     events: &[JournalEvent],
     workflow: &CompiledWorkflow,
@@ -90,7 +70,6 @@ pub fn recover_runtime_frame_seed_from_events_with_workflow(
         .map(RecoveryFrameSeedProduct::from_seed)
 }
 
-/// Compatibility/raw replay DTO recovery with compiled-workflow replay.
 pub fn recover_raw_runtime_frame_seed_from_events_with_workflow(
     events: &[JournalEvent],
     workflow: &CompiledWorkflow,
@@ -99,7 +78,6 @@ pub fn recover_raw_runtime_frame_seed_from_events_with_workflow(
     recover_runtime_frame_seed_from_events_inner(events, Some(workflow))
 }
 
-/// Recovers the latest admission metadata from ordered journal events.
 #[must_use]
 pub fn recover_run_admission_from_events(events: &[JournalEvent]) -> Option<RecoveredRunAdmission> {
     events.iter().rev().find_map(|event| match event {
@@ -142,21 +120,6 @@ pub fn recover_run_admission_from_events(events: &[JournalEvent]) -> Option<Reco
     })
 }
 
-/// Fail-closed gate for the compiled workflow digest used by recovery.
-///
-/// Preconditions:
-/// - `events` is the ordered slice passed to the surrounding recovery routine.
-/// - `expected` is the compiled workflow digest for the run being recovered.
-///
-/// Postconditions:
-/// - Returns `Ok(())` only when at least one `JournalEvent::RunAccepted` is
-///   present in `events` and its digest equals `expected`.
-/// - Returns `Err(RecoveryError::CompiledIrDigestMismatch { .. })` when a
-///   `RunAccepted` event is present but its digest differs from `expected`.
-/// - Returns `Err(RecoveryError::ReplayDivergence { step: StepIdx::ZERO,
-///   detail: "RunAccepted evidence missing" })` when `events` is empty or
-///   contains no `RunAccepted` event, so the gate fails closed on missing
-///   evidence rather than silently passing.
 pub(crate) fn reject_workflow_digest_mismatch(
     events: &[JournalEvent],
     expected: WorkflowDigest,
@@ -270,8 +233,6 @@ fn seed_unsupported_state(
 }
 
 fn reject_unbound_retry_policy(plan: &CompiledWorkflow) -> RecoveryResult<()> {
-    // RetryCheck reads an external runtime policy that admission does not retain.
-    // A workflow resource cap cannot substitute for that execution authority.
     for raw in 0..plan.node_count() {
         let node = plan
             .node(StepIdx::new(raw))

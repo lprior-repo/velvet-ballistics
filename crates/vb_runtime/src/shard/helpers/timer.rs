@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Timer registration, validation, and firing helpers.
 
 use vb_core::ids::StepIdx;
 use vb_core::workflow::{CompiledNodeKind, NodeContinuation};
@@ -7,7 +6,6 @@ use vb_core::workflow::{CompiledNodeKind, NodeContinuation};
 use crate::shard::types::{PendingTimer, PendingTimerKind};
 use crate::{RuntimeError, RuntimeResult};
 
-/// Returns true if a timer must be registered for the given step.
 pub fn timer_registration_required(state: &crate::shard::types::RunState, step: StepIdx) -> bool {
     let Some(node) = state.workflow.node(step) else {
         return false;
@@ -20,7 +18,6 @@ pub fn timer_registration_required(state: &crate::shard::types::RunState, step: 
     }
 }
 
-/// Advances state after a timer fires.
 pub fn advance_after_timer_fire(
     state: &mut crate::shard::types::RunState,
     timer: PendingTimer,
@@ -49,7 +46,6 @@ pub fn advance_after_timer_fire(
     Ok(())
 }
 
-/// Validates a timer fire without mutating the run frame.
 pub fn validate_timer_fire(
     state: &crate::shard::types::RunState,
     timer: PendingTimer,
@@ -86,8 +82,6 @@ fn timer_next_step(state: &crate::shard::types::RunState, step: StepIdx) -> Runt
         .ok_or(RuntimeError::InvalidTimerFire)
 }
 
-/// Current wall-clock time in milliseconds since the UNIX epoch, or None when
-/// the system clock is before the epoch or the value does not fit in a u64.
 pub fn wall_clock_millis_since_epoch() -> Option<u64> {
     #[cfg(test)]
     if let Some(millis) = test_wall_clock_millis() {
@@ -99,7 +93,6 @@ pub fn wall_clock_millis_since_epoch() -> Option<u64> {
         .and_then(|duration| u64::try_from(duration.as_millis()).ok())
 }
 
-/// Runtime clock reading as a result; an unavailable clock is an invariant violation.
 pub fn submission_time() -> RuntimeResult<u64> {
     wall_clock_millis_since_epoch().ok_or_else(|| RuntimeError::Core {
         source: Box::new(vb_core::errors::CoreError::InternalInvariantViolation {
@@ -119,7 +112,6 @@ fn test_wall_clock_millis() -> Option<Option<u64>> {
     TEST_WALL_CLOCK_MILLIS.with(|cell| cell.get())
 }
 
-/// Installs a deterministic wall clock for the current test thread.
 #[cfg(test)]
 pub(crate) fn install_wall_clock_millis_for_test(millis: u64) {
     TEST_WALL_CLOCK_MILLIS.with(|cell| cell.set(Some(Some(millis))));
@@ -130,13 +122,11 @@ pub(crate) fn install_wall_clock_unavailable_for_test() {
     TEST_WALL_CLOCK_MILLIS.with(|cell| cell.set(Some(None)));
 }
 
-/// Restores the real wall clock for the current test thread.
 #[cfg(test)]
 pub(crate) fn restore_wall_clock_for_test() {
     TEST_WALL_CLOCK_MILLIS.with(|cell| cell.set(None));
 }
 
-/// Restores the real wall clock when dropped, including on test panic.
 #[cfg(test)]
 pub(crate) struct WallClockGuard;
 
@@ -147,7 +137,6 @@ impl Drop for WallClockGuard {
     }
 }
 
-/// Installs a deterministic wall clock and returns a guard that restores it on drop.
 #[cfg(test)]
 pub(crate) fn install_wall_clock_millis_guard(millis: u64) -> WallClockGuard {
     install_wall_clock_millis_for_test(millis);

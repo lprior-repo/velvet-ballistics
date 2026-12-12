@@ -1,26 +1,4 @@
 #!/usr/bin/env bash
-# check-spelling-gate.sh
-# Mechanical gate: rejects new velvet-ballistics (wrong) spelling in active code/docs.
-# Canonical spelling is velvet-ballistics (correct).
-#
-# Allowlisted path patterns (skip these entirely):
-#   - .beads/            — Bead artifacts and CI output (not source)
-#   - .jj/               — JJ internal working-copy state
-#   - target/            — Build artifact directories
-#   - tests/             — Test clippy is not strict
-#   - benches/           — Bench clippy is not strict
-#   - velvet-ballistics-MASTER.md — The master contract file itself
-#   - check-spelling-gate.sh — This script (self-referential)
-#
-# Allowlisted content patterns (in OTHER files):
-#   - velvet-ballistics-MASTER.md     — reference to the master contract file
-#   - /home/.*/velvet-ballistics/   — source checkout path (external migration artifact)
-#   - FORBIDDEN_FEATURE_NAMES        — the check script uses wrong spelling as a forbid-tag
-#   - '"velvet-ballistics" is invalid' — rule statement in AGENTS.md
-#
-# Usage: bash scripts/check-spelling-gate.sh
-# Exit 0: gate passes (no violations)
-# Exit 1: gate fails (violations found)
 
 set -euo pipefail
 
@@ -30,8 +8,6 @@ echo "=== Spelling Gate: velvet-ballistics vs velvet-ballistics ===" >&2
 
 count=0
 
-# Collect all files containing the wrong spelling (recursive, with includes)
-# GNU grep-compatible: --include works with -r
 mapfile -t files < <(
     rtk grep -rl --include='*.rs' \
                  --include='*.toml' \
@@ -44,7 +20,6 @@ mapfile -t files < <(
 )
 
 for file in "${files[@]}"; do
-    # Path-based exclusions — skip these entirely
     case "$file" in
         *'/.beads/'*) continue ;;
         *'/.jj/'*) continue ;;
@@ -62,11 +37,8 @@ for file in "${files[@]}"; do
         *'final-'*) continue ;;
         *'proof-repair-'*) continue ;;
         *'black-hat-review-'*) continue ;;
-        # naming_scan defines LEGACY_* constants with wrong spelling as VALUES (intentional detection data)
         */naming_scan/*) continue ;;
-        # Test files in src/ (*_tests.rs) — test clippy is not strict
         *'_tests.rs') continue ;;
-        # JJ workspaces — isolated workspaces with their own state
         *'/vb-'*) continue ;;
         *'/femdation-vb-'*) continue ;;
         *'/go-skill-'*) continue ;;
@@ -74,34 +46,25 @@ for file in "${files[@]}"; do
         *'/pick5-'*) continue ;;
     esac
 
-    # For each remaining file, get matching lines
-    # GNU grep format: linenum:content
     while IFS= read -r line; do
         linenum="${line%%:*}"
         linecontent="${line#*:}"
 
-        # Allowlist content patterns:
-        # 1. Reference to the master file itself
         if [[ "$linecontent" == *'velvet-ballistics-MASTER.md'* ]]; then
             continue
         fi
-        # 2. Source checkout path (external migration artifact)
         if [[ "$linecontent" == *'/home/'*'/velvet-ballistics/'* ]]; then
             continue
         fi
-        # 3. FORBIDDEN_FEATURE_NAMES in check scripts
         if [[ "$linecontent" == *'FORBIDDEN_FEATURE_NAMES'* ]]; then
             continue
         fi
-        # 4. Rule text that states "velvet-ballistics is invalid" (AGENTS.md rule statement)
         if [[ "$linecontent" == *'velvet-ballistics` is invalid'* ]]; then
             continue
         fi
-        # 5. Dolt remote URL (external system, can't be changed)
         if [[ "$linecontent" == *'dolthub.com/'*'velvet-ballistics'* ]]; then
             continue
         fi
-        # 6. Test data in schema.rs/schema_tests.rs: wrong spelling as version string in test assertions
         if [[ "$linecontent" == *'velvet-ballistics/v2'* ]]; then
             continue
         fi

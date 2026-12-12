@@ -1,16 +1,9 @@
-//! Dense arena index layout for owned root bundle graph validation.
-//!
-//! Maps typed arena node IDs to dense indices for O(1) scratch access
-//! during graph traversal. Layout is computed once from the checkpoint
-//! and used for all graph validation phases.
-
 use crate::errors::CoreError;
 use crate::ids::{BlobId, ListId, ObjectId, SymbolId};
 use crate::root_bundle::errors::{ArenaNode, OwnedRootBundleError};
 use crate::value::SlotValue;
 use crate::value_store::ValueStoreCheckpointV1;
 
-/// Dense index layout for the arena.
 pub(in crate::root_bundle) struct Layout {
     symbol_count: u32,
     list_count: u32,
@@ -22,7 +15,6 @@ pub(in crate::root_bundle) struct Layout {
     total: usize,
 }
 
-/// Typed arena node counts extracted from checkpoint.
 struct Counts {
     symbols: u32,
     lists: u32,
@@ -30,7 +22,6 @@ struct Counts {
     blobs: u64,
 }
 
-/// Computed region offsets for arena layout.
 struct Offsets {
     list: usize,
     object: usize,
@@ -39,7 +30,6 @@ struct Offsets {
 }
 
 impl Layout {
-    /// Compute the dense index layout from a checkpoint.
     pub(in crate::root_bundle) fn new(
         checkpoint: &ValueStoreCheckpointV1,
     ) -> Result<Self, OwnedRootBundleError> {
@@ -47,7 +37,6 @@ impl Layout {
         Self::from_counts(counts)
     }
 
-    /// Build layout from already-converted counts.
     fn from_counts(counts: Counts) -> Result<Self, OwnedRootBundleError> {
         let offsets = compute_offsets(&counts)?;
         Ok(Self {
@@ -62,12 +51,10 @@ impl Layout {
         })
     }
 
-    /// Total number of arena entries.
     pub(in crate::root_bundle) fn len(&self) -> usize {
         self.total
     }
 
-    /// Map a typed arena node to its dense index.
     pub(in crate::root_bundle) fn index(
         &self,
         node: ArenaNode,
@@ -80,7 +67,6 @@ impl Layout {
         }
     }
 
-    /// Map a dense index back to its typed arena node.
     pub(in crate::root_bundle) fn node(
         &self,
         index: usize,
@@ -89,7 +75,6 @@ impl Layout {
     }
 }
 
-/// Convert checkpoint lengths to typed arena counts.
 fn convert_counts(checkpoint: &ValueStoreCheckpointV1) -> Result<Counts, OwnedRootBundleError> {
     let symbols = u32::try_from(checkpoint.symbols.len()).map_err(|_| invariant())?;
     let lists = u32::try_from(checkpoint.lists.len()).map_err(|_| invariant())?;
@@ -103,7 +88,6 @@ fn convert_counts(checkpoint: &ValueStoreCheckpointV1) -> Result<Counts, OwnedRo
     })
 }
 
-/// Compute region offsets from arena counts.
 fn compute_offsets(counts: &Counts) -> Result<Offsets, OwnedRootBundleError> {
     let list = usize::try_from(counts.symbols).map_err(|_| invariant())?;
     let list_count = usize::try_from(counts.lists).map_err(|_| invariant())?;
@@ -126,7 +110,6 @@ fn compute_offsets(counts: &Counts) -> Result<Offsets, OwnedRootBundleError> {
     })
 }
 
-/// Validate ID is within count and compute dense index.
 fn checked_index(offset: usize, id: u64, count: u64) -> Result<usize, OwnedRootBundleError> {
     if id >= count {
         return Err(invariant());
@@ -137,7 +120,6 @@ fn checked_index(offset: usize, id: u64, count: u64) -> Result<usize, OwnedRootB
         .ok_or(OwnedRootBundleError::ArenaCountOverflow)
 }
 
-/// Determine arena node from dense index.
 fn node_from_index(layout: &Layout, index: usize) -> Result<ArenaNode, OwnedRootBundleError> {
     if index >= layout.total {
         return Err(invariant());
@@ -154,31 +136,26 @@ fn node_from_index(layout: &Layout, index: usize) -> Result<ArenaNode, OwnedRoot
     node_blob(relative(index, layout.blob_offset)?)
 }
 
-/// Construct Symbol arena node from index.
 fn node_symbol(index: usize) -> Result<ArenaNode, OwnedRootBundleError> {
     let id = u32::try_from(index).map_err(|_| invariant())?;
     Ok(ArenaNode::Symbol(SymbolId::new(id)))
 }
 
-/// Construct List arena node from offset.
 fn node_list(offset: usize) -> Result<ArenaNode, OwnedRootBundleError> {
     let id = u32::try_from(offset).map_err(|_| invariant())?;
     Ok(ArenaNode::List(ListId::new(id)))
 }
 
-/// Construct Object arena node from offset.
 fn node_object(offset: usize) -> Result<ArenaNode, OwnedRootBundleError> {
     let id = u32::try_from(offset).map_err(|_| invariant())?;
     Ok(ArenaNode::Object(ObjectId::new(id)))
 }
 
-/// Construct Blob arena node from offset.
 fn node_blob(offset: usize) -> Result<ArenaNode, OwnedRootBundleError> {
     let id = u64::try_from(offset).map_err(|_| invariant())?;
     Ok(ArenaNode::Blob(BlobId::new(id)))
 }
 
-/// Map a slot value to its arena node, if any.
 pub(in crate::root_bundle) fn node_of(value: SlotValue) -> Option<ArenaNode> {
     match value {
         SlotValue::Null => None,
@@ -192,14 +169,12 @@ pub(in crate::root_bundle) fn node_of(value: SlotValue) -> Option<ArenaNode> {
     }
 }
 
-/// Create an internal invariant violation error.
 pub(in crate::root_bundle) fn invariant() -> OwnedRootBundleError {
     OwnedRootBundleError::Checkpoint(CoreError::InternalInvariantViolation {
         reason: "owned_root_graph_shape".into(),
     })
 }
 
-/// Fallibly allocate a Vec with exact capacity, then resize.
 pub(in crate::root_bundle) fn reserve<T: Clone>(
     len: usize,
     value: T,

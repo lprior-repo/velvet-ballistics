@@ -1,10 +1,6 @@
-// ===========================================================================
-// Test 5: budget validation rejects oversized workflow
-// ===========================================================================
 
 #[test]
 fn budget_validation_rejects_oversized_workflow() {
-    // Given: a BoundednessPolicy with very tight limits
     let tight_policy = vb_core::BoundednessPolicy {
         max_total_steps: 2,
         max_total_slots: 10,
@@ -18,7 +14,6 @@ fn budget_validation_rejects_oversized_workflow() {
         ..vb_core::BoundednessPolicy::DEFAULT
     };
 
-    // When: creating a 3-node workflow that exceeds the step limit
     let budget = vb_core::WholeWorkflowBudget {
         max_total_steps: 3,
         max_total_slots: 5,
@@ -52,7 +47,6 @@ fn budget_validation_rejects_oversized_workflow() {
         max_cost_units: 0,
     };
 
-    // Then: validation rejects the budget
     match tight_policy.validate(&budget) {
         Err(vb_core::BudgetError::TotalStepsExceeded { actual, limit }) => {
             assert_eq!(actual, 3, "actual should be 3");
@@ -66,8 +60,6 @@ fn budget_validation_rejects_oversized_workflow() {
         }
     }
 
-    // Also verify that compile_workflow rejects a workflow exceeding ResourceContract limits
-    // by constructing a WorkflowParts with max_steps=1 but 2 nodes
     let node0 = vb_core::workflow::node(StepIdx::new(0), CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::new(0)), Some(StepIdx::new(1)));
     let node1 = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None);
     let mut tight_contract = ResourceContract::DEFAULT;
@@ -89,14 +81,12 @@ fn budget_validation_rejects_oversized_workflow() {
         step_names: Box::default(),
     };
 
-    // Then: construction should fail because 2 nodes > max_steps(1)
     let result = CompiledWorkflow::try_from_parts(oversized_parts);
     assert!(
         result.is_err(),
         "workflow with 2 nodes exceeding max_steps=1 should be rejected at construction"
     );
 
-    // Verify slot limit rejection too
     let single_node = vb_core::workflow::node(StepIdx::new(0), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None);
     let mut slot_contract = ResourceContract::DEFAULT;
     slot_contract.max_slots = 0;
@@ -380,20 +370,15 @@ fn budget_validation_rejects_result_bytes_exceeded() {
     }
 }
 
-// ===========================================================================
-// Test 6: taint propagates through expression eval
-// ===========================================================================
 
 #[test]
 fn taint_propagates_through_expression_eval() {
-    // Given: a workflow with an EvalExpr node that loads slot 0 into an expression
     let digest = WorkflowDigest::from_bytes([7u8; 32]);
     let Some(workflow) = eval_expr_taint_workflow(digest) else {
         fail_assert!("workflow construction failed");
         return;
     };
 
-    // Create a run frame, write a Secret-tainted value to slot 0
     let run_id = RunId::new(7);
     let mut frame = match vb_core::engine::new_run_frame(run_id, &workflow) {
         Ok(f) => f,
@@ -403,7 +388,6 @@ fn taint_propagates_through_expression_eval() {
         }
     };
 
-    // Write a Secret-tainted value into slot 0 (the expression input)
     match frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(41), Taint::Secret) {
         Ok(()) => {}
         Err(err) => {
@@ -412,7 +396,6 @@ fn taint_propagates_through_expression_eval() {
         }
     }
 
-    // Verify slot 0 is Secret
     match frame.read_taint(SlotIdx::new(0)) {
         Ok(Taint::Secret) => {}
         Ok(other) => {
@@ -425,15 +408,12 @@ fn taint_propagates_through_expression_eval() {
         }
     }
 
-    // When: evaluating the expression that loads slot 0
     let mut store = vb_core::value_store::ValueStore::new();
     let eval_result =
         vb_core::engine::eval_expr_with_store(&workflow, &frame, &mut store, ExprIdx::new(0));
 
-    // Then: the result value is correct and the taint has propagated
     match eval_result {
         Ok((value, taint)) => {
-            // 41 (slot 0) + 1 (const 0) = 42
             assert_eq!(
                 value,
                 SlotValue::I64(42),
@@ -450,8 +430,6 @@ fn taint_propagates_through_expression_eval() {
         }
     }
 
-    // Also run through the engine to verify taint reaches the Finish signal
-    // Reinitialize frame with the tainted slot
     let mut frame2 = match vb_core::engine::new_run_frame(run_id, &workflow) {
         Ok(f) => f,
         Err(err) => {
@@ -466,7 +444,6 @@ fn taint_propagates_through_expression_eval() {
             return;
         }
     }
-    // Set the PC to step 0 and start execution
     let mut budget = vb_core::engine::StepBudget::new(100);
     let mut store2 = vb_core::value_store::ValueStore::new();
     let signal =

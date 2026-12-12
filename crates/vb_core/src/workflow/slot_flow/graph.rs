@@ -15,7 +15,6 @@ pub(in crate::workflow) struct Edge {
     pub(super) route: Route,
 }
 
-/// Execution edges, deliberately distinct from structural target inventory.
 pub(in crate::workflow) fn successors(node: &CompiledNode) -> FlowResult<Vec<Edge>> {
     let branches = match &node.kind {
         K::Choose { branches, .. } => branches.len(),

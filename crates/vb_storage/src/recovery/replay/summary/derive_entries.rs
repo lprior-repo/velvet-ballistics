@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Recovered entry assembly and observed-dimension counting for frame-seed
-//! derivation in [`super::derive`].
 
 use std::collections::{HashMap, HashSet};
 

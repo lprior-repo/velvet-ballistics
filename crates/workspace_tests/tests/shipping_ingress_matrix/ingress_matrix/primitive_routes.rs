@@ -1,6 +1,3 @@
-//! Per-family source primitives over the real Unix-socket binary IPC route,
-//! followed by drop/reopen/recovery classification of the recorded outcome.
-
 #![forbid(unsafe_code)]
 
 use std::io::Write;

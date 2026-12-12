@@ -1,6 +1,5 @@
 #[test]
 fn submit_returns_active_run_capacity_exceeded_at_limit() {
-    // Given a shard with max_active_runs = 1 and one active run
     let config = ShardConfig {
         command_queue_capacity: 16,
         trace_capacity: 16,
@@ -24,7 +23,6 @@ fn submit_returns_active_run_capacity_exceeded_at_limit() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // When submitting a second run
     let Some(wf2) = suspended_workflow() else {
         return;
     };
@@ -38,7 +36,6 @@ fn submit_returns_active_run_capacity_exceeded_at_limit() {
         }),
         Ok(())
     );
-    // Then tick returns ActiveRunCapacityExceeded with capacity 1
     assert_eq!(
         shard.tick(),
         Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 1 })
@@ -47,14 +44,12 @@ fn submit_returns_active_run_capacity_exceeded_at_limit() {
 
 #[test]
 fn shard_submit_creates_run_state_in_runs_map() {
-    // Given a shard and a workflow
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = suspended_workflow() else {
         return;
     };
     let run = super::RunId::new(10);
-    // When submitting a run
     assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             inputs: Box::from([(SlotIdx::new(0), SlotValue::I64(0))]),
@@ -66,7 +61,6 @@ fn shard_submit_creates_run_state_in_runs_map() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then inspecting the run returns Found (proving it's in the runs map)
     assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
@@ -82,7 +76,6 @@ fn shard_submit_creates_run_state_in_runs_map() {
             assert_eq!(snapshot.correlation, 1);
         }
         other => {
-            // Wrong: expected Found
             assert_eq!(other, None);
         }
     }
@@ -90,14 +83,12 @@ fn shard_submit_creates_run_state_in_runs_map() {
 
 #[test]
 fn shard_submit_records_run_submitted_trace_event() {
-    // Given a shard and a workflow
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = suspended_workflow() else {
         return;
     };
     let run = super::RunId::new(20);
-    // When submitting a run
     assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             inputs: Box::from([(vb_core::SlotIdx::ZERO, vb_core::SlotValue::I64(0))]),
@@ -109,7 +100,6 @@ fn shard_submit_records_run_submitted_trace_event() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then the trace ring contains a RunSubmitted event
     let events = shard.trace_ring_mut().drain();
     let found = events
         .iter()
@@ -119,14 +109,12 @@ fn shard_submit_records_run_submitted_trace_event() {
 
 #[test]
 fn shard_submit_drives_run_immediately_for_finished_workflow() {
-    // Given a shard and a finished workflow
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = finished_workflow() else {
         return;
     };
     let run = super::RunId::new(30);
-    // When submitting a run with a finishing workflow
     assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithContracts {
             run: run,
@@ -137,10 +125,8 @@ fn shard_submit_drives_run_immediately_for_finished_workflow() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then the run is completed (not in runs map anymore) and counter shows completed
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
     assert_eq!(shard.counters().snapshot().runs_submitted, 1);
-    // And inspect returns NotFound since the run finished
     assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
@@ -160,26 +146,21 @@ fn shard_submit_drives_run_immediately_for_finished_workflow() {
 
 #[test]
 fn shard_resume_returns_error_for_unknown_run() {
-    // Given a shard with no runs
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
-    // When resuming a non-existent run
     assert_eq!(
         shard.enqueue(ShardCommand::Resume {
             run: super::RunId::new(999),
         }),
         Ok(())
     );
-    // Then tick returns RunNotFound
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
 }
 
 #[test]
 fn shard_action_completed_returns_error_for_unknown_run() {
-    // Given a shard with no runs
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
-    // When completing an action for a non-existent run
     assert_eq!(
         shard.enqueue(ShardCommand::ActionCompletedLegacy {
             run: super::RunId::new(888),
@@ -187,13 +168,11 @@ fn shard_action_completed_returns_error_for_unknown_run() {
         }),
         Ok(())
     );
-    // Then tick returns RunNotFound
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
 }
 
 #[test]
 fn shard_action_completed_marks_step_succeeded() {
-    // Given a shard with a suspended run (Do node at step 0)
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = suspended_workflow() else {
@@ -211,10 +190,8 @@ fn shard_action_completed_marks_step_succeeded() {
         Ok(())
     );
     let tick1 = shard.tick();
-    // Then first tick succeeds (Do node suspends)
     assert_eq!(tick1, Ok(true));
     assert_eq!(shard.counters().snapshot().runs_submitted, 1);
-    // When completing the action at step 0
     assert_eq!(
         shard.enqueue(ShardCommand::ActionCompletedLegacy {
             run,
@@ -223,9 +200,7 @@ fn shard_action_completed_marks_step_succeeded() {
         Ok(())
     );
     let tick2 = shard.tick();
-    // Then second tick succeeds
     assert_eq!(tick2, Ok(true));
-    // And the trace ring has an ActionCompleted event
     let events = shard.trace_ring_mut().drain();
     let found = events.iter().any(|e| {
         *e == TraceEvent::ActionCompleted {
@@ -238,7 +213,6 @@ fn shard_action_completed_marks_step_succeeded() {
 
 #[test]
 fn shard_action_completed_records_trace_event() {
-    // Given a shard with a suspended run
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = suspended_workflow() else {
@@ -256,7 +230,6 @@ fn shard_action_completed_records_trace_event() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // When completing the action
     assert_eq!(
         shard.enqueue(ShardCommand::ActionCompletedLegacy {
             run,
@@ -265,7 +238,6 @@ fn shard_action_completed_records_trace_event() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then the trace ring contains an ActionCompleted event
     let events = shard.trace_ring_mut().drain();
     let found = events.iter().any(|e| {
         *e == TraceEvent::ActionCompleted {

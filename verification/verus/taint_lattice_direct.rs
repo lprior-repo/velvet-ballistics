@@ -1,4 +1,3 @@
-//! Lattice laws over the actual five-variant runtime taint and join body.
 use vstd::prelude::*;
 #[path = "../../crates/vb_core/src/value/taint.rs"]
 mod production;
@@ -48,4 +47,4 @@ pub fn clean_derived_preserves_derived() -> (out: production::Taint)
     production::join_taint(production::Taint::Clean, production::Taint::DerivedFromSecret)
 }
 
-} // verus!
+}

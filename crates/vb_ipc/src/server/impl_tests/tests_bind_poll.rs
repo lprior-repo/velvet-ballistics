@@ -1,4 +1,3 @@
-// ── bind tests ──────────────────────────────────────────────────────────────
 
 #[test]
 fn bind_creates_server_at_new_socket_path() {
@@ -37,7 +36,6 @@ fn bind_to_nested_directory_fails() {
     };
 }
 
-// ── poll_once tests ─────────────────────────────────────────────────────────
 
 #[test]
 fn poll_once_returns_ok_when_no_events() {
@@ -46,7 +44,6 @@ fn poll_once_returns_ok_when_no_events() {
     let mut server = IpcServer::bind(&path).expect("bind should succeed");
     let mut runtime = make_runtime();
 
-    // Poll with zero timeout: no clients connected, should return immediately.
     let result = server.poll_once(&mut runtime, Some(Duration::ZERO));
 
     let Ok(continuing) = result else {
@@ -64,7 +61,6 @@ fn poll_once_accepts_client_connection() {
 
     let _client = make_client(&path);
 
-    // Poll to accept the client.
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
 
     assert!(

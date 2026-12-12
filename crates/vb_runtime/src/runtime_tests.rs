@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Tests for the multi-shard runtime.
 
 use crate::journal::{RuntimeJournal, RuntimeJournalEvent, VolatileRuntimeJournal};
 use crate::runtime::Runtime;

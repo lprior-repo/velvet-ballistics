@@ -1,9 +1,3 @@
-//! Constructor barrier tests — malformed concurrent fixtures remain rejected.
-//!
-//! Each malformed fixture asserts the exact intended structural error.
-//! Shared bootstrap fixtures have no actual LaneEnd node; the join target
-//! is step 2 (Nop), not a paired loop region.
-
 use crate::ids::{BranchCount, FanoutLimit, SlotIdx, StepIdx, WorkflowDigest};
 use crate::workflow::{
     CompiledInputConstraint, CompiledInputSlot, CompiledNodeKind, CompiledWorkflow, InputSlotKind,
@@ -101,11 +95,8 @@ fn foreach_unpaired_lane_rejected() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-// ORIGINAL registered positive C4 cases restored using super::build_parts()
-
 #[test]
 fn first_success_ctor_is_still_fail_closed() -> Result<(), Box<dyn std::error::Error>> {
-    // Valid paired FirstSuccess graph with original 4-node geometry from pair_tests.rs.
     let parts = super::build_parts();
     let mut modified = parts;
     modified.nodes.get_mut(0).ok_or("fixture")?.kind = CompiledNodeKind::FirstSuccessStart {
@@ -147,7 +138,6 @@ fn restored_foreach_parts() -> Result<WorkflowParts, Box<dyn std::error::Error>>
 
 #[test]
 fn foreach_ctor_is_still_fail_closed() -> Result<(), Box<dyn std::error::Error>> {
-    // Original paired geometry consumes the declared List input at slot 0.
     let parts = restored_foreach_parts()?;
     let parts_clone = parts.clone();
     let wf = CompiledWorkflow::try_from_concurrent_parts(parts)?;

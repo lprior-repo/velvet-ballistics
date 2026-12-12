@@ -1,30 +1,15 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! Additional Gate 8 harnesses retaining full WorkflowParts generation.
-//!
-//! Canonical projection proofs live beneath the production gates module.
-//! These additional harnesses exercise the full WorkflowParts structurally via kani::Arbitrary:
-//! nodes (all CompiledNodeKind variants), expressions, constants, step_names,
-//! and resource_contract. Gate 8 only reads accessor paths against slot_count
-//! and symbols_count, but the harnesses prove that arbitrary WorkflowParts shapes
-//! never cause panics and always yield deterministic Ok/Err outcomes.
-//!
-//! PO-014 support repair: this cfg(kani)-only artifact must compile when the
-//! vb_compile idempotency parity harness is selected, because Cargo compiles the
-//! dependent vb_validate crate under cfg(kani) first.
-
 use crate::{ValidationError, gates::validate_gate_08_accessor_path_segments};
 use vb_core::ids::{SlotIdx, StepIdx, SymbolId};
 use vb_core::workflow::{AccessorProgram, CompiledNodeKind, PathSegment, WorkflowParts, node};
 
-/// Harness 4: Arbitrary WorkflowParts with u32::MAX index sentinel is rejected.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_gate_08_arbitrary_parts_index_sentinel_rejected() {
     let mut parts: WorkflowParts = kani::any();
 
-    // Corrupt the first accessor path to contain a u32::MAX sentinel.
     if !parts.accessors.is_empty() {
         for segment in parts.accessors[0].path.iter_mut() {
             if matches!(segment, PathSegment::Index(_)) {
@@ -42,20 +27,15 @@ fn kani_gate_08_arbitrary_parts_index_sentinel_rejected() {
     std::mem::forget(parts);
 }
 
-/// Harness 5: Full structural variety — nodes, expressions, constants, step_names.
-///
-/// Proves that Gate 8 is immune to structural noise in unrelated tables.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_gate_08_full_structure_no_panic() {
     let parts: WorkflowParts = kani::any();
 
-    // Gate 8 should never panic regardless of nodes/expressions/constants/step_names shape.
     let _result = validate_gate_08_accessor_path_segments(&parts);
     std::mem::forget(parts);
 }
 
-/// Harness 6: Cover structural variety facets for tracking.
 #[kani::proof]
 fn kani_gate_08_structure_coverage() {
     let parts: WorkflowParts = kani::any();
@@ -84,7 +64,6 @@ fn kani_gate_08_structure_coverage() {
     std::mem::forget(parts);
 }
 
-/// Harness 7: Arbitrary resource_contract — Gate 8 ignores it but must tolerate any shape.
 #[kani::proof]
 #[kani::unwind(3)]
 fn kani_gate_08_arbitrary_resource_contract() {
@@ -92,37 +71,25 @@ fn kani_gate_08_arbitrary_resource_contract() {
     kani::assume(parts.slot_count > 0);
     kani::assume(parts.slot_count <= 16);
 
-    // Gate 8 does not inspect resource_contract, but arbitrary parts must not panic.
     let _result = validate_gate_08_accessor_path_segments(&parts);
     std::mem::forget(parts);
 }
 
-/// Harness 8: step_names correlation — step_names length varies independently of slot_count.
-///
-/// Gate 8 does not read step_names, but arbitrary WorkflowParts may have mismatched
-/// lengths. This proves the validator does not crash on such mismatches.
 #[kani::proof]
 #[kani::unwind(3)]
 fn kani_gate_08_step_names_independent_of_slots() {
     let parts: WorkflowParts = kani::any();
-    // slot_count and step_names.len() are independent; Gate 8 must tolerate any combination.
     let _result = validate_gate_08_accessor_path_segments(&parts);
     std::mem::forget(parts);
 }
 
-/// Harness 9: Empty nodes + valid accessors — Gate 8 does not require non-empty nodes.
-///
-/// GOD RULE fix: replaced hardcoded WorkflowParts with kani::any() + structural constraints.
-/// Tests that valid accessor paths pass Gate 8 regardless of node content.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_gate_08_empty_nodes_valid_accessors_pass() {
     let parts: WorkflowParts = kani::any();
 
-    // Gate 8 only validates accessors, not nodes. Test with empty nodes.
     kani::assume(parts.nodes.is_empty());
 
-    // Ensure accessors are structurally valid for Gate 8: root in range, symbols in range.
     let has_valid_accessor = parts.accessors.iter().any(|acc| {
         acc.root.get() < parts.slot_count
             && acc.path.iter().all(|s| match s {
@@ -141,13 +108,9 @@ fn kani_gate_08_empty_nodes_valid_accessors_pass() {
     std::mem::forget(parts);
 }
 
-/// Harness 10: Mixed expression op types with accessors — expressions reference accessors.
-///
-/// GOD RULE fix: replaced hardcoded indices with kani::any().
 #[kani::proof]
 #[kani::unwind(3)]
 fn kani_gate_08_expressions_with_accessor_refs() {
-    // Arbitrary IDs for the workflow structure.
     let expr_idx: vb_core::ids::ExprIdx = kani::any();
     let acc_idx: vb_core::ids::AccessorIdx = kani::any();
     let sym0: SymbolId = kani::any();
@@ -156,18 +119,16 @@ fn kani_gate_08_expressions_with_accessor_refs() {
     let step0: StepIdx = kani::any();
     let step1: StepIdx = kani::any();
 
-    // Arbitrary but bounded slot/symbol counts.
     let slot_count: u16 = kani::any();
     let symbols_count: u32 = kani::any();
     kani::assume(slot_count >= 2);
     kani::assume(symbols_count >= 2);
-    // Ensure indices are in valid range.
     kani::assume(slot0.get() < slot_count);
-    kani::assume(step0.get() < u16::MAX); // step indices are u16
+    kani::assume(step0.get() < u16::MAX);
     kani::assume(step1.get() < u16::MAX);
     kani::assume(sym0.get() < symbols_count);
     kani::assume(sym1.get() < symbols_count);
-    kani::assume(acc_idx.get() < 2); // We have 2 accessors
+    kani::assume(acc_idx.get() < 2);
 
     let mut parts: WorkflowParts = kani::any();
     parts.nodes = Box::new([
@@ -212,13 +173,9 @@ fn kani_gate_08_expressions_with_accessor_refs() {
     std::mem::forget(parts);
 }
 
-/// Harness 11: Multiple accessor path variants in one workflow — field + index chains.
-///
-/// GOD RULE fix: replaced hardcoded indices with kani::any().
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_gate_08_mixed_accessor_paths() {
-    // Arbitrary indices for the accessor paths.
     let sym0: SymbolId = kani::any();
     let sym1: SymbolId = kani::any();
     let idx0: u32 = kani::any();
@@ -228,14 +185,12 @@ fn kani_gate_08_mixed_accessor_paths() {
     let idx4: u32 = kani::any();
     let idx100: u32 = kani::any();
 
-    // Bounded slot/symbol counts.
     let slot_count: u16 = kani::any();
     let symbols_count: u32 = kani::any();
-    kani::assume(slot_count >= 3); // Need at least 3 slots for the accessor roots
-    kani::assume(symbols_count >= 2); // Need at least 2 symbols
+    kani::assume(slot_count >= 3);
+    kani::assume(symbols_count >= 2);
     kani::assume(sym0.get() < symbols_count);
     kani::assume(sym1.get() < symbols_count);
-    // Ensure index sentinels are not MAX (MAX is used as invalid sentinel in Gate 8).
     kani::assume(
         idx0 != u32::MAX
             && idx1 != u32::MAX
@@ -301,31 +256,24 @@ fn kani_gate_08_mixed_accessor_paths() {
     kani::assert(result.is_ok(), "mixed accessor paths pass Gate 8");
 }
 
-/// Harness 12: All CompiledNodeKind variants present — stress test structural variety.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_gate_08_all_node_kinds_no_panic() {
     let parts: WorkflowParts = kani::any();
 
-    // Even with all possible node kinds randomly assembled, Gate 8 must not panic.
     let _result = validate_gate_08_accessor_path_segments(&parts);
     std::mem::forget(parts);
 }
 
-/// Harness 13: Constants with symbol values — Gate 8 doesn't read constants but must tolerate.
-///
-/// GOD RULE fix: replaced hardcoded indices with kani::any().
 #[kani::proof]
 #[kani::unwind(3)]
 fn kani_gate_08_constants_with_symbols() {
-    // Arbitrary indices.
     let const_idx: vb_core::ids::ConstIdx = kani::any();
     let sym0: SymbolId = kani::any();
     let slot0: SlotIdx = kani::any();
     let step0: StepIdx = kani::any();
     let step1: StepIdx = kani::any();
 
-    // Bounded slot/symbol counts.
     let slot_count: u16 = kani::any();
     let symbols_count: u32 = kani::any();
     kani::assume(slot_count >= 1);
@@ -371,13 +319,9 @@ fn kani_gate_08_constants_with_symbols() {
     std::mem::forget(parts);
 }
 
-/// Harness 14: Large accessor count with varied depths — stress Gate 8 iteration.
-///
-/// GOD RULE fix: replaced hardcoded indices with kani::any().
 #[kani::proof]
 #[kani::unwind(10)]
 fn kani_gate_08_many_accessors_varied_depths() {
-    // Arbitrary indices for the accessor paths.
     let sym0: SymbolId = kani::any();
     let sym1: SymbolId = kani::any();
     let idx0: u32 = kani::any();
@@ -387,14 +331,12 @@ fn kani_gate_08_many_accessors_varied_depths() {
     let idx4: u32 = kani::any();
     let idx100: u32 = kani::any();
 
-    // Bounded slot/symbol counts.
     let slot_count: u16 = kani::any();
     let symbols_count: u32 = kani::any();
-    kani::assume(slot_count >= 3); // Need at least 3 slots for accessor roots
-    kani::assume(symbols_count >= 2); // Need at least 2 symbols
+    kani::assume(slot_count >= 3);
+    kani::assume(symbols_count >= 2);
     kani::assume(sym0.get() < symbols_count);
     kani::assume(sym1.get() < symbols_count);
-    // Ensure index sentinels are not MAX (MAX is used as invalid sentinel in Gate 8).
     kani::assume(
         idx0 != u32::MAX
             && idx1 != u32::MAX

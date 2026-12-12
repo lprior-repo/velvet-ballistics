@@ -1,5 +1,3 @@
-//! Persisted journal payload boundary fuzz target bodies.
-
 use super::errors::assert_typed_journal_error;
 
 pub fn fuzz_vb_qi37_12_persisted_payload_decode(data: &[u8]) {

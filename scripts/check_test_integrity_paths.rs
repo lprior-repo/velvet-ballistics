@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// Path classification
-// ---------------------------------------------------------------------------
 
 pub(crate) fn is_test_path(path: &str) -> bool {
     path.ends_with(".rs")
@@ -57,9 +54,6 @@ fn is_src_tests_child_path(after_src: &str) -> bool {
     !child.is_empty() && child.ends_with(".rs") && !child.contains('/')
 }
 
-// ---------------------------------------------------------------------------
-// Text signal detection
-// ---------------------------------------------------------------------------
 
 pub(crate) fn has_exact_assertion(text: &str) -> bool {
     [
@@ -175,7 +169,6 @@ fn skip_attribute(tokens: &[String]) -> bool {
     }
 }
 
-// Quotes and comments remain raw tokens so they cannot hide explicit markers.
 fn signal_tokens(text: &str) -> Vec<String> {
     let mut chars = text.chars().peekable();
     std::iter::from_fn(|| {

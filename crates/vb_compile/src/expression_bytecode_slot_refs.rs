@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Slot-reference lowering for expression bytecode.
 
 use super::{ExpressionReferenceResolver, split_reference_tail};
 use crate::CompileError;

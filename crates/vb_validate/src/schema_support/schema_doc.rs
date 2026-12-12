@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Lightweight document model for schema validation.
-
 #![allow(unreachable_pub)]
 pub struct WorkflowDoc {
     pub(crate) fields: Vec<(String, FieldValue)>,
@@ -107,8 +105,6 @@ pub(crate) fn make_step(fields: Vec<(&str, FieldValue)>) -> StepDoc {
 mod doc_tests {
     use super::*;
 
-    // -- WorkflowDoc::from_pairs tests --
-
     #[test]
     fn from_pairs_creates_empty_workflow() {
         let doc = WorkflowDoc::from_pairs(vec![]);
@@ -124,8 +120,6 @@ mod doc_tests {
         ]);
         assert_eq!(doc.field_names(), vec!["z_field", "a_field", "m_field"]);
     }
-
-    // -- WorkflowDoc::get_string tests --
 
     #[test]
     fn get_string_returns_value_for_string_field() {
@@ -157,8 +151,6 @@ mod doc_tests {
         assert_eq!(doc.get_string("when"), None);
     }
 
-    // -- WorkflowDoc::get_sequence tests --
-
     #[test]
     fn get_sequence_returns_steps_for_sequence_field() {
         let step = make_step(vec![("id", FieldValue::String("s1".to_owned()))]);
@@ -181,8 +173,6 @@ mod doc_tests {
         assert!(doc.get_sequence("steps").is_none());
     }
 
-    // -- WorkflowDoc::get_mapping tests --
-
     #[test]
     fn get_mapping_returns_entries_for_mapping_field() {
         let doc = make_workflow(vec![(
@@ -201,8 +191,6 @@ mod doc_tests {
         assert!(doc.get_mapping("when").is_none());
     }
 
-    // -- WorkflowDoc::has_field tests --
-
     #[test]
     fn has_field_returns_true_for_present_field() {
         let doc = make_workflow(vec![("version", FieldValue::Empty)]);
@@ -215,8 +203,6 @@ mod doc_tests {
         assert!(!doc.has_field("version"));
     }
 
-    // -- WorkflowDoc::field_names tests --
-
     #[test]
     fn field_names_returns_all_names() {
         let doc = make_workflow(vec![
@@ -226,8 +212,6 @@ mod doc_tests {
         ]);
         assert_eq!(doc.field_names(), vec!["a", "b", "c"]);
     }
-
-    // -- StepDoc tests --
 
     #[test]
     fn step_from_pairs_creates_step() {
@@ -262,8 +246,6 @@ mod doc_tests {
         assert_eq!(step.field_names(), Vec::<&str>::new());
         assert_eq!(step.get_string("id"), None);
     }
-
-    // -- FieldValue::Clone tests --
 
     #[test]
     fn field_value_string_is_cloneable() {

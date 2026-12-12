@@ -1,13 +1,9 @@
-//! Tests for gate 13: No circular references in slot dependency graph.
-
 use super::*;
 use vb_core::ids::{ConstIdx, ExprIdx, StepIdx};
 
 use crate::ValidationError;
 
 use super::super::test_helpers::{copy_node, finish_node, make_parts};
-
-// -- Pass cases --
 
 #[test]
 fn accepts_empty_slots() {
@@ -148,8 +144,6 @@ fn accepts_linear_chain_through_eval_expr() {
         Ok(())
     );
 }
-
-// -- Fail cases --
 
 #[test]
 fn rejects_direct_cycle() {
@@ -314,8 +308,6 @@ fn rejects_cycle_through_build_object() {
     ));
 }
 
-// -- LoadAccessor cases --
-
 #[test]
 fn accepts_linear_chain_through_load_accessor() {
     let mut parts = make_parts(
@@ -479,8 +471,6 @@ fn rejects_cycle_through_choose_load_accessor() {
         Err(ValidationError::SlotDependencyCycle { .. })
     ));
 }
-
-// -- ConcurrentV3 cycle cases --
 
 #[test]
 fn rejects_cycle_through_foreach_concurrent_item_slot_and_join() {

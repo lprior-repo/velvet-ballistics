@@ -540,10 +540,6 @@ fn snapshot_run_reports_missing_run_without_command_queue() {
 
 #[test]
 fn list_events_is_non_destructive() {
-    // RA-030 wave-15 (vb-sxkz6): list_events now scans all shards and
-    // returns Err(RunNotFound) when the run is not on any shard.
-    // The "non-destructive" property is preserved for runs that ARE on
-    // a shard; for unknown runs we expect RunNotFound.
     let Some(shard_count) = NonZeroUsize::new(1) else {
         return;
     };

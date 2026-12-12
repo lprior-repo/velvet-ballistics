@@ -26,7 +26,6 @@ impl FixedTable {
         Ok(())
     }
 
-    /// Scan every occupied slot before using a free hole, preventing duplicate runs.
     pub(super) fn vacant(&self, run: vb_core::RunId) -> Result<usize, Error> {
         let mut free = None;
         for (index, entry) in self.entries.iter().enumerate() {
@@ -68,7 +67,6 @@ impl FixedTable {
     }
 }
 
-/// First reservation is fallible; resizing cannot grow past its accepted capacity.
 pub(super) fn reserve_entries(count: usize) -> Result<Vec<Entry>, Error> {
     let mut entries = Vec::new();
     entries

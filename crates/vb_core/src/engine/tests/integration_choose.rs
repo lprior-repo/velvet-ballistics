@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for choose slot and choose expression nodes.
 
 use crate::ids::{ConstIdx, ExprIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use crate::value::{ConstValue, SlotValue, Taint};
@@ -10,8 +9,6 @@ use crate::workflow::{
 
 use super::{ensure_equal, test_frame, test_store};
 use crate::engine::{EngineSignal, StepBudget, run_until_blocked};
-
-// ===== ChooseSlot tests =====
 
 #[test]
 fn choose_slot_takes_first_true_branch() -> Result<(), String> {
@@ -110,8 +107,6 @@ fn choose_slot_otherwise_taken_when_no_branch_matches() -> Result<(), String> {
     }
 }
 
-// ===== ChooseExpr tests =====
-
 #[test]
 fn choose_expr_takes_first_true_branch() -> Result<(), String> {
     let workflow = choose_expr_workflow().map_err(|error| error.to_string())?;
@@ -206,8 +201,6 @@ fn choose_expr_otherwise_taken_when_no_branch_matches() -> Result<(), String> {
         Err(format!("unexpected result: {result:?}"))
     }
 }
-
-// ===== Workflow helpers =====
 
 fn choose_slot_workflow() -> Result<CompiledWorkflow, crate::WorkflowError> {
     choose_slot_workflow_with_otherwise(Some(StepIdx::new(3)))

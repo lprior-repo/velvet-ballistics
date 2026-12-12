@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Gate 13: No circular references in slot dependency graph.
 
 use crate::{ValidationError, ValidationResult};
 use vb_core::ids::{ExprIdx, SlotIdx};
@@ -8,9 +7,6 @@ use vb_core::workflow::{
 };
 
 pub(crate) fn validate_gate_13_no_slot_cycles(parts: &WorkflowParts) -> ValidationResult<()> {
-    // Executable flow, including the first activation, proves initialized cycles.
-    // The legacy graph retains cycle diagnostics when that proof fails; Gate 14
-    // independently reports every assignment or type failure.
     match vb_core::workflow::validate_slot_flow(parts) {
         Ok(()) => Ok(()),
         Err(error) if error.reason == vb_core::workflow::SlotFlowFailure::AnalysisCapacity => {

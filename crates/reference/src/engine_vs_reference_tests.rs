@@ -1,18 +1,3 @@
-//! Differential test for VB-REF-001: the reference engine model against the
-//! production deterministic drive over the same workflow, frame, and budget.
-//!
-//! The two models agree exactly where both are defined: budget accounting,
-//! budget exhaustion, and the step-state transition table. They diverge in
-//! two pinned places, and this test asserts both sides of each divergence
-//! rather than claiming an agreement that does not exist:
-//!
-//! - Completion: the reference model never executes nodes, so on a workflow
-//!   the production drive finishes, the reference drive exhausts the budget.
-//!   Only the budget-exhaustion signal agrees.
-//! - Terminal-marked step zero: the reference model returns a finished
-//!   signal for a frame whose first step is already terminal, while the
-//!   production drive rejects the re-mark as an invalid transition.
-
 use crate::engine_model::EngineModel;
 use crate::step_state_model::is_valid_transition;
 use vb_core::engine::{drive_deterministic, new_run_frame};

@@ -1,6 +1,3 @@
-//! Owned loopback fixture for explicitly invoked, nondefault local conformance.
-//! Not TLS, durable evidence, admission authority or a universal shutdown bound.
-
 use crate::{PinnedGet, RequestRejection};
 #[cfg(test)]
 use std::io::{Read, Write};
@@ -47,9 +44,6 @@ pub(crate) struct Capture {
     pub body_held: bool,
 }
 
-/// Process-lifetime custody is deliberate: a test failure must not drop a live
-/// JoinHandle into the harness. An occupied slot prevents another worker spawn.
-/// Process exit is NOT a cleanup receipt. No universal join bound is claimed.
 static SERIAL: Mutex<()> = Mutex::new(());
 static CUSTODY: Mutex<CustodyOwner> = Mutex::new(CustodyOwner { worker: None });
 
@@ -80,7 +74,6 @@ impl CustodyOwner {
             }
             thread::sleep(POLL_DELAY);
         }
-        // The static owner still holds the handle; no failure value owns it.
         Err(FixtureFailure::CleanupPending)
     }
 }
@@ -92,8 +85,6 @@ pub(crate) enum FixtureFailure {
     CleanupPending,
 }
 
-/// Serialize test ownership; recover poison only to inspect preserved custody.
-/// A pending worker blocks subsequent calls rather than being replaced/detached.
 fn with_custody<T>(operation: impl FnOnce(&mut CustodyOwner) -> T) -> T {
     with_serialized(|| with_custody_lock(&CUSTODY, operation))
 }
@@ -123,9 +114,6 @@ impl From<FixtureError> for FixtureFailure {
     }
 }
 
-/// Private fixture; callers cannot select a remote address. Operation results are
-/// returned only after worker reaping. The operation itself has no generic deadline
-/// guarantee: eventual suite callers must use the bounded production HTTP operation.
 #[cfg(test)]
 pub(crate) fn with_response<T>(
     response: &'static [u8],
@@ -194,8 +182,6 @@ fn with_owned_behavior_reap_limit<T>(
     owner.worker = Some(worker);
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(endpoint)));
     released.store(true, Ordering::Release);
-    // Cleanup/worker failure has precedence over operation panic. In particular,
-    // panic before connection yields worker Deadline, not OperationPanic.
     let capture = owner.wait_reap_polls(reap_polls)?;
     result
         .map(|value| (value, capture))
@@ -211,7 +197,6 @@ mod cases;
 
 pub use cases::{ExecutedLocalHttpConformance, LocalConformanceFailure, run_local_conformance};
 
-/// Inspection only: no result grants authority or represents a completed suite.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LocalCleanupState {
     NoWorker,
@@ -220,8 +205,6 @@ pub enum LocalCleanupState {
     ReapedWithFailure,
 }
 
-/// Poll retained process-local work without starting network I/O.
-/// Mutex acquisition and completed-worker join have no universal time bound.
 pub fn poll_local_conformance_cleanup() -> LocalCleanupState {
     with_custody(cleanup_state)
 }

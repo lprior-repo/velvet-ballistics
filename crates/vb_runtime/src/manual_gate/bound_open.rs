@@ -1,8 +1,3 @@
-//! Single admission rule for opening a bound manual gate.
-//!
-//! Live open, replay, and recovery all call this, so a gate that the live
-//! path rejects is also rejected when its journal is replayed.
-
 use super::errors::GateError;
 use vb_core::manual_gate::{
     ApproverId, BoundGateOutcomeRecord, BoundManualGate, GateOutcome, ManualGate,
@@ -23,7 +18,6 @@ pub(crate) fn check_bound_open(
     Ok(())
 }
 
-/// Whether a journaled bound decision was recorded against this exact opening.
 pub(crate) fn decision_matches_opening(
     record: &BoundGateOutcomeRecord,
     requester: &ApproverId,
@@ -35,13 +29,11 @@ pub(crate) fn decision_matches_opening(
         && record.opening_seq.get() == opening_seq
 }
 
-/// Deadline for a gate opened at `opened_at_ms`; overflow means the window is unrepresentable.
 pub(crate) fn gate_deadline(gate: &ManualGate, opened_at_ms: u64) -> Result<u64, GateError> {
     gate.deadline_ms(opened_at_ms)
         .ok_or(GateError::DeadlineOverflow)
 }
 
-/// Admits a decision time against the gate window; shared by live evaluation and recovery.
 pub(crate) fn check_decision_window(
     gate: &ManualGate,
     opened_at_ms: u64,
@@ -63,7 +55,6 @@ pub(crate) fn check_decision_window(
     Ok(())
 }
 
-/// Live-only: a decision processed after the real deadline is rejected even if its stamped time is in-window.
 pub(crate) fn check_live_processing_window(
     gate: &ManualGate,
     opened_at_ms: u64,
@@ -79,7 +70,6 @@ pub(crate) fn check_live_processing_window(
     Ok(())
 }
 
-/// Admits a timeout escalation time: strictly after the deadline, as live `evaluate_timeout` does.
 pub(crate) fn check_escalation_window(
     gate: &ManualGate,
     opened_at_ms: u64,
@@ -91,8 +81,6 @@ pub(crate) fn check_escalation_window(
     Ok(())
 }
 
-/// Admits a journaled outcome's timing by its kind: escalations are stamped at timeout,
-/// every other outcome must fall inside the decision window.
 pub(crate) fn check_recorded_window(
     gate: &ManualGate,
     opened_at_ms: u64,
@@ -111,10 +99,6 @@ pub(crate) fn check_recorded_window(
     }
 }
 
-/// Admission rule for a historical bound decision against its opening.
-///
-/// Shared by the registered-executor authority check and journal replay so
-/// both accept exactly the same decision records.
 pub(crate) fn check_admitted_decision(
     record: &BoundGateOutcomeRecord,
     gate: &BoundManualGate,

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Retry metadata and attempt accounting helpers.
 
 use vb_core::action::ActionTicket;
 use vb_core::ids::StepIdx;
@@ -19,7 +18,6 @@ fn validate_retry_attempt(ticket: ActionTicket, policy: RetryPolicy) -> RuntimeR
     Ok(())
 }
 
-/// Returns true if retry metadata exists for the given step.
 pub fn retry_metadata_exists(state: &crate::shard::types::RunState, step: StepIdx) -> bool {
     let Some(node) = state.workflow.node(step) else {
         return false;
@@ -36,7 +34,6 @@ pub fn retry_metadata_exists(state: &crate::shard::types::RunState, step: StepId
     )
 }
 
-/// Extracts retry policy from the step's retry check node.
 pub fn retry_policy_after_action(
     state: &crate::shard::types::RunState,
     step: StepIdx,
@@ -112,7 +109,6 @@ fn retry_policy_attempts(value: &SlotValue) -> RuntimeResult<u16> {
     }
 }
 
-/// Records a retry attempt and returns true if more retries are allowed.
 pub fn record_retry_attempt(
     state: &mut crate::shard::types::RunState,
     ticket: ActionTicket,

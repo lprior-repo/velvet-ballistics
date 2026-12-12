@@ -1,5 +1,3 @@
-//! Tests for the live policy evaluator.
-
 use super::*;
 use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
 use vb_core::policy::CurrentPolicyIdentity;

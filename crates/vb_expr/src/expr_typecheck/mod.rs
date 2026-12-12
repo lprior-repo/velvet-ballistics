@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Compile-time type inference for expression ASTs.
 
 use crate::parser::{ExprAst, ExprHelper, ExprLiteral, helper_arity, helper_name};
 use crate::{ExprError, ExprResult};
@@ -8,40 +7,27 @@ mod helper_typecheck;
 #[cfg(test)]
 pub mod tests;
 
-/// Maximum AST recursion depth permitted during type checking.
 const MAX_TYPECHECK_DEPTH: usize = 256;
 
-/// Inferred expression type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ExprType {
-    /// Null type.
     Null,
-    /// Boolean type.
     Bool,
-    /// Signed integer type.
     I64,
-    /// Finite floating-point type.
     F64,
-    /// String / symbol type.
     Text,
-    /// List type.
     List,
-    /// Object type.
     Object,
-    /// Type could not be determined statically.
     Unknown,
 }
 
-/// Type context providing known variable types for type inference.
 #[derive(Debug, Clone)]
 pub struct TypeContext {
-    /// Known variable types keyed by reference name.
     variables: Vec<(Box<str>, ExprType)>,
 }
 
 impl TypeContext {
-    /// Creates an empty type context.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -49,12 +35,10 @@ impl TypeContext {
         }
     }
 
-    /// Adds a variable type to the context.
     pub fn add_variable(&mut self, name: Box<str>, ty: ExprType) {
         self.variables.push((name, ty));
     }
 
-    /// Looks up the type of a variable by name.
     pub fn lookup(&self, name: &str) -> ExprType {
         self.variables
             .iter()
@@ -70,7 +54,6 @@ impl Default for TypeContext {
     }
 }
 
-/// Infers the result type of an expression AST.
 pub fn typecheck_expr(expr: &ExprAst, context: &TypeContext) -> ExprResult<ExprType> {
     typecheck_expr_depth(expr, context, 0)
 }

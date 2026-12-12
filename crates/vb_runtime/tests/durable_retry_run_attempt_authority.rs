@@ -1,19 +1,4 @@
 #![forbid(unsafe_code)]
-//! Run-attempt ticket authority regression tests (vb-wop2u).
-//!
-//! After a durable run failure and explicit retry (`recover_retry`), the old
-//! `ActionTicket` from the first attempt must be rejected as stale when
-//! replayed against the second attempt. Old tickets carry `run_attempt=1`;
-//! the new ticket after retry carries `run_attempt=2`.
-//!
-//! These tests exercise the real `Runtime`, real `StorageRuntimeJournal`,
-//! real `FjallJournal`, and the real failure-boundary checkpoint producer.
-//! No fabricated or all-zero tickets. The old ticket used is the ACTUAL
-//! ticket issued during the failed first attempt, captured before recovery.
-//!
-//! This is the runtime-side durable version of the Fjall acceptance
-//! criterion that stale callbacks must be rejected with exact typed
-//! expected/found values and leave the runtime unchanged.
 
 use std::num::NonZeroUsize;
 use std::sync::Arc;
@@ -163,7 +148,6 @@ fn next_seq_after(events: &[JournalEvent]) -> Result<EventSeq, String> {
         .ok_or_else(|| "journal sequence overflow".to_string())
 }
 
-/// Produces a durable failed run and returns (checkpoint, next_seq, old_ticket).
 fn produce_failed_attempt(
     path: &std::path::Path,
     run: RunId,
@@ -209,7 +193,6 @@ fn produce_failed_attempt(
     Ok((checkpoint, next_seq, old_ticket))
 }
 
-/// Cold-reopens the journal and drives the retried attempt to the pending action.
 fn recover_and_schedule(
     path: &std::path::Path,
     run: RunId,
@@ -229,10 +212,6 @@ fn recover_and_schedule(
     Ok(runtime)
 }
 
-/// A run that fails on the first attempt at a non-retryable action step is
-/// retried via explicit recover_retry, which drives the run to the new
-/// pending action. The new ticket has run_attempt=2; the old ticket had
-/// run_attempt=1. The old ticket must be rejected as stale.
 #[test]
 fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -241,7 +220,6 @@ fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
 
     let (checkpoint, next_seq, old_ticket) = produce_failed_attempt(&path, run)?;
 
-    // Old ticket must carry run_attempt=1 (first durable attempt).
     assert_eq!(
         old_ticket.run_attempt, 1,
         "old ticket run_attempt must be 1"
@@ -250,13 +228,11 @@ fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
     let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)?;
     let new_ticket = pending_ticket(&runtime, run)?;
 
-    // New ticket after retry must carry run_attempt=2.
     assert_eq!(
         new_ticket.run_attempt, 2,
         "new ticket run_attempt must be 2 after retry"
     );
 
-    // Bind the narrow shared-ownership classification to the real issued tickets.
     assert_eq!(old_ticket.run, new_ticket.run);
     assert_eq!(old_ticket.step, new_ticket.step);
     assert_eq!(old_ticket.action, new_ticket.action);
@@ -268,21 +244,16 @@ fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
     assert!(vb_core::action::action_ticket_has_valid_key(old_ticket));
     assert!(vb_core::action::action_ticket_has_valid_key(new_ticket));
 
-    // Idempotency keys must differ between attempts.
     assert_ne!(
         old_ticket.idempotency_key, new_ticket.idempotency_key,
         "idempotency keys must differ across run attempts"
     );
 
-    // Complete the run with the NEW ticket to advance it past the pending action
-    // so we can observe counter changes from old-ticket rejection attempts.
     runtime
         .tick_all()
         .map_err(|e| format!("tick failed: {e}"))?;
     let counters_before = runtime.counters_snapshot();
 
-    // Replay the OLD completion against the NEW attempt. Must be rejected
-    // with StaleAttempt carrying the exact expected/found values.
     let result =
         runtime.complete_action_with_output(old_ticket, action_output(SlotValue::I64(42))?);
 
@@ -295,7 +266,6 @@ fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
         "stale completion must retain exact run-attempt diagnostic",
     );
 
-    // Runtime must be unchanged after stale rejection.
     let counters_after = runtime.counters_snapshot();
     assert_eq!(
         counters_before.runs_completed, counters_after.runs_completed,
@@ -306,22 +276,11 @@ fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
         "runs_failed must not change on stale rejection"
     );
 
-    // Old failure ticket must also be rejected.
     let result = runtime.fail_action(old_ticket, non_retryable_failure());
     assert!(
         result.is_ok(),
         "old failure ticket enqueue must succeed (validation is async in shard)"
     );
-    // Note: fail_action enqueues without preflight validation, unlike
-    // complete_action_with_output. The stale validation happens in the shard
-    // when the command is processed. But because the pending action is still
-    // awaiting completion with the NEW ticket, the old failure should not
-    // be accepted. Verify by checking that the run is still pending after tick.
-    //
-    // The shared ownership gate rejects this otherwise-identical prior-run
-    // invocation with exact run-attempt values before failure effects.
-    // Both tickets retain the same executed-counter sequence and action attempt;
-    // the durable journal next_seq is not the action ticket sequence.
     assert_eq!(
         runtime.tick_all(),
         Err(vb_runtime::RuntimeError::StaleAttempt {
@@ -331,14 +290,12 @@ fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
         "stale failure must retain exact run-attempt diagnostic",
     );
 
-    // Run must still be pending (not completed, not failed).
     let counters_final = runtime.counters_snapshot();
     assert_eq!(
         counters_before.runs_completed, counters_final.runs_completed,
         "run must not complete on stale failure ticket"
     );
 
-    // Now complete with the NEW ticket — must succeed.
     let result =
         runtime.complete_action_with_output(new_ticket, action_output(SlotValue::I64(42))?);
     assert!(result.is_ok(), "new ticket completion must succeed");
@@ -354,10 +311,6 @@ fn stale_old_ticket_rejected_after_durable_retry() -> Result<(), String> {
     Ok(())
 }
 
-/// The per-action retry attempt counter stays at 1 after a durable run
-/// retry; only run_attempt advances. An explicit per-action retry within
-/// the same run attempt must still be distinguished by the per-action
-/// attempt counter.
 #[test]
 fn run_attempt_advances_but_per_action_attempt_does_not() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -366,16 +319,12 @@ fn run_attempt_advances_but_per_action_attempt_does_not() -> Result<(), String> 
 
     let (checkpoint, next_seq, old_ticket) = produce_failed_attempt(&path, run)?;
 
-    // First attempt: run_attempt=1, attempt=1.
     assert_eq!(old_ticket.run_attempt, 1);
     assert_eq!(old_ticket.attempt, 1);
 
     let runtime = recover_and_schedule(&path, run, checkpoint, next_seq)?;
     let new_ticket = pending_ticket(&runtime, run)?;
 
-    // After durable run retry: run_attempt=2, but per-action attempt resets to 1.
-    // The checkpoint captures action_attempts verbatim and resets the step PC,
-    // so the re-executed action gets a fresh per-action attempt counter.
     assert_eq!(new_ticket.run_attempt, 2);
     assert_eq!(
         new_ticket.attempt, 1,
@@ -385,9 +334,6 @@ fn run_attempt_advances_but_per_action_attempt_does_not() -> Result<(), String> 
     Ok(())
 }
 
-/// A stale ticket with a run_attempt in the future (not yet reached) must be
-/// rejected, just like a past run_attempt. Only the current run attempt may
-/// complete an action.
 #[test]
 fn future_run_attempt_ticket_rejected() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -400,9 +346,6 @@ fn future_run_attempt_ticket_rejected() -> Result<(), String> {
     let current_ticket = pending_ticket(&runtime, run)?;
     assert_eq!(current_ticket.run_attempt, 2);
 
-    // Fabricate a ticket with run_attempt=3 (future). This cannot come from a
-    // durable chain, but validates that future-attempt tickets are rejected
-    // just like past ones.
     let future_ticket = ActionTicket {
         run: current_ticket.run,
         step: current_ticket.step,
@@ -420,8 +363,6 @@ fn future_run_attempt_ticket_rejected() -> Result<(), String> {
     match result {
         Ok(()) => Err("DEFECT: future run_attempt ticket was accepted".to_string()),
         Err(e) => {
-            // Future-attempt rejection uses InvalidActionCompletion per
-            // validate_ticket_attempt line 162-164.
             assert!(
                 format!("{e:?}").contains("InvalidActionCompletion")
                     || format!("{e:?}").contains("incoming"),
@@ -432,7 +373,6 @@ fn future_run_attempt_ticket_rejected() -> Result<(), String> {
     }
 }
 
-/// A ticket with run_attempt=0 (not 1-indexed) must be rejected as invalid.
 #[test]
 fn zero_run_attempt_ticket_rejected() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;

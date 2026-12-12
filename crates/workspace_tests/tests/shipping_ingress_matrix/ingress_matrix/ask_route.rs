@@ -1,6 +1,3 @@
-//! Ask over the real Unix socket, dropped while suspended, recovered as an
-//! open ask, answered, and terminalized with taint.
-
 #![forbid(unsafe_code)]
 
 use std::io::Write;

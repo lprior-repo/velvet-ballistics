@@ -1,6 +1,5 @@
 #[test]
 fn shard_command_equality_timer_fired() {
-    // Given two identical TimerFired commands
     let deadline = std::time::Instant::now();
     let a = ShardCommand::TimerFired {
         run: super::RunId::new(1),
@@ -19,7 +18,6 @@ fn shard_command_equality_timer_fired() {
 
 #[test]
 fn shard_command_equality_resume() {
-    // Given two identical Resume commands
     let a = ShardCommand::Resume {
         run: super::RunId::new(1),
     };
@@ -31,10 +29,8 @@ fn shard_command_equality_resume() {
 
 #[test]
 fn shard_cancel_nonexistent_does_not_increment_failed() {
-    // Given a shard
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
-    // When cancelling a non-existent run
     assert_eq!(
         shard.enqueue(ShardCommand::Cancel {
             run: super::RunId::new(999),
@@ -43,13 +39,11 @@ fn shard_cancel_nonexistent_does_not_increment_failed() {
         Ok(())
     );
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
-    // Then the failed counter is NOT incremented (run didn't exist)
     assert_eq!(shard.counters().snapshot().runs_failed, 0);
 }
 
 #[test]
 fn shard_finished_workflow_sets_completed_counter() {
-    // Given a shard with a finished workflow
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(wf) = finished_workflow() else {
@@ -65,14 +59,12 @@ fn shard_finished_workflow_sets_completed_counter() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then completed counter is 1
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
     assert_eq!(shard.counters().snapshot().runs_submitted, 1);
 }
 
 #[test]
 fn shard_finished_workflow_produces_run_finished_trace() {
-    // Given a shard with a finished workflow
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(wf) = finished_workflow() else {
@@ -88,7 +80,6 @@ fn shard_finished_workflow_produces_run_finished_trace() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then the trace contains RunFinished
     let events = shard.trace_ring_mut().drain();
     let found = events.iter().any(|e| *e == TraceEvent::RunFinished { run });
     assert_eq!(found, true);
@@ -96,10 +87,8 @@ fn shard_finished_workflow_produces_run_finished_trace() {
 
 #[test]
 fn shard_inspect_response_not_found_for_unknown_run() {
-    // Given a shard with no runs
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
-    // When inspecting a non-existent run
     assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run: super::RunId::new(999),
@@ -108,7 +97,6 @@ fn shard_inspect_response_not_found_for_unknown_run() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then response is NotFound
     assert_eq!(
         shard.take_inspect_response(),
         Some(InspectResponse::NotFound {
@@ -120,7 +108,6 @@ fn shard_inspect_response_not_found_for_unknown_run() {
 
 #[test]
 fn inspect_response_found_equality() {
-    // Given two identical Found responses
     let a = InspectResponse::Found(InspectSnapshot {
         run: super::RunId::new(1),
         correlation: 42,
@@ -138,7 +125,6 @@ fn inspect_response_found_equality() {
 
 #[test]
 fn inspect_response_found_differs_executed() {
-    // Given two Found responses with different executed counts
     let a = InspectResponse::Found(InspectSnapshot {
         run: super::RunId::new(1),
         correlation: 1,
@@ -156,7 +142,6 @@ fn inspect_response_found_differs_executed() {
 
 #[test]
 fn inspect_response_not_found_equality() {
-    // Given two identical NotFound responses
     let a = InspectResponse::NotFound {
         run: super::RunId::new(1),
         correlation: 42,
@@ -170,7 +155,6 @@ fn inspect_response_not_found_equality() {
 
 #[test]
 fn run_state_equality() {
-    // Given a suspended workflow and run frame
     let Some(wf) = suspended_workflow() else {
         return;
     };
@@ -221,13 +205,9 @@ fn run_state_equality() {
     assert_eq!(state, state2);
 }
 
-// =======================================================================
-// Adversarial BDD tests — shard
-// =======================================================================
 
 #[test]
 fn shard_cancel_then_inspect_returns_not_found() {
-    // Given a shard with an active run
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = suspended_workflow() else {
@@ -245,7 +225,6 @@ fn shard_cancel_then_inspect_returns_not_found() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // When cancelling then inspecting
     assert_eq!(
         shard.enqueue(ShardCommand::Cancel { run, reason: None }),
         Ok(())
@@ -259,7 +238,6 @@ fn shard_cancel_then_inspect_returns_not_found() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then inspect returns NotFound
     assert_eq!(
         shard.take_inspect_response(),
         Some(InspectResponse::NotFound {
@@ -271,10 +249,8 @@ fn shard_cancel_then_inspect_returns_not_found() {
 
 #[test]
 fn adversarial_shard_action_failed_for_unknown_run_returns_run_not_found() {
-    // Given a shard with no runs
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
-    // When failing an action for a non-existent run
     let ticket = vb_core::action::ActionTicket {
         run: super::RunId::new(999),
         step: vb_core::ids::StepIdx::ZERO,
@@ -296,6 +272,5 @@ fn adversarial_shard_action_failed_for_unknown_run_returns_run_not_found() {
         shard.enqueue(ShardCommand::ActionFailed { ticket, failure }),
         Ok(())
     );
-    // Then tick returns RunNotFound
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
 }

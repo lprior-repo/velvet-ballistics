@@ -3,7 +3,6 @@ use crate::mod_compile_errors::CompileError;
 use saphyr::Yaml;
 use vb_core::{CompiledNode, ConstIdx, ConstValue, SlotIdx, StepIdx, WorkflowError};
 
-// DEAD_CODE: confirmed unused via grep
 #[derive(Debug, Default)]
 #[allow(dead_code)]
 pub(super) struct WorkflowBuilder {
@@ -13,7 +12,6 @@ pub(super) struct WorkflowBuilder {
 }
 
 impl WorkflowBuilder {
-    // DEAD_CODE: confirmed unused via grep
     #[allow(dead_code)]
     pub(super) fn new() -> Self {
         Self::default()
@@ -90,10 +88,6 @@ pub(super) fn compile_step(
             return compile_parallel(body, index, last_step, id, source_ir_starts, builder);
         }
         StepPrimitive::Collect => {
-            // Legacy 3-node collect emission is retired: it structurally
-            // self-loops (CollectPage.body is its own id) and can never
-            // reach CollectFinish. The bounded CollectNext lowering is the
-            // live path.
             return Err(CompileError::UnsupportedStepPrimitive {
                 step: index,
                 primitive: "collect",

@@ -5,20 +5,12 @@
     clippy::get_first,
     clippy::indexing_slicing
 )]
-//! Behavior tests for `TimerWheel` — wait/ask deadline tracking.
-//!
-//! Covers: creation, expiration, cancellation, overflow, ordering,
-//! repeating patterns, zero-duration, capacity, precision.
 
 use std::time::{Duration, Instant};
 
 use vb_runtime::shard::RunId;
 use vb_runtime::shard::timer_wheel::TimerWheel;
 use vb_runtime::shard::types::PendingTimerKind;
-
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
 
 fn run(id: u64) -> RunId {
     RunId::new(id)
@@ -31,10 +23,6 @@ fn deadline_at(ms_from_now: i64) -> Instant {
         Instant::now() - Duration::from_millis((-ms_from_now) as u64)
     }
 }
-
-// ---------------------------------------------------------------------------
-// 1. Timer creation with various durations
-// ---------------------------------------------------------------------------
 
 #[test]
 fn insert_succeeds_with_millisecond_duration() {
@@ -109,10 +97,6 @@ fn insert_replaces_existing_timer_and_updates_deadline() {
     assert_eq!(wheel.next_deadline(), Some(later));
 }
 
-// ---------------------------------------------------------------------------
-// 2. Timer expiration and callback
-// ---------------------------------------------------------------------------
-
 #[test]
 fn fire_expired_returns_timers_in_deadline_order() {
     let mut wheel = TimerWheel::new();
@@ -164,10 +148,6 @@ fn fire_expired_clears_by_run_index() {
     assert!(wheel.get_entry(run(1)).is_none());
     assert!(wheel.get_kind(run(1)).is_none());
 }
-
-// ---------------------------------------------------------------------------
-// 3. Timer cancellation
-// ---------------------------------------------------------------------------
 
 #[test]
 fn cancel_removes_active_timer_and_returns_true() {
@@ -235,10 +215,6 @@ fn insert_after_cancel_succeeds_and_starts_generation_at_one() {
     assert_eq!(wheel.get_entry(run(1)).map(|e| e.generation), Some(1));
 }
 
-// ---------------------------------------------------------------------------
-// 4. Cancel all
-// ---------------------------------------------------------------------------
-
 #[test]
 fn cancel_all_timers_leaves_wheel_empty() {
     let mut wheel = TimerWheel::new();
@@ -257,10 +233,6 @@ fn cancel_all_timers_leaves_wheel_empty() {
     assert_eq!(wheel.len(), 0);
     assert!(wheel.next_deadline().is_none());
 }
-
-// ---------------------------------------------------------------------------
-// 5. Zero-duration timers
-// ---------------------------------------------------------------------------
 
 #[test]
 fn zero_duration_timer_fires_at_exact_now() {
@@ -294,10 +266,6 @@ fn exact_deadline_boundary_is_inclusive() {
     assert_eq!(fired.len(), 1);
     assert_eq!(fired[0].kind, PendingTimerKind::Ask);
 }
-
-// ---------------------------------------------------------------------------
-// 6. Timer ordering (earliest first)
-// ---------------------------------------------------------------------------
 
 #[test]
 fn next_deadline_returns_earliest_after_mixed_inserts() {
@@ -372,10 +340,6 @@ fn insert_out_of_deadline_order_still_sorts_correctly() {
     assert_eq!(fired[3].deadline, d4);
 }
 
-// ---------------------------------------------------------------------------
-// 7. Repeating timers
-// ---------------------------------------------------------------------------
-
 #[test]
 fn repeating_timer_pattern_cancel_and_reinsert_three_cycles() {
     let mut wheel = TimerWheel::new();
@@ -435,14 +399,6 @@ fn two_runs_repeating_independently_with_different_periods() {
     assert_eq!(fired2.len(), 2);
 }
 
-// ---------------------------------------------------------------------------
-// 8. Generation overflow
-// ---------------------------------------------------------------------------
-
-// generation_overflow is verified in the inline #[cfg(test)] module
-// in crates/vb_runtime/src/shard/timer_wheel.rs via
-// replacement_generation_overflow_fails_closed
-
 #[test]
 fn generation_increments_on_replacement() {
     let mut wheel = TimerWheel::new();
@@ -458,10 +414,6 @@ fn generation_increments_on_replacement() {
     assert_eq!(wheel.insert(run(1), d3, PendingTimerKind::Wait), Ok(()));
     assert_eq!(wheel.get_entry(run(1)).map(|e| e.generation), Some(3));
 }
-
-// ---------------------------------------------------------------------------
-// 9. Maximum timers capacity
-// ---------------------------------------------------------------------------
 
 #[test]
 fn capacity_thousand_timers_all_fire_correctly() {
@@ -546,10 +498,6 @@ fn capacity_insert_many_timers_then_cancel_every_second_one() {
     assert!(wheel.is_empty());
 }
 
-// ---------------------------------------------------------------------------
-// 10. Timer precision
-// ---------------------------------------------------------------------------
-
 #[test]
 fn precision_nanosecond_scale_deadlines_are_handled() {
     let mut wheel = TimerWheel::new();
@@ -624,10 +572,6 @@ fn precision_identical_timestamps_returned_in_any_order() {
     assert!(runs.contains(&20));
     assert!(runs.contains(&30));
 }
-
-// ---------------------------------------------------------------------------
-// 11. Miscellaneous / state queries
-// ---------------------------------------------------------------------------
 
 #[test]
 fn default_constructor_creates_empty_wheel() {

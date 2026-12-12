@@ -1,5 +1,3 @@
-//! Pending-action recovery: journal scanning and ticket validation.
-
 mod events;
 mod lookup;
 mod validate;

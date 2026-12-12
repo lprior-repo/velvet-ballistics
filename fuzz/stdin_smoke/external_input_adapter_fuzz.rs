@@ -1,5 +1,3 @@
-//! Fuzz target: external_input_adapter_fuzz.
-
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {
     run_with_stdin(fuzz_lib::fuzz_external_input_adapter_boundary)

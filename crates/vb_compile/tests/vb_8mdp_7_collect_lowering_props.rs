@@ -1,38 +1,14 @@
 #![forbid(unsafe_code)]
 
-//! Proptests for collect lowering: vb-8mdp.7
-//!
-//! Behaviors covered (single-step fixtures exercise the N = 1 shape;
-//! offsets scale with body length N per bounded_collect::plan_compute_edges):
-//!   B-013: Collect emits exactly N + 3 nodes with consecutive IDs
-//!   (CollectStart, N body nodes, CollectNext, CollectFinish).
-//!   B-014: CollectStart limit is pages * items; page_size is items;
-//!   source slot preserved, fresh collector slot shared by advance/finish.
-//!   B-015: Step offset property (body=id+1, advance=id+N+1, done=id+N+2).
-//!   B-016: At least one explicit positive bound; the missing bound defaults to 1.
-//!   B-017: Max valid start ID = u16::MAX - N - 2 (u16::MAX - 3 for N = 1).
-
 use proptest::prelude::*;
 use vb_compile::compile_workflow;
 use vb_core::workflow::NodeContinuation;
 use vb_core::{CompiledNodeKind, ids::StepIdx};
 
-// =========================================================================
-// Helper: access a node at a StepIdx, returning Option
-// =========================================================================
-
-/// Convenience: fetch node i from the compiled workflow.
 fn node_at(wf: &vb_core::CompiledWorkflow, step: u16) -> Option<&vb_core::CompiledNode> {
     wf.node(StepIdx::new(step))
 }
 
-// =========================================================================
-// YAML generators
-// =========================================================================
-
-/// Build a complete YAML string for a workflow whose sole substantive step
-/// is a `collect` primitive with the given parameters, followed by a
-/// `finish` step.
 fn collect_yaml(
     source_slot: &str,
     pages: Option<u32>,
@@ -42,7 +18,6 @@ fn collect_yaml(
     let mut yaml = String::from(
         "version: velvet-ballistics/v1\nname: collect_test\nwhen:\n  manual: {}\nsteps:\n",
     );
-    // Collect step
     yaml.push_str("  - id: collect_pages\n    collect:\n");
     yaml.push_str("      variable: batch\n");
     yaml.push_str(&format!("      source: \"{source_slot}\"\n"));
@@ -57,21 +32,16 @@ fn collect_yaml(
     yaml.push_str("          set:\n");
     yaml.push_str("            output: page_seen\n");
     yaml.push_str(&format!("            value: \"{set_value}\"\n"));
-    // Finish step
     yaml.push_str("  - id: done\n    finish:\n      result: 0\n");
     yaml
 }
 
-/// Build a YAML string where the collect step is NOT the first step, so
-/// its StepIdx is offset from 0.
 fn collect_yaml_with_preamble(source_slot: &str, pages: Option<u32>, items: Option<u32>) -> String {
     let mut yaml = String::from(
         "version: velvet-ballistics/v1\nname: collect_test\nwhen:\n  manual: {}\nsteps:\n",
     );
-    // Preamble: two set steps that consume IDs 0 and 1
     yaml.push_str("  - id: setup_a\n    set:\n      output: a\n      value: \"10\"\n");
     yaml.push_str("  - id: setup_b\n    set:\n      output: b\n      value: \"20\"\n");
-    // Collect step (starts at ID 2)
     yaml.push_str("  - id: collect_pages\n    collect:\n");
     yaml.push_str("      variable: batch\n");
     yaml.push_str(&format!("      source: \"{}\"\n", source_slot));
@@ -86,21 +56,14 @@ fn collect_yaml_with_preamble(source_slot: &str, pages: Option<u32>, items: Opti
     yaml.push_str("          set:\n");
     yaml.push_str("            output: page_seen\n");
     yaml.push_str("            value: \"42\"\n");
-    // Finish step
     yaml.push_str("  - id: done\n    finish:\n      result: 0\n");
     yaml
 }
 
-/// YAML with explicit pages only (tests B-016 at least one bound required).
 fn collect_yaml_pages_only() -> String {
     collect_yaml("0", Some(1), None, "7")
 }
 
-// =========================================================================
-// Strategies
-// =========================================================================
-
-/// Arbitrary collect parameters for proptesting.
 #[derive(Debug, Clone)]
 struct CollectParams {
     source: String,
@@ -124,20 +87,11 @@ fn collect_params_strategy() -> impl Strategy<Value = CollectParams> {
         })
 }
 
-/// Source slot as a digit string (small values for safety).
 fn source_digit_str() -> impl Strategy<Value = String> {
     "[0-9]".prop_map(|s: String| s)
 }
 
-// =========================================================================
-// Proptest: B-013 — Exactly 4 collect nodes with consecutive IDs
-// =========================================================================
-
 proptest! {
-    /// B-013: For a valid collect YAML, the compiled workflow contains
-    /// exactly 4 collect-related nodes (CollectStart, SetConst body,
-    /// CollectNext, CollectFinish) with consecutive IDs relative to the
-    /// collect step's own StepIdx.
     #[test]
     fn collect_four_nodes_consecutive_ids(
         params in collect_params_strategy(),
@@ -145,14 +99,11 @@ proptest! {
         let yaml = collect_yaml(&params.source, params.pages, params.items, &params.set_value);
         let result = compile_workflow(yaml.as_bytes());
 
-        // Source parsing can fail; skip invalid source strings
         if let Ok(wf) = result {
-            // Expect at least 5 nodes (4 collect + 1 finish)
             prop_assert!(wf.node_count() >= 5,
                 "workflow with collect should have at least 5 nodes, got {}",
                 wf.node_count());
 
-            // Node 0 must be CollectStart
             let start = node_at(&wf, 0).ok_or_else(|| TestCaseError::fail("node 0 must exist"))?;
             prop_assert_eq!(start.id.get(), 0,
                 "CollectStart must have ID 0");
@@ -161,7 +112,6 @@ proptest! {
                 "node[0] must be CollectStart, got {:?}", start.kind
             );
 
-            // Node 1 must be SetConst (body step)
             let set_node = node_at(&wf, 1).ok_or_else(|| TestCaseError::fail("node 1 must exist"))?;
             prop_assert_eq!(set_node.id.get(), 1,
                 "body node must have ID 1 (id+1)");
@@ -170,7 +120,6 @@ proptest! {
                 "node[1] must be SetConst, got {:?}", set_node.kind
             );
 
-            // Node 2 must be CollectNext
             let page = node_at(&wf, 2).ok_or_else(|| TestCaseError::fail("node 2 must exist"))?;
             prop_assert_eq!(page.id.get(), 2,
                 "CollectNext must have ID 2 (id+2)");
@@ -179,7 +128,6 @@ proptest! {
                 "node[2] must be CollectNext, got {:?}", page.kind
             );
 
-            // Node 3 must be CollectFinish
             let finish_node = node_at(&wf, 3).ok_or_else(|| TestCaseError::fail("node 3 must exist"))?;
             prop_assert_eq!(finish_node.id.get(), 3,
                 "CollectFinish must have ID 3 (id+3)");
@@ -190,9 +138,6 @@ proptest! {
         }
     }
 
-    /// B-013: When collect is not the first step, the 4 collect nodes
-    /// still have consecutive IDs offset from the collect step's own
-    /// StepIdx.
     #[test]
     fn collect_four_consecutive_ids_after_preamble(
         source in source_digit_str(),
@@ -203,14 +148,12 @@ proptest! {
         let result = compile_workflow(yaml.as_bytes());
 
         if let Ok(wf) = result {
-            // Preamble takes IDs 0,1. Collect starts at ID 2.
             let base: u16 = 2;
 
             prop_assert!(wf.node_count() >= 6,
                 "workflow with preamble+collect should have at least 6 nodes, got {}",
                 wf.node_count());
 
-            // CollectStart at base
             let start = node_at(&wf, base).ok_or_else(|| TestCaseError::fail("CollectStart must exist"))?;
             prop_assert_eq!(start.id.get(), base);
             prop_assert!(
@@ -218,7 +161,6 @@ proptest! {
                 "node at base must be CollectStart"
             );
 
-            // SetConst at base+1
             let body_node = node_at(&wf, base.saturating_add(1)).ok_or_else(|| TestCaseError::fail("body SetConst must exist"))?;
             prop_assert_eq!(body_node.id.get(), base.saturating_add(1));
             prop_assert!(
@@ -226,7 +168,6 @@ proptest! {
                 "node at base+1 must be SetConst"
             );
 
-            // CollectNext at base+2
             let page = node_at(&wf, base.saturating_add(2)).ok_or_else(|| TestCaseError::fail("CollectNext must exist"))?;
             prop_assert_eq!(page.id.get(), base.saturating_add(2));
             prop_assert!(
@@ -234,7 +175,6 @@ proptest! {
                 "node at base+2 must be CollectNext"
             );
 
-            // CollectFinish at base+3
             let finish_node = node_at(&wf, base.saturating_add(3)).ok_or_else(|| TestCaseError::fail("CollectFinish must exist"))?;
             prop_assert_eq!(finish_node.id.get(), base.saturating_add(3));
             prop_assert!(
@@ -245,16 +185,7 @@ proptest! {
     }
 }
 
-// =========================================================================
-// Proptest: B-014 & B-015 — CollectStart fields match input + offsets
-// =========================================================================
-
 proptest! {
-    /// B-014+B-015: CollectStart.limit is the `pages` * `items` product
-    /// and CollectStart.page_size is `items` (each defaulting to 1). Source
-    /// slot is preserved in CollectStart but a fresh collector slot is shared
-    /// by CollectNext and CollectFinish, distinct from the source and
-    /// body result slots. Offsets: body=id+1, next=id+2, done=id+3.
     #[test]
 fn collect_start_fields_match_input_and_offsets_correct(
     source_digit in source_digit_str(),
@@ -270,10 +201,6 @@ fn collect_start_fields_match_input_and_offsets_correct(
 }
 
 }
-
-// =========================================================================
-// Deterministic tests: B-016 — Budget defaults
-// =========================================================================
 
 #[test]
 fn collect_defaults_missing_items_to_one() -> Result<(), String> {
@@ -304,13 +231,8 @@ fn collect_defaults_missing_items_to_one() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// Deterministic tests: B-017 — Max valid start ID
-// =========================================================================
-
 #[test]
 fn step_idx_checked_add_three_at_boundary() {
-    // u16::MAX - 3 = 65532: should succeed
     let valid = StepIdx::new(65532);
     let result = valid.checked_add(3);
     assert!(
@@ -321,7 +243,6 @@ fn step_idx_checked_add_three_at_boundary() {
         assert_eq!(stepped.get(), 65535, "65532 + 3 = 65535 (u16::MAX)");
     }
 
-    // u16::MAX - 2 = 65533: should fail
     let overflow = StepIdx::new(65533);
     assert!(
         overflow.checked_add(3).is_none(),
@@ -331,8 +252,6 @@ fn step_idx_checked_add_three_at_boundary() {
 
 #[test]
 fn step_idx_max_is_u16_max_minus_three_for_offset_three() {
-    // Explicitly prove that the maximum safe start ID for a +3 offset is
-    // exactly u16::MAX - 3.
     for offset in 0u16..=3u16 {
         let max_id = u16::MAX.saturating_sub(offset);
         let step = StepIdx::new(max_id);
@@ -345,16 +264,13 @@ fn step_idx_max_is_u16_max_minus_three_for_offset_three() {
             assert_eq!(s.get(), max_id.saturating_add(offset));
         }
     }
-    // One beyond: fails
-    let over = StepIdx::new(u16::MAX.wrapping_sub(2)); // 65533
+    let over = StepIdx::new(u16::MAX.wrapping_sub(2));
     assert!(
         over.checked_add(3).is_none(),
         "id=65533 must fail for +3 offset"
     );
 }
 
-/// B-013/B-015 with N = 2: a two-step lexical body emits N + 3 nodes and
-/// the advance/done edges scale (advance = id+3, done = id+4).
 #[test]
 fn collect_two_step_body_scales_edges() -> Result<(), String> {
     let yaml = String::from(
@@ -400,22 +316,16 @@ fn collect_two_step_body_scales_edges() -> Result<(), String> {
     Ok(())
 }
 
-/// B-017: With a moderate preamble (100 steps), verify the collect step
-/// still computes correct body/page/done offsets. The type-level boundary
-/// at u16::MAX - 3 is tested by `step_idx_checked_add_three_at_boundary`
-/// and `step_idx_max_is_u16_max_minus_three_for_offset_three`.
 #[test]
 fn collect_with_moderate_preamble_has_correct_offsets() -> Result<(), String> {
     let mut yaml = String::from(
         "version: velvet-ballistics/v1\nname: collect_mod\nwhen:\n  manual: {}\ninputs:\n  pages: {is: list, of: number, max: 1}\nsteps:\n",
     );
-    // 100 preamble set steps consume IDs 0..99
     for i in 0u16..100u16 {
         yaml.push_str(&format!(
             "  - id: pre_{i}\n    set:\n      output: v_{i}\n      value: \"1\"\n"
         ));
     }
-    // Collect step at ID 100
     yaml.push_str("  - id: collect_pages\n    collect:\n");
     yaml.push_str("      variable: batch\n");
     yaml.push_str("      source: \"$input.pages\"\n");
@@ -426,27 +336,22 @@ fn collect_with_moderate_preamble_has_correct_offsets() -> Result<(), String> {
     yaml.push_str("          set:\n");
     yaml.push_str("            output: page_seen\n");
     yaml.push_str("            value: \"7\"\n");
-    // Finish step at ID 104
     yaml.push_str("  - id: done\n    finish:\n      result: 0\n");
 
     let result = compile_workflow(yaml.as_bytes());
     let wf =
         result.map_err(|e| format!("collect after 100-step preamble should compile: {e:?}"))?;
 
-    // CollectStart at ID 100
     let start = node_at(&wf, 100).ok_or_else(|| "CollectStart must exist at id 100".to_owned())?;
     assert!(matches!(&start.kind, CompiledNodeKind::CollectStart { .. }));
     assert_eq!(start.id.get(), 100);
 
-    // SetConst at ID 101
     let set_node = node_at(&wf, 101).ok_or_else(|| "SetConst must exist at id 101".to_owned())?;
     assert!(matches!(&set_node.kind, CompiledNodeKind::SetConst { .. }));
 
-    // CollectNext at ID 102
     let page = node_at(&wf, 102).ok_or_else(|| "CollectNext must exist at id 102".to_owned())?;
     assert!(matches!(&page.kind, CompiledNodeKind::CollectNext { .. }));
 
-    // CollectFinish at ID 103
     let finish_node =
         node_at(&wf, 103).ok_or_else(|| "CollectFinish must exist at id 103".to_owned())?;
     assert!(matches!(

@@ -1,12 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Nested loop activation: inner loops execute and outer rearm resets them.
-//!
-//! The fixture nests a `RepeatStart` region (steps 2..=5) inside an outer
-//! `ForEachStart` region (steps 1..=6). These tests prove the runtime
-//! activates the nested start, runs the inner region per outer item, and
-//! resets the whole inner region when the outer latch rearms.
-
 mod fixture;
 use super::common::mkr;
 use crate::engine::drive::drive_deterministic_full;
@@ -297,8 +290,6 @@ fn test_outer_rearm_resets_inner_region_between_items() -> Result<(), String> {
         .map_err(|e| format!("{e:?}"))?;
     assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
     assert_eq!(run.pc(), StepIdx::new(1));
-    // The outer rearm interval is inclusive of its latch: the whole inner
-    // region plus the outer body and latch return to Pending.
     for id in [1u16, 2, 3, 4, 5, 6] {
         assert_eq!(
             run.step_state(StepIdx::new(id))
@@ -400,11 +391,9 @@ fn test_nested_loop_taint_preserved_across_iterations() -> Result<(), String> {
         100,
     ))?;
 
-    // After execution, the iterator slot should still have the outer list's taint
     let _iter = checked(run.read_slot(SlotIdx::new(2)))?;
     assert_eq!(checked(run.read_taint(SlotIdx::new(2)))?, Taint::Secret);
 
-    // The input list should be unchanged
     let source = checked(run.read_slot(SlotIdx::new(0)))?;
     let source_id = match *source {
         SlotValue::List(id) => id,
@@ -520,8 +509,6 @@ fn test_entered_nested_start_allowed() -> Result<(), String> {
 
     assert_outer_entry_evidence(evidence.drain(), &run, &store, source)?;
 
-    // Inner loop (RepeatStart at step 2) should now be allowed to execute
-    // because the outer ForEachStart (step 0) has Succeeded.
     let signal = checked(drive_phase(
         &wf,
         &mut run,

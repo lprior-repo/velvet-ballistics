@@ -1,18 +1,11 @@
 #![forbid(unsafe_code)]
-//! Plan verifier gates for compiled workflow IR (Section 63 of the master doc).
-//!
-//! Gates 7, 8, 9, 11, and 13 validate structural properties of `WorkflowParts`
-//! that the core `validate_parts` function does not cover or that need additional
-//! cold-path checks for the accepted-artifact pipeline.
 
-// Re-export the core types we need so callers only depend on vb_validate.
 pub use vb_core::ids::{AccessorIdx, ActionId, ConstIdx, ExprIdx, SlotIdx, StepIdx, SymbolId};
 pub use vb_core::workflow::{
     AccessorProgram, CompiledNode, CompiledNodeKind, ExprOp, ExprProgram, PathSegment,
     WorkflowParts,
 };
 
-/// Maximum byte length for a compiled action capability requirement name.
 pub const MAX_CAPABILITY_NAME_BYTES: usize = 128;
 
 mod gate_07;
@@ -36,10 +29,6 @@ pub use gate_12::validate_gate_12_action_contract_completeness;
 pub use gate_13::validate_gate_13_no_slot_cycles;
 pub use gate_14::validate_gate_14_slot_type_consistency;
 pub use gate_15::validate_gate_15_determinism_proof;
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests;

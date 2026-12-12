@@ -1,7 +1,6 @@
 use super::types::{FieldValue, WorkflowDoc};
 use crate::{ValidationError, ValidationResult};
 
-/// Validates the trigger (when) block accepts canonical v1 triggers and rejects HTTP.
 pub fn validate_trigger(doc: &WorkflowDoc) -> ValidationResult<()> {
     let trigger = doc
         .get_mapping("when")
@@ -51,7 +50,6 @@ fn validate_event_trigger(kind: &str, body: &FieldValue) -> ValidationResult<()>
                 trigger: kind.to_owned(),
             });
         }
-        // The allowlist above means every remaining field is the same key.
         if entries.len() > 1 {
             return Err(ValidationError::DuplicateKey);
         }

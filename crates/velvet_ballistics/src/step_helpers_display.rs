@@ -1,5 +1,3 @@
-//! Step result display helpers: JSON building, error naming, text printing.
-
 use crate::args::OutputFormat;
 use crate::step_helpers::StepStateSnapshots;
 use crate::{OutputError, json_out};
@@ -24,7 +22,6 @@ pub(crate) fn build_step_result_json(
     map.insert("after".to_string(), after);
     map.insert("deltas".to_string(), deltas);
 
-    // Add output slot if present
     #[allow(clippy::collapsible_if)]
     if let Some(output_slot) = node.output.slot() {
         if let (Ok(value), Ok(taint)) =

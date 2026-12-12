@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Shared in-memory Reduce fixtures and bounded live/replay drivers.
-
 use vb_compile::compile_workflow;
 use vb_core::frame::RunFrameCheckpointV1;
 use vb_core::replay::step::{ReplayAction, ReplayCollectStates, replay_step_with_collect};

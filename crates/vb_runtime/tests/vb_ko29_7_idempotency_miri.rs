@@ -1,9 +1,3 @@
-//! vb-ko29.7 MIRI-IDEMPOTENCY-001: representative Miri exercise for safe
-//! idempotency tracker data-structure paths.
-//!
-//! Verifier: Miri.
-//! Command: `cargo +nightly miri test -p vb_runtime --test vb_ko29_7_idempotency_miri -- --nocapture`.
-
 #![cfg(miri)]
 
 use vb_core::action::{ActionError, ActionTicket, Idempotency};

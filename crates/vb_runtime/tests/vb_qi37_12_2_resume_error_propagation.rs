@@ -10,22 +10,6 @@
     clippy::panic,
     clippy::unwrap_used
 )]
-//!
-//! Tests for vb-qi37.12.2: Propagate journal and storage failures.
-//!
-//! Bug 1: `observe_resume_drive_result` silently drops errors from `drive_run`.
-//!   `handle_resume` calls `drive_run`, passes the result to `observe_resume_drive_result`
-//!   which discards both Ok and Err with `{}`, then `handle_resume` returns
-//!   `Ok(ResumeResult { status: Resumed })` even when `drive_run` returned an error.
-//!   The caller cannot distinguish a successful resume from a failed one.
-//!
-//! Bug 2: `handle_submit` journal ordering — `RunSubmitted` and `RunAdmission` events
-//!   are appended to the journal AFTER trace_ring push but BEFORE `self.runs.insert`.
-//!   If the process crashes after journal append but before state insertion,
-//!   the journal records the run as submitted but no RunState exists.
-//!
-//! Bug 3: Error propagation paths — multiple `?` operators in `handle_submit`
-//!   and `handle_resume` that should convert `RuntimeError` to `ResumeError`.
 
 use std::sync::Arc;
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -70,10 +54,6 @@ fn submit_suspended(shard: &Shard, run: RunId, workflow: CompiledWorkflow) {
         })
         .expect("contracted submit enqueues");
 }
-
-// ---------------------------------------------------------------------------
-// FailingJournal: rejects a semantic event boundary before any batch writes
-// ---------------------------------------------------------------------------
 
 #[derive(Clone, Copy)]
 enum FailAt {
@@ -198,14 +178,8 @@ impl RuntimeJournal for FailingRuntimeJournal {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Bug 1: observe_resume_drive_result silently drops drive_run errors
-// ---------------------------------------------------------------------------
-
-/// Resume must preserve a drive journal failure after Resumed is durable.
 #[test]
 fn handle_resume_returns_error_when_drive_run_fails() {
-    // Reject the initial drive once, allow Resumed, then reject its drive evidence.
     let journal = FailingRuntimeJournal::shared_for_resume_drive_failure();
     let mut shard =
         Shard::new_with_journal(small_config(), journal.clone()).expect("valid test configuration");
@@ -300,7 +274,6 @@ fn failed_resumed_append_restores_resumable_for_retry() {
     );
 }
 
-/// Successful action waits and failed resumed drives retain distinct outcomes.
 #[test]
 fn observe_resume_drive_result_does_not_drop_drive_run_error() {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -337,7 +310,6 @@ fn observe_resume_drive_result_does_not_drop_drive_run_error() {
 
 #[test]
 fn resume_error_source_stays_bound_to_first_error_when_later_failure_occurs() {
-    // Given: two independent resume failures with distinguishable runtime sources.
     let first_error =
         resume_error_from_resumed_append_failure(RunId::new(600), RuntimeError::QueueFull);
     assert_eq!(
@@ -354,7 +326,6 @@ fn resume_error_source_stays_bound_to_first_error_when_later_failure_occurs() {
         "second returned ResumeError must expose its own JournalPoisoned source"
     );
 
-    // Then: the first error must not be reinterpreted through a same-thread stale source slot.
     assert_eq!(
         first_error.source_runtime_error(),
         Some(RuntimeError::QueueFull),
@@ -364,7 +335,6 @@ fn resume_error_source_stays_bound_to_first_error_when_later_failure_occurs() {
 
 #[test]
 fn manually_constructed_journal_append_failed_has_no_stale_source_after_prior_failure() {
-    // Given: the thread has already observed a sourced resume journal failure.
     let prior_error =
         resume_error_from_resumed_append_failure(RunId::new(602), RuntimeError::JournalPoisoned);
     assert_eq!(
@@ -373,10 +343,8 @@ fn manually_constructed_journal_append_failed_has_no_stale_source_after_prior_fa
         "prior returned ResumeError must expose its own source"
     );
 
-    // When: an unrelated unit ResumeError value is constructed later on the same thread.
     let fresh_error = ResumeError::JournalAppendFailed;
 
-    // Then: it must not inherit the prior failure's source from ambient thread-local state.
     assert_eq!(
         fresh_error.source_runtime_error(),
         None,
@@ -386,7 +354,6 @@ fn manually_constructed_journal_append_failed_has_no_stale_source_after_prior_fa
 
 #[test]
 fn runtime_conversion_of_fresh_journal_append_failed_uses_no_stale_source() {
-    // Given: a prior resume failure recorded a non-default runtime source on this thread.
     let prior_error =
         resume_error_from_resumed_append_failure(RunId::new(603), RuntimeError::QueueFull);
     assert_eq!(
@@ -395,10 +362,8 @@ fn runtime_conversion_of_fresh_journal_append_failed_uses_no_stale_source() {
         "prior returned ResumeError must expose QueueFull before conversion regression check"
     );
 
-    // When: a fresh unrelated JournalAppendFailed value is converted at the runtime boundary.
     let converted = RuntimeError::from(ResumeError::JournalAppendFailed);
 
-    // Then: conversion must not launder QueueFull out of stale thread-local state.
     assert_eq!(
         converted,
         RuntimeError::StorageJournalAppend {
@@ -410,16 +375,11 @@ fn runtime_conversion_of_fresh_journal_append_failed_uses_no_stale_source() {
 
 #[test]
 fn fresh_journal_append_failed_cannot_steal_unobserved_pending_source() {
-    // Given: a real resume failure recorded QueueFull, but nobody has observed
-    // that returned error's source yet. This leaves the vulnerable stale-source
-    // design with a pending source that is not bound to the returned error.
     let unobserved_error =
         resume_error_from_resumed_append_failure(RunId::new(604), RuntimeError::QueueFull);
 
-    // When: a fresh unrelated unit error asks for a source on the same thread.
     let unrelated_error = ResumeError::JournalAppendFailed;
 
-    // Then: the unrelated value must not consume the unobserved real failure's source.
     assert_eq!(
         unrelated_error.source_runtime_error(),
         None,
@@ -434,15 +394,11 @@ fn fresh_journal_append_failed_cannot_steal_unobserved_pending_source() {
 
 #[test]
 fn runtime_conversion_of_fresh_error_cannot_steal_unobserved_pending_source() {
-    // Given: a real resume failure recorded JournalPoisoned, but its source has
-    // not been observed or bound yet.
     let unobserved_error =
         resume_error_from_resumed_append_failure(RunId::new(605), RuntimeError::JournalPoisoned);
 
-    // When: a separate freshly constructed JournalAppendFailed crosses the runtime boundary.
     let converted = RuntimeError::from(ResumeError::JournalAppendFailed);
 
-    // Then: conversion must use the fallback source, not launder the unobserved source.
     assert_eq!(
         converted,
         RuntimeError::StorageJournalAppend {
@@ -457,46 +413,18 @@ fn runtime_conversion_of_fresh_error_cannot_steal_unobserved_pending_source() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Bug 2: handle_submit journal ordering — events before state insert
-// ---------------------------------------------------------------------------
-
-/// BUG-TEST-03: RunSubmitted journal event must be durable before run state exists.
-///
-/// In handle_submit_with_inputs_and_header_mode:
-///   1. trace_ring.push(TraceEvent::RunSubmitted)
-///   2. journal.append(RuntimeJournalEvent::RunSubmitted)  <-- journal write
-///   3. journal.append(RuntimeJournalEvent::RunAdmission)  <-- journal write
-///   4. self.runs.insert(run, state)                     <-- state insert
-///   5. self.drive_run(run)
-///
-/// If the process crashes between step 2-3 and step 4, the journal records
-/// the run as submitted but no RunState exists. The durability contract
-/// requires: journal record must not exist without corresponding state.
 #[test]
 fn handle_submit_journal_before_state_insert_noorphan_journal_record() {
-    // This test verifies the ordering by checking that journal snapshot
-    // after submit contains RunSubmitted BEFORE we can observe the run in state.
-    // With a failing journal (failing after RunSubmitted append),
-    // we can verify that if the journal write for RunSubmitted succeeds
-    // but the state insert never happens (crash), the journal has an orphan record.
-    //
-    // This is a durability test: journal is authoritative for "run was submitted".
-    // If journal says "run was submitted" but the run doesn't exist in state,
-    // the system is in an inconsistent state.
-
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut shard =
         Shard::new_with_journal(small_config(), journal.clone()).expect("valid test configuration");
 
     let run_id = RunId::new(100);
-    // Use suspended_workflow so the run stays in Resumable state (not finished)
     let wf = suspended_workflow().expect("workflow must compile");
 
     submit_suspended(&shard, run_id, wf);
     shard.tick().expect("tick must succeed");
 
-    // After successful submit+tick, verify both journal AND state exist.
     let events = journal.snapshot().expect("journal snapshot must succeed");
     let has_submitted = events
         .iter()
@@ -506,22 +434,6 @@ fn handle_submit_journal_before_state_insert_noorphan_journal_record() {
         "journal must contain RunSubmitted event for run_id={run_id:?}",
     );
 
-    // The BUG is about ordering: if we could crash AFTER RunSubmitted journal
-    // append but BEFORE runs.insert, we'd have an orphan journal record.
-    // The fix would be to ensure atomicity: journal append and state insert
-    // must be in the same durability domain.
-    //
-    // We can't easily test the crash scenario in unit tests, but we CAN
-    // verify the ordering by using a failing journal: if RunSubmitted append
-    // succeeds but state insert fails (or doesn't happen), we get an orphan.
-    //
-    // For this test, we verify the happy path ordering: journal events
-    // for RunSubmitted and RunAdmission appear in the journal snapshot
-    // AFTER a successful submit. This is necessary but not sufficient to
-    // prove the ordering is safe — it just proves events were recorded.
-
-    // Verify the run exists in state after submit via active_run_count
-    // (suspended_workflow leaves run in Resumable state)
     assert_eq!(
         shard.active_run_count(),
         1,
@@ -529,17 +441,8 @@ fn handle_submit_journal_before_state_insert_noorphan_journal_record() {
     );
 }
 
-/// BUG-TEST-04: Journal events must be durably written before drive_run executes.
-///
-/// If admission-header journal append fails during handle_submit, the mapped
-/// admission-header error should propagate and drive_run should NOT be called.
-///
-/// This test uses enqueue + tick() because handle_submit is pub(crate).
-/// tick() internally calls handle_submit and propagates its error.
 #[test]
 fn handle_submit_propagates_journal_failure_before_drive_run() {
-    // Use a journal that fails on the first append (RunSubmitted).
-    // handle_submit should return an error before calling drive_run.
     let failing_journal: Arc<dyn RuntimeJournal> = FailingRuntimeJournal::shared(FailAt::AnyAppend);
     let mut shard = Shard::new_with_journal(small_config(), failing_journal.clone())
         .expect("valid test configuration");
@@ -555,8 +458,6 @@ fn handle_submit_propagates_journal_failure_before_drive_run() {
         })
         .expect("enqueue must succeed");
 
-    // Journal append for RunSubmitted should fail, propagating admission-header error.
-    // tick() calls handle_submit internally and should propagate the error.
     let tick_result = shard.tick();
 
     assert!(
@@ -572,10 +473,6 @@ fn handle_submit_propagates_journal_failure_before_drive_run() {
     );
 }
 
-/// BUG-TEST-05: RunAdmission journal event requires preceding RunSubmitted event.
-///
-/// The journal must contain RunSubmitted BEFORE RunAdmission (per handle_submit
-/// ordering: RunSubmitted append first, then RunAdmission append).
 #[test]
 fn handle_submit_journal_event_ordering_run_submitted_before_admission() {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -597,7 +494,6 @@ fn handle_submit_journal_event_ordering_run_submitted_before_admission() {
 
     let events = journal.snapshot().expect("journal snapshot must succeed");
 
-    // Find positions of RunSubmitted and RunAdmission
     let submitted_pos = events
         .iter()
         .position(|e| matches!(e, RuntimeJournalEvent::RunSubmitted { run, .. } if *run == run_id));
@@ -624,27 +520,6 @@ fn handle_submit_journal_event_ordering_run_submitted_before_admission() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Bug 3: Error propagation — RuntimeError -> ResumeError conversion
-// ---------------------------------------------------------------------------
-
-// NOTE: handle_resume_journal_append_failure_returns_resume_error test removed
-// because handle_resume is pub(crate) and cannot be called from external tests.
-// The submit+resume test requires internal access. This bug is covered by
-// integration tests in vb-qi37.12.2's integration test suite.
-
-// ---------------------------------------------------------------------------
-// Bug 1 variant: observe_resume_drive_result drops flush_evidence errors
-// ---------------------------------------------------------------------------
-
-/// BUG-TEST-06: flush_evidence failure inside drive_run must propagate via handle_resume.
-///
-/// drive_run calls flush_evidence which can fail with StorageJournalAppend.
-/// The current observe_resume_drive_result silently drops this error.
-/// After the fix, handle_resume should return Err(ResumeError::...).
-///
-/// The admission header is accepted; the first drive batch containing
-/// StepStarted is rejected atomically.
 #[test]
 fn handle_resume_propagates_flush_evidence_failure() {
     let failing_journal: Arc<dyn RuntimeJournal> = FailingRuntimeJournal::shared(FailAt::Drive);
@@ -656,13 +531,6 @@ fn handle_resume_propagates_flush_evidence_failure() {
     let wf = suspended_workflow().expect("workflow must compile");
     submit_suspended(&shard, run_id, wf);
 
-    // BUG: With observe_resume_drive_result discarding errors, tick() silently
-    // ignores the drive_run failure. The submit appears to succeed even though
-    // the run's drive failed.
-    //
-    // After fix: tick() propagates the error from handle_submit's drive_run.
-    // The transactional drive layer keeps the pre-drive run state available so
-    // operators can inspect or retry from a non-orphaned state.
     let tick_result = shard.tick();
     assert!(
         matches!(tick_result, Err(RuntimeError::StorageJournalAppend { .. })),
@@ -675,10 +543,6 @@ fn handle_resume_propagates_flush_evidence_failure() {
         "drive failure must leave an inspectable pre-drive run state instead of orphaning it"
     );
 }
-
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
 
 fn small_config() -> ShardConfig {
     ShardConfig {

@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Drive-loop state transitions: begin/finish step and signal classification.
-
 use vb_core::engine::{EngineError, StepBudget};
 use vb_core::frame::{RunFrame, StepState};
 use vb_core::ids::StepIdx;
@@ -16,15 +14,11 @@ use crate::engine::types::{
 use crate::primitives::collect::CollectStates;
 use crate::recovery::handler_route_for_failure;
 
-/// Carries the per-step node reference plus its program counter through
-/// the begin/finish transition pair.
 pub(crate) struct DriveStep<'a> {
     pub pc: StepIdx,
     pub node: &'a CompiledNode,
 }
 
-/// Consumes one step from the budget, fetches the current node, records
-/// `StepStarted`, and marks the step as running on the run frame.
 pub(crate) fn begin_drive_step<'a>(
     plan: &'a CompiledWorkflow,
     run: &mut RunFrame,
@@ -88,21 +82,6 @@ pub(crate) fn concurrent_foreach_body_owner(
     None
 }
 
-/// Reports whether `node` is a compiled error-handler target whose
-/// `StepStarted` is already durable.
-///
-/// A failure routed to an authored handler journals `ActionFailed` and then
-/// the resolved handler's `StepStarted` (and the `ErrorHandler` body's, when
-/// the handler is a legacy wrapper) before executing it. A crash in that
-/// window leaves those steps `Running` with no handler effect, so recovery
-/// resumes the journaled step in place: re-emitting `StepStarted` would
-/// duplicate durable evidence, and no action ticket or completion exists for
-/// it.
-///
-/// Targets are resolved with the same table the failure path and the replay
-/// repair use ([`handler_route_for_failure`]), so direct `on_error` routes and
-/// legacy wrapper jump targets are treated identically. The candidate step must
-/// already be `Failed`, so an unrelated `Running` node is never exempted.
 fn resumes_journaled_handler(
     plan: &CompiledWorkflow,
     node: &CompiledNode,
@@ -132,8 +111,6 @@ fn resumes_journaled_handler(
     Ok(false)
 }
 
-/// Extracts the body step index from an owning-loop control node, or
-/// `None` for non-loop or join/finish nodes that cannot rearm.
 pub(super) fn loop_body_target(node: &CompiledNode) -> Option<StepIdx> {
     match node.kind {
         CompiledNodeKind::ForEachNext { body, .. }
@@ -144,9 +121,6 @@ pub(super) fn loop_body_target(node: &CompiledNode) -> Option<StepIdx> {
     }
 }
 
-/// After normal success and evidence commit, rearm the validated owned body
-/// only when the latch takes its backward body edge. The helper checks the
-/// complete region before resetting any succeeded body or latch state.
 pub(super) fn owned_continuation_rearm(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,
@@ -206,9 +180,6 @@ fn concurrent_foreach_body(
     })
 }
 
-/// Emits slot evidence for the just-finished step, then commits the
-/// matching run-frame step state (Succeeded for success-class signals,
-/// Waiting/Asking/etc for suspension signals).
 pub(crate) fn finish_drive_step(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,
@@ -225,16 +196,6 @@ pub(crate) fn finish_drive_step(
             .map_err(RuntimeEngineError::Core)?;
         return Ok(());
     }
-    // RE-011: emit slot evidence BEFORE committing the step state. If
-    // emit fails (e.g. CollectEvidenceCapacityExceeded), the step must
-    // remain in its pre-success state so the caller sees a single
-    // fail-closed Err rather than a half-committed Succeeded step.
-    // Slot evidence is emitted regardless of signal class because slot
-    // writes are observable even on AwaitingAction/AwaitingWait paths.
-    //
-    // RE-004: emit_slot_evidence now records a gap (and returns Ok) when
-    // the underlying read_slot fails, instead of silently dropping both
-    // the evidence and the error.
     super::actions::emit_slot_evidence(run, evidence, collect_states, step.node, drive_state)?;
     if signal_is_success(signal) {
         mark_step_after_signal(run, step.pc, signal)?;
@@ -243,9 +204,6 @@ pub(crate) fn finish_drive_step(
             .map_err(RuntimeEngineError::Core)?;
         rearm_after_success(plan, run, &step)?;
     } else {
-        // AwaitingWait/AwaitingAsk/AwaitingAction/StepBudgetExhausted:
-        // no StepSucceeded event, but slot evidence above is still valid
-        // (or recorded as a gap if read_slot failed).
         mark_step_after_signal(run, step.pc, signal)?;
     }
     Ok(())
@@ -260,9 +218,6 @@ fn rearm_after_success(
     concurrent_lane_rearm(plan, run, step)
 }
 
-/// Returns true when the signal represents a step that completed
-/// (Continue) or the workflow finished (Finished); false for every
-/// suspension / exhaustion signal.
 pub(super) const fn signal_is_success(signal: &RuntimeSignal) -> bool {
     matches!(signal, RuntimeSignal::Continue | RuntimeSignal::Finished(_))
 }

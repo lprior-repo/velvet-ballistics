@@ -55,7 +55,6 @@ fn replacement_contracts_rejected(policy: RuntimePolicy) -> TestResult {
     )?;
     let expected_abi = action_contract_abi_digest(&original)?;
     let mut runtime = runtime(journal.clone(), policy)?;
-    // Matching declarations establish this is a valid production submit path.
     assert_eq!(
         runtime.submit_direct_with_grants_and_contracts(
             RunId::new(31),
@@ -65,8 +64,6 @@ fn replacement_contracts_rejected(policy: RuntimePolicy) -> TestResult {
         ),
         Ok(())
     );
-    // Replacement contracts are detected by the ABI digest check first,
-    // producing AdmissionActionAbiDigestMismatch before artifact invalidity.
     let replacement_contract = contract()?;
     let submitted_abi = action_contract_abi_digest(&replacement_contract)?;
     assert_eq!(

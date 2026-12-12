@@ -1,8 +1,3 @@
-//! Kani harness: verify Err(SideEffectingRetryUnsafe) when
-//! side_effect!=None AND retry_safety==Unsafe (regardless of idempotency).
-//!
-//! Obligation: KANI-DECISION-003
-//! Requirement: POST-002
 
 #![forbid(unsafe_code)]
 
@@ -10,9 +5,6 @@ use vb_core::action::{ActionContract, Idempotency, RetrySafety, SideEffect};
 use vb_core::ids::ActionId;
 use vb_validate::idempotency_contract::is_statically_idempotent_contract;
 
-/// KANI-DECISION-003: Err(SideEffectingRetryUnsafe) when side_effect!=None AND retry_safety==Unsafe.
-///
-/// All 15 combinations (5 non-None side_effects × 3 idempotency variants) must reject.
 #[kani::proof]
 #[kani::unwind(6)]
 fn decision_table_unsafe_rejected() {
@@ -50,7 +42,6 @@ fn decision_table_unsafe_rejected() {
 
             let result = is_statically_idempotent_contract(&contract);
             kani::assert(result.is_err(), "side_effect!=None with Unsafe must be Err");
-            // Must be specifically SideEffectingRetryUnsafe
             if let Err(err) = &result {
                 let reason = err.reason_category();
                 kani::assert(

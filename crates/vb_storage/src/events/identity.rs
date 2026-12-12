@@ -4,7 +4,6 @@ use crate::RecordKind;
 use vb_core::RunId;
 
 impl JournalEvent {
-    /// Run identifier carried by this event.
     #[must_use]
     pub const fn run_id(&self) -> RunId {
         match self {
@@ -47,10 +46,6 @@ impl JournalEvent {
             | Self::GateDecisionBoundEvent { run, .. } => *run,
         }
     }
-    /// Event sequence carried by this event.
-    ///
-    /// Lifecycle events (RunResumed, RunRetried, RunAnswered) now carry sequence numbers
-    /// to enable deduplication and ordering in the journal.
     #[must_use]
     pub const fn seq(&self) -> crate::EventSeq {
         match self {
@@ -94,7 +89,6 @@ impl JournalEvent {
         }
     }
 
-    /// Storage record kind for this event.
     #[must_use]
     pub const fn record_kind(&self) -> RecordKind {
         match self {

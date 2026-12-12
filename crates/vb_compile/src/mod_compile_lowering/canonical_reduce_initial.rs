@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Typed initial parsing for reduce accumulators.
-//!
-//! The accumulator initial is a literal only: anything that can become a
-//! [`ConstValue`] (null, boolean, integer, finite float). Malformed shapes
-//! are rejected at the parse boundary with the lowering's `aggregate.initial`
-//! diagnostic, so the lowering core never sees unchecked text.
 
 use crate::expression::{ExpressionLiteral, ParsedExpression, UnaryOp, parse_expression};
 use crate::mod_compile_errors::{CompileError, CompileErrors};

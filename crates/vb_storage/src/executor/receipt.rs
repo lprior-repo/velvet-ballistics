@@ -41,20 +41,16 @@ pub(super) struct ReceiptRecord {
     pub digest: ReceiptDigest,
 }
 
-/// Verified receipt returned only by a registered adapter, never deserialized publicly.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegisterReceipt(pub(super) ReceiptRecord);
 
 impl RegisterReceipt {
-    /// Desired I64 value committed with this receipt.
     pub const fn value(&self) -> i64 {
         self.0.body.value
     }
-    /// Durable ordinal of the effect, unchanged by duplicate calls/reconciliation.
     pub const fn effect_ordinal(&self) -> u64 {
         self.0.body.effect_ordinal
     }
-    /// Digest of exact receipt body bytes.
     pub const fn digest(&self) -> ReceiptDigest {
         self.0.digest
     }

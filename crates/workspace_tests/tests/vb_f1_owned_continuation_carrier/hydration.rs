@@ -12,8 +12,6 @@ fn both_public_hydration_paths_refuse_first_carrier_with_its_actual_run() -> Tes
     let original_snapshot = snapshot.clone();
     let events = carrier_tail(state.workflow.digest())?;
     let original_events = events.clone();
-    // Mismatched caller and earlier bad ordinary prefix cannot replace actual
-    // carrier identity or cause old snapshot/seed errors to hide the refusal.
     for caller in [RunId::new(17), RunId::new(555)] {
         assert_refusal(hydrate_run_frame(&snapshot, &events, caller))?;
         assert_refusal(hydrate_run_frame_from_events(&events, caller))?;
@@ -39,8 +37,6 @@ fn carrier_tail(workflow: WorkflowDigest) -> TestResult<Vec<JournalEvent>> {
     let JournalEvent::RunContinuation { carrier } = &first else {
         return Err("missing carrier".into());
     };
-    // This second wire-valid scalar identity is NOT a component/runtime
-    // authority claim. It detects last-carrier/caller-run substitution.
     let header = vb_storage::ContinuationCarrierHeader::new(
         RunId::new(18),
         EventSeq::new(6),

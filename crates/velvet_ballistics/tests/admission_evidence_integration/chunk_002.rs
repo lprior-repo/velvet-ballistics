@@ -1,15 +1,7 @@
 
-// ===========================================================================
-// Test 1: submit_artifact then run succeeds
-// ===========================================================================
 
 #[test]
 fn submit_artifact_then_run_succeeds() {
-    // Given: a compiled workflow and a Fjall journal.
-    // We compile through the full pipeline (vb_yaml -> vb_validate -> vb_compile)
-    // and then submit the artifact under Relaxed policy (which skips checksum
-    // verification since the compile pipeline sets digest from source hash
-    // rather than from serialized IR hash).
     let workflow_yaml = b"version: velvet-ballistics/v1\nname: artifact_test\nwhen:\n  manual: {}\nsteps:\n  - id: build_result\n    save:\n      output: saved\n      value: \"42\"\n  - id: done\n    finish:\n      result: saved\n";
     let workflow = match vb_compile::compile_workflow(workflow_yaml) {
         Ok(w) => w,
@@ -25,7 +17,6 @@ fn submit_artifact_then_run_succeeds() {
         return;
     };
 
-    // When: submitting the artifact under Relaxed policy
     let artifact_result =
         vb_storage::submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Relaxed);
     let artifact_digest = match artifact_result {
@@ -43,7 +34,6 @@ fn submit_artifact_then_run_succeeds() {
         }
     };
 
-    // Then: the artifact is stored and the workflow can be loaded and run
     let stored = journal.compiled_ir(artifact_digest);
     match stored {
         Ok(Some(_record)) => {}
@@ -68,7 +58,6 @@ fn submit_artifact_then_run_succeeds() {
         }
     }
 
-    // Run the workflow through the runtime to verify end-to-end success
     let Some(shard_count) = NonZeroUsize::new(1) else {
         fail_assert!("invalid shard count");
         return;
@@ -104,15 +93,9 @@ fn submit_artifact_then_run_succeeds() {
     );
 }
 
-// ===========================================================================
-// Test 2: run without artifact under relaxed policy
-// ===========================================================================
 
 #[test]
 fn run_without_artifact_under_relaxed_policy() {
-    // Given: a genuinely compiled workflow and a relaxed policy.
-    // Relaxed admission skips artifact loading, but submit_artifact still
-    // checksum-validates the canonical IR, so a genuine digest is required.
     let Some((_dir, journal)) = temp_journal() else {
         fail_assert!("temp journal open failed");
         return;
@@ -123,7 +106,6 @@ fn run_without_artifact_under_relaxed_policy() {
     };
     let digest = workflow.digest();
 
-    // When: submitting under Relaxed policy
     let result = vb_storage::submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Relaxed);
     match result {
         Ok(artifact) => {
@@ -136,7 +118,6 @@ fn run_without_artifact_under_relaxed_policy() {
         }
     }
 
-    // Then: the artifact is stored and the workflow can run
     let Some(shard_count) = NonZeroUsize::new(1) else {
         fail_assert!("invalid shard count");
         return;
@@ -250,9 +231,6 @@ fn run_without_artifact_under_strict_policy_rejects_unverified_workflow() {
 
 #[test]
 fn forged_digest_workflow_rejects_across_relaxed_and_strict() {
-    // Hostile forged workflow: placeholder digest does not match the canonical
-    // serialized IR. submit_artifact must reject under BOTH Relaxed and Strict
-    // (typed evidence contract supersedes "relaxed skips checksum").
     let forged_digest = WorkflowDigest::from_bytes([0xE1u8; 32]);
     let Some(workflow) = set_const_finish_workflow(forged_digest) else {
         fail_assert!("workflow construction failed");

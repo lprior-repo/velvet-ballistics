@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! vb-9y985 permutation tests: directives, BOM, merge keys, duplicate-key
-//! identity/spans, complex keys, limit counting, encodings, strict optionals.
 
 use super::super::yaml_error::YamlError;
 use super::validate_yaml_profile;
@@ -69,10 +67,8 @@ fn qa_merge_key_spellings_forbidden() {
 
 #[test]
 fn qa_duplicate_identity_typed() {
-    // Quoted vs plain with same text are distinct YAML keys.
     assert_eq!(validate_yaml_profile("true: 1\n\"true\": 2\n"), Ok(()));
     assert_eq!(validate_yaml_profile("1: a\n\"1\": b\n"), Ok(()));
-    // Same integer in different spellings duplicates.
     for yaml in ["0x10: a\n16: b\n", "0o20: a\n16: b\n", "true: a\nTrue: b\n"] {
         let result = validate_yaml_profile(yaml);
         assert!(
@@ -121,8 +117,6 @@ fn qa_complex_keys_rejected_at_profile() {
 
 #[test]
 fn qa_mapping_limit_counts_per_mapping() {
-    // Child mapping with exactly 1024 entries under a parent passes the
-    // mapping gate (fails later only if shape is wrong, never MappingTooLarge).
     let mut child_ok = String::from("root:\n");
     for i in 0..1024 {
         child_ok.push_str(&format!("  k{i}: {i}\n"));

@@ -1,5 +1,3 @@
-//! Test-only grants for local register regression tests.
-
 use super::RegisterGrant;
 use vb_core::action_pack::{ActionPackDigest, CapabilityScopeSpec};
 use vb_core::{

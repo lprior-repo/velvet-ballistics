@@ -284,7 +284,6 @@ fn ipc_error_diagnostic_code_response_decode_failed() {
     );
 }
 
-// ══ Adversarial command-specific attacks ═══════════════════════════════════════
 
 #[test]
 fn adversarial_cancel_run_with_run_id_zero_encoded_rejected_by_runtime() {
@@ -633,7 +632,6 @@ fn adversarial_submit_run_payload_with_zero_workflow_roundtrips() {
     assert_eq!(decode_payload(&encoded), Ok(payload));
 }
 
-// ══ IPC frame validation hardening tests ═══════════════════════════════════════
 
 #[test]
 fn frame_validation_oversized_payload_exceeding_default_max_returns_error() {

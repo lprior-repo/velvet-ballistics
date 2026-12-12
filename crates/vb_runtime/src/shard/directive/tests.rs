@@ -1,9 +1,5 @@
 use super::*;
 
-// =====================================================================
-// ShardDirective variant existence
-// =====================================================================
-
 #[test]
 fn shard_directive_continue_variant_exists() {
     let directive = ShardDirective::Continue;
@@ -38,10 +34,6 @@ fn shard_directive_migrate_variant_exists() {
     assert!(matches!(directive, ShardDirective::Migrate { target: 42 }));
     assert_eq!(format!("{directive:?}"), "Migrate { target: 42 }");
 }
-
-// =====================================================================
-// ShardDirective equality
-// =====================================================================
 
 #[test]
 fn shard_directive_continue_equality() {
@@ -95,20 +87,12 @@ fn shard_directive_barrier_equality() {
     assert_ne!(ShardDirective::Barrier, ShardDirective::Shutdown);
 }
 
-// =====================================================================
-// ShardDirective copy semantics
-// =====================================================================
-
 #[test]
 fn shard_directive_is_copy() {
     let original = ShardDirective::Continue;
     let copy = original;
     assert_eq!(original, copy);
 }
-
-// =====================================================================
-// ShardDirective debug format
-// =====================================================================
 
 #[test]
 fn shard_directive_debug_contains_variant_name() {
@@ -136,10 +120,6 @@ fn shard_directive_debug_contains_variant_name() {
     }
 }
 
-// =====================================================================
-// ShardDirective::allows_admission
-// =====================================================================
-
 #[test]
 fn shard_directive_continue_allows_admission() {
     assert!(ShardDirective::Continue.allows_admission());
@@ -160,10 +140,6 @@ fn shard_directive_barrier_denies_admission() {
     assert!(!ShardDirective::Barrier.allows_admission());
 }
 
-// =====================================================================
-// ShardDirective::completes_current_work
-// =====================================================================
-
 #[test]
 fn shard_directive_continue_does_not_complete() {
     assert!(!ShardDirective::Continue.completes_current_work());
@@ -176,7 +152,6 @@ fn shard_directive_suspend_completes_current_work() {
 
 #[test]
 fn shard_directive_cancel_does_not_complete() {
-    // Cancel immediately terminates, doesn't wait
     assert!(!ShardDirective::Cancel.completes_current_work());
 }
 
@@ -184,10 +159,6 @@ fn shard_directive_cancel_does_not_complete() {
 fn shard_directive_barrier_completes_current_work() {
     assert!(ShardDirective::Barrier.completes_current_work());
 }
-
-// =====================================================================
-// ShardDirective::has_migration_target
-// =====================================================================
 
 #[test]
 fn shard_directive_migrate_has_migration_target() {
@@ -204,13 +175,8 @@ fn shard_directive_non_migrate_variants_have_no_migration_target() {
     assert!(!ShardDirective::Shutdown.has_migration_target());
 }
 
-// =====================================================================
-// ShardDirective serialization roundtrip
-// =====================================================================
-
 #[test]
 fn shard_directive_all_variants_serializable() {
-    // Verify each variant can be formatted and parsed back
     for directive in [
         ShardDirective::Continue,
         ShardDirective::Suspend,
@@ -220,7 +186,6 @@ fn shard_directive_all_variants_serializable() {
         ShardDirective::Shutdown,
     ] {
         let debug_str = format!("{directive:?}");
-        // Each debug string should contain the variant name
         assert!(
             debug_str.contains("Continue")
                 || debug_str.contains("Suspend")
@@ -233,13 +198,8 @@ fn shard_directive_all_variants_serializable() {
     }
 }
 
-// =====================================================================
-// ShardDirective all variants covered in match
-// =====================================================================
-
 #[test]
 fn shard_directive_exhaustive_match() {
-    // This test ensures all variants are handled if someone adds a new one
     let all_variants = [
         ShardDirective::Continue,
         ShardDirective::Suspend,
@@ -260,10 +220,6 @@ fn shard_directive_exhaustive_match() {
         };
     }
 }
-
-// =====================================================================
-// ShardDirective Migrate variant specific tests
-// =====================================================================
 
 #[test]
 fn shard_directive_migrate_equality_same_target() {
@@ -298,10 +254,6 @@ fn shard_directive_migrate_completes_current_work() {
     assert!(ShardDirective::Migrate { target: 0 }.completes_current_work());
 }
 
-// =====================================================================
-// ShardDirective Shutdown variant specific tests
-// =====================================================================
-
 #[test]
 fn shard_directive_shutdown_variant_exists() {
     let directive = ShardDirective::Shutdown;
@@ -332,10 +284,6 @@ fn shard_directive_shutdown_debug_format() {
     let debug = format!("{directive:?}");
     assert!(debug.contains("Shutdown"));
 }
-
-// =====================================================================
-// ShardDirective::is_alive tests
-// =====================================================================
 
 #[test]
 fn shard_directive_continue_is_alive() {

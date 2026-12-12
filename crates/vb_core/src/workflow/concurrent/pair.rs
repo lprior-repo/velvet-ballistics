@@ -1,11 +1,6 @@
-//! Validate one concurrent-source/join pair (loop-region boundary).
-
 use crate::ids::StepIdx;
 use crate::workflow::{CompiledNode, CompiledNodeKind as K, WorkflowError, WorkflowParts};
 
-/// Validate that `start` is a well-formed concurrent-source node paired with
-/// its join step. Requires the join to reference `start`, to have a bounded
-/// output slot, and to route forward to an in-bounds next step.
 pub(super) fn validate_concurrent_pair(
     parts: &WorkflowParts,
     start: StepIdx,

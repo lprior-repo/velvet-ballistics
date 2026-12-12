@@ -3,7 +3,6 @@ use vb_core::value_store::transport::{
     CheckpointTransportBudget, CheckpointTransportError as Error,
 };
 
-/// Single operation account. Outer costs and inner costs share the same ceilings.
 #[derive(Debug)]
 pub struct ContinuationCarrierBudget {
     pub(super) record_limit: usize,
@@ -18,7 +17,6 @@ pub struct ContinuationCarrierBudget {
 }
 
 impl ContinuationCarrierBudget {
-    /// Rejects zero/oversized limits without silently expanding them.
     pub fn new(record: usize, allocation: usize, work: usize) -> Result<Self, CarrierError> {
         if record <= crate::RECORD_HEADER_BYTES || record > MAX_CONTINUATION_RECORD_BYTES {
             return Err(Error::InvalidLimit.into());
@@ -36,8 +34,6 @@ impl ContinuationCarrierBudget {
         })
     }
 
-    /// Reserve once BEFORE outer work or component capture. These are conservative
-    /// cumulative bounds, not measurements of allocator behavior.
     pub fn reserve_outer(&mut self) -> Result<(), CarrierError> {
         if self.closed {
             return Err(CarrierError::AccountClosed);
@@ -80,7 +76,6 @@ impl ContinuationCarrierBudget {
         Ok(())
     }
 
-    /// A non-Clone exclusive allowance; abandoning it permanently closes this account.
     pub fn component_allowance(&mut self) -> Result<ComponentAllowance<'_>, CarrierError> {
         self.reserve_outer()?;
         if self.loan_used {
@@ -101,13 +96,11 @@ impl ContinuationCarrierBudget {
         })
     }
 
-    /// Cumulative accepted charges, also available after typed refusal.
     pub const fn usage(&self) -> CarrierUsage {
         self.ledger.usage()
     }
 }
 
-/// Residual limits are tied to this account by an exclusive borrow, never cloned.
 #[derive(Debug)]
 pub struct ComponentAllowance<'a> {
     account: &'a mut ContinuationCarrierBudget,
@@ -117,13 +110,10 @@ pub struct ComponentAllowance<'a> {
 }
 
 impl ComponentAllowance<'_> {
-    /// Pass these residual limits to the actual strong component transport API.
     pub const fn limits(&self) -> (usize, usize) {
         (self.allocation, self.work)
     }
 
-    /// Debit the actual returned usage on BOTH success and typed error paths.
-    /// An invalid returned charge closes the account instead of restoring authority.
     pub fn absorb(mut self, usage: CarrierUsage) -> Result<(), CarrierError> {
         self.account.closed = true;
         self.account.ledger.reserve(usage.allocation_bytes, 1)?;

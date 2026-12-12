@@ -21,7 +21,6 @@ pub(crate) fn run_justification_tests() -> bool {
         Err(error) => return report_failure("justify", &format!("review blob: {error}")),
     };
 
-    // Sanity: the fixture yields exactly the WeakenedAssertion finding.
     let pre = match fixture.collect() {
         Ok(findings) => findings,
         Err(error) => return report_failure("justify", &format!("pre-collect: {error}")),
@@ -34,7 +33,6 @@ pub(crate) fn run_justification_tests() -> bool {
         return false;
     }
 
-    // 1. Valid record passes (finding justified).
     let valid_tsv = justification_record(
         &base_commit,
         &test_path,
@@ -61,7 +59,6 @@ pub(crate) fn run_justification_tests() -> bool {
     );
     ok = ok && exit == 0;
 
-    // 2. Stale current test blob -> finding stays -> FAIL (exit 1).
     let stale_new = "0".repeat(40);
     let stale_test_tsv = justification_record(
         &base_commit,
@@ -88,7 +85,6 @@ pub(crate) fn run_justification_tests() -> bool {
     );
     ok = ok && exit == 1;
 
-    // 3. Stale base blob -> finding stays -> FAIL (exit 1).
     let stale_base = "0".repeat(40);
     let stale_base_tsv = justification_record(
         &base_commit,
@@ -115,7 +111,6 @@ pub(crate) fn run_justification_tests() -> bool {
     );
     ok = ok && exit == 1;
 
-    // 4. Stale replacement blob -> finding stays -> FAIL (exit 1).
     let replacement_path = "crates/workspace_tests/tests/replacement_coverage.rs";
     let stale_replacement_entry = format!("{replacement_path}:{}", "0".repeat(40));
     let stale_replacement_tsv = justification_record(
@@ -143,7 +138,6 @@ pub(crate) fn run_justification_tests() -> bool {
     );
     ok = ok && exit == 1;
 
-    // 5. Stale review artifact blob -> finding stays -> FAIL (exit 1).
     let stale_review = "0".repeat(40);
     let stale_review_tsv = justification_record(
         &base_commit,
@@ -170,8 +164,6 @@ pub(crate) fn run_justification_tests() -> bool {
     );
     ok = ok && exit == 1;
 
-    // 6. Wrong base commit -> inactive record is ignored, so the real current
-    //    finding stays un-justified -> FAIL (exit 1), not a stale error.
     let wrong_base_tsv = justification_record(
         "0000000000000000000000000000000000000000",
         &test_path,
@@ -197,7 +189,6 @@ pub(crate) fn run_justification_tests() -> bool {
     );
     ok = ok && exit == 1;
 
-    // 7. Unknown path -> no matching finding -> error (exit 2).
     let unknown_path_tsv = format!(
         "{base_commit}\tcrates/workspace_tests/tests/other.rs\t{base_blob}\tcrates/workspace_tests/tests/other.rs\t{new_blob}\tWeakenedAssertion\t{WEAKEN_DETAIL}\t{replacement_entry}\t{review_path}\t{review_blob}\tvb-test-fixture\n"
     );
@@ -217,7 +208,6 @@ pub(crate) fn run_justification_tests() -> bool {
     );
     ok = ok && exit == 2;
 
-    // 8. Forbidden kind (NonUtf8TestFile) -> rejected at load (exit 2).
     let forbidden_tsv = format!(
         "{base_commit}\t{test_path}\t{base_blob}\t{test_path}\t{new_blob}\tNonUtf8TestFile\trelevant test file contains non-UTF8 bytes\t{replacement_entry}\t{review_path}\t{review_blob}\tvb-test-fixture\n"
     );
@@ -237,7 +227,6 @@ pub(crate) fn run_justification_tests() -> bool {
     );
     ok = ok && exit == 2;
 
-    // 9. Malformed record (wrong column count) -> error (exit 2).
     let malformed_tsv = "HEAD\tpath\tABSENT\n";
     if let Err(error) = fixture.write(JUSTIFICATIONS_REL, malformed_tsv) {
         return report_failure("justify-malformed", &format!("write tsv: {error}"));
@@ -255,7 +244,6 @@ pub(crate) fn run_justification_tests() -> bool {
     );
     ok = ok && exit == 2;
 
-    // 10. Duplicate identity -> error (exit 2).
     let duplicate_tsv = format!("{valid_tsv}{valid_tsv}");
     if let Err(error) = fixture.write(JUSTIFICATIONS_REL, &duplicate_tsv) {
         return report_failure("justify-duplicate", &format!("write tsv: {error}"));
@@ -273,7 +261,6 @@ pub(crate) fn run_justification_tests() -> bool {
     );
     ok = ok && exit == 2;
 
-    // 11. Code-level skip (silent return) without replacement -> rejected (exit 2).
     let skip_tsv = format!(
         "{base_commit}\t{test_path}\t{base_blob}\t{test_path}\t{new_blob}\tIgnoredOrSkippedTest\treturn;\t-\t{review_path}\t{review_blob}\tvb-test-fixture\n"
     );

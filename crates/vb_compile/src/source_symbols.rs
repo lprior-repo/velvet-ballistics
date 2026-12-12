@@ -1,14 +1,9 @@
 #![forbid(unsafe_code)]
-//! Bounded cold-path symbol interning for immutable compiled source payloads.
-//!
-//! IDs follow first definition, never hash iteration order. The resulting array
-//! supplies `WorkflowSourceMetadata::try_new` and seeds the runtime symbol prefix.
 
 use std::collections::HashMap;
 use vb_core::SymbolId;
 use vb_core::limits::{MAX_SYMBOL_BYTES_PER_VALUE, MAX_VALUES_PER_RUN};
 
-/// Typed failures contain only sizes and indices, never source text.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum SourceSymbolError {
     #[error("symbol byte length {actual} exceeds {limit}")]
@@ -25,7 +20,6 @@ pub(crate) enum SourceSymbolError {
     NonDenseSymbolIds,
 }
 
-/// Owns each unique source string once; duplicate references allocate no IDs.
 #[derive(Debug, Default)]
 pub(crate) struct SourceSymbolTable {
     entries: HashMap<String, SymbolId>,
@@ -37,8 +31,6 @@ impl SourceSymbolTable {
         Self::default()
     }
 
-    /// Rejects invalid additions before changing IDs, contents, or byte totals.
-    /// Re-interning an existing value also works when the table is full.
     pub(crate) fn intern(&mut self, text: &str) -> Result<SymbolId, SourceSymbolError> {
         if let Some(id) = self.entries.get(text) {
             return Ok(*id);
@@ -67,8 +59,6 @@ impl SourceSymbolTable {
         self.symbol_bytes
     }
 
-    /// Consumes the lookup index and returns one payload per ID, in ID order.
-    /// Sorting numeric IDs avoids a second owned copy of every source string.
     pub(crate) fn finish(self) -> Result<Box<[Box<str>]>, SourceSymbolError> {
         let mut ordered = Vec::new();
         ordered

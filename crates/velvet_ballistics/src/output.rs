@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Shared CLI output helpers.
 
 use std::io::{self, Write};
 use std::process::ExitCode;

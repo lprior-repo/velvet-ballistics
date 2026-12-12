@@ -1,14 +1,4 @@
 #![forbid(unsafe_code)]
-//! Durable retry boundary regression tests (vb-hz9v8) for findings B, C, D.
-//!
-//! Every test drives the REAL public `Runtime` / `FjallJournal` boundary and the REAL
-//! failure-boundary checkpoint producer; no manually-constructed checkpoints and no
-//! fabricated all-zero events. The original adversarial probes for these findings live in
-//! `.beads/vb-tf5lr/evidence/durable_retry_stale_probe.rs` (raw red repro preserved under
-//! `.beads/vb-hz9v8/evidence/durable_retry_stale_probe_raw_red.rs`).
-//!
-//! Finding A (stale `ActionTicket`) is owned by LOCAL5090 `vb-wop2u` and is intentionally
-//! not exercised here.
 
 use std::num::NonZeroUsize;
 use std::sync::Arc;
@@ -158,7 +148,6 @@ fn next_seq_after(events: &[JournalEvent]) -> Result<EventSeq, String> {
         .ok_or_else(|| "journal sequence overflow".to_string())
 }
 
-/// Produces a durable failed run and returns (checkpoint, next_seq, old_ticket).
 fn produce_failed_attempt(
     path: &std::path::Path,
     run: RunId,
@@ -204,7 +193,6 @@ fn produce_failed_attempt(
     Ok((checkpoint, next_seq, old_ticket))
 }
 
-/// Cold-reopens the journal and drives the retried attempt to the pending action.
 fn recover_and_schedule(
     path: &std::path::Path,
     run: RunId,
@@ -224,13 +212,6 @@ fn recover_and_schedule(
     Ok(runtime)
 }
 
-// =============================================================================
-// Finding C — automatic cold recovery must not resume a terminal failed run
-// =============================================================================
-
-/// A failed run carrying a durable RetryCheckpoint is evidence-only until an explicit
-/// `retry`: `recover_product` must classify it CannotResume and `recover_and_resume` must
-/// reject it without mutating the journal.
 #[test]
 fn auto_recovery_does_not_resume_failed_run() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -239,7 +220,6 @@ fn auto_recovery_does_not_resume_failed_run() -> Result<(), String> {
 
     let (_checkpoint, _next_seq, _old_ticket) = produce_failed_attempt(&path, run)?;
 
-    // Cold reopen WITHOUT recover_retry: exercise the automatic recovery path.
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
@@ -282,15 +262,12 @@ fn auto_recovery_does_not_resume_failed_run() -> Result<(), String> {
     Ok(())
 }
 
-/// A genuinely suspended run (pending action, no terminal evidence) must remain resumable
-/// via the automatic path — the terminal gate must not over-reject the normal recovery case.
 #[test]
 fn auto_recovery_resumes_suspended_pending_action_run() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(92_005);
 
-    // Produce a run suspended on a pending action (submit + tick, no failure).
     {
         let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
         let workflow = retry_action_workflow()?;
@@ -320,7 +297,6 @@ fn auto_recovery_resumes_suspended_pending_action_run() -> Result<(), String> {
         let _ = pending_ticket(&runtime, run)?;
     }
 
-    // Cold reopen and exercise the automatic path on the suspended run.
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
     let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
@@ -336,11 +312,6 @@ fn auto_recovery_resumes_suspended_pending_action_run() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Finding D — raw recover_retry must bind checkpoint authority to the durable chain
-// =============================================================================
-
-/// A tampered `run_attempt` must be rejected before activation (no journal/state mutation).
 #[test]
 fn recover_retry_rejects_tampered_run_attempt() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -380,7 +351,6 @@ fn recover_retry_rejects_tampered_run_attempt() -> Result<(), String> {
     Ok(())
 }
 
-/// A tampered `prior_seq` must be rejected (it is part of the bound checkpoint bytes).
 #[test]
 fn recover_retry_rejects_tampered_prior_seq() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -406,7 +376,6 @@ fn recover_retry_rejects_tampered_prior_seq() -> Result<(), String> {
     Ok(())
 }
 
-/// A `next_seq` inconsistent with the durable checkpoint position must be rejected.
 #[test]
 fn recover_retry_rejects_tampered_next_seq() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -434,7 +403,6 @@ fn recover_retry_rejects_tampered_next_seq() -> Result<(), String> {
     Ok(())
 }
 
-/// A checkpoint whose `run_id` names a different run must be rejected.
 #[test]
 fn recover_retry_rejects_cross_run_checkpoint() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -457,7 +425,6 @@ fn recover_retry_rejects_cross_run_checkpoint() -> Result<(), String> {
     Ok(())
 }
 
-/// A checkpoint applied to a run with no durable RetryCheckpoint must be rejected.
 #[test]
 fn recover_retry_rejects_missing_durable_checkpoint() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -466,7 +433,6 @@ fn recover_retry_rejects_missing_durable_checkpoint() -> Result<(), String> {
     let run_b = RunId::new(92_012);
 
     let (mut checkpoint, next_seq, _old_ticket) = produce_failed_attempt(&path, run_a)?;
-    // Re-target the checkpoint payload to run B, whose journal has no RetryCheckpoint.
     checkpoint.run_id = run_b;
 
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
@@ -482,18 +448,14 @@ fn recover_retry_rejects_missing_durable_checkpoint() -> Result<(), String> {
     Ok(())
 }
 
-/// A stale checkpoint from an earlier attempt must not authorize a retry after a later
-/// failure produced a newer checkpoint; the current checkpoint still must.
 #[test]
 fn recover_retry_rejects_stale_checkpoint_but_accepts_current() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(92_013);
 
-    // First failure -> checkpoint_1 (run_attempt 2).
     let (checkpoint_1, next_seq_1, _old_ticket) = produce_failed_attempt(&path, run)?;
 
-    // Explicit retry, then fail again -> checkpoint_2 (run_attempt 3).
     let (checkpoint_2, next_seq_2) = {
         let mut runtime = recover_and_schedule(&path, run, checkpoint_1.clone(), next_seq_1)?;
         let ticket = pending_ticket(&runtime, run)?;
@@ -503,7 +465,6 @@ fn recover_retry_rejects_stale_checkpoint_but_accepts_current() -> Result<(), St
         runtime
             .tick_all()
             .map_err(|e| format!("tick failed: {e}"))?;
-        // Release the runtime (and its journal handle) before cold-reopening.
         drop(runtime);
 
         let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
@@ -514,7 +475,6 @@ fn recover_retry_rejects_stale_checkpoint_but_accepts_current() -> Result<(), St
     };
     assert_eq!(checkpoint_2.run_attempt.get(), 3);
 
-    // Stale checkpoint_1 must be rejected.
     {
         let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
         let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
@@ -527,7 +487,6 @@ fn recover_retry_rejects_stale_checkpoint_but_accepts_current() -> Result<(), St
         );
     }
 
-    // Current checkpoint_2 must be accepted and drive the failed step.
     {
         let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
         let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
@@ -549,9 +508,6 @@ fn recover_retry_rejects_stale_checkpoint_but_accepts_current() -> Result<(), St
     Ok(())
 }
 
-/// A checkpoint that was already consumed by an explicit retry (the run has since advanced
-/// past it, here to completion) must be rejected even when the caller supplies the stale
-/// original `next_seq` — the journal head, not the caller's `next_seq`, is authoritative.
 #[test]
 fn recover_retry_rejects_already_consumed_checkpoint() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -560,7 +516,6 @@ fn recover_retry_rejects_already_consumed_checkpoint() -> Result<(), String> {
 
     let (checkpoint, next_seq, _old_ticket) = produce_failed_attempt(&path, run)?;
 
-    // Explicit retry, then complete the action so the run finishes at attempt 2.
     {
         let mut runtime = recover_and_schedule(&path, run, checkpoint.clone(), next_seq)?;
         let ticket = pending_ticket(&runtime, run)?;
@@ -574,8 +529,6 @@ fn recover_retry_rejects_already_consumed_checkpoint() -> Result<(), String> {
         assert_eq!(counters.runs_completed, 1, "retry must complete the run");
     }
 
-    // The same checkpoint + stale next_seq must now be rejected: the journal advanced past
-    // the checkpoint (StepStarted/ActionCompleted/RunFinished), so it is already consumed.
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
     let runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
@@ -601,14 +554,6 @@ fn recover_retry_rejects_already_consumed_checkpoint() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Finding B — the retry runtime must use the strict durability barrier
-// =============================================================================
-
-/// `StorageRuntimeJournal::shared_strict` (the constructor `cmd_retry` now uses) must route
-/// appends through the strict `append_strict` (SyncAll) barrier, i.e. each append must be
-/// atomically durable and immediately visible. This pins the strict profile wiring that
-/// finding B's fix relies on.
 #[test]
 fn shared_strict_journal_persists_each_append() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;

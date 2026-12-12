@@ -1,5 +1,3 @@
-//! Node helpers unit tests.
-
 use super::*;
 use crate::ids::{ConstIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use crate::value::{ConstValue, SlotValue, Taint};
@@ -59,8 +57,6 @@ fn minimal_plan_with_const(value: ConstValue) -> Result<CompiledWorkflow, String
     .map_err(|e| e.to_string())
 }
 
-// ===== jump_to tests =====
-
 #[test]
 fn jump_to_sets_pc_and_returns_continue() -> Result<(), String> {
     let mut run = test_frame(3, 1)?;
@@ -79,8 +75,6 @@ fn jump_to_rejects_out_of_bounds_target() -> Result<(), String> {
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
-// ===== jump_to_next tests =====
 
 #[test]
 fn jump_to_next_advances_to_next_step() -> Result<(), String> {
@@ -105,8 +99,6 @@ fn jump_to_next_rejects_missing_next() -> Result<(), String> {
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
-// ===== finish_run tests =====
 
 #[test]
 fn finish_run_returns_finished_signal_with_slot_value() -> Result<(), String> {
@@ -142,8 +134,6 @@ fn finish_run_rejects_uninitialized_slot() -> Result<(), String> {
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
-// ===== set_const tests =====
 
 #[test]
 fn set_const_writes_constant_to_output_slot() -> Result<(), String> {
@@ -183,8 +173,6 @@ fn set_const_rejects_out_of_bounds_constant() -> Result<(), String> {
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
-// ===== copy_slot tests =====
 
 #[test]
 fn copy_slot_copies_value_and_taint() -> Result<(), String> {

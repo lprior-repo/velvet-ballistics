@@ -1,10 +1,8 @@
 #[test]
 fn mul_has_higher_precedence_than_add() -> Result<(), String> {
-    // 2 + 3 * 4 => 2, 3, 4, Mul, Add
     let (ops, constants, _max_stack) = lower("2 + 3 * 4")?;
     adv_ensure(constants.len() == 3, "should have 3 constants")?;
     adv_ensure(ops.len() == 5, "should have 5 ops")?;
-    // Mul should come before Add
     let mul_pos = ops
         .iter()
         .position(|op| matches!(op, ExprOp::Mul))
@@ -19,7 +17,6 @@ fn mul_has_higher_precedence_than_add() -> Result<(), String> {
 
 #[test]
 fn div_has_higher_precedence_than_sub() -> Result<(), String> {
-    // 10 - 6 / 2 => 10, 6, 2, Div, Sub
     let (ops, _constants, _max_stack) = lower("10 - 6 / 2")?;
     adv_ensure(ops.len() == 5, "should have 5 ops")?;
     let div_pos = ops
@@ -36,7 +33,6 @@ fn div_has_higher_precedence_than_sub() -> Result<(), String> {
 
 #[test]
 fn and_has_higher_precedence_than_or() -> Result<(), String> {
-    // true or false and true => true, false, true, And, Or
     let (ops, _constants, _max_stack) = lower("true or false and true")?;
     adv_ensure(ops.len() == 5, "should have 5 ops")?;
     let and_pos = ops
@@ -53,7 +49,6 @@ fn and_has_higher_precedence_than_or() -> Result<(), String> {
 
 #[test]
 fn comparison_has_higher_precedence_than_and() -> Result<(), String> {
-    // 1 < 2 and 3 > 0 => 1, 2, Lt, 3, 0, Gt, And
     let (ops, _constants, _max_stack) = lower("1 < 2 and 3 > 0")?;
     let lt_pos = ops
         .iter()
@@ -74,7 +69,6 @@ fn comparison_has_higher_precedence_than_and() -> Result<(), String> {
 
 #[test]
 fn equality_has_higher_precedence_than_and() -> Result<(), String> {
-    // a == b and c != d => a, b, Eq, c, d, NotEq, And
     let (ops, _constants, _max_stack) = lower("1 == 2 and 3 != 4")?;
     adv_ensure(ops.len() == 7, "should have 7 ops")?;
     let eq_pos = ops
@@ -96,7 +90,6 @@ fn equality_has_higher_precedence_than_and() -> Result<(), String> {
 
 #[test]
 fn parentheses_override_precedence() -> Result<(), String> {
-    // (1 + 2) * 3 => 1, 2, Add, 3, Mul (vs without parens: 1, 2, 3, Mul, Add)
     let (ops, constants, _max_stack) = lower("(1 + 2) * 3")?;
     adv_ensure(constants.len() == 3, "should have 3 constants")?;
     adv_ensure(ops.len() == 5, "should have 5 ops")?;
@@ -114,10 +107,8 @@ fn parentheses_override_precedence() -> Result<(), String> {
 
 #[test]
 fn nested_parens_override_all_precedence() -> Result<(), String> {
-    // ((1 + 2) * (3 - 4)) / 5
     let (ops, constants, _max_stack) = lower("((1 + 2) * (3 - 4)) / 5")?;
     adv_ensure(constants.len() == 5, "should have 5 constants")?;
-    // Add, Sub should come before Mul, Mul before Div
     let add_pos = ops
         .iter()
         .position(|op| matches!(op, ExprOp::Add))
@@ -142,9 +133,7 @@ fn nested_parens_override_all_precedence() -> Result<(), String> {
 
 #[test]
 fn unary_negation_has_highest_precedence() -> Result<(), String> {
-    // -1 + 2 => the negation is applied to 1 first
     let (ops, constants, _max_stack) = lower("-1 + 2")?;
-    // Const -1, Const 1, Mul, Const 2, Add
     adv_ensure(
         constants == vec![ConstValue::I64(-1), ConstValue::I64(1), ConstValue::I64(2)],
         "negation constants should be -1, 1, 2",
@@ -163,7 +152,6 @@ fn unary_negation_has_highest_precedence() -> Result<(), String> {
 
 #[test]
 fn not_has_higher_precedence_than_comparison() -> Result<(), String> {
-    // not true == false => (not true) == false
     let (ops, _constants, _max_stack) = lower("not true == false")?;
     let not_pos = ops
         .iter()
@@ -177,12 +165,10 @@ fn not_has_higher_precedence_than_comparison() -> Result<(), String> {
     Ok(())
 }
 
-// ── Edge-case: helper function boundary conditions ──────────────────────
 
 #[test]
 fn helper_with_negated_argument() -> Result<(), String> {
     let (ops, constants, _max_stack) = lower("exists(-1)")?;
-    // Const -1, Const 1, Mul, Exists
     adv_ensure(constants.len() == 2, "should have 2 constants (-1 and 1)")?;
     let has_mul = ops.iter().any(|op| matches!(op, ExprOp::Mul));
     let has_exists = ops.iter().any(|op| matches!(op, ExprOp::Exists));
@@ -203,7 +189,6 @@ fn helper_with_negated_argument() -> Result<(), String> {
 #[test]
 fn helper_with_binary_expression_argument() -> Result<(), String> {
     let (ops, constants, _max_stack) = lower("sum(1 + 2)")?;
-    // Const 1, Const 2, Add, Sum
     adv_ensure(
         constants == vec![ConstValue::I64(1), ConstValue::I64(2)],
         "should have constants 1 and 2",
@@ -224,7 +209,6 @@ fn helper_with_binary_expression_argument() -> Result<(), String> {
 #[test]
 fn helper_with_parenthesized_complex_argument() -> Result<(), String> {
     let (ops, _constants, _max_stack) = lower("length((1 + 2) * 3)")?;
-    // LoadConst, LoadConst, Add, LoadConst, Mul, Length
     adv_ensure(ops.len() == 6, "should have 6 ops")?;
     let last = ops.last().ok_or("missing last op")?;
     adv_ensure(matches!(last, ExprOp::Length), "should end with Length")?;
@@ -233,7 +217,6 @@ fn helper_with_parenthesized_complex_argument() -> Result<(), String> {
 
 #[test]
 fn nested_helpers_in_binary_expression() -> Result<(), String> {
-    // exists(1) == empty(0)
     let (ops, _constants, _max_stack) = lower("exists(1) == empty(0)")?;
     let has_exists = ops.iter().any(|op| matches!(op, ExprOp::Exists));
     let has_empty = ops.iter().any(|op| matches!(op, ExprOp::Empty));
@@ -260,9 +243,7 @@ fn nested_helpers_in_binary_expression() -> Result<(), String> {
 
 #[test]
 fn double_negation_in_helper() -> Result<(), String> {
-    // exists(--5) => exists evaluated on (-(- 5))
     let (ops, constants, _max_stack) = lower("exists(--5)")?;
-    // Const -1, Const -1, Const 5, Mul, Mul, Exists
     adv_ensure(
         constants == vec![ConstValue::I64(-1), ConstValue::I64(-1), ConstValue::I64(5)],
         "double negation constants must preserve order",
@@ -276,7 +257,6 @@ fn double_negation_in_helper() -> Result<(), String> {
 
 #[test]
 fn helper_not_negated() -> Result<(), String> {
-    // not empty(1)
     let (ops, _constants, _max_stack) = lower("not empty(1)")?;
     adv_ensure(ops.len() == 3, "should have 3 ops (Load, Empty, Not)")?;
     let last = ops.last().ok_or("missing last op")?;
@@ -337,7 +317,6 @@ fn helper_with_zero_argument() -> Result<(), String> {
     Ok(())
 }
 
-// ── Edge-case: reference lowering through accessor path ─────────────────
 
 #[test]
 fn accessor_with_many_segments_produces_multi_path() -> Result<(), String> {
@@ -351,9 +330,7 @@ fn accessor_with_many_segments_produces_multi_path() -> Result<(), String> {
 
 #[test]
 fn multiple_accessors_in_expression_produce_separate_entries() -> Result<(), String> {
-    // $slot.0 == $slots.1.2
     let (ops, _constants, accessors) = lower_with_accessors("$slot.0 == $slots.1.2")?;
-    // LoadSlot(0), LoadAccessor(0), Eq
     adv_ensure(ops.len() == 3, "should have 3 ops")?;
     adv_ensure(accessors.len() == 1, "should have 1 accessor entry")?;
     let accessor = accessors.first().ok_or("missing accessor")?;
@@ -378,11 +355,9 @@ fn accessor_with_single_segment_creates_one_path_entry() -> Result<(), String> {
     }
 }
 
-// ── Edge-case: multiple expressions sharing a constant pool ──────────────
 
 #[test]
 fn two_expressions_share_constant_pool_independently() -> Result<(), String> {
-    // Lower two separate expressions into the same constants vec
     let expr1 = parse_expression("1 + 2").map_err(|e| e.to_string())?;
     let expr2 = parse_expression("3 + 4").map_err(|e| e.to_string())?;
     let mut constants = Vec::new();
@@ -411,7 +386,6 @@ fn two_expressions_share_constant_pool_independently() -> Result<(), String> {
 
 #[test]
 fn expression_with_max_constants_near_overflow_boundary() -> Result<(), String> {
-    // Fill constants to u16::MAX - 1 and verify the expression still compiles
     let expr = parse_expression("1").map_err(|e| e.to_string())?;
     let fill_count = usize::from(u16::MAX) - 1;
     let mut constants = Vec::with_capacity(fill_count + 1);
@@ -419,7 +393,6 @@ fn expression_with_max_constants_near_overflow_boundary() -> Result<(), String> 
         let value = i64::try_from(i).map_err(|error| error.to_string())?;
         constants.push(ConstValue::I64(value));
     }
-    // constants has 65534 entries; pushing one more should succeed (65535 < 65536)
     let result = compile_expr_to_bytecode(&expr, &mut constants);
     adv_ensure(
         result.is_ok(),
@@ -432,11 +405,9 @@ fn expression_with_max_constants_near_overflow_boundary() -> Result<(), String> 
     Ok(())
 }
 
-// ── Edge-case: chained comparisons left-associativity ───────────────────
 
 #[test]
 fn chained_lt_operators_left_associative() -> Result<(), String> {
-    // 1 < 2 < 3 => (1 < 2) < 3
     let (ops, constants, _max_stack) = lower("1 < 2 < 3")?;
     adv_ensure(constants.len() == 3, "should have 3 constants")?;
     adv_ensure(ops.len() == 5, "should have 5 ops (3 loads + 2 Lt)")?;
@@ -447,7 +418,6 @@ fn chained_lt_operators_left_associative() -> Result<(), String> {
 
 #[test]
 fn chained_gte_operators_left_associative() -> Result<(), String> {
-    // 5 >= 3 >= 1 => (5 >= 3) >= 1
     let (ops, constants, _max_stack) = lower("5 >= 3 >= 1")?;
     adv_ensure(constants.len() == 3, "should have 3 constants")?;
     let gte_count = ops.iter().filter(|op| matches!(op, ExprOp::Gte)).count();
@@ -457,10 +427,8 @@ fn chained_gte_operators_left_associative() -> Result<(), String> {
 
 #[test]
 fn mixed_add_mul_left_assoc_same_precedence() -> Result<(), String> {
-    // 1 + 2 - 3 => left-assoc: (1 + 2) - 3
     let (ops, _constants, _max_stack) = lower("1 + 2 - 3")?;
     adv_ensure(ops.len() == 5, "should have 5 ops")?;
-    // First binary op should be Add, second should be Sub
     let first_bin = ops
         .iter()
         .find(|op| matches!(op, ExprOp::Add | ExprOp::Sub))
@@ -472,11 +440,9 @@ fn mixed_add_mul_left_assoc_same_precedence() -> Result<(), String> {
     Ok(())
 }
 
-// ── Edge-case: negation of helper result ────────────────────────────────
 
 #[test]
 fn negation_of_helper_result_produces_mul() -> Result<(), String> {
-    // -length(1) => Const -1, Const 1, Length, Mul
     let (ops, constants, _max_stack) = lower("-length(1)")?;
     adv_ensure(
         constants.first() == Some(&ConstValue::I64(-1)),
@@ -500,7 +466,6 @@ fn negation_of_helper_result_produces_mul() -> Result<(), String> {
 
 #[test]
 fn not_of_not_of_boolean() -> Result<(), String> {
-    // not not false => LoadConst(false), Not, Not
     let (ops, constants, _max_stack) = lower("not not false")?;
     adv_ensure(
         constants == vec![ConstValue::Bool(false)],
@@ -512,7 +477,6 @@ fn not_of_not_of_boolean() -> Result<(), String> {
     Ok(())
 }
 
-// ── Edge-case: max stack tracking ───────────────────────────────────────
 
 #[test]
 fn max_stack_one_for_simple_load() -> Result<(), String> {
@@ -536,7 +500,6 @@ fn max_stack_increases_with_complexity() -> Result<(), String> {
     )
 }
 
-// ── Step reference lowering tests ────────────────────────────────────────
 
 fn lower_with_step_slots(
     source: &str,

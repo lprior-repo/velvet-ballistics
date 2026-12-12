@@ -228,7 +228,6 @@ fn together_branch_and_join_preserve_state_on_preflight_failure() -> TestResult 
 fn repeat_and_retry_preserve_state_on_preflight_failure() -> TestResult {
     let plan = constant_plan()?;
     let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 4)?;
-    // Seed packed repeat state: max_attempts=3, current_attempt=0.
     let packed = i64::from(3_u16)
         .checked_shl(32)
         .ok_or("repeat shift overflow")?;

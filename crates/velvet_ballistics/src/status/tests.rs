@@ -1,5 +1,3 @@
-//! Status derivation and replay timeline tests.
-
 use vb_core::ids::{ActionId, RunId, StepIdx, WorkflowDigest};
 use vb_storage::JournalEvent;
 

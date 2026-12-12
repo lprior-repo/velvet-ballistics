@@ -1,10 +1,3 @@
-//! Reference taint lattice model.
-//!
-//! This is the canonical reference implementation for the taint lattice.
-//! Use this to verify the optimized implementation matches this behavior.
-//!
-//! Lattice ordering: Clean < DerivedFromSecret < Secret < Random < TimeDependent
-
 use vb_core::value::Taint;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,7 +17,6 @@ impl TaintOrder {
             Taint::Secret => TaintOrder::Secret,
             Taint::Random => TaintOrder::Random,
             Taint::TimeDependent => TaintOrder::TimeDependent,
-            // Unknown future variants join at the lattice top, never downgrade.
             _ => TaintOrder::TimeDependent,
         }
     }
@@ -115,7 +107,6 @@ pub struct LatticeLaw {
 }
 
 impl LatticeLaw {
-    /// Two-argument laws ignore the third argument; Clean is supplied for it.
     pub fn check_two(&self, a: TaintOrder, b: TaintOrder) -> bool {
         (self.check)(a, b, TaintOrder::Clean)
     }

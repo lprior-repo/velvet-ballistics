@@ -16,12 +16,6 @@ use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 
 impl FjallJournal {
-    /// Opens or creates the journal at `path`.
-    ///
-    /// When `config` is `Some`, the cache size is validated against the
-    /// bounds in [`FjallConfig::MIN_CACHE_SIZE_BYTES`] /
-    /// [`FjallConfig::MAX_CACHE_SIZE_BYTES`]. Out-of-range values return
-    /// [`JournalError::InvalidConfig`] before any Fjall call.
     pub fn open(path: impl AsRef<Path>, config: Option<FjallConfig>) -> Result<Self, JournalError> {
         let config = config.unwrap_or_default();
         if config.cache_size_bytes < crate::types::FjallConfig::MIN_CACHE_SIZE_BYTES
@@ -103,7 +97,6 @@ impl FjallJournal {
         })
     }
 
-    /// Returns all declared keyspace names after a successful open.
     #[must_use]
     pub const fn declared_keyspaces() -> [&'static str; 12] {
         [

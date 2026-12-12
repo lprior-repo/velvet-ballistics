@@ -1,6 +1,3 @@
-//! Test support for executor issuance tests.
-//! Provides fixture construction, catalog, journal, and artifact helpers.
-
 use crate::FjallJournal;
 use crate::{AcceptedArtifact, admission};
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -16,14 +13,12 @@ type BoxError = Box<dyn std::error::Error>;
 
 pub(super) type TestResult = Result<(), BoxError>;
 
-/// Open a fresh test journal in a temporary directory.
 pub(super) fn open_test_journal() -> Result<(tempfile::TempDir, FjallJournal), BoxError> {
     let dir = tempfile::tempdir()?;
     let journal = FjallJournal::open(dir.path(), None)?;
     Ok((dir, journal))
 }
 
-/// Build a minimal compiled workflow with no actions.
 pub(crate) fn minimal_workflow() -> Result<CompiledWorkflow, BoxError> {
     let mut parts = parts_from("test_minimal");
     parts.constants = Box::new([ConstValue::I64(42)]);
@@ -32,7 +27,6 @@ pub(crate) fn minimal_workflow() -> Result<CompiledWorkflow, BoxError> {
     Ok(CompiledWorkflow::try_from_parts(parts)?)
 }
 
-/// Build a compiled workflow containing one action invocation.
 pub(crate) fn action_workflow() -> Result<CompiledWorkflow, BoxError> {
     let mut parts = parts_from("test_action");
     parts.nodes = Box::new([set_node(), action_node(), finish_node(2, 1)]);
@@ -103,7 +97,6 @@ fn canonicalize_parts(parts: &mut WorkflowParts) -> Result<(), BoxError> {
     Ok(())
 }
 
-/// Build an action contract for a register action with REQUIRED capability.
 pub(crate) fn action_contract() -> Result<ActionContract, BoxError> {
     let contract = ActionContract {
         id: vb_core::ActionId::new(0),
@@ -124,7 +117,6 @@ pub(crate) fn action_contract() -> Result<ActionContract, BoxError> {
     Ok(contract)
 }
 
-/// Build a capability scope spec for register write.
 pub(super) fn register_scope() -> CapabilityScopeSpec {
     CapabilityScopeSpec {
         namespace: 15,
@@ -132,7 +124,6 @@ pub(super) fn register_scope() -> CapabilityScopeSpec {
     }
 }
 
-/// Read the raw artifact acceptance counter from the journal.
 pub(super) fn read_counter(journal: &FjallJournal) -> Result<Option<u64>, BoxError> {
     let Some(raw) = journal.artifact_acceptance.get(b"last_issued")? else {
         return Ok(None);
@@ -141,7 +132,6 @@ pub(super) fn read_counter(journal: &FjallJournal) -> Result<Option<u64>, BoxErr
     Ok(Some(u64::from_be_bytes(arr)))
 }
 
-/// Write a raw counter value to the journal for fault injection.
 pub(super) fn write_counter(journal: &FjallJournal, value: u64) -> Result<(), BoxError> {
     journal
         .artifact_acceptance
@@ -149,7 +139,6 @@ pub(super) fn write_counter(journal: &FjallJournal, value: u64) -> Result<(), Bo
     Ok(())
 }
 
-/// Verify that a persisted artifact can be read back and matches expectations.
 pub(super) fn verify_artifact_readback(
     journal: &FjallJournal,
     digest: WorkflowDigest,
@@ -174,7 +163,6 @@ pub(super) fn verify_artifact_readback(
     Ok(())
 }
 
-/// Complete packed-verification fixture for test modules.
 pub(crate) struct PackedFixture {
     pub(crate) catalog: super::ExecutorCatalog,
     pub(crate) workflow: CompiledWorkflow,
@@ -183,7 +171,6 @@ pub(crate) struct PackedFixture {
 }
 
 impl PackedFixture {
-    /// Construct a fixture with actual conformance results.
     pub(crate) fn new() -> Result<Self, BoxError> {
         let catalog = super::ExecutorCatalog::run_registered_conformance()?;
         let contract = action_contract()?;
@@ -198,7 +185,6 @@ impl PackedFixture {
         })
     }
 
-    /// Prepare an artifact from this fixture's workflow and pack.
     pub(crate) fn prepare(
         &self,
         policy: RuntimePolicy,
@@ -211,7 +197,6 @@ impl PackedFixture {
         )
     }
 
-    /// Submit this fixture's artifact to the journal.
     pub(super) fn submit(
         &self,
         journal: &FjallJournal,
@@ -226,7 +211,6 @@ impl PackedFixture {
         )
     }
 
-    /// Check a submitted artifact against the catalog.
     pub(super) fn check(
         &self,
         journal: &FjallJournal,

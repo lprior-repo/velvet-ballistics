@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Adversarial IR branch evidence checks; not source-language acceptance.
 mod fixture;
 use super::common::mkr;
 use crate::engine::types::{EvidenceCollector, RuntimeSignal};

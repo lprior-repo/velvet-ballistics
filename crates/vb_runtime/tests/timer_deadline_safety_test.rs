@@ -5,17 +5,8 @@
     clippy::get_first,
     clippy::indexing_slicing
 )]
-//! PS-001: Deadline Arithmetic Safety — behavior tests (A1-A7).
-//!
-//! Tests numeric `TimerTick`, `TimerDuration`, and `TimerDeadline` construction,
-//! checked arithmetic, overflow safety, and ordering. All values are deterministic
-//! u64-based newtypes — no `Instant` or wall-clock time.
 
 use vb_runtime::shard::types::{TimerDeadline, TimerDuration, TimerTick};
-
-// =========================================================================
-// Behavior A1: TimerTick constructor accepts valid u64
-// =========================================================================
 
 #[test]
 fn timer_tick_new_accepts_zero() {
@@ -34,10 +25,6 @@ fn timer_tick_new_accepts_max_u64() {
     let tick = TimerTick::new(u64::MAX);
     assert_eq!(tick.get(), u64::MAX);
 }
-
-// =========================================================================
-// Behavior A2: TimerTick boundaries
-// =========================================================================
 
 #[test]
 fn timer_tick_equality_is_exact() {
@@ -61,10 +48,6 @@ fn timer_tick_copy_preserves_value() {
     assert_eq!(t1, t2);
     assert_eq!(t2.get(), 99);
 }
-
-// =========================================================================
-// Behavior A3: TimerDuration constructor
-// =========================================================================
 
 #[test]
 fn timer_duration_new_accepts_one() {
@@ -105,10 +88,6 @@ fn timer_duration_ordering_is_by_inner_u64() {
     assert!(TimerDuration::new(5) >= TimerDuration::new(5));
 }
 
-// =========================================================================
-// Behavior A5: TimerDeadline from tick+duration computes checked sum
-// =========================================================================
-
 #[test]
 fn timer_deadline_from_tick_and_duration_computes_exact_sum() {
     let tick = TimerTick::new(10);
@@ -127,7 +106,6 @@ fn timer_deadline_from_tick_and_duration_zero_duration_returns_same_tick() {
 
 #[test]
 fn timer_deadline_from_tick_and_duration_max_no_overflow() {
-    // u64::MAX - 10 + 10 = u64::MAX (no overflow)
     let tick = TimerTick::new(u64::MAX - 10);
     let dur = TimerDuration::new(10);
     let deadline = TimerDeadline::from_tick_and_duration(tick, dur);
@@ -149,10 +127,6 @@ fn timer_deadline_from_tick_zero_tick_with_duration() {
     let deadline = TimerDeadline::from_tick_and_duration(tick, dur);
     assert_eq!(deadline, Some(TimerDeadline::new(100)));
 }
-
-// =========================================================================
-// Behavior A6: TimerDeadline overflow returns None
-// =========================================================================
 
 #[test]
 fn timer_deadline_from_tick_and_duration_overflow_returns_none() {
@@ -184,10 +158,6 @@ fn timer_deadline_from_tick_and_duration_near_max_no_overflow() {
         Some(TimerDeadline::new(u64::MAX))
     );
 }
-
-// =========================================================================
-// Behavior A7: TimerDeadline new_absolute and is_past
-// =========================================================================
 
 #[test]
 fn timer_deadline_new_accepts_any_u64() {
@@ -231,10 +201,6 @@ fn timer_deadline_is_not_past_when_deadline_is_max_and_current_is_zero() {
     assert!(!deadline.is_past(current));
 }
 
-// =========================================================================
-// TimerDeadline ordering and equality
-// =========================================================================
-
 #[test]
 fn timer_deadline_ordering_is_by_inner_u64() {
     assert!(TimerDeadline::new(10) < TimerDeadline::new(20));
@@ -250,10 +216,6 @@ fn timer_deadline_copy_preserves_value() {
     assert_eq!(d1, d2);
     assert_eq!(d2.get(), 30);
 }
-
-// =========================================================================
-// TimerTick checked_add (deadline construction alternative)
-// =========================================================================
 
 #[test]
 fn timer_tick_checked_add_succeeds_within_range() {
@@ -275,10 +237,6 @@ fn timer_tick_checked_add_zero_duration_returns_same_tick() {
     let dur = TimerDuration::zero();
     assert_eq!(tick.checked_add(dur), Some(tick));
 }
-
-// =========================================================================
-// TimerTick has_elapsed
-// =========================================================================
 
 #[test]
 fn timer_tick_has_elapsed_when_tick_equals_deadline() {

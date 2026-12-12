@@ -1,7 +1,3 @@
-//! PS-004 proptest: Generation advancement (POB-vb-fzgdn-018)
-//! Production binding: checked_add arithmetic pattern used in Shard::next_pending_timer_generation
-//!
-//! Property: checked_add(1) on values < u64::MAX always succeeds and yields generation+1.
 
 use proptest::prelude::*;
 

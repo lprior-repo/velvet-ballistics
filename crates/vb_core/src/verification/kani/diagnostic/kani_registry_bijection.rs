@@ -1,17 +1,7 @@
 #![forbid(unsafe_code)]
-//! PO-002 + PO-010: Kani harnesses for CODE_REGISTRY bijection and non-zero invariants.
-//!
-//! PO-002 H1-H4: Registry is a bijection — no duplicate symbolic names, no duplicate
-//! numeric codes, symbolic↔numeric round-trip identity.
-//! PO-010: No diagnostic code has numeric value 0x0000.
-//!
-//! Bound: Production registry size (unwind=300 for pairwise, unwind=300 for non-zero).
 
-// Bind to the production registry: this harness proves properties of
-// crate::diagnostic::CODE_REGISTRY, not a shadow copy.
 use crate::diagnostic::CODE_REGISTRY;
 
-/// Const helper: check if a u16 value appears exactly once in the registry's numeric fields.
 const fn count_numeric(value: u16) -> usize {
     let mut count = 0;
     let mut i = 0;
@@ -28,7 +18,6 @@ const fn count_numeric(value: u16) -> usize {
 mod harnesses {
     use super::*;
 
-    /// PO-002 H1: No duplicate symbolic names in CODE_REGISTRY.
     #[kani::proof]
     #[kani::unwind(300)]
     fn kani_registry_bijection_unique_symbolic() {
@@ -42,7 +31,6 @@ mod harnesses {
         }
     }
 
-    /// PO-002 H2: No duplicate numeric codes in CODE_REGISTRY.
     #[kani::proof]
     #[kani::unwind(300)]
     fn kani_registry_bijection_unique_numeric() {
@@ -56,15 +44,11 @@ mod harnesses {
         }
     }
 
-    /// PO-002 H3: For every entry, if we look up by symbolic name, we get
-    /// the correct numeric code, and vice versa (bijection).
     #[kani::proof]
     #[kani::unwind(300)]
     fn kani_registry_bijection_roundtrip_symbolic_to_numeric() {
         for i in 0..CODE_REGISTRY.len() {
             let entry = &CODE_REGISTRY[i];
-            // The symbolic→numeric lookup should find this entry
-            // in the production registry.
             let found = crate::diagnostic::symbolic_to_numeric(entry.symbolic);
             assert!(
                 found.is_some(),
@@ -72,25 +56,19 @@ mod harnesses {
             );
             assert_eq!(found, Some(entry.numeric), "Symbolic→numeric mismatch");
 
-            // And the numeric→symbolic lookup should also find it
             let rev = super::super::kani_registry_bijection::count_numeric(entry.numeric);
             assert_eq!(rev, 1, "Each numeric code must appear exactly once");
         }
     }
 
-    /// PO-002 H4: Every numeric code in the registry maps to exactly one
-    /// symbolic name (verified via the count_numeric invariant).
     #[kani::proof]
     #[kani::unwind(300)]
     fn kani_registry_bijection() {
-        // Combined harness: verify uniqueness of symbolic and numeric,
-        // and round-trip property
         kani_registry_bijection_unique_symbolic();
         kani_registry_bijection_unique_numeric();
         kani_registry_bijection_roundtrip_symbolic_to_numeric();
     }
 
-    /// PO-010: No entry has numeric code 0x0000 (reserved sentinel).
     #[kani::proof]
     #[kani::unwind(300)]
     fn kani_registry_nonzero() {

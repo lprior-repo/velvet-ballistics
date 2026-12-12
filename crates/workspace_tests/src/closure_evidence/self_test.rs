@@ -1,5 +1,3 @@
-//! Self-test logic for closure evidence checker.
-
 use std::fs;
 use std::io::Write;
 use std::path::Path;

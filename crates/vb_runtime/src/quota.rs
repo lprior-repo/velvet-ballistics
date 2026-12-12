@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Runtime-wide admitted-cost ledger shared by every shard.
-//!
-//! One ledger per `Runtime`; standalone `Shard` constructors get their own
-//! fresh ledger so existing tests and callers keep their shard-local scope.
-//! Reservations are charged before any durable admission header is appended.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -12,7 +7,6 @@ use vb_core::ids::TenantId;
 
 use crate::{RuntimeError, RuntimeResult};
 
-/// Shared admitted-cost ledger and finite quota policy.
 #[derive(Debug)]
 pub(crate) struct SharedQuotaLedger {
     inner: Arc<Mutex<RuntimeQuotaLedger>>,
@@ -62,7 +56,6 @@ impl SharedQuotaLedger {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Validates and reserves one run's admitted cost before durable admission.
     pub(crate) fn reserve(&self, tenant: Option<TenantId>, cost: u64) -> RuntimeResult<()> {
         if cost == 0 {
             return Ok(());
@@ -85,7 +78,6 @@ impl SharedQuotaLedger {
         Ok(())
     }
 
-    /// Validates both dimensions before mutating either one.
     pub(crate) fn release(&self, tenant: Option<TenantId>, cost: u64) -> RuntimeResult<()> {
         if cost == 0 {
             return Ok(());
@@ -115,7 +107,6 @@ impl SharedQuotaLedger {
         Ok(())
     }
 
-    /// Rejects a finite policy below already-admitted usage without mutating.
     pub(crate) fn set_limits(&self, tenant_limit: u64, global_limit: u64) -> RuntimeResult<()> {
         let mut ledger = self.lock();
         if ledger.global_usage > global_limit {
@@ -143,10 +134,6 @@ impl SharedQuotaLedger {
         Ok(())
     }
 
-    /// Sets finite limits without checking current usage.
-    ///
-    /// Used only by the legacy shard-local setter; `Runtime::set_resource_quotas`
-    /// uses [`Self::set_limits`] and rejects a ceiling below admitted usage.
     pub(crate) fn set_limits_unchecked(&self, tenant_limit: u64, global_limit: u64) {
         let mut ledger = self.lock();
         ledger.tenant_limit = tenant_limit;
@@ -166,7 +153,6 @@ impl SharedQuotaLedger {
     }
 }
 
-/// Observable runtime-wide admitted-cost usage.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RuntimeQuotaUsage {
     tenants: ShardUsageSnapshot,
@@ -174,13 +160,11 @@ pub struct RuntimeQuotaUsage {
 }
 
 impl RuntimeQuotaUsage {
-    /// Per-tenant admitted cost snapshot shared by every runtime shard.
     #[must_use]
     pub const fn tenants(&self) -> &ShardUsageSnapshot {
         &self.tenants
     }
 
-    /// Sum of admitted cost across every runtime shard.
     #[must_use]
     pub const fn global_cost_usage(&self) -> u64 {
         self.global_cost_usage

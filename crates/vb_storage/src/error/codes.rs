@@ -2,101 +2,53 @@ use crate::error::JournalError;
 use vb_core::{DiagnosticCode, HasSymbolicCode, SymbolicCode};
 
 impl JournalError {
-    /// Diagnostic code for fjall operation failure.
     pub const FJALL_CODE: DiagnosticCode = DiagnosticCode::new(0x4001);
-    /// Diagnostic code for binary encoding failure.
     pub const ENCODE_CODE: DiagnosticCode = DiagnosticCode::new(0x4002);
-    /// Diagnostic code for key capacity exceeded.
     pub const KEY_CAPACITY_CODE: DiagnosticCode = DiagnosticCode::new(0x4003);
-    /// Diagnostic code for duplicate event.
     pub const DUPLICATE_EVENT_CODE: DiagnosticCode = DiagnosticCode::new(0x4004);
-    /// Diagnostic code for duplicate event staged in the same batch.
     pub const DUPLICATE_STAGED_KEY_CODE: DiagnosticCode = DiagnosticCode::new(0x4023);
     pub const BATCH_ABORTED_CODE: DiagnosticCode = DiagnosticCode::new(0x4024);
-    /// Diagnostic code for write lock poisoned.
     pub const WRITE_LOCK_POISONED_CODE: DiagnosticCode = DiagnosticCode::new(0x4005);
-    /// Diagnostic code for queue capacity zero.
     pub const QUEUE_CAPACITY_CODE: DiagnosticCode = DiagnosticCode::new(0x4006);
-    /// Diagnostic code for queue full.
     pub const QUEUE_FULL_CODE: DiagnosticCode = DiagnosticCode::new(0x4007);
-    /// Diagnostic code for queue shutdown.
     pub const QUEUE_SHUTDOWN_CODE: DiagnosticCode = DiagnosticCode::new(0x4016);
-    /// Diagnostic code for wrong run.
     pub const WRONG_RUN_CODE: DiagnosticCode = DiagnosticCode::new(0x4008);
-    /// Diagnostic code for sequence gap.
     pub const SEQUENCE_GAP_CODE: DiagnosticCode = DiagnosticCode::new(0x4009);
-    /// Diagnostic code for sequence overflow.
     pub const SEQUENCE_OVERFLOW_CODE: DiagnosticCode = DiagnosticCode::new(0x400A);
-    /// Diagnostic code for bad magic.
     pub const BAD_MAGIC_CODE: DiagnosticCode = DiagnosticCode::new(0x400B);
-    /// Diagnostic code for unsupported schema version.
     pub const UNSUPPORTED_SCHEMA_VERSION_CODE: DiagnosticCode = DiagnosticCode::new(0x400C);
-    /// Diagnostic code for migration required.
     pub const MIGRATION_REQUIRED_CODE: DiagnosticCode = DiagnosticCode::new(0x400D);
-    /// Diagnostic code for unknown record kind.
     pub const UNKNOWN_RECORD_KIND_CODE: DiagnosticCode = DiagnosticCode::new(0x400E);
-    /// Diagnostic code for record kind family mismatch.
     pub const RECORD_KIND_FAMILY_MISMATCH_CODE: DiagnosticCode = DiagnosticCode::new(0x400F);
-    /// Diagnostic code for header length mismatch.
     pub const HEADER_LENGTH_MISMATCH_CODE: DiagnosticCode = DiagnosticCode::new(0x4010);
-    /// Diagnostic code for payload too large.
     pub const PAYLOAD_TOO_LARGE_CODE: DiagnosticCode = DiagnosticCode::new(0x4011);
-    /// Diagnostic code for header checksum mismatch.
     pub const HEADER_CHECKSUM_MISMATCH_CODE: DiagnosticCode = DiagnosticCode::new(0x4012);
-    /// Diagnostic code for payload digest mismatch.
     pub const PAYLOAD_DIGEST_MISMATCH_CODE: DiagnosticCode = DiagnosticCode::new(0x4013);
-    /// Diagnostic code for unexpected eof.
     pub const UNEXPECTED_EOF_CODE: DiagnosticCode = DiagnosticCode::new(0x4014);
-    /// Diagnostic code for postcard decode failed.
     pub const POSTCARD_DECODE_FAILED_CODE: DiagnosticCode = DiagnosticCode::new(0x4015);
-    /// Diagnostic code for semantically invalid journal event (run_id=0, seq overflow, or attempt=0).
     pub const INVALID_EVENT_CODE: DiagnosticCode = DiagnosticCode::new(0x4020);
-    /// Diagnostic code for artifact malformed.
     pub const ARTIFACT_MALFORMED_CODE: DiagnosticCode = DiagnosticCode::new(0x4017);
-    /// Diagnostic code for artifact checksum mismatch.
     pub const ARTIFACT_CHECKSUM_MISMATCH_CODE: DiagnosticCode = DiagnosticCode::new(0x4018);
-    /// Diagnostic code for invalid gate count.
     pub const INVALID_GATE_COUNT_CODE: DiagnosticCode = DiagnosticCode::new(0x401C);
-    /// Diagnostic code for missing required proof flag.
     pub const MISSING_REQUIRED_PROOF_FLAG_CODE: DiagnosticCode = DiagnosticCode::new(0x401D);
-    /// Diagnostic code for artifact not found.
     pub const ARTIFACT_NOT_FOUND_CODE: DiagnosticCode = DiagnosticCode::new(0x4019);
-    /// Diagnostic code for process lock held by another process.
     pub const PROCESS_LOCK_HELD_CODE: DiagnosticCode = DiagnosticCode::new(0x401A);
-    /// Diagnostic code for process lock I/O error.
     pub const PROCESS_LOCK_IO_CODE: DiagnosticCode = DiagnosticCode::new(0x401B);
-    /// Diagnostic code for replay event limit exceeded.
     pub const TOO_MANY_EVENTS_CODE: DiagnosticCode = DiagnosticCode::new(0x401E);
-    /// Diagnostic code for replay allocation failure.
     pub const REPLAY_ALLOCATION_FAILED_CODE: DiagnosticCode = DiagnosticCode::new(0x401F);
-    /// Diagnostic code for invalid run identifier (run_id=0).
     pub const INVALID_RUN_ID_CODE: DiagnosticCode = DiagnosticCode::new(0x4021);
-    /// Diagnostic code for journal batch accumulated byte budget exceeded.
     pub const JOURNAL_BATCH_BYTES_EXCEEDED_CODE: DiagnosticCode = DiagnosticCode::new(0x4022);
-    /// Diagnostic code for replay key/payload sequence mismatch
-    /// (`JournalError::ReplayKeyMismatch`).
     pub const REPLAY_KEY_MISMATCH_CODE: DiagnosticCode = DiagnosticCode::new(0x4040);
-    /// Diagnostic code for replay envelope/payload sequence mismatch
-    /// (`JournalError::ReplayEnvelopeSequenceMismatch`).
     pub const REPLAY_ENVELOPE_SEQUENCE_MISMATCH_CODE: DiagnosticCode = DiagnosticCode::new(0x4041);
 
-    /// Diagnostic code for emergency-deny marker with unsupported version.
     pub const EMERGENCY_DENY_UNSUPPORTED_VERSION_CODE: DiagnosticCode = DiagnosticCode::new(0x4042);
-    /// Diagnostic code for malformed emergency-deny marker.
     pub const EMERGENCY_DENY_MALFORMED_CODE: DiagnosticCode = DiagnosticCode::new(0x4043);
 
-    /// Diagnostic code for invalid configuration supplied to journal open.
     pub const INVALID_CONFIG_CODE: DiagnosticCode = DiagnosticCode::new(0x4033);
-    /// Diagnostic code for read-only journal open attempt that the
-    /// backend cannot honor.
     pub const UNSUPPORTED_READ_ONLY_CODE: DiagnosticCode = DiagnosticCode::new(0x4034);
-    /// Diagnostic code for artifact-side postcard encode failure.
     pub const POSTCARD_ENCODE_FAILED_CODE: DiagnosticCode = DiagnosticCode::new(0x4032);
-    /// Diagnostic code for malformed keyspace row under a known prefix
-    /// (`JournalError::MalformedKeyspaceRow`).
     pub const MALFORMED_KEYSPACE_ROW_CODE: DiagnosticCode = DiagnosticCode::new(0x4030);
 
-    /// Returns the stable diagnostic code for this error.
     #[must_use]
     pub const fn diagnostic_code(&self) -> DiagnosticCode {
         match self {
@@ -134,10 +86,6 @@ impl JournalError {
             Self::ArtifactValidation(_) | Self::ArtifactActionRegistry(_) => {
                 Self::ARTIFACT_MALFORMED_CODE
             }
-            // vb-l9jqs: the three typed variants below preserve their inner
-            // source error for diagnostics while still reporting as the
-            // structural-defect bucket so callers that pattern-match on the
-            // diagnostic code continue to observe the same 0x4017 value.
             Self::WorkflowReconstruction(_) => Self::ARTIFACT_MALFORMED_CODE,
             Self::CompiledIrReadback(_) => Self::ARTIFACT_MALFORMED_CODE,
             Self::AdmissionAllocationFailed(_) => Self::ARTIFACT_MALFORMED_CODE,
@@ -162,14 +110,6 @@ impl JournalError {
             Self::ReplayAllocationFailed { .. } => Self::REPLAY_ALLOCATION_FAILED_CODE,
             Self::ProcessLockHeld { .. } => Self::PROCESS_LOCK_HELD_CODE,
             Self::ProcessLockIo { .. } => Self::PROCESS_LOCK_IO_CODE,
-            // SC-009 (vb-1rqz7.28): `JournalError::Trim(inner)` wraps a
-            // `TrimError`. Delegate to the inner error's diagnostic code so
-            // a journal-wrapped trim error still surfaces its underlying
-            // failure code (e.g. INCOMPLETE_TRIM, WRONG_RUN) instead of
-            // collapsing to the generic FJALL fallback. `TrimError::diagnostic_code`
-            // already delegates `TrimError::Journal(inner_journal_err) => inner_journal_err.diagnostic_code()`,
-            // so the chain `JournalError::Trim(TrimError::Journal(inner))` propagates
-            // `inner.diagnostic_code()` correctly.
             Self::Trim(inner) => inner.diagnostic_code(),
             Self::InvalidRunId { .. } => Self::INVALID_RUN_ID_CODE,
             Self::InvalidConfig { .. } => Self::INVALID_CONFIG_CODE,
@@ -187,15 +127,8 @@ impl JournalError {
         }
     }
 
-    /// Returns the stable symbolic diagnostic code for this error.
     #[must_use]
     pub fn symbolic_code(&self) -> SymbolicCode {
-        // SC-009 (vb-1rqz7.28): `JournalError::Trim(inner)` wraps a
-        // `TrimError`. Delegate to the inner error's symbolic code so a
-        // journal-wrapped trim error exposes the underlying registered
-        // symbolic name (e.g. JOURNAL_WRONG_RUN, JOURNAL_INCOMPLETE_TRIM)
-        // instead of collapsing to INTERNAL_INVARIANT via a non-registered
-        // fallback string.
         if let Self::Trim(inner) = self {
             return inner
                 .diagnostic_code()
@@ -233,8 +166,6 @@ impl JournalError {
             Self::InvalidEvent => "INVALID_JOURNAL_EVENT",
             Self::ArtifactMalformed | Self::OwnedInputs(_) => "ARTIFACT_MALFORMED",
             Self::ArtifactValidation(_) | Self::ArtifactActionRegistry(_) => "ARTIFACT_MALFORMED",
-            // vb-l9jqs: typed variants preserve inner source while reporting
-            // the same symbolic code as the collapsed bucket they replaced.
             Self::WorkflowReconstruction(_) => "ARTIFACT_MALFORMED",
             Self::CompiledIrReadback(_) => "ARTIFACT_MALFORMED",
             Self::AdmissionAllocationFailed(_) => "ARTIFACT_MALFORMED",
@@ -271,26 +202,13 @@ impl JournalError {
                 "EMERGENCY_DENY_UNSUPPORTED_VERSION"
             }
             Self::EmergencyDenyMarkerMalformed => "EMERGENCY_DENY_MALFORMED",
-            // SC-009 (vb-1rqz7.28): `Self::Trim(_)` is handled above by
-            // the early return. Keep this arm so the match on `&Self`
-            // satisfies exhaustiveness; it is not reachable at runtime.
             Self::Trim(_) => "FJALL_ERROR_DELEGATED",
         };
-        // Fallback for the historical string arms whose symbolic names
-        // are not registered in `CODE_REGISTRY` (e.g. "FJALL_ERROR").
-        // Keeps the pre-existing fallback contract for non-SC-009 variants.
         SymbolicCode::from_static(s).unwrap_or(SymbolicCode::INTERNAL_INVARIANT)
     }
 }
 
 impl HasSymbolicCode for JournalError {
-    /// Returns the [`SymbolicCode`] for this journal error.
-    ///
-    /// Delegates to [`JournalError::diagnostic_code`] and converts the
-    /// numeric code to its registered symbolic name via
-    /// [`DiagnosticCode::symbolic_code`]. Falls back to
-    /// [`SymbolicCode::INTERNAL_INVARIANT`] when the numeric code is
-    /// not yet registered in `CODE_REGISTRY`.
     fn symbolic_code(&self) -> SymbolicCode {
         self.diagnostic_code()
             .symbolic_code()

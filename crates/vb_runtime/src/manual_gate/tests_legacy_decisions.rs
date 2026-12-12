@@ -127,7 +127,6 @@ fn break_glass_requires_permission_and_justification_and_audits() {
     assert_eq!(err, GateError::BreakGlassJustificationRequired);
 
     no_justification.break_glass_justification = Some("prod is down".to_string());
-    // Break-glass waives the role check: a viewer may break glass.
     no_justification.approver_role = ApproverRole::new("viewer".to_string()).unwrap();
     let record = evaluate_decision(&gate, 0, &person("bob"), &no_justification).unwrap();
     assert_eq!(record.outcome, GateOutcome::BreakGlassApproved);
@@ -162,11 +161,9 @@ fn decision_after_deadline_is_rejected_and_timeout_escalates() {
     let err = evaluate_decision(&gate, 0, &person("bob"), &late).unwrap_err();
     assert!(matches!(err, GateError::DecisionAfterTimeout { .. }));
 
-    // Exactly at the deadline is still on time.
     late.decided_at_ms = 1_000;
     assert!(evaluate_decision(&gate, 0, &person("bob"), &late).is_ok());
 
-    // Timeout evaluation before the deadline fails closed.
     let err = evaluate_timeout(&gate, &person("bob"), 0, 1_000).unwrap_err();
     assert_eq!(err, GateError::NotTimedOut);
 
@@ -248,7 +245,6 @@ fn receipt_verification_fails_on_tampered_digest() {
         receipt.decided_at_ms,
     )
     .unwrap();
-    // Digest recomputed over tampered evidence no longer matches gate binding.
     receipt.evidence_bundle_digest = digest(99);
     assert!(!verify_receipt(&receipt, &gate).unwrap());
 }

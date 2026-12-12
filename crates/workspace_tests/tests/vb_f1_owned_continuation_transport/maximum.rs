@@ -11,8 +11,6 @@ fn genuine_owned_payload_at_full_mebibyte_and_one_byte_over() -> TestResult {
     let base = RunContinuationV1::capture(&small.state, &small_authority)?
         .to_bytes()?
         .len();
-    // The genuine blob grows from three bytes (one-byte length) to a length
-    // requiring three postcard bytes. All other component bytes remain identical.
     let blob_bytes = 1_048_576_usize
         .checked_sub(base)
         .and_then(|n| n.checked_add(1))

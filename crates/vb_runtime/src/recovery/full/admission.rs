@@ -102,7 +102,6 @@ pub(crate) fn validate_recovered_policy_pin(
             Err(cannot_resume_error("admission_policy_pin_missing"))
         }
         vb_storage::RunPolicyPin::Pinned(pin_digest) => {
-            // Actual policy identity was bound. Validate it matches the artifact.
             if pin_digest == artifact.policy_digest {
                 Ok(())
             } else {

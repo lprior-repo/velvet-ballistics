@@ -8,17 +8,6 @@ pub(super) fn is_schema_one_envelope(envelope: &RecordEnvelope) -> bool {
     is_schema_one_version(envelope.schema_version)
 }
 
-/// §77.17 classification of one journal envelope at the
-/// [`crate::compat::CompatBoundary::JournalEventVersion`] boundary.
-///
-/// This is a pure classifier: it changes no decode outcome. An envelope
-/// whose kind matches the decoded event under the current schema version
-/// is [`CompatibilityClass::Identical`]; an envelope accepted only through
-/// the schema-one shared-envelope legacy path is
-/// [`CompatibilityClass::BackwardCompatible`] (an older wire shape readable
-/// by the current reader); anything else — unknown schema version or a
-/// kind mismatch outside the legacy path — is
-/// [`CompatibilityClass::Rejected`].
 pub fn classify_journal_envelope(
     envelope: &RecordEnvelope,
     event: &JournalEvent,

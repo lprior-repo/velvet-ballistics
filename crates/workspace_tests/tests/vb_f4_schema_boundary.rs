@@ -49,7 +49,6 @@ fn binary_schema_depth_is_bounded_and_failure_resets_decode_context() -> TestRes
 
 #[test]
 fn malformed_deep_default_bytes_fail_without_constructing_an_unbounded_tree() -> TestResult {
-    // Postcard List variant (4), one item (1), repeated before the Null leaf.
     let mut bytes = [4u8, 1].repeat(10_000);
     bytes.push(0);
     assert_eq!(

@@ -1,7 +1,3 @@
-//! Red-phase contract tests for bead vb-37lc canonical spelling scan.
-//!
-//! Tests are split by drift polish so each physical Rust file stays under 300 lines.
-
 #![forbid(unsafe_code)]
 
 mod vb_37lc_canonical_spelling_red {

@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Tests for untested YamlError variants and branch coverage.
-//!
-//! These tests exist because the test-reviewer density audit found
-//! YamlError variants and parsing branches without exact-assertion coverage.
-//!
-//! Target: 5x density (215 tests / 43 pub fns).
 
 use crate::parse_workflow_source;
 use crate::yaml_ast::types::TriggerAst;
@@ -23,13 +17,6 @@ macro_rules! fail_assert {
     };
 }
 
-// ---------------------------------------------------------------------------
-// YamlError variant smoke tests — variants defined but not fully exercised
-// ---------------------------------------------------------------------------
-
-/// `BinaryScalar` is defined but the actual rejection path runs through
-/// `CustomTag` (the tag check in reject_forbidden_features). We test the
-/// variant exists and formats correctly.
 #[test]
 fn yaml_error_binary_scalar_variant_exists() {
     let err = YamlError::BinaryScalar;
@@ -40,9 +27,6 @@ fn yaml_error_binary_scalar_variant_exists() {
     );
 }
 
-/// `UnsupportedFeature` is defined but no current code path returns it
-/// (check_null_bytes returns ForbiddenFeature instead). We test the variant
-/// exists and formats correctly.
 #[test]
 fn yaml_error_unsupported_feature_variant_exists() {
     let err = YamlError::UnsupportedFeature {
@@ -55,15 +39,6 @@ fn yaml_error_unsupported_feature_variant_exists() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// ForbiddenFeature — null byte in source (scalar-level path unreachable)
-// ---------------------------------------------------------------------------
-
-/// `check_null_bytes_in_source` runs before scalar parsing and returns
-/// `ForbiddenFeature { detail: "null_byte_in_source" }` for any null byte
-/// in the raw source text. The scalar-level path
-/// (`null_byte_in_scalar`) is unreachable through normal YAML parsing
-/// because saphyr validates source text before building scalar values.
 #[test]
 fn forbidden_feature_null_byte_in_source_rejected() {
     let yaml = "key: \"has\x00null\"\n";
@@ -79,12 +54,6 @@ fn forbidden_feature_null_byte_in_source_rejected() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// FieldShape — non-string mapping keys in inputs / vars / result
-// ---------------------------------------------------------------------------
-
-/// `parse_inputs` returns `FieldShape { field: "inputs key", expected: "string" }`
-/// when a key in the inputs mapping is not a string (e.g., integer).
 #[test]
 fn field_shape_inputs_key_not_string() {
     let yaml = r#"version: velvet-ballistics/v1
@@ -104,8 +73,6 @@ steps: []
     );
 }
 
-/// `parse_vars` returns `FieldShape { field: "vars key", expected: "string" }`
-/// when a key in the vars mapping is not a string.
 #[test]
 fn field_shape_vars_key_not_string() {
     let yaml = r#"version: velvet-ballistics/v1
@@ -125,8 +92,6 @@ steps: []
     );
 }
 
-/// `parse_result` returns `FieldShape { field: "result key", expected: "string" }`
-/// when a key in the result mapping is not a string.
 #[test]
 fn field_shape_result_key_not_string() {
     let yaml = r#"version: velvet-ballistics/v1
@@ -146,15 +111,8 @@ result:
     );
 }
 
-// ---------------------------------------------------------------------------
-// ParseError — malformed YAML
-// ---------------------------------------------------------------------------
-
-/// `parse_workflow_ast` returns `ParseError` when the YAML document is
-/// syntactically malformed (e.g., mismatched brackets).
 #[test]
 fn parse_error_for_malformed_yaml() {
-    // Mismatched flow indicators — saphyr reports this as a parse error.
     let yaml = "key: [1, 2\n";
     let result = parse_workflow_source(yaml);
     match result {
@@ -166,7 +124,6 @@ fn parse_error_for_malformed_yaml() {
     }
 }
 
-/// `parse_workflow_source` surfaces `ParseError` for unclosed strings.
 #[test]
 fn parse_error_unclosed_double_quote() {
     let yaml = "key: \"unclosed\n";
@@ -246,15 +203,8 @@ fn raw_yaml_event_trigger_rejects_invalid_shapes_with_exact_paths() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Merge-key detection via reject_anchors_aliases_merges
-// ---------------------------------------------------------------------------
-
-/// In `reject_anchors_aliases_merges`, a Scalar event with anchor_id == 0
-/// and a merge key tag (yaml.org/2002:merge) is rejected as AnchorAliasMerge.
 #[test]
 fn reject_anchors_aliases_merges_rejects_yaml_org_merge_via_scalar() {
-    // Scalar with yaml.org/2002:merge tag, zero anchor_id → merge key path
     let events = &[YamlEvent::Scalar {
         value: "<<".into(),
         style: ScalarStyle::Plain,
@@ -271,11 +221,8 @@ fn reject_anchors_aliases_merges_rejects_yaml_org_merge_via_scalar() {
     assert_eq!(result, Err(YamlError::AnchorAliasMerge));
 }
 
-/// In `reject_anchors_aliases_merges`, a Scalar event with anchor_id == 0
-/// and a !!merge tag is rejected as AnchorAliasMerge.
 #[test]
 fn reject_anchors_aliases_merges_rejects_double_bang_merge_via_scalar() {
-    // Scalar with !!merge tag, zero anchor_id → merge key path
     let events = &[YamlEvent::Scalar {
         value: "<<".into(),
         style: ScalarStyle::Plain,
@@ -292,12 +239,6 @@ fn reject_anchors_aliases_merges_rejects_double_bang_merge_via_scalar() {
     assert_eq!(result, Err(YamlError::AnchorAliasMerge));
 }
 
-// ---------------------------------------------------------------------------
-// is_allowed_tag branch coverage
-// ---------------------------------------------------------------------------
-
-/// Allowed yaml.org/2002:str tag suffix passes through
-/// `reject_forbidden_features` without error.
 #[test]
 fn is_allowed_tag_accepts_yaml_org_2002_str() {
     let events = &[YamlEvent::Scalar {
@@ -316,8 +257,6 @@ fn is_allowed_tag_accepts_yaml_org_2002_str() {
     assert_eq!(result, Ok(()));
 }
 
-/// Allowed !!int tag suffix passes through
-/// `reject_forbidden_features` without error.
 #[test]
 fn is_allowed_tag_accepts_double_bang_int() {
     let events = &[YamlEvent::Scalar {
@@ -336,9 +275,6 @@ fn is_allowed_tag_accepts_double_bang_int() {
     assert_eq!(result, Ok(()));
 }
 
-/// A custom tag on a sequence (e.g., !seq) is rejected as CustomTag
-/// by `reject_forbidden_features` (not BinaryScalar, even though it could
-/// theoretically be a binary tag — the actual binary-scalar path is a no-op).
 #[test]
 fn forbidden_feature_custom_tag_on_sequence_rejected() {
     let yaml = "items: !seq\n  - a\n";
@@ -351,7 +287,6 @@ fn forbidden_feature_custom_tag_on_sequence_rejected() {
     }
 }
 
-/// A custom tag on a mapping (e.g., !map) is rejected as CustomTag.
 #[test]
 fn forbidden_feature_custom_tag_on_mapping_rejected() {
     let yaml = "data: !map\n  k: v\n";

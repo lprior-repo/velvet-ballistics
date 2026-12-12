@@ -1,4 +1,3 @@
-//! Production service-turn durability regressions: vb-fnugl.
 use super::*;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

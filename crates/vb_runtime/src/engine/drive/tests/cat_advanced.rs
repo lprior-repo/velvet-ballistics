@@ -1,9 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! cat7–cat10 + bonus drive-loop workflow tests: multi-step chain,
-//! set-const/nop advance, evidence values, do-awaiting-action, compat,
-//! together, zero-budget, evidence ordering.
-
 use super::common::{cpy, dd, dde, don, fin, gr, mkr, mkwf, mkwfc, nop, setc, tog, ws};
 use crate::engine::drive::{drive_deterministic_full, drive_with_actions};
 use crate::engine::types::{EvidenceCollector, EvidenceEvent, RetryPolicy, RuntimeSignal};
@@ -156,7 +152,6 @@ mod tests {
         }
     }
 
-    // Do node without contract fails closed.
     #[test]
     fn cat10_do_without_contract_rejects() -> Result<(), String> {
         let wf = mkwf(vec![don(0, 1, 0)], 1, &[0])?;
@@ -233,12 +228,6 @@ mod tests {
         Ok(())
     }
 
-    // =====================================================================
-    // drive_with_actions wrapper tests
-    // =====================================================================
-
-    /// drive_with_actions with empty contracts and a Finish-only workflow
-    /// returns Finished.
     #[test]
     fn drive_with_actions_empty_contracts_finish_only_returns_finished() -> Result<(), String> {
         let wf = mkwf(vec![fin(0, 0)], 1, &[0])?;

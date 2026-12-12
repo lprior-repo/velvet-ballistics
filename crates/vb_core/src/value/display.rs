@@ -1,29 +1,13 @@
 #![forbid(unsafe_code)]
-//! Lazily-formatted display for slot values.
 
 use super::SlotValue;
 use crate::value_store::ValueStore;
 use core::fmt;
 
-/// Lazily-formatted display for [`SlotValue`] that resolves arena handles
-/// against a [`ValueStore`]. Allocations are deferred until `Display::fmt`
-/// is called (i.e., when `to_string()` or `format!()` is invoked).
-///
-/// # Example
-/// ```
-/// # use vb_core::value::SlotValue;
-/// # use vb_core::value_store::ValueStore;
-/// # use vb_core::value::SlotValueDisplay;
-/// let store = ValueStore::new();
-/// let value = SlotValue::Null;
-/// let display = SlotValueDisplay::new(&value, &store);
-/// assert_eq!(format!("{display}"), "null");
-/// ```
 #[derive(Debug)]
 pub struct SlotValueDisplay<'a>(&'a SlotValue, &'a ValueStore);
 
 impl<'a> SlotValueDisplay<'a> {
-    /// Create a new formatter for `value` using `store` for arena resolution.
     #[inline]
     pub fn new(value: &'a SlotValue, store: &'a ValueStore) -> Self {
         Self(value, store)

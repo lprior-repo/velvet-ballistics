@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Bounded stack-based expression bytecode evaluator.
 
 mod environment;
 mod evaluate;

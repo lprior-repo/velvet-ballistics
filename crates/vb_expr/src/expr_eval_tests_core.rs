@@ -190,7 +190,6 @@
         Ok(())
     }
 
-    // --- BDD evaluator tests ---
 
     #[test]
     fn eval_binary_op_adds_two_numbers() -> ExprResult<()> {
@@ -335,7 +334,6 @@
         Ok(())
     }
 
-    // --- Adversarial BDD evaluator tests ---
 
     #[test]
     fn eval_binary_op_i64_max_plus_one_is_error() -> ExprResult<()> {

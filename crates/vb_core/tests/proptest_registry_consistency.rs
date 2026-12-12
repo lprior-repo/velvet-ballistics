@@ -1,22 +1,7 @@
-//! Property tests for CODE_REGISTRY consistency invariants.
-//!
-//! Compensates: BLOCKED PO-002 H1/H3 (registry_bijection unique_symbolic + roundtrip),
-//!              BLOCKED PO-012 (reverse_lookup).
-//! Invariants:
-//!   - All numeric codes non-zero.
-//!   - No duplicate (symbolic, numeric) pairs.
-//!   - Categories match their numeric prefix, including exact legacy identities.
-//!   - Symbolic→numeric→symbolic/lookup round-trip identity.
-//!   - Every SymbolicCode::from_static entry is reachable from numeric_to_symbolic.
-
 use std::collections::BTreeSet;
 use vb_core::diagnostic::{
     CODE_REGISTRY, CodeCategory, SymbolicCode, numeric_to_symbolic, symbolic_to_numeric,
 };
-
-// ---------------------------------------------------------------------------
-// CODE_REGISTRY invariant tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn code_registry_all_numeric_codes_are_nonzero() {
@@ -67,11 +52,6 @@ fn code_registry_category_matches_numeric_high_byte() -> Result<(), String> {
                 entry.symbolic
             );
         }
-        // Lifecycle entries: LIFECYCLE_STORAGE_UNAVAILABLE (0x3301) uses new
-        // Lifecycle=E33xx range; CORE_LIFECYCLE_STORAGE_UNAVAILABLE (0x1501)
-        // is a legacy entry with the pre-vb-xi2f.10 category assignment.
-        // Accept both to avoid a registry migration that would break external
-        // references to the stable 0x1501 code.
         if entry.category == CodeCategory::Lifecycle && high == 0x15 {
             continue;
         }
@@ -120,7 +100,6 @@ fn code_registry_bijection_symbolic_to_numeric_round_trip() -> Result<(), String
                 num, entry.symbolic
             )
         })?;
-        // Verify round-trip: symbolic_to_numeric(sym_str) should give back num
         let num2 = symbolic_to_numeric(sym_str);
         assert_eq!(
             num2,
@@ -137,8 +116,6 @@ fn code_registry_bijection_symbolic_to_numeric_round_trip() -> Result<(), String
 
 #[test]
 fn code_registry_from_static_reachable_for_all_numeric() -> Result<(), String> {
-    // Every numeric code that has a symbolic entry must be reachable
-    // via numeric_to_symbolic and from_static.
     for entry in CODE_REGISTRY {
         let sym = numeric_to_symbolic(entry.numeric).ok_or_else(|| {
             format!(
@@ -158,9 +135,6 @@ fn code_registry_from_static_reachable_for_all_numeric() -> Result<(), String> {
 
 #[test]
 fn code_registry_has_minimum_expected_entry_count() {
-    // Registry must contain at minimum: 36 Section16 + 19 gate verifier +
-    // 3 contract discovery + 8+ compilation-specific = at least 66 entries.
-    // The full registry has many more.
     assert!(
         CODE_REGISTRY.len() >= 66,
         "CODE_REGISTRY should have at least 66 entries (got {})",
@@ -170,7 +144,6 @@ fn code_registry_has_minimum_expected_entry_count() {
 
 #[test]
 fn code_registry_section16_schema_entries_present() {
-    // Verify key Section 16 entries exist.
     let required: &[&str] = &[
         "DUPLICATE_KEY",
         "FORBIDDEN_YAML_FEATURE",
@@ -260,7 +233,6 @@ fn code_registry_contract_discovery_entries_present() {
 #[test]
 fn code_registry_compilation_specific_entries_present() {
     let required: &[&str] = &[
-        // "CANONICAL_YAML_PARSE",  -- not yet registered (pending vb_codegen implementation)
         "UNKNOWN_INPUT_SCHEMA_FIELD",
         "UNSUPPORTED_TOP_LEVEL_DECLARATION",
         "UNKNOWN_OUTPUT_NAME",

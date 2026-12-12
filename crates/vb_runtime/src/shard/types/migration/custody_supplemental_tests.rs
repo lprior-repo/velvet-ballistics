@@ -1,4 +1,3 @@
-// Append as a sibling of the existing tests module in custody_stage.rs.
 #[cfg(test)]
 mod custody_supplemental_tests {
     use super::{MigrationCustody, StageCreateError, TransferProgress};
@@ -102,7 +101,6 @@ mod custody_supplemental_tests {
             assert_eq!(first_drops.get(), 0);
             assert_eq!(second_drops.get(), 0);
         }
-        // Spare capacity does not permit insertion while a front item is refused.
         let extra = DropCounter::new(33, &extra_drops);
         let extra_identity = extra.identity();
         let returned = stage.push_back(extra).err();

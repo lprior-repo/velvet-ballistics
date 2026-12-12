@@ -1,9 +1,3 @@
-//! Tests for runtime engine types.
-//!
-//! These tests verify invariants across a range of inputs,
-//! ensuring the engine types behave correctly under edge cases and boundary
-//! conditions.
-
 #![forbid(unsafe_code)]
 
 use vb_core::ids::{ActionId, SlotIdx, StepIdx};
@@ -12,10 +6,6 @@ use vb_core::value::{SlotValue, Taint};
 use crate::engine::types::{
     EvidenceCollector, EvidenceEvent, RetryPolicy, RuntimeEngineError, RuntimeSignal,
 };
-
-// =============================================================================
-// EvidenceCollector tests
-// =============================================================================
 
 #[test]
 fn evidence_collector_zero_capacity_returns_typed_error_for_every_push() {
@@ -111,10 +101,6 @@ fn evidence_collector_slot_written_with_taint_preserves_values() {
     }
 }
 
-// =============================================================================
-// RetryPolicy tests
-// =============================================================================
-
 #[test]
 fn retry_policy_fields_are_bounded() {
     let policy = RetryPolicy {
@@ -143,10 +129,6 @@ fn retry_policy_default_has_correct_values() {
     assert!(!policy.exponential_backoff);
 }
 
-// =============================================================================
-// RuntimeEngineError tests
-// =============================================================================
-
 #[test]
 fn runtime_engine_error_retry_exhausted_fields() {
     let error = RuntimeEngineError::RetryExhausted {
@@ -172,10 +154,6 @@ fn runtime_engine_error_branch_limit_fields() {
     };
     assert_eq!(error.runtime_code(), Some("BRANCH_LIMIT_EXCEEDED"));
 }
-
-// =============================================================================
-// RuntimeSignal tests
-// =============================================================================
 
 #[test]
 fn runtime_signal_continue_is_not_finished() {
@@ -222,10 +200,6 @@ fn runtime_signal_awaiting_ask_is_not_finished() {
         RuntimeSignal::Finished(SlotValue::Null)
     );
 }
-
-// =============================================================================
-// EvidenceEvent tests
-// =============================================================================
 
 #[test]
 fn evidence_event_step_started_step_preserved() {

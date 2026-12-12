@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Expression tree lowering to bytecode operations.
 
 use super::ExpressionReferenceResolver;
 use crate::CompileError;

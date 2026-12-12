@@ -1,18 +1,5 @@
 #![cfg(test)]
 #![forbid(unsafe_code)]
-//! cancel_kill_lattice_tests: Cancel/Kill State Machine Lattice Tests
-//!
-//! Integration tests for Cancel and Kill behavior against the step-state lattice.
-//! Tests verify state transition invariants defined in the canonical step-state model.
-//!
-//! Behaviors covered:
-//! - HP-1: cancel running run transitions to terminal cancelled state
-//! - HP-3: cancel action-suspended run removes pending action
-//! - HP-4: action after cancel returns error
-//! - EC-1: terminal states don't regress
-//! - INV-1: terminal never regresses
-//!
-//! Reference spec: `verification/verus/step_state_machine.rs`
 
 use std::sync::Arc;
 
@@ -87,10 +74,6 @@ fn action_contracts_through(
             )?);
             break;
         }
-        // Padding contracts must not declare required capabilities — only
-        // the real action contract at index `target` carries requirements.
-        // Production validate_contract_capabilities iterates all contracts
-        // and requires every declared requirement to be granted.
         contracts.push(action_contract(current, 0, 0, None)?);
         id = id.saturating_add(1);
     }
@@ -127,15 +110,6 @@ fn action_output(value: SlotValue) -> ActionOutputReady {
     }
 }
 
-// =============================================================================
-// HP-1: cancel running run transitions to terminal cancelled state
-// =============================================================================
-
-/// HP-1: Cancel transitions a running run to terminal Cancelled state.
-///
-/// Given an active run in Running state, when cancel_run is called,
-/// then the run transitions to Cancelled terminal state and all resources
-/// are released.
 #[test]
 fn hp1_cancel_running_run_transitions_to_cancelled() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -180,15 +154,6 @@ fn hp1_cancel_running_run_transitions_to_cancelled() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// HP-3: cancel action-suspended run removes pending action
-// =============================================================================
-
-/// HP-3: Cancel removes pending action for action-suspended run.
-///
-/// Given a run suspended waiting for an action (Resumable state),
-/// when cancel_run is called, then the pending action is removed
-/// and subsequent action failure returns exact typed error with journal invariant.
 #[test]
 fn hp3_cancel_action_suspended_run_removes_pending_action() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -206,7 +171,6 @@ fn hp3_cancel_action_suspended_run_removes_pending_action() -> Result<(), String
     );
     tick_count(&mut runtime, 2)?;
 
-    // Capture the genuine ticket before cancel (run is suspended waiting for action).
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before cancel".to_string())?;
@@ -214,13 +178,11 @@ fn hp3_cancel_action_suspended_run_removes_pending_action() -> Result<(), String
     assert_eq!(runtime.cancel_run(run), Ok(()));
     tick_and_drain(&mut runtime)?;
 
-    // After cancel, the pending action ticket must be removed.
     assert!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after cancel"
     );
 
-    // Capture journal state before stale action attempt.
     let journal_before = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -232,16 +194,13 @@ fn hp3_cancel_action_suspended_run_removes_pending_action() -> Result<(), String
         detail: None,
         encoded_len: 0,
     };
-    // fail_action is queued — error appears on tick, not synchronous return.
     assert_eq!(runtime.fail_action(ticket, failure), Ok(()));
     let tick_result = runtime.tick_all();
-    // Exact typed error: InvalidActionCompletion for fail_action on cancelled run.
     assert_eq!(
         tick_result,
         Err(vb_runtime::RuntimeError::InvalidActionCompletion)
     );
 
-    // Journal invariant: stale action attempt after cancel must not append events.
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -253,11 +212,6 @@ fn hp3_cancel_action_suspended_run_removes_pending_action() -> Result<(), String
     Ok(())
 }
 
-// =============================================================================
-// HP-4: action after cancel returns error
-// =============================================================================
-
-/// HP-4: Action completion after cancel returns exact typed error with journal invariant.
 #[test]
 fn hp4_action_after_cancel_returns_error() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -275,7 +229,6 @@ fn hp4_action_after_cancel_returns_error() -> Result<(), String> {
     );
     tick_count(&mut runtime, 2)?;
 
-    // Capture the genuine ticket before cancel.
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before cancel".to_string())?;
@@ -283,28 +236,22 @@ fn hp4_action_after_cancel_returns_error() -> Result<(), String> {
     assert_eq!(runtime.cancel_run(run), Ok(()));
     tick_and_drain(&mut runtime)?;
 
-    // After cancel, the pending action ticket must be removed.
     assert!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after cancel"
     );
 
-    // Capture journal state before stale action attempt.
     let journal_before = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    // complete_action_with_output enqueues the command; error surfaces during tick
-    // because the run has moved to terminal_runs after cancel (run_state_get returns None).
     assert_eq!(
         runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(42))),
         Ok(())
     );
     let tick_result = runtime.tick_all();
-    // Exact typed error: RunNotFound because run moved to terminal_runs after cancel.
     assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound));
 
-    // Journal invariant: stale action attempt after cancel must not append events.
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -316,14 +263,6 @@ fn hp4_action_after_cancel_returns_error() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// EC-1: terminal states don't regress
-// =============================================================================
-
-/// EC-1: Terminal states don't regress (idempotent self-transition only).
-///
-/// Given a run in terminal Cancelled state, when cancel is called again,
-/// then the state remains Cancelled (no regression to non-terminal state).
 #[test]
 fn ec1_terminal_cancelled_state_does_not_regress() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -362,14 +301,6 @@ fn ec1_terminal_cancelled_state_does_not_regress() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// INV-1: terminal never regresses
-// =============================================================================
-
-/// INV-1: Terminal state never regresses to non-terminal state.
-///
-/// Given a run in terminal Cancelled state, when tick_all is called multiple times,
-/// then the run remains in terminal state and counters do not change.
 #[test]
 fn inv1_terminal_never_regresses_after_cancel() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -420,10 +351,6 @@ fn inv1_terminal_never_regresses_after_cancel() -> Result<(), String> {
     Ok(())
 }
 
-/// INV-1: Terminal state never regresses - completed run stays terminal.
-///
-/// Given a run that completed successfully, when cancel is called,
-/// then the completed state is preserved (cancel on completed run is idempotent).
 #[test]
 fn inv1_completed_run_terminal_never_regresses() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -452,14 +379,6 @@ fn inv1_completed_run_terminal_never_regresses() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// C2: Cancel/Kill Missing and Already-Terminal — Cancel-Based Tests (vb-b8i8f)
-// TDD RED: handle_cancel always returns Ok(()). After State 10, it should
-// return typed errors. Current behavior IS side-effect-free for missing/
-// terminal runs, so these tests verify side-effect-free contract.
-// =============================================================================
-
-/// B07/B11/B15: cancel on never-submitted run returns typed error during tick.
 #[test]
 fn cancel_missing_run_returns_run_not_found_error() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -472,7 +391,6 @@ fn cancel_missing_run_returns_run_not_found_error() -> Result<(), String> {
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    // C2: enqueue succeeds; error returned during tick processing.
     assert_eq!(runtime.cancel_run(run), Ok(()));
 
     let tick_result = runtime.tick_all();
@@ -492,7 +410,6 @@ fn cancel_missing_run_returns_run_not_found_error() -> Result<(), String> {
     Ok(())
 }
 
-/// B08/B12/B16: cancel on already-terminal run produces no side effects.
 #[test]
 fn cancel_terminal_run_produces_no_side_effects() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -518,7 +435,6 @@ fn cancel_terminal_run_produces_no_side_effects() -> Result<(), String> {
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    // Second cancel on already-cancelled run
     assert_eq!(runtime.cancel_run(run), Ok(()));
     tick_and_drain(&mut runtime)?;
 
@@ -541,11 +457,6 @@ fn cancel_terminal_run_produces_no_side_effects() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// C3: Single Terminal Journal Event — Cancel Strengthened Tests (vb-b8i8f)
-// =============================================================================
-
-/// B25: second cancel after first cancel retains exactly one journal event.
 #[test]
 fn second_cancel_after_first_cancel_retains_one_event() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -593,11 +504,6 @@ fn second_cancel_after_first_cancel_retains_one_event() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// C4: Stale Action/Timer Cleanup — Cancel-Based Tests (vb-b8i8f)
-// =============================================================================
-
-/// B33/B34: Action completion after cancel returns exact typed error with journal invariant.
 #[test]
 fn action_completion_after_cancel_returns_error() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -615,7 +521,6 @@ fn action_completion_after_cancel_returns_error() -> Result<(), String> {
     );
     tick_count(&mut runtime, 2)?;
 
-    // Capture the genuine ticket before cancel.
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before cancel".to_string())?;
@@ -623,28 +528,23 @@ fn action_completion_after_cancel_returns_error() -> Result<(), String> {
     assert_eq!(runtime.cancel_run(run), Ok(()));
     tick_and_drain(&mut runtime)?;
 
-    // After cancel, the pending action ticket must be removed.
     assert!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after cancel"
     );
 
-    // Capture journal state before stale action attempt.
     let journal_before = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    // C4: enqueue succeeds; exact typed error is returned during tick processing.
     assert_eq!(
         runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(42)),),
         Ok(())
     );
 
     let tick_result = runtime.tick_all();
-    // Exact typed error: RunNotFound because run moved to terminal_runs after cancel.
     assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound));
 
-    // Journal invariant: stale action attempt after cancel must not append events.
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -656,7 +556,6 @@ fn action_completion_after_cancel_returns_error() -> Result<(), String> {
     Ok(())
 }
 
-/// B34: Action failure after cancel returns exact typed error with journal invariant.
 #[test]
 fn action_failure_after_cancel_returns_error() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -674,7 +573,6 @@ fn action_failure_after_cancel_returns_error() -> Result<(), String> {
     );
     tick_count(&mut runtime, 2)?;
 
-    // Capture the genuine ticket before cancel.
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before cancel".to_string())?;
@@ -682,13 +580,11 @@ fn action_failure_after_cancel_returns_error() -> Result<(), String> {
     assert_eq!(runtime.cancel_run(run), Ok(()));
     tick_and_drain(&mut runtime)?;
 
-    // After cancel, the pending action ticket must be removed.
     assert!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after cancel"
     );
 
-    // Capture journal state before stale action attempt.
     let journal_before = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -700,17 +596,14 @@ fn action_failure_after_cancel_returns_error() -> Result<(), String> {
         detail: None,
         encoded_len: 0,
     };
-    // C4: enqueue succeeds; exact typed error is returned during tick processing.
     assert_eq!(runtime.fail_action(ticket, failure), Ok(()));
 
     let tick_result = runtime.tick_all();
-    // Exact typed error: InvalidActionCompletion for fail_action on cancelled run.
     assert_eq!(
         tick_result,
         Err(vb_runtime::RuntimeError::InvalidActionCompletion)
     );
 
-    // Journal invariant: stale action attempt after cancel must not append events.
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -722,7 +615,6 @@ fn action_failure_after_cancel_returns_error() -> Result<(), String> {
     Ok(())
 }
 
-/// B41: Stale action does not mutate state (counters, journal unchanged) with genuine ticket.
 #[test]
 fn stale_action_after_cancel_does_not_mutate_state() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -740,7 +632,6 @@ fn stale_action_after_cancel_does_not_mutate_state() -> Result<(), String> {
     );
     tick_count(&mut runtime, 2)?;
 
-    // Capture the genuine ticket before cancel.
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before cancel".to_string())?;
@@ -748,7 +639,6 @@ fn stale_action_after_cancel_does_not_mutate_state() -> Result<(), String> {
     assert_eq!(runtime.cancel_run(run), Ok(()));
     tick_and_drain(&mut runtime)?;
 
-    // After cancel, the pending action ticket must be removed.
     assert!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after cancel"
@@ -759,13 +649,11 @@ fn stale_action_after_cancel_does_not_mutate_state() -> Result<(), String> {
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    // Stale action completion — enqueue succeeds; tick returns error.
     assert_eq!(
         runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(99)),),
         Ok(())
     );
     let tick_result = runtime.tick_all();
-    // Exact typed error: RunNotFound because run moved to terminal_runs after cancel.
     assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound));
 
     let counters_after = runtime.counters_snapshot();
@@ -789,11 +677,6 @@ fn stale_action_after_cancel_does_not_mutate_state() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// K1: Kill live run — kill_run public API (vb-b8i8f State 11)
-// =============================================================================
-
-/// K1: kill_run enqueues ShardCommand::Kill and after tick produces RunKilled journal event.
 #[test]
 fn kill_live_run_produces_runkilled_journal_event() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -834,7 +717,6 @@ fn kill_live_run_produces_runkilled_journal_event() -> Result<(), String> {
     Ok(())
 }
 
-/// K2: kill on never-submitted run returns typed error during tick.
 #[test]
 fn kill_missing_run_returns_run_not_found_error() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -844,7 +726,6 @@ fn kill_missing_run_returns_run_not_found_error() -> Result<(), String> {
 
     let counters_before = runtime.counters_snapshot();
 
-    // C2: enqueue succeeds; error returned during tick processing.
     assert_eq!(runtime.kill_run(run), Ok(()));
 
     let tick_result = runtime.tick_all();
@@ -859,7 +740,6 @@ fn kill_missing_run_returns_run_not_found_error() -> Result<(), String> {
     Ok(())
 }
 
-/// K3: kill on already-cancelled run is idempotent (no side effects).
 #[test]
 fn kill_on_cancelled_run_is_idempotent() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -882,7 +762,6 @@ fn kill_on_cancelled_run_is_idempotent() -> Result<(), String> {
 
     let counters_before = runtime.counters_snapshot();
 
-    // Kill on already-cancelled run: idempotent, no side effects.
     assert_eq!(runtime.kill_run(run), Ok(()));
     tick_and_drain(&mut runtime)?;
 
@@ -907,7 +786,6 @@ fn kill_on_cancelled_run_is_idempotent() -> Result<(), String> {
     Ok(())
 }
 
-/// K4: second kill after first kill has no effect (single journal event).
 #[test]
 fn second_kill_after_first_kill_produces_no_extra_event() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -954,7 +832,6 @@ fn second_kill_after_first_kill_produces_no_extra_event() -> Result<(), String> 
     Ok(())
 }
 
-/// K5: Action completion after kill returns exact typed error with journal invariant.
 #[test]
 fn action_completion_after_kill_returns_error() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -972,7 +849,6 @@ fn action_completion_after_kill_returns_error() -> Result<(), String> {
     );
     tick_count(&mut runtime, 2)?;
 
-    // Capture the genuine ticket before kill.
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before kill".to_string())?;
@@ -980,28 +856,23 @@ fn action_completion_after_kill_returns_error() -> Result<(), String> {
     assert_eq!(runtime.kill_run(run), Ok(()));
     tick_and_drain(&mut runtime)?;
 
-    // After kill, the pending action ticket must be removed.
     assert!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after kill"
     );
 
-    // Capture journal state before stale action attempt.
     let journal_before = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    // C4: enqueue succeeds; exact typed error returned during tick processing.
     assert_eq!(
         runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(42)),),
         Ok(())
     );
 
     let tick_result = runtime.tick_all();
-    // Exact typed error: RunNotFound because run moved to terminal_runs after kill.
     assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound));
 
-    // Journal invariant: stale action attempt after kill must not append events.
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -1013,7 +884,6 @@ fn action_completion_after_kill_returns_error() -> Result<(), String> {
     Ok(())
 }
 
-/// K6: cancel after kill is idempotent (no RunCancelled appended).
 #[test]
 fn cancel_after_kill_is_idempotent() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());

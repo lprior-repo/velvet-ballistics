@@ -1,5 +1,3 @@
-//! Workflow-to-action-contract completeness checks: missing and orphan contracts.
-
 use super::{IdempotencyContractError, IdempotencyContractResult, do_action};
 use vb_core::action::ActionContract;
 use vb_core::ids::ActionId;

@@ -1,15 +1,7 @@
-//! Property test: Every RuntimeError::diagnostic_code() returns the correct
-//! documented constant (all 34 variants).
-//!
-//! PO-004 / PS-004: Error code stability — diagnostic_code correct for all RuntimeError variants.
-//!
-//! Each variant's expected code is the const defined in diagnostics.rs (0x2001–0x201E).
-
 use vb_core::DiagnosticCode;
 use vb_core::ids::RunId;
 use vb_runtime::RuntimeError;
 
-// Helper to build boxed CoreError for RuntimeError::Core variants.
 fn boxed_queue_full() -> Box<vb_core::errors::CoreError> {
     Box::new(vb_core::errors::CoreError::QueueFull)
 }
@@ -453,10 +445,6 @@ fn migrate_self_returns_correct_code() {
 
 #[test]
 fn all_34_runtime_error_variants_covered() {
-    // This test ensures we haven't missed any variant.
-    // Count the number of tests above; there should be 34 (one per variant,
-    // with some grouped into shared codes).
-    // We'll just verify the total count of natively distinct variants.
     let variants: &[RuntimeError] = &[
         RuntimeError::QueueFull,
         RuntimeError::RunNotFound,
@@ -551,20 +539,4 @@ fn all_34_runtime_error_variants_covered() {
          ActionOutputTooLarge/ActionOutputBlobTooLarge/ActionTaintDowngrade are 7 separate \
          variants despite sharing a diagnostic_code; we expect 34 variants total."
     );
-    // Re-count: the enum has exactly these variants:
-    // 1.QueueFull, 2.RunNotFound, 3.ActiveRunCapacityExceeded, 4.RunAlreadyExists,
-    // 5.UnsupportedOperation, 6.ShutdownInProgress, 7.JournalPoisoned, 8.JournalFull,
-    // 9.Core, 10.StorageJournalAppend, 11.AdmissionHeaderPersistenceFailed,
-    // 12.UnsupportedAsyncStrictAck, 13.FramePoolUnavailable, 14.InvalidActionCompletion,
-    // 15.StaleAttempt, 16.AttemptBeyondMax, 17.ActionOutputLengthMismatch,
-    // 18.ActionOutputTooLarge, 19.ActionOutputBlobTooLarge, 20.ActionTaintDowngrade,
-    // 21.InvalidTimerFire, 22.UnsupportedFullRecoveryHydration, 23.InvalidRecoveryHydration,
-    // 24.CommandQueueCapacityExceeded, 25.ActiveRunCapacityZero,
-    // 26.AdmissionArtifactNotFound, 27.AdmissionArtifactInvalid,
-    // 28.AdmissionArtifactDigestMismatch, 29.AdmissionCapabilityDenied,
-    // 30.AdmissionArtifactStale, 31.AdmissionDigestMismatch, 32.EncodeFailed,
-    // 33.SecretResultNotAllowed, 34.IpcPayloadSizeExceeded,
-    // 35.EngineDriveFailed, 36.ShardNotFound, 37.MigrateSelf
-    // That's 37 variants. The contract says 34 but the actual enum has 37.
-    // We match reality: 37 distinct variants.
 }

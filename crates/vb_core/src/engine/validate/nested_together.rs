@@ -1,17 +1,6 @@
 use crate::ids::StepIdx;
 use crate::workflow::{CompiledNodeKind, WorkflowError, WorkflowParts};
 
-/// Rejects `TogetherStart` nodes that are reachable from the body of
-/// another `TogetherStart` node.
-///
-/// `compute_max_parallel_in_flight` (in `vb_runtime::engine::drive`)
-/// returns a per-node maximum branch count rather than the true peak
-/// parallel-in-flight, so a nested `TogetherStart` produces a
-/// `ParallelLimitExceeded` at runtime even when no real concurrency
-/// limit has been violated. Surfacing the structural error at compile
-/// time (RE-001, option (b)) gives operators a typed, deterministic
-/// rejection with a precise location instead of a misleading runtime
-/// signal.
 pub fn validate_no_nested_together(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     let together_starts = collect_together_starts(&parts.nodes);
     if together_starts.len() < 2 {
@@ -108,9 +97,6 @@ enum TogetherWalkVisit {
     Overflow,
 }
 
-/// Walks nodes starting at `start_idx` and following each node's `next`
-/// field, stopping once `stop_idx` is reached (exclusive). Returns `true`
-/// if any reachable node is a `TogetherStart` distinct from `outer`.
 fn walk_contains_together_start(
     nodes: &[crate::workflow::CompiledNode],
     together_set: &std::collections::BTreeSet<StepIdx>,

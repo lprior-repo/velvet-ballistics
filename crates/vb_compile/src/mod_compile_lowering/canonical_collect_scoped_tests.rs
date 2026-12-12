@@ -1,7 +1,3 @@
-//! Scoped Collect: bounded page/item caps, lexical owner isolation, and
-//! continuation preservation through the shared scoped dispatch.
-//! Bead: vb-eirmk.4.4.1. All tests drive the public `compile_workflow` API;
-//! no constructor-only coverage.
 #![forbid(unsafe_code)]
 
 use crate::{CompileError, compile_workflow};

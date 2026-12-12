@@ -1,12 +1,10 @@
 #![forbid(unsafe_code)]
-//! IPC command dispatch.
 
 use vb_runtime::runtime::Runtime;
 
 use super::error::IpcServerError;
 use crate::server::{IpcServer, WorkflowResolver};
 
-/// Serves one IPC polling turn on an existing server.
 pub fn serve_ipc(
     server: &mut IpcServer,
     runtime: &mut Runtime,
@@ -15,7 +13,6 @@ pub fn serve_ipc(
     server.poll_once(runtime, timeout)
 }
 
-/// Serves one IPC polling turn with workflow resolution for submit commands.
 pub fn serve_ipc_with_resolver(
     server: &mut IpcServer,
     runtime: &mut Runtime,
@@ -76,10 +73,6 @@ mod tests {
     use vb_runtime::shard::ShardConfig;
 
     fn temp_socket_path(name: &str) -> PathBuf {
-        // Per-test uniqueness is guaranteed by the process id (parallel cargo
-        // test workers) and a static monotonic counter (successive invocations
-        // within the same process). Any stale socket file from a prior run is
-        // removed by `IpcServer::bind` via `remove_file`.
         use std::sync::atomic::{AtomicU64, Ordering};
         static COUNTER: AtomicU64 = AtomicU64::new(0);
         let pid = std::process::id();

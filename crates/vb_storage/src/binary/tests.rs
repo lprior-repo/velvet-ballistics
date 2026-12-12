@@ -2,10 +2,6 @@ use crate::binary::*;
 use crate::constants::DIGEST_BYTES;
 use crate::error::JournalError;
 
-// =========================================================================
-// read_u16 / write_u16 round-trips
-// =========================================================================
-
 #[test]
 fn u16_roundtrip_zero() -> Result<(), JournalError> {
     let mut buf = [0u8; 4];
@@ -81,10 +77,6 @@ fn u16_read_rejects_empty_buffer() {
     );
 }
 
-// =========================================================================
-// read_u32 / write_u32 round-trips
-// =========================================================================
-
 #[test]
 fn u32_roundtrip_zero() -> Result<(), JournalError> {
     let mut buf = [0u8; 8];
@@ -117,7 +109,6 @@ fn u32_roundtrip_at_nonzero_offset() -> Result<(), JournalError> {
     let mut buf = [0u8; 12];
     write_u32(&mut buf, 4, 0xDEADBEEF)?;
     assert_eq!(read_u32(&buf, 4)?, 0xDEADBEEFu32);
-    // Bytes before and after should still be zero
     assert_eq!(&buf[0..4], &[0, 0, 0, 0]);
     assert_eq!(&buf[8..12], &[0, 0, 0, 0]);
     Ok(())
@@ -142,10 +133,6 @@ fn u32_write_rejects_offset_at_boundary() {
         "writing past buffer must yield UnexpectedEof, got {result:?}"
     );
 }
-
-// =========================================================================
-// read_u64 / write_u64 round-trips
-// =========================================================================
 
 #[test]
 fn u64_roundtrip_zero() -> Result<(), JournalError> {
@@ -202,19 +189,13 @@ fn u64_write_rejects_offset_near_boundary() {
     );
 }
 
-// =========================================================================
-// write_digest
-// =========================================================================
-
 #[test]
 fn write_digest_roundtrip_in_full_header() -> Result<(), JournalError> {
-    let mut buf = [0u8; 60]; // CRC_OFFSET = 56, so 24..56 = 32 bytes
+    let mut buf = [0u8; 60];
     let digest = [0xAB; DIGEST_BYTES];
     write_digest(&mut buf, &digest)?;
-    // The 32 bytes at 24..56 should match
     let written = &buf[24..56];
     assert_eq!(written, &digest);
-    // Bytes outside the digest range should be zero
     assert!(
         buf.iter().take(24).all(|&b| b == 0),
         "prefix must be zeroed"
@@ -240,7 +221,7 @@ fn write_digest_all_zero() -> Result<(), JournalError> {
 
 #[test]
 fn write_digest_rejects_buffer_too_small() {
-    let mut buf = [0u8; 55]; // Less than CRC_OFFSET (56)
+    let mut buf = [0u8; 55];
     let digest = [0xFF; DIGEST_BYTES];
     let result = write_digest(&mut buf, &digest);
     assert!(
@@ -260,15 +241,10 @@ fn write_digest_rejects_empty_buffer() {
     );
 }
 
-// =========================================================================
-// Little-endian byte order verification
-// =========================================================================
-
 #[test]
 fn u16_writes_little_endian() -> Result<(), JournalError> {
     let mut buf = [0u8; 2];
     write_u16(&mut buf, 0, 0x0102)?;
-    // Little-endian: LSB first
     assert_eq!(buf[0], 0x02);
     assert_eq!(buf[1], 0x01);
     Ok(())
@@ -293,10 +269,6 @@ fn u64_writes_little_endian() -> Result<(), JournalError> {
     assert_eq!(buf[7], 0x01);
     Ok(())
 }
-
-// =========================================================================
-// Multiple writes to same buffer
-// =========================================================================
 
 #[test]
 fn multiple_writes_in_same_buffer() -> Result<(), JournalError> {

@@ -1,4 +1,3 @@
-//! Error-only readers use the actual failed compound's slot prestate.
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::workflow::{
     CompiledInputConstraint, CompiledInputSlot, ExprOp, ExprProgram, InputSlotKind,

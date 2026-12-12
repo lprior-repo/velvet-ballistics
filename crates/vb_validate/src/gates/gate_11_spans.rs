@@ -157,8 +157,6 @@ pub(crate) fn check_next_step_in_range(
     Ok(())
 }
 
-/// Checks that the loop body start is after the loop start and before the loop
-/// done step, ensuring the loop span is well-formed.
 pub(crate) fn check_loop_span(
     start_index: usize,
     body: StepIdx,
@@ -167,7 +165,6 @@ pub(crate) fn check_loop_span(
 ) -> ValidationResult<()> {
     let body_usize = body.as_usize();
     let done_usize = done.as_usize();
-    // Body must be after start (forward edge).
     if body_usize <= start_index {
         return Err(ValidationError::LoopBodyStepOutOfRange {
             step: body_usize,
@@ -176,7 +173,6 @@ pub(crate) fn check_loop_span(
             label: "loop body must be after loop start".to_owned(),
         });
     }
-    // Done must be after body.
     if done_usize <= body_usize {
         return Err(ValidationError::LoopBodyStepOutOfRange {
             step: done_usize,
@@ -197,7 +193,6 @@ pub(crate) fn check_together_span(
     let join_usize = join.as_usize();
     for (branch_index, branch) in branches.iter().enumerate() {
         let branch_usize = branch.as_usize();
-        // Branch must be after start.
         if branch_usize <= start_index {
             return Err(ValidationError::LoopBodyStepOutOfRange {
                 step: branch_usize,
@@ -206,7 +201,6 @@ pub(crate) fn check_together_span(
                 label: format!("together branch {branch_index} must be after start"),
             });
         }
-        // Join must be after branch.
         if join_usize <= branch_usize {
             return Err(ValidationError::LoopBodyStepOutOfRange {
                 step: join_usize,

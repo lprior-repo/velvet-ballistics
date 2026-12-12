@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Bounded readiness ownership for the synchronous mio shell.
 use super::helpers::MagicValidationState;
 use super::impl_::{MAX_CLIENTS, SERVER_TOKEN};
 use super::{ClientConnection, ClosePolicy, IpcServer, IpcServerError, WorkflowResolver};
@@ -9,13 +8,11 @@ use std::time::{Duration, Instant};
 use vb_runtime::runtime::Runtime;
 
 impl IpcServer {
-    /// Number of sockets rejected at the configured client admission limit.
     #[must_use]
     pub const fn rejected_clients(&self) -> u64 {
         self.rejected_clients
     }
 
-    /// Whether admitted response bytes still need writable-event service.
     #[must_use]
     pub fn has_pending_responses(&self) -> bool {
         self.clients
@@ -23,7 +20,6 @@ impl IpcServer {
             .any(|client| !client.write_buffer.is_empty())
     }
 
-    /// Takes the latest bounded peer/cleanup diagnostic.
     pub fn take_client_error(&mut self) -> Option<IpcServerError> {
         self.last_client_error.take()
     }

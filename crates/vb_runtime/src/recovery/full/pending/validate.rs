@@ -1,5 +1,3 @@
-//! Pending-action ticket validation against workflow nodes and ABI digests.
-
 use vb_core::action::{ActionTicket, action_ticket_has_valid_key};
 use vb_core::ids::{ActionId, RunId, SlotIdx, WorkflowDigest};
 use vb_core::workflow::NodeOutput;

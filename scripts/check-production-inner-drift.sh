@@ -1,71 +1,4 @@
 #!/usr/bin/env bash
-# check-production-inner-drift.sh
-#
-# CI drift gate for `verification/verus/production_inner/*.rs` mirrors.
-#
-# Each mirror is a hand-maintained verbatim copy of a claimed production
-# source slice. The mirror headers document a DRIFT POLICY line naming
-# the master production source file (with optional `:start-end` line
-# range) and per-section `// Production `path:start-end`` annotations
-# naming each mirrored section.
-#
-# Drift means: production changed (variant added, field renamed, function
-# signature changed, body altered) and the mirror still claims to mirror
-# the OLD surface. Drift breaks the `extern_*` Verus build at compile
-# time, which is the documented drift-detection mechanism for the
-# Verus bindings.
-#
-# This script:
-#   1. For every `verification/verus/production_inner/*.rs` mirror, parses
-#      the master DRIFT POLICY claim and each `// Production ...` per-
-#      section claim out of the comment block.
-#   2. Validates that every claimed production source file exists and the
-#      claimed range is within the file's line count.
-#   3. For each claim, extracts the production source slice, normalizes
-#      (strips comments, drops documented attribute substitutions,
-#      normalizes `pub(crate)` to `pub`, collapses whitespace), and
-#      extracts a focused identifier set (PascalCase types, multi-word
-#      snake_case functions/fields, SCREAMING_SNAKE_CASE constants).
-#   4. Extracts the same identifier set from the entire mirror (local
-#      stubs declared in the preamble are intentional substitutions for
-#      production types from OTHER files, so the local-stub identifiers
-#      must be present in the mirror identifier set).
-#   5. Verifies that EVERY production identifier from every claim is
-#      present in the mirror identifier set. Missing identifiers signal
-#      drift: a production variant, field, function, or constant was
-#      added or renamed in a way the mirror has not been regenerated
-#      to reflect.
-#   Native constructor reexports use a distinct structural check: exact facade
-#   code, real-crate Cargo receipts and stable source hashes, native type/function
-#   identity, and complete current constructor/parts/error definition ranges.
-#   This supplies no mathematical contracts or proof of those native bodies.
-#
-#   6. Per-struct field check: for every struct in a claimed
-#      production slice that is also declared in the mirror, verifies
-#      that every production field appears in the same-named mirror
-#      struct. The whole-file check in step 5 cannot see a field
-#      addition when the field name already appears elsewhere in the
-#      mirror file (a sibling struct carrying the same field masks
-#      it); this check closes that gap. Structs with no same-named
-#      declaration in the mirror are skipped here (their declaration
-#      may live in a sibling mirror file) and stay covered by step 5.
-#
-# Sections explicitly marked `REMOVED:` are skipped (the mirror
-# intentionally omits that production range; flagging it as drift
-# would be a false positive).
-#
-# Bare paths (e.g. `exit_code.rs:56-61`) inside section headers are
-# resolved against the directory of the master DRIFT POLICY claim
-# (e.g., `crates/velvet_ballistics/src/exit_code.rs:1-68`), so the bare path
-# resolves to `crates/velvet_ballistics/src/exit_code.rs:56-61`.
-#
-# Exit code:
-#   0  no drift detected
-#   1  drift detected (see target/verus-drift/drift.log)
-#   2  misuse (missing mirror dir, missing tool)
-#
-# Tooling: bash + standard POSIX (awk, sed) + perl + git. No installs,
-# no Rust toolchain — the gate is a pure source-level identifier diff.
 
 set -euo pipefail
 
@@ -91,32 +24,10 @@ fi
 drift_count=0
 mirror_count=0
 
-# ---------------------------------------------------------------------------
-# Section-header parsing
-# ---------------------------------------------------------------------------
-# Classified section header forms:
-#   <master>  // DRIFT POLICY: ... `path[:start-end]`  (master claim — first one)
-#   <claim>   // Production `path[:start-end]`         (per-section claim)
-#   <claim>   // SUBSTITUTED: ... `path[:start-end]`   (claim with documented substitution)
-#   <skip>    // REMOVED: ... `path[:start-end]`       (intentionally omitted — skip)
-#   <claim>   //   1. ... `path[:start-end]`           (numbered binding ledger)
-#
-# Output: three whitespace-separated fields per line:
-#   CLASS MIRROR_LINE_NUMBER  PATH_OR_RANGE
-# CLASS is one of: master | claim | skip
-# MIRROR_LINE_NUMBER is the 1-indexed line number in the mirror.
-# PATH_OR_RANGE is the backtick-stripped path[:start-end].
-#
-# Bare paths (no directory) are NOT resolved here; resolve_range() resolves
-# them against the master DRIFT POLICY directory at check time.
 
 extract_claims() {
   local mirror="$1"
 
-  # Master DRIFT POLICY claim: the path:start-end may be on the same
-  # line as `// DRIFT POLICY:` or on a continuation line within the
-  # next 5 comment lines. Emit a `master` class for the FIRST such
-  # claim per mirror.
   awk '
     BEGIN { drift_pending = 0; master_emitted = 0 }
     {
@@ -154,10 +65,6 @@ extract_claims() {
     }
   ' "$mirror"
 
-  # Per-section claims. Use strict regex anchored on section-header
-  # keywords (`Production`, `SUBSTITUTED:`, `REMOVED:`, `Source:`,
-  # `VERBATIM PRODUCTION:`) followed by the path:start-end. This
-  # avoids matching prose mentions of paths in header documentation.
   perl -ne '
     # REMOVED section: `// REMOVED: Production `path:start-end``
     if (/^\s*\/\/\s*REMOVED:\s*(?:.*\s)?\x60([A-Za-z0-9_.\/-]+:[0-9]+-[0-9]+)\x60/) {
@@ -215,15 +122,6 @@ extract_claims() {
   ' "$mirror"
 }
 
-# ---------------------------------------------------------------------------
-# Range resolution
-# ---------------------------------------------------------------------------
-# Resolve a `path[:start-end]` triple against the working tree. Bare paths
-# (no directory component) are prefixed with the master DRIFT POLICY
-# directory.
-#
-# Echoes four whitespace-separated fields on stdout:
-#   STATUS(absent|out_of_bounds|ok) ABS_PATH START END
 resolve_range() {
   local range="$1" master_dir="$2"
   local rel_path="${range%:*}"
@@ -231,22 +129,19 @@ resolve_range() {
   local start end
 
   if [ "$rel_path" = "$range" ]; then
-    # No `:start-end` suffix.
     line_range=""
   fi
 
   if [ -z "$line_range" ]; then
     start=1
-    end=0  # resolved below by reading file size
+    end=0
   else
     start="${line_range%-*}"
     end="${line_range#*-}"
   fi
 
-  # Bare-path resolution: if rel_path has no `/`, prefix with
-  # master_dir's directory component.
   case "$rel_path" in
-    */*) ;;  # has directory component — keep as-is
+    */*) ;;
     *)
       if [ "$master_dir" != "." ] && [ -n "$master_dir" ]; then
         rel_path="${master_dir}/${rel_path}"
@@ -274,9 +169,6 @@ resolve_range() {
   printf 'ok %s %s %s\n' "$abs_path" "$start" "$end"
 }
 
-# Derive the master DRIFT POLICY directory from the master claim path.
-# Returns just the directory component of the master path.
-# Falls back to "." if no master claim is present.
 derive_master_dir() {
   local master_path="$1"
   case "$master_path" in
@@ -285,17 +177,6 @@ derive_master_dir() {
   esac
 }
 
-# ---------------------------------------------------------------------------
-# Identifier extraction
-# ---------------------------------------------------------------------------
-# Strip comments and well-known attribute noise. The mirror headers
-# explicitly document that derives, #[non_exhaustive], #[must_use],
-# #[repr(...)], #[error(...)], #[from], and the various allow/forbid
-# inner attributes are substituted out. Normalize `pub(crate)` to `pub`
-# to match the mirror's documented visibility relaxation. Inline
-# `#[from]` attributes (e.g. `(#[from] CoreError)`) become bare
-# parentheses. Multi-line `#[error(...)]` blocks (which may span
-# several lines of string content) are stripped entirely.
 strip_noise() {
   perl -0777 -pe '
     s{/\*.*?\*/}{}gs;
@@ -319,16 +200,6 @@ strip_noise() {
   '
 }
 
-# Extract a focused identifier set from Rust source. Keep only tokens
-# that look like structural names (type/variant/field/function/constant),
-# drop Rust keywords, primitive type names, common stdlib type names,
-# and single-word all-lowercase tokens (those are module/crate names
-# that appear in production paths like `vb_core`, `errors`, `ids`, and
-# are not present as bare identifiers in the mirror — the mirror uses
-# local stubs). Multi-word snake_case tokens (containing an underscore,
-# e.g. `cost_units`, `compute_max_attempt`) are structural field and
-# function names and are kept, so a production field addition is
-# visible to the gate.
 extract_identifiers() {
   strip_noise \
     | perl -ne '
@@ -373,31 +244,10 @@ extract_identifiers() {
     | sort -u
 }
 
-# Drop English / prose identifiers that survive the regex filter.
-# These tokens are not Rust identifiers; they come from prose
-# documentation in mirror headers (e.g. "drift", "preserved",
-# "verbatim"). The list is curated to match the vocabulary in
-# the production_inner/ header comments.
 filter_noise_words() {
   grep -vE '^(crate|derive|non_exhaustive|must_use|repr|error|from|allow|forbid|deny|warn|impl|fn|pub|struct|enum|use|mod|where|let|mut|const|static|match|return|self|Self|true|false|None|Some|Ok|Err|line|lines|verbatim|byte|preserved|removed|declared|production|mirror|stub|local|header|note|comment|doc|string|section|substitution|variant|discriminant|block|name|fn_name|impl_block|error_msg|the|and|for|with|from|that|this|of|in|to|or|is|as|by|on|at|are|be|it|an|a|see|via|per|all|any|each|their|these|those|which|both|never|always|still|also|even|after|before|same|other|must|should|cannot|will|would|could|may|might|do|does|did|done|when|where|why|how|what|whom|whose|been|being|have|has|had|not|but|yet|so|because|since|although|though|unless|until|while|whereas|wherever|here|above|below|under|over|between|through|against|among|into|onto|upon|within|without|out|off|down|up|again|further|then|once|such|very|too|only|own|than|now|just|about|drift|substituted|removed|policy|sources|coverage|bindings|binding|debt|ledgers|sections|crates|source|range|body|naming|include|including|excludes|exclude|except|besides|apart|alongside|replacing|replaced|extended|extends|substitution|reason|rationale|description|notes|hint|hints|field|fields|variants|argument|arguments|parameter|parameters|signature|signatures|version|versions|build|rebuild|target|targets|companion|companions|part|parts|piece|pieces|tier|tiers|api|apis|adheres|adhere|expand|expands|expanded|rule|rules|fact|facts|role|roles|effect|effects|sum|sums|summed|step|steps|level|levels|share|shares|shared|gap|gaps|policies|policy|again|details|detail|silent|silently|surface|surfaces|also|value|values|output|outputs|input|inputs|result|results)$' || true
 }
 
-# Extract `StructName field_name` pairs from Rust source on stdin.
-# Only named-field structs (`struct Name { field: Type, ... }`) are
-# reported; unit and tuple structs have no named fields to compare.
-# Input is expected to have passed through strip_noise first, so
-# comments and attribute lines are already gone. Output is sorted
-# and de-duplicated so it can be compared with `comm`.
-#
-# Limitations, documented rather than silently worked around:
-#   - A struct whose declaration is not in the mirror at all is not
-#     checked here (its fields may live in a sibling mirror file
-#     included through the same `#[path]` chain); the whole-file
-#     identifier check above still requires its name to appear.
-#   - Field lists assume one field per line, which is what `cargo
-#     fmt` produces; two fields on one line would report only the
-#     first. Struct bodies contain only field declarations, so no
-#     other `name:` line shape occurs inside the braces.
 extract_struct_fields() {
   strip_noise \
     | perl -0777 -ne '
@@ -439,9 +289,6 @@ extract_struct_fields() {
     | sort -u
 }
 
-# ---------------------------------------------------------------------------
-# Per-mirror drift check
-# ---------------------------------------------------------------------------
 source "$REPO_ROOT/scripts/verus-native-bindings.sh"
 native_ready=0
 
@@ -479,39 +326,22 @@ for mirror in "$MIRROR_DIR"/*.rs; do
     fi
   fi
 
-  # Extract the master DRIFT POLICY path (first master-class claim).
   master_path=$(printf '%s\n' "$claims" | awk '$1 == "master" { $1=""; $2=""; sub(/^  */,""); print; exit }')
   master_dir=$(derive_master_dir "$master_path")
   if [ -z "$master_dir" ]; then
     master_dir="."
   fi
 
-  # Mirror identifiers are extracted from the ENTIRE mirror file —
-  # local-stub declarations in the preamble are intentional
-  # substitutions for production types and must be present in the
-  # identifier set.
   mirror_ids=$(extract_identifiers < "$mirror" | filter_noise_words)
 
-  # Mirror struct fields are extracted from the ENTIRE mirror file
-  # for the same reason: a struct may be declared in the preamble
-  # as a local stub and used by a mirrored section.
   mirror_struct_fields=$(extract_struct_fields < "$mirror")
 
-  # Per-claim drift check. Only per-section claims are checked; the
-  # master DRIFT POLICY claim (if any) is used only for bare-path
-  # resolution. Per-section claims precisely describe which
-  # production range the mirror body mirrors, while the master
-  # claim often covers ranges that include intentionally REMOVED
-  # sections.
   claim_drift=0
   while IFS= read -r claim_line; do
     [ -z "$claim_line" ] && continue
     klass=$(printf '%s' "$claim_line" | awk '{print $1}')
     range=$(printf '%s' "$claim_line" | awk '{$1=""; $2=""; sub(/^  */,""); print}' | sed 's/[[:space:]]*$//')
 
-    # Skip master claims — they are summary pointers, not drift-check
-    # claims. Use the FIRST master claim only to derive master_dir for
-    # bare-path resolution.
     if [ "$klass" = "master" ]; then
       continue
     fi
@@ -546,10 +376,6 @@ for mirror in "$MIRROR_DIR"/*.rs; do
         ;;
     esac
 
-    # Native imports bind real definitions, not copied text. Every original
-    # claim must identify one complete current definition; duplicate or missing
-    # constructor/parts/error claims fail. The strict facade and real-crate
-    # type/function identity probe above prevent replacement implementations.
     if [ "$native_facade" -eq 1 ]; then
       if [ "$abs_path" != "$REPO_ROOT/crates/vb_core/src/workflow/compiled.rs" ] \
         && [ "$abs_path" != "$REPO_ROOT/crates/vb_core/src/workflow/parts.rs" ] \
@@ -591,15 +417,6 @@ for mirror in "$MIRROR_DIR"/*.rs; do
       claim_drift=1
     fi
 
-    # Per-struct field check for this claim. The whole-file check
-    # above cannot see a field addition when the field name already
-    # appears elsewhere in the mirror file (for example a sibling
-    # struct in the same file carries the same field), so compare
-    # fields per struct: every field of a production struct must
-    # appear in the same-named struct in the mirror. Production
-    # structs with no same-named declaration in this mirror are
-    # skipped here — their declaration may live in a sibling mirror
-    # file — and stay covered by the whole-file check above.
     prod_struct_fields=$(sed -n "${start},${end}p" "$abs_path" \
       | extract_struct_fields)
     scoped_prod_fields=$(awk 'NR==FNR { names[$1]=1; next } ($1 in names)' \

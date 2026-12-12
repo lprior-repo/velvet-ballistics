@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Choice-related replay step handlers.
 
 use crate::frame::RunFrame;
 use crate::ids::StepIdx;
@@ -7,7 +6,6 @@ use crate::value::SlotValue;
 
 use super::{ReplayAction, ReplayError, engine_to_replay_err, eval_expr_for_replay};
 
-/// Replays a ChooseSlot node which selects a branch based on boolean slot values.
 pub fn replay_choose_slot(
     run: &mut RunFrame,
     branches: &[crate::workflow::SlotBranch],
@@ -59,7 +57,6 @@ pub fn replay_choose_slot(
     Ok(ReplayAction::Continue(target))
 }
 
-/// Replays a ChooseExpr node which selects a branch based on evaluated expressions.
 pub fn replay_choose_expr(
     plan: &crate::workflow::CompiledWorkflow,
     run: &mut RunFrame,
@@ -167,7 +164,6 @@ mod tests {
     #[test]
     fn choose_slot_uninitialized_slot_returns_slot_not_available() {
         let mut run = make_frame(2);
-        // Slot 0 is never written — remains uninitialized
         let branches = [SlotBranch {
             condition: SlotIdx::new(0),
             target: StepIdx::new(2),
@@ -224,7 +220,7 @@ mod tests {
             .expect("write slot");
         let branches = [SlotBranch {
             condition: SlotIdx::new(0),
-            target: StepIdx::new(99), // out of bounds for frame with 1 step
+            target: StepIdx::new(99),
         }];
         let result = replay_choose_slot(&mut run, &branches, Some(StepIdx::new(3)));
         assert!(

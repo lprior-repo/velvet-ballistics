@@ -1,13 +1,10 @@
 #![forbid(unsafe_code)]
-//! Input binding validation for cold startup recovery.
 
 use vb_core::{CompiledWorkflow, RunId, SlotIdx, SlotValue, Taint, ValueStore, WorkflowDigest};
 use vb_storage::{FjallJournal, JournalEvent, RetainedRunInputs, RunInputsRecord};
 
 use crate::{RuntimeError, RuntimeResult};
 
-/// Validates that a retained input record matches an admission event's binding.
-/// Returns Err if the binding is inconsistent or the record is for a different run.
 pub fn validate_input_record_binding(
     record: &RunInputsRecord,
     run: RunId,
@@ -29,7 +26,6 @@ pub fn validate_input_record_binding(
         })
 }
 
-/// Validates that retained inputs are consistent with the compiled workflow.
 pub fn validate_input_record_workflow(
     record: &RunInputsRecord,
     workflow: &CompiledWorkflow,
@@ -50,7 +46,6 @@ pub fn validate_input_record_workflow(
         })
 }
 
-/// Validates that a retained record matches the expected artifact digest.
 pub fn validate_input_record_artifact(
     record: &RunInputsRecord,
     expected_artifact: WorkflowDigest,
@@ -67,7 +62,6 @@ pub fn validate_input_record_artifact(
     Ok(())
 }
 
-/// Checks if the event carries the current budgeted and bound admission shape.
 pub fn admission_is_new_bound(event: &JournalEvent) -> bool {
     matches!(
         event,
@@ -97,19 +91,12 @@ pub(crate) fn current_admission_event(events: &[JournalEvent]) -> Option<&Journa
     }
 }
 
-/// Retained inputs restored for cold startup recovery.
-///
-/// Scalar roots retain declaration taint. Owned runs carry the
-/// complete validated bundle: canonical roots with their taints plus the full
-/// value-store checkpoint, so recovered `List`/`Object`/`Blob` handles
-/// resolve against a restored arena instead of dangling.
 pub(crate) struct RecoveredRetainedInputs {
     initial_inputs: Vec<(SlotIdx, SlotValue, Taint)>,
     store: Option<ValueStore>,
 }
 
 impl RecoveredRetainedInputs {
-    /// Empty input state for recovery tests and runs with no input slots.
     #[cfg(test)]
     pub(crate) fn empty() -> Self {
         Self {
@@ -118,28 +105,19 @@ impl RecoveredRetainedInputs {
         }
     }
 
-    /// Initial slot seeds (with taints) applied before journal slot writes.
     pub(crate) fn initial_inputs(&self) -> &[(SlotIdx, SlotValue, Taint)] {
         &self.initial_inputs
     }
 
-    /// Restored cold value store for arena-handle resolution, when the run
-    /// retained owned inputs.
     pub(crate) fn store(&self) -> Option<&ValueStore> {
         self.store.as_ref()
     }
 
-    /// Versioned checkpoint of the restored store for the recovery command.
     pub(crate) fn store_checkpoint(&self) -> Option<vb_core::value_store::ValueStoreCheckpointV1> {
         self.store.as_ref().map(ValueStore::checkpoint_v1)
     }
 }
 
-/// Loads and validates retained typed inputs for cold startup recovery.
-///
-/// Current admissions require their retained record: scalar records seed plain
-/// slot values, owned records additionally restore the value-store arenas that
-/// recovered `List`/`Object`/`Blob` handles point into.
 pub(crate) fn load_retained_inputs_for_recovery(
     events: &[JournalEvent],
     journal: &FjallJournal,
@@ -207,9 +185,6 @@ fn owned_retained_inputs(
             ),
         });
     }
-    // Binds the record to the durable admission: the admission's input digest
-    // covers the record (including its embedded source digest), so the
-    // presented arenas are the admitted ones.
     record.validate_admission(admission_event)?;
     let bundle = record.restore(workflow)?;
     let store = ValueStore::from_checkpoint_v1(bundle.checkpoint().clone())?;

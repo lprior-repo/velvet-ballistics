@@ -1,23 +1,11 @@
 #![forbid(unsafe_code)]
 
-//! Signal conversion helpers.
-
 use vb_core::action::ActionTicket;
 use vb_core::engine::EngineSignal;
 use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
 
 use crate::engine::types::RuntimeSignal;
 
-/// Converts core engine signals to runtime engine signals.
-///
-/// `EngineSignal` is `#[non_exhaustive]`. The wildcard arm therefore
-/// remains mandatory, but it routes future variants to a typed
-/// [`RuntimeSignal::UnknownEngineSignal`] marker rather than silently
-/// mapping to `Continue`. The drive loop promotes this marker to
-/// [`crate::engine::types::RuntimeEngineError::UnknownEngineSignal`]
-/// so an unmapped core variant fails the drive loop instead of
-/// advancing the step state (master §45 invalid_state_transition
-/// contract).
 #[allow(clippy::needless_pass_by_value)]
 pub fn runtime_from_core(signal: EngineSignal) -> RuntimeSignal {
     match signal {
@@ -49,10 +37,6 @@ mod tests {
     use super::*;
     use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
     use vb_core::value::{SlotValue, Taint};
-
-    // =====================================================================
-    // runtime_from_core: each EngineSignal variant maps correctly
-    // =====================================================================
 
     #[test]
     fn continue_maps_to_runtime_continue() {
@@ -97,10 +81,6 @@ mod tests {
         }
     }
 
-    // =====================================================================
-    // runtime_from_core: Finished discards taint, keeps value
-    // =====================================================================
-
     #[test]
     fn finished_i64_extracts_value_ignores_clean_taint() {
         let result = runtime_from_core(EngineSignal::Finished(SlotValue::I64(42), Taint::Clean));
@@ -134,10 +114,6 @@ mod tests {
         assert_eq!(result, RuntimeSignal::Finished(SlotValue::Null));
     }
 
-    // =====================================================================
-    // runtime_from_core: all variants produce distinct RuntimeSignals
-    // =====================================================================
-
     #[test]
     fn each_core_variant_maps_to_distinct_runtime_signal() {
         let signals = [
@@ -159,10 +135,6 @@ mod tests {
         }
     }
 
-    // =====================================================================
-    // runtime_from_core: Finished with different taints produces same signal
-    // =====================================================================
-
     #[test]
     fn finished_same_value_different_taint_produces_equal_signal() {
         let clean = runtime_from_core(EngineSignal::Finished(SlotValue::I64(7), Taint::Clean));
@@ -176,13 +148,6 @@ mod tests {
         let b = runtime_from_core(EngineSignal::Finished(SlotValue::I64(2), Taint::Clean));
         assert_ne!(a, b);
     }
-
-    // =====================================================================
-    // VB-NOORE (wildcard elimination): the wildcard arm of runtime_from_core
-    // must route future EngineSignal variants to the typed
-    // RuntimeSignal::UnknownEngineSignal marker instead of silently mapping
-    // them to Continue.
-    // =====================================================================
 
     #[test]
     fn unknown_engine_signal_marker_carries_debug_payload() {
@@ -207,7 +172,6 @@ mod tests {
         assert_ne!(unknown, RuntimeSignal::StepBudgetExhausted);
     }
 
-    /// Compile-time exhaustiveness assertion for `runtime_from_core`.
     #[allow(dead_code, unreachable_code)]
     const _: () = {
         fn _check_exhaustiveness(signal: EngineSignal) -> RuntimeSignal {

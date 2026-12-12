@@ -1,22 +1,16 @@
-//! Production shutdown preserves suspended work and failure provenance.
 use super::{Runtime, RuntimePendingBoundarySnapshot};
 use crate::RuntimeError;
 use vb_storage::JournalWriterFlushReport;
 
 const DETAIL_LIMIT_PER_SHARD: usize = 64;
 
-/// The operation that failed before shutdown could be acknowledged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShutdownPhase {
-    /// Draining a shard's bounded command queue, by runtime shard index.
     ShardDrain { shard: usize },
-    /// Committing accepted journal writes and their durability barrier.
     JournalDrain,
-    /// Releasing admitted-cost reservations after a durable drain.
     QuotaRelease,
 }
 
-/// A completed quiescence and durability barrier, with suspended work retained.
 #[must_use]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShutdownReport {
@@ -32,8 +26,6 @@ impl ShutdownReport {
         self.commands_drained
     }
 
-    /// Boundary authorities captured before timer registration cleanup. Exact
-    /// totals accompany at most 64 details per shard and an explicit truncation bit.
     #[must_use]
     pub const fn remaining(&self) -> &RuntimePendingBoundarySnapshot {
         &self.remaining
@@ -50,7 +42,6 @@ impl ShutdownReport {
     }
 }
 
-/// A failed shutdown never certifies durability or completion of active runs.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 #[error("shutdown failed during {phase:?}: {cause}")]
 pub struct ShutdownFailure {

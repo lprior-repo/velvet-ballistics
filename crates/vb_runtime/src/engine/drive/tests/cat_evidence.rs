@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! cat6 evidence emission tests + collect-pagination evidence test.
-
 use super::common::{collect_start, dd, dde, fin, mkr, mkwf, mkwfc, nop, setc, ws};
 use crate::engine::drive::drive_deterministic_full;
 use crate::engine::types::{EvidenceCollector, EvidenceEvent, RetryPolicy, RuntimeSignal};

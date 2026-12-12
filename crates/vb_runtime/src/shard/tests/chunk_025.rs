@@ -12,9 +12,6 @@ fn vb1u88_shutdown_is_permanent_no_unshutdown() {
     assert_eq!(status.health, super::ShardHealth::ShuttingDown);
 }
 
-// ---------------------------------------------------------------------------
-// Section 5: Error Paths — RunNotFound variants
-// ---------------------------------------------------------------------------
 
 #[test]
 fn vb1u88_action_completion_unknown_run_not_found() {
@@ -117,9 +114,6 @@ fn vb1u88_ask_answer_unknown_run_not_found() {
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
 }
 
-// ---------------------------------------------------------------------------
-// Section 6: Invariants
-// ---------------------------------------------------------------------------
 
 #[test]
 fn vb1u88_invariant_runs_len_never_exceeds_max() {
@@ -206,9 +200,6 @@ fn vb1u88_invariant_no_trace_dropped_during_operation() {
     assert_eq!(shard.trace_ring().dropped(), 0);
 }
 
-// ---------------------------------------------------------------------------
-// Section 7: Edge Cases
-// ---------------------------------------------------------------------------
 
 #[test]
 fn vb1u88_run_id_zero_handled_correctly() {

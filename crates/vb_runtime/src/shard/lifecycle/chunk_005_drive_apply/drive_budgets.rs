@@ -27,10 +27,6 @@ impl Shard {
         Ok(())
     }
 
-    /// Fails at most one live run whose admitted wall-clock lifetime has
-    /// expired. A suspended run holds no instruction budget and may never be
-    /// driven again, so a tick-time sweep is the only enforcement point that
-    /// bounds its wall-clock lifetime.
     pub(crate) fn expire_overdue_run_lifetime(&mut self) -> RuntimeResult<()> {
         let Some(now) = crate::shard::helpers::wall_clock_millis_since_epoch() else {
             return Err(RuntimeError::Core {
@@ -81,7 +77,6 @@ impl Shard {
         }
     }
 
-    /// Last successful wall-clock expiry for deterministic tests.
     #[cfg(test)]
     pub(crate) fn last_lifetime_expiry(&self) -> Option<(RunId, u64)> {
         self.control.last_lifetime_expiry
@@ -126,13 +121,6 @@ impl Shard {
         )
     }
 
-    /// Tick transition allowance for a run from its admitted total-transition
-    /// budget, or the full per-tick budget when the run carries no admitted
-    /// budget. Remaining transitions derive from the frame executed count,
-    /// which round-trips through the run frame checkpoint, so a recovered
-    /// run resumes with the same allowance and no new durable state is
-    /// required. Exhaustion fails the run, matching the typed outcome for
-    /// total-transition exhaustion.
     fn transition_tick_budget(
         state: &RunState,
         step_budget_per_tick: u64,

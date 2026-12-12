@@ -1,6 +1,3 @@
-//! F1 bounded slice execution helpers for vb-8eocj.2.
-//! Grounded in actual Runtime API and drive_deterministic_full harness.
-
 use std::sync::Arc;
 
 use vb_compile::compile_workflow;
@@ -14,13 +11,11 @@ use vb_runtime::primitives::collect::CollectStates;
 use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::ShardConfig;
 
-/// Compiles a canonical scalar Do workflow from inline YAML.
 pub(crate) fn compile_f1_workflow(source: &str) -> Result<CompiledWorkflow, String> {
     compile_workflow(source.as_bytes())
         .map_err(|error| format!("F1 canonical source compilation failed: {error:?}"))
 }
 
-/// Builds the F1 deterministic test harness from YAML source.
 pub(crate) struct F1SourceRun {
     pub workflow: CompiledWorkflow,
     pub frame: RunFrame,
@@ -30,7 +25,6 @@ pub(crate) struct F1SourceRun {
 }
 
 impl F1SourceRun {
-    /// Creates a new F1 source-to-runtime test harness from YAML source.
     pub(crate) fn new(source: &str) -> Result<Self, String> {
         let workflow = compile_f1_workflow(source)?;
         let frame = new_run_frame(RunId::new(1), &workflow)
@@ -44,7 +38,6 @@ impl F1SourceRun {
         })
     }
 
-    /// Drives the compiled workflow for the specified number of steps.
     pub(crate) fn drive(&mut self, steps: u64) -> Result<RuntimeSignal, String> {
         drive_deterministic_full(
             &self.workflow,
@@ -62,7 +55,6 @@ impl F1SourceRun {
     }
 }
 
-/// Asserts that a F1 source run finished with the expected SlotValue.
 pub(crate) fn assert_finished_with_value(
     run: &mut F1SourceRun,
     expected: SlotValue,
@@ -81,8 +73,6 @@ pub(crate) fn assert_finished_with_value(
     }
 }
 
-/// Creates a test Runtime with relaxed config for action suspension tests.
-/// Returns the Runtime plus a cloned Arc of the volatile journal for inspection.
 pub(crate) fn test_runtime_with_journal() -> Result<(Runtime, Arc<VolatileRuntimeJournal>), String>
 {
     let config = ShardConfig {
@@ -95,14 +85,11 @@ pub(crate) fn test_runtime_with_journal() -> Result<(Runtime, Arc<VolatileRuntim
     };
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let shard_count = std::num::NonZeroUsize::new(1).ok_or("shard count must be non-zero")?;
-    // Coerce Arc<VolatileRuntimeJournal> to Arc<dyn RuntimeJournal>
     let shared: Arc<dyn vb_runtime::journal::RuntimeJournal> = journal.clone();
     let runtime = Runtime::new(shard_count, config, shared).map_err(|err| err.to_string())?;
     Ok((runtime, journal))
 }
 
-/// Creates a deterministic action output with the given value.
-/// Computes the actual encoded length using postcard serialization.
 pub(crate) fn action_output(
     value: SlotValue,
 ) -> Result<vb_core::action::ActionOutputReady, String> {
@@ -118,7 +105,6 @@ pub(crate) fn action_output(
     })
 }
 
-/// Decodes a postcard-encoded SlotValue from journal event bytes.
 pub(crate) fn decode_slot_value(encoded: &[u8]) -> Result<SlotValue, String> {
     postcard::from_bytes::<SlotValue>(encoded)
         .map_err(|e| format!("failed to decode slot value: {e:?}"))

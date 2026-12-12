@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! DOT graph generation for workflow visualization.
 
 use vb_core::ids::StepIdx;
 use vb_core::{CompiledNodeKind, CompiledWorkflow};
@@ -20,7 +19,6 @@ pub(crate) fn generate_dot(workflow: &CompiledWorkflow) -> DotGraph {
 
     let mut edge_count: usize = 0;
 
-    // Declare all nodes
     for i in 0..node_count {
         let step = StepIdx::new(u16::try_from(i).unwrap_or(u16::MAX));
         let label = match workflow.step_name(step) {
@@ -38,7 +36,6 @@ pub(crate) fn generate_dot(workflow: &CompiledWorkflow) -> DotGraph {
         dot_lines.push(format!("    node_{i} [label=\"{escaped}\"];"));
     }
 
-    // Add edges
     for i in 0..node_count {
         let step = StepIdx::new(u16::try_from(i).unwrap_or(u16::MAX));
         let node = match workflow.node(step) {

@@ -20,8 +20,6 @@ fn compile_workflow_reports_missing_nested_collect_steps() -> Result<(), String>
 
 #[test]
 fn compile_workflow_accepts_nested_collect_body() -> Result<(), String> {
-    // A collect nested inside a collect body lowers recursively: the inner
-    // region (nodes 1..=4) sits inside the outer body interval (1..=5).
     let yaml = workflow_yaml(
         "  - id: collect_pages\n    collect:\n      variable: batch\n      source: \"0\"\n      pages: 1\n      items: 1\n      steps:\n        - id: inner\n          collect:\n            variable: inner_page\n            source: \"1\"\n            pages: 1\n            items: 1\n            steps:\n              - id: leaf\n                set:\n                  output: picked\n                  value: \"7\"\n  - id: done\n    finish:\n      result: 0\n",
     );

@@ -1,7 +1,3 @@
-// =========================================================================
-// Additional unit tests -- variant equality/inequality, debug format,
-// PendingTimer edge cases, AskAnswer, and boundary RunId values
-// =========================================================================
 
 #[test]
 fn shard_command_submit_inequality_different_run_id() {

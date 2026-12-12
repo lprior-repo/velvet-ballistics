@@ -1,14 +1,10 @@
 #![forbid(unsafe_code)]
-//! Binary serialization helpers for record encoding/decoding.
-//!
-//! Provides low-level byte manipulation for fixed-width record headers.
 
 use crate::{
     constants::{CRC_OFFSET, DIGEST_BYTES},
     error::JournalError,
 };
 
-/// Reads a little-endian u16 from bytes at offset.
 pub(crate) fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, JournalError> {
     let end = offset.checked_add(2).ok_or(JournalError::UnexpectedEof)?;
     let slice = bytes.get(offset..end).ok_or(JournalError::UnexpectedEof)?;
@@ -16,7 +12,6 @@ pub(crate) fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, JournalError>
     Ok(u16::from_le_bytes(raw))
 }
 
-/// Reads a little-endian u32 from bytes at offset.
 pub(crate) fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, JournalError> {
     let end = offset.checked_add(4).ok_or(JournalError::UnexpectedEof)?;
     let slice = bytes.get(offset..end).ok_or(JournalError::UnexpectedEof)?;
@@ -24,7 +19,6 @@ pub(crate) fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, JournalError>
     Ok(u32::from_le_bytes(raw))
 }
 
-/// Reads a little-endian u64 from bytes at offset.
 pub(crate) fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, JournalError> {
     let end = offset.checked_add(8).ok_or(JournalError::UnexpectedEof)?;
     let slice = bytes.get(offset..end).ok_or(JournalError::UnexpectedEof)?;
@@ -32,7 +26,6 @@ pub(crate) fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, JournalError>
     Ok(u64::from_le_bytes(raw))
 }
 
-/// Writes a little-endian u16 to bytes at offset.
 pub(crate) fn write_u16(bytes: &mut [u8], offset: usize, value: u16) -> Result<(), JournalError> {
     let end = offset.checked_add(2).ok_or(JournalError::UnexpectedEof)?;
     let target = bytes
@@ -42,7 +35,6 @@ pub(crate) fn write_u16(bytes: &mut [u8], offset: usize, value: u16) -> Result<(
     Ok(())
 }
 
-/// Writes a little-endian u32 to bytes at offset.
 pub(crate) fn write_u32(bytes: &mut [u8], offset: usize, value: u32) -> Result<(), JournalError> {
     let end = offset.checked_add(4).ok_or(JournalError::UnexpectedEof)?;
     let target = bytes
@@ -52,7 +44,6 @@ pub(crate) fn write_u32(bytes: &mut [u8], offset: usize, value: u32) -> Result<(
     Ok(())
 }
 
-/// Writes a little-endian u64 to bytes at offset.
 pub(crate) fn write_u64(bytes: &mut [u8], offset: usize, value: u64) -> Result<(), JournalError> {
     let end = offset.checked_add(8).ok_or(JournalError::UnexpectedEof)?;
     let target = bytes
@@ -62,7 +53,6 @@ pub(crate) fn write_u64(bytes: &mut [u8], offset: usize, value: u64) -> Result<(
     Ok(())
 }
 
-/// Writes a 32-byte digest to bytes at offset 24..CRC_OFFSET.
 pub(crate) fn write_digest(
     bytes: &mut [u8],
     digest: &[u8; DIGEST_BYTES],

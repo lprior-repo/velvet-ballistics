@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! BranchLimitExceeded + compute_max_parallel_in_flight tests.
-
 use super::common::{dd, fin, mkr, mkwf, mkwfc, setc, tog};
 use crate::engine::drive::compute_max_parallel_in_flight;
 use crate::engine::types::{RuntimeEngineError, RuntimeSignal};
@@ -37,8 +35,6 @@ mod tests {
         }
     }
 
-    /// Verify that BranchLimitExceeded error display message contains both the
-    /// max and requested count.
     #[test]
     fn branch_limit_exceeded_display_message() {
         let max_val = usize::from(u16::MAX);
@@ -58,8 +54,6 @@ mod tests {
         );
     }
 
-    /// Verify that BranchLimitExceeded returns the correct runtime code
-    /// from runtime_code().
     #[test]
     fn branch_limit_exceeded_runtime_code_is_set() {
         let error = RuntimeEngineError::BranchLimitExceeded {
@@ -79,10 +73,6 @@ mod tests {
         }
     }
 
-    /// Verify that compute_max_parallel_in_flight returns the correct u16
-    /// branch count for a valid TogetherStart workflow with 2 branches.
-    /// This confirms the function works correctly for the happy path
-    /// (BranchLimitExceeded is the error path for > u16::MAX branches).
     #[test]
     fn compute_max_parallel_returns_branch_count_for_valid_workflow() -> Result<(), String> {
         let wf = mkwf(
@@ -103,13 +93,6 @@ mod tests {
         Ok(())
     }
 
-    /// Verify that compute_max_parallel_in_flight returns BranchLimitExceeded
-    /// when a TogetherStart node has more than u16::MAX branches.
-    ///
-    /// Workflow validation limits fanout to 64, so this path cannot be reached
-    /// through the public API. We construct the workflow via
-    /// `from_parts_unchecked` to bypass validation and exercise the
-    /// defense-in-depth guard in compute_max_parallel_in_flight.
     #[test]
     fn compute_max_parallel_rejects_branch_count_exceeding_u16_max() {
         let branch_count = usize::from(u16::MAX).saturating_add(1);
@@ -165,7 +148,6 @@ mod tests {
         }
     }
 
-    /// SetConst with negative I64 propagates correctly.
     #[test]
     fn cat8_set_const_negative_propagates() -> Result<(), String> {
         let wf = mkwfc(

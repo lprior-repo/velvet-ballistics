@@ -1,30 +1,10 @@
-//! Property test: HasSymbolicCode determinism for CoreError.
-//!
-//! Compensates: BLOCKED PO-013 (kani_symbolic_code_determinism).
-//! Addresses: F-BR-004 from test-plan.md.
-//!
-//! Invariant: Calling `symbolic_code()` twice on any CoreError value always returns
-//!            the same `SymbolicCode`. No panics, pure function, no side effects.
-//!
-//! Cross-crate determinism tests for ValidationError, YamlError, RuntimeError,
-//! JournalError, and CompileError live in workspace_tests.
-
 use proptest::prelude::*;
 use vb_core::diagnostic::{HasSymbolicCode, SymbolicCode};
 use vb_core::errors::CoreError;
 use vb_core::ids::{SlotIdx, StepIdx};
 
-// ---------------------------------------------------------------------------
-// Strategy: generate arbitrary CoreError instances.
-//
-// Note: Variants with `&'static str` fields use fixed string values in the
-// strategy since the symbolic_code() result depends only on the variant, not
-// the field values. The numeric fields are varied to exercise all paths.
-// ---------------------------------------------------------------------------
-
 fn arb_core_error() -> impl Strategy<Value = CoreError> {
     prop_oneof![
-        // Unit-like variants
         Just(CoreError::DivisionByZero),
         Just(CoreError::NonFiniteNumber),
         Just(CoreError::StepBudgetExhausted),
@@ -35,7 +15,6 @@ fn arb_core_error() -> impl Strategy<Value = CoreError> {
         Just(CoreError::CollectPageLimitExceeded),
         Just(CoreError::CollectItemLimitExceeded),
         Just(CoreError::CollectTimeLimitExceeded),
-        // Numeric-field variants
         (0u16..100).prop_map(|s| CoreError::InvalidProgramCounter {
             step: StepIdx::new(s)
         }),
@@ -61,7 +40,6 @@ fn arb_core_error() -> impl Strategy<Value = CoreError> {
         (any::<u16>()).prop_map(|m| CoreError::RepeatExhausted { max: m }),
         (any::<u16>()).prop_map(|m| CoreError::TogetherBranchLimitExceeded { max: m }),
         (any::<u16>()).prop_map(|l| CoreError::ParallelLimitExceeded { limit: l }),
-        // &'static str variants — fixed strings, varying numeric params
         Just(CoreError::InvalidCompiledWorkflow { reason: "test" }),
         Just(CoreError::UnsupportedPrimitive {
             primitive: "test".into()
@@ -84,17 +62,10 @@ fn arb_core_error() -> impl Strategy<Value = CoreError> {
             budget: "cpu",
             limit: l
         }),
-        // Enumerate a wide range of variants
     ]
 }
 
-// ---------------------------------------------------------------------------
-// Determinism property tests (proptest-generated cases)
-// ---------------------------------------------------------------------------
-
 proptest! {
-    /// Verify that calling symbolic_code() twice on any CoreError returns
-    /// the same SymbolicCode — determinism invariant.
     #[test]
     fn core_error_symbolic_code_determinism(error in arb_core_error()) {
         let code1 = error.symbolic_code();
@@ -103,7 +74,6 @@ proptest! {
             "CoreError::symbolic_code() must be deterministic: '{}' vs '{}'",
             code1.as_str(), code2.as_str()
         );
-        // Verify the code is registered (non-vacuous assertion)
         let reconstructed = SymbolicCode::from_static(code1.as_str());
         prop_assert!(reconstructed.is_some(),
             "CoreError symbolic code '{}' must be registered in CODE_REGISTRY",
@@ -111,7 +81,6 @@ proptest! {
         );
     }
 
-    /// Verify that HasSymbolicCode::symbolic_code() is deterministic.
     #[test]
     fn core_error_has_symbolic_code_determinism(error in arb_core_error()) {
         let code1 = HasSymbolicCode::symbolic_code(&error);
@@ -121,8 +90,6 @@ proptest! {
         );
     }
 
-    /// Verify consistency: CoreError::symbolic_code() and
-    /// HasSymbolicCode::symbolic_code() return the same value.
     #[test]
     fn core_error_code_and_trait_agree(error in arb_core_error()) {
         let code_direct = error.symbolic_code();
@@ -132,10 +99,6 @@ proptest! {
         );
     }
 }
-
-// ---------------------------------------------------------------------------
-// Strateless determinism: exhaustive variant coverage
-// ---------------------------------------------------------------------------
 
 #[test]
 fn core_error_all_variants_produce_registered_codes() {

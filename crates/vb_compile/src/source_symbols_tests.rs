@@ -1,5 +1,3 @@
-//! Tests the real standalone interner, without installing runtime metadata.
-
 use super::*;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -149,7 +147,6 @@ fn byte_total_uses_checked_measurement_without_an_aggregate_ceiling() -> TestRes
         Err(SourceSymbolError::SymbolBytesOverflow)
     );
     let mut table = SourceSymbolTable::new();
-    // 257 allowed symbols cross 1 MiB; no new aggregate cap is introduced.
     for index in 0..257 {
         let prefix = format!("s{index:06}");
         let padding = MAX_SYMBOL_BYTES_PER_VALUE

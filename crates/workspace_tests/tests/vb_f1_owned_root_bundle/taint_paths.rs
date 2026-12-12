@@ -7,7 +7,6 @@ use super::support::{TestResult, checkpoint, fixture};
 
 #[test]
 fn alias_root_independence() -> TestResult<()> {
-    // Given: two roots pointing to the same list, one tainted, one clean
     let wf = fixture(
         2,
         vec![
@@ -41,12 +40,10 @@ fn alias_root_independence() -> TestResult<()> {
         ),
     ]);
 
-    // When: construct bundle - first strong root must not launder second alias
     let err = OwnedRootBundle::new(roots, cp, &wf)
         .err()
         .ok_or("expected taint mismatch")?;
 
-    // Then: exact TaintMismatch fields on the clean alias slot
     match err {
         OwnedRootBundleError::TaintMismatch {
             slot,
@@ -64,7 +61,6 @@ fn alias_root_independence() -> TestResult<()> {
 
 #[test]
 fn transitive_propagation() -> TestResult<()> {
-    // Given: list containing another list with Secret taint
     let wf = fixture(
         1,
         vec![CompiledInputSlot {
@@ -81,7 +77,6 @@ fn transitive_propagation() -> TestResult<()> {
     cp.list_taints.push(Box::from([Taint::Clean]));
     cp.list_taints.push(Box::from([Taint::Secret]));
 
-    // When: root declares Clean but list is transitively Secret
     let roots_clean: Box<[(SlotIdx, SlotValue, Taint)]> = Box::from([(
         SlotIdx::new(0),
         SlotValue::List(ListId::new(0)),
@@ -103,7 +98,6 @@ fn transitive_propagation() -> TestResult<()> {
         other => return Err(format!("expected TaintMismatch, got {:?}", other).into()),
     }
 
-    // Then: same root with correct Secret taint is accepted, full retention
     let roots_secret: Box<[(SlotIdx, SlotValue, Taint)]> = Box::from([(
         SlotIdx::new(0),
         SlotValue::List(ListId::new(0)),

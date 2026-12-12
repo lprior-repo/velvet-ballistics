@@ -11,11 +11,6 @@ pub(crate) const fn is_schema_one_version(version: u16) -> bool {
 }
 
 pub(crate) fn validate_schema_version(version: u16) -> Result<(), JournalError> {
-    // One shared §77.17 seam at the journal-event boundary: an older
-    // major line needs explicit migration, the current line reads as-is,
-    // and anything newer or unknown fails closed. No replay allowance is
-    // declared on this path, so `ReplayOnly` is unreachable; the wildcard
-    // arm fails it closed with every unknown future class.
     let inputs = wire_version_inputs(
         CompatBoundary::JournalEventVersion,
         version,

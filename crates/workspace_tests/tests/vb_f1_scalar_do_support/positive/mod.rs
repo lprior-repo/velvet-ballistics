@@ -1,4 +1,3 @@
-//! Positive F1 scalar Set -> Finish tests.
 
 use vb_core::value::SlotValue;
 
@@ -24,28 +23,24 @@ fn yaml_step_ref_finish(ref_syntax: &str) -> String {
     )
 }
 
-// Positive: I64 scalar Set -> Finish
 #[test]
 fn test_i64_set_unchanged_to_finish() -> Result<(), String> {
     let mut run = F1SourceRun::new(&yaml_set_finish("answer", "42"))?;
     assert_finished_with_value(&mut run, SlotValue::I64(42))
 }
 
-// Positive: Bool scalar Set -> Finish
 #[test]
 fn test_bool_set_to_finish() -> Result<(), String> {
     let mut run = F1SourceRun::new(&yaml_set_finish("flag", "true"))?;
     assert_finished_with_value(&mut run, SlotValue::Bool(true))
 }
 
-// Positive: Null scalar Set -> Finish
 #[test]
 fn test_null_set_to_finish() -> Result<(), String> {
     let mut run = F1SourceRun::new(&yaml_set_finish("null_val", "null"))?;
     assert_finished_with_value(&mut run, SlotValue::Null)
 }
 
-// Positive: F64 scalar Set -> Finish (finite)
 #[test]
 fn test_f64_set_to_finish() -> Result<(), String> {
     let mut run = F1SourceRun::new(&yaml_set_finish("ratio", "3.14"))?;
@@ -54,28 +49,24 @@ fn test_f64_set_to_finish() -> Result<(), String> {
     assert_finished_with_value(&mut run, expected)
 }
 
-// Positive: arithmetic expression through prior output $alias
 #[test]
 fn test_arithmetic_through_prior_output_alias() -> Result<(), String> {
     let mut run = F1SourceRun::new(&yaml_set_expr_finish("$x + 2"))?;
     assert_finished_with_value(&mut run, SlotValue::I64(12))
 }
 
-// Positive: step reference syntax $step_id
 #[test]
 fn test_step_reference_by_id() -> Result<(), String> {
     let mut run = F1SourceRun::new(&yaml_step_ref_finish("$producer"))?;
     assert_finished_with_value(&mut run, SlotValue::I64(42))
 }
 
-// Positive: step reference syntax $step.id
 #[test]
 fn test_step_reference_qualified() -> Result<(), String> {
     let mut run = F1SourceRun::new(&yaml_step_ref_finish("$step.producer"))?;
     assert_finished_with_value(&mut run, SlotValue::I64(42))
 }
 
-// Positive: step reference syntax $steps.id
 #[test]
 fn test_step_reference_steps_prefix() -> Result<(), String> {
     let mut run = F1SourceRun::new(&yaml_step_ref_finish("$steps.producer"))?;

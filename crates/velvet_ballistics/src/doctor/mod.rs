@@ -1,4 +1,3 @@
-//! Module: doctor
 #![forbid(unsafe_code)]
 
 mod trim_check;
@@ -32,7 +31,6 @@ pub(crate) fn cmd_doctor(db: Option<&std::path::Path>, output: OutputFormat) -> 
 
     let mut checks = Vec::new();
 
-    // Check 1: can we open the journal?
     let journal = match open_doctor_journal(db) {
         Ok(j) => {
             checks.push(serde_json::json!({
@@ -56,7 +54,6 @@ pub(crate) fn cmd_doctor(db: Option<&std::path::Path>, output: OutputFormat) -> 
         }
     };
 
-    // Check 2: can we persist?
     if let Err(e) = journal.persist_strict() {
         return report_doctor_failure(
             serde_json::json!({
@@ -75,7 +72,6 @@ pub(crate) fn cmd_doctor(db: Option<&std::path::Path>, output: OutputFormat) -> 
         "message": "strict persist succeeded"
     }));
 
-    // Check 3: can we write and read back an event?
     let test_run = vb_core::RunId::new(unique_doctor_run_id());
     let test_event = vb_storage::JournalEvent::RunAccepted {
         run: test_run,
@@ -110,7 +106,6 @@ pub(crate) fn cmd_doctor(db: Option<&std::path::Path>, output: OutputFormat) -> 
         "message": "journal read-back succeeded"
     }));
 
-    // Check 4: trim eligibility diagnostic (non-destructive)
     match run_trim_eligibility_check(&journal) {
         Ok(entry) => checks.push(entry),
         Err(failure) => {

@@ -1,10 +1,8 @@
 #![forbid(unsafe_code)]
-//! Error-handler lookup helpers for failed steps.
 
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNodeKind, CompiledWorkflow};
 
-/// Finds the error handler step and error slot for a failed step.
 pub fn find_error_handler_for_failure(
     workflow: &CompiledWorkflow,
     failed: StepIdx,

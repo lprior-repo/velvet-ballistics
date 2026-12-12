@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cold reopen and owned-arena recovery expectations for Together results.
 
 use super::support::*;
 use vb_core::{SlotValue, Taint};
@@ -88,7 +87,6 @@ fn cold_reopen_reconstructs_together_outcome_from_journal() -> TestResult {
     Ok(())
 }
 
-/// Positive cold-reopen expectation for a Together list result.
 #[test]
 fn reopened_together_result_is_exactly_reconstructed_when_owned_arena_is_available() -> TestResult {
     let live = live(FANOUT, Box::new([]))?;

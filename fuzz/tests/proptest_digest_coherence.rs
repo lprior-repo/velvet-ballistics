@@ -1,9 +1,3 @@
-//! **PO-vb-hbav-035**: Proptest digest coherence equivalence.
-//!
-//! For any WorkflowParts, `blake3::hash(postcard::to_allocvec(&parts))`
-//! must equal the digest computed by the vb_storage admission pipeline
-//! when both succeed.
-
 use proptest::prelude::*;
 use vb_core::{
     CompiledInputConstraint, CompiledInputSlot, CompiledNode, CompiledNodeKind, InputSlotKind,
@@ -11,14 +5,11 @@ use vb_core::{
 };
 
 proptest! {
-    /// Generate random small workflows, compute reference blake3 hash,
-    /// and verify it matches the production admission digest.
     #[test]
     fn proptest_workflow_digest_coherence(
         node_count in 1usize..4usize,
         slot_count in 1u16..4u16,
     ) {
-        // Build a minimal workflow with deterministic nodes.
         let mut nodes: Vec<CompiledNode> = Vec::new();
         for i in 0..node_count {
             let step_raw = match u16::try_from(i) {
@@ -72,7 +63,6 @@ proptest! {
             }
         }
 
-        // Parts with zero digest (for computing reference hash).
         let parts_zeroed = WorkflowParts {
             name: Box::<str>::from("proptest_digest"),
             digest: WorkflowDigest::from_bytes([0u8; 32]),
@@ -94,7 +84,6 @@ proptest! {
             }]),
         };
 
-        // Compute reference digest via postcard + blake3.
         let serialized = match postcard::to_allocvec(&parts_zeroed) {
             Ok(value) => value,
             Err(error) => {
@@ -107,7 +96,6 @@ proptest! {
         let reference_hash = blake3::hash(&serialized);
         let reference_digest = WorkflowDigest::from_bytes(*reference_hash.as_bytes());
 
-        // Now build the correct parts with the right digest.
         let corrected_parts = WorkflowParts {
             digest: reference_digest,
             semantic_source_identity: None,
@@ -124,7 +112,6 @@ proptest! {
             }
         };
 
-        // The workflow's digest must match the reference.
         prop_assert_eq!(workflow.digest(), reference_digest,
             "workflow digest must match reference blake3 hash");
     }

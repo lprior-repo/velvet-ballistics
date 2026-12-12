@@ -341,9 +341,6 @@ fn cancel_nonexistent_run_succeeds_without_counter_change() {
     assert_eq!(shard.counters().snapshot().runs_failed, 0);
 }
 
-// =======================================================================
-// finish_run terminal fence
-// =======================================================================
 
 #[test]
 fn finish_run_appends_run_finished_event_and_inserts_terminal_run() -> Result<(), String> {
@@ -366,11 +363,8 @@ fn finish_run_appends_run_finished_event_and_inserts_terminal_run() -> Result<()
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Finished workflow should complete immediately
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
-    // terminal_runs should contain the finished run
     assert!(shard.terminal_runs_contains(run));
-    // Journal should contain RunFinished event
     let events = require_snapshot(&journal)?;
     let has_run_finished = events
         .iter()
@@ -382,9 +376,6 @@ fn finish_run_appends_run_finished_event_and_inserts_terminal_run() -> Result<()
     Ok(())
 }
 
-// =======================================================================
-// retry_is_available and apply_action_failure_to_state
-// =======================================================================
 
 #[test]
 fn retry_remaining_advances_attempt_and_resumes_drive() -> Result<(), String> {
@@ -398,11 +389,8 @@ fn retry_remaining_advances_attempt_and_resumes_drive() -> Result<(), String> {
         retry_workflow()?,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    // After submission, the run should be suspended on action step 1
-    // with attempt 1 and capacity 2 from the retry policy
     let state = shard.run_state_get(run).ok_or("run should exist")?;
     assert_eq!(state.action_attempts.get(1).copied(), Some(1));
-    // Send action failure with Retryable — should retry
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: pending_ticket(&shard, run, StepIdx::new(1), 1),
@@ -411,12 +399,10 @@ fn retry_remaining_advances_attempt_and_resumes_drive() -> Result<(), String> {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Check that attempt was incremented
     let state = shard
         .run_state_get(run)
         .ok_or("run should exist after retry")?;
     assert_eq!(state.action_attempts.get(1).copied(), Some(2));
-    // Run is still active
     assert_eq!(shard.active_run_count(), 1);
     Ok(())
 }
@@ -431,8 +417,6 @@ fn retry_exhausted_fails_run_when_no_more_attempts() -> Result<(), String> {
         retry_workflow()?,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    // retry_workflow has max_attempts=2 (from ConstValue::I64(2))
-    // First failure at attempt 1 → retry to attempt 2
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: pending_ticket(&shard, run, StepIdx::new(1), 1),
@@ -441,7 +425,6 @@ fn retry_exhausted_fails_run_when_no_more_attempts() -> Result<(), String> {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Second failure at attempt 2 → retry exhausted, run fails
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: pending_ticket(&shard, run, StepIdx::new(1), 2),
@@ -450,7 +433,6 @@ fn retry_exhausted_fails_run_when_no_more_attempts() -> Result<(), String> {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Run should be failed
     assert_eq!(shard.active_run_count(), 0);
     assert_eq!(shard.counters().snapshot().runs_failed, 1);
     Ok(())
@@ -466,7 +448,6 @@ fn non_retryable_failure_fails_run_immediately() -> Result<(), String> {
         retry_workflow()?,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    // Send non-retryable failure
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: pending_ticket(&shard, run, StepIdx::new(1), 1),
@@ -475,7 +456,6 @@ fn non_retryable_failure_fails_run_immediately() -> Result<(), String> {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Run should be failed
     assert_eq!(shard.active_run_count(), 0);
     assert_eq!(shard.counters().snapshot().runs_failed, 1);
     Ok(())
@@ -499,8 +479,6 @@ fn action_failure_drives_error_handler_when_no_retry_metadata() -> Result<(), St
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // error_handler_workflow has no retry policy, so non-retryable failure
-    // should route to error handler, which drives the run to completion
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: pending_ticket(&shard, run, StepIdx::new(1), 1),
@@ -509,7 +487,6 @@ fn action_failure_drives_error_handler_when_no_retry_metadata() -> Result<(), St
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Run completes via error handler path (handler -> finish)
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
     assert_eq!(shard.active_run_count(), 0);
     Ok(())
@@ -523,7 +500,6 @@ fn handle_action_failure_rejects_when_step_out_of_bounds() {
     };
     let run = RunId::new(505);
     submit_run(&mut shard, run, wf, &[(SlotIdx::ZERO, SlotValue::I64(0))]);
-    // Step 99 is out of bounds
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: make_ticket(run, StepIdx::new(99), 1),
@@ -531,7 +507,6 @@ fn handle_action_failure_rejects_when_step_out_of_bounds() {
         }),
         Ok(())
     );
-    // validate_action_completion catches the out-of-bounds step
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidActionCompletion));
 }
 

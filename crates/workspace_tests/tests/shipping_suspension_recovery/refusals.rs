@@ -1,5 +1,3 @@
-//! Typed-refusal matrix for replayed suspense/retry evidence.
-
 use vb_core::ids::{RunId, WorkflowDigest};
 use vb_storage::recovery::{RecoveryError, recover_runtime_frame_seed_from_events_with_workflow};
 use vb_storage::{EventSeq, JournalEvent};
@@ -9,9 +7,6 @@ use super::support::{
     routed_failure_source,
 };
 
-/// Given a valid durable prefix, When duplicate, stale, foreign, missing or
-/// out-of-order evidence is replayed, Then recovery refuses it with a typed
-/// error instead of merging it into state.
 #[test]
 fn replay_refuses_duplicate_stale_foreign_missing_and_out_of_order_evidence() -> TestResult {
     let workflow = vb_compile::compile_workflow(routed_failure_source().as_bytes())?;
@@ -112,7 +107,6 @@ fn replay_refuses_duplicate_stale_foreign_missing_and_out_of_order_evidence() ->
     Ok(())
 }
 
-/// Reads the live run's scheduled action ticket evidence.
 fn live_schedule(workflow: &vb_core::CompiledWorkflow) -> TestResult<JournalEvent> {
     let directory = tempfile::tempdir()?;
     let (journal, mut runtime) = super::support::open(directory.path())?;
@@ -132,7 +126,6 @@ fn live_schedule(workflow: &vb_core::CompiledWorkflow) -> TestResult<JournalEven
         .ok_or_else(|| String::from("scheduled ticket evidence").into())
 }
 
-/// Exact expected refusal for one mutated journal.
 enum Expect {
     NonIdempotent {
         step: vb_core::ids::StepIdx,

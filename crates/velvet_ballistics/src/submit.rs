@@ -1,5 +1,3 @@
-//! CLI submission prepares every record before its atomic publication boundary.
-
 use crate::app_impl::prelude::*;
 use vb_storage::admission::prepare_compiled_artifact;
 

@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-//! Property tests for vb_boundary_inventory — additional coverage beyond vb_y1zq_boundary_inventory_properties.
-//!
-//! Uses individual `#[test]` functions with `proptest::proptest!` strategy blocks.
 
 use std::path::PathBuf;
 
@@ -13,10 +10,6 @@ use velvet_ballistics_workspace_tests::boundary_inventory::{
     ValidatedBoundaryInventory, WorkspaceRoot, classify_boundary, discover_boundaries,
     inventory_completion_status, validate_evidence_reference_bytes,
 };
-
-// ============================================================================
-// discover_boundaries — property-based workspace configurations
-// ============================================================================
 
 proptest::proptest! {
     #[test]
@@ -142,10 +135,6 @@ proptest::proptest! {
     }
 }
 
-// ============================================================================
-// classify_boundary — comprehensive marker/class mapping
-// ============================================================================
-
 proptest::proptest! {
     #[test]
     fn classify_boundary_id_is_stable_across_multiple_calls(_class in prop_oneof![
@@ -229,11 +218,6 @@ proptest::proptest! {
     }
 }
 
-// ============================================================================
-// inventory_completion_status — arbitrary record combinations
-// ============================================================================
-
-/// Build a fully-valid record for inventory_completion_status testing.
 fn valid_completion_record(class: BoundaryClass) -> BoundaryRecord {
     BoundaryRecordDraft::new(BoundaryRecordParts {
         id: format!("vb-y1zq-completion-{class:?}"),
@@ -253,7 +237,6 @@ fn valid_completion_record(class: BoundaryClass) -> BoundaryRecord {
     })
 }
 
-/// Build a ValidatedBoundaryInventory for inventory_completion_status testing.
 fn validated_inventory(
     records: Vec<BoundaryRecord>,
     _discovered_boundary_count: usize,
@@ -261,7 +244,6 @@ fn validated_inventory(
     ValidatedBoundaryInventory::from_validated_records(1, records, Some("approved".into()))
 }
 
-/// Build a ValidatedBoundaryInventory with a first-party unsafe record.
 #[allow(unused)]
 fn validated_inventory_unsafe_first_party(
     records: Vec<BoundaryRecord>,
@@ -280,8 +262,6 @@ proptest::proptest! {
     fn inventory_completion_status_returns_complete_for_valid_records(count in 0_usize..16) {
         let records: Vec<_> = (0..count)
             .map(|i| {
-                // Cycle through known safe classes; skip UnsafeAdjacentDependency
-                // which would trigger UnsafeForbiddenViolation when source starts with "crates".
                 let class = match i.rem_euclid(6) {
                     0 => BoundaryClass::CAbi,
                     1 => BoundaryClass::Ffi,
@@ -348,7 +328,6 @@ proptest::proptest! {
             })
             .collect();
 
-        // Add a first-party UnsafeAdjacentDependency record (source_path starts with "crates").
         let mut unsafe_record = valid_completion_record(BoundaryClass::UnsafeAdjacentDependency);
         unsafe_record.id = "vb-y1zq-first-party-unsafe".to_string();
         unsafe_record.source_path = PathBuf::from("crates/vb_boundary_inventory/src/lib.rs");
@@ -402,11 +381,6 @@ proptest::proptest! {
         }
     }
 }
-
-// ============================================================================
-// valid_bead_id — valid/invalid bead ID formats
-// Tested indirectly through validate_evidence_reference_bytes
-// ============================================================================
 
 proptest::proptest! {
     #[test]

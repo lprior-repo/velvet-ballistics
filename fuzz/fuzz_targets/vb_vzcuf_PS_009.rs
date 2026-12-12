@@ -1,4 +1,3 @@
-// Cargo-fuzz target for duplicate accounting (PS-009, C2).
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 

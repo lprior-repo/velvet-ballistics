@@ -1,5 +1,3 @@
-//! Diagnostic rendering fuzz target bodies.
-
 pub fn fuzz_diagnostic_from_error(data: &[u8]) {
     use vb_validate::ValidationError;
     use vb_validate::diagnostic::diagnostic_from_error;

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Events module tests.
 
 use super::super::yaml_error::YamlError;
 use super::*;
@@ -76,10 +75,6 @@ fn span_has_nonzero_line_for_content() {
     };
     assert!(scalar.span().line > 0);
 }
-
-// -----------------------------------------------------------------------
-// AST Node Behavior Tests (YamlEvent accessors)
-// -----------------------------------------------------------------------
 
 #[test]
 fn typed_node_scalar_returns_value_via_as_scalar() {
@@ -390,10 +385,6 @@ fn sequence_start_tag_returns_none_when_untagged() {
     assert_eq!(tag, None);
 }
 
-// -----------------------------------------------------------------------
-// Adversarial BDD tests - event layer attack vectors
-// -----------------------------------------------------------------------
-
 #[test]
 fn adversarial_events_null_byte_accepted_by_parser_but_rejected_by_profile() {
     let yaml = "key: val\x00ue\n";
@@ -531,7 +522,6 @@ fn adversarial_events_folded_scalar_preserves_value() {
     assert_eq!(scalar, Some(true), "expected Folded scalar");
 }
 
-// ══ vb-hbav B17: YamlError exhaustiveness compile-time check ════════
 #[test]
 fn yaml_error_match_covers_all_variants() {
     fn _exhaustive_match(e: &YamlError) -> &'static str {
@@ -564,10 +554,6 @@ fn yaml_error_match_covers_all_variants() {
     }
     let _ = _exhaustive_match;
 }
-
-// -----------------------------------------------------------------------
-// Event-count and nesting-depth cap tests for collect_events
-// -----------------------------------------------------------------------
 
 #[test]
 fn collect_events_rejects_excessive_event_count() {

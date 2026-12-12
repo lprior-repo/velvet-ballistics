@@ -8,12 +8,6 @@ impl Shard {
         self.restore_recovered_timer(run, boundary.step(), boundary.boundary_seq(), kind)
     }
 
-    /// Re-arms a recovered timer suspension from its timeout slot.
-    ///
-    /// Covers waiting waits and timed asks. Wall-clock instants are not
-    /// durable, so the deadline is the full timeout from the recovery point
-    /// (the same helper the live drive path uses), never an expired instant
-    /// that would fire spuriously.
     fn restore_recovered_timer(
         &mut self,
         run: RunId,
@@ -94,9 +88,7 @@ impl Shard {
         }
     }
 
-    /// 8. Drive run from recovered state
     fn drive_recovered_run(&mut self, run: RunId) -> RuntimeResult<()> {
-        // Step 8: Drive run from recovered state
         match self.drive_run(run) {
             Ok(()) => Ok(()),
             Err(error) => {

@@ -27,7 +27,6 @@ impl Shard {
         }
     }
 
-    /// Drains the command queue by processing commands until shutdown or capacity limit.
     pub fn drain_for_shutdown(&mut self) -> RuntimeResult<()> {
         let limit = self.command_queue.capacity();
         let mut processed = 0usize;
@@ -41,14 +40,12 @@ impl Shard {
         Err(RuntimeError::ShutdownInProgress)
     }
 
-    /// Drains currently queued commands, then marks the shard shut down.
     pub fn drain_pending_and_shutdown(&mut self) -> RuntimeResult<()> {
         self.quiesce_for_shutdown()?;
         self.clear_pending_timers();
         Ok(())
     }
 
-    /// Processes only commands present on entry, retaining boundary authorities.
     pub(crate) fn quiesce_for_shutdown(&mut self) -> RuntimeResult<usize> {
         self.command_queue.require_unfenced()?;
         let command_count = self.command_queue.len();

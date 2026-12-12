@@ -1,11 +1,3 @@
-// SPDX-License-Identifier: MIT
-//
-// Extern surface for `cancel_kill_lattice.rs`.
-//
-// This file binds the Verus proof to the in-tree production mirror at
-// `production_inner/cancel_kill_lattice_production.rs`. The mirror captures the
-// production cancel/kill lifecycle surface from
-// `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-116`.
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 
@@ -28,4 +20,4 @@ pub use production_inner::String;
 pub use production_inner::TraceEvent;
 pub use production_inner::TraceRing;
 
-} // verus!
+}

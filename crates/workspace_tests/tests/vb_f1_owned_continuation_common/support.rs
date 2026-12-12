@@ -94,7 +94,6 @@ pub(super) fn fixture_source(authored: &str) -> TestResult<Fixture> {
     finish_fixture(authored, workflow, store, input)
 }
 
-// Shared with the transport suite; this binary may not call every helper.
 #[allow(dead_code)]
 pub(super) fn fixture_source_with_blob(authored: &str, blob_bytes: usize) -> TestResult<Fixture> {
     let workflow =
@@ -206,7 +205,6 @@ fn initial_state(
     })
 }
 
-// Shared with the transport suite; this binary may not call every helper.
 #[allow(dead_code)]
 pub(super) fn at_cut_with_blob(after: bool, blob_bytes: usize) -> TestResult<Fixture> {
     let mut fixture = fixture_source_with_blob(SOURCE, blob_bytes)?;

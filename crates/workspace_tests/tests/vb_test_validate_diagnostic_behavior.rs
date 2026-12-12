@@ -1,23 +1,8 @@
 #![forbid(unsafe_code)]
-//! Behavior tests for vb_validate diagnostic and error reporting.
-//!
-//! Tests the public API of `vb_validate::diagnostic`:
-//! - `diagnostic_from_error(&ValidationError) -> Diagnostic`
-//! - `error_code(&ValidationError) -> DiagnosticCode`
-//!
-//! These tests focus on observable behavior:
-//! - Diagnostic code range correctness (E01xx through E06xx)
-//! - Error message formatting (exact content assertions)
-//! - Validation failure reporting (all variants produce diagnostics)
-//! - Exact diagnostic content assertions
 
 use vb_core::diagnostic::{DiagnosticCode, Severity};
 use vb_core::span::Span;
 use vb_validate::ValidationError;
-
-// ---------------------------------------------------------------------------
-// Diagnostic code range behavior — E01xx schema errors
-// ---------------------------------------------------------------------------
 
 mod schema_error_codes {
     use super::*;
@@ -99,10 +84,6 @@ mod schema_error_codes {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Diagnostic code range behavior — E02xx reference errors
-// ---------------------------------------------------------------------------
-
 mod reference_error_codes {
     use super::*;
 
@@ -136,10 +117,6 @@ mod reference_error_codes {
         assert_eq!(code.code(), 0x0204);
     }
 }
-
-// ---------------------------------------------------------------------------
-// Diagnostic code range behavior — E03xx control-flow errors
-// ---------------------------------------------------------------------------
 
 mod control_flow_error_codes {
     use super::*;
@@ -200,10 +177,6 @@ mod control_flow_error_codes {
         assert_eq!(code.code(), 0x0309);
     }
 }
-
-// ---------------------------------------------------------------------------
-// Diagnostic code range behavior — E04xx type/taint/resource errors
-// ---------------------------------------------------------------------------
 
 mod type_taint_error_codes {
     use super::*;
@@ -289,10 +262,6 @@ mod type_taint_error_codes {
         assert_eq!(code.code(), 0x040C);
     }
 }
-
-// ---------------------------------------------------------------------------
-// Diagnostic code range behavior — E05xx gate verifier errors
-// ---------------------------------------------------------------------------
 
 mod gate_error_codes {
     use super::*;
@@ -484,10 +453,6 @@ mod gate_error_codes {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Diagnostic code range behavior — E06xx contract-discovery errors
-// ---------------------------------------------------------------------------
-
 mod contract_discovery_error_codes {
     use super::*;
 
@@ -516,10 +481,6 @@ mod contract_discovery_error_codes {
         assert_eq!(code.code(), 0x0603);
     }
 }
-
-// ---------------------------------------------------------------------------
-// Error message formatting — exact content assertions
-// ---------------------------------------------------------------------------
 
 mod error_message_formatting {
     use super::*;
@@ -941,10 +902,6 @@ mod error_message_formatting {
         );
     }
 
-    // ---------------------------------------------------------------------------
-    // Unitary error messages (no fields)
-    // ---------------------------------------------------------------------------
-
     #[test]
     fn duplicate_key_message() {
         let diag = vb_validate::diagnostic::diagnostic_from_error(&ValidationError::DuplicateKey);
@@ -1098,10 +1055,6 @@ mod error_message_formatting {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Validation failure reporting — diagnostic structure invariants
-// ---------------------------------------------------------------------------
-
 mod diagnostic_structure_invariants {
     use super::*;
 
@@ -1170,7 +1123,6 @@ mod diagnostic_structure_invariants {
         }
     }
 
-    /// Returns every ValidationError variant with representative field values.
     fn all_validation_errors() -> Vec<ValidationError> {
         vec![
             ValidationError::DuplicateKey,
@@ -1327,10 +1279,6 @@ mod diagnostic_structure_invariants {
     }
 }
 
-// ---------------------------------------------------------------------------
-// DiagnosticCode display format
-// ---------------------------------------------------------------------------
-
 mod diagnostic_code_display {
     use super::*;
     use core::fmt::Write;
@@ -1369,10 +1317,6 @@ mod diagnostic_code_display {
     }
 }
 
-// ---------------------------------------------------------------------------
-// DiagnosticCode parsing
-// ---------------------------------------------------------------------------
-
 mod diagnostic_code_parsing {
     use super::*;
     use core::str::FromStr;
@@ -1404,10 +1348,6 @@ mod diagnostic_code_parsing {
         let expected = DiagnosticCode::new(0x0407);
         assert_eq!(parsed, Ok(expected));
     }
-
-    // NOTE: E05xx (0x0501-0x0513) and E06xx (0x0601-0x0603) codes are not
-    // supported by DiagnosticCode::from_str due to is_supported_code() gaps.
-    // Only E01xx-E04xx codes can be round-tripped through string parsing.
 
     #[test]
     fn diagnostic_code_rejects_missing_prefix() {
@@ -1446,14 +1386,7 @@ mod diagnostic_code_parsing {
         let parsed = DiagnosticCode::from_str(&s);
         assert_eq!(parsed, Ok(code));
     }
-
-    // NOTE: E05xx and E06xx codes cannot be round-tripped through from_str
-    // because they are not in the is_supported_code ranges in vb_core.
 }
-
-// ---------------------------------------------------------------------------
-// Code range partitioning — high nibble check
-// ---------------------------------------------------------------------------
 
 mod code_range_partitioning {
 

@@ -22,8 +22,6 @@ fn timer_command(shard: &Shard, run: RunId) -> ShardCommand {
     let Some(entry) = shard.timer_entry(run) else {
         panic!("timer_command requires a live captured timer entry");
     };
-    // A timer may only be delivered once its deadline is due; wait out the
-    // fixture's short timeout so the captured authority is still valid.
     std::thread::sleep(entry.deadline.saturating_duration_since(std::time::Instant::now()));
     ShardCommand::TimerFired {
         run: entry.run,
@@ -168,7 +166,6 @@ fn wait_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     vb_core::workflow::CompiledWorkflow::try_from_parts(parts).ok()
 }
 
-// vb-3l40a: validate_submit_admission_with_contracts capability coverage tests
 #[cfg(test)]
 mod vb_3l40a_contract_validation_tests {
     use super::*;
@@ -176,7 +173,6 @@ mod vb_3l40a_contract_validation_tests {
     use crate::shard::Shard;
     use crate::shard::ShardConfig;
     use vb_core::workflow::{ CompiledNodeKind, CompiledWorkflow, WorkflowParts};
-    // ResourceContract imported via vb_core::workflow::ResourceContract
 
     fn do_workflow() -> CompiledWorkflow {
         let node = vb_core::workflow::node(vb_core::ids::StepIdx::ZERO, CompiledNodeKind::Do { action: vb_core::ids::ActionId::new(0), input: SlotIdx::ZERO, }, Some(SlotIdx::ZERO), None);
@@ -237,7 +233,6 @@ mod vb_3l40a_contract_validation_tests {
         let run = vb_core::ids::RunId::new(1);
         let workflow = do_workflow();
 
-        // Contract requires a cap that is not granted
         let cap =
             vb_core::capability::Capability::new("storage".into(), vb_core::ids::ActionId::new(0));
         let contract = make_contract(
@@ -246,7 +241,6 @@ mod vb_3l40a_contract_validation_tests {
             Box::new([cap.clone()]),
         );
 
-        // Grant a different cap
         let granted = vb_core::capability::CapabilitySet::from_grants(Box::new([
             vb_core::capability::Capability::new("other".into(), vb_core::ids::ActionId::new(0)),
         ]));
@@ -286,7 +280,6 @@ mod vb_3l40a_contract_validation_tests {
         let run = vb_core::ids::RunId::new(2);
         let workflow = do_workflow();
 
-        // Contract requires cap that is granted
         let cap =
             vb_core::capability::Capability::new("storage".into(), vb_core::ids::ActionId::new(0));
         let contract = make_contract(

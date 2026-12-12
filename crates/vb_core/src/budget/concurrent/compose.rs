@@ -110,7 +110,6 @@ pub(super) fn summarize(
     let kids = children_metrics(keys, cache)?;
     let leaf = Metrics::leaf(node)?;
     let mut child = composed(node, &kids)?;
-    // Inactive descendants retain declared caps without accumulating execution work.
     if !active {
         child = child.scale(0)?;
         child.parallel = 0;

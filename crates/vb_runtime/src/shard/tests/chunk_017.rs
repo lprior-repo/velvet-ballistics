@@ -1,6 +1,3 @@
-// BH-SHD-02: take_run_state removes run from map before drive.
-// If an error occurs between take and apply_drive_result, the run is lost.
-// Severity: Low. Current code structure is safe but fragile.
 #[test]
 fn bh_shd_02_run_removed_from_map_during_drive() {
     let config = small_config();
@@ -23,11 +20,9 @@ fn bh_shd_02_run_removed_from_map_during_drive() {
     assert_eq!(shard.active_run_count(), 1);
     assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
     assert_eq!(shard.tick(), Ok(true));
-    // Run was removed and re-inserted by keep_run (Do node suspends again).
     assert_eq!(shard.active_run_count(), 1);
 }
 
-// BH-SHD-03: Verify exactly one ActionFailed trace event for non-retryable.
 #[test]
 fn bh_shd_03_action_failure_trace_events_count() {
     let config = small_config();
@@ -66,8 +61,6 @@ fn bh_shd_03_action_failure_trace_events_count() {
     );
 }
 
-// BH-SHD-04: find_error_handler_for_failure linear scan on large workflows.
-// Severity: Low. Performance concern only.
 #[test]
 fn bh_shd_04_find_error_handler_linear_scan_fallback() {
     let handler_idx = 20u16;
@@ -99,8 +92,6 @@ fn bh_shd_04_find_error_handler_linear_scan_fallback() {
         Err(_) => return,
     };
     let result = super::helpers::find_error_handler_for_failure(
-        // The body step (step 1) is protected by the ErrorHandler at step 0.
-        // Steps 2..N-1 are NOT protected since they are not the body.
         &workflow,
         vb_core::ids::StepIdx::new(1),
     );
@@ -118,7 +109,6 @@ fn bh_shd_04_find_error_handler_linear_scan_fallback() {
     }
 }
 
-// BH-SHD-05: drain_for_shutdown processes all queued commands.
 #[test]
 fn bh_shd_05_drain_for_shutdown_processes_all_queued_commands() {
     let config = ShardConfig {
@@ -137,8 +127,6 @@ fn bh_shd_05_drain_for_shutdown_processes_all_queued_commands() {
     assert!(shard.is_shutting_down());
 }
 
-// BH-SHD-06: SubmitWithInputs allows arbitrary slot writes before validation.
-// Severity: Medium. Within-range writes of unexpected types could cause issues.
 #[test]
 fn bh_shd_06_submit_with_inputs_writes_slots_before_validation() {
     let config = small_config();
@@ -177,19 +165,15 @@ fn bh_shd_06_submit_with_inputs_writes_slots_before_validation() {
     }
 }
 
-// BH-SHD-07: Frame pool is bounded by capacity — no fresh allocation as fallback.
-// Severity: Low. Mitigated by max_active_runs.
 #[test]
 fn bh_shd_07_frame_pool_bounded_no_fresh_alloc() {
     let mut pool = crate::frame_pool::FramePool::new(2, 1, 2)
         .ok()
         .unwrap_or_else(|| panic!("FramePool::new failed"));
-    // With pre-allocation, taking 2 frames exhausts the pool
     let f1 = pool.take(super::RunId::new(1), vb_core::ids::StepIdx::ZERO);
     let f2 = pool.take(super::RunId::new(2), vb_core::ids::StepIdx::ZERO);
     assert!(f1.is_ok(), "BH-SHD-07: f1 should succeed (within capacity)");
     assert!(f2.is_ok(), "BH-SHD-07: f2 should succeed (within capacity)");
-    // A 3rd take returns AllocationFailed (no fresh allocation fallback)
     let f3 = pool.take(super::RunId::new(3), vb_core::ids::StepIdx::ZERO);
     assert!(
         matches!(f3, Err(vb_core::errors::CoreError::AllocationFailed)),
@@ -197,8 +181,6 @@ fn bh_shd_07_frame_pool_bounded_no_fresh_alloc() {
     );
 }
 
-// BH-SHD-08: pending_timers allows only one timer per run (last wins).
-// Severity: Low. Invariant maintained by workflow structure.
 #[test]
 fn bh_shd_08_pending_timers_last_wins_per_run() {
     let config = small_config();
@@ -240,7 +222,6 @@ fn bh_shd_08_pending_timers_last_wins_per_run() {
     );
 }
 
-// BH-SHD-09: AskAnswer for non-existent run errors correctly.
 #[test]
 fn bh_shd_09_ask_answer_for_nonexistent_run_errors() {
     let config = small_config();

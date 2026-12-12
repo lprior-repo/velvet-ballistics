@@ -37,7 +37,6 @@ pub(super) fn compile_repeat(
     })?)?;
     builder.record_slot(attempt_slot);
     let mut nodes = lower_repeat(id, max_attempts, body_step, done, &mut SlotCompiler::new())?;
-    // RepeatFinish (index 2) chains to the next step.
     if let Some(finish) = nodes.get_mut(2) {
         finish.routing.next = next.into();
     }
@@ -109,14 +108,12 @@ pub(super) fn compile_ask(
         builder.record_slot(slot);
     }
     let mut nodes = lower_ask(id, prompt, answer, timeout, &mut SlotCompiler::new())?;
-    // Ask (index 0) chains to AskResume for structural reachability.
     if let (Some(_ask_node), Some(resume_node)) = (nodes.first(), nodes.get(1)) {
         let resume_id = resume_node.id;
         if let Some(ask_node) = nodes.first_mut() {
             ask_node.routing.next = NodeContinuation::Step(resume_id);
         }
     }
-    // AskResume (index 1) chains to the next step.
     if let Some(resume) = nodes.get_mut(1) {
         resume.routing.next = next.into();
     }

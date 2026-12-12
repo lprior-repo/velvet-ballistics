@@ -187,9 +187,6 @@ struct ReplaySummary {
     wait_scheduled: usize,
     ask_scheduled: usize,
     ask_answered: usize,
-    /// Boundary-suspension count. Mirrors production `RecoveryRuntimeSummary::suspensions`
-    /// semantics: incremented by `RetryScheduledEvent` only. `WaitResolvedEvent`
-    /// (kind 31, RE-009) is a resumption and must NOT inflate this count.
     suspensions: usize,
     terminal: Option<TerminalSummary>,
 }
@@ -378,9 +375,6 @@ fn ask_timed_out_recovery_summary_does_not_count_as_answered() -> Result<(), Str
 
 #[test]
 fn wait_resolved_event_does_not_inflate_suspension_count() -> Result<(), String> {
-    // PO: RE-009 — WaitResolvedEvent (kind 31) is the resumption of a suspended
-    // run, not a new suspension. Only RetryScheduledEvent (kind 19) should
-    // increment the suspension counter; WaitResolvedEvent must be invisible to it.
     let run = RunId::new(85);
     let events = [
         JournalEvent::WaitScheduledEvent {

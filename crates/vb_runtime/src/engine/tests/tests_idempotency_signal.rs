@@ -1,6 +1,3 @@
-// =====================================================================
-// Idempotency key tests
-// =====================================================================
 
 #[test]
 fn compute_idempotency_key_is_deterministic() {
@@ -47,9 +44,6 @@ fn compute_idempotency_key_handles_large_values_without_overflow() {
     assert_eq!(key, key2);
 }
 
-// =====================================================================
-// RuntimeSignal tests
-// =====================================================================
 
 #[test]
 fn runtime_signal_equality_continue() {

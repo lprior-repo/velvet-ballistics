@@ -1,14 +1,3 @@
-//! VB-CONC-003: Timer fired vs cancel/replace/terminal ordering.
-//!
-//! Obligations: PO-007.
-//! Verifier: loom.
-//! Command: `cargo xtask loom --model timer_fired_cancel`.
-//!
-//! This is a verification-only model of captured `TimerFired` delivery.  It is
-//! intentionally smaller than the production shard, but it models the authority
-//! tuple that matters for stale-fire rejection: `(run, generation, deadline,
-//! kind)` plus terminal lifecycle state.
-
 #[cfg(test)]
 use loom::sync::{Arc, Mutex, MutexGuard};
 
@@ -174,8 +163,6 @@ fn assert_lattice(state: &ModelState, outcome: FireOutcome) {
     }
 }
 
-/// Captured fired event versus cancel: either delivery wins and consumes the
-/// timer, or cancel wins and delivery is explicitly stale-after-cancel.
 #[test]
 fn timer_fired_cancel_ordering() {
     loom::model(|| {
@@ -213,8 +200,6 @@ fn timer_fired_cancel_ordering() {
     });
 }
 
-/// Captured fired event versus replacement: either the captured event wins
-/// before replacement, or the replacement wins and stale metadata is rejected.
 #[test]
 fn timer_fired_replace_ordering() {
     loom::model(|| {
@@ -256,9 +241,6 @@ fn timer_fired_replace_ordering() {
     });
 }
 
-/// Captured fired event versus terminal lifecycle transition: either delivery
-/// wins before terminalization, or terminalization wins and stale delivery is
-/// explicitly rejected with no resurrection.
 #[test]
 fn timer_fired_terminal_ordering() {
     loom::model(|| {

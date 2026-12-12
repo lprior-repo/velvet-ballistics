@@ -1,21 +1,9 @@
 #![forbid(unsafe_code)]
-// Pedantic allows: documentation-only lints that would require pervasive changes
-// with no functional impact on correctness or safety.
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::must_use_candidate)]
 #![allow(clippy::doc_markdown)]
 #![allow(clippy::return_self_not_must_use)]
 #![allow(clippy::comparison_chain)]
-//! Fjall append-only journal boundary with full recovery support.
-//!
-//! Provides digest-mismatch detection, full primitive replay (all node kinds),
-//! non-idempotent action blocking during recovery, replay divergence detection,
-//! snapshot-plus-tail journal recovery, and full journal recovery when no
-//! snapshot is available.
-
-// ============================================================================
-// Submodules
-// ============================================================================
 
 mod owned_writer;
 pub use owned_writer::{
@@ -103,7 +91,6 @@ pub mod kani_vb_u8gi_storage_numeric_fields;
 #[path = "verification/kani/kani_vb_u8gi_storage_payload_bounds.rs"]
 pub mod kani_vb_u8gi_storage_payload_bounds;
 
-// --- vb-vzcuf Kani harnesses (PS-001 through PS-009) ---
 #[cfg(all(kani, feature = "kani-vb-vzcuf"))]
 #[path = "verification/kani/kani_vb_vzcuf_ps001.rs"]
 pub mod kani_vb_vzcuf_ps001;
@@ -141,9 +128,6 @@ pub mod preview;
 pub mod process_lock;
 mod public_api;
 
-// PO-010: register the deterministic replay proptest module for `cargo test --lib`
-// evidence collection. This is test-only verification wiring and does not alter
-// production runtime behavior.
 #[cfg(test)]
 #[path = "po010_proptests.rs"]
 mod proptests;
@@ -176,7 +160,6 @@ mod type_tests;
 #[path = "index_tests.rs"]
 mod index_tests;
 
-// vb-3wn7x: pending action index maintenance contract tests.
 #[cfg(test)]
 #[path = "index_maintenance_tests.rs"]
 mod index_maintenance_tests;
@@ -232,13 +215,8 @@ pub mod trimming;
 pub mod types;
 pub mod vb_2bok_durability_gate_tests;
 
-// ============================================================================
-// Re-exports from submodules
-// ============================================================================
-
 pub use public_api::*;
 
-// Core types
 pub use constants::*;
 pub use error::{JournalError, KeyDecodeError};
 pub use events::{DurableActionOutcome, JournalEvent};
@@ -253,35 +231,28 @@ pub use slot_extra::{
 };
 pub use types::*;
 
-// Journal
 pub use journal::incident::{
     IncidentAnalysis, SideEffect, SideEffectCertainty, analyze_incident_events, build_repair_hints,
     derive_lifecycle_state_from_events, event_to_lifecycle, lifecycle_state_to_inspect_status,
 };
 pub use journal::{EventReplayLimit, FjallJournal, ReadOnlyJournal};
 
-// Batch
 pub use batch::JournalWriteBatch;
 
-// Queue
 pub use queue::JournalWriterQueue;
 
-// Types
 pub use types::JournalWriterFlushReport;
 
-// Trimming
 pub use trimming::{
     TrimBlocker, TrimDiagnostic, TrimEligibility, TrimError, TrimPolicy, TrimResult, TrimStatus,
     TrimmedRunResult,
 };
 
-// Codec
 pub use codec::{
     decode_journal_event, decode_record, decode_record_header, encode_record, encode_record_header,
     validate_journal_event_record_kind, verify_digest_match,
 };
 
-// Admission
 pub use admission::{
     AcceptedArtifact, VerificationProof, VerificationWarning, admit_compiled_artifact,
     submit_artifact, submit_artifact_with_contracts,

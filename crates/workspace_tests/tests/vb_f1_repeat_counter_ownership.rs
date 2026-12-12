@@ -243,8 +243,6 @@ fn repeat_max3_executes_three_times() -> Result<(), Box<dyn std::error::Error + 
     Ok(())
 }
 
-/// MALFORMED-IR constructor test: body output slot aliased to repeat counter.
-/// Not reachable from canonical source; validates try_from_parts invariant.
 #[test]
 fn repeat_body_output_mutated_to_counter() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let baseline = compile_max3()?;
@@ -263,8 +261,6 @@ fn repeat_body_output_mutated_to_counter() -> Result<(), Box<dyn std::error::Err
     expect_repeat_counter_foreign_write(result, owner, body, counter_slot)
 }
 
-/// MALFORMED-IR constructor test: body error slot aliased to repeat counter.
-/// Not reachable from canonical source; validates try_from_parts invariant.
 #[test]
 fn repeat_body_error_slot_mutated_to_counter()
 -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -293,8 +289,6 @@ fn repeat_body_error_slot_mutated_to_counter()
     expect_repeat_counter_foreign_write(result, owner, body, counter_slot)
 }
 
-/// MALFORMED-IR constructor test: owner error slot aliased to repeat counter.
-/// Not reachable from canonical source; validates try_from_parts invariant.
 #[test]
 fn repeat_owner_error_slot_mutated_to_counter()
 -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -323,8 +317,6 @@ fn repeat_owner_error_slot_mutated_to_counter()
     expect_repeat_counter_foreign_write(result, owner, owner, counter_slot)
 }
 
-/// MALFORMED-IR constructor test: check error slot aliased to repeat counter.
-/// Not reachable from canonical source; validates try_from_parts invariant.
 #[test]
 fn repeat_check_error_slot_mutated_to_counter()
 -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -354,8 +346,6 @@ fn repeat_check_error_slot_mutated_to_counter()
     expect_repeat_counter_foreign_write(result, owner, writer, counter_slot)
 }
 
-/// MALFORMED-IR constructor test: check next edge severed.
-/// Not reachable from canonical source; validates try_from_parts invariant.
 #[test]
 fn repeat_check_next_none() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let baseline = compile_max3()?;
@@ -375,8 +365,6 @@ fn repeat_check_next_none() -> Result<(), Box<dyn std::error::Error + Send + Syn
     expect_repeat_counter_foreign_write(result, owner, writer, counter_slot)
 }
 
-/// MALFORMED-IR constructor test: check next edge bypasses body to done.
-/// Not reachable from canonical source; validates try_from_parts invariant.
 #[test]
 fn repeat_check_next_done() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let baseline = compile_max3()?;
@@ -404,9 +392,6 @@ fn repeat_check_next_done() -> Result<(), Box<dyn std::error::Error + Send + Syn
     expect_repeat_counter_foreign_write(result, owner, writer, counter_slot)
 }
 
-/// MALFORMED-IR constructor test: body node kind replaced with RetryCheck.
-/// Uses valid forward edges (check, done) from baseline to isolate counter invariant.
-/// Not reachable from canonical source; validates try_from_parts invariant.
 #[test]
 fn repeat_body_kind_retry_check() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let baseline = compile_max3()?;
@@ -431,10 +416,6 @@ fn repeat_body_kind_retry_check() -> Result<(), Box<dyn std::error::Error + Send
     expect_repeat_counter_foreign_write(result, owner, body, counter_slot)
 }
 
-/// MALFORMED-IR constructor test: body node kind replaced with ErrorHandler.
-/// Uses valid forward edges (check, done) from baseline to isolate counter invariant.
-/// Outer error_slot stays None; KIND.error_slot targets counter.
-/// Not reachable from canonical source; validates try_from_parts invariant.
 #[test]
 fn repeat_body_kind_error_handler() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let baseline = compile_max3()?;
@@ -581,7 +562,6 @@ fn find_set_42(workflow: &CompiledWorkflow) -> Option<StepIdx> {
 
 #[test]
 fn test_implicit_counter_writers() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    // Keep the alias probe structurally valid under distinct Reduce targets.
     let source = REPEAT_SOURCE_WITH_TRAILING_SET.replacen(
         "  - id: done\n",
         "  - id: counter_probe_body\n    set:\n      output: counter_probe_value\n      value: \"88\"\n  - id: done\n",
@@ -744,7 +724,6 @@ fn test_explicit_reservation_after_owner() -> Result<(), Box<dyn std::error::Err
     Ok(())
 }
 
-/// Malformed IR constructor probes for conservative global counter reservation.
 #[test]
 fn test_collect_start_foreign_write() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let workflow = compile_with_trailing_set()?;
@@ -800,7 +779,6 @@ fn test_together_join_foreign_write() -> Result<(), Box<dyn std::error::Error + 
     Ok(())
 }
 
-/// Malformed-IR region escape/reentry probe; not canonical-source acceptance.
 #[test]
 fn malformed_ir_loop_rearm_region_crossing_edge()
 -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -866,7 +844,6 @@ fn malformed_ir_loop_rearm_region_crossing_edge()
     Ok(())
 }
 
-/// Forward Jump targeting original next: constructor Ok.
 #[test]
 fn test_jump_forward_target_ok() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let workflow = compile_with_trailing_set()?;
@@ -895,7 +872,6 @@ fn test_jump_forward_target_ok() -> Result<(), Box<dyn std::error::Error + Send 
     Ok(())
 }
 
-/// Self Jump: exact BackwardEdge from trailing to trailing.
 #[test]
 fn test_jump_self_backward_edge() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let workflow = compile_with_trailing_set()?;

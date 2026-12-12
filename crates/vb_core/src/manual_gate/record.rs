@@ -5,56 +5,30 @@ use super::{
 use crate::ids::{ActionId, RunId};
 use serde::{Deserialize, Serialize};
 
-/// Durable record of a gate outcome, journaled by storage and replayed
-/// without external effects.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GateOutcomeRecord {
-    /// Gate the record belongs to.
     pub gate: GateId,
-    /// Run the record belongs to.
     pub run: RunId,
-    /// Gated action.
     pub action: ActionId,
-    /// Operator decision; `None` only for escalations, which no operator made.
     pub decision: Option<GateDecision>,
-    /// Outcome of the evaluation.
     pub outcome: GateOutcome,
-    /// Deciding operator; `None` only for escalations.
     pub approver: Option<ApproverId>,
-    /// Role the approver claimed; `None` only for escalations.
     pub approver_role: Option<ApproverRole>,
-    /// Operator who requested the gated action.
     pub requester: ApproverId,
-    /// Approval reason, when supplied.
     pub reason: Option<String>,
-    /// Whether the evidence bundle was displayed to the approver.
     pub evidence_shown: bool,
-    /// Digest of the evidence bundle bound to the outcome.
     pub evidence_bundle_digest: GateDigest,
-    /// Digest of the prompt bound to the outcome.
     pub prompt_digest: GateDigest,
-    /// Digest of the escalation policy bound to the outcome.
     pub escalation_policy_digest: GateDigest,
-    /// Delegate target; present only for delegations.
     pub delegated_to: Option<ApproverId>,
-    /// True only for break-glass approvals.
     pub break_glass: bool,
-    /// Break-glass justification; present only for break-glass approvals.
     pub break_glass_justification: Option<String>,
-    /// Gate opening time in milliseconds since the UNIX epoch.
     pub opened_at_ms: u64,
-    /// Outcome time in milliseconds since the UNIX epoch.
     pub decided_at_ms: u64,
-    /// Approval receipt; present only for approvals.
     pub receipt: Option<ApprovalReceipt>,
 }
 
 impl GateOutcomeRecord {
-    /// Checks the structural invariants of the record: non-zero identifiers,
-    /// valid identities/roles, decision/outcome correspondence, receipt
-    /// presence and field consistency exactly for approvals, delegation fields
-    /// exactly for delegations, and break-glass fields exactly for break-glass
-    /// approvals.
     #[must_use]
     pub fn is_structurally_valid(&self) -> bool {
         if self.gate.get() == 0
@@ -125,8 +99,6 @@ impl GateOutcomeRecord {
             && receipt.digest != GateDigest::ZERO
     }
 
-    /// Checks the record against its gate: identifiers, action, and the
-    /// evidence, prompt, and escalation digests must all match.
     #[must_use]
     pub fn matches_gate(&self, gate: &ManualGate) -> bool {
         self.gate == gate.id

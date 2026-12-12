@@ -9,7 +9,6 @@ use super::support::{TestResult, checkpoint, fixture};
 
 #[test]
 fn object_keys_are_reachable() -> TestResult<()> {
-    // Given: workflow declares input slot 0 as Object
     let wf = fixture(
         1,
         vec![CompiledInputSlot {
@@ -21,7 +20,6 @@ fn object_keys_are_reachable() -> TestResult<()> {
         4,
     )?;
 
-    // Given: checkpoint has two symbols and one object with two distinct fields
     let mut cp = checkpoint(8);
     cp.symbols.push(Box::from("left"));
     cp.symbols.push(Box::from("right"));
@@ -30,7 +28,6 @@ fn object_keys_are_reachable() -> TestResult<()> {
         ObjectField::clean(SymbolId::new(1), SlotValue::I64(2)),
     ]));
 
-    // When: bundle is constructed with object root
     let roots: Box<[(SlotIdx, SlotValue, Taint)]> = Box::from([(
         SlotIdx::new(0),
         SlotValue::Object(ObjectId::new(0)),
@@ -39,7 +36,6 @@ fn object_keys_are_reachable() -> TestResult<()> {
 
     let bundle = OwnedRootBundle::new(roots.clone(), cp.clone(), &wf)?;
 
-    // Then: bundle accepts and preserves roots and checkpoint
     assert!(bundle.matches_workflow(&wf));
     assert_eq!(bundle.roots(), roots.as_ref());
     assert_eq!(bundle.checkpoint(), &cp);
@@ -58,7 +54,6 @@ fn object_keys_are_reachable() -> TestResult<()> {
 
 #[test]
 fn duplicate_object_key() -> TestResult<()> {
-    // Given: workflow declares input slot 0 as Object
     let wf = fixture(
         1,
         vec![CompiledInputSlot {
@@ -70,7 +65,6 @@ fn duplicate_object_key() -> TestResult<()> {
         4,
     )?;
 
-    // Given: checkpoint has one object with two fields sharing the same key
     let mut cp = checkpoint(8);
     cp.symbols.push(Box::from("key"));
     cp.objects.push(Box::from([
@@ -78,7 +72,6 @@ fn duplicate_object_key() -> TestResult<()> {
         ObjectField::clean(SymbolId::new(0), SlotValue::I64(2)),
     ]));
 
-    // When: bundle is constructed
     let roots: Box<[(SlotIdx, SlotValue, Taint)]> = Box::from([(
         SlotIdx::new(0),
         SlotValue::Object(ObjectId::new(0)),
@@ -87,7 +80,6 @@ fn duplicate_object_key() -> TestResult<()> {
 
     let result = OwnedRootBundle::new(roots, cp, &wf);
 
-    // Then: duplicate key is detected with exact object and key ids
     let err = result.err().ok_or("expected duplicate key error")?;
     match err {
         OwnedRootBundleError::GraphDuplicateObjectKey { object, key } => {
@@ -104,7 +96,6 @@ fn duplicate_object_key() -> TestResult<()> {
 
 #[test]
 fn every_arena_unreachable() -> TestResult<()> {
-    // Given: four arena node types, each unreachable from scalar root
     let cases = [
         ArenaNode::Symbol(SymbolId::new(0)),
         ArenaNode::List(ListId::new(0)),
@@ -117,7 +108,6 @@ fn every_arena_unreachable() -> TestResult<()> {
     for node in cases {
         checked = checked.checked_add(1).ok_or("count overflow")?;
 
-        // Given: workflow declares input slot 0 as I64 (scalar, no arena refs)
         let wf = fixture(
             1,
             vec![CompiledInputSlot {
@@ -129,7 +119,6 @@ fn every_arena_unreachable() -> TestResult<()> {
             4,
         )?;
 
-        // Given: checkpoint has exactly one arena entry matching this node
         let mut cp = checkpoint(8);
         match &node {
             ArenaNode::Symbol(_) => {
@@ -147,13 +136,11 @@ fn every_arena_unreachable() -> TestResult<()> {
             }
         }
 
-        // When: bundle is constructed with scalar root
         let roots: Box<[(SlotIdx, SlotValue, Taint)]> =
             Box::from([(SlotIdx::new(0), SlotValue::I64(1), Taint::Clean)]);
 
         let result = OwnedRootBundle::new(roots, cp, &wf);
 
-        // Then: unreachable arena entry is detected with exact node
         let err = result.err().ok_or("expected unreachable error")?;
         match err {
             OwnedRootBundleError::GraphUnreachable { node: actual } => {

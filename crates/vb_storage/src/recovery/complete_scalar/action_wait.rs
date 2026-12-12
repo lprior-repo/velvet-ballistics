@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Action and wait replay for owned deterministic traces.
 
 use super::driver::Driver;
 use super::invalid;
@@ -12,7 +11,6 @@ use vb_core::{
     StepState, WorkflowDigest,
 };
 
-/// One scheduled action boundary awaiting its durable completion envelope.
 #[derive(Debug)]
 pub(super) struct ScheduledAction {
     pub(super) ticket: ActionTicket,

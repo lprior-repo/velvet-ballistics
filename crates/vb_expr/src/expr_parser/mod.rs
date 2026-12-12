@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Expression parser producing a typed AST from token streams.
 
 use crate::lexer::{BinaryOp, LiteralToken, Token, UnaryOp, infix_binding_power};
 use crate::{ExprError, ExprResult};
@@ -12,12 +11,9 @@ pub(crate) mod miri_tests;
 pub mod tests;
 pub mod types;
 
-/// Maximum nesting depth for the parser.
 const MAX_DEPTH: u8 = 64;
-/// Maximum helper call arguments.
 const MAX_HELPER_ARGS: usize = 8;
 
-/// Parses a complete expression from a token slice.
 pub fn parse_expr(tokens: &[Token]) -> ExprResult<ExprAst> {
     let mut parser = Parser::new(tokens);
     let expr = parser.parse_precedence(0, 0)?;
@@ -193,7 +189,6 @@ fn literal_ast(lit: LiteralToken) -> ExprAst {
     }
 }
 
-/// Maps a helper name string to the typed helper enum.
 pub fn parse_helper_name(name: &str) -> Option<ExprHelper> {
     match name {
         "contains" => Some(ExprHelper::Contains),
@@ -213,7 +208,6 @@ pub fn parse_helper_name(name: &str) -> Option<ExprHelper> {
     }
 }
 
-/// Returns the expected arity for a helper.
 pub const fn helper_arity(helper: ExprHelper) -> usize {
     match helper {
         ExprHelper::Exists
@@ -227,7 +221,6 @@ pub const fn helper_arity(helper: ExprHelper) -> usize {
     }
 }
 
-/// Returns the canonical name of a helper.
 pub const fn helper_name(helper: ExprHelper) -> &'static str {
     match helper {
         ExprHelper::Contains => "contains",

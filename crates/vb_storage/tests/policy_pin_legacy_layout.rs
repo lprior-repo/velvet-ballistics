@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Legacy layout compatibility tests for policy pin variants (vb-h7rex).
-//!
-//! Verifies that tag 24 (RunAdmission) and tag 36 (RunAdmissionBound)
-//! preserve the exact historical postcard byte layout, ensuring
-//! simultaneous encoder/decoder drift detection and cross-version
-//! journal readability.
 
 use vb_core::{Capability, RunId, WorkflowDigest, ids::ActionId};
 use vb_storage::{

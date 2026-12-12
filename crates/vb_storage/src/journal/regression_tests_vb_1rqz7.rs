@@ -1,22 +1,3 @@
-//! Regression tests for bead vb-1rqz7.3 (SJ-005).
-//!
-//! These tests pin the explicit lifecycle-state mapping of every previously
-//! unmapped `JournalEvent` variant in
-//! `derive_lifecycle_state_from_events` / `event_to_lifecycle`. Before this
-//! fix, five variants fell through a wildcard arm masked by
-//! `#[allow(unreachable_patterns)]`:
-//!
-//! - `ActionScheduledTicket`  -> `LifecycleState::Active`
-//! - `ActionCompletedEnvelope` -> `LifecycleState::Active`
-//! - `WaitResolvedEvent`       -> `LifecycleState::Active`
-//! - `RunKilled`              -> `LifecycleState::Cancelled`
-//! - `AskTimedOutEvent`       -> `LifecycleState::Active`
-//!
-//! Each variant has at least one test below that constructs the event and
-//! asserts the resulting lifecycle state. The tests are placed in the journal
-//! module (the owner of the function under test) and registered in
-//! `journal/mod.rs` under `#[cfg(test)]`.
-
 #![forbid(unsafe_code)]
 
 use crate::EventSeq;
@@ -28,7 +9,6 @@ use vb_core::{
     ids::SeqNo, workflow::LifecycleState,
 };
 
-/// Minimal `ActionTicket` for any test that needs one.
 fn sample_ticket() -> ActionTicket {
     ActionTicket {
         run: RunId::new(1),
@@ -46,8 +26,6 @@ fn sample_ticket() -> ActionTicket {
 fn run() -> RunId {
     RunId::new(1)
 }
-
-// ----- previously unmapped variants (the actual fix surface) -------------
 
 #[test]
 fn action_scheduled_ticket_maps_to_active() {
@@ -110,8 +88,6 @@ fn ask_timed_out_event_maps_to_active() {
     };
     assert_eq!(event_to_lifecycle(&event), LifecycleState::Active);
 }
-
-// ----- terminal-state assertions (regression for run_cancelled sibling) --
 
 #[test]
 fn run_cancelled_maps_to_cancelled() {
@@ -189,8 +165,6 @@ fn action_failed_event_maps_to_failed() {
     assert_eq!(event_to_lifecycle(&event), LifecycleState::Failed);
 }
 
-// ----- waiting-answer surface -------------------------------------------
-
 #[test]
 fn wait_scheduled_event_maps_to_waiting_answer() {
     let event = JournalEvent::WaitScheduledEvent {
@@ -223,8 +197,6 @@ fn ask_answered_event_maps_to_waiting_answer() {
     };
     assert_eq!(event_to_lifecycle(&event), LifecycleState::WaitingAnswer);
 }
-
-// ----- remaining active-mapped variants (extra coverage) ----------------
 
 #[test]
 fn run_accepted_maps_to_active() {
@@ -320,8 +292,6 @@ fn retry_scheduled_event_maps_to_active() {
     assert_eq!(event_to_lifecycle(&event), LifecycleState::Active);
 }
 
-// ----- derive_lifecycle_state_from_events last-wins behaviour -----------
-
 #[test]
 fn derive_returns_pending_for_empty_events() {
     let result = crate::derive_lifecycle_state_from_events(&[]);
@@ -330,7 +300,6 @@ fn derive_returns_pending_for_empty_events() {
 
 #[test]
 fn derive_last_event_dominates_when_first_events_disagree() {
-    // First event would map to Active; last is RunKilled (Cancelled).
     let events = vec![
         JournalEvent::StepStarted {
             run: run(),
@@ -388,14 +357,6 @@ fn derive_last_event_ask_timed_out_resumes_to_active() {
     assert_eq!(result, LifecycleState::Active);
 }
 
-// ----- exhaustiveness coverage: every known variant is mapped -----------
-
-/// Exhaustiveness-style guard: asserts every `JournalEvent` variant is
-/// mapped to some `LifecycleState`. The compiler cannot enforce this for
-/// non-exhaustive enums, so this test serves as a contract check: any
-/// future variant added without an arm in `event_to_lifecycle` will leave
-/// this list out of date and fail CI before the production code paths
-/// silently downgrade the new variant to `Active`.
 #[test]
 fn every_known_variant_has_an_event_to_lifecycle_mapping() {
     let events: Vec<JournalEvent> = vec![
@@ -551,15 +512,9 @@ fn every_known_variant_has_an_event_to_lifecycle_mapping() {
         },
     ];
 
-    // 23 known variants as of this fix. If a new variant is added, the
-    // match in `event_to_lifecycle` becomes non-exhaustive and the build
-    // fails before this list grows stale; either way, this number should
-    // equal the number of explicit arms in `event_to_lifecycle`.
     assert_eq!(events.len(), 23);
 
     for event in &events {
-        // We only care that the function does not panic. Specific state
-        // assertions live in the per-variant tests above.
         let _state = event_to_lifecycle(event);
     }
 }

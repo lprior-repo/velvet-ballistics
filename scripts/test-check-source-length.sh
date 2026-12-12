@@ -1,17 +1,4 @@
 #!/usr/bin/env bash
-# Unit tests for scripts/lib-source-length.sh.
-#
-# These tests exercise the categorization and limit-lookup functions
-# directly. They are written in plain bash so they run on every CI box
-# without extra dependencies. The goal is to lock in path-to-category
-# matching behavior so a refactor cannot silently mis-classify a file.
-#
-# Run from the script directory:
-#   bash scripts/test-check-source-length.sh
-#
-# Exit codes:
-#   0   all tests passed
-#   1   at least one test failed
 
 set -euo pipefail
 
@@ -23,8 +10,6 @@ SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib-source-length.sh
 . "$SCRIPT_DIR/lib-source-length.sh"
 
-# TAP-ish output. Each successful assertion increments PASS; each failure
-# increments FAIL and emits a diagnostic.
 PASS=0
 FAIL_CASES=()
 
@@ -56,7 +41,6 @@ assert_match() {
   fi
 }
 
-# ---- production categorization ----------------------------------------
 
 assert_eq 'production: crates/vb_core/src/lib.rs' \
   production "$(sl_categorize crates/vb_core/src/lib.rs)"
@@ -73,7 +57,6 @@ assert_eq 'production: scripts/forbidden_scan.rs' \
 assert_eq 'production: scripts/check-workspace-assertions.rs' \
   production "$(sl_categorize scripts/check-workspace-assertions.rs)"
 
-# ---- test_in_src categorization -----------------------------------------
 
 assert_eq 'test_in_src: tests.rs directly in src' \
   test_in_src "$(sl_categorize crates/vb_expr/src/expr_eval_tests.rs)"
@@ -98,7 +81,6 @@ assert_eq 'test_in_src: nested deep tests.rs' \
 assert_eq 'test_in_src: tests with prefix tests_' \
   test_in_src "$(sl_categorize crates/vb_compile/src/tests_proptest.rs)"
 
-# ---- test_top_level categorization -------------------------------------
 
 assert_eq 'test_top_level: crates/foo/tests/bar.rs' \
   test_top_level "$(sl_categorize crates/foo/tests/bar.rs)"
@@ -112,7 +94,6 @@ assert_eq 'test_top_level: crates/foo/benches/baz.rs' \
 assert_eq 'test_top_level: top-level benches/foo.rs' \
   test_top_level "$(sl_categorize benches/foo.rs)"
 
-# ---- kani / verus / flux / verification categorization ------------------
 
 assert_eq 'kani: verification/kani/foo.rs' \
   kani "$(sl_categorize verification/kani/foo.rs)"
@@ -141,7 +122,6 @@ assert_eq 'flux: contracts/flux/foo.rs' \
 assert_eq 'verification: src/verification/foo.rs' \
   verification "$(sl_categorize crates/vb_core/src/verification/foo.rs)"
 
-# ---- generated / perf exclusions ---------------------------------------
 
 assert_eq 'generated: src/generated/foo.rs' \
   generated "$(sl_categorize crates/vb_core/src/generated/foo.rs)"
@@ -155,7 +135,6 @@ assert_eq 'excluded is_excluded(generated) returns 0' \
 assert_eq 'not-excluded is_excluded(verus) returns empty' \
   '' "$(sl_is_excluded verus && echo yes || echo '')"
 
-# ---- limit and warn_at values -----------------------------------------
 
 assert_eq 'limit production = 300' \
   300 "$(sl_limit production)"
@@ -195,14 +174,12 @@ assert_eq 'warn_at generated = -1' \
 assert_eq 'warn_at perf = -1' \
   '-1' "$(sl_warn_at perf)"
 
-# ---- bead id validation ------------------------------------------------
 
 assert_match 'bead id valid: vb-95nyw' \
   '^vb-[a-z0-9]+(\.[a-z0-9]+)*$' 'vb-95nyw'
 assert_match 'bead id valid: vb-jpq7.47' \
   '^vb-[a-z0-9]+(\.[a-z0-9]+)*$' 'vb-jpq7.47'
 
-# Negative tests via reverse logic
 assert_no_match() {
   local desc="$1"
   local pattern="$2"
@@ -225,7 +202,6 @@ assert_no_match 'bead id invalid: TODO' \
 assert_no_match 'bead id invalid: vb-UPPER' \
   '^vb-[a-z0-9]+(\.[a-z0-9]+)*$' 'vb-UPPER'
 
-# ---- ledger row parsing -----------------------------------------------
 
 assert_match 'ledger row parses with 5 columns' \
   '^[^|]+\|[^|]+\|vb-[^|]+\|[^|]+\|[^|]+$' \
@@ -235,7 +211,6 @@ assert_match 'ledger row with category 6th column' \
   '^[^|]+\|[^|]+\|vb-[^|]+\|[^|]+\|[^|]+\|test_in_src$' \
   'crates/vb_core/src/foo/tests.rs|lewis|vb-95nyw|split-after-landing|over 1500|test_in_src'
 
-# ---- summary -----------------------------------------------------------
 
 TOTAL=$((PASS + ${#FAIL_CASES[@]}))
 

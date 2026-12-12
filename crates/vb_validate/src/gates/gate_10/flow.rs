@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Gate 10 checks for branching and fan-out node kinds.
-
 use super::{Limits, ensure_below};
 use crate::ValidationResult;
 use vb_core::ids::{SlotIdx, StepIdx};

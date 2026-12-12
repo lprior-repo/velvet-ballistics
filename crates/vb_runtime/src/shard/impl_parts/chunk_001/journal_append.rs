@@ -67,10 +67,6 @@ impl Shard {
         self.append_journal_event_batch(&events)
     }
 
-    /// `#[cfg(kani)]` replacement for `append_journal_event` that returns
-    /// nondeterministic Ok or Err. Trust boundary TB-vb282my-journal-stub-001.
-    /// Production journal append uses Fjall-backed persistence; stubbed version
-    /// exercises error paths and ordering verification without real I/O.
     #[cfg(kani)]
     pub(crate) fn append_journal_event(
         &mut self,

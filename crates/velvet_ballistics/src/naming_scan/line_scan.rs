@@ -6,7 +6,6 @@ use super::classify_occurrence;
 use super::ordering::compare_finding;
 use super::types::*;
 
-/// Upper bound on scanned source files (16 MiB) to prevent OOM on huge files.
 const MAX_SCAN_FILE_BYTES: usize = 16_777_216;
 
 pub fn scan_file(

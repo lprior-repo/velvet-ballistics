@@ -56,9 +56,6 @@ steps:
       result: "$step.gather"
 "#;
 
-    // Source compilation already proves the Set->Do->Set reference chain
-    // lowers to a real action boundary. Do not pretend completion or resume.
-
     let mut run = SourceRun::new(
         source,
         &[SlotValue::I64(11), SlotValue::I64(22), SlotValue::I64(33)],
@@ -66,8 +63,6 @@ steps:
     )?;
     let before = run.workflow.to_parts();
 
-    // Use real ValueStore, inputList[11,22,33], and actual contracts from
-    // the runtime's action contract system — not hand-built IR or mutations.
     let contract0 = action_contract(vb_core::ActionId::new(0))?;
     let contracts = vec![contract0];
 
@@ -85,7 +80,6 @@ steps:
     )
     .map_err(|e| format!("{e:?}"))?;
 
-    // Assert RuntimeSignal::AwaitingAction(ticket) with expected ticket fields
     let RuntimeSignal::AwaitingAction(ticket) = signal else {
         return Err(format!("expected AwaitingAction signal, got {signal:?}"));
     };
@@ -105,8 +99,6 @@ steps:
         ));
     }
 
-    // Assert the Do input slot equals run.output(1)? (set-copied's output),
-    // and read the actual page values from the store.
     let do_input_slot = run.output(1)?;
     let node = run
         .workflow
@@ -138,8 +130,6 @@ steps:
         }
     }
 
-    // Source input unchanged; workflow parts unchanged; step 3 (set-echoed)
-    // is past the action boundary and must remain uninitialized.
     run.assert_input(
         &[SlotValue::I64(11), SlotValue::I64(22), SlotValue::I64(33)],
         Taint::Clean,
@@ -153,7 +143,6 @@ steps:
         run.frame.read_slot(tail),
         Err(vb_core::CoreError::SlotUninitialized { slot: tail })
     );
-    // Full completion remains blocked by public Runtime owned-List admission (vb-8eocj.6.1).
 
     Ok(())
 }

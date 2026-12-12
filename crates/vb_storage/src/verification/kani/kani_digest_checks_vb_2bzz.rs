@@ -1,16 +1,7 @@
 #![forbid(unsafe_code)]
-//! Kani proof harnesses for digest-check functions exposed by vb-2bzz.
-//!
-//! Targets: `check_action_abi_digests` and `check_policy_digests` from
-//! `vb_storage::recovery::recover`.  Every harness uses `kani::any()` to
-//! generate digest inputs — no hardcoded shapes — so proofs cover the full
-//! digest space.
-//!
-//! Obligations: PPI-005 … PPI-014
 
 use vb_core::{ActionId, StepIdx, WorkflowDigest};
 
-/// Generate a random non-zero 32-byte digest.
 fn arbitrary_nonzero_digest() -> WorkflowDigest {
     loop {
         let bytes: [u8; 32] = kani::any();
@@ -20,11 +11,6 @@ fn arbitrary_nonzero_digest() -> WorkflowDigest {
     }
 }
 
-// ===================================================================
-// Fail-fast ordering — first mismatch wins
-// ===================================================================
-
-/// PPI-005: `check_action_abi_digests` returns the *first* mismatch.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_check_action_abi_fail_fast() {
@@ -53,7 +39,6 @@ fn kani_check_action_abi_fail_fast() {
     }
 }
 
-/// PPI-006: `check_policy_digests` returns the *first* mismatch.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_check_policy_fail_fast() {
@@ -82,11 +67,6 @@ fn kani_check_policy_fail_fast() {
     }
 }
 
-// ===================================================================
-// Empty-input edge: no panic, returns Ok
-// ===================================================================
-
-/// PPI-007: empty ABI entry list returns Ok (no panic).
 #[kani::proof]
 #[kani::unwind(3)]
 fn kani_check_action_abi_empty() {
@@ -97,7 +77,6 @@ fn kani_check_action_abi_empty() {
     kani::assert(result.is_ok(), "empty ABI list should return Ok");
 }
 
-/// PPI-008: empty policy entry list returns Ok (no panic).
 #[kani::proof]
 #[kani::unwind(3)]
 fn kani_check_policy_empty() {
@@ -108,11 +87,6 @@ fn kani_check_policy_empty() {
     kani::assert(result.is_ok(), "empty policy list should return Ok");
 }
 
-// ===================================================================
-// All-match: no panic, returns Ok
-// ===================================================================
-
-/// PPI-009: all ABI entries match → Ok.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_check_action_abi_all_match() {
@@ -130,7 +104,6 @@ fn kani_check_action_abi_all_match() {
     kani::assert(result.is_ok(), "all-matching ABI list should return Ok");
 }
 
-/// PPI-010: all policy entries match → Ok.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_check_policy_all_match() {
@@ -148,11 +121,6 @@ fn kani_check_policy_all_match() {
     kani::assert(result.is_ok(), "all-matching policy list should return Ok");
 }
 
-// ===================================================================
-// Mismatch position coverage — last entry is the one that fails
-// ===================================================================
-
-/// PPI-011: mismatch is in the last entry.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_check_action_abi_mismatch_last() {
@@ -181,7 +149,6 @@ fn kani_check_action_abi_mismatch_last() {
     }
 }
 
-/// PPI-012: mismatch is in the last policy entry.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_check_policy_mismatch_last() {
@@ -210,11 +177,6 @@ fn kani_check_policy_mismatch_last() {
     }
 }
 
-// ===================================================================
-// Panic-freedom: never unwrap / expect / panic on valid inputs
-// ===================================================================
-
-/// PPI-013: `check_action_abi_digests` never panics for arbitrary inputs.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_check_action_abi_no_panic() {
@@ -232,7 +194,6 @@ fn kani_check_action_abi_no_panic() {
     let _ = check_action_abi_digests(&entries);
 }
 
-/// PPI-014: `check_policy_digests` never panics for arbitrary inputs.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_check_policy_no_panic() {

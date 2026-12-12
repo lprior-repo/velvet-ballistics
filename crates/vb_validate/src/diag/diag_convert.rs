@@ -1,12 +1,7 @@
 #![forbid(unsafe_code)]
-//! Diagnostic collection and test helpers for validation errors.
-//!
-//! Contains the `all_variants` helper used by multiple test modules.
-
 #![allow(unreachable_pub)]
 use crate::ValidationError;
 
-/// Returns an owned vec of every ValidationError variant with representative field values.
 pub(super) fn all_variants() -> Vec<ValidationError> {
     vec![
         ValidationError::DuplicateKey,

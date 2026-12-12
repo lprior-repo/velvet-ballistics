@@ -1,10 +1,3 @@
-//! vb-eirmk.10: source primitive shipping-ingress behavioral matrix.
-//!
-//! Each scenario compiles authored YAML with the production compiler,
-//! persists an accepted artifact in a real Fjall journal, drives a real
-//! runtime, asserts exact durable terminal evidence, and where applicable
-//! drops both handles and reopens through public recovery.
-
 #![forbid(unsafe_code)]
 
 #[path = "shipping_ingress_matrix/failure_matrix.rs"]

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Single-flight framing and bounded partial I/O.
 use super::dispatch::dispatch_command_with_resolver;
 use super::helpers::{MagicValidationState, validate_magic_early};
 use super::{
@@ -24,13 +23,9 @@ enum ReadProgress {
 }
 
 enum WriteResult {
-    /// Connection closed (peer EOF).
     Closed,
-    /// Bytes written; caller should continue writing.
     Wrote,
-    /// Would block; try again later.
     WouldBlock,
-    /// Interrupted; retry immediately.
     Interrupted,
 }
 

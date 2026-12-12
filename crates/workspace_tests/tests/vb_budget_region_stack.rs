@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-// Hand-written budget fixtures, not canonical reachability coverage.
-
 use vb_core::budget::WholeWorkflowBudget;
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, NodeContinuation, ResourceContract};

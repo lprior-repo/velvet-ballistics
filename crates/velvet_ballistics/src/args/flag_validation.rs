@@ -1,14 +1,10 @@
 #![forbid(unsafe_code)]
-//! Known-flag validation for subcommand argument lists: per-command
-//! positional limits, value-flag shape checks, and emit-mode domains.
 
 use std::ffi::OsString;
 
 use super::error::ParseError;
 use super::flag_spec::{FlagSpec, known_flag_spec};
 
-/// Maximum positional arguments accepted per command, when the command's
-/// parser is positional-countable. Commands with bespoke parsers return None.
 fn max_positionals(command: &str) -> Option<usize> {
     match command {
         "validate" | "verify" | "explain" | "compile" | "bench-run" | "graph" | "simulate"
@@ -20,7 +16,6 @@ fn max_positionals(command: &str) -> Option<usize> {
     }
 }
 
-/// Value flags whose value is a filesystem path and must not be empty.
 const PATH_VALUE_FLAGS: &[&str] = &[
     "--db",
     "--against",

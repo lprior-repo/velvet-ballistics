@@ -1,7 +1,3 @@
-// ---------------------------------------------------------------------------
-// Edge-case tests: taint merge, value fact constructors, empty workflow,
-// zero-step resource limits
-// ---------------------------------------------------------------------------
 
 #[test]
 fn edge_taint_merge_clean_clean_returns_clean() {
@@ -131,18 +127,9 @@ fn value_fact_secret_has_secret_taint() {
     assert_eq!(fact.value_type, ValueType::Text);
 }
 
-// =========================================================================
-// DerivedFromSecret taint lattice tests (DEF-1 coverage gap)
-// Lattice: Clean < DerivedFromSecret < Secret
-// merge() rules per Section 47:
-//   - Secret + anything = Secret
-//   - DerivedFromSecret + anything (except Secret) = DerivedFromSecret
-//   - Clean + Clean = Clean
-// =========================================================================
 
 #[test]
 fn taint_merge_clean_derived_from_secret_is_derived_from_secret() {
-    // Lattice: Clean.merge(DerivedFromSecret) = DerivedFromSecret
     assert_eq!(
         Taint::Clean.merge(Taint::DerivedFromSecret),
         Taint::DerivedFromSecret,
@@ -152,7 +139,6 @@ fn taint_merge_clean_derived_from_secret_is_derived_from_secret() {
 
 #[test]
 fn taint_merge_derived_from_secret_clean_is_derived_from_secret() {
-    // Lattice: DerivedFromSecret.merge(Clean) = DerivedFromSecret
     assert_eq!(
         Taint::DerivedFromSecret.merge(Taint::Clean),
         Taint::DerivedFromSecret,
@@ -162,7 +148,6 @@ fn taint_merge_derived_from_secret_clean_is_derived_from_secret() {
 
 #[test]
 fn taint_merge_derived_from_secret_derived_from_secret_is_derived_from_secret() {
-    // Lattice: DerivedFromSecret.merge(DerivedFromSecret) = DerivedFromSecret
     assert_eq!(
         Taint::DerivedFromSecret.merge(Taint::DerivedFromSecret),
         Taint::DerivedFromSecret,
@@ -172,7 +157,6 @@ fn taint_merge_derived_from_secret_derived_from_secret_is_derived_from_secret() 
 
 #[test]
 fn taint_merge_secret_derived_from_secret_is_secret() {
-    // Lattice: Secret dominates DerivedFromSecret
     assert_eq!(
         Taint::Secret.merge(Taint::DerivedFromSecret),
         Taint::Secret,
@@ -182,7 +166,6 @@ fn taint_merge_secret_derived_from_secret_is_secret() {
 
 #[test]
 fn taint_merge_derived_from_secret_secret_is_secret() {
-    // Lattice: Secret dominates DerivedFromSecret (commutative)
     assert_eq!(
         Taint::DerivedFromSecret.merge(Taint::Secret),
         Taint::Secret,
@@ -192,7 +175,6 @@ fn taint_merge_derived_from_secret_secret_is_secret() {
 
 #[test]
 fn taint_merge_derived_from_secret_is_commutative() {
-    // DerivedFromSecret merge must be commutative like all other taint merges
     assert_eq!(
         Taint::DerivedFromSecret.merge(Taint::Clean),
         Taint::Clean.merge(Taint::DerivedFromSecret),
@@ -207,24 +189,19 @@ fn taint_merge_derived_from_secret_is_commutative() {
 
 #[test]
 fn taint_lattice_three_levels_all_reachable() {
-    // Prove all three lattice levels are reachable via merge
     let clean = Taint::Clean;
     let derived = Taint::DerivedFromSecret;
     let secret = Taint::Secret;
 
-    // Level 0: Clean
     assert_eq!(clean.merge(clean), clean);
 
-    // Level 1: DerivedFromSecret reachable from Clean
     assert_eq!(clean.merge(derived), derived);
     assert_eq!(derived.merge(clean), derived);
 
-    // Level 2: Secret reachable from both Clean and DerivedFromSecret
     assert_eq!(clean.merge(secret), secret);
     assert_eq!(secret.merge(clean), secret);
     assert_eq!(derived.merge(secret), secret);
     assert_eq!(secret.merge(derived), secret);
 
-    // Level 1: DerivedFromSecret also reachable as self
     assert_eq!(derived.merge(derived), derived);
 }

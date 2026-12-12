@@ -1,4 +1,3 @@
-//! Other command parsers (agent-context, ai-context, doctor, diff).
 #![forbid(unsafe_code)]
 
 use std::ffi::OsString;
@@ -123,7 +122,6 @@ pub(super) fn parse_doctor(args: &[OsString]) -> Result<Command, ParseError> {
     Ok(Command::Doctor { db, output })
 }
 
-/// Positional arguments of `diff`, skipping flags and their values.
 fn diff_positionals(args: &[OsString]) -> Vec<String> {
     let mut found = Vec::new();
     let mut skip_value = false;
@@ -146,8 +144,6 @@ fn diff_positionals(args: &[OsString]) -> Vec<String> {
     found
 }
 
-/// `diff <run_a> <run_b> --db <path>` compares runs; `diff <workflow.yaml>
-/// (--against <old.yaml> | --db <path>)` compares workflow definitions.
 pub(super) fn parse_diff(args: &[OsString]) -> Result<Command, ParseError> {
     validate_known_flags(args, "diff")?;
     let mut positionals = diff_positionals(args).into_iter();

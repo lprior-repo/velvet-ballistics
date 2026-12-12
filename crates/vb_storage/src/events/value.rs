@@ -4,19 +4,12 @@ use crate::JournalError;
 use vb_core::SlotValue;
 
 impl JournalEvent {
-    /// Returns the slot value if this is a `SlotWrittenEvent` and a value was captured.
-    ///
-    /// Returns `Ok(None)` if no value was captured (absent optional payload).
-    /// Returns `Ok(Some(slot_value))` if decoding succeeded.
-    /// Returns `Err(JournalError::PostcardDecodeFailed(_))` if bytes are corrupt/truncated.
-    /// Returns `Err(JournalError::PayloadTooLarge)` if bytes exceed the maximum allowed size.
     #[must_use = "slot_value returns a fallible result that must be handled"]
     pub fn slot_value(&self) -> Result<Option<SlotValue>, JournalError> {
         match self {
             Self::SlotWrittenEvent {
                 value: Some(bytes), ..
             } => {
-                // First check payload size bounds before attempting decode.
                 let max_bytes = crate::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES;
                 let len_u32 =
                     u32::try_from(bytes.len()).map_err(|_| JournalError::PayloadTooLarge {
@@ -29,7 +22,6 @@ impl JournalEvent {
                         max: max_bytes,
                     });
                 }
-                // Decode with typed error propagation and reject trailing bytes.
                 let (slot_value, rest) = postcard::take_from_bytes::<SlotValue>(bytes)
                     .map_err(JournalError::PostcardDecodeFailed)?;
                 if !rest.is_empty() {
@@ -39,9 +31,7 @@ impl JournalEvent {
                 }
                 Ok(Some(slot_value))
             }
-            // Explicit absent branch for optional payloads.
             Self::SlotWrittenEvent { value: None, .. } => Ok(None),
-            // Non-SlotWrittenEvent variants have no slot value.
             _ => Ok(None),
         }
     }

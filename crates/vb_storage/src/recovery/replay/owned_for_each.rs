@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-//! Deterministic owned-arena trace replay from retained input checkpoints.
-//!
-//! Replays recorded activation order for supported bounded controls, including incremental ConcurrentV3 ForEach, preserving live arena handle allocation. Handles created after admission are reconstructed from the same retained input checkpoint and deterministic transitions.
 
 use vb_core::frame::StepState;
 use vb_core::value_store::ValueStoreCheckpointV1;
@@ -22,35 +19,25 @@ use crate::recovery::types::{
 #[path = "owned_for_each/supported_route.rs"]
 mod supported_route;
 
-/// A complete deterministic owned-arena replay.
 #[derive(Debug)]
 pub struct OwnedForEachReplay {
-    /// Typed recovery product assembled from the replayed frame.
     pub product: RecoveryFrameSeedProduct,
-    /// Replayed live frame at the last recorded step.
     pub frame: RunFrame,
-    /// Value-store checkpoint that every recovered handle resolves against.
     pub store: ValueStoreCheckpointV1,
 }
 
-/// Owned-arena replay with transient Collect-state receipts for Runtime binding.
 #[derive(Debug)]
 pub struct OwnedForEachReplayWithCollectSnapshots {
-    /// Existing deterministic replay product.
     pub replay: OwnedForEachReplay,
-    /// Per-event Collect snapshots that must be checked against durable extras.
     pub collect_snapshots: Vec<OwnedCollectReplaySnapshot>,
 }
 
-/// Returns true when `plan` uses a supported deterministic arena replay path.
 #[must_use]
 pub fn is_owned_for_each_contract(plan: &CompiledWorkflow) -> bool {
     eligibility(plan)
         .is_some_and(|controls| controls || supported_route::has_computed_composites(plan))
 }
 
-/// Returns true for deterministic plans that need the retained owned input
-/// arena even though they contain no compound-owned control node.
 #[must_use]
 pub fn is_owned_input_replay_contract(
     plan: &CompiledWorkflow,
@@ -62,13 +49,6 @@ pub fn is_owned_input_replay_contract(
         && store_checkpoint.is_some()
 }
 
-/// Replays a deterministic arena trace from the journal activation order.
-/// Supports the ForEach, Reduce, Together, Repeat, and Collect families.
-///
-/// Returns `None` when the workflow is outside this helper's deterministic
-/// contract. A missing retained checkpoint is allowed when the driver can
-/// initialize source metadata deterministically; retained arena handles
-/// without their checkpoint stay on the existing fail-closed path.
 pub fn replay_owned_for_each(
     events: &[JournalEvent],
     plan: &CompiledWorkflow,
@@ -79,8 +59,6 @@ pub fn replay_owned_for_each(
         .map(|replay| replay.map(|evidence| evidence.replay))
 }
 
-/// Replays an owned-arena trace and returns transient Collect-state evidence.
-/// Callers that resume Collect must bind every receipt to its durable frame extra.
 pub fn replay_owned_for_each_with_collect_snapshots(
     events: &[JournalEvent],
     plan: &CompiledWorkflow,

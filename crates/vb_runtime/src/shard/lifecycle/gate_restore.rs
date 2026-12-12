@@ -1,11 +1,5 @@
-// Restore durable open gates into the live shard registry after recovery.
-//
-// Both methods only restore evidence that the journal already validated:
-// no journal append, no gate synthesis, and no run drive. A recovered gated
-// run stays suspended until the operator decides.
 
 impl Shard {
-    /// Restores legacy gates reconstructed from durable journal evidence.
     pub(crate) fn restore_open_gates(
         &mut self,
         run: RunId,
@@ -31,7 +25,6 @@ impl Shard {
         Ok(())
     }
 
-    /// Restores bound gates reconstructed from durable record kinds 54/55.
     pub(crate) fn restore_bound_open_gates(
         &mut self,
         run: RunId,

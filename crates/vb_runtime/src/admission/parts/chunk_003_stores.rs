@@ -1,21 +1,15 @@
-/// Artifact store that always reports artifacts as present.
-/// Used in tests and when policy is Relaxed.
 #[derive(Debug, Default)]
 pub struct AlwaysPresentArtifactStore;
 
-/// Artifact store for non-durable strict admission where no accepted artifact
-/// source exists.
 #[derive(Debug, Default)]
 pub struct MissingAcceptedArtifactStore;
 
 impl AlwaysPresentArtifactStore {
-    /// Creates a new shared always-present store (legacy artifact-only view).
     #[must_use]
     pub fn shared_artifact() -> SharedArtifactStore {
         Arc::new(Self)
     }
 
-    /// Creates a new shared always-present store as an accepted artifact store.
     #[must_use]
     pub fn shared() -> SharedAcceptedArtifactStore {
         Arc::new(Self)
@@ -28,20 +22,11 @@ impl ArtifactStore for AlwaysPresentArtifactStore {
     }
 }
 
-/// Loads and validates accepted artifacts from storage.
-///
-/// This trait enables the runtime admission gate to perform full artifact
-/// validation — not just existence — before admitting a run.
 pub trait AcceptedArtifactStore: Send + Sync {
-    /// Checked built-in catalog, created only by executing registered scratch conformance.
     fn executor_catalog(&self) -> Option<&vb_storage::executor::ExecutorCatalog> {
         None
     }
 
-    /// Loads and validates an accepted artifact by digest.
-    ///
-    /// Returns the validated artifact on success, or an error if the artifact
-    /// is missing or fails semantic validation (gate count, proof flags).
     fn load_accepted_artifact(
         &self,
         artifact_digest: WorkflowDigest,
@@ -93,7 +78,6 @@ fn always_present_verification_proof(
 }
 
 impl MissingAcceptedArtifactStore {
-    /// Creates a new shared missing-artifact store.
     #[must_use]
     pub fn shared() -> SharedAcceptedArtifactStore {
         Arc::new(Self)
@@ -111,14 +95,12 @@ impl AcceptedArtifactStore for MissingAcceptedArtifactStore {
     }
 }
 
-/// Artifact store backed by FjallJournal.
 pub struct StorageArtifactStore {
     journal: Arc<vb_storage::FjallJournal>,
     catalog: Option<Arc<vb_storage::executor::ExecutorCatalog>>,
 }
 
 impl StorageArtifactStore {
-    /// Attach checked executor authority explicitly; legacy constructors remain fail-closed.
     pub fn with_catalog(
         journal: Arc<vb_storage::FjallJournal>,
         catalog: Option<Arc<vb_storage::executor::ExecutorCatalog>>,
@@ -126,7 +108,6 @@ impl StorageArtifactStore {
         Self { journal, catalog }
     }
 
-    /// Creates a new storage-backed artifact store.
     #[must_use]
     pub fn new(journal: Arc<vb_storage::FjallJournal>) -> Self {
         Self {
@@ -135,13 +116,11 @@ impl StorageArtifactStore {
         }
     }
 
-    /// Creates a new shared storage-backed artifact store (legacy artifact-only view).
     #[must_use]
     pub fn shared_artifact(journal: Arc<vb_storage::FjallJournal>) -> SharedArtifactStore {
         Arc::new(Self::new(journal))
     }
 
-    /// Creates a new shared storage-backed accepted artifact store.
     #[must_use]
     pub fn shared(journal: Arc<vb_storage::FjallJournal>) -> SharedAcceptedArtifactStore {
         Arc::new(Self::new(journal))
@@ -192,10 +171,6 @@ impl AcceptedArtifactStore for StorageArtifactStore {
         &self,
         artifact_digest: WorkflowDigest,
     ) -> Result<vb_storage::admission::AcceptedArtifact, ArtifactEnvelopeError> {
-        // Load the compiled IR record from the journal. Accepted artifacts are
-        // stored by artifact digest, while runtime submissions commonly carry
-        // the workflow/source digest. Preserve the content-addressed key and
-        // fall back to a bounded source-digest lookup for that runtime path.
         let payload = self.load_compiled_ir_payload(artifact_digest)?;
         let (artifact, trailing): (vb_storage::admission::AcceptedArtifact, &[u8]) =
             postcard::take_from_bytes(&payload)

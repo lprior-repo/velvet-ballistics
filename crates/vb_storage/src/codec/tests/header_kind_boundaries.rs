@@ -13,13 +13,11 @@ fn decode_header_rejects_header_length_mismatch() -> Result<(), JournalError> {
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // Overwrite the header_len field at offset 8 with a wrong value
     let wrong_len: u32 = 99;
     let len_bytes = wrong_len.to_le_bytes();
     if let Some(slice) = bytes.get_mut(8..12) {
         slice.copy_from_slice(&len_bytes);
     }
-    // Recompute CRC after modifying header
     let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = bytes.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
@@ -50,7 +48,6 @@ fn decode_header_rejects_payload_exceeding_max() -> Result<(), JournalError> {
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // Decode with a smaller max_payload_len to trigger rejection
     let result = decode_record::<JournalEvent>(&bytes, MAGIC_JOURNAL_EVENT, 1);
     assert!(
         matches!(result, Err(JournalError::PayloadTooLarge { .. })),
@@ -84,17 +81,11 @@ fn all_magic_constants_are_distinct() {
 
 #[test]
 fn magic_bytes_match_ascii_sentinels() {
-    // VBSR = 0x56425352
     assert_eq!(MAGIC_WORKFLOW_SOURCE, 0x5642_5352);
-    // VBIR = 0x56424952
     assert_eq!(MAGIC_COMPILED_ARTIFACT, 0x5642_4952);
-    // VBJE = 0x56424A45
     assert_eq!(MAGIC_JOURNAL_EVENT, 0x5642_4A45);
-    // VBSN = 0x5642534E
     assert_eq!(MAGIC_SNAPSHOT, 0x5642_534E);
-    // VBBL = 0x5642424C
     assert_eq!(MAGIC_BLOB, 0x5642_424C);
-    // VBIX = 0x56424958
     assert_eq!(MAGIC_INDEX_RECORD, 0x5642_4958);
 }
 
@@ -265,7 +256,6 @@ fn encode_rejects_payload_one_byte_over_max() -> Result<(), JournalError> {
         attempt: 1,
         reason: None,
     };
-    // Discover actual payload size
     let probe = encode_record(
         MAGIC_JOURNAL_EVENT,
         RecordKind::RunCancelled,
@@ -274,7 +264,6 @@ fn encode_rejects_payload_one_byte_over_max() -> Result<(), JournalError> {
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
     let payload_len = probe.len().saturating_sub(RECORD_HEADER_BYTES);
-    // max_len = actual size - 1 so the payload is exactly one byte too large
     let max_len = u32::try_from(payload_len.saturating_sub(1)).unwrap_or(u32::MAX);
     let result = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -305,7 +294,6 @@ fn decode_rejects_trailing_bytes_beyond_declared_payload() -> Result<(), Journal
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // Append garbage after the valid record
     bytes.push(0xFF);
     bytes.push(0xFE);
     bytes.push(0xFD);
@@ -338,14 +326,12 @@ fn decode_rejects_header_only_input_with_nonzero_payload_len() -> Result<(), Jou
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // Keep only the header portion
     let header_only = &full[..RECORD_HEADER_BYTES];
     let result = decode_record::<JournalEvent>(
         header_only,
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     );
-    // The header declares a nonzero payload_len but no payload bytes follow
     assert!(
         matches!(result, Err(JournalError::UnexpectedEof)),
         "header-only with nonzero payload_len must yield UnexpectedEof, got {:?}",
@@ -369,13 +355,10 @@ fn decode_rejects_mismatched_digest_in_header() -> Result<(), JournalError> {
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // Corrupt the digest bytes (offsets 24..56 are the 32-byte digest)
-    // Modify one byte in the digest region
     let digest_offset = 24;
     if let Some(byte) = bytes.get_mut(digest_offset) {
         *byte = byte.wrapping_add(1);
     }
-    // Recompute CRC so the header is internally consistent but digest is wrong
     let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = bytes.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
@@ -466,8 +449,6 @@ fn header_roundtrip_preserves_sequence_and_kind() -> Result<(), JournalError> {
 
 #[test]
 fn encode_decode_roundtrip_minimum_valid_run_accepted() -> Result<(), JournalError> {
-    // Smallest RunAccepted that still satisfies `is_valid()`: run must be non-zero,
-    // seq must not be the u64::MAX overflow sentinel.
     let event = JournalEvent::RunAccepted {
         run: RunId::new(1),
         seq: EventSeq::new(0),
@@ -494,8 +475,6 @@ fn encode_decode_roundtrip_minimum_valid_run_accepted() -> Result<(), JournalErr
 
 #[test]
 fn encode_decode_roundtrip_max_field_values() -> Result<(), JournalError> {
-    // Use max run ID and the largest sequence that still satisfies
-    // `is_valid()` (u64::MAX is the overflow sentinel and is rejected).
     let event = JournalEvent::RunAccepted {
         run: RunId::new(u64::MAX),
         seq: EventSeq::new(u64::MAX - 1),
@@ -520,7 +499,6 @@ fn encode_decode_roundtrip_max_field_values() -> Result<(), JournalError> {
 
 #[test]
 fn encode_decode_roundtrip_slot_written_with_large_value() -> Result<(), JournalError> {
-    // Build a SlotWrittenEvent with a large value payload near the max
     let large_value = vec![0xAB_u8; 1024];
     let event = JournalEvent::SlotWrittenEvent {
         run: RunId::new(1),
@@ -543,7 +521,6 @@ fn encode_decode_roundtrip_slot_written_with_large_value() -> Result<(), Journal
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
     assert_eq!(decoded, event);
-    // Verify the large value survived
     if let JournalEvent::SlotWrittenEvent { value: Some(v), .. } = decoded {
         assert_eq!(v.len(), large_value.len());
     } else {
@@ -568,7 +545,6 @@ fn decode_rejects_1_byte_input() {
 
 #[test]
 fn decode_rejects_4_byte_magic_only() {
-    // Just the 4-byte magic, far short of the 60-byte header
     let magic_bytes = MAGIC_JOURNAL_EVENT.to_le_bytes();
     let result = decode_record::<JournalEvent>(
         &magic_bytes,
@@ -610,7 +586,6 @@ fn encode_decode_header_with_zero_length_payload_roundtrip() -> Result<(), Journ
 
 #[test]
 fn multiple_sequential_encode_decode_cycles() -> Result<(), JournalError> {
-    // `is_valid()` requires a non-zero run id, so offset the loop by 1.
     let events: Vec<JournalEvent> = (0..10)
         .map(|i| JournalEvent::RunAccepted {
             run: RunId::new((i + 1) as u64),
@@ -680,7 +655,6 @@ fn sequential_cycles_with_varying_kinds() -> Result<(), JournalError> {
         accumulated.push(bytes);
     }
 
-    // Now decode all accumulated bytes back
     for (i, bytes) in accumulated.iter().enumerate() {
         let (_, decoded) = decode_record::<JournalEvent>(
             bytes,
@@ -771,13 +745,11 @@ fn decode_rejects_old_schema_version_with_migration_required() -> Result<(), Jou
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // Write schema version 0 at offset 4 (u16 LE)
     let old_version: u16 = 0;
     let version_bytes = old_version.to_le_bytes();
     if let Some(slice) = bytes.get_mut(4..6) {
         slice.copy_from_slice(&version_bytes);
     }
-    // Recompute CRC after modifying header
     let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = bytes.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {

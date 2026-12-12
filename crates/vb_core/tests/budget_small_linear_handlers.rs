@@ -25,8 +25,6 @@ fn compute(nodes: &[CompiledNode], entry: u16) -> Result<WholeWorkflowBudget, Wo
 }
 
 fn general(nodes: &[CompiledNode], entry: u16) -> Result<WholeWorkflowBudget, WorkflowError> {
-    // An unreferenced third node forces the actual general traversal. All test
-    // edges name 0, 1 or invalid 99, so it cannot add work or make an edge valid.
     let mut reference = nodes.to_vec();
     reference.push(simple(2, K::Nop, None, None));
     compute(&reference, entry)

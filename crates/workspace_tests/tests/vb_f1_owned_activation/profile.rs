@@ -7,11 +7,6 @@ use vb_runtime::journal::{
     StorageRuntimeJournal, VolatileRuntimeJournal,
 };
 
-/// Test-only RuntimeJournal wrapper that intentionally omits durability_profile
-/// so the trait default None applies. Holds a volatile inner journal and forwards
-/// the two required trait methods, append and probe. This does not claim any
-/// durability or storage backing, which is exactly the unknown/default profile
-/// condition.
 struct UnknownProfileVolatileJournal {
     inner: VolatileRuntimeJournal,
 }

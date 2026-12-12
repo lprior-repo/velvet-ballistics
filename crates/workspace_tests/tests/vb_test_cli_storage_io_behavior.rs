@@ -1,15 +1,3 @@
-//! Behavior tests for vb_cli storage and I/O commands.
-//!
-//! Tests cover:
-//! - Storage inspection behavior (events_for_run)
-//! - Event replay behavior (recover_full_journal)
-//! - Journal read/write behavior
-//! - Error handling on corrupted data
-//!
-//! Note: velvet_ballistics::StorageWorkflowResolver and velvet_ballistics::event_name are private
-//! implementation details. These tests verify the same behavior through the
-//! public vb_storage and vb_ipc APIs.
-
 use std::sync::Arc;
 use vb_core::RunId;
 use vb_core::ids::{ActionId, SlotIdx, StepIdx, WorkflowDigest};
@@ -22,10 +10,6 @@ use vb_storage::{
     CompiledIrRecord, EventSeq, FjallJournal, JournalEvent,
     recovery::{ActionReplayTracker, extract_terminal, recover_full_journal},
 };
-
-// ---------------------------------------------------------------------------
-// Test helpers
-// ---------------------------------------------------------------------------
 
 fn test_tempdir() -> tempfile::TempDir {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -134,8 +118,6 @@ fn accepted_artifact_record(compiled: &CompiledWorkflow) -> CompiledIrRecord {
     CompiledIrRecord { digest, ir }
 }
 
-/// Local implementation mirroring velvet_ballistics::StorageWorkflowResolver behavior.
-/// This is needed because StorageWorkflowResolver is not publicly exported.
 struct TestStorageResolver {
     journal: Arc<FjallJournal>,
 }
@@ -205,8 +187,6 @@ impl TestStorageResolver {
     }
 }
 
-/// Mirror of velvet_ballistics::storage::event_name for testing.
-/// Returns the static event type name for each JournalEvent variant.
 fn event_name(event: &JournalEvent) -> &'static str {
     match event {
         JournalEvent::RunAccepted { .. } => "RunAccepted",
@@ -231,11 +211,6 @@ fn event_name(event: &JournalEvent) -> &'static str {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Storage inspection behavior
-// ---------------------------------------------------------------------------
-
-/// Verify inspect reports "running" when run has no terminal event.
 #[test]
 fn inspect_returns_running_for_incomplete_run() {
     let dir = test_tempdir();
@@ -260,7 +235,6 @@ fn inspect_returns_running_for_incomplete_run() {
         .append_strict_batch(&events)
         .expect("events must append");
 
-    // Re-open journal to ensure persistence
     drop(journal);
     let journal = FjallJournal::open(dir.path(), None).expect("journal must reopen");
 
@@ -268,7 +242,6 @@ fn inspect_returns_running_for_incomplete_run() {
     assert!(result.is_ok(), "events_for_run must succeed");
     let events = result.expect("events ok");
 
-    // Verify no terminal event
     let terminal = events.last();
     assert!(
         !matches!(
@@ -281,7 +254,6 @@ fn inspect_returns_running_for_incomplete_run() {
     );
 }
 
-/// Verify inspect reports "finished" for completed run.
 #[test]
 fn inspect_returns_finished_for_completed_run() {
     let dir = test_tempdir();
@@ -320,7 +292,6 @@ fn inspect_returns_finished_for_completed_run() {
     );
 }
 
-/// Verify inspect reports "failed" for failed run.
 #[test]
 fn inspect_returns_failed_for_failed_run() {
     let dir = test_tempdir();
@@ -358,7 +329,6 @@ fn inspect_returns_failed_for_failed_run() {
     );
 }
 
-/// Verify inspect reports "cancelled" for cancelled run.
 #[test]
 fn inspect_returns_cancelled_for_cancelled_run() {
     let dir = test_tempdir();
@@ -397,7 +367,6 @@ fn inspect_returns_cancelled_for_cancelled_run() {
     );
 }
 
-/// Verify inspect returns empty for non-existent run.
 #[test]
 fn inspect_returns_empty_for_nonexistent_run() {
     let dir = test_tempdir();
@@ -412,7 +381,6 @@ fn inspect_returns_empty_for_nonexistent_run() {
     assert!(events.is_empty(), "missing run must return empty events");
 }
 
-/// Verify inspect counts events correctly.
 #[test]
 fn inspect_returns_correct_event_count() {
     let dir = test_tempdir();
@@ -455,11 +423,6 @@ fn inspect_returns_correct_event_count() {
     assert_eq!(fetched.len(), 4, "must return all 4 events");
 }
 
-// ---------------------------------------------------------------------------
-// Event replay behavior
-// ---------------------------------------------------------------------------
-
-/// Verify replay recovers events for a run.
 #[test]
 fn replay_recovers_all_events() {
     let dir = test_tempdir();
@@ -503,7 +466,6 @@ fn replay_recovers_all_events() {
     assert_eq!(recovered.len(), 4, "must recover all 4 events");
 }
 
-/// Verify replay extracts terminal event correctly.
 #[test]
 fn replay_extracts_terminal_event() {
     let dir = test_tempdir();
@@ -541,7 +503,6 @@ fn replay_extracts_terminal_event() {
     );
 }
 
-/// Verify replay fails for non-existent run (no recovery data).
 #[test]
 fn replay_fails_for_nonexistent_run() {
     let dir = test_tempdir();
@@ -555,7 +516,6 @@ fn replay_fails_for_nonexistent_run() {
     );
 }
 
-/// Verify extract_terminal returns None for incomplete run.
 #[test]
 fn replay_terminal_none_for_incomplete_run() {
     let dir = test_tempdir();
@@ -581,13 +541,11 @@ fn replay_terminal_none_for_incomplete_run() {
     assert!(terminal.is_none(), "incomplete run must have no terminal");
 }
 
-/// Verify extract_terminal returns last terminal when multiple exist.
 #[test]
 fn replay_terminal_returns_last_terminal() {
     let dir = test_tempdir();
     let journal = FjallJournal::open(dir.path(), None).expect("journal must open");
 
-    // First attempt failed
     let run = make_run_id(1);
     let events = vec![
         JournalEvent::RunAccepted {
@@ -618,11 +576,6 @@ fn replay_terminal_returns_last_terminal() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Journal read/write behavior
-// ---------------------------------------------------------------------------
-
-/// Verify events_for_run returns events in ascending sequence order.
 #[test]
 fn events_for_run_returns_ascending_sequences() {
     let dir = test_tempdir();
@@ -663,7 +616,6 @@ fn events_for_run_returns_ascending_sequences() {
     assert!(result.is_ok(), "events_for_run must succeed");
     let fetched = result.expect("events ok");
 
-    // Sequences must be strictly ascending
     let mut prev_seq: Option<u64> = None;
     for (i, event) in fetched.iter().enumerate() {
         let seq = event.seq().get();
@@ -680,13 +632,11 @@ fn events_for_run_returns_ascending_sequences() {
     }
 }
 
-/// Verify events_for_run returns empty vec for run with no events.
 #[test]
 fn events_for_run_returns_empty_for_run_without_events() {
     let dir = test_tempdir();
     let journal = FjallJournal::open(dir.path(), None).expect("journal must open");
 
-    // Write events for one run
     let run_a = make_run_id(1);
     journal
         .append_strict_batch(&[JournalEvent::RunAccepted {
@@ -696,14 +646,12 @@ fn events_for_run_returns_empty_for_run_without_events() {
         }])
         .expect("event must append");
 
-    // Query different run
     let result = journal.events_for_run(make_run_id(2));
     assert!(result.is_ok(), "events_for_run must succeed for empty run");
     let events = result.expect("events ok");
     assert!(events.is_empty(), "empty run must return empty vec");
 }
 
-/// Verify journal appends are durable after reopen.
 #[test]
 fn journal_events_persist_after_reopen() {
     let dir = test_tempdir();
@@ -730,7 +678,6 @@ fn journal_events_persist_after_reopen() {
     }
 }
 
-/// Verify duplicate events are rejected by journal.
 #[test]
 fn journal_rejects_duplicate_event() {
     let dir = test_tempdir();
@@ -751,7 +698,6 @@ fn journal_rejects_duplicate_event() {
     assert!(result.is_err(), "duplicate event must be rejected");
 }
 
-/// Verify journal can handle multiple runs independently.
 #[test]
 fn journal_handles_multiple_runs_independently() {
     let dir = test_tempdir();
@@ -786,7 +732,6 @@ fn journal_handles_multiple_runs_independently() {
     assert_eq!(result_b.expect("b ok").len(), 1, "run B must have 1 event");
 }
 
-/// Verify event_name returns correct static strings for all event variants.
 #[test]
 fn event_name_returns_correct_static_strings() {
     let events = [
@@ -884,11 +829,6 @@ fn event_name_returns_correct_static_strings() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Error handling on corrupted data
-// ---------------------------------------------------------------------------
-
-/// Verify FjallJournal::open fails gracefully with non-existent path.
 #[test]
 fn journal_open_fails_for_missing_directory() {
     let result = FjallJournal::open("/nonexistent/path/to/journal", None);
@@ -898,7 +838,6 @@ fn journal_open_fails_for_missing_directory() {
     );
 }
 
-/// Verify resolver returns NotFound for unknown digest.
 #[test]
 fn resolver_returns_not_found_for_unknown_digest() {
     let dir = test_tempdir();
@@ -913,7 +852,6 @@ fn resolver_returns_not_found_for_unknown_digest() {
     );
 }
 
-/// Verify resolver loads compiled IR when present.
 #[test]
 fn resolver_loads_compiled_ir_when_present() {
     let compiled = finish_workflow();
@@ -939,7 +877,6 @@ fn resolver_loads_compiled_ir_when_present() {
     }
 }
 
-/// Verify resolver returns InvalidArtifact for corrupted IR.
 #[test]
 fn resolver_returns_invalid_artifact_for_corrupted_ir() {
     let dir = test_tempdir();
@@ -962,7 +899,6 @@ fn resolver_returns_invalid_artifact_for_corrupted_ir() {
     );
 }
 
-/// Verify resolver returns InvalidArtifact for tampered digest.
 #[test]
 fn resolver_returns_invalid_artifact_for_tampered_digest() {
     let compiled = finish_workflow();
@@ -982,7 +918,6 @@ fn resolver_returns_invalid_artifact_for_tampered_digest() {
         let journal = FjallJournal::open(dir.path(), None).expect("journal must reopen");
         let mut resolver = TestStorageResolver::new(journal);
 
-        // Try to resolve with different digest
         let tampered_digest = WorkflowDigest::from_bytes([0xFF; 32]);
         let result = resolver.resolve_workflow(tampered_digest);
         assert!(
@@ -992,7 +927,6 @@ fn resolver_returns_invalid_artifact_for_tampered_digest() {
     }
 }
 
-/// Verify events include sequence numbers.
 #[test]
 fn events_include_sequence_numbers() {
     let dir = test_tempdir();
@@ -1025,7 +959,6 @@ fn events_include_sequence_numbers() {
     assert_eq!(fetched[1].seq().get(), 1, "second event seq must be 1");
 }
 
-/// Verify event seq() method returns correct sequence for each variant.
 #[test]
 fn event_seq_returns_correct_value_for_variants() {
     let run = make_run_id(1);

@@ -1,9 +1,3 @@
-// VB-INV002-KANI: EngineSignal→StepState mapping invariant
-//
-// Claim: After step_once returns Ok, states[step] reflects the correct
-//        StepState per the EngineSignal returned.
-// Invariant: Continue/Finished → Succeeded, AwaitingAction/StepBudgetExhausted → Running,
-//           AwaitingWait → Waiting, AwaitingAsk → Asking.
 
 #![forbid(unsafe_code)]
 

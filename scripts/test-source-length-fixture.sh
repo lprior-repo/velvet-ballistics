@@ -1,18 +1,4 @@
 #!/usr/bin/env bash
-# Integration tests for scripts/check-source-length.sh.
-#
-# These tests build a fixture repo directory containing synthetic Rust
-# source files at known line counts, then run the gate against the
-# fixture with GATE_REPO_ROOT pointing at it. They prove the
-# categorization, limit lookup, ledger validation, and exit-code paths
-# behave correctly together.
-#
-# Run from the script directory:
-#   bash scripts/test-source-length-fixture.sh
-#
-# Exit codes:
-#   0   all fixtures passed
-#   1   at least one fixture failed
 
 set -euo pipefail
 
@@ -56,12 +42,6 @@ assert_contains() {
   fi
 }
 
-# Build a synthetic fixture. Args:
-#   $1  fixture root
-#   $2+ key=value pairs:
-#          ledger_row_count=<N>   count of empty rows in the ledger
-#          bad_ledger=<bool>      if true, write a malformed ledger
-#          files=<spec>           semicolon-separated list of <path>:<lines>
 build_fixture() {
   local root="$1"
   shift
@@ -81,7 +61,6 @@ build_fixture() {
   mkdir -p "$root/.config"
   mkdir -p "$root/crates/vb_x/src/foo"
 
-  # Ledger
   if [[ "$bad_ledger" == "1" ]]; then
     printf 'malformed-row-without-pipes\n' > "$root/.config/source-length-exceptions.txt"
   elif [[ "$ledger_rows" -gt 0 ]]; then
@@ -98,7 +77,6 @@ build_fixture() {
     printf '# empty\n' > "$root/.config/source-length-exceptions.txt"
   fi
 
-  # Synthetic Rust files. Each entry is "<path>:<lines>".
   local entry path lines
   IFS=';' read -ra entries <<< "$files"
   for entry in "${entries[@]}"; do

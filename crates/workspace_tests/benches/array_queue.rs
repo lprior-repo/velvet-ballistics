@@ -1,8 +1,3 @@
-//! ArrayQueue benchmarks.
-//!
-//! Direct benchmarks for crossbeam_queue::ArrayQueue operations.
-//! Per Section 50, ArrayQueue is the mandated backend for ShardCommandQueue.
-
 #![allow(missing_docs)]
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
@@ -19,14 +14,12 @@ fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
     )
 }
 
-/// Test item for queue operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct QueueItem(u64);
 
 fn bench_array_queue(c: &mut Criterion) {
     let mut group = c.benchmark_group("array_queue");
 
-    // Push 1 item to empty queue
     {
         let fixture_bytes = 1usize;
         group.throughput(Throughput::Elements(1));
@@ -41,7 +34,6 @@ fn bench_array_queue(c: &mut Criterion) {
                     let queue = ArrayQueue::new(1024);
                     let item = QueueItem(42);
                     let result = queue.push(item);
-                    // Exact assertion: push on non-full queue must succeed
                     assert!(result.is_ok(), "push on empty ArrayQueue must succeed");
                     assert_eq!(queue.len(), 1, "queue len must be 1 after push");
                     black_box(queue)
@@ -50,7 +42,6 @@ fn bench_array_queue(c: &mut Criterion) {
         );
     }
 
-    // Pop 1 item from queue with 100 items
     {
         let fixture_bytes = 100usize;
         group.throughput(Throughput::Elements(100));
@@ -63,15 +54,12 @@ fn bench_array_queue(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let queue = ArrayQueue::new(1024);
-                    // Pre-fill
                     let mut i = 0u64;
                     while i < 100 {
                         let _ = queue.push(QueueItem(i));
                         i = i.saturating_add(1);
                     }
-                    // Pop one
                     let popped = queue.pop();
-                    // Exact assertion: popped item must be first (FIFO)
                     assert_eq!(
                         popped,
                         Some(QueueItem(0)),
@@ -84,7 +72,6 @@ fn bench_array_queue(c: &mut Criterion) {
         );
     }
 
-    // Push on full queue — error path
     {
         let fixture_bytes = 1usize;
         group.bench_function(
@@ -97,21 +84,17 @@ fn bench_array_queue(c: &mut Criterion) {
                 b.iter(|| {
                     let queue = ArrayQueue::new(1);
                     let _ = queue.push(QueueItem(0));
-                    // Exact assertion: queue is full
                     assert!(
                         queue.is_full(),
                         "queue with 1 item and capacity 1 must be full"
                     );
-                    // Push second item — must return Err with item
                     let item = QueueItem(999);
                     let result = queue.push(item);
-                    // Item NOT lost — returned in Err
                     assert_eq!(
                         result,
                         Err(QueueItem(999)),
                         "push on full ArrayQueue must return Err with the rejected item"
                     );
-                    // Original item still in queue
                     assert_eq!(
                         queue.len(),
                         1,
@@ -129,7 +112,6 @@ fn bench_array_queue(c: &mut Criterion) {
         );
     }
 
-    // Capacity boundary: push exactly 1024 items
     {
         let fixture_bytes = 1024usize;
         group.throughput(Throughput::Elements(1024));
@@ -148,10 +130,8 @@ fn bench_array_queue(c: &mut Criterion) {
                         assert!(result.is_ok(), "push {} must succeed (within capacity)", i);
                         i = i.saturating_add(1);
                     }
-                    // Exact assertion: exactly full
                     assert_eq!(queue.len(), 1024, "queue must have exactly 1024 items");
                     assert!(queue.is_full(), "queue must be full after 1024 pushes");
-                    // 1025th push fails
                     let overflow = queue.push(QueueItem(9999));
                     assert!(overflow.is_err(), "1025th push must fail");
                     black_box(queue)
@@ -160,7 +140,6 @@ fn bench_array_queue(c: &mut Criterion) {
         );
     }
 
-    // is_full and len consistency
     {
         let fixture_bytes = 512usize;
         group.bench_function(
@@ -177,7 +156,6 @@ fn bench_array_queue(c: &mut Criterion) {
                         let _ = queue.push(QueueItem(i));
                         i = i.saturating_add(1);
                     }
-                    // Exact assertions: half-full state
                     assert!(!queue.is_full(), "512/1024 queue must NOT be full");
                     assert_eq!(queue.len(), 512, "queue len must be 512");
                     assert_eq!(queue.capacity(), 1024, "queue capacity must be 1024");
@@ -192,7 +170,6 @@ fn bench_array_queue(c: &mut Criterion) {
         );
     }
 
-    // SPSC FIFO correctness: 1000 items
     {
         let fixture_bytes = 1000usize;
         group.throughput(Throughput::Elements(1000));
@@ -205,13 +182,11 @@ fn bench_array_queue(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let queue = ArrayQueue::new(1024);
-                    // Fill with sequential values
                     let mut i = 0u64;
                     while i < 1000 {
                         let _ = queue.push(QueueItem(i));
                         i = i.saturating_add(1);
                     }
-                    // Drain and verify FIFO order
                     let mut expected = 0u64;
                     let mut popped = 0u64;
                     while let Some(item) = queue.pop() {
@@ -223,7 +198,6 @@ fn bench_array_queue(c: &mut Criterion) {
                         expected = expected.saturating_add(1);
                         popped = popped.saturating_add(1);
                     }
-                    // Exact assertion: exactly 1000 items popped
                     assert_eq!(popped, 1000, "must pop exactly 1000 items");
                     assert!(queue.is_empty(), "queue must be empty after draining");
                     black_box(popped)

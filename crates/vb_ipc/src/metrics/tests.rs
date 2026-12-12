@@ -1,7 +1,5 @@
 use super::*;
 
-// ── Postcard serialization roundtrip tests ──
-
 #[test]
 fn runtime_metrics_postcard_roundtrip() {
     let metrics = RuntimeMetrics {
@@ -190,8 +188,6 @@ fn runtime_metrics_multiple_shards_roundtrip() {
     assert_eq!(decoded, metrics);
 }
 
-// ── Shard count edge cases ──
-
 #[test]
 fn runtime_metrics_one_shard_roundtrip() {
     let metrics = RuntimeMetrics {
@@ -292,8 +288,6 @@ fn runtime_metrics_three_shards_roundtrip() {
     assert_eq!(decoded, metrics);
 }
 
-// ── Edge value tests ──
-
 #[test]
 fn shard_metrics_with_nan_trace_ring_fill_pct_roundtrip() {
     let metrics = ShardMetrics {
@@ -368,8 +362,6 @@ fn aggregate_metrics_with_all_max_values_roundtrip() {
         postcard::from_bytes(&encoded).expect("decoding should succeed");
     assert_eq!(decoded, metrics);
 }
-
-// ── PartialEq field-by-field tests ──
 
 #[test]
 fn shard_metrics_equality() {
@@ -709,8 +701,6 @@ fn aggregate_metrics_inequality_different_runs_finished_total() {
     b.runs_finished_total = 1;
     assert_ne!(a, b);
 }
-
-// ── RuntimeMetrics equality / inequality ──
 
 #[test]
 fn runtime_metrics_equality() {
