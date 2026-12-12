@@ -142,3 +142,20 @@ impl IpcCommand {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Mask roundtrip (vb-vbdhm): validated `CommandFlags` preserve the raw
+    /// flag bits and the owning command for zero and non-trivial masks.
+    #[test]
+    fn command_flags_as_u16_returns_validated_bits() -> Result<(), IpcError> {
+        let zero = CommandFlags::validate(IpcCommand::SubmitRun, 0x0000)?;
+        assert_eq!(zero.as_u16(), 0x0000);
+        let non_trivial = CommandFlags::validate(IpcCommand::SubmitRun, 0x00A5)?;
+        assert_eq!(non_trivial.as_u16(), 0x00A5);
+        assert_eq!(non_trivial.command(), IpcCommand::SubmitRun);
+        Ok(())
+    }
+}

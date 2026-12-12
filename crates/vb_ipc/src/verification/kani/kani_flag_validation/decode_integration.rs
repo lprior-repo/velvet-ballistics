@@ -1,10 +1,12 @@
 use super::*;
 
+use crate::error::IpcError;
+
 // ============================================================================
-// PO-VB39JP-016: decode_flag_integration (PRE-INTEGRATION)
+// PO-VB39JP-016: decode_flag_integration (POST-INTEGRATION)
 // ============================================================================
 
-/// PRE-INTEGRATION harness: decode roundtrip with model-valid flags.
+/// POST-INTEGRATION harness: decode roundtrip with model-valid flags.
 ///
 /// Tests: for any structurally valid header where flags pass the model
 /// validation, decode succeeds and preserves all header fields.
@@ -12,7 +14,7 @@ use super::*;
 fn decode_roundtrip_valid_flags() {
     // --- Select command symbolically ---
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = match IpcCommand::from_u16(cmd_raw) {
         Ok(cmd) => cmd,
         Err(_) => return,
@@ -94,28 +96,23 @@ fn decode_roundtrip_valid_flags() {
 // PO-VB39JP-016: decode_rejects_invalid_flags (F-004: COMPLETED)
 // ============================================================================
 //
-// PRE-INTEGRATION NOTE:
-// The production `IpcFrameHeader::decode()` currently does NOT validate flags.
-// It returns Ok for structurally valid headers regardless of flag validity.
-// The IpcError enum lacks `ReservedBitsSet` and `InvalidCommandFlags` variants.
+// POST-INTEGRATION NOTE (vb-vbdhm):
+// The production `IpcFrameHeader::decode()` validates flags via
+// `CommandFlags::validate()` (reserved global mask first, then the
+// command-specific mask), and `IpcError::ReservedBitsSet` /
+// `IpcError::InvalidCommandFlags` exist in production code.
 //
-// This harness verifies the CURRENT behavior:
-//   - Structurally valid headers with any flags → decode succeeds
-//   - The harness records model predictions vs actual decode results
-//
-// POST-INTEGRATION (when CommandFlags::validate() is wired into decode()):
-//   - Invalid flags → decode returns Err
-//   - The model prediction must match the decode outcome
-//
-// BLOCKED_IMPLEMENTATION-GAP: IpcError::ReservedBitsSet and
-// IpcError::InvalidCommandFlags do not exist in production code.
-// When added, update the error-matching assertions below.
+// This harness verifies (Contract §2.1, §2.4, TB-VB39JP-001):
+//   - Model-invalid flags with reserved bits → decode Err(ReservedBitsSet)
+//   - Model-invalid low-byte flags → decode Err(InvalidCommandFlags)
+//   - Model-valid flags → decode Ok with all header fields preserved
+//   - Any mismatch in either direction fails the proof
 
 #[kani::proof]
 fn decode_rejects_invalid_flags() {
     // --- Select command symbolically ---
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = match IpcCommand::from_u16(cmd_raw) {
         Ok(cmd) => cmd,
         Err(_) => return,
@@ -163,69 +160,79 @@ fn decode_rejects_invalid_flags() {
                 "decode preserves correlation: roundtrip fidelity",
             );
 
-            // PRE-INTEGRATION: verify that the model also says these flags are valid.
-            // If the model says invalid but decode returned Ok, we hit the
-            // implementation gap (flag validation not yet integrated).
+            // POST-INTEGRATION: decode validates flags via
+            // CommandFlags::validate, so an Ok decode with model-invalid
+            // flags can only be a model/production mismatch.
             if model.is_valid() {
                 kani::cover!(
                     true,
                     "decode_reject: Valid path — model and production agree"
                 );
             } else {
-                // PRE-INTEGRATION GAP: invalid flags accepted by decode
-                // This path documents the current behavior where decode doesn't
-                // validate flags. POST-INTEGRATION: this should never happen.
                 kani::cover!(
                     true,
-                    "decode_reject: PRE-INTEGRATION GAP — invalid flags accepted by decode"
+                    "decode_reject: model-invalid flags but decode returned Ok (mismatch)"
                 );
-                if model.is_reserved_bits_set() {
-                    kani::cover!(
-                        true,
-                        "PRE-INTEGRATION GAP: ReservedBitsSet predicted but decode returned Ok"
-                    );
-                } else if model.is_invalid_flags() {
-                    kani::cover!(
-                        true,
-                        "PRE-INTEGRATION GAP: InvalidFlags predicted but decode returned Ok"
-                    );
-                }
-
-                // POST-INTEGRATION assertion (commented — activate when flag validation is wired):
-                // kani::assert(
-                //     false,
-                //     "POST-INTEGRATION: decode returned Ok but flags fail model validation"
-                // );
+                kani::assert(
+                    false,
+                    "decode accepted model-invalid flags (flag validation mismatch)",
+                );
             }
         }
         Err(e) => {
             // Production decode returned Err
             kani::cover!(true, "decode_reject: decode returned Err path");
 
-            // PRE-INTEGRATION: decode's Err could be from structural validation
-            // (magic, version, reserved, payload size) — not from flag validation.
-            // We can't distinguish flag-rejection from other rejections yet.
-
-            // POST-INTEGRATION assertions (commented — activate when flag validation is wired
-            // and IpcError::ReservedBitsSet / IpcError::InvalidCommandFlags exist):
-            //
-            // if model.is_reserved_bits_set() {
-            //     kani::cover!(true, "decode_reject: ReservedBitsSet path — model and production agree");
-            //     kani::assert(
-            //         matches!(e, IpcError::ReservedBitsSet { .. }),
-            //         "ReservedBitsSet predicted → decode returned ReservedBitsSet"
-            //     );
-            // } else if model.is_invalid_flags() {
-            //     kani::cover!(true, "decode_reject: InvalidFlags path — model and production agree");
-            //     kani::assert(
-            //         matches!(e, IpcError::InvalidCommandFlags { .. }),
-            //         "InvalidFlags predicted → decode returned InvalidCommandFlags"
-            //     );
-            // }
-
-            // For now, just verify that the error is a known IpcError variant
-            // (not a panic or undefined behavior)
-            let _ = e; // Use the error to ensure it's not dead code
+            // POST-INTEGRATION: CommandFlags::validate is wired into
+            // IpcFrameHeader::decode and IpcError::ReservedBitsSet /
+            // IpcError::InvalidCommandFlags exist in production code.
+            // A freshly encoded header passes every structural check
+            // (magic, version, reserved field, payload bound), so the Err
+            // can only come from flag validation, and the model prediction
+            // must match the decode outcome exactly.
+            if model.is_reserved_bits_set() {
+                kani::cover!(
+                    true,
+                    "decode_reject: ReservedBitsSet path — model and production agree"
+                );
+                kani::assert(
+                    matches!(
+                        e,
+                        IpcError::ReservedBitsSet {
+                            command: err_cmd,
+                            actual: err_actual,
+                            reserved_mask: err_mask,
+                        } if err_cmd == command
+                            && err_actual == raw_flags
+                            && err_mask == RESERVED_GLOBAL_MASK
+                    ),
+                    "ReservedBitsSet predicted → decode returned ReservedBitsSet with matching fields",
+                );
+            } else if model.is_invalid_flags() {
+                kani::cover!(
+                    true,
+                    "decode_reject: InvalidFlags path — model and production agree"
+                );
+                kani::assert(
+                    matches!(
+                        e,
+                        IpcError::InvalidCommandFlags {
+                            command: err_cmd,
+                            flags: err_flags,
+                        } if err_cmd == command && err_flags == raw_flags
+                    ),
+                    "InvalidFlags predicted → decode returned InvalidCommandFlags with matching fields",
+                );
+            } else {
+                kani::cover!(
+                    true,
+                    "decode_reject: model-valid flags but decode returned Err (mismatch)"
+                );
+                kani::assert(
+                    false,
+                    "decode rejected model-valid flags for a freshly encoded header",
+                );
+            }
         }
     }
 }
@@ -238,7 +245,7 @@ fn decode_rejects_invalid_flags() {
 #[kani::proof]
 fn model_invariant_disjoint_masks() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     match command {
@@ -260,7 +267,7 @@ fn model_invariant_disjoint_masks() {
 #[kani::proof]
 fn model_zero_flags_always_valid() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     match command {
@@ -282,7 +289,7 @@ fn model_zero_flags_always_valid() {
 #[kani::proof]
 fn model_flag_validation_no_panic() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let raw_flags: u16 = kani::any();
 
     let command = IpcCommand::from_u16(cmd_raw);
@@ -301,7 +308,7 @@ fn model_flag_validation_no_panic() {
 #[kani::proof]
 fn production_impl_no_panic() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let raw_flags: u16 = kani::any();
 
     let command = IpcCommand::from_u16(cmd_raw);

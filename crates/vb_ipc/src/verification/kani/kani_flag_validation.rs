@@ -84,6 +84,7 @@ const fn valid_mask_model(command: IpcCommand) -> u16 {
         IpcCommand::DrainTrace => 0x0007,
         IpcCommand::Health => 0x0000,
         IpcCommand::Shutdown => 0x0000,
+        IpcCommand::SubmitBoundGateDecision => 0x0000,
         IpcCommand::UnknownCommand(_) => 0x0000,
     }
 }
@@ -188,6 +189,9 @@ const fn is_small_mask_command(command: IpcCommand) -> bool {
 }
 
 /// Returns true if the command has a zero valid mask (accepts no flags).
+///
+/// Mirrors the production zero-mask group of `CommandFlags::valid_mask`
+/// (Contract §2.2), including `SubmitBoundGateDecision` (wire ID 18).
 const fn is_zero_mask_command(command: IpcCommand) -> bool {
     matches!(
         command,
@@ -197,8 +201,18 @@ const fn is_zero_mask_command(command: IpcCommand) -> bool {
             | IpcCommand::FailAction
             | IpcCommand::Health
             | IpcCommand::Shutdown
+            | IpcCommand::SubmitBoundGateDecision
             | IpcCommand::UnknownCommand(_)
     )
+}
+
+/// Symbolic wire-command domain shared by every harness in this directory
+/// (vb-vbdhm): the 11 canonical commands (`1..=11`) plus
+/// `SubmitBoundGateDecision` (wire ID 18, Contract §2.2). IDs `12..=16`
+/// parse to `UnknownCommand(_)`, and 17, 19+ have no wire mapping, so they
+/// stay out of the command-symbolic proofs.
+fn assume_known_wire_command(cmd_raw: u16) {
+    kani::assume((cmd_raw >= 1 && cmd_raw <= 11) || cmd_raw == 18);
 }
 
 // ============================================================================
@@ -213,7 +227,7 @@ const fn is_zero_mask_command(command: IpcCommand) -> bool {
 fn differential_model_matches_production() {
     // --- Select command symbolically ---
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = match IpcCommand::from_u16(cmd_raw) {
         Ok(cmd) => cmd,
         Err(_) => return,
@@ -267,7 +281,7 @@ fn differential_model_matches_production() {
 #[kani::proof]
 fn differential_zero_mask_consistency() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     match command {
@@ -323,7 +337,7 @@ fn differential_zero_mask_consistency() {
 fn flag_roundtrip_small_masks() {
     // --- Select command symbolically ---
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     // F-006: move domain constraint into assume before match
@@ -416,7 +430,7 @@ fn flag_roundtrip_small_masks() {
 #[kani::proof]
 fn flag_validate_zero_mask() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     match command {
@@ -516,7 +530,7 @@ fn flag_validate_zero_mask() {
 #[kani::proof]
 fn flag_validate_small_mask() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     match command {
@@ -607,7 +621,7 @@ fn flag_validate_small_mask() {
 #[kani::proof]
 fn reserved_bits_all_commands() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     match command {
@@ -684,3 +698,9 @@ fn reserved_bits_all_commands() {
 
 #[path = "kani_flag_validation/decode_integration.rs"]
 mod decode_integration;
+
+/// vb-vbdhm: SubmitBoundGateDecision mask-model coverage and the
+/// independent differential of the contract model against the REAL
+/// production `CommandFlags` API (mask table, validate, error fields).
+#[path = "kani_flag_validation/submit_bound_gate_decision.rs"]
+mod submit_bound_gate_decision;

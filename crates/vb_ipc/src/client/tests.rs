@@ -698,3 +698,154 @@ fn send_command_writes_bytes_to_server_accepted_stream() {
     }
     assert_eq!(payload_buf, encoded_payload);
 }
+
+/// vb-vbdhm: `send_raw` enforces the default payload bound before writing.
+#[test]
+fn send_raw_rejects_payload_exceeding_default_max() {
+    let pair = std::os::unix::net::UnixStream::pair();
+    assert!(pair.is_ok(), "UnixStream::pair should succeed");
+    let Ok((client_stream, _server_stream)) = pair else {
+        return;
+    };
+    let mut client = IpcClient {
+        stream: client_stream,
+    };
+    let limit = crate::MaxPayloadBytes::DEFAULT.get();
+    let oversized = vec![0u8; limit.saturating_add(1)];
+    let result = client.send_raw(crate::IpcCommand::Health, 1, &oversized);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::PayloadTooLarge { actual, limit: err_limit }
+            }) if actual == oversized.len() && err_limit == limit
+        ),
+        "send_raw must reject payloads larger than MaxPayloadBytes::DEFAULT"
+    );
+}
+
+/// vb-vbdhm: trailing bytes after a valid response payload are rejected
+/// instead of being silently dropped.
+#[test]
+fn recv_response_rejects_trailing_bytes_after_valid_response() {
+    let pair = std::os::unix::net::UnixStream::pair();
+    assert!(pair.is_ok(), "UnixStream::pair should succeed");
+    let Ok((client_stream, mut server_stream)) = pair else {
+        return;
+    };
+    let mut client = IpcClient {
+        stream: client_stream,
+    };
+    let encoded = postcard::to_allocvec(&IpcResponse::Healthy);
+    assert!(encoded.is_ok(), "encoding Healthy should succeed");
+    let Ok(mut payload) = encoded else {
+        return;
+    };
+    payload.push(0xFF);
+    let Ok(payload_len) = u32::try_from(payload.len()) else {
+        return;
+    };
+    let header = crate::IpcFrameHeader::new(crate::IpcCommand::Health, 0, 5, payload_len);
+    let header_bytes = header.encode();
+    assert!(header_bytes.is_ok(), "encoding header should succeed");
+    let Ok(header_bytes) = header_bytes else {
+        return;
+    };
+    assert!(server_stream.write_all(&header_bytes).is_ok());
+    assert!(server_stream.write_all(&payload).is_ok());
+    assert!(server_stream.flush().is_ok());
+
+    let result = client.recv_response(crate::MaxPayloadBytes::DEFAULT);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::ResponseDecodeFailed
+            })
+        ),
+        "trailing garbage bytes after a valid response must be rejected"
+    );
+}
+
+/// vb-vbdhm: `recv_response_header_bounded` enforces an explicit payload
+/// limit against the declared header length.
+#[test]
+fn recv_response_header_bounded_enforces_explicit_limit() {
+    let pair = std::os::unix::net::UnixStream::pair();
+    assert!(pair.is_ok(), "UnixStream::pair should succeed");
+    let Ok((client_stream, mut server_stream)) = pair else {
+        return;
+    };
+    let mut client = IpcClient {
+        stream: client_stream,
+    };
+    let header = crate::IpcFrameHeader::new(crate::IpcCommand::Health, 0, 12, 64);
+    let header_bytes = header.encode();
+    assert!(header_bytes.is_ok());
+    let Ok(header_bytes) = header_bytes else {
+        return;
+    };
+    assert!(server_stream.write_all(&header_bytes).is_ok());
+    assert!(server_stream.flush().is_ok());
+
+    let limit = crate::MaxPayloadBytes::new(NonZeroUsize::MIN);
+    let result = client.recv_response_header_bounded(limit);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::PayloadTooLarge {
+                    actual: 64,
+                    limit: 1
+                }
+            })
+        ),
+        "recv_response_header_bounded must reject headers exceeding explicit max_payload"
+    );
+}
+
+/// vb-vbdhm: connected clients carry bounded default I/O timeouts and a
+/// stalled peer surfaces as a frame error instead of blocking forever.
+#[test]
+fn connect_sets_default_io_timeouts_and_recv_times_out_on_stalled_peer() {
+    let path = temp_socket_path("io_timeout");
+    let _cleanup = CleanupPath(&path);
+    let server = IpcServer::bind(&path);
+    assert!(server.is_ok(), "server bind should succeed");
+    let Ok(_server) = server else {
+        return;
+    };
+    let client = IpcClient::connect(&path);
+    assert!(client.is_ok(), "client connect should succeed");
+    let Ok(mut client) = client else {
+        return;
+    };
+    assert_eq!(
+        client.stream.read_timeout().ok().flatten(),
+        Some(IpcClient::DEFAULT_IO_TIMEOUT)
+    );
+    assert_eq!(
+        client.stream.write_timeout().ok().flatten(),
+        Some(IpcClient::DEFAULT_IO_TIMEOUT)
+    );
+    assert!(
+        client
+            .set_read_timeout(Some(Duration::from_millis(25)))
+            .is_ok()
+    );
+    assert!(
+        client
+            .set_write_timeout(Some(Duration::from_millis(25)))
+            .is_ok()
+    );
+    let result = client.recv_response(crate::MaxPayloadBytes::DEFAULT);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::HeaderDecodeFailed
+            })
+        ),
+        "stalled server must trigger read timeout error instead of blocking indefinitely"
+    );
+}

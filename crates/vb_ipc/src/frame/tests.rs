@@ -1308,7 +1308,14 @@ fn payload_len_u32_rejects_usize_max() {
         result,
         Err(IpcError::PayloadTooLarge {
             actual: usize::MAX,
-            limit: 4_294_967_295,
+            limit: usize::try_from(u32::MAX).unwrap_or(usize::MAX),
         })
     );
 }
+
+/// vb-vbdhm kit integration: chunked payload-read regression tests
+/// (oversized declarations, multi-chunk streaming, `Interrupted` retry,
+/// truncated large declarations). Declared after the `assert_ok!` macro
+/// so the child module sees it through textual macro scope.
+#[path = "tests/payload_reads.rs"]
+mod payload_reads;
