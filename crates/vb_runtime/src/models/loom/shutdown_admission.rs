@@ -8,8 +8,8 @@
 //! frame, inserts run state, and records RunAccepted. The shutdown flag gates
 //! admission before allocation.
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 struct AdmissionController {
     /// Set by shutdown path; checked before admitting any run.
@@ -37,8 +37,7 @@ impl AdmissionController {
             return Err("shutdown");
         }
         // Allocate run frame.
-        self.run_frames_allocated
-            .fetch_add(1, Ordering::Release);
+        self.run_frames_allocated.fetch_add(1, Ordering::Release);
         // Record RunAccepted event.
         self.events_recorded.fetch_add(1, Ordering::Release);
         Ok(())
@@ -88,22 +87,16 @@ fn loom_shutdown_admission_concurrent() {
 
         // Three threads try to admit; shutdown races in between.
         let ac1 = ac.clone();
-        let t1 = loom::thread::spawn(move || {
-            ac1.admit_run()
-        });
+        let t1 = loom::thread::spawn(move || ac1.admit_run());
 
         let ac2 = ac.clone();
-        let t2 = loom::thread::spawn(move || {
-            ac2.admit_run()
-        });
+        let t2 = loom::thread::spawn(move || ac2.admit_run());
 
         // Shutdown races.
         ac.begin_shutdown();
 
         let ac3 = ac.clone();
-        let t3 = loom::thread::spawn(move || {
-            ac3.admit_run()
-        });
+        let t3 = loom::thread::spawn(move || ac3.admit_run());
 
         let _ = t1.join();
         let _ = t2.join();

@@ -16,7 +16,10 @@ fuzz_target!(|data: &[u8]| {
         Ok(inventory) => {
             assert_eq!(inventory.schema_version, Some(1));
             for record in inventory.records {
-                assert!(!record.id.is_empty(), "parsed boundary id must not be empty");
+                assert!(
+                    !record.id.is_empty(),
+                    "parsed boundary id must not be empty"
+                );
                 assert!(
                     !record.source_path.as_os_str().is_empty(),
                     "parsed boundary source path must not be empty"

@@ -8,8 +8,8 @@
 //! when the target shard's queue is at capacity. The migration must check
 //! capacity before transferring any runs.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 struct MigrationQueue {
     /// Current queue depth.
@@ -42,13 +42,10 @@ impl MigrationQueue {
             if current == 0 {
                 return Err("empty");
             }
-            if self.depth.compare_exchange_weak(
-                current,
-                current - 1,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            )
-            .is_ok()
+            if self
+                .depth
+                .compare_exchange_weak(current, current - 1, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok()
             {
                 return Ok(());
             }
@@ -134,7 +131,10 @@ fn loom_queue_full_migration_rejects() {
 
     // migrate_all should migrate nothing because target is full.
     let migrated = target.migrate_all(&source);
-    assert_eq!(migrated, 0, "migration should be rejected when target is full");
+    assert_eq!(
+        migrated, 0,
+        "migration should be rejected when target is full"
+    );
 
     // Invariant: source retains all items; target unchanged.
     assert_eq!(source.get_depth(), 2, "source items should be preserved");
@@ -189,11 +189,7 @@ fn loom_queue_full_migration_concurrent() {
             target.get_depth() <= target.capacity,
             "target queue exceeded capacity"
         );
-        assert_eq!(
-            target.get_depth(),
-            migrated + added,
-            "depth mismatch"
-        );
+        assert_eq!(target.get_depth(), migrated + added, "depth mismatch");
     });
 }
 
@@ -204,45 +200,45 @@ fn loom_queue_full_migration_model() {
         let source = Arc::new(MigrationQueue::new(10));
         let target = Arc::new(MigrationQueue::new(4));
 
-        // Fill source.
-        for _ in 0..6 {
-            let _ = source.try_append();
-        }
+        // Fill source: capacity 10 accepts all six appends.
+        let filled = (0..6).filter(|_| source.try_append().is_ok()).count();
+        assert_eq!(filled, 6, "source fill must be accepted");
 
-        // Concurrent migration and target traffic.
+        // Concurrent migration and target traffic. Each thread reports how
+        // many appends the target accepted; a full target rejects the rest.
         let src1 = source.clone();
         let tgt1 = target.clone();
         let t1 = loom::thread::spawn(move || {
+            let mut accepted = 0_usize;
             for _ in 0..4 {
-                if src1.try_drain_one().is_ok() {
-                    let _ = tgt1.try_append();
+                if src1.try_drain_one().is_ok() && tgt1.try_append().is_ok() {
+                    accepted += 1;
                 }
             }
+            accepted
         });
 
         let tgt2 = target.clone();
-        let t2 = loom::thread::spawn(move || {
-            for _ in 0..2 {
-                let _ = tgt2.try_append();
-            }
-        });
+        let t2 = loom::thread::spawn(move || (0..2).filter(|_| tgt2.try_append().is_ok()).count());
 
         let src3 = source.clone();
         let tgt3 = target.clone();
         let t3 = loom::thread::spawn(move || {
-            if src3.try_drain_one().is_ok() {
-                let _ = tgt3.try_append();
-            }
+            usize::from(src3.try_drain_one().is_ok() && tgt3.try_append().is_ok())
         });
 
-        t1.join().unwrap();
-        t2.join().unwrap();
-        t3.join().unwrap();
+        let accepted = t1.join().unwrap() + t2.join().unwrap() + t3.join().unwrap();
 
-        // Invariant: target never exceeded capacity.
+        // Invariant: target never exceeded capacity, and nothing drains it,
+        // so its depth is exactly the number of accepted appends.
         assert!(
             target.get_depth() <= target.capacity,
             "target queue exceeded capacity"
+        );
+        assert_eq!(
+            target.get_depth(),
+            accepted,
+            "accepted appends must be counted"
         );
     });
 }

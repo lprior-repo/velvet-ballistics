@@ -2,8 +2,8 @@
 //! Index storage operations.
 //!
 //! Provides storage of status, workflow, and action index records. Each value
-//! is an enveloped record that repeats its key's identifiers (see
-//! [`crate::index_records`]); the `get_*_index_record` readers validate them.
+//! is an enveloped record that repeats its key's identifiers; the
+//! `get_*_index_record` readers validate them.
 
 use crate::{
     error::JournalError,

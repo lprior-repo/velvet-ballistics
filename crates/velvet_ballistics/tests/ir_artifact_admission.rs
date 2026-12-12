@@ -177,9 +177,7 @@ fn run_compiled_for_each_corpus_artifact_reaches_runtime_semantics() {
     let dir = must_tempdir();
     let ir_path = dir.path().join("for_each.vbir");
     let input_path = dir.path().join("empty-input.bin");
-    let workflow_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join("fuzz/corpus/vb_f04l_yaml_compiler_compile/for_each.yaml");
+    let workflow_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/for_each.yaml");
     write_bytes(&input_path, &[]);
 
     let compile = compile_postcard(&workflow_path, &ir_path);

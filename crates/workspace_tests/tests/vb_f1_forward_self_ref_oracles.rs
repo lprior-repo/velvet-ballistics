@@ -11,10 +11,14 @@
 //! - R4: Prior binding accepted and executed (positive baseline from existing tests)
 //! - R5: Reference resolution errors precede type errors
 
-#[path = "vb_f1_scalar_do_support/mod.rs"]
-mod vb_f1_scalar_do_support;
+use vb_compile::compile_workflow;
+use vb_core::CompiledWorkflow;
 
-use crate::vb_f1_scalar_do_support::compile_f1_workflow;
+/// Compiles a workflow from inline YAML, mapping the error to a string.
+fn compile_f1_workflow(source: &str) -> Result<CompiledWorkflow, String> {
+    compile_workflow(source.as_bytes())
+        .map_err(|error| format!("F1 canonical source compilation failed: {error:?}"))
+}
 
 /// R1: When a workflow references an output name defined in a later step,
 /// the compile must produce UnknownReferenceName with kind "output".
@@ -108,7 +112,8 @@ fn test_unknown_reference_precedes_type_error() {
             );
             // Must NOT be a type error
             assert!(
-                !errors.contains("type") && !errors.contains("Type")
+                !errors.contains("type")
+                    && !errors.contains("Type")
                     && !errors.contains("incompatible")
                     && !errors.contains("i64")
                     && !errors.contains("I64"),
