@@ -10,6 +10,7 @@
     clippy::unwrap_used
 )]
 mod index_tests {
+    use crate::constants::MAGIC_INDEX_RECORD;
     use crate::keys::{index_action_key, index_status_key, index_workflow_key};
     use crate::{FjallJournal, IndexStatusState, JournalError, index_records};
     use vb_core::{ActionId, RunId, StepIdx, WorkflowId};
@@ -337,29 +338,60 @@ mod index_tests {
     fn corrupted_or_foreign_value_is_rejected() {
         let (_temp, journal) = temp_journal();
         let run = RunId::new(53);
-        let key = index_action_key(ActionId::new(3), run, StepIdx::new(4)).unwrap();
-        let mut value = index_records::action_value(ActionId::new(3), run).unwrap();
 
-        let last = value.len() - 1;
-        value[last] ^= 0xFF;
+        // A corrupted payload byte fails the envelope digest check with the
+        // typed digest error in every public index getter.
+        let status_key = index_status_key(IndexStatusState::Active, 7, run).unwrap();
+        let mut status_value = index_records::status_value(IndexStatusState::Active, run).unwrap();
+        let status_last = status_value.len() - 1;
+        status_value[status_last] ^= 0xFF;
+        journal
+            .index_status
+            .insert(status_key.to_vec(), status_value)
+            .unwrap();
+        assert!(matches!(
+            journal.get_status_index_record(IndexStatusState::Active, 7, run),
+            Err(JournalError::PayloadDigestMismatch)
+        ));
+
+        let workflow_key = index_workflow_key(WorkflowId::new(2), run).unwrap();
+        let mut workflow_value = index_records::workflow_value(WorkflowId::new(2), run).unwrap();
+        let workflow_last = workflow_value.len() - 1;
+        workflow_value[workflow_last] ^= 0xFF;
+        journal
+            .index_workflow
+            .insert(workflow_key.to_vec(), workflow_value)
+            .unwrap();
+        assert!(matches!(
+            journal.get_workflow_index_record(WorkflowId::new(2), run),
+            Err(JournalError::PayloadDigestMismatch)
+        ));
+
+        let action_key = index_action_key(ActionId::new(3), run, StepIdx::new(4)).unwrap();
+        let mut action_value = index_records::action_value(ActionId::new(3), run).unwrap();
+        let action_last = action_value.len() - 1;
+        action_value[action_last] ^= 0xFF;
         journal
             .index_action
-            .insert(key.to_vec(), value.clone())
+            .insert(action_key.to_vec(), action_value.clone())
             .unwrap();
-        assert!(
-            journal
-                .get_action_index_record(ActionId::new(3), run, StepIdx::new(4))
-                .is_err()
-        );
+        assert!(matches!(
+            journal.get_action_index_record(ActionId::new(3), run, StepIdx::new(4)),
+            Err(JournalError::PayloadDigestMismatch)
+        ));
 
-        value[last] ^= 0xFF;
-        value[0] ^= 0xFF;
-        journal.index_action.insert(key.to_vec(), value).unwrap();
-        assert!(
-            journal
-                .get_action_index_record(ActionId::new(3), run, StepIdx::new(4))
-                .is_err()
-        );
+        // A corrupted magic byte fails the typed magic check.
+        action_value[action_last] ^= 0xFF;
+        action_value[0] ^= 0xFF;
+        journal
+            .index_action
+            .insert(action_key.to_vec(), action_value)
+            .unwrap();
+        assert!(matches!(
+            journal.get_action_index_record(ActionId::new(3), run, StepIdx::new(4)),
+            Err(JournalError::BadMagic { found })
+                if found == MAGIC_INDEX_RECORD ^ 0x0000_00FF
+        ));
     }
 
     #[test]
