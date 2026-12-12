@@ -800,6 +800,34 @@ fn test_together_join_foreign_write() -> Result<(), Box<dyn std::error::Error + 
     Ok(())
 }
 
+/// MALFORMED-IR constructor test: a second RepeatStart claims the existing
+/// counter slot, giving one slot two owners.
+/// Not reachable from canonical source; validates the duplicate-owner guard.
+#[test]
+fn repeat_two_owners_share_counter_slot() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let baseline = compile_with_trailing_set()?;
+    let (owner, _body, counter_slot, _body_output) =
+        find_repeat_slots(&baseline).ok_or("could not find repeat slots")?;
+    let (_check, done_id) = find_check_and_done(&baseline).ok_or("check/done not found")?;
+    let trailing_writer = find_trailing_set_77(&baseline).ok_or("missing trailing set 77")?;
+
+    let mut parts = baseline.to_parts();
+    let writer_node = parts
+        .nodes
+        .iter_mut()
+        .find(|n| n.id == trailing_writer)
+        .ok_or("missing writer node")?;
+    writer_node.output = NodeOutput::Slot(counter_slot);
+    writer_node.kind = CompiledNodeKind::RepeatStart {
+        max_attempts: 3.into(),
+        body: done_id,
+        done: done_id,
+    };
+
+    let result = CompiledWorkflow::try_from_parts(parts);
+    expect_repeat_counter_foreign_write(result, owner, trailing_writer, counter_slot)
+}
+
 /// Malformed-IR region escape/reentry probe; not canonical-source acceptance.
 #[test]
 fn malformed_ir_loop_rearm_region_crossing_edge()
