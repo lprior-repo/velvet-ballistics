@@ -91,7 +91,11 @@ fn strict_batch_commit_failure_leaves_no_partial_records() {
 
     // Verify no partial records: zero events visible
     let events = journal.events_for_run(run).expect("replay should succeed");
-    assert_eq!(events.len(), 0, "no events should be visible after failed commit");
+    assert_eq!(
+        events.len(),
+        0,
+        "no events should be visible after failed commit"
+    );
 }
 
 /// REQ-ED-3: WHEN a strict batch is retried after a commit failure THEN the
@@ -130,7 +134,11 @@ fn strict_batch_retry_after_commit_failure_is_idempotent() {
     batch.commit().expect("retry commit should succeed");
 
     let events = journal.events_for_run(run).expect("replay should succeed");
-    assert_eq!(events.len(), 2, "all events should be visible after successful retry");
+    assert_eq!(
+        events.len(),
+        2,
+        "all events should be visible after successful retry"
+    );
 }
 
 /// REQ-SD-1: WHILE a batch is in the Open state THEN no staged events are
@@ -154,7 +162,11 @@ fn staged_events_not_visible_before_commit() {
 
     // Do not commit. Verify zero events visible.
     let events = journal.events_for_run(run).expect("replay should succeed");
-    assert_eq!(events.len(), 0, "staged events must not be visible before commit");
+    assert_eq!(
+        events.len(),
+        0,
+        "staged events must not be visible before commit"
+    );
 }
 
 /// REQ-SD-2: WHILE a batch is in the Aborted state THEN commit() returns
@@ -171,7 +183,9 @@ fn aborted_batch_commit_returns_batch_aborted() {
     // First, commit a batch with this event
     let batch = JournalWriteBatch::new(&journal);
     let mut batch = batch.strict();
-    batch.append_event(&event).expect("first append should succeed");
+    batch
+        .append_event(&event)
+        .expect("first append should succeed");
     batch.commit().expect("first commit should succeed");
 
     // Now try to append the same event in a new batch — durable duplicate
@@ -228,9 +242,15 @@ fn strict_batch_across_multiple_runs_is_atomic() {
     // Drop the journal before reopening
     drop(journal);
     let journal = crate::FjallJournal::open(temp.path(), None).expect("reopen should succeed");
-    let a_events = journal.events_for_run(run_a).expect("replay A should succeed");
-    let b_events = journal.events_for_run(run_b).expect("replay B should succeed");
-    let c_events = journal.events_for_run(run_c).expect("replay C should succeed");
+    let a_events = journal
+        .events_for_run(run_a)
+        .expect("replay A should succeed");
+    let b_events = journal
+        .events_for_run(run_b)
+        .expect("replay B should succeed");
+    let c_events = journal
+        .events_for_run(run_c)
+        .expect("replay C should succeed");
 
     assert_eq!(a_events.len(), 2, "run A must have both events");
     assert_eq!(b_events.len(), 1, "run B must have its event");

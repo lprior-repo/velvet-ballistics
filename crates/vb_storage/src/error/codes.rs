@@ -276,13 +276,10 @@ impl JournalError {
             // satisfies exhaustiveness; it is not reachable at runtime.
             Self::Trim(_) => "FJALL_ERROR_DELEGATED",
         };
-        if let Some(code) = SymbolicCode::from_static(s) {
-            return code;
-        }
         // Fallback for the historical string arms whose symbolic names
         // are not registered in `CODE_REGISTRY` (e.g. "FJALL_ERROR").
         // Keeps the pre-existing fallback contract for non-SC-009 variants.
-        SymbolicCode::INTERNAL_INVARIANT
+        SymbolicCode::from_static(s).unwrap_or(SymbolicCode::INTERNAL_INVARIANT)
     }
 }
 
@@ -295,9 +292,8 @@ impl HasSymbolicCode for JournalError {
     /// [`SymbolicCode::INTERNAL_INVARIANT`] when the numeric code is
     /// not yet registered in `CODE_REGISTRY`.
     fn symbolic_code(&self) -> SymbolicCode {
-        match self.diagnostic_code().symbolic_code() {
-            Some(code) => code,
-            None => SymbolicCode::INTERNAL_INVARIANT,
-        }
+        self.diagnostic_code()
+            .symbolic_code()
+            .unwrap_or(SymbolicCode::INTERNAL_INVARIANT)
     }
 }

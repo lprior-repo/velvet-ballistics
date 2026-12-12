@@ -91,9 +91,15 @@ impl CutJournal {
             .iter()
             .filter(|(name, _, _)| name == "index_action")
             .collect();
+        assert_eq!(original_index.len(), 1);
+        assert_eq!(original_index[0].1, index.to_vec());
         assert_eq!(
-            original_index,
-            vec![&(String::from("index_action"), index.to_vec(), Vec::new())]
+            self.journal
+                .get_action_index_record(ticket.action, ticket.run, ticket.step)?,
+            Some(vb_storage::IndexActionRecord {
+                action_id: ticket.action,
+                run_id: ticket.run,
+            })
         );
         expected.push((String::from("run_event"), key.to_vec(), value));
         expected.sort();

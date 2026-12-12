@@ -30,15 +30,22 @@ fuzz_target!(|data: &[u8]| {
     let max_payload = vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES;
 
     let encoded = vb_storage::encode_record(
-        magic, event.record_kind(), event.seq().get(), &event, max_payload,
+        magic,
+        event.record_kind(),
+        event.seq().get(),
+        &event,
+        max_payload,
     );
     assert!(encoded.is_ok(), "valid event must encode");
-    let Ok(encoded_bytes) = encoded else { return; };
-    let original_len = encoded_bytes.len();
+    let Ok(encoded_bytes) = encoded else {
+        return;
+    };
 
     // 1. Corrupt magic — must get BadMagic
     let mut corrupted_magic = encoded_bytes.clone();
-    corrupted_magic[0] ^= 0xFF;
+    if let Some(byte) = corrupted_magic.first_mut() {
+        *byte ^= 0xFF;
+    }
     let magic_result = vb_storage::decode_journal_event(&corrupted_magic, magic, max_payload);
     assert!(
         matches!(magic_result, Err(JournalError::BadMagic { found }) if found != magic),
@@ -47,8 +54,8 @@ fuzz_target!(|data: &[u8]| {
 
     // 2. Corrupt payload length — must get a length-related error
     let mut corrupted_len = encoded_bytes.clone();
-    if original_len > 8 {
-        corrupted_len[8] ^= 0xFF;
+    if let Some(byte) = corrupted_len.get_mut(8) {
+        *byte ^= 0xFF;
         assert!(
             matches!(
                 vb_storage::decode_journal_event(&corrupted_len, magic, max_payload),
@@ -62,8 +69,8 @@ fuzz_target!(|data: &[u8]| {
 
     // 3. Corrupt digest — must get PayloadDigestMismatch
     let mut corrupted_digest = encoded_bytes.clone();
-    if original_len > 24 {
-        corrupted_digest[24] ^= 0xFF;
+    if let Some(byte) = corrupted_digest.get_mut(24) {
+        *byte ^= 0xFF;
         assert!(
             matches!(
                 vb_storage::decode_journal_event(&corrupted_digest, magic, max_payload),
@@ -74,53 +81,74 @@ fuzz_target!(|data: &[u8]| {
     }
 
     // 4. Truncate payload — must not panic
-    if original_len > 10 {
-        let truncated = &encoded_bytes[..10];
-        observe_decode(vb_storage::decode_journal_event(truncated, magic, max_payload));
+    if let Some(truncated) = encoded_bytes.get(..10) {
+        observe_decode(vb_storage::decode_journal_event(
+            truncated,
+            magic,
+            max_payload,
+        ));
     }
 
     // 5. Test random byte sequences — must not panic, must give typed errors
     observe_decode(vb_storage::decode_journal_event(data, magic, max_payload));
     observe_decode(vb_storage::decode_journal_event(
-        data, vb_storage::MAGIC_BLOB, vb_storage::MAX_BLOB_BYTES,
+        data,
+        vb_storage::MAGIC_BLOB,
+        vb_storage::MAX_BLOB_BYTES,
     ));
     observe_decode(vb_storage::decode_journal_event(
-        data, vb_storage::MAGIC_COMPILED_ARTIFACT, vb_storage::MAX_COMPILED_IR_BYTES,
+        data,
+        vb_storage::MAGIC_COMPILED_ARTIFACT,
+        vb_storage::MAX_COMPILED_IR_BYTES,
     ));
     observe_decode(vb_storage::decode_journal_event(
-        data, vb_storage::MAGIC_SNAPSHOT, vb_storage::MAX_SNAPSHOT_BYTES,
+        data,
+        vb_storage::MAGIC_SNAPSHOT,
+        vb_storage::MAX_SNAPSHOT_BYTES,
     ));
     observe_decode(vb_storage::decode_journal_event(
-        data, vb_storage::MAGIC_WORKFLOW_SOURCE, vb_storage::MAX_WORKFLOW_SOURCE_BYTES,
+        data,
+        vb_storage::MAGIC_WORKFLOW_SOURCE,
+        vb_storage::MAX_WORKFLOW_SOURCE_BYTES,
     ));
     observe_decode(vb_storage::decode_journal_event(
-        data, vb_storage::MAGIC_INDEX_RECORD, vb_storage::MAX_RUN_HEADER_BYTES,
+        data,
+        vb_storage::MAGIC_INDEX_RECORD,
+        vb_storage::MAX_RUN_HEADER_BYTES,
     ));
 });
 
-fn observe_decode(result: Result<(vb_storage::RecordEnvelope, vb_storage::JournalEvent), JournalError>) {
+fn observe_decode(
+    result: Result<(vb_storage::RecordEnvelope, vb_storage::JournalEvent), JournalError>,
+) {
     match result {
         Ok((_envelope, event)) => {
-            assert!(event.is_valid(), "successful decode must produce a valid event");
+            assert!(
+                event.is_valid(),
+                "successful decode must produce a valid event"
+            );
         }
         Err(error) => {
-            assert!(matches!(
-                error,
-                JournalError::UnexpectedEof
-                    | JournalError::HeaderChecksumMismatch
-                    | JournalError::PayloadDigestMismatch
-                    | JournalError::PostcardDecodeFailed(_)
-                    | JournalError::InvalidEvent
-                    | JournalError::BadMagic { .. }
-                    | JournalError::PayloadTooLarge { .. }
-                    | JournalError::RecordKindFamilyMismatch { .. }
-                    | JournalError::UnknownRecordKind { .. }
-                    | JournalError::UnsupportedSchemaVersion { .. }
-                    | JournalError::MigrationRequired { .. }
-                    | JournalError::HeaderLengthMismatch { .. }
-                    | JournalError::RecordKindPayloadMismatch { .. }
-                    | JournalError::ReplayEnvelopeSequenceMismatch { .. }
-            ), "corrupted data must fail decode with a typed storage codec error");
+            assert!(
+                matches!(
+                    error,
+                    JournalError::UnexpectedEof
+                        | JournalError::HeaderChecksumMismatch
+                        | JournalError::PayloadDigestMismatch
+                        | JournalError::PostcardDecodeFailed(_)
+                        | JournalError::InvalidEvent
+                        | JournalError::BadMagic { .. }
+                        | JournalError::PayloadTooLarge { .. }
+                        | JournalError::RecordKindFamilyMismatch { .. }
+                        | JournalError::UnknownRecordKind { .. }
+                        | JournalError::UnsupportedSchemaVersion { .. }
+                        | JournalError::MigrationRequired { .. }
+                        | JournalError::HeaderLengthMismatch { .. }
+                        | JournalError::RecordKindPayloadMismatch { .. }
+                        | JournalError::ReplayEnvelopeSequenceMismatch { .. }
+                ),
+                "corrupted data must fail decode with a typed storage codec error"
+            );
         }
     }
 }

@@ -27,17 +27,37 @@ fuzz_target!(|data: &[u8]| {
     let magic = vb_storage::MAGIC_JOURNAL_EVENT;
 
     let encoded = vb_storage::encode_record(
-        magic, event.record_kind(), event.seq().get(), &event, max_payload,
+        magic,
+        event.record_kind(),
+        event.seq().get(),
+        &event,
+        max_payload,
     );
-    assert!(encoded.is_ok(), "valid event must encode: {:?}", encoded.as_ref().err());
-    let Ok(encoded_bytes) = encoded else { return; };
+    assert!(
+        encoded.is_ok(),
+        "valid event must encode: {:?}",
+        encoded.as_ref().err()
+    );
+    let Ok(encoded_bytes) = encoded else {
+        return;
+    };
 
     let roundtrip = vb_storage::decode_journal_event(&encoded_bytes, magic, max_payload);
-    assert!(roundtrip.is_ok(), "encoded event must decode: {:?}", roundtrip.as_ref().err());
-    let Ok((re_envelope, decoded_event)) = roundtrip else { return; };
+    assert!(
+        roundtrip.is_ok(),
+        "encoded event must decode: {:?}",
+        roundtrip.as_ref().err()
+    );
+    let Ok((re_envelope, decoded_event)) = roundtrip else {
+        return;
+    };
     assert!(decoded_event.is_valid(), "roundtripped event must be valid");
     assert_eq!(re_envelope.sequence, 1, "roundtrip sequence must match");
-    assert_eq!(re_envelope.record_kind, event.record_kind().id(), "roundtrip kind must match");
+    assert_eq!(
+        re_envelope.record_kind,
+        event.record_kind().id(),
+        "roundtrip kind must match"
+    );
 
     // Probe decode with every known magic — must not panic for any input.
     observe_decode(vb_storage::decode_journal_event(data, magic, max_payload));
@@ -69,35 +89,47 @@ fuzz_target!(|data: &[u8]| {
 
     // Truncated payloads: cut the input in half and decode — must not panic.
     let split = data.len() / 2;
-    observe_decode(vb_storage::decode_journal_event(&data[split..], magic, max_payload));
+    observe_decode(vb_storage::decode_journal_event(
+        data.get(split..).unwrap_or_default(),
+        magic,
+        max_payload,
+    ));
 
     // Empty decode (edge case)
     observe_decode(vb_storage::decode_journal_event(&[], magic, max_payload));
 });
 
-fn observe_decode(result: Result<(vb_storage::RecordEnvelope, vb_storage::JournalEvent), JournalError>) {
+fn observe_decode(
+    result: Result<(vb_storage::RecordEnvelope, vb_storage::JournalEvent), JournalError>,
+) {
     match result {
         Ok((_envelope, event)) => {
-            assert!(event.is_valid(), "successful decode must produce a valid event");
+            assert!(
+                event.is_valid(),
+                "successful decode must produce a valid event"
+            );
         }
         Err(error) => {
-            assert!(matches!(
-                error,
-                JournalError::UnexpectedEof
-                    | JournalError::HeaderChecksumMismatch
-                    | JournalError::PayloadDigestMismatch
-                    | JournalError::PostcardDecodeFailed(_)
-                    | JournalError::InvalidEvent
-                    | JournalError::BadMagic { .. }
-                    | JournalError::PayloadTooLarge { .. }
-                    | JournalError::RecordKindFamilyMismatch { .. }
-                    | JournalError::UnknownRecordKind { .. }
-                    | JournalError::UnsupportedSchemaVersion { .. }
-                    | JournalError::MigrationRequired { .. }
-                    | JournalError::HeaderLengthMismatch { .. }
-                    | JournalError::RecordKindPayloadMismatch { .. }
-                    | JournalError::ReplayEnvelopeSequenceMismatch { .. }
-            ), "journal event decode must fail with a typed storage codec error");
+            assert!(
+                matches!(
+                    error,
+                    JournalError::UnexpectedEof
+                        | JournalError::HeaderChecksumMismatch
+                        | JournalError::PayloadDigestMismatch
+                        | JournalError::PostcardDecodeFailed(_)
+                        | JournalError::InvalidEvent
+                        | JournalError::BadMagic { .. }
+                        | JournalError::PayloadTooLarge { .. }
+                        | JournalError::RecordKindFamilyMismatch { .. }
+                        | JournalError::UnknownRecordKind { .. }
+                        | JournalError::UnsupportedSchemaVersion { .. }
+                        | JournalError::MigrationRequired { .. }
+                        | JournalError::HeaderLengthMismatch { .. }
+                        | JournalError::RecordKindPayloadMismatch { .. }
+                        | JournalError::ReplayEnvelopeSequenceMismatch { .. }
+                ),
+                "journal event decode must fail with a typed storage codec error"
+            );
         }
     }
 }

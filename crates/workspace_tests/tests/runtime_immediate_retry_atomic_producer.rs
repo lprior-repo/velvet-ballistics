@@ -269,9 +269,14 @@ fn third_record_duplicate_preserves_old_index_and_no_retry_prefix() -> TestResul
         .filter(|(name, _, _)| name == "index_action")
         .collect();
     let key = vb_storage::keys::index_action_key(case.ticket.action, RUN, case.ticket.step)?;
+    assert_eq!(index.len(), 1);
+    assert_eq!(index[0].1, key.to_vec());
     assert_eq!(
-        index,
-        vec![&(String::from("index_action"), key.to_vec(), Vec::new())]
+        journal.get_action_index_record(case.ticket.action, RUN, case.ticket.step)?,
+        Some(vb_storage::IndexActionRecord {
+            action_id: case.ticket.action,
+            run_id: RUN,
+        })
     );
     drop(live);
     drop(fault);
