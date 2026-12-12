@@ -28,12 +28,19 @@ impl MigrationQueue {
 
     /// Try to append; returns Ok if accepted, Err if full.
     fn try_append(&self) -> Result<(), &'static str> {
-        let current = self.depth.load(Ordering::Acquire);
-        if current >= self.capacity {
-            return Err("queue_full");
+        loop {
+            let current = self.depth.load(Ordering::Acquire);
+            if current >= self.capacity {
+                return Err("queue_full");
+            }
+            if self
+                .depth
+                .compare_exchange_weak(current, current + 1, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok()
+            {
+                return Ok(());
+            }
         }
-        self.depth.fetch_add(1, Ordering::Release);
-        Ok(())
     }
 
     fn try_drain_one(&self) -> Result<(), &'static str> {
