@@ -1,7 +1,7 @@
 // DRIFT POLICY: `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:67-89`
 //                                 crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:67-89
 //                                          crates/vb_storage/src/admission/proof.rs:63-78;
-//                                          crates/vb_storage/src/admission/verification.rs:56-84,
+//                                          crates/vb_storage/src/admission/verification.rs:61-108,
 //                                          (crates/vb_runtime/src/admission/parts/chunk_003_stores.rs:59-76).
 #![forbid(unsafe_code)]
 #![allow(dead_code)]

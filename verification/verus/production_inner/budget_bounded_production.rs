@@ -1,7 +1,7 @@
-//      serde::Deserialize ...)]` at budget/validate_error.rs:3 / aggregate.rs:9 are NOT re-included.
+//      serde derives for `AggregateResourceBudget` at `crates/vb_core/src/budget/aggregate.rs:10` are NOT re-included.
 // DRIFT POLICY: This file MUST be regenerated from
-//   - `WholeWorkflowBudget`                  <- crates/vb_core/src/budget/compute.rs:18-49
-// Production `crates/vb_core/src/budget/compute.rs:18-49`
+//   - `WholeWorkflowBudget`                  <- crates/vb_core/src/budget/compute.rs:17-49
+// Production `crates/vb_core/src/budget/compute.rs:17-49`
 //   - `WholeWorkflowBudget::compute`         <- crates/vb_core/src/budget/compute.rs:54-60
 // Production `crates/vb_core/src/budget/compute.rs:54-60`
 //   - `BoundednessPolicy`                    <- crates/vb_core/src/budget/validate.rs:6-30
@@ -154,9 +154,9 @@ pub struct ResourceContract {
     pub allows_secret_results: bool,
 }
 
-// Mirror of `crates/vb_core/src/budget/compute.rs:15-47`. Every field name, type,
+// Mirror of `crates/vb_core/src/budget/compute.rs:17-49`. Every field name, type,
 
-// `crates/vb_core/src/budget/compute.rs:15-47`. Field-by-field copy of the
+// `crates/vb_core/src/budget/compute.rs:17-49`. Field-by-field copy of the
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct WholeWorkflowBudget {
     pub max_total_steps: u64,
@@ -192,7 +192,7 @@ pub struct WholeWorkflowBudget {
 }
 
 impl WholeWorkflowBudget {
-    // `crates/vb_core/src/budget/compute.rs:52-56`. Body skipped by Verus;
+    // `crates/vb_core/src/budget/compute.rs:54-60`. Body skipped by Verus;
     #[verifier::external]
     pub fn compute(
         _nodes: &[super::workflow::CompiledNode],
@@ -433,7 +433,7 @@ pub enum AggregateBudgetError {
 }
 
 
-// `crates/vb_core/src/budget/compute.rs:52-56`. Body skipped by Verus.
+// `crates/vb_core/src/budget/compute.rs:54-60`. Body skipped by Verus.
 #[verifier::external]
 pub fn whole_workflow_budget_compute(
     nodes: &[super::workflow::CompiledNode],

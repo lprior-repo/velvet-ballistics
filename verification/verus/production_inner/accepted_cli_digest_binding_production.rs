@@ -42,7 +42,7 @@ pub struct SpecRunAdmission {
 }
 
 // at `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:132-141`:
-// `verification/verus/production_inner/admission_artifact_production.rs:196-197`
+// `verification/verus/production_inner/admission_artifact_production.rs:200-202`
 #[verifier::external]
 pub fn production_artifact_digest_eq_header(
     artifact: &SpecAcceptedArtifact,

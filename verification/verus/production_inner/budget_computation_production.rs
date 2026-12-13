@@ -1,4 +1,4 @@
-//      serde::Deserialize ...)]` at budget.rs:8 / :881 are NOT re-included.
+//      serde derives for `AggregateResourceBudget` at `crates/vb_core/src/budget/aggregate.rs:10` are NOT re-included.
 // DRIFT POLICY: This file MUST be regenerated from
 //   - `count_and_push_loop_body`            <- crates/vb_core/src/budget/loop_body.rs:222-249
 //         loop_body.rs:235 and the addition is `total.checked_add(product)`

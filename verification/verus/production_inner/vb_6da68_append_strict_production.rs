@@ -13,7 +13,7 @@
 //   Supporting: `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/journal/writer.rs:203-234` maps
 //   Production `strict()` (crates/vb_storage/src/batch/commit.rs:6-9)
 // at `crates/vb_storage/src/edge_case_tests.rs:84` proving the
-// assumption (the bug in `vb-vzcuf-PS-004.rs:339-352` — superseded artifact, file no longer in-tree — that this
+// assumption (the bug in a superseded artifact — that this
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 
@@ -27,17 +27,17 @@ verus! {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpecJournalError {
     // Mirror of `JournalError::InvalidEvent` at crates/vb_storage/src/error/mod.rs:106-107.
-    // validation; append.rs:41-43).
+    // validation; `crates/vb_storage/src/journal/append/ops.rs:11-14`).
     InvalidEvent,
     // Mirror of `JournalError::KeyCapacity` at crates/vb_storage/src/error/mod.rs:26-27.
-    // (append.rs:50). Abstracted via `SpecJournalEvent.key_ok`.
+    // (`crates/vb_storage/src/keys/shape.rs:16-33`). Abstracted via `SpecJournalEvent.key_ok`.
     KeyCapacity,
     // crates/vb_storage/src/error/mod.rs:20-21. Returned by `append_strict` from TWO
-    //   (a) `self.events.contains_key(key)?` at append.rs:51
-    //   (b) `batch.strict().commit()` at append.rs:59 (the
+    //   (a) `self.events.contains_key(key)?` at `crates/vb_storage/src/journal/append/ops.rs:20-24`
+    //   (b) `batch.strict().commit()` at `crates/vb_storage/src/journal/append/ops.rs:26-29` (the
     Fjall,
     // crates/vb_storage/src/error/mod.rs:28-29. Returned by `append_strict` when the
-    // (append.rs:51-55). Can also be returned by
+    // (`crates/vb_storage/src/journal/append/ops.rs:20-24`). Can also be returned by
     // `batch.append_event` (guard 4, batch/append_event.rs:21-27)
     DuplicateEvent,
     // crates/vb_storage/src/error/mod.rs:30-31. Returned by `batch.append_event` guard 3
@@ -49,8 +49,8 @@ pub enum SpecJournalError {
     BatchAborted,
 }
 
-//   * `valid: bool`  — mirror of `event.is_valid()` (append.rs:41).
-//                       event.seq())` success (append.rs:50).
+//   * `valid: bool`  — mirror of `event.is_valid()` (`crates/vb_storage/src/journal/append/ops.rs:11-14`).
+//                       event.seq())` success (`crates/vb_storage/src/keys/shape.rs:16-33`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpecJournalEvent {
     pub valid: bool,
@@ -67,30 +67,30 @@ impl SpecFjallJournal {
         Self { events: HashSet::new() }
     }
 
-    // `crates/vb_storage/src/journal/append.rs:38-60`.
-    // `batch.strict().commit()` (append.rs:59). This is the standard
-    // Body ordering mirrors production append.rs:41-59 byte-for-byte
+    // `crates/vb_storage/src/journal/append/ops.rs:11-29`.
+    // `batch.strict().commit()` (`crates/vb_storage/src/journal/append/ops.rs:28-29`). This is the standard
+    // Body ordering mirrors production `crates/vb_storage/src/journal/append/ops.rs:11-29`.
     #[verifier::external]
     pub fn append_strict(&mut self, event: &SpecJournalEvent, commit_ok: bool) -> Result<
         (),
         SpecJournalError,
     > {
-        // Mirror of append.rs:41-43: validation gate.
+        // Mirror of `crates/vb_storage/src/journal/append/ops.rs:11-14`: validation gate.
         if !event.valid {
             return Err(SpecJournalError::InvalidEvent);
         }
-        // Mirror of append.rs:50: run_event_key construction.
+        // Mirror of `crates/vb_storage/src/keys/shape.rs:16-33`: run_event_key construction.
 
         if !event.key_ok {
             return Err(SpecJournalError::KeyCapacity);
         }
-        // Mirror of append.rs:51-55: pre-check events.contains_key.
+        // Mirror of `crates/vb_storage/src/journal/append/ops.rs:19-25`: pre-check events.contains_key.
 
         if self.events.contains(&event.key) {
             return Err(SpecJournalError::DuplicateEvent);
         }
-        // Mirror of append.rs:57-58: batch().append_event(event)?
-        // Mirror of append.rs:59: batch.strict().commit()
+        // Mirror of `crates/vb_storage/src/journal/append/ops.rs:26-29`: batch().append_event(event)?
+        // Mirror of `crates/vb_storage/src/journal/append/ops.rs:28-29`: batch.strict().commit()
 
         if !commit_ok {
             return Err(SpecJournalError::Fjall);
