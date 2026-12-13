@@ -25,6 +25,8 @@ pub enum InputDefaultValue {
 
 mod decode;
 mod materialize;
+#[cfg(test)]
+mod mutation_cases_tests;
 pub use materialize::materialize_input_default;
 mod defaults;
 pub(crate) use defaults::apply_root_schema_defaults;

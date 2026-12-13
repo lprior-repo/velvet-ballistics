@@ -1,13 +1,13 @@
-// `lower_canonical_collect` at `part_03.rs:195-256` no longer exists,
-// and the old `part_06.rs:146-193` citation named no `lower_collect`
+// `lower_canonical_collect` no longer exists;
+// the old citation naming `lower_collect` no longer applies.
 // DRIFT POLICY: This file MUST be regenerated from the production
-//   - lower_set           <- part_05_ir.rs:43-49
-//   - lower_do            <- part_05_ir.rs:52-61
+//   - lower_set           <- `crates/vb_compile/src/mod_compile_lowering/part_05_ir.rs:43-49`
+//   - lower_do            <- `crates/vb_compile/src/mod_compile_lowering/part_05_ir.rs:52-61`
 //   - lower_choose        <- part_06.rs:22-51
 //   - lower_for_each      <- part_06.rs:54-90
 //   - lower_together      <- part_06.rs:93-127
 //   - lower_collect       <- bounded_collect.rs:225-242
-//   - lower_reduce        <- part_06.rs:135-178
+//   - lower_reduce        <- part_06.rs:126
 //   - lower_repeat        <- part_07.rs:17-56
 //   - lower_wait          <- part_07.rs:75-95
 //   - lower_ask           <- part_07.rs:98-135
@@ -21,7 +21,7 @@ use vstd::prelude::*;
 verus! {
 
 // These mirror `crates/vb_core/src/ids/mod.rs:49-54` (StepIdx, SlotIdx,
-// `numeric_id!` macro at `mod.rs:24-55`). The constructors and
+// `numeric_id!` macro at `crates/vb_core/src/ids/mod.rs:7-35`). The constructors and
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct StepIdx(pub u16);
 
@@ -245,14 +245,14 @@ pub fn lower_together_projection(
 }
 
 // Production source: bounded_collect.rs:225-242 (`lower_bounded_collect`,
-// at `part_03.rs:195-256` no longer exists). The body validates the
-// variable name and capture (bounded_collect.rs:48-58, 60-70) and the
+// whose former location is no longer cited). The body validates the
+// variable name and capture (bounded_collect.rs:48-70) and the
 // body (bounded_collect.rs:72-82), then builds the plan
 // (bounded_collect.rs:136-158): resolve the source, record its slot,
 // compute edges via `plan_compute_edges` (bounded_collect.rs:96-106),
 // validate bounds (bounded_collect.rs:108-124), allocate the
 // collector and finish slots (bounded_collect.rs:126-134). It then
-// `CollectFinish` (bounded_collect.rs:160-223) and returns the finish
+// emits `CollectFinish` (bounded_collect.rs:160-223) and returns the finish
 // `BranchBindings::lower` (canonical_branch_body.rs:89-123), which
 // (bounded_collect.rs:48-70), source resolution
 // (bounded_collect.rs:39-46), bounds validation (pages/items,
@@ -357,7 +357,7 @@ pub fn lower_collect_projection(
     }
 }
 
-// Production source: part_06.rs:135-178. The body calls
+// Production source: part_06.rs:126. The body calls
 #[verifier::external]
 pub fn lower_reduce_projection(
     _id: StepIdx,

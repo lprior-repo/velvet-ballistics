@@ -7,6 +7,8 @@ use super::cursor;
 use super::{Color, Graph, State};
 
 mod frame;
+#[cfg(test)]
+mod mutation_cases_tests;
 use frame::Frame;
 
 pub(in crate::root_bundle) fn visit(

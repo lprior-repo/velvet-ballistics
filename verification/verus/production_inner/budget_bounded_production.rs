@@ -1,4 +1,4 @@
-//      serde::Deserialize ...)]` at budget/validate_error.rs:3 / aggregate.rs:9 are NOT re-included.
+//      serde derives for `AggregateResourceBudget` at `crates/vb_core/src/budget/aggregate.rs:10` are NOT re-included.
 // DRIFT POLICY: This file MUST be regenerated from
 //   - `WholeWorkflowBudget`                  <- crates/vb_core/src/budget/compute.rs:18-49
 // Production `crates/vb_core/src/budget/compute.rs:18-49`

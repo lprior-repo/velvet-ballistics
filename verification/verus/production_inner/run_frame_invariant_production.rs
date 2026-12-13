@@ -1,4 +1,4 @@
-//      `use crate::value::*` in production frame.rs:40-42 are not
+//      `use crate::value::{SlotCell, SlotValue, Taint}` in `crates/vb_core/src/frame.rs:5` are not
 // DRIFT POLICY: Review this mirror whenever the source ranges below
 // `crates/vb_core/src/frame.rs:58-68`
 // Production `crates/vb_core/src/frame.rs:58-68`
@@ -116,7 +116,7 @@ pub enum CoreError {
     AllocationFailed,
 }
 
-// at `crates/vb_core/src/errors.rs:3`.
+// at `crates/vb_core/src/errors.rs:14`.
 pub type CoreResult<T> = Result<T, CoreError>;
 
 // StepState — mirror of `crates/vb_core/src/frame.rs:10-19`

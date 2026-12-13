@@ -13,7 +13,11 @@ tasks:
       set -euo pipefail
       mkdir -p target/moon-locks
       mkdir -p target/tmp
-      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" MIRIFLAGS="-Zmiri-disable-isolation" timeout 6h rustup run nightly-2026-04-28 cargo miri test -p vb_core -p vb_expr -p vb_compile
+      exec 9>target/moon-locks/source-mutation.lock
+      flock --shared 9
+      export TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" MIRIFLAGS="-Zmiri-disable-isolation"
+      timeout 5h rustup run nightly-2026-04-28 cargo miri nextest run -p vb_core -p vb_expr -p vb_compile --no-fail-fast --test-threads 16
+      timeout 1h rustup run nightly-2026-04-28 cargo miri test --doc -p vb_core -p vb_expr -p vb_compile
     toolchains:
       - rust
     options:

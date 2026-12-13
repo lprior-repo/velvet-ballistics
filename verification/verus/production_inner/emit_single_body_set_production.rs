@@ -1,15 +1,15 @@
-// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:96-177`.
-// Production decision shape (from part_04.rs:96-179):
-//     (part_04.rs:105-111)
-//     -> Ok(()) (part_04.rs:120-126)
-//     -> Ok(()) (part_04.rs:127-171; parse errors are not part of the
-//     (part_04.rs:172-177)
+// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-145`.
+// Production decision shape (from `crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-145`):
+//     (`crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-109`)
+//     -> Ok(()) (`crates/vb_compile/src/mod_compile_lowering/part_04.rs:124-130`)
+//     -> Ok(()) (`crates/vb_compile/src/mod_compile_lowering/part_04.rs:132-145`; parse errors are not part of the
+//     (`crates/vb_compile/src/mod_compile_lowering/part_04.rs:135-145`)
 //      `crates/vb_compile/src/mod_compile_errors/kind.rs:122-123` and
 //      `CompileError::UnsupportedStepPrimitive` at crates/vb_compile/src/mod_compile_errors/kind.rs:116-117
-//   2. `&[crate::StepAst]` (production part_04.rs:97) is collapsed to
+//   2. `&[crate::StepAst]` (production `crates/vb_compile/src/mod_compile_lowering/part_04.rs:102`) is collapsed to
 //      `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:96-108`)
 // DRIFT POLICY: This file MUST be regenerated from
-// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:96-177`
+// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-145`
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
@@ -18,7 +18,7 @@ use vstd::prelude::*;
 
 verus! {
 
-// `crates/vb_core/src/ids/mod.rs:49` (numeric_id! invocation; macro :24-55). The mirror exposes the inner
+// `crates/vb_core/src/ids/mod.rs:49` (numeric_id! invocation; macro at `crates/vb_core/src/ids/mod.rs:7-35`). The mirror exposes the inner
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct StepIdx(pub u16);
 
@@ -33,7 +33,7 @@ impl StepIdx {
         self.0
     }
 
-    // `crates/vb_core/src/ids/mod.rs:41-43` (checked_index! macro body; invoked for StepIdx at :85).
+    // `crates/vb_core/src/ids/mod.rs:41-43` (`checked_index!` macro body; invoked for StepIdx at `crates/vb_core/src/ids/mod.rs:64`).
     pub const fn as_usize(self) -> usize {
         self.0 as usize
     }
@@ -56,40 +56,40 @@ impl SlotIdx {
 }
 
 // `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:96-108`.
-// Production: `StepPrimitive::Set { .. }` (part_05_digest.rs:96)
+// Production: `StepPrimitive::Set { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_SET_TAG: u8 = 0;
 
-// Production: `StepPrimitive::Do { .. }` (part_05_digest.rs:96)
+// Production: `StepPrimitive::Do { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_DO_TAG: u8 = 1;
 
-// Production: `StepPrimitive::Save { .. }` (part_05_digest.rs:96)
+// Production: `StepPrimitive::Save { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_SAVE_TAG: u8 = 2;
 
-// Production: `StepPrimitive::Choose { .. }` (part_05_digest.rs:97)
+// Production: `StepPrimitive::Choose { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_CHOOSE_TAG: u8 = 3;
 
-// Production: `StepPrimitive::ForEach { .. }` (part_05_digest.rs:98)
+// Production: `StepPrimitive::ForEach { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_FOR_EACH_TAG: u8 = 4;
 
-// Production: `StepPrimitive::Together { .. }` (part_05_digest.rs:99)
+// Production: `StepPrimitive::Together { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_TOGETHER_TAG: u8 = 5;
 
-// Production: `StepPrimitive::Collect { .. }` (part_05_digest.rs:100)
+// Production: `StepPrimitive::Collect { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_COLLECT_TAG: u8 = 6;
 
-// Production: `StepPrimitive::Aggregate { .. }` (part_05_digest.rs:101)
+// Production: `StepPrimitive::Aggregate { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_AGGREGATE_TAG: u8 = 7;
 
-// Production: `StepPrimitive::Repeat { .. }` (part_05_digest.rs:102)
+// Production: `StepPrimitive::Repeat { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_REPEAT_TAG: u8 = 8;
 
-// Production: `StepPrimitive::Wait { .. }` (part_05_digest.rs:103)
+// Production: `StepPrimitive::Wait { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_WAIT_TAG: u8 = 9;
 
-// Production: `StepPrimitive::Ask { .. }` (part_05_digest.rs:104)
+// Production: `StepPrimitive::Ask { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_ASK_TAG: u8 = 10;
 
-// Production: `StepPrimitive::Finish { .. }` (part_05_digest.rs:105)
+// Production: `StepPrimitive::Finish { .. }` (part_05_digest.rs:106-127)
 pub const PRIMITIVE_FINISH_TAG: u8 = 11;
 
 //   - `CompileError::StepFieldShape` at crates/vb_compile/src/mod_compile_errors/kind.rs:122-123
@@ -112,10 +112,10 @@ pub enum SpecCompileError {
 // `field` tag for the literal `"steps"` (production: crates/vb_compile/src/mod_compile_errors/kind.rs:123).
 pub const FIELD_STEPS: u8 = 0;
 
-// part_04.rs:109).
+// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:110-115`).
 pub const EXPECTED_EXACTLY_ONE_SET_STEP: u8 = 0;
 
-// part_04.rs:116). Reserved for the unreachable
+// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:117-123`). Reserved for the unreachable
 pub const EXPECTED_ONE_SET_STEP: u8 = 1;
 
 // `crates/vb_compile/src/mod_compile_lowering/part_04.rs:96-177`.

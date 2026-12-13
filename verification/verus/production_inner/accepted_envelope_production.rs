@@ -1,7 +1,7 @@
 //                                                 (crates/vb_storage/src/admission/proof.rs:63-78)
-//                                                 (crates/vb_storage/src/admission/verification.rs:33-45)
-//                                                 (crates/vb_storage/src/admission/verification.rs:56-84)
-//                                                 (crates/vb_storage/src/admission/verification.rs:147-162)
+//                                                 (crates/vb_storage/src/admission/verification.rs:33-59)
+//                                                 (crates/vb_storage/src/admission/verification.rs:61-108)
+//                                                 (crates/vb_storage/src/admission/verification.rs:136-151)
 //                                                 (crates/vb_runtime/src/admission/registered_verification.rs:15-22)
 //                                                 (crates/vb_runtime/src/admission/registered_verification.rs:24-49)
 //                                                 (crates/vb_runtime/src/admission/parts/chunk_001_types_errors_traits.rs:5-40)
@@ -38,9 +38,9 @@ pub const PREPARED_GATE_COUNT: u8 = 0;
 
 // `crates/vb_storage/src/admission/proof.rs:63-78` forces gate_count 0,
 // admission/proof.rs:82-98), and `prepare_with_profile` at
-// `crates/vb_storage/src/admission/verification.rs:33-45` then sets
-// `submit_artifact_with_contracts` (admission.rs:96-105) performs no
-// `crates/vb_storage/src/admission/verification.rs:56-84`, which
+// `crates/vb_storage/src/admission/verification.rs:33-59` then sets
+// `submit_artifact_with_contracts` (`crates/vb_storage/src/admission.rs:51-59`) performs no
+// `crates/vb_storage/src/admission/verification.rs:61-108`, which
 // at `crates/vb_runtime/src/admission/artifact_envelope_tests.rs:183-278`).
 // `crates/vb_runtime/src/admission/parts/chunk_003_stores.rs:59-76`)
 #[verifier::external]

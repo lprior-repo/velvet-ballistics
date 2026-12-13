@@ -18,7 +18,7 @@
 //   - `latest_durable_snapshot_seq` <- crates/vb_storage/src/trimming/logic.rs:13-21
 //   - `classify_replay_push_len`    <- crates/vb_storage/src/journal/replay.rs:18-37
 //   - `EventSeq`                    <- crates/vb_storage/src/types.rs:56-71
-//   - `EventReplayLimit`            <- crates/vb_storage/src/journal/core.rs:18-20
+//   - `EventReplayLimit`            <- crates/vb_storage/src/journal/core.rs:8-26
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
@@ -32,17 +32,17 @@ verus! {
 pub struct EventSeqStub(pub u64);
 
 impl EventSeqStub {
-    // `crates/vb_storage/src/types.rs:71`.
+    // `crates/vb_storage/src/types.rs:69`.
     pub const MAX: Self = Self(u64::MAX);
 
     // `crates/vb_storage/src/types.rs:68`.
     pub const ZERO: Self = Self(0);
 }
 
-// `crates/vb_storage/src/journal/core.rs:18-20`. Stub carries the
+// `crates/vb_storage/src/journal/core.rs:8-26`. Stub carries the
 #[derive(Clone, Copy)]
 pub struct EventReplayLimitStub {
-    // Mirror of production `pub max_events: usize` at core.rs:26.
+    // Mirror of production `pub max_events: usize` at `crates/vb_storage/src/journal/core.rs:9`.
     pub max_events: usize,
 }
 

@@ -4,6 +4,9 @@ use crate::root_bundle::errors::{ArenaNode, OwnedRootBundleError};
 use crate::value::SlotValue;
 use crate::value_store::ValueStoreCheckpointV1;
 
+#[cfg(test)]
+mod mutation_cases_tests;
+
 pub(in crate::root_bundle) struct Layout {
     symbol_count: u32,
     list_count: u32,

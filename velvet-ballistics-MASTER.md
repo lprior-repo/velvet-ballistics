@@ -1739,7 +1739,8 @@ cargo +nightly clippy --workspace --lib --bins --examples --all-features -- \
 cargo +nightly nextest run --workspace --all-features
 cargo +nightly test --doc --workspace --all-features
 cargo +nightly doc --workspace --all-features --no-deps
-cargo +nightly miri test -p vb_core -p vb_expr -p vb_compile
+cargo +nightly miri nextest run -p vb_core -p vb_expr -p vb_compile --no-fail-fast --test-threads 16
+cargo +nightly miri test --doc -p vb_core -p vb_expr -p vb_compile
 cargo +nightly bench --no-run
 cargo run --locked -p velvet-ballistics-workspace-tests --bin runtime-selector-proof
 cargo hack check --feature-powerset --workspace --exclude vb_runtime
@@ -4498,7 +4499,8 @@ moon run :quality -- hotpath-scan --changed
 ```bash
 cargo +nightly nextest run --workspace --all-features
 cargo +nightly test --doc --workspace --all-features
-cargo +nightly miri test -p vb_core -p vb_expr -p vb_compile
+cargo +nightly miri nextest run -p vb_core -p vb_expr -p vb_compile --no-fail-fast --test-threads 16
+cargo +nightly miri test --doc -p vb_core -p vb_expr -p vb_compile
 cargo mutants --package <touched-crate> --timeout 60
 cargo llvm-cov --workspace --all-features
 cargo fuzz build

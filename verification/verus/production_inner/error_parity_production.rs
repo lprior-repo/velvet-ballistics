@@ -1,20 +1,20 @@
-// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:97-178` and to
+// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-145` and to
 // `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:96-112`.
-//      `UnsupportedStepPrimitive` error arm at part_04.rs:172-177.
-//   1. `use super::*;` at the top of part_04.rs:2 — when the file is
-//      part_04.rs:13-18 — `vb_core` is not registered as an extern
-//   4. `super::super::SlotCompiler` at part_05_ir.rs:9 — the
-//                                              (part_05_digest.rs:96-112)
-//                                              (part_05_ir.rs:43-50) `[verifier::external]`
-//                                              (body_constants.rs:3-28) `[verifier::external]`
-//                                              (part_12.rs:152-157) `[verifier::external]`
-//                                              (part_04.rs:97-180) `[verifier::external]`
-// DRIFT POLICY: `crates/vb_compile/src/mod_compile_lowering/part_04.rs:97-178`
-//   - `canonical_primitive_name`     <- part_05_digest.rs:96-112 (verbatim body)
-//   - `lower_set`                    <- part_05_ir.rs:43-50
-//   - `body_constant_index`          <- body_constants.rs:3-28
-//   - `integer_error_value`          <- part_12.rs:152-157
-//   - `emit_single_body_set`         <- part_04.rs:97-180
+//      `UnsupportedStepPrimitive` error arm at `crates/vb_compile/src/mod_compile_lowering/part_04.rs:135-145`.
+//   1. `use super::*;` at the top of `crates/vb_compile/src/mod_compile_lowering/part_04.rs:2` — when the file is
+//      `crates/vb_compile/src/mod_compile_lowering/part_04.rs:13-18` — `vb_core` is not registered as an extern
+//   4. `super::super::SlotCompiler` at `crates/vb_compile/src/mod_compile_lowering/part_05_ir.rs:10` — the
+//                                              (`crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:96-112`)
+//                                              (`crates/vb_compile/src/mod_compile_lowering/part_05_ir.rs:43-50`) `[verifier::external]`
+//                                              (`crates/vb_compile/src/mod_compile_lowering/body_constants.rs:3-28`) `[verifier::external]`
+//                                              (`crates/vb_compile/src/mod_compile_lowering/part_12.rs:152-157`) `[verifier::external]`
+//                                              (`crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-145`) `[verifier::external]`
+// DRIFT POLICY: `crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-145`
+//   - `canonical_primitive_name`     <- `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:96-112` (verbatim body)
+//   - `lower_set`                    <- `crates/vb_compile/src/mod_compile_lowering/part_05_ir.rs:43-50`
+//   - `body_constant_index`          <- `crates/vb_compile/src/mod_compile_lowering/body_constants.rs:3-28`
+//   - `integer_error_value`          <- `crates/vb_compile/src/mod_compile_lowering/part_12.rs:152-157`
+//   - `emit_single_body_set`         <- `crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-145`
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
@@ -59,7 +59,7 @@ impl SlotIdx {
 }
 
 // Mirror of `ActionId` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:52`.
-// part_04.rs:164.
+// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:164`.
 #[derive(Clone, Copy)]
 pub struct ActionId(pub u16);
 
@@ -91,8 +91,8 @@ impl ConstIdx {
 // (yaml_ast/types/step.rs:43) are the AST types passed to
 
 // `crates/vb_yaml/src/yaml_ast/types/step.rs:43`. All twelve production
-// `Do` at part_04.rs:120 and 127; every other variant falls through to
-// arm at part_04.rs:172-177, so the discriminant set must mirror
+// `Do` at `crates/vb_compile/src/mod_compile_lowering/part_04.rs:124` and 132; every other variant falls through to
+// arm at `crates/vb_compile/src/mod_compile_lowering/part_04.rs:135-145`, so the discriminant set must mirror
 pub enum StepPrimitive {
     Set {
         output: &'static str,
@@ -146,7 +146,7 @@ pub enum StepPrimitive {
     Finish {
         result: ScalarValue,
     },
-    // maps it to `"unknown"` at part_05_digest.rs:106.
+    // maps it to `"unknown"` at `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:106-127`.
     Other,
 }
 
@@ -192,15 +192,15 @@ pub struct ErrorHandlerAst {
 }
 
 // `crates/vb_compile/src/mod_compile_errors/kind.rs:11` is `#[non_exhaustive]`
-// subset (verified by reading part_04.rs:97-180 line by line):
-//   - StepFieldShape { step, field, expected }  (part_04.rs:106, 113, 130, 146)
-//   - UnsupportedStepPrimitive { step, primitive }  (part_04.rs:173)
-//   - PrimitiveLoweringLimitExceeded { primitive, field, value, limit }  (part_04.rs:137)
-//   - SlotIndexOutOfRange { value }  (part_04.rs:153)
+// subset (verified by reading `crates/vb_compile/src/mod_compile_lowering/part_04.rs:101-145` line by line):
+//   - StepFieldShape { step, field, expected }  (`crates/vb_compile/src/mod_compile_lowering/part_04.rs:111-123`)
+//   - UnsupportedStepPrimitive { step, primitive }  (`crates/vb_compile/src/mod_compile_lowering/part_04.rs:136-145`)
+//   - PrimitiveLoweringLimitExceeded { primitive, field, value, limit }  (`crates/vb_compile/src/mod_compile_lowering/part_04.rs:164-171`)
+//   - SlotIndexOutOfRange { value }  (`crates/vb_compile/src/mod_compile_lowering/part_04.rs:179-183`)
 
 //   - `StepFieldShape`                   <- crates/vb_compile/src/mod_compile_errors/kind.rs:123
 //   - `UnsupportedStepPrimitive`         <- crates/vb_compile/src/mod_compile_errors/kind.rs:117
-//   - `PrimitiveLoweringLimitExceeded`   <- crates/vb_compile/src/mod_compile_errors/kind.rs:140 (Do action branch)
+//   - `PrimitiveLoweringLimitExceeded`   <- crates/vb_compile/src/mod_compile_errors/kind.rs:142 (Do action branch)
 //   - `SlotIndexOutOfRange`              <- crates/vb_compile/src/mod_compile_errors/kind.rs:127 (Do input branch)
 pub enum CompileError {
     StepFieldShape {
@@ -227,8 +227,8 @@ pub enum CompileError {
 // `CompileErrors` at `crates/vb_compile/src/mod_compile_errors/collection.rs:9`.
 pub struct CompileErrors(pub Vec<CompileError>);
 
-// `SetConst` (via `lower_set` at part_04.rs:124) and `Do` (at
-// part_04.rs:161-169). The unmodeled variants do not affect the
+// `SetConst` (via `lower_set` at `crates/vb_compile/src/mod_compile_lowering/part_04.rs:129`) and `Do` (at
+// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:132-145`). The unmodeled variants do not affect the
 
 // `crates/vb_core/src/workflow/retry_policy.rs:5-8`. Serde derives are omitted.
 #[derive(Clone, Copy)]
@@ -317,7 +317,7 @@ pub enum CompiledNodeKind {
 }
 
 // `crates/vb_compile/src/mod_compile_lowering/part_07.rs:135` with
-// (which it is in the Set/Do success arms at part_04.rs:124 and 161).
+// (which it is in the Set/Do success arms at `crates/vb_compile/src/mod_compile_lowering/part_04.rs:125-130` and 132-145).
 
 // `crates/vb_compile/src/mod_compile_lowering/part_07.rs:135`.
 #[derive(Default)]
@@ -332,13 +332,13 @@ impl SlotCompiler {
         Self::default()
     }
 
-    // Mirror of `SlotCompiler::record_slot` at part_08.rs:111. Records that the given slot was produced.
+    // Mirror of `SlotCompiler::record_slot` at `crates/vb_compile/src/mod_compile_lowering/part_08.rs:108-113`. Records that the given slot was produced.
     #[verifier::external]
     pub fn record_slot(&mut self, slot: SlotIdx) {
         self.slots.push(slot);
     }
 
-    // Mirror of `SlotCompiler::push_node` at part_08.rs:134. Appends a
+    // Mirror of `SlotCompiler::push_node` at `crates/vb_compile/src/mod_compile_lowering/part_08.rs:129-132`. Appends a
     #[verifier::external]
     pub fn push_node(&mut self, node: CompiledNode) {
         self.nodes.push(node);
@@ -356,10 +356,10 @@ impl SlotCompiler {
 }
 
 // `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:96-112`.
-// `UnsupportedStepPrimitive` error arm at part_04.rs:172-177.
+// `UnsupportedStepPrimitive` error arm at `crates/vb_compile/src/mod_compile_lowering/part_04.rs:135-145`.
 
 // `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:96-112`.
-// verbatim (part_05_digest.rs:96-112); the spec-side
+// verbatim (`crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:96-112`); the spec-side
 #[verifier::external]
 pub fn canonical_primitive_name(primitive: &StepPrimitive) -> &'static str {
     match primitive {
@@ -380,13 +380,13 @@ pub fn canonical_primitive_name(primitive: &StepPrimitive) -> &'static str {
 }
 
 
-// Mirrors the discriminant test at part_04.rs:120
+// Mirrors the discriminant test at `crates/vb_compile/src/mod_compile_lowering/part_04.rs:124`
 #[verifier::external]
 pub fn is_set_primitive(primitive: &StepPrimitive) -> bool {
     matches!(primitive, StepPrimitive::Set { .. })
 }
 
-// Mirrors the discriminant test at part_04.rs:127
+// Mirrors the discriminant test at `crates/vb_compile/src/mod_compile_lowering/part_04.rs:132`
 #[verifier::external]
 pub fn is_do_primitive(primitive: &StepPrimitive) -> bool {
     matches!(primitive, StepPrimitive::Do { .. })
