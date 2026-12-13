@@ -22,17 +22,12 @@ pub(crate) fn cmd_run(
     let compiled = match vb_compile::compile_workflow(&bytes) {
         Ok(c) => c,
         Err(errors) => {
-            if output != OutputFormat::Text {
-                write_failure_message(
-                    &compile_errors_message(&errors.0),
-                    output,
-                    CliExitCode::CompileFailed,
-                );
-            } else {
-                for err in &errors.0 {
-                    errln!("compile error: {err}");
-                }
-            }
+            crate::source_diagnostic::report_compile_errors(
+                &bytes,
+                &errors.0,
+                output,
+                CliExitCode::CompileFailed,
+            );
             return CliExitCode::CompileFailed.into();
         }
     };

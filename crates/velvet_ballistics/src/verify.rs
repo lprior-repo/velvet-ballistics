@@ -60,8 +60,14 @@ pub(crate) fn cmd_verify(
         }
         Err(err) => {
             let code = exit_code_for_error(&err);
+            let diagnostics = verify_source_diagnostics(text, &bytes);
             if output != OutputFormat::Text {
-                write_failure_message(&verify_error_message(&err), output, code);
+                crate::source_diagnostic::write_workflow_failure(
+                    &verify_error_message(&err),
+                    &diagnostics,
+                    output,
+                    code,
+                );
                 return code.into();
             }
             match &err {
@@ -153,8 +159,29 @@ pub(crate) fn cmd_verify(
                     }
                 }
             }
+            crate::source_diagnostic::write_diagnostic_blocks(&diagnostics);
             code.into()
         }
+    }
+}
+
+/// Re-derives source-aware diagnostics for a failed verification.
+///
+/// `run_verification` reports failures as strings, so the typed errors are
+/// re-derived from the source on this cold failure path. Returns empty
+/// diagnostics when parsing and compilation succeed (e.g. IR validation,
+/// budget policy, storage, or replay failures), leaving the failure output
+/// unchanged.
+fn verify_source_diagnostics(
+    text: &str,
+    bytes: &[u8],
+) -> Vec<vb_compile::source_diagnostics::SourceDiagnostic> {
+    match vb_compile::parse_workflow_source(text) {
+        Err(error) => vec![vb_compile::source_diagnostics::diagnose_yaml(bytes, &error)],
+        Ok(_) => match vb_compile::compile_workflow(bytes) {
+            Err(errors) => vb_compile::source_diagnostics::diagnose(bytes, &errors.0),
+            Ok(_) => Vec::new(),
+        },
     }
 }
 

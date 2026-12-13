@@ -63,8 +63,10 @@ pub(crate) fn cmd_validate(workflow: &Path, output: OutputFormat) -> ExitCode {
     match vb_compile::parse_workflow_source(text) {
         Ok(_ast) => {}
         Err(e) => {
-            write_failure_message(
+            let diagnostics = vb_compile::source_diagnostics::diagnose_yaml(&bytes, &e);
+            crate::source_diagnostic::write_workflow_failure(
                 &format!("YAML parse error: {e}"),
+                &diagnostics,
                 output,
                 CliExitCode::ValidationFailed,
             );
@@ -76,8 +78,13 @@ pub(crate) fn cmd_validate(workflow: &Path, output: OutputFormat) -> ExitCode {
     let compiled = match vb_compile::compile_workflow(&bytes) {
         Ok(c) => c,
         Err(errors) => {
-            let message = compile_errors_message(&errors.0);
-            write_failure_message(&message, output, CliExitCode::ValidationFailed);
+            let diagnostics = vb_compile::source_diagnostics::diagnose(&bytes, &errors.0);
+            crate::source_diagnostic::write_workflow_failure(
+                &compile_errors_message(&errors.0),
+                &diagnostics,
+                output,
+                CliExitCode::ValidationFailed,
+            );
             return CliExitCode::ValidationFailed.into();
         }
     };
