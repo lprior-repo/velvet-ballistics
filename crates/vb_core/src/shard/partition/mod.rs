@@ -163,6 +163,8 @@ impl Default for ShardCount {
     }
 }
 
+#[cfg(test)]
+mod mutation_cases_tests;
 mod plan;
 
 pub use plan::{PartitionConfig, PartitionPlan};

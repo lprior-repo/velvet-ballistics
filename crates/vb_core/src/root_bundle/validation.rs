@@ -4,6 +4,9 @@ use crate::limits::MAX_BLOB_BYTES_PER_VALUE;
 use crate::root_bundle::errors::OwnedRootBundleError;
 use crate::value_store::ValueStoreCheckpointV1;
 use crate::value_store::validate_checkpoint;
+
+#[cfg(test)]
+mod mutation_cases_tests;
 use crate::workflow::CompiledWorkflow;
 
 pub(super) fn preflight(

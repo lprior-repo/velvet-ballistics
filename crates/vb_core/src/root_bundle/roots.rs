@@ -4,6 +4,9 @@ use crate::value::{SlotValue, Taint};
 use crate::value_store::{ValueStoreCheckpointV1, validate_value_reference};
 use crate::workflow::{CompiledInputSlot, CompiledWorkflow, InputSlotKind};
 
+#[cfg(test)]
+mod mutation_cases_tests;
+
 use super::errors::{OwnedRootBundleError as Error, ValueKind};
 
 type Roots = Box<[(SlotIdx, SlotValue, Taint)]>;

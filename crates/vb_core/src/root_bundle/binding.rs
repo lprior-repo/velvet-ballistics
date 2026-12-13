@@ -3,6 +3,9 @@ use crate::ids::WorkflowDigest;
 use crate::root_bundle::errors::OwnedRootBundleError;
 use crate::workflow::{CompiledInputSlot, CompiledWorkflow, ResourceContract};
 
+#[cfg(test)]
+mod mutation_cases_tests;
+
 pub(super) struct Binding {
     digest: WorkflowDigest,
     frame_slot_count: u16,

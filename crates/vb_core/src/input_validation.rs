@@ -5,6 +5,8 @@ use crate::value_store::ValueStoreCheckpointV1;
 use crate::workflow::{CompiledInputConstraint, CompiledInputSlot, InputSlotKind};
 use std::collections::HashSet;
 mod memo;
+#[cfg(test)]
+mod mutation_cases_tests;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]

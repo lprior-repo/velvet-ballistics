@@ -9,6 +9,8 @@ mod evidence;
 mod expression;
 mod facts;
 pub(super) mod graph;
+#[cfg(test)]
+mod mutation_cases_tests;
 mod solve;
 mod transfer;
 
