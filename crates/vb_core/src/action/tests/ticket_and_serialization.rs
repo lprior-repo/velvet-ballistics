@@ -338,3 +338,211 @@ fn action_ticket_postcard_roundtrip_at_idempotency_key_boundaries() {
         );
     }
 }
+
+fn identity_ticket() -> ActionTicket {
+    ActionTicket {
+        run: RunId::new(0x0100_0000_0000_0001),
+        step: StepIdx::new(0x0202),
+        seq: SeqNo::new(0x0300_0000_0000_0003),
+        action: ActionId::new(0x0404),
+        run_attempt: 5,
+        attempt: 6,
+        idempotency_key: 0x0500_0000_0000_0005_0600_0000_0000_0006,
+        capacity: 7,
+        fencing_token: 8,
+    }
+}
+
+fn assert_single_field_change_splits_invocation(
+    base: ActionTicket,
+    changed: ActionTicket,
+    detail: &str,
+) {
+    assert!(
+        !base.same_invocation(&changed),
+        "{detail} must split the invocation in the forward direction"
+    );
+    assert!(
+        !changed.same_invocation(&base),
+        "{detail} must split the invocation in the reverse direction"
+    );
+}
+
+#[test]
+fn same_invocation_accepts_identical_tickets() {
+    let base = identity_ticket();
+    let copy = identity_ticket();
+    assert!(
+        base.same_invocation(&copy),
+        "identical tickets must share the same invocation identity"
+    );
+    assert!(
+        copy.same_invocation(&base),
+        "identity comparison must be symmetric for identical tickets"
+    );
+}
+
+#[test]
+fn same_invocation_accepts_when_only_fencing_token_differs() {
+    let base = identity_ticket();
+    let refenced = ActionTicket {
+        fencing_token: 9,
+        ..base
+    };
+    assert!(
+        base.same_invocation(&refenced),
+        "a fencing-token-only change must preserve invocation identity"
+    );
+    assert!(
+        refenced.same_invocation(&base),
+        "fencing-token exclusion from identity must be symmetric"
+    );
+}
+
+#[test]
+fn same_invocation_rejects_when_run_differs() {
+    let base = identity_ticket();
+    let changed = ActionTicket {
+        run: RunId::new(0x0100_0000_0000_0002),
+        ..base
+    };
+    assert_single_field_change_splits_invocation(base, changed, "changed run");
+}
+
+#[test]
+fn same_invocation_rejects_when_step_differs() {
+    let base = identity_ticket();
+    let changed = ActionTicket {
+        step: StepIdx::new(0x0203),
+        ..base
+    };
+    assert_single_field_change_splits_invocation(base, changed, "changed step");
+}
+
+#[test]
+fn same_invocation_rejects_when_seq_differs() {
+    let base = identity_ticket();
+    let changed = ActionTicket {
+        seq: SeqNo::new(0x0300_0000_0000_0004),
+        ..base
+    };
+    assert_single_field_change_splits_invocation(base, changed, "changed seq");
+}
+
+#[test]
+fn same_invocation_rejects_when_action_differs() {
+    let base = identity_ticket();
+    let changed = ActionTicket {
+        action: ActionId::new(0x0405),
+        ..base
+    };
+    assert_single_field_change_splits_invocation(base, changed, "changed action");
+}
+
+#[test]
+fn same_invocation_rejects_when_run_attempt_differs() {
+    let base = identity_ticket();
+    let changed = ActionTicket {
+        run_attempt: 6,
+        ..base
+    };
+    assert_single_field_change_splits_invocation(base, changed, "changed run_attempt");
+}
+
+#[test]
+fn same_invocation_rejects_when_attempt_differs() {
+    let base = identity_ticket();
+    let changed = ActionTicket {
+        attempt: 7,
+        ..base
+    };
+    assert_single_field_change_splits_invocation(base, changed, "changed attempt");
+}
+
+#[test]
+fn same_invocation_rejects_when_idempotency_key_differs() {
+    let base = identity_ticket();
+    let changed = ActionTicket {
+        idempotency_key: 0x0500_0000_0000_0005_0600_0000_0000_0007,
+        ..base
+    };
+    assert_single_field_change_splits_invocation(base, changed, "changed idempotency_key");
+}
+
+#[test]
+fn same_invocation_rejects_when_capacity_differs() {
+    let base = identity_ticket();
+    let changed = ActionTicket {
+        capacity: 8,
+        ..base
+    };
+    assert_single_field_change_splits_invocation(base, changed, "changed capacity");
+}
+
+#[test]
+fn compute_action_idempotency_key_matches_independently_derived_golden_vectors() {
+    let vectors: [(u64, u16, u64, u16, u128); 6] = [
+        (1, 1, 1, 1, 0xE76E6E0FD371B0DD50CB9629C545F3D3u128),
+        (
+            0x1234_5678_9ABC_DEF0,
+            0xABCD,
+            0x0FED_CBA9_8765_4321,
+            0x1357,
+            0x18A94713D19DB82C4475CA8EE3F6D63Fu128,
+        ),
+        (u64::MAX, u16::MAX, u64::MAX, u16::MAX, 0xCB1F982EB029257CE060AB09B6810C2Du128),
+        (7, 3, 11, 13, 0xFEEE022C4317D7ED2B9FFCC91208F09Bu128),
+        (7, 4, 11, 13, 0x1433C23CE458D77589EE2DF5533C6C61u128),
+        (0, 0, 0, 0, 0u128),
+    ];
+    for (run, run_attempt, seq, action, golden) in vectors {
+        let computed = compute_action_idempotency_key(
+            RunId::new(run),
+            run_attempt,
+            SeqNo::new(seq),
+            ActionId::new(action),
+        );
+        assert_eq!(
+            computed, golden,
+            "golden mismatch for run={run} run_attempt={run_attempt} seq={seq} action={action}"
+        );
+    }
+}
+
+#[test]
+fn issued_ticket_carries_golden_wraparound_idempotency_key() {
+    let spec = NewActionTicket {
+        run: RunId::new(u64::MAX),
+        step: StepIdx::new(0),
+        seq: SeqNo::new(u64::MAX),
+        action: ActionId::new(u16::MAX),
+        run_attempt: u16::MAX,
+        attempt: 0,
+        idempotency_key: 0xCB1F982EB029257CE060AB09B6810C2Du128,
+        capacity: 0,
+        fencing_token: 0,
+    };
+    let issued = issue_action_ticket(spec);
+    assert_eq!(
+        issued.idempotency_key,
+        0xCB1F982EB029257CE060AB09B6810C2Du128,
+        "issued ticket must carry the independently derived wraparound golden key"
+    );
+    assert!(
+        action_ticket_has_valid_key(issued),
+        "issued golden ticket must satisfy the canonical-key invariant"
+    );
+
+    let refenced = issue_action_ticket(NewActionTicket {
+        fencing_token: 1,
+        ..spec
+    });
+    assert_eq!(
+        refenced.idempotency_key, issued.idempotency_key,
+        "idempotency key must stay stable across identical issuance inputs"
+    );
+    assert!(
+        issued.same_invocation(&refenced),
+        "re-fenced identical issuance must remain the same invocation"
+    );
+}
