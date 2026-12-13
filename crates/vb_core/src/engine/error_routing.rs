@@ -39,6 +39,7 @@ pub struct ErrorSlotData {
 
 impl ErrorSlotData {
     #[must_use]
+    #[cold]
     pub fn from_engine_error(error: &EngineError, failed_step: StepIdx) -> Self {
         let code = error_code_string(error);
         let message = format!("{error}");

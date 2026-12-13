@@ -10,6 +10,15 @@ use crate::{
 };
 use bytes::Bytes;
 
+/// Keep the filename short: the scratch directory counts toward Unix sun_path.
+pub(crate) fn temp_socket_path(label: &str) -> std::path::PathBuf {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let pid = std::process::id();
+    let counter = COUNTER.fetch_add(1, Ordering::Relaxed);
+    std::env::temp_dir().join(format!("{label:.2}{pid:x}-{counter:x}"))
+}
+
 #[cfg(test)]
 macro_rules! assert_ok {
     ($result:expr $(, $($arg:tt)+)?) => {{

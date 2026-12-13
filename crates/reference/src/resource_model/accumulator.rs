@@ -68,7 +68,7 @@ impl BudgetAccumulator {
         self.max_action_tickets = self.max_action_tickets.max(other.max_action_tickets);
         self.max_parallel_in_flight = self
             .max_parallel_in_flight
-            .saturating_add(other.max_parallel_in_flight);
+            .max(other.max_parallel_in_flight);
         self.max_retries_per_action = self
             .max_retries_per_action
             .max(other.max_retries_per_action);

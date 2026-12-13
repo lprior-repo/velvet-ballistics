@@ -44,28 +44,7 @@ impl CapabilitySet {
     }
 
     pub fn grants(&self, required: &Capability) -> bool {
-        let mut i = 0;
-        while i < self.grants.len() {
-            if let Some(grant) = self.grants.get(i) {
-                if grant.name().is_empty() {
-                    i = match i.checked_add(1) {
-                        Some(next) => next,
-                        None => break,
-                    };
-                    continue;
-                }
-                if capability_name_exact(grant.name(), required.name())
-                    && grant.action == required.action
-                {
-                    return true;
-                }
-            }
-            i = match i.checked_add(1) {
-                Some(next) => next,
-                None => break,
-            }
-        }
-        false
+        !required.name().is_empty() && self.grants.contains(required)
     }
 
     pub const fn len(&self) -> usize {
@@ -75,10 +54,6 @@ impl CapabilitySet {
     pub const fn is_empty(&self) -> bool {
         self.grants.is_empty()
     }
-}
-
-fn capability_name_exact(grant_name: &str, required_name: &str) -> bool {
-    !grant_name.is_empty() && grant_name == required_name
 }
 
 #[cfg(test)]

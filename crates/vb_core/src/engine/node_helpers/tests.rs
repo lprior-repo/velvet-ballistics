@@ -184,6 +184,93 @@ fn set_const_rejects_out_of_bounds_constant() -> Result<(), String> {
     }
 }
 
+/// INV-022: SetConst must never read an unrelated slot. Plans and nodes below
+/// write the constant to slot 1, leaving slot 0 uninitialized or tainted so a
+/// stray read of slot 0 surfaces as an error or taint leak.
+fn plan_with_const_output_slot_one(value: ConstValue) -> Result<CompiledWorkflow, String> {
+    CompiledWorkflow::try_from_parts(WorkflowParts {
+        semantic_source_identity: None,
+        source_metadata: None,
+        input_slots: Box::new([]),
+        name: Box::<str>::from("node_helpers_slot_isolation"),
+        digest: WorkflowDigest::from_bytes([0xAB; 32]),
+        nodes: vec![
+            crate::workflow::node(
+                StepIdx::new(0),
+                CompiledNodeKind::SetConst {
+                    value: ConstIdx::new(0),
+                },
+                Some(SlotIdx::new(1)),
+                Some(StepIdx::new(1)),
+            ),
+            crate::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::new(1),
+                },
+                None,
+                None,
+            ),
+        ]
+        .into_boxed_slice(),
+        expressions: Box::new([]),
+        accessors: Box::new([]),
+        constants: vec![value].into_boxed_slice(),
+        slot_count: 2,
+        symbols_count: 0,
+        entry: StepIdx::new(0),
+        resource_contract: crate::ResourceContract::DEFAULT,
+        step_names: Box::new([]),
+    })
+    .map_err(|e| e.to_string())
+}
+
+#[test]
+fn set_const_ignores_uninitialized_slot_zero() -> Result<(), String> {
+    let plan = plan_with_const_output_slot_one(ConstValue::I64(99))?;
+    let mut run = test_frame(2, 2)?;
+    let node = crate::workflow::node(
+        StepIdx::new(0),
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
+    );
+    let result = set_const(&plan, &mut run, &node, ConstIdx::new(0)).map_err(|e| e.to_string())?;
+    ensure_equal(result, EngineSignal::Continue)?;
+    ensure_equal(
+        *run.read_slot(SlotIdx::new(1)).map_err(|e| e.to_string())?,
+        SlotValue::I64(99),
+    )
+}
+
+#[test]
+fn set_const_ignores_tainted_slot_zero() -> Result<(), String> {
+    let plan = plan_with_const_output_slot_one(ConstValue::I64(99))?;
+    let mut run = test_frame(2, 2)?;
+    run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(7), Taint::Secret)
+        .map_err(|e| e.to_string())?;
+    let node = crate::workflow::node(
+        StepIdx::new(0),
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
+    );
+    let result = set_const(&plan, &mut run, &node, ConstIdx::new(0)).map_err(|e| e.to_string())?;
+    ensure_equal(result, EngineSignal::Continue)?;
+    ensure_equal(
+        *run.read_slot(SlotIdx::new(1)).map_err(|e| e.to_string())?,
+        SlotValue::I64(99),
+    )?;
+    ensure_equal(
+        run.read_taint(SlotIdx::new(1)).map_err(|e| e.to_string())?,
+        Taint::Clean,
+    )
+}
+
 // ===== copy_slot tests =====
 
 #[test]

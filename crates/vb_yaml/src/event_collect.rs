@@ -87,7 +87,9 @@ impl EventCollectionState {
             saphyr_parser::Event::Alias(_) => self.record_alias(limits),
             saphyr_parser::Event::MappingStart(_, _) => self.start_mapping(limits),
             saphyr_parser::Event::SequenceStart(_, _) => self.start_sequence(limits),
-            saphyr_parser::Event::Scalar(value, _, _, _) => self.record_scalar(value, limits),
+            saphyr_parser::Event::Scalar(value, style, _, _) => {
+                self.record_scalar(value, *style, limits)
+            }
             saphyr_parser::Event::MappingEnd => self.end_mapping(limits),
             saphyr_parser::Event::SequenceEnd => self.end_sequence(limits),
         }
@@ -144,7 +146,12 @@ impl EventCollectionState {
         Ok(())
     }
 
-    fn record_scalar(&mut self, value: &str, limits: &YamlLimits) -> YamlResult<()> {
+    fn record_scalar(
+        &mut self,
+        value: &str,
+        style: saphyr_parser::ScalarStyle,
+        limits: &YamlLimits,
+    ) -> YamlResult<()> {
         check_scalar_length(value, limits.max_scalar_bytes)?;
         check_null_bytes(value)?;
         if let Some(&true) = self.in_mapping.last() {
@@ -156,7 +163,10 @@ impl EventCollectionState {
         // for a contentless document (`---`, `--- ...`, explicit null): it is
         // not workflow content, so it must not satisfy the `finish` content
         // gate. Nested nulls are legitimate values and still count.
-        if self.in_mapping.last().is_some() || !is_root_null(value) {
+        if !self.in_mapping.is_empty()
+            || style != saphyr_parser::ScalarStyle::Plain
+            || !is_root_null(value)
+        {
             self.found_content = true;
         }
         Ok(())

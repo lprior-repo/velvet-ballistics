@@ -27,6 +27,7 @@ tempfile.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 regex = "=1.12.3"
+syn = { version = "=2.0.117", features = ["full", "visit"] }
 
 [dev-dependencies]
 blake3.workspace = true

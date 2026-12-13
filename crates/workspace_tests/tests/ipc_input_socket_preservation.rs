@@ -406,7 +406,7 @@ fn malformed_inputs_fail_before_any_submission_is_enqueued_or_journaled() -> Tes
 }
 
 fn socket_dir() -> TestResult<tempfile::TempDir> {
-    let dir = tempfile::Builder::new().prefix("vb-ipc-owned-").tempdir()?;
+    let dir = tempfile::Builder::new().prefix("s").tempdir()?;
     if dir
         .path()
         .join("exchange.sock")

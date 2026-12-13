@@ -370,6 +370,24 @@ fn budget_default_policy_accepts_reasonable_budget() {
 }
 
 #[test]
+fn budget_lookup_prefers_in_range_direct_id_then_first_match_then_position() {
+    use super::{BudgetTraversalError, find_node_position};
+
+    // Before graph validation a repeated ID can alias the direct position.
+    // At the active range boundary only the scan may resolve that ID.
+    let nodes = [finish_node(1), finish_node(1)];
+    let step = StepIdx::new(1);
+    assert_eq!(find_node_position(&nodes, step, nodes.len()), Ok(1));
+    assert_eq!(find_node_position(&nodes, step, 1), Ok(0));
+    assert_eq!(find_node_position(&nodes, StepIdx::ZERO, 1), Ok(0));
+    let absent = StepIdx::new(2);
+    assert_eq!(
+        find_node_position(&nodes, absent, nodes.len()),
+        Err(BudgetTraversalError::StepOutOfBounds { step: absent })
+    );
+}
+
+#[test]
 fn budget_compute_rejects_entry_out_of_bounds() {
     let nodes = vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)];
     let contract = test_contract(1, 0);

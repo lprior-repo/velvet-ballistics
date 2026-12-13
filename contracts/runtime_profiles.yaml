@@ -1,0 +1,44 @@
+# Runtime profile defaults (MASTER §76.21). Authority: sources cited per block.
+
+durability_profile:
+  source: crates/vb_storage/src/types.rs
+  type: DurabilityProfile
+  variants: [Volatile, Journaled, Strict]
+
+keyspace_profile:
+  source: crates/vb_storage/src/types.rs
+  type: KeyspaceProfile
+  variants: [Hot, Cold, Blob]
+
+runtime_policy:
+  source: crates/vb_core/src/policy.rs
+  type: RuntimePolicy
+  variants: [Strict, Journaled, Relaxed]
+  strict_doc: "Require accepted artifact for all runs, sync before return."
+
+shard_config_default:
+  source: crates/vb_runtime/src/shard/types/shard.rs
+  impl: Default for ShardConfig
+  values:
+    command_queue_capacity: 1024
+    trace_capacity: 4096
+    step_budget_per_tick: 1000
+    max_active_runs: 1024
+    max_open_gates: 1024
+    policy: Strict
+
+fjall_config_default:
+  source: crates/vb_storage/src/types.rs
+  impl: Default for FjallConfig
+  values:
+    cache_size_bytes: 268435456   # 256 MiB
+
+partition_config_default:
+  source: crates/vb_core/src/shard/partition/plan.rs
+  impl: Default for PartitionConfig
+  values:
+    shard_count: "ShardCount(1)"   # impl Default for ShardCount, vb_core/src/shard/partition/mod.rs:190-194
+    keyspace: "KeyRange { start: 0, end: u64::MAX }"   # KeyRange::full_keyspace(), vb_core/src/shard/partition/mod.rs:84-89
+
+not_transcribed:
+  - DurabilityProfile default: no Default impl or #[default] attribute found in the crates searched; not asserted.

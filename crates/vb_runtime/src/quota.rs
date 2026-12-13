@@ -196,6 +196,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn shares_with_distinguishes_cloned_and_distinct_ledgers() -> RuntimeResult<()> {
+        let ledger = SharedQuotaLedger::new();
+        let shared = ledger.clone();
+        let independent = SharedQuotaLedger::new();
+        ledger.reserve(None, 10)?;
+        assert!(ledger.shares_with(&shared));
+        assert_eq!(shared.global_usage(), 10);
+        assert!(!ledger.shares_with(&independent));
+        assert_eq!(independent.global_usage(), 0);
+        Ok(())
+    }
+
+    #[test]
     fn untenant_release_cannot_drain_tenanted_global_usage() -> RuntimeResult<()> {
         let ledger = SharedQuotaLedger::new();
         let tenant = TenantId::new(7);

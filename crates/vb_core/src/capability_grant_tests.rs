@@ -4,6 +4,17 @@ use super::*;
 use crate::action::compute_action_idempotency_key;
 use crate::ids::{ActionId, RunId, SeqNo, StepIdx};
 
+#[test]
+fn grant_id_and_both_signature_halves_survive_wire_roundtrip() -> Result<(), postcard::Error> {
+    let id = u64::MAX;
+    let bytes = core::array::from_fn(|i| u8::try_from(i).map_or(0, core::convert::identity));
+    let wire = postcard::to_allocvec(&(GrantId::new(id), GrantSignature::from_bytes(bytes)))?;
+    let (decoded_id, signature): (GrantId, GrantSignature) = postcard::from_bytes(&wire)?;
+    assert_eq!(decoded_id.get(), id);
+    assert_eq!(signature.as_bytes(), bytes);
+    Ok(())
+}
+
 fn issuer() -> ApproverId {
     ApproverId::new("grant-issuer".into()).unwrap()
 }

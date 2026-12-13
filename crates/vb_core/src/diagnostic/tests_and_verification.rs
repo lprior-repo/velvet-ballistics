@@ -11,6 +11,14 @@ mod tests {
     use crate::span::Span;
     use core::str::FromStr;
 
+    #[test]
+    fn category_labels_distinguish_boundary_and_core_failures() {
+        assert_eq!(CodeCategory::Ipc.name(), "IPC");
+        assert_eq!(CodeCategory::Runtime.name(), "RUNTIME");
+        assert_eq!(CodeCategory::RuntimeBoundary.name(), "RUNTIME_BOUNDARY");
+        assert_eq!(CodeCategory::WorkflowIr.name(), "WORKFLOW_IR");
+    }
+
     // ---- DiagnosticCode existing tests ----
 
     #[test]

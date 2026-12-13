@@ -169,7 +169,7 @@ fn events(journal: &FjallJournal, run: RunId) -> TestResult<Vec<JournalEvent>> {
 }
 
 fn socket(dir: &Path) -> TestResult<(IpcServer, std::path::PathBuf)> {
-    let path = dir.join("command.sock");
+    let path = dir.join("cmd.sock");
     assert!(
         path.as_os_str().len() < 108,
         "Unix socket path exceeds sun_path"

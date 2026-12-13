@@ -8,9 +8,9 @@
 //! - Private helpers via integration: `accept_client`, `handle_readable`,
 //!   `handle_writable`, `remove_client`
 
+use crate::tests::temp_socket_path;
 use std::io::{Read, Write};
 use std::num::NonZeroUsize;
-use std::path::PathBuf;
 use std::time::Duration;
 
 use mio::net::UnixStream;
@@ -30,18 +30,6 @@ use crate::MaxPayloadBytes;
 use vb_core::{RunId, WorkflowDigest};
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
-
-fn temp_socket_path(name: &str) -> PathBuf {
-    // Per-test uniqueness is guaranteed by the process id (parallel cargo
-    // test workers) and a static monotonic counter (successive invocations
-    // within the same process). Each test owns cleanup of its socket path.
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let pid = std::process::id();
-    let counter = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let name = name.chars().take(8).collect::<String>();
-    std::env::temp_dir().join(format!("vb_impl_{name}_{pid}_{counter:04x}.sock"))
-}
 
 fn make_runtime() -> Runtime {
     let mut config = ShardConfig::default();

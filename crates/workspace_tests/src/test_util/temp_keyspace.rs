@@ -1,10 +1,10 @@
 use crate::TestSetupError;
-use std::path::PathBuf;
 
 /// An isolated Fjall database that cleans up its temporary directory on drop.
 pub struct TempKeyspace {
+    // Fields drop in declaration order: release Fjall's locks before cleanup.
     database: fjall::Database,
-    path: PathBuf,
+    temp_dir: tempfile::TempDir,
 }
 
 impl TempKeyspace {
@@ -18,20 +18,18 @@ impl TempKeyspace {
         let temp_dir = tempfile::tempdir().map_err(|e| {
             TestSetupError::TempDirError(format!("failed to create temp dir: {}", e))
         })?;
-        let path = temp_dir.path().to_path_buf();
-        // Leak the TempDir so we control cleanup manually on drop.
-        std::mem::forget(temp_dir);
+        let database = fjall::Database::builder(temp_dir.path())
+            .open()
+            .map_err(|e| {
+                TestSetupError::FjallOpenError(format!("failed to open database: {}", e))
+            })?;
 
-        let database = fjall::Database::builder(&path).open().map_err(|e| {
-            TestSetupError::FjallOpenError(format!("failed to open database: {}", e))
-        })?;
-
-        Ok(Self { database, path })
+        Ok(Self { database, temp_dir })
     }
 
     /// Return the filesystem path of the temporary database.
     pub fn path(&self) -> &std::path::Path {
-        &self.path
+        self.temp_dir.path()
     }
 
     /// Access the underlying `fjall::Database`.
@@ -40,23 +38,11 @@ impl TempKeyspace {
     }
 }
 
-impl Drop for TempKeyspace {
-    fn drop(&mut self) {
-        // Explicitly drop the database first so Fjall releases file locks.
-        let path = std::mem::take(&mut self.path);
-        // Now remove the directory. Errors are logged but ignored because
-        // this runs during unwind and we must not panic in drop.
-        if let Err(_cleanup_error) = std::fs::remove_dir_all(&path) {
-            // Directory may already be deleted or permissions may be insufficient.
-            // Either way, the temp dir will be cleaned by the OS eventually.
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::collections::HashSet;
+    use std::path::PathBuf;
 
     #[test]
     fn temp_keyspace_cleanup() -> Result<(), TestSetupError> {

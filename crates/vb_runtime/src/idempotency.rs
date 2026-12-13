@@ -29,8 +29,8 @@ const DEFAULT_CAPACITY: usize = 1024;
 /// The tracker distinguishes idempotency classes to avoid unnecessary storage:
 /// - `DeterministicPure` / `IdempotentExternal`: skip tracking entirely
 ///   (retry is safe because the action is inherently idempotent or pure)
-/// - `AtLeastOnceExternal`: track in `at_least_once_completed` set
-///   (retry must be deduplicated by idempotency key)
+/// - `AtLeastOnceExternal`: deduplicate retries within a separate FIFO window.
+///   Duplicate keys do not refresh their position. Evicted keys count as new.
 #[derive(Debug, Clone)]
 pub struct IdempotencyTracker {
     /// Map from idempotency key to the completed ticket (for all classes).
@@ -43,6 +43,8 @@ pub struct IdempotencyTracker {
     /// completed. Kept separate so policy decision can be made without
     /// consulting the full `completed` map.
     at_least_once_completed: Set<u128>,
+    /// Insertion order of the keys in `at_least_once_completed`.
+    at_least_once_order: VecDeque<u128>,
 }
 
 impl IdempotencyTracker {
@@ -72,6 +74,7 @@ impl IdempotencyTracker {
             order: VecDeque::new(),
             capacity: effective_capacity,
             at_least_once_completed: Set::new(),
+            at_least_once_order: VecDeque::new(),
         }
     }
 
@@ -133,13 +136,10 @@ impl IdempotencyTracker {
                 // provide a no-op here for API symmetry.
                 Ok(())
             }
-            Idempotency::AtLeastOnceExternal => {
-                if self.at_least_once_completed.contains(&key) {
-                    return Err(ActionError::CompletionAlreadyRecorded);
-                }
-                self.at_least_once_completed.insert(key);
-                Ok(())
-            }
+            Idempotency::AtLeastOnceExternal => self
+                .record_at_least_once(key)
+                .then_some(())
+                .ok_or(ActionError::CompletionAlreadyRecorded),
             _ => Err(ActionError::NonIdempotentReplayBlocked),
         }
     }
@@ -174,15 +174,7 @@ impl IdempotencyTracker {
                 // Safe to retry without deduplication — skip tracking.
                 true
             }
-            Idempotency::AtLeastOnceExternal => {
-                // Must deduplicate — record and check for duplicates.
-                if self.at_least_once_completed.contains(&key) {
-                    false
-                } else {
-                    self.at_least_once_completed.insert(key);
-                    true
-                }
-            }
+            Idempotency::AtLeastOnceExternal => self.record_at_least_once(key),
             _ => false,
         }
     }
@@ -199,6 +191,20 @@ impl IdempotencyTracker {
             Idempotency::AtLeastOnceExternal => self.at_least_once_completed.contains(&key),
             _ => false,
         }
+    }
+
+    // Ticket completions and policy keys have independent retention windows.
+    fn record_at_least_once(&mut self, key: u128) -> bool {
+        if self.at_least_once_completed.contains(&key) {
+            return false;
+        }
+        if self.at_least_once_order.len() == self.capacity
+            && let Some(oldest) = self.at_least_once_order.pop_front()
+        {
+            self.at_least_once_completed.remove(&oldest);
+        }
+        self.at_least_once_order.push_back(key);
+        self.at_least_once_completed.insert(key)
     }
 
     /// Evicts the oldest entry if the tracker is at or above capacity.

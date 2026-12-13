@@ -81,17 +81,13 @@ pub fn compute_action_idempotency_key(
     seq: SeqNo,
     action: ActionId,
 ) -> u128 {
-    let run_part = u128::from(run.get());
-    let attempt_part = u128::from(run_attempt);
-    let seq_part = u128::from(seq.get());
-    let action_part = u128::from(action.get());
-    run_part
-        .wrapping_mul(0x6c62272e07bb0143_u128)
-        .wrapping_add(attempt_part)
-        .wrapping_mul(0x3b4f1a5b6c2d8e7f_u128)
-        .wrapping_add(seq_part)
-        .wrapping_mul(0x5bd1e9956c7b4d3a_u128)
-        .wrapping_add(action_part)
+    // The persisted key is a polynomial over integers modulo 2^128.
+    use std::num::Wrapping;
+    let mut key = Wrapping(u128::from(run.get()));
+    key = key * Wrapping(0x6c62272e07bb0143) + Wrapping(u128::from(run_attempt));
+    key = key * Wrapping(0x3b4f1a5b6c2d8e7f) + Wrapping(u128::from(seq.get()));
+    key = key * Wrapping(0x5bd1e9956c7b4d3a) + Wrapping(u128::from(action.get()));
+    key.0
 }
 
 /// Returns true when a ticket carries the canonical key for its run/seq/action.

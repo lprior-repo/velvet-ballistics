@@ -3,6 +3,7 @@
 
 use super::{IpcClient, IpcClientError, recv_response, send_command};
 use crate::server::{IpcResponse, IpcServer};
+use crate::tests::temp_socket_path;
 use std::io::{Read, Write};
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
@@ -11,22 +12,19 @@ use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::ShardConfig;
 
 #[test]
-fn connect_ipc_rejects_nonexistent_socket() {
-    let path = std::env::temp_dir().join("vb_ipc_test_nonexistent_39f2.socket");
-    let result = IpcClient::connect(&path);
-
+fn connect_ipc_rejects_nonexistent_socket() -> Result<(), &'static str> {
+    let error = IpcClient::connect(&temp_socket_path("absent"))
+        .err()
+        .ok_or("connecting to a nonexistent socket must fail")?;
     assert!(
-        result.is_err(),
-        "connecting to a nonexistent socket must fail"
+        matches!(&error, IpcClientError::ConnectFailed { source } if source.kind() == std::io::ErrorKind::NotFound)
     );
-    let Err(error) = result else {
-        return;
-    };
     let message = error.to_string();
     assert!(
         message.contains("connect failed"),
         "error message should mention connect failed, got: {message}"
     );
+    Ok(())
 }
 
 // ── Client behavior tests ──
@@ -34,7 +32,7 @@ fn connect_ipc_rejects_nonexistent_socket() {
 #[test]
 fn connect_ipc_returns_connect_failed_error_variant() {
     // Given: a path to a socket that does not exist
-    let path = std::env::temp_dir().join("vb_ipc_test_noexist_77a3.socket");
+    let path = temp_socket_path("absent");
 
     // When: attempting to connect
     let result = IpcClient::connect(&path);
@@ -118,7 +116,7 @@ fn ipc_client_error_encode_failed_display() {
 fn send_command_returns_connect_failed_when_socket_closed() {
     // Given: a client connected to a socket that immediately closes
     // We test with a nonexistent socket path (connection fails)
-    let path = std::env::temp_dir().join("vb_ipc_test_send_fail_55b1.socket");
+    let path = temp_socket_path("send");
     let client = IpcClient::connect(&path);
 
     // When: connection fails, no client to send with
@@ -137,7 +135,7 @@ fn send_command_returns_connect_failed_when_socket_closed() {
 #[test]
 fn recv_response_header_returns_error_without_server() {
     // Given: a client connected to nothing (connection will fail)
-    let path = std::env::temp_dir().join("vb_ipc_test_recv_fail_88c2.socket");
+    let path = temp_socket_path("recv");
     let client = IpcClient::connect(&path);
 
     // When: connection fails
@@ -198,7 +196,7 @@ fn adversarial_connect_to_empty_path_returns_connect_failed() {
 #[test]
 fn adversarial_connect_to_nested_nonexistent_returns_connect_failed() {
     // Given: a deeply nested nonexistent path
-    let path = std::env::temp_dir().join("vb_ipc_noexist_a1b2/noexist_subdir/noexist.socket");
+    let path = temp_socket_path("missing").join("sub/s");
 
     // When: trying to connect
     let result = IpcClient::connect(&path);
@@ -239,20 +237,6 @@ fn adversarial_client_error_variants_are_distinct() {
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
-fn temp_socket_path(name: &str) -> PathBuf {
-    // Per-test uniqueness is guaranteed by the process id (parallel cargo
-    // test workers) and a static monotonic counter (successive invocations
-    // within the same process). The previous test run's stale socket, if
-    // any, is removed by `IpcServer::bind` via `remove_file`.
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let pid = std::process::id();
-    let counter = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir();
-    let name = name.chars().take(8).collect::<String>();
-    dir.join(format!("vb_client_{name}_{pid}_{counter:04x}.sock"))
-}
-
 struct CleanupPath<'a>(&'a std::path::Path);
 impl Drop for CleanupPath<'_> {
     fn drop(&mut self) {
@@ -271,7 +255,7 @@ fn make_runtime() -> Runtime {
 
 #[test]
 fn send_command_with_valid_payload_succeeds() {
-    let path = temp_socket_path("send_command_ok");
+    let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
     let mut server = IpcServer::bind(&path).unwrap();
     let mut runtime = make_runtime();
@@ -365,7 +349,7 @@ fn recv_response_payload_reads_matching_payload() {
 
 #[test]
 fn recv_response_returns_full_frame() {
-    let path = temp_socket_path("recv_response_full");
+    let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
     let mut server = IpcServer::bind(&path).unwrap();
     let mut runtime = make_runtime();
@@ -389,7 +373,7 @@ fn recv_response_returns_full_frame() {
 
 #[test]
 fn health_sends_command_and_receives_healthy() {
-    let path = temp_socket_path("health_roundtrip");
+    let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
     let mut server = IpcServer::bind(&path).unwrap();
     let mut runtime = make_runtime();
@@ -413,7 +397,7 @@ fn health_sends_command_and_receives_healthy() {
 
 #[test]
 fn shutdown_sends_shutdown_command() {
-    let path = temp_socket_path("shutdown_cmd");
+    let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
     let mut server = IpcServer::bind(&path).unwrap();
     let mut runtime = make_runtime();
@@ -631,7 +615,7 @@ fn top_level_recv_response_delegates_and_decodes() {
 
 #[test]
 fn send_command_writes_bytes_to_server_accepted_stream() {
-    let path = temp_socket_path("send_command_server");
+    let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
     let mut server = IpcServer::bind(&path).unwrap();
     let mut runtime = make_runtime();
@@ -697,4 +681,115 @@ fn send_command_writes_bytes_to_server_accepted_stream() {
         }
     }
     assert_eq!(payload_buf, encoded_payload);
+}
+
+/// vb-vbdhm: `send_raw` enforces the default payload bound before writing.
+#[test]
+fn send_raw_rejects_payload_exceeding_default_max() -> std::io::Result<()> {
+    let (client_stream, _server_stream) = std::os::unix::net::UnixStream::pair()?;
+    let mut client = IpcClient {
+        stream: client_stream,
+    };
+    client.stream.set_nonblocking(true)?;
+    let limit = crate::MaxPayloadBytes::DEFAULT.get();
+    let oversized = vec![0u8; limit.saturating_add(1)];
+    let result = client.send_raw(crate::IpcCommand::Health, 1, &oversized);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::PayloadTooLarge { actual, limit: err_limit }
+            }) if actual == oversized.len() && err_limit == limit
+        ),
+        "send_raw must reject payloads larger than MaxPayloadBytes::DEFAULT"
+    );
+    Ok(())
+}
+
+/// vb-vbdhm: trailing bytes after a valid response payload are rejected
+/// instead of being silently dropped.
+#[test]
+fn recv_response_rejects_trailing_bytes_after_valid_response()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
+    let mut client = IpcClient { stream };
+    let mut payload = postcard::to_allocvec(&IpcResponse::Healthy)?;
+    payload.push(0xFF);
+    let payload_len = u32::try_from(payload.len())?;
+    let header = crate::IpcFrameHeader::new(crate::IpcCommand::Health, 0, 5, payload_len);
+    server_stream.write_all(&header.encode()?)?;
+    server_stream.write_all(&payload)?;
+    server_stream.flush()?;
+
+    let result = client.recv_response(crate::MaxPayloadBytes::DEFAULT);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::ResponseDecodeFailed
+            })
+        ),
+        "trailing garbage bytes after a valid response must be rejected"
+    );
+    Ok(())
+}
+
+/// vb-vbdhm: `recv_response_header_bounded` enforces an explicit payload
+/// limit against the declared header length.
+#[test]
+fn recv_response_header_bounded_enforces_explicit_limit() -> Result<(), Box<dyn std::error::Error>>
+{
+    let (stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
+    let mut client = IpcClient { stream };
+    let header = crate::IpcFrameHeader::new(crate::IpcCommand::Health, 0, 12, 64);
+    server_stream.write_all(&header.encode()?)?;
+    server_stream.flush()?;
+
+    let limit = crate::MaxPayloadBytes::new(NonZeroUsize::MIN);
+    let result = client.recv_response_header_bounded(limit);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::PayloadTooLarge {
+                    actual: 64,
+                    limit: 1
+                }
+            })
+        ),
+        "recv_response_header_bounded must reject headers exceeding explicit max_payload"
+    );
+    Ok(())
+}
+
+/// vb-vbdhm: connected clients carry bounded default I/O timeouts and a
+/// stalled peer surfaces as a frame error instead of blocking forever.
+#[test]
+fn connect_sets_default_io_timeouts_and_recv_times_out_on_stalled_peer()
+-> Result<(), Box<dyn std::error::Error>> {
+    let path = temp_socket_path("client");
+    let _cleanup = CleanupPath(&path);
+    let _server = IpcServer::bind(&path)?;
+    let mut client = IpcClient::connect(&path)?;
+    assert_eq!(
+        client.stream.read_timeout()?,
+        Some(IpcClient::DEFAULT_IO_TIMEOUT)
+    );
+    assert_eq!(
+        client.stream.write_timeout()?,
+        Some(IpcClient::DEFAULT_IO_TIMEOUT)
+    );
+    client.set_read_timeout(Some(Duration::from_millis(25)))?;
+    client.set_write_timeout(Some(Duration::from_millis(25)))?;
+    let result = client.recv_response(crate::MaxPayloadBytes::DEFAULT);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::HeaderDecodeFailed
+            })
+        ),
+        "stalled server must trigger read timeout error instead of blocking indefinitely"
+    );
+    Ok(())
 }

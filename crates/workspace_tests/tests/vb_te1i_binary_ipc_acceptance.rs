@@ -32,21 +32,13 @@ use vb_runtime::shard::ShardConfig;
 
 /// Path to a temporary server socket. Each test uses a unique path.
 ///
-/// Linux `unix(7)` `sun_path` is bounded by `SUN_LEN` (108) bytes. We use
-/// `std::env::temp_dir()` (respecting the configured scratch) with a short
-/// bounded label (8 chars) and a short `vb_te1i_` prefix. The configured
-/// scratch parent must also be short enough for the complete socket path.
-/// Per-test uniqueness is guaranteed by the process id (parallel cargo
-/// test workers) and a static monotonic counter (successive invocations within
-/// the same process). Any stale socket from a prior run is removed by
-/// `IpcServer::bind` via `remove_file`.
+/// The scratch directory also counts toward the 108-byte Linux `sun_path`.
 fn temp_socket_path(name: &str) -> PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let pid = std::process::id();
     let counter = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let bounded_name: String = name.chars().take(8).collect();
-    std::env::temp_dir().join(format!("vb_te1i_{bounded_name}_{pid}_{counter:04x}.sock"))
+    std::env::temp_dir().join(format!("{name:.6}-{pid:x}-{counter:x}"))
 }
 
 /// Builds a minimal runtime for tests.

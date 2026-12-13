@@ -1,138 +1,91 @@
 #![forbid(unsafe_code)]
-//! VB-IPC-DECODE-002: IPC header rejects oversize payload verification
-//!
-//! Property: `IpcFrameHeader::decode` returns `PayloadTooLarge` error
-//! when payload_len exceeds max_payload bound.
-//!
-//! This harness verifies proper rejection of oversize payloads.
+//! VB-IPC-DECODE-002: check the wire length against the caller's actual bound.
 
 use crate::{IpcCommand, IpcError, IpcFrameHeader, MaxPayloadBytes};
+use std::num::NonZeroUsize;
 
-/// VB-IPC-DECODE-002 H1: decode rejects payload exceeding bound
-#[kani::proof]
-fn kani_ipc_header_rejects_oversize_payload() {
-    // Use a very small max bound
-    let Some(limit) = std::num::NonZeroUsize::new(16) else {
+fn arbitrary_limit() -> MaxPayloadBytes {
+    let raw: usize = kani::any();
+    MaxPayloadBytes::new(NonZeroUsize::new(raw).unwrap_or(NonZeroUsize::MIN))
+}
+
+fn check_length(payload_len: u32, limit: MaxPayloadBytes, exceeds: bool) {
+    let raw: u16 = kani::any();
+    let Ok(command) = IpcCommand::from_u16(raw) else {
+        kani::assert(false, "wire IDs including unknown commands must parse");
         return;
     };
-    let max_payload = MaxPayloadBytes::new(limit);
-
-    // Build header with large payload_len
-    let payload_len: u32 = 1024;
-
-    let header = IpcFrameHeader::new(IpcCommand::Health, 0, 0, payload_len);
-    let encoded = header.encode();
-    kani::assume(encoded.is_ok());
-    let Ok(encoded) = encoded else { return };
-
-    let decoded = IpcFrameHeader::decode(&encoded, max_payload);
-    kani::assert(
-        decoded.is_err(),
-        "payload exceeding bound should return error",
-    );
-
-    if let Err(IpcError::PayloadTooLarge { actual, limit }) = decoded {
+    let flags = if exceeds { kani::any() } else { 0 };
+    let header = IpcFrameHeader::new(command, flags, kani::any(), payload_len);
+    let Ok(bytes) = header.encode() else {
+        kani::assert(false, "every fixed-length header must encode");
+        return;
+    };
+    let result = IpcFrameHeader::decode(&bytes, limit);
+    if exceeds {
         kani::assert(
-            actual == payload_len as usize,
-            "oversize actual length is reported",
+            matches!(result, Err(IpcError::PayloadTooLarge { actual, limit: bound })
+                if usize::try_from(payload_len) == Ok(actual) && bound == limit.get()),
+            "oversize must precede flag validation and report the exact length and bound",
         );
-        kani::assert(limit == 16, "oversize limit is reported");
+    } else {
+        kani::assert(result == Ok(header), "in-bound header must roundtrip");
     }
 }
 
-/// VB-IPC-DECODE-002 H2: decode accepts payload within bound
+#[kani::proof]
+fn kani_ipc_header_rejects_oversize_payload() {
+    let limit = arbitrary_limit();
+    let len: u32 = kani::any();
+    kani::assume(usize::try_from(len).is_ok_and(|n| n > limit.get()));
+    kani::cover!(len == u32::MAX, "maximum wire length rejected");
+    check_length(len, limit, true);
+}
+
 #[kani::proof]
 fn kani_ipc_header_accepts_within_bound() {
-    let Some(limit) = std::num::NonZeroUsize::new(1024) else {
-        return;
-    };
-    let max_payload = MaxPayloadBytes::new(limit);
-
-    let payload_len: u32 = 256;
-
-    let header = IpcFrameHeader::new(IpcCommand::Health, 0, 0, payload_len);
-    let encoded = header.encode();
-    kani::assume(encoded.is_ok());
-    let Ok(encoded) = encoded else { return };
-
-    let decoded = IpcFrameHeader::decode(&encoded, max_payload);
-    kani::assert(decoded.is_ok(), "payload within bound should succeed");
+    let limit = arbitrary_limit();
+    let len: u32 = kani::any();
+    kani::assume(usize::try_from(len).is_ok_and(|n| n <= limit.get()));
+    kani::cover!(len == 0, "empty payload accepted");
+    kani::cover!(len == u32::MAX, "largest payload fits a large enough bound");
+    check_length(len, limit, false);
 }
 
-/// VB-IPC-DECODE-002 H3: decode rejects exactly at boundary + 1
 #[kani::proof]
 fn kani_ipc_header_rejects_exactly_over_limit() {
-    let Some(limit) = std::num::NonZeroUsize::new(100) else {
-        return;
-    };
-    let max_payload = MaxPayloadBytes::new(limit);
-
-    let payload_len: u32 = 101; // One over limit
-
-    let header = IpcFrameHeader::new(IpcCommand::Health, 0, 0, payload_len);
-    let encoded = header.encode();
-    kani::assume(encoded.is_ok());
-    let Ok(encoded) = encoded else { return };
-
-    let decoded = IpcFrameHeader::decode(&encoded, max_payload);
-    kani::assert(
-        decoded.is_err(),
-        "payload exactly over limit should return error",
-    );
+    let limit = arbitrary_limit();
+    let len = limit
+        .get()
+        .checked_add(1)
+        .and_then(|n| u32::try_from(n).ok());
+    if let Some(len) = len {
+        kani::cover!(true, "first oversized wire length exists");
+        check_length(len, limit, true);
+    }
 }
 
-/// VB-IPC-DECODE-002 H4: decode accepts exactly at boundary
 #[kani::proof]
 fn kani_ipc_header_accepts_exactly_at_limit() {
-    let Some(limit) = std::num::NonZeroUsize::new(100) else {
-        return;
-    };
-    let max_payload = MaxPayloadBytes::new(limit);
-
-    let payload_len: u32 = 100; // Exactly at limit
-
-    let header = IpcFrameHeader::new(IpcCommand::Health, 0, 0, payload_len);
-    let encoded = header.encode();
-    kani::assume(encoded.is_ok());
-    let Ok(encoded) = encoded else { return };
-
-    let decoded = IpcFrameHeader::decode(&encoded, max_payload);
-    kani::assert(decoded.is_ok(), "payload exactly at limit should succeed");
+    let limit = arbitrary_limit();
+    if let Ok(len) = u32::try_from(limit.get()) {
+        kani::cover!(true, "limit representable on the wire");
+        check_length(len, limit, false);
+    }
 }
 
-/// VB-IPC-DECODE-002 H5: decode with minimum max_payload rejects any payload over the minimum
 #[kani::proof]
 fn kani_ipc_header_rejects_any_payload_when_max_zero() {
-    let max_payload = MaxPayloadBytes::new(std::num::NonZeroUsize::MIN);
-    let payload_len: u32 = 2;
-
-    let header = IpcFrameHeader::new(IpcCommand::Health, 0, 0, payload_len);
-    let encoded = header.encode();
-    kani::assume(encoded.is_ok());
-    let Ok(encoded) = encoded else { return };
-
-    let decoded = IpcFrameHeader::decode(&encoded, max_payload);
-    kani::assert(
-        decoded.is_err(),
-        "any payload over the minimum max should be rejected",
-    );
+    // A zero limit is unrepresentable; one byte is the smallest permitted limit.
+    let len: u32 = kani::any();
+    kani::assume(len > 1);
+    check_length(len, MaxPayloadBytes::new(NonZeroUsize::MIN), true);
 }
 
-/// VB-IPC-DECODE-002 H6: decode with max_payload = MAX accepts large payloads
 #[kani::proof]
 fn kani_ipc_header_accepts_large_with_large_max() {
-    let max_payload = MaxPayloadBytes::DEFAULT;
-
-    let payload_len: u32 = 1_000_000;
-
-    let header = IpcFrameHeader::new(IpcCommand::Health, 0, 0, payload_len);
-    let encoded = header.encode();
-    kani::assume(encoded.is_ok());
-    let Ok(encoded) = encoded else { return };
-
-    let decoded = IpcFrameHeader::decode(&encoded, max_payload);
-    kani::assert(
-        decoded.is_ok(),
-        "large payload within large max should succeed",
-    );
+    let len: u32 = kani::any();
+    kani::assume(len >= 1_000_000);
+    kani::assume(usize::try_from(len).is_ok_and(|n| n <= MaxPayloadBytes::DEFAULT.get()));
+    check_length(len, MaxPayloadBytes::DEFAULT, false);
 }

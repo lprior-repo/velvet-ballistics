@@ -18,7 +18,8 @@
 //! - F-006: Moved domain constraints to `kani::assume` before match statements
 
 use crate::bounded::MaxPayloadBytes;
-use crate::commands::IpcCommand;
+use crate::commands::{CommandFlags, IpcCommand};
+use crate::error::IpcError;
 use crate::frame_types::IpcFrameHeader;
 
 // ============================================================================
@@ -84,6 +85,7 @@ const fn valid_mask_model(command: IpcCommand) -> u16 {
         IpcCommand::DrainTrace => 0x0007,
         IpcCommand::Health => 0x0000,
         IpcCommand::Shutdown => 0x0000,
+        IpcCommand::SubmitBoundGateDecision => 0x0000,
         IpcCommand::UnknownCommand(_) => 0x0000,
     }
 }
@@ -118,25 +120,9 @@ fn validate_flags_model(command: IpcCommand, raw_flags: u16) -> FlagCheckResult 
 }
 
 // ============================================================================
-// Production Reference Implementation (to be extracted to crate::commands)
+// Production observations, independent of the contract model.
 // ============================================================================
-//
-// This is the intended production logic for CommandFlags::validate().
-// It is temporarily defined here so that Kani can differentially verify
-// that the implementation logic matches the contract model.
-//
-// When extracted to production code:
-//   - Move to crates/vb_ipc/src/commands.rs as `CommandFlags` struct
-//   - Return Result<CommandFlags, IpcError> with proper error variants
-//   - Register in lib.rs
-//   - Wire into IpcFrameHeader::decode()
-//
-// BLOCKED_IMPLEMENTATION-GAP: CommandFlags struct and validate() do not
-// exist in production code yet. This reference implementation must be
-// extracted to production and wired into decode().
 
-/// Production validation outcome codes (Kani-friendly: avoids string memcmp).
-/// 0 = Valid (Ok), 1 = ReservedBitsSet, 2 = InvalidFlags
 #[derive(Debug, PartialEq, Eq, Copy, Clone)]
 enum ValidationOutcome {
     Valid = 0,
@@ -144,23 +130,45 @@ enum ValidationOutcome {
     InvalidFlags = 2,
 }
 
-/// Simplified production-equivalent validation returning an integer outcome code.
-/// This avoids string comparisons which trigger expensive memcmp in Kani/CBMC.
-/// The logic is identical to validate_flags_model but uses a simple enum
-/// for differential verification:
-///   model_outcome ⇔ production_outcome for all 65536×16 inputs.
 fn validate_production_impl(command: IpcCommand, raw_flags: u16) -> ValidationOutcome {
-    // Step 1: reserved bits check (precedence)
-    if (raw_flags & RESERVED_GLOBAL_MASK) != 0 {
-        return ValidationOutcome::ReservedBitsSet;
+    kani::assert(
+        CommandFlags::valid_mask(command) == valid_mask_model(command),
+        "production mask equals contract mask",
+    );
+    match CommandFlags::validate(command, raw_flags) {
+        Ok(validated) => {
+            kani::assert(
+                validated.as_u16() == raw_flags && validated.command() == command,
+                "validated command and bits must survive",
+            );
+            ValidationOutcome::Valid
+        }
+        Err(IpcError::ReservedBitsSet {
+            command: cmd,
+            actual,
+            reserved_mask,
+        }) => {
+            kani::assert(
+                cmd == command && actual == raw_flags && reserved_mask == RESERVED_GLOBAL_MASK,
+                "reserved-bit error fields match input",
+            );
+            ValidationOutcome::ReservedBitsSet
+        }
+        Err(IpcError::InvalidCommandFlags {
+            command: cmd,
+            flags,
+        }) => {
+            kani::assert(
+                cmd == command && flags == raw_flags,
+                "invalid-flag error fields match input",
+            );
+            ValidationOutcome::InvalidFlags
+        }
+        Err(_) => {
+            kani::assert(false, "unexpected flag validation error");
+            ValidationOutcome::InvalidFlags
+        }
     }
-    // Step 2: command-specific valid mask check
-    let mask = valid_mask_model(command);
-    if (raw_flags & !mask) != 0 {
-        return ValidationOutcome::InvalidFlags;
-    }
-    // Step 3: all checks passed
-    ValidationOutcome::Valid
 }
 
 /// Convenience: returns true if the production outcome is Valid.
@@ -188,6 +196,9 @@ const fn is_small_mask_command(command: IpcCommand) -> bool {
 }
 
 /// Returns true if the command has a zero valid mask (accepts no flags).
+///
+/// Mirrors the production zero-mask group of `CommandFlags::valid_mask`
+/// (Contract §2.2), including `SubmitBoundGateDecision` (wire ID 18).
 const fn is_zero_mask_command(command: IpcCommand) -> bool {
     matches!(
         command,
@@ -197,32 +208,33 @@ const fn is_zero_mask_command(command: IpcCommand) -> bool {
             | IpcCommand::FailAction
             | IpcCommand::Health
             | IpcCommand::Shutdown
+            | IpcCommand::SubmitBoundGateDecision
             | IpcCommand::UnknownCommand(_)
     )
 }
 
-// ============================================================================
-// DIFFERENTIAL VERIFICATION: Model ⇔ Production Logic
-// ============================================================================
-// F-002 fix: Proves that the production implementation logic
-// (validate_production_impl) produces the same classification as the
-// contract model (validate_flags_model) for all 16 commands × 65536 flag values.
-// This is exhaustive differential verification.
+fn assume_known_wire_command(cmd_raw: u16) {
+    kani::assume((1..=11).contains(&cmd_raw) || cmd_raw == 18);
+}
 
 #[kani::proof]
 fn differential_model_matches_production() {
-    // --- Select command symbolically ---
+    // Include unknown wire identifiers as well as all known commands.
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
-    let command = match IpcCommand::from_u16(cmd_raw) {
-        Ok(cmd) => cmd,
-        Err(_) => return,
+    let Ok(command) = IpcCommand::from_u16(cmd_raw) else {
+        kani::assert(false, "wire identifiers always have a representation");
+        return;
     };
-
-    // --- Select flags symbolically (full u16 range) ---
+    kani::assert(command.as_u16() == cmd_raw, "wire command roundtrip");
+    kani::assert(
+        (cmd_raw == 18) == (command == IpcCommand::SubmitBoundGateDecision),
+        "wire identifier 18 belongs exclusively to SubmitBoundGateDecision",
+    );
+    kani::cover!(
+        command == IpcCommand::SubmitBoundGateDecision,
+        "bound decision reachable"
+    );
     let raw_flags: u16 = kani::any();
-
-    // --- Evaluate both implementations ---
     let model_result = validate_flags_model(command, raw_flags);
     let prod_result = validate_production_impl(command, raw_flags);
 
@@ -267,7 +279,7 @@ fn differential_model_matches_production() {
 #[kani::proof]
 fn differential_zero_mask_consistency() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     match command {
@@ -323,7 +335,7 @@ fn differential_zero_mask_consistency() {
 fn flag_roundtrip_small_masks() {
     // --- Select command symbolically ---
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     // F-006: move domain constraint into assume before match
@@ -346,7 +358,9 @@ fn flag_roundtrip_small_masks() {
 
             // --- Select payload_len symbolically, bounded ---
             let payload_len: u32 = kani::any();
-            kani::assume(payload_len <= MaxPayloadBytes::DEFAULT.get() as u32);
+            kani::assume(
+                usize::try_from(payload_len).is_ok_and(|n| n <= MaxPayloadBytes::DEFAULT.get()),
+            );
 
             // Build, encode, and decode
             let header = IpcFrameHeader::new(cmd, flags, correlation, payload_len);
@@ -416,7 +430,7 @@ fn flag_roundtrip_small_masks() {
 #[kani::proof]
 fn flag_validate_zero_mask() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     match command {
@@ -516,7 +530,7 @@ fn flag_validate_zero_mask() {
 #[kani::proof]
 fn flag_validate_small_mask() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     match command {
@@ -607,7 +621,7 @@ fn flag_validate_small_mask() {
 #[kani::proof]
 fn reserved_bits_all_commands() {
     let cmd_raw: u16 = kani::any();
-    kani::assume(cmd_raw >= 1 && cmd_raw <= 11);
+    assume_known_wire_command(cmd_raw);
     let command = IpcCommand::from_u16(cmd_raw);
 
     match command {
@@ -619,7 +633,7 @@ fn reserved_bits_all_commands() {
             // --- Select low byte symbolically: any value ---
             let low_byte: u8 = kani::any();
 
-            let raw_flags: u16 = ((high_byte as u16) << 8) | (low_byte as u16);
+            let raw_flags = u16::from_be_bytes([high_byte, low_byte]);
 
             // --- F-002: Use model as oracle, verify production ---
             let model = validate_flags_model(cmd, raw_flags);

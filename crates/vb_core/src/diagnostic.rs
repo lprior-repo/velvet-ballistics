@@ -1235,7 +1235,7 @@ pub fn category_from_numeric(numeric: u16) -> CodeCategory {
         }
     }
     // 2. Fall back to high-byte heuristics for unregistered codes.
-    let high_byte = numeric.wrapping_shr(8) & 0xFF_u16;
+    let [high_byte, _] = numeric.to_be_bytes();
     match high_byte {
         0x01 => CodeCategory::Schema,
         0x02 => CodeCategory::Reference,

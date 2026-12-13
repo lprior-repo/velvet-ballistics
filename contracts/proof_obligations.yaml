@@ -256,7 +256,7 @@ obligations:
     required:
       forbidden_patterns: ["as_usize.*index", "as_usize.*get"]
     commands:
-      - cargo xtask forbidden-scan --pattern as_usize_index --crate vb_core
+      - moon run :quality -- forbidden-scan --pattern as_usize_index --crate vb_core
 
   # ============================================================
   # ENGINE SIGNAL (Section 15, 45)
@@ -538,7 +538,7 @@ obligations:
     commands:
       - tla2tools JournalBeforeDispatch.tla
       - cargo nextest run -p vb_runtime journal_before
-      - cargo xtask crash-lab --workflow minimal --crash-at action_dispatch
+      - moon run :quality -- crash-lab --workflow minimal --crash-at action_dispatch
 
   # ============================================================
   # ACTION DISPATCHER DETERMINISM (Section 49) - production-bound
@@ -668,7 +668,7 @@ obligations:
       diff_test: [replay_suite]
     commands:
       - cargo nextest run -p vb_storage snapshot_tail_matches_full_journal
-      - cargo xtask diff-test --suite replay
+      - moon run :quality -- diff-test --suite replay
 
   # ============================================================
   # FJALL DURABILITY (Section 52)
@@ -885,7 +885,7 @@ obligations:
     required:
       loom: journal_writer_queue
     commands:
-      - cargo xtask loom --model journal_writer_queue
+      - moon run :quality -- loom --model journal_writer_queue
 
   - id: VB-CONC-002
     section: [49]
@@ -898,7 +898,7 @@ obligations:
     required:
       loom: action_completion_cancel
     commands:
-      - cargo xtask loom --model action_completion_cancel
+      - moon run :quality -- loom --model action_completion_cancel
 
   - id: VB-CONC-003
     section: [49]
@@ -911,7 +911,7 @@ obligations:
     required:
       loom: timer_fired_cancel
     commands:
-      - cargo xtask loom --model timer_fired_cancel
+      - moon run :quality -- loom --model timer_fired_cancel
 
   - id: VB-CONC-004
     section: [49]
@@ -924,7 +924,7 @@ obligations:
     required:
       loom: shutdown_drain
     commands:
-      - cargo xtask loom --model shutdown_drain
+      - moon run :quality -- loom --model shutdown_drain
 
   - id: VB-CONC-005
     section: [49]
@@ -937,7 +937,7 @@ obligations:
     required:
       loom: bounded_queue
     commands:
-      - cargo xtask loom --model bounded_queue
+      - moon run :quality -- loom --model bounded_queue
 
   - id: VB-CONC-006
     section: [49]
@@ -950,7 +950,7 @@ obligations:
     required:
       loom: shutdown_admission
     commands:
-      - cargo xtask loom --model shutdown_admission
+      - moon run :quality -- loom --model shutdown_admission
 
   - id: VB-CONC-007
     section: [49]
@@ -963,7 +963,7 @@ obligations:
     required:
       loom: queue_full_migration
     commands:
-      - cargo xtask loom --model queue_full_migration
+      - moon run :quality -- loom --model queue_full_migration
 
 # ============================================================
 # VERUS SPEC REGISTRY (STRONG PRODUCTION BINDING)

@@ -102,7 +102,7 @@ impl KeyRange {
     }
     #[must_use]
     pub const fn size(self) -> u64 {
-        self.end.wrapping_sub(self.start)
+        self.end.abs_diff(self.start)
     }
     #[must_use]
     pub fn count(self) -> Option<u64> {

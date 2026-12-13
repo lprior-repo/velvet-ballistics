@@ -83,19 +83,18 @@ fn qa_duplicate_identity_typed() {
 }
 
 #[test]
-fn qa_duplicate_span_far_apart() {
+fn qa_duplicate_span_far_apart() -> Result<(), &'static str> {
     let mut yaml = String::from("name: first\n");
     for i in 0..100 {
         yaml.push_str(&format!("k{i}: {i}\n"));
     }
     yaml.push_str("name: second\n");
-    match validate_yaml_profile(&yaml) {
-        Err(YamlError::DuplicateKeyAt { key, line, .. }) => {
-            assert_eq!(key.as_ref(), "name");
-            assert_eq!(line, 102);
-        }
-        other => panic!("expected spanned duplicate, got {other:?}"),
-    }
+    let Err(YamlError::DuplicateKeyAt { key, line, .. }) = validate_yaml_profile(&yaml) else {
+        return Err("expected spanned duplicate");
+    };
+    assert_eq!(key.as_ref(), "name");
+    assert_eq!(line, 102);
+    Ok(())
 }
 
 #[test]
@@ -199,21 +198,21 @@ fn qa_wrong_type_optionals_error_not_absent() {
 }
 
 #[test]
-fn qa_foreach_legacy_alias_rejected_with_hint() {
+fn qa_foreach_legacy_alias_rejected_with_hint() -> Result<(), &'static str> {
     let yaml = valid_workflow().replace(
         "  - id: only\n    finish:",
         "  - id: only\n    foreach:\n      variable: entry\n      input: '$input.entries'\n      steps:\n        - id: inner\n          finish:\n            result: '0'\n  - id: done\n    finish:",
     );
-    match parse_workflow_source(&yaml) {
-        Err(YamlError::LegacyPrimitive {
-            primitive,
-            canonical,
-        }) => {
-            assert_eq!(primitive, "foreach");
-            assert_eq!(canonical, "for_each");
-        }
-        other => panic!("expected legacy foreach rejection, got {other:?}"),
-    }
+    let Err(YamlError::LegacyPrimitive {
+        primitive,
+        canonical,
+    }) = parse_workflow_source(&yaml)
+    else {
+        return Err("expected legacy foreach rejection");
+    };
+    assert_eq!(primitive, "foreach");
+    assert_eq!(canonical, "for_each");
+    Ok(())
 }
 
 #[test]

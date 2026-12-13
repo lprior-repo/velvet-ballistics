@@ -1,5 +1,5 @@
 # Mechanical Invariants for velvet-ballistics
-# Executable rules checked by `cargo xtask invariants`
+# Executable rules checked by `moon run :quality -- invariants`
 # Source of truth for what "mechanically enforced" means
 
 invariants:
@@ -161,7 +161,9 @@ invariants:
       Running → Succeeded, Failed, Waiting, Asking, Cancelled, Skipped
       Waiting → Running
       Asking → Running
-      Succeeded/Failed/Cancelled/Skipped → themselves only
+      Succeeded → Pending only for interpreter-controlled bounded loop body re-entry
+      Failed/Cancelled/Skipped → themselves only
+      Idempotent re-mark is valid for every state
 
   - id: terminal_state_immutable
     applies_to:
@@ -372,23 +374,23 @@ invariants:
 # ============================================================
 scan_commands:
   no_runtime_yaml:
-    - cargo xtask forbidden-scan --crate vb_core --pattern yaml
-    - cargo xtask forbidden-scan --crate vb_runtime --pattern yaml
-    - cargo xtask forbidden-scan --crate vb_storage --pattern yaml
-    - cargo xtask forbidden-scan --crate vb_ipc --pattern yaml
+    - moon run :quality -- forbidden-scan --crate vb_core --pattern yaml
+    - moon run :quality -- forbidden-scan --crate vb_runtime --pattern yaml
+    - moon run :quality -- forbidden-scan --crate vb_storage --pattern yaml
+    - moon run :quality -- forbidden-scan --crate vb_ipc --pattern yaml
 
   no_runtime_json:
-    - cargo xtask forbidden-scan --crate vb_core --pattern serde_json
-    - cargo xtask forbidden-scan --crate vb_runtime --pattern serde_json
-    - cargo xtask forbidden-scan --crate vb_storage --pattern serde_json
+    - moon run :quality -- forbidden-scan --crate vb_core --pattern serde_json
+    - moon run :quality -- forbidden-scan --crate vb_runtime --pattern serde_json
+    - moon run :quality -- forbidden-scan --crate vb_storage --pattern serde_json
 
   no_hot_path_formatting:
-    - cargo xtask hotpath-scan --crate vb_core --pattern format
-    - cargo xtask hotpath-scan --crate vb_runtime --pattern format
+    - moon run :quality -- hotpath-scan --crate vb_core --pattern format
+    - moon run :quality -- hotpath-scan --crate vb_runtime --pattern format
 
   no_unchecked_indexing:
-    - cargo xtask forbidden-scan --pattern get_unchecked --crate vb_core
-    - cargo xtask forbidden-scan --pattern slice::from_raw_parts
+    - moon run :quality -- forbidden-scan --pattern get_unchecked --crate vb_core
+    - moon run :quality -- forbidden-scan --pattern slice::from_raw_parts
 
   no_unsafe_in_first_party:
     - cargo clippy --workspace --lib --bins --examples -- -D unsafe_code

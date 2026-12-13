@@ -1,0 +1,291 @@
+# Error contract data (MASTER §76.21). Values transcribed from the cited sources.
+# Drift check: each `source` must still declare the listed const/variant with the listed code,
+# and each `message` must match the string literal in the named Display/#[error] source.
+
+ipc:
+  source: crates/vb_ipc/src/error.rs
+  code_range: "0x3001..0x3024"
+  runtime_code_consts:
+    QUEUE_FULL: QUEUE_FULL_RUNTIME_CODE
+    IPC_PAYLOAD_TOO_LARGE: IPC_PAYLOAD_TOO_LARGE_RUNTIME_CODE
+    IPC_FRAME_INVALID: IPC_FRAME_INVALID_RUNTIME_CODE
+  variants:
+    # runtime_code mirrors IpcError::runtime_code() (error.rs:165-186).
+    - {variant: Full, code: 0x3001, const: FULL_CODE, runtime_code: QUEUE_FULL, message: "memory ingress queue is full"}
+    - {variant: Disconnected, code: 0x3002, const: DISCONNECTED_CODE, runtime_code: null, message: "memory ingress queue is disconnected"}
+    - {variant: PayloadTooLarge, code: 0x3003, const: PAYLOAD_TOO_LARGE_CODE, runtime_code: IPC_PAYLOAD_TOO_LARGE, message: "ingress payload is too large: actual={actual}, limit={limit}"}
+    - {variant: InvalidMagic, code: 0x3004, const: INVALID_MAGIC_CODE, runtime_code: IPC_FRAME_INVALID, message: "invalid IPC frame magic: actual={actual:#010x}"}
+    - {variant: UnsupportedVersion, code: 0x3005, const: UNSUPPORTED_VERSION_CODE, runtime_code: IPC_FRAME_INVALID, message: "unsupported IPC frame version: actual={actual}"}
+    - {variant: UnknownCommand, code: 0x3006, const: UNKNOWN_COMMAND_CODE, runtime_code: IPC_FRAME_INVALID, message: "unknown IPC command: {0}"}
+    - {variant: ReservedNonZero, code: 0x3007, const: RESERVED_NON_ZERO_CODE, runtime_code: IPC_FRAME_INVALID, message: "IPC reserved header field is non-zero: actual={actual}"}
+    - {variant: PayloadLengthMismatch, code: 0x3008, const: PAYLOAD_LENGTH_MISMATCH_CODE, runtime_code: IPC_FRAME_INVALID, message: "IPC payload length mismatch: header={header}, actual={actual}"}
+    - {variant: HeaderEncodeFailed, code: 0x3009, const: HEADER_ENCODE_FAILED_CODE, runtime_code: null, message: "failed to encode IPC header"}
+    - {variant: HeaderDecodeFailed, code: 0x300A, const: HEADER_DECODE_FAILED_CODE, runtime_code: IPC_FRAME_INVALID, message: "failed to decode IPC header"}
+    - {variant: PayloadLengthOutOfRange, code: 0x300B, const: PAYLOAD_LENGTH_OUT_OF_RANGE_CODE, runtime_code: IPC_PAYLOAD_TOO_LARGE, message: "IPC payload length cannot fit usize: actual={actual}"}
+    - {variant: PayloadEncodeFailed, code: 0x300C, const: PAYLOAD_ENCODE_FAILED_CODE, runtime_code: null, message: "failed to encode IPC payload"}
+    - {variant: PayloadDecodeFailed, code: 0x300D, const: PAYLOAD_DECODE_FAILED_CODE, runtime_code: IPC_FRAME_INVALID, message: "failed to decode IPC payload"}
+    - {variant: ResponseDecodeFailed, code: 0x300E, const: RESPONSE_DECODE_FAILED_CODE, runtime_code: IPC_FRAME_INVALID, message: "failed to decode IPC response"}
+    - {variant: InvalidCommandFlags, code: 0x3023, const: INVALID_COMMAND_FLAGS_CODE, runtime_code: IPC_FRAME_INVALID, message: "invalid flags for IPC command {command:?}: flags={flags:#06x}"}
+    - {variant: ReservedBitsSet, code: 0x3024, const: RESERVED_BITS_SET_CODE, runtime_code: IPC_FRAME_INVALID, message: "reserved flag bits set for IPC command {command:?}: actual={actual:#06x}, reserved_mask={reserved_mask:#06x}"}
+
+runtime:
+  source: crates/vb_runtime/src/error/diagnostics.rs
+  string_runtime_codes:
+    QUEUE_FULL: QUEUE_FULL_RUNTIME_CODE
+    STORAGE_ERROR: STORAGE_ERROR_RUNTIME_CODE
+    ADMISSION_DURABILITY_ERROR: ADMISSION_DURABILITY_ERROR_RUNTIME_CODE
+    ACTION_FAILED: ACTION_FAILED_RUNTIME_CODE
+  diagnostic_codes:
+    - {const: QUEUE_FULL_CODE, code: 0x2001}
+    - {const: RUN_NOT_FOUND_CODE, code: 0x2002}
+    - {const: ACTIVE_RUN_CAPACITY_EXCEEDED_CODE, code: 0x2003}
+    - {const: RUN_ALREADY_EXISTS_CODE, code: 0x2004}
+    - {const: UNSUPPORTED_OPERATION_CODE, code: 0x2005}
+    - {const: SHUTDOWN_IN_PROGRESS_CODE, code: 0x2006}
+    - {const: JOURNAL_POISONED_CODE, code: 0x2007}
+    - {const: STORAGE_JOURNAL_APPEND_FAILED_CODE, code: 0x2008}
+    - {const: UNSUPPORTED_ASYNC_STRICT_ACK_CODE, code: 0x2009}
+    - {const: FRAME_POOL_UNAVAILABLE_CODE, code: 0x200A}
+    - {const: INVALID_ACTION_COMPLETION_CODE, code: 0x200B}
+    - {const: INVALID_TIMER_FIRE_CODE, code: 0x200C}
+    - {const: UNSUPPORTED_FULL_RECOVERY_HYDRATION_CODE, code: 0x200D}
+    - {const: INVALID_RECOVERY_HYDRATION_CODE, code: 0x200E}
+    - {const: COMMAND_QUEUE_CAPACITY_EXCEEDED_CODE, code: 0x200F}
+    - {const: ACTIVE_RUN_CAPACITY_ZERO_CODE, code: 0x2010}
+    - {const: ADMISSION_ARTIFACT_NOT_FOUND_CODE, code: 0x2011}
+    - {const: ADMISSION_CAPABILITY_DENIED_CODE, code: 0x2012}
+    - {const: ENCODE_FAILED_CODE, code: 0x2013}
+    - {const: ADMISSION_ARTIFACT_INVALID_CODE, code: 0x2014}
+    - {const: ADMISSION_HEADER_PERSISTENCE_FAILED_CODE, code: 0x2015}
+    - {const: SECRET_RESULT_NOT_ALLOWED_CODE, code: 0x2016}
+    - {const: IPC_PAYLOAD_SIZE_EXCEEDED_CODE, code: 0x2017}
+    - {const: ADMISSION_ARTIFACT_DIGEST_MISMATCH_CODE, code: 0x2018}
+    - {const: ADMISSION_ARTIFACT_STALE_CODE, code: 0x2019}
+    - {const: ADMISSION_DIGEST_MISMATCH_CODE, code: 0x201A}
+    - {const: ENGINE_DRIVE_FAILED_CODE, code: 0x201B}
+    - {const: SHARD_NOT_FOUND_CODE, code: 0x201C}
+    - {const: MIGRATE_SELF_CODE, code: 0x201D}
+    - {const: JOURNAL_FULL_CODE, code: 0x201E}
+    - {const: ADMISSION_CAPABILITY_COUNT_MISMATCH_CODE, code: 0x201F}
+    - {const: ROLLBACK_FAILED_CODE, code: 0x2020}
+    - {const: ADMISSION_ACTION_REGISTRY_MISMATCH_CODE, code: 0x2021}
+    - {const: ADMISSION_ACTION_ABI_DIGEST_MISMATCH_CODE, code: 0x2022}
+    - {const: RETRY_BLOCKED_ON_UNDRAINED_JOURNAL_CODE, code: 0x2023}
+    - {const: PER_RUN_QUEUE_DEPTH_EXCEEDED_CODE, code: 0x2024}
+    - {const: COMPAT_GATE_BLOCKED_CODE, code: 0x2025}
+    - {const: SECRET_UNAVAILABLE_CODE, code: 0x2026}
+    - {const: OPEN_GATE_CAPACITY_EXCEEDED_CODE, code: 0x2027}
+    - {const: OPEN_GATE_CAPACITY_ZERO_CODE, code: 0x2028}
+    - {const: INTROSPECTION_EPOCH_EXHAUSTED_CODE, code: 0x2029}
+    - {const: SHARD_ALLOCATION_FAILED_CODE, code: 0x202A}
+    - {const: TRACE_CAPACITY_OVERFLOW_CODE, code: 0x202B}
+  # Display: a variant with a static arm in error/display.rs renders that literal (checked first,
+  # via runtime_error_static_message: primary, then admission, then recovery). Otherwise
+  # error/display/dynamic.rs formats the variant. Dynamic arms shadowed by a static arm are unreachable.
+  static_messages:
+    - {variant: SecretUnavailable, message: "SECRET_UNAVAILABLE: secret requirement unavailable"}
+    - {variant: QueueFull, message: "queue full"}
+    - {variant: RuntimeInputSlotKindMismatch, message: "runtime input slot kind mismatch"}
+    - {variant: RunNotFound, message: "run not found"}
+    - {variant: RunAlreadyExists, message: "run already exists"}
+    - {variant: ShutdownInProgress, message: "shutdown in progress"}
+    - {variant: JournalPoisoned, message: "runtime journal lock poisoned"}
+    - {variant: UnsupportedAsyncStrictAck, message: "queued strict journal ack is unsupported without persisted-before-ack proof"}
+    - {variant: FramePoolUnavailable, message: "frame pool unavailable"}
+    - {variant: InvalidActionCompletion, message: "invalid action completion"}
+    - {variant: InvalidGateDecisionRecord, message: "gate outcome record is structurally invalid"}
+    - {variant: InvalidGateOpenedRecord, message: "gate opened record is structurally invalid"}
+    - {variant: InvalidTimerFire, message: "invalid timer fire"}
+    - {variant: AdmissionArtifactNotFound, message: "admission rejected: artifact not found"}
+    - {variant: AdmissionArtifactInvalid, message: "admission rejected: artifact invalid"}
+    - {variant: ResourceQuotaExceeded, message: "resource quota exceeded at admission"}
+    - {variant: ResourceAccountingUnderflow, message: "resource quota ledger underflow"}
+    - {variant: AdmissionArtifactDigestMismatch, message: "admission rejected: artifact digest mismatch"}
+    - {variant: AdmissionArtifactStale, message: "admission rejected: artifact certificate is stale"}
+    - {variant: AdmissionDigestMismatch, message: "admission rejected: artifact digest mismatch"}
+    - {variant: AdmissionCapabilityDenied, message: "admission rejected: capability denied"}
+    - {variant: AdmissionCapabilityCountMismatch, message: "admission rejected: capability count mismatch"}
+    - {variant: AdmissionActionRegistryMismatch, message: "admission rejected: action registry mismatch"}
+    - {variant: AdmissionActionAbiDigestMismatch, message: "admission rejected: action ABI digest mismatch"}
+    - {variant: AdmissionHeaderPersistenceFailed, message: "admission durability failed: header persistence failed"}
+    - {variant: OpenGateCapacityZero, message: "open gate capacity cannot be zero"}
+    - {variant: RecoveryNotAvailable, message: "durable recovery is not available for this journal profile"}
+    - {variant: UnsupportedFullRecoveryHydration, message: "full run frame recovery hydration is unsupported"}
+    - {variant: InvalidRecoveryHydration, message: "invalid recovery frame hydration"}
+    - {variant: ActiveRunCapacityZero, message: "active run capacity cannot be zero"}
+    - {variant: EncodeFailed, message: "slot value encoding failed"}
+    - {variant: SecretResultNotAllowed, message: "secret-tainted answer payload is not allowed by resource contract"}
+    - {variant: EngineDriveFailed, message: "deterministic engine drive failed"}
+    - {variant: RetryBlockedOnUndrainedJournal, message: "retry blocked on undrained journal events"}
+    - {variant: MigrateSelf, message: "migration target is the source shard"}
+    - {variant: IntrospectionEpochExhausted, message: "introspection registry epoch space exhausted (u64::MAX)"}
+  dynamic_messages:
+    - {variant: ActiveRunCapacityExceeded, message: "active run capacity exceeded: {capacity}"}
+    - {variant: OpenGateCapacityExceeded, message: "open gate capacity exceeded: {capacity}"}
+    - {variant: JournalFull, message: "runtime journal capacity exhausted: {capacity}"}
+    - {variant: CommandQueueCapacityExceeded, message: "command queue capacity {capacity} exceeds maximum {max}"}
+    - {variant: PerRunQueueDepthExceeded, message: "per-run queue depth exceeded for run {run:?}: {pending} pending, limit {limit}"}
+    - {variant: UnsupportedOperation, message: "unsupported runtime operation: {operation}"}
+    - {variant: RecoveryCannotResume, message: "recovery cannot resume: {reason}"}
+    - {variant: Recovery, message: "durable recovery failed: {error}"}
+    - {variant: ShardNotFound, message: "shard {shard} not found"}
+    - {variant: NotResumable, message: "run {run:?} cannot resume from state {current_state:?}"}
+    - {variant: Core, message: "runtime core error: {source}"}
+    - {variant: StorageJournalAppend, message: "storage journal append failed: {source}"}
+    - {variant: RollbackFailed, message: "rollback failed during {operation}: primary={primary}; rollback={rollback}"}
+    - {variant: StaleAttempt, message: "stale action attempt: incoming {incoming}, current {current}"}
+    - {variant: StaleFencingToken, message: "stale fencing token: incoming {incoming}"}
+    - {variant: AttemptBeyondMax, message: "action attempt {attempt} exceeds max attempts {max}"}
+    - {variant: IpcPayloadSizeExceeded, message: "IPC payload size {size} exceeds maximum {max}"}
+    - {variant: ActionOutputLengthMismatch, message: "action output declared encoded length {declared} does not match actual {actual}"}
+    - {variant: ActionOutputTooLarge, message: "action output size {size} exceeds maximum {max}"}
+    - {variant: ActionOutputBlobTooLarge, message: "action output blob size {size} exceeds maximum {max}"}
+    - {variant: ActionTaintDowngrade, message: "action output taint {supplied:?} is below required {required:?}"}
+    - {variant: UnsupportedRuntimeJournalEventMapping, message: "unsupported runtime journal event mapping: {event_kind}"}
+    - {variant: RuntimeJournalTimestampOutOfRange, message: "runtime journal timestamp out of range for {event_kind}: {timestamp}"}
+    - {variant: UnsupportedDurabilityProfile, message: "unsupported durability profile: {profile_debug}"}
+    - {variant: GateAlreadyOpen, message: "manual gate {gate:?} is already open"}
+    - {variant: GateNotOpen, message: "manual gate {gate:?} is not open"}
+    - {variant: GateEvaluationFailed, message: "manual gate evaluation failed: {source}"}
+    - {variant: GateRunNotSuspendable, message: "run {run:?} cannot be suspended by a manual gate while {state:?}"}
+    - {variant: GateJournalBudgetExceeded, message: "manual gate {gate:?} record exceeds the run journal budget"}
+    - {variant: GateWrongDelegate, message: "manual gate {gate:?} was delegated to {expected:?}, not {actual:?}", note: "formats expected.value() and actual.value()"}
+    - {variant: GateRunMismatch, message: "manual gate {gate:?} belongs to run {expected:?}, not run {actual:?}"}
+    - {variant: GateOpenBlocksResume, message: "run {run:?} cannot resume while manual gate {gate:?} is open"}
+    - {variant: CompatGateBlocked, message: "compatibility gate blocked run {run:?} from starting live effects: {source}"}
+    - {variant: ContractValidationError, message: "action contract validation failed for action {action:?}: {error}"}
+    - {variant: ShardAllocationFailed, message: "cannot reserve storage for {requested} shards"}
+    - {variant: TraceCapacityOverflow, message: "trace capacity cannot be represented: {requested}"}
+  shadowed_dynamic:
+    # Static arm matches first, so these dynamic messages are never produced.
+    - {variant: RuntimeInputSlotKindMismatch, shadowed_by: "runtime input slot kind mismatch"}
+    - {variant: AdmissionArtifactStale, shadowed_by: "admission rejected: artifact certificate is stale"}
+    - {variant: AdmissionHeaderPersistenceFailed, shadowed_by: "admission durability failed: header persistence failed"}
+    - {variant: EngineDriveFailed, shadowed_by: "deterministic engine drive failed"}
+    - {variant: RetryBlockedOnUndrainedJournal, shadowed_by: "retry blocked on undrained journal events"}
+
+validation:
+  source: crates/vb_validate/src/validation_errors/symbolic.rs
+  # The machine-readable message is the symbolic code returned by ValidationError::code().
+  # display_messages: Display text from the #[error] attributes in validation_errors.rs; the symbolic code is returned by ValidationError::code().
+  # NodeKindConstraintViolation displays "NODE_KIND_CONSTRAINT" while its symbolic code is NODE_KIND_CONSTRAINT_VIOLATION.
+  display_source: crates/vb_validate/src/validation_errors.rs
+  display_messages:
+    - {variant: DuplicateKey, message: "DUPLICATE_KEY"}
+    - {variant: ForbiddenYamlFeature, message: "FORBIDDEN_YAML_FEATURE"}
+    - {variant: UnknownTopLevelField, message: "UNKNOWN_TOP_LEVEL_FIELD"}
+    - {variant: UnknownStepField, message: "UNKNOWN_STEP_FIELD"}
+    - {variant: MissingRequiredField, message: "MISSING_REQUIRED_FIELD: {field}"}
+    - {variant: InvalidVersion, message: "INVALID_VERSION: {version}"}
+    - {variant: InvalidId, message: "INVALID_ID: {id}"}
+    - {variant: ReservedId, message: "RESERVED_ID: {id}"}
+    - {variant: DuplicateId, message: "DUPLICATE_ID: {id}"}
+    - {variant: MultipleStepPrimitives, message: "MULTIPLE_STEP_PRIMITIVES"}
+    - {variant: MissingStepPrimitive, message: "MISSING_STEP_PRIMITIVE"}
+    - {variant: UnknownReference, message: "UNKNOWN_REFERENCE: {reference}"}
+    - {variant: FutureReference, message: "FUTURE_REFERENCE: {reference}"}
+    - {variant: SecretNotDeclared, message: "SECRET_NOT_DECLARED: {secret}"}
+    - {variant: DirectRuntimeReference, message: "DIRECT_RUNTIME_REFERENCE"}
+    - {variant: InvalidThenTarget, message: "INVALID_THEN_TARGET"}
+    - {variant: ControlFlowCycle, message: "CONTROL_FLOW_CYCLE"}
+    - {variant: UnreachableStep, message: "UNREACHABLE_STEP: {step}"}
+    - {variant: InvalidChoose, message: "INVALID_CHOOSE"}
+    - {variant: InvalidForEach, message: "INVALID_FOR_EACH"}
+    - {variant: InvalidTogether, message: "INVALID_TOGETHER"}
+    - {variant: InvalidCollect, message: "INVALID_COLLECT"}
+    - {variant: InvalidReduce, message: "INVALID_REDUCE"}
+    - {variant: InvalidRepeat, message: "INVALID_REPEAT"}
+    - {variant: InvalidWait, message: "INVALID_WAIT"}
+    - {variant: InvalidAsk, message: "INVALID_ASK"}
+    - {variant: InvalidFinish, message: "INVALID_FINISH"}
+    - {variant: InvalidRetry, message: "INVALID_RETRY"}
+    - {variant: InvalidOnError, message: "INVALID_ON_ERROR"}
+    - {variant: SecretResultLeak, message: "SECRET_RESULT_LEAK"}
+    - {variant: TypeMismatch, message: "TYPE_MISMATCH: expected {expected}, found {found}"}
+    - {variant: PayloadTooLarge, message: "PAYLOAD_TOO_LARGE"}
+    - {variant: LimitRequired, message: "LIMIT_REQUIRED: {resource}"}
+    - {variant: LimitExceeded, message: "LIMIT_EXCEEDED: {resource}"}
+    - {variant: UnsupportedTrigger, message: "UNSUPPORTED_TRIGGER: {trigger}"}
+    - {variant: HttpTriggerOutOfCore, message: "HTTP_TRIGGER_OUT_OF_CORE"}
+    - {variant: ExpressionStackExceeded, message: "EXPRESSION_STACK_EXCEEDED: declared {declared}, limit {limit}"}
+    - {variant: ExpressionStackMismatch, message: "EXPRESSION_STACK_MISMATCH: expr {expr_index}, declared {declared}, computed {computed}"}
+    - {variant: AccessorSlotOutOfRange, message: "ACCESSOR_SLOT_OUT_OF_RANGE: accessor {accessor_index}, slot {slot}, slot_count {slot_count}"}
+    - {variant: AccessorPathInvalid, message: "ACCESSOR_PATH_INVALID: accessor {accessor_index}, segment {segment_index}"}
+    - {variant: AccessorPathTooDeep, message: "ACCESSOR_PATH_TOO_DEEP: accessor {accessor_index}, depth {depth}, max {max}"}
+    - {variant: AccessorSymbolOutOfBounds, message: "ACCESSOR_SYMBOL_OUT_OF_BOUNDS: accessor {accessor_index}, segment {segment_index}, symbol {symbol}, symbols_count {symbols_count}"}
+    - {variant: SlotReferenceOutOfRange, message: "SLOT_REFERENCE_OUT_OF_RANGE: slot {slot}, slot_count {slot_count}, context {context}"}
+    - {variant: LoopBodyStepOutOfRange, message: "LOOP_BODY_STEP_OUT_OF_RANGE: step {step}, node_count {node_count}, source_node {source_node}, label {label}"}
+    - {variant: SlotDependencyCycle, message: "SLOT_DEPENDENCY_CYCLE: slot {slot}, chain {chain}"}
+    - {variant: NodeKindConstraintViolation, message: "NODE_KIND_CONSTRAINT: node {node_index}, detail {detail}"}
+    - {variant: ActionContractMissing, message: "ACTION_CONTRACT_MISSING: action_id {action_id} referenced by Do node {node_index} has no contract"}
+    - {variant: ActionContractOrphan, message: "ACTION_CONTRACT_ORPHAN: action_id {action_id} in contract has no corresponding Do node"}
+    - {variant: CapabilityNameEmpty, message: "CAPABILITY_NAME_EMPTY: action_id {action_id}, capability_index {capability_index}"}
+    - {variant: CapabilityNameTooLong, message: "CAPABILITY_NAME_TOO_LONG: action_id {action_id}, capability_index {capability_index}, len {len}, max {max}"}
+    - {variant: CapabilityNameInvalid, message: "CAPABILITY_NAME_INVALID: action_id {action_id}, capability_index {capability_index}, name {name}"}
+    - {variant: CapabilityActionMismatch, message: "CAPABILITY_ACTION_MISMATCH: contract_action_id {contract_action_id}, capability_action_id {capability_action_id}, capability_index {capability_index}"}
+    - {variant: CapabilityDuplicate, message: "CAPABILITY_DUPLICATE: action_id {action_id}, first_index {first_index}, duplicate_index {duplicate_index}, name {name}"}
+    - {variant: SlotTypeInconsistency, message: "SLOT_TYPE_INCONSISTENCY: slot {slot}, writers have incompatible kinds"}
+    - {variant: NonDeterministicPath, message: "NON_DETERMINISTIC_PATH: from node {from_node} to node {to_node} contains no suspension point"}
+    - {variant: MissingSchemaVersion, message: "MISSING_SCHEMA_VERSION"}
+    - {variant: CueVetFailed, message: "CUE_VET_FAILED: {file}"}
+    - {variant: VersionMonotonicityBreach, message: "VERSION_MONOTONICITY_BREACH: {file} expected {expected} got {actual}"}
+  fallback_code: INTERNAL_INVARIANT   # symbolic.rs:71 unwrap_or fallback for unknown static strings
+  symbolic_codes:
+    - ACCESSOR_PATH_INVALID
+    - ACCESSOR_PATH_TOO_DEEP
+    - ACCESSOR_SLOT_OUT_OF_RANGE
+    - ACCESSOR_SYMBOL_OUT_OF_BOUNDS
+    - ACTION_CONTRACT_MISSING
+    - ACTION_CONTRACT_ORPHAN
+    - CAPABILITY_ACTION_MISMATCH
+    - CAPABILITY_DUPLICATE
+    - CAPABILITY_NAME_EMPTY
+    - CAPABILITY_NAME_INVALID
+    - CAPABILITY_NAME_TOO_LONG
+    - CONTROL_FLOW_CYCLE
+    - CUE_VET_FAILED
+    - DIRECT_RUNTIME_REFERENCE
+    - DUPLICATE_ID
+    - DUPLICATE_KEY
+    - EXPRESSION_STACK_EXCEEDED
+    - EXPRESSION_STACK_MISMATCH
+    - FORBIDDEN_YAML_FEATURE
+    - FUTURE_REFERENCE
+    - HTTP_TRIGGER_OUT_OF_CORE
+    - INVALID_ASK
+    - INVALID_CHOOSE
+    - INVALID_COLLECT
+    - INVALID_FINISH
+    - INVALID_FOR_EACH
+    - INVALID_ID
+    - INVALID_ON_ERROR
+    - INVALID_REDUCE
+    - INVALID_REPEAT
+    - INVALID_RETRY
+    - INVALID_THEN_TARGET
+    - INVALID_TOGETHER
+    - INVALID_VERSION
+    - INVALID_WAIT
+    - LIMIT_EXCEEDED
+    - LIMIT_REQUIRED
+    - LOOP_BODY_STEP_OUT_OF_RANGE
+    - MISSING_REQUIRED_FIELD
+    - MISSING_SCHEMA_VERSION
+    - MISSING_STEP_PRIMITIVE
+    - MULTIPLE_STEP_PRIMITIVES
+    - NODE_KIND_CONSTRAINT_VIOLATION
+    - NON_DETERMINISTIC_PATH
+    - PAYLOAD_TOO_LARGE
+    - RESERVED_ID
+    - SECRET_NOT_DECLARED
+    - SECRET_RESULT_LEAK
+    - SLOT_DEPENDENCY_CYCLE
+    - SLOT_REFERENCE_OUT_OF_RANGE
+    - SLOT_TYPE_INCONSISTENCY
+    - TYPE_MISMATCH
+    - UNKNOWN_REFERENCE
+    - UNKNOWN_STEP_FIELD
+    - UNKNOWN_TOP_LEVEL_FIELD
+    - UNREACHABLE_STEP
+    - UNSUPPORTED_TRIGGER
+    - VERSION_MONOTONICITY_BREACH

@@ -18,7 +18,7 @@ fn kani_ipc_header_decode_valid() {
 
     let header = IpcFrameHeader::new(command, flags, correlation, payload_len);
     let encoded = header.encode();
-    kani::assume(encoded.is_ok());
+    kani::assert(encoded.is_ok(), "a fixed-size header must encode");
     let Ok(encoded) = encoded else { return };
 
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
@@ -93,7 +93,7 @@ fn kani_ipc_header_decode_various_commands() {
     for &command in commands {
         let header = IpcFrameHeader::new(command, 0, 0, 0);
         let encoded = header.encode();
-        kani::assume(encoded.is_ok());
+        kani::assert(encoded.is_ok(), "a fixed-size header must encode");
         let Ok(encoded) = encoded else { return };
 
         let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
@@ -111,11 +111,14 @@ fn kani_ipc_header_preserves_all_fields() {
 
     let header = IpcFrameHeader::new(command, flags, correlation, payload_len);
     let encoded = header.encode();
-    kani::assume(encoded.is_ok());
+    kani::assert(encoded.is_ok(), "a fixed-size header must encode");
     let Ok(encoded) = encoded else { return };
 
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
-    kani::assume(decoded.is_ok());
+    kani::assert(
+        decoded.is_ok(),
+        "valid flags and in-bound length must decode",
+    );
     let Ok(decoded) = decoded else { return };
 
     kani::assert(decoded.command == command, "decoded command is preserved");

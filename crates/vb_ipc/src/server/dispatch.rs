@@ -69,25 +69,11 @@ pub fn dispatch_command_with_resolver(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tests::temp_socket_path;
     use std::num::NonZeroUsize;
-    use std::path::PathBuf;
     use std::time::Duration;
     use vb_runtime::runtime::Runtime;
     use vb_runtime::shard::ShardConfig;
-
-    fn temp_socket_path(name: &str) -> PathBuf {
-        // Per-test uniqueness is guaranteed by the process id (parallel cargo
-        // test workers) and a static monotonic counter (successive invocations
-        // within the same process). Any stale socket file from a prior run is
-        // removed by `IpcServer::bind` via `remove_file`.
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        let pid = std::process::id();
-        let counter = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir();
-        let name = name.chars().take(8).collect::<String>();
-        dir.join(format!("vb_disp_{name}_{pid}_{counter:04x}.sock"))
-    }
 
     struct CleanupPath<'a>(&'a std::path::Path);
     impl Drop for CleanupPath<'_> {
