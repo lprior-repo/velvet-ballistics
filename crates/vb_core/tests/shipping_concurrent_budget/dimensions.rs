@@ -15,7 +15,7 @@ const EXPECTED: WholeWorkflowBudget = WholeWorkflowBudget {
     max_for_each_iterations: 3,
     max_together_branches: 0,
     max_repeat_attempts: 0,
-    max_run_time_seconds: 9,
+    max_run_time_seconds: 2_592_000,
     max_result_bytes: 262144,
     max_total_slots_written: 1024,
     max_timer_entries: 0,

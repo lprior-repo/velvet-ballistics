@@ -145,7 +145,7 @@ fn derived_dimensions_foreach3_cap2() -> Result<(), WorkflowError> {
     assert!(
         !(b.max_trace_events != 9
             || b.max_incident_emissions != 9
-            || b.max_run_time_seconds != 9
+            || b.max_run_time_seconds != 2_592_000
             || b.max_transitions != 36
             || b.max_cost_units != 12
             || b.max_journal_bytes_total != 9437184)
