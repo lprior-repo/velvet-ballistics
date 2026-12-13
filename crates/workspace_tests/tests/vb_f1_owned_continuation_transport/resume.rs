@@ -3,6 +3,7 @@ use super::support::{
 };
 use vb_core::{CoreError, SlotValue, StepState, Taint};
 use vb_runtime::engine::{EvidenceEvent, RuntimeSignal};
+use vb_runtime::primitives::collect::CollectFrameExtra;
 use vb_runtime::run_continuation::{ContinuationCut, RunContinuationV1};
 use vb_runtime::shard::types::RegisteredExecutionMode;
 
@@ -100,7 +101,10 @@ fn assert_finish_events(fixture: &Fixture, events: &[EvidenceEvent]) -> TestResu
                 slot: output,
                 value: SlotValue::List(ROOT),
                 taint: Taint::Secret,
-                extra: None,
+                extra: Some(CollectFrameExtra::Finalization {
+                    run_id: vb_core::RunId::new(17),
+                    collector_slot: fixture.output(vb_core::StepIdx::new(0))?,
+                }),
             },
             EvidenceEvent::StepSucceeded {
                 step: FINISH,

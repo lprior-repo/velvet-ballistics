@@ -53,12 +53,19 @@ impl<'a> CollectSnapshotScan<'a> {
         if expected_collect_slot(node) != Some(slot) {
             return Ok(());
         }
+        let finalized_collector = match node.kind {
+            K::CollectFinish { collector_slot } => Some(collector_slot),
+            _ => None,
+        };
         let snapshot = self
             .snapshots
             .next()
             .ok_or_else(|| collect_snapshot_error("replay snapshot missing"))?;
         validate_collect_snapshot_identity(snapshot, run, seq, step, slot)?;
-        validate_collect_snapshot_extra(run, slot, extra, snapshot.state)
+        match finalized_collector {
+            Some(collector) => validate_collect_finalization_extra(run, slot, collector, extra),
+            None => validate_collect_snapshot_extra(run, slot, extra, snapshot.state),
+        }
     }
 
     fn finish(&mut self) -> RuntimeResult<()> {
@@ -87,7 +94,40 @@ fn expected_collect_slot(node: &CompiledNode) -> Option<vb_core::SlotIdx> {
     match node.kind {
         K::CollectStart { source, .. } => Some(node.output.slot().unwrap_or(source)),
         K::CollectNext { collector_slot, .. } => Some(collector_slot),
+        K::CollectFinish { collector_slot } => Some(node.output.slot().unwrap_or(collector_slot)),
         _ => None,
+    }
+}
+
+/// A finish write must carry a marker naming exactly this node's collector; a missing
+/// marker would let hydration skip removing the collector's pagination state.
+fn validate_collect_finalization_extra(
+    run: vb_core::RunId,
+    slot: vb_core::SlotIdx,
+    collector: vb_core::SlotIdx,
+    extra: Option<&[u8]>,
+) -> RuntimeResult<()> {
+    let missing = || collect_snapshot_error("Collect finish lacks finalization marker");
+    let bytes = extra.ok_or_else(missing)?;
+    let decoded = vb_storage::decode_slot_written_extra(bytes)
+        .map_err(|_| collect_snapshot_error("Collect frame extra envelope invalid"))?;
+    let vb_storage::DecodedSlotWrittenExtra::Envelope(envelope) = decoded else {
+        return Err(collect_snapshot_error(
+            "Collect frame extra envelope invalid",
+        ));
+    };
+    let frame_extra = envelope.frame_extra.ok_or_else(missing)?;
+    match crate::primitives::collect::decode_finalization_extra(run, slot, None, &frame_extra) {
+        Some(Ok(named)) if named == collector => Ok(()),
+        Some(Ok(_)) => Err(collect_snapshot_error(
+            "Collect finalization marker names a different collector",
+        )),
+        Some(Err(_)) => Err(collect_snapshot_error(
+            "Collect finalization marker decode failed",
+        )),
+        None => Err(collect_snapshot_error(
+            "Collect finish carries pagination extra instead of finalization marker",
+        )),
     }
 }
 

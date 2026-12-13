@@ -89,7 +89,14 @@ pub(super) fn terminal_output(
         return Err("legacy extra unexpectedly emitted".into());
     };
     assert_eq!(envelope.taint, Taint::Secret);
-    assert_eq!(envelope.frame_extra, None);
+    let marker = envelope.frame_extra.ok_or("finalization marker missing")?;
+    let payload = marker
+        .strip_prefix(b"VBCF\x01")
+        .ok_or("frame extra is not a finalization marker")?;
+    assert_eq!(
+        postcard::from_bytes::<vb_core::SlotIdx>(payload)?,
+        case.output(0)?
+    );
     assert!(
         matches!(events.last(), Some(vb_storage::JournalEvent::RunFinished { run, result, attempt, .. })
         if *run == case.run && *result == output && *attempt == 1)
