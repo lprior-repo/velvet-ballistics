@@ -1,15 +1,3 @@
-//! Tests for text and list expression operators.
-
-// ===== Test-only OOM injection hook =====
-// CE-005 follow-up (vb-kepe8): a thread-local test-only overflow hook
-// (option (b) from the follow-up bead). Operators call a `cfg(test)`
-// helper immediately after `try_reserve_exact` returns Ok. When the
-// hook is armed, the helper returns `Err(AllocationFailed)` even
-// though the underlying reservation succeeded — that is the only
-// way for tests to deterministically exercise the operator's own
-// post-reservation branch without forcing the global allocator to
-// fail. In release builds, both the helper and the call sites are
-// `cfg(test)`-gated, so production is unchanged.
 pub(super) mod oom_inject {
     use core::cell::Cell;
 
@@ -113,8 +101,6 @@ fn eval_ops_with_slots(
             .map_err(|e| e.to_string())?;
     Ok(value)
 }
-
-// ===== Text operations =====
 
 #[test]
 fn contains_matches_substring() -> Result<(), String> {
@@ -227,8 +213,6 @@ fn ends_with_rejects_non_suffix() -> Result<(), String> {
     )?;
     ensure_equal(result, SlotValue::Bool(false))
 }
-
-// ===== List operations =====
 
 #[test]
 fn contains_finds_existing_list_element() -> Result<(), String> {
@@ -584,14 +568,11 @@ fn sum_overflow_returns_error() -> Result<(), String> {
     }
 }
 
-// ===== Error branches for store lookups =====
-
 #[test]
 fn contains_symbol_out_of_bounds_haystack() {
     let mut stack = ExprStack::new(4).expect("valid");
     let mut store = ValueStore::new();
     let needle = store.insert_symbol("a").expect("insert");
-    // Push a SymbolId that does not exist in store
     push_value(&mut stack, SlotValue::Symbol(SymbolId::new(99))).expect("push");
     push_value(&mut stack, SlotValue::Symbol(needle)).expect("push");
     let result = eval_contains(&mut stack, &store);
@@ -853,16 +834,6 @@ fn unique_list_out_of_bounds() {
     );
 }
 
-// ========================================================================
-// CE-005 follow-up (vb-kepe8): real OOM-path tests.
-// The pre-existing tests at the top of this mod only cover the
-// downstream `insert_list` resource cap (`MAX_LIST_ITEMS_PER_VALUE`).
-// The tests below exercise the operator's *own* fallible reservation
-// by arming the thread-local OOM hook, which fires immediately after
-// `try_reserve_exact` returns Ok. The hook is `thread_local!` so
-// parallel tests cannot race each other.
-// ========================================================================
-
 fn fresh_list_with_items(items: Vec<SlotValue>) -> Result<(ValueStore, ExprStack, ListId), String> {
     let mut store = ValueStore::new();
     let list = store
@@ -873,9 +844,6 @@ fn fresh_list_with_items(items: Vec<SlotValue>) -> Result<(ValueStore, ExprStack
     Ok((store, stack, list))
 }
 
-/// RAII guard that arms the OOM hook on creation and clears it on
-/// drop, so a test that panics (or just ends) never leaks armed
-/// state into the next test.
 struct OomGuard {
     _priv: (),
 }
@@ -914,9 +882,6 @@ fn oom_inject_eval_append_if_true_returns_allocation_failed() -> Result<(), Stri
 
 #[test]
 fn oom_inject_eval_append_if_false_returns_allocation_failed() -> Result<(), String> {
-    // The false branch still calls `try_reserve_exact(base_len)`,
-    // so the hook must fire there too — that path is what the
-    // parent's tests did not exercise.
     let (mut store, mut stack, _list) = fresh_list_with_items(vec![SlotValue::I64(1)])?;
     push_value(&mut stack, SlotValue::I64(2)).map_err(|e| e.to_string())?;
     push_value(&mut stack, SlotValue::Bool(false)).map_err(|e| e.to_string())?;
@@ -936,9 +901,6 @@ fn oom_inject_eval_unique_returns_allocation_failed() -> Result<(), String> {
 
 #[test]
 fn oom_inject_dec_is_one_shot() -> Result<(), String> {
-    // First call with the hook armed must fail. After the guard
-    // drops, the hook is cleared and a follow-up call on a fresh
-    // stack must succeed normally.
     let (mut store, mut stack, _list) = fresh_list_with_items(vec![SlotValue::I64(1)])?;
     push_value(&mut stack, SlotValue::I64(2)).map_err(|e| e.to_string())?;
     let first = {
@@ -946,8 +908,6 @@ fn oom_inject_dec_is_one_shot() -> Result<(), String> {
         eval_append(&mut stack, &mut store)
     };
     ensure_equal(first, Err(EngineError::AllocationFailed))?;
-    // The hook must be cleared by guard Drop. Verify by arming
-    // a fresh state and observing it is at 0.
     oom_inject::reset();
     let (mut store2, mut stack2, _list2) = fresh_list_with_items(vec![SlotValue::I64(10)])?;
     push_value(&mut stack2, SlotValue::I64(20)).map_err(|e| e.to_string())?;
@@ -958,7 +918,6 @@ fn oom_inject_dec_is_one_shot() -> Result<(), String> {
 
 #[test]
 fn oom_inject_disarmed_happy_path_succeeds() -> Result<(), String> {
-    // Sanity: with the hook disarmed, the operator still works.
     let (mut store, mut stack, _list) =
         fresh_list_with_items(vec![SlotValue::I64(1), SlotValue::I64(2)])?;
     push_value(&mut stack, SlotValue::I64(3)).map_err(|e| e.to_string())?;

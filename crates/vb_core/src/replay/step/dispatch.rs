@@ -19,12 +19,6 @@ use super::repeat::{
 use super::together::{replay_together_branch, replay_together_join, replay_together_start};
 use super::types::{ReplayAction, ReplayCollectStartArgs, ReplayCollectStates, SuspensionKind};
 
-/// Replays a single deterministic step.
-///
-/// For deterministic node kinds (SetConst, Copy, EvalExpr, BuildObject, BuildList,
-/// Finish, Nop), executes the same logic as the engine's `step_once`.
-/// For non-deterministic (Do/Action, Ask, WaitUntil, WaitEvent), returns a
-/// suspension signal.
 pub fn replay_step(
     node: &CompiledNode,
     run: &mut RunFrame,
@@ -34,7 +28,6 @@ pub fn replay_step(
     replay_step_with_collect(node, run, store, plan, &mut ReplayCollectStates::new())
 }
 
-/// Replays a single deterministic step with caller-owned collect pagination state.
 pub fn replay_step_with_collect(
     node: &CompiledNode,
     run: &mut RunFrame,

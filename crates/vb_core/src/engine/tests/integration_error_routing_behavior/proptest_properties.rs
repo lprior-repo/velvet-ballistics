@@ -1,7 +1,3 @@
-// =========================================================================
-// 14. Proptest: error context never lost
-// =========================================================================
-
 use proptest::prelude::*;
 
 use crate::engine::ErrorSlotData;
@@ -138,10 +134,6 @@ proptest! {
 
     #[test]
     fn error_code_is_static_consistent(error in arb_engine_error()) {
-        // Errors with runtime_code have a specific code; others use the static engine code.
-        // But every error must produce a non-empty code string.
-        // We already covered "never empty" above. Here we verify that the same error
-        // always produces the same code (determinism).
         let data1 = ErrorSlotData::from_engine_error(&error, StepIdx::new(0));
         let data2 = ErrorSlotData::from_engine_error(&error, StepIdx::new(0));
         prop_assert_eq!(data1.code, data2.code);

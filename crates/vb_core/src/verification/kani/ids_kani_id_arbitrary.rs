@@ -1,7 +1,3 @@
-//! Kani Arbitrary implementations for ID types needed by vb_storage harnesses.
-//!
-//! These enable kani to generate arbitrary values of ID types for harness testing.
-
 #![forbid(unsafe_code)]
 
 use super::{AccessorIdx, ActionId, ConstIdx, EventSeq, ExprIdx, RunId, SeqNo, SlotIdx, StepIdx};

@@ -1,9 +1,4 @@
 impl RunFrame {
-    /// Reads an initialized slot.
-    ///
-    /// Returns `SlotOutOfBounds` when the index is outside the slot array,
-    /// or `SlotUninitialized` when the index is valid but no value has been
-    /// written to that slot yet.
     pub fn read_slot(&self, slot: SlotIdx) -> CoreResult<&SlotValue> {
         self.cells
             .get(slot.as_usize())
@@ -16,12 +11,10 @@ impl RunFrame {
         self.cells.get(slot.as_usize()).map(|cell| cell.value_ref())
     }
 
-    /// Writes a slot value with Clean taint.
     pub fn write_slot(&mut self, slot: SlotIdx, value: SlotValue) -> CoreResult<()> {
         self.write_slot_with_taint(slot, value, Taint::Clean)
     }
 
-    /// Writes a slot value and taint marker.
     pub fn write_slot_with_taint(
         &mut self,
         slot: SlotIdx,
@@ -36,7 +29,6 @@ impl RunFrame {
         Ok(())
     }
 
-    /// Returns a compact copy of initialized slot values and taint markers.
     pub fn initialized_slots(&self) -> CoreResult<Vec<(SlotIdx, SlotValue, Taint)>> {
         self.cells
             .iter()
@@ -45,7 +37,6 @@ impl RunFrame {
             .collect()
     }
 
-    /// Returns a snapshot of all slot values (including uninitialized slots as None).
     #[must_use]
     pub fn slots_snapshot(&self) -> Vec<Option<SlotValue>> {
         self.cells
@@ -61,7 +52,6 @@ impl RunFrame {
         })
     }
 
-    /// Returns a snapshot of all taint markers.
     #[must_use]
     pub fn taint_snapshot(&self) -> Vec<Taint> {
         self.cells
@@ -70,16 +60,11 @@ impl RunFrame {
             .collect()
     }
 
-    /// Returns a snapshot of all step states.
     #[must_use]
     pub fn states_snapshot(&self) -> Vec<StepState> {
         self.states.to_vec()
     }
 
-    /// Reads a slot taint marker.
-    ///
-    /// Returns `SlotOutOfBounds` when the index is outside the slot array,
-    /// or `SlotUninitialized` when the slot index is valid but has no value.
     pub fn read_taint(&self, slot: SlotIdx) -> CoreResult<Taint> {
         let cell = self.cells.get(slot.as_usize());
         read_taint_cell(
@@ -136,10 +121,6 @@ impl RunFrame {
         }
     }
 
-    /// Writes a slot taint marker.
-    ///
-    /// Rejects taint writes to uninitialized slots to prevent a taint/value
-    /// desync where a slot carries a non-Clean taint but has no value.
     pub fn write_taint(&mut self, slot: SlotIdx, taint: Taint) -> CoreResult<()> {
         let cell = self.cells.get_mut(slot.as_usize());
         let initialized = cell.as_ref().map(|cell| cell.is_initialized());
@@ -150,7 +131,6 @@ impl RunFrame {
         write_taint_cell(slot, initialized, marker, taint)
     }
 }
-// The projection preserves missing slots separately from uninitialized slots.
 pub(crate) fn read_taint_cell(
     slot: SlotIdx,
     initialized: Option<bool>,

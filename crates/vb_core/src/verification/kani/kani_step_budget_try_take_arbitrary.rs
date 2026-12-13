@@ -1,12 +1,6 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! PO-009: generated structural Kani harness for zero-budget exhaustion.
-//!
-//! The harness varies `WorkflowParts` and `RunFrame` dimensions with
-//! `kani::any`/bounded generators from `kani_workflow_arbitrary`; it does not
-//! prove a single hardcoded dummy frame shape.
-
 use crate::engine::StepBudget;
 use crate::frame::{RunFrame, StepState};
 use crate::ids::{RunId, StepIdx};
@@ -127,7 +121,6 @@ fn verify_budget_and_frame(
     );
 }
 
-/// PO-009: zero-budget production budget transition preserves generated actual run frames.
 #[kani::proof]
 #[kani::unwind(12)]
 fn kani_step_budget_try_take_arbitrary() {

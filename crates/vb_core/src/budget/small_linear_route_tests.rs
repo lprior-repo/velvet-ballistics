@@ -3,6 +3,7 @@ use super::super::{
     reachable::compute_reachable_metrics, successors::bounded_tracking_vec,
 };
 use super::*;
+use crate::BoundednessPolicy;
 use crate::ids::{ActionId, SlotIdx};
 use crate::workflow::{CompiledNode, CompiledRetryPolicy, ErrorRouting};
 
@@ -47,7 +48,6 @@ fn node(id: u16, kind: CompiledNodeKind, next: Option<u16>, error: Option<u16>) 
     node
 }
 
-// Reference assembly uses the general traversal helpers and shared dimension calculation.
 impl WholeWorkflowBudget {
     fn general_budget_for_tiny_test(
         nodes: &[CompiledNode],

@@ -1,8 +1,4 @@
-// =============================================================================
-// C-050 to C-053: BuildList with Random/TimeDependent Taint
-// =============================================================================
 
-// C-050: build_list_with_taint returns Random when any item is Random
 #[test]
 fn build_list_with_taint_returns_random_when_any_item_is_random() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -21,7 +17,6 @@ fn build_list_with_taint_returns_random_when_any_item_is_random() -> Result<(), 
     ensure_equal(taint, Taint::Random)
 }
 
-// C-051: build_list_with_taint returns TimeDependent when any item is TimeDependent
 #[test]
 fn build_list_with_taint_returns_time_dependent_when_any_item_time_dependent() -> Result<(), String>
 {
@@ -41,7 +36,6 @@ fn build_list_with_taint_returns_time_dependent_when_any_item_time_dependent() -
     ensure_equal(taint, Taint::TimeDependent)
 }
 
-// C-052: build_list_with_taint with all five variants returns TimeDependent
 #[test]
 fn build_list_with_taint_all_five_variants_returns_time_dependent() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -72,7 +66,6 @@ fn build_list_with_taint_all_five_variants_returns_time_dependent() -> Result<()
     ensure_equal(taint, Taint::TimeDependent)
 }
 
-// C-053: build_list_with_taint stores per-item taint in ValueStore
 #[test]
 fn build_list_with_taint_stores_per_item_random_taint_in_value_store() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -92,11 +85,7 @@ fn build_list_with_taint_stores_per_item_random_taint_in_value_store() -> Result
     ensure_equal(item_taint, Taint::Random)
 }
 
-// =============================================================================
-// C-060 to C-062: Taint Merge at Join Points
-// =============================================================================
 
-// C-060: join_taint on all 625 (5×5×5×5) quadruples respects lattice order
 #[test]
 fn join_taint_full_625_quadruples_respect_lattice() {
     let all = [
@@ -110,7 +99,6 @@ fn join_taint_full_625_quadruples_respect_lattice() {
         for b in all {
             for c in all {
                 for d in all {
-                    // (a ∨ b) ∨ (c ∨ d) should be commutative with (c ∨ d) ∨ (a ∨ b)
                     let left = join_taint(join_taint(a, b), join_taint(c, d));
                     let right = join_taint(join_taint(c, d), join_taint(a, b));
                     assert_eq!(left, right);
@@ -120,7 +108,6 @@ fn join_taint_full_625_quadruples_respect_lattice() {
     }
 }
 
-// C-061: join_taint triple associativity for all 125 (5×5×5) triples
 #[test]
 fn join_taint_is_associative_for_all_125_triples() {
     let all = [
@@ -141,7 +128,6 @@ fn join_taint_is_associative_for_all_125_triples() {
     }
 }
 
-// C-062: join_taint of a chain (a, b, c) matches pairwise join of max element
 #[test]
 fn join_taint_chain_matches_pairwise_max() {
     let all = [
@@ -158,7 +144,6 @@ fn join_taint_chain_matches_pairwise_max() {
                 let pair_max = join_taint(a, join_taint(b, c));
                 assert_eq!(chain, pair_max);
 
-                // Also verify that the result is >= each individual
                 let disc_chain = match chain {
                     Taint::Clean => 0,
                     Taint::DerivedFromSecret => 1,
@@ -195,11 +180,7 @@ fn join_taint_chain_matches_pairwise_max() {
     }
 }
 
-// =============================================================================
-// C-070 to C-073: Taint Serialization Roundtrip (postcard)
-// =============================================================================
 
-// C-070: postcard roundtrip preserves all five Taint variants
 #[test]
 fn taint_postcard_roundtrip_preserves_all_five_variants() {
     let variants = [
@@ -233,7 +214,6 @@ fn taint_postcard_roundtrip_preserves_all_five_variants() {
     }
 }
 
-// C-071: postcard roundtrip preserves join_taint result identity
 #[test]
 fn postcard_roundtrip_preserves_join_taint_result() {
     let all = [
@@ -259,7 +239,6 @@ fn postcard_roundtrip_preserves_join_taint_result() {
     }
 }
 
-// C-072: postcard discriminator encoding matches serial number for all five variants
 #[test]
 fn postcard_encoding_distinguishes_all_five_variants() {
     let all = [
@@ -284,37 +263,26 @@ fn postcard_encoding_distinguishes_all_five_variants() {
     }
 }
 
-// C-073: postcard deserializes unknown u8 discriminants safely
 #[test]
 fn postcard_deserializes_unknown_taint_discriminant_to_valid_taint() {
-    // Taint is serialized as its u8 discriminant. Test all possible u8 values.
     for disc in 0u8..=255u8 {
         let bytes = postcard::to_allocvec(&disc);
         match bytes {
             Ok(bytes) => {
                 let recovered: Result<Taint, _> = postcard::from_bytes(&bytes);
-                // postcard deserialization for an enum with unknown discriminant
-                // may fail or produce a valid variant depending on serde impl
-                // We assert it doesn't panic
                 let _ = recovered;
             }
             Err(_) => {
-                // Serialization failure for a u8 is unexpected but not a panic
             }
         }
     }
 }
 
-// =============================================================================
-// C-080 to C-082: Default Taint Values
-// =============================================================================
 
-// C-080: New RunFrame initializes all taint entries to Clean
 #[test]
 fn new_runframe_initializes_all_taint_to_clean() -> Result<(), String> {
     let run = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 4).map_err(|e| e.to_string())?;
 
-    // All slots are uninitialized, so read_taint returns SlotUninitialized
     for i in 0..4 {
         let slot = SlotIdx::new(i);
         match run.read_taint(slot) {
@@ -325,7 +293,6 @@ fn new_runframe_initializes_all_taint_to_clean() -> Result<(), String> {
         }
     }
 
-    // After writing a slot, taint should be Clean by default
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 4).map_err(|e| e.to_string())?;
     run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
         .map_err(|e| e.to_string())?;
@@ -333,12 +300,10 @@ fn new_runframe_initializes_all_taint_to_clean() -> Result<(), String> {
     ensure_equal(taint, Taint::Clean)
 }
 
-// C-081: taint_snapshot returns default Clean for initialized slots after write_slot
 #[test]
 fn taint_snapshot_defaults_to_clean_for_write_slot() -> Result<(), String> {
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2).map_err(|e| e.to_string())?;
 
-    // write_slot uses write_slot_with_taint internally with Taint::Clean
     run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
         .map_err(|e| e.to_string())?;
     run.write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(99), Taint::Secret)
@@ -351,7 +316,6 @@ fn taint_snapshot_defaults_to_clean_for_write_slot() -> Result<(), String> {
     Ok(())
 }
 
-// C-082: initialized_slots includes taint for all five variants
 #[test]
 fn initialized_slots_includes_taint_for_all_five_variants() -> Result<(), String> {
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 5).map_err(|e| e.to_string())?;

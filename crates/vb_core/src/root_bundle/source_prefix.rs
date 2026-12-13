@@ -2,7 +2,6 @@ use crate::value_store::ValueStoreCheckpointV1;
 use crate::workflow::source_metadata::WorkflowSourceMetadata;
 use crate::{CoreError, CoreResult, SlotIdx, SlotValue, SymbolId, Taint};
 
-/// Interns owned symbols by payload behind any immutable compiled prefix.
 pub(super) fn relocate(
     roots: &mut [(SlotIdx, SlotValue, Taint)],
     checkpoint: &mut ValueStoreCheckpointV1,

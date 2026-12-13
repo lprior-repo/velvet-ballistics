@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Versioned, validated checkpoint representation for [`RunFrame`].
 
 use serde::{Deserialize, Serialize};
 
@@ -8,69 +7,42 @@ use crate::value::{SlotValue, Taint};
 
 use super::{RunFrame, StepState};
 
-/// Complete v1 snapshot of the bounded frame state required for recovery.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunFrameCheckpointV1 {
-    /// Owning run.
     pub run_id: RunId,
-    /// Program counter at the checkpoint boundary.
     pub pc: StepIdx,
-    /// Count of transitions already executed.
     pub executed: u64,
-    /// Maximum parallel branches.
     pub max_parallel_in_flight: u16,
-    /// Parallel branches currently in flight.
     pub parallel_in_flight: u16,
-    /// Every step state, including pending steps.
     pub states: Vec<CheckpointStepState>,
-    /// Every slot, including uninitialized slots.
     pub slots: Vec<Option<SlotValue>>,
-    /// Taint for every slot, including clean uninitialized slots.
     pub taint: Vec<Taint>,
 }
 
-/// Stable checkpoint encoding for a step state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CheckpointStepState {
-    /// Step has not started.
     Pending,
-    /// Step is executing.
     Running,
-    /// Step finished successfully.
     Succeeded,
-    /// Step failed.
     Failed,
-    /// Step was skipped.
     Skipped,
-    /// Step is waiting.
     Waiting,
-    /// Step is awaiting an answer.
     Asking,
-    /// Step was cancelled.
     Cancelled,
 }
 
-/// Validation failures while restoring a frame checkpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunFrameCheckpointV1Error {
-    /// A zero-step frame cannot be restored.
     EmptySteps,
-    /// The number of states differs from the encoded step count.
     StepCountOverflow,
-    /// The number of slots does not fit the frame dimensions.
     SlotCountOverflow,
-    /// Slot values and taint arrays have different lengths.
     SlotTaintLengthMismatch,
-    /// An uninitialized slot carried non-clean taint.
     TaintWithoutValue,
-    /// The program counter or dimensions are inconsistent.
     InvalidFrame,
-    /// The parallel counter exceeds its configured bound.
     ParallelCountOutOfBounds,
 }
 
 impl RunFrame {
-    /// Copies all frame state into the versioned checkpoint DTO.
     #[must_use]
     pub fn checkpoint_v1(&self) -> RunFrameCheckpointV1 {
         RunFrameCheckpointV1 {
@@ -90,7 +62,6 @@ impl RunFrame {
         }
     }
 
-    /// Restores a frame only after validating dimensions and frame invariants.
     pub fn from_checkpoint_v1(
         checkpoint: RunFrameCheckpointV1,
     ) -> Result<Self, RunFrameCheckpointV1Error> {

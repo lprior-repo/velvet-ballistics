@@ -5,36 +5,22 @@ mod preparation;
 #[path = "group_storage.rs"]
 pub(super) mod storage;
 
-/// Errors from lane pool operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaneError {
-    /// Requested declared capacity is zero.
     ZeroCapacity,
-    /// Declared capacity exceeds the policy maximum.
     CapacityOverPolicy,
-    /// Declared total items exceeds the policy maximum.
     TotalOverPolicy,
-    /// Physical slot allocation failed (out of memory).
     Allocate,
-    /// No lanes available (pool full).
     Full,
-    /// No more items to admit (exhausted).
     Exhausted,
-    /// Token is stale (lease generation mismatch) or slot no longer leased.
     Stale,
-    /// Token belongs to a different group or slot.
     Foreign,
-    /// Token released twice.
     DuplicateRelease,
-    /// Lease generation overflow (wraparound).
     GenerationOverflow,
-    /// Invalid generation value for a group ID.
     InvalidGeneration,
-    /// Index or count overflow during operation.
     RepresentationOverflow,
 }
 
-/// Identifies a group of items that share a lane pool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GroupId {
     owner: StepIdx,
@@ -42,9 +28,6 @@ pub struct GroupId {
 }
 
 impl GroupId {
-    /// Create a new group ID with a generation > 0.
-    ///
-    /// Returns an error if generation is zero.
     pub fn new(owner: StepIdx, generation: u64) -> Result<Self, LaneError> {
         if generation == 0 {
             return Err(LaneError::InvalidGeneration);
@@ -52,25 +35,17 @@ impl GroupId {
         Ok(Self { owner, generation })
     }
 
-    /// The owner step index within the run.
     #[inline]
     pub const fn owner(&self) -> StepIdx {
         self.owner
     }
 
-    /// The generation for this group.
     #[inline]
     pub const fn generation(&self) -> u64 {
         self.generation
     }
 }
 
-/// A lease token identifying a single lane allocation.
-///
-/// Tokens are returned by [`LanePool::admit`] and must be passed to
-/// [`LanePool::release`] when the item is done. Callers cannot construct
-/// tokens directly; the identity data (group, physical slot, lease
-/// generation, item ordinal) is private.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LaneToken {
     group: GroupId,
@@ -80,44 +55,33 @@ pub struct LaneToken {
 }
 
 impl LaneToken {
-    /// The group this token belongs to.
     #[inline]
     pub const fn group(&self) -> GroupId {
         self.group
     }
 
-    /// The physical slot index.
     #[inline]
     pub const fn physical_slot(&self) -> u16 {
         self.physical_slot
     }
 
-    /// The lease generation.
     #[inline]
     pub const fn lease_generation(&self) -> u64 {
         self.lease_generation
     }
 
-    /// The item ordinal this token was admitted under.
     #[inline]
     pub const fn item_ordinal(&self) -> u32 {
         self.item_ordinal
     }
 }
 
-/// A single physical lane slot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Slot {
     generation: u64,
     active_ordinal: Option<u32>,
 }
 
-/// A bounded pool of execution lanes.
-///
-/// Each lane is leased to a single item at a time. At most `capacity` lanes
-/// are leased simultaneously. Leases are identified by opaque tokens that
-/// embed the physical slot, lease generation, and item ordinal for validation.
-/// Uses deterministic round-robin slot allocation via a cursor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LanePool {
     group: GroupId,
@@ -135,11 +99,6 @@ struct PreparedLease {
 }
 
 impl LanePool {
-    /// `declared_cap` is the maximum number of concurrent leases.
-    /// `total_items` is the total number of items this pool will admit.
-    /// `max_lanes` and `max_total_items` are policy upper bounds.
-    ///
-    /// The actual physical capacity is `min(declared_cap, total_items)`.
     pub fn new(
         group: &GroupId,
         total_items: u32,
@@ -176,7 +135,6 @@ impl LanePool {
         })
     }
 
-    /// Find the next free slot using round-robin from cursor.
     fn find_free_slot(&self, start: usize) -> Option<usize> {
         (start..self.slots.len()).chain(0..start).find(|&index| {
             self.slots
@@ -185,11 +143,6 @@ impl LanePool {
         })
     }
 
-    /// Admit the next item in the group, returning a lease token.
-    ///
-    /// Uses deterministic round-robin slot allocation. If the pool is full
-    /// (all slots leased) or exhausted (all items admitted), returns an
-    /// error.
     pub fn admit(&mut self) -> Result<LaneToken, LaneError> {
         let prepared = self.prepare_admission()?;
         let slot = self
@@ -203,7 +156,6 @@ impl LanePool {
         Ok(prepared.token)
     }
 
-    /// Preview whether the next item could be admitted without mutating.
     pub(super) fn preview_admission(&self) -> Result<LaneToken, LaneError> {
         Ok(self.prepare_admission()?.token)
     }
@@ -233,7 +185,6 @@ impl LanePool {
         ))
     }
 
-    /// Validate that the token is live on this pool; returns the slot index.
     fn validated_slot(&self, token: LaneToken) -> Result<usize, LaneError> {
         if token.group != self.group {
             return Err(LaneError::Foreign);
@@ -254,11 +205,6 @@ impl LanePool {
         Ok(slot_idx)
     }
 
-    /// Release a lane lease.
-    ///
-    /// Validates that the token is current, belongs to this pool, and has
-    /// not already been released. If valid, the slot becomes available for
-    /// reuse.
     pub fn release(&mut self, token: LaneToken) -> Result<(), LaneError> {
         let slot_idx = self.validated_slot(token)?;
         let slot_mut = self
@@ -269,12 +215,10 @@ impl LanePool {
         Ok(())
     }
 
-    /// Validate that the given token is currently live in the pool.
     pub fn validate_live(&self, token: LaneToken) -> Result<(), LaneError> {
         self.validated_slot(token).map(|_| ())
     }
 
-    /// Number of currently leased lanes.
     pub fn live_count(&self) -> usize {
         self.slots
             .iter()

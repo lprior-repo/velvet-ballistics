@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration behavior tests for RunFrame slot, state, and lifecycle.
-//!
-//! Covers: creation, slot R/W, overwrite, OOB, uninitialized read,
-//! step-state transitions, snapshots, reinitialize, PC, executed counter,
-//! extreme values, and proptest write-then-read.
 
 use crate::errors::CoreError;
 use crate::frame::{RunFrame, StepState, is_valid_step_state_transition};
@@ -12,10 +7,6 @@ use crate::value::{SlotValue, Taint};
 
 use proptest::prelude::*;
 
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
-
 fn make_frame() -> crate::errors::CoreResult<RunFrame> {
     RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 4)
 }
@@ -23,10 +14,6 @@ fn make_frame() -> crate::errors::CoreResult<RunFrame> {
 fn make_frame_with(slots: u16) -> crate::errors::CoreResult<RunFrame> {
     RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, slots)
 }
-
-// =========================================================================
-// 1. Frame creation
-// =========================================================================
 
 #[test]
 fn frame_creation_valid_config_returns_ok() {
@@ -84,10 +71,6 @@ fn frame_creation_slot_count_zero_is_valid() {
     let frame = frame.unwrap_or_else(|e| panic!("expected ok: {e:?}"));
     assert_eq!(frame.slot_count(), 0);
 }
-
-// =========================================================================
-// 2. Slot write/read -- all value types
-// =========================================================================
 
 #[test]
 fn slot_write_read_i64_roundtrip() {
@@ -188,10 +171,6 @@ fn slot_write_read_object_roundtrip() {
     assert_eq!(value, &SlotValue::Object(ObjectId::new(33)));
 }
 
-// =========================================================================
-// 3. Slot overwrite -- last-write-wins
-// =========================================================================
-
 #[test]
 fn slot_overwrite_last_write_wins_i64() {
     let mut frame = make_frame().unwrap_or_else(|e| panic!("frame: {e:?}"));
@@ -215,10 +194,6 @@ fn slot_overwrite_last_write_wins_type_change() {
         .unwrap_or_else(|e| panic!("write2: {e:?}"));
     assert_eq!(frame.read_slot(SlotIdx::ZERO), Ok(&SlotValue::Bool(true)));
 }
-
-// =========================================================================
-// 4. Out-of-bounds
-// =========================================================================
 
 #[test]
 fn write_slot_oob_returns_slot_out_of_bounds() {
@@ -268,10 +243,6 @@ fn mark_running_oob_returns_step_state_out_of_bounds() {
     );
 }
 
-// =========================================================================
-// 5. Uninitialized read
-// =========================================================================
-
 #[test]
 fn read_uninitialized_slot_returns_slot_uninitialized() {
     let frame = make_frame().unwrap_or_else(|e| panic!("frame: {e:?}"));
@@ -307,10 +278,6 @@ fn write_taint_uninitialized_slot_returns_slot_uninitialized() {
         })
     );
 }
-
-// =========================================================================
-// 6. State peek/transition
-// =========================================================================
 
 #[test]
 fn state_transition_pending_to_running_to_succeeded() {
@@ -428,10 +395,6 @@ fn state_transition_pending_to_asking_is_valid() {
     assert_eq!(frame.step_state(StepIdx::new(1)), Ok(StepState::Asking));
 }
 
-// =========================================================================
-// 7. Snapshots
-// =========================================================================
-
 #[test]
 fn states_snapshot_reflects_mutations() {
     let mut frame = make_frame().unwrap_or_else(|e| panic!("frame: {e:?}"));
@@ -502,10 +465,6 @@ fn taint_snapshot_reflects_taint_write() {
     assert_eq!(taints[1], Taint::Clean);
 }
 
-// =========================================================================
-// 8. Reinitialize
-// =========================================================================
-
 #[test]
 fn reinitialize_resets_all_state_preserves_dimensions() {
     let mut frame = make_frame().unwrap_or_else(|e| panic!("frame: {e:?}"));
@@ -567,10 +526,6 @@ fn reinitialize_rejects_zero_step_count() {
     );
 }
 
-// =========================================================================
-// 9. PC operations
-// =========================================================================
-
 #[test]
 fn set_pc_oob_returns_invalid_program_counter() {
     let mut frame = make_frame().unwrap_or_else(|e| panic!("frame: {e:?}"));
@@ -617,10 +572,6 @@ fn set_pc_at_exact_step_count_is_oob() {
     );
 }
 
-// =========================================================================
-// 10. Executed counter
-// =========================================================================
-
 #[test]
 fn increment_executed_advances_counter() {
     let mut frame = make_frame().unwrap_or_else(|e| panic!("frame: {e:?}"));
@@ -645,10 +596,6 @@ fn increment_executed_many_times_is_monotonic() {
         assert_eq!(frame.executed(), expected);
     }
 }
-
-// =========================================================================
-// 11. Extreme values
-// =========================================================================
 
 #[test]
 fn extreme_values_max_slots() {
@@ -691,10 +638,6 @@ fn extreme_values_write_read_first_step() {
     assert_eq!(frame.step_state(StepIdx::ZERO), Ok(StepState::Running));
 }
 
-// =========================================================================
-// 12. is_valid_step_state_transition function
-// =========================================================================
-
 #[test]
 fn is_valid_transition_pending_to_running_is_true() {
     assert!(is_valid_step_state_transition(
@@ -733,7 +676,6 @@ fn is_valid_transition_same_state_is_true() {
 
 #[test]
 fn is_valid_transition_terminal_rejects_non_same() {
-    // Failed and Cancelled are fully terminal: no outward transitions.
     for &t in &[StepState::Failed, StepState::Cancelled] {
         assert!(
             !is_valid_step_state_transition(t, StepState::Running),
@@ -744,8 +686,6 @@ fn is_valid_transition_terminal_rejects_non_same() {
             "{t:?}->Pending must be false"
         );
     }
-    // Master SS1940: Succeeded->Pending is the single terminal exception,
-    // valid only for interpreter-controlled loop re-entry via jump_to_body.
     assert!(!is_valid_step_state_transition(
         StepState::Succeeded,
         StepState::Running
@@ -755,10 +695,6 @@ fn is_valid_transition_terminal_rejects_non_same() {
         StepState::Pending
     ));
 }
-
-// =========================================================================
-// 13. Proptest -- write-then-read matches
-// =========================================================================
 
 fn arb_slot_value() -> impl Strategy<Value = SlotValue> {
     prop_oneof![
@@ -835,10 +771,6 @@ proptest! {
         prop_assert_eq!(taint, Taint::Secret);
     }
 }
-
-// =========================================================================
-// 14. Additional adversarial: write all step state transitions
-// =========================================================================
 
 #[test]
 fn all_step_state_variants_are_reachable() {

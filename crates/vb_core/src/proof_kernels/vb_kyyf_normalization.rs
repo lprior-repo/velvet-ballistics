@@ -1,10 +1,3 @@
-//! vb-kyyf replay normalization and comparison proof seam.
-//!
-//! This module is the production-owned pure kernel for cross-run and replay
-//! comparison. Runtime, storage, CLI, and codegen adapters project public
-//! observations into these scalar fields; this kernel deliberately performs no
-//! I/O, allocation, hashing, formatting, or clock/path/process inspection.
-
 #[allow(unused_macros)]
 macro_rules! digest_all_match_body {
     ($status:expr) => {

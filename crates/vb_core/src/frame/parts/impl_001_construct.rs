@@ -31,7 +31,6 @@ fn frame_arrays(states_len: usize, slots_len: usize) -> CoreResult<FrameArrays> 
 }
 
 impl RunFrame {
-    /// Creates a frame with bounded step-state and slot arrays.
     pub fn new(
         run_id: RunId,
         first_step: StepIdx,
@@ -56,7 +55,6 @@ impl RunFrame {
 }
 
 impl RunFrame {
-    /// Reinitializes a previously released frame for a new run with identical dimensions.
     pub fn reinitialize(
         &mut self,
         run_id: RunId,

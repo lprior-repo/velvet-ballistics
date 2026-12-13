@@ -1,6 +1,3 @@
-// =========================================================================
-// Choose expression replay tests
-// =========================================================================
 
 #[test]
 fn replay_choose_expr_false_takes_otherwise() -> Result<(), CoreError> {

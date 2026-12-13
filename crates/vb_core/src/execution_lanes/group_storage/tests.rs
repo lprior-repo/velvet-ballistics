@@ -32,7 +32,6 @@ fn control(storage: &mut GroupStorage) -> Result<ActiveGroup<'_>, GroupError> {
     storage.active_mut().ok_or(GroupError::InvalidTransition)
 }
 
-/// Caller must assert journal success; no physical durability evidence.
 fn commit(prepared: PreparedGroupEvent<'_>) -> Result<GroupTransition, GroupError> {
     let receipt = GroupCommitReceipt::from_committed_event(prepared.event());
     prepared.commit(receipt).map_err(GroupError::from)

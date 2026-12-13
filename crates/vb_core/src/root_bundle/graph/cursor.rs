@@ -1,8 +1,3 @@
-//! Graph edge cursor for owned root bundle validation.
-//!
-//! Provides O(1) edge access by cursor index without materializing
-//! the full edge list. Used by graph validation phases.
-
 use super::arena;
 use crate::ids::ListId;
 use crate::root_bundle::errors::OwnedRootBundleError;
@@ -13,17 +8,11 @@ use super::ArenaNode;
 
 mod object;
 
-/// A single graph edge with its value and taint.
 pub(in crate::root_bundle) struct Edge {
-    /// The value at this edge.
     pub value: SlotValue,
-    /// The taint at this edge.
     pub taint: Taint,
 }
 
-/// Get the edge at the given cursor position for a node.
-///
-/// Returns None if the cursor is past the end of the node's children.
 pub(in crate::root_bundle) fn edge(
     cp: &ValueStoreCheckpointV1,
     node: ArenaNode,

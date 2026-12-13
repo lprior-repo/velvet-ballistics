@@ -1,4 +1,3 @@
-// ---- ReplayExprStack lifecycle ----
 
 #[test]
 fn expr_stack_push_pop_roundtrip() -> Result<(), CoreError> {
@@ -66,7 +65,6 @@ fn expr_stack_max_capacity_boundary() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- pop_pair / pop_i64_pair ----
 
 #[test]
 fn pop_pair_returns_left_then_right() -> Result<(), CoreError> {

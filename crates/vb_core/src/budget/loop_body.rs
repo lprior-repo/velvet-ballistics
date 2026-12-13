@@ -16,7 +16,6 @@ pub(super) fn count_total_steps(
     conditional_counter::count(nodes, entry, node_count)
 }
 
-/// Visits a single node during step counting and updates the total and stack.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn visit_node_for_total_steps(
     nodes: &[crate::workflow::CompiledNode],
@@ -218,7 +217,6 @@ fn checked_step_add(left: u64, right: u64) -> Result<u64, BudgetTraversalError> 
     }
 }
 
-/// Counts body region steps for a loop header and adds multiplied iterations to total.
 #[inline]
 #[allow(clippy::too_many_arguments, unused_variables)]
 fn count_and_push_loop_body(

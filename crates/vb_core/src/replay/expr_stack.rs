@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Bounded expression evaluation stack for replay.
 
 use crate::engine::expr_eval::taints::OperandTaints;
 use crate::ids::StepIdx;

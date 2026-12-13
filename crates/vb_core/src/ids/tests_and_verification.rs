@@ -28,10 +28,6 @@ fn slot_idx_as_usize_returns_inner_value() {
     assert_eq!(idx.as_usize(), 15);
 }
 
-// =========================================================================
-// Adversarial BDD tests — ID boundary and overflow edge cases
-// =========================================================================
-
 #[test]
 fn step_idx_zero_is_valid() {
     let idx = StepIdx::new(0);
@@ -259,12 +255,6 @@ fn workflow_digest_zero_array() {
     assert_eq!(digest.as_bytes(), [0u8; 32]);
 }
 
-// =========================================================================
-// BLACKHAT security regression tests — IDs
-// =========================================================================
-
-// --- FanoutLimit::as_usize does not use unwrap_or ---
-
 #[test]
 fn fanout_limit_as_usize_zero() {
     use super::FanoutLimit;
@@ -276,7 +266,6 @@ fn fanout_limit_as_usize_zero() {
 fn fanout_limit_as_usize_max_u32() {
     use super::FanoutLimit;
     let limit = FanoutLimit::new(u32::MAX);
-    // On all current platforms u32 fits in usize
     assert_eq!(limit.as_usize(), u32::MAX as usize);
 }
 
@@ -286,13 +275,6 @@ fn fanout_limit_as_usize_typical_value() {
     let limit = FanoutLimit::new(1000);
     assert_eq!(limit.as_usize(), 1000);
 }
-
-// =========================================================================
-// Edge-case tests — ID types: ordering, FromStr, BranchIdx, MaxAttempts,
-// RetryCount, BranchCount, FanoutLimit, WorkflowDigest
-// =========================================================================
-
-// --- Ordering comparisons ---
 
 #[test]
 fn step_idx_ordering() {
@@ -336,8 +318,6 @@ fn workflow_id_ordering() {
     let b = WorkflowId::new(u32::MAX);
     assert!(a < b);
 }
-
-// --- FromStr parsing edge cases ---
 
 #[test]
 fn from_str_parses_zero() -> Result<(), String> {
@@ -409,8 +389,6 @@ fn from_str_rejects_leading_whitespace() {
     assert!(result.is_err(), "leading whitespace must fail");
 }
 
-// --- BranchIdx edge cases ---
-
 #[test]
 fn branch_idx_zero_is_first() {
     use super::BranchIdx;
@@ -441,8 +419,6 @@ fn branch_idx_from_u16() {
     assert_eq!(idx.get(), 7);
 }
 
-// --- MaxAttempts edge cases ---
-
 #[test]
 fn max_attempts_one_is_valid() -> Result<(), String> {
     use super::MaxAttempts;
@@ -468,8 +444,6 @@ fn max_attempts_zero_is_rejected() {
 
 #[test]
 fn max_attempts_zero_returns_invalid_repeat_state() {
-    // CF-012: try_new must return EngineError::InvalidRepeatState for zero input,
-    // not EngineError::InternalInvariantViolation.
     use super::MaxAttempts;
     let err = MaxAttempts::try_new(0).expect_err("zero must be rejected");
     match err {
@@ -488,8 +462,6 @@ fn max_attempts_zero_returns_invalid_repeat_state() {
 
 #[test]
 fn max_attempts_zero_does_not_return_internal_invariant_violation() {
-    // CF-012 regression guard: prior code returned InternalInvariantViolation;
-    // ensure that variant is no longer used for try_new(0).
     use super::MaxAttempts;
     let err = MaxAttempts::try_new(0).expect_err("zero must be rejected");
     assert!(
@@ -503,8 +475,6 @@ fn max_attempts_zero_does_not_return_internal_invariant_violation() {
 
 #[test]
 fn max_attempts_invalid_repeat_state_display_mentions_repeat_state() {
-    // Doc-comment parity: the rendered Display string for the returned error
-    // must be discoverable as a "repeat state" failure for log triage.
     use super::MaxAttempts;
     let err = MaxAttempts::try_new(0).expect_err("zero must be rejected");
     let rendered = err.to_string();
@@ -513,8 +483,6 @@ fn max_attempts_invalid_repeat_state_display_mentions_repeat_state() {
         "display string should mention 'repeat state', got: {rendered}",
     );
 }
-
-// --- RetryCount edge cases ---
 
 #[test]
 fn retry_count_zero_is_valid() {
@@ -546,8 +514,6 @@ fn retry_count_max_u16() {
     assert_eq!(count.get(), u16::MAX);
 }
 
-// --- BranchCount edge cases ---
-
 #[test]
 fn branch_count_zero_is_valid() {
     use super::BranchCount;
@@ -569,8 +535,6 @@ fn branch_count_from_u16() {
     assert_eq!(count.get(), 5);
 }
 
-// --- FanoutLimit edge cases ---
-
 #[test]
 fn fanout_limit_from_u32() {
     use super::FanoutLimit;
@@ -584,8 +548,6 @@ fn fanout_limit_zero_get() {
     let limit = FanoutLimit::new(0);
     assert_eq!(limit.get(), 0);
 }
-
-// --- WorkflowDigest edge cases ---
 
 #[test]
 fn workflow_digest_equality() {
@@ -614,8 +576,6 @@ fn workflow_digest_single_byte_difference() {
     assert_ne!(a, b);
 }
 
-// --- AccessorIdx checked arithmetic ---
-
 #[test]
 fn accessor_idx_as_usize_boundary() {
     use super::AccessorIdx;
@@ -624,8 +584,6 @@ fn accessor_idx_as_usize_boundary() {
     let idx_max = AccessorIdx::new(u16::MAX);
     assert_eq!(idx_max.as_usize(), usize::from(u16::MAX));
 }
-
-// --- ExprIdx checked arithmetic ---
 
 #[test]
 fn expr_idx_as_usize_boundary() {
@@ -636,8 +594,6 @@ fn expr_idx_as_usize_boundary() {
     assert_eq!(idx_max.as_usize(), usize::from(u16::MAX));
 }
 
-// --- ConstIdx as_usize boundary ---
-
 #[test]
 fn const_idx_as_usize_boundary() {
     use super::ConstIdx;
@@ -646,8 +602,6 @@ fn const_idx_as_usize_boundary() {
     let idx_max = ConstIdx::new(u16::MAX);
     assert_eq!(idx_max.as_usize(), usize::from(u16::MAX));
 }
-
-// --- Copy and Clone for all ID types ---
 
 #[test]
 fn id_types_copy_trait() {
@@ -663,8 +617,6 @@ fn id_types_copy_trait() {
     let run_copy = run;
     assert_eq!(run, run_copy);
 }
-
-// --- Hash consistency for WorkflowDigest ---
 
 #[test]
 fn workflow_digest_hash_consistency() {
@@ -682,8 +634,6 @@ fn workflow_digest_hash_consistency() {
 
     assert_eq!(hasher_a.finish(), hasher_b.finish());
 }
-
-// --- New tests for constants, Debug, Ord, FromStr, Hash ---
 
 #[test]
 fn step_idx_zero_constant_is_zero() {
@@ -783,11 +733,8 @@ fn hash_consistency_for_equal_step_idx() {
     assert_eq!(hasher_a.finish(), hasher_b.finish());
 }
 
-// CF-013: numeric_id! macro consolidated to single definition site.
-// Verifies every ID type produced by the macro still constructs and round-trips.
 #[test]
 fn cf013_all_numeric_id_types_construct_via_single_macro() -> Result<(), String> {
-    // Workflow domain
     let wf = WorkflowId::new(1);
     if wf.get() != 1u32 {
         return Err(String::from("WorkflowId::get"));
@@ -800,7 +747,6 @@ fn cf013_all_numeric_id_types_construct_via_single_macro() -> Result<(), String>
     if step.as_usize() != 3 {
         return Err(String::from("StepIdx::as_usize"));
     }
-    // Index domain
     let expr = ExprIdx::new(4);
     if expr.as_usize() != 4 {
         return Err(String::from("ExprIdx::as_usize"));
@@ -809,7 +755,6 @@ fn cf013_all_numeric_id_types_construct_via_single_macro() -> Result<(), String>
     if acc.as_usize() != 5 {
         return Err(String::from("AccessorIdx::as_usize"));
     }
-    // Symbol domain
     let sym = SymbolId::new(6);
     if sym.get() != 6u32 {
         return Err(String::from("SymbolId::get"));
@@ -818,7 +763,6 @@ fn cf013_all_numeric_id_types_construct_via_single_macro() -> Result<(), String>
     if list.get() != 7u32 {
         return Err(String::from("ListId::get"));
     }
-    // Storage domain
     let blob = BlobId::new(8);
     if blob.get() != 8u64 {
         return Err(String::from("BlobId::get"));
@@ -827,7 +771,6 @@ fn cf013_all_numeric_id_types_construct_via_single_macro() -> Result<(), String>
     if action.get() != 9u16 {
         return Err(String::from("ActionId::get"));
     }
-    // Sequence/ordering
     let seq = EventSeq::new(10);
     if seq.get() != 10u64 {
         return Err(String::from("EventSeq::get"));
@@ -835,7 +778,6 @@ fn cf013_all_numeric_id_types_construct_via_single_macro() -> Result<(), String>
     Ok(())
 }
 
-// CF-013: FromStr must succeed on all numeric_id! products (the macro emits FromStr).
 #[test]
 fn cf013_from_str_round_trip_for_all_numeric_id_types() -> Result<(), String> {
     let cases: Vec<(&str, Box<dyn Fn(&str) -> Result<String, String>>)> = vec![

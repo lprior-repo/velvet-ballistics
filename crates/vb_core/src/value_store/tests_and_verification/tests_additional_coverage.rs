@@ -1,6 +1,3 @@
-    // =========================================================================
-    // Additional coverage: ObjectField accessors
-    // =========================================================================
 
     #[test]
     fn object_field_clean_creates_clean_taint() -> Result<(), String> {
@@ -20,9 +17,6 @@
         Ok(())
     }
 
-    // =========================================================================
-    // Additional coverage: Debug formatting
-    // =========================================================================
 
     #[test]
     fn value_store_debug_format() -> Result<(), String> {
@@ -40,9 +34,6 @@
         Ok(())
     }
 
-    // =========================================================================
-    // Additional coverage: checked_len_to_u64 via store operations
-    // =========================================================================
 
     #[test]
     fn value_store_symbol_id_allocates_sequential() -> Result<(), String> {
@@ -98,9 +89,6 @@
         Ok(())
     }
 
-    // =========================================================================
-    // Additional coverage: validate_* functions
-    // =========================================================================
 
     #[test]
     fn validate_list_len_rejects_over_max() -> Result<(), String> {
@@ -146,9 +134,6 @@
         }
     }
 
-    // =========================================================================
-    // Additional coverage: next_*_id overflow
-    // =========================================================================
 
     #[test]
     fn next_symbol_id_overflow_returns_error() -> Result<(), String> {
@@ -192,9 +177,6 @@
         }
     }
 
-    // =========================================================================
-    // Additional coverage: symbol_index, list_index, object_index, blob_index
-    // =========================================================================
 
     #[test]
     fn symbol_index_converts_id_to_usize() -> Result<(), String> {
@@ -251,9 +233,6 @@
         }
     }
 
-    // =========================================================================
-    // Additional coverage: Default for ValueStore
-    // =========================================================================
 
     #[test]
     fn value_store_default_has_zero_arena_entries() -> Result<(), String> {

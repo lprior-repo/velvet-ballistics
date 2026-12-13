@@ -1,9 +1,3 @@
-//! Kani harnesses for vb_core idempotency runtime gates.
-//!
-//! Scope: vb_core
-//! Obligations: KANI-RUNTIME-001 through KANI-RUNTIME-009, vb-ko29.4
-//! generator/non-vacuity repair.
-
 #![forbid(unsafe_code)]
 
 use crate as frame_seed_core;
@@ -610,14 +604,6 @@ fn validate_action_outcome_symbolic_completion_matrix() {
     );
 }
 
-// ============================================================================
-// vb-8mdp.6: Idempotency Hydration — vb_core action.rs Kani harnesses
-// PO-VB-IDEM-012a, 017a
-// ============================================================================
-
-/// PO-VB-IDEM-012a: bounded CI proof that action_ticket_has_valid_key accepts
-/// the canonical key and rejects a one-bit-flipped key for representative
-/// finite ticket component cases selected symbolically.
 #[kani::proof]
 #[kani::unwind(6)]
 fn kani_action_ticket_has_valid_key() {
@@ -676,8 +662,6 @@ fn check_ticket_key_case(run_raw: u64, seq_raw: u64, action_raw: u16, use_canoni
     );
 }
 
-/// PO-VB-IDEM-017a: verify_idempotency returns MissingKey for KeyRequired
-/// with empty key_slots OR Unsafe retry.
 #[kani::proof]
 #[kani::unwind(8)]
 fn kani_verify_idempotency_missing_key() {
@@ -686,7 +670,6 @@ fn kani_verify_idempotency_missing_key() {
         verify_idempotency,
     };
 
-    // Build a non-None side-effect contract
     let make_contract = |retry_safety| ActionContract {
         id: ActionId::new(kani::any()),
         name: static_test_action_name(),
@@ -701,7 +684,6 @@ fn kani_verify_idempotency_missing_key() {
         required_capabilities: Box::new([]),
     };
 
-    // Build minimal valid frame
     let frame = RunFrame::new(RunId::new(0), StepIdx::new(0), 1, 1);
     let mut frame = match frame {
         Ok(f) => f,
@@ -711,7 +693,6 @@ fn kani_verify_idempotency_missing_key() {
         frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(0), Taint::Clean);
     kani::assert(write_result.is_ok(), "minimal frame slot write succeeds");
 
-    // KeyRequired + empty key_slots -> MissingKey
     let contract_keyreq = make_contract(RetrySafety::KeyRequired);
     let result_empty = verify_idempotency(&contract_keyreq, &[], &frame);
     kani::cover!(
@@ -726,7 +707,6 @@ fn kani_verify_idempotency_missing_key() {
         "KeyRequired empty returns MissingKey(Writes)",
     );
 
-    // Unsafe + any key_slots -> MissingKey
     let contract_unsafe = make_contract(RetrySafety::Unsafe);
     let result_unsafe_empty = verify_idempotency(&contract_unsafe, &[], &frame);
     kani::cover!(
@@ -760,7 +740,6 @@ fn kani_verify_idempotency_missing_key() {
         "Unsafe with keys still returns MissingKey",
     );
 
-    // Safe -> Ok (no key needed)
     let contract_safe = make_contract(RetrySafety::Safe);
     let result_safe = verify_idempotency(&contract_safe, &[], &frame);
     kani::cover!(
@@ -769,7 +748,6 @@ fn kani_verify_idempotency_missing_key() {
     );
     kani::assert(result_safe.is_ok(), "Safe returns Ok");
 
-    // None side-effect -> always Ok regardless of retry_safety
     let contract_none = ActionContract {
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Unsafe,

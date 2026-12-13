@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Bounded replay claims use the complete production ChooseSlot helper; native tests bridge public dispatch.
 use super::{ReplayAction, ReplayError};
 use crate::frame::RunFrame;
 #[cfg(test)]
@@ -89,7 +88,6 @@ fn with_replay(
         None
     };
     assert_eq!(retained.as_ref().map(|_| ()), Some(()));
-    // Owned setup-result destruction is outside the replay-only claim boundary.
     std::mem::forget((construction, retained));
 }
 #[cfg(kani)]

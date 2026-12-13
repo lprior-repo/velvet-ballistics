@@ -1,16 +1,4 @@
 #![forbid(unsafe_code)]
-//! Manual gate value types (MASTER §77.15, V1-MIN).
-//!
-//! Pure value types with no runtime state or execution logic. A manual gate
-//! is a safety control carrying authority, evidence, and accountability:
-//! rubber-stamp prompts are rejected by the evaluator in `vb_runtime`.
-//!
-//! The durable outcome of a gate is [`GateOutcomeRecord`]. An approval
-//! receipt ([`ApprovalReceipt`]) binds a decision to its gate, run,
-//! approver, evidence bundle digest, and prompt digest. A receipt carries
-//! no capability data by construction: it can never broaden artifact
-//! capabilities. Broadening capabilities requires a separate journaled
-//! grant (a later batch consumes [`ApprovalReceipt::digest`]).
 
 mod approver;
 mod binding;

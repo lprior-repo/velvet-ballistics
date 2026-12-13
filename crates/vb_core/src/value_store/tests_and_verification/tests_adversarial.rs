@@ -1,8 +1,4 @@
-    // =========================================================================
-    // Phase 2 adversarial BDD tests — value store overflow & security
-    // =========================================================================
 
-    // --- Blob at one byte over the limit is rejected ---
 
     #[test]
     fn value_store_blob_one_byte_over_limit_is_rejected() -> Result<(), String> {
@@ -17,7 +13,6 @@
         }
     }
 
-    // --- Blob reference after store drop is impossible (handle is Copy, resolved at access) ---
 
     #[test]
     fn value_store_blob_id_that_was_never_inserted_returns_out_of_bounds() -> Result<(), String> {
@@ -29,7 +24,6 @@
         }
     }
 
-    // --- List index exactly at list length is rejected ---
 
     #[test]
     fn value_store_list_index_at_exact_length_is_rejected() -> Result<(), String> {
@@ -39,7 +33,6 @@
                 vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)].into_boxed_slice(),
             )
             .map_err(|e| e.to_string())?;
-        // Index 3 is exactly the length (0, 1, 2 are valid)
         let result = store.list_item(list_id, 3);
         match result {
             Err(CoreError::ListIndexOutOfBounds { index: 3 }) => Ok(()),
@@ -49,7 +42,6 @@
         }
     }
 
-    // --- Object field on a different object does not leak ---
 
     #[test]
     fn value_store_object_field_on_wrong_object_returns_not_found() -> Result<(), String> {
@@ -68,7 +60,6 @@
         let obj2 = store
             .insert_object(vec![].into_boxed_slice())
             .map_err(|e| e.to_string())?;
-        // Key 42 is in obj1 but not in obj2
         let result = store.object_field(obj2, key_only_in_first);
         match result {
             Err(CoreError::ObjectFieldNotFound { field }) if field == key_only_in_first => Ok(()),
@@ -259,9 +250,6 @@
         Ok(())
     }
 
-    // =========================================================================
-    // Phase 45 tests — ValueStore arena cap enforcement
-    // =========================================================================
 
     #[test]
     fn value_store_with_max_slots_allows_inserts_up_to_cap() -> Result<(), String> {
@@ -269,7 +257,6 @@
         assert_eq!(store.max_arena_entries(), 3);
         assert_eq!(store.total_arena_count(), 0);
 
-        // Insert 3 entries total (1 symbol + 1 list + 1 blob) -- should succeed
         store
             .insert_symbol(Box::<str>::from("a"))
             .map_err(|e| e.to_string())?;
@@ -285,7 +272,6 @@
             .map_err(|e| e.to_string())?;
         assert_eq!(store.total_arena_count(), 3);
 
-        // 4th insert should fail
         match store.insert_symbol(Box::<str>::from("b")) {
             Err(CoreError::BudgetExceeded {
                 budget: "max_slots",
@@ -298,12 +284,10 @@
     #[test]
     fn value_store_with_max_slots_one_rejects_second_insert() -> Result<(), String> {
         let mut store = ValueStore::with_max_slots(1);
-        // First insert succeeds
         store
             .insert_symbol(Box::<str>::from("a"))
             .map_err(|e| e.to_string())?;
         assert_eq!(store.total_arena_count(), 1);
-        // Second insert fails because cap is reached
         match store.insert_symbol(Box::<str>::from("b")) {
             Err(CoreError::BudgetExceeded {
                 budget: "max_slots",
@@ -340,11 +324,7 @@
         assert_eq!(default, constructed);
     }
 
-    // =========================================================================
-    // Security regression tests — handle forgery, overflow, type confusion
-    // =========================================================================
 
-    // --- Attack 1: Handle forgery (forged IDs must fail safely, not panic) ---
 
     #[test]
     fn security_forged_symbol_id_max_u32_returns_error_not_panic() {
@@ -410,13 +390,11 @@
             .insert_blob(Bytes::from_static(b"x"))
             .map_err(|e| e.to_string())?;
 
-        // Verify valid handles work
         assert_eq!(store.symbol(sym).map_err(|e| e.to_string())?, "a");
         assert_eq!(store.list(list).map_err(|e| e.to_string())?.len(), 1);
         assert_eq!(store.object(obj).map_err(|e| e.to_string())?.len(), 0);
         assert_eq!(store.blob(blob).map_err(|e| e.to_string())?.len(), 1);
 
-        // Forged one-past handles must fail
         let forged_sym = SymbolId::new(sym.get().saturating_add(1));
         assert_eq!(
             store.symbol(forged_sym),
@@ -444,7 +422,6 @@
         Ok(())
     }
 
-    // --- Attack 2: Arena overflow cannot corrupt existing entries ---
 
     #[test]
     fn security_arena_overflow_preserves_existing_entries() -> Result<(), String> {
@@ -456,7 +433,6 @@
             .insert_list(vec![SlotValue::I64(42)].into_boxed_slice())
             .map_err(|e| e.to_string())?;
 
-        // Third insert must fail
         assert_eq!(
             store.insert_symbol(Box::<str>::from("overflow")),
             Err(CoreError::BudgetExceeded {
@@ -465,7 +441,6 @@
             })
         );
 
-        // Existing entries must be untouched
         assert_eq!(store.symbol(sym).map_err(|e| e.to_string())?, "preserved");
         assert_eq!(
             store.list_item(list, 0).map_err(|e| e.to_string())?,
@@ -476,30 +451,25 @@
         Ok(())
     }
 
-    // --- Attack 5: Type confusion (cross-arena index has same numeric value) ---
 
     #[test]
     fn security_symbol_id_zero_does_not_leak_list_data() -> Result<(), String> {
         let mut store = ValueStore::new();
-        // Insert a symbol at index 0
         let sym_id = store
             .insert_symbol(Box::<str>::from("symbol_zero"))
             .map_err(|e| e.to_string())?;
         assert_eq!(sym_id.get(), 0);
 
-        // Insert a list at index 0
         let list_id = store
             .insert_list(vec![SlotValue::Bool(true)].into_boxed_slice())
             .map_err(|e| e.to_string())?;
         assert_eq!(list_id.get(), 0);
 
-        // SymbolId(0) resolves to the symbol, not the list
         assert_eq!(
             store.symbol(sym_id).map_err(|e| e.to_string())?,
             "symbol_zero"
         );
 
-        // ListId(0) resolves to the list, not the symbol
         assert_eq!(
             store.list_item(list_id, 0).map_err(|e| e.to_string())?,
             SlotValue::Bool(true)
@@ -513,7 +483,6 @@
         let mut store = ValueStore::new();
         let key = SymbolId::new(7);
 
-        // Insert first object
         let obj0 = store
             .insert_object(
                 vec![ObjectField {
@@ -525,7 +494,6 @@
             )
             .map_err(|e| e.to_string())?;
 
-        // Insert second object
         let obj1 = store
             .insert_object(
                 vec![ObjectField {
@@ -537,7 +505,6 @@
             )
             .map_err(|e| e.to_string())?;
 
-        // Each object must resolve its own field
         assert_eq!(
             store.object_field(obj0, key).map_err(|e| e.to_string())?,
             SlotValue::I64(100)
@@ -547,7 +514,6 @@
             SlotValue::I64(200)
         );
 
-        // Raw field slices must also be distinct
         let fields0 = store.object(obj0).map_err(|e| e.to_string())?;
         let fields1 = store.object(obj1).map_err(|e| e.to_string())?;
         assert_eq!(fields0.len(), 1);
@@ -558,7 +524,6 @@
         Ok(())
     }
 
-    // --- Attack 7: Taint array length invariants (verified via RunFrame, not ValueStore) ---
 
     #[test]
     fn security_write_slot_with_taint_maintains_same_length_arrays() -> Result<(), String> {
@@ -567,7 +532,6 @@
         let mut frame = RunFrame::new(crate::ids::RunId::new(1), crate::ids::StepIdx::ZERO, 2, 4)
             .map_err(|e| e.to_string())?;
 
-        // Write all slots with different taint levels
         let taints = [
             Taint::Clean,
             Taint::DerivedFromSecret,
@@ -583,7 +547,6 @@
                 .map_err(|e| e.to_string())?;
         }
 
-        // Verify all slot/taint pairs are consistent
         for (i, expected_taint) in taints.iter().enumerate() {
             let slot = crate::ids::SlotIdx::new(
                 u16::try_from(i).map_err(|_| String::from("index overflow"))?,
@@ -604,7 +567,6 @@
         Ok(())
     }
 
-    // --- Defensive: list_item on forged list handle ---
 
     #[test]
     fn security_list_item_on_forged_list_id_returns_list_out_of_bounds() {
@@ -618,7 +580,6 @@
         );
     }
 
-    // --- Defensive: object_field on forged object handle ---
 
     #[test]
     fn security_object_field_on_forged_object_id_returns_object_out_of_bounds() {
@@ -632,13 +593,11 @@
         );
     }
 
-    // --- Defensive: large arena cap edge case ---
 
     #[test]
     fn security_with_max_slots_u16_max_allows_inserts() -> Result<(), String> {
         let mut store = ValueStore::with_max_slots(u16::MAX);
         assert_eq!(store.max_arena_entries(), u64::from(u16::MAX));
-        // Insert should succeed -- arena is not full
         store
             .insert_symbol(Box::<str>::from("ok"))
             .map_err(|e| e.to_string())?;

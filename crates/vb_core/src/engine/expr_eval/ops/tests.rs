@@ -17,7 +17,6 @@ where
     }
 }
 
-/// Evaluates a sequence of ops as a single expression, returning the result.
 fn eval_ops(
     ops: Vec<ExprOp>,
     constants: Vec<ConstValue>,
@@ -26,7 +25,6 @@ fn eval_ops(
     eval_ops_with_slots(ops, vec![], constants, store)
 }
 
-/// Evaluates a sequence of ops with pre-populated slot values.
 fn eval_ops_with_slots_and_taint(
     ops: Vec<ExprOp>,
     slots: Vec<SlotValue>,
@@ -79,8 +77,6 @@ fn eval_ops_with_slots(
     eval_ops_with_slots_and_taint(ops, slots, constants, store).map(|(value, _taint)| value)
 }
 
-// ===== Eq / NotEq =====
-
 #[test]
 fn eq_same_values_produces_true() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -125,8 +121,6 @@ fn not_eq_different_values_produces_true() -> Result<(), String> {
     )?;
     ensure_equal(result, SlotValue::Bool(true))
 }
-
-// ===== And / Or / Not =====
 
 #[test]
 fn and_true_true_produces_true() -> Result<(), String> {
@@ -209,8 +203,6 @@ fn not_false_produces_true() -> Result<(), String> {
     )?;
     ensure_equal(result, SlotValue::Bool(true))
 }
-
-// ===== Arithmetic =====
 
 #[test]
 fn add_produces_sum() -> Result<(), String> {
@@ -389,8 +381,6 @@ fn ut_i64_overflow_propagates_correctly() -> Result<(), String> {
     Ok(())
 }
 
-// ===== Comparisons =====
-
 #[test]
 fn gt_7_gt_4_is_true() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -451,8 +441,6 @@ fn lte_equal_values_is_true() -> Result<(), String> {
     ensure_equal(result, SlotValue::Bool(true))
 }
 
-// ===== Exists =====
-
 #[test]
 fn exists_null_produces_false() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -501,8 +489,6 @@ fn exists_empty_object_produces_true() -> Result<(), String> {
     ensure_equal(result, SlotValue::Bool(true))
 }
 
-// ===== Merge =====
-
 #[test]
 fn merge_combines_two_objects_with_right_overlapping_key() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -544,7 +530,6 @@ fn merge_combines_two_objects_with_right_overlapping_key() -> Result<(), String>
     };
     let fields = store.object(merged_id).map_err(|e| e.to_string())?;
     ensure_equal(fields.len(), 1)?;
-    // Right side overwrites
     ensure_equal(fields[0].value, SlotValue::I64(99))
 }
 
@@ -592,8 +577,6 @@ fn merge_propagates_field_level_taint_to_result_slot() -> Result<(), String> {
     ensure_equal(fields.len(), 2)?;
     ensure_equal(taint, Taint::Secret)
 }
-
-// ===== LoadSlot/LoadConst dispatch rejection =====
 
 #[test]
 fn eval_expr_operator_rejects_load_slot_op() -> Result<(), String> {

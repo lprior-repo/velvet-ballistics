@@ -1,7 +1,3 @@
-// vb-8eocj.7.2.1: bead-linked cold analysis uses explicit suspend/complete
-// cases to preserve per-invocation visited state. This is outside runtime
-// execution.
-
 use crate::ids::StepIdx;
 use crate::workflow::{CompiledNode, CompiledNodeKind};
 use std::collections::HashMap;

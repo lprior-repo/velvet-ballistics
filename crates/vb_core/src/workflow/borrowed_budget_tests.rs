@@ -37,7 +37,6 @@ fn workflow(count: u16) -> Result<CompiledWorkflow, WorkflowError> {
     })
 }
 
-// Exact former algorithm retained only as a comparison oracle.
 fn cloned_parts_budget(
     workflow: &CompiledWorkflow,
 ) -> Result<AggregateResourceBudget, AggregateBudgetError> {
@@ -82,7 +81,6 @@ fn borrowed_budget_matches_cloned_parts_without_mutating_workflow() -> TestResul
 fn borrowed_budget_preserves_traversal_and_step_ceiling_errors() -> TestResult {
     for invalid in [0, 1] {
         let mut workflow = workflow(1)?;
-        // Synthetic private invalid state to exercise old error paths, not admission.
         if invalid == 0 {
             workflow.entry = StepIdx::new(9);
         } else {

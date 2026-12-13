@@ -11,7 +11,6 @@ use super::objects::{ObjectField, next_object_id, validate_object_len};
 use super::symbols::{next_symbol_id, validate_symbol_len};
 
 impl ValueStore {
-    /// Inserts an interned symbol and returns its deterministic insertion ID.
     pub fn insert_symbol(&mut self, value: impl Into<Box<str>>) -> CoreResult<SymbolId> {
         let value = value.into();
         validate_symbol_len(value.len())?;
@@ -24,8 +23,6 @@ impl ValueStore {
         Ok(id)
     }
 
-    /// Inserts a list payload and returns its deterministic insertion ID.
-    /// All items are stored with `Taint::Clean`.
     pub fn insert_list(&mut self, values: impl Into<Box<[SlotValue]>>) -> CoreResult<ListId> {
         let values = values.into();
         validate_list_len(values.len())?;
@@ -47,7 +44,6 @@ impl ValueStore {
         Ok(id)
     }
 
-    /// Inserts a list payload with per-item taint and returns its deterministic insertion ID.
     pub fn insert_list_with_taint(
         &mut self,
         values: Box<[SlotValue]>,
@@ -72,7 +68,6 @@ impl ValueStore {
         Ok(id)
     }
 
-    /// Inserts object fields in caller-provided deterministic order.
     pub fn insert_object(&mut self, fields: impl Into<Box<[ObjectField]>>) -> CoreResult<ObjectId> {
         let fields = fields.into();
         validate_object_len(fields.len())?;
@@ -110,7 +105,6 @@ impl ValueStore {
         Ok(id)
     }
 
-    /// Inserts a byte blob and returns its deterministic insertion ID.
     pub fn insert_blob(&mut self, bytes: impl Into<Bytes>) -> CoreResult<BlobId> {
         let bytes = bytes.into();
         validate_blob_len(bytes.len())?;

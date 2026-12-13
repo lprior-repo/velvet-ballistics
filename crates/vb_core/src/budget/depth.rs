@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Structural-depth computation over the workflow graph.
 
 use crate::ids::StepIdx;
 use crate::workflow::CompiledNodeKind;
@@ -8,10 +7,6 @@ use super::BudgetTraversalError;
 use super::find_node_position;
 use super::successors::bounded_tracking_vec;
 
-/// Cold structural upper bound for vb-8eocj.3.6, independent of DFS order.
-/// Reachable owner spans are half-open: an exit retires before a start there.
-/// Alternate-entry IR can conservatively overlap mutually exclusive owners;
-/// canonical source scopes have their exact lexical nesting depth.
 pub(super) fn compute_structural_depth(
     nodes: &[crate::workflow::CompiledNode],
     visited: &[bool],

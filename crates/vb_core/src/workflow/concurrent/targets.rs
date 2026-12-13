@@ -1,10 +1,3 @@
-//! Targets for a single owning lane walk of a compiled workflow.
-//!
-//! Concurrent-group boundaries are handled atomically: nested starts skip to
-//! their join and then to the join's continuation; lane ends only return error
-//! routing. All other node kinds use graph-successor edges plus optional error
-//! handlers.
-
 use crate::ids::StepIdx;
 use crate::workflow::{
     CompiledNode, CompiledNodeKind as K, ContractResource, WorkflowError, WorkflowParts,
@@ -13,7 +6,6 @@ use crate::workflow::{
 use super::concurrent_pair;
 use super::slot_flow::graph;
 
-/// Compute execution targets for one lane step at `node`.
 pub(super) fn targets(
     parts: &WorkflowParts,
     node: &CompiledNode,
@@ -40,7 +32,6 @@ pub(super) fn targets(
     }
 }
 
-/// A nested start jumps to its join, then to the join's continuation.
 fn nested_target(
     parts: &WorkflowParts,
     node: &CompiledNode,
@@ -66,7 +57,6 @@ fn nested_target(
     Ok(out)
 }
 
-/// Non-concurrent nodes use graph-successor edges plus optional error handlers.
 fn old_targets(node: &CompiledNode) -> Result<Vec<StepIdx>, WorkflowError> {
     let edges = graph::successors(node)?;
     let mut out = Vec::new();

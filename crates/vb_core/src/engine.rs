@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Synchronous in-memory state-machine loop.
 
 pub(crate) mod choose;
 pub(crate) mod error_routing;
@@ -43,7 +42,6 @@ pub use validate::{
 
 use crate::ids::RunId;
 
-/// Creates a run frame for a compiled workflow.
 pub fn new_run_frame(run_id: RunId, workflow: &CompiledWorkflow) -> Result<RunFrame, EngineError> {
     RunFrame::new(
         run_id,
