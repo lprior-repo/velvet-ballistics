@@ -26,7 +26,7 @@ pub(super) fn validate_reachability(parts: &WorkflowParts) -> Result<(), Workflo
     queue.push(entry_usize);
 
     let mut head = 0usize;
-    while head < queue.len() {
+    while head < node_count && head < queue.len() {
         let current = match queue.get(head) {
             Some(&v) => v,
             None => break,
