@@ -68,6 +68,10 @@ name = "journal_side_index_contracts"
 path = "tests/journal_side_index_contracts.rs"
 
 [[test]]
+name = "journal_group_recovery"
+path = "tests/journal_group_recovery.rs"
+
+[[test]]
 name = "postcard_envelope_wire_tests"
 path = "tests/postcard_envelope_wire_tests.rs"
 
