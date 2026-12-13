@@ -1,13 +1,3 @@
-// Fuzz target for exhaustive wait digest collision detection (PO-012).
-// Bead: vb-xi2f.32
-// Verifier: cargo-fuzz
-// Command: cargo fuzz run wait_digest_exhaustive_collision -- -max_len=64 -max_total_time=180
-//
-// Verifies that all three legal Wait configurations (WaitUntil,
-// WaitEvent-bounded, WaitEvent-unbounded) produce pairwise-distinct
-// digests for distinct field values. Uses byte input to randomize
-// Wait shapes with integer-like event/timeout values.
-
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -32,14 +22,13 @@ fuzz_target!(|data: &[u8]| {
     let event_num1 = u16::from(event_byte1);
     let event_num2 = u16::from(event_byte2);
 
-    // Map bytes to Wait shapes
     let shape1 = byte1.checked_rem(3).unwrap_or(0);
     let shape2 = byte2.checked_rem(3).unwrap_or(0);
 
     let (e1, t1): (Option<String>, Option<String>) = match shape1 {
-        0 => (None, Some("10".to_string())),       // WaitUntil
-        1 => (Some(event_num1.to_string()), None), // WaitEvent unbounded
-        _ => (Some(event_num1.to_string()), Some("20".to_string())), // WaitEvent bounded
+        0 => (None, Some("10".to_string())),
+        1 => (Some(event_num1.to_string()), None),
+        _ => (Some(event_num1.to_string()), Some("20".to_string())),
     };
     let (e2, t2): (Option<String>, Option<String>) = match shape2 {
         0 => (None, Some("10".to_string())),
@@ -47,7 +36,6 @@ fuzz_target!(|data: &[u8]| {
         _ => (Some(event_num2.to_string()), Some("30".to_string())),
     };
 
-    // If the two configurations are identical, skip
     if e1 == e2 && t1 == t2 {
         return;
     }

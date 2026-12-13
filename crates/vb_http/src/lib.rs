@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Bounded cold HTTP observations. This crate does not grant authority or commit receipts.
 
 mod actions;
 pub mod authorization_policy;
@@ -33,7 +32,6 @@ pub use workflows::{WorkflowCount, decode_workflow_count_body};
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
-/// Observe one public workflow count; the caller owns authorization and durable intent.
 pub fn observe_workflow_count(
     action: &WorkflowCountAction,
 ) -> std::result::Result<WorkflowCount, WorkflowObservationFailure> {
@@ -51,24 +49,20 @@ mod workflow_tests;
 #[cfg(test)]
 mod test_support;
 
-// Explicit local-only conformance; never enabled by default or invoked automatically.
 #[cfg(feature = "local-conformance")]
 mod local_conformance;
 
-/// Explicit local conformance exports, available with `local-conformance` enabled.
-/// These external API bindings compile without invoking the suite or opening sockets.
-///
-/// ```
-/// use vb_http::{
-///     ExecutedLocalHttpConformance, LocalCleanupState, LocalConformanceFailure,
-///     poll_local_conformance_cleanup, run_local_conformance,
-/// };
-///
-/// let run: fn() -> Result<ExecutedLocalHttpConformance, LocalConformanceFailure> =
-///     run_local_conformance;
-/// let poll: fn() -> LocalCleanupState = poll_local_conformance_cleanup;
-/// let _bindings = (run, poll);
-/// ```
+#[doc = r###"```
+use vb_http::{
+    ExecutedLocalHttpConformance, LocalCleanupState, LocalConformanceFailure,
+    poll_local_conformance_cleanup, run_local_conformance,
+};
+
+let run: fn() -> Result<ExecutedLocalHttpConformance, LocalConformanceFailure> =
+    run_local_conformance;
+let poll: fn() -> LocalCleanupState = poll_local_conformance_cleanup;
+let _bindings = (run, poll);
+```"###]
 #[cfg(feature = "local-conformance")]
 pub use local_conformance::{
     ExecutedLocalHttpConformance, LocalCleanupState, LocalConformanceFailure,

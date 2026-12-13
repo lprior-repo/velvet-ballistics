@@ -1,6 +1,3 @@
-// =========================================================================
-// Missing key lookups return correct error / None
-// =========================================================================
 
 #[test]
 fn compiled_ir_returns_none_for_unwritten_digest() {
@@ -28,9 +25,6 @@ fn blob_returns_none_for_unwritten_digest() {
     assert_eq!(result, None, "missing blob should return None");
 }
 
-// =========================================================================
-// compiled_ir with digest verification
-// =========================================================================
 
 #[test]
 fn compiled_ir_roundtrip_large_payload() {
@@ -51,9 +45,6 @@ fn compiled_ir_roundtrip_large_payload() {
     assert_eq!(loaded.ir, ir);
 }
 
-// =========================================================================
-// persist_strict succeeds on idle journal
-// =========================================================================
 
 #[test]
 fn persist_strict_succeeds_without_prior_writes() {
@@ -63,9 +54,6 @@ fn persist_strict_succeeds_without_prior_writes() {
         .expect("persist_strict on idle journal should succeed");
 }
 
-// =========================================================================
-// Edge case: write and read single event
-// =========================================================================
 
 #[test]
 fn write_and_read_single_event() {
@@ -85,9 +73,6 @@ fn write_and_read_single_event() {
     assert_eq!(replayed[0], event, "replayed event should match original");
 }
 
-// =========================================================================
-// Edge case: write batch of 100 events, read all back in order
-// =========================================================================
 
 #[test]
 fn write_batch_100_events_read_all_in_order() {
@@ -132,15 +117,11 @@ fn write_batch_100_events_read_all_in_order() {
     }
 }
 
-// =========================================================================
-// Edge case: read from empty journal
-// =========================================================================
 
 #[test]
 fn read_from_empty_journal_returns_nothing() {
     let (_temp, journal) = temp_journal();
 
-    // All read operations on an empty journal should return None or empty
     let events = journal
         .events_for_run(RunId::new(1))
         .expect("events_for_run on empty journal should succeed");
@@ -183,9 +164,6 @@ fn read_from_empty_journal_returns_nothing() {
     assert_eq!(headers.len(), 0, "empty journal should have no run headers");
 }
 
-// =========================================================================
-// Edge case: header validation - corrupted magic in stored record
-// =========================================================================
 
 #[test]
 fn header_validation_rejects_corrupted_magic_in_stored_event() {
@@ -196,7 +174,6 @@ fn header_validation_rejects_corrupted_magic_in_stored_event() {
         .append_strict(&event)
         .expect("append should succeed");
 
-    // Directly corrupt the magic bytes in the underlying keyspace
     let key =
         crate::keys::run_event_key(run, EventSeq::new(0)).expect("key construction should succeed");
     let mut value = journal
@@ -206,20 +183,17 @@ fn header_validation_rejects_corrupted_magic_in_stored_event() {
         .expect("event should exist")
         .to_vec();
 
-    // Overwrite the first 4 bytes (magic) with garbage
     let garbage_magic: u32 = 0xDEAD_BEEF;
     let magic_bytes = garbage_magic.to_le_bytes();
     if let Some(slice) = value.get_mut(0..4) {
         slice.copy_from_slice(&magic_bytes);
     }
-    // Recompute CRC so the header passes CRC check but has wrong magic
     let checksum = crc32c::crc32c(&value[..CRC_OFFSET]);
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = value.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
         slice.copy_from_slice(&crc_bytes);
     }
 
-    // Write back corrupted value
     journal
         .events
         .insert(key.to_vec(), value)
@@ -267,16 +241,7 @@ fn events_for_run_rejects_header_payload_kind_mismatch() -> Result<(), Box<dyn s
     }
 }
 
-// =========================================================================
-// Adversarial replay parity: AskTimedOut(29) ↔ AskAnswered(18) swap.
-// =========================================================================
 
-/// The replay path (`events_for_run`) must reject a stored record whose
-/// envelope kind is `AskTimedOut(29)` while the payload is an
-/// `AskAnsweredEvent`. Without parity enforcement, a tampered record would
-/// reach the recovery code as an "answer" instead of a "timeout" and
-/// silently diverge from the runtime state. The diagnostic must name both
-/// the envelope and the payload kind.
 #[test]
 fn events_for_run_rejects_ask_timed_out_envelope_with_ask_answered_payload()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -317,13 +282,6 @@ fn events_for_run_rejects_ask_timed_out_envelope_with_ask_answered_payload()
     }
 }
 
-/// Symmetric inverse: a stored record whose envelope kind is
-/// `AskAnswered(18)` while the payload is an `AskTimedOutEvent` must also be
-/// rejected by the replay path. This is the parity direction exercised by
-/// the existing `events_for_run_rejects_header_payload_kind_mismatch` test,
-/// but is repeated here under the explicit AskTimedOut ↔ AskAnswered
-/// contract so the storage journal parity/API contract is unambiguously
-/// covered for both swap directions through every public path.
 #[test]
 fn events_for_run_rejects_ask_answered_envelope_with_ask_timed_out_payload()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -364,9 +322,6 @@ fn events_for_run_rejects_ask_answered_envelope_with_ask_timed_out_payload()
     }
 }
 
-// =========================================================================
-// Edge case: header validation - wrong schema version in stored record
-// =========================================================================
 
 #[test]
 fn header_validation_rejects_wrong_schema_version_in_stored_event() {
@@ -386,13 +341,11 @@ fn header_validation_rejects_wrong_schema_version_in_stored_event() {
         .expect("event should exist")
         .to_vec();
 
-    // Overwrite schema version (offset 4, u16 LE) with a future version
     let future_version: u16 = 99;
     let version_bytes = future_version.to_le_bytes();
     if let Some(slice) = value.get_mut(4..6) {
         slice.copy_from_slice(&version_bytes);
     }
-    // Recompute CRC after modifying header
     let checksum = crc32c::crc32c(&value[..CRC_OFFSET]);
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = value.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
@@ -412,9 +365,6 @@ fn header_validation_rejects_wrong_schema_version_in_stored_event() {
     );
 }
 
-// =========================================================================
-// Edge case: snapshot round-trip (write snapshot, read back)
-// =========================================================================
 
 #[test]
 fn snapshot_roundtrip_preserves_all_fields() {
@@ -472,9 +422,6 @@ fn snapshot_roundtrip_with_empty_slots_and_taint() {
     assert_eq!(loaded, snapshot, "full snapshot must round-trip");
 }
 
-// =========================================================================
-// Edge case: source marker round-trip (workflow source)
-// =========================================================================
 
 #[test]
 fn source_marker_roundtrip_preserves_content_and_digest() {
@@ -504,7 +451,6 @@ fn source_marker_roundtrip_preserves_content_and_digest() {
 #[test]
 fn source_marker_roundtrip_with_minimal_source() {
     let (_temp, journal) = temp_journal();
-    // Minimal valid source: empty bytes
     let source: Vec<u8> = vec![];
     let digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
     let record = WorkflowSourceRecord {
@@ -524,9 +470,6 @@ fn source_marker_roundtrip_with_minimal_source() {
     assert_eq!(loaded.source, source);
 }
 
-// =========================================================================
-// Edge case: multiple persist_strict calls in sequence
-// =========================================================================
 
 #[test]
 fn multiple_persist_strict_calls_succeed() {
@@ -541,10 +484,6 @@ fn multiple_persist_strict_calls_succeed() {
     assert_eq!(replayed.len(), 1);
 }
 
-/// Pins the strict-fsync boundary (VB-STORAGE-FJALL-001): unfsynced appends
-/// are visible to same-handle readers, and after the explicit persist_strict
-/// barrier they survive a drop without close() plus a reopen, in order.
-/// Fjall's own fsync correctness stays an externally assumed dependency.
 #[test]
 fn fjall_fsync_boundary() {
     let temp = tempfile::tempdir().expect("tempdir creation should succeed");
@@ -586,9 +525,6 @@ fn fjall_fsync_boundary() {
     assert_eq!(replayed[2].seq(), EventSeq::new(2));
 }
 
-// =========================================================================
-// Edge case: interleaved writes to different runs
-// =========================================================================
 
 #[test]
 fn interleaved_writes_to_different_runs_preserves_ordering() {
@@ -643,9 +579,6 @@ fn interleaved_writes_to_different_runs_preserves_ordering() {
     assert_eq!(replayed_b[1].seq().get(), 1);
 }
 
-// =========================================================================
-// Edge case: batch with single element
-// =========================================================================
 
 #[test]
 fn append_strict_batch_single_element_roundtrips() {
@@ -660,9 +593,6 @@ fn append_strict_batch_single_element_roundtrips() {
     assert_eq!(replayed[0], event);
 }
 
-// =========================================================================
-// Edge case: duplicate detection after batch commit
-// =========================================================================
 
 #[test]
 fn duplicate_event_after_batch_commit_is_rejected() {

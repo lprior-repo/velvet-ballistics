@@ -1,4 +1,3 @@
-//! Cold host presence checks. Only declared names cross into the runtime.
 mod registry;
 pub(crate) use registry::AvailableNames;
 
@@ -35,7 +34,6 @@ pub(crate) fn install_stored(
     journal: std::sync::Arc<vb_storage::FjallJournal>,
     digest: vb_core::WorkflowDigest,
 ) {
-    // Recovery retains authority over errors; a failed load must not mask its diagnostic.
     if let Some(workflow) = stored_workflow(journal, digest) {
         install(runtime, &workflow);
     }

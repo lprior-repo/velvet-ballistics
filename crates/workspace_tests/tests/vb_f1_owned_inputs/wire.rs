@@ -5,7 +5,6 @@ use vb_core::{RunId, SlotIdx, SlotValue, Taint, WorkflowDigest};
 use vb_storage::constants::{MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES};
 use vb_storage::{OwnedRunInputsRecordV1, RecordKind};
 
-// Negative-wire fixtures mirror the payload, never manufacture a workflow or authority.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Body {
     pub(super) version: u16,

@@ -1,15 +1,3 @@
-// Verification artifact: proptest_finish_digest.rs
-// Bead: vb-jei3u — Repair ignored finish-digest property fixtures
-// Proof obligations:
-//   PO-PROPTEST-FINISH-001: Canonical digest determinism
-//   PO-PROPTEST-FINISH-002: Finish result sensitivity (defense-in-depth)
-//   PO-PROPTEST-FINISH-003: Finish step position sensitivity
-//   PO-PROPTEST-FINISH-004: Digest is pre-validation (AST scope)
-//
-// GOD RULE 1: Uses proptest strategies to generate varied YAML-based inputs.
-// GOD RULE 2: Binds to actual compile_source() and CompiledWorkflow::digest() APIs.
-// GOD RULE 4: Exhaustive property testing; no loop oscillations.
-
 #![cfg(test)]
 #![forbid(unsafe_code)]
 
@@ -20,32 +8,21 @@ use crate::compile_source;
 use proptest::prelude::*;
 use vb_core::ids::WorkflowDigest;
 
-// ─────────────────────────────────────────────────────────────────
-// Constants — derived from actual ResourceContract data
-// ─────────────────────────────────────────────────────────────────
-
-/// Actual max_slots from the production ResourceContract::DEFAULT constant.
 fn max_slots() -> u16 {
     vb_core::workflow::ResourceContract::DEFAULT.max_slots
 }
 
-/// Boundary value: one below max_slots (checked subtraction).
 fn slot_below_max() -> Result<u16, String> {
     max_slots()
         .checked_sub(1)
         .ok_or_else(|| "max_slots must be > 0 for checked_sub(1)".to_string())
 }
 
-/// Boundary value: one above max_slots (checked addition).
 fn slot_above_max() -> Result<u16, String> {
     max_slots()
         .checked_add(1)
         .ok_or_else(|| "max_slots + 1 must fit in u16".to_string())
 }
-
-// ─────────────────────────────────────────────────────────────────
-// Helpers
-// ─────────────────────────────────────────────────────────────────
 
 fn digest_from_yaml(yaml: &str) -> Result<WorkflowDigest, String> {
     let source = crate::parse_workflow_source(yaml).map_err(|e| format!("parse error: {e:?}"))?;
@@ -62,10 +39,6 @@ fn yaml_with_steps(steps_yaml: &str) -> String {
         steps_yaml
     )
 }
-
-// ─────────────────────────────────────────────────────────────────
-// Strategies
-// ─────────────────────────────────────────────────────────────────
 
 fn step_id_strategy() -> impl Strategy<Value = String> {
     "[a-z][a-z0-9_]{0,15}".prop_filter("exclude YAML-ambiguous step IDs", |s| {
@@ -114,11 +87,6 @@ fn step_id_strategy() -> impl Strategy<Value = String> {
     })
 }
 
-// ─────────────────────────────────────────────────────────────────
-// PO-PROPTEST-FINISH-001: Canonical digest determinism
-// (also covers PO-PROPTEST-FINISH-004 / C9 — IR layout independence)
-// ─────────────────────────────────────────────────────────────────
-
 proptest! {
     #[test]
     fn canonical_digest_is_deterministic(
@@ -139,10 +107,6 @@ proptest! {
         prop_assert_eq!(c1.digest(), c2.digest(), "digest must be deterministic");
     }
 }
-
-// ─────────────────────────────────────────────────────────────────
-// PO-PROPTEST-FINISH-002: Finish result value sensitivity
-// ─────────────────────────────────────────────────────────────────
 
 proptest! {
     #[test]
@@ -225,10 +189,6 @@ proptest! {
         );
     }
 }
-
-// ─────────────────────────────────────────────────────────────────
-// PO-PROPTEST-FINISH-003: Finish step position sensitivity
-// ─────────────────────────────────────────────────────────────────
 
 proptest! {
     #[test]

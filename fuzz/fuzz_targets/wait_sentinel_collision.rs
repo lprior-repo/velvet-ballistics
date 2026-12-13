@@ -1,14 +1,3 @@
-// Fuzz target for wait sentinel collision detection (PO-007).
-// Bead: vb-xi2f.32
-// Verifier: cargo-fuzz
-// Command: cargo fuzz run wait_sentinel_collision -- -max_len=64 -max_total_time=120
-//
-// Verifies that different timeout values produce different digests.
-// The sentinel "none" cannot reach canonical_digest through YAML
-// compilation (validator requires integer strings), so we verify
-// the reachable property: WaitEvent with timeout=a != WaitEvent with
-// timeout=b for integer a,b where a != b.
-
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -30,7 +19,6 @@ fuzz_target!(|data: &[u8]| {
     let timeout_a = u16::from(timeout_a_byte);
     let timeout_b = u16::from(timeout_b_byte);
 
-    // Only relevant when the two timeout values differ
     if timeout_a == timeout_b {
         return;
     }

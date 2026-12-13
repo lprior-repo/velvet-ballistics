@@ -53,9 +53,6 @@ fn vb1u88_action_ticket_step_idx_boundary() {
     assert_eq!(shard.tick(), Ok(true));
 }
 
-// ---------------------------------------------------------------------------
-// Section 8: Integration Tests — BDD Given-When-Then
-// ---------------------------------------------------------------------------
 
 #[test]
 fn vb1u88_bdd_clean_shutdown_sequence() {
@@ -142,15 +139,9 @@ fn vb1u88_bdd_cancel_run_removes_from_runs_emits_events() {
     assert_eq!(shard.counters().snapshot().runs_failed, 1);
 }
 
-// =========================================================================
-// vb-p5so: Forcefully clear pending suspended timers on drain_for_shutdown
-// RED PHASE — These tests compile but fail until pending timers are cleared
-// is added to drain_for_shutdown().
-// =========================================================================
 
 #[test]
 fn test_drain_for_shutdown_removes_all_pending_timers_and_returns_them() {
-    // Given: a shard with a run that has a pending Wait timer
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = timed_wait_then_finish_workflow() else {
@@ -169,18 +160,15 @@ fn test_drain_for_shutdown_removes_all_pending_timers_and_returns_them() {
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(shard.pending_timer_count(), 1);
 
-    // When: drain_for_shutdown processes Shutdown
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     assert_eq!(shard.drain_for_shutdown(), Ok(()));
 
-    // Then: pending timers are cleared and shard is shutting down
     assert_eq!(shard.pending_timer_count(), 0);
     assert_eq!(shard.is_shutting_down(), true);
 }
 
 #[test]
 fn test_shutdown_is_processed_successfully_even_when_timer_queue_is_full() {
-    // Given: a shard with pending timers and a full command queue (no Shutdown)
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = timed_wait_then_finish_workflow() else {
@@ -199,7 +187,6 @@ fn test_shutdown_is_processed_successfully_even_when_timer_queue_is_full() {
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(shard.pending_timer_count(), 1);
 
-    // Fill the command queue with Inspect commands (no Shutdown)
     for i in 0..config.command_queue_capacity {
         assert_eq!(
             shard.enqueue(ShardCommand::Inspect {
@@ -210,20 +197,17 @@ fn test_shutdown_is_processed_successfully_even_when_timer_queue_is_full() {
         );
     }
 
-    // When: drain_for_shutdown hits capacity before seeing Shutdown
     assert_eq!(
         shard.drain_for_shutdown(),
         Err(RuntimeError::ShutdownInProgress)
     );
 
-    // Then: pending timers are unchanged
     assert_eq!(shard.pending_timer_count(), 1);
     assert_eq!(shard.is_shutting_down(), false);
 }
 
 #[test]
 fn test_calling_drain_for_shutdown_repeatedly_is_idempotent() {
-    // Given: a shard that has already shut down
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
@@ -231,33 +215,27 @@ fn test_calling_drain_for_shutdown_repeatedly_is_idempotent() {
     assert_eq!(shard.is_shutting_down(), true);
     assert_eq!(shard.pending_timer_count(), 0);
 
-    // When: drain_for_shutdown is called again
     assert_eq!(shard.drain_for_shutdown(), Ok(()));
 
-    // Then: state remains unchanged
     assert_eq!(shard.pending_timer_count(), 0);
     assert_eq!(shard.is_shutting_down(), true);
 }
 
 #[test]
 fn test_drain_for_shutdown_handles_empty_timer_state() {
-    // Given: a shard with no pending timers
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     assert_eq!(shard.pending_timer_count(), 0);
 
-    // When: drain_for_shutdown processes Shutdown
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     assert_eq!(shard.drain_for_shutdown(), Ok(()));
 
-    // Then: timers remain empty and shard is shutting down
     assert_eq!(shard.pending_timer_count(), 0);
     assert_eq!(shard.is_shutting_down(), true);
 }
 
 #[test]
 fn test_pending_timer_rejects_missing_run_before_shutdown_drain() {
-    // Given: a shard without an aggregate-active run for the timer target.
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let orphaned_run = super::RunId::new(9003);
@@ -275,11 +253,9 @@ fn test_pending_timer_rejects_missing_run_before_shutdown_drain() {
     );
     assert_eq!(shard.pending_timer_count(), 0);
 
-    // When: drain_for_shutdown processes Shutdown
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     assert_eq!(shard.drain_for_shutdown(), Ok(()));
 
-    // Then: no orphaned timer was admitted and shutdown remains panic-free.
     assert_eq!(shard.pending_timer_count(), 0);
     assert_eq!(shard.is_shutting_down(), true);
 }

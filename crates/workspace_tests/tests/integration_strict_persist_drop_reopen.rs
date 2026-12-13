@@ -1,11 +1,4 @@
 #![forbid(unsafe_code)]
-//! Strict persist drop-reopen durability scenarios (vb-o9zht).
-//!
-//! Existing durability tests often assert same-handle visibility rather
-//! than true drop/reopen strict persistence. This module adds a focused
-//! drop-and-reopen scenario layer that explicitly closes the FjallJournal
-//! handle, drops it, opens a fresh inspect-view handle, and verifies the
-//! strictly committed events are still surfaced in correct sequence order.
 
 use tempfile::TempDir;
 use vb_core::{RunId, WorkflowDigest};
@@ -16,9 +9,6 @@ use vb_storage::journal::FjallJournal;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-/// Strict-persist one run with N events, drop the writer handle, reopen
-/// via a fresh inspect-view handle, and verify all N events are present
-/// in dense ascending sequence order.
 #[test]
 fn strict_persist_drop_reopen_single_run_density() -> TestResult {
     let dir = TempDir::new()?;
@@ -56,10 +46,6 @@ fn strict_persist_drop_reopen_single_run_density() -> TestResult {
     Ok(())
 }
 
-/// Strict-persist multiple distinct runs, drop the writer, reopen via a
-/// fresh inspect-view handle, and verify each run replays with the exact
-/// event count committed for it. This guards against cross-run leakage in
-/// the per-run index keyspace.
 #[test]
 fn strict_persist_drop_reopen_multiple_runs_isolated() -> TestResult {
     let dir = TempDir::new()?;
@@ -96,9 +82,6 @@ fn strict_persist_drop_reopen_multiple_runs_isolated() -> TestResult {
     Ok(())
 }
 
-/// Drop-reopen against repeated write/open cycles. This guards against
-/// replay drift across multiple strict-commit + drop cycles within the
-/// same keyspace path.
 #[test]
 fn strict_persist_drop_reopen_repeated_cycles() -> TestResult {
     let dir = TempDir::new()?;

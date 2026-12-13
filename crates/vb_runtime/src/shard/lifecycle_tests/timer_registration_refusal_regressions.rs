@@ -95,7 +95,6 @@ fn private_timer_registration_append_refusal_preserves_old_and_peer_then_retries
     let state = shard
         .take_run_state(target)
         .map_err(|error| error.to_string())?;
-    // Private registration retry from an actual submitted waiting run; not cold recovery or OOM.
     assert!(
         matches!(shard.await_timer(target, state, PendingTimerKind::Wait),
         Err(RuntimeError::StorageJournalAppend { source })

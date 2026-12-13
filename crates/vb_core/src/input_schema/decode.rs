@@ -1,4 +1,3 @@
-//! Bound recursive binary decoding before an untrusted tree can reach validation.
 use super::{CompiledInputField, InputDefaultValue, MAX_INPUT_SCHEMA_DEPTH};
 use crate::workflow::{ExtraFields, Nullability, Presence, Secretness};
 use crate::{CompiledInputConstraint, InputSlotKind, SlotValue};
@@ -37,7 +36,6 @@ fn bounded<T, E: Error>(
     decode()
 }
 
-// Field and variant ordering intentionally match the versioned production wire.
 #[derive(Deserialize)]
 struct ConstraintWire {
     presence: Presence,

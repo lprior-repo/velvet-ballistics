@@ -1720,6 +1720,10 @@ fuzz-smoke
 
 CI must gate on `moon ci`, whose pipeline must include `check`, `test`, `fuzz-smoke`, `miri`, `coverage`, `mutants-smoke`, `bench-build`, `benchmark-regression-policy`, `source-length`, and `feature-powerset`. Nightly sanitizer jobs are required for runtime, IPC, storage, and binary decoding crates. The `source-length` task must fail any hot runtime function over 25 logical lines. Advisory supply-chain reporting may exist as a Moon task, but supply-chain/advisory report warnings are non-blocking under the 2026-05-23 owner waiver unless a future bead explicitly opts in.
 
+Run `moon ci` and, before shipping, `moon run :release-checks` in an isolated checkout. The release target runs the full checks below that have faster smoke counterparts in CI, plus the executable address sanitizer suite. Neither target replaces the other.
+
+For `vb_runtime`, the release feature matrix must first prove the empty Kani and Flux selectors cannot change normal builds. A new selector, dependency edge, build script, or unguarded use invalidates that proof and blocks release. Check the default, no-default, every individual selector and all selectors together, plus the required verifier lanes. All other packages retain the full powerset.
+
 Mandatory CI commands:
 
 ```bash
@@ -1737,11 +1741,16 @@ cargo +nightly test --doc --workspace --all-features
 cargo +nightly doc --workspace --all-features --no-deps
 cargo +nightly miri test -p vb_core -p vb_expr -p vb_compile
 cargo +nightly bench --no-run
-cargo hack check --feature-powerset --workspace
+cargo run --locked -p velvet-ballistics-workspace-tests --bin runtime-selector-proof
+cargo hack check --feature-powerset --workspace --exclude vb_runtime
+cargo hack check --each-feature -p vb_runtime
+cargo check --all-features -p vb_runtime
 cargo llvm-cov --workspace --all-features
-cargo mutants --in-place --timeout 60 --package vb_core
+cargo mutants --in-place --timeout 60 --package vb_core --shard <index>/<count> --sharding round-robin
 cargo fuzz build
 ```
+
+The release mutation lane runs every zero-based shard on an isolated copy of the same source snapshot. Partition the unsharded `cargo mutants --package vb_core --list --json` inventory into executable mutations and Kani-only harness mutations. Record the latter separately: ordinary tests do not compile Kani harnesses. Verify the partition against the complete inventory and the combined outcomes against the executable partition. Missing, duplicate or unexpected mutants, failed baselines, survivors, timeouts and tool failures block release. Report unviable mutations separately from caught mutations. Kani proof obligations are unchanged.
 
 Advisory report commands, non-blocking under the owner waiver unless a bead opts in:
 
@@ -2520,7 +2529,7 @@ Clean < DerivedFromSecret < Secret < Random < TimeDependent
 | `BuildList` | Output taint is the join of item slot taints. |
 | `Do` (DeterministicPure) | Output ≥ input. `TaintViolation` if input is not Clean. Clean input → Clean output. |
 | `Do` (IdempotentExternal) | Same propagation as DeterministicPure |
-| `Do` (AtLeastOnceExternal) | Secret input → `DerivedFromSecret` output. `DerivedFromSecret` input → `DerivedFromSecret`. Clean input → Clean. |
+| `Do` (AtLeastOnceExternal) | Any non-clean input, including `Random` and `TimeDependent`, → `DerivedFromSecret` (§68). Clean input → Clean. |
 | `Choose` / `ChooseSlot` | No taint tracking on branch conditions |
 | `Finish` | Result taint passed through. No rejection of Secret or DerivedFromSecret results. |
 
@@ -3146,6 +3155,8 @@ pub struct BoundednessPolicy {
 ```
 
 If any computed budget exceeds policy, the workflow is rejected with a typed `UnboundedWorkflow` error identifying which limit was exceeded.
+
+All traversal routes, including concurrent workflows, use the policy lifetime cap. Step counts do not measure elapsed seconds. Admission may record a shorter positive lifetime. Recovery enforces the recorded limit from the original start time, including shorter limits recorded by previous versions.
 
 ---
 
@@ -4406,43 +4417,43 @@ AI changes must be small, checkable, replayable, benchmarked, and hard to merge 
 spec -> task -> patch -> mechanical checks -> evidence -> benchmark -> certificate -> merge
 ```
 
-AI agents must not guess which checks to run. Every quality gate is exposed as a first-party `xtask` command that returns structured machine-readable output. No evidence bundle means no merge.
+Every quality gate has a first-party Moon command with structured machine-readable output. No evidence bundle means no merge.
 
-### 76.1 xtask Command Center
+### 76.1 Moon Command Center
 
-A first-party `xtask` crate provides the AI-safe command interface for development. AI agents invoke `cargo xtask <command>` and receive structured YAML/JSON output; they never guess which checks apply.
+Run `moon run :quality -- <command>` from the workspace root. The Rust tools in `crates/workspace_tests` emit a YAML or JSON report and exit nonzero on failure. For machine consumption without Moon's task log, run `cargo run --quiet --locked -p velvet-ballistics-workspace-tests --bin quality -- <command>`.
 
 Required commands:
 
 | Command | Purpose |
 |---------|---------|
-| `cargo xtask ai-context --crate <crate> --topic <topic>` | Emit relevant files, contracts, required tests, and fast commands for a focused working set |
-| `cargo xtask ai-plan --bead <id>` | Validate that a plan covers the bead scope and references correct invariants |
-| `cargo xtask ai-check --scope <crate>` | Run fmt, clippy, nextest, forbidden-scan, hotpath-scan for a single crate; stop at first failure |
-| `cargo xtask ai-evidence --bead <id>` | Generate or validate the evidence bundle for a bead |
-| `cargo xtask invariants` | Run all invariant checks from `contracts/invariants.yaml` |
-| `cargo xtask hotpath-scan [--changed]` | Scan for allocation, formatting, or unbounded patterns in hot-path code |
-| `cargo xtask forbidden-scan [--changed]` | Scan for forbidden tokens, macros, patterns, imports |
-| `cargo xtask cert-check` | Validate verification certificates for compiled workflows |
-| `cargo xtask perf-compare --against main` | Benchmark comparison against a baseline |
-| `cargo xtask perf-report --emit yaml` | Emit structured performance report |
-| `cargo xtask perf-baseline save` | Save current performance baseline |
-| `cargo xtask replay-lab` | Run differential replay tests |
-| `cargo xtask crash-lab --workflow <name> [--crash-at <point> \| --all-crash-points]` | Deterministic fault-injection harness |
-| `cargo xtask diff-test --suite <name>` | Run differential test suite |
-| `cargo xtask alloc-check --suite hotpath` | Verify allocation behavior for hot paths |
-| `cargo xtask api-diff` | Public API diff against baseline |
-| `cargo xtask review --changed --emit yaml` | Structured patch review report |
-| `cargo xtask why-failed <log>` | Explain a failure in human/AI-readable form |
-| `cargo xtask mutants --scope touched` | Mutation testing for changed code |
-| `cargo xtask loom --model <name>` | Run Loom concurrency model test |
-| `cargo xtask kani --harness <name>` | Run Kani proof harness |
-| `cargo xtask fuzz-target new <name>` | Create a new fuzz target |
-| `cargo xtask prop-test new <name>` | Create a new proptest harness |
-| `cargo xtask repro shrink --failure <log>` | Shrink a failure to minimal repro |
-| `cargo xtask repro run <repro-file>` | Replay a minimal repro |
-| `cargo xtask test-plan --phase <n>` | List required tests for a phase |
-| `cargo xtask test-plan --missing` | List required tests not yet implemented |
+| `moon run :quality -- ai-context --crate <crate> --topic <topic>` | Emit relevant files, contracts, required tests, and fast commands for a focused working set |
+| `moon run :quality -- ai-plan --bead <id>` | Validate that a plan covers the bead scope and references correct invariants |
+| `moon run :quality -- ai-check --scope <crate>` | Run fmt, clippy, nextest, forbidden-scan, hotpath-scan for a single crate; stop at first failure |
+| `moon run :quality -- ai-evidence --bead <id>` | Generate or validate the evidence bundle for a bead |
+| `moon run :quality -- invariants` | Run all invariant checks from `contracts/invariants.yaml` |
+| `moon run :quality -- hotpath-scan [--changed]` | Scan for allocation, formatting, or unbounded patterns in hot-path code |
+| `moon run :quality -- forbidden-scan [--changed]` | Scan for forbidden tokens, macros, patterns, imports |
+| `moon run :quality -- cert-check` | Validate verification certificates for compiled workflows |
+| `moon run :quality -- perf-compare --against main` | Benchmark comparison against a baseline |
+| `moon run :quality -- perf-report --emit yaml` | Emit structured performance report |
+| `moon run :quality -- perf-baseline save` | Save current performance baseline |
+| `moon run :quality -- replay-lab` | Run differential replay tests |
+| `moon run :quality -- crash-lab --workflow <name> [--crash-at <point> \| --all-crash-points]` | Deterministic fault-injection harness |
+| `moon run :quality -- diff-test --suite <name>` | Run differential test suite |
+| `moon run :quality -- alloc-check --suite hotpath` | Verify allocation behavior for hot paths |
+| `moon run :quality -- api-diff` | Public API diff against baseline |
+| `moon run :quality -- review --changed --emit yaml` | Structured patch review report |
+| `moon run :quality -- why-failed <log>` | Explain a failure in human/AI-readable form |
+| `moon run :quality -- mutants --scope touched` | Mutation testing for changed code |
+| `moon run :quality -- loom --model <name>` | Run Loom concurrency model test |
+| `moon run :quality -- kani --harness <name>` | Run Kani proof harness |
+| `moon run :quality -- fuzz-target new <name>` | Create a new fuzz target |
+| `moon run :quality -- prop-test new <name>` | Create a new proptest harness |
+| `moon run :quality -- repro shrink --failure <log>` | Shrink a failure to minimal repro |
+| `moon run :quality -- repro run <repro-file>` | Replay a minimal repro |
+| `moon run :quality -- test-plan --phase <n>` | List required tests for a phase |
+| `moon run :quality -- test-plan --missing` | List required tests not yet implemented |
 
 All output is structured (YAML by default). Example `ai-check` output:
 
@@ -4478,8 +4489,8 @@ cargo +nightly fmt --all -- --check
 cargo +nightly check --workspace --all-targets
 cargo +nightly clippy -p <touched-crate> --lib --bins --examples --all-features -- -D warnings
 cargo +nightly nextest run -p <touched-crate>
-cargo xtask forbidden-scan --changed
-cargo xtask hotpath-scan --changed
+moon run :quality -- forbidden-scan --changed
+moon run :quality -- hotpath-scan --changed
 ```
 
 #### ai-deep (run before closing a bead)
@@ -4540,7 +4551,7 @@ remaining_risk:
 
 ### 76.4 Machine-Readable Invariants
 
-Invariants live in `contracts/invariants.yaml` as executable rules. `cargo xtask invariants` outputs exactly which invariant failed.
+Invariants live in `contracts/invariants.yaml` as executable rules. `moon run :quality -- invariants` outputs exactly which invariant failed.
 
 ```yaml
 invariants:
@@ -4584,15 +4595,15 @@ Token-level grep is necessary but insufficient. The quality infrastructure uses 
 | Token scan | ripgrep | `unsafe`, `unwrap`, `expect`, `panic`, `todo`, `unimplemented`, `dbg`, forbidden imports |
 | Clippy denies | `clippy` | `clippy::unwrap_used`, `clippy::expect_used`, `clippy::panic`, `clippy::arithmetic_side_effects`, etc. |
 | Dependency unsafe advisory | `cargo geiger` | Transitive unsafe in dependencies; non-blocking under owner waiver |
-| AST scanner | syn-based custom (`xtask forbidden-scan`) | Unchecked indexing, slicing, `as` casts, ignored `Result`, `HashMap<String, _>` in runtime, `serde_json` in runtime, HTTP crates in runtime |
+| AST scanner | syn-based custom (`moon run :quality -- forbidden-scan`) | Unchecked indexing, slicing, `as` casts, ignored `Result`, `HashMap<String, _>` in runtime, `serde_json` in runtime, HTTP crates in runtime |
 | Public API diff advisory | `cargo public-api` | Accidental public contract changes; non-blocking unless an API-stability bead opts in |
-| Allocation scanner | `xtask hotpath-scan` | `format!`, `println!`, `Vec::push` without pre-reserve, `String` construction in hot paths |
+| Allocation scanner | `moon run :quality -- hotpath-scan` | `format!`, `println!`, `Vec::push` without pre-reserve, `String` construction in hot paths |
 
 AI often satisfies the literal rule while violating the intent. Multi-layer scanning catches this.
 
 ### 76.6 AI Context Packets
 
-AI must not read the whole repo. `cargo xtask ai-context --crate vb_core --topic engine` emits a precise working set:
+AI must not read the whole repo. `moon run :quality -- ai-context --crate vb_core --topic engine` emits a precise working set:
 
 ```yaml
 kind: AiCodeContext
@@ -4637,16 +4648,16 @@ tests:
 
 Commands:
 
-- `cargo xtask test-plan --phase 13` — list required tests for a phase
-- `cargo xtask test-plan --missing` — list required tests not yet implemented
+- `moon run :quality -- test-plan --phase 13` — list required tests for a phase
+- `moon run :quality -- test-plan --missing` — list required tests not yet implemented
 
 ### 76.8 Property Tests, Fuzz Harnesses, and Proof Targets
 
 AI is good at writing examples but misses edge cases. Harnesses are generated from contracts.
 
-**proptest** for invariants: `cargo xtask prop-test new compiled_ir_bounds`
+**proptest** for invariants: `moon run :quality -- prop-test new compiled_ir_bounds`
 
-**cargo-fuzz** for binary decoders/parsers: `cargo xtask fuzz-target new yaml_events`, `cargo xtask fuzz-target new ipc_frame`
+**cargo-fuzz** for binary decoders/parsers: `moon run :quality -- fuzz-target new yaml_events`, `moon run :quality -- fuzz-target new ipc_frame`
 
 Fuzz rules for every binary decoder:
 - Fuzz arbitrary bytes
@@ -4656,7 +4667,7 @@ Fuzz rules for every binary decoder:
 
 **Kani** for small critical proofs (model checking, not whole-program verification):
 
-`cargo xtask kani --harness <name>`
+`moon run :quality -- kani --harness <name>`
 
 Target properties:
 
@@ -4727,7 +4738,7 @@ If all five agents in a wave report the same tooling failure, stop bead-local re
 
 AI writes tests that pass but often do not pin behavior. Mutation testing catches this.
 
-`cargo xtask mutants --scope touched` — mutation testing for changed code only.
+`moon run :quality -- mutants --scope touched` — mutation testing for changed code only.
 
 Failure output:
 
@@ -4756,7 +4767,7 @@ Required diff suites:
 | `yaml-events` | YAML parser event stream | AST expectations |
 | `strict-simulated` | Strict replay | Simulated replay |
 
-Command: `cargo xtask diff-test --suite <name>`
+Command: `moon run :quality -- diff-test --suite <name>`
 
 This is the most important correctness pattern for AI-generated code.
 
@@ -4770,9 +4781,9 @@ Deterministic fault-injection harness. Every crash point asserts:
 - Snapshot + tail matches full replay
 
 ```bash
-cargo xtask crash-lab --workflow issue_triage --crash-at ActionScheduled
-cargo xtask crash-lab --workflow issue_triage --crash-at ActionCompletedBeforeSlotWrite
-cargo xtask crash-lab --workflow issue_triage --all-crash-points
+moon run :quality -- crash-lab --workflow issue_triage --crash-at ActionScheduled
+moon run :quality -- crash-lab --workflow issue_triage --crash-at ActionCompletedBeforeSlotWrite
+moon run :quality -- crash-lab --workflow issue_triage --all-crash-points
 ```
 
 AI must add crash points when it modifies journal, action, or replay behavior.
@@ -4809,11 +4820,11 @@ Rules:
 - IPC decode must not allocate before payload length validation
 - Expression eval must not allocate stack memory dynamically
 
-Command: `cargo xtask alloc-check --suite hotpath`
+Command: `moon run :quality -- alloc-check --suite hotpath`
 
 ### 76.15 Public API Diff Gate
 
-`cargo xtask api-diff` uses `cargo-public-api` to detect accidental public contract changes.
+`moon run :quality -- api-diff` uses `cargo-public-api` to detect accidental public contract changes.
 
 ```yaml
 kind: PublicApiDiff
@@ -4864,7 +4875,7 @@ blocking_questions:
   - "Does this add allocation after run admission?"
 ```
 
-`cargo xtask review --changed --emit yaml` classifies the patch and determines which deep checks apply.
+`moon run :quality -- review --changed --emit yaml` classifies the patch and determines which deep checks apply.
 
 ### 76.18 Rustdoc Examples as Executable Contracts
 
@@ -4891,12 +4902,12 @@ For active public macro/schema contracts, compile-fail tests pin policy. Generat
 When fuzz, property test, or crash lab fails, generate a tiny repro:
 
 ```bash
-cargo xtask repro shrink --failure logs/failure.yaml
+moon run :quality -- repro shrink --failure logs/failure.yaml
 ```
 
 Output: `repros/ipc_bad_header_0007.bin`, `repros/workflow_replay_divergence_001.yaml`
 
-Then: `cargo xtask repro run repros/workflow_replay_divergence_001.yaml`
+Then: `moon run :quality -- repro run repros/workflow_replay_divergence_001.yaml`
 
 Effective for AI repair loops — the agent gets the smallest possible failing case.
 
@@ -4921,7 +4932,7 @@ Current-scope generators may produce Rust enums, docs, CLI schemas, AI context, 
 
 ### 76.22 Failure Explanation
 
-`cargo xtask why-failed logs/ai-check.yaml` explains failures:
+`moon run :quality -- why-failed logs/ai-check.yaml` explains failures:
 
 ```yaml
 kind: FailureExplanation
@@ -4936,7 +4947,7 @@ Better harness explanations produce better AI behavior.
 
 ### 76.23 AI Patch Protocol
 
-Binding protocol for every code change, enforced by convention and `xtask`:
+Binding protocol for every code change, enforced by convention and the Moon quality commands:
 
 1. State bead ID.
 2. State invariant touched.
@@ -4988,7 +4999,7 @@ AI modifies optimized code while the reference model keeps semantics pinned.
 
 ### 76.26 Perf Annotations for Hot Functions
 
-Hot functions carry local rules that `xtask hotpath-scan` enforces:
+Hot functions carry local rules that `moon run :quality -- hotpath-scan` enforces:
 
 ```rust
 // velvet-hot-path: no-alloc, no-format, max-lines=25
@@ -5001,18 +5012,18 @@ Scanner checks: line count, allocation absence, formatting absence, bounded reso
 
 ### 76.27 AI Context for Spec-to-Implementation
 
-`cargo xtask ai-context` consumes contracts data to produce context packets. The AI agent flow for a bead is:
+`moon run :quality -- ai-context` consumes contracts data to produce context packets. The AI agent flow for a bead is:
 
-1. `cargo xtask ai-context --crate <crate> --topic <topic>` — get working set
-2. `cargo xtask test-plan --phase <n>` — get required tests
+1. `moon run :quality -- ai-context --crate <crate> --topic <topic>` — get working set
+2. `moon run :quality -- test-plan --phase <n>` — get required tests
 3. Implement
-4. `cargo xtask ai-check --scope <crate>` — fast verification
-5. `cargo xtask ai-evidence --bead <id>` — generate evidence bundle
+4. `moon run :quality -- ai-check --scope <crate>` — fast verification
+5. `moon run :quality -- ai-evidence --bead <id>` — generate evidence bundle
 6. If hot path / durability / IPC / storage touched:
-   - `cargo xtask perf-compare --against main`
-   - `cargo xtask crash-lab --workflow <name> --all-crash-points`
-   - `cargo xtask loom --model <name>`
-7. `cargo xtask review --changed --emit yaml` — structured review
+   - `moon run :quality -- perf-compare --against main`
+   - `moon run :quality -- crash-lab --workflow <name> --all-crash-points`
+   - `moon run :quality -- loom --model <name>`
+7. `moon run :quality -- review --changed --emit yaml` — structured review
 8. Close bead with evidence
 
 This turns AI from "creative coder" into "mechanical implementer."

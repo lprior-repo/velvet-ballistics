@@ -1,21 +1,10 @@
 #![no_main]
 
-//! Fuzz target: journal_decode — PO-FUZZ-002 (vb-b8i8f)
-//!
-//! Exercises decode_record::<JournalEvent> with arbitrary byte payloads.
-//! Verifies that kind 28 (RunKilled) bytes with valid MAGIC_JOURNAL_EVENT header
-//! decode successfully, and that all error paths return typed JournalError variants.
-//!
-//! GOD RULE: Zero panics. All malformed inputs must return typed errors.
-//!
-//! Command: cargo +nightly fuzz run journal_decode -- -max_len=4096 -runs=100000
-
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
     let max_payload_len: u32 = 4096;
 
-    // Exercise decode_record with MAGIC_JOURNAL_EVENT
     let result = vb_storage::decode_record::<vb_storage::JournalEvent>(
         data,
         vb_storage::MAGIC_JOURNAL_EVENT,
@@ -24,10 +13,8 @@ fuzz_target!(|data: &[u8]| {
 
     match result {
         Ok((_, event)) => {
-            // On success, event must be structurally valid
             assert!(event.is_valid(), "decoded event must be structurally valid");
 
-            // If the event is RunKilled, verify its fields
             if matches!(event.record_kind(), vb_storage::RecordKind::RunKilled) {
                 assert!(
                     event.run_id().get() != 0,
@@ -45,12 +32,10 @@ fuzz_target!(|data: &[u8]| {
             }
         }
         Err(error) => {
-            // All errors must be typed JournalError variants — no panics
             assert_typed_journal_error(error);
         }
     }
 
-    // Exercise with additional magic values and lengths
     for magic in [
         vb_storage::MAGIC_JOURNAL_EVENT,
         vb_storage::MAGIC_BLOB,
@@ -70,13 +55,11 @@ fuzz_target!(|data: &[u8]| {
         }
     }
 
-    // Exercise decode_record_header directly
     match vb_storage::decode_record_header(data, vb_storage::MAGIC_JOURNAL_EVENT, max_payload_len) {
         Ok(_) => {}
         Err(error) => assert_typed_journal_error(error),
     }
 
-    // Exercise with truncated inputs (critical for kind 28 boundary)
     for truncation in 0..data.len().min(64) {
         let Some(prefix) = data.get(..truncation) else {
             return;
@@ -92,14 +75,9 @@ fuzz_target!(|data: &[u8]| {
     }
 });
 
-/// Assert that a journal error is a known current typed variant.
-///
-/// The CI exhaustiveness script enforces that every current production variant
-/// appears in this oracle body. New variants must be handled explicitly.
 fn assert_typed_journal_error(error: vb_storage::JournalError) {
     use vb_storage::JournalError;
     match error {
-        // Decode/parse errors
         JournalError::UnexpectedEof
         | JournalError::HeaderChecksumMismatch
         | JournalError::PayloadDigestMismatch
@@ -118,7 +96,6 @@ fn assert_typed_journal_error(error: vb_storage::JournalError) {
         | JournalError::SequenceGap { .. }
         | JournalError::ReplayKeyMismatch { .. }
         | JournalError::ReplayEnvelopeSequenceMismatch { .. }
-        // Internal/operational errors
         | JournalError::Fjall(_)
         | JournalError::Encode(_)
         | JournalError::KeyCapacity

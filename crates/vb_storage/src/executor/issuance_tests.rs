@@ -1,6 +1,3 @@
-//! Isolated issuance tests using support PackedFixture.
-//! No production modifications; all behavior verified through actual fixtures.
-
 use super::issuance_test_support::{
     PackedFixture, TestResult, minimal_workflow, open_test_journal, read_counter,
     verify_artifact_readback,
@@ -8,7 +5,6 @@ use super::issuance_test_support::{
 use crate::admission;
 use vb_core::RuntimePolicy;
 
-// Case 1: Pure prepare across policies produces empty sequence.
 #[test]
 fn prepare_produces_no_sequence() -> TestResult {
     for policy in [
@@ -30,7 +26,6 @@ fn prepare_produces_no_sequence() -> TestResult {
     Ok(())
 }
 
-// Case 2a: Strict policy submit returns sequence 1.
 #[test]
 fn strict_submit_sequence_one() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -41,7 +36,6 @@ fn strict_submit_sequence_one() -> TestResult {
     fixture.check(&journal, &artifact, RuntimePolicy::Strict)
 }
 
-// Case 2b: Journaled policy submit returns sequence 1.
 #[test]
 fn journaled_submit_sequence_one() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -52,7 +46,6 @@ fn journaled_submit_sequence_one() -> TestResult {
     fixture.check(&journal, &artifact, RuntimePolicy::Journaled)
 }
 
-// Case 2c: Relaxed policy submit returns sequence 1.
 #[test]
 fn relaxed_submit_sequence_one() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -63,7 +56,6 @@ fn relaxed_submit_sequence_one() -> TestResult {
     fixture.check(&journal, &artifact, RuntimePolicy::Relaxed)
 }
 
-// Case 3: Same journal, three policies increment sequence.
 #[test]
 fn sequential_submissions_increment() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -84,7 +76,6 @@ fn sequential_submissions_increment() -> TestResult {
     Ok(())
 }
 
-// Case 4: Mixed default and catalog workflow submissions.
 #[test]
 fn mixed_default_and_catalog_submissions() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -116,7 +107,6 @@ fn mixed_default_and_catalog_submissions() -> TestResult {
     Ok(())
 }
 
-// Case 5: Journal reopened on same path preserves state.
 #[test]
 fn journal_reopen_preserves_sequence() -> TestResult {
     use crate::FjallJournal;

@@ -15,8 +15,6 @@
         })?)
     }
 
-    // Direct cleanup tests with synthetic aggregate ownership. These do not
-    // inject allocation failure, execute a drive, or establish recovery safety.
     #[test]
     fn failed_submit_cleanup_retains_checked_out_and_runtime_owned_accounting() -> TestResult {
         for runtime_only in [false, true] {

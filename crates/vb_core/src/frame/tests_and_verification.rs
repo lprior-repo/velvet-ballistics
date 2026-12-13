@@ -1,8 +1,3 @@
-//! Tests and verification harnesses extracted from frame.rs
-//!
-//! This module contains all `#[cfg(test)]` and `#[cfg(kani)]` modules that were
-//! previously inline in `frame.rs`.
-
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn)]
 mod tests {
@@ -14,9 +9,6 @@ mod tests {
     include!("tests_and_verification/tests_security_parallel.rs");
 }
 
-// Kani harnesses for PO-RUST-001-FRAME-KANI: validate_transition 64-pair proof.
-// Moved to module level (outside impl RunFrame) so Kani can discover them.
-// Uses a minimal inline transition function to avoid CoreResult (CoreError -> Capability drop loop).
 #[cfg(kani)]
 mod frame_kani_harnesses {
     use crate::frame::{

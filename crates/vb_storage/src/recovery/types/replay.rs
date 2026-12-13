@@ -4,23 +4,15 @@ use super::{RecoveryError, RecoveryResult};
 use crate::EventSeq;
 use vb_core::{ActionId, ActionTicket, RunId, SlotIdx, StepIdx, Taint, WorkflowDigest};
 
-/// Snapshot of a run's runtime state at a specific event sequence.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RunSnapshot {
-    /// Run identifier.
     pub run: RunId,
-    /// Sequence number at which this snapshot was taken.
     pub seq: EventSeq,
-    /// Compiled workflow digest.
     pub workflow: WorkflowDigest,
-    /// Slot values at snapshot time, compact binary form.
     pub slots: Vec<u8>,
-    /// Slot taint markers at snapshot time, compact binary form.
     pub taint: Vec<u8>,
 }
 
-/// Tracks which actions have been completed during recovery to prevent
-/// re-execution of non-idempotent actions.
 #[derive(Debug, Clone)]
 pub struct ActionReplayTracker {
     scheduled_tickets: std::collections::HashMap<(ActionId, StepIdx), ActionScheduleEvidence>,
@@ -126,8 +118,6 @@ impl ActionReplayTracker {
         }
     }
 
-    /// Records that an action was completed during normal execution.
-    /// During recovery, encountering this action again will block re-execution.
     pub fn mark_completed(&mut self, action: ActionId, step: StepIdx) {
         self.completed.insert((action, step));
     }
@@ -197,8 +187,6 @@ impl ActionReplayTracker {
         .map(|_| ())
     }
 
-    /// Checks per-action attempt identity when a full schedule is retained.
-    /// Pair-only legacy histories retain their existing resolution behavior.
     pub(crate) fn require_failed_attempt_matches_schedule(
         &self,
         action: ActionId,
@@ -216,25 +204,20 @@ impl ActionReplayTracker {
         Ok(())
     }
 
-    /// Records that an action failed during normal execution.
     pub fn mark_failed(&mut self, action: ActionId, step: StepIdx) {
         self.failed.insert((action, step));
     }
 
-    /// Production proof surface: the completed set contains this action/step pair.
     #[must_use]
     pub fn has_completed(&self, action: ActionId, step: StepIdx) -> bool {
         self.completed.contains(&(action, step))
     }
 
-    /// Production proof surface: the failed set contains this action/step pair.
     #[must_use]
     pub fn has_failed(&self, action: ActionId, step: StepIdx) -> bool {
         self.failed.contains(&(action, step))
     }
 
-    /// Checks whether an action has already been resolved (completed or failed)
-    /// and must not be re-executed during recovery.
     #[must_use]
     pub fn is_resolved(&self, action: ActionId, step: StepIdx) -> bool {
         self.completed.contains(&(action, step)) || self.failed.contains(&(action, step))

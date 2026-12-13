@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Tests for expression bytecode lowering.
 use super::{
     compile_expr_to_bytecode, compile_expr_to_bytecode_with_accessors,
     compile_expr_to_bytecode_with_step_slots,

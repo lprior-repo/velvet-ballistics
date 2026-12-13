@@ -1,8 +1,3 @@
-//! Byte-flipping mutation testing for IPC frames.
-//!
-//! Takes valid IPC frames, encodes them, then systematically flips bytes
-//! in the header and payload to verify that decoding produces either
-//! valid frames or typed errors — never panics.
 
 #![no_main]
 use libfuzzer_sys::fuzz_target;

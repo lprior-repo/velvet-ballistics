@@ -88,8 +88,6 @@ fn artifact() -> Result<crate::AcceptedArtifact, Box<dyn std::error::Error>> {
         .map_err(Into::into)
 }
 
-// Test-only same-layout serde carrier for hostile serialized inputs.
-// Field order and types must match RunInputsRecord exactly.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct InputsCarrier {
     run: u64,
@@ -104,16 +102,12 @@ fn hostile_record(
     valid: &RunInputsRecord,
     mutated_value: SlotValue,
 ) -> Result<RunInputsRecord, Box<dyn std::error::Error>> {
-    // Genuine record -> serialize -> decode to carrier -> mutate only value
-    // -> re-serialize -> decode as real record. Stored digest X untouched.
     let valid_bytes = postcard::to_allocvec(valid)?;
     let mut carrier: InputsCarrier = postcard::from_bytes(&valid_bytes)?;
 
-    // Prove identical layout: re-encoding unmodified carrier equals original.
     let roundtrip_bytes = postcard::to_allocvec(&carrier)?;
     assert_eq!(roundtrip_bytes, valid_bytes);
 
-    // Mutate only the scalar input value; stored input_digest remains X.
     carrier.inputs.first_mut().ok_or("missing input slot")?.1 = mutated_value;
     let hostile_bytes = postcard::to_allocvec(&carrier)?;
     let hostile: RunInputsRecord = postcard::from_bytes(&hostile_bytes)?;
@@ -125,7 +119,6 @@ fn duplicate_slot_record(
 ) -> Result<RunInputsRecord, Box<dyn std::error::Error>> {
     let valid_bytes = postcard::to_allocvec(valid)?;
     let mut carrier: InputsCarrier = postcard::from_bytes(&valid_bytes)?;
-    // Duplicate slot 0 so compute_input_digest detects duplicate.
     let first = *carrier.inputs.first().ok_or("missing input slot")?;
     carrier.inputs.push(first);
     let hostile_bytes = postcard::to_allocvec(&carrier)?;
@@ -138,7 +131,6 @@ fn a_hostile_decoded_record_carries_mismatched_input_digest() -> TestResult {
     let valid = record(801, Box::from([(SlotIdx::new(0), SlotValue::I64(11))]))?;
     let hostile = hostile_record(&valid, SlotValue::I64(22))?;
 
-    // All identity digests match; only the inputs mapping was mutated.
     assert_eq!(hostile.run(), valid.run());
     assert_eq!(hostile.artifact_digest(), valid.artifact_digest());
     assert_eq!(hostile.workflow_digest(), valid.workflow_digest());
@@ -146,7 +138,6 @@ fn a_hostile_decoded_record_carries_mismatched_input_digest() -> TestResult {
     assert_eq!(hostile.input_digest(), valid.input_digest());
     assert_eq!(hostile.inputs(), &[(SlotIdx::new(0), SlotValue::I64(22))]);
 
-    // Recomputing the digest over the mutated mapping differs from the stored digest.
     let recomputed = compute_input_digest(hostile.inputs())?;
     assert_ne!(recomputed, hostile.input_digest());
     assert_ne!(recomputed, valid.input_digest());
@@ -161,7 +152,6 @@ fn b_direct_fjall_append_rejects_self_inconsistent_digest_with_no_writes() -> Te
     let valid = record(802, Box::from([(SlotIdx::new(0), SlotValue::I64(11))]))?;
     let hostile = hostile_record(&valid, SlotValue::I64(22))?;
 
-    // Otherwise fully matching admission events; only the rehash can reject.
     let events = vec![
         accepted(&hostile, 0, hostile.workflow_digest()),
         receipt(&hostile, 1)?,
@@ -176,17 +166,13 @@ fn b_direct_fjall_append_rejects_self_inconsistent_digest_with_no_writes() -> Te
         "{result:?}"
     );
 
-    // No journal events written.
     assert!(journal.events_for_run(hostile.run())?.is_empty());
-    // No retained row written.
     assert_eq!(journal.run_inputs(hostile.run())?, None);
 
-    // Raw key inspection: no row under the run header key.
     let key = crate::keys::run_header_key(hostile.run())?;
     let raw = journal.run_inputs.get(key)?;
     assert!(raw.is_none(), "raw row unexpectedly written");
 
-    // Verify the run event keyspace has no entries for this run.
     let seq_key = crate::keys::run_event_key(hostile.run(), EventSeq::new(0))?;
     let raw_event = journal.events.get(seq_key.as_slice())?;
     assert!(raw_event.is_none(), "raw event unexpectedly written");
@@ -202,7 +188,6 @@ fn c_queued_enqueue_rejects_self_inconsistent_digest_before_queue_mutation() -> 
     let valid = record(803, Box::from([(SlotIdx::new(0), SlotValue::I64(11))]))?;
     let hostile = hostile_record(&valid, SlotValue::I64(22))?;
 
-    // Matching admission events; only rehash can reject.
     let events = vec![
         accepted(&hostile, 0, hostile.workflow_digest()),
         receipt(&hostile, 1)?,
@@ -215,13 +200,11 @@ fn c_queued_enqueue_rejects_self_inconsistent_digest_before_queue_mutation() -> 
         "{result:?}"
     );
 
-    // Queue unchanged.
     let counts_after = queue.pending_profile_counts()?;
     assert_eq!(counts_before, counts_after);
     let state_after = format!("{queue:?}");
     assert_eq!(state_before, state_after);
 
-    // Attempt flush: Fjall unchanged, hostile run has no row or events.
     let flush_result = queue.flush_batch_durable(&journal)?;
     assert_eq!((flush_result.drained, flush_result.written), (0, 0));
     assert!(journal.events_for_run(hostile.run())?.is_empty());
@@ -261,13 +244,11 @@ fn c2_queued_enqueue_with_preloaded_valid_batch_rejects_hostile() -> TestResult 
         "{result:?}"
     );
 
-    // Pre-loaded valid batch still pending; hostile never entered queue.
     let counts_after = queue.pending_profile_counts()?;
     assert_eq!(counts_before, counts_after);
     let state_after = format!("{queue:?}");
     assert_eq!(state_before, state_after);
 
-    // Flush: only the valid batch is written; hostile run has no row or events.
     let report = queue.flush_batch_durable(&journal)?;
     assert_eq!((report.drained, report.written), (2, 2));
     assert_eq!(journal.events_for_run(valid.run())?, valid_events);
@@ -296,7 +277,6 @@ fn d_valid_record_commits_through_direct_api() -> TestResult {
         crate::types::DurabilityProfile::Strict,
     )?;
 
-    // Atomic event+row persisted and readable.
     assert_eq!(journal.events_for_run(valid.run())?, events);
     assert_eq!(journal.run_inputs(valid.run())?, Some(valid));
     Ok(())
@@ -336,7 +316,6 @@ fn e_duplicate_slots_surfaces_input_schema_mismatch() -> TestResult {
     let valid = record(808, Box::from([(SlotIdx::new(0), SlotValue::I64(11))]))?;
     let duplicate = duplicate_slot_record(&valid)?;
 
-    // The admission event still binds the original digest.
     let events = vec![
         accepted(&duplicate, 0, duplicate.workflow_digest()),
         receipt(&duplicate, 1)?,
@@ -439,11 +418,9 @@ fn f_cold_reopen_recovers_valid_admitted_run_inputs() -> TestResult {
     )?;
     journal.commit_run_submission(&submission, RuntimePolicy::Strict)?;
 
-    // Close and reopen the same directory (cold recovery).
     drop(journal);
     let reopened = FjallJournal::open(&path, None)?;
 
-    // Recover from durable state only.
     let mut issued = artifact()?;
     issued.accepted_at_seq = EventSeq::new(1);
     crate::admission::bind_artifact_digest(&mut issued)?;
@@ -476,7 +453,6 @@ fn f_cold_reopen_recovers_valid_admitted_run_inputs() -> TestResult {
     match retained {
         Some(RetainedRunInputs::Scalar(record)) => {
             assert_eq!(record, valid);
-            // Validate the durable admission receipt against the retained record.
             let admission_event = durable_events
                 .iter()
                 .find(|e| matches!(e, JournalEvent::RunAdmissionBudget { .. }))
@@ -484,7 +460,6 @@ fn f_cold_reopen_recovers_valid_admitted_run_inputs() -> TestResult {
             record.validate_admission(admission_event)?;
             record.validate_workflow(&workflow)?;
 
-            // Full admitted-run-inputs read with admission binding.
             let admitted = reopened.admitted_run_inputs(
                 valid.run(),
                 valid.artifact_digest(),

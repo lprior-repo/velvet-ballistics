@@ -1,13 +1,9 @@
-//! Tests for gate 11 loop body graph validation.
-
 use super::*;
 use crate::ValidationError;
 use vb_core::ids::{ConstIdx, SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNodeKind, node};
 
 use super::super::test_helpers::{finish_node, make_parts, nop_node};
-
-// -- Pass cases --
 
 #[test]
 fn accepts_nop_workflow() {
@@ -211,8 +207,6 @@ fn accepts_error_handler_with_valid_steps() {
     let parts = make_parts(nodes, 1);
     assert_eq!(validate_gate_11_loop_body_graph(&parts), Ok(()));
 }
-
-// -- Fail cases --
 
 #[test]
 fn rejects_for_each_body_out_of_range() {

@@ -1,4 +1,3 @@
-//! Staged model controls exercise real custody code through scripted external child I/O.
 use super::*;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;

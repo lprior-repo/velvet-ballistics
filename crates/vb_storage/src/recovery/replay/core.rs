@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Core replay logic for journal recovery.
-//!
-//! Provides:
-//! - Event replay with divergence detection
-//! - Non-idempotent action blocking
-//! - Snapshot-plus-tail replay
 
 use super::attempt::compute_max_attempt;
 pub use super::attempt::{
@@ -25,13 +19,6 @@ pub use full::{
     recover_snapshot_plus_tail,
 };
 
-/// Core replay logic for all journal event kinds.
-/// Populates the action tracker and detects divergence.
-///
-/// ## Filtering (PRE-001)
-/// Only events from the latest execution attempt affect live state.
-/// Events from older attempts are excluded from state transition logic
-/// but are still included in the returned output for diagnostics.
 pub fn replay_events(
     events: &[JournalEvent],
     tracker: &mut ActionReplayTracker,
@@ -67,9 +54,6 @@ fn replay_events_with_schedule_requirement(
     Ok(replayed)
 }
 
-/// Dispatch a single non-stale event to its per-variant helper. Returns the
-/// updated `last_step` so `StepStarted` ordering state flows across
-/// iterations; all other variants pass `last_step` through unchanged.
 fn dispatch_replay_event(
     event: &JournalEvent,
     tracker: &mut ActionReplayTracker,
@@ -99,7 +83,6 @@ fn dispatch_replay_event(
     }
 }
 
-/// Step ordering check for `StepStarted` events.
 fn replay_step_started_event(
     step: StepIdx,
     last_step: Option<StepIdx>,
@@ -120,13 +103,6 @@ fn replay_step_started_event(
     }
     Ok(Some(step))
 }
-/// Checks whether the found action ABI digest matches any of the expected digests.
-///
-/// Returns `Ok(())` only when the action is in the expected list and the
-/// persisted digest is non-zero and matches.
-///
-/// Returns `ActionAbiMismatch` when the action is in the expected list
-/// but the digests differ.
 pub(crate) fn check_action_abi_digest_against_expected(
     action_id: ActionId,
     found: WorkflowDigest,
@@ -192,9 +168,6 @@ fn replay_action_event(
     }
 }
 
-/// Envelope variant: verifies the action envelope digest, optionally
-/// requires a prior scheduled ticket (driven by `require_schedule`), then
-/// marks the envelope complete.
 fn replay_action_completed_envelope_event(
     event: &JournalEvent,
     tracker: &mut ActionReplayTracker,
@@ -241,8 +214,6 @@ fn replay_action_completed_envelope_event(
         *action_abi_digest,
     )
 }
-/// Reject the event when the (action, step) pair has already been resolved
-/// during this replay, preserving the non-idempotency invariant.
 fn reject_if_resolved(
     tracker: &ActionReplayTracker,
     action: ActionId,

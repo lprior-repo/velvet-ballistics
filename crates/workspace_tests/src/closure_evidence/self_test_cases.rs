@@ -1,5 +1,3 @@
-//! Self-test case definitions.
-
 use crate::closure_evidence::self_test::self_test_fixture as fx;
 
 #[path = "self_test_shape_cases.rs"]

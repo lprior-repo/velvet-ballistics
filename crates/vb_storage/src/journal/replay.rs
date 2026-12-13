@@ -9,24 +9,12 @@ use crate::{
 };
 use fjall::Readable;
 
-/// Allocation-free replay collection admission decision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ReplayPushLimitDecision {
-    /// Another event may be collected.
-    Accept {
-        /// Event count after accepting the next event.
-        observed: usize,
-    },
-    /// Collecting another event would violate the replay limit.
-    TooMany {
-        /// Configured replay limit.
-        limit: usize,
-        /// Event count that crossed the limit, or `usize::MAX` on overflow.
-        observed: usize,
-    },
+    Accept { observed: usize },
+    TooMany { limit: usize, observed: usize },
 }
 
-/// Classifies one replay collection push without allocating or touching storage.
 pub(crate) fn classify_replay_push_len(
     current_len: usize,
     limit: EventReplayLimit,
@@ -49,28 +37,10 @@ pub(crate) fn classify_replay_push_len(
 }
 
 impl FjallJournal {
-    /// Replays one run's events in contiguous per-run sequence order.
-    ///
-    /// This is the **snapshot+tail** reader: when a durable snapshot exists
-    /// for the run, the lower bound is set to the snapshot sequence + 1 so
-    /// that pre-snapshot events are not re-replayed (they are summarized
-    /// inside the snapshot). Use [`Self::events_for_run_full`] for the
-    /// full-journal counterpart.
     pub fn events_for_run(&self, run: vb_core::RunId) -> Result<Vec<JournalEvent>, JournalError> {
         self.events_for_run_bounded(run, EventReplayLimit::DEFAULT)
     }
 
-    /// Replays one run's events from `EventSeq::new(0)` to the highest
-    /// observed seq for the run.
-    ///
-    /// This is the **full-journal** reader for the recovery boundary (master
-    /// §18 persistence invariant 3, "Recovery replays snapshots plus tail
-    /// journal or full journal deterministically"). It does NOT consult
-    /// `latest_durable_snapshot_seq`; every event from seq 0 is returned
-    /// regardless of any durable snapshot, so the caller can verify the
-    /// complete run history including the `RunAccepted`, `RunAdmission`,
-    /// pre-snapshot step / slot / action lifecycle events that the
-    /// snapshot+tail reader (`events_for_run`) skips.
     pub fn events_for_run_full(
         &self,
         run: vb_core::RunId,
@@ -78,10 +48,6 @@ impl FjallJournal {
         self.events_for_run_full_bounded(run, EventReplayLimit::DEFAULT)
     }
 
-    /// Returns the raw bytes for a specific event by (run, seq) key.
-    ///
-    /// This is a public query API to support external verification of event writes
-    /// from outside the `vb_storage` crate (e.g., integration tests).
     pub fn get_event_bytes(
         &self,
         run: vb_core::RunId,
@@ -92,10 +58,6 @@ impl FjallJournal {
         Ok(result?.map(|s| s.to_vec()))
     }
 
-    /// Replays one run's events with an explicit event collection bound.
-    ///
-    /// Snapshot+tail semantics: starts after `latest_durable_snapshot_seq`
-    /// when present, otherwise from `EventSeq::new(0)`.
     pub fn events_for_run_bounded(
         &self,
         run: vb_core::RunId,
@@ -114,9 +76,6 @@ impl FjallJournal {
         self.events_for_run_from(run, start_seq, first_event, limit)
     }
 
-    /// Replays one run's events from `EventSeq::new(0)` with an explicit
-    /// event collection bound. Full-journal semantics: pre-snapshot events
-    /// are returned; the durable snapshot is not consulted for sequencing.
     pub fn events_for_run_full_bounded(
         &self,
         run: vb_core::RunId,
@@ -126,7 +85,6 @@ impl FjallJournal {
         self.events_for_run_from(run, start, start, limit)
     }
 
-    /// Returns events for a run starting from a given sequence, with validation.
     pub(crate) fn events_for_run_from(
         &self,
         run: vb_core::RunId,
@@ -140,9 +98,6 @@ impl FjallJournal {
         let run_prefix = run_prefix_key(run)?;
         let snap = self.database.snapshot();
 
-        // The lower-bound range starts at the first required key, so replay never
-        // linearly skips pre-snapshot events. The prefix check terminates at the
-        // first lexicographic key for another run in this keyspace.
         for item in snap.range(&self.events, start_key..) {
             let (key, value) = item.into_inner_if(|key| key.as_ref().starts_with(&run_prefix))?;
             let Some(value) = value else {

@@ -26,10 +26,6 @@ mod edge_case_tests {
         (temp, journal)
     }
 
-    // =========================================================================
-    // Disk full simulation
-    // =========================================================================
-
     #[test]
     fn persist_strict_handles_simulated_failure() {
         let (_temp, journal) = temp_journal();
@@ -65,14 +61,10 @@ mod edge_case_tests {
             seq: EventSeq::new(0),
             workflow: WorkflowDigest::from_bytes([0x11; 32]),
         };
-        // Stage the event via the unfsynced path: visible in the WAL memtable
-        // but not yet fsync'd.
         journal
             .append_journaled(&event)
             .expect("append_journaled should stage the event");
 
-        // First persist_strict fails (simulated disk failure via the persist
-        // hook, which is the correct hook for the persist_strict() path).
         journal.fail_next_persist_for_test();
         let result = journal.persist_strict();
         assert!(
@@ -81,25 +73,12 @@ mod edge_case_tests {
             result
         );
 
-        // Retry: the hook is auto-consumed, so the second persist_strict
-        // succeeds and the staged event remains visible throughout.
         journal
             .persist_strict()
             .expect("retry persist_strict should succeed");
         let events = journal.events_for_run(run).expect("replay should succeed");
         assert_eq!(events.len(), 1);
     }
-
-    // =========================================================================
-    // vb-o6qcf.3: append_strict batch-commit fault injection (LIVE regression)
-    // =========================================================================
-    //
-    // Closes the evidence gap from vb-6da68: the design-correct append_strict
-    // fix had NO live test proving that a commit failure on the batched path
-    // leaves the event not-visible and that retry is idempotent-Ok. This test
-    // injects a synthetic JournalError::Fjall via the cfg(test) hook in
-    // JournalWriteBatch::commit (the exact path append_strict uses) BEFORE
-    // the real OwnedWriteBatch reaches Fjall, then asserts the full contract.
 
     #[test]
     fn append_strict_commit_failure_leaves_event_not_visible_and_retry_is_idempotent() {
@@ -111,12 +90,8 @@ mod edge_case_tests {
             workflow: WorkflowDigest::from_bytes([0x22; 32]),
         };
 
-        // (a) Arm the batch-commit fault hook: the NEXT
-        // JournalWriteBatch::commit() (the path append_strict uses) returns
-        // Err(JournalError::Fjall) WITHOUT touching the real Fjall store.
         journal.fail_next_batch_commit_for_test();
 
-        // (b) append_strict must surface a Fjall error, NOT DuplicateEvent.
         let result = journal.append_strict(&event);
         assert!(
             matches!(result, Err(JournalError::Fjall(_))),
@@ -124,9 +99,6 @@ mod edge_case_tests {
             result
         );
 
-        // (c) The event must NOT be visible: the batch never reached Fjall,
-        // so the staged insert was rejected atomically and no reader can
-        // observe it. events_for_run returns an empty vector.
         let visible = journal
             .events_for_run(run)
             .expect("replay after failed commit should succeed");
@@ -135,10 +107,6 @@ mod edge_case_tests {
             "event must not be visible after a failed batch commit"
         );
 
-        // (d) Retry WITHOUT clearing anything extra: the hook was auto-consumed
-        // (exactly once), so the retry re-stages and commits cleanly. It must
-        // be Ok — NOT DuplicateEvent — proving the retry is idempotent after a
-        // non-visible failure.
         let retry = journal.append_strict(&event);
         assert!(
             retry.is_ok(),
@@ -146,7 +114,6 @@ mod edge_case_tests {
             retry
         );
 
-        // (e) The event is now durable and visible to readers.
         let replayed = journal
             .events_for_run(run)
             .expect("replay after retry should succeed");
@@ -160,10 +127,6 @@ mod edge_case_tests {
             "replayed event must equal the appended event"
         );
     }
-
-    // =========================================================================
-    // Concurrent access patterns
-    // =========================================================================
 
     #[test]
     fn multiple_threads_append_to_different_runs() {
@@ -333,10 +296,6 @@ mod edge_case_tests {
         assert!(events.len() >= 1, "should have at least initial event");
     }
 
-    // =========================================================================
-    // Very large values
-    // =========================================================================
-
     #[test]
     fn very_large_blob_payload() {
         let (_temp, journal) = temp_journal();
@@ -460,10 +419,6 @@ mod edge_case_tests {
         }
     }
 
-    // =========================================================================
-    // Rapid open/close cycles
-    // =========================================================================
-
     #[test]
     fn rapid_open_close_cycles_preserve_data() {
         let temp = tempfile::tempdir().expect("tempdir");
@@ -544,10 +499,6 @@ mod edge_case_tests {
         assert_eq!(events[0].seq(), EventSeq::new(0));
         assert_eq!(events[1].seq(), EventSeq::new(1));
     }
-
-    // =========================================================================
-    // Record kind boundary tests
-    // =========================================================================
 
     #[test]
     fn encode_rejects_unknown_magic() {
@@ -639,10 +590,6 @@ mod edge_case_tests {
         assert!(result.is_ok(), "empty payload should be accepted");
     }
 
-    // =========================================================================
-    // Batch edge cases
-    // =========================================================================
-
     #[test]
     fn batch_commit_then_second_batch_with_same_run_seq_rejected() {
         let (_temp, journal) = temp_journal();
@@ -693,10 +640,6 @@ mod edge_case_tests {
         assert!(batch.is_empty());
         batch.commit().expect("empty strict batch commit");
     }
-
-    // =========================================================================
-    // Queue edge cases
-    // =========================================================================
 
     #[test]
     fn queue_capacity_one_single_enqueue_dequeue() {

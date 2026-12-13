@@ -1,10 +1,3 @@
-//! Pure text-to-findings policy evaluation.
-//!
-//! Returns findings in the exact order required by the contract:
-//! node findings (line order), vocabulary findings (declared order),
-//! control-flow findings (declared order), stale finish finding,
-//! finish rejection contradictions (line order), missing required wording.
-
 use crate::doc_taint_consistency::rules::*;
 use crate::doc_taint_consistency::splitlines::python_splitlines;
 

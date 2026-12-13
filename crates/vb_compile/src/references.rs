@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Reference validation for compiled workflow ASTs.
-//!
-//! Delegates core reference validation to `vb_validate::references` to avoid
-//! duplicating validation logic. Handles compile-specific references (slot
-//! accessors) locally since those are not part of the standalone validator's
-//! surface.
 
 use crate::ast::WorkflowAst;
 use crate::{CompileError, CompileErrors};
@@ -21,12 +15,10 @@ use collect::{
 pub(crate) fn validate_workflow_ast(ast: &WorkflowAst) -> Result<(), CompileErrors> {
     let tables = build_ref_tables(ast);
     let mut errors = Vec::new();
-    // Top-level declarations have no step context
     collect_references_from_value_entries(&ast.inputs, &tables, &mut errors, None);
     collect_references_from_value_entries(&ast.vars, &tables, &mut errors, None);
     collect_references_from_expression_entries(&ast.result, &tables, &mut errors, None);
     collect_references_from_values(&ast.examples, &tables, &mut errors, None);
-    // Steps have step context for prior-reference validation
     collect_references_from_steps(&ast.steps, &tables, &mut errors);
     if errors.is_empty() {
         Ok(())
@@ -35,10 +27,6 @@ pub(crate) fn validate_workflow_ast(ast: &WorkflowAst) -> Result<(), CompileErro
     }
 }
 
-/// Validates a reference from the compiler AST.
-///
-/// Handles compile-specific references (`$slot.*`) locally and delegates
-/// everything else to `vb_validate::references::validate_single_reference_with_context`.
 fn validate_compile_reference(
     reference: &str,
     tables: &RefTables,
@@ -48,17 +36,12 @@ fn validate_compile_reference(
         return Ok(());
     };
     let Some((root, tail)) = body.split_once('.') else {
-        // Bare reference -- delegate to shared validation
         return validate_single_reference_with_context(reference, tables, step_index)
             .map_err(|e| map_validation_error(reference, &e));
     };
-    // Compile-specific: slot references are not in the standalone validator
     if matches!(root, "slot" | "slots") {
         return validate_slot_reference(reference, root, tail);
     }
-    // Compile-specific: reject accessor paths after declared names
-    // (e.g., $vars.data.field is unsupported because the compiler
-    // does not support accessor traversal on vars/inputs/secrets)
     if let Some(error) = check_accessor_path(reference, root, tail, tables) {
         return Err(error);
     }
@@ -66,7 +49,6 @@ fn validate_compile_reference(
         .map_err(|e| map_validation_error(reference, &e))
 }
 
-/// Validates a `$slot.*` reference (compile-specific).
 fn validate_slot_reference(reference: &str, root: &str, tail: &str) -> Result<(), CompileError> {
     let (slot, path) = match tail.split_once('.') {
         Some((slot, path)) => (slot, Some(path)),
@@ -96,7 +78,6 @@ fn validate_slot_reference(reference: &str, root: &str, tail: &str) -> Result<()
 fn numeric_accessor_path(path: &str) -> bool {
     let mut saw_segment = false;
     for segment in path.split('.') {
-        // Reject empty segments (e.g., from "$slot.1..0") and non-numeric segments.
         if segment.is_empty() {
             return false;
         }
@@ -108,22 +89,16 @@ fn numeric_accessor_path(path: &str) -> bool {
     saw_segment
 }
 
-/// Checks for unsupported accessor paths after declared names.
-///
-/// For example, `$vars.data.field` has an accessor path `field` after the
-/// declared name `data`, which the compiler does not support.
 fn check_accessor_path(
     reference: &str,
     root: &str,
     tail: &str,
     tables: &RefTables,
 ) -> Option<CompileError> {
-    // Only check accessor paths for name-rooted references
     #[allow(clippy::question_mark)]
     let Some((name, path)) = tail.split_once('.') else {
         return None;
     };
-    // Check if the root+name is declared; if so, the trailing path is unsupported
     let is_declared = match root {
         "input" => tables.contains_input(name),
         "var" | "vars" => tables.contains_var(name),
@@ -141,8 +116,6 @@ fn check_accessor_path(
     None
 }
 
-/// Maps a `vb_validate::ValidationError` from shared reference validation into
-/// a `CompileError` with source-location context.
 fn map_validation_error(reference: &str, error: &vb_validate::ValidationError) -> CompileError {
     match error {
         vb_validate::ValidationError::SecretNotDeclared { secret } => {

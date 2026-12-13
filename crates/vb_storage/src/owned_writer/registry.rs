@@ -3,7 +3,6 @@ use super::types::{Capacity, Generations, Key};
 use super::{OwnedWriterError as Error, OwnedWriterQuarantine as Reason};
 use std::sync::{Mutex, MutexGuard, OnceLock, TryLockError};
 
-/// Exactly one instance is initialized inside the actual FjallJournal aggregate.
 #[derive(Default)]
 pub(crate) struct OwnedWriterRegistry {
     gate: Mutex<Generations>,
@@ -22,8 +21,6 @@ impl OwnedWriterRegistry {
     pub(super) fn acquire(&self, run: vb_core::RunId, capacity: Capacity) -> Result<Key, Error> {
         let mut generations = self.lock()?;
         generations.ensure_available()?;
-        // This gate is the only initializer. OnceLock::get never waits, and set
-        // cannot encounter another initializer while this gate is held.
         if self.table.get().is_none() {
             let table = FixedTable::new(capacity)?;
             self.table
@@ -70,16 +67,11 @@ impl OwnedWriterRegistry {
         self.entry(key)?.release(key)
     }
 
-    /// A failed nonblocking Drop release leaves the original table entry intact.
     pub(super) fn release_on_drop(&self, key: Key) {
         match self.release(key) {
             Ok(()) => {}
-            Err(Error::Contended | Error::Poisoned | Error::Quarantined { .. }) => {
-                // Retain ownership/uncertainty until full store teardown.
-            }
-            Err(Error::StaleOwnership { .. } | Error::WrongStore) => {
-                // A failed identity check never changes the replacement owner.
-            }
+            Err(Error::Contended | Error::Poisoned | Error::Quarantined { .. }) => {}
+            Err(Error::StaleOwnership { .. } | Error::WrongStore) => {}
             Err(
                 Error::InvalidCapacity { .. }
                 | Error::CapacityMismatch { .. }
@@ -88,9 +80,7 @@ impl OwnedWriterRegistry {
                 | Error::Busy { .. }
                 | Error::GenerationExhausted
                 | Error::RegistryInvariant,
-            ) => {
-                // No other refusal can make the checked release publish a free slot.
-            }
+            ) => {}
         }
     }
 }

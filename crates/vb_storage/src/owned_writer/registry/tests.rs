@@ -138,7 +138,6 @@ fn actual_guard_poison_result_uses_the_real_public_api_classifier_without_unwind
         .map_err(|_| "gate unavailable")?;
     let input = Err(TryLockError::Poisoned(PoisonError::new(held)));
     assert_eq!(super::classify_lock(input).err(), Some(Error::Poisoned));
-    // Classification only: constructing this result did not poison std::Mutex.
     let owner = journal.try_acquire_owned_writer(RunId::new(1), 1)?;
     journal.validate_owned_writer(&owner)?;
     Ok(())

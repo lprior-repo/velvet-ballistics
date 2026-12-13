@@ -315,10 +315,6 @@ struct SchemaOneMissingFieldCase {
     name: &'static str,
 }
 
-/// Serializes a ticket in the schema-one shape, without the fencing token.
-///
-/// The fixtures below model bytes written before the token existed; encoding
-/// the current struct would make the "historical" payload current.
 mod schema_one_ticket_wire {
     use super::*;
     use serde::Serialize;

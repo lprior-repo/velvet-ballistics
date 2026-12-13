@@ -1,5 +1,3 @@
-//! Capability schema fuzz target bodies.
-
 use vb_core::WorkflowParts;
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::capability::Capability;

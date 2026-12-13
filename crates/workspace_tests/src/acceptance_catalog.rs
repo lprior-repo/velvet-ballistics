@@ -138,10 +138,6 @@ fn validate_deferred_follow_up(
     }
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-// OBL-CAT-001 through OBL-CAT-004: unit tests for catalog validation
-// ──────────────────────────────────────────────────────────────────────────────
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -164,14 +160,12 @@ mod tests {
         }
     }
 
-    // OBL-CAT-001: validate_catalog returns Ok for valid catalog.
     #[test]
     fn validate_catalog_valid() {
         let scenarios = &[valid_scenario("CAT-001"), valid_scenario("CAT-002")];
         assert_eq!(validate_catalog(scenarios), Ok(()));
     }
 
-    // OBL-CAT-002: validate_catalog returns Err(DuplicateScenarioId) on duplicate ids.
     #[test]
     fn validate_catalog_duplicate_id() {
         let scenarios = &[valid_scenario("CAT-DUP"), valid_scenario("CAT-DUP")];
@@ -183,10 +177,8 @@ mod tests {
         );
     }
 
-    // OBL-CAT-003: validate_catalog returns Err(MissingGivenWhenThen) for empty GWT.
     #[test]
     fn validate_catalog_missing_gwt() {
-        // Missing given
         let mut s1 = valid_scenario("CAT-MISS-GIVEN");
         s1.given = "";
         assert_eq!(
@@ -196,7 +188,6 @@ mod tests {
             })
         );
 
-        // Missing when
         let mut s2 = valid_scenario("CAT-MISS-WHEN");
         s2.when = "";
         assert_eq!(
@@ -206,7 +197,6 @@ mod tests {
             })
         );
 
-        // Missing then
         let mut s3 = valid_scenario("CAT-MISS-THEN");
         s3.then = "";
         assert_eq!(
@@ -217,8 +207,6 @@ mod tests {
         );
     }
 
-    // OBL-CAT-004: validate_catalog returns Err(MissingExactAssertion) when
-    //              scenario has neither expected_outcome nor expected_error.
     #[test]
     fn validate_catalog_missing_assertion() {
         let mut scenario = valid_scenario("CAT-MISS-ASSERT");

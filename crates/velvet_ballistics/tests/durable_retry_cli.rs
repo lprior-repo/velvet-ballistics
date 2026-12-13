@@ -1,11 +1,4 @@
 #![forbid(unsafe_code)]
-//! CLI durable retry integration tests (vb-r5c1c).
-//!
-//! These tests produce a real failed run (with a durable retry checkpoint) through
-//! the public `Runtime` + `FjallJournal` boundary, then invoke the actual
-//! `velvet-ballistics retry` binary and assert re-execution or non-mutating
-//! rejection. No manually-constructed checkpoints, no test flags, no fabricated
-//! journal events.
 
 use std::num::NonZeroUsize;
 use std::process::Output;
@@ -150,8 +143,6 @@ fn pending_ticket(runtime: &Runtime, run: RunId) -> Result<ActionTicket, String>
         .ok_or_else(|| format!("run {run:?} has no pending action ticket"))
 }
 
-/// Produces a durable failed run (with a retry checkpoint) and closes the journal.
-/// Returns the run id and the durable event count at failure time.
 fn produce_failed_run(path: &std::path::Path, run: RunId) -> Result<usize, String> {
     let journal = Arc::new(FjallJournal::open(path, None).map_err(|e| e.to_string())?);
     let workflow = action_workflow()?;

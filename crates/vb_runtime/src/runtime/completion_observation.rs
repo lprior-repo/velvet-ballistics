@@ -1,11 +1,3 @@
-//! Opt-in bounded observations of accepted terminal outcomes.
-//!
-//! A receipt means the terminal append wrapper succeeded and the live result
-//! was captured. It does not promise physical durability for a volatile journal.
-//! Absence after an execution error does not prove that no event was accepted:
-//! journal append can precede a failing sequence update. Neither execution nor
-//! observation errors imply that retrying effects is safe.
-
 use core::num::NonZeroU16;
 use vb_core::ids::RunId;
 use vb_core::value::{FiniteF64, SlotValue, Taint};
@@ -13,7 +5,6 @@ use vb_core::value::{FiniteF64, SlotValue, Taint};
 use crate::RuntimeResult;
 use crate::shard::types::RunState;
 
-/// Owned scalar values that never retain a released frame's arena handles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OwnedCompletionScalar {
     Null,
@@ -22,7 +13,6 @@ pub enum OwnedCompletionScalar {
     F64(FiniteF64),
 }
 
-/// Clean scalar observation, or a value-free restricted/unsupported outcome.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompletionValueObservation {
     Available(OwnedCompletionScalar),
@@ -30,7 +20,6 @@ pub enum CompletionValueObservation {
     Unavailable,
 }
 
-/// Positive evidence of an accepted terminal outcome, not whole-tick success.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CompletionObservation {
     pub run: RunId,
@@ -38,29 +27,23 @@ pub struct CompletionObservation {
     pub result: CompletionValueObservation,
 }
 
-/// Caller-owned output for one shard. An occupied slot must be cleared by its owner.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct CompletionObservationSlot {
     pub first: Option<CompletionObservation>,
-    /// A second capture occurred, even for the same run/attempt. The first stays
-    /// intact, but callers must not treat it as an unambiguous result.
     pub conflict: bool,
 }
 
-/// Rejection before any shard processing occurs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ObservationPreflightError {
     BufferTooShort { required: usize, provided: usize },
     SlotNotEmpty { index: usize },
 }
 
-/// Observer completeness failed without changing the execution result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ObservationConflict {
     MultipleCompletions,
 }
 
-/// Independent execution and observation outcomes; receipts survive either error.
 #[derive(Debug)]
 pub struct ObservedTickOutcome {
     pub execution: RuntimeResult<bool>,

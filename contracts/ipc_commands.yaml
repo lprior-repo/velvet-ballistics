@@ -1,0 +1,46 @@
+
+frame:
+  source: crates/vb_ipc/src/constants.rs
+  magic: 0x5642_4C54
+  version: 1
+  header_len: 24
+  default_max_payload_bytes: 1048576
+
+command_flags:
+  source: crates/vb_ipc/src/commands.rs
+  reserved_global_mask: 0xFF00
+  reject_on: "flags & reserved_global_mask != 0 -> ReservedBitsSet (0x3024); flags & !valid_mask(command) != 0 -> InvalidCommandFlags (0x3023)"
+
+commands:
+  - {variant: SubmitRun, wire: 1, valid_mask: 0x00FF}
+  - {variant: SubmitRunInline, wire: 2, valid_mask: 0x00FF}
+  - {variant: CancelRun, wire: 3, valid_mask: 0x0000}
+  - {variant: InspectRun, wire: 4, valid_mask: 0x0003}
+  - {variant: ListEvents, wire: 5, valid_mask: 0x00FF}
+  - {variant: AnswerAsk, wire: 6, valid_mask: 0x0000}
+  - {variant: CompleteAction, wire: 7, valid_mask: 0x0000}
+  - {variant: FailAction, wire: 8, valid_mask: 0x0000}
+  - {variant: DrainTrace, wire: 9, valid_mask: 0x0007}
+  - {variant: Health, wire: 10, valid_mask: 0x0000}
+  - {variant: Shutdown, wire: 11, valid_mask: 0x0000}
+  - {variant: "UnknownCommand(u16)", wire: 12, valid_mask: 0x0000, note: "wire 12 is the decode fallback; not a client command"}
+  - {variant: SubmitBoundGateDecision, wire: 18, valid_mask: 0x0000}
+
+responses:
+  source: crates/vb_ipc/src/server/mod.rs
+  variants:
+    - "AcceptedRun {run_id: u64}"
+    - Healthy
+    - ShuttingDown
+    - "TraceCount {count: u32}"
+    - "Events {events: Vec<IpcTraceEvent>}"
+    - "Inspected {run_id: u64}"
+    - BadRequest
+    - "PayloadError {diagnostic: u16, message: String}"
+    - CommandPayloadMismatch
+    - WorkflowResolutionRequired
+    - WorkflowResolutionUnsupported
+    - WorkflowDigestMismatch
+    - "CountOutOfRange {actual: usize, limit: u32}"
+    - "FrameError {message: String}"
+    - "RuntimeError {message: String}"

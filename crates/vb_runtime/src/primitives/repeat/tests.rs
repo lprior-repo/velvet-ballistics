@@ -70,8 +70,6 @@ fn repeat_check_routes_to_body_when_attempts_remain() {
 
     let result = repeat_check(&mut run, attempt_slot, done, Some(next_body), StepIdx::ZERO);
 
-    // current_attempt=2 is incremented to 3, which is still < max_attempts=5,
-    // so the loop routes back to the body entry point.
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), next_body);
 }
@@ -164,15 +162,10 @@ fn repeat_check_rejects_reserved_repeat_state_bits() {
     assert_eq!(result, Err(invalid_repeat_state()));
 }
 
-// BDD tests for repeat primitives
-
 #[test]
 fn repeat_start_returns_error_when_output_missing() {
-    // Given a frame
     let mut run = fresh_frame();
-    // When calling repeat_start with output=None
     let result = repeat_start(&mut run, 5, StepIdx::new(1), StepIdx::new(2), None);
-    // Then it returns MissingOutputSlot
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -185,12 +178,9 @@ fn repeat_start_returns_error_when_output_missing() {
 
 #[test]
 fn repeat_start_encodes_max_attempts_in_output() {
-    // Given a frame
     let mut run = fresh_frame();
     let output = SlotIdx::new(0);
-    // When calling repeat_start with max_attempts=10
     let result = repeat_start(&mut run, 10, StepIdx::new(1), StepIdx::new(2), Some(output));
-    // Then the output slot encodes max_attempts=10, current=0
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     let packed = match *run
         .read_slot(output)
@@ -207,15 +197,12 @@ fn repeat_start_encodes_max_attempts_in_output() {
 
 #[test]
 fn repeat_attempt_returns_error_when_slot_is_not_i64() {
-    // Given a frame with a non-I64 in attempt slot
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     run.write_slot(attempt_slot, SlotValue::Bool(true))
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
-    // When calling repeat_attempt
     let result = repeat_attempt(&mut run, attempt_slot, StepIdx::new(1), StepIdx::new(2));
-    // Then it returns TypeMismatch
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
             assert_eq!(expected, "number");
@@ -229,13 +216,11 @@ fn repeat_attempt_returns_error_when_slot_is_not_i64() {
 
 #[test]
 fn repeat_check_returns_error_when_slot_is_not_i64() {
-    // Given a frame with a non-I64 in attempt slot
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     run.write_slot(attempt_slot, SlotValue::Bool(true))
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
-    // When calling repeat_check
     let result = repeat_check(
         &mut run,
         attempt_slot,
@@ -243,7 +228,6 @@ fn repeat_check_returns_error_when_slot_is_not_i64() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then it returns TypeMismatch
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
             assert_eq!(expected, "number");
@@ -257,16 +241,13 @@ fn repeat_check_returns_error_when_slot_is_not_i64() {
 
 #[test]
 fn repeat_check_returns_error_when_next_missing_and_attempts_remain() {
-    // Given a frame with attempts remaining
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     let packed = encoded(5, 1);
     run.write_slot(attempt_slot, SlotValue::I64(packed))
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
-    // When calling repeat_check with next=None and attempts remain
     let result = repeat_check(&mut run, attempt_slot, StepIdx::new(2), None, StepIdx::ZERO);
-    // Then it returns MissingNextStep
     match result {
         Err(EngineError::MissingNextStep { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -279,12 +260,10 @@ fn repeat_check_returns_error_when_next_missing_and_attempts_remain() {
 
 #[test]
 fn repeat_finish_returns_error_when_output_missing() {
-    // Given a frame with a result
     let mut run = fresh_frame();
     run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
-    // When calling repeat_finish with output=None
     let result = repeat_finish(
         &mut run,
         SlotIdx::new(0),
@@ -292,7 +271,6 @@ fn repeat_finish_returns_error_when_output_missing() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then it returns MissingOutputSlot
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -305,12 +283,10 @@ fn repeat_finish_returns_error_when_output_missing() {
 
 #[test]
 fn repeat_finish_returns_error_when_next_missing() {
-    // Given a frame
     let mut run = fresh_frame();
     run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
-    // When calling repeat_finish with next=None
     let result = repeat_finish(
         &mut run,
         SlotIdx::new(0),
@@ -318,7 +294,6 @@ fn repeat_finish_returns_error_when_next_missing() {
         None,
         StepIdx::ZERO,
     );
-    // Then it returns MissingNextStep
     match result {
         Err(EngineError::MissingNextStep { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -331,14 +306,12 @@ fn repeat_finish_returns_error_when_next_missing() {
 
 #[test]
 fn repeat_check_increments_attempt_counter() {
-    // Given a frame with max_attempts=5, current=2
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     let packed = encoded(5, 2);
     run.write_slot(attempt_slot, SlotValue::I64(packed))
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
-    // When calling repeat_check
     let result = repeat_check(
         &mut run,
         attempt_slot,
@@ -346,7 +319,6 @@ fn repeat_check_increments_attempt_counter() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then the attempt counter is incremented to 3
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     let updated = match *run
         .read_slot(attempt_slot)
@@ -363,7 +335,6 @@ fn repeat_check_increments_attempt_counter() {
 
 #[test]
 fn repeat_check_routes_to_done_at_exact_boundary() {
-    // Given a frame with max_attempts=3, current=2 (next increment = 3)
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     let done = StepIdx::new(5);
@@ -371,7 +342,6 @@ fn repeat_check_routes_to_done_at_exact_boundary() {
     run.write_slot(attempt_slot, SlotValue::I64(packed))
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
-    // When calling repeat_check
     let result = repeat_check(
         &mut run,
         attempt_slot,
@@ -379,14 +349,12 @@ fn repeat_check_routes_to_done_at_exact_boundary() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then it routes to done
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
 }
 
 #[test]
 fn repeat_finish_copies_result_to_output_slot() {
-    // Given a frame with result value in slot 0
     let mut run = fresh_frame();
     let result_slot = SlotIdx::new(0);
     let output = SlotIdx::new(1);
@@ -394,7 +362,6 @@ fn repeat_finish_copies_result_to_output_slot() {
     run.write_slot(result_slot, SlotValue::I64(77))
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
-    // When calling repeat_finish
     let result = repeat_finish(
         &mut run,
         result_slot,
@@ -402,7 +369,6 @@ fn repeat_finish_copies_result_to_output_slot() {
         Some(next_step),
         StepIdx::ZERO,
     );
-    // Then output slot has the result value
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(
         *run.read_slot(output)
@@ -414,38 +380,30 @@ fn repeat_finish_copies_result_to_output_slot() {
 
 #[test]
 fn encode_repeat_state_zero_max_attempts_is_invalid() {
-    // Given zero max attempts
     let result = encode_repeat_state(0, 0);
-    // Then it is rejected instead of silently encoding an invalid loop state.
     assert_eq!(result, Err(invalid_repeat_state()));
 }
 
 #[test]
 fn encode_decode_repeat_state_max_values() {
-    // Given max values
     let packed = encoded(u16::MAX, u16::MAX);
     let (max, current) = decoded(packed);
-    // Then both decode to max
     assert_eq!(max, u16::MAX);
     assert_eq!(current, u16::MAX);
 }
 
 #[test]
 fn repeat_start_increments_executed_counter() {
-    // Given a frame
     let mut run = fresh_frame();
     let output = SlotIdx::new(0);
     let before = run.executed();
-    // When calling repeat_start
     let result = repeat_start(&mut run, 5, StepIdx::new(1), StepIdx::new(2), Some(output));
-    // Then executed counter incremented
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.executed(), before + 1);
 }
 
 #[test]
 fn repeat_attempt_increments_executed_counter() {
-    // Given a frame with packed state
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     let packed = encoded(3, 1);
@@ -453,16 +411,13 @@ fn repeat_attempt_increments_executed_counter() {
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
     let before = run.executed();
-    // When calling repeat_attempt
     let result = repeat_attempt(&mut run, attempt_slot, StepIdx::new(1), StepIdx::new(2));
-    // Then executed counter incremented
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.executed(), before + 1);
 }
 
 #[test]
 fn repeat_check_increments_executed_counter_when_routing_to_body() {
-    // Given a frame with attempts remaining
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     let packed = encoded(5, 1);
@@ -470,7 +425,6 @@ fn repeat_check_increments_executed_counter_when_routing_to_body() {
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
     let before = run.executed();
-    // When calling repeat_check
     let result = repeat_check(
         &mut run,
         attempt_slot,
@@ -478,14 +432,12 @@ fn repeat_check_increments_executed_counter_when_routing_to_body() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then executed counter incremented
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.executed(), before + 1);
 }
 
 #[test]
 fn repeat_check_increments_executed_counter_when_routing_to_done() {
-    // Given a frame with exhausted attempts
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     let packed = encoded(3, 2);
@@ -493,7 +445,6 @@ fn repeat_check_increments_executed_counter_when_routing_to_done() {
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
     let before = run.executed();
-    // When calling repeat_check
     let result = repeat_check(
         &mut run,
         attempt_slot,
@@ -501,20 +452,17 @@ fn repeat_check_increments_executed_counter_when_routing_to_done() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then executed counter incremented
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.executed(), before + 1);
 }
 
 #[test]
 fn repeat_finish_increments_executed_counter() {
-    // Given a frame with result
     let mut run = fresh_frame();
     run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
     let before = run.executed();
-    // When calling repeat_finish
     let result = repeat_finish(
         &mut run,
         SlotIdx::new(0),
@@ -522,14 +470,12 @@ fn repeat_finish_increments_executed_counter() {
         Some(StepIdx::new(3)),
         StepIdx::ZERO,
     );
-    // Then executed counter incremented
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.executed(), before + 1);
 }
 
 #[test]
 fn repeat_check_updates_slot_value_even_when_routing_to_done() {
-    // Given a frame at the boundary
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     let done = StepIdx::new(5);
@@ -537,7 +483,6 @@ fn repeat_check_updates_slot_value_even_when_routing_to_done() {
     run.write_slot(attempt_slot, SlotValue::I64(packed))
         .ok()
         .unwrap_or_else(|| panic!("write must succeed"));
-    // When calling repeat_check
     let result = repeat_check(
         &mut run,
         attempt_slot,
@@ -545,7 +490,6 @@ fn repeat_check_updates_slot_value_even_when_routing_to_done() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then the slot value is updated to attempt=2
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
     let updated = match *run
@@ -563,7 +507,6 @@ fn repeat_check_updates_slot_value_even_when_routing_to_done() {
 
 #[test]
 fn encode_repeat_state_one_zero() {
-    // Given max_attempts=1, current=0
     let packed = encoded(1, 0);
     let (max, current) = decoded(packed);
     assert_eq!(max, 1);
@@ -572,12 +515,9 @@ fn encode_repeat_state_one_zero() {
 
 #[test]
 fn repeat_start_with_max_attempts_one() {
-    // Given a frame
     let mut run = fresh_frame();
     let output = SlotIdx::new(0);
-    // When calling repeat_start with max_attempts=1
     let result = repeat_start(&mut run, 1, StepIdx::new(1), StepIdx::new(2), Some(output));
-    // Then it encodes max=1, current=0
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     let packed = match *run
         .read_slot(output)
@@ -594,40 +534,30 @@ fn repeat_start_with_max_attempts_one() {
 
 #[test]
 fn repeat_start_jumps_to_body() {
-    // Given a frame
     let mut run = fresh_frame();
     let output = SlotIdx::new(0);
     let body = StepIdx::new(3);
-    // When calling repeat_start
     let result = repeat_start(&mut run, 5, body, StepIdx::new(2), Some(output));
-    // Then pc is at body
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), body);
 }
 
-// ── Adversarial BDD tests for repeat ────────────────────────────────
-
 #[test]
 fn repeat_start_max_attempts_zero_is_invalid() {
-    // Given a frame
     let mut run = fresh_frame();
     let output = SlotIdx::new(0);
-    // When calling repeat_start with max_attempts=0
     let result = repeat_start(&mut run, 0, StepIdx::new(1), StepIdx::new(2), Some(output));
-    // Then it rejects the invalid repeat state.
     assert_eq!(result, Err(invalid_repeat_state()));
 }
 
 #[test]
 fn repeat_check_max_attempts_zero_state_is_invalid() {
-    // Given a frame with max=0, current=0
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     let done = StepIdx::new(5);
     run.write_slot(attempt_slot, SlotValue::I64(0))
         .ok()
         .unwrap_or_else(|| panic!("write"));
-    // When calling repeat_check
     let result = repeat_check(
         &mut run,
         attempt_slot,
@@ -635,22 +565,18 @@ fn repeat_check_max_attempts_zero_state_is_invalid() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then it rejects the invalid repeat state instead of routing silently.
     assert_eq!(result, Err(invalid_repeat_state()));
 }
 
 #[test]
 fn repeat_start_max_attempts_one_immediate_check_exits() {
-    // Given repeat_start with max_attempts=1
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     let done = StepIdx::new(5);
-    // Simulate: start wrote max=1, current=0, body ran, now check
     let packed = encoded(1, 0);
     run.write_slot(attempt_slot, SlotValue::I64(packed))
         .ok()
         .unwrap_or_else(|| panic!("write"));
-    // When calling repeat_check
     let result = repeat_check(
         &mut run,
         attempt_slot,
@@ -658,7 +584,6 @@ fn repeat_start_max_attempts_one_immediate_check_exits() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then next_attempt=1 >= max=1, so it routes to done
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
     let updated = match *run
@@ -676,7 +601,6 @@ fn repeat_start_max_attempts_one_immediate_check_exits() {
 
 #[test]
 fn repeat_check_u16_max_attempts_does_not_overflow() {
-    // Given a frame with max=u16::MAX, current=u16::MAX-1
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     let body = StepIdx::new(1);
@@ -684,7 +608,6 @@ fn repeat_check_u16_max_attempts_does_not_overflow() {
     run.write_slot(attempt_slot, SlotValue::I64(packed))
         .ok()
         .unwrap_or_else(|| panic!("write"));
-    // When calling repeat_check
     let result = repeat_check(
         &mut run,
         attempt_slot,
@@ -692,14 +615,12 @@ fn repeat_check_u16_max_attempts_does_not_overflow() {
         Some(body),
         StepIdx::ZERO,
     );
-    // Then next_attempt = (MAX-1) + 1 = MAX which >= MAX, routes to done
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), StepIdx::new(2));
 }
 
 #[test]
 fn repeat_check_saturating_add_at_u16_max_still_routes_to_done() {
-    // Given a frame with max=u16::MAX, current=u16::MAX (already exhausted)
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     let done = StepIdx::new(2);
@@ -707,7 +628,6 @@ fn repeat_check_saturating_add_at_u16_max_still_routes_to_done() {
     run.write_slot(attempt_slot, SlotValue::I64(packed))
         .ok()
         .unwrap_or_else(|| panic!("write"));
-    // When calling repeat_check
     let result = repeat_check(
         &mut run,
         attempt_slot,
@@ -715,22 +635,18 @@ fn repeat_check_saturating_add_at_u16_max_still_routes_to_done() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then saturating_add keeps it at u16::MAX which >= u16::MAX, routes to done
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
 }
 
 #[test]
 fn repeat_attempt_slot_corrupted_to_null_returns_type_mismatch() {
-    // Given a frame with Null in attempt_slot (corruption)
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     run.write_slot(attempt_slot, SlotValue::Null)
         .ok()
         .unwrap_or_else(|| panic!("write"));
-    // When calling repeat_attempt
     let result = repeat_attempt(&mut run, attempt_slot, StepIdx::new(1), StepIdx::new(2));
-    // Then it returns TypeMismatch
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
             assert_eq!(expected, "number");
@@ -744,13 +660,11 @@ fn repeat_attempt_slot_corrupted_to_null_returns_type_mismatch() {
 
 #[test]
 fn repeat_check_slot_corrupted_to_null_returns_type_mismatch() {
-    // Given a frame with Null in attempt_slot (corruption)
     let mut run = fresh_frame();
     let attempt_slot = SlotIdx::new(0);
     run.write_slot(attempt_slot, SlotValue::Null)
         .ok()
         .unwrap_or_else(|| panic!("write"));
-    // When calling repeat_check
     let result = repeat_check(
         &mut run,
         attempt_slot,
@@ -758,7 +672,6 @@ fn repeat_check_slot_corrupted_to_null_returns_type_mismatch() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then it returns TypeMismatch
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
             assert_eq!(expected, "number");
@@ -772,16 +685,13 @@ fn repeat_check_slot_corrupted_to_null_returns_type_mismatch() {
 
 #[test]
 fn repeat_finish_same_result_and_output_slot_succeeds() {
-    // Given a frame where result_slot == output_slot
     let mut run = fresh_frame();
     let slot = SlotIdx::new(0);
     let next_step = StepIdx::new(3);
     run.write_slot(slot, SlotValue::I64(42))
         .ok()
         .unwrap_or_else(|| panic!("write"));
-    // When calling repeat_finish with result == output
     let result = repeat_finish(&mut run, slot, Some(slot), Some(next_step), StepIdx::ZERO);
-    // Then it succeeds (reads value first, writes same value back)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), next_step);
     assert_eq!(
@@ -794,13 +704,11 @@ fn repeat_finish_same_result_and_output_slot_succeeds() {
 
 #[test]
 fn repeat_attempt_number_zero_is_accessible_via_decode() {
-    // Given a fresh repeat_start with max=5
     let mut run = fresh_frame();
     let output = SlotIdx::new(0);
     repeat_start(&mut run, 5, StepIdx::new(1), StepIdx::new(2), Some(output))
         .ok()
         .unwrap_or_else(|| panic!("start"));
-    // When reading the packed state
     let packed = match *run
         .read_slot(output)
         .ok()
@@ -809,7 +717,6 @@ fn repeat_attempt_number_zero_is_accessible_via_decode() {
         SlotValue::I64(v) => v,
         _ => return,
     };
-    // Then the current attempt is 0 (first attempt)
     let (max, current) = decoded(packed);
     assert_eq!(max, 5);
     assert_eq!(current, 0);

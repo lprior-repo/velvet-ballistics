@@ -154,7 +154,6 @@ fn lower_do_body_set(
     input: &str,
     builder: &mut SlotCompiler,
 ) -> Result<(), CompileErrors> {
-    // Parse action as integer (ActionId) - action field contains numeric ID
     let action_value = action.parse::<i64>().map_err(|_| {
         CompileErrors(vec![CompileError::StepFieldShape {
             step: diagnostic_step,
@@ -170,7 +169,6 @@ fn lower_do_body_set(
             limit: usize::from(u16::MAX),
         }])
     })?;
-    // Parse input as SlotIdx
     let input_value = input.parse::<i64>().map_err(|_| {
         CompileErrors(vec![CompileError::StepFieldShape {
             step: diagnostic_step,
@@ -186,7 +184,6 @@ fn lower_do_body_set(
     let input_slot = SlotIdx::new(input_idx);
     builder.record_slot(input_slot);
     builder.record_slot(slot);
-    // Construct Do node directly to avoid double-borrow of builder
     builder.push_node(node(
         id,
         CompiledNodeKind::Do {

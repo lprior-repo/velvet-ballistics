@@ -14,8 +14,6 @@ pub(super) fn source_text() -> TestResult<String> {
     }
     let leaf = "- id: first\n  do: {action: '0', input: '$seed'}\n- id: second\n  do: {action: '0', input: '$seed'}\n";
     let choose = compound("choose", "middle", leaf)?;
-    // Choose does not expose its branch-local Do value to the outer Together
-    // branch, so the outer branch supplies the explicit 88 result tail.
     let choose_and_result =
         format!("{choose}- id: selected\n  set: {{output: selected, value: '88'}}\n");
     let outer = compound("together", "outer", &choose_and_result)?;

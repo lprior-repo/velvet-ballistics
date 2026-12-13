@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Public live/persist/drop/reopen/recover/replay parity for owned ForEach.
-//!
-//! Every positive case begins with accepted owned inputs on Fjall and exercises
-//! public cold recovery; the modules keep each case file bounded and reviewable.
 
 #[path = "shipping_foreach_recovery/support.rs"]
 mod support;

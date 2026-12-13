@@ -1,24 +1,3 @@
-//! vb-eirmk.4.7: nested source family combinations and boundary diagnostics.
-//!
-//! Registers the compact pairwise outer/inner matrix over the scoped
-//! families `ForEach`, `Collect`, `Reduce`, `Repeat`, `Choose`, `Together`,
-//! plus the leaf effects `Wait`, `Ask`, `Do`, plus targeted three-level
-//! mixtures. Every positive cell drives the public `compile_workflow` entry
-//! point through full IR validation (`vb_core::validate_compiled_workflow`)
-//! to a structural terminal: a `Finish` node whose result slot is the seed
-//! output. Every family also carries malformed and one-over boundary checks
-//! with typed rejections, and scope crossing (capture, shadow, escape) is
-//! rejected. `NestedTogether { outer, inner }` is retained for `Together`
-//! within `Together` at any depth, including via `Choose`, `Repeat` and
-//! `ForEach` intermediates.
-//!
-//! Same verdicts hold on the direct path (`parse_workflow_source` +
-//! `compile_source`), which produces byte-identical IR, so downstream IPC,
-//! recovery and replay consume the same workflow on every path.
-//!
-//! No code here calls lowering internals; every assertion exercises a public
-//! API. Supported constructors only: unsupported shapes are asserted as
-//! typed rejections, never counted as coverage.
 #![forbid(unsafe_code)]
 
 use vb_compile::{CompileError, compile_source, compile_workflow, parse_workflow_source};
@@ -202,8 +181,6 @@ fn cell_source(outer: &str, inner: &str) -> String {
         "        "
     };
     let body = inner_yaml(inner, indent);
-    // A `reduce` body must end with a `set`/`do` that preserves the
-    // accumulator; the trailing update is the legal accumulator idiom.
     let body = if outer == "reduce" {
         format!(
             "{body}{indent}- id: update\n{indent}  set: {{output: local_value, value: '$ototal'}}\n"
@@ -310,7 +287,6 @@ fn matrix_positive_all_legal_pairs() -> Result<(), String> {
             if !kind_present(&workflow, inner) {
                 return Err(format!("{outer} x {inner}: missing inner kind"));
             }
-            // Deterministic IR: recompiling must yield identical parts.
             let again = compile(&source)
                 .map_err(|error| format!("{outer} x {inner} recompile: {error}"))?;
             if workflow.to_parts().nodes != again.to_parts().nodes
@@ -334,8 +310,6 @@ fn matrix_positive_all_legal_pairs() -> Result<(), String> {
 
 #[test]
 fn matrix_exact_counts_representative_cells() -> Result<(), String> {
-    // Pinned node counts for the diagonal and the leaf families. Any
-    // layout change must update these counts deliberately.
     let cases = [
         ("foreach", "foreach", 16),
         ("collect", "collect", 10),
@@ -362,23 +336,18 @@ fn matrix_exact_counts_representative_cells() -> Result<(), String> {
 #[test]
 fn matrix_three_level_mixtures_positive() -> Result<(), String> {
     let mixtures = [
-        // ForEach > Repeat > Collect
         format!(
             "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    for_each:\n      input: '$input.a_items'\n      variable: entry\n      steps:\n        - id: mid\n          repeat:\n            max_attempts: 2\n            steps:\n              - id: inner\n                collect:\n                  variable: batch\n                  source: '$input.b_items'\n                  pages: 1\n                  items: 1\n                  steps:\n                    - id: leaf\n                      set: {{output: picked, value: '$batch'}}\n{DONE}"
         ),
-        // Repeat > Choose > Together
         format!(
             "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: mid\n          choose:\n            branches:\n              - when: 'true'\n                steps:\n                  - id: inner\n                    together:\n                      branches:\n                        - label: a\n                          steps:\n                            - id: leaf\n                              set: {{output: picked, value: '1'}}\n            otherwise: after_mid\n        - id: after_mid\n          set: {{output: after_v, value: '2'}}\n{DONE}"
         ),
-        // Collect > ForEach > Reduce
         format!(
             "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    collect:\n      variable: obatch\n      source: '$input.a_items'\n      pages: 1\n      items: 1\n      steps:\n        - id: mid\n          for_each:\n            input: '$input.b_items'\n            variable: sub\n            steps:\n              - id: inner\n                reduce:\n                  variable: total\n                  input: '8'\n                  initial: '0'\n                  steps:\n                    - id: leaf\n                      set: {{output: picked, value: '$total'}}\n{DONE}"
         ),
-        // Together > Choose > Repeat
         format!(
             "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    together:\n      branches:\n        - label: a\n          steps:\n            - id: mid\n              choose:\n                branches:\n                  - when: 'true'\n                    steps:\n                      - id: inner\n                        repeat:\n                          max_attempts: 2\n                          steps:\n                            - id: leaf\n                              set: {{output: picked, value: '1'}}\n                otherwise: after_mid\n            - id: after_mid\n              set: {{output: after_v, value: '2'}}\n{DONE}"
         ),
-        // Choose > ForEach > Together
         format!(
             "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    choose:\n      branches:\n        - when: 'true'\n          steps:\n            - id: mid\n              for_each:\n                input: '$input.b_items'\n                variable: sub\n                steps:\n                  - id: inner\n                    together:\n                      branches:\n                        - label: a\n                          steps:\n                            - id: leaf\n                              set: {{output: picked, value: '$sub'}}\n            - id: after_mid\n              set: {{output: after_v, value: '2'}}\n      otherwise: after_outer\n  - id: after_outer\n    set: {{output: after_outer_v, value: '3'}}\n{DONE}"
         ),
@@ -400,37 +369,31 @@ fn together_inner(indent: &str) -> String {
 
 #[test]
 fn nested_together_rejected_at_any_depth() -> Result<(), String> {
-    // Direct: Together > Together
     let direct = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    together:\n      branches:\n        - label: a\n          steps:\n{}  - id: done\n    finish: {{result: '$seed'}}\n",
         together_inner("            ")
     );
     rejects(&direct, is_nested_together)?;
-    // Via Choose: Together > Choose > Together
     let via_choose = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    together:\n      branches:\n        - label: a\n          steps:\n            - id: mid\n              choose:\n                branches:\n                  - when: 'true'\n                    steps:\n{}                otherwise: after_mid\n            - id: after_mid\n              set: {{output: after_v, value: '2'}}\n  - id: done\n    finish: {{result: '$seed'}}\n",
         together_inner("                      ")
     );
     rejects(&via_choose, is_nested_together)?;
-    // Via Repeat: Together > Repeat > Together
     let via_repeat = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    together:\n      branches:\n        - label: a\n          steps:\n            - id: mid\n              repeat:\n                max_attempts: 2\n                steps:\n{}  - id: done\n    finish: {{result: '$seed'}}\n",
         together_inner("                  ")
     );
     rejects(&via_repeat, is_nested_together)?;
-    // Via ForEach: Together > ForEach > Together
     let via_foreach = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    together:\n      branches:\n        - label: a\n          steps:\n            - id: mid\n              for_each:\n                input: '$input.b_items'\n                variable: sub\n                steps:\n{}  - id: done\n    finish: {{result: '$seed'}}\n",
         together_inner("                  ")
     );
     rejects(&via_foreach, is_nested_together)?;
-    // Via Collect: Together > Collect > Together
     let via_collect = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    together:\n      branches:\n        - label: a\n          steps:\n            - id: mid\n              collect:\n                variable: batch\n                source: '$input.b_items'\n                pages: 1\n                items: 1\n                steps:\n{}  - id: done\n    finish: {{result: '$seed'}}\n",
         together_inner("                  ")
     );
     rejects(&via_collect, is_nested_together)?;
-    // And the plain matrix cell Together x Together is the same rejection.
     let cell = cell_source("together", "together");
     rejects(&cell, is_nested_together)?;
     Ok(())
@@ -444,7 +407,6 @@ fn nested_in_repeat(inner_steps: &str) -> String {
 
 #[test]
 fn per_family_malformed_and_one_over() -> Result<(), String> {
-    // ForEach: reserved variable / at_once zero (one below one).
     let reserved = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: f\n    for_each:\n      input: '$input.a_items'\n      variable: step\n      steps:\n        - id: leaf\n          set: {{output: x, value: '1'}}\n{DONE}"
     );
@@ -489,7 +451,6 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
         return Err("at_once 1 not lowered".to_owned());
     }
 
-    // Collect: both bounds missing / pages or items zero.
     let missing = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: c\n    collect:\n      variable: batch\n      source: '$input.a_items'\n      steps:\n        - id: leaf\n          set: {{output: x, value: '1'}}\n{DONE}"
     );
@@ -506,7 +467,6 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
         let zero = format!(
             "{HEADER}{INPUTS}steps:\n{SEED}  - id: c\n    collect:\n      variable: batch\n      source: '$input.a_items'\n      pages: {pages}\n      items: {items}\n      steps:\n        - id: leaf\n          set: {{output: x, value: '1'}}\n{DONE}"
         );
-        // One bound at zero is rejected even when the other is positive.
         rejects(&zero, |error| {
             matches!(
                 error,
@@ -524,7 +484,6 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
         return Err("collect pages/items 1 not lowered".to_owned());
     }
 
-    // Reduce: empty body / accumulator type one-over (bool vs i64).
     let empty = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: r\n    reduce:\n      variable: total\n      input: '8'\n      initial: '0'\n      steps: []\n{DONE}"
     );
@@ -556,7 +515,6 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
         return Err("reduce i64/i64 not lowered".to_owned());
     }
 
-    // Repeat: empty body / max_attempts zero.
     let empty = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: r\n    repeat:\n      max_attempts: 2\n      steps: []\n{DONE}"
     );
@@ -594,7 +552,6 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
         return Err("repeat max_attempts 1 not lowered".to_owned());
     }
 
-    // Choose: empty branches / non-boolean condition.
     let empty =
         format!("{HEADER}{INPUTS}steps:\n{SEED}  - id: c\n    choose:\n      branches: []\n{DONE}");
     rejects(&empty, |error| {
@@ -625,7 +582,6 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
         return Err("choose boolean condition not lowered".to_owned());
     }
 
-    // Together: empty branches at top and nested.
     let empty = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: t\n    together:\n      branches: []\n{DONE}"
     );
@@ -638,7 +594,6 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
             }
         )
     })?;
-    // A nested `collect` with neither bound set is the same typed rejection.
     let nested_missing = nested_in_repeat(
         "        - id: inner\n          collect:\n            variable: batch\n            source: '$input.b_items'\n            steps:\n              - id: leaf\n                set: {output: x, value: '1'}\n",
     );
@@ -652,7 +607,6 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
         )
     })?;
 
-    // Wait: neither field (malformed) / one field (one-over in).
     let empty = format!("{HEADER}{INPUTS}steps:\n{SEED}  - id: w\n    wait: {{}}\n{DONE}");
     rejects(&empty, |error| {
         matches!(error, CompileError::StepFieldShape { field: "wait", .. })
@@ -665,7 +619,6 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
         matches!(error, CompileError::StepFieldShape { field: "wait", .. })
     })?;
 
-    // Ask: empty prompt (malformed) / suspension pair (one-over in).
     let empty = format!("{HEADER}{INPUTS}steps:\n{SEED}  - id: q\n    ask: {{prompt: ''}}\n{DONE}");
     rejects(&empty, |error| {
         matches!(error, CompileError::CanonicalYaml { .. })
@@ -683,7 +636,6 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
         )
     })?;
 
-    // Do: missing action / missing input (malformed), complete (in).
     let missing_action =
         format!("{HEADER}{INPUTS}steps:\n{SEED}  - id: d\n    do: {{input: '$base'}}\n{DONE}");
     rejects(&missing_action, |error| {
@@ -705,7 +657,6 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
 
 #[test]
 fn scope_crossing_rejected() -> Result<(), String> {
-    // Inner loop variable escapes to the enclosing scope.
     let escape = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    for_each:\n      input: '$input.a_items'\n      variable: entry\n      steps:\n        - id: inner\n          for_each:\n            input: '$input.b_items'\n            variable: sub\n            steps:\n              - id: leaf\n                set: {{output: picked, value: '$sub'}}\n  - id: after\n    set: {{output: grabbed, value: '$sub'}}\n{DONE}"
     );
@@ -715,21 +666,18 @@ fn scope_crossing_rejected() -> Result<(), String> {
             CompileError::UnknownReferenceName { name, .. } if name.as_ref() == "sub"
         )
     })?;
-    // Deep output captures the outer loop variable.
     let capture = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    for_each:\n      input: '$input.a_items'\n      variable: entry\n      steps:\n        - id: inner\n          for_each:\n            input: '$input.b_items'\n            variable: sub\n            steps:\n              - id: leaf\n                set: {{output: entry, value: '1'}}\n{DONE}"
     );
     rejects(&capture, |error| {
         matches!(error, CompileError::DuplicateOutputName { .. })
     })?;
-    // Inner variable shadows the outer variable.
     let shadow = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    for_each:\n      input: '$input.a_items'\n      variable: entry\n      steps:\n        - id: inner\n          for_each:\n            input: '$input.b_items'\n            variable: entry\n            steps:\n              - id: leaf\n                set: {{output: picked, value: '$entry'}}\n{DONE}"
     );
     rejects(&shadow, |error| {
         matches!(error, CompileError::DuplicateOutputName { .. })
     })?;
-    // Collect variable escapes past the loop.
     let collect_escape = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    collect:\n      variable: obatch\n      source: '$input.a_items'\n      pages: 1\n      items: 1\n      steps:\n        - id: leaf\n          set: {{output: x, value: '$obatch'}}\n  - id: after\n    set: {{output: grabbed, value: '$obatch'}}\n{DONE}"
     );
@@ -739,7 +687,6 @@ fn scope_crossing_rejected() -> Result<(), String> {
             CompileError::UnknownReferenceName { name, .. } if name.as_ref() == "obatch"
         )
     })?;
-    // Choose branch output escapes the branch.
     let choose_escape = nested_in_repeat(
         "        - id: inner\n          choose:\n            branches:\n              - when: 'true'\n                steps:\n                  - id: leaf\n                    set: {output: branch_out, value: '1'}\n            otherwise: after_inner\n        - id: after_inner\n          set: {output: after_v, value: '2'}\n        - id: leak\n          set: {output: grabbed, value: '$branch_out'}\n",
     );
@@ -749,7 +696,6 @@ fn scope_crossing_rejected() -> Result<(), String> {
             CompileError::UnknownReferenceName { name, .. } if name.as_ref() == "branch_out"
         )
     })?;
-    // Together branch output escapes the branch.
     let together_escape = nested_in_repeat(
         "        - id: inner\n          together:\n            branches:\n              - label: a\n                steps:\n                  - id: leaf\n                    set: {output: branch_out, value: '1'}\n        - id: leak\n          set: {output: grabbed, value: '$branch_out'}\n",
     );
@@ -759,7 +705,6 @@ fn scope_crossing_rejected() -> Result<(), String> {
             CompileError::UnknownReferenceName { name, .. } if name.as_ref() == "branch_out"
         )
     })?;
-    // Ask answer escapes the enclosing repeat body.
     let ask_escape = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: q\n          ask: {{prompt: '$base'}}\n  - id: leak\n    set: {{output: grabbed, value: '$q'}}\n{DONE}"
     );
@@ -769,7 +714,6 @@ fn scope_crossing_rejected() -> Result<(), String> {
             CompileError::UnknownReferenceName { name, .. } if name.as_ref() == "q"
         )
     })?;
-    // Forward reference to a nested step is rejected.
     let forward = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: q\n    ask: {{prompt: '$later'}}\n  - id: later\n    set: {{output: saved, value: '1'}}\n{DONE}"
     );
@@ -784,8 +728,6 @@ fn scope_crossing_rejected() -> Result<(), String> {
 
 #[test]
 fn reduce_bare_container_is_typed_rejection() -> Result<(), String> {
-    // A bare ForEach/Collect/Together as the sole reduce body does not
-    // produce an accumulator value; the typed rejection names the shape.
     for container in ["foreach", "collect", "together"] {
         let indent = "        ";
         let body = inner_yaml(container, indent);
@@ -803,7 +745,6 @@ fn reduce_bare_container_is_typed_rejection() -> Result<(), String> {
         })
         .map_err(|error| format!("reduce x {container}: {error}"))?;
     }
-    // A bare Wait as the sole body has no set/do step at all.
     let bare_wait = format!(
         "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    reduce:\n      variable: ototal\n      input: '$input.a_items'\n      initial: '0'\n      steps:\n        - id: inner\n          wait: {{timeout: '$delay'}}\n{DONE}"
     );
@@ -821,7 +762,6 @@ fn reduce_bare_container_is_typed_rejection() -> Result<(), String> {
 
 #[test]
 fn source_direct_path_parity() -> Result<(), String> {
-    // Every legal matrix cell compiles identically on both paths.
     for outer in OUTERS {
         for inner in INNERS {
             if outer == "together" && inner == "together" {
@@ -843,7 +783,6 @@ fn source_direct_path_parity() -> Result<(), String> {
                 .map_err(|error| format!("{outer} x {inner} direct: {error}"))?;
         }
     }
-    // The Together x Together rejection is identical on both paths.
     let cell = cell_source("together", "together");
     let errors = match compile_workflow(cell.as_bytes()) {
         Ok(_) => return Err("source path accepted Together x Together".to_owned()),
@@ -862,7 +801,6 @@ fn source_direct_path_parity() -> Result<(), String> {
 
 #[test]
 fn leaf_only_terminal_parity() -> Result<(), String> {
-    // Sanity: each leaf alone reaches the same terminal contract.
     for (body, label) in [
         ("  - id: leaf\n    wait: {timeout: '$delay'}\n", "wait"),
         ("  - id: leaf\n    ask: {prompt: '$base'}\n", "ask"),

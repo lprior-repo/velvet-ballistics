@@ -1,95 +1,15 @@
-// Verus proof obligations for vb-ko29.2 idempotency decision table binding.
-//
-// Obligations: VERUS-DECISION-001, VERUS-DECISION-002, VERUS-DECISION-003,
-//              VERUS-DECISION-004, VERUS-DECISION-005, VERUS-PARITY-003.
-// Exact verifier command: `verus --crate-type=lib verification/verus/idempotency_decision.rs`.
-//
-// ============================================================================
-// PRODUCTION BINDING (GOD RULE 2 compliance)
-// ============================================================================
-//
-// This file is bound to two production idempotency-decision fns through
-// the companion extern surface
-// `verification/verus/extern_idempotency_decision.rs`:
-//
-//   1. `vb_storage::admission::is_contract_idempotency_accepted`
-//      at crates/vb_storage/src/admission.rs:189-203
-//   2. `vb_validate::idempotency_contract::is_statically_idempotent_contract`
-//      at crates/vb_validate/src/idempotency_contract.rs:44-91
-//
-// The companion mirror file re-exports every production enum/struct the
-// decision tables inspect (`SideEffect`, `RetrySafety`, `Idempotency`,
-// `ActionContract`, `IdempotencyContractViolation`) and wraps each
-// production exec fn in a `#[verifier::external]` wrapper whose signature
-// mirrors production exactly. The contracts attached via
-// `assume_specification` below state the production behavior the spec
-// proofs discharge. Any drift in production field names, discriminant
-// sets, or fn signatures breaks the verification build.
-//
-// The proofs below exercise the production decision tables through the
-// spec model (`spec_is_contract_idempotency_accepted` and
-// `spec_is_statically_idempotent_contract`). The spec models are
-// exhaustive matches over the mirror discriminant set; the production
-// bodies are the implementation those models describe, and the
-// `assume_specification` bridges attach the models to the production
-// exec fns as their mathematical specification. Drift between model and
-// production breaks the bridges, which breaks the proofs.
-//
-// Full `#[path]` inclusion of the production sources is intentionally
-// NOT used here — see the header of `extern_idempotency_decision.rs`
-// for the empirical blockers (thiserror/serde derive macros,
-// `vb_core` parent-crate resolution, transitive `postcard`/`blake3`
-// deps, private `mod tests;` resolver quirks). The mirror pattern
-// matches the established convention in
-// `extern_budget_bounded.rs`, `extern_idempotency_certificate.rs`,
-// `extern_vb_core_replay_step.rs`, `extern_runtime_execute_do.rs`, and
-// `extern_run_atomic_admission.rs`.
-//
-// BINDING LEDGER:
-//   - `SideEffect`, `RetrySafety`, `Idempotency` enums
-//                                          <- extern_idempotency_decision.rs
-//                                              (mirrors of
-//                                              crates/vb_core/src/action/contract.rs:10-47)
-//   - `ActionContract` struct             <- extern_idempotency_decision.rs
-//                                              (mirror of
-//                                              crates/vb_core/src/action/contract.rs:83-106)
-//   - `ActionId` newtype                  <- extern_idempotency_decision.rs
-//                                              (mirror of
-//                                              crates/vb_core/src/ids/mod.rs:73)
-//   - `IdempotencyContractViolation`      <- extern_idempotency_decision.rs
-//                                              (mirror of
-//                                              crates/vb_validate/src/idempotency_contract.rs:44-94)
-//   - `is_contract_idempotency_accepted`  <- extern_idempotency_decision.rs
-//                                              `is_contract_idempotency_accepted`
-//                                              (mirror of
-//                                              crates/vb_storage/src/admission.rs:189-203)
-//   - `is_statically_idempotent_contract` <- extern_idempotency_decision.rs
-//                                              `is_statically_idempotent_contract`
-//                                              (mirror of
-//                                              crates/vb_validate/src/idempotency_contract.rs:44-91)
-//
-// ============================================================================
-// TRUST BOUNDARY
-// ============================================================================
-// The production bodies of `is_contract_idempotency_accepted` and
-// `is_statically_idempotent_contract` are NOT verified by Verus. The
-// exec wrappers in `extern_idempotency_decision.rs` are
-// `#[verifier::external]`, the contracts are attached via
-// `assume_specification` below, and the proof lemmas discharge those
-// contracts. Any drift between the mirror and the production source is
-// binding-debt tracked outside Verus.
+//      at crates/vb_storage/src/admission.rs:123-135
+//      at crates/vb_validate/src/idempotency_contract.rs:38-83
+//                                              crates/vb_core/src/action/contract.rs:9-33)
+//                                              crates/vb_core/src/action/contract.rs:59-71)
+// `ActionId` crates/vb_core/src/ids/mod.rs:52)
+//                                              crates/vb_validate/src/idempotency_contract.rs:38-86)
+//                                              crates/vb_storage/src/admission.rs:123-135)
+//                                              crates/vb_validate/src/idempotency_contract.rs:38-83)
 use vstd::prelude::*;
 
 verus! {
 
-// ============================================================================
-// Production mirror import — `#[path]` binding to the extern surface
-// ============================================================================
-//
-// This is the production-binding anchor. The companion
-// `extern_idempotency_decision.rs` re-exports production-shaped types
-// and exec wrappers (see file header for the empirical reasons direct
-// `#[path]` inclusion of the production sources is blocked).
 #[path = "extern_idempotency_decision.rs"]
 mod production;
 
@@ -104,21 +24,8 @@ pub use production::{
     is_statically_idempotent_contract,
 };
 
-// ============================================================================
-// Spec model — math semantics of the production decision tables
-// ============================================================================
-//
-// These spec fns define the math model for the two production
-// decision tables. They are exhaustive matches over the mirror
-// discriminant sets; the production catch-all arms (`_ => false` in
-// `is_contract_idempotency_accepted`, `InvalidContract` fallback in
-// `is_statically_idempotent_contract`) only fire for future
-// `#[non_exhaustive]` variants that the mirror does not model.
-/// True iff the production side_effect class is side-effecting
-/// (i.e. observable effect on the outside world). Mirrors the
-/// production decision-table discriminant at
-/// `crates/vb_storage/src/admission.rs:189-203` and
-/// `crates/vb_validate/src/idempotency_contract.rs:44-91`.
+// `crates/vb_storage/src/admission.rs:123-135` and
+// `crates/vb_validate/src/idempotency_contract.rs:38-83`.
 pub open spec fn prod_has_external_side_effect(side_effect: SideEffect) -> bool {
     match side_effect {
         SideEffect::None => false,
@@ -126,11 +33,7 @@ pub open spec fn prod_has_external_side_effect(side_effect: SideEffect) -> bool 
     }
 }
 
-/// Spec model of `vb_storage::admission::is_contract_idempotency_accepted`
-/// at `crates/vb_storage/src/admission.rs:189-203`. Returns true iff the
-/// action contract is admitted by the storage-side idempotency decision
-/// table. The if-else chain mirrors the production match arms
-/// line-for-line.
+// at `crates/vb_storage/src/admission.rs:123-135`. Returns true iff the
 pub open spec fn spec_is_contract_idempotency_accepted(
     side_effect: SideEffect,
     retry_safety: RetrySafety,
@@ -146,20 +49,11 @@ pub open spec fn spec_is_contract_idempotency_accepted(
         == Idempotency::IdempotentExternal {
         true
     } else {
-        // Catch-all covers the production `_ => false` arm for any
-        // future `#[non_exhaustive]` variant; the mirror enum is
-        // exhaustive, so this branch is unreachable for the
-        // discriminant set modelled here.
         false
     }
 }
 
-/// Spec model of `vb_validate::idempotency_contract::is_statically_idempotent_contract`
-/// at `crates/vb_validate/src/idempotency_contract.rs:44-91`. Returns
-/// `Ok(())` iff the action contract is statically idempotent; otherwise
-/// the discriminant that the production body would have returned. The
-/// if-else chain mirrors the production match arms line-for-line,
-/// including the InvalidContract fallback for unrecognized combinations.
+// at `crates/vb_validate/src/idempotency_contract.rs:38-83`. Returns
 pub open spec fn spec_is_statically_idempotent_contract(
     side_effect: SideEffect,
     retry_safety: RetrySafety,
@@ -198,9 +92,6 @@ pub open spec fn spec_is_statically_idempotent_contract(
         == Idempotency::IdempotentExternal {
         Ok(())
     } else {
-        // Catch-all: mirrors the production `InvalidContract` fallback
-        // for unrecognized combinations. Unreachable for the
-        // discriminant set modelled here.
         Err(
             IdempotencyContractViolation::InvalidContract {
                 action: ActionId(0),
@@ -212,11 +103,6 @@ pub open spec fn spec_is_statically_idempotent_contract(
     }
 }
 
-/// Spec predicate: storage-side accept status matches validate-side
-/// Ok status. This is the central contract-parity property. For every
-/// (side_effect, retry_safety, idempotency) tuple,
-/// `is_contract_idempotency_accepted` returns true iff
-/// `is_statically_idempotent_contract` returns `Ok(())`.
 pub open spec fn parity_predicate(
     side_effect: SideEffect,
     retry_safety: RetrySafety,
@@ -229,18 +115,7 @@ pub open spec fn parity_predicate(
     }
 }
 
-// ============================================================================
-// assume_specification bridges — production contract surface
-// ============================================================================
-//
-// These bridges attach spec contracts to the production-bound exec fns in
-// `extern_idempotency_decision.rs`. The body of each extern fn is opaque
-// to Verus (`#[verifier::external]`); the spec proofs below exercise
-// the contracts via the spec models above.
-/// Bridge contract: `is_contract_idempotency_accepted` returns true iff
-/// the spec model accepts the contract's (side_effect, retry_safety,
-/// idempotency) tuple. Mirrors the production body at
-/// `crates/vb_storage/src/admission.rs:189-203`.
+// `crates/vb_storage/src/admission.rs:123-135`.
 pub assume_specification[ production::is_contract_idempotency_accepted ](
     contract: &ActionContract,
 ) -> (result: bool)
@@ -252,11 +127,7 @@ pub assume_specification[ production::is_contract_idempotency_accepted ](
         ),
 ;
 
-/// Bridge contract: `is_statically_idempotent_contract` returns Ok(()) iff
-/// the spec model classifies the contract as statically idempotent; the
-/// discriminant matches when both are Err (the production body and the
-/// spec model select the same variant on the same input). Mirrors the
-/// production body at `crates/vb_validate/src/idempotency_contract.rs:44-91`.
+// production body at `crates/vb_validate/src/idempotency_contract.rs:38-83`.
 pub assume_specification[ production::is_statically_idempotent_contract ](
     contract: &ActionContract,
 ) -> (result: Result<(), IdempotencyContractViolation>)
@@ -275,27 +146,8 @@ pub assume_specification[ production::is_statically_idempotent_contract ](
         },
 ;
 
-// ============================================================================
-// Non-vacuous production-bound proofs (VERUS-DECISION-001..005, VERUS-PARITY-003)
-// ============================================================================
-//
-// Each proof names the production source location it mirrors. The
-// `reveal` calls expose the spec-model bodies to the SMT solver so the
-// case analysis can be discharged by unfolding. The proofs reason
-// through the spec models, which are the mathematical description of
-// what the production bodies do per the `assume_specification` bridges
-// above. Any drift in the production body breaks the bridge contract,
-// which breaks the proof.
-//
-// The `is_contract_idempotency_accepted` and
-// `is_statically_idempotent_contract` exec wrappers below are exercised
-// after the reveals to assert that the assumed spec fires and matches
-// the production contract surface.
-/// VERUS-DECISION-001: A contract with `SideEffect::None` is
-/// unconditionally accepted by the production decision table. Mirrors
-/// the production first arm at
-/// `crates/vb_storage/src/admission.rs:195` and
-/// `crates/vb_validate/src/idempotency_contract.rs:52`.
+// `crates/vb_storage/src/admission.rs:129` and
+// `crates/vb_validate/src/idempotency_contract.rs:46`.
 pub proof fn proof_none_side_effect_always_accepted(
     side_effect: SideEffect,
     retry_safety: RetrySafety,
@@ -313,11 +165,8 @@ pub proof fn proof_none_side_effect_always_accepted(
     assert(spec_is_statically_idempotent_contract(side_effect, retry_safety, idempotency) is Ok);
 }
 
-/// VERUS-DECISION-002: A side-effecting action with `RetrySafety::Unsafe`
-/// is unconditionally rejected with the `SideEffectingRetryUnsafe`
-/// discriminant. Mirrors the production second arm at
-/// `crates/vb_storage/src/admission.rs:196` and
-/// `crates/vb_validate/src/idempotency_contract.rs:149-156`.
+// `crates/vb_storage/src/admission.rs:130` and
+// `crates/vb_validate/src/idempotency_contract.rs:141-148`.
 pub proof fn proof_side_effecting_unsafe_rejected(
     side_effect: SideEffect,
     retry_safety: RetrySafety,
@@ -336,12 +185,8 @@ pub proof fn proof_side_effecting_unsafe_rejected(
     assert(spec_is_statically_idempotent_contract(side_effect, retry_safety, idempotency) is Err);
 }
 
-/// VERUS-DECISION-003: A side-effecting action with
-/// `Idempotency::AtLeastOnceExternal` (and not Unsafe retry) is
-/// unconditionally rejected with the `SideEffectingAtLeastOnceExternal`
-/// discriminant. Mirrors the production third arm at
-/// `crates/vb_storage/src/admission.rs:197` and
-/// `crates/vb_validate/src/idempotency_contract.rs:61-68`.
+// `crates/vb_storage/src/admission.rs:131` and
+// `crates/vb_validate/src/idempotency_contract.rs:55-62`.
 pub proof fn proof_side_effecting_at_least_once_rejected(
     side_effect: SideEffect,
     retry_safety: RetrySafety,
@@ -361,12 +206,8 @@ pub proof fn proof_side_effecting_at_least_once_rejected(
     assert(spec_is_statically_idempotent_contract(side_effect, retry_safety, idempotency) is Err);
 }
 
-/// VERUS-DECISION-004: A side-effecting action with
-/// `Idempotency::DeterministicPure` (and not Unsafe retry) is
-/// unconditionally rejected with the `SideEffectingDeterministicPure`
-/// discriminant. Mirrors the production fourth arm at
-/// `crates/vb_storage/src/admission.rs:197` and
-/// `crates/vb_validate/src/idempotency_contract.rs:165-172`.
+// `crates/vb_storage/src/admission.rs:131` and
+// `crates/vb_validate/src/idempotency_contract.rs:157-164`.
 pub proof fn proof_side_effecting_deterministic_pure_rejected(
     side_effect: SideEffect,
     retry_safety: RetrySafety,
@@ -386,11 +227,8 @@ pub proof fn proof_side_effecting_deterministic_pure_rejected(
     assert(spec_is_statically_idempotent_contract(side_effect, retry_safety, idempotency) is Err);
 }
 
-/// VERUS-DECISION-005: A side-effecting action with retry_safety in
-/// `{Safe, KeyRequired}` and `Idempotency::IdempotentExternal` is
-/// unconditionally accepted. Mirrors the production fifth arm at
-/// `crates/vb_storage/src/admission.rs:198` and
-/// `crates/vb_validate/src/idempotency_contract.rs:173-175`.
+// `crates/vb_storage/src/admission.rs:132` and
+// `crates/vb_validate/src/idempotency_contract.rs:165-167`.
 pub proof fn proof_side_effecting_idempotent_external_safe_accepted(
     side_effect: SideEffect,
     retry_safety: RetrySafety,
@@ -410,17 +248,6 @@ pub proof fn proof_side_effecting_idempotent_external_safe_accepted(
     assert(spec_is_statically_idempotent_contract(side_effect, retry_safety, idempotency) is Ok);
 }
 
-/// VERUS-PARITY-003: Storage-side acceptance and validate-side static
-/// check agree on the entire decision surface. For every (side_effect,
-/// retry_safety, idempotency) tuple, `is_contract_idempotency_accepted`
-/// returns true iff `is_statically_idempotent_contract` returns
-/// `Ok(())`. This is the central contract-parity obligation and is the
-/// reason the two production tables are interchangeable from the
-/// runtime's perspective.
-///
-/// The proof unfolds both spec-model definitions and discharges the
-/// equivalence by `by(compute_only)` over the structurally identical
-/// if-else chains that define them.
 pub proof fn proof_storage_validate_parity(
     side_effect: SideEffect,
     retry_safety: RetrySafety,
@@ -432,25 +259,9 @@ pub proof fn proof_storage_validate_parity(
     reveal(spec_is_contract_idempotency_accepted);
     reveal(spec_is_statically_idempotent_contract);
     reveal(parity_predicate);
-    // The two spec models are structurally identical if-else chains
-    // over the same discriminant set; SMT can discharge the equality
-    // by case analysis after both bodies are unfolded.
     assert(parity_predicate(side_effect, retry_safety, idempotency));
 }
 
-// ============================================================================
-// Production-bound exec wrappers — exercise the production fn surface
-// ============================================================================
-//
-// These exec fns call through to the production-bound exec wrappers in
-// `extern_idempotency_decision.rs`. Their postconditions state the
-// same spec-model-equivalence contract that `assume_specification`
-// attaches to the production fns. Together they form an end-to-end
-// production binding: any drift in production breaks the spec
-// contract, which breaks these wrappers' postconditions, which breaks
-// any caller that depends on them.
-/// Production-bound exec wrapper for
-/// `vb_storage::admission::is_contract_idempotency_accepted`.
 pub exec fn storage_is_contract_idempotency_accepted(contract: &ActionContract) -> (result: bool)
     ensures
         result == spec_is_contract_idempotency_accepted(
@@ -462,8 +273,6 @@ pub exec fn storage_is_contract_idempotency_accepted(contract: &ActionContract) 
     is_contract_idempotency_accepted(contract)
 }
 
-/// Production-bound exec wrapper for
-/// `vb_validate::idempotency_contract::is_statically_idempotent_contract`.
 pub exec fn validate_is_statically_idempotent_contract(contract: &ActionContract) -> (result:
     Result<(), IdempotencyContractViolation>)
     ensures
@@ -486,4 +295,4 @@ pub exec fn validate_is_statically_idempotent_contract(contract: &ActionContract
 fn main() {
 }
 
-} // verus!
+}

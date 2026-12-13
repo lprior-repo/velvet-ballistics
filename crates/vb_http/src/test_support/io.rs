@@ -63,8 +63,6 @@ fn respond(stream: &mut TcpStream, response: &[u8], start: Instant) -> Result<()
         let written = match stream.write(pending) {
             Ok(0) => return Err(FixtureError::IncompleteRequest),
             Ok(written) => written,
-            // Bounded production rejection may close before consuming supplied bytes.
-            // Capture records the request and accepted count, not delivery of the body.
             Err(error)
                 if matches!(
                     error.kind(),

@@ -11,7 +11,6 @@ fn accepted(run: RunId, seq: EventSeq) -> JournalEvent {
     }
 }
 
-// Summary-only observations do not authorize live recovery or resumption.
 #[test]
 fn summary_rejects_sequence_sentinel_at_first_or_later_event() {
     let run = RunId::new(81_401);

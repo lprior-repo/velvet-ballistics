@@ -46,18 +46,12 @@ pub(super) struct Driver<'a> {
 #[path = "driver/events.rs"]
 mod events;
 
-/// Transient replay evidence aligned to a single Collect slot-write event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OwnedCollectReplaySnapshot {
-    /// Durable journal sequence number.
     pub seq: crate::EventSeq,
-    /// Run owning the event.
     pub run: vb_core::RunId,
-    /// Collect step that emitted the event.
     pub step: StepIdx,
-    /// Collector slot written by the event.
     pub slot: SlotIdx,
-    /// State after this event, absent when CollectStart emitted an empty page.
     pub state: Option<ReplayCollectStateSnapshot>,
 }
 

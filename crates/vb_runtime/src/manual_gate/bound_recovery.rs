@@ -1,11 +1,3 @@
-//! Recover bound manual gates from durable record kinds 54/55.
-//!
-//! Recovery reconstructs only state carried by the journal. It never
-//! synthesizes a decision or a receipt, and a malformed or mismatched stream
-//! fails closed so a recovered run does not drive past an undecided gate.
-//! Full-history replay and recovery share `BoundLedger`, so they admit and
-//! reject the same records.
-
 use super::bound::BoundGateReplay;
 use super::bound_open::{check_admitted_decision, check_bound_open};
 use super::bound_receipt::verify_bound_receipt;
@@ -18,21 +10,12 @@ use vb_core::manual_gate::{
     ApproverId, BoundGateOutcomeRecord, BoundManualGate, GateDigest, GateOutcome,
 };
 
-/// Reconstructs open bound gates from journal events in order.
-///
-/// A decision whose opening is absent from the recovered stream fails
-/// closed: its gate definition is not in the evidence. A duplicate open
-/// while a gate is still open fails. A closing decision removes the gate so
-/// a later open with the same id is a legitimate reuse.
 pub(crate) fn reconstruct_bound_open_gates(
     events: &[vb_storage::JournalEvent],
 ) -> Result<Vec<BoundOpenGate>, GateError> {
     Ok(walk_bound_history(events, |_| {})?.into_open())
 }
 
-/// Admits every bound event in stream order through `BoundLedger`, calling
-/// `on_decision` for each admitted decision. Full-history replay and recovery
-/// both use this walk so they admit and reject the same records.
 pub(super) fn walk_bound_history(
     events: &[vb_storage::JournalEvent],
     mut on_decision: impl FnMut(&BoundGateOutcomeRecord),
@@ -58,7 +41,6 @@ pub(super) fn walk_bound_history(
     Ok(ledger)
 }
 
-/// Open-gate and approval-receipt ledger shared by replay and recovery.
 #[derive(Default)]
 pub(super) struct BoundLedger {
     open: IndexMap<u64, BoundOpenGate>,
@@ -158,8 +140,6 @@ impl BoundLedger {
         }
     }
 
-    /// Closes every open bound gate of a failed run. The run's gates can no
-    /// longer be decided, so later decisions for them are rejected as closed.
     pub(super) fn close_failed_run(&mut self, run: RunId) {
         let gate_ids: Vec<u64> = self
             .open

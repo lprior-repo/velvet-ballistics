@@ -34,7 +34,6 @@ fn trim_preserves_events_at_or_after_snapshot() {
     assert_eq!(result.deleted_count, 2, "should delete events 0-1");
     assert_eq!(result.status, TrimStatus::Trimmed);
 
-    // Snapshot at seq 2 covers events 0..2; only event 3 remains for replay
     let remaining = journal.events_for_run(run).expect("replay should succeed");
     assert_eq!(remaining.len(), 1, "should preserve event 3 only");
     for event in &remaining {
@@ -53,7 +52,6 @@ fn terminal_retention_blocks_recent_terminal_runs() {
     let workflow_id = WorkflowId::new(1);
     let digest = WorkflowDigest::from_bytes([0x11; DIGEST_BYTES]);
 
-    // Create a terminal run: events 0..=3 with RunFinished at seq 3
     let events: Vec<JournalEvent> = (0..4u64)
         .map(|i| {
             if i == 0 {
@@ -81,8 +79,6 @@ fn terminal_retention_blocks_recent_terminal_runs() {
         .put_snapshot(&snapshot)
         .expect("snapshot should succeed");
 
-    // With retention policy of 5, this run should be blocked because
-    // it is the only terminal run for this workflow (position 0 < 5)
     let policy = TrimPolicy {
         skip_noop_runs: true,
         retain_last_n_terminal: 5,
@@ -101,7 +97,6 @@ fn terminal_retention_allows_older_terminal_runs() {
     let workflow_id = WorkflowId::new(1);
     let digest = WorkflowDigest::from_bytes([0x22; DIGEST_BYTES]);
 
-    // Create 5 terminal runs for the same workflow, all with snapshots
     for run_id in 1u64..=5 {
         let run = RunId::new(run_id);
         let events: Vec<JournalEvent> = (0..3u64)
@@ -131,13 +126,11 @@ fn terminal_retention_allows_older_terminal_runs() {
             .expect("snapshot should succeed");
     }
 
-    // With retention policy of 3, runs 1 and 2 (oldest) should be trimmable
     let policy = TrimPolicy {
         skip_noop_runs: true,
         retain_last_n_terminal: 3,
     };
 
-    // Run 1 (accepted_at_ms=100) is the oldest, should be allowed
     let result = journal
         .trim_events_for_run(RunId::new(1), policy)
         .expect("oldest terminal run should be trimmable");
@@ -152,7 +145,6 @@ fn non_terminal_runs_ignore_retention_policy() {
     let workflow_id = WorkflowId::new(2);
     let digest = WorkflowDigest::from_bytes([0x33; DIGEST_BYTES]);
 
-    // Non-terminal run: events 0..3, no terminal event
     let events: Vec<JournalEvent> = (0..3u64)
         .map(|i| {
             if i == 0 {
@@ -178,7 +170,6 @@ fn non_terminal_runs_ignore_retention_policy() {
         .put_snapshot(&snapshot)
         .expect("snapshot should succeed");
 
-    // Even with retention policy, non-terminal runs should trim normally
     let policy = TrimPolicy {
         skip_noop_runs: true,
         retain_last_n_terminal: 0,
@@ -220,14 +211,11 @@ fn replay_equivalence_after_trim() {
         .put_snapshot(&snapshot)
         .expect("snapshot should succeed");
 
-    // Trim removes events 0..2
     let trim_result = journal
         .trim_events_for_run(run, TrimPolicy::default())
         .expect("trim should succeed");
     assert_eq!(trim_result.deleted_count, 3, "should delete events 0-2");
 
-    // After trim, snapshot at seq 3 covers events 0..3;
-    // replay yields tail events 4..5
     let after_trim = journal
         .events_for_run(run)
         .expect("replay after trim should succeed");
@@ -243,7 +231,6 @@ fn replay_equivalence_after_trim() {
         );
     }
 
-    // Verify trimmed events are actually gone by trying to read them directly
     for seq in 0..3u64 {
         let key = crate::keys::run_event_key(run, EventSeq::new(seq)).expect("key ok");
         let got = journal.events.get(key).expect("get ok");

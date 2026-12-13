@@ -1,6 +1,3 @@
-//! Pure JSON/row validation for vb-jpq7 closure evidence.
-//! Separated from filesystem and CLI actions.
-
 mod checks;
 pub(crate) mod cli;
 mod issues;

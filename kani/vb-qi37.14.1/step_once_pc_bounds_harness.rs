@@ -1,7 +1,3 @@
-// VB-INV004-KANI: PC bounds invariant
-//
-// Claim: The PC after step_once is always within [0, step_count).
-// Bound: step_count ∈ [1, 16]
 
 #![forbid(unsafe_code)]
 

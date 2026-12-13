@@ -5,8 +5,6 @@ use crate::shard::types::RunState;
 use vb_core::value_store::transport::{CheckpointTransportError as Error, TransportUsage};
 
 impl RunContinuationV1 {
-    /// Encodes exact component content without first cloning the complete store.
-    /// Outer journal tag/metadata/varints are not included in this component limit.
     pub fn capture_transport(
         state: &RunState,
         authority: &ContinuationAuthority,
@@ -17,8 +15,6 @@ impl RunContinuationV1 {
             .map_err(|failure| report(failure, &op))
     }
 
-    /// Checks all nested bounds, exact canonical authority bytes and raw integrity
-    /// before allowing the unchanged ordinary strong decoder to allocate.
     pub fn from_transport_bytes(
         bytes: &[u8],
         authority: &ContinuationAuthority,
@@ -47,8 +43,6 @@ pub(super) fn decode(
     let witness = preflight::inspect(bytes, authority, op)?;
     op.decoded = true;
     let result = RunContinuationV1::from_bytes(witness.bytes, witness.authority)?;
-    // Strong decoding preserves its existing semantics; this final bounded
-    // reserialization additionally refuses any noncanonical postcard representation.
     let canonical = postcard::to_slice(&result.data, &mut op.scratch)?;
     if canonical != witness.bytes {
         return Err(Error::Malformed("noncanonical_wire").into());

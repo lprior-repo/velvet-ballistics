@@ -1,16 +1,9 @@
-//! Concurrency test for the artifact acceptance sequence counter.
-//!
-//! Tests that 8 concurrent submissions to the same journal each receive a
-//! unique sequence number (1-8), proving the write_lock serialization and
-//! counter atomicity. Status: PENDING compiler and test execution by coordinator.
-
 use std::collections::HashSet;
 use vb_core::RuntimePolicy;
 
 use super::{minimal_workflow, temp_journal};
 use crate::admission::*;
 
-/// 8 concurrent submissions must all succeed with unique sequences 1-8.
 #[test]
 fn eight_concurrent_submissions_get_unique_sequences_1_through_8() -> Result<(), String> {
     let journal = temp_journal().map_err(|e| format!("temp_journal: {e}"))?;
@@ -42,7 +35,6 @@ fn eight_concurrent_submissions_get_unique_sequences_1_through_8() -> Result<(),
         return Err(format!("expected 8 artifacts, got {}", artifacts.len()));
     }
 
-    // Sequences must be unique and form the set {1, 2, 3, 4, 5, 6, 7, 8}.
     let mut seqs = Vec::with_capacity(8);
     for artifact in &artifacts {
         seqs.push(artifact.accepted_at_seq.get());
@@ -54,7 +46,6 @@ fn eight_concurrent_submissions_get_unique_sequences_1_through_8() -> Result<(),
         return Err(format!("sequences must be 1..=8, got {:?}", sorted_seqs));
     }
 
-    // All digests must be unique (HashSet, not Ord sort).
     let mut digests = HashSet::new();
     for artifact in &artifacts {
         digests.insert(artifact.digest);
@@ -63,7 +54,6 @@ fn eight_concurrent_submissions_get_unique_sequences_1_through_8() -> Result<(),
         return Err(format!("expected 8 unique digests, got {}", digests.len()));
     }
 
-    // Full readback: decode each artifact and verify identity.
     for (i, artifact) in artifacts.iter().enumerate() {
         let record = journal
             .compiled_ir(artifact.digest)
@@ -81,7 +71,6 @@ fn eight_concurrent_submissions_get_unique_sequences_1_through_8() -> Result<(),
             return Err(format!("record digest mismatch for artifact {i}"));
         }
 
-        // Canonical verification assertions.
         verify_accepted_artifact_for_policy(artifact, RuntimePolicy::Relaxed)
             .map_err(|e| format!("verify failed for artifact {i}: {e}"))?;
         let computed = accepted_artifact_digest(artifact)
@@ -94,7 +83,6 @@ fn eight_concurrent_submissions_get_unique_sequences_1_through_8() -> Result<(),
         }
     }
 
-    // Verify next submission gets seq 9.
     let workflow = minimal_workflow()?;
     let next = submit_artifact(&journal, &workflow, RuntimePolicy::Relaxed)
         .map_err(|e| format!("seq 9 submission failed: {e}"))?;

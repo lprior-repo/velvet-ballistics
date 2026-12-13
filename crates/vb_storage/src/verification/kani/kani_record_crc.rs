@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! VB-STORAGE-DECODE-005: Record CRC validation verification
-//!
-//! Property: `decode_record_header` returns `HeaderChecksumMismatch` when
-//! the computed CRC does not match the stored header_checksum.
-//!
-//! This harness verifies CRC validation in record header decoding.
 
 use crate::codec::header::decode_record_header;
 use crate::constants::{
@@ -13,7 +7,6 @@ use crate::constants::{
 use crate::error::JournalError;
 use crate::records::RecordKind;
 
-/// VB-STORAGE-DECODE-005 H1: decode accepts matching CRC
 #[kani::proof]
 fn kani_record_crc_accepts_matching() {
     let expected_magic: u32 = 0x5650424Cu32;
@@ -26,7 +19,6 @@ fn kani_record_crc_accepts_matching() {
     header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
     header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
 
-    // Compute correct CRC over header prefix
     let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
     header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
 
@@ -40,7 +32,6 @@ fn kani_record_crc_accepts_matching() {
     }
 }
 
-/// VB-STORAGE-DECODE-005 H2: decode rejects mismatched CRC
 #[kani::proof]
 fn kani_record_crc_rejects_mismatch() {
     let expected_magic: u32 = 0x5650424Cu32;
@@ -53,7 +44,6 @@ fn kani_record_crc_rejects_mismatch() {
     header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
     header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
 
-    // Write wrong CRC at offset 28
     header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&0xDEADBEEFu32.to_le_bytes());
 
     let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
@@ -64,7 +54,6 @@ fn kani_record_crc_rejects_mismatch() {
     }
 }
 
-/// VB-STORAGE-DECODE-005 H3: decode rejects zero CRC when correct is non-zero
 #[kani::proof]
 fn kani_record_crc_rejects_zero() {
     let expected_magic: u32 = 0x5650424Cu32;
@@ -77,9 +66,7 @@ fn kani_record_crc_rejects_zero() {
     header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
     header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
 
-    // Compute correct CRC
     let correct_crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
-    // Store zero instead
     header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&0u32.to_le_bytes());
 
     let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);
@@ -89,13 +76,11 @@ fn kani_record_crc_rejects_zero() {
     );
 }
 
-/// VB-STORAGE-DECODE-005 H4: decode accepts CRC with all-ones header
 #[kani::proof]
 fn kani_record_crc_all_ones_header() {
     let expected_magic: u32 = 0xFFFFFFFFu32;
 
     let mut header_bytes = [0xFFu8; RECORD_HEADER_BYTES];
-    // Override CRC_OFFSET to compute correct CRC
     let crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
     header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&crc.to_le_bytes());
 
@@ -107,7 +92,6 @@ fn kani_record_crc_all_ones_header() {
     }
 }
 
-/// VB-STORAGE-DECODE-005 H5: CRC of single-bit-flipped header doesn't match
 #[kani::proof]
 fn kani_record_crc_detects_single_bit_flip() {
     let expected_magic: u32 = 0x5650424Cu32;
@@ -120,11 +104,9 @@ fn kani_record_crc_detects_single_bit_flip() {
     header_bytes[12..16].copy_from_slice(&0u32.to_le_bytes());
     header_bytes[16..24].copy_from_slice(&0u64.to_le_bytes());
 
-    // Compute correct CRC
     let correct_crc = crc32c::crc32c(&header_bytes[0..CRC_OFFSET]);
     header_bytes[CRC_OFFSET..CRC_OFFSET + 4].copy_from_slice(&correct_crc.to_le_bytes());
 
-    // Now flip one bit in the header (at offset 10)
     header_bytes[10] ^= 0x01;
 
     let result = decode_record_header(&header_bytes, expected_magic, u32::MAX);

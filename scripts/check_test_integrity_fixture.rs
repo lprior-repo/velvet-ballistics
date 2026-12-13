@@ -6,9 +6,6 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
-// ---------------------------------------------------------------------------
-// Self-test infrastructure
-// ---------------------------------------------------------------------------
 
 pub(crate) struct Fixture {
     root: PathBuf,
@@ -145,14 +142,9 @@ pub(crate) fn report_failure(label: &str, message: &str) -> bool {
     false
 }
 
-// ---------------------------------------------------------------------------
-// Core diff self-tests
-// ---------------------------------------------------------------------------
 
 pub(crate) const BASE_TEXT: &str = "#[test]\nfn behavior_test() {\n    assert_eq!(2 + 2, 4);\n}\n";
 
-// Large-enough test bodies so `git --find-renames` detects modified renames
-// (small files fall below git's rename-similarity size floor).
 pub(crate) fn large_test_text() -> String {
     let mut out = String::from("#[test]\nfn behavior_test() {\n");
     for i in 0..30 {
@@ -180,9 +172,6 @@ pub(crate) fn large_test_retained_modified() -> String {
     out
 }
 
-// ---------------------------------------------------------------------------
-// Justification mechanism self-tests
-// ---------------------------------------------------------------------------
 
 pub(crate) fn justification_fixture(
     label: &str,
@@ -225,7 +214,6 @@ pub(crate) fn justification_fixture(
     ))
 }
 
-// The weak finding's exact detail.
 pub(crate) const WEAKEN_DETAIL: &str = "removed_exact=1 added_exact=0 added_weak=1";
 
 pub(crate) fn justification_record(

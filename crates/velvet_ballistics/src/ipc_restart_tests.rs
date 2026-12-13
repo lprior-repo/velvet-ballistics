@@ -202,7 +202,7 @@ fn assert_open_ask_history(events: &[vb_storage::JournalEvent]) {
 
 #[test]
 fn socket_submitted_scalar_ask_survives_graceful_close_and_fjall_reopen() -> TestResult {
-    let dir = tempfile::Builder::new().prefix("vb68-").tempdir()?;
+    let dir = tempfile::Builder::new().prefix("s").tempdir()?;
     if dir
         .path()
         .join("second.sock")

@@ -1,13 +1,4 @@
 #![forbid(unsafe_code)]
-//! `FrameSeedAccumulator` state machine for journal recovery.
-//!
-//! Walks ordered journal events to produce the data needed to rebuild a
-//! `RecoveryFrameSeed`: step states, slot values/taints, pending actions,
-//! the program counter, and the action replay tracker.
-//!
-//! Fields are `pub(super)` so the sibling `apply` and `hydrate` modules can
-//! host extra `impl` blocks (e.g. envelope action completion, slot write
-//! recording) without breaking encapsulation at the crate boundary.
 
 use std::collections::{HashMap, HashSet};
 
@@ -23,8 +14,6 @@ use crate::{EventSeq, JournalEvent};
 use super::apply::{ActionCompletionEnvelopeApply, apply_summary_event};
 use super::hydrate::{max_slot, max_step, min_step, record_slot_write};
 
-/// Walks journal events, accumulating per-run state needed to rebuild a
-/// `RecoveryFrameSeed`.
 #[derive(Debug)]
 pub(super) struct FrameSeedAccumulator {
     pub(super) run: RunId,
@@ -44,8 +33,6 @@ pub(super) struct FrameSeedAccumulator {
 }
 
 impl FrameSeedAccumulator {
-    /// Constructs a fresh accumulator pinned to the run/sequence observed
-    /// at the start of the recovery event slice.
     pub(super) fn new(run: RunId, first_seq: crate::EventSeq) -> Self {
         Self {
             run,
@@ -77,8 +64,6 @@ impl FrameSeedAccumulator {
         }
     }
 
-    /// Applies a single event to the accumulator, returning the updated
-    /// accumulator or a `RecoveryError` on divergence / overflow.
     pub(super) fn apply(mut self, event: &JournalEvent) -> RecoveryResult<Self> {
         if event.run_id() != self.run {
             return Err(RecoveryError::ReplayDivergence {
@@ -222,10 +207,6 @@ impl FrameSeedAccumulator {
         if effect == ActionReplayEffect::Apply {
             self.summary.actions_scheduled = self.summary.actions_scheduled.saturating_add(1);
             self.pending_actions.insert((ticket.action, ticket.step));
-            // Master §45.18 Do-node: extend slot dimension to action
-            // output (and input) at schedule time so a crash before
-            // the completion envelope doesn't truncate the slot
-            // array. See sweep `vb-cc2my` / `vb-1rqz7.7`.
             self.max_slot_idx = max_slot(self.max_slot_idx, output);
             self.max_slot_idx = max_slot(self.max_slot_idx, input);
         }
@@ -272,8 +253,6 @@ impl FrameSeedAccumulator {
         Ok(self)
     }
 
-    /// First step observed for this run, falling back to `StepIdx::ZERO`
-    /// when no step events have been seen.
     pub(super) fn first_step(&self) -> StepIdx {
         self.min_step_idx.map_or(StepIdx::ZERO, |step| step)
     }

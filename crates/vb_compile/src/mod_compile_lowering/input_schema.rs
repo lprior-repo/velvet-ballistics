@@ -10,10 +10,6 @@ pub(super) mod defaults;
 #[path = "input_schema_fields.rs"]
 mod fields;
 
-/// Derive a runtime `InputSlotKind` from a declared input schema.
-///
-/// Parses the declared schema meaning (shorthand string or longform mapping)
-/// rather than inferring from the author value shape.
 pub(super) fn kind_from_input_schema(value: &AuthorValue) -> Result<InputSlotKind, CompileError> {
     match value {
         AuthorValue::Text(s) => match s.as_str() {
@@ -70,14 +66,6 @@ pub(super) fn kind_from_input_schema(value: &AuthorValue) -> Result<InputSlotKin
     }
 }
 
-/// Lower the retained per-slot constraint for a declared input schema.
-///
-/// Membership of the declared shape is validated by reusing
-/// `kind_from_input_schema`; this function additionally retains every
-/// enforceable keyword (`optional`, `nullable`, `default`, `min`/`max`,
-/// `min_length`/`max_length`, `of`, `extra`, `secret`) and rejects
-/// unsupported combinations explicitly instead of erasing them.
-/// Nested fields and portable defaults are retained and validated before IR emission.
 pub(super) fn constraint_from_input_schema(
     value: &AuthorValue,
 ) -> Result<CompiledInputConstraint, CompileError> {

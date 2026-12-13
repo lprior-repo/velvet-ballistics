@@ -1,17 +1,13 @@
 use crate::JournalError;
 use vb_core::{SlotIdx, SlotValue, WorkflowDigest};
 
-/// Historical receipts did not bind input values. New receipts always bind a digest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum RunInputBinding {
-    /// Explicit compatibility state for historical admission records only.
     #[default]
     LegacyUnbound,
-    /// BLAKE3 of canonical slot-sorted postcard typed input pairs.
     Digest(WorkflowDigest),
 }
 
-/// Computes the order-independent identity of a unique, bounded typed input mapping.
 pub fn compute_input_digest(
     inputs: &[(SlotIdx, SlotValue)],
 ) -> Result<WorkflowDigest, JournalError> {
@@ -35,16 +31,8 @@ pub fn compute_input_digest(
     Ok(WorkflowDigest::from_bytes(blake3::hash(&bytes).into()))
 }
 
-/// Policy identity pin for admission receipts.
-///
-/// Historical admission records did not bind policy identity. New Strict/Journaled
-/// admission records carry the actual `AcceptedArtifact.policy_digest` as an
-/// explicit binding. Relaxed admission and legacy records use `Unverified`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RunPolicyPin {
-    /// Explicit compatibility state for historical admission records or relaxed admission.
-    /// Not a new authority; cannot authorize live effects.
     Unverified,
-    /// Actual policy digest from the accepted artifact that governed this admission.
     Pinned(WorkflowDigest),
 }

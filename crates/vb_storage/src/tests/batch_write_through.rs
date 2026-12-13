@@ -1,8 +1,4 @@
-    // =========================================================================
-    // Section: Batch Write-Through Integration Tests (60 new tests)
-    // =========================================================================
 
-    // --- JournalWriteBatch put_run_event round-trips (tests 1-12) ---
 
     #[test]
     fn batch_append_run_accepted_event_round_trips() {
@@ -282,7 +278,6 @@
         assert_eq!(events[0], event);
     }
 
-    // --- Multi-run isolation (tests 13-16) ---
 
     #[test]
     fn events_for_run_isolates_run_a_from_run_b() {
@@ -462,7 +457,6 @@
         );
     }
 
-    // --- Writer Queue edge cases (tests 17-22) ---
 
     #[test]
     fn queue_journaled_enqueue_and_drain_preserves_order() {
@@ -632,7 +626,6 @@
         assert_eq!(counts.strict, 1, "one strict event must be counted");
     }
 
-    // --- FjallJournal open/close/reopen (tests 23-30) ---
 
     #[test]
     fn journal_open_creates_fresh_database() {
@@ -793,7 +786,6 @@
         );
     }
 
-    // --- Index queries (tests 31-35) ---
 
     #[test]
     fn status_index_stores_and_queries_by_state() {
@@ -934,7 +926,6 @@
         );
     }
 
-    // --- Record builder (tests 36-40) ---
 
     #[test]
     fn builder_initial_len_is_zero() {
@@ -1060,7 +1051,6 @@
         assert_eq!(events.len(), 3, "three events must be stored");
     }
 
-    // --- Batch state tracking (tests 41-44) ---
 
     #[test]
     fn batch_initial_len_is_zero() {

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Live branch ordering, join results and taint propagation.
 
 use super::support::*;
 use vb_core::{SlotIdx, SlotValue, Taint};

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Strict cold recovery across a durable action-retry timer.
 
 use super::support::{Case, RUN, TestResult, action_step};
 use vb_core::action::{ActionFailureCode, ActionOutputReady, ActionTicket};

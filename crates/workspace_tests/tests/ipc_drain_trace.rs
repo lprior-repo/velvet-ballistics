@@ -86,7 +86,6 @@ impl Fixture {
     }
 
     fn remaining(&self, target_skip: usize, other_skip: usize) -> Vec<TraceEvent> {
-        // OTHER belongs to shard 0; TARGET belongs to shard 1.
         self.other
             .iter()
             .skip(other_skip)

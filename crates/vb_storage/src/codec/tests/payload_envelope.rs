@@ -168,7 +168,6 @@ fn encoded_size_matches_header_declared_payload_len() -> Result<(), JournalError
 
 #[test]
 fn encode_produces_valid_envelope_for_each_record_type() -> Result<(), JournalError> {
-    // Workflow source
     let source = b"test".to_vec();
     let ws_digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
     let ws_record = WorkflowSourceRecord {
@@ -189,7 +188,6 @@ fn encode_produces_valid_envelope_for_each_record_type() -> Result<(), JournalEr
     )?;
     assert_eq!(ws_env.magic, MAGIC_WORKFLOW_SOURCE);
 
-    // Compiled IR
     let ir = b"ir".to_vec();
     let ir_digest = WorkflowDigest::from_bytes(blake3::hash(&ir).into());
     let ir_record = CompiledIrRecord {
@@ -210,7 +208,6 @@ fn encode_produces_valid_envelope_for_each_record_type() -> Result<(), JournalEr
     )?;
     assert_eq!(ir_env.magic, MAGIC_COMPILED_ARTIFACT);
 
-    // Blob
     let blob_data = vec![0xDE_u8, 0xAD];
     let blob_digest: [u8; DIGEST_BYTES] = blake3::hash(&blob_data).into();
     let blob_record = BlobRecord {
@@ -402,13 +399,11 @@ fn decode_record_header_rejects_kind_family_mismatch() -> Result<(), JournalErro
         1024,
     )?;
 
-    // Overwrite kind field at offset 6 with Blob kind (40)
     let blob_kind = RecordKind::Blob.id();
     let kind_bytes = blob_kind.to_le_bytes();
     if let Some(slice) = header.get_mut(6..8) {
         slice.copy_from_slice(&kind_bytes);
     }
-    // Recompute CRC
     let checksum = crc32c::crc32c(&header[..CRC_OFFSET]);
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = header.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {
@@ -522,7 +517,6 @@ fn decode_with_valid_header_but_garbage_payload_fails() -> Result<(), JournalErr
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
 
-    // Replace all payload bytes with garbage
     let payload_start = RECORD_HEADER_BYTES;
     for i in payload_start..bytes.len() {
         if let Some(byte) = bytes.get_mut(i) {
@@ -530,7 +524,6 @@ fn decode_with_valid_header_but_garbage_payload_fails() -> Result<(), JournalErr
         }
     }
 
-    // Fix the digest in the header to match the new payload
     let payload = &bytes[payload_start..];
     let new_digest = blake3::hash(payload);
     let digest_bytes = new_digest.as_bytes();
@@ -540,7 +533,6 @@ fn decode_with_valid_header_but_garbage_payload_fails() -> Result<(), JournalErr
         }
     }
 
-    // Fix the CRC
     let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
     let crc_bytes = checksum.to_le_bytes();
     for (i, &b) in crc_bytes.iter().enumerate() {

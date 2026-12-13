@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! IPC frame types.
 
 use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
 use bytes::Bytes;
@@ -10,21 +9,15 @@ use crate::commands::{CommandFlags, IpcCommand};
 use crate::constants::{IPC_HEADER_LEN, IPC_MAGIC, IPC_VERSION};
 use crate::error::IpcError;
 
-/// Fixed binary IPC frame header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IpcFrameHeader {
-    /// IPC command kind.
     pub command: IpcCommand,
-    /// Command-specific flags.
     pub flags: u16,
-    /// Correlates requests and replies.
     pub correlation: u64,
-    /// Postcard payload byte length.
     pub payload_len: u32,
 }
 
 impl IpcFrameHeader {
-    /// Creates an IPC frame header.
     #[must_use]
     pub const fn new(command: IpcCommand, flags: u16, correlation: u64, payload_len: u32) -> Self {
         Self {
@@ -35,7 +28,6 @@ impl IpcFrameHeader {
         }
     }
 
-    /// Encodes the header using the §21 little-endian wire layout.
     pub fn encode(self) -> Result<[u8; IPC_HEADER_LEN], IpcError> {
         let mut bytes = [0u8; IPC_HEADER_LEN];
         let mut cursor = std::io::Cursor::new(bytes.as_mut_slice());
@@ -63,7 +55,6 @@ impl IpcFrameHeader {
         Ok(bytes)
     }
 
-    /// Decodes and validates a fixed IPC header before payload allocation.
     pub fn decode(
         bytes: &[u8; IPC_HEADER_LEN],
         max_payload: MaxPayloadBytes,
@@ -121,7 +112,6 @@ impl IpcFrameHeader {
     }
 }
 
-/// Decoded IPC frame with bounded postcard payload bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IpcFrame {
     header: IpcFrameHeader,
@@ -129,8 +119,6 @@ pub struct IpcFrame {
 }
 
 impl IpcFrame {
-    /// Builds a frame after enforcing header/payload length agreement,
-    /// payload size bounds, and command flag validity.
     pub fn new(
         header: IpcFrameHeader,
         payload: Bytes,
@@ -154,20 +142,17 @@ impl IpcFrame {
         })
     }
 
-    /// Returns the decoded frame header.
     #[must_use]
     pub const fn header(&self) -> IpcFrameHeader {
         self.header
     }
 
-    /// Returns bounded postcard payload bytes.
     #[must_use]
     pub const fn payload(&self) -> &BoundedPayload {
         &self.payload
     }
 }
 
-/// Decodes a fixed header and already-read payload bytes into a bounded frame.
 #[inline]
 pub fn decode_frame(
     header: &[u8; IPC_HEADER_LEN],

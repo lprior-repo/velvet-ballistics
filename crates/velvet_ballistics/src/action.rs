@@ -1,5 +1,3 @@
-//! Module: action
-
 use crate::action_specs::{write_action_table_rows, write_no_registered_actions};
 use crate::app_impl::prelude::*;
 

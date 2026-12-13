@@ -1,4 +1,3 @@
-//! Owned child and directory custody require confirmed reap before capture or release.
 use std::io::Read;
 use std::path::Path;
 use std::process::{Child, ExitStatus};
@@ -99,7 +98,6 @@ impl<C: ChildControl, D> OwnedChild<C, D> {
                 }
                 Ok(None) => {
                     if initial == 0 && !self.kill_attempted {
-                        // A fresh live observation authorizes one request against this owned child.
                         notes.intervention = true;
                         self.kill_attempted = true;
                         if let Err(error) = self.child.kill() {
@@ -109,7 +107,6 @@ impl<C: ChildControl, D> OwnedChild<C, D> {
                     }
                 }
                 Err(error) => {
-                    // Unknown status permits neither kill nor release of owned Store artifacts.
                     self.quarantined = true;
                     notes.wait_error = Some(error);
                 }
@@ -121,7 +118,6 @@ impl<C: ChildControl, D> OwnedChild<C, D> {
                 }
             }
             initial = initial.saturating_sub(1);
-            // Permanent OS failure deliberately remains blocked with both fields owned.
             std::thread::sleep(limits.pause);
         }
     }

@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// Adversarial BDD tests: validation bypass attacks
-// ---------------------------------------------------------------------------
 
 #[test]
 fn adversarial_secret_leak_via_direct_reference_in_finish_is_accepted() {

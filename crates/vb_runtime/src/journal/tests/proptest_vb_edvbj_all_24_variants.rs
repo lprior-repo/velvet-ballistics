@@ -1,9 +1,3 @@
-// SPDX-License-Identifier: MIT
-//
-// Proptest: every RuntimeJournalEvent variant routes through storage_event
-// without fabricating RunFailedEvent. Only a RunFailed input maps to
-// JournalEvent::RunFailedEvent; every other variant maps to its own storage
-// event. The enum has 24 variants.
 
 use proptest::prelude::*;
 

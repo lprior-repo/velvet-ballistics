@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cold-path expression AST to bytecode compiler with constant folding.
 
 use crate::parser::ExprAst;
 use crate::{ExprError, ExprResult};
@@ -14,23 +13,17 @@ pub mod tests;
 #[cfg(test)]
 mod bytecode_ast_equiv_tests;
 
-/// Maximum bytecode operations per expression.
 const MAX_OPS: usize = 256;
-/// Maximum constant pool entries.
 const MAX_CONSTANTS: usize = 65_535;
-/// Maximum AST recursion depth permitted during bytecode lowering.
 const MAX_LOWER_DEPTH: usize = 256;
-/// Maximum AST recursion depth permitted during constant folding.
 const MAX_FOLD_DEPTH: usize = 256;
 
-/// Compiles an expression AST into bounded bytecode and its ordered constants.
 pub fn compile_expr_to_bytecode(ast: &ExprAst) -> ExprResult<(ExprProgram, Vec<ConstValue>)> {
     let mut constants = Vec::new();
     let program = compile_expr_with_pool(ast, &mut constants)?;
     Ok((program, constants))
 }
 
-/// Compiles an expression AST into bytecode using an external constant pool.
 pub fn compile_expr_with_pool(
     ast: &ExprAst,
     constants: &mut Vec<ConstValue>,
@@ -42,9 +35,7 @@ pub fn compile_expr_with_pool(
     ExprProgram::try_from_ops(ops.into_boxed_slice()).map_err(core_to_expr)
 }
 
-/// Resolves a source reference into a numeric runtime slot.
 pub trait ReferenceResolver {
-    /// Returns the slot for `reference`, or `None` when the reference is unknown.
     fn resolve_reference(&self, reference: &str) -> Option<SlotIdx>;
 }
 
@@ -65,7 +56,6 @@ impl ReferenceResolver for RejectingResolver {
     }
 }
 
-/// Lexes, parses, and compiles source using resolver-driven reference lowering.
 pub fn compile_expr<R>(source: &str, resolver: &R) -> ExprResult<(ExprProgram, Vec<ConstValue>)>
 where
     R: ReferenceResolver,
@@ -77,7 +67,6 @@ where
     Ok((program, constants))
 }
 
-/// Compiles an AST into bytecode using an external constant pool and resolver.
 pub fn compile_expr_with_resolver<R>(
     ast: &ExprAst,
     constants: &mut Vec<ConstValue>,
@@ -92,7 +81,6 @@ where
     ExprProgram::try_from_ops(ops.into_boxed_slice()).map_err(core_to_expr)
 }
 
-/// Attempts constant folding on an expression AST.
 pub fn const_fold_expr(ast: &ExprAst) -> Option<ConstValue> {
     const_fold_expr_depth(ast, 0)
 }
@@ -109,7 +97,6 @@ fn const_fold_expr_depth(ast: &ExprAst, depth: usize) -> Option<ConstValue> {
     }
 }
 
-/// Pushes a constant value into a pool and returns its index.
 pub fn push_constant(value: ConstValue, constants: &mut Vec<ConstValue>) -> ExprResult<ConstIdx> {
     let index = u16::try_from(constants.len()).map_err(|_| ExprError::ConstantPoolOverflow)?;
     if constants.len() >= MAX_CONSTANTS {
@@ -130,7 +117,6 @@ fn push_op(ops: &mut Vec<ExprOp>, op: ExprOp) -> ExprResult<()> {
     Ok(())
 }
 
-/// Validates bytecode stack usage against the expression stack limit.
 pub fn check_expr_stack_bound(ops: &[ExprOp]) -> ExprResult<u8> {
     vb_core::check_expr_stack_bound(ops, vb_core::limits::MAX_EXPRESSION_STACK)
         .map_err(core_to_expr)

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Summary and pending-action facts for owned-arena replay.
 
 use std::collections::BTreeMap;
 
@@ -113,9 +112,6 @@ pub(super) fn pending_actions(events: &[JournalEvent]) -> Vec<RecoveredPendingAc
         .collect()
 }
 
-/// Legal terminal/retry events outside this helper's deterministic replay
-/// contract. Returning `None` lets the generic recovery path retain its exact
-/// typed terminal or cannot-resume classification instead of rejecting.
 pub(super) fn unsupported_replay_event(event: &JournalEvent) -> bool {
     matches!(
         event,

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Baseline (old workflow) resolution for `diff`: a YAML file or the DB.
 
 use std::io::Read;
 use std::path::Path;
@@ -12,26 +11,19 @@ use super::model::digest_hex;
 use crate::file_io::io_error_kind;
 use crate::ipc_serve::compiled_record_for_digest;
 
-/// A compiled workflow as `diff` loaded it, with its YAML source when known.
 pub(super) struct Loaded {
     pub(super) compiled: CompiledWorkflow,
     pub(super) source: Option<Vec<u8>>,
-    /// Contracts governing the workflow's actions: the persisted admission
-    /// contracts for a stored baseline, the current registry otherwise.
     pub(super) contracts: Vec<ActionContract>,
 }
 
-/// The old side of the comparison.
 pub(super) struct Baseline {
     pub(super) loaded: Loaded,
-    /// Machine-readable description of where the baseline came from.
     pub(super) origin: Value,
 }
 
-/// Most digests an ambiguity diagnostic lists before summarizing.
 const LISTED_DIGESTS: usize = 8;
 
-/// Reads at most the YAML profile's source limit; larger files are refused.
 fn read_bounded(path: &Path) -> Result<Vec<u8>, String> {
     let limit = vb_compile::yaml_limits::YamlLimits::default().max_source_bytes;
     let describe = |error: std::io::Error| {
@@ -54,8 +46,6 @@ fn read_bounded(path: &Path) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-/// Reads, compiles and action-checks one workflow file; its action contracts
-/// are the current registry's.
 pub(super) fn load_file(path: &Path, current: &[ActionContract]) -> Result<Loaded, String> {
     let bytes = read_bounded(path)?;
     let compiled = vb_compile::compile_workflow(&bytes).map_err(|errors| {
@@ -75,7 +65,6 @@ pub(super) fn load_file(path: &Path, current: &[ActionContract]) -> Result<Loade
     })
 }
 
-/// Resolves the baseline for exactly one of `--against` / `--db`.
 pub(super) fn resolve(
     against: Option<&Path>,
     db: Option<&Path>,
@@ -103,8 +92,6 @@ fn open_journal(db: &Path) -> Result<vb_storage::FjallJournal, String> {
         .map_err(|error| format!("error opening journal at {}: {error}", db.display()))
 }
 
-/// Prefers the stored artifact with the current workflow's own digest, then
-/// the single stored artifact carrying the same workflow name.
 fn from_db(db: &Path, current: &CompiledWorkflow) -> Result<Baseline, String> {
     let journal = open_journal(db)?;
     let (stored, matched_by) = match stored_by_digest(&journal, current.digest())? {
@@ -127,15 +114,12 @@ fn from_db(db: &Path, current: &CompiledWorkflow) -> Result<Baseline, String> {
     })
 }
 
-/// A stored artifact verified and reconstructed with its persisted contracts.
 struct Stored {
     compiled: CompiledWorkflow,
     contracts: Vec<ActionContract>,
     digest: WorkflowDigest,
 }
 
-/// Verifies an accepted-artifact envelope exactly as the runtime does (profile
-/// aware reconstruction, digest and evidence checks) and keeps its contracts.
 fn decode_stored(
     record: &vb_storage::CompiledIrRecord,
     requested: WorkflowDigest,
@@ -180,8 +164,6 @@ fn stored_by_digest(
     }
 }
 
-/// Name-scan state: one retained candidate, a running count and a capped
-/// digest list, so ambiguity never keeps extra decoded workflows alive.
 #[derive(Default)]
 struct NameScan {
     first: Option<Stored>,

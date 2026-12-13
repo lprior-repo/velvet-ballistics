@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! IPC codec functions.
 
 use bytes::Bytes;
 
@@ -7,7 +6,6 @@ use crate::bounded::{BoundedPayload, MaxPayloadBytes};
 use crate::error::IpcError;
 use crate::payloads::IpcPayload;
 
-/// Encodes a typed IPC payload with Postcard.
 pub fn encode_payload(
     payload: &IpcPayload,
     max_payload: MaxPayloadBytes,
@@ -25,8 +23,6 @@ pub fn encode_payload(
     BoundedPayload::new(Bytes::from(bytes), max_payload)
 }
 
-/// Decodes a typed IPC payload with Postcard after frame-length validation,
-/// rejecting any trailing bytes beyond the decoded payload.
 #[inline]
 pub fn decode_payload(payload: &BoundedPayload) -> Result<IpcPayload, IpcError> {
     let (decoded, remainder) =

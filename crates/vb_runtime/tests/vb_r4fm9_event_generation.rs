@@ -1,14 +1,4 @@
 #![forbid(unsafe_code)]
-//! vb-r4fm9 regression: ticket-bearing journal events must report run-level attempt.
-//!
-//! After a durable run failure and explicit retry, the journal contains events from
-//! run attempt 2. All events must report attempt=2 for correct latest-attempt replay
-//! filtering. Before the fix, ticket-bearing events (ActionScheduledTicket,
-//! ActionCompletedEnvelope, ActionAbandoned) reported the per-action attempt (always 1),
-//! causing them to be filtered out as stale during cold replay.
-//!
-//! This test demonstrates the defect: it produces a durable retry scenario and verifies
-//! that journal events for run attempt 2 correctly report attempt=2 via the accessor.
 
 use std::sync::Arc;
 
@@ -142,7 +132,6 @@ fn next_seq_after(events: &[JournalEvent]) -> EventSeq {
     EventSeq::new(last + 1)
 }
 
-/// Produces a durable failed run attempt 1 and captures the old ticket.
 fn produce_failed_attempt(
     path: &std::path::Path,
     run: RunId,
@@ -190,7 +179,6 @@ fn produce_failed_attempt(
     Ok((checkpoint, next_seq, old_ticket))
 }
 
-/// Cold-reopens and retries the run, driving it to the new pending action at run_attempt=2.
 fn recover_and_schedule(
     path: &std::path::Path,
     run: RunId,
@@ -210,8 +198,6 @@ fn recover_and_schedule(
     Ok(runtime)
 }
 
-/// RED test: ticket-bearing events from run attempt 2 must report attempt=2.
-/// Before the fix, they report attempt=1 (per-action), which is wrong.
 #[test]
 fn ticket_events_report_run_attempt_on_retry() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -226,11 +212,9 @@ fn ticket_events_report_run_attempt_on_retry() -> Result<(), String> {
 
     recover_and_schedule(&path, run, checkpoint, next_seq)?;
 
-    // After retry, read the full journal and inspect all events for run attempt 2.
     let journal = FjallJournal::open(&path, None).map_err(|e| e.to_string())?;
     let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
 
-    // Find ticket-bearing events from run attempt 2.
     let ticket_events: Vec<&JournalEvent> = events
         .iter()
         .filter(|e| {
@@ -248,7 +232,6 @@ fn ticket_events_report_run_attempt_on_retry() -> Result<(), String> {
         "expected ticket-bearing events from run attempt 2"
     );
 
-    // The second ticket-bearing event should be from run attempt 2.
     let attempt2_ticket_event = match ticket_events.iter().find(|e| match e {
         JournalEvent::ActionScheduledTicket { ticket, .. }
         | JournalEvent::ActionCompletedEnvelope { ticket, .. }
@@ -259,8 +242,6 @@ fn ticket_events_report_run_attempt_on_retry() -> Result<(), String> {
         None => return Err("expected ActionScheduledTicket with run_attempt=2".to_string()),
     };
 
-    // This is the assertion that fails before the fix:
-    // attempt() returns ticket.attempt (per-action, 1) instead of ticket.run_attempt (run-level, 2).
     assert_eq!(
         attempt2_ticket_event.attempt(),
         Some(2),
@@ -270,22 +251,18 @@ fn ticket_events_report_run_attempt_on_retry() -> Result<(), String> {
     Ok(())
 }
 
-/// Regression: cold replay of run attempt 2 must include ticket-bearing events.
-/// Before the fix, these events would be filtered out as "stale" (attempt=1 < max=2).
 #[test]
 fn cold_replay_preserves_run_attempt_2_ticket_events() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(43);
 
-    // Produce failed attempt 1
     let (checkpoint, next_seq, old_ticket) = produce_failed_attempt(&path, run)?;
     assert_eq!(old_ticket.run_attempt, 1);
 
     {
         let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)?;
 
-        // Verify the new ticket has run_attempt=2, per-action=1
         let new_ticket = runtime
             .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
             .ok_or_else(|| "run attempt 2 has no pending ticket")?;
@@ -295,7 +272,6 @@ fn cold_replay_preserves_run_attempt_2_ticket_events() -> Result<(), String> {
         );
         assert_eq!(new_ticket.attempt, 1, "per-action attempt must be 1");
 
-        // Complete the action on run attempt 2
         runtime
             .complete_action_with_output(new_ticket, action_output(SlotValue::I64(42))?)
             .map_err(|e| format!("complete_action failed: {e}"))?;
@@ -304,11 +280,9 @@ fn cold_replay_preserves_run_attempt_2_ticket_events() -> Result<(), String> {
             .map_err(|e| format!("tick failed: {e}"))?;
     }
 
-    // Now cold-replay the journal from scratch
     let journal = FjallJournal::open(&path, None).map_err(|e| e.to_string())?;
     let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
 
-    // Verify that ticket-bearing events from run attempt 2 are present
     let attempt2_events: Vec<&JournalEvent> =
         events.iter().filter(|e| e.attempt() == Some(2)).collect();
 
@@ -317,7 +291,6 @@ fn cold_replay_preserves_run_attempt_2_ticket_events() -> Result<(), String> {
         "run attempt 2 must have events with attempt=2"
     );
 
-    // Verify ActionScheduledTicket for run attempt 2 is present
     let has_scheduled_ticket = events.iter().any(|e| {
         matches!(
             e,
@@ -329,7 +302,6 @@ fn cold_replay_preserves_run_attempt_2_ticket_events() -> Result<(), String> {
         "ActionScheduledTicket for run attempt 2 must be present"
     );
 
-    // Verify ActionCompletedEnvelope for run attempt 2 is present
     let has_completed = events.iter().any(|e| {
         matches!(
             e,
@@ -344,21 +316,18 @@ fn cold_replay_preserves_run_attempt_2_ticket_events() -> Result<(), String> {
     Ok(())
 }
 
-/// Regression: completed retry must replay as completed, not lose the result.
 #[test]
 fn completed_retry_replays_as_completed() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let path = dir.path().to_path_buf();
     let run = RunId::new(44);
 
-    // Produce failed attempt 1
     let (checkpoint, next_seq, old_ticket) = produce_failed_attempt(&path, run)?;
     assert_eq!(old_ticket.run_attempt, 1);
 
     {
         let mut runtime = recover_and_schedule(&path, run, checkpoint, next_seq)?;
 
-        // Complete the action on run attempt 2
         let new_ticket = runtime
             .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
             .ok_or_else(|| "run attempt 2 has no pending ticket")?;
@@ -370,17 +339,14 @@ fn completed_retry_replays_as_completed() -> Result<(), String> {
             .map_err(|e| format!("tick failed: {e}"))?;
     }
 
-    // Cold-replay from scratch
     let journal = FjallJournal::open(&path, None).map_err(|e| e.to_string())?;
     let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
 
-    // The run should replay as completed (not failed or pending)
     let has_finished = events
         .iter()
         .any(|e| matches!(e, JournalEvent::RunFinished { .. }));
     assert!(has_finished, "replayed run must be finished");
 
-    // The ActionCompletedEnvelope must be present (not filtered as stale)
     let has_completed_envelope = events
         .iter()
         .any(|e| matches!(e, JournalEvent::ActionCompletedEnvelope { .. }));

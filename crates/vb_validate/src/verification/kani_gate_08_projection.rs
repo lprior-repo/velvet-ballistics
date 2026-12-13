@@ -1,9 +1,5 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
-//! Canonical proofs over exactly the production Gate 8 projection.
-//!
-//! The public gate delegates to this private helper with these three fields.
-//! Unrelated WorkflowParts fields are not generated or verified here.
 
 use super::validate_accessor_paths;
 use crate::ValidationError;

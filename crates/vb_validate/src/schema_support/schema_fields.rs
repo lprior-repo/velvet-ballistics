@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Field and document structure validation for schema validation.
-
 #![allow(unreachable_pub)]
 use crate::schema_support::schema_doc::{FieldValue, StepDoc, WorkflowDoc};
 use crate::schema_support::schema_id::{is_reserved_id, is_valid_id, validate_single_id};

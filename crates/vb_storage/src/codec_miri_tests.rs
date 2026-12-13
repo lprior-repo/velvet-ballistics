@@ -1,8 +1,3 @@
-//! Miri-testable harnesses proving decode functions handle truncated/malformed data safely.
-//!
-//! These tests verify that no UB occurs on malformed input - all decode functions
-//! must return errors rather than panic or cause UB.
-
 #![forbid(unsafe_code)]
 
 use std::panic::catch_unwind;

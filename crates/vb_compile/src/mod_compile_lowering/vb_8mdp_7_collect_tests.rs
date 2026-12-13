@@ -1,9 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Deterministic unit tests for the lexical N-step bounded collect
-//! lowering. Invariants are stated in the parent module header; the
-//! shared scope plumbing lives there.
-
 use crate::{StepAst, StepPrimitive};
 use vb_core::ids::{FanoutLimit, StepIdx};
 use vb_core::workflow::CompiledNodeKind;
@@ -12,10 +8,6 @@ use vb_core::workflow::NodeContinuation;
 use super::super::SlotCompiler;
 use super::super::part_02::bounded_collect::lower_bounded_collect as lower_canonical_collect;
 use super::{ScopeMaps, scoped_collect};
-
-// ─────────────────────────────────────────────────────────────────
-// Deterministic unit tests
-// ─────────────────────────────────────────────────────────────────
 
 fn single_set_step(step_id: &str, output: &str, value: &str) -> StepAst {
     StepAst {
@@ -173,8 +165,6 @@ fn node_ids_are_consecutive_from_step_idx() {
     assert_eq!(nodes[3].id.get(), 45, "node 3 at start+3");
 }
 
-/// N = 2 lexical body: edges scale with body length (start + 2 body
-/// nodes + advance + finish = 5 nodes; advance = id+3, done = id+4).
 #[test]
 fn two_step_body_emits_five_nodes_with_scaled_edges() {
     let mut builder = SlotCompiler::new();

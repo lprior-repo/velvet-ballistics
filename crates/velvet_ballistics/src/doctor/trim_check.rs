@@ -1,8 +1,5 @@
-//! Trim eligibility check extracted from `cmd_doctor` so the file stays under
-//! the 300-line first-party source-length cap.
 #![forbid(unsafe_code)]
 
-/// JSON check entry for a successful trim eligibility diagnostic.
 pub(crate) fn run_trim_eligibility_check(
     journal: &vb_storage::FjallJournal,
 ) -> Result<serde_json::Value, TrimCheckFailure> {
@@ -33,7 +30,6 @@ pub(crate) fn run_trim_eligibility_check(
     }))
 }
 
-/// Serialize each `TrimEligibility` entry into a JSON value.
 pub(crate) fn build_trim_runs_json(diag: &vb_storage::TrimDiagnostic) -> Vec<serde_json::Value> {
     let mut runs = Vec::new();
     for run in &diag.runs {
@@ -72,7 +68,6 @@ pub(crate) fn build_trim_runs_json(diag: &vb_storage::TrimDiagnostic) -> Vec<ser
     runs
 }
 
-/// Print the per-run trim eligibility summary in text mode.
 pub(crate) fn print_trim_summary_text(journal: &vb_storage::FjallJournal) {
     let Ok(diag) = journal.trim_eligibility_diagnostic(vb_storage::TrimPolicy::default()) else {
         return;
@@ -117,7 +112,6 @@ pub(crate) fn print_trim_summary_text(journal: &vb_storage::FjallJournal) {
     }
 }
 
-/// Doctor check failure payload.
 pub(crate) struct TrimCheckFailure {
     pub entry: serde_json::Value,
     pub text_line: String,

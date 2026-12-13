@@ -292,8 +292,6 @@ fn build_with_arbitrary_version() {
     );
 }
 
-// ── Extended tests ──────────────────────────────────────────────
-
 #[test]
 fn build_has_all_expected_top_level_keys() {
     let context = build("0.1.0");

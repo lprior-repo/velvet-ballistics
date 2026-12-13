@@ -88,8 +88,6 @@ fn roundtrip_ipc_trace_event_kind(kind: IpcTraceEventKind) {
     assert_eq!(decoded, kind);
 }
 
-// ── trace_event_kind mapping tests ──
-
 #[test]
 fn trace_event_kind_maps_step_started() {
     let event = TraceEvent::StepStarted {
@@ -236,8 +234,6 @@ fn trace_event_kind_maps_run_cancelled() {
     assert_eq!(kind, IpcTraceEventKind::RunCancelled { run: run_id(14) });
 }
 
-// ── typed_events_response tests ──
-
 #[test]
 fn typed_events_response_returns_empty_for_no_events() {
     let events: Vec<TraceEvent> = Vec::new();
@@ -332,8 +328,6 @@ fn typed_events_response_preserves_event_kind_mapping() {
     }
 }
 
-// ── count_response_trace tests ──
-
 #[test]
 fn count_response_trace_returns_trace_count_for_small_count() {
     let response = count_response_trace(42);
@@ -359,8 +353,6 @@ fn count_response_trace_returns_count_out_of_range_for_exceeding_u32() {
         }
     }
 }
-
-// ── handle_drain_trace tests ──
 
 #[test]
 fn handle_drain_trace_empty_trace_returns_count_zero() {
@@ -442,8 +434,6 @@ fn handle_drain_trace_nonexistent_run_returns_runtime_error() {
         other => panic!("expected RuntimeError, got {other:?}"),
     }
 }
-
-// ── IpcTraceEventKind serialization roundtrip tests ──
 
 #[test]
 fn ipc_trace_event_kind_roundtrip_step_started() {

@@ -7,51 +7,11 @@ use crate::events::JournalEvent;
 use crate::keys::run_event_key;
 
 impl<'j> JournalWriteBatch<'j> {
-    /// Appends a journal event into the batch.
-    ///
-    /// # Invariant I20
-    /// Duplicate event detection is enforced at `append_event` time by
-    /// checking both the current batch's staged keys and the journal's
-    /// keyspace for already-committed events. Same-batch duplicate
-    /// keys are rejected before Fjall can collapse them silently.
-    ///
-    /// # Guard Precedence (C6)
-    /// 1. Key construction
-    /// 2. Semantic event validation
-    /// 3. Same-batch duplicate check (HashSet guard)
-    /// 4. Durable duplicate check → aborts batch
-    /// 5. Count capacity check (QueueFull)
-    /// 6. Per-record encoding / payload size check (PayloadTooLarge)
-    /// 7. Accumulated byte admission check (JournalBatchBytesExceeded)
-    /// 8. Insert into inner OwnedWriteBatch
-    ///
-    /// # Preconditions (requires)
-    /// - The batch is not already aborted.
-    /// - `event.run_id()` and `event.seq()` form a valid key.
-    /// - `event` payload is bounded by `MAX_JOURNAL_EVENT_PAYLOAD_BYTES`.
-    ///
-    /// # Postconditions (ensures)
-    /// - On success: the event is staged in `inner`, `staged_bytes` is
-    ///   incremented by the full encoded record length.
-    /// - On `DuplicateStagedKey`: no state mutated, batch remains open.
-    /// - On `DuplicateEvent`: batch is aborted, no state mutated.
-    /// - On `QueueFull`: no state mutated, batch remains open.
-    /// - On `PayloadTooLarge`: no state mutated.
-    /// - On `JournalBatchBytesExceeded`: no state mutated,
-    ///   `staged_bytes` unchanged, batch remains open.
     pub fn append_event(&mut self, event: &JournalEvent) -> Result<(), JournalError> {
         let key = run_event_key(event.run_id(), event.seq())?;
         if !event.is_valid() {
             return Err(JournalError::InvalidEvent);
         }
-        // Same-batch duplicate guard (vb-1rqz7.18 / vb-byk3q / SA-003).
-        //
-        // `journal.events.contains_key` only inspects the durable
-        // memtable; it cannot see entries staged into the current
-        // `OwnedWriteBatch` but not yet committed. Without this
-        // HashSet-based guard, two `append_event` calls with the same
-        // `(run, seq)` would both pass the durable check and Fjall
-        // would silently overwrite the first value at commit time.
         if self.staged_event_keys.contains(&key) {
             return Err(JournalError::DuplicateStagedKey {
                 run: event.run_id(),
@@ -76,13 +36,6 @@ impl<'j> JournalWriteBatch<'j> {
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
 
-        // Byte admission check: guard 6 per C6 contract.
-        //
-        // Uses checked_add to avoid overflow; overflow is rejected
-        // with the same JournalBatchBytesExceeded error as a budget
-        // overrun.  The encoded_len conversion is try_from on
-        // principle, though the bounded payload guarantees it always
-        // fits in u64 on all practical targets.
         let encoded_len = u64::try_from(value.len()).map_err(|_| JournalError::SequenceOverflow)?;
         let next_staged_bytes = match self.byte_limit {
             Some(limit) => {
@@ -110,9 +63,6 @@ impl<'j> JournalWriteBatch<'j> {
             .stage_recovery_index_ops(&mut self.inner, event)?;
         self.inner.insert(&self.journal.events, key, value);
         self.staged_bytes = next_staged_bytes;
-        // Record the key as staged so a subsequent append_event with
-        // the same `(run, seq)` is rejected by the same-batch
-        // duplicate guard above before the durable lookup.
         self.staged_event_keys.insert(key);
         Ok(())
     }

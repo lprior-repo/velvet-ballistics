@@ -1,7 +1,3 @@
-//! PS-008 proptest: Bounded capacity admission (POB-vb-fzgdn-036)
-//! Production binding: crates/vb_runtime/src/shard/timer_wheel.rs TimerWheel len/is_empty
-//!
-//! Property: TimerWheel len always equals number of distinct run entries.
 
 use proptest::prelude::*;
 use vb_runtime::shard::PendingTimerKind;

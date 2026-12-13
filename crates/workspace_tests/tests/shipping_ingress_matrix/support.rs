@@ -1,10 +1,3 @@
-//! Real-pipeline support for the source-primitive shipping matrix.
-//!
-//! Every scenario compiles authored YAML, persists an accepted artifact in a
-//! real Fjall journal, drives a real shard runtime, and reads terminal claims
-//! from durable journal events. Cold reopen drops both handles and reopens
-//! the same directory.
-
 #![forbid(unsafe_code)]
 
 use std::path::Path;
@@ -23,25 +16,21 @@ pub(super) use ordering::assert_ordering;
 
 pub(super) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-/// Durability adapter selected for a journal-backed runtime.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Durability {
     Strict,
     Journaled,
 }
 
-/// One open, journal-backed runtime handle.
 pub(super) struct OpenRuntime {
     pub(super) journal: Arc<FjallJournal>,
     pub(super) runtime: Runtime,
 }
 
-/// Compiles authored YAML through the production compiler.
 pub(super) fn compile(yaml: &str) -> TestResult<CompiledWorkflow> {
     vb_compile::compile_workflow(yaml.as_bytes()).map_err(|error| Box::new(error) as _)
 }
 
-/// Opens the journal and a one-shard runtime over it.
 pub(super) fn open_runtime(
     path: &Path,
     policy: RuntimePolicy,
@@ -61,7 +50,6 @@ pub(super) fn open_runtime(
     )
 }
 
-/// Opens the journal and runtime with an explicit shard configuration.
 pub(super) fn open_runtime_with_config(
     path: &Path,
     config: ShardConfig,
@@ -76,7 +64,6 @@ pub(super) fn open_runtime_with_config(
     Ok(OpenRuntime { journal, runtime })
 }
 
-/// Persists the accepted artifact for a compiled workflow.
 pub(super) fn persist_artifact(
     journal: &FjallJournal,
     workflow: &CompiledWorkflow,
@@ -88,12 +75,10 @@ pub(super) fn persist_artifact(
     )?)
 }
 
-/// Reads every durable event for one run.
 pub(super) fn events(journal: &FjallJournal, run: RunId) -> TestResult<Vec<JournalEvent>> {
     Ok(journal.events_for_run_full(run)?)
 }
 
-/// Drives ticks until the run is terminal or the bounded tick budget expires.
 pub(super) fn tick_until_terminal(
     runtime: &mut Runtime,
     run: RunId,
@@ -125,7 +110,6 @@ pub(super) fn tick_until_terminal(
     Err(format!("run {run:?} did not reach a terminal state").into())
 }
 
-/// Drives ticks until the pending ask ticket exists.
 pub(super) fn tick_until_ask(
     runtime: &mut Runtime,
     run: RunId,
@@ -141,7 +125,6 @@ pub(super) fn tick_until_ask(
     Err(format!("ask step {step:?} did not suspend").into())
 }
 
-/// Drives ticks until the pending action ticket exists.
 pub(super) fn tick_until_action(
     runtime: &mut Runtime,
     run: RunId,
@@ -157,14 +140,12 @@ pub(super) fn tick_until_action(
     Err(format!("action step {step} did not suspend").into())
 }
 
-/// Terminal result slot, decoded value, and decoded taint envelope.
 pub(super) struct Terminal {
     pub(super) slot: SlotIdx,
     pub(super) value: SlotValue,
     pub(super) taint: Taint,
 }
 
-/// Reads the exact durable terminal result for one completed run.
 pub(super) fn terminal(events: &[JournalEvent], run: RunId) -> TestResult<Terminal> {
     let slot = events
         .iter()
@@ -226,7 +207,6 @@ pub(super) fn terminal(events: &[JournalEvent], run: RunId) -> TestResult<Termin
     Err(format!("run {run:?} has no write for result slot {slot:?}").into())
 }
 
-/// Counts a journal event kind for exact occurrence assertions.
 pub(super) fn count_where(
     events: &[JournalEvent],
     mut predicate: impl FnMut(&JournalEvent) -> bool,

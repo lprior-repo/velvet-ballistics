@@ -117,6 +117,5 @@ fn completion_taint_guard_exact_typed_domain() {
     kani::cover(selected == 0 && permitted, "DeterministicPure accepts");
     kani::cover(selected == 1 && !permitted, "IdempotentExternal refuses");
     kani::cover(selected == 2 && permitted, "AtLeastOnceExternal accepts");
-    // Other RuntimeError variants own allocations; their destruction is outside this guard.
     std::mem::forget(result);
 }

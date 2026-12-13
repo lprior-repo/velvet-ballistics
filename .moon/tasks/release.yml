@@ -1,0 +1,101 @@
+
+tasks:
+  quality:
+    command: 'rustup run nightly-2026-04-28 cargo run --quiet --locked -p velvet-ballistics-workspace-tests --bin quality --'
+    toolchains:
+      - rust
+    options:
+      cache: false
+      runInCI: false
+
+  release-miri:
+    script: |
+      set -euo pipefail
+      mkdir -p target/moon-locks
+      mkdir -p target/tmp
+      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" MIRIFLAGS="-Zmiri-disable-isolation" timeout 6h rustup run nightly-2026-04-28 cargo miri test -p vb_core -p vb_expr -p vb_compile
+    toolchains:
+      - rust
+    options:
+      cache: false
+      runInCI: false
+
+  release-llvm-cov-workspace:
+    script: |
+      set -euo pipefail
+      mkdir -p target/moon-locks
+      mkdir -p target/tmp
+      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" timeout 2h rustup run nightly-2026-04-28 cargo llvm-cov --workspace --all-features
+    toolchains:
+      - rust
+    options:
+      cache: false
+      runInCI: false
+
+  release-feature-powerset:
+    script: |
+      set -euo pipefail
+      mkdir -p target/moon-locks
+      mkdir -p target/tmp
+      exec 9>target/moon-locks/source-mutation.lock
+      flock --shared 9
+      export TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings"
+      timeout 10m rustup run nightly-2026-04-28 cargo run --locked -p velvet-ballistics-workspace-tests --bin runtime-selector-proof
+      timeout 3h rustup run nightly-2026-04-28 cargo hack check --feature-powerset --workspace --exclude vb_runtime
+      timeout 30m rustup run nightly-2026-04-28 cargo hack check --each-feature -p vb_runtime
+      timeout 10m rustup run nightly-2026-04-28 cargo check --all-features -p vb_runtime
+    toolchains:
+      - rust
+    options:
+      cache: false
+      runInCI: false
+
+  release-mutants-vb-core:
+    script: |
+      set -euo pipefail
+      mkdir -p target/moon-locks
+      mkdir -p target/tmp
+      mkdir -p target/release-gates
+      flock --exclusive target/moon-locks/source-mutation.lock bash scripts/release-mutants.sh
+    toolchains:
+      - rust
+    options:
+      cache: false
+      runInCI: false
+
+  release-bench-build-all:
+    script: |
+      set -euo pipefail
+      mkdir -p target/moon-locks
+      mkdir -p target/tmp
+      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" timeout 1h rustup run nightly-2026-04-28 cargo bench --no-run
+    toolchains:
+      - rust
+    options:
+      cache: false
+      runInCI: false
+
+  release-sanitizer-executable:
+    script: |
+      set -euo pipefail
+      mkdir -p target/moon-locks
+      mkdir -p target/tmp
+      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Zsanitizer=address" timeout 4h rustup run nightly-2026-04-28 cargo test -Zbuild-std --target x86_64-unknown-linux-gnu -p vb_runtime -p vb_ipc -p vb_storage -p velvet-ballistics-workspace-tests --all-features
+    toolchains:
+      - rust
+    options:
+      cache: false
+      runInCI: false
+
+  release-checks:
+    deps:
+      - 'release-miri'
+      - 'release-llvm-cov-workspace'
+      - 'release-feature-powerset'
+      - 'release-mutants-vb-core'
+      - 'release-bench-build-all'
+      - 'release-sanitizer-executable'
+    options:
+      cache: false
+      runDepsInParallel: false
+      runInCI: false

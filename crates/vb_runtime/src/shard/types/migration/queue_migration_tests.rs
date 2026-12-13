@@ -207,8 +207,6 @@ fn partially_staged_source_tick_and_shutdown_preserve_envelope_custody() -> Test
         tenant: Some(vb_core::ids::TenantId::new(9)),
         cost_units: 7,
     };
-    // Synthetic charged envelope: this deliberately isolates custody, not a
-    // valid submission or a reachable allocation failure. It must never execute.
     shard.command_queue.enqueue_with_reservation(
         inspect(91, 11),
         Some(2),
@@ -244,8 +242,6 @@ fn partially_staged_source_tick_and_shutdown_preserve_envelope_custody() -> Test
             })
         );
     }
-    // Inspect the remaining raw envelope only after all accounting assertions.
-    // This is not a recovery/unfence operation and does not prove quota release.
     let raw = shard
         .command_queue
         .inner

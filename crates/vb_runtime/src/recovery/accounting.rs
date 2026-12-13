@@ -1,5 +1,3 @@
-//! Durable run resource accounting reconstructed from journal evidence.
-
 use crate::{RuntimeError, RuntimeResult};
 
 #[path = "accounting/origin.rs"]
@@ -9,7 +7,6 @@ mod origin;
 pub(crate) use origin::hydrate_run_budget_origin;
 pub(crate) use origin::{recover_run_budget_origin, resolve_run_started_millis};
 
-/// Reconstructs per-step action attempts from durable action evidence.
 #[must_use]
 pub(crate) fn recover_action_attempts(
     events: &[vb_storage::JournalEvent],
@@ -39,7 +36,6 @@ pub(crate) fn recover_action_attempts(
     attempts
 }
 
-/// Returns the durable tenant attributed to the latest admission, if any.
 #[must_use]
 pub(crate) fn hydrate_run_tenant(
     events: &[vb_storage::JournalEvent],
@@ -50,7 +46,6 @@ pub(crate) fn hydrate_run_tenant(
     })
 }
 
-/// Reconstructs cumulative journal bytes from durable event wire sizes.
 pub(crate) fn recover_journal_bytes_written(
     events: &[vb_storage::JournalEvent],
 ) -> RuntimeResult<u64> {
@@ -62,7 +57,6 @@ pub(crate) fn recover_journal_bytes_written(
     Ok(total)
 }
 
-/// Requires replayed counters whenever the historical admission enforces them.
 pub(crate) fn recover_admission_accounting(
     admission: Option<&crate::admission::RunAdmission>,
     action_attempts: Option<Box<[u16]>>,
@@ -94,7 +88,6 @@ fn missing_accounting(reason: &'static str) -> RuntimeError {
     }
 }
 
-/// Rejects a durable origin that cannot be trusted as a past or current time.
 pub(crate) fn validate_budget_origin(started: u64, now: u64) -> RuntimeResult<()> {
     if started > now {
         return Err(RuntimeError::RecoveryCannotResume {
@@ -104,7 +97,6 @@ pub(crate) fn validate_budget_origin(started: u64, now: u64) -> RuntimeResult<()
     Ok(())
 }
 
-/// Refuses a future or expired origin against its admitted lifetime cap.
 pub(crate) fn validate_lifetime_budget(
     budget: Option<&vb_core::AggregateResourceBudget>,
     started: u64,
@@ -129,7 +121,6 @@ pub(crate) fn validate_lifetime_budget(
     }
 }
 
-/// Refuses expired durable budgets before recovery can publish resumable state.
 #[cfg(test)]
 pub(crate) fn validate_recovered_lifetime(
     admission: Option<&crate::admission::RunAdmission>,
@@ -143,7 +134,6 @@ pub(crate) fn validate_recovered_lifetime(
     validate_lifetime_budget(budget.as_ref(), started, now)?;
     Ok(Some(started))
 }
-/// Validates durable lifetime evidence before recovery mutates shard state.
 pub(crate) fn validate_recovered_lifetime_at_wall_clock(
     admission: Option<&crate::admission::RunAdmission>,
     recovered: Option<u64>,

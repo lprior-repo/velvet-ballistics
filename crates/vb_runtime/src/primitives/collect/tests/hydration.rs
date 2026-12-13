@@ -355,12 +355,6 @@ fn collect_hydration_corrupt_slot_value_with_collect_extra_returns_decode_failed
     Ok(())
 }
 
-// =========================================================================
-// vb-hbav B01-B09: collect_page behavior hardening tests.
-// Sharp assertions on exact error variants, PC advancement, signal values,
-// empty/boundary/heterogeneous inputs, and collector slot boundaries.
-// =========================================================================
-
 #[test]
 fn collect_page_returns_continue_signal_on_success() {
     let mut run = fresh_frame();
@@ -613,8 +607,8 @@ fn collect_hydration_finalization_marker_removes_state_and_keeps_totals() -> Res
     let page = ListId::new(20);
     let state = qi37_3_valid_state(run_id, collector, ListId::new(10), page);
     let pagination = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
-    let marker = super::encode_finalization_extra(collector)
-        .map_err(|e| format!("encode marker: {e:?}"))?;
+    let marker =
+        super::encode_finalization_extra(collector).map_err(|e| format!("encode marker: {e:?}"))?;
     let mut states = CollectStates::new();
 
     states
@@ -656,8 +650,8 @@ fn collect_hydration_finalization_marker_only_removes_named_collector() -> Resul
             .hydrate_journal_events(&[collect_page_event(run, 1, slot, page, extra)?])
             .map_err(|e| format!("hydrate page: {e:?}"))?;
     }
-    let marker = super::encode_finalization_extra(finalized)
-        .map_err(|e| format!("encode marker: {e:?}"))?;
+    let marker =
+        super::encode_finalization_extra(finalized).map_err(|e| format!("encode marker: {e:?}"))?;
 
     states
         .hydrate_journal_events(&[collect_page_event(
@@ -676,15 +670,15 @@ fn collect_hydration_finalization_marker_only_removes_named_collector() -> Resul
 }
 
 #[test]
-fn collect_hydration_malformed_finalization_marker_fails_closed_and_keeps_state() -> Result<(), String>
-{
+fn collect_hydration_malformed_finalization_marker_fails_closed_and_keeps_state()
+-> Result<(), String> {
     let run_id = RunId::new(3813);
     let collector = SlotIdx::new(1);
     let page = ListId::new(20);
     let state = qi37_3_valid_state(run_id, collector, ListId::new(10), page);
     let pagination = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
-    let valid = super::encode_finalization_extra(collector)
-        .map_err(|e| format!("encode marker: {e:?}"))?;
+    let valid =
+        super::encode_finalization_extra(collector).map_err(|e| format!("encode marker: {e:?}"))?;
     let truncated = valid[..5].to_vec();
     let mut trailing = valid.clone();
     trailing.push(0x00);
@@ -719,7 +713,11 @@ fn collect_hydration_malformed_finalization_marker_fails_closed_and_keeps_state(
             ),
             "{label}: {result:?}"
         );
-        assert_eq!(states.capture_state(run_id, collector), Some(state), "{label}");
+        assert_eq!(
+            states.capture_state(run_id, collector),
+            Some(state),
+            "{label}"
+        );
     }
     Ok(())
 }

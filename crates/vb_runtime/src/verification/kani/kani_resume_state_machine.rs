@@ -1,20 +1,3 @@
-//!
-//! Kani harnesses for Resume state machine — TLA bridge RRO-TLA-RESUME-001.
-//!
-//! Bead: vb-282my
-//! Obligations: PO-vb282my-RS-KANI-001 through PO-vb282my-RS-KANI-006
-//!
-//! Target: crate::shard::lifecycle::chunk_001::handle_resume
-//!         crate::shard::transitions::apply
-//!
-//! GOD RULE 1: Structural `WorkflowParts` / `RunFrame` inputs are produced by
-//!   bounded symbolic generators using `kani::any()` and production
-//!   constructors; no fixed dummy workflow/run-frame fixture is used.
-//! GOD RULE 2: Every harness calls production functions: apply(), handle_resume().
-//!   harnesses test apply() with valid aggregate ownership seeded through
-//!   production Shard helpers. handle_resume() guard paths are tested with a
-//!   symbolically generated RunState admitted through the aggregate path.
-
 #![forbid(unsafe_code)]
 #![cfg(kani)]
 
@@ -26,10 +9,6 @@ use vb_core::workflow::{
 
 use crate::shard::ResumeError;
 use crate::shard::types::{ResumeStatus, RunState, RuntimeEvent, RuntimeState, Shard, ShardConfig};
-
-// =========================================================================
-// Bounded generators
-// =========================================================================
 
 fn any_run_id() -> RunId {
     RunId::new(kani::any::<u64>())
@@ -46,8 +25,6 @@ fn any_live_runtime_state() -> RuntimeState {
     }
 }
 
-/// Constructs a minimal Shard. The Shard::new() constructor creates all
-/// sub-components (command queue, in-memory journal, artifact store).
 fn new_shard() -> Shard {
     Shard::new(ShardConfig {
         command_queue_capacity: 1,
@@ -60,16 +37,6 @@ fn new_shard() -> Shard {
     .expect("valid test configuration")
 }
 
-/// PO-vb282my-RS-KANI-001/002: construct a bounded symbolic workflow through
-/// the production validator before deriving a `RunFrame`. The reduced guard
-/// domain varies run id, workflow digest, step count (1..=2), slot count
-/// (1..=2), linear `Nop` prefix nodes, optional outputs, and step-name
-/// materialization. Expressions/accessors/constants/action contracts stay empty
-/// because these resume guard harnesses do not drive workflow execution and the
-/// generated nodes do not reference those tables. The bounds still exercise the
-/// vb-4969v aggregate/runtime-state invariant for both minimal and multi-step /
-/// multi-slot validated workflows without hardcoding a fixed `WorkflowParts` or
-/// `RunFrame` shape.
 fn symbolic_workflow() -> Option<CompiledWorkflow> {
     CompiledWorkflow::try_from_parts(symbolic_workflow_parts()).ok()
 }
@@ -199,9 +166,6 @@ fn symbolic_step_names(step_count: u16) -> Box<[Box<str>]> {
     }
 }
 
-/// Constructs a symbolic RunState for inserting into shard.runs.
-/// RunFrame dimensions are derived from the validated workflow instead of
-/// using a fixed dummy `RunFrame::new(..., 1, 1)` shape.
 fn symbolic_run_state(run: RunId) -> Option<RunState> {
     let workflow = symbolic_workflow()?;
     let step_count = workflow.node_count();
@@ -262,25 +226,17 @@ fn seed_checked_out_runtime_state(
         && shard.runtime_state_insert(run, runtime_state).is_ok()
 }
 
-// =========================================================================
-// PO-vb282my-RS-KANI-001: Resume state guard
-// handle_resume rejects non-Resumable states
-// =========================================================================
-
 fn assert_resume_rejects_non_resumable_state(state: RuntimeState) {
     let mut shard = new_shard();
     let run = any_run_id();
 
-    // Set up: run exists in the aggregate with a non-Resumable runtime state.
     kani::assert(
         admit_run_with_state(&mut shard, run, state),
         "setup admitted run state must succeed",
     );
 
-    // Call production function handle_resume
     let result = shard.handle_resume(run);
 
-    // Assert: must return Err(NotResumable) for non-Resumable states
     match result {
         Err(ResumeError::NotResumable {
             run_id,
@@ -318,27 +274,19 @@ fn kani_resume_resuming_guard() {
     kani::cover!(true, "resuming_state_rejected");
 }
 
-// =========================================================================
-// PO-vb282my-RS-KANI-002: Already Running path
-// handle_resume returns Ok(AlreadyRunning) when RuntimeState == Running
-// =========================================================================
-
 #[kani::proof]
 #[kani::unwind(16)]
 fn kani_resume_already_running() {
     let mut shard = new_shard();
     let run = any_run_id();
 
-    // Set up: run exists in the aggregate, runtime state is Running.
     kani::assert(
         admit_run_with_state(&mut shard, run, RuntimeState::Running),
         "setup admitted running state must succeed",
     );
 
-    // Call production function
     let result = shard.handle_resume(run);
 
-    // Assert: Ok(AlreadyRunning)
     match result {
         Ok(resume_result) => {
             kani::assert(
@@ -353,31 +301,22 @@ fn kani_resume_already_running() {
     }
 }
 
-// =========================================================================
-// PO-vb282my-RS-KANI-003: Append-before-drive ordering
-// apply(Resume) transitions state to Resuming BEFORE drive_run
-// Test apply() directly — it sets state to Resuming.
-// =========================================================================
-
 #[kani::proof]
 #[kani::unwind(10)]
 fn kani_resume_append_before_drive() {
     let mut shard = new_shard();
     let run = any_run_id();
 
-    // Set initial state to Resumable with valid checked-out aggregate ownership.
     kani::assert(
         seed_checked_out_runtime_state(&mut shard, run, RuntimeState::Resumable),
         "setup checked-out resumable state must succeed",
     );
 
-    // apply(Resume) sets state to Resuming — this is called BEFORE drive_run
     kani::assert(
         shard.apply(run, RuntimeEvent::Resume).is_ok(),
         "apply Resume must succeed",
     );
 
-    // After apply(Resume), state must be Resuming
     let state_after = shard.runtime_state_get(run);
     kani::assert(
         matches!(state_after, Some(RuntimeState::Resuming)),
@@ -387,30 +326,22 @@ fn kani_resume_append_before_drive() {
     kani::cover!(true, "resume_transition_to_resuming");
 }
 
-// =========================================================================
-// PO-vb282my-RS-KANI-004: Append failure rollback
-// apply(ResumeRollback) restores RuntimeState::Resumable
-// =========================================================================
-
 #[kani::proof]
 #[kani::unwind(10)]
 fn kani_resume_append_failure_rollback() {
     let mut shard = new_shard();
     let run = any_run_id();
 
-    // Set initial state to Resuming (as if resume was attempted).
     kani::assert(
         seed_checked_out_runtime_state(&mut shard, run, RuntimeState::Resuming),
         "setup checked-out resuming state must succeed",
     );
 
-    // Call production apply with ResumeRollback
     kani::assert(
         shard.apply(run, RuntimeEvent::ResumeRollback).is_ok(),
         "apply ResumeRollback must succeed",
     );
 
-    // Assert: state must be restored to Resumable
     let state_after = shard.runtime_state_get(run);
     kani::assert(
         matches!(state_after, Some(RuntimeState::Resumable)),
@@ -420,32 +351,22 @@ fn kani_resume_append_failure_rollback() {
     kani::cover!(true, "rollback_to_resumable");
 }
 
-// =========================================================================
-// PO-vb282my-RS-KANI-005: Drive failure rollback preserving journal
-// apply(ResumeRollback) is idempotent: restores Resumable regardless
-// of previous state. Journal entry is NOT removed by apply.
-// =========================================================================
-
 #[kani::proof]
 #[kani::unwind(15)]
 fn kani_resume_drive_failure_preserves_journal() {
     let mut shard = new_shard();
     let run = any_run_id();
 
-    // Set initial state to Resuming (appended journal, about to drive).
     kani::assert(
         seed_checked_out_runtime_state(&mut shard, run, RuntimeState::Resuming),
         "setup checked-out resuming state must succeed",
     );
 
-    // Simulate: journal append succeeded, then drive failed
-    // → restore_resumable_after_drive_failure calls apply(ResumeRollback)
     kani::assert(
         shard.apply(run, RuntimeEvent::ResumeRollback).is_ok(),
         "apply ResumeRollback must succeed",
     );
 
-    // Assert: state is Resumable (journal entry preserved, state rollback only)
     let state_after = shard.runtime_state_get(run);
     kani::assert(
         matches!(state_after, Some(RuntimeState::Resumable)),
@@ -455,32 +376,23 @@ fn kani_resume_drive_failure_preserves_journal() {
     kani::cover!(true, "drive_failure_journal_preserved");
 }
 
-// =========================================================================
-// PO-vb282my-RS-KANI-006: RuntimeState consistency after rollback
-// apply(ResumeRollback) → RuntimeState == Resumable, no stale state
-// Test all transitions to verify FSM correctness.
-// =========================================================================
-
 #[kani::proof]
 #[kani::unwind(15)]
 fn kani_resume_rollback_consistency() {
     let mut shard = new_shard();
     let run = any_run_id();
 
-    // Start from any state
     let initial_state = any_live_runtime_state();
     kani::assert(
         seed_checked_out_runtime_state(&mut shard, run, initial_state),
         "setup checked-out initial runtime state must succeed",
     );
 
-    // Apply ResumeRollback always → Resumable
     kani::assert(
         shard.apply(run, RuntimeEvent::ResumeRollback).is_ok(),
         "apply ResumeRollback must succeed",
     );
 
-    // Verify
     let state_after = shard.runtime_state_get(run);
     kani::assert(
         matches!(state_after, Some(RuntimeState::Resumable)),
@@ -489,8 +401,6 @@ fn kani_resume_rollback_consistency() {
 
     kani::cover!(true, "rollback_consistency_verified");
 
-    // Verify all non-terminal transitions produce correct states.
-    // Terminal events are checked separately because they remove runtime state.
     let test_events: [(RuntimeEvent, RuntimeState); 5] = [
         (RuntimeEvent::Submit, RuntimeState::Initial),
         (RuntimeEvent::Resume, RuntimeState::Resuming),
@@ -547,11 +457,6 @@ fn kani_resume_rollback_consistency() {
     kani::cover!(true, "transition_Fail_removes_state");
 }
 
-// =========================================================================
-// Supplementary: apply() function state transition correctness
-// Tests the apply function for all RuntimeEvent variants.
-// =========================================================================
-
 #[kani::proof]
 #[kani::unwind(10)]
 fn kani_resume_apply_state_transitions() {
@@ -562,7 +467,6 @@ fn kani_resume_apply_state_transitions() {
         seed_checked_out_runtime_state(&mut shard, run, RuntimeState::Initial),
         "Submit setup must seed checked-out runtime state",
     );
-    // Test Submit → Initial
     kani::assert(
         shard.apply(run, RuntimeEvent::Submit).is_ok(),
         "apply Submit must succeed",
@@ -574,7 +478,6 @@ fn kani_resume_apply_state_transitions() {
     );
     kani::cover!(true, "transition_Submit_to_Initial");
 
-    // Test Resume → Resuming
     let mut s2 = new_shard();
     let r2 = any_run_id();
     kani::assert(
@@ -592,7 +495,6 @@ fn kani_resume_apply_state_transitions() {
     );
     kani::cover!(true, "transition_Resume_to_Resuming");
 
-    // Test ResumeRollback → Resumable
     let mut s3 = new_shard();
     let r3 = any_run_id();
     kani::assert(
@@ -610,7 +512,6 @@ fn kani_resume_apply_state_transitions() {
     );
     kani::cover!(true, "transition_ResumeRollback_to_Resumable");
 
-    // Test DriveContinue → Running
     let mut s4 = new_shard();
     let r4 = any_run_id();
     kani::assert(
@@ -628,7 +529,6 @@ fn kani_resume_apply_state_transitions() {
     );
     kani::cover!(true, "transition_DriveContinue_to_Running");
 
-    // Test AwaitAction → Resumable
     let mut s5 = new_shard();
     let r5 = any_run_id();
     kani::assert(
@@ -646,7 +546,6 @@ fn kani_resume_apply_state_transitions() {
     );
     kani::cover!(true, "transition_AwaitAction_to_Resumable");
 
-    // Test AwaitTimer → Resumable
     let mut s6 = new_shard();
     let r6 = any_run_id();
     kani::assert(
@@ -664,7 +563,6 @@ fn kani_resume_apply_state_transitions() {
     );
     kani::cover!(true, "transition_AwaitTimer_to_Resumable");
 
-    // Test Fail → terminal runtime state removal
     let mut s7 = new_shard();
     let r7 = any_run_id();
     kani::assert(
@@ -680,7 +578,6 @@ fn kani_resume_apply_state_transitions() {
     );
     kani::cover!(true, "transition_Fail_removes_state");
 
-    // Test TerminalRemove → swap_remove (state is removed)
     let mut s8 = new_shard();
     let r8 = any_run_id();
     kani::assert(
@@ -698,7 +595,6 @@ fn kani_resume_apply_state_transitions() {
     );
     kani::cover!(true, "transition_TerminalRemove_removes_state");
 
-    // Test DriveFinished → swap_remove (state is removed)
     let mut s9 = new_shard();
     let r9 = any_run_id();
     kani::assert(

@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Wire contract integration tests for RunPolicyPin (vb-h7rex).
-//!
-//! Verifies that typed JournalEvent::RunAdmission roundtrips FULL-Eq across
-//! encode/decode for all four admission variants, and that the wire
-//! RecordKind ids are stable and distinct.
 
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::{
@@ -14,33 +9,27 @@ use vb_storage::{
     inputs::RunInputBinding,
 };
 
-/// Distinct run identity for wire contract tests.
 fn test_run() -> RunId {
     RunId::new(777_001)
 }
 
-/// Distinct policy digest for wire contract tests.
 fn test_policy_digest() -> WorkflowDigest {
     WorkflowDigest::from_bytes([0x53; 32])
 }
 
-/// Distinct input digest for wire contract tests.
 fn test_input_digest() -> WorkflowDigest {
     WorkflowDigest::from_bytes([0x54; 32])
 }
 
-/// Distinct artifact digest for wire contract tests.
 fn test_artifact_digest() -> WorkflowDigest {
     WorkflowDigest::from_bytes([0x55; 32])
 }
 
-/// Concrete non-empty capability set for fullEq wire roundtrip proof.
 fn test_granted_capabilities() -> vb_core::CapabilitySet {
     let cap = vb_core::Capability::new("network".into(), vb_core::ids::ActionId::new(42));
     vb_core::CapabilitySet::from_grants(Box::new([cap]))
 }
 
-/// Legacy unbound + unverified (tag 24).
 fn admission_event_unbound_unverified() -> JournalEvent {
     JournalEvent::RunAdmission {
         run: test_run(),
@@ -53,7 +42,6 @@ fn admission_event_unbound_unverified() -> JournalEvent {
     }
 }
 
-/// Digest-bound + unverified (tag 36).
 fn admission_event_bound_unverified() -> JournalEvent {
     JournalEvent::RunAdmission {
         run: test_run(),
@@ -66,7 +54,6 @@ fn admission_event_bound_unverified() -> JournalEvent {
     }
 }
 
-/// Unbound + pinned (tag 39).
 fn admission_event_unbound_pinned() -> JournalEvent {
     JournalEvent::RunAdmission {
         run: test_run(),
@@ -79,7 +66,6 @@ fn admission_event_unbound_pinned() -> JournalEvent {
     }
 }
 
-/// Digest-bound + pinned (tag 41).
 fn admission_event_bound_pinned() -> JournalEvent {
     JournalEvent::RunAdmission {
         run: test_run(),
@@ -92,7 +78,6 @@ fn admission_event_bound_pinned() -> JournalEvent {
     }
 }
 
-/// Encode a JournalEvent and decode it back, asserting FULL-Eq roundtrip.
 fn roundtrip_event(event: &JournalEvent) -> Result<JournalEvent, String> {
     let payload = postcard::to_allocvec(event).map_err(|e| format!("encode failed: {e}"))?;
     let expected_tag: u8 =
@@ -152,7 +137,6 @@ fn unbound_pinned_roundtrips_as_tag_39() -> Result<(), String> {
     assert_eq!(event.record_kind().id(), 39);
     let decoded = roundtrip_event(&event)?;
     assert_eq!(decoded, event);
-    // Verify decoded event retains the pinned policy identity.
     match &decoded {
         JournalEvent::RunAdmission {
             policy_pin: RunPolicyPin::Pinned(pin),
@@ -172,7 +156,6 @@ fn bound_pinned_roundtrips_as_tag_41() -> Result<(), String> {
     assert_eq!(event.record_kind().id(), 41);
     let decoded = roundtrip_event(&event)?;
     assert_eq!(decoded, event);
-    // Verify decoded event retains both input and policy identity.
     match &decoded {
         JournalEvent::RunAdmission {
             input_digest: RunInputBinding::Digest(input),

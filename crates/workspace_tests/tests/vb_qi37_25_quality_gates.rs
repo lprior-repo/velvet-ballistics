@@ -6,7 +6,6 @@ use std::process::{Command, Output};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-// Authoritative master §34: exact 12 members
 const MEMBERS: &[(&str, &str)] = &[
     ("crates/vb_core", "vb_core"),
     ("crates/vb_http", "vb_http"),
@@ -95,7 +94,6 @@ fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
-// Regression: package name drift reports exact member and expected name
 #[test]
 fn package_name_drift_reports_exact_member_and_expected_name() -> TestResult {
     let dir = workspace()?;

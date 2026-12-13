@@ -1,12 +1,3 @@
-//! Property test: Every CoreError::diagnostic_code() returns the correct
-//! documented constant for its variant (51 variants; ActionFailed and
-//! ActionResumeRejected are pinned in errors/action_lifecycle_tests.rs).
-//!
-//! PO-002 / PS-002: Error code stability — diagnostic_code correct for all CoreError variants.
-//!
-//! Each variant's expected code is the const defined on CoreError (e.g.,
-//! INVALID_PROGRAM_COUNTER_CODE = 0x1001).
-
 use vb_core::DiagnosticCode;
 use vb_core::diagnostic::HasSymbolicCode;
 use vb_core::errors::{CoreError, InvariantKind};

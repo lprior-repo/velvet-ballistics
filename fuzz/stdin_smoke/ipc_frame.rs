@@ -1,4 +1,3 @@
-//! Fuzz target: ipc_frame.
 
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {

@@ -1,6 +1,3 @@
-//! Binary IPC: submit an untimed WaitEvent, drop the server, and recover the
-//! same pending wait without re-driving or fabricating a terminal state.
-
 #![forbid(unsafe_code)]
 
 use std::io::Write;

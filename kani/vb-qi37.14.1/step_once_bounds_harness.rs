@@ -1,10 +1,3 @@
-// VB-PRE002-KANI / VB-INV004-KANI: step_once panic freedom + PC bounds
-//
-// Claim: step_once never panics for any valid CompiledWorkflow, RunFrame,
-//        ValueStore inputs within the bounded model.
-// Bounds: step_count ∈ [1, 16], slot_count ∈ [0, 32].
-// Assert: PC ∈ [0, step_count) after step_once returns Ok.
-// Cover: each EngineSignal variant is reachable.
 
 #![forbid(unsafe_code)]
 

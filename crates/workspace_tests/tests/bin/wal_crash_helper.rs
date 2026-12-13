@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cargo-linked child operations for the existing subprocess WAL test.
 
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, Read, Write};
@@ -64,7 +63,6 @@ pub(super) fn run() -> TestResult {
                 count,
                 last_seq: u64::from(count.checked_sub(1).ok_or("nonzero count")?),
             })?;
-            // The parent kills this process while this actual journal still owns its lock.
             let mut release = [0u8; 1];
             std::io::stdin().read_exact(&mut release)?;
             drop(journal);

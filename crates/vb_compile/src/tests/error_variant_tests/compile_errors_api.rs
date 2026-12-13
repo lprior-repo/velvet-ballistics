@@ -1,4 +1,3 @@
-// ── CompileErrors first() method ─────────────────────────────────────────────
 
 #[test]
 fn compile_errors_first_returns_first_error() {
@@ -11,7 +10,6 @@ fn compile_errors_first_returns_first_error() {
     assert!(first.is_some());
 }
 
-// ── CompileErrors len() and is_empty() ─────────────────────────────────────
 
 #[test]
 fn compile_errors_len_and_is_empty() {
@@ -24,7 +22,6 @@ fn compile_errors_len_and_is_empty() {
     assert!(errors.len() >= 1);
 }
 
-// ── CompileErrors iter() ─────────────────────────────────────────────────────
 
 #[test]
 fn compile_errors_iter_works() {
@@ -37,7 +34,6 @@ fn compile_errors_iter_works() {
     assert!(count >= 1);
 }
 
-// ── CompileErrors as_slice() ─────────────────────────────────────────────────
 
 #[test]
 fn compile_errors_as_slice_returns_all_errors() {
@@ -50,14 +46,12 @@ fn compile_errors_as_slice_returns_all_errors() {
     assert!(!slice.is_empty());
 }
 
-// ── YamlCompiler Default ─────────────────────────────────────────────────────
 
 #[test]
 fn yaml_compiler_default_constructs() {
     let _compiler = YamlCompiler::default();
 }
 
-// ── YamlCompiler parse_ast returns Err for invalid source ────────────────────
 
 #[test]
 fn yaml_compiler_rejects_invalid_source() {
@@ -66,7 +60,6 @@ fn yaml_compiler_rejects_invalid_source() {
     assert!(result.is_err());
 }
 
-// ── YamlCompiler compile returns Err for invalid source ──────────────────────
 
 #[test]
 fn yaml_compiler_rejects_invalid_source_via_compile() {
@@ -75,7 +68,6 @@ fn yaml_compiler_rejects_invalid_source_via_compile() {
     assert!(result.is_err());
 }
 
-// ── Parse expressions tests ─────────────────────────────────────────────────
 
 #[test]
 fn parse_expression_accepts_integer_literals() {
@@ -108,7 +100,6 @@ fn parse_expression_rejects_invalid_syntax() {
     assert!(result.is_err());
 }
 
-// ── Strict YAML profile tests ────────────────────────────────────────────────
 
 #[test]
 fn strict_yaml_rejects_alias() {

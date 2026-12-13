@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Inline unit tests for the evaluator.
 
 use vb_core::limits::MAX_EXPRESSION_STACK;
 use vb_core::{ConstIdx, ConstValue, ExprOp, ExprProgram, SlotIdx, SlotValue};
@@ -180,13 +179,9 @@ fn end_to_end_lex_parse_compile_eval() -> ExprResult<()> {
     Ok(())
 }
 
-// --- BDD evaluator tests ---
 
 #[test]
 fn eval_binary_op_adds_two_numbers() -> ExprResult<()> {
-    // Given: two SlotValue::I64 values (10, 32)
-    // When: eval_binary_op is called with Add
-    // Then: the result is SlotValue::I64(42)
     let result = eval_binary_op(BinaryOp::Add, SlotValue::I64(10), SlotValue::I64(32))?;
     assert_eq!(result, SlotValue::I64(42));
     Ok(())
@@ -194,9 +189,6 @@ fn eval_binary_op_adds_two_numbers() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_subtracts_two_numbers() -> ExprResult<()> {
-    // Given: two SlotValue::I64 values (100, 58)
-    // When: eval_binary_op is called with Sub
-    // Then: the result is SlotValue::I64(42)
     let result = eval_binary_op(BinaryOp::Sub, SlotValue::I64(100), SlotValue::I64(58))?;
     assert_eq!(result, SlotValue::I64(42));
     Ok(())
@@ -204,9 +196,6 @@ fn eval_binary_op_subtracts_two_numbers() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_multiplies_two_numbers() -> ExprResult<()> {
-    // Given: two SlotValue::I64 values (6, 7)
-    // When: eval_binary_op is called with Mul
-    // Then: the result is SlotValue::I64(42)
     let result = eval_binary_op(BinaryOp::Mul, SlotValue::I64(6), SlotValue::I64(7))?;
     assert_eq!(result, SlotValue::I64(42));
     Ok(())
@@ -214,9 +203,6 @@ fn eval_binary_op_multiplies_two_numbers() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_divides_two_numbers() -> ExprResult<()> {
-    // Given: two SlotValue::I64 values (84, 2)
-    // When: eval_binary_op is called with Div
-    // Then: the result is SlotValue::I64(42)
     let result = eval_binary_op(BinaryOp::Div, SlotValue::I64(84), SlotValue::I64(2))?;
     assert_eq!(result, SlotValue::I64(42));
     Ok(())
@@ -224,9 +210,6 @@ fn eval_binary_op_divides_two_numbers() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_compares_equality() -> ExprResult<()> {
-    // Given: two SlotValue::I64 values (7, 7)
-    // When: eval_binary_op is called with Eq
-    // Then: the result is SlotValue::Bool(true)
     let result = eval_binary_op(BinaryOp::Eq, SlotValue::I64(7), SlotValue::I64(7))?;
     assert_eq!(result, SlotValue::Bool(true));
 
@@ -237,9 +220,6 @@ fn eval_binary_op_compares_equality() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_compares_less_than() -> ExprResult<()> {
-    // Given: two SlotValue::I64 values (3, 5)
-    // When: eval_binary_op is called with Lt
-    // Then: the result is SlotValue::Bool(true)
     let result = eval_binary_op(BinaryOp::Lt, SlotValue::I64(3), SlotValue::I64(5))?;
     assert_eq!(result, SlotValue::Bool(true));
 
@@ -250,9 +230,6 @@ fn eval_binary_op_compares_less_than() -> ExprResult<()> {
 
 #[test]
 fn eval_unary_op_negates_number() -> ExprResult<()> {
-    // Given: a SlotValue::I64(42)
-    // When: eval_unary_op is called with Neg
-    // Then: the result is SlotValue::I64(-42)
     let result = eval_unary_op(UnaryOp::Neg, SlotValue::I64(42))?;
     assert_eq!(result, SlotValue::I64(-42));
     Ok(())
@@ -260,9 +237,6 @@ fn eval_unary_op_negates_number() -> ExprResult<()> {
 
 #[test]
 fn eval_unary_op_not_negates_boolean() -> ExprResult<()> {
-    // Given: a SlotValue::Bool(true)
-    // When: eval_unary_op is called with Not
-    // Then: the result is SlotValue::Bool(false)
     let result = eval_unary_op(UnaryOp::Not, SlotValue::Bool(true))?;
     assert_eq!(result, SlotValue::Bool(false));
 
@@ -273,9 +247,6 @@ fn eval_unary_op_not_negates_boolean() -> ExprResult<()> {
 
 #[test]
 fn eval_helper_applies_known_helper_exists() -> ExprResult<()> {
-    // Given: a SlotValue::Null argument
-    // When: eval_helper is called with Exists
-    // Then: the result is SlotValue::Bool(false)
     let args = [SlotValue::Null];
     let result = eval_helper(ExprHelper::Exists, &args)?;
     assert_eq!(result, SlotValue::Bool(false));
@@ -288,9 +259,6 @@ fn eval_helper_applies_known_helper_exists() -> ExprResult<()> {
 
 #[test]
 fn eval_expr_program_evaluates_simple_expression() -> ExprResult<()> {
-    // Given: the source "2 * 3 + 4"
-    // When: lex -> parse -> compile with pool -> eval
-    // Then: the result is SlotValue::I64(10)
     let tokens = lex_expr("2 * 3 + 4")?;
     let ast = parse_expr(&tokens)?;
     let mut constants = Vec::new();
@@ -302,9 +270,6 @@ fn eval_expr_program_evaluates_simple_expression() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_returns_type_mismatch_for_string_in_arithmetic() -> ExprResult<()> {
-    // Given: a Bool and an I64 value
-    // When: eval_binary_op is called with Add
-    // Then: the result is Err(TypeMismatch { expected: "number", found: "boolean" })
     let result = eval_binary_op(BinaryOp::Add, SlotValue::Bool(true), SlotValue::I64(1));
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -318,9 +283,6 @@ fn eval_binary_op_returns_type_mismatch_for_string_in_arithmetic() -> ExprResult
 
 #[test]
 fn eval_expr_program_returns_stack_overflow_for_deep_nesting() -> ExprResult<()> {
-    // Given: a program with more than MAX_EXPRESSION_STACK values on stack
-    // When: program construction is attempted
-    // Then: the result is Err(StackOverflow { max: 64 })
     let mut ops = Vec::new();
     for i in 0..65u16 {
         ops.push(ExprOp::LoadConst(ConstIdx::new(i)));
@@ -337,9 +299,6 @@ fn eval_expr_program_returns_stack_overflow_for_deep_nesting() -> ExprResult<()>
 
 #[test]
 fn eval_expr_program_returns_stack_underflow_for_empty_stack_op() -> ExprResult<()> {
-    // Given: a program with a single binary op and no operands
-    // When: eval_expr_program is called
-    // Then: the result is Err(StackUnderflow)
     let program = ExprProgram {
         ops: vec![ExprOp::Add].into_boxed_slice(),
         max_stack: 0,
@@ -355,9 +314,6 @@ fn eval_expr_program_returns_stack_underflow_for_empty_stack_op() -> ExprResult<
 
 #[test]
 fn eval_binary_op_returns_division_by_zero() -> ExprResult<()> {
-    // Given: two SlotValue::I64 values (10, 0)
-    // When: eval_binary_op is called with Div
-    // Then: the result is Err(DivisionByZero)
     let result = eval_binary_op(BinaryOp::Div, SlotValue::I64(10), SlotValue::I64(0));
     let Err(ExprError::DivisionByZero) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -367,13 +323,9 @@ fn eval_binary_op_returns_division_by_zero() -> ExprResult<()> {
     Ok(())
 }
 
-// --- Adversarial BDD evaluator tests ---
 
 #[test]
 fn eval_binary_op_i64_max_plus_one_is_error() -> ExprResult<()> {
-    // Given: i64::MAX and 1 as SlotValue::I64
-    // When: eval_binary_op is called with Add
-    // Then: the result is Err(IntegerOverflow) (overflow from checked_add)
     let result = eval_binary_op(BinaryOp::Add, SlotValue::I64(i64::MAX), SlotValue::I64(1));
     let Err(ExprError::IntegerOverflow) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -385,9 +337,6 @@ fn eval_binary_op_i64_max_plus_one_is_error() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_i64_min_minus_one_is_error() -> ExprResult<()> {
-    // Given: i64::MIN and 1 as SlotValue::I64
-    // When: eval_binary_op is called with Sub
-    // Then: the result is Err(IntegerOverflow) (underflow from checked_sub)
     let result = eval_binary_op(BinaryOp::Sub, SlotValue::I64(i64::MIN), SlotValue::I64(1));
     let Err(ExprError::IntegerOverflow) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -399,9 +348,6 @@ fn eval_binary_op_i64_min_minus_one_is_error() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_i64_max_times_two_is_error() -> ExprResult<()> {
-    // Given: i64::MAX and 2 as SlotValue::I64
-    // When: eval_binary_op is called with Mul
-    // Then: the result is Err(IntegerOverflow) (overflow from checked_mul)
     let result = eval_binary_op(BinaryOp::Mul, SlotValue::I64(i64::MAX), SlotValue::I64(2));
     let Err(ExprError::IntegerOverflow) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -413,9 +359,6 @@ fn eval_binary_op_i64_max_times_two_is_error() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_negation_of_i64_min_is_error() -> ExprResult<()> {
-    // Given: SlotValue::I64(i64::MIN)
-    // When: eval_unary_op is called with Neg
-    // Then: the result is Err(IntegerOverflow) (checked_neg fails for MIN)
     let result = eval_unary_op(UnaryOp::Neg, SlotValue::I64(i64::MIN));
     let Err(ExprError::IntegerOverflow) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -427,9 +370,6 @@ fn eval_binary_op_negation_of_i64_min_is_error() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_rejects_null_in_addition() -> ExprResult<()> {
-    // Given: SlotValue::Null and SlotValue::I64(1)
-    // When: eval_binary_op is called with Add
-    // Then: the result is Err(TypeMismatch { expected: "number", found: "null" })
     let result = eval_binary_op(BinaryOp::Add, SlotValue::Null, SlotValue::I64(1));
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -443,9 +383,6 @@ fn eval_binary_op_rejects_null_in_addition() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_rejects_bool_in_multiplication() -> ExprResult<()> {
-    // Given: SlotValue::Bool(true) and SlotValue::I64(3)
-    // When: eval_binary_op is called with Mul
-    // Then: the result is Err(TypeMismatch { expected: "number", found: "boolean" })
     let result = eval_binary_op(BinaryOp::Mul, SlotValue::Bool(true), SlotValue::I64(3));
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -459,9 +396,6 @@ fn eval_binary_op_rejects_bool_in_multiplication() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_rejects_number_in_and() -> ExprResult<()> {
-    // Given: SlotValue::I64(1) and SlotValue::I64(2)
-    // When: eval_binary_op is called with And
-    // Then: the result is Err(TypeMismatch { expected: "boolean", found: "number" })
     let result = eval_binary_op(BinaryOp::And, SlotValue::I64(1), SlotValue::I64(2));
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -475,9 +409,6 @@ fn eval_binary_op_rejects_number_in_and() -> ExprResult<()> {
 
 #[test]
 fn eval_binary_op_rejects_null_in_or() -> ExprResult<()> {
-    // Given: SlotValue::Null and SlotValue::Bool(true)
-    // When: eval_binary_op is called with Or
-    // Then: the result is Err(TypeMismatch { expected: "boolean", found: "null" })
     let result = eval_binary_op(BinaryOp::Or, SlotValue::Null, SlotValue::Bool(true));
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -491,9 +422,6 @@ fn eval_binary_op_rejects_null_in_or() -> ExprResult<()> {
 
 #[test]
 fn eval_unary_op_not_rejects_i64() -> ExprResult<()> {
-    // Given: SlotValue::I64(1)
-    // When: eval_unary_op is called with Not
-    // Then: the result is Err(TypeMismatch { expected: "boolean", found: "number" })
     let result = eval_unary_op(UnaryOp::Not, SlotValue::I64(1));
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -507,9 +435,6 @@ fn eval_unary_op_not_rejects_i64() -> ExprResult<()> {
 
 #[test]
 fn eval_unary_op_neg_rejects_bool() -> ExprResult<()> {
-    // Given: SlotValue::Bool(true)
-    // When: eval_unary_op is called with Neg
-    // Then: the result is Err(TypeMismatch { expected: "number", found: "boolean" })
     let result = eval_unary_op(UnaryOp::Neg, SlotValue::Bool(true));
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -523,9 +448,6 @@ fn eval_unary_op_neg_rejects_bool() -> ExprResult<()> {
 
 #[test]
 fn eval_expr_program_end_to_end_division_by_zero() -> ExprResult<()> {
-    // Given: the source "10 / 0"
-    // When: lex -> parse -> compile with pool -> eval
-    // Then: the result is Err(DivisionByZero)
     let tokens = lex_expr("10 / 0")?;
     let ast = parse_expr(&tokens)?;
     let mut constants = Vec::new();
@@ -541,9 +463,6 @@ fn eval_expr_program_end_to_end_division_by_zero() -> ExprResult<()> {
 
 #[test]
 fn eval_expr_program_end_to_end_overflow() -> ExprResult<()> {
-    // Given: the source "9223372036854775807 + 1"
-    // When: lex -> parse -> compile with pool -> eval
-    // Then: the result is Err(IntegerOverflow) (overflow)
     let tokens = lex_expr("9223372036854775807 + 1")?;
     let ast = parse_expr(&tokens)?;
     let mut constants = Vec::new();
@@ -559,9 +478,6 @@ fn eval_expr_program_end_to_end_overflow() -> ExprResult<()> {
 
 #[test]
 fn eval_expr_program_equality_null_vs_null() -> ExprResult<()> {
-    // Given: the source "null == null"
-    // When: lex -> parse -> compile with pool -> eval
-    // Then: the result is SlotValue::Bool(true)
     let tokens = lex_expr("null == null")?;
     let ast = parse_expr(&tokens)?;
     let mut constants = Vec::new();
@@ -573,9 +489,6 @@ fn eval_expr_program_equality_null_vs_null() -> ExprResult<()> {
 
 #[test]
 fn eval_expr_program_inequality_null_vs_i64() -> ExprResult<()> {
-    // Given: the source "null != 1"
-    // When: lex -> parse -> compile with pool -> eval
-    // Then: the result is SlotValue::Bool(true)
     let tokens = lex_expr("null != 1")?;
     let ast = parse_expr(&tokens)?;
     let mut constants = Vec::new();
@@ -587,11 +500,6 @@ fn eval_expr_program_inequality_null_vs_i64() -> ExprResult<()> {
 
 #[test]
 fn eval_expr_program_boolean_and_type_mismatch() -> ExprResult<()> {
-    // Given: the source "true and 1"
-    // When: lex -> parse -> compile with pool -> eval
-    // Then: the result is Err(TypeMismatch)
-    // Note: typecheck would catch this, but if someone bypasses typecheck
-    // the eval layer still enforces it
     let tokens = lex_expr("true and 1")?;
     let ast = parse_expr(&tokens)?;
     let mut constants = Vec::new();
@@ -606,9 +514,6 @@ fn eval_expr_program_boolean_and_type_mismatch() -> ExprResult<()> {
 
 #[test]
 fn eval_expr_program_chained_not_true() -> ExprResult<()> {
-    // Given: the source "not not true"
-    // When: lex -> parse -> compile with pool -> eval
-    // Then: the result is SlotValue::Bool(true)
     let tokens = lex_expr("not not true")?;
     let ast = parse_expr(&tokens)?;
     let mut constants = Vec::new();
@@ -620,9 +525,6 @@ fn eval_expr_program_chained_not_true() -> ExprResult<()> {
 
 #[test]
 fn eval_expr_program_double_negation() -> ExprResult<()> {
-    // Given: the source "--5"
-    // When: lex -> parse -> compile with pool -> eval
-    // Then: the result is SlotValue::I64(5) (double negation returns original)
     let tokens = lex_expr("--5")?;
     let ast = parse_expr(&tokens)?;
     let mut constants = Vec::new();
@@ -634,9 +536,6 @@ fn eval_expr_program_double_negation() -> ExprResult<()> {
 
 #[test]
 fn eval_load_const_out_of_bounds_returns_error() -> ExprResult<()> {
-    // Given: a program with LoadConst(ConstIdx::new(99)) and empty constants
-    // When: eval_expr_program is called
-    // Then: the result is Err(UnexpectedEof) (constant index out of bounds)
     let program = ExprProgram {
         ops: vec![ExprOp::LoadConst(ConstIdx::new(99))].into_boxed_slice(),
         max_stack: 1,
@@ -651,9 +550,6 @@ fn eval_load_const_out_of_bounds_returns_error() -> ExprResult<()> {
 
 #[test]
 fn eval_load_slot_out_of_bounds_returns_error() -> ExprResult<()> {
-    // Given: a program with LoadSlot(SlotIdx::new(99)) and empty slots
-    // When: eval_expr_program is called
-    // Then: the result is Err(StackUnderflow) (slot index out of bounds)
     let program = ExprProgram {
         ops: vec![ExprOp::LoadSlot(SlotIdx::new(99))].into_boxed_slice(),
         max_stack: 1,
@@ -669,9 +565,6 @@ fn eval_load_slot_out_of_bounds_returns_error() -> ExprResult<()> {
 
 #[test]
 fn eval_helper_unique_rejects_non_list() -> ExprResult<()> {
-    // Given: a SlotValue::I64(42) argument
-    // When: eval_helper is called with Unique
-    // Then: the result is Err(TypeMismatch { expected: "list", found: "number" })
     let args = [SlotValue::I64(42)];
     let result = eval_helper(ExprHelper::Unique, &args);
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
@@ -686,9 +579,6 @@ fn eval_helper_unique_rejects_non_list() -> ExprResult<()> {
 
 #[test]
 fn eval_helper_length_returns_type_mismatch_for_non_list() -> ExprResult<()> {
-    // Given: a SlotValue::I64(42) argument
-    // When: eval_helper is called with Length
-    // Then: the result is Err(TypeMismatch { expected: "list", found: "number" })
     let args = [SlotValue::I64(42)];
     let result = eval_helper(ExprHelper::Length, &args);
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
@@ -703,9 +593,6 @@ fn eval_helper_length_returns_type_mismatch_for_non_list() -> ExprResult<()> {
 
 #[test]
 fn eval_helper_empty_returns_true_for_null() -> ExprResult<()> {
-    // Given: a SlotValue::Null argument
-    // When: eval_helper is called with Empty
-    // Then: the result is Ok(SlotValue::Bool(true))
     let args = [SlotValue::Null];
     let result = eval_helper(ExprHelper::Empty, &args)?;
     assert_eq!(result, SlotValue::Bool(true));
@@ -714,9 +601,6 @@ fn eval_helper_empty_returns_true_for_null() -> ExprResult<()> {
 
 #[test]
 fn eval_helper_empty_returns_type_mismatch_for_i64() -> ExprResult<()> {
-    // Given: a SlotValue::I64(42) argument
-    // When: eval_helper is called with Empty
-    // Then: the result is Err(TypeMismatch) (non-null, non-list => type error)
     let args = [SlotValue::I64(42)];
     let result = eval_helper(ExprHelper::Empty, &args);
     let Err(ExprError::TypeMismatch { expected, found }) = result else {
@@ -731,9 +615,6 @@ fn eval_helper_empty_returns_type_mismatch_for_i64() -> ExprResult<()> {
 
 #[test]
 fn eval_helper_contains_returns_type_mismatch_for_i64_args() -> ExprResult<()> {
-    // Given: Contains expects a symbol value as first arg
-    // When: eval_expr_op encounters ExprOp::Contains with I64 args
-    // Then: the result is Err(TypeMismatch) from expect_symbol
     let program = ExprProgram {
         ops: vec![
             ExprOp::LoadConst(ConstIdx::new(0)),
@@ -759,9 +640,6 @@ fn eval_helper_contains_returns_type_mismatch_for_i64_args() -> ExprResult<()> {
 
 #[test]
 fn eval_helper_append_returns_type_mismatch_for_i64_args() -> ExprResult<()> {
-    // Given: Append expects a list handle as first arg
-    // When: eval_expr_op encounters ExprOp::Append with I64 args
-    // Then: the result is Err(TypeMismatch) from expect_list
     let program = ExprProgram {
         ops: vec![
             ExprOp::LoadConst(ConstIdx::new(0)),
@@ -787,9 +665,6 @@ fn eval_helper_append_returns_type_mismatch_for_i64_args() -> ExprResult<()> {
 
 #[test]
 fn eval_helper_merge_returns_type_mismatch_for_i64_args() -> ExprResult<()> {
-    // Given: Merge expects object handles
-    // When: eval_expr_op encounters ExprOp::Merge with I64 args
-    // Then: the result is Err(TypeMismatch) from expect_object
     let program = ExprProgram {
         ops: vec![
             ExprOp::LoadConst(ConstIdx::new(0)),
@@ -815,9 +690,6 @@ fn eval_helper_merge_returns_type_mismatch_for_i64_args() -> ExprResult<()> {
 
 #[test]
 fn eval_program_with_only_load_const_no_ops_returns_stack_overflow() -> ExprResult<()> {
-    // Given: a program with two LoadConst ops but no binary op to consume them
-    // When: eval_expr_program is called
-    // Then: the result is Err(StackOverflow) because 2 values remain on the stack
     let program = ExprProgram {
         ops: vec![
             ExprOp::LoadConst(ConstIdx::new(0)),
@@ -828,7 +700,6 @@ fn eval_program_with_only_load_const_no_ops_returns_stack_overflow() -> ExprResu
     };
     let constants = vec![ConstValue::I64(1), ConstValue::I64(2)];
     let result = eval_expr_program(&program, &[], &constants);
-    // finish_stack checks stack.len() == 1, else StackOverflow
     let Err(ExprError::StackOverflow { max }) = result else {
         return Err(ExprError::UnexpectedToken {
             token: "expected StackOverflow for extra values".into(),
@@ -838,7 +709,6 @@ fn eval_program_with_only_load_const_no_ops_returns_stack_overflow() -> ExprResu
     Ok(())
 }
 
-// --- F64 arithmetic tests ---
 
 #[test]
 fn f64_addition_returns_correct_value() -> ExprResult<()> {
@@ -1039,14 +909,10 @@ fn eval_helper_arity_mismatch_three_args_for_binary() {
     assert!(matches!(result, Err(ExprError::HelperArityMismatch { .. })));
 }
 
-// ===== Security regression tests =====
 
 #[test]
 fn eval_binary_op_i64_min_div_neg_one_is_integer_overflow_not_division_by_zero() -> ExprResult<()>
 {
-    // SECURITY: i64::MIN / -1 overflows (mathematical result exceeds i64::MAX).
-    // Previously, checked_div mapped None -> DivisionByZero, which is incorrect.
-    // The fix checks for zero explicitly and maps overflow to IntegerOverflow.
     let result = eval_binary_op(BinaryOp::Div, SlotValue::I64(i64::MIN), SlotValue::I64(-1));
     let Err(ExprError::IntegerOverflow) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -1058,7 +924,6 @@ fn eval_binary_op_i64_min_div_neg_one_is_integer_overflow_not_division_by_zero()
 
 #[test]
 fn eval_binary_op_div_by_zero_still_returns_division_by_zero() -> ExprResult<()> {
-    // Ensure the fix does not regress the legitimate division-by-zero path.
     let result = eval_binary_op(BinaryOp::Div, SlotValue::I64(10), SlotValue::I64(0));
     let Err(ExprError::DivisionByZero) = result else {
         return Err(ExprError::UnexpectedToken {
@@ -1070,9 +935,6 @@ fn eval_binary_op_div_by_zero_still_returns_division_by_zero() -> ExprResult<()>
 
 #[test]
 fn eval_expr_program_i64_min_div_neg_one_is_integer_overflow() -> ExprResult<()> {
-    // SECURITY: end-to-end test that i64::MIN / -1 returns IntegerOverflow,
-    // not DivisionByZero. We cannot parse i64::MIN as a literal directly since
-    // the positive value overflows i64, so we construct a program manually.
     let program = ExprProgram {
         ops: vec![
             ExprOp::LoadConst(ConstIdx::new(0)),

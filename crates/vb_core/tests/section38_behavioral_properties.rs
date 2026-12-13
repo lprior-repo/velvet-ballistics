@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Section 38 behavioral property tests: terminal state rejection, replay
-//! determinism, ordering invariants, and snapshot equivalence.
 
 use vb_core::frame::{RunFrame, StepState};
 use vb_core::ids::{ConstIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
@@ -11,15 +9,10 @@ use vb_core::workflow::{
 };
 use vb_core::{EngineSignal, StepBudget, run_until_blocked, step_once};
 
-// =========================================================================
-// Helpers
-// =========================================================================
-
 fn default_contract() -> ResourceContract {
     ResourceContract::DEFAULT
 }
 
-/// Minimal two-step workflow: SetConst(42) -> Finish(slot 0).
 fn simple_workflow() -> Result<CompiledWorkflow, String> {
     let parts = WorkflowParts {
         semantic_source_identity: None,
@@ -66,10 +59,6 @@ fn ensure(condition: bool, message: &'static str) -> Result<(), String> {
     }
 }
 
-// =========================================================================
-// Test 3: Terminal state rejects running -- finished run rejects new steps
-// =========================================================================
-
 #[test]
 fn terminal_state_finished_run_rejects_new_steps() -> Result<(), String> {
     let workflow = simple_workflow()?;
@@ -82,7 +71,6 @@ fn terminal_state_finished_run_rejects_new_steps() -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     let mut store = ValueStore::new();
 
-    // Run the full workflow to completion
     let result = run_until_blocked(&workflow, &mut frame, StepBudget::MAX, &mut store)
         .map_err(|e| e.to_string())?;
     ensure(
@@ -93,8 +81,6 @@ fn terminal_state_finished_run_rejects_new_steps() -> Result<(), String> {
         "workflow must finish with I64(42)",
     )?;
 
-    // After finishing, step_once must be rejected or produce an error.
-    // The frame's PC is past the last node, so stepping again should fail.
     let step_result = step_once(&workflow, &mut frame, &mut store);
     ensure(
         step_result.is_err(),
@@ -112,7 +98,6 @@ fn terminal_state_succeeded_rejects_mark_running() -> Result<(), String> {
     frame
         .mark_succeeded(StepIdx::new(0))
         .map_err(|e| e.to_string())?;
-    // Succeeded -> Running is forbidden
     let result = frame.mark_running(StepIdx::new(0));
     ensure(result.is_err(), "succeeded step must reject mark_running")
 }
@@ -127,7 +112,6 @@ fn terminal_state_failed_rejects_mark_succeeded() -> Result<(), String> {
     frame
         .mark_failed(StepIdx::new(0))
         .map_err(|e| e.to_string())?;
-    // Failed -> Succeeded is forbidden
     let result = frame.mark_succeeded(StepIdx::new(0));
     ensure(result.is_err(), "failed step must reject mark_succeeded")
 }
@@ -142,14 +126,9 @@ fn terminal_state_cancelled_rejects_mark_running() -> Result<(), String> {
     frame
         .mark_cancelled(StepIdx::new(0))
         .map_err(|e| e.to_string())?;
-    // Cancelled -> Running is forbidden
     let result = frame.mark_running(StepIdx::new(0));
     ensure(result.is_err(), "cancelled step must reject mark_running")
 }
-
-// =========================================================================
-// Test 5: Step budget exhaustion -- exceeding max steps is rejected
-// =========================================================================
 
 #[test]
 fn step_budget_exhaustion_zero_budget_rejects_all_steps() -> Result<(), String> {
@@ -163,7 +142,6 @@ fn step_budget_exhaustion_zero_budget_rejects_all_steps() -> Result<(), String> 
     .map_err(|e| e.to_string())?;
     let mut store = ValueStore::new();
 
-    // Budget of 0 means no steps can execute
     let result = run_until_blocked(&workflow, &mut frame, StepBudget::new(0), &mut store)
         .map_err(|e| e.to_string())?;
     ensure(
@@ -195,7 +173,6 @@ fn step_budget_exhaustion_insufficient_budget_halts_midway() -> Result<(), Strin
     .map_err(|e| e.to_string())?;
     let mut store = ValueStore::new();
 
-    // Budget of 1 means only the first step can execute
     let result = run_until_blocked(&workflow, &mut frame, StepBudget::new(1), &mut store)
         .map_err(|e| e.to_string())?;
     ensure(
@@ -210,7 +187,6 @@ fn step_budget_exhaustion_insufficient_budget_halts_midway() -> Result<(), Strin
 fn step_budget_exhaustion_resource_contract_rejects_oversized() -> Result<(), String> {
     let mut parts = simple_workflow_parts();
     parts.resource_contract.max_steps = 1;
-    // 2 nodes > max_steps of 1
     let result = CompiledWorkflow::try_from_parts(parts);
     ensure(
         matches!(result, Err(WorkflowError::ResourceContractExceeded { .. })),
@@ -255,14 +231,8 @@ fn simple_workflow_parts() -> WorkflowParts {
     }
 }
 
-// =========================================================================
-// Test 4: Taint safety -- secret taint propagates to Finish signal
-// =========================================================================
-
 #[test]
 fn taint_safety_secret_taint_propagates_to_finish_signal() -> Result<(), String> {
-    // Build a workflow where we manually write a secret-tainted value into
-    // the finish result slot and verify the engine signals the taint.
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -301,7 +271,6 @@ fn taint_safety_secret_taint_propagates_to_finish_signal() -> Result<(), String>
     .map_err(|e| e.to_string())?;
     let mut store = ValueStore::new();
 
-    // Write a secret-tainted value into the result slot
     frame
         .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(42), Taint::Secret)
         .map_err(|e| e.to_string())?;
@@ -337,15 +306,10 @@ fn taint_safety_clean_taint_produces_clean_finish_signal() -> Result<(), String>
     )
 }
 
-// =========================================================================
-// Test 6: Replay determinism -- replay produces identical state sequence
-// =========================================================================
-
 #[test]
 fn replay_determinism_same_run_produces_identical_slot_state() -> Result<(), String> {
     let workflow = simple_workflow()?;
 
-    // First execution
     let mut frame_a = RunFrame::new(
         RunId::new(1),
         workflow.entry(),
@@ -357,7 +321,6 @@ fn replay_determinism_same_run_produces_identical_slot_state() -> Result<(), Str
     let result_a = run_until_blocked(&workflow, &mut frame_a, StepBudget::MAX, &mut store_a)
         .map_err(|e| e.to_string())?;
 
-    // Second execution (replay) from scratch
     let mut frame_b = RunFrame::new(
         RunId::new(2),
         workflow.entry(),
@@ -369,7 +332,6 @@ fn replay_determinism_same_run_produces_identical_slot_state() -> Result<(), Str
     let result_b = run_until_blocked(&workflow, &mut frame_b, StepBudget::MAX, &mut store_b)
         .map_err(|e| e.to_string())?;
 
-    // Both must finish with the same result
     ensure(
         result_a == result_b,
         "replay must produce identical engine signal",
@@ -379,7 +341,6 @@ fn replay_determinism_same_run_produces_identical_slot_state() -> Result<(), Str
         "replay must execute same step count",
     )?;
 
-    // Slot 0 must have the same value in both
     let slot_a = frame_a
         .read_slot(SlotIdx::new(0))
         .map_err(|e| e.to_string())?;
@@ -396,7 +357,6 @@ fn replay_determinism_same_run_produces_identical_slot_state() -> Result<(), Str
 fn replay_determinism_step_by_step_produces_identical_pc_sequence() -> Result<(), String> {
     let workflow = simple_workflow()?;
 
-    // Execute step by step, recording PC after each step
     let mut frame = RunFrame::new(
         RunId::new(3),
         workflow.entry(),
@@ -409,7 +369,6 @@ fn replay_determinism_step_by_step_produces_identical_pc_sequence() -> Result<()
     let initial_pc = frame.pc();
     ensure(initial_pc == StepIdx::new(0), "initial PC must be step 0")?;
 
-    // Step 1: SetConst
     let _ = step_once(&workflow, &mut frame, &mut store).map_err(|e| e.to_string())?;
     let after_step1 = frame.pc();
     ensure(
@@ -424,7 +383,6 @@ fn replay_determinism_step_by_step_produces_identical_pc_sequence() -> Result<()
         "step 0 must be succeeded",
     )?;
 
-    // Step 2: Finish
     let result = step_once(&workflow, &mut frame, &mut store).map_err(|e| e.to_string())?;
     ensure(
         matches!(
@@ -435,18 +393,11 @@ fn replay_determinism_step_by_step_produces_identical_pc_sequence() -> Result<()
     )
 }
 
-// =========================================================================
-// Test 7: Ordering invariants -- events emitted in valid order
-// =========================================================================
-
 #[test]
 fn ordering_invariants_step_states_follow_valid_lifecycle() -> Result<(), String> {
-    // Verify that step states follow the required lifecycle:
-    // Pending -> Running -> (Succeeded | Failed | Cancelled | Waiting | Asking)
     let mut frame =
         RunFrame::new(RunId::new(1), StepIdx::new(0), 5, 1).map_err(|e| e.to_string())?;
 
-    // Initially pending
     ensure(
         frame
             .step_state(StepIdx::new(0))
@@ -455,7 +406,6 @@ fn ordering_invariants_step_states_follow_valid_lifecycle() -> Result<(), String
         "step must start pending",
     )?;
 
-    // Running
     frame
         .mark_running(StepIdx::new(0))
         .map_err(|e| e.to_string())?;
@@ -467,7 +417,6 @@ fn ordering_invariants_step_states_follow_valid_lifecycle() -> Result<(), String
         "step must be running after mark_running",
     )?;
 
-    // Succeeded (terminal)
     frame
         .mark_succeeded(StepIdx::new(0))
         .map_err(|e| e.to_string())?;
@@ -485,7 +434,6 @@ fn ordering_invariants_resumable_states_can_return_to_running() -> Result<(), St
     let mut frame =
         RunFrame::new(RunId::new(1), StepIdx::new(0), 5, 1).map_err(|e| e.to_string())?;
 
-    // Waiting is resumable
     frame
         .mark_running(StepIdx::new(0))
         .map_err(|e| e.to_string())?;
@@ -510,7 +458,6 @@ fn ordering_invariants_resumable_states_can_return_to_running() -> Result<(), St
         "waiting must be resumable to running",
     )?;
 
-    // Asking is resumable
     frame
         .mark_asking(StepIdx::new(0))
         .map_err(|e| e.to_string())?;
@@ -560,10 +507,6 @@ fn ordering_invariants_pc_advances_monotonically_in_linear_workflow() -> Result<
     )
 }
 
-// =========================================================================
-// Test 11: Snapshot equivalence -- journal snapshot equals in-memory state
-// =========================================================================
-
 #[test]
 fn snapshot_equivalence_frame_slots_match_value_store() -> Result<(), String> {
     let workflow = simple_workflow()?;
@@ -576,7 +519,6 @@ fn snapshot_equivalence_frame_slots_match_value_store() -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     let mut store = ValueStore::new();
 
-    // Run to completion
     let result = run_until_blocked(&workflow, &mut frame, StepBudget::MAX, &mut store)
         .map_err(|e| e.to_string())?;
     ensure(
@@ -587,8 +529,6 @@ fn snapshot_equivalence_frame_slots_match_value_store() -> Result<(), String> {
         "must finish with I64(42)",
     )?;
 
-    // The slot state in the frame must be consistent with the finished signal.
-    // Reading slot 0 should produce the same value the engine reported.
     let slot_value = frame
         .read_slot(SlotIdx::new(0))
         .map_err(|e| e.to_string())?;
@@ -602,7 +542,6 @@ fn snapshot_equivalence_frame_slots_match_value_store() -> Result<(), String> {
 fn snapshot_equivalence_executed_count_matches_actual_steps() -> Result<(), String> {
     let workflow = simple_workflow()?;
 
-    // Run with budget 1 first
     let mut frame = RunFrame::new(
         RunId::new(1),
         workflow.entry(),
@@ -620,7 +559,6 @@ fn snapshot_equivalence_executed_count_matches_actual_steps() -> Result<(), Stri
     )?;
     ensure(frame.executed() == 1, "executed count must be exactly 1")?;
 
-    // Resume and finish
     let result = run_until_blocked(&workflow, &mut frame, StepBudget::MAX, &mut store)
         .map_err(|e| e.to_string())?;
     ensure(
@@ -648,7 +586,6 @@ fn snapshot_equivalence_step_states_consistent_after_completion() -> Result<(), 
     let _ = run_until_blocked(&workflow, &mut frame, StepBudget::MAX, &mut store)
         .map_err(|e| e.to_string())?;
 
-    // Both steps must be in terminal (succeeded) state
     let step0 = frame
         .step_state(StepIdx::new(0))
         .map_err(|e| e.to_string())?;

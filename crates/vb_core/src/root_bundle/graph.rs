@@ -1,8 +1,3 @@
-//! Phase 7 graph validation orchestrator.
-//!
-//! Coordinates arena layout, DFS traversal, cycle/depth/reachability
-//! validation, and taint computation for the owned root bundle constructor.
-
 use crate::ids::SlotIdx;
 use crate::root_bundle::errors::{ArenaNode, OwnedRootBundleError};
 use crate::value::{SlotValue, Taint};
@@ -14,30 +9,21 @@ mod cursor;
 mod precheck;
 mod walk;
 
-/// DFS coloring for cycle and reachability detection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::root_bundle) enum Color {
-    /// Not yet visited.
     White,
-    /// Currently on the DFS stack (in progress).
     Gray,
-    /// Fully processed.
     Black,
 }
 
-/// Per-node graph validation state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::root_bundle) struct State {
-    /// DFS visit color.
     color: Color,
-    /// Postorder height (0 for leaves, 1 + max child for containers).
     height: u32,
-    /// Cached descendant taint join.
     taint: Taint,
 }
 
 impl State {
-    /// Fresh unvisited state.
     fn white() -> Self {
         Self {
             color: Color::White,
@@ -47,14 +33,12 @@ impl State {
     }
 }
 
-/// Graph validation context holding layout and per-node state.
 pub(in crate::root_bundle) struct Graph {
     layout: Layout,
     states: Vec<State>,
 }
 
 impl Graph {
-    /// Get the state for a node.
     pub(in crate::root_bundle) fn state(
         &self,
         node: ArenaNode,
@@ -63,7 +47,6 @@ impl Graph {
         self.states.get(index).copied().ok_or(invariant())
     }
 
-    /// Set the state for a node.
     pub(in crate::root_bundle) fn set(
         &mut self,
         node: ArenaNode,
@@ -75,7 +58,6 @@ impl Graph {
         Ok(())
     }
 
-    /// Get the descendant taint for a value.
     pub(in crate::root_bundle) fn descendant_taint(
         &self,
         value: SlotValue,
@@ -93,7 +75,6 @@ impl Graph {
     }
 }
 
-/// Validate the arena graph structure.
 pub(super) fn validate(
     cp: &ValueStoreCheckpointV1,
     roots: &[(SlotIdx, SlotValue, Taint)],
@@ -126,7 +107,6 @@ pub(super) fn validate(
     Ok(graph)
 }
 
-/// Validate every allocation, including structurally valid retired pages.
 pub(super) fn validate_runtime(cp: &ValueStoreCheckpointV1) -> Result<Graph, OwnedRootBundleError> {
     precheck::validate(cp)?;
     let layout = Layout::new(cp)?;

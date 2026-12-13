@@ -13,8 +13,6 @@ fn fresh_frame() -> RunFrame {
     crate::test_harness::fresh_frame(4, 8)
 }
 
-// ── expect_list tests ──────────────────────────────────────────────
-
 #[test]
 fn expect_list_returns_list_id_for_list_value() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -115,8 +113,6 @@ fn expect_list_returns_error_for_f64() -> Result<(), String> {
     }
 }
 
-// ── empty_list tests ───────────────────────────────────────────────
-
 #[test]
 fn empty_list_produces_zero_length_slice() -> Result<(), String> {
     let list = empty_list();
@@ -131,8 +127,6 @@ fn empty_list_is_boxed_slice() -> Result<(), String> {
     let list = empty_list();
     ensure(list.is_empty(), "expected is_empty")
 }
-
-// ── jump_to tests ──────────────────────────────────────────────────
 
 #[test]
 fn jump_to_sets_pc_to_target() -> Result<(), String> {
@@ -174,8 +168,6 @@ fn jump_to_returns_continue_signal() -> Result<(), String> {
         "expected Continue",
     )
 }
-
-// ── jump_to_next tests ─────────────────────────────────────────────
 
 #[test]
 fn jump_to_next_with_valid_next_succeeds() -> Result<(), String> {
@@ -235,8 +227,6 @@ fn jump_to_next_reports_correct_step_on_missing() -> Result<(), String> {
     }
 }
 
-// ── require_output tests ───────────────────────────────────────────
-
 #[test]
 fn require_output_returns_slot_when_some() -> Result<(), String> {
     let slot = SlotIdx::new(3);
@@ -262,8 +252,6 @@ fn require_output_with_zero_step() -> Result<(), String> {
     let result = require_output(Some(slot), StepIdx::ZERO).map_err(|e| format!("{e:?}"))?;
     ensure(result == slot, "slot should be returned for zero step")
 }
-
-// ── jump_to_body tests ──────────────────────────────────────────────
 
 #[test]
 fn tc001_jump_to_body_succeeded_to_pending() -> Result<(), String> {

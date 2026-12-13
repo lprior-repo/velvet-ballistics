@@ -1,4 +1,3 @@
-// Frozen pre-extraction generic body used only for differential characterization.
 
 fn reference_body(
     body: &[crate::StepAst],

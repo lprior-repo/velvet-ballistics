@@ -1,5 +1,3 @@
-//! Direct verification of the actual recovery refusal flag calculations.
-//! The live replay summary folds this exact union before refusal classification.
 use vstd::prelude::*;
 
 #[path = "../../crates/vb_storage/src/recovery/types/unsupported.rs"]
@@ -32,4 +30,4 @@ pub fn union_never_clears_either_input(
     left.union(right)
 }
 
-} // verus!
+}

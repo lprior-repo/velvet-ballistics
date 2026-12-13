@@ -1,8 +1,3 @@
-//! Additive bound-gate wire compatibility (vb-ifn5b).
-//!
-//! Old RecordKind 44/48 payloads keep their layout. Bound records use
-//! appended kinds 54/55. Ids 52/53 stay unassigned.
-
 #![forbid(unsafe_code)]
 
 use vb_core::ids::{ActionId, RunId};

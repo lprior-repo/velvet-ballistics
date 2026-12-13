@@ -90,12 +90,6 @@ pub(crate) fn apply_action_completed_envelope_event(
     }
     Ok(effect == ActionReplayEffect::Apply)
 }
-// VB-NOORE (wildcard elimination): explicit arms for every
-// JournalEvent variant so adding a new variant forces a
-// compile-time failure. The dispatcher routes action events
-// to dedicated helpers, so this classifier returns Ok(false)
-// for any action variant that ever reaches it (a defensive
-// belt-and-braces for the dispatcher's `_ =>` arm).
 pub(crate) fn classify_metadata_event(event: &JournalEvent) -> RecoveryResult<bool> {
     match event {
         JournalEvent::RunContinuation { .. } => Err(RecoveryError::UnsupportedFrameSeed {
@@ -142,7 +136,6 @@ pub(crate) fn classify_metadata_event(event: &JournalEvent) -> RecoveryResult<bo
     }
 }
 
-/// Checks whether the found action ABI digest matches any of the expected digests.
 fn check_action_abi_digest_against_expected(
     action_id: ActionId,
     found: WorkflowDigest,

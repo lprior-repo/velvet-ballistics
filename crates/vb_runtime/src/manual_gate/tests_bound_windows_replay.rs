@@ -81,8 +81,6 @@ fn escalation_stamped_at_deadline_is_rejected_on_replay() -> Result<(), Box<dyn 
         .ok_or("fixture deadline is u64::MAX")?;
     let mut escalation =
         evaluate_bound_timeout(&gate, &person("bob"), OPENED_AT_MS, OPENING_SEQ, now)?;
-    // Live timeout admission rejects an at-deadline escalation, so the journal row is
-    // forged by moving a valid post-deadline escalation back onto the deadline.
     escalation.record.decided_at_ms = deadline;
     let journal = vec![
         bound_gate_opened_event(

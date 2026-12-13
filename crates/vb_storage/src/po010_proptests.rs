@@ -21,8 +21,6 @@ proptest! {
         step_count in 1u16..=5u16,
         seed_val in 0u8..=99u8,
     ) {
-        // PO-010: deterministic replay property registered under the planned
-        // `proptests::ppi_001_deterministic_replay_invariant` cargo-test filter.
         use crate::recovery::recover_runtime_summary;
         use crate::{EventSeq, FjallConfig, FjallJournal, JournalEvent};
         use tempfile::TempDir;

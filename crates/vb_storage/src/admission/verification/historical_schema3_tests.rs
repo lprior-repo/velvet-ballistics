@@ -1,6 +1,3 @@
-//! Synthetic provenance fixtures test comparison logic, not an old binary.
-//! Authentic two-version journal/recovery qualification remains a separate gate.
-
 use super::*;
 use crate::executor::{ExecutorError, issuance_test_support as fixture};
 
@@ -32,7 +29,6 @@ fn evidence_mut(
     }
 }
 
-// Independent fixture construction: never call the production compatibility helper.
 fn stamp_provenance(
     artifact: &mut AcceptedArtifact,
     header: WorkflowDigest,

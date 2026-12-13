@@ -1,5 +1,3 @@
-//! Tests for frame_types.
-
 #[cfg(test)]
 mod tests {
     use super::super::*;
@@ -122,5 +120,70 @@ mod tests {
         let frame = result.expect("decode_frame should succeed");
         assert_eq!(frame.header(), header);
         assert_eq!(frame.payload().bytes().as_ref(), payload_data.as_slice());
+    }
+
+    #[test]
+    fn new_rejects_reserved_flag_bits() {
+        let header = IpcFrameHeader::new(IpcCommand::SubmitRun, 0x0100, 1, 0);
+        let result = IpcFrame::new(header, Bytes::new(), MaxPayloadBytes::DEFAULT);
+        assert_eq!(
+            result,
+            Err(IpcError::ReservedBitsSet {
+                command: IpcCommand::SubmitRun,
+                actual: 0x0100,
+                reserved_mask: CommandFlags::reserved_global_mask(),
+            })
+        );
+    }
+
+    #[test]
+    fn new_rejects_invalid_command_flags() {
+        let header = IpcFrameHeader::new(IpcCommand::Health, 0x0001, 1, 0);
+        let result = IpcFrame::new(header, Bytes::new(), MaxPayloadBytes::DEFAULT);
+        assert_eq!(
+            result,
+            Err(IpcError::InvalidCommandFlags {
+                command: IpcCommand::Health,
+                flags: 0x0001,
+            })
+        );
+    }
+
+    #[test]
+    fn new_accepts_valid_command_flags() {
+        let header = IpcFrameHeader::new(IpcCommand::InspectRun, 0x0003, 9, 0);
+        let result = IpcFrame::new(header, Bytes::new(), MaxPayloadBytes::DEFAULT);
+        assert_eq!(result.map(|frame| frame.header()), Ok(header));
+    }
+
+    #[test]
+    fn decode_rejects_reserved_flag_bits() {
+        let header = IpcFrameHeader::new(IpcCommand::DrainTrace, 0x8000, 5, 0);
+        let result = header
+            .encode()
+            .map(|bytes| IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT));
+        assert_eq!(
+            result,
+            Ok(Err(IpcError::ReservedBitsSet {
+                command: IpcCommand::DrainTrace,
+                actual: 0x8000,
+                reserved_mask: CommandFlags::reserved_global_mask(),
+            }))
+        );
+    }
+
+    #[test]
+    fn decode_rejects_invalid_command_flags() {
+        let header = IpcFrameHeader::new(IpcCommand::InspectRun, 0x0004, 5, 0);
+        let result = header
+            .encode()
+            .map(|bytes| IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT));
+        assert_eq!(
+            result,
+            Ok(Err(IpcError::InvalidCommandFlags {
+                command: IpcCommand::InspectRun,
+                flags: 0x0004,
+            }))
+        );
     }
 }

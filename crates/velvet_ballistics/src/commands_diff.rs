@@ -1,6 +1,5 @@
 #![forbid(unsafe_code)]
 #![allow(unreachable_pub)]
-//! Pure diff computation logic, separated from I/O and formatting.
 
 use std::collections::HashMap;
 
@@ -10,17 +9,12 @@ use vb_storage::events::JournalEvent;
 mod summary;
 
 pub use summary::{diff_event_summary, event_name};
-/// Result of comparing two event streams.
 pub struct DiffResult {
-    /// Number of events in stream A.
     pub events_a: usize,
-    /// Number of events in stream B.
     pub events_b: usize,
-    /// Ordered list of difference entries (as JSON values for downstream formatting).
     pub diffs: Vec<serde_json::Value>,
 }
 
-/// Compare two event streams and produce a structured diff.
 pub fn compute_diff(events_a: &[JournalEvent], events_b: &[JournalEvent]) -> DiffResult {
     let len_a = events_a.len();
     let len_b = events_b.len();
@@ -132,7 +126,6 @@ pub fn compute_diff(events_a: &[JournalEvent], events_b: &[JournalEvent]) -> Dif
     }
 }
 
-/// Check whether two events differ in a semantically meaningful way.
 pub fn events_differ(a: &JournalEvent, b: &JournalEvent) -> bool {
     match (a, b) {
         (
@@ -207,7 +200,6 @@ pub fn events_differ(a: &JournalEvent, b: &JournalEvent) -> bool {
     }
 }
 
-/// Collect the final outcome per step from an event stream.
 pub fn collect_step_outcomes(events: &[JournalEvent]) -> HashMap<u16, String> {
     let mut outcomes = HashMap::new();
     for event in events {
@@ -230,7 +222,6 @@ pub fn collect_step_outcomes(events: &[JournalEvent]) -> HashMap<u16, String> {
     outcomes
 }
 
-/// Collect the final display value per slot from an event stream.
 pub fn collect_slot_values(events: &[JournalEvent]) -> HashMap<u16, String> {
     let mut slots = HashMap::new();
     for event in events {

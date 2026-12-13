@@ -4,7 +4,6 @@ use crate::JournalEvent;
 use crate::recovery::types::RunSnapshot;
 use vb_core::RunId;
 
-/// Production proof surface for snapshot-plus-tail run identity.
 #[must_use]
 pub fn hydrate_snapshot_tail_run_matches(
     snapshot: &RunSnapshot,
@@ -14,7 +13,6 @@ pub fn hydrate_snapshot_tail_run_matches(
     snapshot.run == run_id && tail_events.iter().all(|event| event.run_id() == run_id)
 }
 
-/// Production proof surface for snapshot-plus-tail sequence ordering.
 #[must_use]
 pub fn hydrate_snapshot_tail_seq_after_snapshot(
     snapshot: &RunSnapshot,
@@ -23,7 +21,6 @@ pub fn hydrate_snapshot_tail_seq_after_snapshot(
     tail_events.iter().all(|event| event.seq() > snapshot.seq)
 }
 
-/// Production proof surface for non-empty recovery evidence.
 #[must_use]
 pub fn hydrate_snapshot_tail_has_evidence(
     snapshot: &RunSnapshot,
@@ -32,7 +29,6 @@ pub fn hydrate_snapshot_tail_has_evidence(
     !tail_events.is_empty() || !snapshot.slots.is_empty() || !snapshot.taint.is_empty()
 }
 
-/// Production proof surface for hydrate_run_frame preconditions that do not decode bytes.
 #[must_use]
 pub fn hydrate_snapshot_tail_preconditions(
     snapshot: &RunSnapshot,
@@ -44,19 +40,16 @@ pub fn hydrate_snapshot_tail_preconditions(
         && hydrate_snapshot_tail_has_evidence(snapshot, tail_events)
 }
 
-/// Production proof surface for events-only hydrate preconditions.
 #[must_use]
 pub const fn hydrate_events_preconditions(events: &[JournalEvent]) -> bool {
     !events.is_empty()
 }
 
-/// Production proof surface for positive frame dimensions.
 #[must_use]
 pub const fn hydrate_dimensions_positive(step_count: u16, slot_count: u16) -> bool {
     step_count > 0 && slot_count > 0
 }
 
-/// Copy-only metadata needed to validate snapshot/tail hydration ordering.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct TailEventMetadata {
     pub(crate) run: RunId,
@@ -75,7 +68,6 @@ impl TailEventMetadata {
     }
 }
 
-/// Allocation-free classification for snapshot/tail hydration preconditions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SnapshotRecoveryInputViolation {
     SnapshotRunMismatch {
@@ -91,7 +83,6 @@ pub(crate) enum SnapshotRecoveryInputViolation {
         snapshot_seq: crate::EventSeq,
         actual_seq: crate::EventSeq,
     },
-    /// First tail event seq is not contiguous with snapshot seq.
     TailSeqGap {
         snapshot_seq: crate::EventSeq,
         actual_seq: crate::EventSeq,

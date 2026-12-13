@@ -8,11 +8,6 @@ use crate::recovery::types::{
 };
 use vb_core::{RunId, StepIdx};
 
-/// Rejects a snapshot+tail pair that fails the typed cannot-resume gate.
-///
-/// Returns `Ok(())` when the pair has enough evidence to rebuild a live
-/// frame; otherwise returns `RecoveryError::UnsupportedFrameSeed`
-/// carrying the precise priority-ordered reason string.
 pub(crate) fn reject_if_cannot_resume(
     snapshot: &RunSnapshot,
     tail_events: &[JournalEvent],
@@ -28,37 +23,6 @@ pub(crate) fn reject_if_cannot_resume(
     })
 }
 
-/// Walks the snapshot+tail pair and classifies the cannot-resume
-/// surface that the typed boundary would otherwise flag. Returns a
-/// [`RecoveryCannotResumeState`] whose `is_resumable()` reflects
-/// whether the pair carries enough evidence to rebuild a live frame.
-///
-/// Flags set by this helper:
-/// - `slot_values` — any `SlotWrittenEvent { value: None, .. }` in
-///   the tail (defense-in-depth alongside `apply_slot_written`).
-/// - `pending_actions` — any `ActionScheduled` /
-///   `ActionScheduledTicket` whose step still appears in the tail
-///   without a matching `ActionCompleted*` / `ActionFailedEvent` /
-///   `ActionAbandoned`.
-/// - `pending_timers` — any `WaitScheduledEvent` whose step still
-///   appears without a matching `WaitResolvedEvent`.
-/// - `pending_asks` — any `AskScheduledEvent` whose step still
-///   appears without a matching `AskAnsweredEvent` /
-///   `AskTimedOutEvent`.
-///
-/// The frame-seed-only `*_missing` flags are NOT set by this helper:
-/// they describe the absence of full RunState evidence, which the
-/// snapshot+tail path rebuilds from durable snapshot bytes.
-///
-/// The `_snapshot` parameter is reserved for future flag-set
-/// expansion: today the typed `*_missing` flags are stamped
-/// unconditionally by [`RecoveryCannotResumeState::from_seed`], but
-/// this helper will eventually need to inspect the snapshot's
-/// `slots`/`taint`/`workflow` bytes to distinguish
-/// `snapshot_supports_resume` from
-/// `snapshot_bytes_diverge_from_tail`. Keeping the parameter in the
-/// public signature avoids a future API break. Underscore prefix is
-/// the standard Rust convention for intentional non-use.
 #[must_use]
 pub fn classify_snapshot_tail_cannot_resume(
     _snapshot: &RunSnapshot,
@@ -86,15 +50,12 @@ pub fn classify_snapshot_tail_cannot_resume(
     state
 }
 
-/// Sets `state.slot_values = true` when the event is a
-/// `SlotWrittenEvent { value: None, .. }`; otherwise no-op.
 fn mark_slot_value_none(state: &mut RecoveryCannotResumeState, event: &JournalEvent) {
     if let JournalEvent::SlotWrittenEvent { value: None, .. } = event {
         state.slot_values = true;
     }
 }
 
-/// Distributes a single event into the per-domain pending sets.
 fn drain_classify_event_to_pending_sets(
     pending_waits: &mut BTreeSet<StepIdx>,
     pending_asks: &mut BTreeSet<StepIdx>,
@@ -140,10 +101,6 @@ fn drain_classify_event_to_pending_sets(
     }
 }
 
-/// Transfers the "non-empty pending set" markers from the per-domain
-/// sets into the typed cannot-resume witness. Only the boolean
-/// emptiness flags are set; the `slot_values` flag is set by
-/// [`mark_slot_value_none`] because it does not require accumulation.
 fn set_cannot_resume_from_pending_sets(
     state: &mut RecoveryCannotResumeState,
     waits: &BTreeSet<StepIdx>,

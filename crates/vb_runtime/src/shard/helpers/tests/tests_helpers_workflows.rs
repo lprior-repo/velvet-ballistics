@@ -12,7 +12,6 @@ fn ticket(run: RunId, step: StepIdx, attempt: u16) -> ActionTicket {
     }
 }
 
-// ---- Workflow factories ----
 
 fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let node = vb_core::workflow::node(
@@ -83,7 +82,6 @@ fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     Some(vb_core::workflow::CompiledWorkflow::try_from_parts(parts).expect("finished_workflow"))
 }
 
-// ---- advance_after_timer_fire rejects terminal WaitUntil (no next) ----
 
 fn wait_workflow_no_next() -> Option<vb_core::workflow::CompiledWorkflow> {
     let wait = vb_core::workflow::node(
@@ -137,7 +135,6 @@ fn advance_after_timer_fire_rejects_wait_until_without_next() {
     assert_eq!(result, Err(RuntimeError::InvalidTimerFire));
 }
 
-// ---- timer_registration_required for WaitEvent with timeout ----
 
 fn wait_event_with_timeout_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let wait_event = vb_core::workflow::node(
@@ -201,7 +198,6 @@ fn timer_required_for_wait_event_with_timeout() {
     assert_eq!(timer_registration_required(&state, StepIdx::ZERO), true);
 }
 
-// ---- timer_registration_required for Ask with timeout ----
 
 fn ask_with_timeout_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let ask = vb_core::workflow::node(
@@ -273,7 +269,6 @@ fn timer_required_for_ask_with_timeout() {
     assert_eq!(timer_registration_required(&state, StepIdx::ZERO), true);
 }
 
-// ---- timer_registration_required for Ask without timeout ----
 
 fn ask_without_timeout_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let ask = vb_core::workflow::node(
@@ -330,7 +325,6 @@ fn timer_not_required_for_ask_without_timeout() {
     assert_eq!(timer_registration_required(&state, StepIdx::ZERO), false);
 }
 
-// ---- validate_action_completion accepts running step with matching action ----
 
 #[test]
 fn validate_action_completion_accepts_running_step_with_matching_action() {
@@ -340,7 +334,6 @@ fn validate_action_completion_accepts_running_step_with_matching_action() {
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
         return;
     };
-    // Mark step 0 as running so validate passes
     assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
     if let Some(attempt) = state.action_attempts.get_mut(0) {
         *attempt = 1;
@@ -571,7 +564,6 @@ fn normalize_scheduled_ticket_rejects_attempt_beyond_max_with_exact_error() {
     assert_eq!(state.action_attempts.get(0).copied(), Some(4));
 }
 
-// ---- validate_action_completion rejects wrong action id ----
 
 #[test]
 fn validate_action_completion_rejects_wrong_action_id() {
@@ -598,7 +590,6 @@ fn validate_action_completion_rejects_wrong_action_id() {
     assert_eq!(result, Err(RuntimeError::InvalidActionCompletion));
 }
 
-// ---- advance_after_action_completion advances to next step ----
 
 #[test]
 fn advance_after_action_completion_advances_pc_to_next() {
@@ -608,13 +599,11 @@ fn advance_after_action_completion_advances_pc_to_next() {
     let Some(mut state) = make_run_state(wf, RunId::new(1)) else {
         return;
     };
-    // Step 0 has next = Some(1)
     let result = advance_after_action_completion(&mut state, StepIdx::ZERO);
     assert_eq!(result, Ok(()));
     assert_eq!(state.frame.pc(), StepIdx::new(1));
 }
 
-// ---- seed_input_slots rejects out-of-bounds slot ----
 
 #[test]
 fn seed_input_slots_rejects_out_of_bounds_slot() {
@@ -626,7 +615,6 @@ fn seed_input_slots_rejects_out_of_bounds_slot() {
     else {
         return;
     };
-    // Slot 99 is out of bounds for a workflow with 1 slot
     let inputs = Box::from([(SlotIdx::new(99), SlotValue::I64(1))]);
     let node = vb_core::workflow::node(
         vb_core::ids::StepIdx::ZERO,

@@ -246,7 +246,6 @@ fn conditional_body_result_resets_across_ask_resume_and_never_initializes_its_na
                 _ => {}
             }
         }
-        // Admission of the answer and AskResume both retain the actual answer.
         assert_eq!(
             answer_writes,
             [

@@ -1,9 +1,3 @@
-//! Cell C: Together > Choose > Do on owned strict Fjall admission.
-//!
-//! Bead: vb-eirmk.4.7.3. The chosen branch schedules two real actions. The
-//! first completion is live, the handles drop, and the second completion is
-//! driven from the recovered pending ticket without reissuing the first.
-
 #[path = "together_choose_do/evidence.rs"]
 mod evidence;
 
@@ -83,8 +77,6 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
         before_duplicate,
         "refusal changed the durable journal"
     );
-    // Applying the first completion also schedules the branch's second action,
-    // so the live journal holds two scheduled tickets and one completion.
     assert_eq!(
         count(&case.events(&journal)?, |event| matches!(
             event,
@@ -231,8 +223,6 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
         SlotValue::I64(*values.get(1).ok_or("missing second test value")?),
         Taint::Clean,
     )?;
-    // together.[0] = explicit 88 outer tail after outputless Choose;
-    // together.[1] = 17. Do completions are asserted separately above.
     assert_eq!(run_finished(&events)?, (SlotValue::I64(105), Taint::Clean));
 
     Ok(())

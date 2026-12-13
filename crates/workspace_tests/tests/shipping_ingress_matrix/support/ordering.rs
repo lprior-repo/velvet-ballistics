@@ -1,5 +1,4 @@
 use super::*;
-/// Asserts the master §49 ordering claims that every scenario relies on.
 pub(crate) fn assert_ordering(events: &[JournalEvent], run: RunId) -> TestResult {
     let accepted = events
         .iter()

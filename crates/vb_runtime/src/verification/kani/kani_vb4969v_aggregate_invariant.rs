@@ -1,15 +1,3 @@
-//!
-//! Minimal Kani harness for the vb-4969v aggregate membership invariant.
-//!
-//! Obligation: PO-vb282my-RS-KANI-006.
-//! Target: `RunAggregate::{checked_out_insert, runtime_state_insert,
-//! terminal_insert, runtime_state_get, terminal_contains}`.
-//!
-//! Bound: symbolic `RunId` raw values are restricted to 0..=3 and symbolic
-//! live runtime states cover Initial, Running, Resumable, and Resuming. The
-//! harness intentionally constructs no `WorkflowParts`, `CompiledWorkflow`, or
-//! `RunFrame` and therefore uses no structural workflow/frame fixtures.
-
 #![forbid(unsafe_code)]
 #![cfg(kani)]
 
@@ -86,9 +74,6 @@ fn terminal_inserted_fresh_without_drop(result: crate::RuntimeResult<bool>) -> b
     }
 }
 
-// PO-vb282my-RS-KANI-006 / vb-4969v: terminal aggregate membership excludes
-// runtime state and rejects runtime-state recreation through the crate-private
-// aggregate APIs under a tiny symbolic domain.
 #[kani::proof]
 #[kani::unwind(16)]
 fn kani_vb4969v_terminal_membership_excludes_runtime_state_minimal() {
@@ -152,10 +137,6 @@ fn kani_vb4969v_terminal_membership_excludes_runtime_state_minimal() {
         "terminal membership must not coexist with runtime state",
     );
 
-    // PO-vb282my-RS-KANI-006: this harness checks aggregate mutation and
-    // membership semantics, not container/error Drop implementations. Leaking
-    // the local verification objects keeps the proof obligation focused on the
-    // aggregate invariant and is recorded in the proof evidence.
     core::mem::forget(aggregate);
     core::mem::forget(runs);
 }

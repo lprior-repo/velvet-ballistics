@@ -1,7 +1,3 @@
-//! PS-006 proptest: Slot validation for timer nodes (POB-vb-fzgdn-026)
-//! Production binding: crates/vb_runtime/src/shard/helpers.rs timer_registration_required
-//!
-//! Property: timer_registration_required returns correct bool for various node types.
 
 use proptest::prelude::*;
 use vb_core::frame::RunFrame;

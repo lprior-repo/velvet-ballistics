@@ -1,6 +1,3 @@
-//! Shared Repeat recovery fixtures: compile, live drive, journal lifecycle,
-//! replay and exact-divergence helpers.
-
 use std::{
     num::NonZeroUsize,
     path::Path,

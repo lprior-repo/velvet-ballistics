@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Reduce accumulation primitive handlers.
 
 use vb_core::errors::EngineError;
 use vb_core::frame::RunFrame;
@@ -76,9 +75,6 @@ fn bounded_input(
     Ok((list_id, input_taint))
 }
 
-/// Executes ReduceStart: initializes accumulator from constant pool,
-/// reads input list, binds first item, writes remaining tail to
-/// iterator slot.
 #[allow(clippy::too_many_arguments)]
 pub fn reduce_start(
     plan: &CompiledWorkflow,
@@ -100,8 +96,6 @@ pub fn reduce_start(
     )
 }
 
-/// Executes ReduceNext: advances iterator, binds next item to
-/// iterator slot, or exits when all items consumed.
 pub(crate) fn reduce_next_with_policy<P: super::body_entry::BodyEntryPolicy>(
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -133,7 +127,6 @@ fn decode_reduce_advance_state(
     let state_id = expect_list(*run.read_slot(iterator_slot)?)?;
     let iter_taint = run.read_taint(iterator_slot)?;
     let state_items = store.list(state_id)?;
-    // Empty state is corruption, not exhaustion; decoder owns this refusal.
     let (source_id, cursor) = decode_iterator_state(state_items)?;
     Ok(ReduceAdvanceSeed {
         iterator_slot,
@@ -217,7 +210,6 @@ fn commit_reduce_advance<P: super::body_entry::BodyEntryPolicy>(
     P::jump(run, plan.body)
 }
 
-/// Legacy entry-only state reset; this API does not validate a complete region.
 pub fn reduce_next(
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -238,7 +230,6 @@ pub fn reduce_next(
     )
 }
 
-/// Executes ReduceFinish: writes the final accumulator to output.
 pub fn reduce_finish(
     run: &mut RunFrame,
     accumulator: SlotIdx,

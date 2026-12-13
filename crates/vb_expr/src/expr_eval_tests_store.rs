@@ -1,4 +1,3 @@
-    // ===== Security regression tests =====
 
     #[test]
     fn eval_binary_op_i64_min_div_neg_one_is_integer_overflow_not_division_by_zero()
@@ -44,7 +43,6 @@
         Ok(())
     }
 
-    // ===== Store-aware helper tests =====
 
     #[test]
     fn eval_helper_with_store_empty_returns_true_for_null() -> ExprResult<()> {

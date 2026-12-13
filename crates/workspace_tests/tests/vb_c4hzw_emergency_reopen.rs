@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-// Emergency deny state survives journal reopen (vb-c4hzw).
-// Persists emergency marker, drops all handles, reopens journal,
-// and verifies a NEW legal live execution is still blocked at the
-// Emergency layer with a full 9-field decision record.
 
 #[path = "vb_c4hzw_emergency_reopen/oracle.rs"]
 mod oracle;
@@ -121,7 +117,6 @@ fn emergency_deny_survives_journal_reopen() -> TestResult {
     let (catalog, artifact) = prepare_artifact(&dir, action)?;
     trigger_emergency_deny(&dir, &catalog, action)?;
 
-    // Reopen and verify emergency state persisted
     let journal_reopen = Arc::new(FjallJournal::open(
         dir.path(),
         Some(FjallConfig::default()),
@@ -139,7 +134,6 @@ fn emergency_deny_survives_journal_reopen() -> TestResult {
     );
     let mut runtime_reopen = Runtime::new(shard_count(1)?, strict_config(), storage_reopen)?;
 
-    // Submit a NEW legal run and attempt execution
     let run = RunId::new(9_201);
     let allowed_digest = PolicyDigest::from_bytes([0x11u8; 32]);
     runtime_reopen.configure_live_policy(
@@ -186,7 +180,6 @@ fn emergency_deny_survives_journal_reopen() -> TestResult {
         }
     };
 
-    // Verify full 9-field decision record
     let expected_input_digest = compute_expected_input_digest(42, Taint::Clean, &ticket)?;
     let expected_admission = admission_pin_from_artifact(artifact.policy_digest.as_bytes());
     let expected_live = current_live_configured([0x11u8; 32]);
@@ -203,7 +196,6 @@ fn emergency_deny_survives_journal_reopen() -> TestResult {
         "decision record must match full 9-field expected record"
     );
 
-    // Ticket unchanged after denied execution
     let ticket_after = runtime_reopen
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or("expected pending action ticket after denied execution")?;
@@ -212,7 +204,6 @@ fn emergency_deny_survives_journal_reopen() -> TestResult {
         "ticket must be unchanged after denied execution"
     );
 
-    // No adapter effect
     assert_eq!(
         adapter.effect_count()?,
         0,
@@ -224,14 +215,12 @@ fn emergency_deny_survives_journal_reopen() -> TestResult {
         "adapter value must be None for denied execution"
     );
 
-    // Boundary unchanged after denied execution
     let boundary_after = runtime_reopen.pending_boundary_snapshot(8);
     assert_eq!(
         boundary_after, boundary_before,
         "boundary must be unchanged after denied execution"
     );
 
-    // Verify exact PolicyDecisionEvent persisted in journal
     let events = vb_storage::read_run_events(&journal_reopen, run)?;
     let policy_events: Vec<&vb_core::policy::DecisionRecord> = events
         .iter()

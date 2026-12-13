@@ -90,8 +90,6 @@ fn gate_id_mismatch_and_invalid_identities_are_rejected() {
 #[test]
 fn requester_spoofing_cannot_evade_separation_of_duties() {
     let gate = gate();
-    // The approver is the durable requester, but the submission claims a
-    // different requester to try to pass the separation check.
     let mut spoofed = input(GateDecision::Approve);
     spoofed.approver = person("bob");
     spoofed.requester = person("mallory");

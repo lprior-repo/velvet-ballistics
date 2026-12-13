@@ -1,9 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Type definitions for the runtime engine.
-//!
-//! Exports evidence collection, error types, retry policy, and signals.
-
 use vb_core::action::{ActionError, ActionTicket};
 use vb_core::errors::EngineError;
 use vb_core::ids::{ActionId, SlotIdx, StepIdx};

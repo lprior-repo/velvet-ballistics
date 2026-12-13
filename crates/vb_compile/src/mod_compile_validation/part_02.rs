@@ -92,7 +92,6 @@ pub(super) fn validate_representation(
     validate_scalar_len(value, limits)
 }
 
-/// YAML core-schema tags are allowed, matching the `vb_yaml` profile.
 pub(super) fn is_core_yaml_tag(tag: &saphyr::Tag) -> bool {
     (tag.handle == "tag:yaml.org,2002:" || tag.handle == "!!")
         && matches!(
@@ -190,8 +189,6 @@ pub(super) fn validate_scalar(
     match value {
         saphyr::Scalar::String(value) => validate_scalar_len(value.as_ref(), limits),
         saphyr::Scalar::FloatingPoint(text) => {
-            // An integer-shaped scalar too large for i64 is parsed as a
-            // float by the YAML layer; report the real fault.
             let text = text.to_string();
             let trimmed = text.trim();
             let integer_shaped = trimmed

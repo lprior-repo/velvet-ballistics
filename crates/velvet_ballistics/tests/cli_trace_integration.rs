@@ -1,16 +1,9 @@
 #![forbid(unsafe_code)]
 #![cfg(not(miri))]
-//! Integration tests for the `trace` command.
-//!
-//! These tests exercise the full pipeline: CLI argument parsing → journal read → build_trace → output formatting.
 
 use std::ffi::OsStr;
 use vb_core::ids::{ActionId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_storage::{EventSeq, FjallJournal, JournalEvent};
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -48,16 +41,11 @@ fn assert_cli_exit_code(output: &std::process::Output, expected_exit: i32) {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Integration: trace command with real journal
-// ---------------------------------------------------------------------------
-
 fn setup_trace_journal(dir: &std::path::Path) -> TestResult<vb_core::RunId> {
     let journal = FjallJournal::open(dir, None)?;
     let run_id = vb_core::RunId::new(1);
     let workflow_digest = WorkflowDigest::from_bytes([9u8; 32]);
 
-    // Write a minimal set of journal events for a run
     let events = vec![
         JournalEvent::RunAccepted {
             run: run_id,
@@ -123,10 +111,6 @@ fn setup_action_trace_journal(dir: &std::path::Path) -> TestResult<vb_core::RunI
     Ok(run_id)
 }
 
-// ---------------------------------------------------------------------------
-// Integration: cmd_trace full pipeline with real Fjall journal
-// ---------------------------------------------------------------------------
-
 #[test]
 fn cmd_trace_with_events_returns_all_entries_in_order() -> TestResult {
     let dir = tempfile::tempdir()?;
@@ -141,7 +125,6 @@ fn cmd_trace_with_events_returns_all_entries_in_order() -> TestResult {
     assert_cli_success(&output, "trace");
 
     let stdout = output_stdout(&output);
-    // Check for ordered indices
     assert!(
         stdout.contains("[0]"),
         "stdout should contain index 0: {stdout}"
@@ -191,17 +174,14 @@ fn cmd_trace_text_format_structure() -> TestResult {
     assert_cli_success(&output, "trace");
 
     let stdout = output_stdout(&output);
-    // Text format: "execution trace for run {id}"
     assert!(
         stdout.contains("execution trace for run"),
         "text output should have header: {stdout}"
     );
-    // Text format: "  [idx] EventType step? (seq N)"
     assert!(
         stdout.contains("[0]"),
         "text output should have indexed entries: {stdout}"
     );
-    // Text format: "{N} event(s) total"
     assert!(
         stdout.contains("event(s) total"),
         "text output should have total: {stdout}"
@@ -422,9 +402,7 @@ fn cmd_trace_limit_bounds_filtered_output() -> TestResult {
 #[test]
 fn cmd_trace_empty_run_returns_success() -> TestResult {
     let dir = tempfile::tempdir()?;
-    // Create an empty journal (no events for run_id=99)
     let journal = FjallJournal::open(dir.path(), None)?;
-    // Don't write any events for run 99
     drop(journal);
 
     let output = run_cli(&[
@@ -433,7 +411,6 @@ fn cmd_trace_empty_run_returns_success() -> TestResult {
         OsStr::new("--db"),
         dir.path().as_os_str(),
     ])?;
-    // Empty run should return success with "no events found" message
     assert_cli_success(&output, "trace on empty run");
     Ok(())
 }
@@ -446,7 +423,7 @@ fn cmd_trace_invalid_db_path_returns_storage_error() -> TestResult {
         OsStr::new("--db"),
         OsStr::new("/nonexistent/path/that/does/not/exist"),
     ])?;
-    assert_cli_exit_code(&output, 5); // CliExitCode::StorageError = 5
+    assert_cli_exit_code(&output, 5);
     Ok(())
 }
 
@@ -460,14 +437,13 @@ fn cmd_trace_invalid_run_id_format_returns_validation_failed() -> TestResult {
         OsStr::new("--db"),
         dir.path().as_os_str(),
     ])?;
-    assert_cli_exit_code(&output, 2); // CliExitCode::ValidationFailed = 2
+    assert_cli_exit_code(&output, 2);
     Ok(())
 }
 
 #[test]
 fn read_journal_events_returns_storage_error_when_dir_not_found() -> TestResult {
     let dir = tempfile::tempdir()?;
-    // Journal was never created at this path
     let nonexistent = dir.path().join("truly_nonexistent_journal_db");
 
     let output = run_cli(&[
@@ -476,13 +452,9 @@ fn read_journal_events_returns_storage_error_when_dir_not_found() -> TestResult 
         OsStr::new("--db"),
         nonexistent.as_os_str(),
     ])?;
-    assert_cli_exit_code(&output, 5); // CliExitCode::StorageError
+    assert_cli_exit_code(&output, 5);
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// E2E: CLI binary trace command exit code
-// ---------------------------------------------------------------------------
 
 #[test]
 fn cli_trace_command_exit_code_success() -> TestResult {
@@ -501,7 +473,6 @@ fn cli_trace_command_exit_code_success() -> TestResult {
 
 #[test]
 fn cli_trace_command_on_nonexistent_run_exit_code_zero() -> TestResult {
-    // Per POST-006: non-existent run is treated as empty trace, exit 0
     let dir = tempfile::tempdir()?;
 
     let output = run_cli(&[

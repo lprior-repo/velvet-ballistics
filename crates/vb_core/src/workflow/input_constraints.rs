@@ -1,8 +1,10 @@
-//! Bounded validation of cold schema trees before cloning or analysis.
 use super::{CompiledInputConstraint, InputConstraintIssue as Issue, InputSlotKind, WorkflowParts};
 use crate::input_schema::{MAX_INPUT_SCHEMA_DEPTH, apply_input_schema_defaults, default_value};
 use crate::limits::{MAX_LIST_ITEMS_PER_VALUE, MAX_OBJECT_FIELDS_PER_VALUE, MAX_VALUES_PER_RUN};
 use crate::{InputDefaultValue, SlotIdx, Taint, ValueStore};
+
+#[cfg(test)]
+mod mutation_cases_tests;
 
 pub(super) fn validate(
     parts: &WorkflowParts,
@@ -61,8 +63,6 @@ pub(super) fn validate(
             validate_tree(value)?;
         }
     }
-    // All schema trees are now bounded; cloning a declaration cannot recurse
-    // through an unvalidated artifact-controlled depth.
     validate_defaults(parts, slot, kind, root)
 }
 

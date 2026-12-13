@@ -1,7 +1,3 @@
-//! CLI Postcard Validation
-//!
-//! Validation helpers for CLI Postcard binary format.
-
 use super::{CLI_POSTCARD_KIND, CLI_SCHEMA_VERSION, HEADER_SIZE, PostcardError, PostcardHeader};
 
 pub(crate) fn validate_cli_payload(
@@ -55,19 +51,6 @@ fn validate_version_and_kind(header: &PostcardHeader) -> Result<(), PostcardErro
     Ok(())
 }
 
-/// Decode a Postcard message from bytes.
-/// Validates header before allocating payload buffer.
-/// INV-005: Bounded allocation enforced via header validation.
-///
-/// # Arguments
-/// * `data` - Raw byte slice containing postcard message
-///
-/// # Returns
-/// `Ok((header, payload))` if decode succeeds, `Err(PostcardError)` otherwise.
-///
-/// # Invariants
-/// - INV-005: payload_len is validated <= MAX_PAYLOAD before any allocation
-/// - POST-007: magic and header_len validated before payload decode
 pub(crate) fn decode_postcard(data: &[u8]) -> Result<(&[u8], &[u8]), PostcardError> {
     if data.len() < HEADER_SIZE {
         return Err(PostcardError::DecodeFailed);

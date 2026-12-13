@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Collect pagination primitive handlers.
 
 #[cfg(kani)]
 use std::collections::BTreeMap as Map;
@@ -26,52 +25,29 @@ mod checkpoint;
 mod checkpoint_restore;
 pub use checkpoint::{CollectStatesCheckpointV1, CollectStatesCheckpointV1Error};
 
-/// Per-run pagination state stored in a side table keyed by (RunId, SlotIdx).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CollectPaginationState {
-    /// Run owning this pagination state.
     pub run_id: RunId,
-    /// Collector slot holding the current page.
     pub collector_slot: SlotIdx,
-    /// Source list being paginated.
     pub source: ListId,
-    /// Current page list expected in the collector slot.
     pub current_page: ListId,
-    /// Next source item cursor.
     pub cursor: usize,
-    /// Maximum page size.
     pub page_size: usize,
-    /// Source item count captured at start.
     pub item_count: usize,
-    /// Collect item limit.
     pub limit: usize,
-    /// Optional wall-clock collect time limit.
     pub time_limit_ms: Option<u64>,
-    /// Start timestamp in milliseconds since UNIX epoch.
     pub start_millis: u64,
 }
 
-/// Frame extra payload attached to a collect slot-write evidence event.
-///
-/// `Pagination` carries the live pagination state of the collector slot.
-/// `Finalization` is the terminal marker emitted by the CollectFinish
-/// step: it names the collector slot whose durable pagination state the
-/// journal replay must clean up, because the live path removes that state
-/// before the finish evidence is emitted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CollectFrameExtra {
-    /// Live pagination state captured for the collector slot.
     Pagination(CollectPaginationState),
-    /// Terminal finalization marker for a collector slot.
     Finalization {
-        /// Run owning the finalized collect.
         run_id: RunId,
-        /// Collector slot being finalized.
         collector_slot: SlotIdx,
     },
 }
 
-/// Side table replacing the global Mutex. Owns pagination state per (RunId, SlotIdx).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CollectStates {
     entries: Map<(RunId, SlotIdx), CollectPaginationState>,

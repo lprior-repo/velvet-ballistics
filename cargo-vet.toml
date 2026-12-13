@@ -1,9 +1,5 @@
-# cargo-vet configuration for Velvet Ballistics
-# Supply-chain verification for trusted dependencies
 
-# Default policy: treat all crates as audit-as-crates-io unless explicitly trusted
 [policy]
-# Only first-party crates (in the workspace) get audit-as-crates-io
 "vb_compile" = { audit-as-crates-io = true }
 "vb_core" = { audit-as-crates-io = true }
 "vb_expr" = { audit-as-crates-io = true }
@@ -18,8 +14,6 @@
 
 
 
-# Git packages that match crates.io versions need explicit audit-as-crates-io = false
-# These are transitive dependencies from makepad platform and other git-sourced crates
 [policy."ab_glyph_rasterizer:0.1.8@git:20b6c53b6f229b165fe7f813504ae93405159d27"]
 audit-as-crates-io = false
 
@@ -179,123 +173,100 @@ audit-as-crates-io = false
 [policy."windows-strings:0.5.1@git:20b6c53b6f229b165fe7f813504ae93405159d27"]
 audit-as-crates-io = false
 
-# Import exemptions for dependencies that are already trusted
-# These are performance-critical or well-established crates from crates.io
 
-# fjall — High-performance LSM-tree key-value store
 [[exemptions]]
 name = "fjall"
 version = "3.1.9"
 kind = "direct"
 notes = "Performance-critical storage engine; well-audited OSS"
 
-# saphyr-parser — YAML parser for workflow definitions
 [[exemptions]]
 name = "saphyr-parser"
 version = "0.0.6"
 kind = "direct"
 notes = "YAML parsing for workflow config"
 
-# saphyr — YAML serialization/deserialization
 [[exemptions]]
 name = "saphyr"
 version = "0.0.6"
 kind = "direct"
 notes = "YAML support for workflow definitions"
 
-# postcard — Efficient binary serialization
 [[exemptions]]
 name = "postcard"
 version = "1.1.1"
 kind = "direct"
 notes = "Binary serialization for IPC frames"
 
-# crossbeam-epoch — Epoch-based garbage collection for concurrent programming
 [[exemptions]]
 name = "crossbeam-epoch"
 version = "0.9.20"
 kind = "indirect"
 notes = "Upgraded from 0.9.18 to resolve RUSTSEC-2026-0204 (NULL pointer deref in fmt::Pointer); brought in by fjall/lsm-tree"
 
-# crossbeam-channel — Concurrent channel implementations
 [[exemptions]]
 name = "crossbeam-channel"
 version = "0.5.*"
 kind = "indirect"
 notes = "Concurrent messaging for shard routing and task coordination"
 
-# crossbeam-deque — Work-stealing deque
 [[exemptions]]
 name = "crossbeam-deque"
 version = "0.8.*"
 kind = "indirect"
 notes = "Work-stealing scheduler support for parallel operations"
 
-# crossbeam-skiplist — Concurrent skip list map/set
 [[exemptions]]
 name = "crossbeam-skiplist"
 version = "0.1.*"
 kind = "indirect"
 notes = "Concurrent sorted map; brought in by fjall/lsm-tree"
 
-# crossbeam-utils — Concurrent primitives utilities
 [[exemptions]]
 name = "crossbeam-utils"
 version = "0.8.*"
 kind = "indirect"
 notes = "Base concurrency utilities for crossbeam ecosystem"
 
-# crossbeam-queue — Concurrent queue implementations
 [[exemptions]]
 name = "crossbeam-queue"
 version = "0.3.*"
 kind = "indirect"
 notes = "Concurrent data structures for shard routing"
 
-# rtrb — Real-time ring buffer
 [[exemptions]]
 name = "rtrb"
 version = "0.4.*"
 kind = "indirect"
 notes = "Lock-free ring buffer for IPC"
 
-# arrayvec — Stack-allocated arrays
 [[exemptions]]
 name = "arrayvec"
 version = "0.7.*"
 kind = "direct"
 notes = "Performance optimization for small vectors"
 
-# blake3 — Fast cryptographic hash
 [[exemptions]]
 name = "blake3"
 version = "1.8.*"
 kind = "direct"
 notes = "Workflow digest and content addressing"
 
-# bytes — Zero-copy byte handling
 [[exemptions]]
 name = "bytes"
 version = "1.10.*"
 kind = "direct"
 notes = "Efficient IPC frame handling"
 
-# thiserror — Error type derivation
 [[exemptions]]
 name = "thiserror"
 version = "2.0.*"
 kind = "direct"
 notes = "Ergonomic error type definitions"
 
-# tempfile — Temporary file handling for tests
 [[exemptions]]
 name = "tempfile"
 version = "3.23.*"
 kind = "dev"
 notes = "Test fixture generation only"
 
-# Criteria for exemption:
-# 1. Needed for performance or safety
-# 2. No HTTP egress requirement
-# 3. No async in core runtime path
-# 4. Well-audited open source with permissive license

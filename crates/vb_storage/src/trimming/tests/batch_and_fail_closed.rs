@@ -1,11 +1,5 @@
 #[test]
 fn trim_all_eligible_runs_batch_skips_retained_and_trims_others() {
-    // vb-uu31g / SC-005: regression guard for the batch path. With 5
-    // terminal runs in the same workflow and retain_last_n_terminal=3,
-    // only the 2 oldest runs (positions 0 and 1 after newest-first sort)
-    // should be trimmed. The 3 newest must be left intact because the
-    // batch path consults the precomputed retained set and skips them
-    // without re-deriving retention per call.
     let (_temp, journal) = temp_journal();
     let workflow_id = WorkflowId::new(0xCAFE);
     let digest = WorkflowDigest::from_bytes([0xC0; DIGEST_BYTES]);
@@ -41,15 +35,10 @@ fn trim_all_eligible_runs_batch_skips_retained_and_trims_others() {
 
 #[test]
 fn trim_all_eligible_runs_batch_trims_non_terminal_alongside_terminal() {
-    // vb-uu31g / SC-005: non-terminal runs are never retention-blocked,
-    // so they should be trimmed in the same batch as eligible terminal
-    // runs. The precomputed retained set only contains the protected
-    // terminal runs; everything else flows through trim_events_for_run_inner.
     let (_temp, journal) = temp_journal();
     let workflow_id = WorkflowId::new(0xBEEF);
     let digest = WorkflowDigest::from_bytes([0xBE; DIGEST_BYTES]);
 
-    // 3 terminal runs: oldest (1) trimmable, newest two (2, 3) retained.
     for run_id in 1u64..=3 {
         write_terminal_run_with_snapshot(
             &journal,
@@ -59,7 +48,6 @@ fn trim_all_eligible_runs_batch_trims_non_terminal_alongside_terminal() {
             run_id * 100,
         );
     }
-    // 1 non-terminal run that should also be trimmed.
     write_non_terminal_run_with_snapshot(&journal, RunId::new(4), workflow_id, digest, 4_000);
 
     let policy = TrimPolicy {
@@ -72,8 +60,8 @@ fn trim_all_eligible_runs_batch_trims_non_terminal_alongside_terminal() {
 
     let trimmed_runs: std::collections::HashSet<RunId> = results.iter().map(|r| r.run).collect();
     let expected_trimmed: std::collections::HashSet<RunId> = [
-        RunId::new(1), // oldest terminal — trimmable
-        RunId::new(4), // non-terminal — trimmable
+        RunId::new(1),
+        RunId::new(4),
     ]
     .into_iter()
     .collect();
@@ -84,9 +72,6 @@ fn trim_all_eligible_runs_batch_trims_non_terminal_alongside_terminal() {
          be skipped via the precomputed retained set. got={trimmed_runs:?}"
     );
 
-    // Run 2 (protected terminal) must still be in the retained set on a
-    // fresh pre-pass — if the batch had trimmed it, the pre-pass would
-    // no longer find its events and would no longer retain it.
     let retained_after = journal
         .compute_retained_terminal_runs(&policy)
         .expect("retained set should recompute");
@@ -100,8 +85,6 @@ fn trim_all_eligible_runs_batch_trims_non_terminal_alongside_terminal() {
         "vb-uu31g / SC-005: protected terminal run 3 must remain retained \
          after the batch trim (events must still be intact)"
     );
-    // Run 1 (trimmed) must no longer be retained since its events were
-    // deleted by the batch trim.
     assert!(
         !retained_after.contains(&RunId::new(1)),
         "vb-uu31g / SC-005: trimmed terminal run 1 must no longer be retained \
@@ -111,20 +94,12 @@ fn trim_all_eligible_runs_batch_trims_non_terminal_alongside_terminal() {
 
 #[test]
 fn trim_all_eligible_runs_batch_skip_no_snapshot_still_skipped() {
-    // vb-uu31g / SC-005: even with the inner-helper shortcut, runs without
-    // a durable snapshot must surface as NoDurableSnapshot and be skipped
-    // by the batch loop, never silently trimmed.
     let (_temp, journal) = temp_journal();
     let workflow_id = WorkflowId::new(0xDEAD);
     let digest = WorkflowDigest::from_bytes([0xDE; DIGEST_BYTES]);
 
-    // Run 100: terminal + snapshot → eligible (not in retention top-1).
     write_terminal_run_with_snapshot(&journal, RunId::new(100), workflow_id, digest, 10_000);
-    // Run 200: terminal + snapshot → eligible (not in retention top-1).
     write_terminal_run_with_snapshot(&journal, RunId::new(200), workflow_id, digest, 20_000);
-    // Run 300: terminal, NO snapshot → newest so it IS in retention top-1,
-    // but the batch path must still skip it because it lacks a durable
-    // snapshot (must surface NoDurableSnapshot, not silently trim).
     let events: Vec<JournalEvent> = (0..3u64)
         .map(|i| {
             if i == 0 {
@@ -140,7 +115,6 @@ fn trim_all_eligible_runs_batch_skip_no_snapshot_still_skipped() {
         .append_strict_batch(&events)
         .expect("no-snapshot run batch should succeed");
     write_header_with_workflow(&journal, RunId::new(300), workflow_id, digest, 30_000);
-    // deliberately no put_snapshot call
 
     let policy = TrimPolicy {
         skip_noop_runs: true,
@@ -152,8 +126,8 @@ fn trim_all_eligible_runs_batch_skip_no_snapshot_still_skipped() {
 
     let trimmed_runs: std::collections::HashSet<RunId> = results.iter().map(|r| r.run).collect();
     let expected_trimmed: std::collections::HashSet<RunId> = [
-        RunId::new(100), // unprotected, has snapshot → trimmed
-        RunId::new(200), // unprotected, has snapshot → trimmed
+        RunId::new(100),
+        RunId::new(200),
     ]
     .into_iter()
     .collect();
@@ -164,10 +138,6 @@ fn trim_all_eligible_runs_batch_skip_no_snapshot_still_skipped() {
          and be skipped, not silently trimmed. got={trimmed_runs:?}"
     );
 
-    // Run 300 (terminal, no snapshot) must NOT be in any post-batch
-    // retained set either, because the batch should not have touched
-    // it. We verify by inspecting the raw event keyspace: if the batch
-    // had silently trimmed, the RunFinished event at seq=2 would be gone.
     let event_key_seq2 = crate::keys::run_event_key(RunId::new(300), EventSeq::new(2))
         .expect("key encode should succeed");
     let still_present = journal
@@ -182,9 +152,6 @@ fn trim_all_eligible_runs_batch_skip_no_snapshot_still_skipped() {
     );
 }
 
-// =========================================================================
-// vb-1rqz7.26 / SC-006 — trim_events_for_run fails closed on malformed keys
-// =========================================================================
 
 #[test]
 fn trim_events_for_run_fails_closed_on_malformed_event_key() {
@@ -204,7 +171,6 @@ fn trim_events_for_run_fails_closed_on_malformed_event_key() {
     };
     journal.put_snapshot(&snapshot).expect("snapshot put");
 
-    // Plant a real 17-byte event so the run is recognized as terminal-free.
     let event = make_event(run, 0);
     journal
         .append_journaled(&event)
@@ -218,11 +184,6 @@ fn trim_events_for_run_fails_closed_on_malformed_event_key() {
         .expect("event must exist before failed trim")
         .to_vec();
 
-    // Plant a corrupted key (shorter than the 17-byte run-event contract)
-    // directly under the same run-event prefix so the trim scan encounters it.
-    // Use a properly-encoded event value so the value-decoding scan stays
-    // green and the short-key contract violation is the only thing the trim
-    // loop sees.
     let mut short_key = [0u8; 9];
     short_key[0] = PREFIX_RUN_EVENT;
     short_key[1..9].copy_from_slice(&run.get().to_be_bytes());
@@ -348,9 +309,6 @@ fn trim_events_for_run_fails_closed_on_overlong_event_key() {
     );
 }
 
-// =========================================================================
-// vb-1rqz7.25 / CC-002 — count_trimmable_events fails closed on malformed keys
-// =========================================================================
 
 #[test]
 fn trim_eligibility_diagnostic_fails_closed_on_malformed_event_key() {

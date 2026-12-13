@@ -6,7 +6,6 @@ use serde_json::Value;
 
 mod commands;
 
-/// Build the machine-readable CLI surface for AI agents.
 pub(crate) fn build(version: &str) -> Value {
     serde_json::json!({
         "schema_version": "1",

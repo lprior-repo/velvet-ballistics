@@ -152,12 +152,6 @@ fn is_valid_accepts_gate_fourteen() {
     assert!(w.is_valid());
 }
 
-// =========================================================================
-// submit_artifact: Relaxed policy
-// =========================================================================
-
-/// Owns both a temporary directory path and a FjallJournal so the directory
-/// is not dropped while the journal is in use.
 struct TestJournal {
     path: std::path::PathBuf,
     journal: crate::FjallJournal,
@@ -178,7 +172,6 @@ impl std::ops::Deref for TestJournal {
     }
 }
 
-/// Opens a temporary FjallJournal that is cleaned up when dropped.
 fn temp_journal() -> Result<TestJournal, JournalError> {
     let dir = tempfile::tempdir().map_err(|_| JournalError::ArtifactMalformed)?;
     let path = dir.keep();
@@ -186,10 +179,6 @@ fn temp_journal() -> Result<TestJournal, JournalError> {
     Ok(TestJournal { path, journal })
 }
 
-/// Builds a minimal valid CompiledWorkflow for testing.
-///
-/// The digest is computed by serializing the parts with the digest field zeroed,
-/// then BLAKE3-hashing the result. This mirrors the checksum validation gate.
 fn minimal_workflow() -> Result<vb_core::CompiledWorkflow, String> {
     use vb_core::value::ConstValue;
     use vb_core::workflow::{ResourceContract, WorkflowParts};
@@ -229,7 +218,6 @@ fn minimal_workflow() -> Result<vb_core::CompiledWorkflow, String> {
         step_names: Box::new([]),
     };
 
-    // Compute the correct BLAKE3 digest from the zeroed-digest serialization.
     let hash_bytes =
         postcard::to_allocvec(&parts).map_err(|e| format!("serialize parts for digest: {e}"))?;
     let computed = blake3::hash(&hash_bytes);
@@ -255,8 +243,6 @@ fn submit_artifact_relaxed_persists_and_returns_artifact() -> Result<(), String>
     let result = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Relaxed)
         .map_err(|e| format!("submit_artifact(relaxed) failed: {e}"))?;
 
-    // The returned artifact digest binds the accepted-artifact envelope;
-    // source_digest retains the workflow structural digest.
     assert_eq!(
         result.source_digest,
         workflow.digest(),
@@ -268,20 +254,16 @@ fn submit_artifact_relaxed_persists_and_returns_artifact() -> Result<(), String>
         "artifact digest must match the canonical envelope digest"
     );
 
-    // The proof under Relaxed must have 0 gates and durable=false.
     assert_eq!(result.verification.gate_count, 0, "relaxed must skip gates");
     assert!(!result.verification.durable, "relaxed must not be durable");
 
-    // The proof's digest must match.
     assert_eq!(
         result.verification.digest, result.digest,
         "proof digest must match artifact digest"
     );
 
-    // The ir bytes must be non-empty (postcard serialization).
     assert!(!result.ir.is_empty(), "compiled IR bytes must not be empty");
 
-    // Verify we can read the artifact back from storage.
     let loaded = journal
         .compiled_ir(result.digest)
         .map_err(|e| format!("compiled_ir read failed: {e}"))?;
@@ -294,15 +276,9 @@ fn submit_artifact_relaxed_performs_immediate_live_readback() -> Result<(), Stri
     let journal = temp_journal().map_err(|e| format!("journal open failed: {e}"))?;
     let workflow = minimal_workflow()?;
 
-    // Relaxed submit must succeed end-to-end: the new live-readback check
-    // inside submit_artifact_with_contracts must observe the record that
-    // put_compiled_ir just persisted. If the readback regressed to
-    // returning None or errored, submit_artifact would now return
-    // JournalError::ArtifactMalformed.
     let artifact = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Relaxed)
         .map_err(|e| format!("submit_artifact(relaxed) failed: {e}"))?;
 
-    // The returned AcceptedArtifact must carry the workflow digest as source evidence.
     assert_eq!(
         artifact.source_digest,
         workflow.digest(),
@@ -310,7 +286,6 @@ fn submit_artifact_relaxed_performs_immediate_live_readback() -> Result<(), Stri
     );
     assert_eq!(artifact.verification.digest, artifact.digest);
 
-    // The Relaxed verification proof must report zero gates and not durable.
     assert_eq!(
         artifact.verification.gate_count, 0,
         "relaxed verification must skip all gates"
@@ -320,9 +295,6 @@ fn submit_artifact_relaxed_performs_immediate_live_readback() -> Result<(), Stri
         "relaxed verification must not be durable"
     );
 
-    // The live readback path must have observed Some(record). Verify the
-    // persisted record is present and structurally consistent with the
-    // artifact just returned.
     let stored = journal
         .compiled_ir(artifact.digest)
         .map_err(|e| format!("compiled_ir live readback failed: {e}"))?;
@@ -339,9 +311,6 @@ fn submit_artifact_relaxed_performs_immediate_live_readback() -> Result<(), Stri
         "stored CompiledIrRecord ir bytes must be non-empty (postcard AcceptedArtifact)"
     );
 
-    // Round-trip the stored bytes back into an AcceptedArtifact and verify
-    // the digest survives the readback path. This catches the case where
-    // a future change weakens the readback but still leaves Some(record).
     let decoded: AcceptedArtifact = postcard::from_bytes(&record.ir)
         .map_err(|e| format!("postcard decode of stored artifact failed: {e}"))?;
     assert_eq!(
@@ -385,10 +354,6 @@ fn strict_submission_returns_checked_metadata_after_persistence() -> Result<(), 
     Ok(())
 }
 
-// =========================================================================
-// submit_artifact: checksum validation
-// =========================================================================
-
 #[test]
 fn submit_artifact_journaled_roundtrip_bytes_match() -> Result<(), String> {
     let journal = temp_journal().map_err(|e| format!("journal open failed: {e}"))?;
@@ -397,7 +362,6 @@ fn submit_artifact_journaled_roundtrip_bytes_match() -> Result<(), String> {
     let result = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Journaled)
         .map_err(|e| format!("submit failed: {e}"))?;
 
-    // Deserialize the returned IR bytes and verify the digest field.
     let loaded = journal
         .compiled_ir(result.digest)
         .map_err(|e| format!("read failed: {e}"))?;
@@ -405,10 +369,6 @@ fn submit_artifact_journaled_roundtrip_bytes_match() -> Result<(), String> {
     assert_eq!(record.digest, result.digest, "stored digest must match");
     Ok(())
 }
-
-// =========================================================================
-// admit_compiled_artifact
-// =========================================================================
 
 #[test]
 fn admit_compiled_artifact_succeeds_for_valid_workflow() -> Result<(), String> {
@@ -424,7 +384,6 @@ fn admit_compiled_artifact_succeeds_for_valid_workflow() -> Result<(), String> {
         "returned digest must match compiled payload digest"
     );
 
-    // Verify it's stored.
     let loaded = journal
         .compiled_ir(digest)
         .map_err(|e| format!("read failed: {e}"))?;
@@ -449,10 +408,6 @@ fn admit_compiled_artifact_idempotent() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// AcceptedArtifact fields
-// =========================================================================
-
 #[test]
 fn accepted_artifact_fields_are_populated() -> Result<(), String> {
     let journal = temp_journal().map_err(|e| format!("journal open failed: {e}"))?;
@@ -461,13 +416,11 @@ fn accepted_artifact_fields_are_populated() -> Result<(), String> {
     let artifact = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Relaxed)
         .map_err(|e| format!("submit failed: {e}"))?;
 
-    // accepted_at_seq should be 1 (first submission gets sequence 1).
     assert_eq!(
         artifact.accepted_at_seq.get(),
         1,
         "accepted_at_seq must be 1"
     );
-    // required_capabilities should be empty for minimal workflow.
     assert!(
         artifact.required_capabilities.is_empty(),
         "minimal workflow has no capabilities"
@@ -567,13 +520,6 @@ fn submit_artifact_carries_idempotency_evidence_from_contracts() -> Result<(), S
     assert_declarations(&artifact, &[action])?;
     Ok(())
 }
-
-// =========================================================================
-// SA-013: idempotency_evidence ownership parity between relaxed and checked
-// admission paths. Both paths must consume the same IdempotencyEvidence and
-// surface identical `idempotency_keyed` / `idempotency_attested` arrays in
-// the resulting proof.
-// =========================================================================
 
 #[test]
 fn sa013_relaxed_carries_idempotency_evidence_from_contracts() -> Result<(), String> {
@@ -715,10 +661,6 @@ fn submit_artifact_rejects_failed_idempotency_contract() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// VerificationProof details
-// =========================================================================
-
 #[test]
 fn verification_proof_serde_roundtrip() -> Result<(), String> {
     let digest = vb_core::WorkflowDigest::from_bytes([0xAA_u8; 32]);
@@ -757,10 +699,6 @@ fn accepted_artifact_serde_roundtrip() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// Relaxed vs Journaled/Strict gate count difference
-// =========================================================================
-
 #[test]
 fn every_prepared_artifact_policy_uses_checked_evidence() -> Result<(), String> {
     let journal = temp_journal().map_err(|e| e.to_string())?;
@@ -793,24 +731,11 @@ fn strict_and_journaled_bind_their_actual_requested_policies() -> Result<(), Str
     Ok(())
 }
 
-// =========================================================================
-// SA-009: Relaxed artifact readback verification
-//
-// The Relaxed branch historically returned Ok(artifact) immediately after
-// `put_compiled_ir` without verifying that the value survived the LSM
-// memtable round-trip. The fix routes Relaxed through the same
-// `verify_artifact_persisted` helper used by Journaled/Strict, so a silent
-// persistence failure surfaces as `ArtifactMalformed` instead of as a
-// falsely-accepted artifact.
-// =========================================================================
-
 #[test]
 fn sa009_relaxed_rejects_silent_persistence_failure() -> Result<(), String> {
     let journal = temp_journal().map_err(|e| format!("journal open failed: {e}"))?;
     let workflow = minimal_workflow()?;
 
-    // Force the post-put readback to report the artifact as missing,
-    // simulating a silent LSM-level persistence failure.
     journal.fail_next_compiled_ir_readback_for_test();
 
     let result = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Relaxed);
@@ -859,8 +784,6 @@ fn sa009_relaxed_succeeds_after_failure_flag_consumed() -> Result<(), String> {
     let journal = temp_journal().map_err(|e| format!("journal open failed: {e}"))?;
     let workflow = minimal_workflow()?;
 
-    // Arm the failure flag for the first call; the flag is one-shot so the
-    // second call exercises the normal happy-path readback.
     journal.fail_next_compiled_ir_readback_for_test();
     let first = submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Relaxed);
     assert!(
@@ -878,10 +801,6 @@ fn sa009_relaxed_succeeds_after_failure_flag_consumed() -> Result<(), String> {
     assert_eq!(second.verification.digest, second.digest);
     Ok(())
 }
-
-// =========================================================================
-// Warning gate boundary values
-// =========================================================================
 
 #[test]
 fn all_valid_gates_pass_is_valid() -> Result<(), String> {
@@ -913,10 +832,6 @@ fn gate_values_outside_range_fail_is_valid() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// VerificationWarning serialization
-// =========================================================================
-
 #[test]
 fn verification_warning_serde_roundtrip() -> Result<(), String> {
     let warning = VerificationWarning {
@@ -930,13 +845,6 @@ fn verification_warning_serde_roundtrip() -> Result<(), String> {
     assert_eq!(warning, back);
     Ok(())
 }
-
-// =========================================================================
-// Proof Flag Gap Tests (demonstrate VB-STORAGE-GAP)
-//
-// Regression coverage: caller gate/digest claims cannot mint verification.
-// Runtime evidence is checked independently and external assumptions stay explicit.
-// =========================================================================
 
 #[test]
 fn constructor_never_mints_flags_from_a_gate_count() -> Result<(), String> {
@@ -1004,14 +912,8 @@ fn checked_submission_records_only_scoped_validation_claims() -> Result<(), Stri
     Ok(())
 }
 
-// =========================================================================
-// vb-1rqz7.36 / SA-008 — canonical ResourceContract fits the policy buffer
-// =========================================================================
-
 #[test]
 fn policy_buffer_fits_canonical_resource_contract() {
-    // A fully-populated ResourceContract: every numeric field at the
-    // upper bound (the contract itself enforces these), bool at true.
     let contract = ResourceContract {
         max_steps: u16::MAX,
         max_slots: u16::MAX,
@@ -1045,18 +947,6 @@ fn policy_buffer_fits_canonical_resource_contract() {
     );
 }
 
-// =========================================================================
-// compute_policy_digest: regression guard for the YAGNI Vec::with_capacity
-// regression (RE-REVIEW #2). The previous implementation used
-// `Vec::with_capacity(bound) + postcard::to_slice(&mut Vec<u8>)` which
-// deref-coerced to a zero-length slice and returned `SerializeBufferFull`
-// on every call (the function ALWAYS returned `ArtifactMalformed`,
-// breaking 94+ production-path tests). `policy_buffer_fits_canonical_resource_contract`
-// did not catch this because it uses `to_allocvec` directly and never
-// calls `compute_policy_digest`. The test below calls
-// `compute_policy_digest` directly and would have caught the regression.
-// =========================================================================
-
 #[test]
 fn compute_policy_digest_succeeds_and_yields_nonzero_digest() {
     use crate::admission::compute_policy_digest;
@@ -1082,8 +972,6 @@ fn compute_policy_digest_succeeds_and_yields_nonzero_digest() {
          got all-zero digest (regression guard)"
     );
 
-    // The digest must also be deterministic: two consecutive calls on the
-    // same workflow must return identical digests.
     let digest_again = match compute_policy_digest(&workflow) {
         Ok(d) => d,
         Err(e) => panic!("second compute_policy_digest call must succeed: {e}"),
@@ -1093,9 +981,6 @@ fn compute_policy_digest_succeeds_and_yields_nonzero_digest() {
         "compute_policy_digest must be deterministic across calls"
     );
 
-    // And it must be hex-distinct from a sentinel zero digest (the digest
-    // is derived from the ResourceContract bytes, not from the workflow
-    // digest or the workflow id).
     let zero = vb_core::WorkflowDigest::from_bytes([0u8; 32]);
     assert_ne!(
         digest, zero,
@@ -1103,43 +988,20 @@ fn compute_policy_digest_succeeds_and_yields_nonzero_digest() {
     );
 }
 
-// =========================================================================
-// SA-015 (vb-36fly): postcard-wrapping sites in submit_artifact_with_contracts
-// and admit_compiled_artifact must surface the underlying `postcard::Error`
-// as `JournalError::PostcardEncodeFailed(_)`, NOT collapse it into the generic
-// `ArtifactMalformed` bucket. Forces a deterministic postcard failure via
-// `to_slice` against a zero-length output buffer (the production code at
-// `crates/vb_storage/src/admission/digest.rs:59-66` uses the same `to_slice` call shape).
-// =========================================================================
-
 #[test]
 fn admission_postcard_encode_failed_surfaces_typed_variant() {
     use vb_core::workflow::ResourceContract;
 
-    // (1) Force a deterministic postcard encode failure with the same
-    // `to_slice` call shape used at `crates/vb_storage/src/admission/digest.rs:59-66`. A zero-length output
-    // buffer cannot fit any postcard payload, so postcard deterministically
-    // returns `Error::SerializeBufferFull`.
     let mut zero_len_buffer: [u8; 0] = [];
     let to_slice_result = postcard::to_slice(&ResourceContract::DEFAULT, &mut zero_len_buffer);
     let source_err = to_slice_result.expect_err("zero-length buffer must fail to_slice");
 
-    // (2) Apply the SA-015 wrapping pattern: `map_err(JournalError::PostcardEncodeFailed)`,
-    // the same transformation now used at the nine postcard sites on the two
-    // paths: seven in `submit_artifact_with_contracts` (via
-    // `prepare_compiled_artifact`:
-    // `crates/vb_storage/src/admission/verification.rs:37, 182, 196-197, 199`,
-    // `crates/vb_storage/src/admission/verification/ledger.rs:13, 60`,
-    // `crates/vb_storage/src/admission/digest.rs:23`) and two in
-    // `admit_compiled_artifact` (`crates/vb_storage/src/admission.rs:229, 236`).
     let journal_err: JournalError =
         match postcard::to_slice(&ResourceContract::DEFAULT, &mut zero_len_buffer) {
             Ok(_) => panic!("zero-length buffer must not succeed"),
             Err(e) => JournalError::PostcardEncodeFailed(e),
         };
 
-    // (3) The typed variant must capture the source error verbatim so
-    // operators can read the underlying postcard category from logs.
     match &journal_err {
         JournalError::PostcardEncodeFailed(inner) => {
             assert_eq!(
@@ -1150,9 +1012,6 @@ fn admission_postcard_encode_failed_surfaces_typed_variant() {
         other => panic!("expected PostcardEncodeFailed, got {other:?}"),
     }
 
-    // (4) Diagnostic code must be distinct from `ARTIFACT_MALFORMED_CODE`
-    // so a postcard-side failure is distinguishable from a structural
-    // artifact defect in operator dashboards and alert routing.
     assert_ne!(
         journal_err.diagnostic_code(),
         JournalError::ARTIFACT_MALFORMED_CODE,
@@ -1164,19 +1023,12 @@ fn admission_postcard_encode_failed_surfaces_typed_variant() {
         "PostcardEncodeFailed must map to its own diagnostic code (0x4032)"
     );
 
-    // (5) The `Display` impl must render the inner postcard error category
-    // (e.g. "serialize" for `SerializeBufferFull`) so logs identify the
-    // failure shape without forcing operators to inspect the variant.
     let rendered = format!("{journal_err}");
     assert!(
         rendered.contains("serialize") || rendered.contains("postcard"),
         "PostcardEncodeFailed Display must mention the inner error category, got: {rendered:?}"
     );
 
-    // (6) `PostcardEncodeFailed` is a distinct sum-type variant from the
-    // existing `Encode` variant so admission callers can pattern-match on
-    // the admission-side failure without confusing it with the generic
-    // journal-encode bucket.
     let encode_err = JournalError::Encode(postcard::Error::SerializeBufferFull);
     let journal_is_postcard_encode = matches!(journal_err, JournalError::PostcardEncodeFailed(_));
     let journal_is_encode = matches!(journal_err, JournalError::Encode(_));
@@ -1194,9 +1046,6 @@ fn admission_postcard_encode_failed_surfaces_typed_variant() {
         "PostcardEncodeFailed and Encode must have distinct diagnostic codes"
     );
 
-    // (7) `From<postcard::Error>` continues to route through `Encode` so
-    // non-admission callers that rely on the existing conversion are not
-    // broken by adding the new variant.
     let from_postcard: JournalError = postcard::Error::SerializeBufferFull.into();
     let from_postcard_is_encode = matches!(from_postcard, JournalError::Encode(_));
     assert_eq!(

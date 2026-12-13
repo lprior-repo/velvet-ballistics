@@ -2,7 +2,6 @@ use super::*;
 
 #[test]
 fn classify_returns_ambiguous_case_label_when_duplicate_case_labels_are_present() {
-    // Given
     let pattern = LoopPattern::new(
         "tests/ambiguous_label_loop.rs",
         location(5, 5),
@@ -16,10 +15,8 @@ fn classify_returns_ambiguous_case_label_when_duplicate_case_labels_are_present(
     );
     let policy = LabelingPolicy::RequireBehaviorAndCaseIdentity;
 
-    // When
     let result = classify_loop_pattern(pattern, policy);
 
-    // Then
     assert_eq!(
         result,
         Err(InventoryError::AmbiguousCaseLabel {
@@ -32,7 +29,6 @@ fn classify_returns_ambiguous_case_label_when_duplicate_case_labels_are_present(
 
 #[test]
 fn classify_returns_ambiguous_case_label_when_behavior_identity_is_missing() {
-    // Given
     let pattern = LoopPattern::new(
         "tests/case_only.rs",
         location(5, 5),
@@ -44,10 +40,8 @@ fn classify_returns_ambiguous_case_label_when_behavior_identity_is_missing() {
     );
     let policy = LabelingPolicy::RequireBehaviorAndCaseIdentity;
 
-    // When
     let result = classify_loop_pattern(pattern, policy);
 
-    // Then
     assert_eq!(
         result,
         Err(InventoryError::AmbiguousCaseLabel {
@@ -60,7 +54,6 @@ fn classify_returns_ambiguous_case_label_when_behavior_identity_is_missing() {
 
 #[test]
 fn classify_returns_safe_labeling_proven_when_every_assertion_has_behavior_and_case() {
-    // Given
     let pattern = LoopPattern::new(
         "tests/safe_case_labeled_loop.rs",
         location(5, 5),
@@ -73,10 +66,8 @@ fn classify_returns_safe_labeling_proven_when_every_assertion_has_behavior_and_c
     );
     let policy = LabelingPolicy::RequireBehaviorAndCaseIdentity;
 
-    // When
     let result = classify_loop_pattern(pattern, policy);
 
-    // Then
     assert_eq!(
         result,
         Ok(LoopRisk::SafeLabelingProven {
@@ -89,13 +80,10 @@ fn classify_returns_safe_labeling_proven_when_every_assertion_has_behavior_and_c
 
 #[test]
 fn classify_rejects_safe_labeling_when_case_evidence_is_empty() {
-    // Given
     let values = Vec::new();
 
-    // When
     let result = CaseEvidence::new(values);
 
-    // Then
     assert_eq!(
         result,
         Err(InventoryError::AmbiguousCaseLabel {
@@ -108,15 +96,12 @@ fn classify_rejects_safe_labeling_when_case_evidence_is_empty() {
 
 #[test]
 fn classify_returns_same_loop_risk_when_same_pattern_and_policy_are_reused() {
-    // Given
     let pattern = weak_table_pattern();
     let policy = LabelingPolicy::RequireBehaviorAndCaseIdentity;
 
-    // When
     let first = classify_loop_pattern(pattern.clone(), policy);
     let second = classify_loop_pattern(pattern, policy);
 
-    // Then
     assert_eq!(first, second);
     assert_eq!(
         first,
@@ -130,7 +115,6 @@ fn classify_returns_same_loop_risk_when_same_pattern_and_policy_are_reused() {
 
 #[test]
 fn assign_returns_repair_required_when_repair_bead_evidence_is_complete() {
-    // Given
     let risk = LoopRisk::Risky {
         finding_id: fid("tests/weak.rs:7:5:TableLoop"),
         reason: RiskReason::MissingCaseIdentity,
@@ -138,10 +122,8 @@ fn assign_returns_repair_required_when_repair_bead_evidence_is_complete() {
     };
     let evidence = AssignmentEvidence::RepairEvidence(RepairMetadata::new("Lewis", "vb-repair-1"));
 
-    // When
     let result = assign_disposition(risk, evidence);
 
-    // Then
     assert_eq!(
         result,
         Ok(Disposition::RepairRequired(RepairMetadata::new(
@@ -153,7 +135,6 @@ fn assign_returns_repair_required_when_repair_bead_evidence_is_complete() {
 
 #[test]
 fn assign_returns_accepted_exception_when_exception_metadata_is_complete() {
-    // Given
     let risk = LoopRisk::Risky {
         finding_id: fid("tests/accepted_exception_loop.rs:7:5:TableLoop"),
         reason: RiskReason::AcceptedExceptionRequired,
@@ -166,10 +147,8 @@ fn assign_returns_accepted_exception_when_exception_metadata_is_complete() {
         "mutation refresh",
     ));
 
-    // When
     let result = assign_disposition(risk, evidence);
 
-    // Then
     assert_eq!(
         result,
         Ok(Disposition::AcceptedException(exception(
@@ -183,7 +162,6 @@ fn assign_returns_accepted_exception_when_exception_metadata_is_complete() {
 
 #[test]
 fn assign_returns_policy_violation_when_exception_owner_is_missing() {
-    // Given
     let result = ExceptionMetadata::new(
         "bounded smoke loop",
         "single deterministic fixture",
@@ -191,7 +169,6 @@ fn assign_returns_policy_violation_when_exception_owner_is_missing() {
         "mutation refresh",
     );
 
-    // Then
     assert_eq!(
         result,
         Err(InventoryError::PolicyViolation {
@@ -203,7 +180,6 @@ fn assign_returns_policy_violation_when_exception_owner_is_missing() {
 
 #[test]
 fn assign_returns_policy_violation_when_exception_reason_is_missing() {
-    // Given
     let result = ExceptionMetadata::new(
         "",
         "single deterministic fixture",
@@ -211,7 +187,6 @@ fn assign_returns_policy_violation_when_exception_reason_is_missing() {
         "mutation refresh",
     );
 
-    // Then
     assert_eq!(
         result,
         Err(InventoryError::PolicyViolation {
@@ -223,10 +198,8 @@ fn assign_returns_policy_violation_when_exception_reason_is_missing() {
 
 #[test]
 fn assign_returns_policy_violation_when_exception_scope_is_missing() {
-    // Given
     let result = ExceptionMetadata::new("bounded smoke loop", "", "Lewis", "mutation refresh");
 
-    // Then
     assert_eq!(
         result,
         Err(InventoryError::PolicyViolation {
@@ -238,7 +211,6 @@ fn assign_returns_policy_violation_when_exception_scope_is_missing() {
 
 #[test]
 fn assign_returns_policy_violation_when_exception_review_trigger_is_missing() {
-    // Given
     let result = ExceptionMetadata::new(
         "bounded smoke loop",
         "single deterministic fixture",
@@ -246,7 +218,6 @@ fn assign_returns_policy_violation_when_exception_review_trigger_is_missing() {
         "",
     );
 
-    // Then
     assert_eq!(
         result,
         Err(InventoryError::PolicyViolation {

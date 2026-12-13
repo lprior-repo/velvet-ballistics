@@ -1,0 +1,27 @@
+
+accepted_artifact:
+  source: crates/vb_storage/src/admission.rs
+  fields:
+    - {name: digest, type: vb_core::WorkflowDigest}
+    - {name: source_digest, type: vb_core::WorkflowDigest}
+    - {name: policy_digest, type: vb_core::WorkflowDigest}
+    - {name: ir, type: "Vec<u8>"}
+    - {name: verification, type: VerificationProof, defined_in: "crates/vb_storage/src/admission/proof.rs (re-exported by admission.rs)"}
+    - {name: accepted_at_seq, type: EventSeq, defined_in: "crates/vb_storage/src/types.rs"}
+    - {name: required_capabilities, type: "Box<[vb_core::capability::Capability]>"}
+    - {name: action_contracts, type: "Box<[ActionContract]>", serde: "default"}
+    - {name: artifact_version, type: SchemaVersion, defined_in: "crates/vb_storage/src/compat/version.rs"}
+
+freshness_floor:
+  source: crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs
+  function: verify_certificate_floor
+  rule: "reject when artifact.accepted_at_seq < required_at_least"
+  error: AdmissionError::ArtifactCertificateStale
+  error_fields: [digest, accepted_at_seq, required_at_least]
+  runtime_code: ADMISSION_ARTIFACT_STALE (0x2019; see errors.yaml)
+
+not_transcribed:
+  - VerificationProof internal layout
+  - SchemaVersion internal layout
+  - serialization format of ir bytes
+  - note: admission.rs:57 documents accepted_at_seq as currently always set to EventSeq::new(0) (GAP-007); the freshness floor therefore compares against that value.

@@ -1,5 +1,3 @@
-//! Boundary tests for sequence counter corruption and overflow conditions.
-
 use crate::admission::*;
 use crate::error::JournalError;
 use vb_core::RuntimePolicy;

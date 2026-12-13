@@ -1,14 +1,6 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! Kani harnesses for engine signal terminality properties — PO-KANI-008.
-//!
-//! Proves that RuntimeSignal::Finished and RuntimeSignal::StepBudgetExhausted
-//! are terminal by actually driving the production `drive_deterministic_full`
-//! loop with minimal deterministic workflows.
-//!
-//! GOD RULE 2: All harnesses call the production drive loop directly.
-//! GOD RULE 1: Inputs use kani::any() / kani::Arbitrary.
 
 use crate::engine::drive::drive_deterministic_full;
 use crate::engine::types::{EvidenceCollector, RetryPolicy, RuntimeSignal};

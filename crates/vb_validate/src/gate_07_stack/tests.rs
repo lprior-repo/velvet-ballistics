@@ -4,8 +4,6 @@ use vb_core::workflow::{ExprProgram, ResourceContract};
 
 use super::super::test_helpers::{finish_node, make_parts};
 
-// -- Pass cases --
-
 #[test]
 fn accepts_empty_expressions() {
     let parts = make_parts(vec![finish_node(0, 0)], 1);
@@ -61,8 +59,6 @@ fn accepts_unary_op_after_load() {
     }]);
     assert_eq!(validate_gate_07_expression_stack_depth(&parts), Ok(()));
 }
-
-// -- Fail cases --
 
 #[test]
 fn rejects_stack_mismatch_declared_too_high() {
@@ -149,8 +145,6 @@ fn rejects_underflow_unary_op_on_empty_stack() {
     ));
 }
 
-// -- compute_stack_depth unit tests --
-
 #[test]
 fn compute_depth_empty() {
     assert_eq!(compute_stack_depth(&[]), Ok(0));
@@ -178,7 +172,6 @@ fn compute_depth_load_and_binary() {
 
 #[test]
 fn compute_depth_three_loads_then_two_binary() {
-    // [load, load, load] -> depth 3; [add] -> depth 2; [eq] -> depth 1
     assert_eq!(
         compute_stack_depth(&[
             ExprOp::LoadSlot(SlotIdx::new(0)),

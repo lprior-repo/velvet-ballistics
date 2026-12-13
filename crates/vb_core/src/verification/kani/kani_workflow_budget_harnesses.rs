@@ -1,8 +1,6 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! Kani harnesses for budget obligations KANI-BUDGET-001..005.
-
 use crate::budget::{
     AggregateResourceBudget, AggregateResourceCapacity, AggregateResourceUsage, BoundednessPolicy,
     BudgetError, WholeWorkflowBudget,
@@ -12,7 +10,6 @@ use crate::engine::signals::StepBudget;
 #[path = "kani_workflow_budget_generators.rs"]
 mod budget_generators;
 
-/// Safe Arbitrary for AggregateResourceUsage using field-wise kani::any().
 impl kani::Arbitrary for AggregateResourceUsage {
     fn any() -> Self {
         Self {
@@ -44,7 +41,6 @@ impl kani::Arbitrary for AggregateResourceUsage {
     }
 }
 
-/// Safe Arbitrary for AggregateResourceBudget using field-wise kani::any().
 impl kani::Arbitrary for AggregateResourceBudget {
     fn any() -> Self {
         Self {
@@ -80,7 +76,6 @@ impl kani::Arbitrary for AggregateResourceBudget {
     }
 }
 
-/// Safe Arbitrary for AggregateResourceCapacity using field-wise kani::any().
 impl kani::Arbitrary for AggregateResourceCapacity {
     fn any() -> Self {
         Self {
@@ -114,18 +109,12 @@ impl kani::Arbitrary for AggregateResourceCapacity {
     }
 }
 
-/// Safe Arbitrary for StepBudget via StepBudget::new which clamps to MAX_STEP_BUDGET.
 impl kani::Arbitrary for StepBudget {
     fn any() -> Self {
         StepBudget::new(kani::any())
     }
 }
 
-// KANI-BUDGET-001 is exhaustively decomposed into 43 length/kind cases and
-// a constructor-preservation bridge in budget_generators::compute_partition.
-
-/// KANI-BUDGET-002: prove BoundednessPolicy::validate returns the correct
-/// BudgetError variant for each exceeded bound.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_harness_boundedness_policy_validate() {
@@ -165,7 +154,6 @@ fn kani_harness_boundedness_policy_validate() {
     let result = policy.validate(&budget);
     match result {
         Ok(()) => {
-            // All bounds respected
             kani::assert(
                 budget.max_total_steps <= policy.max_total_steps,
                 "max_total_steps within policy bound",
@@ -216,8 +204,6 @@ fn kani_harness_boundedness_policy_validate() {
     }
 }
 
-/// KANI-BUDGET-003: prove AggregateResourceUsage::try_add_budget returns
-/// Ok or AggregateBudgetError on arbitrary inputs — no panic.
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_harness_try_add_budget_no_overflow() {
@@ -228,8 +214,6 @@ fn kani_harness_try_add_budget_no_overflow() {
     kani::cover!(result.is_err(), "try_add_budget returns Err");
 }
 
-/// KANI-BUDGET-004: prove AggregateResourceUsage::fits_within has exact
-/// boolean semantics — true iff all dimensions self <= capacity.
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_harness_fits_within_exact() {
@@ -252,8 +236,6 @@ fn kani_harness_fits_within_exact() {
     }
 }
 
-/// KANI-BUDGET-005: prove StepBudget::try_take raises StepBudgetExhausted
-/// before over-consumption and never panics on checked_sub.
 #[kani::proof]
 #[kani::unwind(6)]
 fn kani_harness_step_budget_consume() {

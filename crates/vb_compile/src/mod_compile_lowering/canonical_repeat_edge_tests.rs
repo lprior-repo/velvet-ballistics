@@ -1,6 +1,3 @@
-//! Edge coverage for nested Repeat: loops, activation, check routes, overflow,
-//! foreign counters, and lexical errors. All tests drive `compile_workflow`
-//! with real YAML source and assert exact IR layouts or diagnostics.
 
 use crate::{CompileError, compile_workflow};
 use vb_core::workflow::{BranchContinuation, NodeContinuation, NodeOutput};
@@ -31,8 +28,6 @@ fn repeat_source(body: &str, attempts: u16) -> String {
     )
 }
 
-// Nested repeat inside a for_each body: outer for_each owns the body range,
-// inner repeat owns its own check/done. Asserts counter distinctness and routes.
 #[test]
 fn nested_repeat_under_for_each_preserves_check_routes() -> Result<(), String> {
     let text = format!(
@@ -40,7 +35,6 @@ fn nested_repeat_under_for_each_preserves_check_routes() -> Result<(), String> {
     );
     let workflow = compile(&text)?;
     let parts = workflow.to_parts();
-    // 0 seed,1 outer-start,2 inner-start,3 tick,4 inner-check,5 inner-finish,6 outer-next,7 done
     assert_eq!(parts.nodes.len(), 8);
     for (index, node) in parts.nodes.iter().enumerate() {
         assert_eq!(node.id.as_usize(), index);
@@ -84,8 +78,6 @@ fn nested_repeat_under_for_each_preserves_check_routes() -> Result<(), String> {
     Ok(())
 }
 
-// Repeat inside a collect: collect owns iteration, repeat owns attempts.
-// Layout 0 seed,1 collect-start,2 repeat-start,3 tick,4 repeat-check,5 repeat-finish,6 collect-next,7 collect-finish,8 done.
 #[test]
 fn nested_repeat_under_collect_preserves_routes() -> Result<(), String> {
     let text = format!(
@@ -118,9 +110,6 @@ fn nested_repeat_under_collect_preserves_routes() -> Result<(), String> {
     Ok(())
 }
 
-// Repeat inside choose branch: choose routes to inner repeat body.
-// Verifies choose fallthrough and inner check/done inside branch.
-// Layout: 0 seed,1 flag,2 choose,3 repeat-start,4 tick,5 check,6 finish,7 done.
 #[test]
 fn nested_repeat_inside_choose_branch_preserves_fallthrough() -> Result<(), String> {
     let text = format!(
@@ -162,9 +151,6 @@ fn nested_repeat_inside_choose_branch_preserves_fallthrough() -> Result<(), Stri
     Ok(())
 }
 
-// Three-deep nesting: repeat -> repeat -> repeat. Each level gets a distinct
-// attempt slot; innermost check/done bind to innermost region.
-// Layout: 0 seed,1 outer,2 mid,3 inner,4 leaf,5 inner-check,6 inner-finish,7 mid-check,8 mid-finish,9 outer-check,10 outer-finish,11 done.
 #[test]
 fn triple_nested_repeat_allocates_distinct_counters() -> Result<(), String> {
     let body = "        - id: mid\n          repeat:\n            max_attempts: 2\n            steps:\n              - id: inner\n                repeat:\n                  max_attempts: 1\n                  steps:\n                    - id: leaf\n                      set: {output: picked, value: '7'}\n";
@@ -214,7 +200,6 @@ fn triple_nested_repeat_allocates_distinct_counters() -> Result<(), String> {
     Ok(())
 }
 
-// Overflow: body width beyond u16 is rejected as StepIndexOutOfRange.
 #[test]
 fn repeat_body_width_overflow_is_rejected() -> Result<(), String> {
     use crate::{StepAst, StepPrimitive};

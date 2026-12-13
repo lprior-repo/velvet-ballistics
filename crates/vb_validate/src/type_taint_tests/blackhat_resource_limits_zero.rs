@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// BLACKHAT: Resource limits - zero limits should fail
-// ---------------------------------------------------------------------------
 
 #[test]
 fn blackhat_zero_max_accessors_rejected() {

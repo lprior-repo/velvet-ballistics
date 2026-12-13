@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! V2 bound-receipt digest and verification.
 
 use super::errors::GateError;
 use super::receipt::verify_receipt;
@@ -8,8 +7,6 @@ use vb_core::manual_gate::{
     SeparationOfDuties,
 };
 
-/// Computes the V2 digest over every accountable bound-receipt field except
-/// the digest itself. Domain separation is `vb-gate-receipt-v2`.
 pub fn compute_bound_receipt_digest(
     receipt: &BoundApprovalReceipt,
 ) -> Result<GateDigest, GateError> {
@@ -91,9 +88,6 @@ fn receipt_respects_gate_policy(receipt: &BoundApprovalReceipt, gate: &BoundManu
     }
 }
 
-/// Verifies a bound receipt against its bound gate: every bound field must
-/// match the gate and the V2 digest must recompute. The embedded V1 receipt is
-/// also verified so an old-digest tamper cannot hide under the new wrapper.
 pub fn verify_bound_receipt(
     receipt: &BoundApprovalReceipt,
     gate: &BoundManualGate,

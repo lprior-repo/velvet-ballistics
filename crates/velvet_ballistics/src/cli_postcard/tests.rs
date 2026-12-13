@@ -1,5 +1,3 @@
-//! CLI Postcard Tests
-
 use super::*;
 
 #[test]

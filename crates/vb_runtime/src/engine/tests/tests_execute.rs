@@ -1,6 +1,3 @@
-// =====================================================================
-// Execute do tests
-// =====================================================================
 
 #[test]
 fn execute_do_returns_awaiting_action_for_known_action() {
@@ -8,7 +5,6 @@ fn execute_do_returns_awaiting_action_for_known_action() {
         Ok(f) => f,
         Err(_) => return,
     };
-    // Initialize input slot before dispatch.
     let write_result = run.write_slot(SlotIdx::new(0), vb_core::SlotValue::I64(42));
     if write_result.is_err() {
         return;
@@ -178,7 +174,6 @@ fn execute_do_without_contract_fails_closed_without_ticket() {
         Ok(f) => f,
         Err(_) => return,
     };
-    // Input slot must be initialized with clean taint.
     assert_eq!(
         run.write_slot(SlotIdx::new(0), vb_core::SlotValue::I64(0)),
         Ok(())

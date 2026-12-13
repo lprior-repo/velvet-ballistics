@@ -1,5 +1,3 @@
-//! Fuzz target: taint_propagation.
-
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {
     run_with_stdin(fuzz_lib::fuzz_taint_propagation)

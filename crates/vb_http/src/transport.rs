@@ -30,15 +30,12 @@ impl Resolver for PinnedResolver {
     }
 }
 
-/// One synchronous GET. A fresh agent has no pooled connection to retry or reuse.
-/// Redirects, proxies, compression and ambient DNS are excluded from this profile.
 pub fn get_once(
     endpoint: &PinnedGet,
     limits: HttpLimits,
 ) -> Result<HttpObservation, AttemptFailure> {
     Ok(exchange(endpoint, limits, false)?.0)
 }
-/// One GET with complete parsed header capture for the explicit bounded profile.
 pub fn get_once_with_headers(
     endpoint: &PinnedGet,
     limits: HttpLimits,
@@ -46,7 +43,6 @@ pub fn get_once_with_headers(
     let (response, headers) = get_once_for_headers(endpoint, limits)?;
     Ok(crate::HttpObservationWithHeaders::new(response, headers?))
 }
-/// Header conversion failures stay deferred so Hurl can preserve required-status priority.
 pub(crate) fn get_once_for_headers(
     endpoint: &PinnedGet,
     limits: HttpLimits,
@@ -79,8 +75,6 @@ fn exchange(
         .http_status_as_error(false)
         .max_idle_connections(0)
         .max_idle_connections_per_host(0)
-        // ureq retains incomplete response headers in this fixed-size buffer.
-        // Fit the validated wire cap plus one byte so overflow remains observable.
         .input_buffer_size(limits.header_bytes.saturating_add(1).max(4096))
         .output_buffer_size(4096)
         .max_response_header_size(limits.header_bytes)
@@ -106,8 +100,6 @@ fn exchange(
     LOCAL_HEADERS_PARSED.with(|parsed| parsed.set(true));
     check_encoding(response.headers())?;
     let declared = declared_length(response.headers(), limits.body_bytes)?;
-    // This opt-in profile cannot observe trailers. Reject before reading a chunked
-    // body, rather than consuming discarded trailer data or fabricating absence.
     if capture_headers
         && (response.headers().contains_key("transfer-encoding")
             || response.headers().contains_key("trailer"))
@@ -165,7 +157,6 @@ mod deadline_tests;
 #[cfg(test)]
 mod header_tests;
 
-// Opt-in local-conformance feature phase observation. Not a receipt, authority or remote claim.
 #[cfg(feature = "local-conformance")]
 std::thread_local! {
     static LOCAL_HEADERS_PARSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };

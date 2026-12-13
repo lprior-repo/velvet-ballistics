@@ -1,11 +1,3 @@
-// `budget.rs` is a shell over sibling modules in `budget/`. `include_str!`
-// of the shell alone would miss contract tokens declared in the modules, so
-// we concatenate the shell + the loop-body, usage, usage-arithmetic,
-// aggregate, compute, small-linear, traversal-error, and validation modules
-// into `BUDGET_RS` here at compile time. Every existing macro invocation
-// still references `BUDGET_RS`, so no other edits are required: contract
-// searches now see the same surface a real `cargo build` of the budget
-// module would see.
 const BUDGET_RS: &str = concat!(
     include_str!("../../vb_core/src/budget.rs"),
     "\n",
@@ -34,14 +26,6 @@ const BUDGET_RS: &str = concat!(
     include_str!("../../vb_core/src/budget/traversal_error.rs"),
 );
 const CORE_LIB_RS: &str = include_str!("../../vb_core/src/lib.rs");
-// `vb_runtime/src/admission.rs` is a 56-line shell that `include!`s
-// focused chunks from `admission/parts/`. `include_str!` of the shell
-// alone would miss contract tokens declared in the chunks, so we
-// concatenate the shell + all chunks into `ADMISSION_RS` here at
-// compile time. Every existing macro invocation still references
-// `ADMISSION_RS`, so no other edits are required: contract searches now
-// see the same surface a real `cargo build` of the admission module
-// would see.
 const ADMISSION_RS: &str = concat!(
     include_str!("../../vb_runtime/src/admission.rs"),
     "\n",

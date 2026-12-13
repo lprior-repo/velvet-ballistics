@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Source map building functions.
 
 use super::source_map_types::{SemanticSourceMap, SourceMap, SourceSpan};
 use crate::yaml_error::YamlResult;
@@ -23,7 +22,6 @@ enum PathContext {
     },
 }
 
-/// Precomputed byte-offset index of line starts for O(log L) line/column lookup.
 struct LineIndex<'a> {
     text: &'a str,
     line_starts: Vec<usize>,
@@ -66,7 +64,6 @@ impl<'a> LineIndex<'a> {
     }
 }
 
-/// Build a source map from YAML text by parsing the event stream.
 pub fn build_source_map(text: &str) -> YamlResult<SourceMap> {
     crate::yaml_profile::validate_yaml_profile(text)?;
     let text = crate::yaml_profile::strip_bom(text);
@@ -74,7 +71,6 @@ pub fn build_source_map(text: &str) -> YamlResult<SourceMap> {
     Ok(source_map_from_events(text, &events))
 }
 
-/// Build a source map from a pre-collected event list.
 fn source_map_from_events(text: &str, events: &[YamlEvent]) -> SourceMap {
     let line_index = LineIndex::new(text);
     let mut spans = Vec::new();
@@ -94,7 +90,6 @@ fn source_map_from_events(text: &str, events: &[YamlEvent]) -> SourceMap {
     SourceMap { spans }
 }
 
-/// Convert an EventSpan to a SourceSpan.
 fn event_span_to_source_span(line_index: &LineIndex<'_>, span: EventSpan) -> SourceSpan {
     let (end_line, end_col) = line_index.line_col(span.end);
     SourceSpan::new(
@@ -107,7 +102,6 @@ fn event_span_to_source_span(line_index: &LineIndex<'_>, span: EventSpan) -> Sou
     )
 }
 
-/// Build a cold semantic source map for commonly diagnosed author paths.
 pub fn build_semantic_source_map(text: &str) -> YamlResult<SemanticSourceMap> {
     crate::yaml_profile::validate_yaml_profile(text)?;
     let text = crate::yaml_profile::strip_bom(text);
@@ -238,7 +232,6 @@ fn is_trigger_container_path(path: &str) -> bool {
     )
 }
 
-/// Look up the span for a node by index in a pre-built source map.
 pub fn span_for_node(map: &SourceMap, node_index: u32) -> Option<SourceSpan> {
     map.span_for_node(node_index)
 }

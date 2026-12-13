@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! PO-vb-7m21-004,009,014,020,025,029,034,039 deterministic proptest corpus.
-//! PO-vb-7m21-044,049,054,059,064,069,074,079 blackhat corruption fixture tests.
 use proptest::prelude::*;
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::{
@@ -123,9 +121,6 @@ proptest! {
     }
 }
 
-// =============================================================================
-// Helper: build a minimal valid JournalEvent for happy-path tests
-// =============================================================================
 fn err<E: std::fmt::Debug>(e: E) -> String {
     format!("{e:?}")
 }
@@ -138,9 +133,6 @@ fn make_minimal_journal_event() -> JournalEvent {
     }
 }
 
-// =============================================================================
-// Helper: build a minimal valid RunSnapshot for happy-path tests
-// =============================================================================
 fn make_minimal_snapshot() -> RunSnapshot {
     RunSnapshot {
         run: RunId::new(2),
@@ -151,16 +143,10 @@ fn make_minimal_snapshot() -> RunSnapshot {
     }
 }
 
-// =============================================================================
-// B9: Known-Good Journal Event Acceptance (REQ-1)
-// =============================================================================
-
 #[test]
 fn known_good_journal_event_encodes_successfully() -> Result<(), String> {
-    // Given: a minimal valid JournalEvent
     let event = make_minimal_journal_event();
 
-    // When: encoding with the correct magic, kind, and max payload
     let result = encode_record(
         MAGIC_JOURNAL_EVENT,
         RecordKind::RunAccepted,
@@ -169,7 +155,6 @@ fn known_good_journal_event_encodes_successfully() -> Result<(), String> {
         u32::MAX,
     );
 
-    // Then: encoding succeeds
     let encoded = result.map_err(err)?;
     assert!(!encoded.is_empty(), "encoded record should not be empty");
     assert!(
@@ -181,7 +166,6 @@ fn known_good_journal_event_encodes_successfully() -> Result<(), String> {
 
 #[test]
 fn known_good_journal_event_decodes_successfully() -> Result<(), String> {
-    // Given: an encoded valid JournalEvent
     let event = make_minimal_journal_event();
     let encoded = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -192,11 +176,9 @@ fn known_good_journal_event_decodes_successfully() -> Result<(), String> {
     )
     .map_err(err)?;
 
-    // When: decoding with correct magic and max payload
     let result: Result<(RecordEnvelope, JournalEvent), JournalError> =
         decode_record(&encoded, MAGIC_JOURNAL_EVENT, u32::MAX);
 
-    // Then: decoding succeeds and reconstructs the original event
     let (envelope, decoded_event) = result.map_err(err)?;
     assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT, "magic should match");
     assert_eq!(decoded_event.run_id(), RunId::new(1), "run_id should match");
@@ -206,10 +188,8 @@ fn known_good_journal_event_decodes_successfully() -> Result<(), String> {
 
 #[test]
 fn known_good_journal_event_round_trips_identically() -> Result<(), String> {
-    // Given: a minimal valid JournalEvent
     let event = make_minimal_journal_event();
 
-    // When: encode → decode → re-encode the same event
     let encoded1 = encode_record(
         MAGIC_JOURNAL_EVENT,
         RecordKind::RunAccepted,
@@ -229,7 +209,6 @@ fn known_good_journal_event_round_trips_identically() -> Result<(), String> {
     )
     .map_err(err)?;
 
-    // Then: re-encoded bytes match original encoded bytes
     assert_eq!(
         encoded1, encoded2,
         "round-trip re-encode should produce identical bytes"
@@ -237,16 +216,10 @@ fn known_good_journal_event_round_trips_identically() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// B10: Known-Good Snapshot Envelope Acceptance (REQ-2)
-// =============================================================================
-
 #[test]
 fn known_good_snapshot_envelope_encodes_successfully() -> Result<(), String> {
-    // Given: a minimal valid RunSnapshot
     let snapshot = make_minimal_snapshot();
 
-    // When: encoding with snapshot magic, kind, and max
     let result = encode_record(
         MAGIC_SNAPSHOT,
         RecordKind::Snapshot,
@@ -255,7 +228,6 @@ fn known_good_snapshot_envelope_encodes_successfully() -> Result<(), String> {
         MAX_SNAPSHOT_BYTES,
     );
 
-    // Then: encoding succeeds
     let encoded = result.map_err(err)?;
     assert!(!encoded.is_empty(), "encoded snapshot should not be empty");
     assert!(
@@ -267,7 +239,6 @@ fn known_good_snapshot_envelope_encodes_successfully() -> Result<(), String> {
 
 #[test]
 fn known_good_snapshot_envelope_decodes_successfully() -> Result<(), String> {
-    // Given: an encoded valid RunSnapshot
     let snapshot = make_minimal_snapshot();
     let encoded = encode_record(
         MAGIC_SNAPSHOT,
@@ -278,11 +249,9 @@ fn known_good_snapshot_envelope_decodes_successfully() -> Result<(), String> {
     )
     .map_err(err)?;
 
-    // When: decoding with snapshot magic and max
     let result: Result<(RecordEnvelope, RunSnapshot), JournalError> =
         decode_record(&encoded, MAGIC_SNAPSHOT, MAX_SNAPSHOT_BYTES);
 
-    // Then: decoding succeeds and reconstructs the snapshot
     let (envelope, decoded_snapshot) = result.map_err(err)?;
     assert_eq!(envelope.magic, MAGIC_SNAPSHOT, "magic should match");
     assert_eq!(decoded_snapshot.run, RunId::new(2), "run_id should match");
@@ -292,10 +261,8 @@ fn known_good_snapshot_envelope_decodes_successfully() -> Result<(), String> {
 
 #[test]
 fn known_good_snapshot_envelope_round_trips_identically() -> Result<(), String> {
-    // Given: a minimal valid RunSnapshot
     let snapshot = make_minimal_snapshot();
 
-    // When: encode → decode → re-encode
     let encoded1 = encode_record(
         MAGIC_SNAPSHOT,
         RecordKind::Snapshot,
@@ -315,7 +282,6 @@ fn known_good_snapshot_envelope_round_trips_identically() -> Result<(), String> 
     )
     .map_err(err)?;
 
-    // Then: re-encoded bytes match original
     assert_eq!(
         encoded1, encoded2,
         "snapshot round-trip re-encode should produce identical bytes"
@@ -323,13 +289,8 @@ fn known_good_snapshot_envelope_round_trips_identically() -> Result<(), String> 
     Ok(())
 }
 
-// =============================================================================
-// B11: Header CRC Corruption → HeaderChecksumMismatch (REQ-7)
-// =============================================================================
-
 #[test]
 fn header_crc_corruption_returns_checksum_mismatch() -> Result<(), String> {
-    // Given: a validly encoded journal event header
     let event = make_minimal_journal_event();
     let encoded = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -339,19 +300,16 @@ fn header_crc_corruption_returns_checksum_mismatch() -> Result<(), String> {
         u32::MAX,
     )
     .map_err(err)?;
-    // The header is the first RECORD_HEADER_BYTES bytes.
     let mut header = [0u8; RECORD_HEADER_BYTES];
     let header_slice = encoded
         .get(..RECORD_HEADER_BYTES)
         .ok_or_else(|| "encoded shorter than header".to_string())?;
     header.copy_from_slice(header_slice);
 
-    // When: the header CRC is corrupted (flip bits in the last byte of the CRC field)
     if let Some(last) = header.last_mut() {
         *last ^= 0xFF;
     }
 
-    // Then: decode returns HeaderChecksumMismatch
     let result = decode_record_header(&header, MAGIC_JOURNAL_EVENT, u32::MAX);
     assert!(
         matches!(result, Err(JournalError::HeaderChecksumMismatch)),
@@ -360,13 +318,8 @@ fn header_crc_corruption_returns_checksum_mismatch() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// B12: Payload Digest Corruption → PayloadDigestMismatch (REQ-7)
-// =============================================================================
-
 #[test]
 fn payload_digest_corruption_returns_digest_mismatch() -> Result<(), String> {
-    // Given: a validly encoded journal event
     let event = make_minimal_journal_event();
     let mut encoded = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -377,13 +330,11 @@ fn payload_digest_corruption_returns_digest_mismatch() -> Result<(), String> {
     )
     .map_err(err)?;
 
-    // When: the payload bytes are corrupted (change one byte after the header)
     let payload_start = RECORD_HEADER_BYTES;
     if let Some(byte) = encoded.get_mut(payload_start) {
         *byte ^= 0xFF;
     }
 
-    // Then: decode returns PayloadDigestMismatch (header decodes ok, digest fails)
     let result: Result<(RecordEnvelope, JournalEvent), JournalError> =
         decode_record(&encoded, MAGIC_JOURNAL_EVENT, u32::MAX);
     assert!(
@@ -393,15 +344,8 @@ fn payload_digest_corruption_returns_digest_mismatch() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// B13: Corrupt Postcard Payload → PostcardDecodeFailed (REQ-7)
-// =============================================================================
-
 #[test]
 fn invalid_postcard_payload_returns_decode_failed() -> Result<(), String> {
-    // Given: a record whose payload is valid postcard for a u32, not JournalEvent.
-    // The header is valid (digest matches, CRC correct), but the payload
-    // deserialization fails for the expected type.
     let bogus_payload: u32 = 42;
     let encoded = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -412,11 +356,9 @@ fn invalid_postcard_payload_returns_decode_failed() -> Result<(), String> {
     )
     .map_err(err)?;
 
-    // When: decoding as JournalEvent
     let result: Result<(RecordEnvelope, JournalEvent), JournalError> =
         decode_record(&encoded, MAGIC_JOURNAL_EVENT, u32::MAX);
 
-    // Then: returns PostcardDecodeFailed (digest matches, but postcard fails)
     assert!(
         matches!(result, Err(JournalError::PostcardDecodeFailed(_))),
         "postcard-invalid payload should yield PostcardDecodeFailed, got: {result:?}"
@@ -424,13 +366,8 @@ fn invalid_postcard_payload_returns_decode_failed() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// B14: Bad Magic → BadMagic (REQ-7)
-// =============================================================================
-
 #[test]
 fn unknown_magic_bytes_return_bad_magic() -> Result<(), String> {
-    // Given: a validly encoded journal event (magic=MAGIC_JOURNAL_EVENT)
     let event = make_minimal_journal_event();
     let encoded = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -441,10 +378,8 @@ fn unknown_magic_bytes_return_bad_magic() -> Result<(), String> {
     )
     .map_err(err)?;
 
-    // When: decoding with a different expected magic (snapshot magic)
     let result = decode_record_header(&encoded, MAGIC_SNAPSHOT, u32::MAX);
 
-    // Then: BadMagic because header magic doesn't match expected
     assert!(
         matches!(result, Err(JournalError::BadMagic { .. })),
         "wrong expected magic should yield BadMagic, got: {result:?}"
@@ -452,13 +387,8 @@ fn unknown_magic_bytes_return_bad_magic() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// B15: Unknown Record Kind → UnknownRecordKind (REQ-13)
-// =============================================================================
-
 #[test]
 fn unknown_record_kind_rejected_with_diagnostics() -> Result<(), String> {
-    // Given: a validly encoded journal event header
     let event = make_minimal_journal_event();
     let encoded = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -474,13 +404,9 @@ fn unknown_record_kind_rejected_with_diagnostics() -> Result<(), String> {
         .ok_or_else(|| "encoded shorter than header".to_string())?;
     header.copy_from_slice(header_slice);
 
-    // When: record_kind bytes are changed to an unknown value (99, which is not
-    // in the set {1,2,3,10..=29,30,31,40,50}).
-    // The record_kind field is a little-endian u16 at offset 6.
     let invalid_kind: u16 = 99;
     header[6..8].copy_from_slice(&invalid_kind.to_le_bytes());
 
-    // Then: decode returns UnknownRecordKind (checked before CRC in decode path)
     let result = decode_record_header(&header, MAGIC_JOURNAL_EVENT, u32::MAX);
     assert!(
         matches!(result, Err(JournalError::UnknownRecordKind { kind }) if kind == 99),
@@ -489,13 +415,8 @@ fn unknown_record_kind_rejected_with_diagnostics() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// B16: Record Kind/Family Mismatch → RecordKindFamilyMismatch (REQ-13)
-// =============================================================================
-
 #[test]
 fn record_kind_family_mismatch_rejected_with_diagnostics() -> Result<(), String> {
-    // Given: a validly encoded journal event header
     let event = make_minimal_journal_event();
     let encoded = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -511,12 +432,9 @@ fn record_kind_family_mismatch_rejected_with_diagnostics() -> Result<(), String>
         .ok_or_else(|| "encoded shorter than header".to_string())?;
     header.copy_from_slice(header_slice);
 
-    // When: record_kind is changed to Snapshot (30), which is a known kind
-    // but does NOT belong to the Journal family (10..=29 | 31).
     let snapshot_kind: u16 = 30;
     header[6..8].copy_from_slice(&snapshot_kind.to_le_bytes());
 
-    // Then: decode returns RecordKindFamilyMismatch (checked before CRC)
     let result = decode_record_header(&header, MAGIC_JOURNAL_EVENT, u32::MAX);
     assert!(
         matches!(result, Err(JournalError::RecordKindFamilyMismatch { magic, kind }) if magic == MAGIC_JOURNAL_EVENT && kind == 30),
@@ -525,13 +443,8 @@ fn record_kind_family_mismatch_rejected_with_diagnostics() -> Result<(), String>
     Ok(())
 }
 
-// =============================================================================
-// Additional: corrupt envelope error includes diagnostics
-// =============================================================================
-
 #[test]
 fn corrupt_envelope_errors_include_diagnostics() -> Result<(), String> {
-    // Given: a validly encoded journal event
     let event = make_minimal_journal_event();
     let encoded = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -542,10 +455,8 @@ fn corrupt_envelope_errors_include_diagnostics() -> Result<(), String> {
     )
     .map_err(err)?;
 
-    // When: decoding with wrong expected magic
     let result = decode_record_header(&encoded, MAGIC_BLOB, u32::MAX);
 
-    // Then: error carries diagnostic fields
     match result {
         Err(JournalError::BadMagic { found }) => {
             assert_eq!(

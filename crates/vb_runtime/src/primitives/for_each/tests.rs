@@ -1,4 +1,3 @@
-//! Tests for for_each iteration primitive.
 
 use vb_core::errors::EngineError;
 use vb_core::frame::RunFrame;

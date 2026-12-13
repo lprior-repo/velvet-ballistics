@@ -3,7 +3,6 @@
 use crate::{ValidationError, ValidationResult};
 use vb_core::workflow::WorkflowParts;
 
-/// Checks executable assignment and known operand kinds through the core analysis.
 pub fn validate_gate_14_slot_type_consistency(parts: &WorkflowParts) -> ValidationResult<()> {
     vb_core::workflow::validate_slot_flow(parts).map_err(|error| {
         if error.reason == vb_core::workflow::SlotFlowFailure::ConflictingConstantWrites

@@ -1,6 +1,3 @@
-//! Fuzz target for compiled IR using the `arbitrary` crate to generate
-//! structured WorkflowParts inputs with controlled boundary violations.
-
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -12,7 +9,6 @@ use vb_core::{
     SlotIdx, StepIdx, WorkflowDigest, WorkflowParts,
 };
 
-/// Arbitrary structured test cases for compiled IR validation.
 #[derive(Debug)]
 struct CompiledIrTestCase {
     slot_count: u16,
@@ -132,7 +128,6 @@ fuzz_target!(|case: CompiledIrTestCase| {
         input_slots: Box::new([]),
     };
 
-    // Rejection is expected for generated invalid parts.
     let Ok(workflow) = CompiledWorkflow::try_from_parts(parts) else {
         return;
     };

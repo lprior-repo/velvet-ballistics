@@ -593,8 +593,6 @@ fn terminal_retention_evicts_oldest_terminal_identity_at_capacity() -> Result<()
     Ok(())
 }
 
-// Bounded in-memory coverage for terminal reservation and batch refusal.
-// These tests do not simulate allocation failure or execute recovery/Store paths.
 #[test]
 fn terminal_slot_preparation_preserves_full_retention_set() -> Result<(), String> {
     let mut config = small_config();
@@ -610,7 +608,6 @@ fn terminal_slot_preparation_preserves_full_retention_set() -> Result<(), String
         assert!(!shard.terminal_runs_contains(candidate));
         assert_eq!(shard.active_run_count(), 0);
     }
-    // Only actual insertion may evict the retained identity.
     shard.checked_out_run_insert(candidate).map_err(|error| error.to_string())?;
     shard.terminal_runs_insert(candidate).map_err(|error| error.to_string())?;
     assert!(!shard.terminal_runs_contains(old));
@@ -683,7 +680,6 @@ fn terminal_batch_refusal_preserves_retention_and_restores_owned_state() -> Resu
         } else {
             RuntimeJournalEvent::RunFailed { run, attempt: 1 }
         };
-        // Direct commit seam: no engine drive or allocation-refusal claim.
         let failure = shard.commit_terminal_events(run, state, vec![event], Vec::new(), finished);
         let error = match failure {
             Err(super::DriveApplyFailure::BeforeCommit(error)) => error,

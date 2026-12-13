@@ -1,25 +1,10 @@
 #![forbid(unsafe_code)]
-//! Proptest property tests for try_from_parts error variant correctness.
-//!
-//! PO: PO-007 (try_from_parts error paths for invalid WorkflowParts)
-//! Bead: vb-xi2f.4
-//! Verifier: proptest
-//! Command: cargo test --package vb_compile --test vb_xi2f_error_variant_proptest
-//
-// Proof obligations:
-// - PO-007: Proptest generates invalid WorkflowParts and verifies error
-//   variants match expected typed errors for PC, edge target, table reference,
-//   expression, accessor, and resource limit cases.
 
 use proptest::prelude::*;
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{
     CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowError, WorkflowParts, node,
 };
-
-// ---------------------------------------------------------------------------
-// Helper: Build minimal valid parts as a base
-// ---------------------------------------------------------------------------
 
 fn minimal_valid_parts() -> WorkflowParts {
     let nodes = vec![node(
@@ -49,10 +34,6 @@ fn minimal_valid_parts() -> WorkflowParts {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Concrete tests: specific invalid input classes
-// ---------------------------------------------------------------------------
-
 #[test]
 fn empty_nodes_returns_error() {
     let mut parts = minimal_valid_parts();
@@ -70,7 +51,7 @@ fn empty_nodes_returns_error() {
 #[test]
 fn entry_out_of_bounds_returns_error() {
     let mut parts = minimal_valid_parts();
-    parts.entry = StepIdx::new(5); // Only node 0 exists
+    parts.entry = StepIdx::new(5);
 
     let result = CompiledWorkflow::try_from_parts(parts);
 
@@ -212,18 +193,12 @@ fn backward_edge_returns_error() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Proptest: Arbitrary invalid entry indices
-// ---------------------------------------------------------------------------
-
 proptest! {
     #![proptest_config(ProptestConfig {
         cases: 1000,
         ..ProptestConfig::default()
     })]
 
-    /// Arbitrary invalid entry indices (entry >= node_count) always return
-    /// EntryOutOfBounds or EmptyNodes.
     #[test]
     fn arbitrary_invalid_entry_returns_typed_error(entry_idx in 1u16..=100u16) {
         let mut parts = minimal_valid_parts();
@@ -242,8 +217,6 @@ proptest! {
         );
     }
 
-    /// Arbitrary invalid slot indices (slot >= slot_count) always return
-    /// SlotOutOfBounds.
     #[test]
     fn arbitrary_invalid_slot_returns_slot_error(slot_idx in 10u16..=100u16) {
         let mut parts = minimal_valid_parts();

@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Adversarial validated-IR driver checks, not source-language acceptance.
-//! The only injected state is a later Waiting body node after a natural pause.
 
 mod expected;
 mod fixture;
@@ -88,7 +86,6 @@ impl Scenario {
                 StepState::Pending
             );
         }
-        // Setup evidence is separate from the single-latch event oracle below.
         assert!(!self.evidence.drain().is_empty());
         checked(self.run.mark_running(StepIdx::new(2)))?;
         checked(self.run.mark_waiting(StepIdx::new(2)))
@@ -149,7 +146,6 @@ fn check_case(family: Family, productive: bool) -> Result<(), String> {
         Ok(RuntimeSignal::StepBudgetExhausted)
     };
     assert_eq!(result, expected, "{family:?}, productive={productive}");
-    // Prior primitive slot/PC/evidence effects commit; no whole-drive rollback claim.
     scenario.assert_boundary(&before, productive)?;
     assert_eq!(
         scenario.workflow.to_parts(),

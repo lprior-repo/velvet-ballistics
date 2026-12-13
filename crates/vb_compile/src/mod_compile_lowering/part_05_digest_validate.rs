@@ -4,8 +4,6 @@ fn author_nesting_error(depth: u16) -> CompileErrors {
     body_nesting_error("author_value", depth)
 }
 
-/// Hash an AuthorValue iteratively (pre-order + `TAG_END`); depth budget fails
-/// closed with `PrimitiveLoweringLimitExceeded` (mirrors `canonical_branch_body`).
 pub(crate) fn digest_author_value(
     hasher: &mut blake3::Hasher,
     value: &crate::AuthorValue,

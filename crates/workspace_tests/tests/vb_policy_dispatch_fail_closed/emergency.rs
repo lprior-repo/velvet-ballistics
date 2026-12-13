@@ -4,7 +4,6 @@ use vb_core::workflow::CompiledWorkflow;
 
 type CaseResult<T> = Result<T, Box<dyn std::error::Error>>;
 
-/// Typed case struct for emergency deny overlay fail-closed tests.
 struct EmergencyTestCase {
     dir: tempfile::TempDir,
     run: RunId,
@@ -284,10 +283,6 @@ fn run_second_emergency_attempt(
     Ok(expected)
 }
 
-/// Test 2: Configure Allowed, submit, tick, activate emergency deny via
-/// actual dedicated store persist, then execute. Expect typed Emergency
-/// Denied decision with Active influence, zero effects, unchanged pending.
-/// Show that configuring Allowed afterwards cannot loosen the overlay.
 #[test]
 fn emergency_deny_overlay_cannot_be_loosened_by_later_allowed_config() -> CaseResult<()> {
     let mut case = build_emergency_case()?;

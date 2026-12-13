@@ -1,11 +1,5 @@
 #[test]
 fn handle_action_completion_journal_first() -> Result<(), String> {
-    // Regression test for RS-010 (non-legacy path):
-    // handle_action_completion must append the ActionCompletedEnvelope journal
-    // event BEFORE mutating the run frame. On journal append failure, the
-    // frame, action_attempts, counters, and journal sequence MUST remain
-    // unchanged so a failed append does not diverge memory-only state from
-    // durable evidence.
     struct EnvelopeFailsJournal;
     impl crate::journal::RuntimeJournal for EnvelopeFailsJournal {
         fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
@@ -20,9 +14,6 @@ fn handle_action_completion_journal_first() -> Result<(), String> {
             event: RuntimeJournalEvent,
             _seq: vb_storage::EventSeq,
         ) -> crate::RuntimeResult<()> {
-            // Reject the non-legacy completion's ActionCompletedEnvelope append
-            // with a typed JournalError so the shard surfaces a
-            // StorageJournalAppend failure.
             if matches!(event, RuntimeJournalEvent::ActionCompletedEnvelope { .. }) {
                 return Err(RuntimeError::StorageJournalAppend {
                     source: std::sync::Arc::new(vb_storage::JournalError::WriteLockPoisoned),
@@ -67,7 +58,6 @@ fn handle_action_completion_journal_first() -> Result<(), String> {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Capture frame invariants BEFORE the failing completion.
     let frame_before = shard
         .run_state_get(run)
         .expect("run should remain active after submit")
@@ -100,7 +90,6 @@ fn handle_action_completion_journal_first() -> Result<(), String> {
         }),
         Ok(())
     );
-    // The typed StorageJournalAppend error MUST surface (no swallowed map_err).
     let result = shard.tick();
     assert!(
         matches!(
@@ -111,8 +100,6 @@ fn handle_action_completion_journal_first() -> Result<(), String> {
         "expected typed StorageJournalAppend(WriteLockPoisoned), got {result:?}"
     );
 
-    // Frame MUST remain unchanged — the journal-first ordering guarantees
-    // that a failed append does not diverge the frame from the journal.
     let frame_after = shard
         .run_state_get(run)
         .expect("run must remain active after rejected completion")
@@ -130,8 +117,6 @@ fn handle_action_completion_journal_first() -> Result<(), String> {
         "executed count must be unchanged"
     );
     assert_eq!(frame_after, frame_before, "frame must be byte-equal");
-    // action_attempts, counters, journal sequence, and trace MUST remain
-    // unchanged.
     let attempts_after = shard
         .run_state_get(run)
         .expect("run must remain active after rejected completion")
@@ -152,14 +137,6 @@ fn handle_action_completion_journal_first() -> Result<(), String> {
 
 #[test]
 fn handle_action_failure_journal_first() -> Result<(), String> {
-    // Regression test for RS-010 (failure path):
-    // handle_action_failure must append the ActionFailed journal event BEFORE
-    // mutating the run frame. On journal append failure, the frame,
-    // action_attempts, counters, and journal sequence MUST remain unchanged
-    // so a failed append does not diverge memory-only state from durable
-    // evidence. The retry-policy and error-handler decisions in
-    // apply_action_failure_to_state are part of the same critical section and
-    // must not be persisted to memory without durable evidence.
     struct ActionFailedFailsJournal;
     impl crate::journal::RuntimeJournal for ActionFailedFailsJournal {
         fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
@@ -174,9 +151,6 @@ fn handle_action_failure_journal_first() -> Result<(), String> {
             event: RuntimeJournalEvent,
             _seq: vb_storage::EventSeq,
         ) -> crate::RuntimeResult<()> {
-            // Reject the failure path's ActionFailed append with a typed
-            // JournalError so the shard surfaces a StorageJournalAppend
-            // failure.
             if matches!(event, RuntimeJournalEvent::ActionFailed { .. }) {
                 return Err(RuntimeError::StorageJournalAppend {
                     source: std::sync::Arc::new(vb_storage::JournalError::WriteLockPoisoned),
@@ -221,7 +195,6 @@ fn handle_action_failure_journal_first() -> Result<(), String> {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Capture frame invariants BEFORE the failing failure-path.
     let frame_before = shard
         .run_state_get(run)
         .expect("run should remain active after submit")
@@ -248,7 +221,6 @@ fn handle_action_failure_journal_first() -> Result<(), String> {
         }),
         Ok(())
     );
-    // The typed StorageJournalAppend error MUST surface (no swallowed map_err).
     let result = shard.tick();
     assert!(
         matches!(
@@ -259,8 +231,6 @@ fn handle_action_failure_journal_first() -> Result<(), String> {
         "expected typed StorageJournalAppend(WriteLockPoisoned), got {result:?}"
     );
 
-    // Frame MUST remain unchanged — the journal-first ordering guarantees
-    // that a failed append does not diverge the frame from the journal.
     let frame_after = shard
         .run_state_get(run)
         .expect("run must remain active after rejected failure")
@@ -278,9 +248,6 @@ fn handle_action_failure_journal_first() -> Result<(), String> {
         "executed count must be unchanged"
     );
     assert_eq!(frame_after, frame_before, "frame must be byte-equal");
-    // action_attempts, counters, journal sequence, and trace MUST remain
-    // unchanged. The trace ring and pending_action state are part of the
-    // same critical section as the frame mutation.
     let attempts_after = shard
         .run_state_get(run)
         .expect("run must remain active after rejected failure")
@@ -658,8 +625,6 @@ fn fail_run_action_failure_queue_full_keeps_state_and_allows_retry() -> Result<(
 }
 
 
-// Direct in-memory terminal failure coverage. The finite budget replacement
-// below is synthetic; this does not simulate OOM or establish recovery safety.
 #[cfg(not(kani))]
 #[test]
 fn terminal_action_failure_refusal_preserves_ticket_and_retained_identity() -> Result<(), String> {

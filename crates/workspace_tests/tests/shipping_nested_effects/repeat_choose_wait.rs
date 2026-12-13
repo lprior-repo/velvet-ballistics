@@ -1,9 +1,3 @@
-//! Cell B: Repeat > Choose > Wait on owned strict Fjall admission.
-//!
-//! Bead: vb-eirmk.4.7.3. Two bounded Repeat attempts each suspend on a real
-//! Wait timer. The first timer fires live, the handles drop, the same database
-//! reopens, and the second timer fires from a freshly captured authority.
-
 use std::time::{Duration, Instant};
 
 use vb_core::{RunId, SlotValue, Taint};
@@ -119,10 +113,8 @@ fn owned_repeat_choose_wait_reopens_between_timers_without_reissue() -> TestResu
     Ok(())
 }
 
-/// Stale timer authority: a generation already resolved cannot fire again.
 #[test]
 fn stale_wait_timer_after_resolution_is_typed_refusal_without_journal_append() -> TestResult {
-    // Given: the first wait has been durably scheduled and its timer expires.
     let text = source_text()?;
     let case = Case::new(&text, RUN, &[SlotValue::I64(1)], &[Taint::Clean], &[])?;
     let bound = case.workflow.node_count().checked_mul(64).ok_or("bound")?;
@@ -136,12 +128,10 @@ fn stale_wait_timer_after_resolution_is_typed_refusal_without_journal_append() -
         }
     }
     let stale = first.ok_or("live timer authority")?;
-    // When: the first timer resolves and the repeated wait becomes current.
     wait_for_deadline(&stale);
     runtime.timer_entry_fired(stale)?;
     runtime.tick_all()?;
 
-    // Then: a same-deadline stale generation is refused without evidence.
     let mut current = None;
     for _ in 0..bound {
         runtime.tick_all()?;

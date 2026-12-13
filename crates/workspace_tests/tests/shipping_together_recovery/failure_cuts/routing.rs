@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Live action failure routing and handler-state cold recovery.
 
 use super::support::{Case, RUN, TestResult, action_step, handler_step};
 use vb_core::action::ActionFailureCode;

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Workflow parts validation: entry, nodes, inputs and budget.
 
 use super::forward_edges::validate_forward_edges;
 use super::repeat_counter_ownership;
@@ -36,11 +35,6 @@ pub(super) fn validate_parts(parts: &WorkflowParts) -> Result<(), WorkflowError>
     validate_reachability(parts)?;
     validate_forward_edges(parts)?;
     repeat_counter_ownership::validate(parts)?;
-    // RE-001: reject nested `TogetherStart`. Walked inline here (the
-    // helper lives in `crate::engine::validate` to avoid an
-    // engine->workflow dependency cycle) so `try_from_parts` rejects
-    // the shape at the source. The helper returns
-    // `WorkflowError::NestedTogether { outer, inner }`.
     crate::engine::validate::validate_no_nested_together(parts)?;
     super::concurrent_together_policy::validate(parts)?;
     Ok(())

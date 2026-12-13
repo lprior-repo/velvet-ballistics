@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Lexer tests.
 
 #[allow(unused_imports)]
 use crate::ExprError;
@@ -178,7 +177,6 @@ fn rejects_unexpected_character() {
     let result = lex_expr("@");
     assert!(matches!(result, Err(ExprError::UnexpectedChar { ch: '@' })));
 }
-// --- BDD lexer tests ---
 #[test]
 fn lex_expr_tokenizes_addition_expression() -> crate::ExprResult<()> {
     let tokens = lex_expr("3 + 5")?;
@@ -321,8 +319,6 @@ fn lex_expr_tokenizes_not_keyword() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- F64 literal lexer tests ---
-
 #[test]
 fn lexes_float_literal() -> crate::ExprResult<()> {
     let tokens = lex_expr("3.14")?;
@@ -369,8 +365,6 @@ fn lexes_float_literal_in_expression() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- Comma token ---
-
 #[test]
 fn lexes_comma_token_between_integers() -> crate::ExprResult<()> {
     let tokens = lex_expr("1, 2")?;
@@ -399,8 +393,6 @@ fn lexes_comma_separated_multiple_values() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- Paren tokens individually ---
-
 #[test]
 fn lexes_lparen_token_alone() -> crate::ExprResult<()> {
     let tokens = lex_expr("(")?;
@@ -416,8 +408,6 @@ fn lexes_rparen_token_alone() -> crate::ExprResult<()> {
     assert_eq!(tokens, expected);
     Ok(())
 }
-
-// --- Integer boundaries ---
 
 #[test]
 fn lexes_integer_zero() -> crate::ExprResult<()> {
@@ -447,8 +437,6 @@ fn lexes_negative_integer_as_minus_operator_then_integer() -> crate::ExprResult<
     Ok(())
 }
 
-// --- Float boundaries ---
-
 #[test]
 fn lexes_float_zero_point_zero() -> crate::ExprResult<()> {
     let tokens = lex_expr("0.0")?;
@@ -459,8 +447,6 @@ fn lexes_float_zero_point_zero() -> crate::ExprResult<()> {
     assert_eq!(tokens, expected);
     Ok(())
 }
-
-// --- String boundaries ---
 
 #[test]
 fn lexes_empty_string_literal() -> crate::ExprResult<()> {
@@ -483,8 +469,6 @@ fn lexes_string_literal_with_special_characters_inside() -> crate::ExprResult<()
     assert_eq!(tokens, expected);
     Ok(())
 }
-
-// --- Identifiers ---
 
 #[test]
 fn lexes_single_char_identifier() -> crate::ExprResult<()> {
@@ -526,8 +510,6 @@ fn lexes_identifier_that_looks_like_keyword() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- Keywords in expression context ---
-
 #[test]
 fn lexes_not_keyword_before_boolean() -> crate::ExprResult<()> {
     let tokens = lex_expr("not true")?;
@@ -566,8 +548,6 @@ fn lexes_or_in_boolean_expression() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- Dollar token contexts ---
-
 #[test]
 fn lexes_dollar_token_between_integers() -> crate::ExprResult<()> {
     let tokens = lex_expr("1 $ 2")?;
@@ -594,8 +574,6 @@ fn lexes_dollar_followed_by_operator() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- Reference variants ---
-
 #[test]
 fn lexes_reference_single_letter() -> crate::ExprResult<()> {
     let tokens = lex_expr("$x")?;
@@ -619,8 +597,6 @@ fn lexes_reference_with_multiple_dots() -> crate::ExprResult<()> {
     assert_eq!(tokens, expected);
     Ok(())
 }
-
-// --- Complex expressions ---
 
 #[test]
 fn lexes_complex_expression_with_nesting() -> crate::ExprResult<()> {
@@ -656,8 +632,6 @@ fn lexes_operators_without_whitespace() -> crate::ExprResult<()> {
     assert_eq!(tokens, expected);
     Ok(())
 }
-
-// --- Spanned tokens ---
 
 #[test]
 fn lex_expr_spanned_end_token_has_zero_width_span() -> crate::ExprResult<()> {

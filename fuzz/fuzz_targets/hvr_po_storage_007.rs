@@ -1,14 +1,5 @@
 #![no_main]
 
-//! Fuzz target: HVR-PO-STORAGE-007 — corruption recovery under adversarial input
-//!
-//! Oracle: consistent typed errors on corrupted data, no panics. Encodes a valid
-//! event, systematically corrupts the magic, length, digest, and payload bytes,
-//! and asserts that decode fails gracefully with the correct typed error. Also
-//! decodes random byte sequences to verify memory safety.
-//!
-//! Run with: cargo run --bin hvr_po_storage_007 -- < corpus
-
 use libfuzzer_sys::fuzz_target;
 use vb_storage::JournalError;
 
@@ -16,9 +7,6 @@ fuzz_target!(|data: &[u8]| {
     if data.is_empty() {
         return;
     }
-
-    // Oracle: specific corruption patterns must produce specific error variants.
-    // Encode a valid event and then corrupt it in known ways.
 
     let run_id = vb_core::RunId::new(1);
     let event = vb_storage::JournalEvent::RunAccepted {
@@ -41,7 +29,6 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
 
-    // 1. Corrupt magic — must get BadMagic
     let mut corrupted_magic = encoded_bytes.clone();
     if let Some(byte) = corrupted_magic.first_mut() {
         *byte ^= 0xFF;
@@ -52,7 +39,6 @@ fuzz_target!(|data: &[u8]| {
         "corrupted magic must return BadMagic with the corrupted value"
     );
 
-    // 2. Corrupt payload length — must get a length-related error
     let mut corrupted_len = encoded_bytes.clone();
     if let Some(byte) = corrupted_len.get_mut(8) {
         *byte ^= 0xFF;
@@ -67,7 +53,6 @@ fuzz_target!(|data: &[u8]| {
         );
     }
 
-    // 3. Corrupt digest — must get PayloadDigestMismatch
     let mut corrupted_digest = encoded_bytes.clone();
     if let Some(byte) = corrupted_digest.get_mut(24) {
         *byte ^= 0xFF;
@@ -80,7 +65,6 @@ fuzz_target!(|data: &[u8]| {
         );
     }
 
-    // 4. Truncate payload — must not panic
     if let Some(truncated) = encoded_bytes.get(..10) {
         observe_decode(vb_storage::decode_journal_event(
             truncated,
@@ -89,7 +73,6 @@ fuzz_target!(|data: &[u8]| {
         ));
     }
 
-    // 5. Test random byte sequences — must not panic, must give typed errors
     observe_decode(vb_storage::decode_journal_event(data, magic, max_payload));
     observe_decode(vb_storage::decode_journal_event(
         data,

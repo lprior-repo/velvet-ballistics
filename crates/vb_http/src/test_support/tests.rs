@@ -122,7 +122,6 @@ fn isolated_pending_owner_keeps_handle_and_blocks_replacement() -> Result<(), Fi
     let blocked = with_owned_response(&mut owner, Vec::new(), false, |_| called = true);
     let signalled = release.send(()).is_ok();
     let reaped = owner.wait_reap(POLLS);
-    // All assertions occur after the owned worker has had its cleanup opportunity.
     assert!(matches!(pending, Err(FixtureError::CleanupPending)));
     assert!(retained);
     assert!(matches!(blocked, Err(FixtureError::CleanupPending)));

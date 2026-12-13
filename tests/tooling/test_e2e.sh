@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# End-to-end tests (E01-E03)
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 PASSED=0; FAILED=0
@@ -20,15 +19,12 @@ test_e01() {
     echo "$moon_out" | grep -q "\"$task\"" || { printf 'missing moon task: %s\n' "$task"; return 1; }
   done
 
-  # Behavioral: attempt to run the test runner (pipeline execution evidence)
   local runner="$ROOT/tests/tooling/runner.sh"
   if [ -f "$runner" ] && [ -x "$runner" ]; then
-    # Run the static and integration lane as a pipeline validation
     local pipe_out; pipe_out="$(bash "$runner" test_static.sh test_kani_list.sh 2>&1)"; local pipe_rc=$?
     if [ "$pipe_rc" -ne 0 ]; then
       printf '  pipeline warning: runner exit %d (some tests may SKIP on missing tools)\n' "$pipe_rc"
     fi
-    # Verify non-vacuous: at least one test file produced PASS or SKIP results
     if echo "$pipe_out" | grep -qE '(PASS|FAIL|SKIP)'; then
       printf '  pipeline: test execution evidence present\n'
     else
@@ -39,12 +35,10 @@ test_e01() {
 
 test_e02() {
   local lanes=0
-  # Exercise each lane script that has a quick-check mode
   local lane_checks=0
 
   if [ -f "$ROOT/scripts/kani-list.sh" ]; then
     lanes=$((lanes+1)); printf '  kanilane present\n'
-    # Quick check: script exists and is executable with basic invocation
     local out; out="$("$ROOT/scripts/kani-list.sh" 2>&1)" || true
     if [ -n "$out" ]; then
       lane_checks=$((lane_checks+1))

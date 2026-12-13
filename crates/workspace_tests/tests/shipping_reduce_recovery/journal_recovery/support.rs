@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Owned-submission fixture and helpers for the Reduce journal recovery test.
-
 use std::{
     error::Error,
     num::NonZeroUsize,

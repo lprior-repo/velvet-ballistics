@@ -1,13 +1,5 @@
 #![no_main]
 
-//! Fuzz target: HVR-PO-BI-003 — boundary inventory invariants under random input
-//!
-//! Oracle: parse must never panic; successful parses produce structurally
-//! valid inventories; failures use typed boundary inventory errors. Fuzzes
-//! the JSON parser with random byte sequences.
-//!
-//! Run with: cargo run --bin hvr_po_bi_003 -- < corpus
-
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

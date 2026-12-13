@@ -98,7 +98,6 @@ fn validate_new_file_path(path: &Path) -> Result<(), DeliverSinkError> {
     if path.is_dir() {
         return Err(DeliverSinkError::Directory);
     }
-    // Use symlink_metadata so dangling symlinks at the target path are also rejected.
     match symlink_metadata(path) {
         Ok(_) => return Err(DeliverSinkError::ExistingFile),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}

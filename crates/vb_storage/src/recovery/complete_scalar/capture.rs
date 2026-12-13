@@ -55,7 +55,6 @@ impl Driver<'_> {
             .ok_or_else(|| invalid(step, "captured node missing"))?;
         let collect_slot = collect_frame_extra_slot(&node.kind, node.output.slot());
         if envelope.frame_extra.is_some() {
-            // Runtime recovery separately validates the typed Collect state before resume.
             let authorized = self.mode == TraceReplayMode::OwnedArena && collect_slot == Some(slot);
             if !authorized {
                 return Err(invalid(step, "unproven scalar frame component"));

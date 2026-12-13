@@ -1,4 +1,3 @@
-// ── Expression helper tests ──────────────────────────────────────────────────
 
 #[test]
 fn parse_helper_contains() {
@@ -100,7 +99,6 @@ fn parse_helper_unknown_returns_none() {
     assert_eq!(parse_helper("unknown_helper"), None);
 }
 
-// ── ExpressionLiteral tests ─────────────────────────────────────────────────
 
 #[test]
 fn expression_literal_null() {
@@ -141,16 +139,13 @@ fn expression_literal_text() {
     }
 }
 
-// ── WorkflowDigest tests ────────────────────────────────────────────────────
 
 #[test]
 fn workflow_digest_from_bytes_creates_digest() {
     use vb_core::WorkflowDigest;
     let _digest = WorkflowDigest::from_bytes([0u8; 32]);
-    // Just verify it can be created without panicking
 }
 
-// ── CompileError code() tests ────────────────────────────────────────────────
 
 #[test]
 fn compile_error_source_too_large_code() {
@@ -176,7 +171,6 @@ fn compile_error_unknown_reference_root_code() {
     assert_eq!(error.code().as_str(), "UNKNOWN_REFERENCE");
 }
 
-// ── YamlLimits tests ────────────────────────────────────────────────────────
 
 #[test]
 fn yaml_limits_default() {

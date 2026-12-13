@@ -1,6 +1,5 @@
 use crate::shard::types::custody_stage::{Accept, MigrationCustody, TransferProgress};
 
-/// Queue destination for custody transfer; `Err` returns the refused command.
 struct QueuePush<'a>(&'a ArrayQueue<QueuedShardCommand>);
 
 impl Accept<QueuedShardCommand> for QueuePush<'_> {

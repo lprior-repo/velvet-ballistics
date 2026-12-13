@@ -136,7 +136,6 @@ fn assert_page_events(
 }
 fn prepare() -> Result<Prepared, String> {
     let mut run = SourceRun::new(SOURCE, &VALUES, AGGREGATE)?;
-    // Prepare the owned input before execution; do not mutate compiled IR or PC.
     let input = run
         .store
         .insert_list_with_taint(
@@ -288,7 +287,6 @@ fn end_run(run: &mut SourceRun, slots: (SlotIdx, SlotIdx), all: &mut Events) -> 
 fn terminal_next_and_finish_resume_with_original_taints_and_exact_evidence() -> Result<(), String> {
     let (mut run, original, collector, output) = prepare()?;
     let input = run.input_list;
-    // Three pages: Start, two body nodes per page, two advancing Next nodes.
     assert_eq!(
         run.drive(9).map_err(|e| format!("{e:?}"))?,
         RuntimeSignal::StepBudgetExhausted

@@ -80,7 +80,6 @@ fn cold_retry(attempt: u16, effect: bool) -> TestResult {
     drop(runtime);
     drop(journal);
     drop(catalog);
-    // Open every executor namespace before recovery so absence is factual too.
     drop(FjallRegister::open(&register_path, 8)?);
     let executor_rows = fixture::rows(&register_path)?;
     let catalog = ExecutorCatalog::run_registered_conformance()?;

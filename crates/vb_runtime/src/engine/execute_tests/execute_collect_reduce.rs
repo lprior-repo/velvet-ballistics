@@ -1,6 +1,3 @@
-// =====================================================================
-// CollectNext: errors on uninitialized collector slot
-// =====================================================================
 
 #[test]
 fn execute_collect_next_errors_on_uninitialized_collector() -> Result<(), String> {
@@ -65,9 +62,6 @@ fn execute_collect_next_errors_on_uninitialized_collector() -> Result<(), String
     Ok(())
 }
 
-// =====================================================================
-// CollectFinish: errors on uninitialized collector slot
-// =====================================================================
 
 #[test]
 fn execute_collect_finish_errors_on_uninitialized_collector() {
@@ -109,9 +103,6 @@ fn execute_collect_finish_errors_on_uninitialized_collector() {
     );
 }
 
-// =====================================================================
-// ReduceStart: errors on uninitialized input slot
-// =====================================================================
 
 #[test]
 fn execute_reduce_start_errors_on_uninitialized_input() {
@@ -162,9 +153,6 @@ fn execute_reduce_start_errors_on_uninitialized_input() {
     );
 }
 
-// =====================================================================
-// ReduceNext: errors on uninitialized iterator slot
-// =====================================================================
 
 #[test]
 fn execute_reduce_next_errors_on_uninitialized_iterator() -> Result<(), String> {
@@ -231,9 +219,6 @@ fn execute_reduce_next_errors_on_uninitialized_iterator() -> Result<(), String> 
     Ok(())
 }
 
-// =====================================================================
-// ReduceFinish: errors on missing next step
-// =====================================================================
 
 #[test]
 fn execute_reduce_finish_errors_on_missing_next_step() {

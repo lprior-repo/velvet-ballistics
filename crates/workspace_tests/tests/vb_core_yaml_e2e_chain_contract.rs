@@ -214,19 +214,16 @@ fn storage_produced_strict_accepted_artifact_has_typed_ledger_when_yaml_origin_r
     assert_eq!(artifact.verification.replayable_claimed, false);
     assert_eq!(artifact.verification.gate_count, 0);
 
-    // Verify typed ledger is schema 3 with proper binding
     let evidence = &artifact.verification.evidence;
     match evidence {
         ArtifactEvidence::Verified(verified) => {
             assert_eq!(verified.schema_version, 3, "ledger must be schema 3");
-            // payload_digest binds to the IR bytes, not the full artifact
             let expected_payload_digest =
                 WorkflowDigest::from_bytes(blake3::hash(&artifact.ir).into());
             assert_eq!(
                 verified.payload_digest, expected_payload_digest,
                 "payload digest must bind to artifact IR"
             );
-            // Verify at least one RuntimeValidated obligation closure
             let has_validated = verified
                 .ledger
                 .iter()
@@ -445,7 +442,6 @@ fn admit_strict_artifact_run_returns_capability_mismatch_when_required_capabilit
         required_capabilities: Box::new([required.clone()]),
     };
 
-    // Build workflow with a Do node for the action
     let mut parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,

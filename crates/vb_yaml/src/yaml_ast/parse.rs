@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Parsing entry points for the AST.
-//!
-//! This module provides the high-level parsing functions that convert
-//! raw YAML text into typed AST structures.
 
 use saphyr::LoadableYamlNode;
 
@@ -18,14 +14,6 @@ pub(super) use super::parse_helpers::{
     require_scalar_in, require_str, require_str_in, require_u16, sequence,
 };
 
-// ---------------------------------------------------------------------------
-// Parse entry points
-// ---------------------------------------------------------------------------
-
-/// Parse YAML text into a [`WorkflowSource`] AST.
-///
-/// This is a low-level function. Prefer [`crate::parse_workflow_source`] which
-/// runs profile validation first.
 pub(crate) fn parse_workflow_ast(text: &str) -> YamlResult<WorkflowSource> {
     let docs = saphyr::Yaml::load_from_str(text).map_err(|e| YamlError::ParseError {
         line: e.marker().line(),
@@ -40,7 +28,6 @@ pub(crate) fn parse_workflow_ast(text: &str) -> YamlResult<WorkflowSource> {
     parse_workflow_from_yaml(&root)
 }
 
-/// Parse a single workflow document from a loaded saphyr Yaml node.
 fn parse_workflow_from_yaml(root: &saphyr::Yaml<'_>) -> YamlResult<WorkflowSource> {
     if !root.is_mapping() {
         return Err(YamlError::FieldShape {

@@ -5,7 +5,6 @@ use super::{
 };
 use vb_core::{RunId, value_store::transport::CheckpointTransportError as Error};
 
-/// Bounded keyed route. Declared opaque bytes remain borrowed until explicit copy.
 pub fn decode_owned_continuation<'a>(
     key: &[u8],
     expected_run: RunId,

@@ -1,14 +1,4 @@
 #![forbid(unsafe_code)]
-//! Body-re-entry proof harnesses for loop primitives.
-//!
-//! These harnesses verify that the step state machine correctly handles
-//! re-entry into loop bodies after a previous iteration has completed.
-//!
-//! Bug: When a loop body step completes (Succeeded) and control returns
-//! to the loop primitive (for_each_next, reduce_next, collect_next,
-//! repeat_attempt, repeat_check), the step is still in Succeeded state.
-//! The loop primitive needs to transition Succeeded→Pending before
-//! re-entering the body, but this transition was missing.
 
 #[cfg(kani)]
 pub mod reentry_harnesses {
@@ -43,13 +33,6 @@ pub mod reentry_harnesses {
         run.write_slot(slot, SlotValue::List(id)).unwrap();
     }
 
-    /// K-REENTRY-FE-1: for_each_next re-entry harness.
-    /// Models the scenario where a for_each body step completes and
-    /// for_each_next is called again to process the next item.
-    ///
-    /// Uses kani::any::<StepState>() to test all possible body step states,
-    /// not just Succeeded. The kani::cover statements verify specific
-    /// state transitions are explored.
     #[kani::proof]
     fn for_each_next_reentry() {
         let mut run = fresh_frame(4, 8);
@@ -143,8 +126,6 @@ pub mod reentry_harnesses {
         }
     }
 
-    /// K-REENTRY-RD-1: reduce_next re-entry harness.
-    /// Same pattern as for_each_next but for reduce primitive.
     #[kani::proof]
     fn reduce_next_reentry() {
         let mut run = fresh_frame(4, 8);
@@ -232,8 +213,6 @@ pub mod reentry_harnesses {
         }
     }
 
-    /// K-REENTRY-CL-1: collect_next re-entry harness.
-    /// Tests that collect_next can re-enter after a page body completes.
     #[kani::proof]
     fn collect_next_reentry() {
         let mut run = fresh_frame(4, 8);
@@ -338,8 +317,6 @@ pub mod reentry_harnesses {
         }
     }
 
-    /// K-REENTRY-CP-1: collect_page re-entry harness.
-    /// Tests that collect_page can be called when body step is in any state.
     #[kani::proof]
     fn collect_page_reentry() {
         let mut run = fresh_frame(4, 8);
@@ -435,8 +412,6 @@ pub mod reentry_harnesses {
         }
     }
 
-    /// K-REENTRY-RPA-1: repeat_attempt re-entry harness.
-    /// Tests that repeat_attempt can be called when body step is in any state.
     #[kani::proof]
     fn repeat_attempt_reentry() {
         let mut run = fresh_frame(4, 8);
@@ -506,8 +481,6 @@ pub mod reentry_harnesses {
         }
     }
 
-    /// K-REENTRY-RPC-1: repeat_check re-entry harness.
-    /// Tests that repeat_check can be called when body step is in any state.
     #[kani::proof]
     fn repeat_check_reentry() {
         let mut run = fresh_frame(4, 8);

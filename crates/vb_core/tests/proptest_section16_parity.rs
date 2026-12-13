@@ -1,20 +1,12 @@
-//! Property test: Section 16 master contract parity against CODE_REGISTRY.
-//!
-//! Verifies that all 36 Section 16 symbolic codes from the master contract
-//! appear in CODE_REGISTRY with correct symbolic names and expected numeric ranges.
-
 use vb_core::diagnostic::CODE_REGISTRY;
 
-/// Golden data: the 36 Section 16 symbolic codes with their numeric ranges.
 struct Section16Entry {
     symbolic: &'static str,
-    /// Expected high byte of the numeric code (e.g., 0x01 for Schema).
     expected_high_byte: u8,
 }
 
 fn section16_entries() -> Vec<Section16Entry> {
     vec![
-        // Schema: E01xx
         Section16Entry {
             symbolic: "DUPLICATE_KEY",
             expected_high_byte: 0x01,
@@ -59,7 +51,6 @@ fn section16_entries() -> Vec<Section16Entry> {
             symbolic: "MISSING_STEP_PRIMITIVE",
             expected_high_byte: 0x01,
         },
-        // Reference: E02xx
         Section16Entry {
             symbolic: "UNKNOWN_REFERENCE",
             expected_high_byte: 0x02,
@@ -76,7 +67,6 @@ fn section16_entries() -> Vec<Section16Entry> {
             symbolic: "DIRECT_RUNTIME_REFERENCE",
             expected_high_byte: 0x02,
         },
-        // Control Flow: E03xx
         Section16Entry {
             symbolic: "INVALID_THEN_TARGET",
             expected_high_byte: 0x03,
@@ -113,7 +103,6 @@ fn section16_entries() -> Vec<Section16Entry> {
             symbolic: "INVALID_REPEAT",
             expected_high_byte: 0x03,
         },
-        // Type/Taint: E04xx
         Section16Entry {
             symbolic: "INVALID_WAIT",
             expected_high_byte: 0x04,
@@ -197,7 +186,6 @@ fn section16_entries_have_correct_high_byte() {
             entry.symbolic
         );
 
-        // At least one entry for this symbolic name must have the expected high byte.
         let has_correct_high = registry_entries
             .iter()
             .any(|e| (e.numeric >> 8) & 0xFF == u16::from(entry.expected_high_byte));

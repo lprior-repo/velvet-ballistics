@@ -73,7 +73,6 @@ fn finished_run_releases_frame_to_dimension_pool() -> Result<(), String> {
     assert_eq!(shard.tick(), Ok(true));
 
     let available = shard.frame_pools.get(&(2, 1)).map(FramePool::available);
-    // Pool pre-allocated to capacity (4); finished run's frame was released back
     assert_eq!(available, Some(4));
     Ok(())
 }
@@ -98,7 +97,6 @@ fn cancelled_run_releases_frame_to_dimension_pool() -> Result<(), String> {
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(
         shard.frame_pools.get(&(1, 1)).map(FramePool::available),
-        // Pool pre-allocated to capacity (4); one frame in use, three available
         Some(3)
     );
 
@@ -109,7 +107,6 @@ fn cancelled_run_releases_frame_to_dimension_pool() -> Result<(), String> {
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(
         shard.frame_pools.get(&(1, 1)).map(FramePool::available),
-        // After cancel, frame returned; 4 available
         Some(4)
     );
     Ok(())
@@ -206,7 +203,6 @@ fn fail_cleans_pending_timer_after_ask_timeout_without_answer() -> Result<(), St
 
 #[test]
 fn enqueue_returns_queue_full_when_capacity_exceeded() {
-    // Given a shard with very small command queue
     let config = ShardConfig {
         command_queue_capacity: 2,
         trace_capacity: 4,
@@ -216,10 +212,8 @@ fn enqueue_returns_queue_full_when_capacity_exceeded() {
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
     let shard = Shard::new(config).expect("valid test configuration");
-    // When enqueuing more commands than capacity allows
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    // Then the third enqueue returns QueueFull
     assert_eq!(
         shard.enqueue(ShardCommand::Shutdown),
         Err(RuntimeError::QueueFull)
@@ -228,19 +222,15 @@ fn enqueue_returns_queue_full_when_capacity_exceeded() {
 
 #[test]
 fn tick_after_shutdown_returns_false() {
-    // Given a shard that has received a shutdown command
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    // When ticking after shutdown
     assert_eq!(shard.tick(), Ok(false));
-    // Then subsequent tick also returns false (shutting_down flag is set)
     assert_eq!(shard.tick(), Ok(false));
 }
 
 #[test]
 fn submit_returns_run_already_exists_for_duplicate() -> Result<(), String> {
-    // Given a shard with an active run
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let workflow = workflow_fixture(suspended_workflow(), "suspended_workflow")?;
@@ -256,7 +246,6 @@ fn submit_returns_run_already_exists_for_duplicate() -> Result<(), String> {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // When submitting the same run ID again
     assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: run,
@@ -267,7 +256,6 @@ fn submit_returns_run_already_exists_for_duplicate() -> Result<(), String> {
         }),
         Ok(())
     );
-    // Then tick returns RunAlreadyExists
     assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
     Ok(())
 }

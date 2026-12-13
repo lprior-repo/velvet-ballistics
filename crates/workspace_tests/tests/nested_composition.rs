@@ -1,10 +1,3 @@
-//! End-to-end nested primitive composition: compile nested YAML, then drive it.
-//!
-//! Bead: vb-hkvsh. Compiles `for_each`/`repeat`/`choose` nests with
-//! `compile_workflow`, binds declared list inputs, drives with
-//! `drive_deterministic_full`, and asserts terminal values plus per-node
-//! execution counts. Determinism is checked by driving every workflow twice.
-
 #![forbid(unsafe_code)]
 
 use vb_compile::compile_workflow;
@@ -129,7 +122,6 @@ fn nested_repeat_runs_per_outer_item() -> TestResult {
     let source = for_each_repeat_source();
     let (signal, events, aggregates) = drive_twice(&source, &[1, 2])?;
     assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(100)));
-    // Outer body entered twice, inner tick set runs 2 attempts per item.
     assert_eq!(start_count(&events, 3), 1);
     assert_eq!(start_count(&events, 4), 2);
     assert_eq!(start_count(&events, 5), 4);
@@ -162,7 +154,6 @@ fn nested_for_each_value_threads_through_repeat() -> TestResult {
         compile_workflow(source.as_bytes()).map_err(|error| format!("compile: {error:?}"))?;
     let (signal, events, aggregates) = drive_twice(&source, &[5, 6])?;
     assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(100)));
-    // Each Repeat activation publishes the inner aggregate and copies it in grab.
     assert_eq!(start_count(&events, 5), 4);
     assert_eq!(start_count(&events, 9), 2);
     assert_eq!(

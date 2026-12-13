@@ -40,9 +40,6 @@ fn small_config() -> ShardConfig {
     }
 }
 
-// =======================================================================
-// ShardConfig::new validation
-// =======================================================================
 
 #[test]
 fn config_new_accepts_min_valid_capacity() {
@@ -143,9 +140,6 @@ fn config_new_preserves_all_fields() {
     );
 }
 
-// =======================================================================
-// Shard construction
-// =======================================================================
 
 #[test]
 fn shard_new_creates_empty_shard() {
@@ -156,9 +150,6 @@ fn shard_new_creates_empty_shard() {
     assert_eq!(shard.is_shutting_down(), false);
 }
 
-// =======================================================================
-// Queue operations
-// =======================================================================
 
 #[test]
 fn enqueue_and_capacity_tracking() {
@@ -200,9 +191,6 @@ fn queue_full_at_capacity_boundary() {
     );
 }
 
-// =======================================================================
-// Tick processing
-// =======================================================================
 
 #[test]
 fn tick_on_empty_queue_returns_true() {
@@ -226,9 +214,6 @@ fn tick_after_shutdown_always_returns_false() {
     assert_eq!(shard.tick(), Ok(false));
 }
 
-// =======================================================================
-// drain_for_shutdown
-// =======================================================================
 
 #[test]
 fn drain_for_shutdown_processes_pending_commands() {

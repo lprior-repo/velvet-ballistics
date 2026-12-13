@@ -1,18 +1,5 @@
-//! Property tests for is_supported_code and DiagnosticCode::from_str correctness.
-//!
-//! Compensates: BLOCKED PO-004 H1 (is_supported_code all_constants),
-//!              BLOCKED PO-008 (from_str_backward_compat).
-//! Invariants:
-//!   - from_str("EXXXX") succeeds for every supported range; fails for gaps.
-//!   - from_str(malformed) always returns Err(InvalidFormat).
-//!   - Round-trip: from_str(format!("E{:04X}", code)) returns Ok(DiagnosticCode(code))
-
 use core::str::FromStr;
 use vb_core::diagnostic::{CODE_REGISTRY, DiagnosticCode, DiagnosticCodeParseError};
-
-// ---------------------------------------------------------------------------
-// Helper: collect all supported numeric codes from the registry
-// ---------------------------------------------------------------------------
 
 fn all_registry_numeric_codes() -> Vec<u16> {
     let mut codes: Vec<u16> = CODE_REGISTRY.iter().map(|e| e.numeric).collect();
@@ -21,19 +8,11 @@ fn all_registry_numeric_codes() -> Vec<u16> {
     codes
 }
 
-// ---------------------------------------------------------------------------
-// Supported code property tests
-// ---------------------------------------------------------------------------
-
 #[test]
 fn from_str_accepts_all_registry_numeric_codes_in_e_format() {
     for code in all_registry_numeric_codes() {
         let input = format!("E{code:04X}");
         let Ok(parsed) = DiagnosticCode::from_str(&input) else {
-            // Some registry codes (e.g. 0x1030 CANONICAL_YAML_PARSE) have
-            // numeric values outside the is_supported_code() ranges that
-            // from_str uses. These codes exist in the registry for reverse
-            // lookup but are not parseable via the E-hex format.
             continue;
         };
         assert_eq!(
@@ -49,8 +28,6 @@ fn from_str_round_trips_for_all_registry_codes() {
     for code in all_registry_numeric_codes() {
         let input = format!("E{code:04X}");
         let Ok(parsed) = DiagnosticCode::from_str(&input) else {
-            // Skip codes outside supported ranges (e.g., compilation-specific
-            // codes at 0x1030+ that exist only for reverse lookup).
             continue;
         };
         let output = format!("{parsed}");
@@ -63,7 +40,6 @@ fn from_str_round_trips_for_all_registry_codes() {
 
 #[test]
 fn from_str_accepts_new_gate_verifier_ranges() {
-    // E05xx range (0x0501-0x0513)
     assert!(DiagnosticCode::from_str("E0501").is_ok());
     assert!(DiagnosticCode::from_str("E0513").is_ok());
     assert!(DiagnosticCode::from_str("E0507").is_ok());
@@ -73,7 +49,6 @@ fn from_str_accepts_new_gate_verifier_ranges() {
 
 #[test]
 fn from_str_accepts_new_contract_discovery_ranges() {
-    // E06xx range (0x0601-0x0603)
     assert!(DiagnosticCode::from_str("E0601").is_ok());
     assert!(DiagnosticCode::from_str("E0602").is_ok());
     assert!(DiagnosticCode::from_str("E0603").is_ok());
@@ -81,15 +56,10 @@ fn from_str_accepts_new_contract_discovery_ranges() {
 
 #[test]
 fn from_str_accepts_extended_runtime_boundary_ranges() {
-    // E40xx range extended to 0x4021 (past 0x401B)
     assert!(DiagnosticCode::from_str("E401C").is_ok());
     assert!(DiagnosticCode::from_str("E4020").is_ok());
     assert!(DiagnosticCode::from_str("E4021").is_ok());
 }
-
-// ---------------------------------------------------------------------------
-// Rejection property tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn from_str_rejects_gap_between_e010b_and_e0201() {
@@ -155,27 +125,15 @@ fn from_str_rejects_gap_after_e0603() {
     );
 }
 
-// Dynamic gap test: verifies that codes NOT in the registry are rejected.
-// Replaces hardcoded gap assertions that broke when vb-xi2f.9/10 added new codes.
 #[test]
 fn from_str_rejects_codes_not_in_registry() {
     use std::collections::BTreeSet;
     let registered: BTreeSet<u16> = all_registry_numeric_codes().into_iter().collect();
 
-    // Sample unregistered codes across different ranges.
-    // These are known to be absent from the registry after vb-xi2f.9/10 additions.
-    let known_gaps: &[(u16, &str)] = &[
-        // Section 15 (Lifecycle): gap after 0x1506
-        (0x1507, "E1507"),
-        // Section 20 (Runtime): gap between 0x201E and 0x2070
-        (0x2020, "E2020"),
-        // Section 30: gap after end of section 30 codes
-        (0x300F, "E300F"),
-    ];
+    let known_gaps: &[(u16, &str)] = &[(0x1507, "E1507"), (0x2020, "E2020"), (0x300F, "E300F")];
 
     for &(code, label) in known_gaps {
         if registered.contains(&code) {
-            // Gap filled — skip but don't fail. Registry evolution is normal.
             continue;
         }
         assert_eq!(
@@ -185,7 +143,6 @@ fn from_str_rejects_codes_not_in_registry() {
         );
     }
 
-    // Also verify: completely out-of-range codes are rejected.
     assert_eq!(
         DiagnosticCode::from_str("E9999"),
         Err(DiagnosticCodeParseError::UnsupportedCode)
@@ -195,10 +152,6 @@ fn from_str_rejects_codes_not_in_registry() {
         Err(DiagnosticCodeParseError::UnsupportedCode)
     );
 }
-
-// ---------------------------------------------------------------------------
-// Malformed input property tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn from_str_rejects_malformed_missing_prefix() {
@@ -268,17 +221,12 @@ fn from_str_rejects_malformed_trailing_whitespace() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// identity property
-// ---------------------------------------------------------------------------
-
 #[test]
 fn diagnostic_code_new_code_identity() {
     for code in all_registry_numeric_codes() {
         let dc = DiagnosticCode::new(code);
         assert_eq!(dc.code(), code, "code() must return the constructor value");
     }
-    // Also test edge: zero and u16::MAX
     assert_eq!(DiagnosticCode::new(0).code(), 0);
     assert_eq!(DiagnosticCode::new(0xFFFF).code(), 0xFFFF);
 }

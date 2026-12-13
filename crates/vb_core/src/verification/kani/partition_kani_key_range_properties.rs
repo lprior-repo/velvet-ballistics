@@ -1,19 +1,6 @@
-//! Kani harnesses for KeyRange primitive operations.
-//!
-//! **Obligations:**
-//! - PO-015: `KeyRange::contains(key)` returns true iff start <= key && key <= end
-//! - PO-016: `KeyRange::intersection(a, b)` returns mathematical intersection
-//! - PO-017: `KeyRange::is_disjoint(a, b)` is consistent with `intersection`
-//!
-//! **GOD RULE #1:** All harnesses use `kani::Arbitrary`.
-
 #![forbid(unsafe_code)]
 
 use super::KeyRange;
-
-// ============================================================================
-// PO-015: contains correctness
-// ============================================================================
 
 #[kani::proof]
 fn key_range_contains_correct() {
@@ -31,10 +18,6 @@ fn key_range_contains_correct() {
     kani::cover!(key == range.start(), "key at range start");
     kani::cover!(key == range.end(), "key at range end");
 }
-
-// ============================================================================
-// PO-016: intersection correctness
-// ============================================================================
 
 #[kani::proof]
 fn key_range_intersection_correct() {
@@ -83,10 +66,6 @@ fn key_range_intersection_correct() {
     kani::cover!(a.end() < b.start(), "a entirely before b");
 }
 
-// ============================================================================
-// PO-017: is_disjoint consistency with intersection
-// ============================================================================
-
 #[kani::proof]
 fn key_range_disjoint_consistent() {
     let a: KeyRange = kani::any();
@@ -100,7 +79,6 @@ fn key_range_disjoint_consistent() {
         "is_disjoint must equal intersection().is_none()",
     );
 
-    // Stronger: overlapping ranges must NOT be disjoint
     let overlap = a.start() <= b.end() && b.start() <= a.end();
     if overlap {
         kani::assert(!disjoint, "overlapping ranges must not be disjoint");
@@ -109,10 +87,6 @@ fn key_range_disjoint_consistent() {
     kani::cover!(a.end() < b.start(), "disjoint: a before b");
     kani::cover!(overlap, "overlapping ranges covered");
 }
-
-// ============================================================================
-// Supplemental: adjacency correctness (Kani exhaustive)
-// ============================================================================
 
 #[kani::proof]
 fn key_range_adjacent_correctness() {
@@ -129,13 +103,11 @@ fn key_range_adjacent_correctness() {
         "is_adjacent_to must match mathematical definition",
     );
 
-    // Symmetry
     kani::assert(
         a.is_adjacent_to(b) == b.is_adjacent_to(a),
         "is_adjacent_to must be symmetric",
     );
 
-    // Overlapping ranges are never adjacent
     if a.intersection(b).is_some() {
         kani::assert(!result, "overlapping ranges must not be adjacent");
     }

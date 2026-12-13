@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Buffer and frame helper functions.
 
 use super::IpcResponse;
 use super::error::IpcServerError;
@@ -12,25 +11,14 @@ use mio::net::UnixStream;
 #[cfg(test)]
 use std::io::Write;
 
-/// Maximum bytes to read while still in AwaitingMagic state.
 pub const AWAITING_MAGIC_MAX_BYTES: usize = 4;
 
-/// Magic validation state for IPC frame header parsing.
-///
-/// Tracks whether we have validated the magic bytes at the start of a frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MagicValidationState {
-    /// Have not yet validated magic bytes.
     AwaitingMagic,
-    /// Magic bytes validated successfully.
     MagicValidated,
 }
 
-/// Validates magic bytes early, before allocating a large read buffer.
-///
-/// Returns `MagicValidated` if the magic matches `IPC_MAGIC`.
-/// Returns `AwaitingMagic` if not enough bytes have been collected.
-/// Returns an `IpcError::InvalidMagic` if the magic bytes are present but do not match.
 pub fn validate_magic_early(bytes: &[u8]) -> Result<MagicValidationState, IpcError> {
     let Some(prefix) = bytes.get(..AWAITING_MAGIC_MAX_BYTES) else {
         return Ok(MagicValidationState::AwaitingMagic);
@@ -45,7 +33,6 @@ pub fn validate_magic_early(bytes: &[u8]) -> Result<MagicValidationState, IpcErr
     }
 }
 
-/// Appends read bytes into the read buffer with bounds checking.
 pub fn append_read_bytes(
     read_buffer: &mut Vec<u8>,
     temp_buf: &[u8; 4096],
@@ -76,7 +63,6 @@ pub fn append_read_bytes(
     Ok(())
 }
 
-/// Reads the frame header from the read buffer.
 pub fn read_buffer_header(read_buffer: &[u8]) -> Result<[u8; IPC_HEADER_LEN], IpcServerError> {
     let header_slice = read_buffer
         .get(..IPC_HEADER_LEN)
@@ -84,7 +70,6 @@ pub fn read_buffer_header(read_buffer: &[u8]) -> Result<[u8; IPC_HEADER_LEN], Ip
     <[u8; IPC_HEADER_LEN]>::try_from(header_slice).map_err(|_| IpcServerError::IncompleteFrame)
 }
 
-/// Computes total frame length from header.
 pub fn frame_total_len(header: &IpcFrameHeader) -> Result<usize, IpcServerError> {
     let payload_len =
         usize::try_from(header.payload_len).map_err(|_| IpcServerError::FrameInvalid {
@@ -98,7 +83,6 @@ pub fn frame_total_len(header: &IpcFrameHeader) -> Result<usize, IpcServerError>
     Ok(total_len)
 }
 
-/// Extracts payload bytes from the read buffer.
 pub fn extract_payload(
     read_buffer: &mut Vec<u8>,
     total_len: usize,
@@ -106,20 +90,17 @@ pub fn extract_payload(
     if total_len < IPC_HEADER_LEN || read_buffer.len() < total_len {
         return Err(IpcServerError::IncompleteFrame);
     }
-    // Keep unread bytes in the connection buffer and return only the consumed payload.
     let remaining = read_buffer.split_off(total_len);
     let mut frame = std::mem::replace(read_buffer, remaining);
     Ok(frame.split_off(IPC_HEADER_LEN))
 }
 
-/// Creates a frame error response.
 pub fn frame_error_response(error: IpcError) -> IpcResponse {
     IpcResponse::FrameError {
         message: error.to_string(),
     }
 }
 
-/// Borrows the workflow resolver from an optional mutable reference.
 pub fn borrow_workflow_resolver<'a>(
     resolver: &'a mut Option<&mut dyn crate::server::WorkflowResolver>,
 ) -> Option<&'a mut dyn crate::server::WorkflowResolver> {
@@ -139,7 +120,6 @@ pub(crate) mod test_hooks {
     }
 }
 
-/// Sends a response frame to the client.
 pub fn send_response(
     stream: &mut UnixStream,
     write_buffer: &mut Vec<u8>,

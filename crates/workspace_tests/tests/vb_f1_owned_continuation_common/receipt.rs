@@ -113,7 +113,6 @@ fn load(
     let record = journal
         .owned_run_inputs(expected.run, artifact.digest, source.digest, &verified)?
         .ok_or("owned record missing")?;
-    // Submission writes the accepted, budgeted admission, compatibility, and origin prefix.
     assert_eq!(events.len(), 4);
     let [
         JournalEvent::RunAccepted {

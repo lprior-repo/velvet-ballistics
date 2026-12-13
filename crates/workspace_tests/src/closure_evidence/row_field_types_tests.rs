@@ -1,35 +1,19 @@
-//! Unit tests for closure evidence row field type validation.
-//!
-//! Validates the fix for vb-eirmk.74.3.1.1: non-string required fields
-//! must produce field-specific type errors instead of passing silently.
-//!
-//! Uses a genuine persistent fixture with a real raw log containing the
-//! required provenance bindings (command, cwd, timestamp, exit_code).
-//! Fixture path includes process ID to avoid races between test runs.
-//! Uses OnceLock to ensure the write completes before any test reads it.
-
 use crate::closure_evidence::row_validation::validate_row_shape;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// Workspace root for validation calls.
 fn fixture_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .to_path_buf()
 }
 
-/// Genuine persistent fixture path including process ID to avoid
-/// races between concurrent test runs and interference from prior runs.
 fn fixture_path() -> PathBuf {
     let pid = std::process::id();
     fixture_root().join(format!(".evidence/field-types-r1/fixtures/raw-{}.log", pid))
 }
 
-/// Ensures the genuine persistent fixture exists with correct provenance
-/// bindings. Uses OnceLock to write exactly once per test binary process,
-/// and waits for the write to complete before any test proceeds.
 static FIXTURE_READY: OnceLock<Result<(), String>> = OnceLock::new();
 
 fn ensure_fixture() -> Result<(), String> {
@@ -50,7 +34,6 @@ fn ensure_fixture() -> Result<(), String> {
                  stdout: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; finished in 0.01s\n",
             )
             .map_err(|err| format!("write fixture raw log failed: {err}"))?;
-            // OnceLock guarantees this completes before returning to caller.
             Ok(())
         })
         .clone()
@@ -112,7 +95,6 @@ fn baseline_row_shape_is_valid() -> Result<(), String> {
     Ok(())
 }
 
-// All eleven required STRING fields from the schema (exit_code is integer, not string).
 const REQUIRED_STRING_FIELDS: &[&str] = &[
     "bead_id",
     "command",

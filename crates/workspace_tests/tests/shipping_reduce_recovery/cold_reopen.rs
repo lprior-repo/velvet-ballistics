@@ -26,7 +26,6 @@ fn fresh(
     Ok((frame, store))
 }
 
-/// `source_reduce_cold_reopen_continuation_matches_uninterrupted_at_every_boundary`
 #[test]
 fn source_reduce_cold_reopen_continuation_matches_uninterrupted_at_every_boundary() -> TestResult {
     let workflow = compile(SOURCE)?;
@@ -130,7 +129,6 @@ fn source_reduce_cold_reopen_continuation_matches_uninterrupted_at_every_boundar
     Ok(())
 }
 
-/// `source_reduce_cold_reopen_parity_for_empty_single_and_multiple`
 #[test]
 fn source_reduce_cold_reopen_parity_for_empty_single_and_multiple() -> TestResult {
     let workflow = compile(SOURCE)?;

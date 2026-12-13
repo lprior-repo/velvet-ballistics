@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Single-step execution engine.
 
 use super::choose;
 use super::error_routing::ErrorHandlerOutcome;
@@ -34,10 +33,8 @@ pub fn step_once(
         Ok(signal) => signal,
         Err(error) => {
             run.mark_failed(pc)?;
-            // Check if this step has an error handler.
             match super::error_routing::route_error_handler(plan, run, pc, &error)? {
                 ErrorHandlerOutcome::Routed => {
-                    // PC is now at the handler step. Continue execution.
                     return Ok(EngineSignal::Continue);
                 }
                 ErrorHandlerOutcome::NoHandler => {
@@ -82,24 +79,14 @@ fn execute_boundary_node(
     kind: &CompiledNodeKind,
 ) -> Result<EngineSignal, EngineError> {
     match kind {
-        CompiledNodeKind::Do { .. } => {
-            // Engine suspends on Do nodes. The caller receives AwaitingAction
-            // and must issue a ticket, dispatch to the action handler, and
-            // later call resume_action_completion or resume_action_failure.
-            Ok(EngineSignal::AwaitingAction)
-        }
+        CompiledNodeKind::Do { .. } => Ok(EngineSignal::AwaitingAction),
         CompiledNodeKind::WaitUntil { .. } | CompiledNodeKind::WaitEvent { .. } => {
             Ok(EngineSignal::AwaitingWait)
         }
         CompiledNodeKind::Ask { .. } => Ok(EngineSignal::AwaitingAsk),
         CompiledNodeKind::Jump { target } => node_helpers::jump_to(run, *target),
         CompiledNodeKind::Finish { result } => node_helpers::finish_run(run, *result),
-        CompiledNodeKind::ErrorHandler { body, .. } => {
-            // ErrorHandler node routes PC to its body step.
-            // If the body fails, the engine's error routing will catch it
-            // via the body node's on_error field and route to the handler.
-            node_helpers::jump_to(run, *body)
-        }
+        CompiledNodeKind::ErrorHandler { body, .. } => node_helpers::jump_to(run, *body),
         _ => Err(EngineError::UnsupportedPrimitive {
             primitive: "not_yet_implemented".into(),
         }),

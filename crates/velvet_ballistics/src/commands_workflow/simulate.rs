@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Workflow simulation for dry-run analysis.
 
 use vb_core::ids::StepIdx;
 use vb_core::{CompiledNodeKind, CompiledWorkflow};

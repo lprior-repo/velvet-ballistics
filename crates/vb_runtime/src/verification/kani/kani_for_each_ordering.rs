@@ -1,10 +1,6 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! Kani harnesses for for_each primitive ordering properties.
-//!
-//! PO-KANI-005: Proves source-order iteration and output-input correspondence
-//! for the for_each primitives. Cross-validated by PO-PROP-003.
 
 use vb_core::engine::EngineSignal;
 use vb_core::errors::EngineError;
@@ -15,13 +11,10 @@ use vb_core::value_store::ValueStore;
 
 use crate::primitives::for_each::{for_each_join, for_each_next, for_each_start};
 
-/// Helper to create a RunFrame for testing.
 fn make_test_frame(slots: u16) -> Result<RunFrame, EngineError> {
     RunFrame::new(RunId::new(0), StepIdx::new(0), 10, slots)
 }
 
-/// Helper to insert a list into a ValueStore and return its ListId and the
-/// slot value.
 fn insert_test_list(store: &mut ValueStore, items: &[SlotValue]) -> Result<SlotValue, EngineError> {
     let list_id = store
         .insert_list(items.to_vec().into_boxed_slice())
@@ -31,16 +24,7 @@ fn insert_test_list(store: &mut ValueStore, items: &[SlotValue]) -> Result<SlotV
     Ok(SlotValue::List(list_id))
 }
 
-// ---------------------------------------------------------------------------
-// Harnesses
-// ---------------------------------------------------------------------------
 
-/// PO-KANI-005: Proves that for_each_start initializes the iterator correctly.
-///
-/// Properties:
-/// - Input list length is preserved as the iterator state length + 1 (the bound item)
-/// - Empty input list jumps directly to done
-/// - Non-empty list binds first item to item_slot
 #[kani::proof]
 #[kani::unwind(30)]
 fn kani_for_each_ordering() {
@@ -53,7 +37,6 @@ fn kani_for_each_ordering() {
         Err(_) => return,
     };
 
-    // Build input list with known contents
     let mut items: Vec<SlotValue> = Vec::with_capacity(item_count as usize);
     for i in 0..item_count {
         items.push(SlotValue::I64(i as i64));
@@ -84,23 +67,18 @@ fn kani_for_each_ordering() {
         Ok(signal) => match signal {
             EngineSignal::Continue => {
                 if item_count == 0 {
-                    // Empty list: pc should now be at done
                     assert_eq!(run.pc(), done_step, "empty list must jump to done");
                 } else {
-                    // Non-empty list: pc should be at body
                     assert_eq!(run.pc(), body_step, "non-empty list must jump to body");
 
-                    // First item should be bound to item_slot
                     let bound = run.read_slot(item_slot).expect("read item_slot");
                     assert_eq!(*bound, SlotValue::I64(0), "first item must be I64(0)");
                 }
             }
             _ => {
-                // Other signals (Finished, BudgetExhausted, etc.) — ok
             }
         },
         Err(_e) => {
-            // Some errors may be legitimate (limit exceeded, etc.)
         }
     }
 
@@ -109,8 +87,6 @@ fn kani_for_each_ordering() {
     kani::cover!(item_count > 1);
 }
 
-/// PO-KANI-005: Proves that for_each_next decreases the iterator by 1 item
-/// each call and that items are processed in order.
 #[kani::proof]
 #[kani::unwind(30)]
 fn kani_for_each_next_progression() {
@@ -124,7 +100,6 @@ fn kani_for_each_next_progression() {
         Err(_) => return,
     };
 
-    // Build input list
     let mut items: Vec<SlotValue> = Vec::with_capacity(item_count as usize);
     for i in 0..item_count {
         items.push(SlotValue::I64(i as i64));
@@ -143,7 +118,6 @@ fn kani_for_each_next_progression() {
     let done_step = StepIdx::new(2);
     let iterator_slot = SlotIdx::new(4);
 
-    // Start the iterator
     let _ = for_each_start(
         &mut run,
         &mut store,
@@ -155,8 +129,7 @@ fn kani_for_each_next_progression() {
         Some(iterator_slot),
     );
 
-    // Now advance: each call to for_each_next should bind the next item
-    let mut expected_item: i64 = 1; // First item (0) already bound by start
+    let mut expected_item: i64 = 1;
     let mut remaining = (item_count - 1) as usize;
 
     for _ in 0..(item_count as usize).min(7) {
@@ -174,7 +147,6 @@ fn kani_for_each_next_progression() {
             Ok(signal) => match signal {
                 EngineSignal::Continue => {
                     if remaining > 0 {
-                        // Should still have items
                         let bound = run.read_slot(item_slot).expect("read item_slot");
                         assert_eq!(
                             *bound,
@@ -187,19 +159,16 @@ fn kani_for_each_next_progression() {
                     }
                 }
                 _ => {
-                    // Finished or other signal
                     break;
                 }
             },
             Err(_) => {
-                break; // May error on list bounds
+                break;
             }
         }
     }
 }
 
-/// PO-KANI-005: Proves that for_each_join materializes the loop result
-/// correctly (passes through the materialized list value).
 #[kani::proof]
 fn kani_for_each_join_passthrough() {
     let mut store = ValueStore::new();
@@ -208,7 +177,6 @@ fn kani_for_each_join_passthrough() {
         Err(_) => return,
     };
 
-    // Create a result list
     let result_list = vec![SlotValue::I64(42), SlotValue::I64(7)];
     let output_value = insert_test_list(&mut store, &result_list).expect("insert result");
     let materialized_slot = SlotIdx::new(3);
@@ -227,9 +195,7 @@ fn kani_for_each_join_passthrough() {
     ) {
         Ok(signal) => match signal {
             EngineSignal::Continue => {
-                // join must continue to next step
                 assert_eq!(run.pc(), next_step, "join must continue to next step");
-                // The output slot should hold the materialized value
                 let output = run.read_slot(output_slot).expect("read output");
                 assert_eq!(
                     *output, output_value,
@@ -237,7 +203,6 @@ fn kani_for_each_join_passthrough() {
                 );
             }
             _ => {
-                // Other signals — ok
             }
         },
         Err(_) => {}

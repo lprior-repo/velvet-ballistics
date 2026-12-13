@@ -418,10 +418,6 @@ fn numeric_do_reduce_empty_input_finishes_with_initial_without_suspending() -> T
     assert_numeric_do_reduce(&[], &[], 10)
 }
 
-// ---------------------------------------------------------------------------
-// Multi-step bodies, nested containers, and typed accumulators.
-// ---------------------------------------------------------------------------
-
 fn multi_source(prefix: &str, initial: &str, steps: &str, suffix: &str) -> String {
     format!(
         "version: velvet-ballistics/v1\nname: reduce_multi_step\nwhen:\n  manual: {{}}\nsteps:\n{prefix}  - id: folded\n    reduce:\n      variable: total\n      input: \"8\"\n      initial: \"{initial}\"\n      steps:\n{steps}{suffix}"
@@ -493,7 +489,6 @@ fn f64_accumulator_tracks_the_typed_initial_and_preserves_input_taint() -> TestR
     let workflow = compile_workflow(source.as_bytes())
         .map_err(|error| format!("compilation failed: {error:?}"))?;
     let accumulator = accumulator_slot(&workflow)?;
-    // Drive once more against the same compiled IR to inspect live taint.
     let mut frame = new_run_frame(RunId::new(2), &workflow)
         .map_err(|error| format!("frame creation failed: {error:?}"))?;
     let values = vec![SlotValue::I64(4)];

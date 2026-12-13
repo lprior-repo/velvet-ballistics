@@ -1,6 +1,3 @@
-//! Checked `ConcurrentV3` construction: positive geometry, cached requirements,
-//! and typed rejection of malformed graphs. Legacy `V2` construction is unchanged.
-
 use vb_core::ids::{BranchCount, FanoutLimit, SlotIdx, StepIdx};
 use vb_core::value::ConstValue;
 use vb_core::workflow::{

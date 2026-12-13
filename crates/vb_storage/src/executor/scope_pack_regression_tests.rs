@@ -1,5 +1,3 @@
-//! Direct adapter regression for changed-only scope and changed-only pack.
-
 use super::test_support::scratch_grant;
 use super::{ExecutorError, FjallRegister, RegisterGrant};
 use vb_core::WorkflowDigest;
@@ -66,7 +64,6 @@ fn register_rejects_trailing_bytes_in_target_receipt_and_metadata() -> TestResul
 
     let scope_key = postcard::to_allocvec(&grant.scope)?;
 
-    // 1. Trailing byte in target value -> value() returns Corrupt.
     let orig_target = {
         let db = Database::builder(dir.path()).open()?;
         let targets = db.keyspace("register_targets_v1", KeyspaceCreateOptions::default)?;
@@ -94,7 +91,6 @@ fn register_rejects_trailing_bytes_in_target_receipt_and_metadata() -> TestResul
         db.persist(PersistMode::SyncAll)?;
     }
 
-    // 2. Trailing byte in receipt value -> reconcile() returns Corrupt.
     let (receipt_key, orig_receipt) = {
         let db = Database::builder(dir.path()).open()?;
         let receipts = db.keyspace("register_receipts_v1", KeyspaceCreateOptions::default)?;
@@ -122,7 +118,6 @@ fn register_rejects_trailing_bytes_in_target_receipt_and_metadata() -> TestResul
         db.persist(PersistMode::SyncAll)?;
     }
 
-    // 3. Trailing byte in metadata state -> open() returns Corrupt.
     {
         let db = Database::builder(dir.path()).open()?;
         let metadata = db.keyspace("register_metadata_v1", KeyspaceCreateOptions::default)?;

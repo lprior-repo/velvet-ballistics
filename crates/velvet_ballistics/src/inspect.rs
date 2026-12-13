@@ -1,5 +1,3 @@
-//! Module: inspect
-
 use crate::app_impl::prelude::*;
 use crate::replay::write_locked_read_surface;
 

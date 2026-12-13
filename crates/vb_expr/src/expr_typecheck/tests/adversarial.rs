@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Adversarial typecheck tests.
-
 #![allow(dead_code, unused_imports)]
 
 use crate::ExprError;
@@ -106,11 +104,6 @@ fn typecheck_expr_allows_not_eq_on_incompatible_types() -> crate::ExprResult<()>
     Ok(())
 }
 
-// =========================================================================
-// BLACKHAT security regression tests -- typecheck
-// =========================================================================
-
-/// BH-TC-001: Typecheck rejects null in all arithmetic operations.
 #[test]
 fn blackhat_tc_001_null_rejected_in_all_arithmetic() -> crate::ExprResult<()> {
     for op in &["+", "-", "*", "/"] {
@@ -124,7 +117,6 @@ fn blackhat_tc_001_null_rejected_in_all_arithmetic() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-TC-002: Typecheck rejects null in all comparison operations.
 #[test]
 fn blackhat_tc_002_null_rejected_in_all_comparisons() -> crate::ExprResult<()> {
     for op in &["<", "<=", ">", ">="] {
@@ -138,22 +130,18 @@ fn blackhat_tc_002_null_rejected_in_all_comparisons() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-TC-003: Typecheck rejects non-boolean in logical operators.
 #[test]
 fn blackhat_tc_003_non_bool_rejected_in_logical() -> crate::ExprResult<()> {
-    // number and number
     let result = check("1 and 2");
     assert!(
         matches!(result, Err(ExprError::TypeMismatch { expected, .. }) if expected == "boolean"),
         "BH-TC-003a: 1 and 2 should fail"
     );
-    // null and true
     let result = check("null and true");
     assert!(
         matches!(result, Err(ExprError::TypeMismatch { .. })),
         "BH-TC-003b: null and true should fail"
     );
-    // 1 or 0
     let result = check("1 or 0");
     assert!(
         matches!(result, Err(ExprError::TypeMismatch { .. })),
@@ -162,10 +150,6 @@ fn blackhat_tc_003_non_bool_rejected_in_logical() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-TC-004: Equality operators allow mixed types (by design).
-///
-/// `==` and `!=` are polymorphic -- they can compare any two types.
-/// This is by design for null-safety checks.
 #[test]
 fn blackhat_tc_004_equality_allows_mixed_types() -> crate::ExprResult<()> {
     assert_eq!(check("null == 1")?, crate::typecheck::ExprType::Bool);
@@ -174,7 +158,6 @@ fn blackhat_tc_004_equality_allows_mixed_types() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-TC-005: Negation rejects null and boolean.
 #[test]
 fn blackhat_tc_005_negation_rejects_non_numeric() -> crate::ExprResult<()> {
     let result = check("-null");
@@ -190,7 +173,6 @@ fn blackhat_tc_005_negation_rejects_non_numeric() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-TC-006: Not rejects non-boolean.
 #[test]
 fn blackhat_tc_006_not_rejects_non_bool() -> crate::ExprResult<()> {
     let result = check("not 1");
@@ -206,10 +188,6 @@ fn blackhat_tc_006_not_rejects_non_bool() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-TC-007: Unknown type allowed through (deferred to runtime).
-///
-/// Unresolved references produce `Unknown` type which passes through all
-/// operators. This is by design -- the eval layer catches type errors.
 #[test]
 fn blackhat_tc_007_unknown_deferred_to_runtime() -> crate::ExprResult<()> {
     assert_eq!(check("$x + 1")?, crate::typecheck::ExprType::I64);
@@ -218,11 +196,6 @@ fn blackhat_tc_007_unknown_deferred_to_runtime() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// ADVERSARIAL extended tests
-// =========================================================================
-
-/// ADV-TC-008: Typecheck rejects F64 in logical not.
 #[test]
 fn adversarial_tc_008_rejects_f64_in_not() -> crate::ExprResult<()> {
     let result = check("not 3.14");
@@ -236,7 +209,6 @@ fn adversarial_tc_008_rejects_f64_in_not() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// ADV-TC-009: Typecheck rejects text in negation.
 #[test]
 fn adversarial_tc_009_rejects_text_in_negation() -> crate::ExprResult<()> {
     let result = check("-\"hello\"");
@@ -250,7 +222,6 @@ fn adversarial_tc_009_rejects_text_in_negation() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// ADV-TC-010: Typecheck rejects negation on object type.
 #[test]
 fn adversarial_tc_010_rejects_object_in_negation() -> crate::ExprResult<()> {
     let result = check("-merge($x, $y)");
@@ -264,7 +235,6 @@ fn adversarial_tc_010_rejects_object_in_negation() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// ADV-TC-011: Typecheck rejects text in all four comparison operators.
 #[test]
 fn adversarial_tc_011_text_rejected_in_all_comparisons() -> crate::ExprResult<()> {
     for op in &["<", "<=", ">", ">="] {
@@ -278,7 +248,6 @@ fn adversarial_tc_011_text_rejected_in_all_comparisons() -> crate::ExprResult<()
     Ok(())
 }
 
-/// ADV-TC-012: Typecheck coerces Unknown + F64 to F64.
 #[test]
 fn adversarial_tc_012_unknown_plus_f64_coerces_to_f64() -> crate::ExprResult<()> {
     assert_eq!(check("$x + 3.14")?, crate::typecheck::ExprType::F64);
@@ -286,14 +255,12 @@ fn adversarial_tc_012_unknown_plus_f64_coerces_to_f64() -> crate::ExprResult<()>
     Ok(())
 }
 
-/// ADV-TC-013: Typecheck coerces Unknown * F64 to F64.
 #[test]
 fn adversarial_tc_013_unknown_mul_f64_coerces_to_f64() -> crate::ExprResult<()> {
     assert_eq!(check("$x * 2.5")?, crate::typecheck::ExprType::F64);
     Ok(())
 }
 
-/// ADV-TC-014: Typecheck rejects F64 in arithmetic comparison when one side is text.
 #[test]
 fn adversarial_tc_014_right_text_rejected_in_comparison() -> crate::ExprResult<()> {
     let result = check("1 <= \"world\"");
@@ -307,7 +274,6 @@ fn adversarial_tc_014_right_text_rejected_in_comparison() -> crate::ExprResult<(
     Ok(())
 }
 
-/// ADV-TC-015: Nested arithmetic propagates inner type error.
 #[test]
 fn adversarial_tc_015_nested_arithmetic_propagates_inner_type_error() -> crate::ExprResult<()> {
     let result = check("1 + \"hello\" - 2");
@@ -321,7 +287,6 @@ fn adversarial_tc_015_nested_arithmetic_propagates_inner_type_error() -> crate::
     Ok(())
 }
 
-/// ADV-TC-016: Nested logical propagates inner type error.
 #[test]
 fn adversarial_tc_016_nested_logical_propagates_inner_type_error() -> crate::ExprResult<()> {
     let result = check("1 and 2 or true");
@@ -335,7 +300,6 @@ fn adversarial_tc_016_nested_logical_propagates_inner_type_error() -> crate::Exp
     Ok(())
 }
 
-/// ADV-TC-017: Unmatched unknown type in comparison allows passthrough.
 #[test]
 fn adversarial_tc_017_unknown_in_all_comparisons_passthrough() -> crate::ExprResult<()> {
     for op in &["<", "<=", ">", ">="] {
@@ -349,7 +313,6 @@ fn adversarial_tc_017_unknown_in_all_comparisons_passthrough() -> crate::ExprRes
     Ok(())
 }
 
-/// ADV-TC-018: TypeContext lookup returns Unknown for unregistered variable after real registrations.
 #[test]
 fn adversarial_tc_018_context_lookup_returns_unknown_after_real_bindings() {
     let mut ctx = TypeContext::new();
@@ -358,7 +321,6 @@ fn adversarial_tc_018_context_lookup_returns_unknown_after_real_bindings() {
     assert_eq!(ctx.lookup("$c"), crate::typecheck::ExprType::Unknown);
 }
 
-/// ADV-TC-019: TypeContext shadow lookup uses most recent binding.
 #[test]
 fn adversarial_tc_019_context_lookup_uses_most_recent_shadow() {
     let mut ctx = TypeContext::new();
@@ -368,7 +330,6 @@ fn adversarial_tc_019_context_lookup_uses_most_recent_shadow() {
     assert_eq!(ctx.lookup("$v"), crate::typecheck::ExprType::Text);
 }
 
-/// ADV-TC-020: Large type context with many variables.
 #[test]
 fn adversarial_tc_020_large_context_with_many_variables() {
     let mut ctx = TypeContext::new();
@@ -383,7 +344,6 @@ fn adversarial_tc_020_large_context_with_many_variables() {
     assert_eq!(ctx.lookup("$missing"), crate::typecheck::ExprType::Unknown);
 }
 
-/// ADV-TC-021: Helper type-inference propagates arg error rather than returning inferred type.
 #[test]
 fn adversarial_tc_021_helper_propagates_inner_type_error() -> crate::ExprResult<()> {
     let result = check("sum(\"hello\" + 1)");
@@ -397,7 +357,6 @@ fn adversarial_tc_021_helper_propagates_inner_type_error() -> crate::ExprResult<
     Ok(())
 }
 
-/// ADV-TC-022: Typecheck enforces recursion depth limit on programmatic ASTs.
 #[test]
 fn adversarial_tc_022_deeply_nested_ast_hits_depth_limit() -> crate::ExprResult<()> {
     let mut at_limit = crate::parser::ExprAst::Literal(crate::parser::ExprLiteral::Bool(true));

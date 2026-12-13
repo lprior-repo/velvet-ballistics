@@ -1,12 +1,9 @@
-//! Module: ipc_serve
-
 use crate::app_impl::prelude::*;
 #[path = "ipc_serve/startup.rs"]
 mod startup;
 use startup::recover_startup;
 
 pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> ExitCode {
-    // Open the storage journal to validate the path
     let journal = match vb_storage::FjallJournal::open(db, None) {
         Ok(j) => j,
         Err(e) => {
@@ -35,7 +32,6 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         }
     };
 
-    // Create runtime
     let shard_count = match NonZeroUsize::new(1) {
         Some(count) => count,
         None => NonZeroUsize::MIN,
@@ -64,7 +60,6 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         available_names,
     };
 
-    // Bind the IPC server
     let mut server = match vb_ipc::server::IpcServer::bind(socket) {
         Ok(s) => s,
         Err(e) => {
@@ -75,7 +70,6 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
 
     outln!("ipc server listening on {}", socket.display());
 
-    // Event loop
     loop {
         let result = persistence.turn(
             &mut server,
@@ -239,7 +233,6 @@ fn decode_workflow_parts(
         .map_err(|_| vb_ipc::server::WorkflowResolutionError::InvalidArtifact)
 }
 
-// Proposed startup work ceilings cover retained headers and journal rows.
 const STARTUP_HEADER_SCAN_LIMIT: usize = 65_536;
 
 impl IpcJournalService {

@@ -45,8 +45,6 @@ fn current_time_millis() -> TestResult<u64> {
     u64::try_from(millis).map_err(|error| error.to_string())
 }
 
-/// Real owned admission on a strict Fjall journal, driven to the first
-/// successful nested leaf execution (a nonterminal cut after inner progress).
 pub(crate) fn cut_at_leaf(cell: Cell) -> TestResult<Cut> {
     let source = source_for(cell)?;
     let workflow = workflow_for(&source)?;

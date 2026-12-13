@@ -1,6 +1,3 @@
-//! Repeat bodies that suspend on recorded actions: one outcome per attempt,
-//! durable action receipts, action retry authority left untouched.
-
 use std::{num::NonZeroUsize, sync::Arc};
 
 use vb_core::action::{

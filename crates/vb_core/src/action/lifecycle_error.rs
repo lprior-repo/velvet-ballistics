@@ -3,28 +3,20 @@ use super::ticket::ActionTicket;
 use crate::ids::{ActionId, StepIdx};
 use core::fmt;
 
-/// Terminal action failure with the engine context that observed it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActionFailureReport {
-    /// Step whose action failed.
     pub step: StepIdx,
-    /// Action that failed.
     pub action: ActionId,
-    /// Failure details reported by the action lifecycle.
     pub failure: ActionFailure,
 }
 
-/// Rejected action resume with the rejected ticket for diagnostics and replay triage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActionResumeReport {
-    /// Rejection reason.
     pub rejection: ActionResumeRejection,
-    /// Ticket that was rejected before frame mutation.
     pub ticket: ActionTicket,
 }
 
 impl ActionResumeReport {
-    /// Creates a rejected resume report.
     #[must_use]
     pub const fn new(rejection: ActionResumeRejection, ticket: ActionTicket) -> Self {
         Self { rejection, ticket }
@@ -38,7 +30,6 @@ impl fmt::Display for ActionResumeReport {
 }
 
 impl ActionFailureReport {
-    /// Creates an action failure report from checked lifecycle context.
     #[must_use]
     pub const fn new(step: StepIdx, action: ActionId, failure: ActionFailure) -> Self {
         Self {
@@ -59,42 +50,26 @@ impl fmt::Display for ActionFailureReport {
     }
 }
 
-/// Reason an externally supplied action resume was rejected before mutation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ActionResumeRejection {
-    /// Ticket belongs to a different run.
     RunMismatch,
-    /// Ticket step is not the current program counter.
     StepNotCurrentPc,
-    /// Ticket step is not running.
     StepNotRunning,
-    /// Ticket action does not match the Do node action.
     ActionMismatch,
-    /// Ticket step does not resolve to a Do node.
     NonDoNode,
-    /// Completion output slot does not match the Do node output.
     OutputMismatch,
-    /// Ticket attempt is zero.
     AttemptZero,
-    /// Ticket capacity is zero.
     CapacityZero,
-    /// Ticket attempt exceeds ticket capacity.
     AttemptExceedsCapacity,
-    /// Ticket idempotency key does not match its deterministic ingredients.
     IdempotencyKeyMismatch,
-    /// Encoded payload length does not match the reported encoded length.
     EncodedPayloadLenMismatch,
-    /// Encoded payload length exceeds the action contract bound.
     EncodedPayloadTooLarge,
-    /// Action contract does not match the ticket action.
     ContractMismatch,
-    /// Action contract declares no output for a Do-node output target.
     ContractOutputUndeclared,
 }
 
 impl ActionResumeRejection {
-    /// Stable reason string used by diagnostics and logs.
     #[must_use]
     pub const fn reason(self) -> &'static str {
         match self {

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Original helper-contract cases, sharing assertions rather than dropping cases.
 
 use crate::parser::{ExprAst, ExprHelper as H, ExprLiteral};
 use crate::typecheck::ExprType::{Bool, I64, List, Object};

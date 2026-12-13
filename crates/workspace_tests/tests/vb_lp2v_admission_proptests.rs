@@ -1,16 +1,4 @@
 #![forbid(unsafe_code)]
-//! Proptest invariants for vb-lp2v proof-admission behaviors.
-//!
-//! These property tests cover the two PI invariants from the vb-lp2v test plan:
-//!
-//! - **PI-01**: `VerificationWarning::is_valid` gate range is exhaustive —
-//!   For any u8 gate value, `is_valid()` returns true iff gate ∈ [1, 15].
-//!
-//! - **PI-02**: Digest roundtrip through `submit_artifact` and journal read —
-//!   After `submit_artifact(journal, workflow, policy)` returns `Ok(artifact)`,
-//!   `artifact.source_digest == workflow.digest()`,
-//!   `journal.compiled_ir(artifact.digest)` returns `Ok(Some(record))`, and
-//!   `record.digest == artifact.digest`.
 
 use proptest::prelude::*;
 use rand::SeedableRng;
@@ -22,11 +10,6 @@ use vb_storage::FjallJournal;
 use vb_storage::admission::VerificationWarning;
 use vb_storage::admission::submit_artifact;
 
-// ============================================================================
-// Test helpers
-// ============================================================================
-
-/// Build a minimal valid CompiledWorkflow for testing.
 fn minimal_workflow(value: i64) -> Result<CompiledWorkflow, String> {
     let mut parts = WorkflowParts {
         semantic_source_identity: None,
@@ -70,7 +53,6 @@ fn minimal_workflow(value: i64) -> Result<CompiledWorkflow, String> {
     CompiledWorkflow::try_from_parts(parts).map_err(|e| e.to_string())
 }
 
-/// Owns both a FjallJournal and its backing temporary directory (dropped after journal).
 struct TestJournal {
     journal: FjallJournal,
     _dir: tempfile::TempDir,
@@ -89,11 +71,6 @@ fn temp_journal() -> Result<TestJournal, vb_storage::JournalError> {
     Ok(TestJournal { journal, _dir: dir })
 }
 
-// ============================================================================
-// PI-01: VerificationWarning::is_valid gate range is exhaustive
-// ============================================================================
-
-// PI-01: For any u8 gate value, is_valid() returns true iff gate ∈ [1, 15]
 proptest! {
     #[test]
     fn pi_01_verification_warning_gate_range_exhaustive(gate in 0u8..=255u8) {
@@ -118,7 +95,6 @@ proptest! {
     }
 }
 
-/// PI-01 explicit boundary: MIN_GATE (1) must be valid
 #[test]
 fn pi_01_gate_boundary_min_is_valid() {
     let warning = VerificationWarning {
@@ -133,7 +109,6 @@ fn pi_01_gate_boundary_min_is_valid() {
     );
 }
 
-/// PI-01 explicit boundary: MAX_GATE (15) must be valid
 #[test]
 fn pi_01_gate_boundary_max_is_valid() {
     let warning = VerificationWarning {
@@ -148,7 +123,6 @@ fn pi_01_gate_boundary_max_is_valid() {
     );
 }
 
-/// PI-01 explicit boundary: gate=0 must be invalid
 #[test]
 fn pi_01_gate_zero_is_invalid() {
     let warning = VerificationWarning {
@@ -159,7 +133,6 @@ fn pi_01_gate_zero_is_invalid() {
     assert!(!warning.is_valid(), "gate 0 must be invalid");
 }
 
-/// PI-01 explicit boundary: gate=16 must be invalid
 #[test]
 fn pi_01_gate_one_past_max_is_invalid() -> Result<(), Box<dyn std::error::Error>> {
     let past_max = VerificationWarning::MAX_GATE
@@ -178,11 +151,6 @@ fn pi_01_gate_one_past_max_is_invalid() -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
-// ============================================================================
-// PI-02: Digest roundtrip through submit_artifact and journal read
-// ============================================================================
-
-// PI-02 Invariant (Relaxed policy): digest roundtrip
 proptest! {
     #[test]
     fn pi_02_digest_roundtrip_relaxed(seed in 0u64..1000u64) {
@@ -230,7 +198,6 @@ proptest! {
     }
 }
 
-// PI-02 Invariant (Journaled policy): digest roundtrip
 proptest! {
     #[test]
     fn pi_02_digest_roundtrip_journaled(seed in 0u64..1000u64) {
@@ -270,7 +237,6 @@ proptest! {
     }
 }
 
-// PI-02 Invariant (Strict policy): digest roundtrip
 proptest! {
     #[test]
     fn pi_02_digest_roundtrip_strict(seed in 0u64..1000u64) {
@@ -310,21 +276,18 @@ proptest! {
     }
 }
 
-/// PI-02 anti-invariant: tampered workflow digest is rejected by Journaled/Strict.
-/// (Unit test — tampering requires structured construction, not arbitrary input.)
 #[test]
 fn pi_02_antiinvariant_tampered_digest_rejected() -> Result<(), Box<dyn std::error::Error>> {
     use vb_core::RuntimePolicy;
 
     let journal = temp_journal()?;
 
-    // Build a structurally-valid workflow with an incorrect digest.
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: Box::new([]),
         name: Box::from("tampered"),
-        digest: WorkflowDigest::from_bytes([0xFFu8; 32]), // intentionally wrong
+        digest: WorkflowDigest::from_bytes([0xFFu8; 32]),
         nodes: Box::new([
             node(
                 StepIdx::new(0),
@@ -354,7 +317,6 @@ fn pi_02_antiinvariant_tampered_digest_rejected() -> Result<(), Box<dyn std::err
     };
     let tampered = CompiledWorkflow::try_from_parts(parts)?;
 
-    // Journaled/Strict must reject tampered digest
     let result_journaled = submit_artifact(&journal, &tampered, RuntimePolicy::Journaled);
     assert!(
         matches!(
@@ -375,7 +337,6 @@ fn pi_02_antiinvariant_tampered_digest_rejected() -> Result<(), Box<dyn std::err
         result_strict
     );
 
-    // All policies (including Relaxed) check the artifact digest now.
     let result_relaxed = submit_artifact(&journal, &tampered, RuntimePolicy::Relaxed);
     assert!(
         matches!(

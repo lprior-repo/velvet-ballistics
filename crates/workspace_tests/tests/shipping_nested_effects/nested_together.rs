@@ -1,8 +1,3 @@
-//! Cell E: the retained NestedTogether prohibition at any depth.
-//!
-//! Bead: vb-eirmk.4.7.3. Together inside Together stays a typed compile
-//! refusal rather than a partially lowered source family.
-
 use vb_compile::CompileError;
 use vb_core::{StepIdx, WorkflowError};
 
@@ -51,7 +46,6 @@ fn nested_together_refusal_is_exact_and_deterministic_at_two_depths() -> TestRes
     Ok(())
 }
 
-/// Together nested under Repeat nested in Together is still refused.
 #[test]
 fn together_inside_together_nested_in_repeat_is_refused() -> TestResult {
     let leaf = "- id: deep_leaf\n  set: {output: deep, value: '3'}\n";

@@ -341,7 +341,6 @@ fn focused_and_aggregate_gate_08_reject_field_equal_to_symbols_count() {
 
 #[test]
 fn gate_08_accepts_accessor_path_at_max_depth() {
-    // 16 path segments is the protocol maximum and must be accepted.
     let segments: Vec<PathSegment> = (0..16)
         .map(|i| PathSegment::Field(SymbolId::new(i)))
         .collect();
@@ -359,7 +358,6 @@ fn gate_08_accepts_accessor_path_at_max_depth() {
 
 #[test]
 fn gate_08_rejects_accessor_path_above_max_depth() {
-    // 17 path segments exceeds the protocol maximum (16) and must be rejected.
     let segments: Vec<PathSegment> = (0..17)
         .map(|i| PathSegment::Field(SymbolId::new(i)))
         .collect();
@@ -380,7 +378,6 @@ fn gate_08_rejects_accessor_path_above_max_depth() {
             max: 16,
         })
     );
-    // Focused and canonical (gates) must agree on the boundary.
     assert_eq!(
         crate::gates::validate_gate_08_accessor_path_segments(&parts),
         Err(ValidationError::AccessorPathTooDeep {

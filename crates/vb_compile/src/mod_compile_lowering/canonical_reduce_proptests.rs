@@ -1,13 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Property tests for scoped Reduce lowering boundaries (vb-eirmk.4.4.2).
-//!
-//! - `parse_typed_initial_roundtrip_prop`: every `i64` round-trips as
-//!   `I64`; non-literal, overflow, and non-finite texts yield the canonical
-//!   `aggregate.initial` rejection (field + expected text pinned).
-//! - `checked_width_n_is_exact_prop`: width fits `u16` iff it is at most
-//!   `u16::MAX`; oversize widths fail with the exact offending value.
-
 use super::part_04::checked_width_n;
 use super::part_04::parse_typed_initial;
 use crate::{CompileError, CompileErrors};

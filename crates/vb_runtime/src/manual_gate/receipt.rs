@@ -2,7 +2,6 @@ use super::errors::GateError;
 use vb_core::ids::RunId;
 use vb_core::manual_gate::{ApprovalReceipt, ApproverId, GateDecision, GateDigest, ManualGate};
 
-/// Canonical decision byte for receipt digest encoding.
 fn decision_byte(decision: GateDecision) -> u8 {
     match decision {
         GateDecision::Approve => 0,
@@ -13,10 +12,6 @@ fn decision_byte(decision: GateDecision) -> u8 {
     }
 }
 
-/// Computes the receipt digest binding gate, run, decision, approver,
-/// evidence digest, prompt digest, and decision time, with domain
-/// separation. The same inputs always produce the same digest; any
-/// field change produces a different digest.
 pub fn compute_receipt_digest(
     gate: u64,
     run: RunId,
@@ -41,9 +36,6 @@ pub fn compute_receipt_digest(
     Ok(GateDigest::from_bytes(*hasher.finalize().as_bytes()))
 }
 
-/// Verifies a receipt against its gate: the receipt's evidence and prompt
-/// digests must match the gate, and its digest must equal the digest
-/// recomputed from the receipt's own bound fields.
 pub fn verify_receipt(receipt: &ApprovalReceipt, gate: &ManualGate) -> Result<bool, GateError> {
     if !matches!(
         receipt.decision,

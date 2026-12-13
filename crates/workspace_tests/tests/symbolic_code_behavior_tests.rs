@@ -1,9 +1,3 @@
-//! Behavior tests for Section 16 symbolic diagnostic codes (B-037 through B-047).
-//!
-//! Covers the HasSymbolicCode trait implementation and code() methods on all
-//! six error types: ValidationError, CompileError, YamlError, CoreError,
-//! RuntimeError, JournalError.
-
 #![forbid(unsafe_code)]
 
 use vb_compile::YamlError;
@@ -13,10 +7,6 @@ use vb_core::ids::{SlotIdx, StepIdx};
 use vb_runtime::RuntimeError;
 use vb_storage::JournalError;
 use vb_validate::ValidationError;
-
-// ---------------------------------------------------------------------------
-// B-037, B-038: ValidationError symbolic code coverage
-// ---------------------------------------------------------------------------
 
 #[test]
 fn validation_error_code_returns_symbolic_duplicate_key() {
@@ -64,26 +54,15 @@ fn validation_error_code_returns_symbolic_contract_discovery() {
     assert_eq!(code.numeric_code(), Some(0x0601));
 }
 
-// ---------------------------------------------------------------------------
-// B-039, B-040: CompileError symbolic code
-// ---------------------------------------------------------------------------
-
 #[test]
 fn compile_error_code_returns_symbolic_not_str() {
-    // Compile-time invariant: code() returns SymbolicCode, not &str.
-    // This is verified by the type system.
     fn _assert_symbolic_code_type<F: Fn() -> SymbolicCode>(_f: F) {}
-    // Lethal (L-001): actually invoke the helper with a real CompileError value.
     let error = vb_compile::CompileError::EmptySource;
     let code: SymbolicCode = error.code();
     _assert_symbolic_code_type(|| code);
     assert_eq!(code.as_str(), "MISSING_REQUIRED_FIELD");
     assert_eq!(code.numeric_code(), Some(0x0105));
 }
-
-// ---------------------------------------------------------------------------
-// B-041, B-042: YamlError symbolic code
-// ---------------------------------------------------------------------------
 
 #[test]
 fn yaml_error_code_duplicate_key() {
@@ -149,10 +128,6 @@ fn yaml_error_code_unsupported_trigger() {
     assert_eq!(code.as_str(), "UNSUPPORTED_TRIGGER");
 }
 
-// ---------------------------------------------------------------------------
-// B-043: CoreError symbolic_code()
-// ---------------------------------------------------------------------------
-
 #[test]
 fn core_error_symbolic_code_invalid_program_counter() {
     let error = CoreError::InvalidProgramCounter {
@@ -184,8 +159,6 @@ fn core_error_symbolic_code_budget_exceeded() {
 
 #[test]
 fn core_error_all_symbolic_codes_are_registered() {
-    // Verify that a sample of CoreError symbolic codes round-trip through
-    // the registry.
     let errors: Vec<CoreError> = vec![
         CoreError::InvalidProgramCounter {
             step: StepIdx::new(0),
@@ -201,7 +174,6 @@ fn core_error_all_symbolic_codes_are_registered() {
     ];
     for error in &errors {
         let code = error.symbolic_code();
-        // Verify we can reconstruct from the symbolic string
         let reconstructed = SymbolicCode::from_static(code.as_str());
         assert!(
             reconstructed.is_some(),
@@ -210,10 +182,6 @@ fn core_error_all_symbolic_codes_are_registered() {
         );
     }
 }
-
-// ---------------------------------------------------------------------------
-// B-044: RuntimeError symbolic_code()
-// ---------------------------------------------------------------------------
 
 #[test]
 fn runtime_error_symbolic_code_queue_full() {
@@ -252,10 +220,6 @@ fn runtime_error_all_symbolic_codes_are_registered() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// B-045: JournalError symbolic_code()
-// ---------------------------------------------------------------------------
-
 #[test]
 fn journal_error_symbolic_code_key_capacity() {
     let code = JournalError::KeyCapacity.symbolic_code();
@@ -292,10 +256,6 @@ fn journal_error_all_symbolic_codes_are_registered() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// B-046: HasSymbolicCode trait
-// ---------------------------------------------------------------------------
-
 #[test]
 fn has_symbolic_code_implemented_by_validation_error() {
     let error = ValidationError::DuplicateKey;
@@ -327,10 +287,6 @@ fn has_symbolic_code_implemented_by_journal_error() {
     let code: SymbolicCode = HasSymbolicCode::symbolic_code(&JournalError::KeyCapacity);
     assert_eq!(code.as_str(), "JOURNAL_KEY_CAPACITY");
 }
-
-// ---------------------------------------------------------------------------
-// B-047: HasSymbolicCode determinism
-// ---------------------------------------------------------------------------
 
 #[test]
 fn has_symbolic_code_determinism_validation_error() {

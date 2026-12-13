@@ -1,31 +1,15 @@
-//! CLI Postcard Errors
-//!
-//! Error types for CLI Postcard decode operations.
-
-/// Errors that can occur during Postcard decode.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PostcardError {
-    /// Magic bytes do not match CLI_MAGIC.
     InvalidMagic,
-    /// Header length does not match expected HEADER_SIZE.
     InvalidHeaderLength,
-    /// Payload length exceeds MAX_PAYLOAD.
     PayloadTooLarge,
-    /// Schema version is older than the supported contract.
     VersionTooOld,
-    /// Schema version is newer than the supported contract.
     VersionTooNew,
-    /// Message kind is not the supported CLI postcard payload kind.
     WrongKind,
-    /// Payload digest check failed.
     DigestMismatch,
-    /// CRC check of header failed.
     CrcMismatch,
-    /// The decoded payload metadata does not match the supported CLI contract.
     PayloadMetadataMismatch,
-    /// The decoded CLI payload body is not valid UTF-8 JSON.
     JsonPayloadDecodeFailed,
-    /// Data too short to contain valid header.
     DecodeFailed,
 }
 

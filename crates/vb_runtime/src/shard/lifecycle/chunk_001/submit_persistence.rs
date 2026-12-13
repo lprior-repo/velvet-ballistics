@@ -34,15 +34,13 @@ impl Header {
         admission: &RunAdmission,
     ) -> RuntimeResult<AdmissionBatch> {
         let retained_inputs = self.retained_inputs(shard, workflow, inputs, admission)?;
-        let mut events = vec![
-            self.submitted(),
-            Event::RunAdmission {
-                admission: admission.clone(),
-            },
-        ];
-        for event in self.additional_events(admission) {
-            events.push(event);
-        }
+        let additional = self.additional_events(admission);
+        let mut events = Vec::with_capacity(5);
+        events.push(self.submitted());
+        events.push(Event::RunAdmission {
+            admission: admission.clone(),
+        });
+        events.extend(additional);
         let bytes = shard.journal_batch_bytes(&events)?;
         Ok(AdmissionBatch {
             retained_inputs,

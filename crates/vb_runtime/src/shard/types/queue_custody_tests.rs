@@ -12,8 +12,6 @@ fn reservation() -> PendingQuotaReservation {
     }
 }
 
-// Synthetic reservation injection isolates queue custody, not submit admission.
-// No Shard, migration, Store, replay or runtime tick is exercised.
 #[test]
 fn dequeue_returns_custody_without_releasing_the_ledger() -> TestResult {
     let queue = ShardCommandQueue::new(2)?;

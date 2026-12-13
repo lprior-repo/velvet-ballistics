@@ -1,17 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Current-scope CLI and backend tests for vb-nf2u.
-//!
-//! Historical UI release acceptance tests have been archived to
-//! `docs/history/vb_nf2u_ui_release_acceptance.rs.pre-vb-5aw5i` because
-//! the MASTER explicitly states the current scope is Backend / IR
-//! Interpreter Complete, with UI/codegen/maxperf removed.
-//!
-//! These tests verify:
-//! - Removed UI command refusal
-//! - Core CLI commands function
-//! - Current workspace structure (no removed crates as members)
-
 use std::error::Error;
 use std::process::Command;
 
@@ -68,8 +56,6 @@ impl CommandOutput {
 
 #[test]
 fn removed_ui_command_is_refused_with_unknown_command_error() -> Result<(), Box<dyn Error>> {
-    // The `ui` command was removed from the current command surface.
-    // Invoking it should produce an "unknown command" error.
     let output = run_cli(&["ui"])?;
     assert!(!output.success(), "ui command should fail");
     let all = output.all_output();
@@ -82,7 +68,6 @@ fn removed_ui_command_is_refused_with_unknown_command_error() -> Result<(), Box<
 
 #[test]
 fn removed_ui_release_command_is_not_registered() -> Result<(), Box<dyn Error>> {
-    // There is no `ui-release` CLI command in the current scope.
     let output = run_cli(&["ui-release"])?;
     assert!(!output.success(), "ui-release command should fail");
     let all = output.all_output();
@@ -99,7 +84,6 @@ fn cli_help_lists_current_command_surface() -> Result<(), Box<dyn Error>> {
     assert!(output.success(), "help command should succeed");
     let stdout = &output.stdout;
 
-    // Core commands that must be present
     assert!(stdout.contains("validate"), "missing validate command");
     assert!(stdout.contains("verify"), "missing verify command");
     assert!(stdout.contains("compile"), "missing compile command");
@@ -108,7 +92,6 @@ fn cli_help_lists_current_command_surface() -> Result<(), Box<dyn Error>> {
     assert!(stdout.contains("inspect"), "missing inspect command");
     assert!(stdout.contains("doctor"), "missing doctor command");
 
-    // Removed UI commands should not be in the list
     assert!(!stdout.contains("  ui "), "ui command should not be listed");
     assert!(
         !stdout.contains("  ui-release "),
@@ -146,7 +129,6 @@ fn validate_command_runs_on_valid_workflow() -> Result<(), Box<dyn Error>> {
 fn removed_codegen_ui_crates_are_not_workspace_members() -> Result<(), Box<dyn Error>> {
     let cargo_toml = std::fs::read_to_string(format!("{}/Cargo.toml", WORKSPACE_ROOT))?;
 
-    // vb_codegen, vb_ui_model, vb_ui_makepad are removed from active workspace
     assert!(
         !cargo_toml.contains("\"crates/vb_codegen\""),
         "vb_codegen should not be a workspace member"
@@ -160,7 +142,6 @@ fn removed_codegen_ui_crates_are_not_workspace_members() -> Result<(), Box<dyn E
         "vb_ui_makepad should not be a workspace member"
     );
 
-    // Current scope crates must be members
     assert!(
         cargo_toml.contains("\"crates/vb_core\""),
         "vb_core must be a member"

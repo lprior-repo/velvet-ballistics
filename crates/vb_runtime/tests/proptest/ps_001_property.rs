@@ -1,8 +1,3 @@
-//! PS-001 proptest: TimerDeadline arithmetic (POB-vb-fzgdn-004)
-//! Production binding: crates/vb_runtime/src/shard/timer_wheel.rs TimerWheel
-//!
-//! Property: For any RunId and Instant deadline, TimerWheel::insert succeeds,
-//! get_entry returns the entry with generation=1 on first insert.
 
 use proptest::prelude::*;
 use std::time::Instant;

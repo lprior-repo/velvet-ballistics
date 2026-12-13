@@ -175,7 +175,6 @@ fn inspect_nonexistent_run_returns_not_found() {
     );
 }
 
-// Helper: workflow that finishes immediately (SetConst -> Finish).
 fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let set_const = vb_core::workflow::node(vb_core::ids::StepIdx::ZERO, CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::new(0)), Some(vb_core::ids::StepIdx::new(1)));
     let finish = vb_core::workflow::node(vb_core::ids::StepIdx::new(1), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None);

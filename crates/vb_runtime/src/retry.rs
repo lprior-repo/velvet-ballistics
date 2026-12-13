@@ -1,10 +1,8 @@
 #![forbid(unsafe_code)]
-//! Typed retry-attempt planning from ordered durable run evidence.
 
 use vb_core::ids::{RunId, StepIdx};
 use vb_storage::JournalEvent;
 
-/// A validated transition from a failed attempt to its next attempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RetryAttemptPlan {
     run: RunId,
@@ -14,11 +12,6 @@ pub struct RetryAttemptPlan {
 }
 
 impl RetryAttemptPlan {
-    /// Derives the next attempt from the journal prefix for the observed failed step.
-    ///
-    /// The caller must establish that `step` is the run's currently failed step. This
-    /// constructor independently requires the durable run failure and attempt evidence,
-    /// and rejects attempt overflow before any journal mutation.
     pub fn from_failed_events(
         run: RunId,
         step: StepIdx,
@@ -40,41 +33,32 @@ impl RetryAttemptPlan {
         })
     }
 
-    /// Run whose failed step is being retried.
     #[must_use]
     pub const fn run(self) -> RunId {
         self.run
     }
 
-    /// Exact observed failed step selected for retry.
     #[must_use]
     pub const fn step(self) -> StepIdx {
         self.step
     }
 
-    /// Attempt number whose failure is being retried.
     #[must_use]
     pub const fn failed_attempt(self) -> u16 {
         self.failed_attempt
     }
 
-    /// Checked next attempt number.
     #[must_use]
     pub const fn next_attempt(self) -> u16 {
         self.next_attempt
     }
 }
 
-/// Failures encountered while deriving durable retry authority.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RetryAttemptError {
-    /// The journal does not end in a failed run event.
     RunNotFailed,
-    /// The journal contains evidence for a different run.
     RunMismatch,
-    /// No attempt-tagged failure evidence exists for the observed step.
     FailedStepMissing { step: StepIdx },
-    /// The attempt counter cannot be advanced within the v1 `u16` domain.
     AttemptOverflow { attempt: u16 },
 }
 

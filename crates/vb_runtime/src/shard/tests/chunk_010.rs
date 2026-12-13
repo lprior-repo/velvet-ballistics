@@ -1,6 +1,5 @@
 #[test]
 fn shard_submit_run_reuses_frame_from_pool_after_prior_finish() {
-    // Given a shard where a run finished and returned its frame to the pool
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = finished_workflow() else {
@@ -16,7 +15,6 @@ fn shard_submit_run_reuses_frame_from_pool_after_prior_finish() {
     );
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
-    // When submitting a new run with the same workflow dimensions
     let Some(workflow2) = finished_workflow() else {
         return;
     };
@@ -30,9 +28,7 @@ fn shard_submit_run_reuses_frame_from_pool_after_prior_finish() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then the second run also completes
     assert_eq!(shard.counters().snapshot().runs_completed, 2);
-    // Both runs are finished; pool has all pre-allocated frames available
     assert_eq!(
         shard.frame_pools.get(&(2, 1)).map(FramePool::available),
         Some(4)
@@ -41,7 +37,6 @@ fn shard_submit_run_reuses_frame_from_pool_after_prior_finish() {
 
 #[test]
 fn shard_submit_max_active_runs_boundary_exactly_at_limit_succeeds() {
-    // Given a shard with max_active_runs = 3
     let config = ShardConfig {
         command_queue_capacity: 16,
         trace_capacity: 16,
@@ -51,7 +46,6 @@ fn shard_submit_max_active_runs_boundary_exactly_at_limit_succeeds() {
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
     let mut shard = Shard::new(config).expect("valid test configuration");
-    // When submitting exactly 3 suspended runs (each suspends on Do, staying active)
     let Some(workflow) = suspended_workflow() else {
         return;
     };
@@ -106,9 +100,7 @@ fn shard_submit_max_active_runs_boundary_exactly_at_limit_succeeds() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then all 3 are submitted successfully
     assert_eq!(shard.counters().snapshot().runs_submitted, 3);
-    // And submitting a 4th returns ActiveRunCapacityExceeded
     let Some(workflow) = suspended_workflow() else {
         return;
     };
@@ -134,7 +126,6 @@ fn shard_submit_max_active_runs_boundary_exactly_at_limit_succeeds() {
 
 #[test]
 fn shard_inspect_preserves_latest_response_overwriting_previous() {
-    // Given a shard with two active runs
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(wf1) = suspended_workflow() else {
@@ -167,7 +158,6 @@ fn shard_inspect_preserves_latest_response_overwriting_previous() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // When inspecting run1 then run2 without taking the first response
     assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run: run1,
@@ -184,7 +174,6 @@ fn shard_inspect_preserves_latest_response_overwriting_previous() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then only the last inspect response is available (first was overwritten)
     let response = shard.take_inspect_response();
     match response {
         Some(InspectResponse::Found(snap)) => {
@@ -197,13 +186,9 @@ fn shard_inspect_preserves_latest_response_overwriting_previous() {
     }
 }
 
-// =========================================================================
-// Phase 2 adversarial BDD tests — shard resource exhaustion & security
-// =========================================================================
 
 #[test]
 fn shard_queue_full_prevents_further_command_submission() {
-    // Given a shard with command queue capacity of 2
     let config = ShardConfig {
         command_queue_capacity: 2,
         trace_capacity: 4,
@@ -213,10 +198,8 @@ fn shard_queue_full_prevents_further_command_submission() {
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
     let shard = Shard::new(config).expect("valid test configuration");
-    // When filling the queue with 2 commands
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    // Then the third command is rejected with QueueFull
     assert_eq!(
         shard.enqueue(ShardCommand::Shutdown),
         Err(RuntimeError::QueueFull)
@@ -225,7 +208,6 @@ fn shard_queue_full_prevents_further_command_submission() {
 
 #[test]
 fn shard_active_run_capacity_exhausted_returns_precise_capacity_error() {
-    // Given a shard with max_active_runs = 2
     let config = ShardConfig {
         command_queue_capacity: 16,
         trace_capacity: 16,
@@ -245,7 +227,6 @@ fn shard_active_run_capacity_exhausted_returns_precise_capacity_error() {
         return;
     };
 
-    // When submitting 2 runs (both suspend on Do, so stay active)
     assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: super::RunId::new(1),
@@ -268,7 +249,6 @@ fn shard_active_run_capacity_exhausted_returns_precise_capacity_error() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then the third submit is rejected with capacity 2
     assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             run: super::RunId::new(3),
@@ -287,7 +267,6 @@ fn shard_active_run_capacity_exhausted_returns_precise_capacity_error() {
 
 #[test]
 fn shard_action_completed_for_wrong_run_returns_run_not_found() {
-    // Given a shard with an active suspended run
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = suspended_workflow() else {
@@ -303,7 +282,6 @@ fn shard_action_completed_for_wrong_run_returns_run_not_found() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // When completing an action for a different run
     assert_eq!(
         shard.enqueue(ShardCommand::ActionCompletedLegacy {
             run: super::RunId::new(999),
@@ -311,6 +289,5 @@ fn shard_action_completed_for_wrong_run_returns_run_not_found() {
         }),
         Ok(())
     );
-    // Then tick returns RunNotFound
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
 }

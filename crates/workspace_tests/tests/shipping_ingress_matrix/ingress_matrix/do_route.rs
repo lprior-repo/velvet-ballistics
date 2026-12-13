@@ -1,6 +1,3 @@
-//! Action `do` over the real Unix socket with resolver-supplied contracts,
-//! dropped while pending and completed through the production port.
-
 #![forbid(unsafe_code)]
 
 use std::io::Write;

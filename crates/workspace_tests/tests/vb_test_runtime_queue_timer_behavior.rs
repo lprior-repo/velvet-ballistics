@@ -1,23 +1,9 @@
 #![forbid(unsafe_code)]
-//! BEHAVIOR tests for vb_runtime timer wheel.
-//!
-//! Tests cover:
-//! - Timer wheel scheduling behavior
-//! - Overflow and boundedness behavior
-//! - Exact timing assertions
-//!
-//! Note: The BoundedActionCompletionQueue (action_queue) is not publicly exported
-//! from vb_runtime. Timer wheel tests use the public vb_runtime::shard::timer_wheel API.
 
 use vb_core::ids::RunId;
 use vb_runtime::shard::timer_wheel::TimerWheel;
 use vb_runtime::shard::types::PendingTimerKind;
 
-// ============================================================================
-// GROUP: Timer Wheel Insert and Cancel Behavior
-// ============================================================================
-
-/// Verifies insert creates a timer and cancel removes it.
 #[test]
 fn timer_wheel_insert_and_cancel_round_trip() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -37,7 +23,6 @@ fn timer_wheel_insert_and_cancel_round_trip() -> Result<(), Box<dyn std::error::
     Ok(())
 }
 
-/// Verifies cancel returns false for nonexistent timer.
 #[test]
 fn timer_wheel_cancel_nonexistent_returns_false() {
     let mut wheel = TimerWheel::new();
@@ -45,7 +30,6 @@ fn timer_wheel_cancel_nonexistent_returns_false() {
     assert!(!result, "cancel must return false for nonexistent timer");
 }
 
-/// Verifies replacing an existing timer updates the deadline and kind.
 #[test]
 fn timer_wheel_replace_updates_deadline_and_kind() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -57,14 +41,12 @@ fn timer_wheel_replace_updates_deadline_and_kind() -> Result<(), Box<dyn std::er
         .checked_add(std::time::Duration::from_millis(20))
         .ok_or("instant add overflow")?;
 
-    // Insert with Wait kind
     wheel
         .insert(RunId::new(1), d1, PendingTimerKind::Wait)
         .map_err(|e| format!("{e:?}"))?;
     assert_eq!(wheel.get_kind(RunId::new(1)), Some(PendingTimerKind::Wait));
     assert_eq!(wheel.next_deadline(), Some(d1));
 
-    // Replace with Ask kind and later deadline
     wheel
         .insert(RunId::new(1), d2, PendingTimerKind::Ask)
         .map_err(|e| format!("{e:?}"))?;
@@ -82,11 +64,6 @@ fn timer_wheel_replace_updates_deadline_and_kind() -> Result<(), Box<dyn std::er
     Ok(())
 }
 
-// ============================================================================
-// GROUP: Timer Wheel Fire Expired Behavior
-// ============================================================================
-
-/// Verifies fire_expired returns only timers whose deadline has passed.
 #[test]
 fn timer_wheel_fire_expired_returns_only_past_deadlines() -> Result<(), Box<dyn std::error::Error>>
 {
@@ -118,7 +95,6 @@ fn timer_wheel_fire_expired_returns_only_past_deadlines() -> Result<(), Box<dyn 
     Ok(())
 }
 
-/// Verifies fire_expired at exact deadline fires the timer.
 #[test]
 fn timer_wheel_fire_expired_at_exact_deadline_fires() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -134,7 +110,6 @@ fn timer_wheel_fire_expired_at_exact_deadline_fires() -> Result<(), Box<dyn std:
     Ok(())
 }
 
-/// Verifies fire_expired drains all expired timers in deadline order.
 #[test]
 fn timer_wheel_fire_expired_returns_deadline_order() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -156,7 +131,6 @@ fn timer_wheel_fire_expired_returns_deadline_order() -> Result<(), Box<dyn std::
     let fired = wheel.fire_expired(now);
 
     assert_eq!(fired.len(), 2, "both expired timers must fire");
-    // Must be in deadline order (d1 before d2)
     assert_eq!(
         fired.first().map(|e| e.run),
         Some(RunId::new(1)),
@@ -174,7 +148,6 @@ fn timer_wheel_fire_expired_returns_deadline_order() -> Result<(), Box<dyn std::
     Ok(())
 }
 
-/// Verifies multiple timers at same deadline all fire together.
 #[test]
 fn timer_wheel_multiple_runs_at_same_deadline() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -201,11 +174,6 @@ fn timer_wheel_multiple_runs_at_same_deadline() -> Result<(), Box<dyn std::error
     Ok(())
 }
 
-// ============================================================================
-// GROUP: Timer Wheel Generation Behavior
-// ============================================================================
-
-/// Verifies generation increments on each replacement (validates freshness).
 #[test]
 fn timer_wheel_generation_increments_on_replace() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -232,11 +200,6 @@ fn timer_wheel_generation_increments_on_replace() -> Result<(), Box<dyn std::err
     Ok(())
 }
 
-// ============================================================================
-// GROUP: Timer Wheel Next Deadline Behavior
-// ============================================================================
-
-/// Verifies next_deadline returns earliest deadline.
 #[test]
 fn timer_wheel_next_deadline_returns_earliest() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -263,7 +226,6 @@ fn timer_wheel_next_deadline_returns_earliest() -> Result<(), Box<dyn std::error
     Ok(())
 }
 
-/// Verifies next_deadline returns None when wheel is empty.
 #[test]
 fn timer_wheel_next_deadline_none_when_empty() {
     let wheel = TimerWheel::new();
@@ -273,14 +235,13 @@ fn timer_wheel_next_deadline_none_when_empty() {
     );
 }
 
-/// Verifies next_deadline updates after firing earliest timer.
 #[test]
 fn timer_wheel_next_deadline_updates_after_fire() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
     let now = std::time::Instant::now();
     let d1 = now
         .checked_sub(std::time::Duration::from_millis(50))
-        .ok_or("instant sub underflow")?; // past, fires first
+        .ok_or("instant sub underflow")?;
     let d2 = now
         .checked_add(std::time::Duration::from_millis(100))
         .ok_or("instant add overflow")?;
@@ -308,11 +269,6 @@ fn timer_wheel_next_deadline_updates_after_fire() -> Result<(), Box<dyn std::err
     Ok(())
 }
 
-// ============================================================================
-// GROUP: Timer Wheel Boundedness
-// ============================================================================
-
-/// Verifies len() tracks active timers accurately.
 #[test]
 fn timer_wheel_len_tracks_active_timers() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -338,7 +294,6 @@ fn timer_wheel_len_tracks_active_timers() -> Result<(), Box<dyn std::error::Erro
     Ok(())
 }
 
-/// Verifies get_entry returns correct entry with generation.
 #[test]
 fn timer_wheel_get_entry_returns_correct_entry() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -356,7 +311,6 @@ fn timer_wheel_get_entry_returns_correct_entry() -> Result<(), Box<dyn std::erro
     Ok(())
 }
 
-/// Verifies get_kind returns correct kind for existing run.
 #[test]
 fn timer_wheel_get_kind_returns_correct_kind() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -375,7 +329,6 @@ fn timer_wheel_get_kind_returns_correct_kind() -> Result<(), Box<dyn std::error:
     Ok(())
 }
 
-/// Verifies default timer wheel is empty.
 #[test]
 fn timer_wheel_default_is_empty() {
     let wheel = TimerWheel::default();
@@ -383,11 +336,6 @@ fn timer_wheel_default_is_empty() {
     assert_eq!(wheel.len(), 0);
 }
 
-// ============================================================================
-// GROUP: Timer Wheel Run-Indexed Lookup
-// ============================================================================
-
-/// Verifies timer can be looked up by run after insert.
 #[test]
 fn timer_wheel_run_lookup_after_insert() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -404,7 +352,6 @@ fn timer_wheel_run_lookup_after_insert() -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
-/// Verifies canceling removes from both indexes.
 #[test]
 fn timer_wheel_cancel_removes_from_both_indexes() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -425,7 +372,6 @@ fn timer_wheel_cancel_removes_from_both_indexes() -> Result<(), Box<dyn std::err
     Ok(())
 }
 
-/// Verifies is_empty returns true only when wheel has no timers.
 #[test]
 fn timer_wheel_is_empty_reflects_actual_state() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -443,7 +389,6 @@ fn timer_wheel_is_empty_reflects_actual_state() -> Result<(), Box<dyn std::error
     Ok(())
 }
 
-/// Verifies fire_expired does not fire future timers.
 #[test]
 fn timer_wheel_fire_expired_ignores_future_timers() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();
@@ -472,7 +417,6 @@ fn timer_wheel_fire_expired_ignores_future_timers() -> Result<(), Box<dyn std::e
     Ok(())
 }
 
-/// Verifies canceling one timer does not affect others.
 #[test]
 fn timer_wheel_cancel_one_does_not_affect_others() -> Result<(), Box<dyn std::error::Error>> {
     let mut wheel = TimerWheel::new();

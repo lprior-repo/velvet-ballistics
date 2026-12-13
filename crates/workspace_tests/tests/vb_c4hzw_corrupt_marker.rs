@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-// Runtime policy recovery: corrupt emergency marker with unsupported version.
-// Verifies that a corrupted emergency deny marker causes precise typed failure
-// rather than silent default to inactive.
 
 use std::sync::Arc;
 
@@ -124,7 +121,6 @@ fn corrupt_emergency_marker_causes_precise_typed_failure() -> TestResult {
     let catalog = ExecutorCatalog::run_registered_conformance()?;
     let pack = catalog.register_pack(&contract, scope(), RecoveryClass::ReconcileReceipt)?;
 
-    // Phase 1: Persist accepted artifact only; no runtime execution
     let journal = Arc::new(FjallJournal::open(
         dir.path(),
         Some(FjallConfig::default()),
@@ -138,10 +134,8 @@ fn corrupt_emergency_marker_causes_precise_typed_failure() -> TestResult {
     )?;
     drop(journal);
 
-    // Phase 2: Corrupt the emergency_deny keyspace with version 99
     corrupt_emergency_marker(dir.path())?;
 
-    // Phase 3: Reopen fresh runtime, configure policy, submit new legal run
     let journal_reopen = Arc::new(FjallJournal::open(
         dir.path(),
         Some(FjallConfig::default()),
@@ -171,7 +165,6 @@ fn corrupt_emergency_marker_causes_precise_typed_failure() -> TestResult {
     )?;
     runtime.tick_all()?;
 
-    // Derive actual ticket and catalog grant for real artifact
     let ticket = runtime
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or("expected pending action ticket")?;
@@ -179,10 +172,8 @@ fn corrupt_emergency_marker_causes_precise_typed_failure() -> TestResult {
     let (scoped, dispatch) =
         scoped_grant_fixture::issue_scoped(&catalog, &artifact, &grant, ticket, scope(), 21)?;
 
-    // Record full boundary snapshot BEFORE execute
     let pending_before = runtime.pending_boundary_snapshot(8);
 
-    // Phase 4: Execute -> expect precise typed error from corrupt marker
     let register_path = dir.path().join("register");
     let mut adapter = FjallRegister::open(&register_path, 8)?;
     let result = runtime.execute_registered_action(
@@ -193,7 +184,6 @@ fn corrupt_emergency_marker_causes_precise_typed_failure() -> TestResult {
         vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]),
     );
 
-    // Verify precise typed error: StorageJournalAppend wrapping EmergencyDenyMarkerUnsupportedVersion { version: 99 }
     let is_correct_error = matches!(
         &result,
         Err(RegisteredExecutionError::Runtime(err))
@@ -212,7 +202,6 @@ fn corrupt_emergency_marker_causes_precise_typed_failure() -> TestResult {
         "expected precise typed error JournalError::EmergencyDenyMarkerUnsupportedVersion {{ version: 99 }}, got {result:?}"
     );
 
-    // Verify zero effects
     assert_eq!(
         adapter.effect_count()?,
         0,
@@ -223,7 +212,6 @@ fn corrupt_emergency_marker_causes_precise_typed_failure() -> TestResult {
         "register target must be empty after failed execute"
     );
 
-    // Verify boundary unchanged: full snapshot equal, ticket unchanged
     let pending_after = runtime.pending_boundary_snapshot(8);
     assert_eq!(
         pending_before, pending_after,
@@ -237,7 +225,6 @@ fn corrupt_emergency_marker_causes_precise_typed_failure() -> TestResult {
         "exact ticket must be unchanged after corrupt marker failure"
     );
 
-    // Verify no policy decision event persisted (error before strict decision)
     let events = vb_storage::read_run_events(&journal_reopen, run)?;
     let decision_events: Vec<&JournalEvent> = events
         .iter()

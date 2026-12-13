@@ -1,38 +1,22 @@
 #![forbid(unsafe_code)]
-//! Key decode error types for storage key parsing.
-//!
-//! Separate from `JournalError` because key decoding is a pure parsing
-//! operation that does not involve I/O or persistence.
 
-/// Errors produced by `decode_storage_key` and `try_key_prefix`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum KeyDecodeError {
-    /// Input is empty (length 0).
     #[error("storage key is empty")]
     EmptyKey,
-    /// First byte is not one of the nine known prefix constants.
     #[error("unknown storage key prefix: {prefix:#04x}")]
-    UnknownPrefix {
-        /// The unknown prefix byte encountered.
-        prefix: u8,
-    },
-    /// Input length does not match the expected key size for the given prefix.
+    UnknownPrefix { prefix: u8 },
     #[error(
         "storage key length mismatch for prefix {prefix:#04x}: expected {expected}, got {actual}"
     )]
     KeyLengthMismatch {
-        /// The prefix byte (one of the nine known prefixes).
         prefix: u8,
-        /// The expected key length in bytes.
         expected: usize,
-        /// The actual input length in bytes.
         actual: usize,
     },
-    /// RunId field decoded as 0 (invalid per domain rules).
     #[error("invalid run identifier (zero) in storage key")]
     InvalidRunId,
-    /// EventSeq field decoded as u64::MAX (reserved sentinel).
     #[error("reserved event sequence sentinel (u64::MAX) in storage key")]
     ReservedSeqSentinel,
 }

@@ -1,5 +1,3 @@
-//! Tests for the replay module.
-
 use crate::errors::CoreError;
 use crate::frame::RunFrame;
 use crate::ids::{ConstIdx, ExprIdx, ListId, RunId, SlotIdx, StepIdx, SymbolId, WorkflowDigest};
@@ -18,6 +16,17 @@ use crate::value::Taint;
 
 use super::step::ReplayAction;
 use super::{ReplayEngine, ReplayError, SuspensionKind};
+
+#[test]
+fn iteration_limit_retains_the_exhausted_resource() {
+    let resource = "collect_pages";
+    assert_eq!(
+        super::engine_to_replay_err(crate::errors::EngineError::IterationLimitExceeded {
+            resource
+        }),
+        ReplayError::IterationLimitExceeded { resource }
+    );
+}
 
 include!("tests/basic_replay.rs");
 

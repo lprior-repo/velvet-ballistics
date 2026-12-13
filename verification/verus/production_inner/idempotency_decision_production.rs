@@ -1,31 +1,15 @@
-// SPDX-License-Identifier: MIT
-//
-// ============================================================================
-// IN-TREE PRODUCTION-SOURCE MIRROR for idempotency decision
-// ============================================================================
-//
-// This file is a VERBATIM mirror of the production idempotency-decision
-// types and decision fns.
-//
-// Production sources mirrored:
-//   - `vb_core::action::SideEffect`         (crates/vb_core/src/action/contract.rs:23-34)
-// Production `crates/vb_core/src/action/contract.rs:23-34`
-//   - `vb_core::action::RetrySafety`        (crates/vb_core/src/action/contract.rs:40-47)
-// Production `crates/vb_core/src/action/contract.rs:40-47`
-//   - `vb_core::action::Idempotency`        (crates/vb_core/src/action/contract.rs:10-17)
-// Production `crates/vb_core/src/action/contract.rs:10-17`
-//   - `vb_core::action::ActionContract`     (crates/vb_core/src/action/contract.rs:83-105)
-//   - `vb_storage::admission::is_contract_idempotency_accepted`
-//                                            (crates/vb_storage/src/admission.rs:189-203)
-// Production `crates/vb_storage/src/admission.rs:189-203`
-//   - `vb_validate::idempotency_contract::is_statically_idempotent_contract`
-//                                            (crates/vb_validate/src/idempotency_contract.rs:44-91)
-// Production `crates/vb_validate/src/idempotency_contract.rs:44-91`
-//
-// DRIFT POLICY: `crates/vb_core/src/action/contract.rs:10-105`
-// Regenerate this file whenever production changes. Any rename of
-// the contract enums or signature change in `is_statically_idempotent_contract`
-// breaks the `extern_idempotency_decision` Verus build.
+//   - `vb_core::action::SideEffect`         (crates/vb_core/src/action/contract.rs:18-24)
+// Production `crates/vb_core/src/action/contract.rs:18-24`
+//   - `vb_core::action::RetrySafety`        (crates/vb_core/src/action/contract.rs:29-33)
+// Production `crates/vb_core/src/action/contract.rs:29-33`
+//   - `vb_core::action::Idempotency`        (crates/vb_core/src/action/contract.rs:9-13)
+// Production `crates/vb_core/src/action/contract.rs:9-13`
+//   - `vb_core::action::ActionContract`     (crates/vb_core/src/action/contract.rs:59-70)
+//                                            (crates/vb_storage/src/admission.rs:123-135)
+// Production `crates/vb_storage/src/admission.rs:123-135`
+//                                            (crates/vb_validate/src/idempotency_contract.rs:38-83)
+// Production `crates/vb_validate/src/idempotency_contract.rs:38-83`
+// DRIFT POLICY: `crates/vb_core/src/action/contract.rs:9-70`
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
@@ -144,8 +128,6 @@ pub fn is_statically_idempotent_contract(
         (_, RetrySafety::Safe | RetrySafety::KeyRequired, Idempotency::IdempotentExternal) => {
             Ok(())
         }
-        // `SideEffect`, `RetrySafety`, and `Idempotency` are all `#[non_exhaustive]`.
-        // Any unrecognized combination is treated as an invalid contract.
         (side_effect, retry_safety, idempotency) => {
             Err(IdempotencyContractViolation::InvalidContract {
                 action: contract.id,

@@ -65,8 +65,6 @@ fn pending_status_and_test_panic_preserve_static_custody_until_reap() -> Result<
                 })
                 .map_err(FixtureError::from)?,
         );
-        // Hold suite serialization across this intentional failure/recovery pair.
-        // The inner caller frame unwinds, while static custody retains the worker.
         let boundary = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             assert!(owner.try_reap().is_none());
             assert!(matches!(
@@ -176,7 +174,6 @@ fn queued_extra_connection_rejects_success() {
         let response = raw(&endpoint, b"GET / HTTP/1.1\r\n\r\n")?;
         assert_eq!(response, RESPONSE);
         let extra = TcpStream::connect_timeout(&endpoint.address, IO_BUDGET)?;
-        // Completion of connect precedes releasing the fixture worker.
         drop(extra);
         Ok(())
     });
@@ -244,7 +241,6 @@ fn held_body_cleanup_pending_keeps_worker_until_explicit_reap() -> Result<(), Fi
                     parsed && matches!(observed, Err(crate::AttemptFailure::Timeout));
             },
         );
-        // Do not assert before reaping: a failed oracle must not skip cleanup.
         let pending_status = matches!(result, Err(FixtureFailure::CleanupPending));
         let retained = owner.worker.is_some();
         let capture = owner.wait_reap()?;
@@ -277,7 +273,6 @@ fn completed_local_cleanup(
         }
         let state = cleanup_state(&mut owner);
         let retained = owner.worker.is_some();
-        // Even a failed completion oracle must not detach an owned test worker.
         let joined = owner
             .worker
             .take()
@@ -364,7 +359,6 @@ fn cleanup_state_reaps_panicked_real_local_worker() -> Result<(), FixtureError> 
 
 #[test]
 fn public_cleanup_poll_observes_empty_state_without_recursive_serial_lock() {
-    // Public polling acquires serialization itself; do not hold SERIAL here.
     assert_eq!(
         crate::poll_local_conformance_cleanup(),
         LocalCleanupState::NoWorker

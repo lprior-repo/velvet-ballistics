@@ -5,8 +5,6 @@ use vb_core::workflow::CompiledNodeKind;
 
 use super::super::test_helpers::{finish_node, make_parts, nop_node};
 
-// -- Pass cases --
-
 #[test]
 fn accepts_valid_finish_node() {
     let parts = make_parts(vec![finish_node(0, 0)], 1);
@@ -87,8 +85,6 @@ fn accepts_nop_node() {
     let parts = make_parts(vec![nop_node(0)], 0);
     assert_eq!(validate_gate_09_slot_references(&parts), Ok(()));
 }
-
-// -- Fail cases --
 
 #[test]
 fn rejects_output_slot_out_of_range() {
@@ -189,10 +185,6 @@ fn rejects_do_input_out_of_range() {
 
 #[test]
 fn rejects_node_error_slot_out_of_range() {
-    // Node-level error_slot is a SlotIdx reference and must be within slot_count.
-    // Previously gate 09 only validated `node.output`, leaving `node.error_slot`
-    // unchecked even though it is a slot reference written before routing to the
-    // error handler.
     let node = vb_core::workflow::node_with_handler(
         StepIdx::new(0),
         CompiledNodeKind::Nop,

@@ -1,8 +1,3 @@
-//! Reference replay model.
-//!
-//! This is the canonical reference implementation for journal replay.
-//! Use this to verify replay correctness.
-
 use std::collections::BTreeMap;
 use vb_core::{RunId, StepIdx};
 use vb_storage::JournalEvent;

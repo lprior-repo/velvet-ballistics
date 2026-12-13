@@ -1,10 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Strict YAML profile enforcement.
-//!
-//! This module implements the "strict profile" that rejects YAML features
-//! incompatible with the velvet-ballistics workflow definition language.
-
 #[path = "yaml_profile_dupkeys.rs"]
 mod profile_dupkeys;
 #[path = "yaml_profile_validation.rs"]

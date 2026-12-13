@@ -57,8 +57,6 @@ fn recovery_rejects_journaled_decision_after_deadline() -> Result<(), Box<dyn st
         .ok_or("fixture deadline is u64::MAX")?;
     let mut at_deadline = input(GateDecision::Deny);
     at_deadline.decided_at_ms = deadline;
-    // Live admission would reject a post-deadline decision, so the journal row is
-    // forged by moving a valid at-deadline record one millisecond past the window.
     let mut record = evaluate_bound_decision(
         &gate,
         OPENED_AT_MS,

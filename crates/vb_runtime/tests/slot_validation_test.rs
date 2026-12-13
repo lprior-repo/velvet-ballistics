@@ -5,14 +5,6 @@
     clippy::get_first,
     clippy::indexing_slicing
 )]
-//! PS-006: Slot Validation — behavior tests (F1-F4).
-//!
-//! Tests the `timer_registration_required` helper which determines whether
-//! a given workflow step requires timer registration.
-//!
-//! Uses `CompiledWorkflow::try_from_parts` to construct minimal workflows
-//! with various node kinds (WaitUntil, WaitEvent, Ask, Do, Finish) and
-//! validates that timer registration is correctly identified.
 
 use vb_core::frame::RunFrame;
 use vb_core::ids::{ActionId, SlotIdx, StepIdx, WorkflowDigest};
@@ -83,8 +75,6 @@ fn make_wf_with_kind(
     CompiledWorkflow::try_from_parts(parts).ok()
 }
 
-// ---------- Behavior F1: WaitUntil requires timer registration ----------
-
 #[test]
 fn wait_until_node_requires_timer_registration() -> Result<(), String> {
     let wf = make_wf_with_kind(
@@ -99,8 +89,6 @@ fn wait_until_node_requires_timer_registration() -> Result<(), String> {
     assert!(timer_registration_required(&state, StepIdx::ZERO));
     Ok(())
 }
-
-// ---------- Behavior F2: WaitEvent with timeout requires timer ----------
 
 #[test]
 fn wait_event_with_timeout_requires_timer_registration() -> Result<(), String> {
@@ -134,8 +122,6 @@ fn wait_event_without_timeout_does_not_require_timer_registration() -> Result<()
     Ok(())
 }
 
-// ---------- Behavior F3: Ask with timeout requires timer ----------
-
 #[test]
 fn ask_with_timeout_requires_timer_registration() -> Result<(), String> {
     let wf = make_wf_with_kind(
@@ -168,8 +154,6 @@ fn ask_without_timeout_does_not_require_timer_registration() -> Result<(), Strin
     Ok(())
 }
 
-// ---------- Behavior F4: Non-timer nodes do not require registration ----------
-
 #[test]
 fn do_node_does_not_require_timer_registration() -> Result<(), String> {
     let wf = make_wf_with_kind(
@@ -201,8 +185,6 @@ fn finish_node_does_not_require_timer_registration() -> Result<(), String> {
     Ok(())
 }
 
-// ---------- Out-of-bounds step ----------
-
 #[test]
 fn timer_registration_required_returns_false_for_out_of_bounds_step() -> Result<(), String> {
     let wf = make_wf_with_kind(
@@ -214,7 +196,6 @@ fn timer_registration_required_returns_false_for_out_of_bounds_step() -> Result<
     )
     .ok_or("WaitUntil workflow")?;
     let state = make_run_state(wf)?;
-    // Step 99 doesn't exist in the 1-node workflow
     assert!(!timer_registration_required(&state, StepIdx::new(99)));
     Ok(())
 }

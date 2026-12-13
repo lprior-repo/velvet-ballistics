@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Shard construction, queue operations, and core tick processing.
 
 include!("impl_parts/chunk_004.rs");
 include!("impl_parts/chunk_001.rs");

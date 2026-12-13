@@ -183,8 +183,6 @@ fn yaml_nested_repeat_reexecutes_locally_handled_failure() -> TestResult {
 #[test]
 fn yaml_repeat_reexecutes_chained_local_recovery() -> TestResult {
     let body = "- id: failing\n  on_error: {handler: also_failing}\n  set: {output: quotient, value: '1 / $zero'}\n- id: also_failing\n  on_error: {handler: recovered}\n  set: {output: second_quotient, value: '2 / $zero'}\n- id: recovered\n  set: {output: recovered, value: '7'}\n";
-    // The first declared handler also fails twice; the terminal handler
-    // supplies the lexical body result and both failures must be rearmed.
     let yaml = source(&repeated("outer", body));
     let workflow = vb_compile::compile_workflow(yaml.as_bytes())?;
     let mut frame = vb_core::new_run_frame(RunId::new(1), &workflow)?;

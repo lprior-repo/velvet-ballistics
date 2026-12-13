@@ -160,11 +160,6 @@ mod snapshot_tests {
         assert!(loaded.taint.is_empty());
     }
 
-    // SC-002 / master §18: EventSeq::MAX is a reserved sentinel and must NOT
-    // be encodable. `put_snapshot` calls `run_snapshot_key` (which routes to
-    // `sequenced_run_key`); that encoder currently accepts MAX. When the
-    // encoder is patched to reject MAX, `put_snapshot` will return
-    // `Err(JournalError::SequenceOverflow)` and this test will pass.
     #[test]
     fn put_snapshot_rejects_event_seq_max_sentinel() {
         let (_temp, journal) = temp_journal();
@@ -205,11 +200,6 @@ mod snapshot_tests {
         assert_eq!(lb.run, run_b);
     }
 
-    // Round 10 issue 7: regression test that an overlong key in the
-    // snapshot keyspace is rejected by `latest_durable_snapshot_seq`
-    // with `TrimError::IncompleteTrim { deleted_count: 0 }`, NOT
-    // returned as a successful seq (which would otherwise silently
-    // delete the wrong pre-snapshot events).
     #[test]
     fn latest_durable_snapshot_seq_rejects_malformed_overlong_key() {
         let (_temp, journal) = temp_journal();
@@ -220,9 +210,6 @@ mod snapshot_tests {
             .put_snapshot(&valid)
             .expect("put_snapshot should succeed");
 
-        // 9 prefix+run bytes + 4 extra trailing bytes = 13 bytes total,
-        // longer than the 17-byte `RunSnapshot` key shape but with a
-        // valid `0x12` (RunSnapshot) prefix.
         let mut overlong: Vec<u8> = vec![0x12, 0, 0, 0, 0, 0, 0, 0, 1];
         overlong.extend_from_slice(b"XYZ0");
         journal
@@ -239,7 +226,6 @@ mod snapshot_tests {
             ),
         }
 
-        // Direct `snapshot(...)` round-trip still works for the valid seq.
         let loaded = journal
             .snapshot(run, EventSeq::new(5))
             .expect("snapshot lookup should succeed")
@@ -247,10 +233,6 @@ mod snapshot_tests {
         assert_eq!(loaded.seq, EventSeq::new(5));
     }
 
-    // Round 10 issue 4: regression test that `put_snapshot` commits with
-    // a strict durability barrier, so the snapshot key is visible to a
-    // fresh journal opening the same on-disk path (no extra fsync from
-    // the test process).
     #[test]
     fn put_snapshot_persists_strictly() {
         let temp = tempfile::tempdir().expect("tempdir creation should succeed");
@@ -264,12 +246,8 @@ mod snapshot_tests {
             journal
                 .put_snapshot(&snapshot)
                 .expect("put_snapshot should succeed");
-        } // journal dropped without explicit close
+        }
 
-        // Fresh open on the same on-disk path; if `put_snapshot` had
-        // skipped the strict barrier, Fjall's lazy WAL would leave the
-        // snapshot unobservable after the drop. A strict `SyncAll`
-        // barrier guarantees the snapshot is durable here.
         let reopened = FjallJournal::open(temp.path(), None).expect("reopen should succeed");
         let loaded = reopened
             .snapshot(run, EventSeq::new(10))
@@ -281,10 +259,6 @@ mod snapshot_tests {
         assert_eq!(loaded.slots, vec![0x01, 0x02, 0x03]);
     }
 
-    /// Hand-forges a snapshot record with the given envelope schema
-    /// version: encodes honestly, then overwrites the little-endian u16
-    /// at header offset 4. The writer never emits these versions, so the
-    /// bytes are adversarial by construction, not encoder output.
     fn forged_version_snapshot_value(
         run: RunId,
         seq: u64,
@@ -317,10 +291,6 @@ mod snapshot_tests {
             .expect("raw snapshot insert should succeed");
     }
 
-    // vb-f8lko: unknown/future envelope schema versions fail closed at
-    // the snapshot trust boundary through the shared §77.17 seam. The
-    // schema check precedes the header CRC, so the forged version (not a
-    // checksum error) decides the outcome.
     #[test]
     fn snapshot_load_fails_closed_on_unknown_schema_version() {
         let (_temp, journal) = temp_journal();
@@ -346,8 +316,6 @@ mod snapshot_tests {
         }
     }
 
-    // vb-f8lko: an older major line needs explicit migration at the
-    // snapshot boundary; it is never silently accepted as current.
     #[test]
     fn snapshot_load_requires_explicit_migration_for_older_schema() {
         let (_temp, journal) = temp_journal();

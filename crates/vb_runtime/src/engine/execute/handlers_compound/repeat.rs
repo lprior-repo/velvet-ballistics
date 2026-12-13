@@ -1,5 +1,3 @@
-//! Repeat loop handlers.
-
 use vb_core::frame::RunFrame;
 use vb_core::ids::{SlotIdx, StepIdx};
 

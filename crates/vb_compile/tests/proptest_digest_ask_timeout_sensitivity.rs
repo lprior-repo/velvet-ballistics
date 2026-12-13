@@ -1,16 +1,3 @@
-// Verification artifact: proptest_digest_ask_timeout_sensitivity.rs
-// PO: PO-PROPTEST-002 — Changing an Ask timeout changes the canonical digest
-// Bead: vb-xi2f.33 / P1: digest covers ask semantics
-// Verifier: proptest 1.x
-// Command: cargo test --test proptest_digest_ask_timeout_sensitivity
-//
-// Proof obligations:
-// - PO-PROPTEST-002: For N=1000 random timeout pairs, digest(A) != digest(B)
-//   when timeouts differ (INV-ASK-002). Covers None, Some(""), and Some(arbitrary).
-//
-// GOD RULE 1: Uses proptest strategies, not hardcoded values.
-// GOD RULE 2: Binds to actual Rust canonical_digest() implementation.
-
 #![forbid(unsafe_code)]
 
 use proptest::prelude::*;
@@ -45,21 +32,16 @@ fn source_with_ask_timeout(timeout: Option<String>) -> WorkflowSource {
     })
 }
 
-/// Strategy for optional timeout: None, Some(""), or Some(arbitrary string).
 fn timeout_strategy() -> BoxedStrategy<Option<String>> {
     prop_oneof![
-        // None timeout
         Just(None),
-        // Some empty string
         Just(Some(String::new())),
-        // Some arbitrary string
         "\\PC{1,256}".prop_map(Some),
     ]
     .boxed()
 }
 
 proptest! {
-    /// PO-PROPTEST-002: Timeout sensitivity property test.
     #[test]
     fn prop_digest_timeout_sensitivity(
         timeout_a in timeout_strategy(),

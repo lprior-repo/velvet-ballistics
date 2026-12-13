@@ -1,8 +1,5 @@
 use super::*;
 
-// ─────────────────────────────────────────────────────────────────
-// PO-R1: Variable (accumulator) field hashing
-// ─────────────────────────────────────────────────────────────────
 #[test]
 fn direct_digest_reduce_variable_field() {
     let reduce_a = make_reduce("acc", "items", "0", vec![]);
@@ -17,9 +14,6 @@ fn direct_digest_reduce_variable_field() {
     );
 }
 
-// ─────────────────────────────────────────────────────────────────
-// PO-R2: Input collection field hashing
-// ─────────────────────────────────────────────────────────────────
 #[test]
 fn direct_digest_reduce_input_field() {
     let reduce_a = make_reduce("acc", "items_a", "0", vec![]);
@@ -34,9 +28,6 @@ fn direct_digest_reduce_input_field() {
     );
 }
 
-// ─────────────────────────────────────────────────────────────────
-// PO-R3: Initial accumulator value hashing
-// ─────────────────────────────────────────────────────────────────
 #[test]
 fn direct_digest_reduce_initial_field() {
     let reduce_a = make_reduce("acc", "items", "0", vec![]);
@@ -51,9 +42,6 @@ fn direct_digest_reduce_initial_field() {
     );
 }
 
-// ─────────────────────────────────────────────────────────────────
-// PO-R4: Body steps hashing
-// ─────────────────────────────────────────────────────────────────
 #[test]
 fn direct_digest_reduce_body_steps() {
     let body_a = vec![make_set_step("step_a", "x", "1")];
@@ -71,9 +59,6 @@ fn direct_digest_reduce_body_steps() {
     );
 }
 
-// ─────────────────────────────────────────────────────────────────
-// PO-R5: Empty body vs non-empty body
-// ─────────────────────────────────────────────────────────────────
 #[test]
 fn direct_digest_reduce_empty_vs_nonempty_body() {
     let body = vec![make_set_step("inner", "x", "1")];
@@ -90,9 +75,6 @@ fn direct_digest_reduce_empty_vs_nonempty_body() {
     );
 }
 
-// ─────────────────────────────────────────────────────────────────
-// PO-R6: Idempotence — same input produces same digest
-// ─────────────────────────────────────────────────────────────────
 #[test]
 fn direct_digest_reduce_idempotence() {
     let reduce = make_reduce("acc", "items", "0", vec![]);
@@ -106,9 +88,6 @@ fn direct_digest_reduce_idempotence() {
     );
 }
 
-// ─────────────────────────────────────────────────────────────────
-// PO-R7: Determinism — repeated calls produce same digest
-// ─────────────────────────────────────────────────────────────────
 #[test]
 fn direct_digest_reduce_repeated_calls_same_digest() {
     let reduce = make_reduce("acc", "items", "0", vec![]);
@@ -121,9 +100,6 @@ fn direct_digest_reduce_repeated_calls_same_digest() {
     assert_eq!(d2, d3, "second and third call must match");
 }
 
-// ─────────────────────────────────────────────────────────────────
-// PO-R8: Collect vs Aggregate cross-variant collision resistance
-// ─────────────────────────────────────────────────────────────────
 #[test]
 fn direct_digest_collect_vs_aggregate_different_sentinels() {
     let collect = StepPrimitive::Collect {

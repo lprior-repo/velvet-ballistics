@@ -1,12 +1,4 @@
-// =========================================================================
-// Comprehensive taint propagation and type-checking tests
-// =========================================================================
-// BLACKHAT comprehensive security regression tests
-// =========================================================================
 
-// ---------------------------------------------------------------------------
-// BLACKHAT: Secret taint propagation through composite values
-// ---------------------------------------------------------------------------
 
 #[test]
 fn blackhat_composite_finish_directly_with_secret_reference() {
@@ -146,7 +138,6 @@ fn blackhat_secret_in_composite_saved_to_slot_then_relayed() {
 
 #[test]
 fn blackhat_composite_with_secret_var_reference() {
-    // vars are always clean, so this should pass
     let mut wf = make_workflow(vec![finish_step(
         "done",
         TypedValue::Composite(vec![

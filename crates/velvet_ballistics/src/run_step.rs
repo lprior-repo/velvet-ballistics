@@ -1,8 +1,5 @@
-//! Module: run_step
-
 use crate::app_impl::prelude::*;
 
-/// Executes a single step in isolation using `step_once`.
 pub(crate) fn cmd_run_step(
     workflow: &std::path::Path,
     durability: DurabilityMode,

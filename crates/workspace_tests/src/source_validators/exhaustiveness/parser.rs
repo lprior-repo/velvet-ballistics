@@ -1,14 +1,6 @@
-//! Error exhaustiveness checker: compare fuzz oracle coverage against
-//! production error enum variant definitions.
-//!
-//! Uses regex 1.12.3 (approved dependency) for comment stripping, enum
-//! body extraction, and variant mention detection. No unsafe/panic/unwrap.
-
 use regex::Regex;
 use std::ops::ControlFlow;
 
-/// Strip C-style line and block comments in two passes:
-/// first block comments, then line comments (original Python order).
 pub(crate) fn strip_comments(text: &str) -> Result<String, String> {
     let block_re =
         Regex::new(r"(?s)/\*.*?\*/").map_err(|e| format!("block comment regex: {}", e))?;
@@ -18,8 +10,6 @@ pub(crate) fn strip_comments(text: &str) -> Result<String, String> {
     Ok(line_re.replace_all(&after_block, "").to_string())
 }
 
-/// Find the position of `enum Name {` and extract the body.
-/// Returns the body text with the opening and closing braces removed.
 pub(crate) fn extract_enum_body(text: &str, enum_name: &str) -> Result<Option<String>, String> {
     let escaped = regex::escape(enum_name);
     let pattern = format!(r"\benum\s+{}\s*\{{", escaped);
@@ -42,8 +32,6 @@ pub(crate) fn extract_enum_body(text: &str, enum_name: &str) -> Result<Option<St
     }
 }
 
-/// Find the function body by name.
-/// Returns the body text (excluding the outer braces).
 pub(crate) fn extract_function_body(
     text: &str,
     function_name: &str,
@@ -66,7 +54,6 @@ pub(crate) fn extract_function_body(
     }
 }
 
-/// Extract the contents of the first balanced brace pair.
 fn extract_matching_brace_body(text: &str) -> Result<String, String> {
     let open = text
         .find('{')
@@ -101,8 +88,6 @@ fn brace_step(depth: u32, (offset, ch): (usize, char)) -> ControlFlow<Result<usi
     }
 }
 
-/// Extract enum variant names from enum body text.
-/// Processes line by line, skipping attribute lines, matching the Python reference.
 pub(crate) fn extract_enum_variants(body: &str) -> Result<Vec<String>, String> {
     let variant_re = Regex::new(r"^([A-Z][A-Za-z0-9_]*)\b(?:\s*[({,]|$)")
         .map_err(|e| format!("variant regex: {}", e))?;
@@ -119,7 +104,6 @@ pub(crate) fn extract_enum_variants(body: &str) -> Result<Vec<String>, String> {
     Ok(variants)
 }
 
-/// Find all mentions of Type::Variant within function body text.
 pub(crate) fn find_mentioned_variants(body: &str, type_name: &str) -> Result<Vec<String>, String> {
     let escaped = regex::escape(type_name);
     let pattern = format!(r"\b{}::([A-Z][A-Za-z0-9_]*)\b", escaped);
@@ -138,8 +122,6 @@ fn append_unique(mut names: Vec<String>, name: String) -> Vec<String> {
     names
 }
 
-/// Check for graceful wildcard arms in the function body.
-/// Uses the original Python regex patterns.
 pub(crate) fn has_graceful_wildcard(body: &str) -> Result<bool, String> {
     let patterns = [
         r"_\s*=>\s*\{\s*\}",

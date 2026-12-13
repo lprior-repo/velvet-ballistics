@@ -1,16 +1,3 @@
-//! Property tests for ActionTicket generation fence — vb-y9d3v.
-//!
-//! Obligations: PO-vb-y9d3v-0004, PO-0008, PO-0012, PO-0016, PO-0020,
-//!              PO-0024, PO-0028, PO-0032, PO-0036, PO-0040.
-//!
-//! GOD RULE 4: Proptest must test production public APIs.
-//! All strategies use proptest Strategy combinators — no hardcoded shapes.
-//!
-//! Production binding: Tests call production functions from
-//! vb_runtime::shard::helpers and vb_core::action directly.
-//!
-//! Run with: cargo test -p vb_runtime -- proptest_attempt_fence --nocapture
-
 use proptest::prelude::*;
 use proptest::strategy::Strategy;
 
@@ -31,21 +18,16 @@ use crate::shard::helpers::{
 };
 use crate::shard::types::RunState;
 
-// =========================================================================
-// Arbitrary strategies for production types
-// =========================================================================
-
-/// Strategy for generating ActionTicket with valid per-field bounds.
 fn arb_ticket() -> impl Strategy<Value = ActionTicket> {
     (
-        1u64..u64::MAX,                   // run_id
-        0u16..64,                         // step
-        0u64..u64::MAX,                   // seq
-        0u16..16,                         // action_id
-        1u16..255,                        // run_attempt (positive)
-        1u16..255,                        // attempt (positive)
-        proptest::prelude::any::<u128>(), // idempotency_key
-        1u16..255,                        // capacity (positive)
+        1u64..u64::MAX,
+        0u16..64,
+        0u64..u64::MAX,
+        0u16..16,
+        1u16..255,
+        1u16..255,
+        proptest::prelude::any::<u128>(),
+        1u16..255,
     )
         .prop_map(
             |(run, step, seq, action, run_attempt, attempt, key, capacity)| ActionTicket {
@@ -62,17 +44,16 @@ fn arb_ticket() -> impl Strategy<Value = ActionTicket> {
         )
 }
 
-/// Strategy for generating a hostile ActionTicket with potential invalid fields.
 fn arb_hostile_ticket() -> impl Strategy<Value = ActionTicket> {
     (
-        proptest::prelude::any::<u64>(),  // run_id
-        proptest::prelude::any::<u16>(),  // step
-        proptest::prelude::any::<u64>(),  // seq
-        proptest::prelude::any::<u16>(),  // action_id
-        proptest::prelude::any::<u16>(),  // run_attempt
-        proptest::prelude::any::<u16>(),  // attempt
-        proptest::prelude::any::<u128>(), // idempotency_key
-        proptest::prelude::any::<u16>(),  // capacity
+        proptest::prelude::any::<u64>(),
+        proptest::prelude::any::<u16>(),
+        proptest::prelude::any::<u64>(),
+        proptest::prelude::any::<u16>(),
+        proptest::prelude::any::<u16>(),
+        proptest::prelude::any::<u16>(),
+        proptest::prelude::any::<u128>(),
+        proptest::prelude::any::<u16>(),
     )
         .prop_map(
             |(run, step, seq, action, run_attempt, attempt, key, capacity)| ActionTicket {
@@ -89,7 +70,6 @@ fn arb_hostile_ticket() -> impl Strategy<Value = ActionTicket> {
         )
 }
 
-/// Builds a minimal RunState with a Do-node workflow for step_count steps.
 fn make_do_run_state(step_count: u16) -> RunState {
     let do_node = node(
         StepIdx::ZERO,
@@ -139,14 +119,7 @@ fn make_do_run_state(step_count: u16) -> RunState {
     }
 }
 
-// =========================================================================
-// PO-0004: Exact attempt equality property
-// =========================================================================
-
 proptest! {
-    /// Property: normalize_scheduled_ticket promotes stale (lower) attempts.
-    /// For any RunState with current_attempt > 1, a ticket with
-    /// attempt < current_attempt is accepted and promoted.
     #[test]
     fn prop_stale_attempt_normalize(
         current in 2u16..100,
@@ -176,8 +149,6 @@ proptest! {
 }
 
 proptest! {
-    /// Property: record_scheduled_attempt is monotonic for stale attempts.
-    /// Recording a stale attempt must not decrease the action_attempts counter.
     #[test]
     fn prop_stale_attempt_record_monotonic(
         current in 2u16..100,
@@ -206,15 +177,7 @@ proptest! {
     }
 }
 
-// =========================================================================
-// PO-0008: Future attempt property
-// =========================================================================
-
 proptest! {
-    /// Property: Future attempts (incoming > current) within capacity are
-    /// accepted by normalize_scheduled_ticket (current production behavior).
-    /// NOTE: Per the proof plan, future-attempt rejection is a planned
-    /// implementation gap. When fixed, this test must be updated.
     #[test]
     fn prop_future_attempt_within_capacity_accepted(
         current in 1u16..50,
@@ -245,7 +208,6 @@ proptest! {
             "normalized attempt {} must be >= incoming {}", norm.attempt, incoming);
     }
 
-    /// Property: Future attempts beyond capacity are rejected.
     #[test]
     fn prop_future_attempt_beyond_capacity_rejected(
         capacity in 1u16..30,
@@ -271,17 +233,11 @@ proptest! {
     }
 }
 
-// =========================================================================
-// PO-0012: Retry fence bounds property
-// =========================================================================
-
 proptest! {
-    /// Property: Retry count never exceeds max_attempts.
     #[test]
     fn prop_retry_never_exceeds_max(
         max_attempts in 1u16..16,
     ) {
-        // Bound initial and ticket_attempt to be within max_attempts
         let initial = max_attempts.saturating_sub(1);
         let ticket_attempt = 1u16;
         let ticket = ActionTicket {
@@ -319,14 +275,12 @@ proptest! {
                 }
             }
             Err(_) => {
-                // Error expected when ticket_attempt > max_attempts or max_attempts == 0
                 prop_assert!(ticket_attempt > max_attempts || max_attempts == 0,
                     "record_retry_attempt error only for bounds violation");
             }
         }
     }
 
-    /// Property: record_scheduled_attempt is monotonic across multiple operations.
     #[test]
     fn prop_scheduled_attempt_monotonic(
         attempts in proptest::collection::vec(1u16..50, 1..20),
@@ -354,18 +308,13 @@ proptest! {
     }
 }
 
-// =========================================================================
-// PO-0016: Stale authority cleanup property
-// =========================================================================
-
 proptest! {
-    /// Property: Stale completions do not mutate action_attempts.
     #[test]
     fn prop_stale_completion_no_mutation(
         current in 2u16..100,
         (ticket_attempt, capacity) in (1u16..50).prop_flat_map(|a| (Just(a), (a..100u16).prop_map(move |c| c))),
     ) {
-        prop_assume!(ticket_attempt < current); // Stale
+        prop_assume!(ticket_attempt < current);
 
         let ticket = ActionTicket {
             run: RunId::new(1),
@@ -381,26 +330,18 @@ proptest! {
         let state = make_do_run_state(1);
         let attempts_before = state.action_attempts.get(0).copied().unwrap_or(0);
 
-        // validate_action_completion takes &self, cannot mutate
         let result = validate_action_completion(&state, ticket);
         let attempts_after = state.action_attempts.get(0).copied().unwrap_or(0);
 
         prop_assert_eq!(attempts_before, attempts_after,
             "stale completion must not mutate action_attempts");
 
-        // The function should return an error (step not running or stale attempt)
         prop_assert!(result.is_err(),
             "invalid completion must produce an error");
     }
 }
 
-// =========================================================================
-// PO-0020: Single terminal event property
-// =========================================================================
-
 proptest! {
-    /// Property: After a Do node with no next step (terminal), completion
-    /// produces a valid response without panic.
     #[test]
     fn prop_terminal_completion_no_panic(
         ticket_attempt in 1u16..50,
@@ -420,28 +361,19 @@ proptest! {
          fencing_token: 0, };
 
         let mut state = make_do_run_state(1);
-        // Mark step as running so validate_action_completion passes step state check
         let _ = state.frame.mark_running(StepIdx::ZERO);
 
         let result = validate_action_completion(&state, ticket);
-        // Must not panic; may return Ok or Err depending on action_attempts state
         match result {
             Ok(()) => {
-                // Valid completion: action ID matches, step matches, attempt valid
             }
             Err(_) => {
-                // Expected for various invalid states
             }
         }
     }
 }
 
-// =========================================================================
-// PO-0024: Typed missing run property
-// =========================================================================
-
 proptest! {
-    /// Property: All error variants are distinguishable and carry typed information.
     #[test]
     fn prop_error_variants_are_distinguishable(
         (attempt, max) in (1u16..255, 1u16..255),
@@ -452,7 +384,6 @@ proptest! {
         let e3 = RuntimeError::InvalidActionCompletion;
         let e4 = RuntimeError::RunNotFound;
 
-        // All variants must be distinguishable
         prop_assert_ne!(e1.clone(), e2.clone(), "AttemptBeyondMax and StaleAttempt must differ");
         prop_assert_ne!(e1.clone(), e3.clone(), "AttemptBeyondMax and InvalidActionCompletion must differ");
         prop_assert_ne!(e1, e4.clone(), "AttemptBeyondMax and RunNotFound must differ");
@@ -462,12 +393,7 @@ proptest! {
     }
 }
 
-// =========================================================================
-// PO-0028: Verus action fence — exhaustive coverage
-// =========================================================================
-
 proptest! {
-    /// Property: For any u16 combination, normalize_scheduled_ticket never panics.
     #[test]
     fn prop_normalize_scheduled_ticket_panic_free(
         current in proptest::prelude::any::<u16>(),
@@ -490,17 +416,11 @@ proptest! {
             capacity,
          fencing_token: 0, };
 
-        // Must not panic for any u16 inputs
         let _result = normalize_scheduled_ticket(&state, ticket);
     }
 }
 
-// =========================================================================
-// PO-0032: Kani retry fence — property bridge
-// =========================================================================
-
 proptest! {
-    /// Property: RetryPolicy with zero max_attempts always produces errors.
     #[test]
     fn prop_zero_policy_rejects_all(
         (current, ticket_attempt) in (0u16..255, 0u16..255),
@@ -528,19 +448,12 @@ proptest! {
         };
 
         let result = record_retry_attempt(&mut state, ticket, policy);
-        // With max_attempts=0, validate_retry_attempt rejects everything.
-        // Unless ticket_attempt is also 0, in which case it's a different error.
         prop_assert!(result.is_err(),
             "zero max_attempts policy must reject all retries, got {:?}", result);
     }
 }
 
-// =========================================================================
-// PO-0036: Flux action type — non-overflow property
-// =========================================================================
-
 proptest! {
-    /// Property: ActionTicket fields are within u16::MAX bounds.
     #[test]
     fn prop_ticket_fields_in_u16_range(
         ticket in arb_ticket(),

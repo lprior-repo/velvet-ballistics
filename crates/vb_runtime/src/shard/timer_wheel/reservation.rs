@@ -38,8 +38,6 @@ impl TimerWheel {
             .try_reserve(1)
             .map_err(|_| RuntimeError::ActiveRunCapacityExceeded { capacity })?;
         self.discard_prepared_bucket();
-        // Stage the tree node before durable scheduling. Only the vector's
-        // recoverable reservation can fail; std tree-node allocation is infallible.
         self.by_deadline.insert(deadline, entries);
         self.prepared_bucket = Some(deadline);
         Ok(())

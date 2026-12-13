@@ -26,8 +26,6 @@ pub(super) fn assert_pages_and_order(
     for (page, (values, cursor)) in pages.iter().take(3).zip(VALUES.chunks(2).zip([2, 4, 5])) {
         page_evidence(fixture, *page, values, cursor)?;
     }
-    // The last collector write is the done write landing the source list
-    // on the collector; the finish marker rides the FINISH output slot.
     assert_eq!(pages.last(), Some(&(ROOT, Taint::Secret, None)));
     if after {
         finish_output(fixture, events)?;
@@ -123,7 +121,6 @@ mod sequence_guard_probes {
     use super::super::support::{TestResult, drive, fixture};
     use super::sequence;
 
-    /// Valid 30-event cut stream passes both guards without firing.
     #[test]
     fn valid_cut_stream_passes_both_guards() -> TestResult {
         let mut f = fixture()?;
@@ -133,7 +130,6 @@ mod sequence_guard_probes {
         Ok(())
     }
 
-    /// 28 events leave a one-event remainder: the remainder guard must fire.
     #[test]
     #[should_panic(expected = "complete triples")]
     fn truncated_remainder_is_rejected() {
@@ -145,7 +141,6 @@ mod sequence_guard_probes {
         }
     }
 
-    /// 33 events with a 10-step expectation are one triple too many.
     #[test]
     #[should_panic(expected = "triple count")]
     fn extra_triple_count_mismatch_is_rejected() {

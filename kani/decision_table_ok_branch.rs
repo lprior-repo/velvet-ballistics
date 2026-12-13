@@ -1,11 +1,3 @@
-//! Kani harness: verify Ok(()) branch for all valid Ok combinations.
-//!
-//! Ok when: side_effect==None OR
-//!          (side_effect!=None AND idempotency==IdempotentExternal AND
-//!           retry_safety in {Safe, KeyRequired})
-//!
-//! Obligation: KANI-DECISION-002
-//! Requirement: POST-001
 
 #![forbid(unsafe_code)]
 
@@ -13,15 +5,9 @@ use vb_core::action::{ActionContract, Idempotency, RetrySafety, SideEffect};
 use vb_core::ids::ActionId;
 use vb_validate::idempotency_contract::is_statically_idempotent_contract;
 
-/// KANI-DECISION-002: Ok branch for all valid Ok combinations.
-///
-/// Covers all 13 Ok combinations:
-/// - side_effect==None: 9 combinations (3 RetrySafety × 3 Idempotency)
-/// - side_effect!=None AND idempotency==IdempotentExternal AND retry_safety in {Safe, KeyRequired}: 4 combinations
 #[kani::proof]
 #[kani::unwind(6)]
 fn decision_table_ok_branch() {
-    // CASE A: side_effect == None — 9 combinations
     let retry_safeties = [RetrySafety::Safe, RetrySafety::KeyRequired, RetrySafety::Unsafe];
     let idempotencies = [
         Idempotency::DeterministicPure,
@@ -63,7 +49,6 @@ fn decision_table_ok_branch() {
         };
     }
 
-    // CASE B: side_effect!=None AND idempotency==IdempotentExternal AND retry_safety in {Safe, KeyRequired}
     let side_effects_non_none = [SideEffect::Writes, SideEffect::Sends, SideEffect::Creates, SideEffect::Destroys];
     let safe_key_required = [RetrySafety::Safe, RetrySafety::KeyRequired];
 

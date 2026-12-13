@@ -1,6 +1,5 @@
 package validation
 
-// UI tokens contract — defines the design token schema
 kind: "ui_tokens"
 schema_version: "1.0.0"
 

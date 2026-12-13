@@ -29,7 +29,6 @@ fn shared_handle_is_rechecked_under_a_different_schema() -> TestResult {
     let shared = SlotValue::Object(
         store.insert_object(Box::from([ObjectField::clean(count, SlotValue::I64(1))]))?,
     );
-    // LIFO traversal completes loose first, before visiting the strict alias.
     let root = SlotValue::Object(store.insert_object(Box::from([
         ObjectField::clean(strict, shared),
         ObjectField::clean(loose, shared),
@@ -59,7 +58,6 @@ fn depth_fixture(wrappers: usize) -> TestResult<(CompiledWorkflow, ValueStore, S
     for _ in 0..wrappers {
         deep = SlotValue::List(store.insert_list(Box::from([deep]))?);
     }
-    // The shallow alias is completed before the same handle's deeper occurrence.
     let root = SlotValue::List(store.insert_list(Box::from([deep, shared]))?);
     Ok((workflow, store, root))
 }

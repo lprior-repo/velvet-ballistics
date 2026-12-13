@@ -29,7 +29,6 @@ fn run_named_wait(event: bool) -> Result<(), String> {
         SOURCE.replace("ask:", "wait:").replace("prompt:", "event:")
     } else {
         let s = SOURCE.replace("ask:", "wait:");
-        // Remove the entire prompt line and its newline for WaitUntil
         s.replace("      prompt: \"$alias\"\n", "")
     };
 

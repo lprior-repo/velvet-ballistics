@@ -5,12 +5,6 @@ use crate::index_records;
 use crate::keys::{index_action_key, index_status_key, index_workflow_key};
 
 impl<'j> JournalWriteBatch<'j> {
-    /// Inserts a status index marker into the batch.
-    ///
-    /// Mirrors the abort-flag contract of [`Self::put_workflow_source`]
-    /// and [`Self::put_blob`]: every fallible step sets
-    /// `self.aborted = true` before propagating the typed error, so a
-    /// subsequent `commit()` cannot persist a partial batch.
     pub fn put_status_index(
         &mut self,
         state: crate::types::IndexStatusState,
@@ -35,12 +29,6 @@ impl<'j> JournalWriteBatch<'j> {
         Ok(())
     }
 
-    /// Inserts a workflow index marker into the batch.
-    ///
-    /// Mirrors the abort-flag contract of [`Self::put_workflow_source`]
-    /// and [`Self::put_blob`]: every fallible step sets
-    /// `self.aborted = true` before propagating the typed error, so a
-    /// subsequent `commit()` cannot persist a partial batch.
     pub fn put_workflow_index(
         &mut self,
         workflow: vb_core::WorkflowId,
@@ -64,12 +52,6 @@ impl<'j> JournalWriteBatch<'j> {
         Ok(())
     }
 
-    /// Inserts an action index marker into the batch.
-    ///
-    /// Mirrors the abort-flag contract of [`Self::put_workflow_source`]
-    /// and [`Self::put_blob`]: every fallible step sets
-    /// `self.aborted = true` before propagating the typed error, so a
-    /// subsequent `commit()` cannot persist a partial batch.
     pub fn put_action_index(
         &mut self,
         action: vb_core::ActionId,
@@ -94,16 +76,6 @@ impl<'j> JournalWriteBatch<'j> {
         Ok(())
     }
 
-    /// Stages a tombstone for the action index marker into the batch.
-    ///
-    /// The tombstone is part of the same atomic batch as the surrounding
-    /// event writes; a successful `commit()` removes the index entry
-    /// exactly when the corresponding terminal event (completion,
-    /// failure, or abandonment) becomes durable.
-    ///
-    /// Mirrors the abort-flag contract of [`Self::put_action_index`]: a key
-    /// construction failure sets `self.aborted = true` before propagating the
-    /// typed error, so a subsequent `commit()` cannot persist a partial batch.
     pub fn delete_action_index(
         &mut self,
         action: vb_core::ActionId,

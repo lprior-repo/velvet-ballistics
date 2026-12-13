@@ -1,4 +1,3 @@
-//! Public production-schema regressions, not the schema_support test model.
 use crate::ValidationError;
 use crate::schema::{FieldValue, StepDoc, WorkflowDoc, validate_workflow_schema};
 
@@ -39,8 +38,6 @@ fn primitive_step(fields: &[&str]) -> StepDoc {
 
 #[test]
 fn public_schema_accepts_each_canonical_primitive_field() {
-    // Schema checks primitive membership, not the executable contents of these bodies.
-    // Literal contract members deliberately do not come from implementation tables.
     for primitive in [
         "set", "do", "choose", "for_each", "together", "collect", "reduce", "repeat", "wait",
         "ask", "finish",
@@ -79,7 +76,6 @@ fn public_schema_rejects_legacy_primitive_aliases_not_their_id_spellings() {
             )),
             Err(ValidationError::UnknownStepField),
         );
-        // An otherwise recognized primitive cannot hide an unknown alias field.
         let mixed = primitive_step(&["set", alias]);
         assert_eq!(crate::schema::validate_single_primitive(&mixed), Ok(()));
         assert_eq!(

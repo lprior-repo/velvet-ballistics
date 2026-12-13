@@ -51,9 +51,6 @@ impl Shard {
         }
         match self.pending_action_get(ticket.run) {
             Some(pending) if pending.same_invocation(&ticket) => {
-                // Identity is token-agnostic, so this is where a superseded
-                // issuance (same invocation, older token) is caught. Tampered
-                // fields fall through to the specific diagnostics below.
                 self.require_current_fencing_token(ticket)
             }
             Some(pending) if self.stale_run_attempt(ticket, pending) => {
@@ -72,10 +69,6 @@ impl Shard {
         }
     }
 
-    /// A ticket from an earlier run attempt than the pending ticket for the
-    /// same invocation, diagnosed only when the pending ticket is the live
-    /// run state. A valid key is a consistency check, not proof of past
-    /// issuance.
     fn stale_run_attempt(&self, ticket: ActionTicket, pending: ActionTicket) -> bool {
         ticket.run_attempt > 0
             && ticket.run_attempt < pending.run_attempt
@@ -105,8 +98,6 @@ impl Shard {
             && ticket.seq <= pending.seq
     }
 
-    /// Rejects a completion whose fencing token was superseded by a later
-    /// issuance for the same run.
     fn require_current_fencing_token(&self, ticket: ActionTicket) -> RuntimeResult<()> {
         if self.fencing_tokens.accepts(ticket.run, ticket.fencing_token) {
             Ok(())

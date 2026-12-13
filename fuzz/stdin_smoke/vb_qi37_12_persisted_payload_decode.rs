@@ -1,4 +1,3 @@
-//! Fuzz target: vb_qi37_12_persisted_payload_decode.
 
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {

@@ -1,5 +1,4 @@
 impl Shard {
-    /// Transitions a run to awaiting a timer (wait or ask timeout).
     pub(crate) fn await_timer(
         &mut self,
         run: RunId,
@@ -20,7 +19,7 @@ impl Shard {
                 self.append_await_timer_schedule(run, state, step, kind)?;
             state = updated;
             if !within_budget {
-                return Ok(TransitionOutcome::JournalBudgetExceeded(Box::new(state)));
+                return Ok(TransitionOutcome::journal_budget_exceeded(state));
             }
         }
         self.finish_await_timer_registration(run, state, step, timer, ask_boundary_seq)

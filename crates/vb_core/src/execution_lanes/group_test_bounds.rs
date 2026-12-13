@@ -61,7 +61,6 @@ fn constructor_policy() -> Result<(), GroupError> {
 
 fn defensive_admit_overflow() -> Result<(), GroupError> {
     let mut g = make_group(GroupMode::FirstSuccess, 1, 2, 2)?;
-    // DEFENSIVE injected state, not public path proof
     g.revision = u64::MAX;
     let snapshot = g.clone();
     let r = g.prepare_admit();
@@ -74,10 +73,8 @@ fn defensive_completion_abort_drain() -> Result<(), GroupError> {
     let mut g = make_group(GroupMode::FirstSuccess, 1, 2, 2)?;
     let a = admit(&mut g)?;
     let b = admit(&mut g)?;
-    // DEFENSIVE injected state, not public path proof
     g.revision = u64::MAX;
     check_completion_abort_max(&mut g, a)?;
-    // DEFENSIVE injected state, not public path proof
     g.revision = 2;
     complete(&mut g, a, success(SlotValue::Null, Taint::Clean))?;
     defensive_drain_overflow(&mut g, b)?;
@@ -96,7 +93,6 @@ fn check_completion_abort_max(g: &mut GroupControl, token: LaneToken) -> Result<
 }
 
 fn defensive_drain_overflow(g: &mut GroupControl, token: LaneToken) -> Result<(), GroupError> {
-    // DEFENSIVE injected state, not public path proof
     g.revision = u64::MAX;
     let snapshot = g.clone();
     let r = g.prepare_drain(token);

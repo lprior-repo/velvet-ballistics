@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Strict Fjall fault cut after ActionFailed and before handler entry.
 
 use std::sync::{Arc, Mutex};
 

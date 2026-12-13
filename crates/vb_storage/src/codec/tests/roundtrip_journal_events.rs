@@ -255,22 +255,7 @@ fn decode_journal_event_rejects_ask_timed_out_under_ask_answered_kind() -> Resul
     }
 }
 
-// ============================================================================
-// Adversarial parity tests: AskTimedOut(29) envelope with AskAnswered(18) payload.
-// The parity gate must reject this combination at every public decode site —
-// `decode_record::<JournalEvent>`, `decode_journal_event`, `parse_event`, and
-// the replay path. These tests exercise the round trip through the generic
-// `decode_record` entry point (which used to bypass parity) to prove that
-// parity is now mandatory for JournalEvent decoding.
-// ============================================================================
 
-/// `decode_record::<JournalEvent>` is the public generic decode entry point.
-/// Before the parity gate was mandatory, this function silently returned the
-/// decoded payload even when the envelope kind disagreed with the payload
-/// variant. The contract fix moves the parity check into
-/// `EnforceKindParity::enforce_kind_parity`, so `decode_record::<JournalEvent>`
-/// must now reject envelope kind 18 (AskAnswered) paired with an
-/// `AskTimedOutEvent` payload.
 #[test]
 fn decode_record_journal_event_rejects_ask_answered_envelope_with_ask_timed_out_payload()
 -> Result<(), JournalError> {
@@ -307,10 +292,6 @@ fn decode_record_journal_event_rejects_ask_answered_envelope_with_ask_timed_out_
     }
 }
 
-/// Symmetric inverse: AskTimedOut(29) envelope carrying an `AskAnsweredEvent`
-/// payload must also be rejected with `RecordKindPayloadMismatch` that names
-/// both the envelope and payload kinds. This guards against the production
-/// replay path accepting a timeout event whose payload is actually an answer.
 #[test]
 fn decode_record_journal_event_rejects_ask_timed_out_envelope_with_ask_answered_payload()
 -> Result<(), JournalError> {
@@ -347,10 +328,6 @@ fn decode_record_journal_event_rejects_ask_timed_out_envelope_with_ask_answered_
     }
 }
 
-/// `decode_journal_event` is the explicit journal-event decode function. It
-/// must reject the same envelope/payload swap with the same diagnostic, but
-/// the test lives here to confirm parity is enforced even on the dedicated
-/// entry point (not just the generic `decode_record`).
 #[test]
 fn decode_journal_event_rejects_ask_timed_out_envelope_with_ask_answered_payload()
 -> Result<(), JournalError> {
@@ -383,10 +360,6 @@ fn decode_journal_event_rejects_ask_timed_out_envelope_with_ask_answered_payload
     }
 }
 
-/// When the envelope and payload kinds agree, parity is satisfied and the
-/// decode must succeed. This is the positive control for the AskTimedOut
-/// parity gate — without it the rejection tests above could trivially pass
-/// by rejecting everything.
 #[test]
 fn decode_record_journal_event_accepts_ask_timed_out_with_matching_kind() -> Result<(), JournalError>
 {

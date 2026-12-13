@@ -1,5 +1,3 @@
-//! Tests for workflow validation.
-
 use crate::engine::validate::{
     validate_compiled_workflow, validate_node_bounds, validate_resource_contract,
     validate_transition_target,
@@ -41,10 +39,6 @@ fn valid_parts() -> WorkflowParts {
         step_names: Box::new([]),
     }
 }
-
-// =========================================================================
-// validate_compiled_workflow
-// =========================================================================
 
 #[test]
 fn validate_compiled_workflow_accepts_valid_parts() {
@@ -127,10 +121,6 @@ fn validate_compiled_workflow_rejects_unreachable_node() {
         })
     );
 }
-
-// =========================================================================
-// validate_resource_contract
-// =========================================================================
 
 #[test]
 fn validate_resource_contract_accepts_default_contract() {
@@ -235,10 +225,6 @@ fn validate_resource_contract_rejects_max_expr_stack_over_limit() {
     }
 }
 
-// =========================================================================
-// validate_node_bounds
-// =========================================================================
-
 #[test]
 fn validate_node_bounds_accepts_valid_linear_chain() {
     let parts = WorkflowParts {
@@ -313,10 +299,6 @@ fn validate_node_bounds_accepts_single_node_with_no_next() {
     let result = validate_node_bounds(&parts);
     assert_eq!(result, Ok(()));
 }
-
-// =========================================================================
-// validate_transition_target
-// =========================================================================
 
 #[test]
 fn validate_transition_target_accepts_valid_linear_chain() {
@@ -756,8 +738,6 @@ fn validate_transition_target_rejects_error_handler_handler_out_of_bounds() {
     );
 }
 
-// --- Valid transition targets pass validation ---
-
 #[test]
 fn validate_transition_target_accepts_valid_jump() {
     let parts = WorkflowParts {
@@ -855,10 +835,6 @@ fn validate_transition_target_accepts_valid_together_start() {
     let result = validate_transition_target(&parts);
     assert_eq!(result, Ok(()));
 }
-
-// =========================================================================
-// Combined validation: all validators agree on valid input
-// =========================================================================
 
 #[test]
 fn all_validators_accept_minimal_valid_parts() {
@@ -1062,9 +1038,7 @@ fn validate_transition_target_checks_concurrent_v3_targets() {
     assert_eq!(validate_transition_target(&valid_concurrent), Ok(()));
 }
 
-// RED PHASE: additional resource contract tests
+mod differential_contract_tests;
 mod red_phase_behavior_tests;
 mod red_phase_cycle_detection_tests;
 mod red_phase_tests;
-// vb-x46ae: differential proof for the unified resource-contract validator.
-mod differential_contract_tests;

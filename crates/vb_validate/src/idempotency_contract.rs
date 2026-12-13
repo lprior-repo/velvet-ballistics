@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Verifier-side idempotency contract checks for typed workflow IR.
-
 use vb_core::action::{ActionContract, Idempotency, RetrySafety, SideEffect};
 use vb_core::ids::ActionId;
 use vb_core::workflow::{CompiledNodeKind, WorkflowParts};
@@ -14,7 +12,6 @@ pub use errors::{
     IdempotencyContractViolation,
 };
 
-/// Validates workflow-specific contract completeness, then idempotency legality.
 pub fn validate_workflow_idempotency_contracts(
     parts: &WorkflowParts,
     action_contracts: &[ActionContract],
@@ -23,14 +20,12 @@ pub fn validate_workflow_idempotency_contracts(
     collect_workflow_idempotency_violations(parts, action_contracts)
         .map_err(IdempotencyContractError::IdempotencyViolations)
 }
-/// Validates one action contract against the static idempotency decision table.
 pub fn validate_action_idempotency_contract(
     contract: &ActionContract,
 ) -> Result<(), IdempotencyContractViolation> {
     is_statically_idempotent_contract(contract)
 }
 
-/// Collects all idempotency violations in input contract traversal order.
 pub fn collect_idempotency_contract_violations(
     action_contracts: &[ActionContract],
 ) -> Result<(), IdempotencyContractErrors> {
@@ -40,7 +35,6 @@ pub fn collect_idempotency_contract_violations(
             .filter_map(|contract| is_statically_idempotent_contract(contract).err()),
     )
 }
-/// Returns whether a single action contract is statically idempotent.
 pub fn is_statically_idempotent_contract(
     contract: &ActionContract,
 ) -> Result<(), IdempotencyContractViolation> {
@@ -77,8 +71,6 @@ pub fn is_statically_idempotent_contract(
         (_, RetrySafety::Safe | RetrySafety::KeyRequired, Idempotency::IdempotentExternal) => {
             Ok(())
         }
-        // `SideEffect`, `RetrySafety`, and `Idempotency` are all `#[non_exhaustive]`.
-        // Any unrecognized combination is treated as an invalid contract.
         (side_effect, retry_safety, idempotency) => {
             Err(IdempotencyContractViolation::InvalidContract {
                 action: contract.id,

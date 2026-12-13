@@ -1,21 +1,9 @@
 #![forbid(unsafe_code)]
 
-//! Property test: Every JournalError::diagnostic_code() returns the correct
-//! documented constant (all variants).
-//!
-//! PO-006 / PS-006: Error code stability — diagnostic_code correct for all JournalError variants.
-//!
-//! Each variant's expected code is the const defined in codes.rs (0x4001–0x4021).
-
 use std::path::Path;
 use vb_core::DiagnosticCode;
 use vb_core::ids::RunId;
 use vb_storage::JournalError;
-
-// A minimal fjall::Error constructor substitute for tests.
-// We can't construct fjall::Error directly, so we test the code constants
-// using the match arms in diagnostic_code().
-// Instead, we construct errors through known public paths.
 
 #[test]
 fn key_capacity_returns_correct_code() {
@@ -359,7 +347,6 @@ fn invalid_run_id_returns_correct_code() {
     );
 }
 
-// Grouped variants → ARTIFACT_MALFORMED_CODE (0x4017)
 #[test]
 fn admission_required_returns_artifact_malformed_code() {
     let err = JournalError::AdmissionRequired;
@@ -462,7 +449,6 @@ fn clock_unavailable_returns_artifact_malformed_code() {
 
 #[test]
 fn all_journal_error_codes_are_nonzero() {
-    // Verify non-zero invariant on constructable variants
     let variants: &[JournalError] = &[
         JournalError::KeyCapacity,
         JournalError::DuplicateEvent {

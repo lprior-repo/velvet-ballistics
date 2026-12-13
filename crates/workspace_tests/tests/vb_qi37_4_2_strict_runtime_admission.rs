@@ -121,10 +121,6 @@ fn caps(values: Box<[Capability]>) -> CapabilitySet {
     CapabilitySet::from_grants(values)
 }
 
-/// Canonicalizes a `WorkflowParts` value: recomputes the self-zeroed content
-/// digest before reconstructing a validated `CompiledWorkflow`. This mirrors
-/// the digest derivation the cold-path artifact verifier performs, so the
-/// resulting workflow satisfies `prepare_compiled_artifact`'s checksum binding.
 fn canonicalize_parts(mut parts: WorkflowParts) -> Result<CompiledWorkflow, String> {
     parts.digest = WorkflowDigest::from_bytes([0u8; 32]);
     let bytes = postcard::to_allocvec(&parts).map_err(|error| error.to_string())?;
@@ -132,7 +128,6 @@ fn canonicalize_parts(mut parts: WorkflowParts) -> Result<CompiledWorkflow, Stri
     CompiledWorkflow::try_from_parts(parts).map_err(|error| error.to_string())
 }
 
-/// A minimal action-free workflow: a single constant then a finish.
 fn minimal_workflow() -> Result<CompiledWorkflow, String> {
     let parts = WorkflowParts {
         semantic_source_identity: None,
@@ -170,8 +165,6 @@ fn minimal_workflow() -> Result<CompiledWorkflow, String> {
     canonicalize_parts(parts)
 }
 
-/// A workflow with one dispatched action (action 0) preceded by a constant
-/// producer and followed by a finish. Used for capability-bound admission.
 fn do_workflow() -> Result<CompiledWorkflow, String> {
     let parts = WorkflowParts {
         semantic_source_identity: None,
@@ -234,7 +227,6 @@ fn do_contract(required_capabilities: Box<[Capability]>) -> ActionContract {
     }
 }
 
-/// Builds a checked artifact for the `do_workflow` using the real verifier path.
 fn build_do_artifact(
     required_capabilities: Box<[Capability]>,
     policy: RuntimePolicy,
@@ -244,7 +236,6 @@ fn build_do_artifact(
     prepare_compiled_artifact(&workflow, policy, &contracts).map_err(|error| error.to_string())
 }
 
-/// Builds a checked artifact for the action-free `minimal_workflow`.
 fn build_minimal_artifact(policy: RuntimePolicy) -> Result<AcceptedArtifact, String> {
     let workflow = minimal_workflow()?;
     prepare_compiled_artifact(&workflow, policy, &[]).map_err(|error| error.to_string())
@@ -517,9 +508,6 @@ fn given_malformed_bytes_when_strict_run_created_then_decode_failed_with_rejecte
 #[test]
 fn given_unverified_legacy_evidence_when_strict_run_created_then_evidence_denies()
 -> Result<(), String> {
-    // Legacy all-true flags (gate_count, durable, claimed booleans) with
-    // `Unverified` evidence cannot mint admission authority. The runtime
-    // artifact verifier must reject the legacy wire state.
     let requested = digest(0xA3);
     let mut artifact = build_minimal_artifact(RuntimePolicy::Strict)?;
     artifact.verification.evidence = ArtifactEvidence::Unverified;
@@ -545,8 +533,6 @@ fn given_unverified_legacy_evidence_when_strict_run_created_then_evidence_denies
 #[test]
 fn given_checked_artifact_when_prepared_then_gate_count_and_durability_are_not_admission_authority()
 -> Result<(), String> {
-    // The checked producer never mints a gate count or a durable flag; typed
-    // evidence is the admission authority, not the legacy display fields.
     let artifact = build_minimal_artifact(RuntimePolicy::Strict)?;
     assert_eq!(artifact.verification.gate_count, 0);
     assert_eq!(artifact.verification.durable, false);
@@ -567,9 +553,6 @@ fn given_checked_artifact_when_prepared_then_gate_count_and_durability_are_not_a
 
 #[test]
 fn accepted_ledger_distinguishes_runtime_validated_from_operator_attested() -> Result<(), String> {
-    // Declaration-only `RuntimeValidated` closures mark checks the artifact
-    // verifier actually ran. `OperatorAttested` is a distinct external
-    // attestation and remains intentionally absent from a checked ledger.
     for policy in [
         RuntimePolicy::Relaxed,
         RuntimePolicy::Journaled,
@@ -627,8 +610,6 @@ fn accepted_ledger_distinguishes_runtime_validated_from_operator_attested() -> R
         }
     }
 
-    // Effect safety for a workflow with a dispatched action is an external
-    // executor-honors-contracts assumption, not a declaration-only validation.
     let action_artifact = build_do_artifact(Box::new([]), RuntimePolicy::Strict)?;
     let ArtifactEvidence::Verified(evidence) = &action_artifact.verification.evidence else {
         return Err("missing typed ledger for action workflow".into());
@@ -651,7 +632,6 @@ fn given_digest_mismatch_when_strict_run_created_then_digest_mismatch_denies() -
     let artifact = build_minimal_artifact(RuntimePolicy::Strict)?;
     let artifact_digest = artifact.digest;
 
-    // (a) proof digest tampered while the envelope digest stays intact.
     let mut tampered = artifact.clone();
     let bad = digest(0xD2);
     tampered.verification.digest = bad;
@@ -673,7 +653,6 @@ fn given_digest_mismatch_when_strict_run_created_then_digest_mismatch_denies() -
         }
     );
 
-    // (b) caller requests a digest bound to neither the artifact nor its source.
     let requested = digest(0xD1);
     let store = FixedAcceptedStore {
         result: Ok(artifact),
@@ -698,8 +677,6 @@ fn given_digest_mismatch_when_strict_run_created_then_digest_mismatch_denies() -
 #[test]
 fn given_stale_artifact_when_strict_run_created_then_stale_certificate_denies() -> Result<(), String>
 {
-    // A checked artifact is accepted at sequence zero; a freshness floor above
-    // zero must reject it as stale after envelope validation succeeds.
     let artifact = build_minimal_artifact(RuntimePolicy::Strict)?;
     let artifact_digest = artifact.digest;
     let store = ScenarioStore { artifact };
@@ -761,9 +738,6 @@ fn given_missing_prefix_or_action_mismatched_capability_then_capability_denied()
 
 #[test]
 fn given_required_capability_with_extras_or_duplicates_then_denied() -> Result<(), String> {
-    // Strict admission rejects cardinality-mismatch shapes (extras and
-    // duplicates) with a typed count mismatch instead of fabricating a
-    // `CapabilityDenied` for a capability that is actually granted.
     let required = cap("network.github", 0);
     let artifact = build_do_artifact(Box::new([required.clone()]), RuntimePolicy::Strict)?;
     let artifact_digest = artifact.digest;
@@ -804,8 +778,6 @@ fn given_required_capability_with_extras_or_duplicates_then_denied() -> Result<(
 #[test]
 fn given_valid_accepted_artifact_when_admitted_then_admission_record_contains_digest_certificate_profile()
 -> Result<(), String> {
-    // A valid schema-3 artifact built from the real verifier path admits with
-    // a record carrying the matched digest, run id, policy, and exact grants.
     let capability = cap("network.github", 0);
     let artifact = build_do_artifact(Box::new([capability.clone()]), RuntimePolicy::Journaled)?;
     let requested = artifact.digest;
@@ -981,8 +953,6 @@ fn given_raw_or_malformed_storage_bytes_when_strict_run_created_then_decode_fail
 #[test]
 fn given_evidence_schema_tamper_matrix_when_strict_run_created_then_typed_invalid_diagnostic_denies()
 -> Result<(), String> {
-    // Each hostile mutation of the typed evidence must fail closed with the
-    // exact mapped flag rather than decoding an untrusted payload.
     #[derive(Debug)]
     enum EvidenceTamper {
         Unverified,
@@ -1078,9 +1048,6 @@ fn given_evidence_schema_tamper_matrix_when_strict_run_created_then_typed_invali
 #[test]
 fn given_cli_ipc_runtime_error_mapping_when_serialized_then_error_category_digest_and_cause_are_preserved()
 -> Result<(), String> {
-    // The shard maps admission errors to typed RuntimeError variants; the
-    // public diagnostic surface preserves category, digest, and cause for the
-    // reachable Strict admission failure classes.
     let workflow = minimal_workflow()?;
     let requested = workflow.digest();
     let artifact = build_minimal_artifact(RuntimePolicy::Strict)?;
@@ -1153,9 +1120,6 @@ fn given_cli_ipc_runtime_error_mapping_when_serialized_then_error_category_diges
 #[test]
 fn given_any_admission_error_when_runtime_returns_then_no_frame_run_or_drive_state_allocated()
 -> Result<(), String> {
-    // Every rejected admission must leave the shard without allocating a run
-    // frame, inserting run state, or emitting an admission journal event, and
-    // the submit command must be consumed without leaving runnable work.
     let workflow = minimal_workflow()?;
     let requested = workflow.digest();
     let artifact = build_minimal_artifact(RuntimePolicy::Strict)?;
@@ -1241,9 +1205,6 @@ fn given_any_admission_error_when_runtime_returns_then_no_frame_run_or_drive_sta
 #[test]
 fn given_strict_journaled_runtime_when_constructed_then_storage_backed_artifact_store_is_required()
 -> Result<(), String> {
-    // Direct Strict construction without a storage-backed journal wires the
-    // `MissingAcceptedArtifactStore`, so submission rejects instead of silently
-    // accepting an unbacked artifact. A real storage-backed store is required.
     let workflow = minimal_workflow()?;
     let run_id = RunId::new(401);
     let mut shard = Shard::new_with_journal(
@@ -1276,8 +1237,6 @@ fn given_strict_journaled_runtime_when_constructed_then_storage_backed_artifact_
 
 #[test]
 fn given_valid_accepted_artifact_when_runtime_admits_then_yaml_json_decoder_is_not_called() {
-    // Static guard: strict runtime admission never invokes YAML/JSON or
-    // workflow-parts decode on the admission path.
     let admission_source = include_str!("../../../crates/vb_runtime/src/admission.rs");
     let strict_path_start = admission_source.find("pub fn admit_artifact_run");
     let strict_path = match strict_path_start {
@@ -1295,9 +1254,6 @@ fn given_valid_accepted_artifact_when_runtime_admits_then_yaml_json_decoder_is_n
 
 #[test]
 fn given_existence_only_artifact_check_when_strict_admission_then_bypass_is_denied() {
-    // Static guard: strict admission is not existence-only; the full accepted
-    // artifact store surface and the `compiled_ir_exists` existence probe are
-    // wired so that a fabricated always-present view cannot admit.
     let admission_source = concat!(
         include_str!("../../../crates/vb_runtime/src/admission.rs"),
         include_str!(

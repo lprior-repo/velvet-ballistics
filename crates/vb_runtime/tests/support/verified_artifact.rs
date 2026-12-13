@@ -115,7 +115,6 @@ fn minimal_workflow() -> Result<vb_core::CompiledWorkflow, String> {
         step_names: Box::new([]),
     };
 
-    // Compute the correct BLAKE3 digest from the zeroed-digest serialization.
     let hash_bytes =
         postcard::to_allocvec(&parts).map_err(|e| format!("serialize parts for digest: {e}"))?;
     let computed = blake3::hash(&hash_bytes);

@@ -1,18 +1,9 @@
-//! Property tests for ValidationError symbolic code uniqueness and coverage.
-//!
-//! Compensates: verified in Kani (PO-003), defense-in-depth runtime check.
-//! Invariant: All 58 ValidationError variants produce unique SymbolicCodes.
-//! Invariant: Every returned SymbolicCode is registered in CODE_REGISTRY.
-//! Invariant: code() and symbolic_code() are consistent.
-
 use std::collections::BTreeSet;
 use vb_core::diagnostic::{CODE_REGISTRY, HasSymbolicCode, SymbolicCode};
 use vb_validate::ValidationError;
 
-/// Enumerate all 58 ValidationError variants.
 fn all_validation_error_variants() -> Vec<ValidationError> {
     vec![
-        // Schema: E01xx (11 variants)
         ValidationError::DuplicateKey,
         ValidationError::ForbiddenYamlFeature,
         ValidationError::UnknownTopLevelField,
@@ -28,7 +19,6 @@ fn all_validation_error_variants() -> Vec<ValidationError> {
         ValidationError::DuplicateId { id: "dup".into() },
         ValidationError::MultipleStepPrimitives,
         ValidationError::MissingStepPrimitive,
-        // Reference: E02xx (4 variants)
         ValidationError::UnknownReference {
             reference: "ref".into(),
         },
@@ -37,7 +27,6 @@ fn all_validation_error_variants() -> Vec<ValidationError> {
         },
         ValidationError::SecretNotDeclared { secret: "s".into() },
         ValidationError::DirectRuntimeReference,
-        // Control Flow: E03xx (9 variants)
         ValidationError::InvalidThenTarget,
         ValidationError::ControlFlowCycle,
         ValidationError::UnreachableStep { step: "1".into() },
@@ -47,7 +36,6 @@ fn all_validation_error_variants() -> Vec<ValidationError> {
         ValidationError::InvalidCollect,
         ValidationError::InvalidReduce,
         ValidationError::InvalidRepeat,
-        // Type/Taint: E04xx (12 variants)
         ValidationError::InvalidWait,
         ValidationError::InvalidAsk,
         ValidationError::InvalidFinish,
@@ -69,7 +57,6 @@ fn all_validation_error_variants() -> Vec<ValidationError> {
             trigger: "cron".into(),
         },
         ValidationError::HttpTriggerOutOfCore,
-        // Gate Verifier: E05xx (19 variants)
         ValidationError::ExpressionStackExceeded {
             declared: 65,
             limit: 64,
@@ -154,7 +141,6 @@ fn all_validation_error_variants() -> Vec<ValidationError> {
             from_node: 0,
             to_node: 1,
         },
-        // Contract Discovery: E06xx (3 variants)
         ValidationError::MissingSchemaVersion,
         ValidationError::CueVetFailed {
             file: "test".into(),
@@ -178,7 +164,6 @@ fn validation_error_code_returns_symbolic_for_all_58_variants() {
 
     for error in &variants {
         let code = error.code();
-        // Verify the symbolic code is registered
         let reconstructed = SymbolicCode::from_static(code.as_str());
         assert!(
             reconstructed.is_some(),

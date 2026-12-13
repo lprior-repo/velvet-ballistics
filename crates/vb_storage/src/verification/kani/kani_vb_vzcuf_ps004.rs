@@ -1,25 +1,3 @@
-// Kani proof harness for batch state preservation (PS-004, C5).
-//
-// Obligation ID: POB-vb-vzcuf-014
-// Verifier: kani
-// Command: cargo kani --harness check_batch_state_invariants -p vb_storage
-//
-// Domain claim: Accumulated byte rejection leaves batch state unchanged
-// and does not persist the rejected event after commit.
-//
-// PRODUCTION BINDING:
-//   Tests the actual JournalWriteBatch struct from
-//   crates/vb_storage/src/batch.rs (lines 38-257).
-//
-//   Tests:
-//   - JournalWriteBatch::new() creates empty batch
-//   - append_event() increments inner.len()
-//   - DuplicateEvent detection preserves batch state
-//   - QueueFull rejection
-//   - commit() after rejection
-//
-// Source: .beads/vb-vzcuf/proof-obligations.planned.jsonl POB-vb-vzcuf-014
-
 #[cfg(kani)]
 mod kani_batch_state_ps004 {
     use crate::batch::JournalWriteBatch;
@@ -28,24 +6,8 @@ mod kani_batch_state_ps004 {
     use crate::types::EventSeq;
     use vb_core::{RunId, WorkflowDigest};
 
-    /// C5: new() creates empty batch with len 0.
     #[kani::proof]
     fn check_new_batch_is_empty() {
-        // JournalWriteBatch::new requires a FjallJournal reference.
-        // Testing the struct invariants without a live database:
-        // The struct invariant is that a fresh batch has len 0 and is not aborted.
-
-        // We verify the TYPE-LEVEL invariants:
-        // - JournalWriteBatch is '?Sized (trait object?) No, it's Sized.
-        // - It contains inner: fjall::OwnedWriteBatch
-        // - It has staged_event_keys: HashSet
-        // - aborted: bool starts false
-
-        // Kani structural check: JournalWriteBatch must be constructable
-        // The constructor takes &FjallJournal — we test the error paths
-        // that DON'T require a live journal.
-
-        // Test: DuplicateEvent is returned for duplicate run+seq
         let run = RunId::new(1);
         let seq = EventSeq::new(0);
         let err = JournalError::DuplicateEvent { run, seq };
@@ -54,30 +16,22 @@ mod kani_batch_state_ps004 {
             JournalError::DuplicateEvent { run: r, seq: s } => {
                 assert_eq!(r, run);
                 assert_eq!(s, seq);
-                // Error is well-formed
             }
             _ => panic!("Must be DuplicateEvent"),
         }
     }
 
-    /// C5: QueueFull error carries no mutation — batch state invariant.
     #[kani::proof]
     fn check_queue_full_is_idempotent() {
         let err = JournalError::QueueFull;
-        // QueueFull is a stateless error — no batch mutation
         match err {
-            JournalError::QueueFull => { /* OK */ }
+            JournalError::QueueFull => {}
             _ => panic!("Must be QueueFull"),
         }
     }
 
-    /// C5: Error types are distinguishable — rejection leaves state unchanged.
-    /// Verifies exhaustiveness of JournalError match without requiring Arbitrary.
     #[kani::proof]
     fn check_error_variants_for_state_preservation() {
-        // Test individually constructed error variants instead of kani::any().
-        // JournalError does not implement kani::Arbitrary (it embeds std::io::Error
-        // and other foreign types).
         check_single_error(JournalError::QueueFull);
         check_single_error(JournalError::KeyCapacity);
         check_single_error(JournalError::WriteLockPoisoned);
@@ -110,7 +64,6 @@ mod kani_batch_state_ps004 {
     }
 
     fn check_single_error(err: JournalError) {
-        // The function body is the same exhaustive match
         #[allow(clippy::wildcard_enum_match_arm)]
         match &err {
             JournalError::Fjall(_) => {}
@@ -163,7 +116,6 @@ mod kani_batch_state_ps004 {
         }
     }
 
-    /// C5: encode_record produces deterministic output — same input = same value.
     #[kani::proof]
     fn check_encode_record_deterministic() {
         use crate::codec::encode_record;
@@ -196,7 +148,7 @@ mod kani_batch_state_ps004 {
                 assert_eq!(v1, v2, "encode_record must be deterministic");
                 assert_eq!(v1.len(), v2.len());
             }
-            (Err(_), Err(_)) => {} // Both fail the same way
+            (Err(_), Err(_)) => {}
             _ => panic!("encode_record non-deterministic: r1={r1:?}, r2={r2:?}"),
         }
     }

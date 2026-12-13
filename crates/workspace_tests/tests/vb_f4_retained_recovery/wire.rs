@@ -38,7 +38,6 @@ pub(super) fn tamper(
     change: impl FnOnce(&mut Wire) -> TestResult,
     redigest: bool,
 ) -> TestResult {
-    // Hostile bytes only. Positive cases use canonical RunSubmission and real bundle validation.
     let mut wire: Wire = postcard::from_bytes(&case.record_bytes)?;
     change(&mut wire)?;
     if redigest {

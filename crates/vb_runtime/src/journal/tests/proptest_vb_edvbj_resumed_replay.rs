@@ -1,9 +1,3 @@
-// SPDX-License-Identifier: MIT
-//
-// Proptest: RuntimeJournalEvent::Resumed → JournalEvent::RunResumed mapping
-// is invariant across in-range timestamp values, and out-of-range
-// timestamps fail with the typed timestamp error instead of a fabricated
-// event.
 
 use chrono::{DateTime, Utc};
 

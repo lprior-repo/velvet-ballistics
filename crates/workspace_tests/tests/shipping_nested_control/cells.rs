@@ -1,9 +1,3 @@
-//! Per-cell owned recovery qualification for outer Repeat/Together/Choose.
-//!
-//! Each legal cell is compiled, admitted, driven to a nonterminal cut inside
-//! the nested body, replayed, cold-reopened, resumed to completion, and
-//! checked against the documented component oracle.
-
 #![forbid(unsafe_code)]
 
 use std::num::NonZeroUsize;
@@ -23,7 +17,6 @@ use crate::support::{Cell, Cut, LEAF, SENTINEL, TestResult, cut_at_leaf, multipl
 #[path = "cells/writes.rs"]
 mod writes;
 
-/// Qualifies one legal cell end to end, collecting every failed stage.
 pub(crate) fn qualify(cell: Cell) -> TestResult {
     let label = cell.label();
     if cell.prohibited() {

@@ -1,5 +1,3 @@
-//! Module: trace
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_trace(
@@ -64,7 +62,6 @@ pub(crate) fn cmd_trace(
     CliExitCode::Success.into()
 }
 
-/// Convert a structured trace entry to its JSON representation.
 pub(crate) fn trace_entry_to_json(entry: &commands_journal::TraceEntry) -> serde_json::Value {
     let mut map = serde_json::Map::new();
     map.insert("seq".into(), serde_json::Value::from(entry.seq));

@@ -1,7 +1,3 @@
-// ---------------------------------------------------------------------------
-// Additional recovery tests to meet 5x density target (70 tests total)
-// These tests cover: boundary conditions, error variants, and replay scenarios
-// ---------------------------------------------------------------------------
 
 #[test]
 fn hydrate_run_frame_from_empty_events_returns_no_recovery_data() {
@@ -417,13 +413,6 @@ fn action_scheduled_then_completed_reconstructed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    // A frame seed alone never carries the full RunState, so the
-    // storage boundary must reject the hydration with
-    // `UnsupportedFrameSeed`. The legacy event-only frame
-    // reconstruction that this test used to exercise is no
-    // longer reachable from the public API; the run state has
-    // to be rebuilt by the higher-level runtime boundary that
-    // supplies the missing full-state components.
     assert_unsupported_frame_seed(result, run, "workflow_missing");
 }
 
@@ -463,13 +452,6 @@ fn action_scheduled_then_failed_reconstructed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    // A frame seed alone never carries the full RunState, so the
-    // storage boundary must reject the hydration with
-    // `UnsupportedFrameSeed`. The legacy event-only frame
-    // reconstruction that this test used to exercise is no
-    // longer reachable from the public API; the run state has
-    // to be rebuilt by the higher-level runtime boundary that
-    // supplies the missing full-state components.
     assert_unsupported_frame_seed(result, run, "workflow_missing");
 }
 
@@ -500,13 +482,6 @@ fn retry_scheduled_event_reconstructed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    // A frame seed alone never carries the full RunState, so the
-    // storage boundary must reject the hydration with
-    // `UnsupportedFrameSeed`. The legacy event-only frame
-    // reconstruction that this test used to exercise is no
-    // longer reachable from the public API; the run state has
-    // to be rebuilt by the higher-level runtime boundary that
-    // supplies the missing full-state components.
     assert_unsupported_frame_seed(result, run, "workflow_missing");
 }
 
@@ -536,13 +511,6 @@ fn ask_scheduled_and_answered_events_reconstructed() {
     ];
 
     let result = hydrate_run_frame_from_events(&events, run);
-    // A frame seed alone never carries the full RunState, so the
-    // storage boundary must reject the hydration with
-    // `UnsupportedFrameSeed`. The legacy event-only frame
-    // reconstruction that this test used to exercise is no
-    // longer reachable from the public API; the run state has
-    // to be rebuilt by the higher-level runtime boundary that
-    // supplies the missing full-state components.
     assert_unsupported_frame_seed(result, run, "workflow_missing");
 }
 

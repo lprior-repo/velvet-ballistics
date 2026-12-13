@@ -9,8 +9,6 @@ use vb_storage::{EventSeq, JournalEvent, derive_lifecycle_state_from_events};
 fn carrier_attempt_two_does_not_reset_finished_or_waiting_prefix() -> TestResult {
     let carrier = event(2)?;
     assert_eq!(carrier.attempt(), Some(2));
-    // A lone carrier is skipped: this literal Pending observation detects false
-    // lifecycle-affecting classification without widening the private helper.
     assert_eq!(
         derive_lifecycle_state_from_events(std::slice::from_ref(&carrier)),
         LifecycleState::Pending
@@ -145,8 +143,6 @@ fn existing_raw_seed_preserves_one_waiting_step_and_missing_timer_authority() ->
         1
     );
     assert!(after.cannot_resume_state().pending_timers);
-    // Supporting raw DTO evidence only: missing full-state/timer authority is
-    // preserved; no live hydration or public restart is asserted successful.
     assert!(!after.is_resumable());
     Ok(())
 }

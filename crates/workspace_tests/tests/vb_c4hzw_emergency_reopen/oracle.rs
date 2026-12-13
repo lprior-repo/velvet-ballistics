@@ -1,7 +1,3 @@
-// Independent oracle for computing expected input digests and policy
-// identity values. Not a call to production LivePolicy.evaluate or
-// encode_taint_canonical; matches production encoding for verification.
-
 use blake3::Hasher;
 use vb_core::ActionTicket;
 use vb_core::policy::{CurrentPolicyIdentity, PinnedAdmissionPolicy, PolicyDigest};

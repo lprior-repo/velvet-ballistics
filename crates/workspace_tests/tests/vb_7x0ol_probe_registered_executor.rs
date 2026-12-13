@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-// Independent recovery re-review test (vb-7x0ol). Exercises the public
-// Runtime::execute_registered_action / Runtime::reconcile_registered_action
-// with a real ExecutorCatalog + FjallRegister wired into a public Runtime
-// via StorageRuntimeJournal::shared_strict_with_catalog.
 
 #[path = "vb_7x0ol_probe_registered_executor/policy_dispatch.rs"]
 mod policy_dispatch;
@@ -180,9 +176,7 @@ fn execute_registered_action_commits_one_effect_and_completes_run() -> TestResul
     assert_eq!(adapter.effect_count()?, 1);
     assert_eq!(adapter.value(scope())?, Some(42));
 
-    // Complete the action through the registered completion path.
     runtime.tick_all()?;
-    // The pending action must now be consumed (run advanced to Finish).
     assert!(
         runtime
             .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
@@ -256,7 +250,6 @@ fn reconcile_registered_action_reads_receipt_without_new_effect() -> TestResult 
     )?;
     assert_eq!(adapter.effect_count()?, 1);
 
-    // Reconcile (still-pending action) must read the same receipt and add no effect.
     let reconciled = runtime.reconcile_registered_action(
         &mut adapter,
         run,
@@ -272,11 +265,9 @@ fn reconcile_registered_action_reads_receipt_without_new_effect() -> TestResult 
         "reconcile must never add an effect"
     );
 
-    // A missing receipt (fresh register, different ticket) fails closed.
     let second = catalog.issue_register_grant(&artifact, ticket, scope())?;
     let fresh_path = dir.path().join("register_fresh");
     let mut fresh = FjallRegister::open(&fresh_path, 8)?;
-    // Same ticket/scope but empty register: reconcile must report missing receipt.
     let missing = fresh.reconcile(&second, ticket, 7);
     assert!(matches!(missing, Err(ExecutorError::ReceiptMissing)));
     Ok(())
@@ -322,10 +313,7 @@ fn execute_registered_action_rejects_mismatched_grant_artifact() -> TestResult {
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or("expected pending action ticket")?;
 
-    // Issue a grant for a DIFFERENT artifact (different contract digest) so the
-    // grant.artifact_digest does not match the runtime's admitted artifact.
     let other_contract = external_contract(ActionId::new(0))?;
-    // Mutate one field to produce a different artifact while keeping the pack valid.
     let mut divergent = other_contract;
     divergent.max_output_bytes = 65;
     let other_pack = catalog.register_pack(&divergent, scope(), RecoveryClass::ReconcileReceipt)?;
@@ -347,8 +335,6 @@ fn execute_registered_action_rejects_mismatched_grant_artifact() -> TestResult {
         3,
     )?;
 
-    // Configure live allowed policy so policy layer permits execution;
-    // grant artifact mismatch is the intended rejection point.
     runtime.configure_live_policy(
         vb_core::policy::PolicyDigest::from_bytes([0x7au8; 32]),
         vb_core::policy::PolicyRule {
@@ -403,8 +389,6 @@ fn submit_and_reach_pending(
         Arc::new(catalog.clone()),
     );
     let mut runtime = Runtime::new(shard_count(1)?, strict_config(), storage)?;
-    // Minimal live policy fixture: allow the action so it reaches the
-    // pending-scheduled boundary; recovery is the gate under test.
     runtime.configure_live_policy(
         vb_core::policy::PolicyDigest::from_bytes([0x80u8; 32]),
         vb_core::policy::PolicyRule {
@@ -442,7 +426,6 @@ fn recovery_of_pending_registered_action_blocked_pack_rejects() -> TestResult {
         Some(FjallConfig::default()),
     )?);
 
-    // Blocked (non-ReconcileReceipt) pack: recovery must fail closed.
     submit_and_reach_pending(
         dir.path(),
         &journal,

@@ -1,6 +1,3 @@
-//! Abrupt process crash/reopen tests for the atomic local register batch.
-//! The child aborts after `commit_effect` and before `execute` persists/acknowledges.
-
 use super::test_support::scratch_grant;
 use super::{ExecutorError, FjallRegister};
 use std::os::unix::process::ExitStatusExt;
@@ -15,7 +12,6 @@ fn spawn_child(mode: &str) -> Result<(tempfile::TempDir, Output), Box<dyn std::e
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("register");
     let current = std::env::current_exe()?;
-    // Lower only the child's core limit so an intentional abort cannot dump a host core.
     let output = Command::new("/bin/sh")
         .arg("-c")
         .arg("ulimit -c 0; exec \"$0\" \"$@\"")

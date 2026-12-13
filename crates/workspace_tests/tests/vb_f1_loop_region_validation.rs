@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cold constructor/cache regressions for vb-8eocj.3.7.
-//! Public-IR topology evidence is separate from runtime activation and cleanup.
 
 #[path = "vb_f1_loop_region_validation/closure.rs"]
 mod closure;

@@ -1,4 +1,3 @@
-// Cargo-fuzz target for encoded byte accounting (PS-005, C2).
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 

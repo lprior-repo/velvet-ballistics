@@ -15,20 +15,13 @@ use signal::apply_signal_event;
 use slot::apply_slot_written;
 use step::apply_step_lifecycle;
 
-/// Categorizes the result of dispatching an event to a category helper.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ApplyOutcome {
-    /// Helper handled the event and contributed to the executed count.
     Executed,
-    /// Helper handled the event but the caller must not increment (Duplicate skip).
     Skipped,
-    /// Helper did not recognize the event variant.
     NotApplicable,
 }
 
-/// Applies tail journal events to a mutable RunFrame, tracking action resolution.
-///
-/// Returns the count of state-affecting events applied.
 pub(crate) fn apply_tail_events(
     frame: &mut vb_core::RunFrame,
     tail_events: &[JournalEvent],

@@ -13,7 +13,6 @@ impl Shard {
             && crate::shard::helpers::validate_action_completion(state, ticket).is_ok()
             && self.require_current_fencing_token(ticket).is_ok()
         {
-            // A live Do remains Running until its issued ticket is answered.
             let _budget = Self::transition_tick_budget(state, step_budget_per_tick)?;
             let signal = RuntimeSignal::AwaitingAction(ticket);
             Self::check_drive_signal_budgets(state, self.open_gate_count(run), &signal)?;
@@ -130,9 +129,6 @@ impl Shard {
             Ok(RuntimeSignal::AwaitingAsk) => {
                 self.apply_awaiting_timer(run, state, PendingTimerKind::Ask, evidence)
             }
-            // VB-NOORE: an unmapped core engine signal is a typed
-            // engine error; route to terminal-failed so the run
-            // does not silently commit a step state.
             Ok(RuntimeSignal::UnknownEngineSignal { .. }) => {
                 self.apply_terminal_failed(run, state, evidence)
             }

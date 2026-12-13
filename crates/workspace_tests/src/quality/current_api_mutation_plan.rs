@@ -1,5 +1,3 @@
-//! Current API mutation-plan validation helpers for bead vb-c3k9.
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PlanSection {
     pub id: &'static str,

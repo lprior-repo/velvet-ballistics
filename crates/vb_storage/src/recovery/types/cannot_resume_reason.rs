@@ -2,10 +2,6 @@
 
 use super::RecoveryCannotResumeState;
 
-/// Classification priority for the cannot-resume reason tokens.
-/// The first-matching rule (highest enum variant above) wins;
-/// the `None` arm of the priority scan carries through to the
-/// "resumable" string fallback in [`unsupported_reason`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CannotResumeClass {
     SlotValues,
@@ -24,10 +20,6 @@ pub(crate) enum CannotResumeClass {
 }
 
 impl RecoveryCannotResumeState {
-    /// First-half priority scan (storage-layer + pending-boundary
-    /// flags 0..6). Returns the highest-priority cannot-resume reason
-    /// seen in this half, or `None` if every flag in the half is
-    /// false. Pure projection over the witness.
     pub(crate) const fn priority_class_first_half(self) -> Option<CannotResumeClass> {
         if self.slot_values {
             return Some(CannotResumeClass::SlotValues);
@@ -50,10 +42,6 @@ impl RecoveryCannotResumeState {
         None
     }
 
-    /// Second-half priority scan (the seven `*_missing` full-RunState
-    /// flags 6..13). Returns the highest-priority cannot-resume reason
-    /// seen in this half, or `None` if every flag in the half is
-    /// false. Pure projection over the witness.
     pub(crate) const fn priority_class_second_half(self) -> Option<CannotResumeClass> {
         if self.workflow_missing {
             return Some(CannotResumeClass::WorkflowMissing);
@@ -80,11 +68,6 @@ impl RecoveryCannotResumeState {
     }
 }
 
-/// Maps a [`CannotResumeClass`] to its canonical reason token.
-/// Order matches [`CannotResumeClass`] declaration; the spec proof
-/// `proof_unsupported_reason_first_match_wins` in
-/// `verification/verus/recovery_verification.rs` discharges the
-/// priority invariant over this mapping.
 #[must_use]
 pub(crate) const fn priority_reason(class: CannotResumeClass) -> &'static str {
     match class {

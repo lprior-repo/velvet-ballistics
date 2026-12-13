@@ -1,6 +1,3 @@
-// =========================================================================
-// vb-1rqz7.29 / SC-004 — latest_durable_snapshot_seq uses key-based lookup
-// =========================================================================
 
 #[test]
 fn latest_durable_snapshot_seq_reads_max_key_without_decoding_value() {
@@ -8,8 +5,6 @@ fn latest_durable_snapshot_seq_reads_max_key_without_decoding_value() {
     let run = RunId::new(0x901);
     let digest = WorkflowDigest::from_bytes([0x91; DIGEST_BYTES]);
 
-    // Multiple snapshots; the key-based lookup must return the highest seq
-    // even when only the last-inserted key sorts highest.
     for seq in [3u64, 9, 5, 1, 7] {
         let snapshot = RunSnapshot {
             run,
@@ -133,9 +128,6 @@ fn latest_durable_snapshot_seq_rejects_overlong_snapshot_key() {
     );
 }
 
-// =========================================================================
-// vb-1rqz7.30 / SC-005 — batch trim computes retention in a single pass
-// =========================================================================
 
 #[test]
 fn compute_retained_terminal_runs_matches_per_run_check() {
@@ -145,13 +137,11 @@ fn compute_retained_terminal_runs_matches_per_run_check() {
     let workflow_a = WorkflowId::new(0xA1);
     let workflow_b = WorkflowId::new(0xB1);
 
-    // Workflow A: three terminal runs (retain 2 → expect runs 2 and 3 to be retained).
     let headers_a = [
         (RunId::new(0xA001), 100u64),
         (RunId::new(0xA002), 200),
         (RunId::new(0xA003), 300),
     ];
-    // Workflow B: one terminal run (retain 2 → expect run to be retained).
     let headers_b = [(RunId::new(0xB001), 400u64)];
 
     let placeholder = WorkflowDigest::from_bytes([0u8; DIGEST_BYTES]);
@@ -161,7 +151,6 @@ fn compute_retained_terminal_runs_matches_per_run_check() {
             .append_journaled(&make_run_finished(*run, 0))
             .expect("terminal event append");
     }
-    // Overwrite B's header workflow_id so it sorts to workflow B.
     for (run, ts) in headers_b.iter() {
         write_header_with_workflow(&journal, *run, workflow_b, placeholder, *ts);
         journal
@@ -177,14 +166,12 @@ fn compute_retained_terminal_runs_matches_per_run_check() {
         .compute_retained_terminal_runs(&policy)
         .expect("retained set should compute");
 
-    // Workflow A: top-2 by accepted_at_ms (run 2 @ 200, run 3 @ 300).
     assert!(retained.contains(&RunId::new(0xA002)));
     assert!(retained.contains(&RunId::new(0xA003)));
     assert!(
         !retained.contains(&RunId::new(0xA001)),
         "oldest workflow-A run must not be retained"
     );
-    // Workflow B: only one terminal run, retained.
     assert!(retained.contains(&RunId::new(0xB001)));
 }
 
@@ -205,15 +192,9 @@ fn compute_retained_terminal_runs_empty_when_retention_zero() {
     );
 }
 
-// =========================================================================
-// Pure helper: `retained_terminal_runs_top_n` (no I/O)
-// =========================================================================
 
 #[test]
 fn retained_terminal_runs_top_n_pure_helper_picks_newest_per_workflow() {
-    // Pre-grouped terminal runs, ordered arbitrarily. The pure helper
-    // sorts each workflow's runs by `accepted_at_ms` descending and
-    // takes the top N. No journal, no I/O.
     let workflow_a = WorkflowId::new(0xA_AAAAA);
     let workflow_b = WorkflowId::new(0xB_BBBBB);
 
@@ -233,9 +214,6 @@ fn retained_terminal_runs_top_n_pure_helper_picks_newest_per_workflow() {
     );
 
     let retained = FjallJournal::retained_terminal_runs_top_n(by_workflow, 1);
-    // Per-workflow top-1 by accepted_at_ms desc:
-    //   A: (0xA_0002, 300) — newest
-    //   B: (0xB_0002, 75)   — newest
     assert_eq!(retained.len(), 2, "one per workflow");
     assert!(retained.contains(&RunId::new(0xA_0002)));
     assert!(retained.contains(&RunId::new(0xB_0002)));

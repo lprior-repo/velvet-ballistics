@@ -1,9 +1,3 @@
-//! Full JSON value equality tests for event_to_json with RunAdmission policy pins.
-//!
-//! Exercises BOTH RunPolicyPin::Pinned(distinct policy digest) and
-//! RunPolicyPin::Unverified through the actual CLI replay serialization path.
-//! Verifies distinct policy and input identity serialization.
-
 #![forbid(unsafe_code)]
 
 use super::event_to_json;

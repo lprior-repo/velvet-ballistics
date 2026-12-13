@@ -1,8 +1,3 @@
-//! Byte-flipping mutation testing for postcard binary envelopes.
-//!
-//! Serializes values via postcard, then flips bytes in the serialized
-//! representation to verify that decoding produces either valid values
-//! or typed postcard errors — never panics.
 
 #![no_main]
 use libfuzzer_sys::fuzz_target;

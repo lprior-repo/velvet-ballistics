@@ -1,19 +1,12 @@
 #![forbid(unsafe_code)]
-//! IPC frame encoding and decoding utilities.
 
 use byteorder::{LittleEndian, ReadBytesExt};
 use std::io::{Cursor, Read, Write};
 
 use crate::{IPC_HEADER_LEN, IPC_MAGIC, IpcCommand, IpcError, IpcFrameHeader, MaxPayloadBytes};
 
-/// Maximum chunk size read per iteration when streaming a frame payload.
-///
-/// Bounds per-read stack usage and prevents a peer from forcing a large
-/// upfront heap allocation by advertising a large `payload_len` before
-/// sending any payload bytes.
 const PAYLOAD_READ_CHUNK_BYTES: usize = 4096;
 
-/// Encodes a complete IPC frame (header + payload) into a byte vector.
 pub fn encode_frame(
     command: IpcCommand,
     flags: u16,
@@ -40,13 +33,10 @@ pub fn encode_frame(
     Ok(frame)
 }
 
-/// Decodes only the fixed header from a byte slice.
 pub fn decode_frame_header(bytes: &[u8; IPC_HEADER_LEN]) -> Result<IpcFrameHeader, IpcError> {
     IpcFrameHeader::decode(bytes, MaxPayloadBytes::DEFAULT)
 }
 
-/// Decodes the payload from postcard bytes after the header has been validated,
-/// rejecting any trailing bytes beyond the decoded payload.
 pub fn decode_frame_payload(
     header: &IpcFrameHeader,
     payload: &[u8],
@@ -70,7 +60,6 @@ pub fn decode_frame_payload(
     Ok(decoded)
 }
 
-/// Validates that the magic bytes are correct before any allocation occurs.
 pub fn validate_frame_magic(bytes: &[u8]) -> Result<(), IpcError> {
     if bytes.len() < 4 {
         return Err(IpcError::HeaderDecodeFailed);
@@ -85,7 +74,6 @@ pub fn validate_frame_magic(bytes: &[u8]) -> Result<(), IpcError> {
     Ok(())
 }
 
-/// Validates that the payload length does not exceed the maximum before reading.
 pub fn validate_frame_bounds(
     header: &IpcFrameHeader,
     max_payload: MaxPayloadBytes,
@@ -104,7 +92,6 @@ pub fn validate_frame_bounds(
     Ok(())
 }
 
-/// Reads a frame header from a Read trait object.
 pub fn read_frame_header<R: Read>(reader: &mut R) -> Result<IpcFrameHeader, IpcError> {
     let mut header_bytes = [0u8; IPC_HEADER_LEN];
     reader
@@ -113,7 +100,6 @@ pub fn read_frame_header<R: Read>(reader: &mut R) -> Result<IpcFrameHeader, IpcE
     decode_frame_header(&header_bytes)
 }
 
-/// Reads a frame header and validates it against an explicit payload limit.
 pub fn read_frame_header_bounded<R: Read>(
     reader: &mut R,
     max_payload: MaxPayloadBytes,
@@ -125,7 +111,6 @@ pub fn read_frame_header_bounded<R: Read>(
     IpcFrameHeader::decode(&header_bytes, max_payload)
 }
 
-/// Reads the payload bytes following a validated header from a Read trait object.
 pub fn read_frame_payload<R: Read>(
     reader: &mut R,
     header: &IpcFrameHeader,
@@ -134,7 +119,6 @@ pub fn read_frame_payload<R: Read>(
     read_payload_bytes(reader, header)
 }
 
-/// Reads payload bytes after enforcing an explicit payload limit.
 pub fn read_frame_payload_bounded<R: Read>(
     reader: &mut R,
     header: &IpcFrameHeader,
@@ -182,7 +166,6 @@ fn read_payload_bytes<R: Read>(
     Ok(payload)
 }
 
-/// Writes a complete frame to a Write trait object.
 pub fn write_frame<W: Write>(
     writer: &mut W,
     command: IpcCommand,

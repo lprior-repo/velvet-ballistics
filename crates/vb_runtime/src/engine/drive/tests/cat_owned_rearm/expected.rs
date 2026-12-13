@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Literal effect oracles. Handles come from validated frame payloads, never events.
 
 use super::{checked, fixture::Family};
 use crate::engine::types::EvidenceEvent;
@@ -18,7 +17,6 @@ pub(super) fn verify(
     collect: &CollectStates,
     events: &[EvidenceEvent],
 ) -> Result<(), String> {
-    // Each branch checks actual values, taints and payloads before event comparison.
     let writes = match family {
         Family::ForEach => for_each_writes(productive, run, store, source)?,
         Family::Reduce => reduce_writes(productive, run, store, source)?,

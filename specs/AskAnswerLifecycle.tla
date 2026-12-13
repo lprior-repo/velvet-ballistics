@@ -1,9 +1,9 @@
-(* AskAnswerLifecycle.tla
- *
- * Rust-aligned model for ask answer journaling and timer handling.
- * This model intentionally uses Rust-shaped state: live runs, RuntimeState,
- * pending timer step/kind, per-run journal sequence, and concrete journal events.
- *)
+
+
+
+
+
+
 
 ---- MODULE AskAnswerLifecycle ----
 

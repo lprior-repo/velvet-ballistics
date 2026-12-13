@@ -1,11 +1,4 @@
 #![forbid(unsafe_code)]
-//! F2 source-to-runtime regression oracles for vb-8eocj.1.
-//!
-//! Tests a numeric-source subset of the workflow language: choose with
-//! slot-index conditions, collect with slot-index sources, and ask with
-//! host-driven resume. Each test compiles canonical source, executes the
-//! unchanged IR, and verifies slot preservation, body execution counts,
-//! and IR immutability.
 
 use vb_compile::compile_workflow;
 use vb_core::{

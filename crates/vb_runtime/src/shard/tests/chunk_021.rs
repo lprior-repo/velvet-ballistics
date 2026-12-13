@@ -1,4 +1,3 @@
-/// Submit a finished workflow, then inspect it -- counters correct.
 #[test]
 fn shard_submit_finish_then_inspect_counters() {
     let config = small_config();
@@ -19,7 +18,6 @@ fn shard_submit_finish_then_inspect_counters() {
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
 
-    // Inspect the finished run
     assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
@@ -37,10 +35,6 @@ fn shard_submit_finish_then_inspect_counters() {
     );
 }
 
-// =======================================================================
-// Edge-case tests for ShardConfig, PendingTimerKind, PendingTimer,
-// AskTicket, AskAnswer, InspectSnapshot, and InspectResponse
-// =======================================================================
 
 #[test]
 fn shard_config_default_uses_strict_policy() {
@@ -52,8 +46,6 @@ fn shard_config_default_uses_strict_policy() {
 fn shard_config_copy_preserves_independent_snapshot() {
     let original = ShardConfig::default();
     let copy = original;
-    // Mutating a derived config must not affect the original;
-    // since ShardConfig is Copy, both are independent values.
     assert_eq!(copy.command_queue_capacity, original.command_queue_capacity);
     assert_eq!(copy.trace_capacity, original.trace_capacity);
     assert_eq!(copy.step_budget_per_tick, original.step_budget_per_tick);
@@ -65,7 +57,6 @@ fn shard_config_copy_preserves_independent_snapshot() {
 fn shard_config_debug_format_contains_field_names() {
     let config = ShardConfig::default();
     let debug_str = format!("{config:?}");
-    // Debug output should contain the struct name and field identifiers.
     assert!(
         debug_str.contains("ShardConfig"),
         "Debug output should contain struct name: {debug_str}"
@@ -233,7 +224,6 @@ fn ask_ticket_equality_and_inequality() {
     };
     assert_eq!(a, b);
 
-    // Different run
     let c = AskTicket {
         run: super::RunId::new(11),
         ask_step: vb_core::ids::StepIdx::new(1),
@@ -244,7 +234,6 @@ fn ask_ticket_equality_and_inequality() {
     };
     assert_ne!(a, c);
 
-    // Different ask_step
     let d = AskTicket {
         run: super::RunId::new(10),
         ask_step: vb_core::ids::StepIdx::new(99),
@@ -255,7 +244,6 @@ fn ask_ticket_equality_and_inequality() {
     };
     assert_ne!(a, d);
 
-    // Different resume_step
     let e = AskTicket {
         run: super::RunId::new(10),
         ask_step: vb_core::ids::StepIdx::new(1),

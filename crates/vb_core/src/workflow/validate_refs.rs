@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Numeric reference index validation: slots, steps, constants, accessors.
 
 use super::{
     AccessorProgram, CompiledNode, CompiledNodeKind, ExprOp, ExprProgram, PathSegment,
@@ -117,7 +116,6 @@ pub(super) fn validate_accessor(
     }
 }
 
-/// Validates accessor paths: depth limits, reserved index values, and SymbolId bounds.
 pub(super) fn validate_accessor_paths(
     accessors: &[AccessorProgram],
     symbols_count: u32,
@@ -150,7 +148,6 @@ pub(super) fn validate_accessor_paths(
     Ok(())
 }
 
-/// Validates SymbolId values in the constant pool against the declared symbols count.
 pub(super) fn validate_constants_symbols(
     constants: &[ConstValue],
     symbols_count: u32,
@@ -163,7 +160,6 @@ pub(super) fn validate_constants_symbols(
     Ok(())
 }
 
-/// Validates SymbolId values in BuildObject fields across all nodes.
 pub(super) fn validate_build_object_symbols(
     nodes: &[CompiledNode],
     symbols_count: u32,
@@ -178,7 +174,6 @@ pub(super) fn validate_build_object_symbols(
     Ok(())
 }
 
-/// Validates that a symbol identifier falls within the declared symbols table bound.
 pub(super) fn validate_symbol(symbol: SymbolId, symbols_count: u32) -> Result<(), WorkflowError> {
     if symbol.get() < symbols_count {
         Ok(())

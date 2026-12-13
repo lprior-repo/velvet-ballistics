@@ -1,5 +1,3 @@
-//! Control-flow shaped fixtures: branching, loops, error handlers, concurrency.
-
 use super::tests::{TestResult, diff_texts, messages};
 
 const HEADER: &str = "version: velvet-ballistics/v1\nname: w\nwhen: {manual: {}}\n";

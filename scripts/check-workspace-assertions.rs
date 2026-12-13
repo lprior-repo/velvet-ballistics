@@ -2,7 +2,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-// Authoritative master §34: exact 12 members
 const EXPECTED_MEMBERS: &[&str] = &[
     "crates/vb_core",
     "crates/vb_http",
@@ -18,7 +17,6 @@ const EXPECTED_MEMBERS: &[&str] = &[
     "fuzz",
 ];
 
-// Excluded: target/miri-tmp
 const EXPECTED_EXCLUDES: &[&str] = &["target/miri-tmp"];
 
 const BOUNDARY_CRATES: &[&str] = &["vb_core", "vb_runtime", "vb_storage", "vb_ipc"];
@@ -41,7 +39,6 @@ const FORBIDDEN_FEATURE_NAMES: &[&str] = &[
     "velvet_ballistics",
 ];
 
-// Product package: velvet-ballistics (binary + lib)
 const EXPECTED_PACKAGE_NAMES: &[(&str, &str)] = &[
     ("crates/vb_core", "vb_core"),
     ("crates/vb_http", "vb_http"),

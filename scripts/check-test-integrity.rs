@@ -111,9 +111,6 @@ fn collect_findings(root: &Path, base: &str, vcs: Vcs) -> Result<Vec<Finding>, S
     Ok(findings)
 }
 
-// ---------------------------------------------------------------------------
-// Top-level check
-// ---------------------------------------------------------------------------
 
 fn check(root: &Path, base: &str, vcs: Vcs) -> Result<i32, String> {
     let resolved = resolve_base_hash(root, base, vcs)?;
@@ -138,9 +135,6 @@ fn check(root: &Path, base: &str, vcs: Vcs) -> Result<i32, String> {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Self-test entry point
-// ---------------------------------------------------------------------------
 
 fn self_test() -> i32 {
     let workspace_path = "crates/workspace_tests/tests/behavior.rs";
@@ -183,9 +177,6 @@ fn self_test() -> i32 {
     if all { 0 } else { 1 }
 }
 
-// ---------------------------------------------------------------------------
-// CLI
-// ---------------------------------------------------------------------------
 
 fn argument_value(args: &[String], flag: &str) -> Option<String> {
     args.windows(2).find_map(|window| {

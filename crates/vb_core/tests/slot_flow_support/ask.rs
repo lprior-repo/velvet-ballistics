@@ -38,7 +38,6 @@ fn bypassing_ask_does_not_supply_an_answer() -> TestResult {
         3,
     );
     declare(&mut p, 0, vb_core::InputSlotKind::Bool);
-    // Use a separate numeric prompt; Bool is not an accepted prompt shape.
     if let Some(n) = p.nodes.get_mut(1) {
         n.kind = K::Ask {
             prompt: slot(3),

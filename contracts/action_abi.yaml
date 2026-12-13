@@ -1,0 +1,41 @@
+
+action_contract:
+  source: crates/vb_core/src/action/contract.rs
+  struct: ActionContract
+  fields:
+    - {name: id, type: ActionId}
+    - {name: name, type: ActionName}
+    - {name: input_slot_count, type: u16}
+    - {name: output_slot_count, type: u16}
+    - {name: max_input_bytes, type: u32}
+    - {name: max_output_bytes, type: u32}
+    - {name: timeout_ms, type: u64}
+    - {name: idempotency, type: Idempotency}
+    - {name: side_effect, type: SideEffect}
+    - {name: retry_safety, type: RetrySafety}
+    - {name: required_capabilities, type: "Box<[Capability]>"}
+
+enums:
+  Idempotency:
+    source: crates/vb_core/src/action/contract.rs
+    variants: {DeterministicPure: 0, IdempotentExternal: 1, AtLeastOnceExternal: 2}
+  SideEffect:
+    source: crates/vb_core/src/action/contract.rs
+    variants: {None: 0, Writes: 1, Sends: 2, Creates: 3, Destroys: 4}
+  RetrySafety:
+    source: crates/vb_core/src/action/contract.rs
+    variants: {Safe: 0, KeyRequired: 1, Unsafe: 2}
+
+retry_policy:
+  source: crates/vb_core/src/action/contract.rs
+  note: separate enum, not a field of ActionContract
+  variants: {Retryable: 0, NonRetryable: 1}
+
+abi_digest:
+  source: crates/vb_runtime/src/recovery/full/admission.rs
+  function: action_contract_abi_digest
+  algorithm: "blake3(postcard(ActionContract))"
+  mismatch_error: ADMISSION_ACTION_ABI_DIGEST_MISMATCH (0x2022; see errors.yaml)
+
+not_transcribed:
+  - ActionId, ActionName, Capability internal types

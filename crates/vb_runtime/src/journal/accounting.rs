@@ -1,15 +1,8 @@
-/// Exact charged wire size of one durable storage event.
 pub(crate) fn storage_event_bytes(event: &JournalEvent) -> RuntimeResult<u64> {
     let encoded = postcard::to_allocvec(event).map_err(|_| RuntimeError::EncodeFailed)?;
     u64::try_from(encoded.len()).map_err(|_| RuntimeError::EncodeFailed)
 }
 
-/// Exact bytes charged for a runtime batch.
-///
-/// Durable journals charge the actual storage wire encoding, including the
-/// per-run sequence field, which is what recovery later sums from the durable
-/// event stream. Volatile/noop journals have no storage encoding and keep the
-/// in-memory runtime encoding.
 pub(crate) fn charged_batch_bytes(
     journal: &dyn RuntimeJournal,
     events: &[RuntimeJournalEvent],

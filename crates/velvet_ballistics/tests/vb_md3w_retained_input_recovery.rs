@@ -60,9 +60,6 @@ fn submit(
     ))
 }
 
-/// C6: Actual CLI process submits a workflow with inputs, exits. Source and
-/// input files are deleted. A new public Runtime + FjallJournal recover call
-/// produces the exact same result. No CLI recover command is invented.
 #[test]
 fn retained_inputs_recovered_from_cold_storage_with_runtime_api() -> TestResult {
     for value in [i64::MIN, -7, 0, 41, i64::MAX] {
@@ -76,14 +73,11 @@ fn retained_inputs_recovered_from_cold_storage_with_runtime_api() -> TestResult 
 
         let run = submit(&yaml, &input, &db, "journaled")?;
 
-        // Delete source and input files, simulating process exit + no files left
         fs::remove_file(&yaml)?;
         fs::remove_file(&input)?;
 
-        // Open storage journal directly (cold startup)
         let fjall_journal = Arc::new(FjallJournal::open(&db, None)?);
 
-        // Verify retained inputs are still accessible
         let retained = fjall_journal
             .run_inputs(run)?
             .ok_or("missing retained inputs")?;
@@ -96,7 +90,6 @@ fn retained_inputs_recovered_from_cold_storage_with_runtime_api() -> TestResult 
             [SlotValue::I64(value)]
         );
 
-        // Validate the retained record against the admission receipt
         let workflow = vb_compile::compile_workflow(INPUT_FINISH.as_bytes())?;
         let stored = fjall_journal
             .compiled_ir_for_source_digest(workflow.digest())?
@@ -145,12 +138,9 @@ fn retained_inputs_recovered_from_cold_storage_with_runtime_api() -> TestResult 
         );
         retained.validate_admission(admission_event)?;
 
-        // Create a runtime with the storage journal and recover the run
         let storage_journal = Arc::new(StorageRuntimeJournal::journaled(fjall_journal.clone()));
         let runtime = Runtime::new(shard_count(1)?, journaled_config(), storage_journal)?;
 
-        // Recover via the public API - this should load retained inputs
-        // and restore the initial input slots before applying journal overlays
         let product = runtime.recover_product(run)?;
         match product {
             RuntimeRecoveryProduct::Resumable(resumable) => {
@@ -161,7 +151,6 @@ fn retained_inputs_recovered_from_cold_storage_with_runtime_api() -> TestResult 
             }
         }
 
-        // Verify by re-opening and reading retained inputs directly
         let retained2 = fjall_journal
             .run_inputs(run)?
             .ok_or("missing retained inputs after runtime")?;

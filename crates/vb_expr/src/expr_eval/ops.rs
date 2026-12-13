@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Scalar expression operator evaluation.
 
 use core::cmp::Ordering;
 
@@ -9,7 +8,6 @@ use crate::{ExprError, ExprResult};
 use vb_core::SlotValue;
 use vb_core::numeric::{self, NumericError};
 
-/// Evaluates one binary operation over two already-popped values.
 pub fn eval_binary_op(op: BinaryOp, left: SlotValue, right: SlotValue) -> ExprResult<SlotValue> {
     match op {
         BinaryOp::And => eval_and_op(left, right),
@@ -76,7 +74,6 @@ fn is_less_or_equal(ordering: Ordering) -> bool {
     matches!(ordering, Ordering::Less | Ordering::Equal)
 }
 
-/// Evaluates one unary operation over an already-popped value.
 pub fn eval_unary_op(op: UnaryOp, value: SlotValue) -> ExprResult<SlotValue> {
     match op {
         UnaryOp::Not => Ok(SlotValue::Bool(!expect_bool(value)?)),

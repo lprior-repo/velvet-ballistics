@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cold wire evidence only. The included original 19 tests are repeated reuse.
 #[path = "vb_f1_owned_continuation_carrier/bounds.rs"]
 mod bounds;
 #[path = "vb_f1_owned_continuation_carrier/compatibility.rs"]

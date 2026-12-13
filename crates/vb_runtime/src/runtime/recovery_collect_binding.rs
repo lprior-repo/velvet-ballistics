@@ -97,8 +97,6 @@ fn expected_collect_slot(node: &CompiledNode) -> Option<vb_core::SlotIdx> {
     }
 }
 
-/// A finish write must carry a marker naming exactly this node's collector; a missing
-/// marker would let hydration skip removing the collector's pagination state.
 fn validate_collect_finalization_extra(
     run: vb_core::RunId,
     slot: vb_core::SlotIdx,

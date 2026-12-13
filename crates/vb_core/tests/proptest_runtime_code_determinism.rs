@@ -1,13 +1,3 @@
-//! Property test: runtime_code() is deterministic — same variant always
-//! returns the same &'static str regardless of field values.
-//!
-//! PO-019 / PS-019: Cold formatting determinism — runtime_code stability.
-//!
-//! Invariants:
-//!   - For variants with runtime_code() mappings, the returned str is invariant
-//!     to field values.
-//!   - For variants without mappings, runtime_code() always returns None.
-
 use vb_core::errors::CoreError;
 use vb_core::ids::{SlotIdx, StepIdx};
 
@@ -176,8 +166,6 @@ fn runtime_code_determinism_repeat_exhausted() {
 
 #[test]
 fn runtime_code_determinism_collect_limits() {
-    // CollectPageLimitExceeded, CollectItemLimitExceeded, CollectTimeLimitExceeded
-    // all map to COLLECT_LIMIT_REACHED_RUNTIME_CODE
     let rt_code = Some(CoreError::COLLECT_LIMIT_REACHED_RUNTIME_CODE);
     assert_eq!(CoreError::CollectPageLimitExceeded.runtime_code(), rt_code);
     assert_eq!(CoreError::CollectItemLimitExceeded.runtime_code(), rt_code);
@@ -228,7 +216,6 @@ fn runtime_code_determinism_capability_denied() {
 
 #[test]
 fn runtime_code_none_for_unmapped_variants() {
-    // These variants have no runtime_code() mapping
     assert_eq!(
         CoreError::InvalidProgramCounter {
             step: StepIdx::new(1)

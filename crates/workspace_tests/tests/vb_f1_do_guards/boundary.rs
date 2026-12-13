@@ -1,5 +1,3 @@
-//! Runtime helpers for guarded rollback tests.
-
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::ids::{ActionId, SlotIdx, StepIdx};
 use vb_core::value::SlotValue;

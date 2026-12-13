@@ -18,3 +18,4 @@ mod parse_misc2;
 mod parse_other;
 mod parse_run;
 mod parse_workflow;
+mod property_laws;

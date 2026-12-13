@@ -1,5 +1,3 @@
-//! Small shared helpers for the split conformance suite.
-
 use super::*;
 
 pub(super) fn first_pack(

@@ -1,26 +1,10 @@
-// End-to-end tests: Full YAML → compile → verify semantic digest
-// Bead: vb-xi2f.33 / P1: digest covers ask semantics
-//
-// These tests verify the end-to-end contract: YAML strings with Ask steps
-// produce semantically distinct canonical digests. They test the actual
-// user-facing behavior of the compiler.
-//
-// Note: empty prompt ("") is rejected by the YAML parser at the boundary
-// level (FieldShape { expected: "non-empty string" }). This is a parser-level
-// guard — non-empty prompts are enforced before digest computation.
-// Empty-prompt digest behavior is tested via direct API construction in
-// digest_ask_empty_prompt.rs and digest_ask_explicit_arm.rs.
-
 #![forbid(unsafe_code)]
 
 use vb_compile::canonical_digest;
 use vb_compile::parse_workflow_source;
 
-// ── E2E: YAML with Ask + timeout → digest reflects timeout ──
-
 #[test]
 fn yaml_with_ask_and_timeout_produces_semantic_digest_changing_timeout() -> Result<(), String> {
-    // Given: YAML with Ask prompt + timeout "10s"
     let yaml_10s = r#"
 version: velvet-ballistics/v1
 name: e2e_timeout_test
@@ -31,7 +15,6 @@ steps:
   - id: done
     finish: { result: done }
 "#;
-    // And: same YAML but with timeout "60s"
     let yaml_60s = r#"
 version: velvet-ballistics/v1
 name: e2e_timeout_test

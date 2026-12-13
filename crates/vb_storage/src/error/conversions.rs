@@ -1,5 +1,3 @@
-//! `From` conversions for [`crate::error::JournalError`].
-
 use crate::error::JournalError;
 
 impl From<crate::TrimError> for JournalError {

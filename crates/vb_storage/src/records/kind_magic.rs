@@ -1,10 +1,8 @@
 #![forbid(unsafe_code)]
-//! Record-kind classification against the record-family magic.
 
 use super::kind::RecordKind;
 
 impl RecordKind {
-    /// Returns true when this kind is valid for the supplied record-family magic.
     #[must_use]
     pub const fn belongs_to_magic(self, magic: u32) -> bool {
         match magic {

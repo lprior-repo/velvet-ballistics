@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-//! Budget-only structural regressions for vb-8eocj.3.6.
-//! These exercise the public IR budget walker; the unchanged compiler ten-branch
-//! oracle separately covers source compilation and deterministic artifact identity.
 
 use vb_core::budget::{BoundednessPolicy, BudgetDimension, BudgetError, WholeWorkflowBudget};
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, ResourceContract, WorkflowError};

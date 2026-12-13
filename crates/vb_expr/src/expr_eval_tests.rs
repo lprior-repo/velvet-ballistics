@@ -1,20 +1,4 @@
 #![forbid(unsafe_code)]
-//! Tests for the expression bytecode evaluator.
-//!
-//! Extracted from `eval.rs` to satisfy the 300-line file limit. The test
-//! bodies themselves were further split into focused include! chunks so
-//! every file stays under the 1500-line `test_in_src` cap:
-//!
-//! - `expr_eval_tests_core.rs`   basic evaluator + BDD + adversarial +
-//!                                helper-type-mismatch tests
-//! - `expr_eval_tests_store.rs`  security regression + store-aware
-//!                                (`ValueStore`) helper tests
-//! - `expr_eval_tests_logic.rs`  edge cases + F64 arithmetic +
-//!                                AND/OR short-circuit + proptest invariants
-//! - `expr_eval_tests_mixed.rs`  mixed I64/F64 promotion (vb-cofe1)
-//!
-//! All test functions, helper functions, and `use` imports remain in the
-//! `tests` module scope so behavior is preserved bit-for-bit.
 
 #[cfg(test)]
 #[allow(clippy::panic_in_result_fn)]

@@ -226,7 +226,6 @@ fn direct_api_parity_with_compiled_constraints() -> Result<(), Box<dyn std::erro
             .ok_or("missing slot")
     };
 
-    // Required: missing rejected, supplied accepted.
     let required = build("number")?;
     let slot = port(&required)?;
     assert!(matches!(
@@ -242,20 +241,17 @@ fn direct_api_parity_with_compiled_constraints() -> Result<(), Box<dyn std::erro
     )?;
     assert_eq!(retained.inputs(), &[(slot, SlotValue::I64(2))]);
 
-    // Optional: missing accepted.
     let optional = build("{is: number, optional: true}")?;
     let retained =
         vb_storage::RunInputsRecord::new(run, artifact, source_digest, &optional, Box::new([]))?;
     assert!(retained.inputs().is_empty());
 
-    // Default: missing filled.
     let defaulted = build("{is: number, min: 1, max: 10, default: 5}")?;
     let slot = port(&defaulted)?;
     let retained =
         vb_storage::RunInputsRecord::new(run, artifact, source_digest, &defaulted, Box::new([]))?;
     assert_eq!(retained.inputs(), &[(slot, SlotValue::I64(5))]);
 
-    // Null only when nullable; range enforced on supplied values.
     let nullable = build("{is: number, nullable: true}")?;
     let null_slot = port(&nullable)?;
     let retained = vb_storage::RunInputsRecord::new(

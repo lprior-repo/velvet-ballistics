@@ -1,20 +1,9 @@
-//! **PO-vb-hbav-022**: Proptest JournalError exhaustiveness.
-//!
-//! For arbitrary bytes, `decode_record` must return `JournalError` variants
-//! matching the currently-defined production variants.
-//! Static current-variant exhaustiveness is enforced by
-//! `scripts/check-error-exhaustiveness.sh`; new production variants must be
-//! listed here before the script can pass.
-
 use proptest::prelude::*;
 use vb_storage::JournalError;
 
 proptest! {
-    /// Verify that every error result from decode_record matches a known
-    /// JournalError variant. Unknown variants must cause the test to fail.
     #[test]
     fn proptest_decode_record_errors_are_typed(data in prop::collection::vec(any::<u8>(), 0..2048)) {
-        // Test with MAGIC_JOURNAL_EVENT
         let result = vb_storage::decode_record::<vb_storage::JournalEvent>(
             &data,
             vb_storage::MAGIC_JOURNAL_EVENT,
@@ -24,7 +13,6 @@ proptest! {
             assert_known_journal_error(error)?;
         }
 
-        // Test with wrong magic
         let result = vb_storage::decode_record::<vb_storage::JournalEvent>(
             &data,
             vb_storage::MAGIC_BLOB,
@@ -34,7 +22,6 @@ proptest! {
             assert_known_journal_error(error)?;
         }
 
-        // Test with zero magic
         let result = vb_storage::decode_record::<vb_storage::JournalEvent>(
             &data,
             0x0000_0000,
@@ -44,7 +31,6 @@ proptest! {
             assert_known_journal_error(error)?;
         }
 
-        // Test with max magic
         let result = vb_storage::decode_record::<vb_storage::JournalEvent>(
             &data,
             0xFFFF_FFFF,
@@ -56,10 +42,6 @@ proptest! {
     }
 }
 
-/// Asserts that a journal error is a known current typed variant.
-///
-/// The CI exhaustiveness script enforces that every current production variant
-/// appears in this oracle body.
 fn assert_known_journal_error(error: JournalError) -> Result<(), TestCaseError> {
     match error {
         JournalError::UnexpectedEof

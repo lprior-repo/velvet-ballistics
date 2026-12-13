@@ -1,5 +1,3 @@
-//! Module: action_specs
-
 use crate::action::{ActionContractDetail, ActionTableRow};
 use crate::app_impl::prelude::*;
 
@@ -78,9 +76,6 @@ pub(crate) fn write_no_registered_actions(output: OutputFormat) -> ExitCode {
     }
 }
 
-/// First `do` action ID in the compiled workflow that the CLI registry
-/// does not provide, if any. The CLI registry is the deployment registry
-/// for every CLI execution path, so unknown IDs fail at validate time.
 pub(crate) fn unknown_action_id(compiled: &vb_core::CompiledWorkflow) -> Option<u16> {
     let known: Vec<u16> = cli_action_specs().iter().map(|spec| spec.id).collect();
     (0..compiled.node_count()).find_map(|index| {
@@ -94,7 +89,6 @@ pub(crate) fn unknown_action_id(compiled: &vb_core::CompiledWorkflow) -> Option<
     })
 }
 
-/// Reject a compiled workflow that calls an unregistered action.
 pub(crate) fn reject_unknown_actions(
     compiled: &vb_core::CompiledWorkflow,
     output: crate::args::OutputFormat,
@@ -120,7 +114,6 @@ pub(crate) fn reject_unknown_actions(
     }
 }
 
-/// Registered action name for a numeric registry ID, if any.
 pub(crate) fn action_name_for_id(id: u16) -> Option<&'static str> {
     cli_action_specs()
         .iter()

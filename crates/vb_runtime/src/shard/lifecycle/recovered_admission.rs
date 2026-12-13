@@ -1,5 +1,3 @@
-//! Admission evidence required to resume a recovered run.
-
 use vb_core::CompiledWorkflow;
 use vb_storage::admission::AcceptedArtifact;
 
@@ -11,11 +9,6 @@ use crate::run_checkpoint::RunCheckpointV1;
 use crate::shard::types::RecoveredAdmissionKind;
 use crate::{RuntimeError, RuntimeResult};
 
-/// Phase A: Validate the command's recovered admission evidence.
-///
-/// Historical admissions must carry the full current evidence. An Unverified
-/// admission has no durable authority to resume and is rejected before the
-/// recovery caller can build state or perform effects.
 pub(crate) fn validate_recovered_admission<'a>(
     kind: &'a RecoveredAdmissionKind,
     context: RecoveredAdmissionContext,
@@ -41,7 +34,7 @@ fn historical_admission(kind: &RecoveredAdmissionKind) -> RuntimeResult<&RunAdmi
     }
 }
 
-/// Validate nested checkpoint identities and admission before recovery mutates the shard.
+#[cold]
 pub(crate) fn validate_retry_checkpoint(
     checkpoint: Option<&RunCheckpointV1>,
     context: RecoveredAdmissionContext,

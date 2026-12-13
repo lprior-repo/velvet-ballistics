@@ -1,5 +1,3 @@
-//! Live Repeat transitions: bounded attempts, terminal state and result taint.
-
 use vb_core::{SlotValue, StepState, Taint};
 
 use crate::support::{

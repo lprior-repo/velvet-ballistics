@@ -377,9 +377,6 @@ fn compiled_node_kind_finish_constructs() {
     assert_eq!(result, SlotIdx::new(0));
 }
 
-// =========================================================================
-// ExprOp variant construction tests
-// =========================================================================
 
 #[test]
 fn expr_op_load_slot_constructs() {
@@ -455,9 +452,6 @@ fn expr_op_collection_helpers_are_distinct() {
     assert_pairwise_distinct(&ops);
 }
 
-// =========================================================================
-// ExprProgram valid construction tests
-// =========================================================================
 
 #[test]
 fn expr_program_single_load_slot_succeeds() -> Result<(), String> {
@@ -542,9 +536,6 @@ fn expr_program_try_from_parts_rejects_empty_ops() -> Result<(), String> {
     }
 }
 
-// =========================================================================
-// check_expr_stack_bound edge cases
-// =========================================================================
 
 #[test]
 fn check_expr_stack_bound_single_load_returns_one() -> Result<(), String> {
@@ -565,9 +556,6 @@ fn check_expr_stack_bound_rejects_zero_capacity() -> Result<(), String> {
     }
 }
 
-// =========================================================================
-// AccessorProgram and PathSegment construction tests
-// =========================================================================
 
 #[test]
 fn accessor_program_empty_path_constructs() {
@@ -636,9 +624,6 @@ fn path_segment_field_and_index_are_distinct() {
     assert_ne!(PathSegment::Field(SymbolId::new(0)), PathSegment::Index(0));
 }
 
-// =========================================================================
-// CompiledNode construction tests
-// =========================================================================
 
 #[test]
 fn compiled_node_constructs_with_all_fields() {
@@ -674,9 +659,6 @@ fn compiled_node_optional_fields_can_be_none() {
     assert!(node.routing.error.error_slot().is_none());
 }
 
-// =========================================================================
-// CompiledWorkflow in-bounds accessor tests
-// =========================================================================
 
 #[test]
 fn compiled_workflow_node_returns_some_for_valid_index() -> Result<(), String> {

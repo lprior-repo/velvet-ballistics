@@ -8,10 +8,6 @@ use vb_core::{
     RuntimePolicy, SlotIdx, StepIdx, Taint, WorkflowDigest,
 };
 
-/// Deterministic 32-byte digest used as a sample action ABI digest in
-/// the action-ticket envelope fixtures. All-zero fallback is fine for
-/// these summary classification tests because the ABI digest is only
-/// used as a distinguisher among events.
 fn sample_digest(byte: u8) -> WorkflowDigest {
     WorkflowDigest::from_bytes([byte; 32])
 }
@@ -377,7 +373,6 @@ fn frame_seed_slot_dimension_overflow_reports_exact_variant() {
         output: SlotIdx::MAX,
     }];
 
-    // Frame seed now handles large slot indices gracefully instead of erroring
     let result = recover_runtime_frame_seed_from_events(&events);
     assert!(result.is_ok(), "Expected Ok, got: {:?}", result);
     let seed = result.unwrap();
@@ -753,10 +748,6 @@ fn action_abandoned_event_drops_pending_action_and_increments_resolved() {
 
 #[test]
 fn crash_after_schedule_then_recover_hydrates_resume_queue() {
-    // Wave 6 / agent-05 CRITICAL #2: a run that crashes mid-suspension
-    // (only ActionScheduledTicket observed, no completion/abandon) must
-    // survive recovery with the pending action preserved so the runtime
-    // resume path can re-install the action boundary.
     let run = RunId::new(72);
     let ticket = vb_core::ActionTicket {
         run,
@@ -813,10 +804,6 @@ fn crash_after_schedule_then_recover_hydrates_resume_queue() {
         seed.step_count, 7,
         "step 6 must be in the recovered step dimension after crash",
     );
-    // The hydration boundary (master §66) accepts pending actions as a
-    // resume signal, not a rejection signal. The unsupported flag may
-    // remain set as audit metadata but live-frame hydration must succeed
-    // so the runtime can resume the in-flight action.
     let frame_recovery =
         crate::recovery::replay::summary::recover_runtime_frame_seed_from_events(&events)
             .expect("summary recoverable");

@@ -40,7 +40,6 @@ fn at_least_once_clean_stays_clean() {
     assert_eq!(result, Taint::Clean);
 }
 
-// -- ActionError exact variant assertions --
 
 #[test]
 fn action_error_unknown_action_exact_variant() -> Result<(), String> {
@@ -296,9 +295,6 @@ fn public_action_input_constructor_rejects_oversized_actual_payload() -> Result<
     Ok(())
 }
 
-// =========================================================================
-// Phase 2 adversarial BDD tests -- action ABI security & taint vectors
-// =========================================================================
 
 #[test]
 fn action_ticket_with_idempotency_key_zero_is_a_valid_ticket() {

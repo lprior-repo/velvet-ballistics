@@ -6,8 +6,6 @@ fn recover_from_durable_bytes(
         bound_gate_opened_event(gate.clone(), 0, person("bob"), vb_storage::EventSeq::new(1)),
         bound_gate_decision_event(gate.gate.run, vb_storage::EventSeq::new(2), decided),
     ];
-    // Only the serialized journal survives the simulated crash; the live
-    // in-memory events are dropped before recovery runs.
     let durable = live_journal
         .iter()
         .map(postcard::to_allocvec)
@@ -36,8 +34,6 @@ fn assert_closed_after_replay(
     assert_eq!(outcome.decision, Some(expected_decision));
     assert_eq!(outcome.bound_receipt_digest, Some(expected_digest));
 
-    // Recovery is a pure fold over the journal: repeating it over the same
-    // bytes yields identical state and produces no additional outcome.
     assert!(reconstruct_bound_open_gates(recovered)?.is_empty());
     assert_eq!(replay_bound_gate_history(recovered)?, replay);
     Ok(())

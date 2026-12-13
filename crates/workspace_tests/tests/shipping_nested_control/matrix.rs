@@ -1,8 +1,3 @@
-//! Matrix aggregation, prohibited-cell, bounds and lexical isolation tests.
-//!
-//! Results are aggregated per outer family so one red cell cannot hide the
-//! other legal cells.
-
 #![forbid(unsafe_code)]
 
 use vb_compile::{CompileError, CompileErrors};

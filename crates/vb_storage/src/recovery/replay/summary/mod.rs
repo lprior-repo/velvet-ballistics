@@ -1,16 +1,4 @@
 #![forbid(unsafe_code)]
-//! Summary and frame seed building for journal recovery.
-//!
-//! Provides:
-//! - Runtime summary construction from events
-//! - Frame seed building for live-frame reconstruction
-//!
-//! Organized into:
-//! - `apply`: event-to-summary application
-//! - `derive`: top-level recovery entry points and frame seed builder
-//! - `derive_entries`: recovered entry assembly and dimension counting for `derive`
-//! - `accumulator`: `FrameSeedAccumulator` state machine
-//! - `hydrate`: slot hydration, taint recovery, and replay error mapping
 
 #[cfg(test)]
 use crate::JournalEvent;

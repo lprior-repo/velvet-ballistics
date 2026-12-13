@@ -1,9 +1,3 @@
-//! Error exhaustiveness checker: compares fuzz oracle coverage against
-//! production error enum variant definitions.
-//!
-//! Replaces the embedded Python in scripts/check-error-exhaustiveness.sh.
-//! Uses regex 1.12.3 (approved dependency) for pattern matching.
-
 use std::env;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};

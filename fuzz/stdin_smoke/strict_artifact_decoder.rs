@@ -1,4 +1,3 @@
-//! Fuzz target: strict_artifact_decoder.
 
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {

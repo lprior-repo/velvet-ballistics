@@ -1,8 +1,6 @@
-// vb-y9d3v: ActionTicket fence proptest harnesses
 #[cfg(test)]
 mod proptest_attempt_fence;
 
-// vb-sxkz6: RA-030 wave-15 follow-up proptest harnesses
 #[cfg(test)]
 mod sxkz6_proptest;
 
@@ -22,10 +20,10 @@ mod proptest_idempotency {
             0u16..32,
             0u64..1000,
             0u16..64,
-            1u16..10, // run_attempt
-            1u16..10, // attempt
+            1u16..10,
+            1u16..10,
             any::<u128>(),
-            1u16..10, // capacity
+            1u16..10,
         )
             .prop_map(
                 |(run, step, seq, action, run_attempt, attempt, key, capacity)| ActionTicket {

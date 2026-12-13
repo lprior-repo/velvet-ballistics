@@ -5,12 +5,6 @@
     clippy::indexing_slicing,
     clippy::unwrap_used
 )]
-//! Unit tests for replay integrity with RecordKind::RunKilled.
-//!
-//! Covers behaviors B54-B61 from the cancel/kill lattice test plan.
-//! These tests verify that RunKilled events are properly validated during
-//! replay, sequence numbers are contiguous, and kind 28 admission does not
-//! weaken existing rejection boundaries.
 
 use super::*;
 use crate::{
@@ -20,10 +14,6 @@ use crate::{
 use vb_core::RunId;
 
 use crate::codec::validation::{is_known_record_kind, validate_kind_family};
-
-// =============================================================================
-// B56: validate_replayed_event match returns Ok
-// =============================================================================
 
 #[test]
 fn validate_replayed_event_match_returns_ok() {
@@ -41,10 +31,6 @@ fn validate_replayed_event_match_returns_ok() {
         "matching run and seq for RunKilled must pass validation"
     );
 }
-
-// =============================================================================
-// B57: validate_replayed_event seq mismatch returns SequenceGap
-// =============================================================================
 
 #[test]
 fn validate_replayed_event_seq_mismatch_returns_gap() {
@@ -66,10 +52,6 @@ fn validate_replayed_event_seq_mismatch_returns_gap() {
         result
     );
 }
-
-// =============================================================================
-// B58: validate_replayed_event run mismatch returns WrongRun
-// =============================================================================
 
 #[test]
 fn validate_replayed_event_run_mismatch_returns_wrong_run() {
@@ -93,10 +75,6 @@ fn validate_replayed_event_run_mismatch_returns_wrong_run() {
     );
 }
 
-// =============================================================================
-// B55: RunKilled events preserve their EventSeq through replay validation
-// =============================================================================
-
 #[test]
 fn validate_replayed_event_preserves_runkilled_seq() {
     let run = RunId::new(42);
@@ -107,9 +85,7 @@ fn validate_replayed_event_preserves_runkilled_seq() {
         attempt: 1,
     };
 
-    // Verify the event correctly reports its seq
     assert_eq!(event.seq(), seq);
-    // Verify seq is preserved in validation
     let result = validate_replayed_event(run, EventSeq::new(99), &event);
     assert!(
         result.is_ok(),
@@ -143,10 +119,6 @@ fn validate_replayed_event_with_runkilled_at_boundary_run_max() {
         "max RunId must be valid for RunKilled replay"
     );
 }
-
-// =============================================================================
-// B61: next_seq overflow returns SequenceOverflow
-// =============================================================================
 
 #[test]
 fn next_seq_max_returns_overflow() {
@@ -183,13 +155,6 @@ fn next_seq_max_minus_one_returns_max() {
     assert_eq!(result.unwrap(), EventSeq::new(u64::MAX));
 }
 
-// =============================================================================
-// B60: journal-specific kind admission does not open unknown adjacent kinds
-// =============================================================================
-
-/// Confirms that WaitResolved (kind 31), ActionAbandoned (kind 32), and the
-/// formerly shared event variants (33..=35) are admitted for the journal magic
-/// while genuinely unknown adjacent kinds remain rejected.
 #[test]
 fn kind_28_29_31_through_35_admission_for_journal_magic() {
     assert!(is_known_record_kind(28), "kind 28 must be known");
@@ -202,7 +167,6 @@ fn kind_28_29_31_through_35_admission_for_journal_magic() {
         validate_kind_family(MAGIC_JOURNAL_EVENT, 29).is_ok(),
         "kind 29 must be admitted for journal magic"
     );
-    // WaitResolved (31) is the dedicated journal kind for bug-hunt RE-009.
     assert!(
         is_known_record_kind(31),
         "kind 31 (WaitResolved) must be known"
@@ -211,8 +175,6 @@ fn kind_28_29_31_through_35_admission_for_journal_magic() {
         validate_kind_family(MAGIC_JOURNAL_EVENT, 31).is_ok(),
         "kind 31 (WaitResolved) must be admitted for journal magic"
     );
-    // ActionAbandoned (32) is the dedicated journal kind for killed/cancelled
-    // in-flight action tickets.
     assert!(
         is_known_record_kind(32),
         "kind 32 (ActionAbandoned) must be known"
@@ -228,7 +190,6 @@ fn kind_28_29_31_through_35_admission_for_journal_magic() {
             "new unique kind must be admitted for journal magic"
         );
     }
-    // Kinds outside the journal range remain rejected.
     assert!(
         is_known_record_kind(38),
         "kind 38 (PolicyDecision) must be known"
@@ -246,10 +207,6 @@ fn kind_28_29_31_through_35_admission_for_journal_magic() {
         "kind 255 must be rejected for journal magic"
     );
 }
-
-// =============================================================================
-// RunKilled event validation: is_valid() checks
-// =============================================================================
 
 #[test]
 fn runkilled_with_valid_fields_is_valid() {
@@ -294,10 +251,6 @@ fn runkilled_with_overflow_seq_is_invalid() {
     assert!(!event.is_valid(), "RunKilled with seq=MAX must be invalid");
 }
 
-// =============================================================================
-// RunKilled record_kind() and field accessors
-// =============================================================================
-
 #[test]
 fn runkilled_record_kind_returns_run_killed() {
     let event = JournalEvent::RunKilled {
@@ -328,10 +281,6 @@ fn runkilled_attempt_returns_some_attempt() {
     assert_eq!(event.attempt(), Some(7));
 }
 
-// =============================================================================
-// Cross-kind validation: RunKilled is distinct from RunCancelled
-// =============================================================================
-
 #[test]
 fn runkilled_distinct_from_runcancelled_in_replay_validation() {
     let run = RunId::new(50);
@@ -355,7 +304,6 @@ fn runkilled_distinct_from_runcancelled_in_replay_validation() {
         "RunKilled and RunCancelled must have distinct RecordKind values"
     );
 
-    // Both should pass replay validation with matching run+seq
     assert!(validate_replayed_event(run, seq, &killed).is_ok());
     assert!(validate_replayed_event(run, seq, &cancelled).is_ok());
 }

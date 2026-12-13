@@ -1,22 +1,7 @@
-//! vb-eyij7: Migration regression tests for canonical workspace structure.
-//!
-//! Verifies:
-//! 1. Exact workspace member equality (12 members) via toml parsing
-//! 2. YAML/expression API identity and behavior parity
-//! 3. ExprError conversion from CoreError preserves specific variants
-//! 4. No duplicate old implementation modules
-//! 5. Canonical product naming (parsed from manifests)
-//! 6. Fuzz targets reachable
-//! 7. cargo metadata resolves exactly 12 packages with correct names
-
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Section 1: Workspace Member Equality (exact, via toml parsing)
-// ──────────────────────────────────────────────────────────────────────────────
 
 fn workspace_root() -> Result<PathBuf, Box<dyn std::error::Error>> {
     let manifest = std::env::var("CARGO_MANIFEST_DIR")?;
@@ -30,7 +15,6 @@ fn workspace_root() -> Result<PathBuf, Box<dyn std::error::Error>> {
 
 type PathBuf = std::path::PathBuf;
 
-/// Parse root Cargo.toml and extract exact [workspace].members array.
 fn workspace_members() -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let root = workspace_root()?;
     let toml_text = std::fs::read_to_string(root.join("Cargo.toml"))?;
@@ -72,7 +56,6 @@ fn workspace_has_exactly_12_members() -> Result<(), Box<dyn std::error::Error>> 
         "fuzz".to_string(),
     ]);
 
-    // Check length
     if actual.len() != 12 {
         return Err(format!(
             "Expected 12 workspace members, got {}: {:?}",
@@ -82,13 +65,11 @@ fn workspace_has_exactly_12_members() -> Result<(), Box<dyn std::error::Error>> 
         .into());
     }
 
-    // Check for duplicates via set length
     let actual_set: BTreeSet<String> = actual.iter().cloned().collect();
     if actual_set.len() != actual.len() {
         return Err("Duplicate workspace member detected".into());
     }
 
-    // Check exact set equality
     if actual_set != expected {
         let missing: Vec<&String> = expected.difference(&actual_set).collect();
         let extra: Vec<&String> = actual_set.difference(&expected).collect();
@@ -149,10 +130,6 @@ fn workspace_no_old_member_names() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-// Section 2: cargo metadata resolves exactly 12 packages with correct names
-// ──────────────────────────────────────────────────────────────────────────────
-
 #[test]
 fn cargo_metadata_resolves_exactly_12_packages() -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
@@ -175,7 +152,6 @@ fn cargo_metadata_resolves_exactly_12_packages() -> Result<(), Box<dyn std::erro
         .and_then(|p| p.as_array())
         .ok_or_else(|| "packages array not found in cargo metadata")?;
 
-    // Check count
     if packages.len() != 12 {
         return Err(format!(
             "Expected 12 packages, got {}: {:?}",
@@ -188,7 +164,6 @@ fn cargo_metadata_resolves_exactly_12_packages() -> Result<(), Box<dyn std::erro
         .into());
     }
 
-    // Map package names to expected member paths
     let name_to_path: BTreeMap<&str, &str> = BTreeMap::from([
         ("vb_core", "crates/vb_core"),
         ("vb_http", "crates/vb_http"),
@@ -217,7 +192,6 @@ fn cargo_metadata_resolves_exactly_12_packages() -> Result<(), Box<dyn std::erro
             .and_then(|m| m.as_str())
             .ok_or_else(|| "package missing manifest_path")?;
 
-        // Extract directory name from manifest_path
         let path = Path::new(manifest_path);
         let parent = path
             .parent()
@@ -240,10 +214,6 @@ fn cargo_metadata_resolves_exactly_12_packages() -> Result<(), Box<dyn std::erro
 
     Ok(())
 }
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Section 3: YAML API Identity and Behavior Parity
-// ──────────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn vb_yaml_parse_yaml_events_is_ok_for_valid_yaml() -> Result<(), Box<dyn std::error::Error>> {
@@ -314,10 +284,6 @@ fn vb_yaml_source_map_builds_correctly() -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-// Section 4: Expression API Identity
-// ──────────────────────────────────────────────────────────────────────────────
-
 #[test]
 fn vb_expr_lex_returns_tokens() -> Result<(), Box<dyn std::error::Error>> {
     let tokens = vb_expr::lexer::lex_expr("1 + 2")?;
@@ -354,10 +320,6 @@ fn vb_expr_eval_returns_result() -> Result<(), Box<dyn std::error::Error>> {
     }
     Ok(())
 }
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Section 5: ExprError Conversion (CRITICAL REGRESSION TEST)
-// ──────────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn expr_error_from_core_error_preserves_division_by_zero() -> Result<(), Box<dyn std::error::Error>>
@@ -437,10 +399,6 @@ fn expr_error_from_core_error_fallback_is_unexpected_eof() -> Result<(), Box<dyn
     Ok(())
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-// Section 6: vb_compile Re-exports Work (Backward Compatibility)
-// ──────────────────────────────────────────────────────────────────────────────
-
 #[test]
 fn vb_compile_reexports_expr_error() -> Result<(), Box<dyn std::error::Error>> {
     let result: Result<vb_compile::ExprError, vb_compile::ExprError> =
@@ -462,10 +420,6 @@ fn vb_compile_reexports_parse_workflow_source() -> Result<(), Box<dyn std::error
     vb_compile::parse_workflow_source(yaml)?;
     Ok(())
 }
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Section 7: Canonical Product Naming (parsed from manifests)
-// ──────────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn velvet_ballistics_package_name_is_correct() -> Result<(), Box<dyn std::error::Error>> {
@@ -537,10 +491,6 @@ fn velvet_ballistics_binary_name_is_correct() -> Result<(), Box<dyn std::error::
     Ok(())
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-// Section 8: No Duplicate Old Implementation Modules
-// ──────────────────────────────────────────────────────────────────────────────
-
 #[test]
 fn vb_compile_has_no_duplicate_expr_modules() -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
@@ -575,10 +525,6 @@ fn vb_compile_has_no_duplicate_yaml_modules() -> Result<(), Box<dyn std::error::
     }
     Ok(())
 }
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Section 9: Fuzz Targets Reachable
-// ──────────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn fuzz_package_exists_and_is_member() -> Result<(), Box<dyn std::error::Error>> {
@@ -616,10 +562,6 @@ fn fuzz_targets_exist() -> Result<(), Box<dyn std::error::Error>> {
     }
     Ok(())
 }
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Section 10: Expression Error Behavior Parity
-// ──────────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn expr_division_by_zero_error_variant() -> Result<(), Box<dyn std::error::Error>> {

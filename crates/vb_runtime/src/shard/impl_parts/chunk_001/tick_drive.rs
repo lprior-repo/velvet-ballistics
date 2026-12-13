@@ -1,12 +1,4 @@
 impl Shard {
-    /// Advances the deterministic clock to the given tick.
-    ///
-    /// The new tick must be >= the current tick. Returns an error if
-    /// the supplied tick is in the past, preventing backward clock jumps.
-    ///
-    /// This operates the numeric timer seam alongside the existing
-    /// wall-clock `Instant`-based timers; it does not modify or affect
-    /// `Instant`-derived deadlines.
     pub fn advance_clock_to(&mut self, new_tick: TimerTick) -> RuntimeResult<()> {
         if new_tick < self.control.current_tick {
             return Err(RuntimeError::InvalidTimerFire);
@@ -15,22 +7,11 @@ impl Shard {
         Ok(())
     }
 
-    /// Returns the current tick of the deterministic clock.
     #[must_use]
     pub fn current_tick(&self) -> TimerTick {
         self.control.current_tick
     }
 
-    /// Returns the next freshness generation for a run's pending timer counter.
-    ///
-    /// - `Some(n)` where `n > 0` is the next generation to use.
-    /// - `None` if generation would overflow `u64`.
-    ///
-    /// If no timer exists for the run, returns `Some(1)`.
-    ///
-    /// This counter is diagnostic for non-journaled timer-wheel use. It is not
-    /// authority for journal-backed timers; those use the durable schedule
-    /// event sequence and the captured current entry.
     #[must_use]
     pub fn next_pending_timer_generation(&self, run: RunId) -> Option<u64> {
         match self.pending_timer_get(run) {
@@ -39,7 +20,6 @@ impl Shard {
         }
     }
 
-    /// Returns frame pool metrics across all pools: (free, total_capacity).
     #[must_use]
     pub fn frame_pool_metrics(&self) -> (usize, usize) {
         let mut free = 0usize;
@@ -51,7 +31,6 @@ impl Shard {
         (free, total)
     }
 
-    /// Processes one command from the queue. Returns false if the shard should shut down.
     pub fn tick(&mut self) -> RuntimeResult<bool> {
         self.control.completion_capture.reset();
         self.tick_inner()
@@ -107,7 +86,6 @@ impl Shard {
         }
     }
 
-    /// Returns a reference to the shard counters.
     #[must_use]
     pub const fn counters(&self) -> &ShardCounters {
         &self.counters

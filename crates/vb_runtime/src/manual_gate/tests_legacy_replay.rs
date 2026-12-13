@@ -21,13 +21,11 @@ fn replay_reconstructs_history_without_effects() {
     assert!(escalated_replay.escalated);
     assert_eq!(escalated_replay.decision, None);
 
-    // Replay rejects a record bound to different evidence.
     let mut tampered = approved.clone();
     tampered.evidence_bundle_digest = digest(99);
     let err = replay_gate_outcome(&tampered, &gate).unwrap_err();
     assert_eq!(err, GateError::RecordGateMismatch);
 
-    // History replay over journal events preserves order and outcomes.
     let events = vec![
         gate_decision_event(gate.run, vb_storage::EventSeq::new(1), approved),
         gate_decision_event(gate.run, vb_storage::EventSeq::new(2), denied),
@@ -52,7 +50,6 @@ fn journal_event_round_trips_through_postcard() {
     let bytes = postcard::to_allocvec(&event).unwrap();
     let decoded: vb_storage::JournalEvent = postcard::from_bytes(&bytes).unwrap();
     assert_eq!(decoded, event);
-    // Replay from the decoded event reproduces the same outcome.
     let history = replay_gate_history(std::slice::from_ref(&decoded)).unwrap();
     assert_eq!(history.len(), 1);
     assert_eq!(history[0].outcome, GateOutcome::Approved);

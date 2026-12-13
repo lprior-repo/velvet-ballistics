@@ -9,7 +9,6 @@ use super::support::{TestResult, checkpoint, fixture};
 
 #[test]
 fn scalar_i64_root_clean_exact_retention() -> TestResult<()> {
-    // Given: workflow with 1 slot, 1 I64 input slot, checkpoint cap=1
     let wf = fixture(
         1,
         vec![CompiledInputSlot {
@@ -24,10 +23,8 @@ fn scalar_i64_root_clean_exact_retention() -> TestResult<()> {
     let roots: Box<[(SlotIdx, SlotValue, Taint)]> =
         Box::from([(SlotIdx::new(0), SlotValue::I64(42), Taint::Clean)]);
 
-    // When: construct owned root bundle
     let bundle = OwnedRootBundle::new(roots.clone(), cp.clone(), &wf)?;
 
-    // Then: exact retention of all projection fields
     assert_eq!(bundle.digest(), wf.digest());
     assert_eq!(bundle.frame_slot_count(), 1);
     assert_eq!(bundle.input_slots(), wf.input_slots());
@@ -50,7 +47,6 @@ fn scalar_i64_root_clean_exact_retention() -> TestResult<()> {
 
 #[test]
 fn scalar_list_mixed_roots_valid() -> TestResult<()> {
-    // Given: workflow with 2 slots, I64 and List input slots
     let wf = fixture(
         2,
         vec![
@@ -80,10 +76,8 @@ fn scalar_list_mixed_roots_valid() -> TestResult<()> {
         ),
     ]);
 
-    // When: construct owned root bundle
     let bundle = OwnedRootBundle::new(roots.clone(), cp.clone(), &wf)?;
 
-    // Then: exact retention, both roots present, list reachable
     assert_eq!(bundle.input_slot_count(), 2);
     assert_eq!(bundle.roots(), roots.as_ref());
     assert_eq!(bundle.checkpoint(), &cp);
@@ -111,7 +105,6 @@ fn scalar_list_mixed_roots_valid() -> TestResult<()> {
 
 #[test]
 fn unsorted_root_permutations_same_bundle() -> TestResult<()> {
-    // Given: workflow with 2 I64 input slots
     let wf = fixture(
         2,
         vec![
@@ -140,11 +133,9 @@ fn unsorted_root_permutations_same_bundle() -> TestResult<()> {
         (SlotIdx::new(0), SlotValue::I64(10), Taint::Clean),
     ]);
 
-    // When: construct bundles from both orderings
     let bundle_a = OwnedRootBundle::new(roots_a.clone(), cp1.clone(), &wf)?;
     let bundle_b = OwnedRootBundle::new(roots_b.clone(), cp2.clone(), &wf)?;
 
-    // Then: same sorted roots, projection, checkpoint, root count
     let expected: Box<[(SlotIdx, SlotValue, Taint)]> = Box::from([
         (SlotIdx::new(0), SlotValue::I64(10), Taint::Clean),
         (SlotIdx::new(1), SlotValue::I64(20), Taint::Clean),
@@ -165,7 +156,6 @@ fn unsorted_root_permutations_same_bundle() -> TestResult<()> {
 
 #[test]
 fn different_resource_contract_fails_matches() -> TestResult<()> {
-    // Given: workflow and matching bundle
     let wf = fixture(
         1,
         vec![CompiledInputSlot {
@@ -181,12 +171,10 @@ fn different_resource_contract_fails_matches() -> TestResult<()> {
         Box::from([(SlotIdx::new(0), SlotValue::I64(42), Taint::Clean)]);
     let bundle = OwnedRootBundle::new(roots.clone(), cp.clone(), &wf)?;
 
-    // When: create workflow with same digest but different max_slots
     let mut parts = wf.to_parts();
     parts.resource_contract.max_slots = 2;
     let wf2 = CompiledWorkflow::try_from_parts(parts)?;
 
-    // Then: same digest, different resource contract, matches_workflow returns false
     assert_eq!(wf.digest(), wf2.digest());
     assert!(!bundle.matches_workflow(&wf2));
     Ok(())

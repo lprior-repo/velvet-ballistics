@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Storage error types with diagnostic codes.
 
 use crate::types::EventSeq;
 use std::path::Path;
@@ -16,7 +15,6 @@ pub use self::warnings::{
     AdmissionWarnings, VERIFICATION_WARNING_SCHEMA_MISMATCH_CODE, VerificationWarning,
 };
 
-/// Storage and journal operation errors.
 #[derive(Debug, thiserror::Error)]
 pub enum JournalError {
     #[error("fjall journal operation failed: {0}")]

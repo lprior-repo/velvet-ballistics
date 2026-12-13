@@ -1,9 +1,5 @@
 #[test]
 fn ce_004_replay_invalid_program_counter_yields_typed_step_not_found() -> Result<(), CoreError> {
-    // CE-004 regression: invalid jump/branch targets produced by `run.set_pc`
-    // must surface as `ReplayError::StepNotFound { step }`, not collapse to
-    // the generic `Internal` variant. Reserve `Internal` for genuinely
-    // unexpected engine failures.
     let invalid = super::engine_to_replay_err(CoreError::InvalidProgramCounter {
         step: StepIdx::new(99),
     });
@@ -20,9 +16,6 @@ fn ce_004_replay_invalid_program_counter_yields_typed_step_not_found() -> Result
 #[test]
 fn ce_004_engine_to_replay_err_reserves_internal_for_unexpected_failures() -> Result<(), CoreError>
 {
-    // CE-004 boundary: the converter must continue to route genuinely
-    // unexpected engine errors to `Internal` and must not silently
-    // promote them to `StepNotFound` or `SlotNotAvailable`.
     let budget = super::engine_to_replay_err(CoreError::StepBudgetExhausted);
     assert_eq!(
         budget,

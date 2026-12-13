@@ -1,5 +1,3 @@
-//! F2 allocator and authored-slot reservation regression tests.
-
 use super::*;
 use vb_core::SlotIdx;
 

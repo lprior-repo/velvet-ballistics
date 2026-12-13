@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Integration test for Loom cfg execution (I37)
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 PASSED=0; FAILED=0

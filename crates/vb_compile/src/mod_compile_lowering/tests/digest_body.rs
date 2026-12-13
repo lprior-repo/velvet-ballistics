@@ -1,8 +1,5 @@
 use super::*;
 
-// ============================================================================
-// vb-282my: Choose lowering refinement (CL-02, CL-10, CL-13)
-// ============================================================================
 #[test]
 fn lower_canonical_choose_empty_branches_without_otherwise_returns_empty_branch_table_error() {
     let branches: Vec<crate::ChooseBranch> = vec![];
@@ -22,10 +19,7 @@ fn lower_canonical_choose_empty_branches_without_otherwise_returns_empty_branch_
             assert!(
                 errors.iter().any(|e| matches!(
                     e,
-                    crate::CompileError::Workflow(
-                        // Use the same pattern as part_08: vb_core::WorkflowError
-                        vb_core::WorkflowError::EmptyBranchTable
-                    )
+                    crate::CompileError::Workflow(vb_core::WorkflowError::EmptyBranchTable)
                 )),
                 "empty branches without otherwise must return EmptyBranchTable, got: {errors:?}"
             );
@@ -53,9 +47,7 @@ fn lower_canonical_choose_accepts_exactly_64_branches() {
         &step_names,
         &mut builder,
     );
-    // Verify the lowering succeeded (no error)
     result.expect("64 branches is the maximum allowed, must succeed");
-    // Verify a ChooseSlot node was emitted with exactly 64 branches
     match &builder.nodes[0].kind {
         vb_core::CompiledNodeKind::ChooseSlot {
             branches: slot_branches,

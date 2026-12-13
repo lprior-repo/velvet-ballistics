@@ -37,7 +37,6 @@ fn trim_given_run_with_events_seq_0_to_9_and_snapshot_at_seq_5_trims_0_to_4() {
     assert_eq!(result.cutoff_seq, EventSeq::new(5));
     assert_eq!(result.status, TrimStatus::Trimmed);
 
-    // Snapshot at seq 5 covers events 0..5; replay starts at 6
     let remaining = journal.events_for_run(run).expect("replay should succeed");
     assert_eq!(remaining.len(), 4, "should preserve events 6-9");
     for event in &remaining {
@@ -92,9 +91,6 @@ fn trim_given_run_already_trimmed_is_noop() {
     assert_eq!(result2.status, TrimStatus::NoOp);
 }
 
-// =========================================================================
-// vb-1rqz7.27 / SC-007 — zero-delete trim returns NoOp regardless of policy
-// =========================================================================
 
 #[test]
 fn trim_zero_deletes_returns_noop_when_skip_noop_disabled() {
@@ -103,7 +99,6 @@ fn trim_zero_deletes_returns_noop_when_skip_noop_disabled() {
     let digest = WorkflowDigest::from_bytes([0x80; DIGEST_BYTES]);
     write_header(&journal, run, digest);
 
-    // Snapshot at the same seq as the existing event so nothing is trimmable.
     journal
         .append_journaled(&make_event(run, 0))
         .expect("append should succeed");
@@ -255,7 +250,6 @@ fn trim_all_eligible_runs_skips_runs_without_snapshots() {
     let remaining_a = journal
         .events_for_run(run_a)
         .expect("replay A should succeed");
-    // Snapshot at seq 1 covers events 0..1; no events remain for replay
     assert_eq!(remaining_a.len(), 0);
 
     let remaining_b = journal

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Profile module tests.
 
 use super::super::yaml_error::YamlError;
 use super::super::yaml_limits::YamlLimits;
@@ -42,15 +41,11 @@ fn nested_nulls_remain_legitimate_values() {
 
 #[test]
 fn non_null_root_scalar_still_counts_as_content() {
-    // A scalar root is not workflow content for the AST, but the profile
-    // content gate only excludes null roots; anything else is unchanged.
     assert_eq!(validate_yaml_profile("hello\n"), Ok(()));
 }
 
 #[test]
 fn nested_container_counts_do_not_bubble_into_parent_limits() {
-    // vb-3e653: every container is under its own limit; the nested map's
-    // entries must not inflate the root map's count.
     let mut yaml = String::from("---\n");
     for i in 0..25 {
         yaml.push_str(&format!("k{i}: v\n"));
@@ -64,7 +59,6 @@ fn nested_container_counts_do_not_bubble_into_parent_limits() {
 
 #[test]
 fn sequence_limit_counts_mapping_items() {
-    // vb-x4azz: non-scalar sequence items count toward the length limit.
     let mut yaml = String::from("items:\n");
     for i in 0..10_000 {
         yaml.push_str(&format!("  - k{i}: v\n"));
@@ -86,10 +80,6 @@ fn sequence_limit_counts_mapping_items() {
 
 #[test]
 fn alias_keys_rejected_before_duplicate_tracking() {
-    // vb-l5we4: alias uses are always rejected ahead of duplicate-key
-    // tracking (undefined anchors fail at parse; defined anchors fail the
-    // anchor/alias/merge gate), so the tracker's alias blindness is
-    // unreachable through validation.
     let result = validate_yaml_profile("a: &x 1\nb: *x\n");
     assert_eq!(result, Err(YamlError::AnchorAliasMerge));
     let result = validate_yaml_profile("? *a : 1\n? *a : 2\n");
@@ -101,8 +91,6 @@ fn alias_keys_rejected_before_duplicate_tracking() {
 
 #[test]
 fn explicit_complex_keys_rejected_before_duplicate_check() {
-    // vb-rqu7r: the first complex key already fails, so a duplicated
-    // complex key can never silently override.
     let result = validate_yaml_profile("? [a]\n: 1\n? [a]\n: 2\n");
     assert!(
         matches!(
@@ -217,10 +205,6 @@ fn scalar_too_long_rejected() {
     let result = validate_yaml_profile_with_limits(&yaml, &limits);
     assert!(matches!(result, Err(YamlError::ScalarTooLong { .. })));
 }
-
-// -----------------------------------------------------------------------
-// Profile exact-assertion tests
-// -----------------------------------------------------------------------
 
 #[test]
 fn empty_source_returns_empty_source_error() {
@@ -613,18 +597,11 @@ fn unsupported_yaml_features_return_typed_diagnostics() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Sequence and mapping length limit tests
-// ---------------------------------------------------------------------------
-
-/// Helper: build a YAML with a sequence containing `count` items as a real
-/// YAML block sequence.
 fn yaml_with_sequence_items(count: usize) -> String {
     let items: Vec<String> = (0..count).map(|i| format!("  - item{}\n", i)).collect();
     format!("items:\n{}", items.join(""))
 }
 
-/// Helper: build a YAML with a top-level mapping containing `count` entries.
 fn yaml_with_mapping_entries(count: usize) -> String {
     let entries: Vec<String> = (0..count)
         .map(|i| format!("  key{}: value{}\n", i, i))
@@ -634,7 +611,6 @@ fn yaml_with_mapping_entries(count: usize) -> String {
 
 #[test]
 fn sequence_with_10_000_items_accepted() {
-    // At the limit (10,000), sequence should be accepted
     let yaml = yaml_with_sequence_items(10_000);
     let result = validate_yaml_profile(&yaml);
     assert!(
@@ -645,7 +621,6 @@ fn sequence_with_10_000_items_accepted() {
 
 #[test]
 fn sequence_with_10_001_items_rejected() {
-    // One over the limit (10,001) should be rejected with SequenceTooLong
     let yaml = yaml_with_sequence_items(10_001);
     let result = validate_yaml_profile(&yaml);
     assert!(
@@ -656,7 +631,6 @@ fn sequence_with_10_001_items_rejected() {
 
 #[test]
 fn mapping_with_1024_entries_accepted() {
-    // At the limit (1,024), mapping should be accepted
     let yaml = yaml_with_mapping_entries(1_024);
     let result = validate_yaml_profile(&yaml);
     assert!(
@@ -667,7 +641,6 @@ fn mapping_with_1024_entries_accepted() {
 
 #[test]
 fn mapping_with_1025_entries_rejected() {
-    // One over the limit (1,025) should be rejected with MappingTooLarge
     let yaml = yaml_with_mapping_entries(1_025);
     let result = validate_yaml_profile(&yaml);
     assert!(
@@ -675,10 +648,6 @@ fn mapping_with_1025_entries_rejected() {
         "mapping with 1,025 entries should be rejected with MappingTooLarge, got {result:?}"
     );
 }
-
-// ---------------------------------------------------------------------------
-// Core-tag duplicate-key normalization tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn core_tag_duplicate_keys_rejected() {
@@ -728,10 +697,6 @@ fn core_tag_distinct_types_remain_allowed() {
         );
     }
 }
-
-// ---------------------------------------------------------------------------
-// Audit regression tests: i64::MIN dupkeys, complex-key/alias limits, trigger path
-// ---------------------------------------------------------------------------
 
 #[test]
 fn i64_min_duplicate_key_normalized_and_rejected() {

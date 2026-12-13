@@ -1,6 +1,3 @@
-//! Tests for digest sensitivity to each ticket field.
-//! Each test varies exactly one field and verifies the digest changes.
-
 use super::*;
 use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
 

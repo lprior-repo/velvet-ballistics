@@ -1,5 +1,3 @@
-//! Pristine owned activation uses actual retained authority, never queued arenas.
-
 #[path = "owned_activation/prefix.rs"]
 mod prefix;
 #[path = "owned_activation/prepare.rs"]
@@ -147,8 +145,6 @@ impl Shard {
         state: crate::shard::RunState,
         next_seq: vb_storage::EventSeq,
     ) -> RuntimeResult<()> {
-        // admit_run_state consumes state on failure. Retain a cold frame copy
-        // solely to return the taken pool capacity on that fallible path.
         let rollback_frame = state.frame.clone();
         if let Err(error) = self.seed_journal_sequence(run, next_seq) {
             self.release_frame(state.frame);

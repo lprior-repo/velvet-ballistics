@@ -15,7 +15,6 @@ struct ShardServices {
 }
 
 impl Shard {
-    /// Creates a new shard with the given configuration.
     pub fn new(config: ShardConfig) -> RuntimeResult<Self> {
         Self::new_with_journal_and_artifact_store(
             config,
@@ -24,7 +23,6 @@ impl Shard {
         )
     }
 
-    /// Creates a new shard with the given configuration, journal sink, and artifact store.
     pub fn new_with_journal_and_artifact_store(
         config: ShardConfig,
         journal: SharedRuntimeJournal,
@@ -38,7 +36,6 @@ impl Shard {
         )
     }
 
-    /// Creates a shard sharing a runtime-wide quota ledger.
     pub(crate) fn new_with_shared_quota(
         config: ShardConfig,
         journal: SharedRuntimeJournal,
@@ -96,14 +93,6 @@ impl Shard {
         }
     }
 
-    /// Creates a new shard with the given configuration and journal sink.
-    ///
-    /// For storage-backed journals (e.g., `StorageRuntimeJournal`), the shard uses
-    /// `StorageArtifactStore` so that strict/journaled admission can validate artifacts
-    /// against real durable storage. For noop/volatile strict and journaled journals,
-    /// `MissingAcceptedArtifactStore` is used so direct runtime construction without a
-    /// storage-backed accepted-artifact source rejects admission instead of silently
-    /// accepting unbacked artifacts.
     pub fn new_with_journal(
         config: ShardConfig,
         journal: SharedRuntimeJournal,
@@ -111,7 +100,6 @@ impl Shard {
         Self::new_with_journal_and_quota(config, journal, crate::quota::SharedQuotaLedger::new())
     }
 
-    /// Creates a shard with a journal sink sharing a runtime-wide quota ledger.
     pub(crate) fn new_with_journal_and_quota(
         config: ShardConfig,
         journal: SharedRuntimeJournal,
@@ -126,9 +114,6 @@ impl Shard {
         journal: &SharedRuntimeJournal,
     ) -> crate::admission::SharedAcceptedArtifactStore {
         if let Some(fjall_journal) = journal.storage_journal() {
-            // Storage-backed journal: use StorageArtifactStore for strict/journaled
-            // artifact validation. This ensures the shard can load and validate
-            // accepted artifacts from durable storage before admission.
             std::sync::Arc::new(crate::admission::StorageArtifactStore::with_catalog(
                 fjall_journal,
                 journal.executor_catalog(),
@@ -148,7 +133,6 @@ impl Shard {
     }
 }
 
-/// Owns the exclusive shard borrow so unwind cleanup cannot leave capture enabled.
 struct CompletionCaptureGuard<'a> {
     shard: &'a mut Shard,
 }

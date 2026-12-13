@@ -24,6 +24,7 @@ vb_core = { version = "0.1.0", path = "../vb_core" }
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
 
 [dev-dependencies]
+proptest.workspace = true
 mio = { workspace = true, features = ["os-poll", "net"] }
 
 [lints]

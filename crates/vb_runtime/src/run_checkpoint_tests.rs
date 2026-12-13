@@ -154,10 +154,6 @@ fn restore_rejects_a_checkpoint_for_a_different_workflow() -> Result<(), String>
 
 #[test]
 fn versioned_decoder_rejects_version_1_header_before_layout_decode() -> Result<(), String> {
-    // Construct a payload with VARINT-encoded version 1 followed by garbage bytes.
-    // The version-aware decoder must reject the legacy version header before
-    // attempting to decode the checkpoint layout. This is an explicit version
-    // boundary test, not a historical checkpoint migration or compatibility test.
     let payload = [1, 0, 0, 0];
     let result = decode_checkpoint_payload(&payload);
     match result {
@@ -186,8 +182,6 @@ fn versioned_decoder_rejects_version_2_header_before_layout_decode() -> Result<(
 
 #[test]
 fn versioned_decoder_rejects_unrecognized_future_version() -> Result<(), String> {
-    // Construct a payload with VARINT-encoded version 99 (unrecognized future).
-    // The decoder must reject any version other than the currently supported 3.
     let payload = [99, 0, 0, 0];
     let result = decode_checkpoint_payload(&payload);
     match result {
@@ -202,8 +196,6 @@ fn versioned_decoder_rejects_unrecognized_future_version() -> Result<(), String>
 
 #[test]
 fn versioned_decoder_rejects_truncated_valid_checkpoint() -> Result<(), String> {
-    // Construct a real valid version 3 checkpoint, serialize it, then truncate
-    // the valid bytes to test decoding of incomplete payload.
     let workflow = workflow().ok_or_else(|| "workflow compilation failed".to_string())?;
     let run_id = RunId::new(200);
     let state =
@@ -218,19 +210,15 @@ fn versioned_decoder_rejects_truncated_valid_checkpoint() -> Result<(), String> 
     )
     .map_err(|error| format!("capture failed: {error}"))?;
 
-    // Verify this is a version 3 checkpoint before serializing.
     assert_eq!(checkpoint.version, 3);
 
-    // Serialize the valid checkpoint.
     let bytes = postcard::to_allocvec(&checkpoint)
         .map_err(|error| format!("checkpoint encode failed: {error}"))?;
 
-    // Verify the full valid payload decodes successfully.
     let full_decode = decode_checkpoint_payload(&bytes)
         .map_err(|error| format!("full decode should succeed: {error}"))?;
     assert_eq!(full_decode, checkpoint);
 
-    // Now truncate the valid bytes by removing the last byte.
     let truncated = bytes.clone();
     let truncated_len = bytes
         .len()
@@ -239,7 +227,6 @@ fn versioned_decoder_rejects_truncated_valid_checkpoint() -> Result<(), String> 
     let mut truncated_bytes = truncated;
     truncated_bytes.truncate(truncated_len);
 
-    // The truncated payload should fail to decode.
     let result = decode_checkpoint_payload(&truncated_bytes);
     match result {
         Err(RunCheckpointV1Error::DecodeError) => Ok(()),
@@ -255,7 +242,6 @@ fn versioned_decoder_rejects_truncated_valid_checkpoint() -> Result<(), String> 
 
 #[test]
 fn versioned_decoder_rejects_malformed_payload() -> Result<(), String> {
-    // Version 3 header (VARINT 3) but garbage body that cannot decode as RunCheckpointV1.
     let payload = [
         3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -289,9 +275,6 @@ fn versioned_decoder_rejects_empty_payload() -> Result<(), String> {
 
 #[test]
 fn versioned_decoder_rejects_truncated_varint_version() -> Result<(), String> {
-    // A payload where the VARINT version field itself is truncated.
-    // VARINT values >= 128 require multiple bytes; byte 255 (high bit set)
-    // signals a continuation byte that never arrives.
     let payload = [255u8];
     let result = decode_checkpoint_payload(&payload);
     match result {
@@ -322,10 +305,8 @@ fn versioned_checkpoint_roundtrips_version_3_through_decoder() -> Result<(), Str
     )
     .map_err(|error| format!("capture failed: {error}"))?;
 
-    // Verify the new checkpoint uses version 3.
     assert_eq!(checkpoint.version, 3);
 
-    // Serialize through postcard and decode through the version-aware decoder.
     let bytes = postcard::to_allocvec(&checkpoint)
         .map_err(|error| format!("checkpoint encode failed: {error}"))?;
     let decoded = decode_checkpoint_payload(&bytes)
@@ -419,17 +400,14 @@ fn versioned_decoder_preserves_pinned_admission_through_roundtrip() -> Result<()
     )
     .map_err(|error| format!("capture failed: {error}"))?;
 
-    // Verify the checkpoint captured the pinned admission.
     let captured_pin = checkpoint.admission.as_ref().map(|a| a.policy_pin());
     assert_eq!(captured_pin, Some(RunPolicyPin::Pinned(policy_digest)));
 
-    // Serialize and decode through the version-aware decoder.
     let bytes = postcard::to_allocvec(&checkpoint)
         .map_err(|error| format!("checkpoint encode failed: {error}"))?;
     let decoded = decode_checkpoint_payload(&bytes)
         .map_err(|error| format!("version-aware decode failed: {error}"))?;
 
-    // Verify the policy pin is preserved after the roundtrip.
     let restored_pin = decoded.admission.as_ref().map(|a| a.policy_pin());
     assert_eq!(
         restored_pin,
@@ -437,7 +415,6 @@ fn versioned_decoder_preserves_pinned_admission_through_roundtrip() -> Result<()
         "policy pin must be preserved through version-aware decode roundtrip"
     );
 
-    // Verify the entire checkpoint is preserved, not just the policy pin.
     assert_eq!(
         decoded, checkpoint,
         "full checkpoint must roundtrip exactly"
@@ -584,7 +561,6 @@ fn nested_checkpoint_preserves_full_bound_admission() -> Result<(), String> {
         .restore(workflow.clone(), artifact_digest, &state.action_contracts)
         .map_err(|e| format!("restore failed: {e}"))?;
 
-    // Complete admission comparison
     assert_eq!(
         restored.admission,
         Some(full_admission),

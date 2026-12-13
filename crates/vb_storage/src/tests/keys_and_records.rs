@@ -1,8 +1,5 @@
     #[test]
     fn journal_key_is_fixed_width() {
-        // Given a run id 1 and event sequence 2
-        // When the journal key is constructed
-        // Then the key is exactly 17 bytes wide
         let key = journal_key(RunId::new(1), EventSeq::new(2));
 
         let key = key.expect("journal key construction should succeed");
@@ -11,9 +8,6 @@
 
     #[test]
     fn run_event_key_uses_required_prefix_and_big_endian_layout() {
-        // Given run id 0x0102030405060708 and event sequence 9
-        // When the run event key is constructed
-        // Then the layout is [0x11 prefix][run id big-endian][seq big-endian]
         let key = run_event_key(RunId::new(0x0102_0304_0506_0708), EventSeq::new(9));
 
         let key = key.expect("run event key construction should succeed");
@@ -26,9 +20,6 @@
 
     #[test]
     fn key_encoders_use_required_lengths() {
-        // Given a standard 32-byte digest and common run/step identifiers
-        // When each key encoder is called
-        // Then the produced keys have the contract-specified byte widths
         let digest = [7_u8; 32];
 
         let ws = workflow_source_key(digest).expect("workflow_source_key should succeed");
@@ -165,9 +156,6 @@
 
     #[test]
     fn envelope_round_trips_and_reports_metadata() {
-        // Given a RunFinished journal event with run 99, seq 12, result slot 1
-        // When the event is encoded and then decoded
-        // Then the envelope metadata and deserialized event match the originals
         let event = JournalEvent::RunFinished {
             run: RunId::new(99),
             seq: EventSeq::new(12),
@@ -375,11 +363,6 @@
         let events = vec![event.clone(), event.clone()];
 
         let result = journal.append_strict_batch(&events);
-        // vb-1rqz7.18 / vb-byk3q: same-batch duplicates are now rejected
-        // with the typed `DuplicateStagedKey` (not `DuplicateEvent`).
-        // The batch is NOT aborted — `DuplicateStagedKey` is recoverable
-        // so the caller can skip the duplicate and commit the prior
-        // staged events. See `batch_append_event_rejects_same_batch_*`.
         assert!(
             matches!(result, Err(JournalError::DuplicateStagedKey { .. })),
             "expected DuplicateStagedKey for in-batch duplicate, got {:?}",
@@ -903,9 +886,6 @@
 
     #[test]
     fn decode_rejects_truncated_header() {
-        // Given a byte slice shorter than the required 60-byte header
-        // When decode_record is called
-        // Then it returns UnexpectedEof
         let truncated = [0u8; 30];
 
         let result = decode_record::<JournalEvent>(&truncated, MAGIC_JOURNAL_EVENT, 128);
@@ -914,9 +894,6 @@
 
     #[test]
     fn decode_rejects_migration_required_schema() {
-        // Given a valid record whose schema version byte is 0 (less than current)
-        // When decode_record is called
-        // Then it returns MigrationRequired with from=0, to=CURRENT_SCHEMA_VERSION
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -930,10 +907,8 @@
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )
         .expect("encoding should succeed");
-        // Set schema version to 0 (two LE bytes at offset 4..6)
         encoded[4] = 0;
         encoded[5] = 0;
-        // Recompute CRC32C for the modified header prefix
         let header_prefix = &encoded[..56];
         let checksum = crc32c::crc32c(header_prefix);
         encoded[56] = (checksum & 0xFF) as u8;
@@ -950,9 +925,6 @@
 
     #[test]
     fn decode_rejects_unsupported_future_schema() {
-        // Given a valid record whose schema version byte is 99 (greater than current)
-        // When decode_record is called
-        // Then it returns UnsupportedSchemaVersion
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -966,10 +938,8 @@
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )
         .expect("encoding should succeed");
-        // Set schema version to 99 (two LE bytes at offset 4..6)
         encoded[4] = 99;
         encoded[5] = 0;
-        // Recompute CRC32C for the modified header prefix
         let header_prefix = &encoded[..56];
         let checksum = crc32c::crc32c(header_prefix);
         encoded[56] = (checksum & 0xFF) as u8;
@@ -986,9 +956,6 @@
 
     #[test]
     fn decode_rejects_record_kind_family_mismatch() {
-        // Given a record encoded with MAGIC_JOURNAL_EVENT but a kind outside 10..=23
-        // When decode_record is called
-        // Then it returns RecordKindFamilyMismatch
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -1002,12 +969,9 @@
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )
         .expect("encoding should succeed");
-        // Patch the kind to 1 (WorkflowSource), which is outside 10..=23
-        // Kind is at offset 6..8, little-endian
         let kind_bytes = 1u16.to_le_bytes();
         encoded[6] = kind_bytes[0];
         encoded[7] = kind_bytes[1];
-        // Recompute CRC32C
         let header_prefix = &encoded[..56];
         let checksum = crc32c::crc32c(header_prefix);
         encoded[56] = (checksum & 0xFF) as u8;
@@ -1027,9 +991,6 @@
 
     #[test]
     fn decode_rejects_header_length_mismatch() {
-        // Given a valid record whose declared header length is 99 (not 60)
-        // When decode_record is called
-        // Then it returns HeaderLengthMismatch with found=99
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -1043,13 +1004,11 @@
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )
         .expect("encoding should succeed");
-        // Header length is at offset 8..12, little-endian. Set to 99.
         let len_bytes = 99u32.to_le_bytes();
         encoded[8] = len_bytes[0];
         encoded[9] = len_bytes[1];
         encoded[10] = len_bytes[2];
         encoded[11] = len_bytes[3];
-        // Recompute CRC32C
         let header_prefix = &encoded[..56];
         let checksum = crc32c::crc32c(header_prefix);
         encoded[56] = (checksum & 0xFF) as u8;
@@ -1066,9 +1025,6 @@
 
     #[test]
     fn decode_rejects_truncated_payload() {
-        // Given an encoded record with bytes truncated after the header
-        // When decode_record is called
-        // Then it returns UnexpectedEof
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -1082,7 +1038,6 @@
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )
         .expect("encoding should succeed");
-        // Keep only the 60-byte header, discarding all payload bytes
         let truncated = &encoded[..60];
 
         let result = decode_record::<JournalEvent>(truncated, MAGIC_JOURNAL_EVENT, 128);

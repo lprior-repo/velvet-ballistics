@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// BLACKHAT: Type checking - Choose with non-boolean conditions
-// ---------------------------------------------------------------------------
 
 #[test]
 fn blackhat_choose_with_number_slot_fails_type_check() {

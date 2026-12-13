@@ -40,7 +40,6 @@ fn future_attempt_completion_rejected_when_current_attempt_exists() {
         }),
         Ok(())
     );
-    // G005 fixed: future-attempt completion must be rejected
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidActionCompletion));
 }
 
@@ -251,9 +250,6 @@ fn legacy_action_completed_unknown_run_returns_run_not_found() {
 
 #[test]
 fn legacy_action_completion_journal_first() -> Result<(), String> {
-    // Regression test for RS-010:
-    // handle_legacy_action_completion must append the journal event BEFORE mutating
-    // the run frame. On journal append failure, the frame MUST remain unchanged.
     struct LegacyStepFailsJournal;
     impl crate::journal::RuntimeJournal for LegacyStepFailsJournal {
         fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
@@ -268,8 +264,6 @@ fn legacy_action_completion_journal_first() -> Result<(), String> {
             event: RuntimeJournalEvent,
             _seq: vb_storage::EventSeq,
         ) -> crate::RuntimeResult<()> {
-            // Reject the legacy completion's StepSucceeded append with a typed
-            // JournalError so the shard surfaces a StorageJournalAppend failure.
             if matches!(event, RuntimeJournalEvent::StepSucceeded { .. }) {
                 return Err(RuntimeError::StorageJournalAppend {
                     source: std::sync::Arc::new(vb_storage::JournalError::WriteLockPoisoned),
@@ -314,7 +308,6 @@ fn legacy_action_completion_journal_first() -> Result<(), String> {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Capture frame invariants BEFORE the failing legacy completion.
     let frame_before = shard
         .run_state_get(run)
         .expect("run should remain active after submit")
@@ -324,7 +317,6 @@ fn legacy_action_completion_journal_first() -> Result<(), String> {
     let step_state_before = frame_before.step_state(StepIdx::ZERO);
     let executed_before = frame_before.executed();
     let counters_before = shard.counters().snapshot();
-    // Pre-existing journal sequence value (if any) for the run.
     let seq_before = shard.journal_sequences.get(&run).copied();
 
     assert_eq!(
@@ -334,7 +326,6 @@ fn legacy_action_completion_journal_first() -> Result<(), String> {
         }),
         Ok(())
     );
-    // The typed StorageJournalAppend error MUST surface (no swallowed map_err(|_| ...)).
     let result = shard.tick();
     assert!(
         matches!(
@@ -345,8 +336,6 @@ fn legacy_action_completion_journal_first() -> Result<(), String> {
         "expected typed StorageJournalAppend(WriteLockPoisoned), got {result:?}"
     );
 
-    // Frame MUST remain unchanged — the journal-first ordering guarantees that
-    // a failed append does not diverge the frame from the journal.
     let frame_after = shard
         .run_state_get(run)
         .expect("run must remain active after rejected legacy completion")
@@ -364,7 +353,6 @@ fn legacy_action_completion_journal_first() -> Result<(), String> {
         "executed count must be unchanged"
     );
     assert_eq!(frame_after, frame_before, "frame must be byte-equal");
-    // Counters and journal sequence MUST remain unchanged.
     assert_eq!(shard.counters().snapshot(), counters_before);
     assert_eq!(shard.journal_sequences.get(&run).copied(), seq_before);
     Ok(())

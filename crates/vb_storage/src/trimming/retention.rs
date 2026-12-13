@@ -5,8 +5,6 @@ use fjall::Readable;
 use vb_core::{RunId, WorkflowId};
 
 impl FjallJournal {
-    /// Checks whether a run has reached a terminal state by scanning its
-    /// journal events for a terminal event variant.
     pub(crate) fn has_terminal_event(&self, run: RunId) -> TrimResult<bool> {
         let prefix = crate::keys::run_prefix_key(run)?;
         let snap = self.database.snapshot();
@@ -37,11 +35,6 @@ impl FjallJournal {
         Ok(false)
     }
 
-    /// Verifies retention policy for terminal runs.
-    ///
-    /// If the run is terminal and is among the `retain_last_n_terminal`
-    /// most recent terminal runs for its workflow, returns
-    /// `TrimError::RetentionPolicyBlocks`.
     pub(crate) fn check_retention_policy(&self, run: RunId, policy: &TrimPolicy) -> TrimResult<()> {
         if policy.retain_last_n_terminal == 0 {
             return Ok(());
@@ -82,22 +75,6 @@ impl FjallJournal {
         Ok(())
     }
 
-    /// Computes the set of terminal run IDs that are retained by the
-    /// retention policy, without performing any trim.
-    ///
-    /// This is a thin I/O wrapper: it fetches all run headers, asks
-    /// `Self::has_terminal_event` for each one (which scans the durable
-    /// journal), groups the terminal runs by workflow, and delegates the
-    /// pure compute to
-    /// [`retained_terminal_runs_top_n`](Self::retained_terminal_runs_top_n).
-    ///
-    /// **Short-circuit:** when `policy.retain_last_n_terminal == 0`, the
-    /// returned set is empty without scanning journal events.
-    ///
-    /// **Post-trim semantics:** terminal detection reads the current journal
-    /// state, so any events deleted by a prior trim are no longer observed.
-    /// A run whose terminal events were trimmed therefore does not appear
-    /// in the returned set.
     pub fn compute_retained_terminal_runs(
         &self,
         policy: &TrimPolicy,
@@ -124,19 +101,6 @@ impl FjallJournal {
         ))
     }
 
-    /// Pure compute: returns the set of retained terminal runs from a
-    /// pre-grouped `by_workflow` map, taking the top-N per workflow by
-    /// `accepted_at_ms` descending.
-    ///
-    /// This is the testable core of [`Self::compute_retained_terminal_runs`];
-    /// it has no I/O, no I/O-error channel, and a fixed bounded loop per
-    /// workflow. Splitting I/O from compute (Farley imperative-shell rule)
-    /// lets the grouping + sort + take-N logic be unit-tested without a
-    /// Fjall journal.
-    ///
-    /// `retain_last_n_terminal == 0` yields an empty set without reading
-    /// the input (preserves the short-circuit semantics of
-    /// `compute_retained_terminal_runs`).
     pub fn retained_terminal_runs_top_n(
         mut by_workflow: std::collections::BTreeMap<WorkflowId, Vec<(RunId, u64)>>,
         retain_last_n_terminal: u32,
@@ -148,7 +112,6 @@ impl FjallJournal {
         let retain_count = usize::try_from(retain_last_n_terminal).unwrap_or(usize::MAX);
         let mut retained: std::collections::HashSet<RunId> = std::collections::HashSet::new();
         for runs in by_workflow.values_mut() {
-            // Newest terminal run first (descending by accepted_at_ms).
             runs.sort_by_key(|(_, ts)| std::cmp::Reverse(*ts));
             for (run, _) in runs.iter().copied().take(retain_count) {
                 retained.insert(run);

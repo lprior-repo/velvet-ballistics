@@ -1,12 +1,6 @@
 use crate::JournalError;
 use vb_core::{CompiledInputSlot, CompiledWorkflow, SlotIdx, SlotValue};
 
-/// Validates supplied inputs against retained schema constraints and fills
-/// scalar defaults for omitted slots.
-///
-/// Supplied pairs keep their order; filled defaults are appended in canonical
-/// slot order. The input digest is order-independent, so fill order does not
-/// affect admission identity.
 pub(super) fn prepare_inputs(
     workflow: &CompiledWorkflow,
     inputs: &[(SlotIdx, SlotValue)],

@@ -1,4 +1,3 @@
-//! Complete bound scalar traces replay actual activations, including repeated Ask boundaries.
 use super::{
     RecoveredPendingAction, RecoveredSlotEntry, RecoveredStepEntry, RecoveredStepState as S,
     RecoveryError, RecoveryFrameSeed, RecoveryFrameSeedProduct, RecoveryResult,
@@ -18,38 +17,27 @@ mod steps;
 
 pub use driver::OwnedCollectReplaySnapshot;
 
-/// Which durable-trace contract the driver is validating.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TraceReplayMode {
-    /// Scalar-only trace; no runtime arena allocation is permitted.
     Scalar,
-    /// Deterministic owned-arena trace (ForEach/Reduce/Together/Repeat/Collect);
-    /// the supplied value-store checkpoint is the exact arena the live run
-    /// started from.
     OwnedArena,
 }
 
-/// Inputs and mode for [`driver::replay_with_inputs`].
 pub(crate) struct TraceReplayInput<'a> {
     pub(crate) initial_inputs: &'a [(SlotIdx, SlotValue, Taint)],
     pub(crate) store_checkpoint: Option<&'a vb_core::value_store::ValueStoreCheckpointV1>,
     pub(crate) mode: TraceReplayMode,
 }
 
-/// A complete artifact-guided replay; no caller can construct its live frame.
-/// This proves trace completeness, not host authorization: cold activation must
-/// still validate the accepted artifact, capabilities and retained input receipt.
 pub struct CompleteScalarReplay {
     frame: RunFrame,
     seed: RecoveryFrameSeedProduct,
 }
 
 impl CompleteScalarReplay {
-    /// Existing typed recovery classification for this replay.
     pub fn seed(&self) -> &RecoveryFrameSeedProduct {
         &self.seed
     }
-    /// Actual replayed execution count, state and values, rather than a zero-count frame.
     pub fn into_frame(self) -> RunFrame {
         self.frame
     }
@@ -62,8 +50,6 @@ pub(super) fn invalid(step: StepIdx, reason: impl Into<String>) -> RecoveryError
     }
 }
 
-/// Returns a proof only for the bounded scalar contract; legacy/ineligible traces
-/// retain the existing replay path. Eligible but incomplete traces are rejected.
 pub fn replay_complete_scalar(
     events: &[E],
     plan: &CompiledWorkflow,
@@ -185,7 +171,6 @@ fn eligible(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<bool> {
             _ => return Ok(false),
         }
     }
-    // Composite values require retained arena/checkpoint authority, never this scalar path.
     for event in events {
         if let E::SlotWrittenEvent {
             value: Some(bytes), ..

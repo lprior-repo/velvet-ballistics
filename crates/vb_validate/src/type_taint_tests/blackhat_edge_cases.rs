@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// BLACKHAT: Edge cases - empty workflow, single-step, max-value limits
-// ---------------------------------------------------------------------------
 
 #[test]
 fn blackhat_empty_workflow_passes_both_validators() {
@@ -203,9 +200,6 @@ fn blackhat_save_overwrites_slot_taint_from_secret_to_clean() {
         finish_step("done", TypedValue::Slot(0)),
     ]);
     wf.secrets.push("x".to_owned());
-    // slot 0 gets tainted by s0, then overwritten to clean by s0_overwrite
-    // BUT: the overwrite uses write_slot which writes to slots[index],
-    // where index=1 for the second save_step. So slot 0 stays tainted.
     assert_eq!(
         validate_taint(&wf),
         Ok(()),

@@ -1,17 +1,7 @@
-// Verification artifact: proptest_choose_depth.rs
-// Bead: vb-xi2f.13 | State: 5 (proof-writer)
-// PO: PO-PROPTEST-004 — Deeply nested/varied choose: compiles or errors gracefully (no panic)
-// Command: cargo test -p vb_compile --test proptest_choose_depth -- --nocapture
-//
-// GOD RULE 1: Uses proptest strategies for varied choose configurations.
-// GOD RULE 2: Binds to compile_workflow.
-
 #![forbid(unsafe_code)]
 
 use proptest::prelude::*;
 
-/// Build a YAML workflow with a single choose step with varying complexity.
-/// Varies: branch count, body step count per branch, with/without otherwise.
 fn varied_choose_yaml(branch_count: u8, max_body: u8, has_otherwise: bool) -> String {
     let mut yaml =
         String::from("version: velvet-ballistics/v1\nname: test\nwhen:\n  manual: {}\nsteps:\n");
@@ -55,13 +45,11 @@ proptest! {
     ) {
         let yaml = varied_choose_yaml(branch_count, max_body, has_otherwise);
         let result = vb_compile::compile_workflow(yaml.as_bytes());
-        // Must be Ok or Err — both are valid typed returns
         match result {
             Ok(wf) => {
-                // Verify we can iterate all nodes without panic
                 let _nc = wf.node_count();
             }
-            Err(_) => { /* error path is valid */ }
+            Err(_) => {   }
         }
     }
 }

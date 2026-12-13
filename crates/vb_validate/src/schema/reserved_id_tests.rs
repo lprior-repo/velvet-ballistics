@@ -1,4 +1,3 @@
-//! Public production-schema regressions, not the schema_support test model.
 use crate::ValidationError;
 use crate::schema::{FieldValue, StepDoc, WorkflowDoc, validate_workflow_schema};
 
@@ -53,7 +52,6 @@ fn current_container_keywords_are_reserved_in_public_workflow_and_step_ids() {
 
 #[test]
 fn existing_reserved_contract_members_remain_rejected_by_public_schema() {
-    // Membership, not implementation table length: adding two names cannot hide deletion.
     for reserved in [
         "now",
         "random",
@@ -116,7 +114,6 @@ fn nonreserved_neighbors_and_legacy_words_remain_valid_ids_not_new_primitives() 
             Ok(())
         );
     }
-    // These are ID spellings only; each step remains a canonical Set primitive.
     assert_eq!(
         validate_workflow_schema(&workflow(
             "workflow",

@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for the `incident` command — vb-qi37.17.1.
-//!
-//! These tests create a temporary journal, populate it with events, and
-//! invoke the velvet-ballistics CLI binary to verify end-to-end behavior.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -13,7 +9,6 @@ use vb_storage::EventSeq;
 use vb_storage::FjallJournal;
 use vb_storage::events::JournalEvent;
 
-/// A guard that holds a temp directory and the path to a journal inside it.
 struct JournalGuard {
     _temp_dir: tempfile::TempDir,
     db_path: PathBuf,
@@ -27,18 +22,15 @@ impl JournalGuard {
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-/// Helper: run the velvet-ballistics binary with the given arguments.
 fn run_cli(args: Vec<OsString>) -> std::io::Result<std::process::Output> {
     let exe = env!("CARGO_BIN_EXE_velvet-ballistics");
     Command::new(exe).args(args).output()
 }
 
-/// Helper to build OsString args from str parts.
 fn make_args(parts: &[&str]) -> Vec<OsString> {
     parts.iter().map(|s| OsString::from(s)).collect()
 }
 
-/// Create a temporary FjallJournal and append events to it.
 fn setup_test_journal(events: &[JournalEvent]) -> TestResult<JournalGuard> {
     let root =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/incident-command-tmp");
@@ -57,7 +49,6 @@ fn setup_test_journal(events: &[JournalEvent]) -> TestResult<JournalGuard> {
     })
 }
 
-/// Build a minimal set of events for a failed run.
 fn failed_run_events() -> Vec<JournalEvent> {
     vec![
         JournalEvent::StepStarted {
@@ -80,7 +71,6 @@ fn failed_run_events() -> Vec<JournalEvent> {
     ]
 }
 
-/// Build events for a successful run.
 fn successful_run_events() -> Vec<JournalEvent> {
     vec![
         JournalEvent::StepStarted {
@@ -97,10 +87,6 @@ fn successful_run_events() -> Vec<JournalEvent> {
         },
     ]
 }
-
-// ---------------------------------------------------------------------------
-// T-014: Failed run → JSON output
-// ---------------------------------------------------------------------------
 
 #[test]
 fn t_014_failed_run_yaml_output() -> TestResult {
@@ -124,7 +110,6 @@ fn t_014_failed_run_yaml_output() -> TestResult {
         output.status,
         String::from_utf8_lossy(&output.stderr)
     );
-    // Verify YAML output contains expected fields
     assert!(
         stdout.contains("run_id"),
         "YAML output should contain run_id field"
@@ -135,10 +120,6 @@ fn t_014_failed_run_yaml_output() -> TestResult {
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// T-015: Non-existent run → structured error on stderr
-// ---------------------------------------------------------------------------
 
 #[test]
 fn t_015_nonexistent_run_structured_error() -> TestResult {
@@ -155,20 +136,17 @@ fn t_015_nonexistent_run_structured_error() -> TestResult {
     ]);
     let output = run_cli(args)?;
 
-    // Error output is written to stderr as text.
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         output.status.code().map(|c| c != 0).unwrap_or(true),
         "non-existent run should return non-zero exit"
     );
-    // Check that stderr contains error indication (YAML or text format)
     assert!(
         stderr.contains("ValidationFailed")
             || stderr.contains("validation")
             || stderr.contains("error"),
         "stderr should contain error indication"
     );
-    // POST-003 / INV-002: no stack traces in error output
     assert!(
         !stderr.to_lowercase().contains("backtrace"),
         "error output must not contain stack traces"
@@ -179,10 +157,6 @@ fn t_015_nonexistent_run_structured_error() -> TestResult {
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// T-016: Successful run → no failure fields populated
-// ---------------------------------------------------------------------------
 
 #[test]
 fn t_016_successful_run_not_incident() -> TestResult {
@@ -199,8 +173,6 @@ fn t_016_successful_run_not_incident() -> TestResult {
     ]);
     let output = run_cli(args)?;
 
-    // The YAML report should not contain failure indicators for a successful run.
-    // POST-004: non-failed run should return StorageError (exit code 5)
     assert_eq!(
         output.status.code(),
         Some(5),
@@ -208,10 +180,6 @@ fn t_016_successful_run_not_incident() -> TestResult {
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// T-017: Text output format
-// ---------------------------------------------------------------------------
 
 #[test]
 fn t_017_text_output_format() -> TestResult {
@@ -233,10 +201,6 @@ fn t_017_text_output_format() -> TestResult {
     assert!(stdout.contains("RunFailed"));
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// T-018: YAML output format
-// ---------------------------------------------------------------------------
 
 #[test]
 fn t_018_yaml_output_format() -> TestResult {

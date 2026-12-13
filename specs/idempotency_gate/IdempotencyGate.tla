@@ -1,9 +1,9 @@
 ---- MODULE IdempotencyGate ----
 EXTENDS Naturals
 
-\* Obligations: TLA-RETRY-001, TLA-REPLAY-002, TLA-ADMIT-003.
-\* Standalone finite lifecycle model for idempotency validation, certificate
-\* admission, retry/replay scheduling, and duplicate completion collapse.
+
+
+
 
 Bool == {TRUE, FALSE}
 DecisionStates == {"unknown", "accepted", "rejected"}

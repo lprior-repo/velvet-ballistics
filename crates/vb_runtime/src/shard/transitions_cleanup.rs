@@ -10,16 +10,11 @@ use crate::{RuntimeError, RuntimeResult};
 use crate::shard::types::RunState;
 
 impl crate::shard::Shard {
-    /// Completes successful-run cleanup after `RunFinished` is already
-    /// durably appended by the caller, either as a single event or as part of
-    /// a same-run atomic batch with preceding drive evidence.
     pub(crate) fn finish_run_after_journaled(
         &mut self,
         run: RunId,
         state: RunState,
     ) -> RuntimeResult<()> {
-        // The terminal append wrapper succeeded. Capture before fallible cleanup;
-        // the caller may still receive an execution error after this observation.
         self.control
             .completion_capture
             .capture_terminal(run, &state);
@@ -39,9 +34,6 @@ impl crate::shard::Shard {
         Ok(())
     }
 
-    /// Completes failed-run cleanup after `RunFailed` is already durably
-    /// appended by the caller, either as a single event or as part of a
-    /// same-run atomic batch with preceding failure evidence.
     pub(crate) fn fail_run_state_after_journaled(
         &mut self,
         run: RunId,
@@ -63,9 +55,6 @@ impl crate::shard::Shard {
         Ok(())
     }
 
-    /// Marks a run failed and, when retry authority is intact, captures a full
-    /// [`crate::run_checkpoint::RunCheckpointV1`] and appends it as durable
-    /// `RetryCheckpoint` evidence.
     pub(crate) fn fail_run_state_with_retry_checkpoint(
         &mut self,
         run: RunId,
@@ -162,12 +151,6 @@ impl crate::shard::Shard {
     ) -> RuntimeResult<RuntimeJournalEvent> {
         let base = checkpoint.journal_bytes_written;
         let mut stored = base;
-        // The stored counter must include this event's own encoded size, but
-        // that size depends on the stored counter through the postcard varint
-        // lengths of the counter and the payload length. Both lengths are
-        // non-decreasing step functions that change at most nine times each,
-        // so the fixed point is reached within nineteen rounds; thirty-two
-        // is a safe static bound.
         for _ in 0..32 {
             let (event, next) =
                 self.retry_checkpoint_event_at(checkpoint, run, attempt, step, base, stored)?;

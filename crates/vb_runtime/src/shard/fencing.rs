@@ -1,24 +1,11 @@
 #![forbid(unsafe_code)]
 
-//! Shard-local fencing tokens for live action invocations.
-//!
-//! A token is minted for every action ticket the shard issues and travels with
-//! the ticket, so a completion can be matched against the run's current token.
-//! A completion carrying an older token belongs to a superseded invocation and
-//! must not apply, even when its ticket fields happen to line up.
-//!
-//! Zero means "unknown": records written before the token existed decode with
-//! zero, and recovery restores tokens from the journal. Fencing therefore never
-//! refuses a completion just because the shard restarted.
-
 use std::collections::HashMap;
 
 use vb_core::RunId;
 
-/// Monotonic per-shard fencing counter.
 pub(crate) type FencingToken = u64;
 
-/// Tracks the token whose completions the shard currently accepts, per run.
 #[derive(Debug, Default)]
 pub(crate) struct FencingTokens {
     current: HashMap<RunId, FencingToken>,
@@ -26,13 +13,11 @@ pub(crate) struct FencingTokens {
 }
 
 impl FencingTokens {
-    /// Creates an empty tracker.
     #[must_use]
     pub(crate) fn new() -> Self {
         Self::default()
     }
 
-    /// Mints the next token for `run` and records it as the accepted token.
     #[cfg(test)]
     pub(crate) fn mint(&mut self, run: RunId) -> FencingToken {
         self.next = self.next.saturating_add(1);
@@ -41,8 +26,6 @@ impl FencingTokens {
         token
     }
 
-    /// Removes any recorded fencing token for `run`, keeping `current` bounded
-    /// by live runs without resetting the monotonic `next` counter.
     pub(crate) fn remove(&mut self, run: RunId) {
         self.current.remove(&run);
     }
@@ -62,10 +45,6 @@ impl FencingTokens {
         Ok(token)
     }
 
-    /// Records a token read back from the journal during recovery.
-    ///
-    /// Zero is ignored: it carries no ordering information, and overwriting a
-    /// live token with it would refuse legitimate completions.
     pub(crate) fn restore(&mut self, run: RunId, token: FencingToken) {
         if token == 0 {
             return;
@@ -74,11 +53,6 @@ impl FencingTokens {
         self.current.insert(run, token);
     }
 
-    /// Whether a completion carrying `token` may apply to `run`.
-    ///
-    /// A zero token and a run with no recorded token are accepted; the durable
-    /// ticket identity still rejects wrong attempts, and refusing unknown
-    /// tokens would strand runs across an upgrade or a restart.
     pub(crate) fn accepts(&self, run: RunId, token: FencingToken) -> bool {
         if token == 0 {
             return true;

@@ -148,8 +148,6 @@ fn public_constructor_retains_postwrite_failure_kinds() -> TestResult {
 
 #[test]
 fn public_runtime_late_transition_failure_does_not_write_before_failing() -> TestResult {
-    // Loop finishers preflight their writes, so a failing transition leaves the input default;
-    // repeat's finisher writes its result before the transition fails.
     for (family, expected, writes) in [
         (0, SlotValue::I64(42), 3),
         (1, SlotValue::I64(42), 3),

@@ -1,92 +1,13 @@
-// SPDX-License-Identifier: MIT
-//
-// ============================================================================
-// IN-TREE PRODUCTION-SOURCE MIRROR for budget.rs (budget_monotonic scope)
-// ============================================================================
-//
-// This file is the WEAK (production_inner/) production mirror for the
-// `budget_monotonic.rs` Verus spec. It is a hand-written structural
-// mirror of the production `WholeWorkflowBudget::compute` surface and
-// supporting types in `crates/vb_core/src/budget.rs` with the
-// following substitutions relative to direct `#[path]` inclusion of
-// the production source:
-//
-//   1. Production `use thiserror::Error;` and `#[derive(... serde::Serialize,
-//      serde::Deserialize ...)]` at budget/validate_error.rs:5 / budget/aggregate.rs:10 are NOT re-included.
-//      The mirror uses a `#[derive(Clone, Copy, ...)]` subset that
-//      Verus 0.2026.05.05 can parse without proc-macro support. Field
-//      NAMES and TYPES match production byte-for-byte, so any drift
-//      in the budget.rs field names or discriminant shapes breaks
-//      this mirror.
-//
-//   2. Production `#[error("...")]` thiserror attributes on
-//      BudgetTraversalError variants are stripped; the discriminant
-//      set is preserved verbatim. The error Display strings live only
-//      in production; the mirror only carries the discriminant shape.
-//
-//   3. Production method body of `WholeWorkflowBudget::compute` is
-//      replaced by a no-op `loop {}` placeholder marked
-//      `#[verifier::external]`. Verus skips body verification; the
-//      spec contracts attached via `assume_specification` in the
-//      companion spec file `budget_monotonic.rs` state the
-//      production behavior the spec proofs discharge.
-//
+//      serde::Deserialize ...)]` at budget/validate_error.rs:3 / budget/aggregate.rs:3 are NOT re-included.
 // DRIFT POLICY: This file MUST be regenerated from
-// `crates/vb_core/src/budget.rs`, `crates/vb_core/src/budget/traversal_error.rs`
-// and `crates/vb_core/src/budget/compute.rs`
-// whenever production changes. The
-// mirror is annotated at the top of every section with the
-// originating production line range so regeneration is mechanical.
-//
-// This file is included by the companion extern file
-// (`verification/verus/extern_budget_monotonic.rs`) via `#[path]`
-// so the type declarations are nameable in spec mode. The
-// production method body is marked `#[verifier::external]` so the
-// body is opaque while the signature participates in
-// `assume_specification` binding in the companion spec file
-// `budget_monotonic.rs`.
-//
-// ============================================================================
-// BINDING LEDGER
-// ============================================================================
-//   - `StepIdx`, `SlotIdx`, `ConstIdx`, `ActionId`, `ExprIdx`,
-//     `AccessorIdx`, `SymbolId` (newtype structs)
-//                                            <- extern_budget_monotonic.rs
-//                                               (mirror of
-//                                               crates/vb_core/src/ids/mod.rs)
-//   - `ResourceContract`                    <- extern_budget_monotonic.rs
-//                                               (mirror of
-//                                               crates/vb_core/src/workflow/resource_contract.rs:8-45)
-//   - `CompiledNode`, `CompiledNodeKind`    <- extern_budget_monotonic.rs
-//                                               `workflow` submodule
-//                                               (mirror of
-//                                               crates/vb_core/src/workflow/node.rs:14-25,
-//                                               crates/vb_core/src/workflow/node_kind.rs:14-181)
-//   - `WorkflowError`                       <- extern_budget_monotonic.rs
-//                                               `workflow` submodule
-//                                               (mirror of
-//                                               crates/vb_core/src/workflow/error.rs:13-250)
-//   - `BudgetTraversalError`                <- extern_budget_monotonic.rs
-//                                               (mirror of
-//                                               crates/vb_core/src/budget/traversal_error.rs:13-37)
-//   - `WholeWorkflowBudget`                 <- extern_budget_monotonic.rs
-//                                               (mirror of
-//                                               crates/vb_core/src/budget/compute.rs:17-93)
-// Production `crates/vb_core/src/budget/compute.rs:17-93`
-//   - `WholeWorkflowBudget::compute`        <- extern_budget_monotonic.rs
-//                                               `whole_workflow_budget_compute`
-//                                               (mirror of
-//                                               crates/vb_core/src/budget/compute.rs:100-106)
-//
-// ============================================================================
-// TRUST BOUNDARY
-// ============================================================================
-// The production bodies of every fn in this file are NOT verified by
-// Verus. Each exec fn below is `#[verifier::external]` so Verus skips
-// body verification, and the contracts attached via `assume_specification`
-// in the companion spec file (`budget_monotonic.rs`) state the production
-// behavior the spec proofs discharge. Drift between the mirror and the
-// production source is reported as binding-debt item outside Verus.
+//                                               crates/vb_core/src/workflow/resource_contract.rs:6-25)
+//                                               crates/vb_core/src/workflow/node.rs:8-14,
+//                                               crates/vb_core/src/workflow/node_kind.rs:12-153)
+//                                               crates/vb_core/src/workflow/error.rs:11-103)
+//                                               crates/vb_core/src/budget/traversal_error.rs:9-16)
+//                                               crates/vb_core/src/budget/compute.rs:15-47)
+// Production `crates/vb_core/src/budget/compute.rs:15-47`
+//                                               crates/vb_core/src/budget/compute.rs:52-56)
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
@@ -94,17 +15,8 @@
 
 use vstd::prelude::*;
 
-// ============================================================================
-// ID types — mirrors of `crates/vb_core/src/ids/mod.rs`
-// ============================================================================
-//
-// The production `ids` module is a `macro_rules!`-generated family of newtype
-// structs (RunId(u64), StepIdx(u16), SlotIdx(u16), ...). The mirror below
-// replicates every type referenced by `budget.rs`. Each type exposes the
-// same constructor / accessor surface the production code uses so a
-// signature drift breaks this mirror.
 
-/// Mirror of `StepIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:70`.
+// Mirror of `StepIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:49`.
 #[derive(Clone, Copy)]
 pub struct StepIdx(pub u16);
 
@@ -120,7 +32,7 @@ impl StepIdx {
     }
 }
 
-/// Mirror of `SlotIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:71`.
+// Mirror of `SlotIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:50`.
 #[derive(Clone, Copy)]
 pub struct SlotIdx(pub u16);
 
@@ -136,7 +48,7 @@ impl SlotIdx {
     }
 }
 
-/// Mirror of `ConstIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:75`.
+// Mirror of `ConstIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:54`.
 #[derive(Clone, Copy)]
 pub struct ConstIdx(pub u16);
 
@@ -152,7 +64,7 @@ impl ConstIdx {
     }
 }
 
-/// Mirror of `ActionId` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:73`.
+// Mirror of `ActionId` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:52`.
 #[derive(Clone, Copy)]
 pub struct ActionId(pub u16);
 
@@ -165,7 +77,7 @@ impl ActionId {
     }
 }
 
-/// Mirror of `ExprIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:72`.
+// Mirror of `ExprIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:51`.
 #[derive(Clone, Copy)]
 pub struct ExprIdx(pub u16);
 
@@ -181,7 +93,7 @@ impl ExprIdx {
     }
 }
 
-/// Mirror of `AccessorIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:74`.
+// Mirror of `AccessorIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:53`.
 #[derive(Clone, Copy)]
 pub struct AccessorIdx(pub u16);
 
@@ -197,7 +109,7 @@ impl AccessorIdx {
     }
 }
 
-/// Mirror of `SymbolId` (u32 newtype) at `crates/vb_core/src/ids/mod.rs:76`.
+// Mirror of `SymbolId` (u32 newtype) at `crates/vb_core/src/ids/mod.rs:55`.
 #[derive(Clone, Copy)]
 pub struct SymbolId(pub u32);
 
@@ -210,21 +122,11 @@ impl SymbolId {
     }
 }
 
-// ============================================================================
-// Companion namespace `crate::workflow` shim
-// ============================================================================
-//
-// Provides the namespace for the budget.rs use sites
-// (`use crate::workflow::CompiledNode` etc.). Each is a structural mirror
-// of the production type.
 
 pub mod workflow {
     use super::{AccessorIdx, ActionId, ConstIdx, ExprIdx, SlotIdx, StepIdx, SymbolId};
 
-    /// Mirror of production `CompiledNode` at
-    /// `crates/vb_core/src/workflow/node.rs:14-25`. Every field name,
-    /// type, and visibility matches production exactly. Drift in any
-    /// field breaks the mirror.
+    // `crates/vb_core/src/workflow/node.rs:8-14`. Every field name,
     #[derive(Clone, Copy)]
     pub struct CompiledRetryPolicy {
         pub max_attempts: u16,
@@ -240,8 +142,7 @@ pub mod workflow {
         pub kind: CompiledNodeKind,
     }
 
-    /// Mirror of production `NodeOutput` at
-    /// `crates/vb_core/src/workflow/node.rs:29-34`.
+    // `crates/vb_core/src/workflow/node.rs:17-20`.
     #[derive(Clone, Copy)]
     pub enum NodeOutput {
         Discard,
@@ -257,16 +158,14 @@ pub mod workflow {
         }
     }
 
-    /// Mirror of production `NodeRouting` at
-    /// `crates/vb_core/src/workflow/node.rs:49-54`.
+    // `crates/vb_core/src/workflow/node.rs:33-36`.
     #[derive(Clone, Copy)]
     pub struct NodeRouting {
         pub next: NodeContinuation,
         pub error: ErrorRouting,
     }
 
-    /// Mirror of production `NodeContinuation` at
-    /// `crates/vb_core/src/workflow/node.rs:58-63`.
+    // `crates/vb_core/src/workflow/node.rs:39-42`.
     #[derive(Clone, Copy)]
     pub enum NodeContinuation {
         End,
@@ -282,8 +181,7 @@ pub mod workflow {
         }
     }
 
-    /// Mirror of production `ErrorRouting` at
-    /// `crates/vb_core/src/workflow/node.rs:104-114`.
+    // `crates/vb_core/src/workflow/node.rs:73-79`.
     #[derive(Clone, Copy)]
     pub enum ErrorRouting {
         None,
@@ -302,31 +200,19 @@ pub mod workflow {
         }
     }
 
-    /// Mirror of production `ExprBranch` at
-    /// `crates/vb_core/src/workflow/mod.rs` (the struct referenced by
-    /// `Choose { branches: Box<[ExprBranch]>, ... }`).
     #[derive(Clone, Copy)]
     pub struct ExprBranch {
         pub condition: ExprIdx,
         pub target: StepIdx,
     }
 
-    /// Mirror of production `SlotBranch` at
-    /// `crates/vb_core/src/workflow/mod.rs` (the struct referenced by
-    /// `ChooseSlot { branches: Box<[SlotBranch]>, ... }`).
     #[derive(Clone, Copy)]
     pub struct SlotBranch {
         pub condition: SlotIdx,
         pub target: StepIdx,
     }
 
-    /// Mirror of production `CompiledNodeKind` discriminant set at
-    /// `crates/vb_core/src/workflow/node_kind.rs:14-181`. Includes every
-    /// variant `WholeWorkflowBudget::compute` matches against
-    /// (`visit_node_for_total_steps`, `compute_child_depth`,
-    /// `update_fanout`, `update_workflow_metrics`,
-    /// `node_kind_has_no_successors`). Drift in any variant name or
-    /// field type breaks this mirror.
+    // `crates/vb_core/src/workflow/node_kind.rs:12-153`. Includes every
     #[allow(non_camel_case_types)]
     #[derive(Clone, Copy)]
     pub enum CompiledNodeKind {
@@ -473,11 +359,8 @@ pub mod workflow {
         },
     }
 
-    /// Mirror of production `WorkflowError` discriminant set at
-    /// `crates/vb_core/src/workflow/error.rs:13-250`. Restricted to the
-    /// variants reachable from `BudgetTraversalError` via the `From`
-    /// conversion at `crates/vb_core/src/budget/traversal_error.rs:39-52` plus the
-    /// direct `WorkflowError` returns in `compute_budget_local`.
+    // `crates/vb_core/src/workflow/error.rs:11-103`. Restricted to the
+    // conversion at `crates/vb_core/src/budget/traversal_error.rs:18-31` plus the
     #[derive(Clone, Copy)]
     pub enum WorkflowError {
         EmptyNodes,
@@ -495,18 +378,6 @@ pub mod workflow {
     }
 }
 
-// ============================================================================
-// Boxed slice type aliases (mirrors of `Box<[...]>` fields)
-// ============================================================================
-//
-// Production uses `Box<[(SymbolId, SlotIdx)]>`, `Box<[SlotIdx]>`,
-// `Box<[ExprBranch]>`, `Box<[SlotBranch]>`, and `Box<[StepIdx]>`. The
-// mirror declares them as opaque marker types since `WholeWorkflowBudget::compute`
-// only inspects `branches.len()`, not their contents. The exact
-// `Box<[...]>` shape cannot be replicated inside the extern file
-// without invoking `alloc`, which Verus forbids in `#[verifier::external]`
-// bodies; the marker type is a faithful enough stand-in for signature
-// drift detection (variant names and field names match production).
 #[allow(non_camel_case_types)]
 #[derive(Clone, Copy)]
 pub struct BoxedFields(pub ());
@@ -527,15 +398,9 @@ pub struct BoxedSlotBranches(pub ());
 #[derive(Clone, Copy)]
 pub struct BoxedStepIdxs(pub ());
 
-// ============================================================================
-// ResourceContract — mirror of `crates/vb_core/src/workflow/resource_contract.rs:8-45`
-// ============================================================================
-//
-// Field names and types match production line-by-line so any drift in
-// budget.rs use sites breaks the mirror.
+// ResourceContract — mirror of `crates/vb_core/src/workflow/resource_contract.rs:6-25`
 
-/// Mirror of production `ResourceContract` at
-/// `crates/vb_core/src/workflow/resource_contract.rs:8-45`.
+// `crates/vb_core/src/workflow/resource_contract.rs:6-25`.
 #[derive(Clone, Copy)]
 pub struct ResourceContract {
     pub max_steps: u16,
@@ -558,16 +423,9 @@ pub struct ResourceContract {
     pub allows_secret_results: bool,
 }
 
-// ============================================================================
-// BudgetTraversalError — mirror of `crates/vb_core/src/budget/traversal_error.rs:13-37`
-// ============================================================================
-//
-// Mirror of `BudgetTraversalError` (the narrow error type returned by
-// `compute_budget_local`). The full discriminant set is mirrored so
-// any variant drift breaks the mirror.
+// BudgetTraversalError — mirror of `crates/vb_core/src/budget/traversal_error.rs:9-16`
 
-/// Mirror of production `BudgetTraversalError` at
-/// `crates/vb_core/src/budget/traversal_error.rs:13-37`.
+// `crates/vb_core/src/budget/traversal_error.rs:9-16`.
 #[derive(Clone, Copy)]
 pub enum BudgetTraversalError {
     EntryOutOfBounds { entry: StepIdx },
@@ -577,18 +435,9 @@ pub enum BudgetTraversalError {
     JumpCycle { step: StepIdx, target: StepIdx },
 }
 
-// ============================================================================
-// WholeWorkflowBudget — production mirror
-// ============================================================================
-//
-// Mirror of `crates/vb_core/src/budget/compute.rs:17-93`. Every field name, type,
-// and visibility matches production exactly. Drift in any field breaks
-// the mirror.
+// Mirror of `crates/vb_core/src/budget/compute.rs:15-47`. Every field name, type,
 
-/// Mirror of production `WholeWorkflowBudget` at
-/// `crates/vb_core/src/budget/compute.rs:17-93`. Field-by-field copy of the
-/// production struct. The exec fn `WholeWorkflowBudget::compute` below
-/// is `#[verifier::external]` and accepts the production signature.
+// `crates/vb_core/src/budget/compute.rs:15-47`. Field-by-field copy of the
 #[derive(Clone, Copy)]
 pub struct WholeWorkflowBudget {
     pub max_total_steps: u64,
@@ -624,32 +473,19 @@ pub struct WholeWorkflowBudget {
 }
 
 impl WholeWorkflowBudget {
-    /// Production wrapper for `WholeWorkflowBudget::compute` at
-    /// `crates/vb_core/src/budget/compute.rs:100-106`. Body skipped by Verus;
-    /// contract attached via `assume_specification` in the spec file.
+    // `crates/vb_core/src/budget/compute.rs:52-56`. Body skipped by Verus;
     #[verifier::external]
     pub fn compute(
         _nodes: &[super::workflow::CompiledNode],
         _entry: StepIdx,
         _contract: &ResourceContract,
     ) -> Result<Self, super::workflow::WorkflowError> {
-        // Placeholder body — production logic lives in budget.rs and
-        // is not re-verified here.
         loop {}
     }
 }
 
-// ============================================================================
-// Extern fn — `#[verifier::external]` wrapper mirroring production signature
-// ============================================================================
-//
-// This exec fn re-exports the production decision logic. Verus skips
-// body verification (the body is no-op `loop {}`); the actual contract
-// is attached via `assume_specification` in the companion spec file
-// (`budget_monotonic.rs`).
 
-/// Production wrapper for `WholeWorkflowBudget::compute` at
-/// `crates/vb_core/src/budget/compute.rs:100-106`. Body skipped by Verus.
+// `crates/vb_core/src/budget/compute.rs:52-56`. Body skipped by Verus.
 #[verifier::external]
 pub fn whole_workflow_budget_compute(
     nodes: &[super::workflow::CompiledNode],

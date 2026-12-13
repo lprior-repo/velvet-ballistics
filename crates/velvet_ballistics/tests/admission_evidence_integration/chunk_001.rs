@@ -10,9 +10,6 @@ use vb_core::ids::{ActionId, ConstIdx, ExprIdx, RunId, SlotIdx, StepIdx, Workflo
 use vb_core::value::{ConstValue, SlotValue, Taint};
 use vb_core::workflow::{ CompiledNodeKind, CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts};
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 fn fail_assert(_message: std::fmt::Arguments<'_>) -> bool {
     false
@@ -24,7 +21,6 @@ macro_rules! fail_assert {
     }
 }
 
-/// Creates a simple two-node workflow: SetConst(42) -> Finish(result=slot0).
 fn set_const_finish_workflow(digest: WorkflowDigest) -> Option<CompiledWorkflow> {
     let node0 = vb_core::workflow::node(StepIdx::new(0), CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::new(0)), Some(StepIdx::new(1)));
     let node1 = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None);
@@ -47,10 +43,6 @@ fn set_const_finish_workflow(digest: WorkflowDigest) -> Option<CompiledWorkflow>
     CompiledWorkflow::try_from_parts(parts).ok()
 }
 
-/// Compiles a genuine set-const → finish workflow through the real compiler so
-/// the canonical digest matches the serialized IR. Distinct from
-/// `set_const_finish_workflow`, which forges a placeholder digest and is only
-/// valid for tests asserting hostile-digest rejection.
 fn compile_set_const_finish(name: &str) -> Option<CompiledWorkflow> {
     let yaml = format!(
         "version: velvet-ballistics/v1\nname: {name}\nwhen:\n  manual: {{}}\nsteps:\n  - id: build\n    save:\n      output: saved\n      value: '42'\n  - id: done\n    finish:\n      result: saved\n"
@@ -58,7 +50,6 @@ fn compile_set_const_finish(name: &str) -> Option<CompiledWorkflow> {
     vb_compile::compile_workflow(yaml.as_bytes()).ok()
 }
 
-/// Creates a workflow with a Do node requiring action 7.
 fn do_action_workflow(digest: WorkflowDigest) -> Option<CompiledWorkflow> {
     let node0 = vb_core::workflow::node(StepIdx::new(0), CompiledNodeKind::Do { action: ActionId::new(7), input: SlotIdx::new(0), }, Some(SlotIdx::new(1)), Some(StepIdx::new(1)));
     let node1 = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Finish { result: SlotIdx::new(1), }, None, None);
@@ -85,11 +76,7 @@ fn do_action_workflow(digest: WorkflowDigest) -> Option<CompiledWorkflow> {
     CompiledWorkflow::try_from_parts(parts).ok()
 }
 
-/// Creates a workflow that evaluates an expression loading slot 0 (which will
-/// be tainted) and writes the result to slot 1, then finishes with slot 1.
 fn eval_expr_taint_workflow(digest: WorkflowDigest) -> Option<CompiledWorkflow> {
-    // Expression program: LoadSlot(0), LoadConst(0), Add -> loads slot 0 (tainted),
-    // loads constant 0, adds them, result inherits slot 0 taint.
     let expr_program = ExprProgram::try_from_ops(Box::from([
         ExprOp::LoadSlot(SlotIdx::new(0)),
         ExprOp::LoadConst(ConstIdx::new(0)),

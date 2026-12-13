@@ -9,8 +9,6 @@ use super::iter::{expect_list_value, preflight_writes, replay_next, replay_outpu
 use super::nodes::replay_jump;
 use super::types::ReplayAction;
 
-/// Replays `TogetherStart`: creates the accumulator list and forks into the
-/// first branch. Mirrors `vb_runtime::primitives::together::together_start`.
 pub(super) fn replay_together_start(
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -52,9 +50,6 @@ pub(super) fn replay_together_start(
     replay_jump(run, first)
 }
 
-/// Replays `TogetherBranch`: appends the previous branch result (except for
-/// the first branch) then jumps to the branch entry.
-/// Mirrors `vb_runtime::primitives::together::together_branch`.
 pub(super) fn replay_together_branch(
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -72,8 +67,6 @@ pub(super) fn replay_together_branch(
     replay_jump(run, entry)
 }
 
-/// Replays `TogetherJoin`: merges branch results and releases the parallel
-/// counter. Mirrors `vb_runtime::primitives::together::together_join`.
 pub(super) fn replay_together_join(
     run: &mut RunFrame,
     store: &mut ValueStore,

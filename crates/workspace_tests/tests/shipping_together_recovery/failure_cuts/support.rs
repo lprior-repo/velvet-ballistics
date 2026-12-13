@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Owned strict fixtures for Together failure recovery cut scenarios.
 
 use std::num::NonZeroUsize;
 use std::sync::Arc;

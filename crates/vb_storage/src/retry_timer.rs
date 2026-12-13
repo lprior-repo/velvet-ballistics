@@ -1,31 +1,20 @@
 #![forbid(unsafe_code)]
-//! Versioned, exact retry-delay authority; legacy waits carry none of these facts.
 
 use vb_core::action::ActionTicket;
 
-/// Version one retry timer payload, bound to a complete runtime checkpoint.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RetryTimerV1 {
-    /// Exact supported payload version.
     pub version: u16,
-    /// Failed invocation authorizing this timer.
     pub failed_ticket: ActionTicket,
-    /// Next action attempt; the run attempt remains unchanged.
     pub next_attempt: u16,
-    /// Persisted freshness token, preserved on recovery.
     pub generation: u64,
-    /// UTC milliseconds sampled before the failure batch is appended.
     pub scheduled_unix_ms: u64,
-    /// UTC milliseconds at which the next attempt may be scheduled.
     pub deadline_unix_ms: u64,
-    /// Digest of the exact checkpoint bytes.
     pub checkpoint_digest: [u8; 32],
-    /// Complete validated runtime state, encoded by its versioned checkpoint API.
     pub checkpoint: Vec<u8>,
 }
 
 impl RetryTimerV1 {
-    /// Checks fixed bounds and integrity before runtime-specific identity validation.
     pub fn validate(&self) -> Result<(), crate::JournalError> {
         let ticket = self.failed_ticket;
         if self.version != 1

@@ -4,10 +4,6 @@ use crate::recovery::types::{RecoveryError, RecoveryResult, RunSnapshot};
 use crate::{EventSeq, JournalEvent};
 use vb_core::RunId;
 
-/// Decodes snapshot slot/taint bytes into recovered slot entries.
-///
-/// Expects postcard-encoded `Vec<(SlotIdx, SlotValue, Taint)>` in the slots field,
-/// and the same format in the taint field (used for validation/merge).
 pub(crate) fn decode_snapshot_slots(
     slots_bytes: &[u8],
     taint_bytes: &[u8],
@@ -26,7 +22,6 @@ pub(crate) fn decode_snapshot_slots(
         super::decode_postcard_exact(taint_bytes)
             .map_err(|_| RecoveryError::CorruptSnapshot { run, seq })?;
 
-    // Merge slots and taint, preferring explicit taint from the taint vector.
     let taint_by_slot: HashMap<vb_core::SlotIdx, vb_core::Taint> = taint
         .into_iter()
         .map(|(slot, _, explicit_taint)| (slot, explicit_taint))
@@ -47,9 +42,6 @@ pub(crate) fn decode_snapshot_slots(
     Ok(entries)
 }
 
-/// Derives step_count, slot_count, and first_step from snapshot + tail events.
-///
-/// Accepts pre-decoded snapshot slots to avoid double-decoding the snapshot bytes.
 pub(crate) fn derive_dimensions_from_snapshot_and_tail(
     _snapshot: &RunSnapshot,
     tail_events: &[JournalEvent],
@@ -60,14 +52,12 @@ pub(crate) fn derive_dimensions_from_snapshot_and_tail(
     let mut min_step: Option<vb_core::StepIdx> = None;
     let mut max_slot: Option<vb_core::SlotIdx> = None;
 
-    // Use pre-decoded snapshot slots to find max slot index
     if !snapshot_slots.is_empty() {
         for entry in snapshot_slots {
             max_slot = Some(max_slot.map_or(entry.slot, |s| s.max(entry.slot)));
         }
     }
 
-    // Scan tail events for max step/slot
     for event in tail_events {
         match event {
             JournalEvent::StepStarted { step, .. }

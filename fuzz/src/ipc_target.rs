@@ -1,4 +1,3 @@
-//! IPC frame fuzzing targets.
 #![allow(clippy::indexing_slicing)]
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::must_use_candidate)]
@@ -248,11 +247,6 @@ mod typed_ipc_error_tests {
 
     #[test]
     fn test_crash_artifact_reserved_bits_typed() {
-        // vb-1ej5v: libFuzzer artifact (base64
-        // VExCVgEAAABUTAAAAAAAQlZUAQAAAAAAAAJbClsKOw==) aborted the
-        // ipc_frame target: decode yields ReservedBitsSet, which the typed
-        // oracle did not list, so the target-level assert failed. Mirrors
-        // the target's decode-error branch plus the shared frame oracle.
         let data: &[u8] = &[
             0x54, 0x4c, 0x42, 0x56, 0x01, 0x00, 0x00, 0x00, 0x54, 0x4c, 0x00, 0x00, 0x00, 0x00,
             0x00, 0x42, 0x56, 0x54, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x5b, 0x0a,

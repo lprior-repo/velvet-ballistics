@@ -1,17 +1,5 @@
 #![forbid(unsafe_code)]
-//! PO-003: Kani harness verifying every ValidationError variant maps to
-//! exactly one SymbolicCode and the match is exhaustive.
-//!
-//! Proves: For each ValidationError variant, code() returns a SymbolicCode
-//! that (a) is in the registry, (b) has non-zero numeric code, (c) matches
-//! the expected code for that variant per the error taxonomy.
-//!
-//! Bound: 58 variants (unwind=1 per variant)
-//! Assumptions: 58 ValidationError variants are exhaustively enumerated;
-//! CODE_REGISTRY is available at compile time.
 
-/// Minimal model of ValidationError enum (58 variants).
-/// This mirrors the production ValidationError enum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ValidationError {
     DuplicateKey,
@@ -155,12 +143,9 @@ pub enum ValidationError {
     },
 }
 
-/// Minimal model of SymbolicCode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SymbolicCode(&'static str);
 
-/// Expected symbolic code for each ValidationError variant.
-/// This is the golden mapping from the error taxonomy.
 impl ValidationError {
     #[must_use]
     pub fn code(&self) -> SymbolicCode {
@@ -253,7 +238,6 @@ impl ValidationError {
     }
 }
 
-/// Known registered symbolic code names (subset of full registry).
 const REGISTERED_CODES: &[&str] = &[
     "DUPLICATE_KEY",
     "FORBIDDEN_YAML_FEATURE",
@@ -323,11 +307,9 @@ fn is_registered(name: &str) -> bool {
 mod harnesses {
     use super::*;
 
-    /// PO-003: Every ValidationError variant maps to a registered SymbolicCode.
     #[kani::proof]
     #[kani::unwind(60)]
     fn kani_validation_error_code_registered() {
-        // Build all 58 variants and verify their codes are registered
         let variants: [ValidationError; 58] = [
             ValidationError::DuplicateKey,
             ValidationError::ForbiddenYamlFeature,
@@ -434,7 +416,6 @@ mod harnesses {
             let code = variant.code();
             let name = code.0;
 
-            // (a) Code must be in the registry
             assert!(
                 is_registered(name),
                 "Variant {}: code '{}' must be registered",
@@ -442,11 +423,6 @@ mod harnesses {
                 name
             );
 
-            // (b) Code must have a non-zero numeric value (by construction,
-            // all SymbolicCode in the registry have non-zero numeric codes)
-            // This is verified by the const-level registry bijection proofs.
-
-            // (c) The code must not be empty
             assert!(!name.is_empty(), "Variant {}: code must not be empty", i);
         }
     }

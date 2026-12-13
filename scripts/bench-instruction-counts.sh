@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Fail-closed instruction-count benchmark runner.
-#
-# This script records hardware instruction counts for selected Criterion bench
-# scenarios with `perf stat`. It is governance plumbing only; its output is not
-# benchmark evidence unless a reviewer records workload, hardware, variance, and
-# acceptance thresholds separately.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

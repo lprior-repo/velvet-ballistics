@@ -1,24 +1,9 @@
-//! CLI Envelope Module
-//!
-//! This module provides structured output envelopes with schema_version and kind fields.
-//! All JSON/JSONL outputs follow the envelope discipline defined in contract.md.
-//!
-//! ## Contract Clauses
-//! - INV-002: schema_version field is never empty string
-//! - INV-003: kind field is stable and matches registered constants
-//! - POST-003: All JSON outputs contain schema_version field
-//! - POST-004: All JSON outputs contain kind field
-
 #![forbid(unsafe_code)]
 
 use serde_json::{Map, Value};
 
-/// Schema version for all CLI output envelopes.
-/// Verified non-empty by construction.
 pub(crate) const SCHEMA_VERSION: &str = "velvet-ballistics/cli-output/v1";
 
-/// Registered kind constants for envelope payloads.
-/// Kept in sync with the registry in contract.md.
 pub(crate) mod kind {
     pub(crate) const VERIFICATION_REPORT: &str = "VerificationReport";
     pub(crate) const DIAGNOSTIC_REPORT: &str = "DiagnosticReport";
@@ -40,7 +25,6 @@ pub(crate) mod kind {
     pub(crate) const WORKFLOW_DIFF: &str = "WorkflowDiff";
 }
 
-/// Kind enum representing all registered payload types.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[allow(dead_code)]
 pub(crate) enum Kind {
@@ -65,7 +49,6 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    /// Returns the string representation of this kind.
     #[must_use]
     pub(crate) fn as_str(&self) -> &'static str {
         match self {
@@ -90,7 +73,6 @@ impl Kind {
         }
     }
 
-    /// Parse a Kind from its string representation.
     #[allow(dead_code)]
     pub(crate) fn from_str(s: &str) -> Option<Kind> {
         match s {
@@ -117,21 +99,6 @@ impl Kind {
     }
 }
 
-/// Builds a structured output envelope with schema_version and kind fields.
-/// All outputs from CLI commands use this envelope discipline.
-///
-/// # Arguments
-/// * `data` - The payload data to wrap in the envelope
-/// * `kind` - The kind of payload being wrapped
-///
-/// # Returns
-/// A JSON Value representing the envelope with schema_version, kind, and data fields.
-///
-/// # Invariants
-/// - INV-002: schema_version is never empty (proven by constant being non-empty string)
-/// - INV-003: kind matches registered constants (Kind enum only constructed via from_str)
-/// - POST-003: Output contains schema_version field
-/// - POST-004: Output contains kind field
 #[must_use]
 #[allow(dead_code)]
 pub(crate) fn build_envelope(data: Value, kind: Kind) -> Value {
@@ -145,15 +112,6 @@ pub(crate) fn build_envelope(data: Value, kind: Kind) -> Value {
     Value::Object(envelope)
 }
 
-/// Serializes data with version envelope for JSON output.
-/// Adds schema_version and kind fields to the output JSON object.
-///
-/// # Arguments
-/// * `data` - The payload data
-/// * `kind` - The kind of payload
-///
-/// # Returns
-/// A JSON Value with schema_version and kind added
 #[must_use]
 pub(crate) fn serialize_with_version(data: &Value, kind: Kind) -> Value {
     let mut envelope = match data {
@@ -168,7 +126,6 @@ pub(crate) fn serialize_with_version(data: &Value, kind: Kind) -> Value {
     Value::Object(envelope)
 }
 
-/// Error types for CLI envelope operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[allow(dead_code)]
 pub(crate) enum EnvelopeError {

@@ -616,14 +616,12 @@ fn parse_ast_rejects_finish_slot_index_out_of_range_exactly() -> Result<(), Stri
 
 #[test]
 fn validator_accepts_secret_tainted_finish_result() -> Result<(), String> {
-    // Section 47: No rejection of Secret or DerivedFromSecret results in Finish
     let ast = secret_tainted_finish_ast();
     validate_workflow_ast(&ast).map_err(|e| format!("{e:?}"))
 }
 
 #[test]
 fn compile_and_parse_ast_accept_secret_reference_finish_result_exactly() -> Result<(), String> {
-    // Section 47: No rejection of Secret or DerivedFromSecret results in Finish
     let source = br#"version: velvet-ballistics/v1
 name: taint_case
 when:
@@ -641,7 +639,6 @@ steps:
 
 #[test]
 fn compile_and_parse_ast_accept_secret_slot_finish_result_exactly() -> Result<(), String> {
-    // Section 47: No rejection of Secret or DerivedFromSecret results in Finish
     let source = br#"version: velvet-ballistics/v1
 name: taint_case
 when:
@@ -662,7 +659,6 @@ steps:
 
 #[test]
 fn compile_and_parse_ast_accept_nested_secret_slot_finish_results() -> Result<(), String> {
-    // Section 47: No rejection of Secret or DerivedFromSecret results in Finish
     parse_ast_valid(nested_secret_list_finish_source())?;
     parse_ast_valid(nested_secret_object_finish_source())
 }
@@ -707,7 +703,6 @@ fn compile_and_parse_ast_reject_initialized_non_boolean_slot_conditions() -> Res
 
 #[test]
 fn compile_and_parse_ast_accept_secret_object_finish_result_exactly() -> Result<(), String> {
-    // Section 47: No rejection of Secret or DerivedFromSecret results in Finish
     let source = br#"version: velvet-ballistics/v1
 name: taint_case
 when:

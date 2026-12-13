@@ -1,18 +1,4 @@
 #![forbid(unsafe_code)]
-//! Bead `vb-s25h2` — full-journal reader + recovery equivalence.
-//!
-//! Master sections: §18 (Fjall Persistence Behavior, persistence invariant 3
-//! "Recovery replays snapshots plus tail journal or full journal
-//! deterministically"), §29 (Mandatory Function Surface: `vb_storage`,
-//! read-path contract for `events_for_run`).
-//!
-//! Proves `events_for_run_full` returns ALL events from seq 0 even when a
-//! durable snapshot exists, that `events_for_run` continues to skip
-//! pre-snapshot events by design, that the union of pre-snapshot events and
-//! tail events equals the full journal (snapshot+tail equivalence), and that
-//! `load_snapshot` distinguishes `RecoveryError::MissingSnapshot` (no record
-//! in keyspace) from `RecoveryError::CorruptSnapshot` (present but
-//! undecodable).
 
 use std::path::Path;
 
@@ -91,9 +77,6 @@ fn seed_corrupt_snapshot_record(
     Ok(())
 }
 
-/// Writes a contiguous event sequence for a run, starting at seq 0, by
-/// appending `RunAccepted` at seq 0, `StepStarted` at seq 1..N, then
-/// `StepSucceeded` at seq N..=2N-1. Returns the number of events appended.
 fn write_full_run(
     journal: &FjallJournal,
     run: RunId,

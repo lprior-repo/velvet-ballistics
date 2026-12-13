@@ -1,16 +1,5 @@
 #![forbid(unsafe_code)]
-//! BLACKHAT security tests for vb_storage.
-//!
-//! Documents and verifies security properties across the storage layer including:
-//! - Digest forgery prevention (direct and batch paths)
-//! - Deserialization attack resistance
-//! - Integer overflow/underflow boundary conditions
-//! - Truncation and corruption detection
-//! - Data corruption vector resistance
-//! - Cross-run isolation enforcement
-//! - Sequence integrity enforcement
 
-/// Module marker ensuring the security test module is always compiled.
 #[cfg(not(test))]
 const _BLACKHAT_SECURITY_TESTS_LOADED: () = ();
 
@@ -46,12 +35,6 @@ mod tests {
         (temp, journal)
     }
 
-    // =========================================================================
-    // BH-01: Digest forgery prevention -- direct write path
-    // =========================================================================
-
-    /// SECURITY: put_workflow_source rejects a forged digest where source bytes
-    /// do not hash to the claimed digest.
     #[test]
     fn forged_workflow_source_digest_rejected() {
         let (_temp, journal) = temp_journal();
@@ -68,8 +51,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: put_blob rejects a forged digest where blob bytes do not hash
-    /// to the claimed digest.
     #[test]
     fn forged_blob_digest_rejected() {
         let (_temp, journal) = temp_journal();
@@ -86,17 +67,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-02: Digest forgery prevention -- batch write path (FIXED)
-    //
-    // Previously, JournalWriteBatch::put_workflow_source and put_blob skipped
-    // the verify_content_digest check that their direct counterparts enforce.
-    // This meant a batch commit could persist records with forged digests,
-    // allowing an attacker to substitute content while preserving a trusted
-    // digest key. The fix adds verify_content_digest to both batch methods.
-    // =========================================================================
-
-    /// SECURITY: batch put_workflow_source rejects a forged digest.
     #[test]
     fn batch_forged_workflow_source_digest_rejected() {
         let (_temp, journal) = temp_journal();
@@ -113,7 +83,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: batch put_blob rejects a forged digest.
     #[test]
     fn batch_forged_blob_digest_rejected() {
         let (_temp, journal) = temp_journal();
@@ -129,7 +98,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: put_workflow_source accepts a record with a correct digest.
     #[test]
     fn valid_workflow_source_digest_accepted() {
         let (_temp, journal) = temp_journal();
@@ -141,7 +109,6 @@ mod tests {
             .expect("correct digest must be accepted");
     }
 
-    /// SECURITY: put_blob accepts a record with a correct digest.
     #[test]
     fn valid_blob_digest_accepted() {
         let (_temp, journal) = temp_journal();
@@ -153,7 +120,6 @@ mod tests {
             .expect("correct digest must be accepted");
     }
 
-    /// SECURITY: batch put_workflow_source accepts correct digest.
     #[test]
     fn batch_valid_workflow_source_digest_accepted() {
         let (_temp, journal) = temp_journal();
@@ -165,7 +131,6 @@ mod tests {
             .expect("correct digest in batch must be accepted");
     }
 
-    /// SECURITY: batch put_blob accepts correct digest.
     #[test]
     fn batch_valid_blob_digest_accepted() {
         let (_temp, journal) = temp_journal();
@@ -177,19 +142,6 @@ mod tests {
             .expect("correct digest in batch must be accepted");
     }
 
-    // =========================================================================
-    // BH-04: Digest forgery prevention -- put_compiled_ir (direct + batch)
-    //
-    // Master §18 invariant 8 binds the storage digest key to the content
-    // bytes. The direct and batch put_compiled_ir paths must verify
-    // blake3(ir) == record.digest before persisting. A forged record
-    // (digest does not hash the ir bytes) must be rejected with
-    // PayloadDigestMismatch so the digest↔content binding holds at the
-    // storage admission boundary, not only at the recovery boundary.
-    // =========================================================================
-
-    /// SECURITY: put_compiled_ir rejects a forged digest where IR bytes do
-    /// not hash to the claimed digest.
     #[test]
     fn forged_compiled_ir_digest_rejected() {
         let (_temp, journal) = temp_journal();
@@ -206,9 +158,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: put_compiled_ir accepts a record whose digest matches the IR
-    /// bytes, proving the verify is real (not a no-op that would silently
-    /// accept forgeries).
     #[test]
     fn valid_compiled_ir_digest_accepted() {
         let (_temp, journal) = temp_journal();
@@ -228,8 +177,6 @@ mod tests {
         assert_eq!(loaded.ir, ir);
     }
 
-    /// SECURITY: batch put_compiled_ir rejects a forged digest. The batch
-    /// must not have staged the put.
     #[test]
     fn batch_forged_compiled_ir_digest_rejected() {
         let (_temp, journal) = temp_journal();
@@ -251,8 +198,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: batch put_compiled_ir accepts a record whose digest matches
-    /// the IR bytes and the IR is readable after commit.
     #[test]
     fn batch_valid_compiled_ir_digest_accepted() {
         let (_temp, journal) = temp_journal();
@@ -273,17 +218,6 @@ mod tests {
         assert_eq!(loaded.ir, ir);
     }
 
-    // =========================================================================
-    // BH-03: Deserialization attack resistance
-    //
-    // Postcard deserialization of untrusted bytes is the primary attack
-    // surface. The codec layer validates header integrity (magic, CRC,
-    // schema version, kind family) before any postcard deserialization.
-    // These tests verify that crafted malicious inputs are rejected at
-    // the header boundary.
-    // =========================================================================
-
-    /// SECURITY: Completely zeroed bytes (a common fuzzing output) are rejected.
     #[test]
     fn decode_rejects_all_zero_bytes() {
         let zeros = [0u8; RECORD_HEADER_BYTES + 64];
@@ -299,7 +233,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: All-0xFF bytes are rejected.
     #[test]
     fn decode_rejects_all_ff_bytes() {
         let ff = [0xFFu8; RECORD_HEADER_BYTES + 64];
@@ -315,7 +248,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: Valid header with every payload byte flipped fails BLAKE3 check.
     #[test]
     fn decode_rejects_valid_header_with_corrupt_payload() {
         let event = JournalEvent::RunAccepted {
@@ -348,7 +280,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: Wrong magic is rejected before postcard deserialization.
     #[test]
     fn decode_rejects_valid_postcard_with_wrong_magic_before_deserialization() {
         let event = JournalEvent::RunAccepted {
@@ -374,11 +305,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-04: Integer overflow boundary conditions
-    // =========================================================================
-
-    /// SECURITY: Event sequence overflow at u64::MAX is detected.
     #[test]
     fn event_seq_overflow_rejected() {
         let seq = EventSeq::new(u64::MAX);
@@ -390,7 +316,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: Non-empty payload with max=0 is rejected.
     #[test]
     fn encode_rejects_payload_at_boundary_with_small_max() {
         let event = JournalEvent::RunCancelled {
@@ -407,7 +332,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: Header decode rejects payload_len > max_payload_len.
     #[test]
     fn header_decode_rejects_oversized_declared_payload() {
         let payload = b"test";
@@ -441,7 +365,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: Header decode rejects header_len != 60.
     #[test]
     fn header_decode_rejects_wrong_header_len() {
         let payload = b"test";
@@ -475,11 +398,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-05: Truncation detection
-    // =========================================================================
-
-    /// SECURITY: Exactly RECORD_HEADER_BYTES with declared payload fails.
     #[test]
     fn decode_rejects_header_only_when_payload_declared() {
         let event = JournalEvent::RunCancelled {
@@ -510,7 +428,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: One byte shorter than header is rejected.
     #[test]
     fn decode_rejects_one_byte_short_of_header() {
         let short = [0xAAu8; RECORD_HEADER_BYTES - 1];
@@ -526,11 +443,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-06: Cross-run isolation
-    // =========================================================================
-
-    /// SECURITY: Reading events for a different run returns empty.
     #[test]
     fn events_for_run_returns_empty_for_unrelated_run() {
         let (_temp, journal) = temp_journal();
@@ -555,7 +467,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: Different run with same seq succeeds (keys include run ID).
     #[test]
     fn append_succeeds_for_different_run_same_seq() {
         let (_temp, journal) = temp_journal();
@@ -584,11 +495,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-07: Schema version validation
-    // =========================================================================
-
-    /// SECURITY: Future schema version is rejected.
     #[test]
     fn decode_rejects_future_schema_version_in_full_record() {
         let event = JournalEvent::RunCancelled {
@@ -632,11 +538,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-08: Kind-family validation
-    // =========================================================================
-
-    /// SECURITY: Cannot encode a workflow source record under journal event magic.
     #[test]
     fn encode_rejects_kind_family_mismatch_workflow_in_journal() {
         let record = WorkflowSourceRecord {
@@ -656,7 +557,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: Cannot encode a blob kind under snapshot magic.
     #[test]
     fn encode_rejects_kind_family_mismatch_blob_in_snapshot() {
         let event = JournalEvent::RunCancelled {
@@ -672,11 +572,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-09: CRC tampering detection
-    // =========================================================================
-
-    /// SECURITY: Single-bit flip in CRC field is detected.
     #[test]
     fn crc_single_bit_flip_detected() {
         let event = JournalEvent::RunAccepted {
@@ -708,7 +603,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: Single-bit flip in magic field is detected via CRC.
     #[test]
     fn magic_tampering_detected_via_crc() {
         let event = JournalEvent::RunAccepted {
@@ -743,11 +637,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-10: Verify digest match utility correctness
-    // =========================================================================
-
-    /// SECURITY: verify_digest_match accepts correct digest.
     #[test]
     fn verify_digest_match_accepts_correct() {
         let payload = b"hello world";
@@ -756,7 +645,6 @@ mod tests {
         assert!(result.is_ok(), "correct digest should pass verification");
     }
 
-    /// SECURITY: verify_digest_match rejects wrong digest.
     #[test]
     fn verify_digest_match_rejects_wrong() {
         let payload = b"hello world";
@@ -769,7 +657,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: verify_digest_match rejects empty payload with non-zero digest.
     #[test]
     fn verify_digest_match_rejects_empty_payload_with_nonzero_digest() {
         let empty: &[u8] = b"";
@@ -782,11 +669,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-11: Batch write digest verification (post-fix regression tests)
-    // =========================================================================
-
-    /// SECURITY: After fix, batch cannot persist a workflow source with forged digest.
     #[test]
     fn batch_cannot_persist_forged_workflow_source() {
         let (_temp, journal) = temp_journal();
@@ -804,7 +686,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: After fix, batch cannot persist a blob with forged digest.
     #[test]
     fn batch_cannot_persist_forged_blob() {
         let (_temp, journal) = temp_journal();
@@ -821,7 +702,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: Batch with correct digests can commit and round-trip.
     #[test]
     fn batch_with_correct_digests_commits_successfully() {
         let (_temp, journal) = temp_journal();
@@ -858,11 +738,6 @@ mod tests {
         assert_eq!(loaded_blob.bytes, blob_bytes);
     }
 
-    // =========================================================================
-    // BH-12: Decode-then-reencode produces identical bytes (tamper evidence)
-    // =========================================================================
-
-    /// SECURITY: A valid record round-trips through encode/decode without mutation.
     #[test]
     fn round_trip_preserves_record_integrity() {
         let event = JournalEvent::SlotWrittenEvent {
@@ -904,11 +779,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-13: Payload declared length vs actual bytes mismatch
-    // =========================================================================
-
-    /// SECURITY: Header declaring payload_len=0 rejects trailing bytes.
     #[test]
     fn zero_payload_len_with_bytes_rejects_trailing_bytes() {
         let event = JournalEvent::RunCancelled {
@@ -955,11 +825,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-14: Empty digest edge case
-    // =========================================================================
-
-    /// SECURITY: All-zero digest rejects nonempty content (BLAKE3 never hashes to zeros).
     #[test]
     fn all_zero_digest_rejects_nonempty_content() {
         let content = b"some content that definitely won't hash to zeros";
@@ -972,11 +837,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-15: Payload size limit enforcement
-    // =========================================================================
-
-    /// SECURITY: Journal event respects max payload limit.
     #[test]
     fn journal_event_respects_max_payload() {
         let big_value = vec![0xFFu8; MAX_JOURNAL_EVENT_PAYLOAD_BYTES as usize];
@@ -1002,11 +862,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-16: Process lock prevents dual writers
-    // =========================================================================
-
-    /// SECURITY: Second journal open on same path fails.
     #[test]
     fn second_journal_open_on_same_path_is_prevented_by_process_lock() {
         let temp = tempfile::tempdir().expect("tempdir creation should succeed");
@@ -1018,7 +873,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: Lock file is created and contains holder PID on first open.
     #[test]
     fn process_lock_file_created_with_holder_pid() {
         let temp = tempfile::tempdir().expect("tempdir creation should succeed");
@@ -1037,14 +891,13 @@ mod tests {
         );
     }
 
-    /// SECURITY: Lock releases on journal drop, allowing re-open.
     #[test]
     fn lock_releases_on_journal_drop() {
         let temp = tempfile::tempdir().expect("tempdir creation should succeed");
         {
             let _journal1 =
                 FjallJournal::open(temp.path(), None).expect("first open should succeed");
-        } // journal1 dropped here, releasing the lock
+        }
         let result = FjallJournal::open(temp.path(), None);
         assert!(
             result.is_ok(),
@@ -1052,20 +905,16 @@ mod tests {
         );
     }
 
-    /// SECURITY: No Fjall mutation occurs when lock acquisition fails.
     #[test]
     fn no_keyspace_created_when_lock_fails() {
         let temp = tempfile::tempdir().expect("tempdir creation should succeed");
         let _journal1 = FjallJournal::open(temp.path(), None).expect("first open should succeed");
 
-        // Count files before second attempt
         let before_count = std::fs::read_dir(temp.path()).expect("read_dir").count();
 
-        // Second open fails
         let result = FjallJournal::open(temp.path(), None);
         assert!(result.is_err(), "second open must fail");
 
-        // Count files after second attempt
         let after_count = std::fs::read_dir(temp.path()).expect("read_dir").count();
 
         assert_eq!(
@@ -1074,11 +923,6 @@ mod tests {
         );
     }
 
-    // =========================================================================
-    // BH-17: Magic-family gate validation
-    // =========================================================================
-
-    /// SECURITY: Compiled artifact magic rejects workflow source kind.
     #[test]
     fn compiled_artifact_magic_rejects_workflow_source_kind() {
         let record = WorkflowSourceRecord {
@@ -1098,7 +942,6 @@ mod tests {
         );
     }
 
-    /// SECURITY: Index record magic rejects event kind.
     #[test]
     fn index_magic_rejects_event_kind() {
         let event = JournalEvent::RunAccepted {

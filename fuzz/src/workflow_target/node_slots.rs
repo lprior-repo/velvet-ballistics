@@ -1,5 +1,3 @@
-//! Slot-reference checks for compiled-node fuzzing.
-
 pub(super) fn check_node_slots(kind: &vb_core::CompiledNodeKind, slot_count: u16, node_idx: u16) {
     use vb_core::CompiledNodeKind;
     match kind {

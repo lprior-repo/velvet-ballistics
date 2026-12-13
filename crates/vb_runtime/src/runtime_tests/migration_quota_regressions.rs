@@ -1,4 +1,3 @@
-// In-memory migration invariants. No command execution or durable Store is needed.
 fn migration_quota_fixture() -> Result<(Runtime, u64, usize, usize), String> {
     migration_quota_fixture_with_capacity(2)
 }
@@ -54,7 +53,6 @@ fn enqueue_migration_inspect(runtime: &Runtime, shard: usize, id: u64) -> Result
 #[test]
 fn migration_full_target_preserves_source_command_and_remainder() -> Result<(), String> {
     let (mut runtime, cost, source, target) = migration_quota_fixture()?;
-    // Source holds a positive-cost submission followed by a distinct command.
     enqueue_migration_inspect(&runtime, source, 28_002)?;
     enqueue_migration_inspect(&runtime, target, 28_003)?;
     enqueue_migration_inspect(&runtime, target, 28_004)?;
@@ -143,8 +141,6 @@ fn migration_expected_inspect(id: u64) -> crate::shard::ShardCommand {
     }
 }
 
-// Destructive oracle only after all ledger assertions: keep the wrapper intact
-// until checking its reservation. This is not a lifecycle/release simulation.
 fn assert_migration_front(
     runtime: &Runtime,
     shard: usize,
@@ -211,7 +207,6 @@ fn migration_insufficient_space_preserves_exact_fifos_and_indexes() -> Result<()
     let (mut runtime, cost, source, target) = migration_quota_fixture()?;
     enqueue_migration_inspect(&runtime, source, 28_002)?;
     enqueue_migration_inspect(&runtime, target, 28_003)?;
-    // One free target slot must not cause a partially committed prefix.
     for _ in 0..2 {
         assert_eq!(
             runtime.tick_shard(
@@ -258,7 +253,6 @@ fn migration_duplicate_submissions_keep_single_reservation_and_index_custody() -
         ),
         Ok(false)
     );
-    // Destination pending-submission index suppresses another reservation.
     runtime
         .shards
         .get(target)
@@ -267,7 +261,6 @@ fn migration_duplicate_submissions_keep_single_reservation_and_index_custody() -
         .map_err(|error| error.to_string())?;
     assert_eq!(runtime.global_cost_usage(), cost);
     assert_eq!(migration_pending(&runtime, target, 28_001)?, 3);
-    // Source pending-submission index was cleared, so fresh admission charges C.
     runtime
         .shards
         .get(source)
@@ -378,8 +371,6 @@ fn migration_preserves_standalone_unreserved_submission_custody() -> Result<(), 
     runtime
         .set_resource_quotas(cost, cost)
         .map_err(|error| error.to_string())?;
-    // Raw queue admission intentionally does not reserve quota. Transfer must
-    // not silently convert this valid representation into a fresh reservation.
     runtime
         .shards
         .get(0)
@@ -402,7 +393,6 @@ fn migration_preserves_standalone_unreserved_submission_custody() -> Result<(), 
 #[test]
 fn migration_source_checkout_refusal_preserves_charged_queue() -> Result<(), String> {
     let (mut runtime, cost, source, target) = migration_quota_fixture()?;
-    // Synthetic ownership marker, not a claim to reproduce live execution.
     runtime
         .shards
         .get_mut(source)
@@ -437,7 +427,6 @@ fn migration_source_checkout_refusal_preserves_charged_queue() -> Result<(), Str
 #[test]
 fn migration_shutdown_target_preserves_charged_source() -> Result<(), String> {
     let (mut runtime, cost, source, target) = migration_quota_fixture()?;
-    // Target is empty: shutdown does not execute a queued command.
     assert_eq!(
         runtime.tick_shard(shard_error_index(target), ShardDirective::Shutdown),
         Ok(false)
@@ -505,8 +494,6 @@ fn migration_retains_historical_limit_after_its_command_was_popped() -> Result<(
 #[test]
 fn migration_tighter_target_limit_refuses_without_committing_prefix() -> Result<(), String> {
     let (mut runtime, cost, source, target) = migration_quota_fixture_with_capacity(4)?;
-    // The charged submission would fit. A later command targets a run already
-    // at its retained cap; no earlier source command may be published.
     let inspect = migration_expected_inspect(28_002);
     enqueue_migration_inspect(&runtime, source, 28_002)?;
     runtime

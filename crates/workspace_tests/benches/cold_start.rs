@@ -1,7 +1,3 @@
-//! Cold start benchmarks.
-//!
-//! Measures time to initialize a new run from a compiled workflow.
-
 #![allow(missing_docs)]
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
@@ -22,7 +18,6 @@ fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
     )
 }
 
-/// Small workflow YAML.
 const SMALL_WORKFLOW_YAML: &str = r#"version: velvet-ballistics/v1
 name: bench_minimal
 when:
@@ -36,7 +31,6 @@ steps:
       result: 0
 "#;
 
-/// Builds a chain workflow with `count` SetConst nodes plus a Finish.
 fn save_chain_workflow(count: u16) -> Option<CompiledWorkflow> {
     let mut nodes = Vec::with_capacity(usize::from(count).saturating_add(1));
     let mut step = 0_u16;
@@ -78,7 +72,6 @@ fn save_chain_workflow(count: u16) -> Option<CompiledWorkflow> {
     .ok()
 }
 
-/// Builds a workflow with `count` steps from YAML string.
 fn many_step_workflow(count: u16) -> String {
     let mut source = String::from(
         "version: velvet-ballistics/v1\nname: many_steps\nwhen:\n  manual: {}\nsteps:\n",
@@ -105,7 +98,6 @@ fn bench_cold_start(c: &mut Criterion) {
 
     let mut group = c.benchmark_group("cold_start");
 
-    // Small workflow cold start
     if let Ok(ref plan) = small_workflow {
         let wf_bytes = SMALL_WORKFLOW_YAML.len();
         group.throughput(Throughput::Bytes(
@@ -121,7 +113,6 @@ fn bench_cold_start(c: &mut Criterion) {
                 b.iter(|| {
                     let run_id = RunId::new(1);
                     let frame = new_run_frame(run_id, black_box(plan));
-                    // Exact assertion: frame must be valid with slot_count=2, entry=StepIdx(0)
                     assert!(
                         frame.is_ok(),
                         "new_run_frame must succeed for small workflow"
@@ -140,7 +131,6 @@ fn bench_cold_start(c: &mut Criterion) {
         );
     }
 
-    // 100-step chain cold start
     if let Some(ref plan) = chain_100 {
         let wf_bytes = 1024usize;
         group.throughput(Throughput::Bytes(
@@ -156,7 +146,6 @@ fn bench_cold_start(c: &mut Criterion) {
                 b.iter(|| {
                     let run_id = RunId::new(1);
                     let frame = new_run_frame(run_id, black_box(plan));
-                    // Exact assertion: 100 SetConst + 1 Finish = 101 nodes
                     assert!(
                         frame.is_ok(),
                         "new_run_frame must succeed for 100-step chain"
@@ -174,7 +163,6 @@ fn bench_cold_start(c: &mut Criterion) {
         );
     }
 
-    // 1000-step chain cold start
     if let Some(ref plan) = chain_1000 {
         let wf_bytes = 10240usize;
         group.throughput(Throughput::Bytes(
@@ -190,7 +178,6 @@ fn bench_cold_start(c: &mut Criterion) {
                 b.iter(|| {
                     let run_id = RunId::new(1);
                     let frame = new_run_frame(run_id, black_box(plan));
-                    // Exact assertion: 1000 SetConst + 1 Finish = 1001 nodes
                     assert!(
                         frame.is_ok(),
                         "new_run_frame must succeed for 1000-step chain"
@@ -208,7 +195,6 @@ fn bench_cold_start(c: &mut Criterion) {
         );
     }
 
-    // Full pipeline: YAML parse → compile → new_run_frame
     {
         group.throughput(Throughput::Bytes(
             u64::try_from(yaml_100_bytes).unwrap_or(u64::MAX),
@@ -221,7 +207,6 @@ fn bench_cold_start(c: &mut Criterion) {
             ),
             |b| {
                 b.iter(|| {
-                    // Full cold-start pipeline
                     let compiled = vb_compile::compile_workflow(black_box(yaml_100.as_bytes()));
                     if let Ok(ref plan) = compiled.as_ref() {
                         let run_id = RunId::new(1);
@@ -236,7 +221,6 @@ fn bench_cold_start(c: &mut Criterion) {
         );
     }
 
-    // 10 concurrent runs (single-threaded sequential simulation)
     if let Ok(ref plan) = small_workflow {
         let wf_bytes = SMALL_WORKFLOW_YAML.len();
         group.bench_function(
@@ -247,8 +231,6 @@ fn bench_cold_start(c: &mut Criterion) {
             ),
             |b| {
                 b.iter(|| {
-                    // Sequential simulation of concurrent cold starts
-                    // Each run creates a fresh frame
                     let mut frames = Vec::with_capacity(10);
                     let mut i = 0u64;
                     while i < 10 {
@@ -260,7 +242,6 @@ fn bench_cold_start(c: &mut Criterion) {
                         }
                         i = i.saturating_add(1);
                     }
-                    // Exact assertion: 10 frames created
                     assert_eq!(frames.len(), 10, "must create exactly 10 frames");
                     black_box(frames)
                 });

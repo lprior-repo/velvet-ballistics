@@ -55,7 +55,6 @@ pub(super) fn obligation_ledger(
 }
 
 fn assumption(assumption_id: AssumptionId) -> Result<ObligationClosure, JournalError> {
-    // Identifies this explicit declaration; it is not a verifier or test result.
     let declaration = ("velvet-ballistics/external-assumption/v1", assumption_id);
     let bytes = postcard::to_allocvec(&declaration).map_err(JournalError::PostcardEncodeFailed)?;
     Ok(ObligationClosure::ExternalAssumption {

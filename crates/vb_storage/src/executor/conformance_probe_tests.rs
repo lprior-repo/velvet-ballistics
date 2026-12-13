@@ -1,6 +1,3 @@
-//! Observes the trusted suite's changed-scope and changed-pack probes.
-//! Deleting either probe call makes this test fail; no literal case list is asserted.
-
 use super::conformance::{execute_suite, probe_observations, reset_probe_observations};
 
 #[test]

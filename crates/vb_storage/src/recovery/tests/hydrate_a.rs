@@ -22,11 +22,6 @@
         ];
 
         let result = hydrate_run_frame(&snapshot, &tail, run);
-        // The snapshot+tail path remains a lower-level mechanism that
-        // can still build a frame from durable evidence. The events-only
-        // `hydrate_run_frame_from_events` path now fails closed with
-        // `UnsupportedFrameSeed` because a frame seed alone never carries
-        // the full RunState.
         assert!(
             result.is_ok(),
             "snapshot+tail hydration must succeed: {result:?}"
@@ -37,7 +32,6 @@
         };
     }
 
-    // --- Happy path: events only ---
 
     #[test]
     fn hydrate_run_frame_from_events_reconstructs_without_snapshot() {
@@ -66,13 +60,6 @@
 
         let result = hydrate_run_frame_from_events(&events, run);
 
-        // Frame seed alone never carries the full RunState, so the
-        // storage boundary must reject the hydration with
-        // `UnsupportedFrameSeed`. The legacy event-only frame
-        // reconstruction that this test used to exercise is no
-        // longer reachable from the public API; the run state has
-        // to be rebuilt by the higher-level runtime boundary that
-        // supplies the missing full-state components.
         assert!(
             matches!(result, Err(RecoveryError::UnsupportedFrameSeed { run: found, .. }) if found == run),
             "expected UnsupportedFrameSeed, got {result:?}"
@@ -144,13 +131,6 @@
         );
     }
 
-    // vb-i21a2 (SR-013): legacy frames without a taint sidecar must NOT
-    // under-taint a `Bool(false)` value to `Taint::Clean`. Master §47
-    // forbids asymmetric downgrades from secret-provenance frames; the
-    // lattice-preserving choice for an unknown-provenance Bool is
-    // `Taint::Secret`, not `Taint::Clean`. The existing test above only
-    // asserted `result.is_ok()` so the asymmetric leak was invisible.
-    // This test asserts the actual recovered taint is `Secret`.
     #[test]
     fn legacy_bool_false_slot_does_not_downgrade_to_clean_taint() {
         use crate::recovery::replay::summary::legacy_slot_taint;
@@ -197,26 +177,18 @@
                     postcard::to_allocvec(&SlotValue::Bool(false))
                         .expect("slot value serialization must succeed"),
                 ),
-                // No `extra` bytes forces the legacy_slot_taint path.
                 extra: None,
                 attempt: 1,
             },
         ];
 
         let result = hydrate_run_frame_from_events(&events, run);
-        // The storage layer now fails closed: a frame seed alone
-        // never carries a full RunState, so the legacy hydration
-        // path returns `UnsupportedFrameSeed`. The lattice
-        // preservation invariant for legacy `Bool(false)` is now
-        // covered by `legacy_bool_false_slot_does_not_downgrade_to_clean_taint`
-        // which exercises `legacy_slot_taint` directly.
         let Err(RecoveryError::UnsupportedFrameSeed { run: found, .. }) = result else {
             panic!("frame seed alone must be rejected: {result:?}");
         };
         assert_eq!(found, run);
     }
 
-    // --- Error: mismatched snapshot run_id ---
 
     #[test]
     fn hydrate_run_frame_rejects_mismatched_snapshot_run_id() {
@@ -232,7 +204,6 @@
         );
     }
 
-    // --- Error: tail event for wrong run ---
 
     #[test]
     fn hydrate_run_frame_rejects_tail_event_for_wrong_run() {
@@ -254,7 +225,6 @@
         );
     }
 
-    // --- Error: tail event before snapshot seq ---
 
     #[test]
     fn hydrate_run_frame_rejects_tail_event_before_snapshot_seq() {
@@ -276,7 +246,6 @@
         );
     }
 
-    // --- Error: corrupt snapshot bytes ---
 
     #[test]
     fn hydrate_run_frame_rejects_corrupt_snapshot_slots_bytes() {
@@ -298,11 +267,6 @@
         );
     }
 
-    // Round 10 issue 10: regression test that the `CorruptSnapshot`
-    // diagnostic returned from postcard-decode failure inside
-    // `decode_snapshot_slots` carries the real `seq` of the snapshot
-    // that failed (was previously a zero placeholder). The expected
-    // seq here is 42; matching must succeed with that exact value.
     #[test]
     fn corrupt_snapshot_reports_actual_seq() {
         let run = RunId::new(1);
@@ -326,7 +290,6 @@
         }
     }
 
-    // --- Error: empty snapshot and empty events ---
 
     #[test]
     fn hydrate_run_frame_rejects_empty_snapshot_and_empty_events() {
@@ -342,7 +305,6 @@
         );
     }
 
-    // --- Error: zero step count from events ---
 
     #[test]
     fn hydrate_run_frame_from_events_rejects_zero_step_count() {
@@ -366,7 +328,6 @@
         );
     }
 
-    // --- State: PC from last step event ---
 
     #[test]
     fn hydrate_run_frame_pc_set_from_last_step_event() {
@@ -397,10 +358,8 @@
             matches!(result, Err(RecoveryError::UnsupportedFrameSeed { run: found, .. }) if found == run),
             "frame seed alone must be rejected: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
-    // --- State: Step states merge snapshot and tail ---
 
     #[test]
     fn hydrate_run_frame_states_merge_snapshot_and_tail() {
@@ -428,19 +387,12 @@
         ];
 
         let result = hydrate_run_frame(&snapshot, &tail, run);
-        // The snapshot+tail path remains a lower-level mechanism that
-        // can still build a frame from durable evidence. The events-only
-        // `hydrate_run_frame_from_events` path now fails closed with
-        // `UnsupportedFrameSeed` because a frame seed alone never carries
-        // the full RunState.
         assert!(
             result.is_ok(),
             "snapshot+tail hydration must succeed: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
-    // --- State: Slots overwritten by tail events ---
 
     #[test]
     fn hydrate_run_frame_slots_overwritten_by_tail_events() {
@@ -468,19 +420,12 @@
         ];
 
         let result = hydrate_run_frame(&snapshot, &tail, run);
-        // The snapshot+tail path remains a lower-level mechanism that
-        // can still build a frame from durable evidence. The events-only
-        // `hydrate_run_frame_from_events` path now fails closed with
-        // `UnsupportedFrameSeed` because a frame seed alone never carries
-        // the full RunState.
         assert!(
             result.is_ok(),
             "snapshot+tail hydration must succeed: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
-    // --- State: Taint preserved when tail has no taint ---
 
     #[test]
     fn hydrate_run_frame_taint_preserved_when_tail_has_no_taint() {
@@ -508,16 +453,10 @@
         ];
 
         let result = hydrate_run_frame(&snapshot, &tail, run);
-        // The snapshot+tail path remains a lower-level mechanism that
-        // can still build a frame from durable evidence. The events-only
-        // `hydrate_run_frame_from_events` path now fails closed with
-        // `UnsupportedFrameSeed` because a frame seed alone never carries
-        // the full RunState.
         assert!(
             result.is_ok(),
             "snapshot+tail hydration must succeed: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
     #[test]
@@ -546,7 +485,6 @@
         );
     }
 
-    // --- State: Executed counter ---
 
     #[test]
     fn hydrate_run_frame_executed_counter_matches_tail_event_count() {
@@ -576,19 +514,12 @@
         ];
 
         let result = hydrate_run_frame(&snapshot, &tail, run);
-        // The snapshot+tail path remains a lower-level mechanism that
-        // can still build a frame from durable evidence. The events-only
-        // `hydrate_run_frame_from_events` path now fails closed with
-        // `UnsupportedFrameSeed` because a frame seed alone never carries
-        // the full RunState.
         assert!(
             result.is_ok(),
             "snapshot+tail hydration must succeed: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
-    // --- State: Parallel in-flight ---
 
     #[test]
     fn hydrate_run_frame_reconstructs_parallel_in_flight() {
@@ -634,5 +565,4 @@
             matches!(result, Err(RecoveryError::UnsupportedFrameSeed { run: found, .. }) if found == run),
             "frame seed alone must be rejected: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }

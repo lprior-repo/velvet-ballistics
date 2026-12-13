@@ -1,11 +1,4 @@
-// ---------------------------------------------------------------------------
-// chunk_004: behavior tests for journal event creation, replay, durability,
-// corruption detection, ordering, limits, concurrency, and recovery.
-// ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
-// 1. Journal event creation for all event types
-// ---------------------------------------------------------------------------
 
 #[test]
 fn runtime_journal_event_run_submitted_has_correct_run_id() {
@@ -154,9 +147,6 @@ fn runtime_journal_event_resumed_has_correct_timestamp() {
     assert_eq!(event.run_id(), run);
 }
 
-// ---------------------------------------------------------------------------
-// 2. Journal append and read-back
-// ---------------------------------------------------------------------------
 
 #[test]
 fn volatile_journal_appends_and_reads_back_events() {
@@ -230,9 +220,6 @@ fn volatile_journal_probe_returns_ok_when_mutex_is_healthy() {
     assert_eq!(journal.probe(), Ok(()));
 }
 
-// ---------------------------------------------------------------------------
-// 3. Journal replay from offset (StorageRuntimeJournal -> FjallJournal)
-// ---------------------------------------------------------------------------
 
 fn step_idx_i(idx: u64) -> vb_core::ids::StepIdx {
     vb_core::ids::StepIdx::new(u16::try_from(idx).expect("step index fits in u16"))
@@ -320,9 +307,6 @@ fn storage_journal_returns_empty_events_for_unknown_run() {
     assert!(events.is_empty());
 }
 
-// ---------------------------------------------------------------------------
-// 4. Journal truncation/trimming
-// ---------------------------------------------------------------------------
 
 #[test]
 fn trim_events_for_run_requires_durable_snapshot() {
@@ -397,8 +381,6 @@ fn trim_events_for_run_succeeds_after_snapshot_is_written() {
     assert_eq!(result.deleted_count, 4);
     assert_eq!(result.cutoff_seq, vb_storage::EventSeq::new(4));
 
-    // After a snapshot at seq 4, replay starts at next_seq(4) = 5,
-    // so events_for_run returns events beyond the snapshot only.
     let events = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())
@@ -427,9 +409,6 @@ fn trim_eligibility_diagnostic_reports_no_runs_when_empty() {
     assert_eq!(diagnostic.blocked_runs, 0);
 }
 
-// ---------------------------------------------------------------------------
-// 5. Journal durability (flush/sync)
-// ---------------------------------------------------------------------------
 
 #[test]
 fn persist_strict_commits_to_fjall() {
@@ -486,9 +465,6 @@ fn persist_strict_after_journaled_append_does_not_error() {
     assert_eq!(events.len(), 1);
 }
 
-// ---------------------------------------------------------------------------
-// 6. Journal corruption detection
-// ---------------------------------------------------------------------------
 
 #[test]
 fn verify_digests_detects_compiled_ir_mismatch() {
@@ -555,9 +531,6 @@ fn check_workflow_source_digest_detects_mismatch() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// 7. Journal event ordering guarantees
-// ---------------------------------------------------------------------------
 
 #[test]
 fn events_for_run_returns_events_in_monotonic_sequence_order() {
@@ -633,9 +606,6 @@ fn journal_sequences_are_contiguous_after_sequential_appends() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 8. Journal size limits enforcement
-// ---------------------------------------------------------------------------
 
 #[test]
 fn queued_journal_rejects_writes_when_queue_is_full() {
@@ -683,9 +653,6 @@ fn event_replay_limit_enforces_upper_bound() {
     assert_eq!(limit.max_events(), 100);
 }
 
-// ---------------------------------------------------------------------------
-// 9. Concurrent journal writers
-// ---------------------------------------------------------------------------
 
 #[test]
 fn volatile_journal_withstands_concurrent_appends_from_multiple_threads() {
@@ -771,9 +738,6 @@ fn concurrent_journal_writers_preserve_all_written_events() {
     assert_eq!(run_ids.len(), expected.len());
 }
 
-// ---------------------------------------------------------------------------
-// 10. Journal recovery after crash
-// ---------------------------------------------------------------------------
 
 #[test]
 fn recover_runtime_summary_yields_summary_for_known_run() {

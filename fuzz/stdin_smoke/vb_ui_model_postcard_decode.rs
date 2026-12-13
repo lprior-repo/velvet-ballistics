@@ -1,4 +1,3 @@
-//! Fuzz target: vb_ui_model_postcard_decode.
 
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {

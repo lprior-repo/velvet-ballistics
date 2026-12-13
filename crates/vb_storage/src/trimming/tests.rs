@@ -78,11 +78,6 @@ fn write_header_with_workflow(
         .expect("header write should succeed");
 }
 
-// =========================================================================
-// vb-uu31g / SC-005 — batch trim path skips redundant per-run retention check
-// =========================================================================
-
-/// Helper: build a fully-terminal run with 3 events and a snapshot at seq 1.
 fn write_terminal_run_with_snapshot(
     journal: &FjallJournal,
     run: RunId,
@@ -117,7 +112,6 @@ fn write_terminal_run_with_snapshot(
         .expect("snapshot should succeed");
 }
 
-/// Helper: build a non-terminal run with 3 events and a snapshot at seq 1.
 fn write_non_terminal_run_with_snapshot(
     journal: &FjallJournal,
     run: RunId,

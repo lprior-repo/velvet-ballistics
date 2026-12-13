@@ -1,11 +1,3 @@
-//! Cell A: ForEach > Repeat > Ask on owned strict Fjall admission.
-//!
-//! Bead: vb-eirmk.4.7.3. Two outer items x two bounded Repeat attempts give
-//! four real Ask boundaries. Two boundaries complete live, the runtime and
-//! journal handles drop, the same database reopens, and the remaining two
-//! answers complete through freshly issued authorities without rescheduling a
-//! resolved boundary or reissuing a resolved effect.
-
 use vb_core::{CompiledNodeKind as K, RunId, SlotValue, Taint};
 use vb_runtime::RuntimeError;
 use vb_runtime::shard::AskAnswer;
@@ -154,16 +146,12 @@ fn owned_foreach_repeat_ask_reopens_between_answers_without_effect_reissue() -> 
     );
     assert_eq!(tickets.len(), 4);
 
-    // The two attempts for item one are 101/102; item two's are 103/104.
-    // Repeat retains each item's final answer, and ForEach joins the source
-    // list's Secret taint into its result.
     assert_eq!(
         run_finished(&events)?,
         (SlotValue::I64(206), Taint::Secret),
         "final journal {events:?}"
     );
 
-    // Stale authority after terminal completion: typed refusal, no journal append.
     let before = journal_len(&case, &journal)?;
     let stale = *tickets.first().ok_or("captured ticket")?;
     let refused = match runtime.answer_ask(AskAnswer::new(
@@ -182,7 +170,6 @@ fn owned_foreach_repeat_ask_reopens_between_answers_without_effect_reissue() -> 
         "refusal appended evidence"
     );
 
-    // Foreign authority: the same ticket against a runtime that never owned RUN.
     let foreign = Case::new(
         &text,
         FOREIGN_RUN,

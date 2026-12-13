@@ -103,7 +103,6 @@ pub(crate) fn succeed(runtime: &mut Runtime) -> TestResult {
             taint: Taint::Clean,
         },
     )?;
-    // These fixtures have one run with an acyclic post-action tail.
     for _ in 0..tick_bound {
         if !runtime.tick_all()? {
             return Err("runtime stopped before retry fixture completion".into());

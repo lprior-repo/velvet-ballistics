@@ -1,17 +1,4 @@
 impl Shard {
-    /// Strict durable gate decision port.
-    ///
-    /// Validates the record structurally, computes checked next sequence,
-    /// reserves map capacity, measures the stored decision event and
-    /// charges it to the run's cumulative journal-bytes counter before
-    /// appending, calls the journal's strict port, and advances the
-    /// per-run sequence only after success. On any failure the record,
-    /// the pending state, the next sequence, and the counter are
-    /// unchanged.
-    ///
-    /// No operator-facing submission flow calls this port yet; the
-    /// gate-submission batch wires it up. Until then the port is
-    /// exercised by its tests.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn append_gate_decision_strict(
         &mut self,
@@ -48,11 +35,8 @@ impl Shard {
         Ok(())
     }
 
-    /// Postcard bytes of the stored gate-decision event.
-    ///
-    /// The record is stored as the whole storage `JournalEvent`, so the
-    /// measure covers the stored record including its run and sequence.
     #[cfg_attr(not(test), allow(dead_code))]
+    #[cold]
     fn gate_decision_event_bytes(
         record: &vb_core::manual_gate::GateOutcomeRecord,
         seq: vb_storage::EventSeq,

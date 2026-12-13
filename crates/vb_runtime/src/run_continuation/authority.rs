@@ -9,24 +9,16 @@ use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::{CompiledWorkflow, RunId, RuntimePolicy, WorkflowDigest};
 use vb_storage::{AcceptedArtifact, EventSeq, JournalEvent, OwnedRunInputsRecordV1};
 
-/// Independently selected identities; callers must prove durable prefix provenance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ContinuationExpected {
-    /// Run selected from the authoritative committed prefix.
     pub run: RunId,
-    /// Independently accepted artifact identity.
     pub artifact_digest: WorkflowDigest,
-    /// Original authored source identity.
     pub source_digest: WorkflowDigest,
-    /// Independently required runtime policy.
     pub policy: RuntimePolicy,
-    /// Real durable attempt; this component does not derive its provenance.
     pub run_attempt: NonZeroU16,
-    /// Exact prior durable sequence; this component does not select the prefix.
     pub prior_seq: EventSeq,
 }
 
-/// Verified component content authority, distinct from public activation authority.
 pub struct ContinuationAuthority {
     pub(super) expected: ContinuationExpected,
     pub(super) workflow: CompiledWorkflow,
@@ -38,10 +30,6 @@ pub struct ContinuationAuthority {
 }
 
 impl ContinuationAuthority {
-    /// Binds a validated retained record to its actual durable admission and artifact.
-    ///
-    /// Use the validated Fjall owned reader and actual committed receipt. Matching
-    /// caller content alone does not prove prefix, sequence or attempt provenance.
     pub fn from_owned_record(
         record: &OwnedRunInputsRecordV1,
         durable_admission: &JournalEvent,
@@ -65,7 +53,6 @@ impl ContinuationAuthority {
         })
     }
 
-    /// Binds the durable wall-clock origin recovered from the same prefix.
     #[must_use]
     pub fn with_run_started_millis(mut self, started_millis: u64) -> Self {
         self.run_started_millis = Some(started_millis);

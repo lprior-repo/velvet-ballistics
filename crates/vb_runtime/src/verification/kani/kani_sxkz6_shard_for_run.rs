@@ -1,24 +1,3 @@
-//!
-//! Kani harnesses for RA-030 wave-15 follow-up — shard_for_run helper.
-//!
-//! Bead: vb-sxkz6
-//! Obligations: obl-ps-ra030-scan-all-correctness-kani,
-//!              obl-ps-ra030-answer-ask-routing-kani,
-//!              obl-ps-ra030-list-events-routing-kani,
-//!              obl-ps-ra030-take-inspect-routing-kani,
-//!              obl-ps-ra030-capture-timer-entry-routing-kani,
-//!              obl-ps-ra030-timer-entry-fired-routing-kani.
-//!
-//! Target: crate::runtime::Runtime::answer_ask,
-//!         crate::runtime::Runtime::list_events,
-//!         crate::runtime::Runtime::take_inspect_response,
-//!         crate::runtime::Runtime::capture_timer_entry,
-//!         crate::runtime::Runtime::timer_entry_fired.
-//!
-//! GOD RULE 1: All inputs use kani::any() with explicit bounds.
-//! GOD RULE 2: Every harness calls production functions.
-//! GOD RULE 5: Property obligations have assertions, not just cover!.
-
 #![forbid(unsafe_code)]
 #![cfg(kani)]
 
@@ -36,13 +15,9 @@ use crate::shard::{AskAnswer, AskTicket, PendingTimerKind, ShardConfig};
 use vb_core::ids::StepIdx;
 use vb_core::value::Taint;
 
-// =========================================================================
-// Bounded generators (GOD RULE 1)
-// =========================================================================
-
 fn any_run_id_bounded() -> RunId {
     let raw: u64 = kani::any();
-    kani::assume(raw < 8); // small bounded space
+    kani::assume(raw < 8);
     RunId::new(raw)
 }
 
@@ -69,11 +44,6 @@ fn make_answer(run: RunId) -> AskAnswer {
     }
 }
 
-// =========================================================================
-// obl-ps-ra030-scan-all-correctness-kani
-// Property C4: unknown run yields RunNotFound for answer_ask.
-// =========================================================================
-
 #[kani::proof]
 #[kani::unwind(8)]
 fn kani_sxkz6_answer_ask_unknown_run_returns_not_found() {
@@ -91,11 +61,6 @@ fn kani_sxkz6_answer_ask_unknown_run_returns_not_found() {
     );
 }
 
-// =========================================================================
-// obl-ps-ra030-list-events-routing-kani
-// Property C5: list_events reads trace from owning shard.
-// =========================================================================
-
 #[kani::proof]
 #[kani::unwind(8)]
 fn kani_sxkz6_list_events_unknown_run_returns_not_found() {
@@ -111,11 +76,6 @@ fn kani_sxkz6_list_events_unknown_run_returns_not_found() {
         "list_events on unknown run must return RunNotFound",
     );
 }
-
-// =========================================================================
-// obl-ps-ra030-take-inspect-routing-kani
-// Property C5: take_inspect_response drains inspect slot of owning shard.
-// =========================================================================
 
 #[kani::proof]
 #[kani::unwind(8)]
@@ -133,11 +93,6 @@ fn kani_sxkz6_take_inspect_unknown_run_returns_not_found() {
     );
 }
 
-// =========================================================================
-// obl-ps-ra030-capture-timer-entry-routing-kani
-// Property C5: capture_timer_entry reads timer entry from owning shard.
-// =========================================================================
-
 #[kani::proof]
 #[kani::unwind(8)]
 fn kani_sxkz6_capture_timer_entry_unknown_run_returns_not_found() {
@@ -153,11 +108,6 @@ fn kani_sxkz6_capture_timer_entry_unknown_run_returns_not_found() {
         "capture_timer_entry on unknown run must return RunNotFound",
     );
 }
-
-// =========================================================================
-// obl-ps-ra030-timer-entry-fired-routing-kani
-// Property C5: timer_entry_fired delivers to owning shard.
-// =========================================================================
 
 #[kani::proof]
 #[kani::unwind(8)]
@@ -182,11 +132,6 @@ fn kani_sxkz6_timer_entry_fired_unknown_run_returns_not_found() {
     );
 }
 
-// =========================================================================
-// obl-ps-ra030-scan-all-bounded-cost-kani
-// Property C7: shard_index produces index in [0, shard_count).
-// =========================================================================
-
 #[kani::proof]
 #[kani::unwind(8)]
 fn kani_sxkz6_shard_index_bounded() {
@@ -196,15 +141,9 @@ fn kani_sxkz6_shard_index_bounded() {
     let run_raw: u64 = kani::any();
     kani::assume(run_raw < 16);
 
-    // Since shard_count >= 1, checked_rem must succeed and remainder < shard_count.
     let remainder = run_raw.checked_rem(shard_count).expect("nonzero divisor");
     kani::assert(remainder < shard_count, "remainder must be < shard_count");
 }
-
-// =========================================================================
-// obl-ps-ra030-scan-all-determinism-kani
-// Property C6: shard_index is deterministic (same inputs → same output).
-// =========================================================================
 
 #[kani::proof]
 #[kani::unwind(8)]

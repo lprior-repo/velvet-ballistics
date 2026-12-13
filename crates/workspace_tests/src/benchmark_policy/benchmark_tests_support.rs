@@ -4,8 +4,6 @@ use std::process::Command;
 
 use crate::benchmark_policy::error::{Context, bail};
 
-/// A unique per-test git repository (tempdir-backed), so no two tests share a
-/// working directory and no global `cwd`/env mutation is ever required.
 pub(crate) struct GitFixture {
     dir: tempfile::TempDir,
 }

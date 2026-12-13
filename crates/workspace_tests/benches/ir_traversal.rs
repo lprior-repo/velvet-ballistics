@@ -1,8 +1,3 @@
-//! IR traversal benchmarks for CompiledWorkflow.
-//!
-//! Measures depth-first, breadth-first, and expression program traversal costs
-//! across small, medium, and large workflow sizes.
-
 #![allow(missing_docs)]
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
@@ -13,7 +8,6 @@ use vb_core::{
     SlotIdx, StepIdx, WorkflowDigest, WorkflowParts,
 };
 
-/// Metadata string for all benchmarks in this group.
 const BENCH_METADATA: &str = "profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p95-p99-by-criterion;measurement=criterion-timing;external-counters=separate-evidence";
 
 fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
@@ -24,7 +18,6 @@ fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
     )
 }
 
-/// Builds a chain workflow with `count` SetConst nodes plus a Finish.
 fn chain_workflow(count: u16) -> Option<CompiledWorkflow> {
     let mut nodes = Vec::with_capacity(usize::from(count).saturating_add(1));
     let mut step = 0_u16;
@@ -66,7 +59,6 @@ fn chain_workflow(count: u16) -> Option<CompiledWorkflow> {
     .ok()
 }
 
-/// Builds a mixed-node workflow with various node kinds.
 fn mixed_workflow() -> Option<CompiledWorkflow> {
     let nodes = vec![
         node(
@@ -143,7 +135,6 @@ fn mixed_workflow() -> Option<CompiledWorkflow> {
     .ok()
 }
 
-/// Builds a workflow with `expr_count` expression programs.
 fn expression_workflow(expr_count: u16) -> Option<CompiledWorkflow> {
     let mut nodes = Vec::with_capacity(usize::from(expr_count).saturating_add(1));
     let mut exprs = Vec::with_capacity(usize::from(expr_count));
@@ -175,7 +166,6 @@ fn expression_workflow(expr_count: u16) -> Option<CompiledWorkflow> {
         None,
         None,
     ));
-    // Pad expressions to match
     while exprs.len() < usize::from(expr_count) {
         let ops: Box<[ExprOp]> = Box::from([ExprOp::LoadSlot(SlotIdx::new(0))]);
         if let Ok(expr) = ExprProgram::try_from_parts(ops, 1) {
@@ -203,7 +193,6 @@ fn expression_workflow(expr_count: u16) -> Option<CompiledWorkflow> {
     .ok()
 }
 
-/// Counts nodes via depth-first traversal (pre-order).
 fn count_nodes_df(workflow: &CompiledWorkflow) -> usize {
     let mut count = 0usize;
     let mut stack = Vec::new();
@@ -211,22 +200,18 @@ fn count_nodes_df(workflow: &CompiledWorkflow) -> usize {
     while let Some(step) = stack.pop() {
         if let Some(node) = workflow.node(step) {
             count = count.saturating_add(1);
-            // Push next nodes in reverse order to maintain left-to-right
             if let Some(next) = node.routing.next.step() {
                 stack.push(next);
             }
-            // For ChooseSlot, also push branch targets
             if let CompiledNodeKind::ChooseSlot { branches, .. } = &node.kind {
                 for branch in branches.iter().rev() {
                     stack.push(branch.target);
                 }
             }
-            // For ForEachStart, push body and done
             if let CompiledNodeKind::ForEachStart { body, done, .. } = &node.kind {
                 stack.push(*body);
                 stack.push(*done);
             }
-            // For CollectStart, push body and done
             if let CompiledNodeKind::CollectStart { body, done, .. } = &node.kind {
                 stack.push(*body);
                 stack.push(*done);
@@ -236,7 +221,6 @@ fn count_nodes_df(workflow: &CompiledWorkflow) -> usize {
     count
 }
 
-/// Counts nodes via breadth-first traversal.
 fn count_nodes_bfs(workflow: &CompiledWorkflow) -> usize {
     let mut count = 0usize;
     let mut queue = Vec::new();
@@ -265,7 +249,6 @@ fn count_nodes_bfs(workflow: &CompiledWorkflow) -> usize {
     count
 }
 
-/// Counts all expression programs and their ops.
 fn count_expr_ops(workflow: &CompiledWorkflow) -> usize {
     let mut count = 0usize;
     for idx in 0.. {
@@ -288,7 +271,6 @@ fn bench_ir_traversal(c: &mut Criterion) {
 
     let mut group = c.benchmark_group("ir_traversal");
 
-    // Depth-first small
     if let Some(ref wf) = small_wf {
         let wf_bytes = 64usize;
         group.throughput(Throughput::Bytes(
@@ -309,7 +291,6 @@ fn bench_ir_traversal(c: &mut Criterion) {
         );
     }
 
-    // Depth-first 100 steps
     if let Some(ref wf) = chain_100 {
         let wf_bytes = 1024usize;
         group.throughput(Throughput::Bytes(
@@ -330,7 +311,6 @@ fn bench_ir_traversal(c: &mut Criterion) {
         );
     }
 
-    // Depth-first 1000 steps
     if let Some(ref wf) = chain_1000 {
         let wf_bytes = 10240usize;
         group.throughput(Throughput::Bytes(
@@ -351,7 +331,6 @@ fn bench_ir_traversal(c: &mut Criterion) {
         );
     }
 
-    // Breadth-first 1000 steps
     if let Some(ref wf) = chain_1000 {
         let wf_bytes = 10240usize;
         group.bench_function(
@@ -369,7 +348,6 @@ fn bench_ir_traversal(c: &mut Criterion) {
         );
     }
 
-    // Expression programs traversal
     if let Some(ref wf) = expr_10 {
         let wf_bytes = 512usize;
         group.bench_function(
@@ -387,7 +365,6 @@ fn bench_ir_traversal(c: &mut Criterion) {
         );
     }
 
-    // Mixed node kinds traversal
     if let Some(ref wf) = mixed {
         let wf_bytes = 256usize;
         group.bench_function(
@@ -399,7 +376,6 @@ fn bench_ir_traversal(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let count = count_nodes_df(black_box(wf));
-                    // Exact assertion: mixed workflow has 6 nodes
                     assert_eq!(count, 6, "mixed workflow must have exactly 6 nodes");
                     black_box(count)
                 });

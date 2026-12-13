@@ -8,7 +8,6 @@ use vb_core::{
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 pub(super) fn workflow() -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
-    // Retention validates ports without executing or reading optional inputs.
     let mut parts = WorkflowParts {
         name: "retained_input".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
@@ -232,7 +231,6 @@ fn constrained_workflow(
     kind: InputSlotKind,
     constraint: CompiledInputConstraint,
 ) -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
-    // Retention validates ports without executing or reading optional inputs.
     let mut parts = WorkflowParts {
         name: "constrained_input".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
@@ -292,7 +290,6 @@ fn scalar_default_is_filled_and_bound_to_identity() -> TestResult {
     let workflow = constrained_workflow(InputSlotKind::I64, constraint)?;
     let retained = record(&workflow, Box::new([]))?;
     assert_eq!(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(7))]);
-    // A supplied value wins over the default.
     let retained = record(&workflow, Box::from([(SlotIdx::new(0), SlotValue::I64(9))]))?;
     assert_eq!(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(9))]);
     Ok(())

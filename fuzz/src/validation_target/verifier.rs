@@ -1,5 +1,3 @@
-//! Verifier-gate fuzz target body.
-
 use vb_validate::ValidationError;
 
 const FUZZ_MAX_NODES: usize = 32;

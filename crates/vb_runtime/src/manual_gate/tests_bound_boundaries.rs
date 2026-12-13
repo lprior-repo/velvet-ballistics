@@ -18,7 +18,6 @@ fn deny_is_terminal_without_approval_receipt() -> Result<(), Box<dyn std::error:
         vb_storage::EventSeq::new(2),
         denied,
     ));
-    // Denial closes the gate as denied; it never recovers as an approval.
     assert!(reconstruct_bound_open_gates(&journal)?.is_empty());
     let replay = replay_bound_gate_history(&journal)?;
     assert_eq!(replay.len(), 1);

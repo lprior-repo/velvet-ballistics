@@ -27,7 +27,6 @@ impl FinishCorruption {
             }
             Self::TrailingBytes => "Collect finalization marker decode failed",
             Self::StrippedMarker => "Collect finish lacks finalization marker",
-            // Replay rejects a finish write without any envelope before the binding runs.
             Self::NoExtra => "missing captured taint",
         }
     }

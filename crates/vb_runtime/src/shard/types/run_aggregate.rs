@@ -1,6 +1,3 @@
-/// Private aggregate for run membership side data. Runtime lifecycle state and
-/// terminal membership are co-owned here so terminal identity cannot coexist
-/// with stale resumability state.
 pub(crate) struct RunAggregate {
     runtime_states: IndexMap<RunId, RuntimeState>,
     checked_out_runs: IndexSet<RunId>,
@@ -51,9 +48,6 @@ impl RunAggregate {
         self.runtime_states.get(&run).copied()
     }
 
-    /// Inserts a non-terminal runtime state only when the run is not retained
-    /// as terminal. Terminal failures are represented by `terminal_runs`, not a
-    /// stale `RuntimeState::Failed` entry.
     pub(crate) fn runtime_state_insert(
         &mut self,
         runs: &IndexMap<RunId, RunState>,
@@ -80,9 +74,6 @@ impl RunAggregate {
         let _removed = self.runtime_states.swap_remove(&run);
     }
 
-    /// Clears only runtime lifecycle state for terminal `RuntimeEvent` apply.
-    /// Checked-out ownership and pending boundaries are cleaned by terminal
-    /// lifecycle paths, not by this state-machine transition.
     pub(crate) fn runtime_state_terminal_clear(&mut self, run: RunId) {
         self.runtime_state_remove(run);
     }

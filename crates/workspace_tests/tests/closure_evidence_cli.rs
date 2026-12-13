@@ -1,9 +1,3 @@
-//! Black-box CLI tests for vb-jpq7 closure evidence checker.
-//!
-//! Each test supplies a private fake `bd` executable via PATH that returns
-//! a controlled JSON response. The production code must call the real `bd`
-//! binary with the correct arguments and cwd.
-
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::process;
@@ -13,7 +7,6 @@ const TEST_ROOT: &str = ".evidence/vb-jpq7.48/scratch/closure-evidence-tests";
 #[path = "closure_evidence_cli/provenance.rs"]
 mod provenance;
 
-/// Create a unique test directory and private fake bd fixture.
 fn setup_test(name: &str) -> TestFixture {
     let pid = std::process::id();
     let rel_dir = format!("{}/{}/{}", TEST_ROOT, pid, name);
@@ -22,12 +15,10 @@ fn setup_test(name: &str) -> TestFixture {
         fs::canonicalize(&rel_dir).expect("failed to canonicalize test dir")
     });
 
-    // Create private bin directory with fake bd
     let bin_dir = abs_dir.join("bin");
     fs::create_dir_all(&bin_dir).expect("failed to create bin dir");
     let abs_bin_dir = fs::canonicalize(&bin_dir).expect("failed to canonicalize bin dir");
 
-    // Write fake bd script that captures argv and cwd
     let bd_path = abs_bin_dir.join("bd");
     let script = format!(
         "#!/bin/sh\n\
@@ -52,7 +43,6 @@ fn setup_test(name: &str) -> TestFixture {
     fs::set_permissions(&bd_path, PermissionsExt::from_mode(0o755))
         .expect("failed to make bd executable");
 
-    // Create beads directory for manifest
     let beads_dir = abs_dir.join(".beads/vb-jpq7");
     fs::create_dir_all(&beads_dir).expect("failed to create beads dir");
 
@@ -86,14 +76,12 @@ fn write_manifest(dir: &str, rows: &[serde_json::Value]) -> String {
     path
 }
 
-/// Write a bd response file and return its path.
 fn write_bd_response(dir: &str, json: &str) -> String {
     let path = format!("{}/bd-response.json", dir);
     write_file(&path, json);
     path
 }
 
-/// Run the closure-evidence checker with a private fake bd.
 fn run_checker(fixture: &TestFixture, bd_response: &str, manifest: &str) -> (i32, String, String) {
     let cwd_capture = format!("{}/bd-cwd.txt", fixture.dir);
     let args_capture = format!("{}/bd-args.txt", fixture.dir);
@@ -113,7 +101,6 @@ fn run_checker(fixture: &TestFixture, bd_response: &str, manifest: &str) -> (i32
         .output()
         .expect("failed to run checker");
 
-    // Verify bd was called with correct args and cwd
     check_bd_args(&cwd_capture, &args_capture, &fixture.dir);
 
     let exit_code = output.status.code().unwrap_or(-1);
@@ -527,7 +514,6 @@ fn nonzero_row_without_resolution_fails() {
 
 #[test]
 fn empty_bd_list_returns_exit2() {
-    // Regression: empty child list should be operational error (exit 2), not pass
     let fixture = setup_test("empty-list");
     write_bd_response(&fixture.dir, "[]");
 
@@ -552,7 +538,6 @@ fn empty_bd_list_returns_exit2() {
 
 #[test]
 fn child_after_position50_is_validated() {
-    // Regression: >50 children should all be validated, not just first 50
     let fixture = setup_test("position50");
 
     let mut children = Vec::new();
@@ -565,7 +550,6 @@ fn child_after_position50_is_validated() {
     }
     let response_path = write_bd_response(&fixture.dir, &serde_json::to_string(&children).unwrap());
 
-    // Provide evidence for children 1-54, but NOT for child 55
     let mut rows = Vec::new();
     for i in 1..=54 {
         rows.push(serde_json::json!({
@@ -606,14 +590,11 @@ fn child_after_position50_is_validated() {
 
 #[test]
 fn missing_manifest_is_validation_failure() {
-    // Regression: missing manifest after successful bd query is exit 1 with FAIL marker,
-    // not exit 2 operational error.
     let fixture = setup_test("missing-manifest");
     let children =
         vec![serde_json::json!({"id": "vb-jpq7.1", "status": "closed", "close_reason": "done"})];
     let response_path = write_bd_response(&fixture.dir, &serde_json::to_string(&children).unwrap());
 
-    // Don't create the manifest file
     let manifest = format!(
         "{}/.beads/vb-jpq7/closure-evidence-manifest.jsonl",
         fixture.dir
@@ -638,7 +619,6 @@ fn missing_manifest_is_validation_failure() {
 
 #[test]
 fn row_exit_code_must_match_log_exit_code() {
-    // Regression: raw log provenance must bind numeric exit_code exactly
     let fixture = setup_test("exit-code-mismatch");
     let children =
         vec![serde_json::json!({"id": "vb-jpq7.1", "status": "closed", "close_reason": "done"})];
@@ -686,7 +666,6 @@ fn row_exit_code_must_match_log_exit_code() {
 
 #[test]
 fn whitespace_only_resolution_rationale_fails() {
-    // Regression: whitespace-only rationale must be rejected
     let fixture = setup_test("whitespace-rationale");
     let children =
         vec![serde_json::json!({"id": "vb-jpq7.1", "status": "closed", "close_reason": "done"})];
@@ -737,7 +716,6 @@ fn whitespace_only_resolution_rationale_fails() {
 
 #[test]
 fn duplicate_split_bead_id_fails() {
-    // Regression: duplicate split_bead_id with same rationale must be rejected
     let fixture = setup_test("duplicate-split");
     let children = vec![
         serde_json::json!({"id": "vb-jpq7.1", "status": "closed", "close_reason": "done"}),
@@ -804,7 +782,6 @@ fn duplicate_split_bead_id_fails() {
 
 #[test]
 fn approved_waiver_passes() {
-    // Regression: approved_waiver with valid waiver_id must pass
     let fixture = setup_test("approved-waiver");
     let children =
         vec![serde_json::json!({"id": "vb-jpq7.1", "status": "closed", "close_reason": "done"})];
@@ -848,8 +825,6 @@ fn approved_waiver_passes() {
     assert!(stdout.contains("VB_JPQ7_CLOSURE_EVIDENCE_PASS"));
     cleanup_test(fixture);
 }
-
-// Regression tests for vb-eirmk.74.3.1 closure CLI/manifest boundary behavior
 
 #[test]
 fn fail_marker_is_first_stdout_line_on_failure() {
@@ -1228,8 +1203,6 @@ fn option_equals_form_is_accepted() {
 
 #[test]
 fn args_os_non_utf8_does_not_panic() {
-    // Test that non-UTF-8 arguments are handled gracefully.
-    // Uses std::os::unix::ffi::OsStringExt to create a non-UTF-8 arg directly.
     use std::ffi::OsString;
     use std::os::unix::ffi::OsStringExt;
 
@@ -1265,8 +1238,6 @@ fn args_os_non_utf8_does_not_panic() {
 
 #[test]
 fn help_output_to_full_device_fails_nonzero() {
-    // Regression: --help must exit nonzero when stdout write fails (e.g., full device).
-    // Uses /dev/full which always returns ENOSPC on write.
     let full = fs::File::create("/dev/full").expect("failed to open /dev/full");
     let output = process::Command::new(env!("CARGO_BIN_EXE_closure-evidence"))
         .arg("--help")

@@ -1,5 +1,3 @@
-//! Main validation logic for closure evidence.
-
 use std::collections::HashMap;
 use std::path::Path;
 

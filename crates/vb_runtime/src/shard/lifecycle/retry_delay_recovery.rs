@@ -45,7 +45,6 @@ impl Shard {
 fn retry_deadline(deadline_unix_ms: u64) -> RuntimeResult<std::time::Instant> {
     let now = crate::shard::helpers::wall_clock_millis_since_epoch()
         .ok_or(RuntimeError::InvalidTimerFire)?;
-    // UTC is truncated to milliseconds; round upwards to prevent early firing.
     let remaining = deadline_unix_ms
         .saturating_sub(now)
         .checked_add(1)

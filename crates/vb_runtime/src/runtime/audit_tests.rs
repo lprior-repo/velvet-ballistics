@@ -1,4 +1,3 @@
-//! Regression tests for runtime audit fixes.
 use super::{Runtime, trace_fill_percent, u32_to_f32_exact};
 use crate::RuntimeError;
 use crate::shard::ShardConfig;

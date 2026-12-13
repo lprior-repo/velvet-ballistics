@@ -1,5 +1,3 @@
-//! DFS frame for iterative graph traversal.
-
 use crate::errors::CoreError;
 use crate::root_bundle::errors::{ArenaNode, OwnedRootBundleError};
 use crate::value::Taint;
@@ -7,7 +5,6 @@ use crate::value::Taint;
 use super::super::arena::invariant;
 use super::super::{Color, State};
 
-/// DFS frame tracking traversal state for a single node.
 pub(super) struct Frame {
     pub(super) node: ArenaNode,
     pub(super) cursor: usize,
@@ -16,7 +13,6 @@ pub(super) struct Frame {
 }
 
 impl Frame {
-    /// Create a new frame for the given node.
     pub(super) fn new(node: ArenaNode) -> Self {
         Self {
             node,
@@ -26,7 +22,6 @@ impl Frame {
         }
     }
 
-    /// Create a new stack with the root frame.
     pub(super) fn stack(node: ArenaNode) -> Result<Vec<Frame>, OwnedRootBundleError> {
         let mut stack = Vec::new();
         stack
@@ -36,7 +31,6 @@ impl Frame {
         Ok(stack)
     }
 
-    /// Compute the frame's height with overflow and depth checks.
     pub(super) fn checked_height(&self) -> Result<u32, OwnedRootBundleError> {
         let height = self.max_child_height.checked_add(1).ok_or(invariant())?;
 
@@ -50,7 +44,6 @@ impl Frame {
         Ok(height)
     }
 
-    /// Create the completed state for this frame.
     pub(super) fn completed_state(&self, height: u32) -> State {
         State {
             color: Color::Black,

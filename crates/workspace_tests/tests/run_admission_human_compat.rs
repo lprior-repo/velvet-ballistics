@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Current human-readable RunAdmission record roundtrips and obsolete-map rejection.
 
 use serde_json::{Value, from_value, to_value};
 use vb_core::budget::AggregateResourceBudget;
@@ -25,7 +24,6 @@ impl AcceptedArtifactStore for FixtureStore {
     }
 }
 
-/// The verified fixture builds a structural codec record; roundtrip does not authorize effects.
 fn admission() -> Result<RunAdmission, String> {
     let workflow = vb_compile::compile_workflow(WORKFLOW_SOURCE)
         .map_err(|error| format!("test workflow compilation failed: {error}"))?;

@@ -14,9 +14,6 @@ where
         RecordKind::GateOpened => deserialize_gate_opened(variant),
         RecordKind::GateOpenedBound => deserialize_gate_opened_bound(variant),
         RecordKind::GateDecisionBound => deserialize_gate_decision_bound(variant),
-        // Retired: pre-migration grant records decode to an explicit
-        // error instead of a resurrected variant. Tag 46 stays reserved
-        // in RecordKind so old records fail loudly, never silently.
         RecordKind::CapabilityGrant => Err(de::Error::custom(
             "capability grant records are retired; reissue under the scoped grant lifecycle",
         )),

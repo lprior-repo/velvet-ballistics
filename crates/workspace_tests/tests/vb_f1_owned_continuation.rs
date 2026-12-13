@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Component evidence only: durable cut activation remains a separate Root wire.
 
 #[path = "vb_f1_owned_continuation_common/arenas.rs"]
 mod arenas;

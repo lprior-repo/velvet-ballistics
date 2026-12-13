@@ -1,11 +1,3 @@
-//! Fuzz target: fuzz_retry_validate_completion
-//!
-//! Split from `fuzz_retry_codec` (PO-vb-y9d3v-0041). Exercises only
-//! `vb_runtime::shard::helpers::validate_action_completion` with arbitrary
-//! `ActionTicket` payloads derived from fuzz bytes.
-//!
-//! Run with: cargo fuzz run fuzz_retry_validate_completion -- -max_len=64 -runs=100000
-
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -47,9 +39,6 @@ fn read_u16_le_at(data: &[u8], start: usize) -> Option<u16> {
         .map(u16::from_le_bytes)
 }
 
-/// Build a minimal in-memory `RunState` shaped by the fuzz input. The
-/// workflow stays a single Do node so `validate_action_completion` has a
-/// valid `action_attempts` slot for `StepIdx::ZERO`.
 fn build_run_state(data: &[u8]) -> Option<vb_runtime::shard::types::RunState> {
     let action_byte = data.first().copied().unwrap_or(0);
     let digest = vb_core::ids::WorkflowDigest::from_bytes([action_byte; 32]);
@@ -109,7 +98,6 @@ fn build_run_state(data: &[u8]) -> Option<vb_runtime::shard::types::RunState> {
     })
 }
 
-/// Derive an `ActionTicket` from arbitrary input bytes.
 fn action_ticket_from_bytes(data: &[u8]) -> Option<ActionTicket> {
     if data.is_empty() {
         return None;

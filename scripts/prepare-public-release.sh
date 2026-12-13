@@ -1,24 +1,4 @@
 #!/usr/bin/env bash
-# ==============================================================================
-# prepare-public-release.sh
-#
-# Audits and prepares the velvet-ballistics repository for a clean public
-# release by identifying and removing committed internal bloat (issue-tracker
-# dumps, verification evidence, local scratch/review files, root fuzz crash
-# artifacts, root agent run logs, and empty submodule gitlinks).
-#
-# SAFE BY DEFAULT:
-#   Running with no flags performs a read-only dry-run audit showing exact
-#   tracked file counts and byte sizes. No files or git state are modified
-#   unless --apply-working-tree (or --cached-only) is explicitly passed.
-#
-# Usage:
-#   ./scripts/prepare-public-release.sh                       # Dry-run audit (default)
-#   ./scripts/prepare-public-release.sh --apply-working-tree  # Remove bloat from index & working tree
-#   ./scripts/prepare-public-release.sh --cached-only         # Remove bloat from git index only (keep on disk)
-#   ./scripts/prepare-public-release.sh --print-filter-repo   # Print git filter-repo & orphan v0.1.0 instructions
-#   ./scripts/prepare-public-release.sh -h | --help           # Show usage
-# ==============================================================================
 
 set -euo pipefail
 export LC_ALL=C
@@ -26,10 +6,6 @@ export LC_ALL=C
 SCRIPT_NAME="$(basename "$0")"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# ------------------------------------------------------------------------------
-# Internal bloat targets (relative to repository root)
-# ------------------------------------------------------------------------------
-# Exact directories, files, and gitlinks to remove:
 readonly -a BLOAT_EXACT_PATHS=(
   ".beads"
   ".evidence"
@@ -43,15 +19,11 @@ readonly -a BLOAT_EXACT_PATHS=(
   "restate"
 )
 
-# Root-only glob patterns (must NOT recurse into subdirectories):
 readonly -a BLOAT_ROOT_GLOBS=(
   "crash-*"
   "vb-*"
 )
 
-# ------------------------------------------------------------------------------
-# Helpers
-# ------------------------------------------------------------------------------
 usage() {
   cat <<EOF
 Usage: ${SCRIPT_NAME} [OPTIONS]
@@ -96,7 +68,6 @@ resolve_repo_root() {
   printf '%s\n' "$root"
 }
 
-# Check if a path is tracked as a gitlink (mode 160000).
 is_gitlink() {
   local path="$1"
   local mode
@@ -104,8 +75,6 @@ is_gitlink() {
   [[ "$mode" == "160000" ]]
 }
 
-# Measure tracked files for a given git pathspec and output: "<count> <bytes>"
-# Uses NUL-delimited streams and batched stat calls for speed and filename safety.
 measure_pathspec() {
   local pathspec="$1"
   local count=0
@@ -117,13 +86,11 @@ measure_pathspec() {
     return 0
   fi
 
-  # Gitlinks (e.g. empty submodule 'restate') have 0 tracked file bytes.
   if [[ "$count" -eq 1 ]] && is_gitlink "$pathspec"; then
     printf '1 0\n'
     return 0
   fi
 
-  # Batch-stat tracked files via GNU stat (-c '%s') or BSD stat (-f '%z').
   if stat -c '%s' -- "$0" >/dev/null 2>&1; then
     bytes="$(
       git ls-files -z -- "$pathspec" \
@@ -141,21 +108,16 @@ measure_pathspec() {
   printf '%d %s\n' "$count" "${bytes:-0}"
 }
 
-# Append tracked root-only glob matches to an array (passed by name).
 collect_root_glob_matches() {
   local pattern="$1"
   local -n _out_ref="$2"
   local f
 
-  # Tracked root-level matches via :(glob), where '*' does not cross '/'
   while IFS= read -r -d '' f; do
     _out_ref+=("$f")
   done < <(git ls-files -z -- ":(glob)${pattern}")
 }
 
-# ------------------------------------------------------------------------------
-# Mode 1: Dry-run audit
-# ------------------------------------------------------------------------------
 run_audit() {
   local total_repo_files
   total_repo_files="$(git ls-files -z | tr -cd '\0' | wc -c | tr -d ' ')"
@@ -244,9 +206,6 @@ run_audit() {
   printf '       ./scripts/%s --print-filter-repo\n' "$SCRIPT_NAME"
 }
 
-# ------------------------------------------------------------------------------
-# Mode 2: Apply to working tree (non-history-rewriting)
-# ------------------------------------------------------------------------------
 run_apply_working_tree() {
   local cached_only="$1"
   local force="$2"
@@ -255,11 +214,9 @@ run_apply_working_tree() {
     die "Git index already has staged changes. Commit/stash them first, or re-run with --force."
   fi
 
-  # Build exact list of paths to remove from index and (unless --cached-only) disk.
   local -a targets=()
   local p
   for p in "${BLOAT_EXACT_PATHS[@]}"; do
-    # Safety guard: reject empty, absolute, or parent-traversing paths.
     [[ -n "$p" && "$p" != /* && "$p" != *".."* ]] || die "Refusing unsafe target path: $p"
     targets+=("$p")
   done
@@ -274,8 +231,6 @@ run_apply_working_tree() {
     return 0
   fi
 
-  # Only tracked paths are ever deleted from disk; untracked or ignored local
-  # state (e.g. .beads/, evidence/) is never touched.
   local -a tracked_targets=() tracked_files=()
   for p in "${targets[@]}"; do
     if [[ -n "$(git ls-files -- "$p" | head -n 1)" ]]; then
@@ -315,9 +270,6 @@ run_apply_working_tree() {
   printf '    history scrubbing or clean orphan-branch v0.1.0 release instructions.\n'
 }
 
-# ------------------------------------------------------------------------------
-# Mode 3: Print git filter-repo & orphan-branch v0.1.0 instructions
-# ------------------------------------------------------------------------------
 run_print_filter_repo() {
   cat <<'EOF'
 ==============================================================================
@@ -419,9 +371,6 @@ Step 6 — Verify and push to the public remote:
 EOF
 }
 
-# ------------------------------------------------------------------------------
-# Argument parsing
-# ------------------------------------------------------------------------------
 MODE="dry-run"
 CACHED_ONLY="false"
 FORCE="false"

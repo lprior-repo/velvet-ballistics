@@ -1,11 +1,4 @@
 #![forbid(unsafe_code)]
-//! Durable retry end-to-end execution tests (vb-r5c1c).
-//!
-//! These tests use the real `Runtime` executor, the real `StorageRuntimeJournal`
-//! over a real `FjallJournal`, and the real failure-boundary checkpoint producer
-//! (not manually constructed checkpoints). A run fails its first attempt at an
-//! action step, the failure boundary persists a full `RetryCheckpoint`, the journal
-//! is cold-reopened, and `Runtime::recover_retry` re-executes the failed step.
 
 use std::num::NonZeroUsize;
 use std::sync::Arc;
@@ -31,9 +24,6 @@ fn shard_count() -> Result<NonZeroUsize, String> {
     NonZeroUsize::new(1).ok_or_else(|| "shard count must be non-zero".to_string())
 }
 
-/// Computes the canonical content digest for a workflow: the `digest` field is
-/// zeroed, the parts are postcard-serialized, and the result is BLAKE3-hashed.
-/// This mirrors the storage admission checksum so the artifact is accepted.
 fn canonical_workflow_digest(parts: &WorkflowParts) -> Result<WorkflowDigest, String> {
     let mut canonical = parts.clone();
     canonical.digest = WorkflowDigest::from_bytes([0u8; 32]);
@@ -158,9 +148,6 @@ fn next_seq_after(events: &[JournalEvent]) -> Result<EventSeq, String> {
         .ok_or_else(|| "journal sequence overflow".to_string())
 }
 
-/// First attempt fails at the action step, checkpoint is durably captured, then a
-/// cold-reopened runtime re-executes the failed step and completes with the exact
-/// result, leaving the prior journal prefix byte-identical.
 #[test]
 fn durable_retry_reopens_and_completes_failed_step() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -170,7 +157,6 @@ fn durable_retry_reopens_and_completes_failed_step() -> Result<(), String> {
     let contracts = contracts()?;
     let run = RunId::new(90_001);
 
-    // ---- Scope A: produce the durable failure + checkpoint, then close ----
     let (checkpoint, next_seq, prefix_events) = {
         let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
         vb_storage::submit_artifact_with_contracts(
@@ -224,7 +210,6 @@ fn durable_retry_reopens_and_completes_failed_step() -> Result<(), String> {
         (checkpoint, next_seq, events)
     };
 
-    // ---- Scope B: cold reopen and re-execute the failed step ----
     let journal = Arc::new(FjallJournal::open(&path, None).map_err(|e| e.to_string())?);
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
     let mut runtime = Runtime::new(shard_count()?, ShardConfig::default(), shared)
@@ -237,8 +222,6 @@ fn durable_retry_reopens_and_completes_failed_step() -> Result<(), String> {
         .tick_all()
         .map_err(|e| format!("tick failed: {e}"))?;
 
-    // The failed step is re-executed: a new action ticket is scheduled for the
-    // new run attempt.
     let retry_ticket = pending_ticket(&runtime, run)?;
     assert_eq!(
         retry_ticket.step,
@@ -276,7 +259,6 @@ fn durable_retry_reopens_and_completes_failed_step() -> Result<(), String> {
         "prior journal prefix must be byte-identical after retry"
     );
 
-    // The retry re-executes the failed action exactly once after the checkpoint.
     let scheduled = events
         .iter()
         .filter(|e| {
@@ -296,9 +278,6 @@ fn durable_retry_reopens_and_completes_failed_step() -> Result<(), String> {
     Ok(())
 }
 
-/// The captured checkpoint carries the full resumable state: the next run attempt,
-/// the failed step reset to Pending, the advanced per-action attempt counter, and a
-/// prior sequence pointing at the audited `RunFailed` event.
 #[test]
 fn checkpoint_roundtrips_full_retry_authority() -> Result<(), String> {
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -356,8 +335,6 @@ fn checkpoint_roundtrips_full_retry_authority() -> Result<(), String> {
     );
     assert_eq!(checkpoint.workflow_digest, workflow.digest());
 
-    // The failed step is reset to Pending and the PC is rewound to it; the
-    // downstream Finish step remains Pending (never executed).
     assert_eq!(checkpoint.frame.pc, StepIdx::ZERO);
     assert_eq!(
         checkpoint.frame.states.as_slice(),
@@ -367,19 +344,14 @@ fn checkpoint_roundtrips_full_retry_authority() -> Result<(), String> {
         ]
     );
 
-    // The per-action attempt counter is captured verbatim (the failed step was
-    // attempted once; the downstream step never).
     assert_eq!(checkpoint.action_attempts.as_ref(), [1, 0]);
 
-    // The successful prefix (Do is step 0, nothing succeeded before it) and the
-    // value store are captured verbatim; admission and contracts are retained.
     assert!(
         checkpoint.admission.is_some(),
         "admission authority retained"
     );
     assert_eq!(checkpoint.action_contracts.as_ref(), contracts.as_ref());
 
-    // prior_seq points at the audited RunFailed event immediately before the checkpoint.
     let run_failed_seq = events
         .iter()
         .find(|e| matches!(e, JournalEvent::RunFailedEvent { .. }))

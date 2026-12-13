@@ -1,5 +1,3 @@
-//! Cancel operations: formatting, event writing, and idempotent cancellation.
-
 use std::path::Path;
 use std::process::ExitCode;
 

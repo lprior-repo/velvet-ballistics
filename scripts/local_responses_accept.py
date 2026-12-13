@@ -111,7 +111,6 @@ def _verdict_doc(verdict, reason, detail):
 
 def _self_test():
     cases = [
-        # (name, response, budget, expected_verdict, expected_reason)
         (
             "completed-valid",
             {
@@ -187,7 +186,6 @@ def _self_test():
         verdict, reason, detail = classify(response, budget)
         doc = _verdict_doc(verdict, reason, detail)
         ok = verdict == want_verdict and reason == want_reason
-        # Budget-hit case must preserve reasoning evidence and usage.
         if name == "vb-parity-code-shard-a-reasoning-only-budget-hit":
             ok = ok and doc["reasoning_present"] is True
             ok = ok and doc["usage"]["output_tokens"] == 8192

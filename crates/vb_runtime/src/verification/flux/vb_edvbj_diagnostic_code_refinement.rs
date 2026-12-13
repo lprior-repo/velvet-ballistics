@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: MIT
-//
-// Flux refinement: RuntimeError::UnsupportedRuntimeJournalEventMapping has bounded payload.
 
 #![cfg(flux_enabled)]
 

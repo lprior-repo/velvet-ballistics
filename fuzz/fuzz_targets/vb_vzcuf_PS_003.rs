@@ -1,4 +1,3 @@
-// Cargo-fuzz target for error variant discrimination (PS-003, C4).
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 
@@ -75,9 +74,9 @@ fn fuzz_admission_classification(data: &[u8]) {
         return;
     }
     match staged.checked_add(candidate) {
-        Some(total) if total > limit => { /* over-limit distinct from QueueFull */ }
+        Some(total) if total > limit => {}
         Some(_) => {}
-        None => { /* overflow distinct from PayloadTooLarge */ }
+        None => {}
     }
 }
 

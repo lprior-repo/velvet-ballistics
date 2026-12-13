@@ -1,35 +1,11 @@
 #!/usr/bin/env bash
-# Source-length gate for velvet-ballistics.
-#
-# Walks every tracked first-party .rs file, categorizes it via
-# scripts/lib-source-length.sh, compares the current line count to the
-# per-category limit, and fails on any file past its hard limit without a
-# valid exception row in .config/source-length-exceptions.txt. Also emits
-# WARN-tier notices for files in 80%-100% of their category limit, even
-# when an exception row exists, so the ledger cannot accidentally mask
-# ongoing drift.
-#
-# Backward compatibility: the exception ledger format
-#     <file>|<owner>|<split_bead>|<removal_plan>|<reason>
-# remains canonical. An optional 6th column overrides category inference.
-#
-# Exit codes:
-#   0   gate passed (with optional WARN-tier stderr notices)
-#   1   at least one file over its category limit without a valid
-#       exception, OR a fatal ledger validation failure, OR
-#       cargo-mutants residue detected, OR a compile-split shell missing
 
 set -euo pipefail
 
-# bash glob `**` only matches across `/` when extglob is enabled.
 if [[ "${BASH_VERSINFO[0]}" -ge 3 ]]; then
   shopt -s extglob 2>/dev/null || true
 fi
 
-# Output verbosity. Default is "summary": the gate prints the per-category
-# summary always, FAIL-tier notices always, and WARN-tier notices only when
-# -v/--verbose is passed or GATE_VERBOSE=1. -q/--quiet suppresses the
-# summary as well, leaving only FAIL-tier notices on stderr.
 gate_verbose=0
 gate_quiet=0
 while [[ $# -gt 0 ]]; do
@@ -54,33 +30,25 @@ fi
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 
-# Allow callers (notably the test harness) to point the gate at a
-# fixture directory instead of the real repository root. When set, the
-# gate stays read-only on the fixture without touching the real repo.
 REPO_ROOT="${GATE_REPO_ROOT:-$REPO_ROOT}"
 cd "$REPO_ROOT"
 
-# shellcheck source=lib-source-length.sh
 . "$SCRIPT_DIR/lib-source-length.sh"
 
 limit=25
 source_length_ledger=".config/source-length-exceptions.txt"
 status=0
 
-# Emit a WARN-tier line only when verbosity requests it. Centralized
-# so callers can switch behavior globally without sprinkling `if`s.
 gate_warn() {
   if [[ "$gate_verbose" -eq 1 ]]; then
     printf '%s\n' "$*" >&2
   fi
 }
 
-# Emit a FAIL-tier line always. These set status through the caller.
 gate_fail() {
   printf '%s\n' "$*" >&2
 }
 
-# Emit summary only when not in --quiet mode.
 gate_summary() {
   if [[ "$gate_quiet" -ne 1 ]]; then
     printf '%s\n' "$*" >&2
@@ -91,7 +59,6 @@ declare -A tracked_rust_lines=()
 declare -A source_length_exceptions=()
 declare -A exception_categories=()
 
-# Glob of files whose "very hot" function-length policy is enforced.
 hot_files() {
   local rg_status=0
   rg --files \
@@ -117,7 +84,6 @@ hot_files() {
   [[ "$rg_status" -eq 0 || "$rg_status" -eq 1 ]]
 }
 
-# cargo-mutants residue scan. Unchanged from the previous gate.
 check_mutants_residue() {
   local matches
   local grep_status
@@ -147,7 +113,6 @@ check_hot_functions() {
   hot_files | target/gate-tools/source-length-hot-functions || status=1
 }
 
-# Path predicates
 is_excluded_source_path() {
   local file="$1"
   case "$file" in
@@ -160,9 +125,6 @@ is_excluded_source_path() {
   esac
 }
 
-# Files enumerated via git ls-files (preferred), jj file list (fallback)
-# or ripgrep scanning (last resort). Tests are NOT filtered out at this
-# stage — they are categorized separately by lib-source-length.sh.
 tracked_rust_files() {
   if [[ -n "${GATE_REPO_ROOT:-}" ]]; then
     rg --files -g '*.rs' \
@@ -192,7 +154,6 @@ tracked_rust_files() {
   fi
 }
 
-# Categorize the file via library, then load line count.
 load_tracked_rust_lines() {
   local file
   local lines
@@ -207,7 +168,6 @@ load_tracked_rust_lines() {
   done < <(tracked_rust_files)
 }
 
-# Strict validation of an exception ledger row.
 validate_ledger_path() {
   local file="$1"
   local line_no="$2"
@@ -234,9 +194,6 @@ validate_ledger_path() {
     return 1
   fi
 
-  # New check: every exception must point at a file whose line count is
-  # actually over the canonical production limit. Files under their
-  # category limit do not need an exception row, so the row is stale.
   local category
   category="${category_override:-$(sl_categorize "$file")}"
   if [[ -z "$category_override" ]]; then
@@ -249,16 +206,12 @@ validate_ledger_path() {
     gate_warn "$(printf '%s:%s stale exception for %s in category %s with %s physical lines (limit %d); remove or re-categorize this row' \
       "$source_length_ledger" "$line_no" "$file" "$category" \
       "${tracked_rust_lines[$file]}" "$limit")"
-    # Non-fatal by policy: a stale row no longer causes a hard fail but
-    # is reported so the ledger can be cleaned up over time.
     return 0
   fi
 
   return 0
 }
 
-# Walk the ledger file with strict validation. Bead ID format is also
-# checked here, so a manual paste of "TODO" or "bead-7" gets caught.
 validate_source_length_ledger() {
   local line
   local line_no=0
@@ -280,7 +233,6 @@ validate_source_length_ledger() {
     IFS='|' read -r file owner split_bead removal_plan reason extra <<< "$line"
     if [[ -n "${extra:-}" && "${extra:-}" != *"|"* ]] \
         && [[ "$extra" =~ ^[a-z_]+$ ]]; then
-      # Optional 6th column: explicit category override.
       category_override="$extra"
     fi
 
@@ -326,11 +278,6 @@ validate_source_length_ledger() {
   done < "$source_length_ledger"
 }
 
-# Per-category source-length check. This is the heart of the new gate:
-# every first-party .rs file has a category-specific limit. Files past
-# the hard limit fail; files in 80%-100% of the hard limit emit a WARN
-# notice on stderr but do not fail, so authors see drift before it
-# becomes a violation.
 check_source_line_limit() {
   local file
   local lines
@@ -361,7 +308,6 @@ check_source_line_limit() {
 
     counts[$category]=$(( ${counts[$category]} + 1 ))
 
-    # Excluded categories never fail and never warn.
     if [[ "$limit" -lt 0 ]]; then
       continue
     fi
@@ -385,8 +331,6 @@ check_source_line_limit() {
     fi
   done < <(printf '%s\n' "${!tracked_rust_lines[@]}" | LC_ALL=C sort)
 
-  # Summary block. Surfaces the per-category distribution so authors
-  # see where drift is concentrated.
   gate_summary "source-length gate summary:"
   while IFS= read -r category; do
     [[ -z "$category" ]] && continue
@@ -409,7 +353,6 @@ check_source_line_limit() {
   gate_summary "$(printf '  ledger rows used:    %d' "${#source_length_exceptions[@]}")"
 }
 
-# Compile-split shell policy. Unchanged from the previous gate.
 check_compile_split_sources() {
   local compile_dir="crates/vb_compile/src"
   local file
@@ -446,10 +389,6 @@ check_hot_functions
 check_source_line_limit
 check_mutants_residue
 
-# The compile-split shell policy is specific to this repository and is
-# only meaningful when the gate runs against the real project tree.
-# When GATE_REPO_ROOT overrides the root to a test fixture, skip the
-# check so fixture tests stay focused on length categorization.
 if [[ -z "${GATE_REPO_ROOT:-}" ]]; then
   check_compile_split_sources
 fi

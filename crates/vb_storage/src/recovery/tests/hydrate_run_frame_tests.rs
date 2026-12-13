@@ -1,7 +1,3 @@
-// ============================================================================
-// Hydrate RunFrame from snapshot and journal — TDD Red Phase tests
-// ============================================================================
-
 use crate::recovery::hydrate_support::apply_tail_events;
 use crate::recovery::{
     ActionReplayTracker, RecoveryError, RunSnapshot, hydrate_run_frame,
@@ -109,8 +105,6 @@ fn snapshot_with_slots(
         taint: taint_bytes,
     }
 }
-
-// --- Happy path: snapshot + tail events ---
 
 include!("hydrate_a.rs");
 include!("hydrate_b.rs");

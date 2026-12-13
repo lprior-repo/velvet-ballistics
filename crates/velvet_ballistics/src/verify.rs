@@ -1,4 +1,3 @@
-//! Workflow verification command and helpers.
 #![forbid(unsafe_code)]
 
 use std::path::Path;
@@ -8,7 +7,7 @@ use crate::args::{OutputFormat, VerifyProfile};
 use crate::commands_verify::{VerifyError, VerifyOk, exit_code_for_error, run_verification};
 use crate::exit_code::CliExitCode;
 use crate::file_io::read_file;
-use crate::output::{json_error, write_failure_message};
+use crate::output::write_failure_message;
 use crate::output_utils::write_stdout_line;
 
 macro_rules! outln {
@@ -23,9 +22,6 @@ macro_rules! errln {
     }};
 }
 
-/// Run the `verify` command: full static analysis pipeline.
-///
-/// Returns `ExitCode` based on verification result.
 pub(crate) fn cmd_verify(
     workflow: &Path,
     profile: VerifyProfile,
@@ -48,7 +44,8 @@ pub(crate) fn cmd_verify(
         }
     };
 
-    match run_verification(text, &bytes, profile) {
+    let mut diagnostics = Vec::new();
+    match run_verification(text, &bytes, profile, &mut diagnostics) {
         Ok(result) => {
             if output == OutputFormat::Text {
                 outln!("passed: {}", result.checks.join(","));
@@ -61,98 +58,27 @@ pub(crate) fn cmd_verify(
         Err(err) => {
             let code = exit_code_for_error(&err);
             if output != OutputFormat::Text {
-                write_failure_message(&verify_error_message(&err), output, code);
+                crate::source_diagnostic::write_workflow_failure(
+                    &verify_error_message(&err),
+                    &diagnostics,
+                    output,
+                    code,
+                );
                 return code.into();
             }
             match &err {
-                VerifyError::YamlParse(msg) => {
-                    if output != OutputFormat::Text {
-                        json_error(
-                            &serde_json::json!({
-                                "success": false,
-                                "profile": profile.as_str(),
-                                "error": msg
-                            }),
-                            output,
-                        );
-                    } else {
-                        errln!("{msg}");
-                    }
-                }
                 VerifyError::Compile(errors) => {
-                    if output != OutputFormat::Text {
-                        json_error(
-                            &serde_json::json!({
-                                "success": false,
-                                "profile": profile.as_str(),
-                                "error": "compilation failed",
-                                "errors": errors
-                            }),
-                            output,
-                        );
-                    } else {
-                        for e in errors {
-                            errln!("compile error: {e}");
-                        }
+                    for e in errors {
+                        errln!("compile error: {e}");
                     }
                 }
-                VerifyError::IrValidation(msg) => {
-                    if output != OutputFormat::Text {
-                        json_error(
-                            &serde_json::json!({
-                                "success": false,
-                                "profile": profile.as_str(),
-                                "error": msg
-                            }),
-                            output,
-                        );
-                    } else {
-                        errln!("{msg}");
-                    }
-                }
-                VerifyError::BudgetPolicy(msg) => {
-                    if output != OutputFormat::Text {
-                        json_error(
-                            &serde_json::json!({
-                                "success": false,
-                                "profile": profile.as_str(),
-                                "error": msg
-                            }),
-                            output,
-                        );
-                    } else {
-                        errln!("{msg}");
-                    }
-                }
-                VerifyError::StorageError(msg) => {
-                    if output != OutputFormat::Text {
-                        json_error(
-                            &serde_json::json!({
-                                "success": false,
-                                "profile": profile.as_str(),
-                                "error": msg
-                            }),
-                            output,
-                        );
-                    } else {
-                        errln!("{msg}");
-                    }
-                }
-                VerifyError::ReplayDivergence(msg) => {
-                    if output != OutputFormat::Text {
-                        json_error(
-                            &serde_json::json!({
-                                "success": false,
-                                "profile": profile.as_str(),
-                                "error": msg
-                            }),
-                            output,
-                        );
-                    } else {
-                        errln!("{msg}");
-                    }
-                }
+                VerifyError::YamlParse(msg)
+                | VerifyError::IrValidation(msg)
+                | VerifyError::BudgetPolicy(msg)
+                | VerifyError::StorageError(msg)
+                | VerifyError::ReplayDivergence(msg) => errln!("{msg}"),
             }
+            crate::source_diagnostic::write_diagnostic_blocks(&diagnostics);
             code.into()
         }
     }
@@ -192,8 +118,6 @@ pub(crate) fn verify_success_report(
 
 pub(crate) fn verify_error_message(err: &VerifyError) -> String {
     match err {
-        // NOTE: YamlParse already carries the "YAML parse error: " prefix from
-        // run_verification; do not add it again (structured-emit honesty).
         VerifyError::YamlParse(msg) => msg.clone(),
         VerifyError::Compile(errors) => {
             let mut s = String::from("compilation failed:\n");

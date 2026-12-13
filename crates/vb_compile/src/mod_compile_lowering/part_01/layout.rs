@@ -1,4 +1,3 @@
-//! Checked source-to-IR layout and diagnostic names.
 use super::*;
 
 pub(in crate::mod_compile_lowering) fn canonical_layout(

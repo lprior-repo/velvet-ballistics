@@ -1,5 +1,3 @@
-//! Materialize cold author values into numeric slots and immutable symbols.
-
 use super::*;
 use crate::{AuthorValue, CompileError, CompileErrors};
 use vb_core::{CompiledNodeKind, ConstValue, SlotIdx, workflow::node};

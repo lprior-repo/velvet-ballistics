@@ -1,37 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Main node-kind dispatcher. Maps each `CompiledNodeKind` variant to the
-//! corresponding per-kind handler helper and threads the matched
-//! fields through.
-//!
-//! The original 172-line monolithic `match` is split into six
-//! family-grouped dispatch helpers, each owning the arms for one
-//! `CompiledNodeKind` family. The orchestrator ([`execute_node_full`])
-//! routes a kind to the family that owns it and forwards the
-//! `[ActionContract]` / `RetryPolicy` / `CapabilitySet` context only
-//! where it is actually consumed.
-//!
-//! Family helpers:
-//!
-//! - [`dispatch_for_each`] — `ForEachStart` / `ForEachNext` / `ForEachJoin`
-//! - [`dispatch_together`] — `TogetherStart` / `TogetherBranch` / `TogetherJoin`
-//! - [`dispatch_collect`]  — `CollectStart` / `CollectPage` / `CollectNext` / `CollectFinish`
-//! - [`dispatch_reduce`]   — `ReduceStart` / `ReduceNext` / `ReduceFinish`
-//! - [`dispatch_repeat`]   — `RepeatStart` / `RepeatAttempt` / `RepeatCheck` / `RepeatFinish`
-//! - [`dispatch_action_and_signal`] — `WaitUntil` / `WaitEvent` / `Ask` /
-//!   `AskResume` / `Do` / `RetryCheck` / `ErrorHandler` plus the core
-//!   `step_once` fallback for primitive node kinds (`Nop`, `SetConst`,
-//!   `Copy`, `EvalExpr`, `BuildObject`, `BuildList`, `Choose`,
-//!   `ChooseSlot`, `Jump`, `Finish`).
-//!
-//! Each family dispatcher that the orchestrator pre-classifies contains
-//! an unreachable `_` arm that returns
-//! [`RuntimeEngineError::Core`] wrapped around
-//! [`EngineError::InternalInvariantViolation`]. That branch can only be
-//! reached if the orchestrator's classification logic and the helper's
-//! `match` ever drift apart — a defensive typed error rather than a
-//! `panic` or `unreachable!()`.
-
 use vb_core::action::ActionContract;
 use vb_core::capability::CapabilitySet;
 use vb_core::engine::StepBudget;
@@ -55,9 +23,6 @@ use self::action_signal::dispatch_action_and_signal;
 use self::compound::{dispatch_collect, dispatch_reduce, dispatch_repeat};
 use self::iteration::{dispatch_for_each, dispatch_together};
 
-/// Crate-private dispatch context carrying all node-execution inputs.
-/// Fields are `pub(crate)` so family dispatchers can read them; the
-/// context is available only inside this crate.
 pub(crate) struct NodeDispatchContext<'a> {
     pub(crate) plan: &'a CompiledWorkflow,
     pub(crate) run: &'a mut RunFrame,
@@ -68,12 +33,8 @@ pub(crate) struct NodeDispatchContext<'a> {
     pub(crate) collect_states: &'a mut CollectStates,
     pub(crate) granted: &'a CapabilitySet,
     pub(crate) state_run_attempt: u16,
-    /// Drive-step budget; `None` on direct node execution outside the drive
-    /// loop, where concurrent scheduling is not available.
     pub(crate) budget: Option<&'a mut StepBudget>,
-    /// Step evidence collector for per-lane accounting.
     pub(crate) evidence: Option<&'a mut crate::engine::types::EvidenceCollector>,
-    /// Drive-state for slot-evidence gaps.
     pub(crate) drive_state: Option<&'a mut DriveState>,
 }
 
@@ -221,11 +182,6 @@ fn route_dispatch_error(
     }
 }
 
-/// Defensive typed error for the unreachable `_` arm of every family
-/// dispatcher. The orchestrator ([`execute_node_full`]) routes each
-/// `CompiledNodeKind` to the family that owns it; reaching `_` inside
-/// any family helper indicates a routing contract drift and surfaces as
-/// `InternalInvariantViolation` rather than a panic.
 fn family_invariant() -> RuntimeEngineError {
     RuntimeEngineError::Core(EngineError::InternalInvariantViolation {
         reason: "execute_node_full family invariant".into(),

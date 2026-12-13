@@ -38,11 +38,6 @@ fn input_schema_rejects_invalid_bounds() {
     ));
 }
 
-// ---------------------------------------------------------------------------
-// vb-yd5x RED PHASE: Shared IR parity tests
-// ---------------------------------------------------------------------------
-
-/// Minimal canonical workflow for testing.
 const VB_YD5X_MINIMAL_VALID_WORKFLOW: &[u8] = br#"
 version: velvet-ballistics/v1
 name: minimal_valid
@@ -58,9 +53,6 @@ steps:
       result: answer
 "#;
 
-/// Workflow with out-of-range slot reference (Gate 9)
-/// This uses a slot index that is out of bounds for the compiled workflow.
-/// The issue is the result slot 99 doesn't exist.
 const VB_YD5X_MALFORMED_SLOT_REF: &[u8] = br#"
 version: velvet-ballistics/v1
 name: bad_slot_ref
@@ -80,8 +72,6 @@ steps:
       result: 0
 "#;
 
-/// Workflow with loop body type mismatch (Gate 11)
-/// The for_each 'input' field expects expression string but gets a number.
 const VB_YD5X_MALFORMED_LOOP_BODY: &[u8] = br#"
 version: velvet-ballistics/v1
 name: bad_loop_body
@@ -101,7 +91,6 @@ steps:
       result: 0
 "#;
 
-/// Workflow with duplicate step ID
 const VB_YD5X_MALFORMED_DUPLICATE_ID: &[u8] = br#"
 version: velvet-ballistics/v1
 name: duplicate_ids
@@ -116,7 +105,6 @@ steps:
       result: 0
 "#;
 
-/// Workflow with unknown reference
 const VB_YD5X_MALFORMED_UNKNOWN_REF: &[u8] = br#"
 version: velvet-ballistics/v1
 name: unknown_ref
@@ -133,7 +121,6 @@ steps:
       result: true
 "#;
 
-/// Helper: validate via canonical compile then shared pipeline.
 fn vb_yd5x_validate_via_compile(source: &[u8]) -> Result<(), CompileErrors> {
     let compiled = YamlCompiler::default().compile(source)?;
     let parts = compiled.to_parts();

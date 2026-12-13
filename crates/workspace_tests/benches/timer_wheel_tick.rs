@@ -1,7 +1,3 @@
-//! Timer wheel tick benchmarks.
-//!
-//! Measures TimerWheel::fire_expired overhead as timer count grows.
-
 #![allow(missing_docs)]
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
@@ -21,12 +17,10 @@ fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
     )
 }
 
-/// Creates an empty timer wheel.
 fn empty_wheel() -> TimerWheel {
     TimerWheel::new()
 }
 
-/// Creates a wheel with 1 expired timer.
 fn wheel_1_expired(now: Instant) -> TimerWheel {
     let mut wheel = TimerWheel::new();
     let deadline = now.checked_sub(Duration::from_millis(10)).unwrap_or(now);
@@ -37,7 +31,6 @@ fn wheel_1_expired(now: Instant) -> TimerWheel {
     wheel
 }
 
-/// Creates a wheel with 10 expired timers at the same deadline.
 fn wheel_10_expired(now: Instant) -> TimerWheel {
     let mut wheel = TimerWheel::new();
     let deadline = now.checked_sub(Duration::from_millis(10)).unwrap_or(now);
@@ -52,7 +45,6 @@ fn wheel_10_expired(now: Instant) -> TimerWheel {
     wheel
 }
 
-/// Creates a wheel with 100 timers: 90 expired, 10 future.
 fn wheel_100_mixed(now: Instant) -> TimerWheel {
     let mut wheel = TimerWheel::new();
     let expired_deadline = now.checked_sub(Duration::from_millis(10)).unwrap_or(now);
@@ -75,8 +67,6 @@ fn wheel_100_mixed(now: Instant) -> TimerWheel {
     wheel
 }
 
-/// Creates a wheel with 100 timers (all future).
-/// Creates a wheel with 10 future timers.
 fn wheel_10(now: Instant) -> TimerWheel {
     let mut wheel = TimerWheel::new();
     let future_deadline = now.checked_add(Duration::from_millis(100)).unwrap_or(now);
@@ -96,7 +86,6 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
 
     let mut group = c.benchmark_group("timer_wheel_tick");
 
-    // Fire empty wheel
     {
         let fixture_bytes = 0usize;
         group.throughput(Throughput::Elements(0));
@@ -110,7 +99,6 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                 b.iter(|| {
                     let mut wheel = empty_wheel();
                     let fired = wheel.fire_expired(now);
-                    // Exact assertion: empty wheel fires exactly 0 timers
                     assert_eq!(
                         fired.len(),
                         0,
@@ -123,7 +111,6 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
         );
     }
 
-    // Fire 1 expired timer
     {
         let fixture_bytes = 1usize;
         group.throughput(Throughput::Elements(1));
@@ -137,14 +124,12 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                 b.iter(|| {
                     let mut wheel = wheel_1_expired(now);
                     let fired = wheel.fire_expired(now);
-                    // Exact assertion: 1 expired timer fired
                     assert_eq!(fired.len(), 1, "fire_expired must return exactly 1 entry");
                     assert_eq!(
                         fired.first().map(|entry| entry.run),
                         Some(RunId::new(1)),
                         "fired timer must have run_id=1"
                     );
-                    // Timer removed from both indexes
                     assert!(
                         wheel.is_empty(),
                         "wheel must be empty after firing only timer"
@@ -155,7 +140,6 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
         );
     }
 
-    // Fire 10 expired timers
     {
         let fixture_bytes = 10usize;
         group.throughput(Throughput::Elements(10));
@@ -169,13 +153,11 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                 b.iter(|| {
                     let mut wheel = wheel_10_expired(now);
                     let fired = wheel.fire_expired(now);
-                    // Exact assertion: all 10 expired timers fired
                     assert_eq!(
                         fired.len(),
                         10,
                         "fire_expired must return exactly 10 entries"
                     );
-                    // Timers removed
                     assert!(
                         wheel.is_empty(),
                         "wheel must be empty after firing all 10 timers"
@@ -186,7 +168,6 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
         );
     }
 
-    // Fire 90 of 100 (90 expired, 10 future)
     {
         let fixture_bytes = 100usize;
         group.throughput(Throughput::Elements(100));
@@ -200,13 +181,11 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                 b.iter(|| {
                     let mut wheel = wheel_100_mixed(now);
                     let fired = wheel.fire_expired(now);
-                    // Exact assertion: exactly 90 expired timers fired
                     assert_eq!(
                         fired.len(),
                         90,
                         "fire_expired must return exactly 90 expired entries"
                     );
-                    // 10 future timers remain
                     assert_eq!(
                         wheel.next_deadline().is_some(),
                         true,
@@ -218,7 +197,6 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
         );
     }
 
-    // Cancel 1 of 100 timers
     {
         let fixture_bytes = 100usize;
         group.bench_function(
@@ -231,15 +209,12 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                 b.iter(|| {
                     let mut wheel = wheel_100_mixed(now);
                     let cancelled = wheel.cancel(RunId::new(50));
-                    // Exact assertion: cancel returns true for existing timer
                     assert!(cancelled, "cancel of existing timer 50 must return true");
-                    // Cancelled timer no longer fires
                     let fired = wheel.fire_expired(now);
                     assert!(
                         fired.iter().all(|e| e.run != RunId::new(50)),
                         "cancelled timer 50 must not appear in fired list"
                     );
-                    // 10 future timers remain
                     assert_eq!(
                         wheel.next_deadline().is_some(),
                         true,
@@ -251,7 +226,6 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
         );
     }
 
-    // next_deadline on wheel with 10 timers
     {
         let fixture_bytes = 10usize;
         group.bench_function(
@@ -264,7 +238,6 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                 b.iter(|| {
                     let wheel = wheel_10(now);
                     let deadline = wheel.next_deadline();
-                    // Exact assertion: next_deadline must be Some with future instant
                     assert!(
                         matches!(deadline, Some(d) if d > now),
                         "wheel with 10 timers must have a future next deadline"
@@ -275,7 +248,6 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
         );
     }
 
-    // Insert 100 timers
     {
         let fixture_bytes = 100usize;
         group.throughput(Throughput::Elements(100));
@@ -298,7 +270,6 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                         );
                         i = i.saturating_add(1);
                     }
-                    // Exact assertion: 100 timers inserted
                     assert_eq!(
                         wheel.next_deadline().is_some(),
                         true,

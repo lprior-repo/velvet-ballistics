@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! BDD typecheck tests.
 
 mod adversarial;
 #[cfg(test)]
@@ -84,8 +83,6 @@ fn context_resolves_known_variables() -> crate::ExprResult<()> {
     assert_eq!(ty, ExprType::I64);
     Ok(())
 }
-
-// --- BDD typecheck tests ---
 
 #[test]
 fn typecheck_expr_validates_numeric_operands() -> crate::ExprResult<()> {
@@ -208,8 +205,6 @@ fn typecheck_expr_allows_unknown_in_arithmetic_left() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- Coercion tests ---
-
 #[test]
 fn coercion_i64_plus_f64_gives_f64() -> crate::ExprResult<()> {
     assert_eq!(check("1 + 3.14")?, ExprType::F64);
@@ -258,8 +253,6 @@ fn coercion_f64_left_with_unknown_right_gives_f64() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- Unary type error tests ---
-
 #[test]
 fn typecheck_expr_rejects_not_on_f64() -> crate::ExprResult<()> {
     let tokens = lex_expr("not 3.14")?;
@@ -304,8 +297,6 @@ fn typecheck_expr_rejects_negation_on_object_type() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- TypeContext tests ---
-
 #[test]
 fn typecontext_lookup_returns_unknown_for_empty_context() {
     let ctx = TypeContext::new();
@@ -344,8 +335,6 @@ fn typecontext_default_is_empty() {
     let ctx = TypeContext::default();
     assert_eq!(ctx.lookup("$x"), ExprType::Unknown);
 }
-
-// --- Comparison operator tests ---
 
 #[test]
 fn typecheck_expr_allows_f64_in_comparison() -> crate::ExprResult<()> {
@@ -390,8 +379,6 @@ fn typecheck_expr_rejects_text_in_greater_than_or_equal() -> crate::ExprResult<(
     Ok(())
 }
 
-// --- Logical operator edge tests ---
-
 #[test]
 fn typecheck_expr_rejects_non_bool_right_in_or() -> crate::ExprResult<()> {
     let tokens = lex_expr("true or 1")?;
@@ -422,8 +409,6 @@ fn typecheck_expr_rejects_non_bool_left_in_and() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- Equality operator tests (polymorphic by design) ---
-
 #[test]
 fn typecheck_expr_allows_eq_with_null_and_number() -> crate::ExprResult<()> {
     assert_eq!(check("null == 1")?, ExprType::Bool);
@@ -448,8 +433,6 @@ fn typecheck_expr_allows_neq_with_bool_and_text() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- Unknown type passthrough tests ---
-
 #[test]
 fn typecheck_expr_allows_unknown_in_comparison_both_sides() -> crate::ExprResult<()> {
     assert_eq!(check("$x < $y")?, ExprType::Bool);
@@ -467,8 +450,6 @@ fn typecheck_expr_allows_unknown_with_f64_in_arithmetic_result() -> crate::ExprR
     assert_eq!(check("$x + 2.5")?, ExprType::F64);
     Ok(())
 }
-
-// --- Helper type inference tests ---
 
 #[test]
 fn typecheck_expr_infers_boolean_helpers_extended() -> crate::ExprResult<()> {
@@ -527,8 +508,6 @@ fn typecheck_expr_rejects_sum_boolean_with_exact_mismatch() -> crate::ExprResult
     Ok(())
 }
 
-// --- Nested expression tests ---
-
 #[test]
 fn typecheck_expr_infers_nested_arithmetic_result() -> crate::ExprResult<()> {
     assert_eq!(check("1 + 2 * 3")?, ExprType::I64);
@@ -547,15 +526,11 @@ fn typecheck_expr_infers_nested_logical_with_comparison() -> crate::ExprResult<(
     Ok(())
 }
 
-// --- F64 negation ---
-
 #[test]
 fn typecheck_expr_infers_negation_on_f64_preserves_type() -> crate::ExprResult<()> {
     assert_eq!(check("-3.14")?, ExprType::F64);
     Ok(())
 }
-
-// --- Expression that produces object type ---
 
 #[test]
 fn typecheck_expr_infers_merge_as_object() -> crate::ExprResult<()> {

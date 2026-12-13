@@ -1,15 +1,8 @@
-//! Identity-only public transport for a pristine strict owned submission.
-
 use super::Runtime;
 use crate::{RuntimeError, RuntimeResult};
 use vb_core::{RunId, RuntimePolicy, WorkflowDigest};
 
 impl Runtime {
-    /// Queues activation of the same journal's pristine atomic owned submission.
-    ///
-    /// This validates before enqueue and the shard validates again when processing.
-    /// Queue-full leaves the retained submission intact and retryable. Success
-    /// means queued, not executed; no global multi-process exactly-once claim.
     pub fn activate_owned_submission(
         &self,
         run: RunId,
@@ -38,10 +31,6 @@ impl Runtime {
 }
 
 impl Runtime {
-    /// Borrows actual actor-owned state for cold diagnostic observation only.
-    ///
-    /// This grants no activation/restoration authority. A mutable tick cannot
-    /// occur until this immutable borrow ends. Terminal/no-active runs are absent.
     pub fn inspect_run_state(&self, run: RunId) -> RuntimeResult<&crate::shard::types::RunState> {
         self.shard_for_run(run)?
             .run_state_get(run)

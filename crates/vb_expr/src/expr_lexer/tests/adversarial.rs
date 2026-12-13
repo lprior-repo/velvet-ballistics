@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Adversarial lexer tests.
-
 #![allow(dead_code, unused_imports)]
 
 use crate::ExprError;
@@ -145,16 +143,9 @@ fn lex_expr_reference_with_dots_allows_path_access() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// BLACKHAT security regression tests -- lexer
-// =========================================================================
-
-/// BH-LX-001: Integer literal overflow rejected.
-///
-/// The lexer must reject integer literals that exceed i64::MAX.
 #[test]
 fn blackhat_lx_001_integer_overflow_rejected() -> crate::ExprResult<()> {
-    let r = lex_expr("9223372036854775808"); // i64::MAX + 1
+    let r = lex_expr("9223372036854775808");
     assert!(
         matches!(r, Err(ExprError::IntegerOutOfRange)),
         "BH-LX-001: value exceeding i64::MAX must be rejected"
@@ -162,7 +153,6 @@ fn blackhat_lx_001_integer_overflow_rejected() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-LX-002: Unterminated string rejected.
 #[test]
 fn blackhat_lx_002_unterminated_string_rejected() -> crate::ExprResult<()> {
     let r = lex_expr("\"unterminated string without closing quote");
@@ -173,7 +163,6 @@ fn blackhat_lx_002_unterminated_string_rejected() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-LX-003: Unexpected characters rejected with typed error.
 #[test]
 fn blackhat_lx_003_unexpected_chars_rejected() -> crate::ExprResult<()> {
     for ch in ['@', '#', '^', '~', '`', '\u{00F7}'] {
@@ -186,14 +175,9 @@ fn blackhat_lx_003_unexpected_chars_rejected() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-LX-004: Source length boundary -- exactly at limit is accepted.
 #[test]
 fn blackhat_lx_004_source_length_boundary_accepted() -> crate::ExprResult<()> {
-    // A single token "1" repeated to fill MAX_SOURCE_BYTES but still produce
-    // only one token. We use spaces to separate tokens and stay within
-    // both the source byte limit and the token limit.
-    // 256 tokens * 2 bytes ("1 ") = 512 bytes, well under 4096.
-    let source = "1 ".repeat(255); // 255 tokens of "1" + final End
+    let source = "1 ".repeat(255);
     let r = lex_expr(&source.trim_end());
     assert!(
         r.is_ok(),
@@ -202,7 +186,6 @@ fn blackhat_lx_004_source_length_boundary_accepted() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-LX-005: Source length boundary -- one over limit is rejected.
 #[test]
 fn blackhat_lx_005_source_length_one_over_rejected() -> crate::ExprResult<()> {
     let source = "1".repeat(crate::lexer::MAX_SOURCE_BYTES.saturating_add(1));
@@ -214,7 +197,6 @@ fn blackhat_lx_005_source_length_one_over_rejected() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-LX-006: Lone dollar sign produces Dollar token, not crash.
 #[test]
 fn blackhat_lx_006_lone_dollar_no_crash() -> crate::ExprResult<()> {
     let tokens = lex_expr("$")?;
@@ -223,7 +205,6 @@ fn blackhat_lx_006_lone_dollar_no_crash() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-LX-007: Bare equals sign rejected.
 #[test]
 fn blackhat_lx_007_bare_equals_rejected() -> crate::ExprResult<()> {
     let r = lex_expr("=");
@@ -234,7 +215,6 @@ fn blackhat_lx_007_bare_equals_rejected() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-LX-008: Bare exclamation mark rejected.
 #[test]
 fn blackhat_lx_008_bare_exclamation_rejected() -> crate::ExprResult<()> {
     let r = lex_expr("!");
@@ -245,7 +225,6 @@ fn blackhat_lx_008_bare_exclamation_rejected() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-LX-009: i64::MAX literal accepted.
 #[test]
 fn blackhat_lx_009_i64_max_accepted() -> crate::ExprResult<()> {
     let tokens = lex_expr("9223372036854775807")?;
@@ -256,11 +235,6 @@ fn blackhat_lx_009_i64_max_accepted() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-LX-010: Negative integer literals cannot be lexed directly.
-///
-/// `-9223372036854775808` is lexed as Minus + i64::MAX overflow.
-/// The lexer does not produce negative literals; negation is handled by
-/// the parser as a unary operator.
 #[test]
 fn blackhat_lx_010_negative_literal_is_unary_op() -> crate::ExprResult<()> {
     let tokens = lex_expr("-5")?;
@@ -275,11 +249,6 @@ fn blackhat_lx_010_negative_literal_is_unary_op() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// Adversarial: extended boundary and character coverage
-// =========================================================================
-
-/// Rejects every ASCII punctuation character not in the grammar.
 #[test]
 fn lex_expr_rejects_punctuation_characters() -> crate::ExprResult<()> {
     let punct: &[char] = &[
@@ -295,7 +264,6 @@ fn lex_expr_rejects_punctuation_characters() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Rejects a CJK character as unexpected.
 #[test]
 fn lex_expr_rejects_cjk_character() -> crate::ExprResult<()> {
     let result = lex_expr("\u{4E2D}");
@@ -308,7 +276,6 @@ fn lex_expr_rejects_cjk_character() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Rejects an emoji (multi-byte UTF-8) as unexpected.
 #[test]
 fn lex_expr_rejects_emoji_character() -> crate::ExprResult<()> {
     let result = lex_expr("\u{1F600}");
@@ -321,7 +288,6 @@ fn lex_expr_rejects_emoji_character() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Accepts source exactly at the byte limit with a single long identifier.
 #[test]
 fn lex_expr_accepts_source_exactly_at_byte_limit() -> crate::ExprResult<()> {
     let ident = "a".repeat(crate::lexer::MAX_SOURCE_BYTES);
@@ -332,7 +298,6 @@ fn lex_expr_accepts_source_exactly_at_byte_limit() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Accepts a string literal whose inner content fills the remaining byte budget.
 #[test]
 fn lex_expr_accepts_max_length_string_literal() -> crate::ExprResult<()> {
     let inner_len = crate::lexer::MAX_SOURCE_BYTES.saturating_sub(2);
@@ -347,7 +312,6 @@ fn lex_expr_accepts_max_length_string_literal() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// String containing numeric characters is a text token, not a number.
 #[test]
 fn lex_expr_handles_string_with_numeric_content() -> crate::ExprResult<()> {
     let tokens = lex_expr("\"42\"")?;
@@ -359,7 +323,6 @@ fn lex_expr_handles_string_with_numeric_content() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Operators lex correctly without whitespace separation.
 #[test]
 fn lex_expr_handles_mixed_operators_without_whitespace() -> crate::ExprResult<()> {
     let tokens = lex_expr("1+2*3")?;
@@ -375,7 +338,6 @@ fn lex_expr_handles_mixed_operators_without_whitespace() -> crate::ExprResult<()
     Ok(())
 }
 
-/// References adjacent to operators lex correctly without whitespace.
 #[test]
 fn lex_expr_handles_references_adjacent_to_operators() -> crate::ExprResult<()> {
     let tokens = lex_expr("$a+$b")?;
@@ -389,7 +351,6 @@ fn lex_expr_handles_references_adjacent_to_operators() -> crate::ExprResult<()> 
     Ok(())
 }
 
-/// Dollar followed by a number is a valid reference, not Dollar + Integer.
 #[test]
 fn lex_expr_handles_dollar_followed_by_number_is_reference() -> crate::ExprResult<()> {
     let tokens = lex_expr("$1")?;
@@ -398,7 +359,6 @@ fn lex_expr_handles_dollar_followed_by_number_is_reference() -> crate::ExprResul
     Ok(())
 }
 
-/// Expression with minus-before-minus is two consecutive Sub operators.
 #[test]
 fn lex_expr_handles_consecutive_minus_tokens() -> crate::ExprResult<()> {
     let tokens = lex_expr("1 - - 5")?;
@@ -413,7 +373,6 @@ fn lex_expr_handles_consecutive_minus_tokens() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Verifies that trying to lex i64::MIN as a positive literal is rejected.
 #[test]
 fn lex_expr_rejects_i64_min_positive_magnitude() -> crate::ExprResult<()> {
     let result = lex_expr("9223372036854775808");
@@ -424,7 +383,6 @@ fn lex_expr_rejects_i64_min_positive_magnitude() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// An identifier consisting solely of underscores is valid.
 #[test]
 fn lex_expr_handles_underscore_only_identifier() -> crate::ExprResult<()> {
     let tokens = lex_expr("___")?;
@@ -433,7 +391,6 @@ fn lex_expr_handles_underscore_only_identifier() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Single-character string literal containing just a space.
 #[test]
 fn lex_expr_handles_string_with_single_space() -> crate::ExprResult<()> {
     let tokens = lex_expr("\" \"")?;
@@ -445,7 +402,6 @@ fn lex_expr_handles_string_with_single_space() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// String literal containing operator-like characters.
 #[test]
 fn lex_expr_handles_string_with_operator_characters() -> crate::ExprResult<()> {
     let tokens = lex_expr("\"+ - * / == != < <= > >=\"")?;

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Step parsing logic.
 
 use super::parse::{
     MAX_AST_DEPTH, lookup, mapping, opt_control_str, opt_str, opt_u32, reject_unknown_fields,
@@ -91,7 +90,6 @@ fn parse_step_primitive(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<StepP
                 expected: "string",
             });
         };
-        // Intercept legacy names BEFORE is_primitive() gate to emit correct error
         if key == "parallel" {
             return Err(YamlError::LegacyPrimitive {
                 primitive: "parallel",

@@ -1,11 +1,4 @@
 #![forbid(unsafe_code)]
-//! Policy dispatch fail-closed tests (vb-l5ru0).
-//!
-//! Tests actual public Runtime APIs: live policy evaluation, emergency
-//! deny overlay, and strict policy port failure propagation. All three
-//! tests use genuine accepted artifacts, pending action tickets, and
-//! real FjallRegister effects (or lack thereof). No fake state or cache
-//! substitutes.
 
 #[path = "common/mod.rs"]
 mod common;

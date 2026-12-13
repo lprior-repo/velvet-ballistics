@@ -183,7 +183,6 @@ fn yaml_retry_delay_is_a_journaled_timer_before_next_action() -> TestResult {
             .iter()
             .any(|event| matches!(event, JournalEvent::WaitResolvedEvent { .. }))
     );
-    // Advance through the public timer authority, without blocking the runtime thread.
     let start = std::time::Instant::now();
     while runtime.lookup_pending_action_ticket(RUN, 1).is_none()
         && start.elapsed() < std::time::Duration::from_secs(2)

@@ -2,7 +2,6 @@ use super::canonical_finish_slot;
 use super::resolve_slot_reference;
 use super::*;
 
-/// Finish uses the same declaration and prior-output environment as expressions.
 pub(crate) fn canonical_finish_slot_with_step_outputs(
     result: &crate::ScalarValue,
     outputs: &HashMap<String, SlotIdx>,

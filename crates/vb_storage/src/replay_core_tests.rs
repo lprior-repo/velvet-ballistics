@@ -147,11 +147,7 @@ mod replay_core_tests {
     #[test]
     fn replay_events_detects_non_contiguous_sequences() {
         let run = RunId::new(3);
-        let events = vec![
-            make_run_accepted(run, 0),
-            // Missing seq 1
-            make_step_started(run, 2, 0),
-        ];
+        let events = vec![make_run_accepted(run, 0), make_step_started(run, 2, 0)];
         let mut tracker = ActionReplayTracker::new();
         let result = replay_events(&events, &mut tracker, &[]);
         assert!(

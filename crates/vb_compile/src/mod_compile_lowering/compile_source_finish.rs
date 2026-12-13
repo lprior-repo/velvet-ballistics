@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Finalize source metadata, encode the artifact digest and validate the lowered workflow.
 
 use super::*;
 use crate::{CompileError, CompileErrors};

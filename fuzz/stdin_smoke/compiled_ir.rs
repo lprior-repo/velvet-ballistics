@@ -1,4 +1,3 @@
-//! Fuzz target: compiled_ir.
 
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {

@@ -137,7 +137,6 @@ fn retained_value_tampering_with_recomputed_envelope_checksum_is_rejected() -> T
         crate::decode_record::<RunInputsRecord>(&bytes, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES),
         Err(JournalError::PayloadDigestMismatch)
     ));
-    // A new internally consistent input record still cannot impersonate the committed receipt.
     let original = retained()?;
     record.input_digest = compute_input_digest(&record.inputs)?;
     assert!(matches!(

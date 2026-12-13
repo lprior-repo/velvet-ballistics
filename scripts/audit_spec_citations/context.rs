@@ -42,7 +42,6 @@ fn u64_to_usize(val: u64) -> Result<usize, String> {
 }
 
 fn extract_identifiers(text: &str) -> Vec<String> {
-    // Split at non-identifier chars, then find first letter/underscore start
     text.split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_'))
         .filter(|token| !token.is_empty())
         .filter_map(|token| {
@@ -56,13 +55,11 @@ fn extract_identifiers(text: &str) -> Vec<String> {
 }
 
 fn expand_context(ctx_ids: Vec<String>, stop: &[&str]) -> BTreeSet<String> {
-    // Filter base tokens: len > 2, not in STOP
     let base: BTreeSet<String> = ctx_ids
         .into_iter()
         .filter(|id| id.len() > 2 && !stop.contains(&id.as_str()))
         .collect();
 
-    // Add Mirror suffix BEFORE underscore-component expansion
     let mirrored: BTreeSet<String> = base
         .iter()
         .filter_map(|id| id.strip_prefix("Mirror"))
@@ -71,7 +68,6 @@ fn expand_context(ctx_ids: Vec<String>, stop: &[&str]) -> BTreeSet<String> {
         .collect();
     let expanded: BTreeSet<String> = base.union(&mirrored).cloned().collect();
 
-    // Underscore-component expansion
     let components: BTreeSet<String> = expanded
         .iter()
         .flat_map(|id| id.split('_'))
@@ -80,15 +76,12 @@ fn expand_context(ctx_ids: Vec<String>, stop: &[&str]) -> BTreeSet<String> {
         .collect();
     let expanded: BTreeSet<String> = expanded.union(&components).cloned().collect();
 
-    // Lowercase expansion
     let lower: BTreeSet<String> = expanded.iter().map(|id| id.to_lowercase()).collect();
     expanded.iter().chain(lower.iter()).cloned().collect()
 }
 
 fn span_components(span_ids: &[String], stop: &[&str]) -> BTreeSet<String> {
-    // Retain ALL full span tokens (original behavior)
     let full: BTreeSet<String> = span_ids.iter().cloned().collect();
-    // Add underscore parts only if len > 2 and not in STOP
     let parts: BTreeSet<String> = span_ids
         .iter()
         .flat_map(|t| t.split('_'))

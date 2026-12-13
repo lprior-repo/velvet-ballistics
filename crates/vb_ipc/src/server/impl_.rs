@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! IPC server construction and public polling boundary.
 use super::{IpcServer, IpcServerError, WorkflowResolver};
 use mio::net::UnixListener;
 use mio::{Events, Interest, Poll, Token};
@@ -22,8 +21,6 @@ fn remove_socket_file(socket_path: &Path) {
     remove_socket_file_checked(socket_path);
 }
 
-/// Unlinks the socket at `socket_path` only while it is still the inode this
-/// server bound, so a successor's reclaimed socket is never deleted by a late drop.
 fn remove_owned_socket_file(socket_path: &Path, owned: (u64, u64)) {
     let Ok(metadata) = std::fs::symlink_metadata(socket_path) else {
         return;
@@ -161,10 +158,8 @@ impl Drop for IpcServer {
 }
 
 impl IpcServer {
-    /// Default idle timeout before a stalled client connection is evicted.
     pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
-    /// Creates a new IPC server bound to the given Unix socket path.
     pub fn bind(socket_path: &Path) -> Result<Self, IpcServerError> {
         let (listener, poll) = bind_listener(socket_path)?;
         let bound = std::fs::symlink_metadata(socket_path)
@@ -189,24 +184,20 @@ impl IpcServer {
         })
     }
 
-    /// Configures the idle timeout before stalled clients are evicted.
     pub fn with_idle_timeout(mut self, idle_timeout: Duration) -> Self {
         self.idle_timeout = idle_timeout;
         self
     }
 
-    /// Updates the idle timeout before stalled clients are evicted.
     pub fn set_idle_timeout(&mut self, idle_timeout: Duration) {
         self.idle_timeout = idle_timeout;
     }
 
-    /// Returns the configured idle timeout for connected clients.
     #[must_use]
     pub const fn idle_timeout(&self) -> Duration {
         self.idle_timeout
     }
 
-    /// Polls one bounded reactor turn; readiness survives a turn budget.
     pub fn poll_once(
         &mut self,
         runtime: &mut Runtime,
@@ -215,7 +206,6 @@ impl IpcServer {
         self.poll_once_with_resolver(runtime, timeout, None)
     }
 
-    /// Polls one bounded reactor turn with an explicit workflow resolver.
     pub fn poll_once_with_resolver(
         &mut self,
         runtime: &mut Runtime,

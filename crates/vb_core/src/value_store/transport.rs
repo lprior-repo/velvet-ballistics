@@ -1,6 +1,7 @@
-//! Allocation-free checkpoint inspection and serialization for cold transport.
 mod budget;
 mod cursor;
+#[cfg(test)]
+mod mutation_cases_tests;
 mod scan;
 mod view;
 pub use budget::{CheckpointTransportBudget, CheckpointTransportError, TransportUsage};

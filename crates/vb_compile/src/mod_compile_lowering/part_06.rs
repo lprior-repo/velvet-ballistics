@@ -15,17 +15,12 @@ use vb_core::{
     WorkflowError, WorkflowParts,
 };
 
-/// Lowers a `choose` primitive into a `ChooseSlot` node.
-///
-/// Follows the critical choose lowering rule: conditions are
-/// pre-materialized boolean slots, not raw YAML condition strings.
 pub fn lower_choose(
     id: StepIdx,
     branches: Vec<SlotBranch>,
     otherwise: Option<StepIdx>,
     builder: &mut SlotCompiler,
 ) -> Result<CompiledNode, CompileError> {
-    // Fanout limit: choose cannot have more than 64 branches
     if branches.len() > 64 {
         return Err(CompileError::PrimitiveLoweringLimitExceeded {
             primitive: "choose",
@@ -50,7 +45,6 @@ pub fn lower_choose(
     ))
 }
 
-/// Lowers a `for_each` primitive into `ForEachStart`, body, and `ForEachJoin` nodes.
 pub fn lower_for_each(
     id: StepIdx,
     input: SlotIdx,
@@ -89,7 +83,6 @@ pub fn lower_for_each(
     ])
 }
 
-/// Lowers a `together` (parallel) primitive into `TogetherStart`, branch, and `TogetherJoin` nodes.
 pub fn lower_together(
     id: StepIdx,
     branches: Vec<StepIdx>,
@@ -126,12 +119,10 @@ pub fn lower_together(
     Ok(nodes)
 }
 
-/// Allocates a fresh accumulator slot for the together primitive.
 pub(super) fn alloc_accumulator_slot(builder: &mut SlotCompiler) -> Result<SlotIdx, CompileError> {
     builder.allocate_slot()
 }
 
-/// Lowers a `reduce` (summarize) primitive into reduction IR nodes.
 pub fn lower_reduce(
     id: StepIdx,
     input: SlotIdx,

@@ -1,17 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Node execution dispatch. Maps each `CompiledNodeKind` variant to its
-//! dedicated per-kind handler.
-//!
-//! Split into focused submodules:
-//! - `budget`: retry-attempt counter and overflow handling.
-//! - `dispatch`: the main `execute_node_full` dispatcher.
-//! - `handlers`: shared attempt-slot reader for retry budget.
-//! - `handlers_compound`: for_each / together / collect / reduce /
-//!   repeat handler helpers.
-//! - `handlers_suspend`: wait / ask / do / error-handler handlers.
-//! - `signals`: `EngineSignal`-fallback conversion.
-
 mod budget;
 mod concurrent_support;
 mod dispatch;

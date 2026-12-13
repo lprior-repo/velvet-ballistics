@@ -1,16 +1,5 @@
-//! Iterative step-tree checks: empty choose/together bodies and constant faults.
-
 use crate::mod_compile_errors::CompileError;
 
-/// Iterative checks over a step and every nested body/branch (explicit heap
-/// stack instead of recursion, Rule 1). Children are pushed in reverse so
-/// errors land in the same depth-first pre-order the recursive version
-/// produced. Step IDs and outputs are lexically scoped, so nested
-/// duplicates are shadowing, not errors.
-///
-/// Termination: each step is visited exactly once, so iterations are
-/// bounded by the AST node count and stack depth never exceeds nesting
-/// depth.
 pub(super) fn check_step_tree(step: &crate::StepAst, errors: &mut Vec<CompileError>) {
     let mut stack = vec![step];
     while let Some(step) = stack.pop() {
@@ -62,9 +51,6 @@ pub(super) fn check_step_tree(step: &crate::StepAst, errors: &mut Vec<CompileErr
     }
 }
 
-/// A `set` value with no references that is shaped like arithmetic is fully
-/// evaluated at compile time; a fault (division by zero, overflow) is a
-/// compile error instead of a deferred runtime failure.
 fn check_constant_fault(step: &crate::StepAst, value: &str, errors: &mut Vec<CompileError>) {
     let trimmed = value.trim();
     if trimmed.contains('$') {

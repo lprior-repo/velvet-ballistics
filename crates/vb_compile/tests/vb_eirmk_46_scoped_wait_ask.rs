@@ -1,17 +1,3 @@
-//! vb-eirmk.4.6: scoped Wait/Ask lowering with evidence-aware error/retry controls.
-//!
-//! Covers the bead contract through the registered `compile_workflow` entry
-//! point: initial suspension/resume IR, `on_error` handler dispatch and
-//! `try_again` retry controls via the shared dispatcher, timeout/deadline
-//! binding, duplicate/stale answer rejection, lexical scope confinement, and
-//! taint rejection of possibly-skipped suspension inputs. Named lexical
-//! references reuse vb-8eocj.8; retry bounds reuse vb-sfhyj resource
-//! contracts. Runtime ticket fencing (duplicate/stale Ask tickets) is owned
-//! and tested by vb_runtime; this suite pins the compile-time IR contract.
-//!
-//! No code here emits filler `Nop` nodes: suspension flows lower directly to
-//! `WaitUntil`/`WaitEvent` and `Ask`/`AskResume` pairs.
-
 use vb_compile::{CompileError, CompileErrors, compile_workflow};
 use vb_core::workflow::{CompiledRetryPolicy, ErrorRouting, NodeContinuation};
 use vb_core::{CompiledNode, CompiledNodeKind, CompiledWorkflow, SlotIdx, StepIdx};

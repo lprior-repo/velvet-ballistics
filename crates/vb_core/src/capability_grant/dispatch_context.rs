@@ -2,7 +2,6 @@ use super::{ApproverId, CapabilityScopeSpec, GrantDispatchContext, GrantTimeMs, 
 use crate::{ActionTicket, WorkflowDigest};
 
 impl GrantDispatchContext {
-    /// Bundles the expected bindings with caller-owned time/revocation.
     #[allow(clippy::too_many_arguments)]
     #[must_use]
     pub fn new(

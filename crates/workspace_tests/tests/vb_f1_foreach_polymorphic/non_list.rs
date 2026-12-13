@@ -49,7 +49,6 @@ pub(crate) fn check() -> TestResult {
     assert_eq!(state.frame.read_taint(reply_slot)?, Taint::Secret);
     let start = state.workflow.node(failed).ok_or("missing failed node")?;
     assert!(matches!(start.kind, K::ForEachStart { .. }));
-    // The Runtime's own validated retry checkpoint supplies the exact failed input.
     let result = drive_deterministic_full(
         &state.workflow,
         &mut state.frame,

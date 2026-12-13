@@ -3,10 +3,6 @@ use vb_core::action::{ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::capability::Capability;
 use vb_core::ids::{RunId, SeqNo};
 
-// =====================================================================
-// compute_idempotency_key
-// =====================================================================
-
 #[test]
 fn idempotency_key_is_deterministic() {
     let key1 = compute_idempotency_key(RunId::new(1), 1, SeqNo::new(2), ActionId::new(3));
@@ -42,12 +38,8 @@ fn idempotency_key_with_zero_inputs_is_deterministic() {
     assert_eq!(key1, key2);
 }
 
-/// Regression test for the bit-field overlap bug: different (seq, action)
-/// tuples that previously collided must now produce distinct keys.
 #[test]
 fn idempotency_key_no_overlap_collision() {
-    // With the old shifts (seq<<64, action<<80), bits [111:80] overlapped.
-    // seq=0x100 action=0 and seq=0 action=0x100 produced the same key.
     let key1 = compute_idempotency_key(RunId::new(1), 1, SeqNo::new(0x100), ActionId::new(0));
     let key2 = compute_idempotency_key(RunId::new(1), 1, SeqNo::new(0), ActionId::new(0x100));
     assert_ne!(
@@ -72,10 +64,6 @@ fn idempotency_key_with_large_values() {
     );
     assert_eq!(key1, key2);
 }
-
-// =====================================================================
-// execute_retry_check
-// =====================================================================
 
 #[test]
 fn retry_check_routes_to_body_when_below_max() {
@@ -139,10 +127,6 @@ fn retry_check_default_policy_exhausts_at_three() {
     assert_eq!(target, StepIdx::new(8));
 }
 
-// =====================================================================
-// execute_error_handler
-// =====================================================================
-
 #[test]
 fn error_handler_routes_to_handler_on_retryable_failure() {
     let failure = ActionFailure {
@@ -195,10 +179,6 @@ fn error_handler_routes_to_handler_on_unknown_retryable() {
     assert_eq!(target, StepIdx::new(8));
 }
 
-// =====================================================================
-// resolve_contract
-// =====================================================================
-
 fn make_contract(id: u16) -> ActionContract {
     ActionContract {
         id: ActionId::new(id),
@@ -242,7 +222,6 @@ fn resolve_contract_finds_matching_contract_by_index_and_id() {
 
 #[test]
 fn resolve_contract_rejects_id_mismatch() {
-    // Contract at index 0 has id=0, but we request id=99 at index 99
     let contracts = vec![make_contract(0)];
     let result = resolve_contract(ActionId::new(99), &contracts);
     assert!(result.is_err());
@@ -250,12 +229,9 @@ fn resolve_contract_rejects_id_mismatch() {
 
 #[test]
 fn resolve_contract_rejects_when_index_matches_but_id_differs() {
-    // Contract at index 0 has id=5 (not 0), so index lookup returns it
-    // but the filter rejects it because c.id != action(0)
     let mut c = make_contract(5);
     c.id = ActionId::new(5);
     let contracts = vec![c];
-    // ActionId::new(0) -> index 0, but contract there has id=5, mismatch
     let result = resolve_contract(ActionId::new(0), &contracts);
     assert!(
         result.is_err(),
@@ -276,10 +252,6 @@ fn resolve_contract_returns_last_contract() {
     let result = resolve_contract(ActionId::new(2), &contracts);
     assert!(result.is_ok());
 }
-
-// =====================================================================
-// execute_do capability checking
-// =====================================================================
 
 fn make_contract_with_capability(action_id: ActionId, cap: Capability) -> ActionContract {
     ActionContract {
@@ -358,10 +330,6 @@ fn execute_do_succeeds_when_required_capability_is_granted() {
     assert!(result.is_ok());
     assert!(matches!(result.unwrap(), RuntimeSignal::AwaitingAction(_)));
 }
-
-// =====================================================================
-// resume_action_outcome capacity gate
-// =====================================================================
 
 #[test]
 fn resume_retries_when_attempt_below_capacity() {

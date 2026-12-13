@@ -1,5 +1,3 @@
-//! Module: step_helpers
-
 use crate::app_impl::prelude::*;
 
 pub(crate) struct StepStateSnapshots {
@@ -105,7 +103,6 @@ pub(crate) fn execute_step_isolated(
         return code;
     }
 
-    // Capture before state for delta computation
     let before_pc = frame.pc();
     let before_slots = frame.slots_snapshot();
     let before_taint = frame.taint_snapshot();
@@ -131,13 +128,11 @@ pub(crate) fn execute_step_isolated(
         }
     };
 
-    // Capture after state for delta computation
     let after_pc = frame.pc();
     let after_slots = frame.slots_snapshot();
     let after_taint = frame.taint_snapshot();
     let after_states = frame.states_snapshot();
 
-    // Compute deltas
     let pc_delta = serde_json::json!({
         "before": before_pc.get(),
         "after": after_pc.get()
@@ -153,7 +148,6 @@ pub(crate) fn execute_step_isolated(
         "state_deltas": state_deltas
     });
 
-    // Build state snapshots for structured output
     let snapshots = StepStateSnapshots {
         before_pc,
         after_pc,

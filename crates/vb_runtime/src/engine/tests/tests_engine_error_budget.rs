@@ -1,6 +1,3 @@
-// =====================================================================
-// RuntimeEngineError tests
-// =====================================================================
 
 #[test]
 fn runtime_engine_error_from_engine_error() {
@@ -97,9 +94,6 @@ fn runtime_engine_error_taint_violation_reports_step() {
     }
 }
 
-// =====================================================================
-// Step budget tests
-// =====================================================================
 
 #[test]
 fn step_budget_new_with_zero_allows_no_steps() {

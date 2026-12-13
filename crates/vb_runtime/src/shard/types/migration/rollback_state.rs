@@ -1,5 +1,3 @@
-// Bounded rollback state machine. Requires target FIFO staged first.
-// The owner retains both custody buffers and this state across refusal.
 use super::custody_stage::{Accept, MigrationCustody, TransferProgress};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,9 +27,6 @@ impl MigrationRollback {
         })
     }
 
-    // Each invocation transfers at most one envelope; refusal retains it.
-    // Without refusal, completion needs original combined command count + 3 calls.
-    // Refusal consumes a call; retain this state and both buffers for later work.
     pub(crate) fn step<T>(
         &mut self,
         source: &mut MigrationCustody<T>,

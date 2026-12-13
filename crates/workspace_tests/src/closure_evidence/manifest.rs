@@ -1,5 +1,3 @@
-//! Manifest JSONL parsing with checked row numbering.
-
 pub(crate) fn parse_manifest(jsonl_text: &str) -> (Vec<(usize, serde_json::Value)>, Vec<String>) {
     let parsed = jsonl_text.lines().enumerate().try_fold(
         (Vec::new(), Vec::new()),

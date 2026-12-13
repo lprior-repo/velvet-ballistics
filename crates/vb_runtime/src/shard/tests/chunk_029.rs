@@ -1,6 +1,5 @@
 #[test]
 fn runtime_timer_fired_returns_invalid_timer_fire_when_old_replaced_timer_event_arrives() {
-    // Given a timed wait has captured a TimerFired authority token.
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = timed_wait_then_finish_workflow() else {
@@ -45,10 +44,8 @@ fn runtime_timer_fired_returns_invalid_timer_fire_when_old_replaced_timer_event_
         Some(replacement_timer)
     );
 
-    // When the stale captured event arrives after the timer has been replaced.
     assert_eq!(shard.enqueue(stale_command), Ok(()));
 
-    // Then stale delivery must be rejected exactly and the current timer must remain pending.
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidTimerFire));
     assert_eq!(shard.pending_timer_clone(), after_replacement_pending);
     assert_eq!(shard.counters().snapshot().runs_completed, 0);
@@ -56,7 +53,6 @@ fn runtime_timer_fired_returns_invalid_timer_fire_when_old_replaced_timer_event_
 
 #[test]
 fn runtime_run_only_timer_fired_fails_closed_without_consuming_live_timer() {
-    // Given a public Runtime has a live wait timer with capturable authority.
     let Some(shard_count) = std::num::NonZeroUsize::new(1) else {
         return;
     };
@@ -78,13 +74,11 @@ fn runtime_run_only_timer_fired_fails_closed_without_consuming_live_timer() {
             .saturating_duration_since(std::time::Instant::now()),
     );
 
-    // When legacy run-only delivery is called, it must fail closed rather than fabricate authority.
     assert_eq!(
         runtime.timer_fired(run),
         Err(RuntimeError::InvalidTimerFire)
     );
 
-    // Then the captured typed authority is still valid and can complete the run.
     assert_eq!(runtime.timer_entry_fired(captured), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
     assert_eq!(runtime.counters_snapshot().runs_completed, 1);
@@ -92,7 +86,6 @@ fn runtime_run_only_timer_fired_fails_closed_without_consuming_live_timer() {
 
 #[test]
 fn runtime_timer_fired_returns_invalid_timer_fire_when_cancelled_timer_event_arrives() {
-    // Given a timed wait has a captured TimerFired authority token.
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = timed_wait_then_finish_workflow() else {
@@ -126,10 +119,8 @@ fn runtime_timer_fired_returns_invalid_timer_fire_when_cancelled_timer_event_arr
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(shard.pending_timer_count(), 0);
 
-    // When the stale captured event arrives after cancel.
     assert_eq!(shard.enqueue(stale_command), Ok(()));
 
-    // Then stale delivery must map to InvalidTimerFire, not RunNotFound/no-op/success.
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidTimerFire));
     assert_eq!(shard.pending_timer_count(), 0);
     assert_eq!(shard.pending_timer_get(run), None);
@@ -139,7 +130,6 @@ fn runtime_timer_fired_returns_invalid_timer_fire_when_cancelled_timer_event_arr
 
 #[test]
 fn runtime_timer_fired_returns_invalid_timer_fire_when_terminal_timer_event_arrives() {
-    // Given a timed wait run has already reached a terminal completed state.
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = timed_wait_then_finish_workflow() else {
@@ -178,10 +168,8 @@ fn runtime_timer_fired_returns_invalid_timer_fire_when_terminal_timer_event_arri
     assert_eq!(terminal_timer.kind, PendingTimerKind::Wait);
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
 
-    // When a stale captured timer event targets the terminal run.
     assert_eq!(shard.enqueue(terminal_command), Ok(()));
 
-    // Then it must be rejected as stale timer authority and must not resurrect/progress.
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidTimerFire));
     assert_eq!(shard.pending_timer_count(), 0);
     assert_eq!(shard.pending_timer_get(run), None);
@@ -190,7 +178,6 @@ fn runtime_timer_fired_returns_invalid_timer_fire_when_terminal_timer_event_arri
 
 #[test]
 fn timer_fired_command_exposes_generation_deadline_and_kind_authority_metadata() {
-    // Given the public shard command that represents timer delivery.
     let run = super::RunId::new(7_109);
     let generation = 1_u64;
     let deadline = std::time::Instant::now();
@@ -202,7 +189,6 @@ fn timer_fired_command_exposes_generation_deadline_and_kind_authority_metadata()
         kind,
     };
 
-    // Then State 10 must expose typed production-bound authority/freshness metadata.
     match command {
         ShardCommand::TimerFired {
             run: actual_run,
@@ -221,16 +207,13 @@ fn timer_fired_command_exposes_generation_deadline_and_kind_authority_metadata()
 
 #[test]
 fn timer_wheel_fired_entry_carries_freshness_metadata_for_runtime_validation() {
-    // Given a wheel emits a due timer.
     let mut wheel = crate::shard::timer_wheel::TimerWheel::new();
     let deadline = std::time::Instant::now();
     let run = super::RunId::new(7_110);
     assert_eq!(wheel.insert(run, deadline, PendingTimerKind::Wait), Ok(()));
 
-    // When the due entry is emitted.
     let fired = wheel.fire_expired(deadline);
 
-    // Then runtime-visible timer delivery must include freshness authority metadata.
     assert_eq!(fired.len(), 1);
     let [entry] = fired.as_slice() else {
         panic!("exactly one timer entry must fire for authority metadata check");
@@ -243,7 +226,6 @@ fn timer_wheel_fired_entry_carries_freshness_metadata_for_runtime_validation() {
 
 #[test]
 fn shard_pending_timer_generation_overflow_fails_closed_without_wrap() -> Result<(), String> {
-    // Given a run is waiting and its live timer has reached the maximum generation.
     let config = small_config();
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared_journal: crate::journal::SharedRuntimeJournal = journal.clone();
@@ -283,13 +265,11 @@ fn shard_pending_timer_generation_overflow_fails_closed_without_wrap() -> Result
         .snapshot()
         .map_err(|error| format!("volatile journal snapshot failed: {error:?}"))?;
 
-    // When registration tries to replace the timer, generation must not wrap to 1.
     assert!(matches!(
         shard.await_timer(run, state, PendingTimerKind::Ask),
         Err(RuntimeError::InvalidTimerFire)
     ));
 
-    // Then the existing max-generation timer and run state remain intact.
     assert_eq!(shard.pending_timer_get(run), Some(timer));
     assert_eq!(shard.run_state_contains(run), true);
     assert_eq!(shard.run_state_get(run), Some(&state_before));
@@ -469,7 +449,6 @@ fn runtime_ask_timer_append_failure_does_not_register_pending_timer() {
 
 #[test]
 fn runtime_timer_fired_rejects_wrong_generation_authority() {
-    // Given a run with a live wait timer.
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = timed_wait_then_finish_workflow() else {
@@ -491,7 +470,6 @@ fn runtime_timer_fired_rejects_wrong_generation_authority() {
         panic!("timed wait must register one pending timer before generation mismatch test");
     };
 
-    // When the delivery carries a generation that cannot match the captured timer.
     assert_eq!(
         shard.enqueue(ShardCommand::TimerFired {
             run,
@@ -502,7 +480,6 @@ fn runtime_timer_fired_rejects_wrong_generation_authority() {
         Ok(())
     );
 
-    // Then it is stale authority and must not consume the live timer.
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidTimerFire));
     assert_eq!(shard.pending_timer_clone(), pending_before);
     assert_eq!(shard.counters().snapshot().runs_completed, 0);
@@ -510,7 +487,6 @@ fn runtime_timer_fired_rejects_wrong_generation_authority() {
 
 #[test]
 fn runtime_timer_fired_rejects_wrong_deadline_authority() {
-    // Given a run with a live wait timer.
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = timed_wait_then_finish_workflow() else {
@@ -533,7 +509,6 @@ fn runtime_timer_fired_rejects_wrong_deadline_authority() {
     };
     let wrong_deadline = std::time::Instant::now() + std::time::Duration::from_secs(86_400);
 
-    // When the delivery carries a deadline that cannot match the captured timer.
     assert_eq!(
         shard.enqueue(ShardCommand::TimerFired {
             run,
@@ -544,7 +519,6 @@ fn runtime_timer_fired_rejects_wrong_deadline_authority() {
         Ok(())
     );
 
-    // Then it is stale authority and must not consume the live timer.
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidTimerFire));
     assert_eq!(shard.pending_timer_clone(), pending_before);
     assert_eq!(shard.counters().snapshot().runs_completed, 0);
@@ -552,7 +526,6 @@ fn runtime_timer_fired_rejects_wrong_deadline_authority() {
 
 #[test]
 fn runtime_timer_fired_rejects_wrong_kind_authority() {
-    // Given a run with a live wait timer.
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = timed_wait_then_finish_workflow() else {
@@ -574,7 +547,6 @@ fn runtime_timer_fired_rejects_wrong_kind_authority() {
         panic!("timed wait must register one pending timer before kind mismatch test");
     };
 
-    // When the delivery carries Ask authority for a Wait timer.
     assert_eq!(
         shard.enqueue(ShardCommand::TimerFired {
             run,
@@ -585,7 +557,6 @@ fn runtime_timer_fired_rejects_wrong_kind_authority() {
         Ok(())
     );
 
-    // Then it is stale authority and must not consume the live timer.
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidTimerFire));
     assert_eq!(shard.pending_timer_clone(), pending_before);
     assert_eq!(shard.counters().snapshot().runs_completed, 0);

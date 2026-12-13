@@ -3,9 +3,6 @@ impl RunAggregate {
         self.terminal_runs.contains(&run)
     }
 
-    /// Retains terminal identity only after active run-state ownership has
-    /// left `Shard::runs`, and clears runtime plus active-boundary side data
-    /// for that run.
     pub(crate) fn terminal_insert(
         &mut self,
         runs: &IndexMap<RunId, RunState>,

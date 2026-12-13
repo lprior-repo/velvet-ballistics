@@ -1,17 +1,17 @@
-(* LifecycleJournal.tla
- *
- * Bounded TLC model for vb-qi37.16.5 LifecycleJournal obligations.
- *
- * Contract boundary:
- * - TLA+ owns temporal lifecycle/journal/replay behavior.
- * - Rust/Verus owns local typestate and function-level proof obligations.
- *
- * Finite reductions used by TLC:
- * - one in-flight command at a time (serial CLI/runtime dispatch);
- * - bounded journal length from LifecycleJournal.cfg;
- * - bounded answer domain from LifecycleJournal.cfg;
- * - no symmetry reduction.
- *)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ---- MODULE LifecycleJournal ----
 

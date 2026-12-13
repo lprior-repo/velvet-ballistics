@@ -1,5 +1,3 @@
-//! Private diagnostic-domain module.
-
 mod codes;
 mod collection;
 mod kind;

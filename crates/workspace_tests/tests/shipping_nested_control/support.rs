@@ -1,10 +1,3 @@
-//! Owned shipping harness for nested outer/inner control cells.
-//!
-//! Bead: vb-eirmk.4.7.4. Builds real YAML from the frozen shared fixture,
-//! admits it through the owned submission API on a strict Fjall journal,
-//! drives the live runtime to a nonterminal cut inside the nested body,
-//! drops everything, and proves recovery/resume/replay parity.
-
 #![forbid(unsafe_code)]
 
 use std::num::NonZeroUsize;
@@ -37,7 +30,6 @@ pub(crate) const INPUT_TAINTS: [Taint; 2] = [Taint::Secret, Taint::DerivedFromSe
 pub(crate) const SENTINEL: i64 = 42;
 pub(crate) const LEAF: i64 = 9;
 
-/// One legal or prohibited matrix cell with its distinct run id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Cell {
     pub(crate) outer: &'static str,
@@ -75,7 +67,6 @@ fn family_index(family: &str) -> u64 {
     }
 }
 
-/// Builds a cell with a distinct, deterministic run id.
 pub(crate) fn cell(outer: &'static str, inner: &'static str) -> Cell {
     let encoded = family_index(outer)
         .checked_mul(8)
@@ -90,7 +81,6 @@ pub(crate) fn cell(outer: &'static str, inner: &'static str) -> Cell {
     Cell::new(outer, inner, run)
 }
 
-/// Documented multiplicity of a compound family body (shared component oracle).
 pub(crate) fn multiplicity(family: &str) -> usize {
     match family {
         "repeat" | "for_each" | "collect" | "reduce" => 2,
@@ -101,7 +91,6 @@ pub(crate) fn multiplicity(family: &str) -> usize {
 const INNER_BODY: &str = "- id: leaf\n  set: {output: leaf, value: '9'}\n";
 const TAIL: &str = "- id: tail\n  set: {output: tail, value: '$vars.sentinel'}\n";
 
-/// Builds the real source for one cell from the frozen shared fixture helpers.
 pub(crate) fn source_for(cell: Cell) -> TestResult<String> {
     let inner_body = compound(cell.inner, "inner", INNER_BODY)?;
     let outer_body = format!("{inner_body}{TAIL}");

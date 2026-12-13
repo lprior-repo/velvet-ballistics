@@ -1,14 +1,6 @@
 use tempfile::Builder;
 use vb_storage::{FjallJournal, KeyspaceProfile, keyspace_options_for};
 
-/// Test that opening the journal succeeds, which implicitly verifies all
-/// declared keyspaces are opened. If any keyspace declaration fails,
-/// FjallJournal::open() returns an error.
-///
-/// The complete declared keyspace set and profile assignments are verified
-/// in the unit test all_declared_keyspaces_are_opened_with_correct_profiles
-/// in crates/vb_storage/src/journal/core.rs, which has access to the
-/// internal database field.
 #[test]
 fn journal_open_succeeds_for_all_declared_keyspaces() {
     let dir = Builder::new()
@@ -16,7 +8,6 @@ fn journal_open_succeeds_for_all_declared_keyspaces() {
         .tempdir()
         .unwrap();
     let journal = FjallJournal::open(&dir, None).unwrap();
-    // If we got here, all keyspaces were opened successfully
     drop(journal);
 }
 
@@ -26,13 +17,10 @@ fn hot_profile_has_bloom_filter_with_10_bits_per_key() {
     use vb_storage::types::keyspace_options_for;
 
     let opts = keyspace_options_for(KeyspaceProfile::Hot);
-    // FilterPolicy has Deref to [FilterPolicyEntry]
-    // Hot profile must use Bloom filter at 10 bits/key
     assert!(
         !opts.filter_policy.is_empty(),
         "Hot profile should have a filter policy"
     );
-    // Verify it's a Bloom filter entry
     let first = &opts.filter_policy[0];
     assert!(
         matches!(first, fjall::config::FilterPolicyEntry::Bloom(_)),
@@ -74,15 +62,11 @@ fn cold_profile_kv_separation_threshold_is_4096() {
 
 #[test]
 fn cold_profile_has_default_bloom_filter() {
-    // Cold profile uses default filter policy (not explicitly set)
-    // The default is a bloom filter with 10 bits per key
     let opts = keyspace_options_for(KeyspaceProfile::Cold);
-    // Verify it's not the disabled filter - default has Bloom at 10 bits/key
     assert!(
         !opts.filter_policy.is_empty(),
         "Cold profile should use the default bloom filter"
     );
-    // Verify it's a Bloom filter
     let first = &opts.filter_policy[0];
     assert!(
         matches!(first, fjall::config::FilterPolicyEntry::Bloom(_)),

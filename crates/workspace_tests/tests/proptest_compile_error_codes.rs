@@ -1,16 +1,9 @@
-//! Property test: CompileError symbolic code registration and consistency.
-//!
-//! Invariant: All CompileError symbolic codes from `.code()` are registered
-//!            in CODE_REGISTRY. The code() return type is SymbolicCode.
-//! Invariant: symbolic_code() is consistent with code().
-
 #![forbid(unsafe_code)]
 
 use vb_compile::{CompileError, SourceMark};
 use vb_core::diagnostic::{CODE_REGISTRY, HasSymbolicCode, SymbolicCode};
 use vb_core::ids::ActionId;
 
-/// Build a SourceMark with unavailable flag (tree-only validation path).
 fn unavailable_mark() -> SourceMark {
     SourceMark {
         index: 0,
@@ -21,10 +14,8 @@ fn unavailable_mark() -> SourceMark {
     }
 }
 
-/// Enumerate a representative sample of CompileError variants.
 fn compile_error_sample() -> Vec<CompileError> {
     vec![
-        // YAML structural errors
         CompileError::SourceTooLarge {
             actual: 1024,
             limit: 512,
@@ -37,7 +28,6 @@ fn compile_error_sample() -> Vec<CompileError> {
         },
         CompileError::BadValue,
         CompileError::FloatForbidden,
-        // Limits
         CompileError::DepthLimit {
             depth: 64,
             limit: 63,
@@ -55,7 +45,6 @@ fn compile_error_sample() -> Vec<CompileError> {
             actual: 10000,
             limit: 1000,
         },
-        // Missing / unknown fields
         CompileError::MissingField { field: "steps" },
         CompileError::UnknownTopLevelField {
             field: Box::<str>::from("extra"),
@@ -67,7 +56,6 @@ fn compile_error_sample() -> Vec<CompileError> {
         CompileError::UnknownTriggerKind {
             trigger: Box::<str>::from("cron"),
         },
-        // Step-level errors
         CompileError::EmptySteps,
         CompileError::InvalidName {
             field: "id",
@@ -113,7 +101,6 @@ fn compile_error_sample() -> Vec<CompileError> {
         },
         CompileError::LastStepMustFinish,
         CompileError::UnsupportedConstantValue { step: 1 },
-        // References
         CompileError::UnknownReferenceRoot {
             reference: Box::<str>::from("$foo.bar"),
             root: Box::<str>::from("foo"),
@@ -140,7 +127,6 @@ fn compile_error_sample() -> Vec<CompileError> {
             label: Box::<str>::from("missing"),
         },
         CompileError::UnreachableStep { step: 5 },
-        // Type mismatch
         CompileError::TypeMismatch {
             field: "id",
             expected: "string",
@@ -151,7 +137,6 @@ fn compile_error_sample() -> Vec<CompileError> {
             slot: 99,
         },
         CompileError::SecretTaintLeak { field: "output" },
-        // Expression errors
         CompileError::ExpressionUnexpectedChar {
             expression: Box::<str>::from("1+@"),
             index: 2,
@@ -197,7 +182,6 @@ fn compile_error_sample() -> Vec<CompileError> {
             side_effect: vb_core::SideEffect::Writes,
             reason: Box::<str>::from("unsafe retry"),
         },
-        // Input schema
         CompileError::UnknownInputSchemaField {
             field: Box::<str>::from("extra"),
         },
@@ -213,7 +197,6 @@ fn compile_error_sample() -> Vec<CompileError> {
         CompileError::UnknownOutputName {
             name: Box::<str>::from("missing"),
         },
-        // Trigger field errors
         CompileError::TriggerShape {
             trigger: Box::<str>::from("http"),
             expected: "object",
@@ -231,7 +214,6 @@ fn compile_error_sample() -> Vec<CompileError> {
             field: "method",
             expected: "string",
         },
-        // Canonical YAML
         CompileError::CanonicalYaml {
             category: "parse_error",
             message: Box::<str>::from("syntax error"),
@@ -278,7 +260,6 @@ fn compile_error_code_and_symbolic_code_consistent() {
 
 #[test]
 fn compile_error_code_return_type_is_symbolic_code() {
-    // Compile-time type check: code() returns SymbolicCode, not &'static str.
     fn _assert_returns_symbolic_code(_f: fn(&CompileError) -> SymbolicCode) {}
     _assert_returns_symbolic_code(CompileError::code);
 }
@@ -291,8 +272,6 @@ fn compile_error_diagnostic_code_aliases_code() {
 
 #[test]
 fn compile_error_compilation_specific_codes_present() {
-    // Verify that all symbolic codes returned by CompileError::code()
-    // for compilation-specific errors are in the registry.
     let errors = compile_error_sample();
     let mut all_codes: Vec<&str> = errors.iter().map(|e| e.code().as_str()).collect();
     all_codes.sort_unstable();

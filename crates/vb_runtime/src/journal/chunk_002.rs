@@ -1,5 +1,4 @@
 impl StorageRuntimeJournal {
-    /// Strict journal with explicitly checked registered executor startup authority.
     pub fn shared_strict_with_catalog(
         journal: Arc<FjallJournal>,
         catalog: Arc<vb_storage::executor::ExecutorCatalog>,
@@ -11,7 +10,6 @@ impl StorageRuntimeJournal {
         })
     }
 
-    /// Creates an adapter that uses journaled appends without a per-event sync barrier.
     #[must_use]
     pub fn journaled(journal: Arc<FjallJournal>) -> Self {
         Self {
@@ -21,7 +19,6 @@ impl StorageRuntimeJournal {
         }
     }
 
-    /// Creates an adapter that forces a strict durability barrier for every append.
     #[must_use]
     pub fn strict(journal: Arc<FjallJournal>) -> Self {
         Self {
@@ -31,13 +28,11 @@ impl StorageRuntimeJournal {
         }
     }
 
-    /// Creates a shared journaled adapter for direct runtime construction.
     #[must_use]
     pub fn shared_journaled(journal: Arc<FjallJournal>) -> SharedRuntimeJournal {
         Arc::new(Self::journaled(journal))
     }
 
-    /// Creates a shared strict adapter for direct runtime construction.
     #[must_use]
     pub fn shared_strict(journal: Arc<FjallJournal>) -> SharedRuntimeJournal {
         Arc::new(Self::strict(journal))

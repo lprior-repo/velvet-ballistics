@@ -1,26 +1,10 @@
 #![forbid(unsafe_code)]
-//! Field-level YAML accessors shared by the AST parsers: mapping lookup, typed
-//! scalar extraction, and unknown-key rejection.
 
 use super::types::*;
 use crate::yaml_error::{YamlError, YamlResult};
 
-/// Maximum recursion depth allowed while lowering YAML nodes into the AST.
-///
-/// Matches [`crate::yaml_limits::YamlLimits::default`]'s `max_depth` so direct
-/// calls to [`parse_workflow_ast`] (or callers passing large custom limits)
-/// cannot overflow the stack on deeply nested steps or author values.
 pub(super) const MAX_AST_DEPTH: u16 = 64;
 
-// ---------------------------------------------------------------------------
-// Helpers that work on &Yaml<'_> using as_mapping_get
-//
-// The `Yaml` type provides `as_mapping_get(&str)` which returns
-// `Option<&Yaml>` and handles lifetime bridging internally. Missing keys
-// yield `None`.
-// ---------------------------------------------------------------------------
-
-/// Look up a key in a mapping node. Returns `None` for absent keys.
 pub(super) fn lookup<'a>(node: &'a saphyr::Yaml<'_>, key: &str) -> Option<&'a saphyr::Yaml<'a>> {
     node.as_mapping_get(key)
 }
@@ -60,7 +44,6 @@ pub(super) fn reject_unknown_fields(node: &saphyr::Yaml<'_>, allowed: &[&str]) -
     Ok(())
 }
 
-/// Require a non-empty string field.
 pub(super) fn require_str(node: &saphyr::Yaml<'_>, field: &'static str) -> YamlResult<String> {
     match lookup(node, field) {
         None => Err(YamlError::MissingField { field }),
@@ -74,7 +57,6 @@ pub(super) fn require_str(node: &saphyr::Yaml<'_>, field: &'static str) -> YamlR
     }
 }
 
-/// Require a non-empty string from a sub-node, with a context label.
 pub(super) fn require_str_in(
     node: &saphyr::Yaml<'_>,
     field: &str,
@@ -92,7 +74,6 @@ pub(super) fn require_str_in(
     }
 }
 
-/// Require a scalar string or integer from a sub-node, with a context label.
 pub(super) fn require_scalar_in(
     node: &saphyr::Yaml<'_>,
     field: &str,
@@ -113,8 +94,6 @@ pub(super) fn require_scalar_in(
     }
 }
 
-/// Optional string field. A present field with the wrong type is an error,
-/// never silently treated as absent.
 pub(super) fn opt_str(node: &saphyr::Yaml<'_>, field: &'static str) -> YamlResult<Option<String>> {
     match lookup(node, field) {
         None => Ok(None),
@@ -128,8 +107,6 @@ pub(super) fn opt_str(node: &saphyr::Yaml<'_>, field: &'static str) -> YamlResul
     }
 }
 
-/// Optional control field (`with`, `then`): presence is what the compiler
-/// gates on, so a present field of any shape stays present.
 pub(super) fn opt_control_str(
     node: &saphyr::Yaml<'_>,
     field: &'static str,
@@ -147,8 +124,6 @@ pub(super) fn opt_control_str(
     }
 }
 
-/// Optional u32 field. A present field with the wrong type or out of range
-/// is an error, never silently treated as absent.
 pub(super) fn opt_u32(node: &saphyr::Yaml<'_>, field: &'static str) -> YamlResult<Option<u32>> {
     match lookup(node, field) {
         None => Ok(None),
@@ -168,7 +143,6 @@ pub(super) fn opt_u32(node: &saphyr::Yaml<'_>, field: &'static str) -> YamlResul
     }
 }
 
-/// Require a u16 field.
 pub(super) fn require_u16(node: &saphyr::Yaml<'_>, field: &'static str) -> YamlResult<u16> {
     match lookup(node, field) {
         None => Err(YamlError::MissingField { field }),

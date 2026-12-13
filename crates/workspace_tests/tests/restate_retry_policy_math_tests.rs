@@ -85,10 +85,6 @@ proptest! {
 
     #[test]
     fn fast_forward_matches_repeated_next((policy, max_interval_ms) in policy_strategy(), count in 0u16..=512) {
-        // RE-013: `initial_cursor` now returns `Result`. `policy_strategy()`
-        // constrains `max_attempts >= 1`, so the Err branch is unreachable.
-        // Proptest's macro doesn't support arbitrary Result `?`, so we
-        // convert a regression into a test failure with a typed message.
         let start = policy.initial_cursor().map_err(|error| {
             proptest::test_runner::TestCaseError::fail(format!(
                 "policy_strategy must yield valid policies, initial_cursor error: {error:?}"

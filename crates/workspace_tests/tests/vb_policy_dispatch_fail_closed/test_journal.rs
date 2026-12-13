@@ -1,7 +1,3 @@
-//! Test-only RuntimeJournal wrapper that overrides only
-//! append_policy_decision_strict to return a controlled failure.
-//! All other methods delegate to the real underlying journal.
-
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -9,8 +5,6 @@ use vb_runtime::journal::{RuntimeJournal, SharedRuntimeJournal, StorageRuntimeJo
 use vb_runtime::{RuntimeError, RuntimeResult};
 use vb_storage::{EventSeq, FjallJournal};
 
-/// Test wrapper that delegates all real methods but overrides
-/// append_policy_decision_strict to return a specific test error.
 pub(crate) struct FailingPolicyPortJournal {
     inner: SharedRuntimeJournal,
     policy_port_called: Arc<AtomicBool>,
@@ -115,8 +109,6 @@ impl RuntimeJournal for FailingPolicyPortJournal {
     ) -> RuntimeResult<()> {
         self.policy_port_called.store(true, Ordering::SeqCst);
 
-        // Capture (decision, seq) pair BEFORE old single-decision capture
-        // so exact single-call + seq verification is possible.
         {
             let mut calls = self.captured_calls.lock().map_err(|_| RuntimeError::Core {
                 source: Box::new(vb_core::errors::CoreError::InternalInvariantViolation {
@@ -126,8 +118,6 @@ impl RuntimeJournal for FailingPolicyPortJournal {
             calls.push((decision.clone(), seq));
         }
 
-        // Old single-decision capture for backwards compat with existing
-        // test assertions.
         let mut captured = self
             .captured_decision
             .lock()

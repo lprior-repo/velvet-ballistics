@@ -114,7 +114,6 @@
             matches!(result, Err(RecoveryError::UnsupportedFrameSeed { run: found, .. }) if found == run),
             "frame seed alone must be rejected: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
     #[test]
@@ -192,7 +191,6 @@
             matches!(result, Err(RecoveryError::UnsupportedFrameSeed { run: found, .. }) if found == run),
             "frame seed alone must be rejected: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
     #[test]
@@ -294,7 +292,6 @@
             matches!(result, Err(RecoveryError::UnsupportedFrameSeed { run: found, .. }) if found == run),
             "frame seed alone must be rejected: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
     #[test]
@@ -312,9 +309,6 @@
         )];
 
         let result = hydrate_run_frame(&snapshot, &tail, run);
-        // The snapshot+tail path has no accepted-artifact ABI evidence in
-        // this legacy signature, so an action completion envelope must now
-        // fail closed instead of hydrating with unauthenticated action ABI.
         assert!(
             matches!(
                 result,
@@ -325,7 +319,6 @@
         );
     }
 
-    // --- Invariant: Dimension integrity ---
 
     #[test]
     fn hydrate_run_frame_maintains_dimension_integrity() {
@@ -349,19 +342,12 @@
         ];
 
         let result = hydrate_run_frame(&snapshot, &tail, run);
-        // The snapshot+tail path remains a lower-level mechanism that
-        // can still build a frame from durable evidence. The events-only
-        // `hydrate_run_frame_from_events` path now fails closed with
-        // `UnsupportedFrameSeed` because a frame seed alone never carries
-        // the full RunState.
         assert!(
             result.is_ok(),
             "snapshot+tail hydration must succeed: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
-    // --- Invariant: Deterministic ---
 
     #[test]
     fn hydrate_run_frame_is_deterministic() {
@@ -394,17 +380,11 @@
         }
     }
 
-    // --- Additional edge case tests for coverage ---
 
     #[test]
     fn hydrate_run_frame_wait_scheduled_marks_waiting() {
         let run = RunId::new(1);
         let snapshot = empty_snapshot(run, EventSeq::new(0));
-        // The typed cannot-resume gate (BLOCKER 4) now rejects pending
-        // waits/asks before frame allocation. To exercise the lower-
-        // level frame-state machinery (`mark_waiting`), the tail must
-        // carry both the WaitScheduledEvent and the WaitResolvedEvent
-        // for the same step so the gate is closed.
         let tail = vec![
             JournalEvent::StepStarted {
                 run,
@@ -427,25 +407,16 @@
         ];
 
         let result = hydrate_run_frame(&snapshot, &tail, run);
-        // After the typed gate passes (wait was resolved in the tail),
-        // the lower-level frame-state machinery applies the wait +
-        // resolution to the frame. The frame is successfully built.
         assert!(
             result.is_ok(),
             "snapshot+tail hydration must succeed for resolved wait: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
     #[test]
     fn hydrate_run_frame_ask_scheduled_marks_asking() {
         let run = RunId::new(1);
         let snapshot = empty_snapshot(run, EventSeq::new(0));
-        // The typed cannot-resume gate (BLOCKER 4) now rejects pending
-        // asks before frame allocation. To exercise the lower-level
-        // frame-state machinery (`mark_asking`), the tail must carry
-        // both the AskScheduledEvent and the AskAnsweredEvent for the
-        // same step so the gate is closed.
         let tail = vec![
             JournalEvent::StepStarted {
                 run,
@@ -468,14 +439,10 @@
         ];
 
         let result = hydrate_run_frame(&snapshot, &tail, run);
-        // After the typed gate passes (ask was answered in the tail),
-        // the lower-level frame-state machinery applies the ask +
-        // answer to the frame. The frame is successfully built.
         assert!(
             result.is_ok(),
             "snapshot+tail hydration must succeed for answered ask: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
     #[test]
@@ -509,7 +476,6 @@
             matches!(result, Err(RecoveryError::UnsupportedFrameSeed { run: found, .. }) if found == run),
             "frame seed alone must be rejected: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
     #[test]
@@ -538,16 +504,10 @@
         ];
 
         let result = hydrate_run_frame(&snapshot, &tail, run);
-        // The snapshot+tail path remains a lower-level mechanism that
-        // can still build a frame from durable evidence. The events-only
-        // `hydrate_run_frame_from_events` path now fails closed with
-        // `UnsupportedFrameSeed` because a frame seed alone never carries
-        // the full RunState.
         assert!(
             result.is_ok(),
             "snapshot+tail hydration must succeed: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
     #[test]
@@ -570,16 +530,10 @@
         ];
 
         let result = hydrate_run_frame(&snapshot, &tail, run);
-        // The snapshot+tail path remains a lower-level mechanism that
-        // can still build a frame from durable evidence. The events-only
-        // `hydrate_run_frame_from_events` path now fails closed with
-        // `UnsupportedFrameSeed` because a frame seed alone never carries
-        // the full RunState.
         assert!(
             result.is_ok(),
             "snapshot+tail hydration must succeed: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
     #[test]
@@ -664,26 +618,12 @@
             matches!(result, Err(RecoveryError::UnsupportedFrameSeed { run: found, .. }) if found == run),
             "frame seed alone must be rejected: {result:?}"
         );
-        // frame binding removed: storage boundary now fails closed.
     }
 
-    // --- Frame-level comparison: snapshot+tail vs full journal ---
-    //
-    // NOTE: This test documents that hydrate_run_frame(snap, tail) and
-    // hydrate_run_frame_from_events(all_events) are DIFFERENT code paths that
-    // produce different frames in general due to:
-    // 1. max_parallel_in_flight tracking (hydrate_run_frame doesn't set it,
-    //    hydrate_run_frame_from_events does via compute_parallel_in_flight)
-    // 2. Different execution paths (snapshot+tail vs full replay)
-    //
-    // The issue description asks for a test proving equivalence, but such a test
-    // would fail because the paths are not equivalent. This test documents the
-    // actual relationship.
     #[test]
     fn hydrate_run_frame_vs_full_journal_frame_comparison() {
         let run = RunId::new(9999);
 
-        // Events: RunAccepted, StepStarted, StepSucceeded
         let all_events = vec![
             JournalEvent::RunAccepted {
                 run,
@@ -704,7 +644,6 @@
             },
         ];
 
-        // Snapshot at seq=1, tail = events after seq=1
         let snapshot_seq = EventSeq::new(1);
         let tail: Vec<JournalEvent> = all_events
             .iter()
@@ -720,14 +659,6 @@
             taint: Vec::new(),
         };
 
-        // The snapshot+tail path remains a lower-level mechanism that
-        // can still build a frame from durable evidence. The events-only
-        // `hydrate_run_frame_from_events` path now fails closed with
-        // `UnsupportedFrameSeed` because a frame seed alone never carries
-        // the full RunState. The test now exercises the same end-to-end
-        // shape through the storage boundary: the frame seed alone is
-        // rejected, but the snapshot+tail path is still permitted to
-        // produce a frame that satisfies the runtime's contract.
         let frame_from_snapshot =
             hydrate_run_frame(&snapshot, &tail, run).expect("snapshot+tail should succeed");
         let journal_result = hydrate_run_frame_from_events(&all_events, run);
@@ -736,10 +667,6 @@
             "events-only hydration must be rejected: {journal_result:?}"
         );
 
-        // Basic assertions: the snapshot+tail path still produces a
-        // frame with the expected run id, dimensions, pc, and step
-        // state. The events-only path now fails closed so we no
-        // longer compare the two frames.
         assert_eq!(frame_from_snapshot.run_id(), run);
         assert_eq!(frame_from_snapshot.step_count(), 1);
         assert_eq!(frame_from_snapshot.slot_count(), 0);

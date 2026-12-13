@@ -1,18 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Deterministic drive loop for the runtime engine.
-//!
-//! Split into focused submodules:
-//! - `actions`: `SlotWritten` evidence emission, collect-slot lookup,
-//!   and `TogetherStart` branch counting.
-//! - `loop_step`: top-level `drive_deterministic_full` and
-//!   `drive_with_actions` orchestration.
-//! - `recovery`: drive-state object that records evidence gaps so
-//!   `read_slot` errors are surfaced instead of swallowed.
-//! - `timers`: step-budget consumption helpers.
-//! - `transitions`: `begin_drive_step` / `finish_drive_step` and
-//!   signal classification.
-
 pub(crate) mod actions;
 mod loop_rearm;
 pub(crate) mod loop_step;

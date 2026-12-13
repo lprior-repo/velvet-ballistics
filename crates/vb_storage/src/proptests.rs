@@ -54,10 +54,6 @@ mod proptests {
             run_val in 1u64..=1000u64,
             seq_val in 0u64..=100u64,
         ) {
-            // Given a RunAccepted event (all journal events share the same encode/decode path)
-            // When encoded with MAGIC_JOURNAL_EVENT and the given kind, then decoded
-            // Then either the round trip preserves the original event (matching kind)
-            // or the decode returns RecordKindPayloadMismatch (kind != RunAccepted).
             let run = RunId::new(run_val);
             let seq = EventSeq::new(seq_val);
             let event = crate::JournalEvent::RunAccepted {
@@ -96,16 +92,13 @@ mod proptests {
                 MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
             );
             match (decoded, kind_id) {
-                // Matching kind must round-trip the original event.
                 (Ok((_envelope, decoded_event)), 10) => {
                     prop_assert_eq!(decoded_event, event);
                 }
-                // Mismatched kind must be rejected with RecordKindPayloadMismatch.
                 (Err(crate::JournalError::RecordKindPayloadMismatch { envelope_kind, payload_kind }), k) if k != RecordKind::RunAccepted.id() => {
                     prop_assert_eq!(envelope_kind, k);
                     prop_assert_eq!(payload_kind, RecordKind::RunAccepted.id());
                 }
-                // Any other outcome is a contract violation: parity must be enforced.
                 (other, k) => {
                     prop_assert!(
                         false,
@@ -122,9 +115,6 @@ mod proptests {
             run_val in 1u64..=10000u64,
             seq_val in 0u64..=1000u64,
         ) {
-            // Given the same run and seq inputs
-            // When run_event_key is called twice
-            // Then both results are identical
             let run = RunId::new(run_val);
             let seq = EventSeq::new(seq_val);
             let key1 = run_event_key(run, seq);
@@ -136,18 +126,12 @@ mod proptests {
 
         #[test]
         fn event_seq_new_never_panics_for_valid_values(val in 0u64..=u64::MAX) {
-            // Given any valid u64
-            // When EventSeq::new is called
-            // Then get() returns the same value
             let seq = EventSeq::new(val);
             prop_assert_eq!(seq.get(), val);
         }
 
         #[test]
         fn record_kind_id_roundtrip(kind_id in 1u16..=50u16) {
-            // Given a valid record kind id
-            // When it matches a known RecordKind variant
-            // Then the id() round-trips correctly
             let kind = match kind_id {
                 1 => RecordKind::WorkflowSource,
                 2 => RecordKind::CompiledIr,
@@ -282,10 +266,6 @@ mod proptests {
         }
     }
 
-    // ---------------------------------------------------------------------------
-    // Recovery Proptest Invariants — PPI-001 through PPI-004
-    // ---------------------------------------------------------------------------
-
     proptest! {
         #![proptest_config(recovery_proptest_config())]
 
@@ -295,8 +275,6 @@ mod proptests {
             step_count in 1u16..=5u16,
             seed_val in 0u64..=99u64,
         ) {
-            // PPI-001: Deterministic Replay Invariant
-            // Replaying the same event slice twice produces bit-equivalent RecoveryHydration.
             use crate::recovery::recover_runtime_summary;
             use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest};
             use tempfile::TempDir;
@@ -304,7 +282,6 @@ mod proptests {
             let run = RunId::new(run_val);
             let digest = WorkflowDigest::from_bytes([seed_val as u8; 32]);
 
-            // Build a simple event sequence
             let mut events = Vec::new();
             events.push(crate::JournalEvent::RunAccepted {
                 run,
@@ -368,8 +345,6 @@ mod proptests {
             tail_count in 0u16..=5u16,
             run_val in 1u64..=1000u64,
         ) {
-            // PPI-002: Snapshot-Tail Monotonicity Invariant
-            // Tail events after watermark never erase snapshot facts without replacement.
             use crate::recovery::hydrate_run_frame;
             use vb_core::{RunId, StepIdx, WorkflowDigest};
             use crate::recovery::RunSnapshot;
@@ -417,7 +392,6 @@ mod proptests {
         fn ppi_003_no_recovery_data_for_nonexistent_run(
             run_val in 10000u64..=20000u64,
         ) {
-            // PPI-003: NoRecoveryData for run with no events
             use crate::recovery::{recover_runtime_summary, RecoveryError};
             use vb_core::RunId;
             use tempfile::TempDir;
@@ -444,7 +418,6 @@ mod proptests {
             action_val in 1u64..=500u64,
             step_val in 0u16..=10u16,
         ) {
-            // PPI-004: ActionReplayTracker::is_resolved is idempotent
             use crate::recovery::ActionReplayTracker;
             use vb_core::{ActionId, StepIdx};
 
@@ -475,9 +448,6 @@ mod proptests {
 fn drop_persists_without_panic() -> Result<(), Box<dyn std::error::Error>> {
     use crate::{EventSeq, FjallJournal, JournalEvent};
     use vb_core::{RunId, WorkflowDigest};
-    // Given a journal with one appended event
-    // When the journal is dropped
-    // Then it should not panic (persist is best-effort)
     let temp_dir = tempfile::tempdir()?;
     {
         let journal = FjallJournal::open(temp_dir.path(), None)?;
@@ -488,7 +458,6 @@ fn drop_persists_without_panic() -> Result<(), Box<dyn std::error::Error>> {
         };
         journal.append_journaled(&event)?;
     }
-    // reopen to verify data survived drop persist
     let reopened = FjallJournal::open(temp_dir.path(), None)?;
     let events = reopened.events_for_run(RunId::new(1))?;
     if events.len() != 1 {
@@ -501,9 +470,6 @@ fn drop_persists_without_panic() -> Result<(), Box<dyn std::error::Error>> {
 fn events_for_run_uses_snapshot_isolation() -> Result<(), Box<dyn std::error::Error>> {
     use crate::{EventSeq, FjallJournal, JournalEvent};
     use vb_core::{RunId, StepIdx, WorkflowDigest};
-    // Given a journal with two events
-    // When events_for_run is called
-    // Then it should return a consistent snapshot even if writes interleave
     let temp_dir = tempfile::tempdir()?;
     let journal = FjallJournal::open(temp_dir.path(), None)?;
     let event0 = JournalEvent::RunAccepted {
@@ -536,12 +502,9 @@ fn events_for_run_uses_snapshot_isolation() -> Result<(), Box<dyn std::error::Er
 fn open_with_custom_cache_size() -> Result<(), Box<dyn std::error::Error>> {
     use crate::{EventSeq, FjallConfig, FjallJournal, JournalEvent};
     use vb_core::{RunId, WorkflowDigest};
-    // Given a custom FjallConfig with 512 MiB cache
-    // When the journal is opened with that config
-    // Then it should open successfully
     let temp_dir = tempfile::tempdir()?;
     let config = FjallConfig {
-        cache_size_bytes: 536_870_912, // 512 MiB
+        cache_size_bytes: 536_870_912,
     };
     let journal = FjallJournal::open(temp_dir.path(), Some(config))?;
     let event = JournalEvent::RunAccepted {
@@ -561,9 +524,6 @@ fn open_with_custom_cache_size() -> Result<(), Box<dyn std::error::Error>> {
 fn open_store_uses_default_config() -> Result<(), Box<dyn std::error::Error>> {
     use crate::{EventSeq, JournalEvent, open_store};
     use vb_core::{RunId, WorkflowDigest};
-    // Given no explicit config
-    // When open_store is called
-    // Then it should open with the default 256 MiB cache
     let temp_dir = tempfile::tempdir()?;
     let journal = open_store(temp_dir.path())?;
     let event = JournalEvent::RunAccepted {
@@ -607,7 +567,6 @@ fn admit_compiled_artifact_accepts_valid_workflow() -> Result<(), Box<dyn std::e
         None,
         None,
     );
-    // Build parts with digest zeroed, compute correct digest, then set it.
     let parts_zeroed = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -674,13 +633,12 @@ fn admit_compiled_artifact_rejects_checksum_mismatch() {
         None,
         None,
     );
-    // Build a workflow with a wrong digest that won't match the content hash.
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("checksum_test"),
         input_slots: Box::new([]),
-        digest: WorkflowDigest::from_bytes([8u8; 32]), // wrong digest
+        digest: WorkflowDigest::from_bytes([8u8; 32]),
         nodes: Box::from([node, finish]),
         expressions: Box::from([]),
         accessors: Box::from([]),
@@ -700,11 +658,6 @@ fn admit_compiled_artifact_rejects_checksum_mismatch() {
     ));
 }
 
-/// Helper: build a valid CompiledWorkflow with a self-consistent BLAKE3 digest.
-///
-/// Computes the digest by hashing the serialized parts with the digest field zeroed,
-/// then sets the computed hash as the digest. This matches the checksum verification
-/// used in `submit_artifact`.
 #[allow(dead_code)]
 fn build_valid_workflow_for_submit() -> vb_core::CompiledWorkflow {
     use vb_core::ids::ConstIdx;
@@ -747,7 +700,6 @@ fn build_valid_workflow_for_submit() -> vb_core::CompiledWorkflow {
         step_names: Box::from([]),
     };
 
-    // Compute digest from content with digest field zeroed.
     let hash_bytes = postcard::to_allocvec(&parts_zeroed).expect("serialize parts");
     let computed = blake3::hash(&hash_bytes);
     let correct_parts = WorkflowParts {
@@ -780,7 +732,6 @@ fn submit_artifact_valid_workflow_succeeds() {
     assert_eq!(artifact.source_digest.as_bytes(), source_digest.as_bytes());
     assert_eq!(artifact.verification.digest, artifact.digest);
 
-    // Verify it was stored.
     let loaded = journal
         .compiled_ir(artifact.digest)
         .expect("load compiled ir");
@@ -803,7 +754,6 @@ fn submit_artifact_checksum_mismatch_rejected() {
     let temp_dir = tempfile::tempdir().expect("tempdir");
     let journal = FjallJournal::open(temp_dir.path(), None).expect("journal open");
 
-    // Build a workflow with a wrong digest.
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {
@@ -825,7 +775,7 @@ fn submit_artifact_checksum_mismatch_rejected() {
         source_metadata: None,
         name: Box::from("mismatch_test"),
         input_slots: Box::new([]),
-        digest: WorkflowDigest::from_bytes([0xAA; 32]), // wrong digest
+        digest: WorkflowDigest::from_bytes([0xAA; 32]),
         nodes: Box::from([node, finish]),
         expressions: Box::from([]),
         accessors: Box::from([]),
@@ -848,8 +798,6 @@ fn submit_artifact_checksum_mismatch_rejected() {
 
 #[test]
 fn submit_artifact_stale_digest_rejected() {
-    // Verify that submitting an artifact with a stale digest (from a different
-    // workflow version) is rejected by the checksum gate.
     use crate::{FjallJournal, JournalError, submit_artifact};
     use vb_core::RuntimePolicy;
     use vb_core::{
@@ -863,14 +811,11 @@ fn submit_artifact_stale_digest_rejected() {
     let workflow = build_valid_workflow_for_submit();
     let original_digest = workflow.digest();
 
-    // Submit the valid artifact first.
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
         .expect("original submit should succeed");
     assert_eq!(artifact.source_digest, original_digest);
     assert_eq!(artifact.verification.digest, artifact.digest);
 
-    // Now try to submit a different workflow claiming the same digest.
-    // Build a different workflow.
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {
@@ -892,7 +837,7 @@ fn submit_artifact_stale_digest_rejected() {
         source_metadata: None,
         name: Box::from("different_workflow"),
         input_slots: Box::new([]),
-        digest: original_digest, // claiming the SAME digest
+        digest: original_digest,
         nodes: Box::from([node, finish]),
         expressions: Box::from([]),
         accessors: Box::from([]),
@@ -904,10 +849,6 @@ fn submit_artifact_stale_digest_rejected() {
         step_names: Box::from([]),
     };
     let stale = CompiledWorkflow::try_from_parts(parts).expect("structurally valid");
-    // The stale workflow claims the same digest as the original but has different
-    // content (I64(9999) vs Bool(true)). Under Strict/Journaled policy, the
-    // checksum gate must reject this because the hash of the content won't match
-    // the claimed digest.
     let stale_result = submit_artifact(&journal, &stale, RuntimePolicy::Strict);
     assert!(
         matches!(stale_result, Err(JournalError::ArtifactChecksumMismatch)),

@@ -61,8 +61,6 @@ pub(super) fn prefix(
                 _ => None,
             })
             .ok_or("public resume marker absent")?;
-        // Hostile metadata composition: preserve the public marker payload and place
-        // it after a historical failure. This is not a current Strict crash prefix.
         prefix.push(JournalEvent::RunResumed {
             run: marker.0,
             seq: EventSeq::new(
@@ -79,8 +77,6 @@ pub(super) fn prefix(
     drop(issuer);
     copy_retained_rows(&issuer_path, path)?;
     let journal = Arc::new(FjallJournal::open(path, None)?);
-    // Materialize a negative legacy shape from actual proposed records. The adapter
-    // rejected its whole batch; it never claimed that a partial Strict commit passed.
     journal.append_strict_batch(&prefix)?;
     Ok((journal, issued))
 }

@@ -83,8 +83,6 @@ pub(super) fn serve(
     if !body_held {
         drop(stream.take());
     }
-    // For held-body mode keep the socket open with exactly zero body bytes until
-    // the bounded production operation finishes. No arbitrary caller delay exists.
     for _ in 0..POLLS {
         if released.load(Ordering::Acquire) {
             drop(stream.take());

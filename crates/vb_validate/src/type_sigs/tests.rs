@@ -1,8 +1,6 @@
 #[cfg(test)]
 use crate::type_sigs::{ResourceLimits, Taint, ValueFact, ValueType, WorkflowTypes};
 
-// -- ValueType::as_str tests --
-
 #[test]
 fn value_type_as_str_returns_correct_names() {
     assert_eq!(ValueType::Null.as_str(), "null");
@@ -13,8 +11,6 @@ fn value_type_as_str_returns_correct_names() {
     assert_eq!(ValueType::List.as_str(), "list");
     assert_eq!(ValueType::Any.as_str(), "any");
 }
-
-// -- Taint::merge tests --
 
 #[test]
 fn taint_merge_clean_clean_is_clean() {
@@ -35,8 +31,6 @@ fn taint_merge_clean_secret_is_secret() {
 fn taint_merge_secret_secret_is_secret() {
     assert_eq!(Taint::Secret.merge(Taint::Secret), Taint::Secret);
 }
-
-// -- ValueFact constructor tests --
 
 #[test]
 fn value_fact_clean_creates_clean_taint() {
@@ -88,8 +82,6 @@ fn value_fact_secret_all_types() {
     }
 }
 
-// -- ResourceLimits default tests --
-
 #[test]
 fn resource_limits_default_values() {
     let limits = ResourceLimits::default();
@@ -113,15 +105,11 @@ fn workflow_types_default_is_empty() {
     assert!(wf.steps.is_empty());
 }
 
-// -- ValueType Copy/PartialEq tests --
-
 #[test]
 fn value_type_equality() {
     assert_eq!(ValueType::Number, ValueType::Number);
     assert_ne!(ValueType::Number, ValueType::Text);
 }
-
-// -- Taint Copy/PartialEq tests --
 
 #[test]
 fn taint_equality() {

@@ -1,15 +1,3 @@
-//! Integration tests for Repeat digest coverage (bead vb-xi2f.31).
-//!
-//! Proof obligations: PO-011, PO-012.
-//!
-//! These tests verify end-to-end that both compile paths produce correct
-//! repeat-aware digests:
-//! - PO-011: compile_workflow path (YamlCompiler::compile → compile_source)
-//! - PO-012: compile_source path (direct AST → IR)
-//!
-//! Each test uses real YAML fixtures and asserts that different repeat
-//! configurations produce different WorkflowDigest values.
-
 use vb_compile::parse_workflow_source;
 use vb_compile::{compile_source, compile_workflow};
 
@@ -45,46 +33,30 @@ fn compile_source_from_yaml(steps: &str) -> Result<vb_core::CompiledWorkflow, St
     })
 }
 
-// =========================================================================
-// PO-011: test_compile_workflow_repeat_digest
-// =========================================================================
-
-/// PO-011 / INTEGRATION-REPEAT-001: compile_workflow produces correct
-/// repeat-aware digest.
-///
-/// End-to-end verification that the compile_workflow path embeds correct
-/// repeat digest, with both max_attempts and body hashed.
 #[test]
 fn test_compile_workflow_repeat_digest() -> Result<(), String> {
-    // Workflow A: repeat max_attempts=3 with Set body
     let steps_a = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt_a\n          set:\n            output: attempted\n            value: \"42\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    // Workflow B: repeat max_attempts=7 with same Set body
     let steps_b = "  - id: retry\n    repeat:\n      max_attempts: 7\n      steps:\n        - id: attempt_b\n          set:\n            output: attempted\n            value: \"42\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    // Workflow C: repeat max_attempts=3 with different Set body value
-    // (single-step body as required by lowering validation)
     let steps_c = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt_c\n          set:\n            output: attempted\n            value: \"99\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let wf_a = compile_workflow_from_yaml(steps_a)?;
     let wf_b = compile_workflow_from_yaml(steps_b)?;
     let wf_c = compile_workflow_from_yaml(steps_c)?;
 
-    // Different max_attempts → different digest
     assert_ne!(
         wf_a.digest(),
         wf_b.digest(),
         "compile_workflow: different max_attempts (3 vs 7) must produce different digests"
     );
 
-    // Different body value → different digest (same max_attempts)
     assert_ne!(
         wf_a.digest(),
         wf_c.digest(),
         "compile_workflow: different body Set value (42 vs 99) must produce different digests"
     );
 
-    // Different max_attempts AND different body → different digest
     assert_ne!(
         wf_b.digest(),
         wf_c.digest(),
@@ -93,7 +65,6 @@ fn test_compile_workflow_repeat_digest() -> Result<(), String> {
     Ok(())
 }
 
-/// PO-011 extended: compile_workflow with minimal repeat body.
 #[test]
 fn test_compile_workflow_repeat_digest_empty_body() -> Result<(), String> {
     let steps_max3 = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: inner\n          set:\n            output: a\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -111,7 +82,6 @@ fn test_compile_workflow_repeat_digest_empty_body() -> Result<(), String> {
     Ok(())
 }
 
-/// PO-011 extended: compile_workflow idempotency (same config → same digest).
 #[test]
 fn test_compile_workflow_repeat_digest_idempotent() -> Result<(), String> {
     let steps = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -127,39 +97,24 @@ fn test_compile_workflow_repeat_digest_idempotent() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// PO-012: test_compile_source_repeat_digest
-// =========================================================================
-
-/// PO-012 / INTEGRATION-REPEAT-002: compile_source produces correct
-/// repeat-aware digest.
-///
-/// End-to-end verification that the compile_source path (via part_01.rs →
-/// part_05.rs) embeds correct repeat digest.
 #[test]
 fn test_compile_source_repeat_digest() -> Result<(), String> {
-    // Workflow A: repeat max_attempts=3 with Set body
     let steps_a = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt_a\n          set:\n            output: attempted\n            value: \"42\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    // Workflow B: repeat max_attempts=7 with same Set body
     let steps_b = "  - id: retry\n    repeat:\n      max_attempts: 7\n      steps:\n        - id: attempt_b\n          set:\n            output: attempted\n            value: \"42\"\n  - id: done\n    finish:\n      result: 0\n";
 
-    // Workflow C: repeat max_attempts=3 with different Set body value
-    // (single-step body as required by lowering validation)
     let steps_c = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt_c\n          set:\n            output: attempted\n            value: \"99\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let wf_a = compile_source_from_yaml(steps_a)?;
     let wf_b = compile_source_from_yaml(steps_b)?;
     let wf_c = compile_source_from_yaml(steps_c)?;
 
-    // Different max_attempts → different digest
     assert_ne!(
         wf_a.digest(),
         wf_b.digest(),
         "compile_source: different max_attempts (3 vs 7) must produce different digests"
     );
 
-    // Different body value → different digest
     assert_ne!(
         wf_a.digest(),
         wf_c.digest(),
@@ -168,7 +123,6 @@ fn test_compile_source_repeat_digest() -> Result<(), String> {
     Ok(())
 }
 
-/// PO-012 extended: compile_source with empty repeat body.
 #[test]
 fn test_compile_source_repeat_digest_empty_body() -> Result<(), String> {
     let steps_max3 = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: inner\n          set:\n            output: a\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -186,7 +140,6 @@ fn test_compile_source_repeat_digest_empty_body() -> Result<(), String> {
     Ok(())
 }
 
-/// PO-012 extended: compile_source idempotency.
 #[test]
 fn test_compile_source_repeat_digest_idempotent() -> Result<(), String> {
     let steps = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -202,7 +155,6 @@ fn test_compile_source_repeat_digest_idempotent() -> Result<(), String> {
     Ok(())
 }
 
-/// PO-011 extended: compile_workflow with max_attempts at maximum u16 boundary.
 #[test]
 fn test_compile_workflow_repeat_digest_max_u16_boundary() -> Result<(), String> {
     let steps_max = "  - id: retry\n    repeat:\n      max_attempts: 65535\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -210,7 +162,6 @@ fn test_compile_workflow_repeat_digest_max_u16_boundary() -> Result<(), String> 
     let wf1 = compile_workflow_from_yaml(steps_max)?;
     let wf2 = compile_workflow_from_yaml(steps_max)?;
 
-    // Idempotency: same boundary value compiled twice → same digest
     assert_eq!(
         wf1.digest(),
         wf2.digest(),
@@ -219,8 +170,6 @@ fn test_compile_workflow_repeat_digest_max_u16_boundary() -> Result<(), String> 
     Ok(())
 }
 
-/// PO-011 extended: repeat body with composite step triggers digest change
-/// when inner output names differ.
 #[test]
 fn test_compile_workflow_repeat_digest_identical_body_different_output_names() -> Result<(), String>
 {
@@ -239,8 +188,6 @@ fn test_compile_workflow_repeat_digest_identical_body_different_output_names() -
     Ok(())
 }
 
-/// PO-012 extended: compile_source with max_attempts at minimum valid value (1).
-/// Note: max_attempts=0 is rejected at the YAML validation layer.
 #[test]
 fn test_compile_source_repeat_digest_min_attempts() -> Result<(), String> {
     let steps_min = "  - id: retry\n    repeat:\n      max_attempts: 1\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -256,7 +203,6 @@ fn test_compile_source_repeat_digest_min_attempts() -> Result<(), String> {
     Ok(())
 }
 
-/// Cross-path verification: compile_workflow and compile_source must agree.
 #[test]
 fn test_repeat_digest_cross_path_equivalent() -> Result<(), String> {
     let steps = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n";

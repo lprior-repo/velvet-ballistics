@@ -1,5 +1,3 @@
-//! Fuzz target: resource_budget.
-
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {
     run_with_stdin(fuzz_lib::fuzz_resource_budget)

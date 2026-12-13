@@ -7,7 +7,12 @@ fn verify(inputs: &str, examples: &str) -> Result<crate::commands_verify::Verify
     let source = format!(
         "version: velvet-ballistics/v1\nname: examples\nwhen: {{manual: {{}}}}\n{inputs}\nsteps:\n  - id: answer\n    set: {{output: answer, value: '$input.number + 2'}}\nresult: {{value: '$steps.answer'}}\nexamples:\n{examples}"
     );
-    run_verification(&source, source.as_bytes(), VerifyProfile::Quick)
+    run_verification(
+        &source,
+        source.as_bytes(),
+        VerifyProfile::Quick,
+        &mut Vec::new(),
+    )
 }
 
 #[test]

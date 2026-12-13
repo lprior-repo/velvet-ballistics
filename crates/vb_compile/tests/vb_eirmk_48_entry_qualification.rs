@@ -1,12 +1,3 @@
-//! vb-eirmk.4.8: public compiler entry and artifact emission boundary.
-//!
-//! Qualifies `compile_workflow`, `YamlCompiler::compile`, `parse_ast` parity,
-//! deterministic digest, and complete artifact emission for every scored
-//! family through public APIs only. Master `function:28:1`, `function:28:6`
-//! and §51 digest fields are traced to failing-before/passing-after behavior
-//! without adding lowering internals.
-//!
-//! Contract: `.beads/vb-eirmk.4.8/contract.md` (pin `28d87a9f`).
 #![forbid(unsafe_code)]
 
 use vb_compile::{
@@ -200,11 +191,6 @@ fn entry_preserves_nested_together_rejection() -> Result<(), String> {
 
 #[test]
 fn parse_ast_parity_accepts_valid_canonical_sources() -> Result<(), String> {
-    // `parse_ast` validates the legacy step-shape dialect while `compile`
-    // validates the canonical dialect (contract INV-07). Shared-dialect
-    // families must agree on the same bytes; canonical-only families must
-    // be accepted by `compile` and typed-rejected by the legacy gate so
-    // the boundary never goes silent.
     for family in FAMILIES {
         let source = family_source(family);
         compile(&source)?;
@@ -252,12 +238,10 @@ fn digest_fields_master_51() -> Result<(), String> {
         let source = family_source(family);
         let workflow = compile(&source)?;
         let bytes = emit_compiled_artifact(&workflow).map_err(|e| format!("emit: {e:?}"))?;
-        // workflow_source_digest = BLAKE3(raw source bytes)
         let expected_source = WorkflowDigest::from_bytes(blake3::hash(source.as_bytes()).into());
         if compute_compiled_digest(source.as_bytes()) != expected_source {
             return Err(format!("{family}: source digest"));
         }
-        // compiled_digest = BLAKE3(postcard parts with digest zeroed)
         let mut zeroed = workflow.to_parts();
         let claimed = zeroed.digest;
         zeroed.digest = WorkflowDigest::from_bytes([0u8; 32]);
@@ -266,13 +250,11 @@ fn digest_fields_master_51() -> Result<(), String> {
         if recomputed != claimed || recomputed != workflow.digest() {
             return Err(format!("{family}: compiled digest"));
         }
-        // semantic identity = canonical_digest(source)
         let parsed = parse_workflow_source(&source).map_err(|e| format!("parse: {e:?}"))?;
         let canonical = canonical_digest(&parsed).map_err(|e| format!("canonical: {e:?}"))?;
         if workflow.semantic_source_identity() != Some(canonical) {
             return Err(format!("{family}: semantic identity"));
         }
-        // payload_digest = BLAKE3(emitted postcard payload bytes)
         let from_source = compile_source(&parsed).map_err(|e| format!("direct: {e:?}"))?;
         let direct_bytes =
             emit_compiled_artifact(&from_source).map_err(|e| format!("emit2: {e:?}"))?;

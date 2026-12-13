@@ -1,6 +1,3 @@
-// tests/ticket_stale_guards.rs
-// Tests that stale (superseded) action tickets are rejected on delivery.
-
 use super::*;
 use std::sync::Arc;
 

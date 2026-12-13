@@ -4,16 +4,8 @@ use crate::{ValidationError, ValidationResult};
 use vb_core::ids::SymbolId;
 use vb_core::workflow::{AccessorProgram, PathSegment, WorkflowParts};
 
-// ---------------------------------------------------------------------------
-// Gate 8: Accessor path segments are valid symbols
-// ---------------------------------------------------------------------------
-
 const MAX_ACCESSOR_PATH_DEPTH: usize = 16;
 
-/// Validates that every accessor path segment resolves to a well-formed symbol.
-///
-/// Gate 8 (budgets): Field segments must use valid symbol IDs (within the
-/// interned symbol table range), and index segments must be finite.
 pub fn validate_gate_08_accessor_path_segments(parts: &WorkflowParts) -> ValidationResult<()> {
     validate_accessor_paths(&parts.accessors, parts.slot_count, parts.symbols_count)
 }
@@ -82,8 +74,6 @@ pub(super) fn validate_accessor_paths(
                     validate_field_symbol(acc_index, seg_index, *sym_id, symbols_count)?;
                 }
                 PathSegment::Index(idx) => validate_index_segment(acc_index, seg_index, *idx)?,
-                // `PathSegment` is `#[non_exhaustive]`; unknown variants
-                // are a structural error — fail closed rather than silently ignore.
                 _ => {
                     return Err(ValidationError::AccessorPathInvalid {
                         accessor_index: acc_index,

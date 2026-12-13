@@ -1,5 +1,3 @@
-//! Ask suspension recovery scenarios.
-
 use vb_core::{SlotValue, Taint};
 use vb_runtime::recovery::RuntimeRecoveryProduct;
 use vb_runtime::shard::AskAnswer;
@@ -10,8 +8,6 @@ use super::support::{
     pending_ask, recorded_slot_writes, submit,
 };
 
-/// Given an open `Ask` suspension, When the store is closed and reopened,
-/// Then public recovery re-issues the same ticket and the answer completes it.
 #[test]
 fn recovered_open_ask_keeps_its_ticket_and_the_answer_completes_the_run() -> TestResult {
     let directory = tempfile::tempdir()?;

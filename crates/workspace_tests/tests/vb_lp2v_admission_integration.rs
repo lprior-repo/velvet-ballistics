@@ -1,14 +1,4 @@
 #![forbid(unsafe_code)]
-//! Additional BDD integration tests for vb-lp2v proof-admission behaviors.
-//!
-//! These tests complement `vb_lp2v_proof_admission_bdd.rs` by covering
-//! behaviors from the vb-lp2v test plan that are not yet in that file:
-//!
-//! - **R-09**: `admit_artifact_run` with Relaxed skips all checks and returns
-//!   RunAdmission immediately regardless of store content.
-//!
-//! - **R-17**: `admit_run_with_budget` checks aggregate budget capacity BEFORE
-//!   artifact existence check (capacity exhaustion is a pre-admission gate).
 
 use vb_core::{
     ActionId, AggregateResourceBudget, AggregateResourceCapacity, Capability, CapabilitySet, RunId,
@@ -20,11 +10,6 @@ use vb_runtime::admission::{
 use vb_storage::EventSeq;
 use vb_storage::admission::{AcceptedArtifact, VerificationProof};
 
-// ============================================================================
-// R-09: Relaxed policy skips all artifact loading and capability checks
-// ============================================================================
-
-/// An artifact store that always reports artifacts as absent.
 struct NeverPresentArtifactStore;
 
 impl ArtifactStore for NeverPresentArtifactStore {
@@ -33,7 +18,6 @@ impl ArtifactStore for NeverPresentArtifactStore {
     }
 }
 
-/// An accepted artifact store that always returns ArtifactNotFound.
 impl vb_runtime::admission::AcceptedArtifactStore for NeverPresentArtifactStore {
     fn load_accepted_artifact(
         &self,
@@ -43,13 +27,6 @@ impl vb_runtime::admission::AcceptedArtifactStore for NeverPresentArtifactStore 
     }
 }
 
-/// R-09: admit_artifact_run Relaxed skips all checks
-///
-/// ### Behavior: admit_artifact_run_relaxed_skips_all_checks
-/// Given: a NeverPresentArtifactStore and a MissingAcceptedArtifactStore
-/// When: admit_artifact_run is called with RuntimePolicy::Relaxed
-/// Then: Ok(RunAdmission) is returned with the requested artifact_digest,
-///       regardless of store content
 #[test]
 fn given_never_present_store_when_relaxed_admission_runs_then_succeeds() -> Result<(), String> {
     let store = NeverPresentArtifactStore;
@@ -57,7 +34,6 @@ fn given_never_present_store_when_relaxed_admission_runs_then_succeeds() -> Resu
     let run_id = RunId::new(9001);
     let caps = CapabilitySet::empty();
 
-    // Relaxed should succeed even though artifact is never present
     let result = admit_artifact_run(&store, RuntimePolicy::Relaxed, run_id, digest, caps.clone());
 
     let admission = result.map_err(|e| format!("relaxed admission failed: {e}"))?;
@@ -80,8 +56,6 @@ fn given_never_present_store_when_relaxed_admission_runs_then_succeeds() -> Resu
     Ok(())
 }
 
-/// R-09: Relaxed still succeeds even with non-empty required capabilities
-/// (capability checking is skipped for Relaxed)
 #[test]
 fn given_missing_artifact_with_required_caps_when_relaxed_admission_runs_then_succeeds()
 -> Result<(), String> {
@@ -89,14 +63,11 @@ fn given_missing_artifact_with_required_caps_when_relaxed_admission_runs_then_su
     let digest = WorkflowDigest::from_bytes([0xA2; 32]);
     let run_id = RunId::new(9002);
 
-    // Granted capabilities that would be insufficient for Strict/Journaled
     let caps = CapabilitySet::from_grants(Box::new([Capability::new(
         "network".into(),
         ActionId::new(7),
     )]));
 
-    // Even with non-empty (but wrong) capabilities, Relaxed must succeed
-    // because capability checking is bypassed
     let result = admit_artifact_run(&store, RuntimePolicy::Relaxed, run_id, digest, caps.clone());
 
     let admission = result.map_err(|e| format!("relaxed admission failed: {e}"))?;
@@ -105,12 +76,6 @@ fn given_missing_artifact_with_required_caps_when_relaxed_admission_runs_then_su
     Ok(())
 }
 
-/// R-15: admit_run Relaxed always succeeds without checking artifact presence
-///
-/// ### Behavior: admit_run_relaxed_always_succeeds
-/// Given: a NeverPresentAcceptedArtifactStore
-/// When: admit_run is called with RuntimePolicy::Relaxed
-/// Then: Ok(RunAdmission) is returned without checking artifact presence
 #[test]
 fn given_missing_artifact_when_relaxed_admit_run_then_succeeds() -> Result<(), String> {
     let store = NeverPresentArtifactStore;
@@ -126,12 +91,6 @@ fn given_missing_artifact_when_relaxed_admit_run_then_succeeds() -> Result<(), S
     Ok(())
 }
 
-/// R-02: Strict/Journaled returns ArtifactNotFound when artifact absent
-///
-/// ### Behavior: admit_artifact_run_returns_artifact_not_found_when_absent
-/// Given: a NeverPresentArtifactStore
-/// When: admit_artifact_run is called with RuntimePolicy::Strict
-/// Then: Err(AdmissionError::ArtifactNotFound { digest }) is returned
 #[test]
 fn given_missing_artifact_when_strict_admission_runs_then_artifact_not_found() -> Result<(), String>
 {
@@ -155,26 +114,13 @@ fn given_missing_artifact_when_strict_admission_runs_then_artifact_not_found() -
     Ok(())
 }
 
-// ============================================================================
-// R-17: admit_run_with_budget checks capacity BEFORE artifact existence
-// ============================================================================
-
-/// R-17: admit_run_with_budget checks capacity before artifact existence
-///
-/// ### Behavior: admit_run_with_budget_checks_capacity_before_artifact_existence
-/// Given: AggregateResourceBudget requesting more than AggregateResourceCapacity
-/// When: admit_run_with_budget is called with RuntimePolicy::Strict
-/// Then: Err(AdmissionError::ResourceCapacityExceeded) is returned
-///        before any artifact existence check occurs
 #[test]
 fn given_excessive_budget_when_strict_admit_run_with_budget_then_capacity_exceeded()
 -> Result<(), String> {
-    // An artifact store that says everything exists (will not be consulted
-    // if budget check fails first)
     struct AlwaysExistsArtifactStore;
     impl ArtifactStore for AlwaysExistsArtifactStore {
         fn compiled_ir_exists(&self, _digest: WorkflowDigest) -> bool {
-            true // artifact exists — but budget should fail first
+            true
         }
     }
 
@@ -183,7 +129,6 @@ fn given_excessive_budget_when_strict_admit_run_with_budget_then_capacity_exceed
     let run_id = RunId::new(9020);
     let caps = CapabilitySet::empty();
 
-    // Request more steps than the capacity allows
     let requested = AggregateResourceBudget {
         max_steps_executable: u32::MAX,
         max_action_tickets: u32::MAX,
@@ -215,7 +160,7 @@ fn given_excessive_budget_when_strict_admit_run_with_budget_then_capacity_exceed
         max_cost_units: 0,
     };
     let capacity = AggregateResourceCapacity {
-        max_steps_executable: 0, // zero capacity — budget exceeds immediately
+        max_steps_executable: 0,
         max_action_tickets: u64::MAX,
         max_parallel_in_flight: u32::MAX,
         max_gather_pages: u64::MAX,
@@ -264,7 +209,6 @@ fn given_excessive_budget_when_strict_admit_run_with_budget_then_capacity_exceed
     Ok(())
 }
 
-/// R-17: When budget fits within capacity, Strict/Journaled THEN checks artifact existence
 #[test]
 fn given_budget_within_capacity_and_artifact_missing_when_strict_then_artifact_not_found()
 -> Result<(), String> {
@@ -280,7 +224,6 @@ fn given_budget_within_capacity_and_artifact_missing_when_strict_then_artifact_n
     let run_id = RunId::new(9021);
     let caps = CapabilitySet::empty();
 
-    // Budget within capacity
     let requested = AggregateResourceBudget {
         max_steps_executable: 100,
         max_action_tickets: 100,
@@ -350,7 +293,6 @@ fn given_budget_within_capacity_and_artifact_missing_when_strict_then_artifact_n
         capacity,
     );
 
-    // Budget is fine, but artifact is missing — must return ArtifactNotFound
     assert!(
         matches!(
             result,
@@ -363,8 +305,6 @@ fn given_budget_within_capacity_and_artifact_missing_when_strict_then_artifact_n
     Ok(())
 }
 
-/// R-17: Relaxed with admit_run_with_budget still checks budget capacity first
-/// (Budget capacity is checked BEFORE policy-specific artifact existence checks)
 #[test]
 fn given_excessive_budget_when_relaxed_admit_run_with_budget_then_capacity_exceeded()
 -> Result<(), String> {
@@ -380,7 +320,6 @@ fn given_excessive_budget_when_relaxed_admit_run_with_budget_then_capacity_excee
     let run_id = RunId::new(9022);
     let caps = CapabilitySet::empty();
 
-    // Excessive budget: max_steps_executable=u32::MAX but capacity=0
     let requested = AggregateResourceBudget {
         max_steps_executable: u32::MAX,
         max_action_tickets: u32::MAX,
@@ -450,8 +389,6 @@ fn given_excessive_budget_when_relaxed_admit_run_with_budget_then_capacity_excee
         capacity,
     );
 
-    // Budget policy is checked BEFORE capacity or artifact checks.
-    // Even Relaxed policy fails if the requested budget exceeds policy limits.
     assert!(
         matches!(
             result,
@@ -463,16 +400,6 @@ fn given_excessive_budget_when_relaxed_admit_run_with_budget_then_capacity_excee
     Ok(())
 }
 
-// ============================================================================
-// R-03: admit_artifact_run propagates postcard decode failure
-// ============================================================================
-
-/// R-03: admit_artifact_run propagates ArtifactEnvelopeDecodeFailed
-///
-/// ### Behavior: admit_artifact_run_propagates_postcard_decode_failure
-/// Given: an AcceptedArtifactStore that returns ArtifactEnvelopeError::PostcardDecodeFailed
-/// When: admit_artifact_run is called with RuntimePolicy::Strict
-/// Then: Err(AdmissionError::ArtifactEnvelopeDecodeFailed) is returned
 struct PostcardFailingStore;
 
 impl vb_runtime::admission::AcceptedArtifactStore for PostcardFailingStore {
@@ -504,16 +431,6 @@ fn given_postcard_failure_when_strict_admission_runs_then_decode_failed() -> Res
     Ok(())
 }
 
-// ============================================================================
-// R-04: admit_artifact_run rejects wrong gate_count
-// ============================================================================
-
-/// R-04: admit_artifact_run rejects wrong gate_count
-///
-/// ### Behavior: admit_artifact_run_rejects_unverified_ledger_via_storage_verification
-/// Given: an AcceptedArtifactStore that returns artifact with gate_count=7
-/// When: admit_artifact_run is called with RuntimePolicy::Strict
-/// Then: Err(AdmissionError::ArtifactInvalidGateCount { found: 7, required: 15 }) is returned
 struct WrongGateCountStore;
 
 impl vb_runtime::admission::AcceptedArtifactStore for WrongGateCountStore {
@@ -528,7 +445,7 @@ impl vb_runtime::admission::AcceptedArtifactStore for WrongGateCountStore {
             ir: Vec::new(),
             verification: VerificationProof {
                 digest: artifact_digest,
-                gate_count: 7, // wrong gate count
+                gate_count: 7,
                 durable: true,
                 bounded_claimed: true,
                 taint_safe_claimed: true,
@@ -558,7 +475,6 @@ fn given_wrong_gate_count_when_strict_admission_runs_then_invalid_gate_count() -
 
     let result = admit_artifact_run(&store, RuntimePolicy::Strict, run_id, digest, caps);
 
-    // Unverified ledger is rejected by storage verification, not runtime gate count check.
     assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })

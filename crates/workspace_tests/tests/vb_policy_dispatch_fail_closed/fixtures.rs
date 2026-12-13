@@ -1,5 +1,3 @@
-//! Fixtures and helpers for policy dispatch fail-closed tests.
-
 pub(crate) use crate::common::runtime_fixture::strict_config;
 use crate::common::workflow_fixture::node;
 use std::num::NonZeroUsize;
@@ -95,8 +93,6 @@ pub(crate) fn action_grants(action: ActionId) -> CapabilitySet {
     )]))
 }
 
-/// Compute the expected input digest for a given value, matching the policy
-/// evaluator's canonical encoding.
 pub(crate) fn compute_expected_input_digest(
     value: i64,
     taint: Taint,

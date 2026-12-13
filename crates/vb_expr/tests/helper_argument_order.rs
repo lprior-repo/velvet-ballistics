@@ -217,8 +217,6 @@ fn incomplete_helper_operands_underflow_without_store_changes() -> ExprResult<()
         ("append_if($a, $b, $c)", ExprOp::AppendIf, true),
     ] {
         let (program, constants) = compile_slots(source, operation, third)?;
-        // Deliberately remove one load after successful compilation. This reaches
-        // pair/triple-pop underflow, rather than a missing-slot or parser error.
         let remaining = program.ops.get(1..).ok_or(ExprError::UnexpectedEof)?;
         let malformed = ExprProgram {
             ops: remaining.to_vec().into_boxed_slice(),

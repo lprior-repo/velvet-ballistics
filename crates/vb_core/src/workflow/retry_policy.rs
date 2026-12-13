@@ -1,17 +1,13 @@
 use super::{CompiledNodeKind, WorkflowError, WorkflowParts};
 use serde::{Deserialize, Serialize};
 
-/// Fixed retry policy attached exclusively to one action node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledRetryPolicy {
-    /// Total attempts, including the initial action execution.
     pub max_attempts: u16,
-    /// Fixed milliseconds between failed and subsequent attempts.
     pub delay_ms: u64,
 }
 
 impl CompiledRetryPolicy {
-    /// Largest supported fixed delay, in milliseconds.
     pub const MAX_DELAY_MS: u64 = 4_294_967_295;
 }
 

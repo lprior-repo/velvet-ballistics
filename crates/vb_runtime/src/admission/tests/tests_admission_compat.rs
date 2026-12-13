@@ -21,7 +21,6 @@ fn test_idempotency_ids() -> Box<[vb_core::ids::ActionId]> {
     Box::new([vb_core::ids::ActionId::new(1)])
 }
 
-/// Roundtrip coverage proves structural serialization only, not runtime authority.
 fn full_admission(run_id: u64) -> Result<RunAdmission, String> {
     let artifact = accepted_artifact_with_caps(Box::new([vb_core::capability::Capability::new(
         "test".into(),

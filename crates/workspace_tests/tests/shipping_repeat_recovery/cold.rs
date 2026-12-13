@@ -1,6 +1,3 @@
-//! Cold arena parity: a Repeat result that is a materialized list or object
-//! survives a real journal drop, recovery and Ask resume.
-
 use vb_core::{SlotValue, StepIdx, Taint};
 use vb_runtime::recovery::{RecoveredRunBoundaryKind, RuntimeRecoveryProduct};
 use vb_runtime::shard::{AskAnswer, AskTicket};

@@ -1,6 +1,3 @@
-// Error exhaustiveness check definitions.
-// Maps each production error enum to its corresponding fuzz oracle locations.
-
 use std::path::{Path, PathBuf};
 
 pub(crate) struct Check {

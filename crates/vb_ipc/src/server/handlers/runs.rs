@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Run submission handlers.
 
 use vb_core::ids::SlotIdx;
 use vb_core::value::SlotValue;
@@ -11,7 +10,6 @@ use crate::server::{IpcResponse, WorkflowResolutionError, WorkflowResolver};
 
 use crate::{IpcCommand, SubmitRunPayload};
 
-/// Handles submit-run commands after resolving the compiled workflow explicitly.
 pub fn handle_submit_run(
     header: &crate::IpcFrameHeader,
     payload: &[u8],
@@ -32,7 +30,6 @@ pub fn handle_submit_run(
     }
 }
 
-/// Handles inline submit-run commands.
 pub fn handle_submit_run_inline(
     payload: &[u8],
     runtime: &mut Runtime,
@@ -153,7 +150,6 @@ fn map_submit_inputs(
     let values: Box<[SlotValue]> = if bytes.is_empty() {
         Box::from([])
     } else {
-        // Postcard sequences start with their usize length, before any elements.
         let (count, _) = postcard::take_from_bytes::<usize>(bytes).map_err(|_| invalid())?;
         if count > workflow.input_slots().len() {
             return Err(invalid());
@@ -174,7 +170,6 @@ fn map_submit_inputs(
         .try_reserve_exact(declarations.len())
         .map_err(|_| invalid())?;
     for (position, declaration) in declarations.iter().enumerate() {
-        // Synthetic secret roots belong to the host and are seeded by Runtime.
         if values.get(position).is_none()
             && workflow.source_metadata().is_some_and(|metadata| {
                 metadata

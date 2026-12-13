@@ -1,5 +1,3 @@
-//! Tests for fact_table
-
 use crate::ValidationError;
 use crate::type_sigs::{InputDecl, Taint, TypedValue, ValueFact, ValueType, WorkflowTypes};
 
@@ -27,8 +25,6 @@ fn sample_workflow() -> WorkflowTypes {
         ..WorkflowTypes::default()
     }
 }
-
-// -- Facts::build tests --
 
 #[test]
 fn facts_build_resolves_clean_input() {
@@ -105,13 +101,10 @@ fn facts_resolve_unknown_name_in_known_root_returns_any() {
 #[test]
 fn facts_resolve_nested_path_uses_first_segment() {
     let facts = Facts::build(&sample_workflow());
-    // $input.user.name should resolve "user" as the name (before the next dot)
     let fact = facts.resolve_reference("$input.user.name");
     assert_eq!(fact.value_type, ValueType::Text);
     assert_eq!(fact.taint, Taint::Clean);
 }
-
-// -- require_boolean tests --
 
 #[test]
 fn require_boolean_accepts_boolean() {
@@ -187,8 +180,6 @@ fn require_boolean_rejects_list() {
         "require_boolean should reject list type"
     );
 }
-
-// -- resolve_value tests --
 
 #[test]
 fn resolve_value_literal_returns_clean_type() {
@@ -284,8 +275,6 @@ fn resolve_value_composite_all_clean_stays_clean() {
     assert_eq!(fact.taint, Taint::Clean);
 }
 
-// -- write_slot tests --
-
 #[test]
 fn write_slot_writes_to_valid_index() {
     let mut slots = vec![None, None];
@@ -306,8 +295,6 @@ fn write_slot_out_of_bounds_is_noop() {
     assert_eq!(*fact, None);
 }
 
-// -- Facts with empty workflow --
-
 #[test]
 fn facts_build_empty_workflow() {
     let workflow = WorkflowTypes::default();
@@ -315,8 +302,6 @@ fn facts_build_empty_workflow() {
     let fact = facts.resolve_reference("$input.anything");
     assert_eq!(fact.value_type, ValueType::Any);
 }
-
-// -- Duplicate input names: last wins --
 
 #[test]
 fn facts_build_duplicate_input_last_wins() {

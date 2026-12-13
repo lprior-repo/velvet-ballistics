@@ -1,24 +1,17 @@
 #![forbid(unsafe_code)]
-//! Line-level textual diff of workflow YAML sources.
 
-/// Largest LCS table (cells) built for the differing middle of two files.
-/// Beyond it the middle is reported as one wholesale replacement.
 const MAX_TABLE_CELLS: usize = 4_000_000;
 
-/// One added or removed source line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct LineChange {
     pub(super) added: bool,
-    /// 1-based line number in the new file (added) or old file (removed).
     pub(super) line: usize,
     pub(super) text: String,
 }
 
-/// Result of a line diff.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct LineDiff {
     pub(super) changes: Vec<LineChange>,
-    /// True when the differing region exceeded the LCS bound and was not aligned.
     pub(super) coarse: bool,
 }
 
@@ -59,7 +52,6 @@ impl Table {
     }
 }
 
-/// Diffs two sources line by line.
 pub(super) fn diff_lines(old: &str, new: &str) -> LineDiff {
     let old_lines: Vec<&str> = old.lines().collect();
     let new_lines: Vec<&str> = new.lines().collect();
@@ -100,7 +92,6 @@ fn middle<'a>(lines: &'a [&'a str], prefix: usize, suffix: usize) -> &'a [&'a st
     lines.get(prefix..end).unwrap_or(&[])
 }
 
-/// `table[i][j]` = LCS length of `old[i..]` and `new[j..]`.
 fn lcs_table(mut table: Table, old: &[&str], new: &[&str]) -> Table {
     for i in (0..old.len()).rev() {
         for j in (0..new.len()).rev() {

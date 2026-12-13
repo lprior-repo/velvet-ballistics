@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Expression evaluation core.
 
 use crate::errors::EngineError;
 use crate::ids::{ConstIdx, ExprIdx, SlotIdx};
@@ -118,8 +117,6 @@ fn eval_expr_op_inner(
         other => eval_expr_operator(other, stack, store),
     }
 }
-
-// ===== Public API =====
 
 pub fn eval_expr_with_store(
     plan: &CompiledWorkflow,

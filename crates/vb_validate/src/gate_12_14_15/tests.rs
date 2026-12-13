@@ -1,5 +1,3 @@
-//! Tests for Gates 12, 14, 15.
-
 use super::*;
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::ids::{ActionId, ConstIdx, SlotIdx, StepIdx};
@@ -52,8 +50,6 @@ fn set_const_node(index: u16, const_idx: u16, output_slot: u16) -> CompiledNode 
         Some(StepIdx::new(index.saturating_add(1))),
     )
 }
-
-// ===== Gate 12 tests =====
 
 #[test]
 fn gate_12_accepts_no_do_nodes_no_contracts() {
@@ -110,7 +106,6 @@ fn gate_12_rejects_orphan_contract() {
 fn gate_12_rejects_partial_mismatch() {
     let parts = make_parts(vec![do_node(0, 1, 0), finish_node(1, 0)], 1);
     let contracts = [make_contract(1), make_contract(2)];
-    // contract 2 has no matching Do node -> orphan
     assert!(matches!(
         validate_gate_12_action_contract_completeness(&parts, &contracts),
         Err(ValidationError::ActionContractOrphan { .. })
@@ -119,7 +114,6 @@ fn gate_12_rejects_partial_mismatch() {
 
 #[test]
 fn gate_12_accepts_two_do_nodes_one_contract() {
-    // Two Do nodes using the same action_id, one contract covers both.
     let parts = make_parts(
         vec![do_node(0, 1, 0), do_node(1, 1, 0), finish_node(2, 0)],
         1,
@@ -130,8 +124,6 @@ fn gate_12_accepts_two_do_nodes_one_contract() {
         Ok(())
     );
 }
-
-// ===== Gate 14 tests =====
 
 #[test]
 fn gate_14_accepts_empty_slots() {
@@ -194,8 +186,6 @@ fn gate_14_accepts_different_slots_with_different_types() {
     parts.constants = Box::new([ConstValue::I64(1), ConstValue::Bool(false)]);
     assert_eq!(validate_gate_14_slot_type_consistency(&parts), Ok(()));
 }
-
-// ===== Gate 15 tests =====
 
 #[test]
 fn gate_15_accepts_deterministic_workflow() {

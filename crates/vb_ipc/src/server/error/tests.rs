@@ -5,8 +5,6 @@ fn io_error(kind: io::ErrorKind, msg: &str) -> io::Error {
     io::Error::new(kind, msg)
 }
 
-// ── Display message tests ──
-
 #[test]
 fn bind_failed_display_mentions_bind() {
     let err = IpcServerError::BindFailed {
@@ -111,8 +109,6 @@ fn frame_invalid_display_wraps_source() {
     );
 }
 
-// ── Runtime code mapping tests ──
-
 #[test]
 fn runtime_code_incomplete_frame_maps_to_frame_invalid() {
     let err = IpcServerError::IncompleteFrame;
@@ -195,8 +191,6 @@ fn runtime_code_frame_invalid_with_disconnected_source_is_none() {
     };
     assert_eq!(err.runtime_code(), None);
 }
-
-// ── PartialEq tests ──
 
 #[test]
 fn partial_eq_bind_failed_same_error() {

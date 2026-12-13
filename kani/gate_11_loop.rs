@@ -1,7 +1,3 @@
-//! Kani harnesses for Gate 11 - Loop body graph well-formed.
-//!
-//! K13: ForEach body graph well-formed
-//! K14: Together body graph well-formed
 
 #![forbid(unsafe_code)]
 
@@ -10,7 +6,6 @@ use vb_core::value::ConstValue;
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, ResourceContract, WorkflowParts};
 use vb_validate::gates::validate_gate_11_loop_body_graph;
 
-/// K13: ForEachStart body subgraph leads to ForEachJoin.
 #[kani::proof]
 fn kani_gate_11_foreach_body_well_formed() {
     let body_idx: u16 = kani::any();
@@ -81,7 +76,6 @@ fn kani_gate_11_foreach_body_well_formed() {
     );
 }
 
-/// K14: TogetherStart body subgraph leads to TogetherJoin.
 #[kani::proof]
 fn kani_gate_11_together_body_well_formed() {
     let join_idx: u16 = kani::any();

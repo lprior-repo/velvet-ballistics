@@ -1,17 +1,11 @@
 #![forbid(unsafe_code)]
-//! Type checking for workflow documents.
-
 #![allow(unreachable_pub)]
-//!
-//! Validates that typed values satisfy step requirements (e.g., Choose
-//! requires a boolean condition).
 
 use crate::ValidationResult;
 
 use crate::fact_table::{Facts, require_boolean, resolve_value, write_slot};
 use crate::type_sigs::{StepKind, ValueFact, WorkflowTypes};
 
-/// Validates types and taint for an entire workflow.
 pub fn validate_types(workflow: &WorkflowTypes) -> ValidationResult<()> {
     let facts = Facts::build(workflow);
     let mut slots = vec![None::<ValueFact>; workflow.steps.len()];
@@ -45,8 +39,6 @@ mod tests {
     use crate::ValidationError;
     use crate::type_sigs::fixtures::{choose_step, make_workflow, save_step};
     use crate::type_sigs::{TypedValue, ValueType};
-
-    // -- Pass cases --
 
     #[test]
     fn accepts_boolean_choose_literal() {
@@ -98,8 +90,6 @@ mod tests {
         ]);
         assert_eq!(validate_types(&wf), Ok(()));
     }
-
-    // -- Fail cases --
 
     #[test]
     fn rejects_number_choose() {

@@ -1,5 +1,3 @@
-//! Retain explicit external numeric references in the admission input table.
-
 use super::SlotCompiler;
 use crate::{CompileError, ScalarValue, StepAst, StepPrimitive, WorkflowSource};
 use std::collections::BTreeSet;

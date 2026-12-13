@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Reduce replay accumulator/termination parity and cold-reopen recovery.
-
 #[path = "shipping_reduce_recovery/support.rs"]
 mod support;
 

@@ -11,10 +11,6 @@ enum Work<'a> {
     Object(&'a [(Box<str>, InputDefaultValue)]),
 }
 
-/// Appends a bounded default tree to an owned scratch checkpoint.
-///
-/// Existing IDs remain stable. Discard the scratch checkpoint on failure;
-/// partially appended payloads are never an accepted input bundle.
 pub fn materialize_input_default(
     value: &InputDefaultValue,
     checkpoint: &mut ValueStoreCheckpointV1,

@@ -1,11 +1,3 @@
-//! Fuzz target: fuzz_retry_record_attempt
-//!
-//! Split from `fuzz_retry_codec` (PO-vb-y9d3v-0041). Exercises only
-//! `vb_runtime::shard::helpers::record_retry_attempt` with arbitrary
-//! `ActionTicket` and `RetryPolicy` payloads derived from fuzz bytes.
-//!
-//! Run with: cargo fuzz run fuzz_retry_record_attempt -- -max_len=64 -runs=100000
-
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -53,9 +45,6 @@ fn read_u16_le_at(data: &[u8], start: usize) -> Option<u16> {
         .map(u16::from_le_bytes)
 }
 
-/// Build a minimal in-memory `RunState` shaped by the fuzz input. The
-/// workflow stays a single Do node so `record_retry_attempt` has a valid
-/// `action_attempts` slot for `StepIdx::ZERO`.
 fn build_run_state(data: &[u8]) -> Option<vb_runtime::shard::types::RunState> {
     let action_byte = data.first().copied().unwrap_or(0);
     let digest = vb_core::ids::WorkflowDigest::from_bytes([action_byte; 32]);
@@ -115,9 +104,6 @@ fn build_run_state(data: &[u8]) -> Option<vb_runtime::shard::types::RunState> {
     })
 }
 
-/// Derive a `RetryPolicy` from arbitrary input bytes. Bounds the
-/// `max_attempts` field to a small positive value so the helper reaches its
-/// real logic instead of failing closed on the `max_attempts == 0` branch.
 fn retry_policy_from_bytes(data: &[u8]) -> vb_runtime::engine::RetryPolicy {
     let max_attempts = data.first().copied().unwrap_or(1);
     let base_delay_bytes: [u8; 8] = data
@@ -137,7 +123,6 @@ fn retry_policy_from_bytes(data: &[u8]) -> vb_runtime::engine::RetryPolicy {
     }
 }
 
-/// Derive an `ActionTicket` from arbitrary input bytes.
 fn action_ticket_from_bytes(data: &[u8]) -> Option<ActionTicket> {
     if data.len() < 8 {
         return None;

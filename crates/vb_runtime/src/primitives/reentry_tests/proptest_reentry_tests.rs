@@ -14,12 +14,10 @@ mod proptest_reentry {
     use crate::primitives::repeat::{repeat_check, repeat_start};
     use crate::test_harness::list_in_slot;
 
-    /// Helper: creates a fresh RunFrame with generous step and slot counts.
     fn fresh_frame() -> RunFrame {
         crate::test_harness::fresh_frame(8, 12)
     }
 
-    /// Minimal workflow with a single I64 constant.
     fn minimal_workflow_with_const(cv: i64) -> vb_core::workflow::CompiledWorkflow {
         use vb_core::value::ConstValue;
         use vb_core::workflow::{
@@ -45,7 +43,6 @@ mod proptest_reentry {
         CompiledWorkflow::try_from_parts(parts).unwrap()
     }
 
-    /// Arbitrary StepState strategy — all 7 states are valid.
     fn arb_step_state() -> impl Strategy<Value = StepState> {
         prop_oneof![
             Just(StepState::Pending),
@@ -58,24 +55,17 @@ mod proptest_reentry {
         ]
     }
 
-    /// Arbitrary small list of I64 items (length 0..=20).
     fn arb_i64_list() -> impl Strategy<Value = Vec<SlotValue>> {
         prop::collection::vec(any::<i64>().prop_map(SlotValue::I64), 0..=20usize)
     }
 
-    // ── PROP-1: jump_to_body_state_transitions ─────────────────────────
 
-    // PROP-1: For any initial StepState, `jump_to_body` never returns an
-    // error. After the call, the body step's state is always `Pending`
-    // (for Succeeded → Pending via `mark_pending`; all other states
-    // unchanged because `jump_to` resets PC but not state).
     proptest! {
         #[test]
         fn prop1_jump_to_body_never_errors(state in arb_step_state()) {
             let mut run = fresh_frame();
             let body = StepIdx::new(1);
 
-            // Set the body step to the arbitrary state
             match state {
                 StepState::Pending => {
                     run.mark_pending(body).map_err(|e| format!("mark_pending: {e:?}")).unwrap();
@@ -109,10 +99,8 @@ mod proptest_reentry {
             let signal = result.unwrap();
             prop_assert_eq!(signal, vb_core::EngineSignal::Continue);
 
-            // PC must be at body
             prop_assert_eq!(run.pc(), body);
 
-            // For Succeeded, state transitions to Pending; others stay unchanged
             let step_state_after = run.step_state(body).unwrap();
             if state == StepState::Succeeded {
                 prop_assert!(step_state_after == StepState::Pending,
@@ -121,11 +109,7 @@ mod proptest_reentry {
         }
     }
 
-    // ── PROP-2: for_each_n_items_all_reentry ────────────────────────────
 
-    // PROP-2: For any list of 1..=N items, for_each processes every item
-    // without panic, body re-entries succeed (Succeeded→Pending), and the
-    // final for_each_next routes to `done`.
     proptest! {
         #[test]
         fn prop2_for_each_n_items_all_reentry(items in arb_i64_list()) {
@@ -140,7 +124,6 @@ mod proptest_reentry {
 
             list_in_slot(&mut run, &mut store, input, items.clone());
 
-            // Start for_each
             let start = for_each_start(
                 &mut run,
                 &mut store,
@@ -154,12 +137,10 @@ mod proptest_reentry {
             prop_assert!(start.is_ok(), "for_each_start must succeed");
 
             if items.is_empty() {
-                // Empty list: should jump directly to done
                 prop_assert_eq!(run.pc(), done, "empty list should route to done");
                 return Ok(());
             }
 
-            // First item is bound; PC is at body
             prop_assert_eq!(run.pc(), body);
             prop_assert_eq!(
                 *run.read_slot(item_slot).unwrap(),
@@ -167,15 +148,12 @@ mod proptest_reentry {
                 "first item must be bound"
             );
 
-            // Process all items: body Succeeded → for_each_next
             let body_step = StepIdx::new(1);
             for (i, _expected_item) in items.iter().enumerate() {
-                // Body step runs for current item → Succeeded
                 run.mark_running(body_step).unwrap();
                 run.mark_succeeded(body_step).unwrap();
 
                 if i + 1 < items.len() {
-                    // More items remain — for_each_next re-entry
                     let next = for_each_next(
                         &mut run,
                         &mut store,
@@ -195,7 +173,6 @@ mod proptest_reentry {
                         i + 1
                     );
                 } else {
-                    // Last item done — for_each_next should route to done
                     let next = for_each_next(
                         &mut run,
                         &mut store,
@@ -211,12 +188,7 @@ mod proptest_reentry {
         }
     }
 
-    // ── PROP-3: reduce_accumulation_reentry ─────────────────────────────
 
-    // PROP-3: For any list of 1..=N I64 items, reduce processes each
-    // item without panic, body re-entries succeed (Succeeded→Pending).
-    // Note: This property tests the mechanics of re-entry, not accumulator
-    // correctness (which depends on the body expression's behavior).
     proptest! {
         #[test]
         fn prop3_reduce_accumulation_reentry(items in arb_i64_list()) {
@@ -247,24 +219,20 @@ mod proptest_reentry {
             prop_assert!(start.is_ok(), "reduce_start must succeed");
 
             if items.is_empty() {
-                // Empty list: should jump directly to done
                 prop_assert_eq!(run.pc(), done, "empty list should route to done");
                 return Ok(());
             }
 
-            // First item bound; PC at body
             prop_assert_eq!(run.pc(), body);
 
             let body_step = StepIdx::new(1);
             let item_count = items.len();
 
             for i in 0..item_count {
-                // Body completes for current item: Running → Succeeded
                 run.mark_running(body_step).unwrap();
                 run.mark_succeeded(body_step).unwrap();
 
                 if i + 1 < item_count {
-                    // reduce_next re-entry for remaining items
                     let next = reduce_next(
                         &mut run,
                         &mut store,
@@ -277,7 +245,6 @@ mod proptest_reentry {
                     prop_assert!(next.is_ok(), "reduce_next[{i}] must succeed");
                     prop_assert_eq!(run.pc(), body, "PC must be body for item {}", i + 1);
                 } else {
-                    // Last item — reduce_next routes to done
                     let next = reduce_next(
                         &mut run,
                         &mut store,
@@ -294,10 +261,7 @@ mod proptest_reentry {
         }
     }
 
-    // ── PROP-4: collect_pagination_reentry ──────────────────────────────
 
-    // PROP-4: For any list of items with page_size, collect processes
-    // all pages without panic, and body re-entry succeeds for each page.
     proptest! {
         #[test]
         fn prop4_collect_pagination_reentry(
@@ -335,19 +299,16 @@ mod proptest_reentry {
             }
 
             let ps = page_size as usize;
-            // Non-empty list always routes to body first, retaining state.
             prop_assert_eq!(run.pc(), body);
 
             let body_step = StepIdx::new(1);
             let total_pages = (items.len() + ps - 1) / ps;
 
             for page_num in 0..total_pages {
-                // Body processes current page → Succeeded
                 run.mark_running(body_step).unwrap();
                 run.mark_succeeded(body_step).unwrap();
 
                 if page_num + 1 < total_pages {
-                    // More pages — collect_next re-entry
                     let next = collect_next(
                         &mut run,
                         &mut store,
@@ -362,7 +323,6 @@ mod proptest_reentry {
                     prop_assert!(pc == body,
                         "PC must be body for page {next_page} (got {pc:?})", next_page = page_num + 1);
                 } else {
-                    // Last page — collect_next routes to done
                     let next = collect_next(
                         &mut run,
                         &mut store,
@@ -380,11 +340,7 @@ mod proptest_reentry {
         }
     }
 
-    // ── PROP-5: repeat_attempt_reentry ──────────────────────────────────
 
-    // PROP-5: For any max_attempts in 1..=10, repeat runs exactly that
-    // many times without panic, and each body re-entry succeeds via
-    // repeat_check → jump_to_body (Succeeded→Pending).
     proptest! {
         #[test]
         fn prop5_repeat_attempt_reentry(max_attempts in 1u16..=10u16) {
@@ -400,32 +356,25 @@ mod proptest_reentry {
 
             let body_step = StepIdx::new(1);
 
-            // After repeat_start, counter is (max, 0).
-            // For each attempt: body runs → Succeeded, then repeat_check
-            // increments the counter and decides: more?→body, exhausted?→done.
             for attempt_num in 0..max_attempts {
-                // Body executes → Succeeded
                 run.mark_running(body_step).unwrap();
                 run.mark_succeeded(body_step).unwrap();
 
-                // repeat_check increments and decides routing
                 let rc = repeat_check(
                     &mut run,
                     attempt_slot,
                     done,
-                    Some(body), // next=body (where to go if more attempts)
+                    Some(body),
                     StepIdx::ZERO,
                 );
                 prop_assert!(rc.is_ok(),
                     "repeat_check attempt {} must succeed (max={max_attempts})", attempt_num);
 
                 if attempt_num + 1 < max_attempts {
-                    // More attempts remain — repeat_check routes back to body
                     let pc = run.pc();
                     prop_assert!(pc == body,
                         "PC must be body after repeat_check attempt {attempt_num} (max={max_attempts}, got {pc:?})");
                 } else {
-                    // Last attempt — repeat_check routes to done
                     let pc = run.pc();
                     prop_assert!(pc == done,
                         "PC must be done after final repeat_check (max={max_attempts}, got {pc:?})");
@@ -434,17 +383,13 @@ mod proptest_reentry {
         }
     }
 
-    // ── PROP-6: repeat_check_loop_back ──────────────────────────────────
 
-    // PROP-6: Additional property: repeat_check correctly loops back to body
-    // when attempts remain (complement to PROP-5).
     proptest! {
         #[test]
         fn prop6_repeat_check_loops_back_when_attempts_remain(
             max_attempts in 2u16..=10u16,
             current_attempt in 0u16..=8u16,
         ) {
-            // Only test when current_attempt + 1 < max_attempts
             prop_assume!((current_attempt + 1) < max_attempts);
 
             let mut run = fresh_frame();
@@ -453,7 +398,6 @@ mod proptest_reentry {
             let done = StepIdx::new(2);
             let next_body = StepIdx::new(1);
 
-            // Pre-load the slot with packed (max, current) state
             let packed: i64 = (i64::from(max_attempts) << 32) | i64::from(current_attempt);
             run.write_slot(attempt_slot, SlotValue::I64(packed)).unwrap();
 
@@ -467,7 +411,6 @@ mod proptest_reentry {
             prop_assert_eq!(run.pc(), next_body,
                 "PC must be body_entry when attempts remain");
 
-            // Verify counter incremented
             let updated = match *run.read_slot(attempt_slot).unwrap() {
                 SlotValue::I64(v) => v,
                 other => panic!("expected I64, got {other:?}"),

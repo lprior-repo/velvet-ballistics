@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// handle_action_completion: full ActionCompleted (not legacy)
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shard_action_completed_full_writes_slot_and_advances() {
@@ -22,7 +19,6 @@ fn shard_action_completed_full_writes_slot_and_advances() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Complete the action using the full ActionCompleted command (not legacy).
     let ticket = action_ticket(run, vb_core::ids::StepIdx::ZERO);
     let output = vb_core::action::ActionOutputReady {
         output_slot: SlotIdx::new(0),
@@ -36,7 +32,6 @@ fn shard_action_completed_full_writes_slot_and_advances() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // The trace ring should contain ActionCompleted and SlotWritten
     let events = shard.trace_ring_mut().drain();
     let found_action = events.iter().any(|e| {
         *e == TraceEvent::ActionCompleted {
@@ -74,7 +69,6 @@ fn shard_action_completed_full_with_wrong_step_returns_invalid_completion() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Complete with wrong step index (step 99 does not exist or is not running)
     let ticket = vb_core::action::ActionTicket {
         run,
         step: vb_core::ids::StepIdx::new(99),
@@ -98,9 +92,6 @@ fn shard_action_completed_full_with_wrong_step_returns_invalid_completion() {
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidActionCompletion));
 }
 
-// ---------------------------------------------------------------------------
-// handle_action_failure: retryable failure triggers retry
-// ---------------------------------------------------------------------------
 
 #[test]
 fn shard_action_failure_retryable_with_retry_check_retries_action() {
@@ -121,9 +112,7 @@ fn shard_action_failure_retryable_with_retry_check_retries_action() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Run is suspended on the Do action at step 1
 
-    // When failing with a retryable failure and retry metadata exists
     let ticket = pending_action_ticket(&shard, run, vb_core::ids::StepIdx::new(1), 1);
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
@@ -134,7 +123,6 @@ fn shard_action_failure_retryable_with_retry_check_retries_action() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Then the run re-enters suspension on the same Do action (retry)
     let events = shard.trace_ring_mut().drain();
     let found_action_failed = events.iter().any(|e| {
         *e == TraceEvent::ActionFailed {
@@ -145,7 +133,6 @@ fn shard_action_failure_retryable_with_retry_check_retries_action() {
     });
     assert_eq!(found_action_failed, true);
 
-    // The run is still in the runs map (re-suspended on Do)
     assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run,
@@ -182,7 +169,6 @@ fn shard_action_failure_retryable_exhaustion_fails_run() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // First retryable failure: retries (attempt counter goes to 2)
     let ticket1 = pending_action_ticket(&shard, run, vb_core::ids::StepIdx::new(1), 1);
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
@@ -193,7 +179,6 @@ fn shard_action_failure_retryable_exhaustion_fails_run() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Second retryable failure: retries (attempt counter goes to 2, then tries add to 2, max=2, returns false => exhausts)
     let ticket2 = pending_action_ticket(&shard, run, vb_core::ids::StepIdx::new(1), 2);
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
@@ -204,8 +189,6 @@ fn shard_action_failure_retryable_exhaustion_fails_run() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // The retry policy max_attempts is 2, so after recording attempt 2 the policy is exhausted.
-    // With no error handler, the run should fail.
     assert_eq!(shard.counters().snapshot().runs_failed, 1);
     assert_eq!(shard.counters().snapshot().runs_completed, 0);
 }
@@ -269,9 +252,6 @@ fn shard_action_completion_with_superseded_fencing_token_is_rejected() {
     let first = pending_action_ticket(&shard, run, vb_core::ids::StepIdx::new(1), 1);
     assert!(first.fencing_token > 0, "issuance must mint a token");
 
-    // A second issuance for the same invocation (a re-drive after recovery)
-    // mints a fresh token while every other ticket field stays identical, so
-    // ticket identity alone cannot tell the two issuances apart.
     let reissued_token = shard.fencing_tokens.mint(run);
     assert!(reissued_token > first.fencing_token);
     let reissued = vb_core::action::ActionTicket {

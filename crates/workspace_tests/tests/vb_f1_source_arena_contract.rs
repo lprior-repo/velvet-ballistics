@@ -1,4 +1,3 @@
-//! Source payloads must fit the same finite arena used by public execution.
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_compile::{CompileError, compile_workflow};
 use vb_core::workflow::{ContractResource, WorkflowError};

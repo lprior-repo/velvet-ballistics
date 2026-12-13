@@ -1,4 +1,3 @@
-    // ===== Mixed I64/F64 promotion tests (vb-cofe1) =====
 
     #[test]
     fn eval_binary_op_mixed_sub_mul_div_promote_to_f64() -> ExprResult<()> {

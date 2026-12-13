@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Fjall-backed journal implementation.
 
 pub(crate) mod admission;
 pub mod core;

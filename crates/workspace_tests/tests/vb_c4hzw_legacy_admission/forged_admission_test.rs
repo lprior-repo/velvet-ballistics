@@ -70,12 +70,10 @@ fn forged_policy_pin_rejected_before_recovery_mutation() -> TestResult {
     )?;
     drop(journal);
 
-    // Compute the genuine policy digest and construct a distinct wrong pin.
     let real_policy_digest = artifact.policy_digest;
     let wrong_pin = WorkflowDigest::from_bytes([0xFFu8; 32]);
     assert_ne!(real_policy_digest, wrong_pin);
 
-    // Write a current admission prefix with only its policy pin forged.
     let journal = open_journal(temp.path())?;
     let started_millis = u64::try_from(
         std::time::SystemTime::now()
@@ -127,7 +125,6 @@ fn forged_policy_pin_rejected_before_recovery_mutation() -> TestResult {
     ];
     append_events(&journal, &forged_events)?;
 
-    // Capture full journal state before recovery.
     let journal_before = vb_storage::read_run_events(&journal, run)?;
     assert_eq!(
         journal_before.len(),
@@ -137,7 +134,6 @@ fn forged_policy_pin_rejected_before_recovery_mutation() -> TestResult {
 
     drop(journal);
 
-    // Reopen for recovery.
     let journal = open_journal(temp.path())?;
     let shared = StorageRuntimeJournal::shared_strict_with_catalog(
         journal.clone(),
@@ -145,13 +141,10 @@ fn forged_policy_pin_rejected_before_recovery_mutation() -> TestResult {
     );
     let runtime = Runtime::new(shard_count(1)?, strict_config(), shared)?;
 
-    // Capture full pending state before recovery.
     let pending_before = runtime.pending_boundary_snapshot(8);
 
-    // Open a real FjallRegister to observe zero effects.
     let register = FjallRegister::open(&temp.path().join("register"), 8)?;
 
-    // Verify register is clean before any recovery attempt.
     assert_eq!(
         register.effect_count()?,
         0,
@@ -163,7 +156,6 @@ fn forged_policy_pin_rejected_before_recovery_mutation() -> TestResult {
         "register must have no value before recovery"
     );
 
-    // Recover product must reject the forged pin.
     assert_eq!(
         runtime.recover_product(run),
         Err(vb_runtime::RuntimeError::RecoveryCannotResume {
@@ -171,21 +163,18 @@ fn forged_policy_pin_rejected_before_recovery_mutation() -> TestResult {
         })
     );
 
-    // Verify full journal is unchanged after first rejected call.
     let journal_after_product = vb_storage::read_run_events(&journal, run)?;
     assert_eq!(
         journal_before, journal_after_product,
         "recover_product with forged policy pin must leave journal unmodified"
     );
 
-    // Verify full pending state is unchanged after first rejected call.
     let pending_after_product = runtime.pending_boundary_snapshot(8);
     assert_eq!(
         pending_before, pending_after_product,
         "recover_product with forged policy pin must leave pending state unmodified"
     );
 
-    // Verify register has no effects after first rejected call.
     assert_eq!(
         register.effect_count()?,
         0,
@@ -197,7 +186,6 @@ fn forged_policy_pin_rejected_before_recovery_mutation() -> TestResult {
         "recover_product with forged pin must not set scope value"
     );
 
-    // Recover and resume must also reject the forged pin.
     assert_eq!(
         runtime.recover_and_resume(run),
         Err(vb_runtime::RuntimeError::RecoveryCannotResume {
@@ -205,21 +193,18 @@ fn forged_policy_pin_rejected_before_recovery_mutation() -> TestResult {
         })
     );
 
-    // Verify full journal is unchanged after second rejected call.
     let journal_after_resume = vb_storage::read_run_events(&journal, run)?;
     assert_eq!(
         journal_before, journal_after_resume,
         "recover_and_resume with forged policy pin must leave journal unmodified"
     );
 
-    // Verify full pending state is unchanged after second rejected call.
     let pending_after_resume = runtime.pending_boundary_snapshot(8);
     assert_eq!(
         pending_before, pending_after_resume,
         "recover_and_resume with forged policy pin must leave pending state unmodified"
     );
 
-    // Verify register has no effects after second rejected call.
     assert_eq!(
         register.effect_count()?,
         0,

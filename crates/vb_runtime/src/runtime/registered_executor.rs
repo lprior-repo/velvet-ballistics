@@ -10,26 +10,17 @@ mod gate_approval;
 #[path = "registered_executor/gate_authority.rs"]
 mod gate_authority;
 
-/// Runtime authority failures and uncertain adapter outcomes remain distinct.
 #[derive(Debug, thiserror::Error)]
 pub enum RegisteredExecutionError {
-    /// Runtime ticket/state or completion queue failed.
     #[error("registered runtime: {0}")]
     Runtime(#[from] RuntimeError),
-    /// Executor rejected authority or requires receipt reconciliation.
     #[error("registered executor: {0}")]
     Executor(#[from] ExecutorError),
-    /// Live policy rejected execution before any adapter effect.
     #[error("policy denied execution: {0:?}")]
     PolicyDenied(Box<DecisionRecord>),
 }
 
 impl Runtime {
-    /// Execute only a canonical pending action with its actual live I64 input.
-    /// The scoped grant lifecycle is verified before live dispatch: identity
-    /// plus typed time/revocation, with the narrowed scope bound to the
-    /// declared pack scope. Rejections happen before any journal write.
-    /// A post-effect queue failure preserves the durable receipt for reconciliation.
     pub fn execute_registered_action(
         &mut self,
         adapter: &mut FjallRegister,
@@ -55,10 +46,6 @@ impl Runtime {
         Ok(receipt)
     }
 
-    /// Recovery reads an existing receipt and never invokes a production effect.
-    /// The scoped identity bindings are verified, but expiry and revocation
-    /// never block history reads. Missing receipts and Blocked recovery fail
-    /// before any target write.
     pub fn reconcile_registered_action(
         &mut self,
         adapter: &mut FjallRegister,
@@ -80,8 +67,6 @@ impl Runtime {
         Ok(receipt)
     }
 
-    /// Scoped pre-dispatch gate for live execution: full identity plus typed
-    /// time/revocation, with both grants narrowed to the declared pack scope.
     fn verify_scoped_execute(
         &self,
         presented: ScopedDispatch<'_>,
@@ -98,7 +83,6 @@ impl Runtime {
         Ok(())
     }
 
-    /// Scoped gate for recovery reads: identity and narrowing only.
     fn verify_scoped_reconcile(
         &self,
         scoped: &ScopedGrant,
@@ -115,7 +99,6 @@ impl Runtime {
         Ok(())
     }
 
-    /// Both grants must carry exactly the declared pack scope.
     fn require_narrowed_scope(
         &self,
         scoped: &ScopedGrant,

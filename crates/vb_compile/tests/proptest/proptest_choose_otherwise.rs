@@ -1,11 +1,3 @@
-// Verification artifact: proptest_choose_otherwise.rs
-// Bead: vb-xi2f.13 | State: 5 (proof-writer)
-// PO: PO-PROPTEST-003 — Otherwise target outside body span
-// Command: cargo test -p vb_compile --test proptest_choose_otherwise -- --nocapture
-//
-// GOD RULE 1: Uses proptest strategies.
-// GOD RULE 2: Binds to compile_workflow.
-
 #![forbid(unsafe_code)]
 
 use proptest::prelude::*;

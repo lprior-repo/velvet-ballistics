@@ -1,17 +1,8 @@
-//! Property test: diag_codes.rs promotion sync via public API.
-//!
-//! Invariant: All 58 ValidationError numeric codes (accessible via error_code())
-//! have matching entries in CODE_REGISTRY.
-//! Invariant: The public symbolic code matches registry expectations.
-
 use vb_core::diagnostic::CODE_REGISTRY;
 use vb_validate::ValidationError;
 
-/// Enumerate all 58 ValidationError variants and capture their numeric code
-/// via the public error_code() function.
 fn all_validation_error_variant_codes() -> Vec<(String, u16)> {
     let variants: Vec<ValidationError> = vec![
-        // Schema: E01xx (11 variants)
         ValidationError::DuplicateKey,
         ValidationError::ForbiddenYamlFeature,
         ValidationError::UnknownTopLevelField,
@@ -27,7 +18,6 @@ fn all_validation_error_variant_codes() -> Vec<(String, u16)> {
         ValidationError::DuplicateId { id: "dup".into() },
         ValidationError::MultipleStepPrimitives,
         ValidationError::MissingStepPrimitive,
-        // Reference: E02xx (4 variants)
         ValidationError::UnknownReference {
             reference: "ref".into(),
         },
@@ -36,7 +26,6 @@ fn all_validation_error_variant_codes() -> Vec<(String, u16)> {
         },
         ValidationError::SecretNotDeclared { secret: "s".into() },
         ValidationError::DirectRuntimeReference,
-        // Control Flow: E03xx (9 variants)
         ValidationError::InvalidThenTarget,
         ValidationError::ControlFlowCycle,
         ValidationError::UnreachableStep { step: "1".into() },
@@ -46,7 +35,6 @@ fn all_validation_error_variant_codes() -> Vec<(String, u16)> {
         ValidationError::InvalidCollect,
         ValidationError::InvalidReduce,
         ValidationError::InvalidRepeat,
-        // Type/Taint: E04xx (12 variants)
         ValidationError::InvalidWait,
         ValidationError::InvalidAsk,
         ValidationError::InvalidFinish,
@@ -68,7 +56,6 @@ fn all_validation_error_variant_codes() -> Vec<(String, u16)> {
             trigger: "cron".into(),
         },
         ValidationError::HttpTriggerOutOfCore,
-        // Gate Verifier: E05xx (19 variants)
         ValidationError::ExpressionStackExceeded {
             declared: 65,
             limit: 64,
@@ -153,7 +140,6 @@ fn all_validation_error_variant_codes() -> Vec<(String, u16)> {
             from_node: 0,
             to_node: 1,
         },
-        // Contract Discovery: E06xx (3 variants)
         ValidationError::MissingSchemaVersion,
         ValidationError::CueVetFailed {
             file: "test".into(),
@@ -200,7 +186,6 @@ fn diag_codes_each_numeric_code_has_registry_entry() {
             "ValidationError code '{symbolic}' (0x{numeric:04X}): no registry entry with matching numeric code"
         );
         if let Some(entry) = found {
-            // At least one entry with this numeric should have the matching symbolic name
             let name_match = CODE_REGISTRY
                 .iter()
                 .any(|e| e.numeric == *numeric && e.symbolic == symbolic);

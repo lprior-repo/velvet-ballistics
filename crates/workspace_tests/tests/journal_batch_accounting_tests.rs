@@ -1,16 +1,3 @@
-//! Journal Batch Accounting Tests
-//!
-//! Tests for batch limit enforcement with MAX_BATCH_COUNT = 10,000.
-//!
-//! Behaviors covered:
-//! - B01: BudgetExceeded at byte limit
-//! - B02: QueueFull at count limit
-//! - B03: BudgetExceeded exact error construction
-//! - B04: QueueFull exact error variant
-//! - B05: len() monotonic increment
-//! - B06: No state mutation on limit failure
-//! - B07: Limit checked before durable write
-
 #![forbid(unsafe_code)]
 
 use vb_core::{RunId, WorkflowDigest};
@@ -34,14 +21,6 @@ fn make_event(run: RunId, seq: u64) -> JournalEvent {
     }
 }
 
-// ============================================================================
-// B01: BudgetExceeded at byte limit
-// ============================================================================
-// Note: JournalWriteBatch does not enforce byte limits directly.
-// Byte budget enforcement happens at the runtime/budget layer via
-// BudgetError::JournalBatchBytesExceeded. The batch only enforces
-// count limits. This test documents that behavior.
-
 #[test]
 fn batch_has_no_byte_limit_enforcement_at_storage_layer() -> TestResult {
     let (_temp, journal) = temp_journal()?;
@@ -56,10 +35,6 @@ fn batch_has_no_byte_limit_enforcement_at_storage_layer() -> TestResult {
     );
     Ok(())
 }
-
-// ============================================================================
-// B02: QueueFull at count limit
-// ============================================================================
 
 #[test]
 fn batch_append_event_returns_queue_full_at_count_limit() -> TestResult {
@@ -131,13 +106,6 @@ fn batch_queue_full_error_is_exact_variant() -> TestResult {
     Ok(())
 }
 
-// ============================================================================
-// B03: BudgetExceeded exact error construction
-// ============================================================================
-// Note: BudgetExceeded is from vb_core::errors::CoreError, not JournalError.
-// This tests that BudgetError::JournalBatchBytesExceeded can be constructed
-// with exact field values.
-
 #[test]
 fn budget_error_journal_batch_bytes_exceeded_exact_construction() {
     use vb_core::budget::BudgetError;
@@ -161,10 +129,6 @@ fn budget_error_journal_batch_bytes_exceeded_exact_construction() {
     );
 }
 
-// ============================================================================
-// B04: QueueFull exact error variant
-// ============================================================================
-
 #[test]
 fn journal_error_queue_full_is_exact_variant() {
     let error = JournalError::QueueFull;
@@ -182,10 +146,6 @@ fn journal_error_queue_full_display_format() {
     let display = format!("{}", error);
     assert_eq!(display, "journal writer queue is full");
 }
-
-// ============================================================================
-// B05: len() monotonic increment
-// ============================================================================
 
 #[test]
 fn batch_len_monotonically_increments() -> TestResult {
@@ -241,10 +201,6 @@ fn batch_len_never_decreases_after_successful_appends() -> TestResult {
     }
     Ok(())
 }
-
-// ============================================================================
-// B06: No state mutation on limit failure
-// ============================================================================
 
 #[test]
 fn batch_len_unchanged_after_queue_full() -> TestResult {
@@ -356,10 +312,6 @@ fn batch_aborted_flag_unchanged_on_queue_full() -> TestResult {
     Ok(())
 }
 
-// ============================================================================
-// B07: Limit checked before durable write
-// ============================================================================
-
 #[test]
 fn batch_limit_checked_before_commit() -> TestResult {
     let (_temp, journal) = temp_journal()?;
@@ -446,10 +398,6 @@ fn batch_does_not_commit_on_limit_exceeded_append() -> TestResult {
     );
     Ok(())
 }
-
-// ============================================================================
-// Additional boundary tests
-// ============================================================================
 
 #[test]
 fn batch_len_at_exactly_max_batch_count() -> TestResult {

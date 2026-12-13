@@ -1,4 +1,3 @@
-/// Submission header options shared by every submit wrapper.
 #[derive(Debug, Clone, Copy)]
 struct SubmitOptions {
     tenant: Option<vb_core::ids::TenantId>,
@@ -29,8 +28,6 @@ mod submit_phases {
 }
 
 impl Shard {
-    /// Returns true when the journal is explicitly Volatile with no storage backend.
-    /// Only that profile may skip retained-input admission for RunId-zero compatibility.
     fn is_volatile_admission(&self) -> bool {
         self.journal.durability_profile() == Some(vb_storage::DurabilityProfile::Volatile)
             && self.journal.storage_journal().is_none()

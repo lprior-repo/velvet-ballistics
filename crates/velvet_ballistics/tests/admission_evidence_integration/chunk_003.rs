@@ -1,13 +1,7 @@
 
-// ===========================================================================
-// Test 3: evidence chain after execution
-// ===========================================================================
 
 #[test]
 fn evidence_chain_after_execution() {
-    // Given: a multi-step workflow that runs an action, then finishes.
-    // Using a Do + Finish workflow: the action completion produces
-    // SlotWritten and StepSucceeded events in addition to RunSubmitted/RunFinished.
     let digest = WorkflowDigest::from_bytes([3u8; 32]);
     let Some(workflow) = do_action_workflow(digest) else {
         fail_assert!("workflow construction failed");
@@ -22,7 +16,6 @@ fn evidence_chain_after_execution() {
         vb_runtime::runtime::Runtime::new(shard_count, test_config(), journal.clone()).expect("valid test configuration");
     let run_id = RunId::new(3);
 
-    // When: submitting and ticking (suspends on action)
     match submit_do_action_run(&runtime, run_id, workflow) {
         Ok(()) => {}
         Err(err) => {
@@ -42,7 +35,6 @@ fn evidence_chain_after_execution() {
         }
     }
 
-    // Complete the action to resume and finish the workflow
     let ticket = vb_core::action::ActionTicket {
         run: run_id,
         step: StepIdx::new(0),
@@ -83,9 +75,6 @@ fn evidence_chain_after_execution() {
         }
     }
 
-    // Then: the journal contains the full evidence chain:
-    // RunSubmitted -> StepSucceeded (action) -> SlotWritten -> ActionCompleted ->
-    // StepSucceeded (finish) -> RunFinished
     let events = match journal.snapshot() {
         Ok(events) => events,
         Err(err) => {
@@ -141,23 +130,16 @@ fn evidence_chain_after_execution() {
     );
 }
 
-// ===========================================================================
-// Test 4: capability check rejects unauthorized action
-// ===========================================================================
 
 #[test]
 fn capability_check_rejects_unauthorized_action() {
-    // Given: a capability set that does NOT grant action 7
     let empty_caps = vb_core::CapabilitySet::empty();
     let required = vb_core::Capability::new("action".into(), ActionId::new(7));
 
-    // When: checking if the capability is granted
     let granted = empty_caps.grants(&required);
 
-    // Then: it is rejected
     assert!(!granted, "empty capability set should not grant action(7)");
 
-    // Also verify with a specific but different action grant
     let wrong_caps = vb_core::CapabilitySet::from_grants(Box::from([vb_core::Capability::new(
         "action".into(),
         ActionId::new(99),
@@ -167,7 +149,6 @@ fn capability_check_rejects_unauthorized_action() {
         "Capability for action(99) should not grant action(7)"
     );
 
-    // Verify a broader capability prefix does grant it
     let any_caps = vb_core::CapabilitySet::from_grants(Box::from([vb_core::Capability::new(
         "action".into(),
         ActionId::new(7),
@@ -177,7 +158,6 @@ fn capability_check_rejects_unauthorized_action() {
         "exact action capability should grant action(7)"
     );
 
-    // Verify hierarchical prefix does not grant a dotted child capability.
     let child_required = vb_core::Capability::new("action.dispatch".into(), ActionId::new(7));
     let prefix_caps = vb_core::CapabilitySet::from_grants(Box::from([vb_core::Capability::new(
         "action".into(),
@@ -188,16 +168,12 @@ fn capability_check_rejects_unauthorized_action() {
         "hierarchical action capability must not grant action.dispatch(7)"
     );
 
-    // Verify the workflow requiring the action can be constructed
     let digest = WorkflowDigest::from_bytes([4u8; 32]);
     let Some(workflow) = do_action_workflow(digest) else {
         fail_assert!("do_action workflow construction failed");
         return;
     };
 
-    // The runtime will suspend the run waiting for the action. The scheduling
-    // fixture supplies an explicit contract and grant so the fail-closed action
-    // admission contract remains intact.
     let Some(shard_count) = NonZeroUsize::new(1) else {
         fail_assert!("invalid shard count");
         return;
@@ -227,7 +203,6 @@ fn capability_check_rejects_unauthorized_action() {
         }
     }
 
-    // The run should have been submitted but not completed (suspended on action)
     let snap = runtime.counters_snapshot();
     assert_eq!(snap.runs_submitted, 1, "run should have been submitted");
     assert_eq!(
@@ -235,7 +210,6 @@ fn capability_check_rejects_unauthorized_action() {
         "run should be suspended waiting for action, not completed"
     );
 
-    // Trace events should show ActionScheduled
     let trace = runtime.list_events(run_id);
     match trace {
         Ok(events) => {

@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Error chain integration tests.
-//!
-//! Verifies that error types implement Display, Error, and support proper
-//! error chain propagation through From conversions across crate boundaries.
 
 use std::error::Error;
 use std::sync::Arc;
@@ -23,7 +19,6 @@ where
     }
 }
 
-/// Compile error propagates to CLI with proper Display and source chain.
 #[test]
 fn compile_error_propagates_to_cli() {
     let source = b"version: velvet-ballistics/v1\nname: test\nwhen:\n  manual: {}\nsteps: []\n";
@@ -34,7 +29,6 @@ fn compile_error_propagates_to_cli() {
         Err(errors) => errors,
     };
 
-    // CompileErrors implements Display
     let display = format!("{errors}");
     assert_eq!(
         display, "[0] workflow steps must not be empty",
@@ -42,7 +36,6 @@ fn compile_error_propagates_to_cli() {
     );
     assert_eq!(errors.len(), 1, "expected exactly one compile error");
 
-    // The first error implements Display
     let first = errors.first();
     assert!(
         first.is_some(),
@@ -63,7 +56,6 @@ fn compile_error_propagates_to_cli() {
     );
 }
 
-/// ValidationError converts into CompileError preserving the diagnostic code.
 #[test]
 fn validation_error_propagates_into_compile_error() {
     let validation = vb_validate::ValidationError::DuplicateKey;
@@ -87,7 +79,6 @@ fn validation_error_propagates_into_compile_error() {
     );
 }
 
-/// WorkflowError converts into CompileError preserving the chain.
 #[test]
 fn workflow_error_propagates_into_compile_error() {
     let workflow_error = vb_core::workflow::WorkflowError::EmptyNodes;
@@ -107,13 +98,11 @@ fn workflow_error_propagates_into_compile_error() {
     );
 }
 
-/// CoreError converts into RuntimeError for queue-full propagation.
 #[test]
 fn runtime_error_includes_cause_from_core_error() {
     let core_error = vb_core::errors::CoreError::QueueFull;
     let runtime_error: vb_runtime::RuntimeError = core_error.into();
 
-    // CoreError::QueueFull maps to RuntimeError::QueueFull
     let display = format!("{runtime_error}");
     assert_eq!(
         display, "runtime core error: queue full",
@@ -132,7 +121,6 @@ fn runtime_error_includes_cause_from_core_error() {
     );
 }
 
-/// JournalError converts into RuntimeError mapping to storage failure.
 #[test]
 fn storage_error_propagates_up_through_runtime() {
     let journal_error = vb_storage::JournalError::WriteLockPoisoned;
@@ -159,7 +147,6 @@ fn storage_error_propagates_up_through_runtime() {
     );
 }
 
-/// RuntimeError converted from non-queue CoreError keeps CoreError in the source chain.
 #[test]
 fn core_error_propagates_up_through_runtime_with_source() {
     let core_error = vb_core::errors::CoreError::ExpressionStackOverflow { max: 16 };
@@ -179,7 +166,6 @@ fn core_error_propagates_up_through_runtime_with_source() {
     );
 }
 
-/// CompileError converts into CompileErrors preserving the single error.
 #[test]
 fn single_compile_error_into_compile_errors() {
     let compile_error = vb_compile::CompileError::EmptySource;
@@ -196,7 +182,6 @@ fn single_compile_error_into_compile_errors() {
     );
 }
 
-/// CoreError within WorkflowError within CompileError forms a three-level chain.
 #[test]
 fn error_chain_three_levels_deep() {
     let core_error = vb_core::errors::CoreError::ExpressionStackOverflow { max: 64 };
@@ -230,7 +215,6 @@ fn error_chain_three_levels_deep() {
     );
 }
 
-/// CompileErrors exposes its first CompileError as source for aggregate chains.
 #[test]
 fn compile_errors_collection_exposes_first_source() {
     let errors = vb_compile::CompileErrors(vec![vb_compile::CompileError::EmptySource]);
@@ -243,7 +227,6 @@ fn compile_errors_collection_exposes_first_source() {
     );
 }
 
-/// RecoveryError wraps JournalError and exposes it as source.
 #[test]
 fn recovery_error_wraps_journal_error() {
     let journal_error = vb_storage::JournalError::QueueFull;
@@ -271,7 +254,6 @@ fn recovery_error_wraps_journal_error() {
     );
 }
 
-/// Every error variant produces a non-empty Display string.
 #[test]
 fn all_runtime_error_variants_have_display() {
     assert_eq!(

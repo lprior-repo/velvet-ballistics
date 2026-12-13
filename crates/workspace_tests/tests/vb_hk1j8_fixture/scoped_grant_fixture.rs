@@ -1,10 +1,3 @@
-//! Shared scoped-grant issuance for dispatch tests (bead vb-hk1j8).
-//!
-//! Issues a strict-exact [`ScopedGrant`] plus its [`GrantDispatchContext`]
-//! for an existing register grant. Test authority is fixed, the validity
-//! window is wide open, and the revocation epoch is zero, so legacy tests
-//! exercise dispatch wiring without per-file lifecycle fixtures.
-
 use vb_core::action_pack::CapabilityScopeSpec;
 use vb_core::manual_gate::{ApproverId, GateDigest};
 use vb_core::{
@@ -14,7 +7,6 @@ use vb_core::{
 use vb_storage::AcceptedArtifact;
 use vb_storage::executor::{ExecutorCatalog, RegisterGrant};
 
-/// Issues the scoped grant and dispatch view for one register grant.
 pub(crate) fn issue_scoped(
     catalog: &ExecutorCatalog,
     artifact: &AcceptedArtifact,

@@ -1,8 +1,8 @@
-(* RecoveryReplay.tla
- *
- * Invariant: A non-idempotent action is never re-executed during replay.
- * This is the core safety property for crash recovery.
- *)
+
+
+
+
+
 
 ---- MODULE RecoveryReplay ----
 

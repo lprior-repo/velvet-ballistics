@@ -1,25 +1,3 @@
-//! CLI tests for the doc taint consistency checker (vb-eirmk.74.3.5.1).
-//!
-//! These tests invoke the `check-doc-taint-consistency` binary with temporary
-//! documents and verify exit codes, stdout, and stderr match the Python
-//! reference behavior exactly. The Python reference at
-//! scripts/check-doc-taint-consistency.py (rev edee830ee26967d92a87123cd72f737c960b4298)
-//! is the authoritative spec.
-//!
-//! Test categories:
-//! - Arity and argument validation (exact output)
-//! - File existence, directory, and UTF-8 validation (exact output)
-//! - Stale node wording detection (all node types and phrases)
-//! - Writer contradiction detection (all node types)
-//! - Vocabulary conflict detection
-//! - Control-flow conflation detection
-//! - Finish signal wording detection (including comma exemption)
-//! - Finish rejection contradiction detection
-//! - Missing required finish wording
-//! - Finding ordering (nodes → vocabulary → finish)
-//! - Python splitlines boundary compatibility (all separators)
-//! - Multi-finding aggregation and duplicates
-
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
@@ -37,7 +15,6 @@ fn fixture_dir() -> tempfile::TempDir {
         .expect("temp dir")
 }
 
-/// Holds a temporary document and its path; keeps TempDir alive while tests run.
 struct TestDoc {
     _dir: tempfile::TempDir,
     path: PathBuf,
@@ -106,8 +83,6 @@ fn assert_failure(content: &str, expected_reasons: &[&str]) {
     );
 }
 
-// === Arity validation ===
-
 #[test]
 fn missing_argument_prints_usage_exit2() {
     let result = run_checker(&[]);
@@ -134,8 +109,6 @@ fn too_many_arguments_prints_usage_exit2() {
         "usage: check-doc-taint-consistency velvet-ballistics-MASTER.md\n"
     );
 }
-
-// === File validation ===
 
 #[test]
 fn wrong_filename_fails_exit2() {
@@ -218,8 +191,6 @@ fn non_utf8_file_fails_exit2() {
     assert_eq!(stderr, expected);
 }
 
-// === Positive controls: clean documents pass ===
-
 #[test]
 fn clean_document_passes() {
     assert_success(
@@ -281,8 +252,6 @@ fn case_variants_of_vocabulary_literals_pass() {
 fn empty_document_fails_missing_finish() {
     assert_failure("", &["missing finish signal taint wording"]);
 }
-
-// === Stale node wording detection ===
 
 #[test]
 fn eval_expr_always_clean_detected() {
@@ -364,8 +333,6 @@ fn build_list_no_join_item_taints_detected() {
     );
 }
 
-// === Writer contradiction detection (all 3 node types) ===
-
 #[test]
 fn eval_expr_write_slot_without_write_slot_with_taint_detected() {
     assert_failure(
@@ -395,8 +362,6 @@ fn eval_expr_write_slot_with_taint_ok() {
     assert_success("EvalExpr uses write_slot_with_taint.\nFinished(SlotValue, Taint) is emitted.");
 }
 
-// === Multiple findings on same line ===
-
 #[test]
 fn multiple_stale_phrases_on_same_line_detected() {
     assert_failure(
@@ -407,8 +372,6 @@ fn multiple_stale_phrases_on_same_line_detected() {
         ],
     );
 }
-
-// === Vocabulary conflict detection ===
 
 #[test]
 fn wrong_lattice_order_detected() {
@@ -434,8 +397,6 @@ fn private_term_detected() {
     );
 }
 
-// === Control-flow conflation detection ===
-
 #[test]
 fn tracks_secret_branch_condition_taint_detected() {
     assert_failure(
@@ -460,8 +421,6 @@ fn control_flow_detection_is_case_insensitive() {
     );
 }
 
-// === Finish signal wording detection ===
-
 #[test]
 fn stale_finish_signal_detected() {
     assert_failure(
@@ -483,24 +442,18 @@ fn finish_signal_with_comma_passes() {
     assert_success("Emit Finished(SlotValue, Taint) when done.");
 }
 
-// === Stale Finished(SlotValue) immediate comma exemption ===
-
 #[test]
 fn stale_finished_slotvalue_followed_by_comma_is_exempt() {
-    // "Finished(SlotValue)," is not stale - it's a list item with the old name
     assert_success("Signals: Finished(SlotValue), Finished(SlotValue, Taint), and other signals.");
 }
 
 #[test]
 fn exempt_match_followed_by_genuine_stale_match() {
-    // One exempt (with comma) and one genuine stale (without comma)
     assert_failure(
         "Old list: Finished(SlotValue), Finished(SlotValue, Taint).\nNew doc: Emit Finished(SlotValue) when done.",
         &["stale finish signal missing taint"],
     );
 }
-
-// === Finish rejection contradiction detection ===
 
 #[test]
 fn finish_rejection_contradiction_detected() {
@@ -537,8 +490,6 @@ fn finish_not_reject_allowed() {
     assert_success("On finish with Secret, not reject.\nFinished(SlotValue, Taint) is emitted.");
 }
 
-// === Missing required finish wording ===
-
 #[test]
 fn missing_finished_slotvalue_taint_detected() {
     assert_failure(
@@ -547,15 +498,12 @@ fn missing_finished_slotvalue_taint_detected() {
     );
 }
 
-// === Finding order tests ===
-
 #[test]
 fn findings_ordered_nodes_before_vocabulary_before_finish() {
     let doc = "EvalExpr Always Clean.\nClean < Secret < DerivedFromSecret\nFinished(SlotValue) when done.";
     let path = TestDoc::new(doc);
     let result = run_checker(&[path.path_str()]);
     let stderr = String::from_utf8(result.stderr).expect("stderr utf-8");
-    // Node finding must come before vocabulary finding
     let node_pos = stderr.find("stale taint wording").expect("node finding");
     let vocab_pos = stderr.find("wrong lattice order").expect("vocab finding");
     assert!(
@@ -578,8 +526,6 @@ fn finish_findings_after_vocabulary_findings() {
     );
 }
 
-// === Multi-finding aggregation ===
-
 #[test]
 fn multiple_distinct_findings_all_reported() {
     assert_failure(
@@ -594,8 +540,6 @@ fn multiple_distinct_findings_all_reported() {
     );
 }
 
-// === Line number accuracy ===
-
 #[test]
 fn line_numbers_are_accurate() {
     let doc = "First line clean.\nSecond line EvalExpr Always Clean.\nThird line clean.\nFinished(SlotValue, Taint) is emitted.";
@@ -608,8 +552,6 @@ fn line_numbers_are_accurate() {
         stderr
     );
 }
-
-// === Node order within line ===
 
 #[test]
 fn node_order_within_line_is_eval_expr_build_object_build_list() {
@@ -630,8 +572,6 @@ fn node_order_within_line_is_eval_expr_build_object_build_list() {
     );
 }
 
-// === Phrase order within node ===
-
 #[test]
 fn phrase_order_within_node_matches_declaration() {
     let doc = "EvalExpr no taint join of expression operands Always Clean.\nFinished(SlotValue, Taint) is emitted.";
@@ -649,8 +589,6 @@ fn phrase_order_within_node_matches_declaration() {
         "Phrase order must match declaration: Always Clean before no taint join"
     );
 }
-
-// === Python splitlines compatibility: all separators ===
 
 #[test]
 fn lf_line_endings_handled() {
@@ -742,20 +680,16 @@ fn paragraph_separator_line_endings_handled() {
 
 #[test]
 fn u001f_is_not_a_splitlines_separator() {
-    // U+001F (Unit Separator) is NOT in Python's splitlines set
     let doc = "Line 1.\u{1f}Line 2 EvalExpr Always Clean.\u{1f}Line 3.\nFinished(SlotValue, Taint) is emitted.";
     let path = TestDoc::new(doc);
     let result = run_checker(&[path.path_str()]);
     let stderr = String::from_utf8(result.stderr).expect("stderr utf-8");
-    // All three "lines" are one splitlines result, so finding is on line 1
     assert!(
         stderr.contains("line 1: EvalExpr stale taint wording: Always Clean"),
         "U+001F is not a splitlines separator; finding should be on line 1. Got:\n{}",
         stderr
     );
 }
-
-// === CRLF counts as one line ending ===
 
 #[test]
 fn crlf_counts_as_one_line_ending() {
@@ -766,8 +700,6 @@ fn crlf_counts_as_one_line_ending() {
     let stdout = String::from_utf8(result.stdout).expect("stdout utf-8");
     assert_eq!(stdout, "doc taint consistency: PASS\n");
 }
-
-// === Consecutive separators and trailing separator ===
 
 #[test]
 fn consecutive_separators_produce_empty_lines() {
@@ -782,7 +714,6 @@ fn trailing_separator_adds_no_spurious_line() {
     let doc = "Line 1.\nLine 2.\n";
     let path = TestDoc::new(doc);
     let result = run_checker(&[path.path_str()]);
-    // Should fail with missing finish wording, not extra line issues
     let stderr = String::from_utf8(result.stderr).expect("stderr utf-8");
     assert!(
         stderr.contains("missing finish signal taint wording"),
@@ -790,8 +721,6 @@ fn trailing_separator_adds_no_spurious_line() {
         stderr
     );
 }
-
-// === Line 1 detection ===
 
 #[test]
 fn finding_on_line_one() {
@@ -801,11 +730,8 @@ fn finding_on_line_one() {
     );
 }
 
-// === Duplicates: node findings vs vocabulary ===
-
 #[test]
 fn node_findings_preserve_duplicates() {
-    // Multiple node findings on different lines are all reported
     assert_failure(
         "EvalExpr Always Clean.\nEvalExpr no taint join of expression operands.\nFinished(SlotValue, Taint) is emitted.",
         &[
@@ -817,7 +743,6 @@ fn node_findings_preserve_duplicates() {
 
 #[test]
 fn vocabulary_findings_collected_once() {
-    // Vocabulary conflicts are checked against the whole document, not per line
     let doc = "Clean < Secret < DerivedFromSecret and again Clean < Secret < DerivedFromSecret.\nFinished(SlotValue, Taint) is emitted.";
     let path = TestDoc::new(doc);
     let result = run_checker(&[path.path_str()]);
@@ -832,8 +757,6 @@ fn vocabulary_findings_collected_once() {
         count
     );
 }
-
-// === Realistic document tests ===
 
 #[test]
 fn realistic_document_with_mixed_issues() {
@@ -853,15 +776,6 @@ fn realistic_document_with_stale_wording() {
         ],
     );
 }
-
-// === Critical regression: all nodes on one line with correct per-node ordering ===
-// Original Python iterates nodes in order (EvalExpr, BuildObject, BuildList) and
-// for each node checks all phrases THEN the writer contradiction before moving
-// to the next node. This means a line containing all three node names produces
-// findings in the order: EvalExpr's phrase findings, EvalExpr's write_slot finding,
-// BuildObject's phrase findings, BuildObject's write_slot finding, etc.
-// This distinguishes correct per-node interleaving from a buggy grouping of all
-// phrase findings first, then all writer findings.
 
 #[test]
 fn all_nodes_on_one_line_per_node_ordering() {
@@ -885,20 +799,12 @@ fn all_nodes_on_one_line_healthy_baseline() {
     );
 }
 
-// === Non-UTF8 OS argument (Unix) ===
-
 #[test]
 fn non_utf8_os_argument_no_panic_exit2() {
-    // Pass a filename that cannot be converted to UTF-8. Must not panic; must
-    // exit 2 with operational error. Use OsString/args_os to bypass UTF-8 checks.
     use std::ffi::OsString;
     use std::os::unix::ffi::OsStringExt;
 
-    let bytes: Vec<u8> = vec![
-        116, 101, 115, 116, 47, // "test/"
-        255, 255, 255, 255, // invalid UTF-8 bytes
-        46, 109, 100, // ".md"
-    ];
+    let bytes: Vec<u8> = vec![116, 101, 115, 116, 47, 255, 255, 255, 255, 46, 109, 100];
     let arg = OsString::from_vec(bytes);
 
     let mut cmd = Command::new(BINARY);
@@ -919,12 +825,8 @@ fn non_utf8_os_argument_no_panic_exit2() {
     );
 }
 
-// === All literal rules coverage ===
-
 #[test]
 fn all_eval_expr_phrases_detected() {
-    // Test all 4 EvalExpr phrases in separate tests via individual tests above
-    // This test verifies the full phrase list is covered
     assert_failure(
         "EvalExpr Always Clean always Clean No taint join no taint join of expression operands.\nFinished(SlotValue, Taint) is emitted.",
         &[
@@ -960,11 +862,8 @@ fn all_build_list_phrases_detected() {
     );
 }
 
-// === Output write failure ===
-
 #[test]
 fn stdout_write_failure_to_dev_full_exit2() {
-    // /dev/full always returns ENOSPC on write; writing PASS output must fail
     let doc = TestDoc::new("Finished(SlotValue, Taint) is emitted.");
     let mut cmd = Command::new(BINARY);
     cmd.arg(doc.path_str());
@@ -977,8 +876,6 @@ fn stdout_write_failure_to_dev_full_exit2() {
     assert_eq!(result.status.code(), Some(2), "write failure must exit 2");
 }
 
-// === Multiple vocabulary conflicts ===
-
 #[test]
 fn multiple_vocabulary_conflicts_all_reported() {
     assert_failure(
@@ -990,8 +887,6 @@ fn multiple_vocabulary_conflicts_all_reported() {
         ],
     );
 }
-
-// === Multiple control-flow conflations ===
 
 #[test]
 fn multiple_control_flow_conflations_all_reported() {

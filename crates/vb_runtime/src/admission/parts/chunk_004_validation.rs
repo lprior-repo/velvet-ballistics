@@ -11,14 +11,6 @@ fn validate_accepted_artifact_envelope(
     verify_stored_artifact(store, artifact, None).map(|_| ())
 }
 
-/// Shared §77.17 live-effect gate for the admission call sites in
-/// `chunk_005` and the submit/dispatch binding in
-/// `shard::lifecycle::execution_binding`.
-///
-/// Returns the journaled-shape decision record on success so callers on
-/// the submit path can persist it; the decision carries the class,
-/// deciding-rule digest, old/new schema digests, and decision code the
-/// spec requires on the durable record.
 pub(crate) fn check_artifact_ir_version(
     artifact: &vb_storage::admission::AcceptedArtifact,
 ) -> Result<vb_storage::compat::CompatDecision, AdmissionError> {

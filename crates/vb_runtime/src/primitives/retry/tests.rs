@@ -6,8 +6,6 @@ fn fresh_frame() -> RunFrame {
     crate::test_harness::fresh_frame(8, 8)
 }
 
-// ── RetryPolicy construction ──────────────────────────────────────
-
 #[test]
 fn retry_policy_new_succeeds_with_valid_params() {
     let policy = RetryPolicy::new(3, 100, 2, DelayStrategy::ExponentialBackoff);
@@ -61,8 +59,6 @@ fn retry_policy_new_with_max_u16_attempts() {
     assert_eq!(policy.ok().expect("must succeed").max_attempts(), u16::MAX);
 }
 
-// ── RetryState construction ───────────────────────────────────────
-
 #[test]
 fn retry_state_from_policy_initializes_correctly() {
     let policy = RetryPolicy::new(5, 100, 1, DelayStrategy::Fixed)
@@ -94,8 +90,6 @@ fn retry_state_is_not_exhausted_when_remaining_nonzero() {
     };
     assert!(!state.is_exhausted());
 }
-
-// ── RetryState encode/decode roundtrip ────────────────────────────
 
 #[test]
 fn retry_state_encode_decode_roundtrip() {
@@ -194,8 +188,6 @@ fn ut_retrystate_invariant_holds_for_zero_state() {
 
 #[test]
 fn retry_state_decode_rejects_negative_with_zero_attempt_nonzero_remaining() {
-    // Layout: delay=1 in [63:32], attempt=0 in [31:16], remaining=5 in [15:0]
-    // attempt=0 with remaining>0 is invalid regardless of delay.
     let packed: i64 = 0x0000_0001_0000_0005;
     let result = RetryState::decode(packed);
     assert_eq!(result, Err(RetryPolicyError::InvalidRetryState));
@@ -203,14 +195,10 @@ fn retry_state_decode_rejects_negative_with_zero_attempt_nonzero_remaining() {
 
 #[test]
 fn retry_state_decode_rejects_zero_attempt_with_nonzero_remaining() {
-    // current_attempt=0, remaining=1 is invalid
-    // Layout: delay=0 in [63:32], attempt=0 in [31:16], remaining=1 in [15:0]
     let packed: i64 = 0x0000_0000_0000_0001;
     let result = RetryState::decode(packed);
     assert_eq!(result, Err(RetryPolicyError::InvalidRetryState));
 }
-
-// ── RetryState slot read/write ────────────────────────────────────
 
 #[test]
 fn retry_state_write_read_slot_roundtrip() {
@@ -247,8 +235,6 @@ fn retry_state_read_from_slot_rejects_non_i64() {
         })
     );
 }
-
-// ── is_failure_retriable ──────────────────────────────────────────
 
 #[test]
 fn is_failure_retriable_safe_and_retryable() {
@@ -310,8 +296,6 @@ fn is_failure_retriable_key_required_but_not_retryable() {
     assert!(!is_failure_retriable(&failure, RetrySafety::KeyRequired));
 }
 
-// ── compute_delay ─────────────────────────────────────────────────
-
 #[test]
 fn compute_delay_none_is_zero() {
     let policy = RetryPolicy::new(3, 100, 1, DelayStrategy::None)
@@ -336,13 +320,9 @@ fn compute_delay_exponential_backoff_doubles() {
     let policy = RetryPolicy::new(5, 100, 2, DelayStrategy::ExponentialBackoff)
         .ok()
         .expect("must succeed");
-    // After attempt 1: delay = 100 * 2^0 = 100
     assert_eq!(compute_delay(&policy, 1), 100);
-    // After attempt 2: delay = 100 * 2^1 = 200
     assert_eq!(compute_delay(&policy, 2), 200);
-    // After attempt 3: delay = 100 * 2^2 = 400
     assert_eq!(compute_delay(&policy, 3), 400);
-    // After attempt 4: delay = 100 * 2^3 = 800
     assert_eq!(compute_delay(&policy, 4), 800);
 }
 
@@ -351,11 +331,8 @@ fn compute_delay_exponential_backoff_with_multiplier_3() {
     let policy = RetryPolicy::new(4, 50, 3, DelayStrategy::ExponentialBackoff)
         .ok()
         .expect("must succeed");
-    // After attempt 1: delay = 50 * 3^0 = 50
     assert_eq!(compute_delay(&policy, 1), 50);
-    // After attempt 2: delay = 50 * 3^1 = 150
     assert_eq!(compute_delay(&policy, 2), 150);
-    // After attempt 3: delay = 50 * 3^2 = 450
     assert_eq!(compute_delay(&policy, 3), 450);
 }
 
@@ -367,8 +344,6 @@ fn compute_delay_exponential_saturates_at_u32_max() {
     let delay = compute_delay(&policy, 1);
     assert_eq!(delay, u32::MAX);
 }
-
-// ── evaluate_retry ────────────────────────────────────────────────
 
 #[test]
 fn evaluate_retry_retriable_with_remaining_attempts() {
@@ -486,7 +461,6 @@ fn evaluate_retry_full_cycle_three_attempts() {
         encoded_len: 0,
     };
 
-    // Attempt 1: remaining=3, should retry
     let state1 = RetryState::from_policy(&policy);
     assert_eq!(state1.current_attempt(), 1);
     assert_eq!(state1.remaining(), 3);
@@ -512,7 +486,6 @@ fn evaluate_retry_full_cycle_three_attempts() {
         }
     }
 
-    // Attempt 2: remaining=2, should retry
     let state2 = RetryState {
         current_attempt: 2,
         remaining: 2,
@@ -540,7 +513,6 @@ fn evaluate_retry_full_cycle_three_attempts() {
         }
     }
 
-    // Attempt 3: remaining=1, should retry (last retry)
     let state3 = RetryState {
         current_attempt: 3,
         remaining: 1,
@@ -568,7 +540,6 @@ fn evaluate_retry_full_cycle_three_attempts() {
         }
     }
 
-    // Attempt 4: remaining=0, exhausted
     let state4 = RetryState {
         current_attempt: 4,
         remaining: 0,
@@ -577,8 +548,6 @@ fn evaluate_retry_full_cycle_three_attempts() {
     let decision4 = evaluate_retry(&state4, &policy, &failure, RetrySafety::Safe);
     assert_eq!(decision4, RetryDecision::Exhausted { max_attempts: 3 });
 }
-
-// ── evaluate_retry with exponential backoff ───────────────────────
 
 #[test]
 fn evaluate_retry_exponential_backoff_increments_delay() {
@@ -599,7 +568,6 @@ fn evaluate_retry_exponential_backoff_increments_delay() {
         RetryDecision::Retry { state, delay_ms } => {
             assert_eq!(delay_ms, 100);
             assert_eq!(state.current_delay_ms(), 100);
-            // Verify state for next iteration
             let decision2 = evaluate_retry(&state, &policy, &failure, RetrySafety::Safe);
             match decision2 {
                 RetryDecision::Retry { delay_ms, .. } => {
@@ -635,8 +603,6 @@ fn evaluate_retry_exponential_backoff_increments_delay() {
         }
     }
 }
-
-// ── Non-retriable failure rejection regardless of policy ──────────
 
 #[test]
 fn evaluate_retry_non_retryable_failure_rejected_even_with_many_attempts() {
@@ -680,15 +646,11 @@ fn evaluate_retry_unsafe_safety_rejects_retryable_failure() {
     assert_eq!(decision, RetryDecision::NotRetriable);
 }
 
-// ── exhaustion_error ──────────────────────────────────────────────
-
 #[test]
 fn exhaustion_error_produces_repeat_exhausted() {
     let error = exhaustion_error(5);
     assert_eq!(error, CoreError::RepeatExhausted { max: 5 });
 }
-
-// ── retry_start and retry_on_failure ──────────────────────────────
 
 #[test]
 fn retry_start_writes_initial_state() {
@@ -749,7 +711,6 @@ fn retry_on_failure_writes_updated_state_on_retry() {
         }
     }
 
-    // Verify slot was updated
     let read_state = RetryState::read_from_slot(&frame, slot)
         .ok()
         .expect("must read");
@@ -769,7 +730,6 @@ fn retry_on_failure_does_not_modify_slot_on_exhaustion() {
         .ok()
         .expect("start must succeed");
 
-    // First failure with max_attempts=1: remaining goes from 1 to 0.
     let failure = ActionFailure {
         code: ActionFailureCode::Timeout,
         retry_policy: VbRetryPolicy::Retryable,
@@ -780,7 +740,6 @@ fn retry_on_failure_does_not_modify_slot_on_exhaustion() {
     let decision = retry_on_failure(&mut frame, slot, &policy, &failure, RetrySafety::Safe)
         .ok()
         .expect("evaluate must succeed");
-    // The first retry decision allows one retry (remaining=1 -> remaining=0)
     match decision {
         RetryDecision::Retry { state, .. } => {
             assert_eq!(state.remaining(), 0);
@@ -800,7 +759,6 @@ fn retry_on_failure_does_not_modify_slot_on_exhaustion() {
         }
     }
 
-    // Now the state has remaining=0, next failure should exhaust
     let decision2 = retry_on_failure(&mut frame, slot, &policy, &failure, RetrySafety::Safe)
         .ok()
         .expect("evaluate must succeed");
@@ -830,15 +788,12 @@ fn retry_on_failure_does_not_modify_slot_on_not_retriable() {
         .expect("evaluate must succeed");
     assert_eq!(decision, RetryDecision::NotRetriable);
 
-    // Verify slot was NOT modified
     let read_state = RetryState::read_from_slot(&frame, slot)
         .ok()
         .expect("must read");
     assert_eq!(read_state.current_attempt(), 1);
     assert_eq!(read_state.remaining(), 3);
 }
-
-// ── No-retry policy (single attempt) ──────────────────────────────
 
 #[test]
 fn no_retry_policy_exhausts_after_first_failure() {
@@ -855,7 +810,6 @@ fn no_retry_policy_exhausts_after_first_failure() {
         encoded_len: 0,
     };
     let decision = evaluate_retry(&state, &policy, &failure, RetrySafety::Safe);
-    // remaining=1 -> remaining=0, still a retry decision
     match decision {
         RetryDecision::Retry { state, .. } => {
             assert_eq!(state.remaining(), 0);
@@ -875,7 +829,6 @@ fn no_retry_policy_exhausts_after_first_failure() {
         }
     }
 
-    // After the retry, remaining=0, next failure exhausts
     let state_after = RetryState {
         current_attempt: 2,
         remaining: 0,
@@ -884,8 +837,6 @@ fn no_retry_policy_exhausts_after_first_failure() {
     let decision2 = evaluate_retry(&state_after, &policy, &failure, RetrySafety::Safe);
     assert_eq!(decision2, RetryDecision::Exhausted { max_attempts: 1 });
 }
-
-// ── All ActionFailureCode variants with retryable=true/false ──────
 
 #[test]
 fn all_retryable_failure_codes_are_retriable_with_safe() {
@@ -934,11 +885,8 @@ fn all_non_retryable_failure_codes_are_not_retriable() {
     }
 }
 
-// ── Adversarial BDD: retry safety enforcement ─────────────────────
-
 #[test]
 fn retry_safety_unsafe_overrides_retryable_flag() {
-    // Given a failure with retry_policy=Retryable but RetrySafety::Unsafe
     let failure = ActionFailure {
         code: ActionFailureCode::Timeout,
         retry_policy: VbRetryPolicy::Retryable,
@@ -946,8 +894,6 @@ fn retry_safety_unsafe_overrides_retryable_flag() {
         detail: None,
         encoded_len: 0,
     };
-    // When checking retriable with Unsafe
-    // Then it is not retriable regardless of the flag
     assert!(!is_failure_retriable(&failure, RetrySafety::Unsafe));
 }
 
@@ -982,8 +928,6 @@ fn evaluate_retry_non_retriable_does_not_consume_attempt() {
     };
     let decision = evaluate_retry(&state, &policy, &failure, RetrySafety::Safe);
     assert_eq!(decision, RetryDecision::NotRetriable);
-    // The state was not consumed; remaining is still 3.
-    // (We verify by re-evaluating with a retriable failure)
     let retryable_failure = ActionFailure {
         code: ActionFailureCode::Timeout,
         retry_policy: VbRetryPolicy::Retryable,
@@ -1011,8 +955,6 @@ fn evaluate_retry_non_retriable_does_not_consume_attempt() {
         }
     }
 }
-
-// ── Adversarial BDD: slot corruption ──────────────────────────────
 
 #[test]
 fn retry_on_failure_returns_error_on_corrupted_slot() {
@@ -1059,8 +1001,6 @@ fn retry_state_read_from_slot_returns_error_on_null() {
     );
 }
 
-// ── RetryPolicyError display and equality ─────────────────────────
-
 #[test]
 fn retry_policy_error_equality_zero_max_attempts() {
     assert_eq!(
@@ -1092,16 +1032,12 @@ fn retry_policy_error_debug_contains_variant_name() {
     assert!(debug.contains("ZeroMaxAttempts"));
 }
 
-// ── DelayStrategy equality ────────────────────────────────────────
-
 #[test]
 fn delay_strategy_variants_are_distinct() {
     assert_ne!(DelayStrategy::None, DelayStrategy::Fixed);
     assert_ne!(DelayStrategy::Fixed, DelayStrategy::ExponentialBackoff);
     assert_ne!(DelayStrategy::None, DelayStrategy::ExponentialBackoff);
 }
-
-// ── Full exhaustion scenario ──────────────────────────────────────
 
 #[test]
 fn full_exhaustion_marks_step_failed() {
@@ -1122,7 +1058,6 @@ fn full_exhaustion_marks_step_failed() {
         encoded_len: 0,
     };
 
-    // First failure: should retry
     let decision1 = retry_on_failure(&mut frame, slot, &policy, &failure, RetrySafety::Safe)
         .ok()
         .expect("must succeed");
@@ -1146,13 +1081,12 @@ fn full_exhaustion_marks_step_failed() {
         }
     }
 
-    // Second failure: should retry (remaining goes 1->0)
     let decision2 = retry_on_failure(&mut frame, slot, &policy, &failure, RetrySafety::Safe)
         .ok()
         .expect("must succeed");
     match decision2 {
         RetryDecision::Retry { delay_ms, state } => {
-            assert_eq!(delay_ms, 100); // 50 * 2^1 = 100
+            assert_eq!(delay_ms, 100);
             assert_eq!(state.remaining(), 0);
         }
         other => {
@@ -1170,18 +1104,14 @@ fn full_exhaustion_marks_step_failed() {
         }
     }
 
-    // Third failure: exhausted
     let decision3 = retry_on_failure(&mut frame, slot, &policy, &failure, RetrySafety::Safe)
         .ok()
         .expect("must succeed");
     assert_eq!(decision3, RetryDecision::Exhausted { max_attempts: 2 });
 
-    // Exhaustion produces the correct error
     let error = exhaustion_error(2);
     assert_eq!(error, CoreError::RepeatExhausted { max: 2 });
 }
-
-// ── Boundary: u16::MAX attempts ───────────────────────────────────
 
 #[test]
 fn retry_policy_with_max_attempts_handles_boundary() {
@@ -1221,8 +1151,6 @@ fn retry_policy_with_max_attempts_handles_boundary() {
     }
 }
 
-// ── RetryPolicy construction with all strategies ──────────────────
-
 #[test]
 fn retry_policy_with_none_strategy_succeeds() {
     let policy = RetryPolicy::new(5, 0, 1, DelayStrategy::None);
@@ -1238,8 +1166,6 @@ fn retry_policy_with_exponential_backoff_succeeds() {
     let policy = policy.ok().expect("must succeed");
     assert_eq!(policy.backoff_multiplier(), 3);
 }
-
-// ── compute_delay edge cases ──────────────────────────────────────
 
 #[test]
 fn compute_delay_exponential_with_zero_base_is_zero() {

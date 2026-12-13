@@ -1,53 +1,25 @@
-/// Accepted run admission record, attached to a run frame after passing the admission gate.
-///
-/// Serialization uses the current ten-field record directly. Historical
-/// records without `input_digest` are rejected during deserialization.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RunAdmission {
-    /// Digest of the accepted compiled artifact.
     artifact_digest: WorkflowDigest,
-    /// Run identifier assigned at admission.
     run_id: RunId,
-    /// Capabilities granted for this run.
     granted_capabilities: CapabilitySet,
-    /// Admission policy that governed this admission decision.
     policy: RuntimePolicy,
-    /// Actual policy identity from the accepted artifact, or explicit absence.
     policy_pin: RunPolicyPin,
-    /// Canonical typed-input identity, or an explicit unbound construction state.
     input_digest: RunInputBinding,
-    /// Aggregate budget admitted for this run, when budget admission is used.
     budget: Option<AggregateResourceBudget>,
-    /// Caller-supplied tenant the run is charged to, when tenant-scoped
-    /// admission was used. Absent for admissions that predate tenant
-    /// scoping or did not use it.
     tenant: Option<TenantId>,
-    /// Actions whose idempotency evidence passed artifact admission.
     idempotency_attested: Box<[ActionId]>,
-    /// §77.17 compatibility decision for the admitted artifact's IR
-    /// version, when the strict/journaled admission path classified it.
-    /// Absent for relaxed admissions, which skip the IR version check,
-    /// and for admissions that predate compatibility journaling. Boxed:
-    /// the three digests on the decision would otherwise push
-    /// `RunAdmission` past the large-variant lint threshold.
     ir_compat_decision: Option<Box<CompatDecision>>,
 }
 
-/// Aggregate resource request plus policy used by runtime budget admission.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AdmissionBudgetRequest {
-    /// Aggregate resources requested by the run.
     pub requested: AggregateResourceBudget,
-    /// Shard-local aggregate resource capacity available for admission.
     pub available: AggregateResourceCapacity,
-    /// Policy ceiling that the requested budget must satisfy before capacity is reserved.
     pub policy: BoundednessPolicy,
 }
 
 impl RunAdmission {
-    /// Creates a new admission record with the default unverified policy pin.
-    ///
-    /// Use when the accepted artifact's actual policy identity is unavailable.
     pub fn new(
         digest: WorkflowDigest,
         run_id: RunId,
@@ -68,9 +40,6 @@ impl RunAdmission {
         }
     }
 
-    /// Creates a new admission record carrying accepted idempotency evidence.
-    ///
-    /// Use when the accepted artifact's actual policy identity is unavailable.
     pub fn with_idempotency_evidence(
         digest: WorkflowDigest,
         run_id: RunId,
@@ -92,9 +61,6 @@ impl RunAdmission {
         }
     }
 
-    /// Creates a new admission record carrying an aggregate resource budget.
-    ///
-    /// Use when the accepted artifact's actual policy identity is unavailable.
     pub fn with_budget(
         digest: WorkflowDigest,
         run_id: RunId,
@@ -116,108 +82,81 @@ impl RunAdmission {
         }
     }
 
-    /// Overrides the policy pin with the actual policy identity from an
-    /// accepted artifact.
-    ///
-    /// Use this to attach a real policy pin when the artifact's actual
-    /// policy identity is available.
     pub(crate) fn with_policy_pin(mut self, policy_pin: RunPolicyPin) -> Self {
         self.policy_pin = policy_pin;
         self
     }
 
-    /// Attaches the canonical typed-input identity from the submission.
     pub(crate) fn with_input_digest(mut self, input_digest: RunInputBinding) -> Self {
         self.input_digest = input_digest;
         self
     }
 
-    /// Returns the canonical typed-input identity or the unbound construction state.
     #[must_use]
     pub fn input_digest(&self) -> RunInputBinding {
         self.input_digest
     }
 
-    /// Attaches the workflow-derived aggregate budget to this admission.
     pub(crate) fn with_attached_budget(mut self, budget: AggregateResourceBudget) -> Self {
         self.budget = Some(budget);
         self
     }
 
-    /// Records the caller-supplied tenant this run is charged to.
     pub(crate) fn with_tenant(mut self, tenant: TenantId) -> Self {
         self.tenant = Some(tenant);
         self
     }
 
-    /// Records the §77.17 compatibility decision for the admitted
-    /// artifact's IR version, so the submit path can journal it with the
-    /// admission header.
     pub(crate) fn with_ir_compat_decision(mut self, decision: CompatDecision) -> Self {
         self.ir_compat_decision = Some(Box::new(decision));
         self
     }
 
-    /// Returns the artifact digest for this admission.
     #[must_use]
     pub fn artifact_digest(&self) -> WorkflowDigest {
         self.artifact_digest
     }
 
-    /// Returns the run identifier for this admission.
     #[must_use]
     pub fn run_id(&self) -> RunId {
         self.run_id
     }
 
-    /// Returns a reference to the granted capabilities.
     #[must_use]
     pub fn granted_capabilities(&self) -> &CapabilitySet {
         &self.granted_capabilities
     }
 
-    /// Returns the admission policy used.
     #[must_use]
     pub fn policy(&self) -> RuntimePolicy {
         self.policy
     }
 
-    /// Returns the actual policy identity from the accepted artifact, or explicit absence.
     #[must_use]
     pub fn policy_pin(&self) -> RunPolicyPin {
         self.policy_pin
     }
 
-    /// Returns the admitted aggregate budget when budget admission was used.
     #[must_use]
     pub const fn budget(&self) -> Option<AggregateResourceBudget> {
         self.budget
     }
 
-    /// Returns the tenant this run is charged to, when tenant-scoped
-    /// admission was used.
     #[must_use]
     pub const fn tenant(&self) -> Option<TenantId> {
         self.tenant
     }
 
-    /// Returns the §77.17 compatibility decision for the admitted
-    /// artifact's IR version, when the admission path classified it.
     #[must_use]
     pub fn ir_compat_decision(&self) -> Option<CompatDecision> {
         self.ir_compat_decision.as_deref().copied()
     }
 
-    /// Returns fresh remaining-budget counters for the admitted budget,
-    /// when budget admission was used. Runtime enforcement points consume
-    /// from these counters; exhaustion is a typed
-    /// `RemainingBudgetError`, never a silent truncation.
     #[must_use]
     pub fn remaining_budget(&self) -> Option<RemainingBudget> {
         self.budget.as_ref().map(RemainingBudget::from_budget)
     }
 
-    /// Returns the idempotency-attested action IDs available to dispatch.
     #[must_use]
     pub fn idempotency_attested(&self) -> &[ActionId] {
         &self.idempotency_attested

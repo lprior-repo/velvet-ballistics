@@ -1,4 +1,3 @@
-//! Expression compilation and evaluation fuzzing targets.
 #![allow(clippy::indexing_slicing)]
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::must_use_candidate)]

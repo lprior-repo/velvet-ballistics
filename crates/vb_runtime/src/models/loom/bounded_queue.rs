@@ -1,17 +1,6 @@
-//! VB-CONC-005: Bounded queue enqueue/dequeue invariants
-//!
-//! Model: Abstract bounded counter representing the frame pool capacity.
-//! Invariant: available() <= capacity && available() >= 0
-//!
-//! Obligation: VB-CONC-005
-//! Verifier: loom
-//! Command: RUSTFLAGS="--cfg loom" cargo test -p vb_runtime bounded_queue
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Abstract model of a bounded queue with concurrent take/release.
-/// Tests the invariant: available <= capacity && available >= 0
 struct BoundedQueue {
     available: AtomicUsize,
     capacity: usize,
@@ -70,8 +59,6 @@ impl BoundedQueue {
     }
 }
 
-/// Loom model for bounded queue invariants.
-/// Tests concurrent take/release operations maintaining capacity bounds.
 #[test]
 fn bounded_queue_invariants() {
     loom::model(|| {
@@ -90,7 +77,6 @@ fn bounded_queue_invariants() {
     });
 }
 
-/// Multiple concurrent operations variant.
 #[test]
 fn bounded_queue_multiple_operations() {
     loom::model(|| {

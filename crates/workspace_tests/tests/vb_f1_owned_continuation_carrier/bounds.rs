@@ -11,8 +11,6 @@ use vb_storage::{
 #[test]
 fn genuine_complete_record_at_one_mebibyte_and_one_over() -> TestResult {
     let (_, _, small, _) = fixture(false, 3)?;
-    // Big component length needs three postcard bytes; fixed scalar prefix is7,
-    // digest32, length3 and envelope60. Blob length grows from1 to3 wire bytes.
     let component_limit = MAX.checked_sub(102).ok_or("geometry")?;
     let blob = component_limit
         .checked_sub(small.len())

@@ -1,16 +1,7 @@
-// ============================================================================
-// Regression test for vb-8ilqu: InspectSnapshotFormatter::format_snapshot
-// must source the `run` from the snapshot in the Found branch, never from
-// a separately-supplied external parameter.
-// ============================================================================
 #[cfg(test)]
 mod format_snapshot_uses_snap_run {
     use super::*;
 
-    /// The Found branch must cite the snapshot's own `run`, not an external
-    /// value. Construct a snapshot whose `snap.run` is `B` and verify the
-    /// formatted output contains `B` rather than any other value the
-    /// previous external-parameter signature would have shadowed.
     #[test]
     fn found_branch_uses_snap_run_not_external() {
         let snap = InspectSnapshot {
@@ -33,9 +24,6 @@ mod format_snapshot_uses_snap_run {
         );
     }
 
-    /// Two snapshots with different `snap.run` values must format to
-    /// different strings — proves the formatter does not collapse to a
-    /// single fixed value.
     #[test]
     fn found_branch_distinguishes_distinct_snap_runs() {
         let response_a = InspectResponse::Found(InspectSnapshot {

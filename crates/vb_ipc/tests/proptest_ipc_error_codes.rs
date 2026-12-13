@@ -1,10 +1,3 @@
-//! Property test: Every IpcError::diagnostic_code() returns the correct
-//! documented constant (all 14 variants).
-//!
-//! PO-007 / PS-007: Error code stability — diagnostic_code correct for all IpcError variants.
-//!
-//! Each variant's expected code is the const defined in error.rs (0x3001–0x300E).
-
 use vb_core::DiagnosticCode;
 use vb_ipc::IpcError;
 
@@ -181,16 +174,8 @@ fn all_14_ipc_error_variants_nonzero() {
 
     assert_eq!(variants.len(), 14, "Expected 14 IpcError variants");
 
-    // All codes are non-zero
     for err in variants {
         let code = err.diagnostic_code();
         assert_ne!(code.code(), 0, "IpcError variant returned zero code");
     }
-
-    // Note: IpcError codes (0x3001-0x300E) are in the Runtime E30xx range
-    // of CODE_REGISTRY, not the IPC E32xx range. This is an existing design
-    // characteristic (IpcError codes were allocated in the 0x30xx space before
-    // the IPC category was split into its own E32xx range).
-    // We do not assert CODE_REGISTRY membership for IpcError codes;
-    // the correct-code-constant tests above provide the primary verification.
 }

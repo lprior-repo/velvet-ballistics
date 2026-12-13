@@ -285,7 +285,6 @@ mod index_tests {
         let (_temp, journal) = temp_journal();
         let run = RunId::new(52);
 
-        // Status value for Completed filed under the Active key.
         let key = index_status_key(IndexStatusState::Active, 1, run).unwrap();
         let value = index_records::status_value(IndexStatusState::Completed, run).unwrap();
         journal.index_status.insert(key.to_vec(), value).unwrap();
@@ -297,7 +296,6 @@ mod index_tests {
             })
         ));
 
-        // Workflow value for workflow 8 filed under workflow 2.
         let key = index_workflow_key(WorkflowId::new(2), run).unwrap();
         let value = index_records::workflow_value(WorkflowId::new(8), run).unwrap();
         journal.index_workflow.insert(key.to_vec(), value).unwrap();
@@ -309,7 +307,6 @@ mod index_tests {
             })
         ));
 
-        // Action value for action 9 filed under action 3.
         let key = index_action_key(ActionId::new(3), run, StepIdx::new(4)).unwrap();
         let value = index_records::action_value(ActionId::new(9), run).unwrap();
         journal.index_action.insert(key.to_vec(), value).unwrap();
@@ -339,8 +336,6 @@ mod index_tests {
         let (_temp, journal) = temp_journal();
         let run = RunId::new(53);
 
-        // A corrupted payload byte fails the envelope digest check with the
-        // typed digest error in every public index getter.
         let status_key = index_status_key(IndexStatusState::Active, 7, run).unwrap();
         let mut status_value = index_records::status_value(IndexStatusState::Active, run).unwrap();
         let status_last = status_value.len() - 1;
@@ -380,7 +375,6 @@ mod index_tests {
             Err(JournalError::PayloadDigestMismatch)
         ));
 
-        // A corrupted magic byte fails the typed magic check.
         action_value[action_last] ^= 0xFF;
         action_value[0] ^= 0xFF;
         journal

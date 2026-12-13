@@ -1,6 +1,5 @@
 #[test]
 fn shard_inspect_captures_executed_count() {
-    // Given a shard with a finished workflow (executes 2 steps: SetConst + Finish)
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = finished_workflow() else {
@@ -17,13 +16,11 @@ fn shard_inspect_captures_executed_count() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // Then the steps_executed counter reflects execution
     assert_eq!(shard.counters().snapshot().steps_executed, 2);
 }
 
 #[test]
 fn shard_tick_processes_commands_in_fifo_order() {
-    // Given a shard with two submits enqueued
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(wf1) = finished_workflow() else {
@@ -32,7 +29,6 @@ fn shard_tick_processes_commands_in_fifo_order() {
     let Some(wf2) = suspended_workflow() else {
         return;
     };
-    // When submitting two runs
     assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithContracts {
             run: super::RunId::new(100),
@@ -52,18 +48,14 @@ fn shard_tick_processes_commands_in_fifo_order() {
         }),
         Ok(())
     );
-    // Then both ticks succeed in FIFO order
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(shard.tick(), Ok(true));
-    // And counters show both submitted
     assert_eq!(shard.counters().snapshot().runs_submitted, 2);
-    // And the first run (finished workflow) is completed
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
 }
 
 #[test]
 fn shard_resume_continues_suspended_run() {
-    // Given a shard with a suspended run (Do node at step 0)
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = suspended_workflow() else {
@@ -81,26 +73,20 @@ fn shard_resume_continues_suspended_run() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // When resuming the suspended run
     assert_eq!(shard.enqueue(ShardCommand::Resume { run }), Ok(()));
-    // Then tick succeeds (run re-enters drive, suspends again on Do)
     assert_eq!(shard.tick(), Ok(true));
 }
 
 #[test]
 fn shard_take_inspect_response_returns_none_initially() {
-    // Given a fresh shard
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
-    // When taking inspect response without any inspect command
     let response = shard.take_inspect_response();
-    // Then response is None
     assert_eq!(response, None);
 }
 
 #[test]
 fn shard_take_inspect_response_clears_after_take() {
-    // Given a shard with an inspect response available
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
     let Some(workflow) = suspended_workflow() else {
@@ -126,28 +112,22 @@ fn shard_take_inspect_response_clears_after_take() {
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // When taking the response
     let first = shard.take_inspect_response();
     assert_eq!(first.is_some(), true);
-    // Then a second take returns None
     let second = shard.take_inspect_response();
     assert_eq!(second, None);
 }
 
 #[test]
 fn shard_is_shutting_down_defaults_to_false() {
-    // Given a fresh shard
     let config = small_config();
     let shard = Shard::new(config).expect("valid test configuration");
-    // Then is_shutting_down is false
     assert_eq!(shard.is_shutting_down(), false);
 }
 
 #[test]
 fn shard_config_default_values() {
-    // Given a default ShardConfig
     let config = ShardConfig::default();
-    // Then it has reasonable defaults
     assert_eq!(config.command_queue_capacity, 1024);
     assert_eq!(config.trace_capacity, 4096);
     assert_eq!(config.step_budget_per_tick, 1000);
@@ -156,16 +136,13 @@ fn shard_config_default_values() {
 
 #[test]
 fn shard_config_equality_same_values() {
-    // Given two identical configs
     let a = ShardConfig::default();
     let b = ShardConfig::default();
-    // Then they are equal
     assert_eq!(a, b);
 }
 
 #[test]
 fn shard_config_equality_differs() {
-    // Given two different configs
     let a = ShardConfig::default();
     let b = ShardConfig {
         command_queue_capacity: 1,
@@ -175,23 +152,18 @@ fn shard_config_equality_differs() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    // Then they are not equal
     assert_ne!(a, b);
 }
 
 #[test]
 fn shard_config_clone_preserves_values() {
-    // Given a config
     let original = small_config();
-    // When cloning
     let cloned = original.clone();
-    // Then clone matches original
     assert_eq!(cloned, original);
 }
 
 #[test]
 fn shard_command_equality_submit() {
-    // Given two identical Submit commands
     let Some(wf) = suspended_workflow() else {
         return;
     };
@@ -210,7 +182,6 @@ fn shard_command_equality_submit() {
 
 #[test]
 fn shard_command_equality_cancel() {
-    // Given two identical Cancel commands
     let a = ShardCommand::Cancel {
         run: super::RunId::new(1),
         reason: None,
@@ -224,7 +195,6 @@ fn shard_command_equality_cancel() {
 
 #[test]
 fn shard_command_equality_differs_run_id() {
-    // Given two Cancel commands with different run IDs
     let a = ShardCommand::Cancel {
         run: super::RunId::new(1),
         reason: None,
@@ -238,7 +208,6 @@ fn shard_command_equality_differs_run_id() {
 
 #[test]
 fn shard_command_equality_shutdown() {
-    // Given two Shutdown commands
     let a = ShardCommand::Shutdown;
     let b = ShardCommand::Shutdown;
     assert_eq!(a, b);
@@ -246,7 +215,6 @@ fn shard_command_equality_shutdown() {
 
 #[test]
 fn shard_command_equality_inspect() {
-    // Given two identical Inspect commands
     let a = ShardCommand::Inspect {
         run: super::RunId::new(1),
         correlation: 42,
@@ -260,7 +228,6 @@ fn shard_command_equality_inspect() {
 
 #[test]
 fn shard_command_equality_inspect_differs_correlation() {
-    // Given two Inspect commands with different correlation
     let a = ShardCommand::Inspect {
         run: super::RunId::new(1),
         correlation: 1,
@@ -274,7 +241,6 @@ fn shard_command_equality_inspect_differs_correlation() {
 
 #[test]
 fn shard_command_equality_action_completed() {
-    // Given two identical ActionCompleted commands
     let a = ShardCommand::ActionCompletedLegacy {
         run: super::RunId::new(1),
         step: vb_core::ids::StepIdx::new(0),

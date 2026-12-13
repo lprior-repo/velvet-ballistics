@@ -1,25 +1,12 @@
 #![forbid(unsafe_code)]
-//! Event conversion and collection functions.
 
 use super::events_types::{EventSpan, ScalarStyle, YamlEvent};
 use crate::yaml_error::{YamlError, YamlResult};
 
-/// High-headroom cap on total emitted events in [`collect_events`].
-///
-/// Sized at 4x the default [`crate::yaml_limits::YamlLimits::max_nodes`]
-/// (100,000) so any document accepted by default profile limits (at most ~3
-/// events per value node plus stream/document framing) succeeds with margin
-/// while adversarial inputs cannot exhaust memory.
 const MAX_COLLECTED_EVENTS: u32 = 400_000;
 
-/// High-headroom cap on container nesting depth in [`collect_events`].
 const MAX_COLLECTED_DEPTH: u16 = 64;
 
-/// Collect all YAML events from the given source text.
-///
-/// Returns an owned vector of [`YamlEvent`] values, enforcing high-headroom
-/// event-count and nesting-depth caps to prevent memory exhaustion on
-/// adversarial inputs.
 pub fn collect_events(text: &str) -> YamlResult<Vec<YamlEvent>> {
     collect_events_bounded(text, MAX_COLLECTED_EVENTS, MAX_COLLECTED_DEPTH)
 }
@@ -75,7 +62,6 @@ fn collect_events_bounded(
     Ok(events)
 }
 
-/// Convert a saphyr-parser event into our owned YamlEvent.
 pub fn convert_event(event: saphyr_parser::Event<'_>, span: saphyr_parser::Span) -> YamlEvent {
     let span = EventSpan::from_parser_span(span);
     match event {
@@ -110,7 +96,6 @@ pub fn convert_event(event: saphyr_parser::Event<'_>, span: saphyr_parser::Span)
     }
 }
 
-/// Format a saphyr-parser Tag into a display string.
 fn format_tag(tag: &saphyr_parser::Tag) -> Box<str> {
     format!("{}{}", tag.handle, tag.suffix).into_boxed_str()
 }

@@ -1,61 +1,40 @@
-//! Pure verification logic extracted from cmd_verify.
 #![forbid(unsafe_code)]
 
 use crate::args::VerifyProfile;
 use crate::exit_code::CliExitCode;
 
-/// Structured result of a successful verification.
 pub(crate) struct VerifyOk {
-    /// Hex-encoded workflow digest.
     pub digest_hex: String,
-    /// Number of compiled workflow nodes.
     pub node_count: u16,
-    /// Check names that passed.
     pub checks: Vec<&'static str>,
-    /// Non-fatal warnings produced during verification.
     pub warnings: Vec<String>,
 }
 
-/// Structured error from the verification pipeline.
 #[allow(dead_code)]
 pub(crate) enum VerifyError {
-    /// YAML source could not be parsed.
     YamlParse(String),
-    /// Compilation failed with one or more errors.
     Compile(Vec<String>),
-    /// IR validation failed.
     IrValidation(String),
-    /// Budget policy violation (fatal in full profile).
     BudgetPolicy(String),
-    /// Storage operation failed.
     StorageError(String),
-    /// Replay divergence detected.
     ReplayDivergence(String),
 }
 
-/// Run the full verification pipeline on a workflow source text.
-///
-/// This performs:
-/// 1. Strict YAML parse
-/// 2. Compilation (schema, references, control flow, type/taint)
-/// 3. IR validation
-/// 4. Profile-dependent budget and boundedness checks (standard/full)
-///
-/// Returns structured data suitable for formatting by the caller.
 pub(crate) fn run_verification(
     text: &str,
     bytes: &[u8],
     profile: VerifyProfile,
+    diagnostics: &mut Vec<vb_compile::source_diagnostics::SourceDiagnostic>,
 ) -> Result<VerifyOk, VerifyError> {
-    // Phase 1: strict YAML parse
     if let Err(e) = vb_compile::parse_workflow_source(text) {
+        diagnostics.push(vb_compile::source_diagnostics::diagnose_yaml(bytes, &e));
         return Err(VerifyError::YamlParse(format!("YAML parse error: {e}")));
     }
 
-    // Phase 2: compilation pipeline
     let compiled = match vb_compile::compile_workflow(bytes) {
         Ok(c) => c,
         Err(errors) => {
+            *diagnostics = vb_compile::source_diagnostics::diagnose(bytes, &errors.0);
             let error_msgs: Vec<String> = errors.0.iter().map(|err| err.to_string()).collect();
             return Err(VerifyError::Compile(error_msgs));
         }
@@ -78,7 +57,6 @@ pub(crate) fn run_verification(
     checks.push("yaml_parse");
     checks.push("compilation");
 
-    // Phase 3: IR validation gates
     let parts = compiled.to_parts();
     match vb_validate::shared::validate(&parts) {
         Ok(()) => {
@@ -91,7 +69,6 @@ pub(crate) fn run_verification(
         }
     }
 
-    // Phase 4: profile-dependent checks (standard and full)
     if profile == VerifyProfile::Standard || profile == VerifyProfile::Full {
         let entry = compiled.entry();
         let nodes: Vec<vb_core::CompiledNode> = {
@@ -162,7 +139,6 @@ fn record_budget_result(
     Ok(())
 }
 
-/// Map a [`VerifyError`] to a [`CliExitCode`].
 pub(crate) fn exit_code_for_error(err: &VerifyError) -> CliExitCode {
     match err {
         VerifyError::YamlParse(_) => CliExitCode::ValidationFailed,

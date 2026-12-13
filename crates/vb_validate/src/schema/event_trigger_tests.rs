@@ -115,7 +115,6 @@ fn event_key_restriction_preserves_other_public_trigger_contracts() {
             })
         );
     }
-    // Schedule has its own allowed-field policy; event's type-only restriction must not leak.
     for entries in [
         vec![("cron".into(), FieldValue::String("0 * * * *".into()))],
         vec![

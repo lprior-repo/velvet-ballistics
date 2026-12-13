@@ -1,9 +1,6 @@
 use std::path::Path;
 use std::process::Command;
 
-// ---------------------------------------------------------------------------
-// Command helpers
-// ---------------------------------------------------------------------------
 
 fn tool_output_bytes(tool: &str, args: &[&str], cwd: &Path) -> Result<Vec<u8>, String> {
     let output = Command::new(tool)

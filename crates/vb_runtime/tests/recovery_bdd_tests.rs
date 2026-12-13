@@ -1,8 +1,3 @@
-//! BDD recovery tests — B-001 through B-020 coverage.
-//!
-//! Each test name follows: `fn [subject]_[outcome]_when_[condition]()`
-//! Given-When-Then structure in doc comments.
-
 #![forbid(unsafe_code)]
 
 use chrono::Utc;

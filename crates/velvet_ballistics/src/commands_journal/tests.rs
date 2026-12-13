@@ -36,10 +36,6 @@ fn dummy_digest() -> WorkflowDigest {
     WorkflowDigest::from_bytes([0xAB_u8; 32])
 }
 
-// -------------------------------------------------------------------------
-// build_trace — pure behavior
-// -------------------------------------------------------------------------
-
 #[test]
 fn build_trace_returns_identical_output_for_identical_events() {
     let events = [
@@ -357,10 +353,6 @@ fn build_trace_length_matches_input() {
     let trace = build_trace(&events);
     assert_eq!(trace.len(), events.len());
 }
-
-// -------------------------------------------------------------------------
-// trace_one — per-variant correctness
-// -------------------------------------------------------------------------
 
 #[test]
 fn trace_one_run_accepted_maps_correct_fields() {
@@ -870,13 +862,8 @@ fn trace_one_policy_decision_maps_correct_fields() {
     assert_eq!(entry.index, 25);
 }
 
-// -------------------------------------------------------------------------
-// Invariants — deterministic, length-preserving, index-correct
-// -------------------------------------------------------------------------
-
 #[test]
 fn build_trace_is_deterministic() {
-    // Test with a mixed vector of events
     let events = vec![
         JournalEvent::RunAccepted {
             run: make_run_id(1),
@@ -949,7 +936,6 @@ fn build_trace_preserves_length_large() {
 proptest! {
     #[test]
     fn trace_entry_index_matches_position(idx in 0usize..1000_usize) {
-        // Create a deterministic event for this index
         let event = JournalEvent::RunAccepted {
             run: make_run_id(1),
             seq: make_event_seq(idx as u64),
@@ -959,10 +945,6 @@ proptest! {
         assert_eq!(entry.index, idx, "trace_one index must match provided index");
     }
 }
-
-// -------------------------------------------------------------------------
-// analyze_retry — lifecycle constraint tests
-// -------------------------------------------------------------------------
 
 #[test]
 fn analyze_retry_completed_run_cannot_retry() {

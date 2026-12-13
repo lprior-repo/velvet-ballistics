@@ -1,17 +1,6 @@
-// ============================================================================
-// Mutation-killing tests for production code survivors
-// These target mutations that survive when boundary-value tests are missing.
-// ============================================================================
 
-/// Kills: validate_step_ceilings > with >= at lines 740, 753
-/// The mutation replaces `> HARD_MAX` with `>= HARD_MAX`, which would reject
-/// values exactly at the hard limit. This test uses exact boundary values.
 #[test]
 fn validate_step_ceilings_accepts_exact_hard_limit() -> Result<(), String> {
-    // HARD_MAX_STEP_BUDGET_PER_TICK = 1_000_000
-    // HARD_MAX_TRANSITIONS_PER_TICK = 1_000_000
-    // The production code uses `>` (strict), so value == 1_000_000 should pass.
-    // The mutation `>` → `>=` would incorrectly reject 1_000_000.
     let budget = AggregateResourceBudget {
         max_step_budget_per_tick: 1_000_000,
         max_transitions_per_tick: 1_000_000,
@@ -45,9 +34,6 @@ fn validate_step_ceilings_accepts_exact_hard_limit() -> Result<(), String> {
     ensure_equal(crate::budget::validate_step_ceilings(&budget), Ok(()))
 }
 
-/// Kills: check_capacity > with >= at line 788 (via WholeWorkflowBudget path)
-/// When current == limit, should NOT error. Mutation `>` → `>=` would fail.
-/// This tests the boundary through the public add_budget API.
 #[test]
 fn whole_workflow_budget_add_at_exact_limit() -> Result<(), String> {
     let budget = AggregateResourceBudget {
@@ -81,9 +67,7 @@ fn whole_workflow_budget_add_at_exact_limit() -> Result<(), String> {
         max_cost_units: 0,
     };
     let mut usage = AggregateResourceUsage::default();
-    // Set usage to exactly the limit
     usage.max_steps_executable = 1000;
-    // Adding the budget should succeed (usage starts at 0, budget adds 1000 to steps = 2000)
     let expected = AggregateResourceUsage {
         max_step_budget_per_tick: 1000,
         max_transitions_per_tick: 1000,
@@ -116,8 +100,6 @@ fn whole_workflow_budget_add_at_exact_limit() -> Result<(), String> {
     }
 }
 
-/// Kills: check_policy > with >= at line 804 (via WholeWorkflowBudget path)
-/// When usage == limit, policy check should pass.
 #[test]
 fn whole_workflow_budget_policy_at_exact_limit() -> Result<(), String> {
     let policy = BoundednessPolicy {
@@ -165,13 +147,9 @@ fn whole_workflow_budget_policy_at_exact_limit() -> Result<(), String> {
         max_value_store_entries: 0,
         max_cost_units: 0,
     };
-    // Usage at exact limit should pass (>= comparison, not >)
     ensure_equal(usage.check_policy(&policy), Ok(()))
 }
 
-/// Kills: check_policy > with >= — tests the over-limit case to confirm
-/// the error type and values are correct, preventing `>` → `==` mutation
-/// (which would only fail when exactly equal, missing the over-limit case).
 #[test]
 fn whole_workflow_budget_policy_exceeds_limit() -> Result<(), String> {
     let policy = BoundednessPolicy {
@@ -187,7 +165,6 @@ fn whole_workflow_budget_policy_exceeds_limit() -> Result<(), String> {
         ..BoundednessPolicy::DEFAULT
     };
     let usage = AggregateResourceUsage {
-        // Exceeds by 1
         max_steps_executable: 1001,
         max_action_tickets: 100,
         max_parallel_in_flight: 10,
@@ -227,8 +204,6 @@ fn whole_workflow_budget_policy_exceeds_limit() -> Result<(), String> {
     }
 }
 
-/// Kills: check_capacity > with >= — tests the exact equality boundary
-/// where requested == available should succeed (not error).
 #[test]
 fn whole_workflow_budget_capacity_at_exact_limit() -> Result<(), String> {
     let budget = AggregateResourceBudget {
@@ -262,9 +237,7 @@ fn whole_workflow_budget_capacity_at_exact_limit() -> Result<(), String> {
         max_cost_units: 0,
     };
     let mut usage = AggregateResourceUsage::default();
-    // Set requested to exactly match limit
     usage.max_steps_executable = 1000;
-    // Adding the budget should succeed (usage starts at 0, so result = budget values + 1000 for steps)
     let expected = AggregateResourceUsage {
         max_step_budget_per_tick: 1000,
         max_transitions_per_tick: 1000,
@@ -297,11 +270,8 @@ fn whole_workflow_budget_capacity_at_exact_limit() -> Result<(), String> {
     }
 }
 
-/// Kills: validate_step_ceilings > with >= — tests over-limit case to
-/// ensure `>` → `==` mutation is killed (only fails at exact equality).
 #[test]
 fn validate_step_ceilings_rejects_step_over_limit_by_one() -> Result<(), String> {
-    // 1_000_001 is > 1_000_000, should be rejected
     let budget = AggregateResourceBudget {
         max_step_budget_per_tick: 1_000_001,
         max_transitions_per_tick: 500,
@@ -344,7 +314,6 @@ fn validate_step_ceilings_rejects_step_over_limit_by_one() -> Result<(), String>
     }
 }
 
-/// Kills: validate_step_ceilings > with >= — tests transitions boundary.
 #[test]
 fn validate_step_ceilings_accepts_exact_transition_hard_limit() -> Result<(), String> {
     let budget = AggregateResourceBudget {
@@ -380,7 +349,6 @@ fn validate_step_ceilings_accepts_exact_transition_hard_limit() -> Result<(), St
     ensure_equal(crate::budget::validate_step_ceilings(&budget), Ok(()))
 }
 
-/// Kills: validate_step_ceilings > with >= — over-limit for transitions.
 #[test]
 fn validate_step_ceilings_rejects_transitions_over_limit_by_one() -> Result<(), String> {
     let budget = AggregateResourceBudget {

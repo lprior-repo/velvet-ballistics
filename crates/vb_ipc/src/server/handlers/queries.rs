@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Run query handlers.
 
 use vb_runtime::runtime::Runtime;
 
@@ -7,7 +6,6 @@ use super::{decode_payload, sanitize_runtime_error};
 use crate::server::IpcResponse;
 use crate::server::trace::typed_events_response;
 
-/// Handles cancel-run.
 pub fn handle_cancel_run(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     let Ok(crate::IpcPayload::CancelRun { run_id }) = decode_payload::<crate::IpcPayload>(payload)
     else {
@@ -24,7 +22,6 @@ pub fn handle_cancel_run(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     }
 }
 
-/// Handles inspect-run.
 pub fn handle_inspect_run(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     let Ok(crate::IpcPayload::InspectRun { run_id }) = decode_payload::<crate::IpcPayload>(payload)
     else {
@@ -38,7 +35,6 @@ pub fn handle_inspect_run(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
         Ok(vb_runtime::shard::InspectResponse::NotFound { .. }) => IpcResponse::RuntimeError {
             message: String::from("run not found"),
         },
-        // Handle unknown future InspectResponse variants conservatively.
         #[allow(unreachable_code)]
         Ok(_) => IpcResponse::RuntimeError {
             message: String::from("unknown inspect response variant"),
@@ -49,7 +45,6 @@ pub fn handle_inspect_run(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
     }
 }
 
-/// Handles list-events.
 pub fn handle_list_events(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     let Ok(crate::IpcPayload::ListEvents {
         run_id,

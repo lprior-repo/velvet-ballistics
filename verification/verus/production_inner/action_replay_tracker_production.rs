@@ -1,30 +1,9 @@
-// SPDX-License-Identifier: MIT
-// Structural copy of the real ActionReplayTracker with native dependencies.
-// Source: crates/vb_storage/src/recovery/types/replay.rs:25-248
+// Source: crates/vb_storage/src/recovery/types/replay.rs:17-231
 // Source: crates/vb_storage/src/recovery/retry_authority.rs:5-69
-// Derive attributes and private field visibility retain the existing mirror
-// substitutions. RunId and SeqNo are represented by their transparent u64
-// payloads. Conversion retains every ticket field without inferred values.
-// RetryTimerV1 validation and canonical key validation execute the actual
-// vb_storage/vb_core implementations linked with --extern.
-// Existing proof assumptions and the external module boundary are unchanged;
-// the production bodies are not proved by the weak bridge.
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
 
-// ---------------------------------------------------------------------------
-// Local stubs for the production `vb_core` newtypes used by
-// ActionReplayTracker
-// ---------------------------------------------------------------------------
-//
-// Production `vb_core::ids::numeric_id!(ActionId, u16, get)` and similar
-// produce `pub struct $name(u16);` with a private inner field and a
-// public `new($inner) -> Self` / `get(self) -> $inner` accessor pair.
-// The mirrors below reproduce that surface with a `pub` inner field
-// (so the spec-side mirror can read .0 when needed) plus the
-// constructor/accessor pair (so any drift in the production surface
-// breaks this mirror).
 
 #[repr(transparent)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -86,26 +65,8 @@ pub enum Taint {
     Clean,
     Secret,
     DerivedFromSecret,
-    // Production `Taint` is `#[non_exhaustive]` with additional variants;
-    // the ActionReplayTracker section only ever references `Taint` as
-    // opaque payloads in `ActionCompletionEvidence` and as the `taint: Taint`
-    // field of that struct, so the unmodeled variants do not affect the
-    // structural mirror.
 }
 
-// ---------------------------------------------------------------------------
-// Local stubs for the production `RecoveryError` and `RecoveryResult`
-// ---------------------------------------------------------------------------
-//
-// Production `RecoveryError` is `#[derive(Debug, thiserror::Error)]`
-// with a manual `PartialEq` impl (lines 156+). The action-replay tracker
-// only ever constructs two variants:
-//
-//   - RecoveryError::NonIdempotentActionBlocked { action: ActionId, step: StepIdx }
-//   - RecoveryError::ReplayDivergence { step: StepIdx, detail: String }
-//
-// Both are mirrored below without the `thiserror` derive; Verus never
-// expands the derive because the module is marked `#[verifier::external]`.
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum RecoveryError {
@@ -115,25 +76,10 @@ pub enum RecoveryError {
 
 pub type RecoveryResult<T> = Result<T, RecoveryError>;
 
-// ---------------------------------------------------------------------------
 // VERBATIM PRODUCTION: ActionReplayTracker block
-// ---------------------------------------------------------------------------
-//
-// Source: crates/vb_storage/src/recovery/types/replay.rs:25-248
-// Drift policy: any change to the production block between these line
-// numbers MUST be mirrored here.
+// Source: crates/vb_storage/src/recovery/types/replay.rs:17-231
 
-/// Tracks which actions have been completed during recovery to prevent
-/// re-execution of non-idempotent actions.
-///
-/// Note on field visibility: the production struct at
-/// `crates/vb_storage/src/recovery/types/replay.rs:25-31` has PRIVATE fields
-/// `retry_attempts`, `scheduled_tickets`, `completed`, `failed`, and
-/// `completed_envelopes`. This in-tree mirror declares them as `pub`
-/// so the companion Verus spec can reason about the HashSet view
-/// (`@`) of `completed` and `failed` directly. Drift in field NAME
-/// still breaks the build; only visibility is relaxed. See BINDING
-/// DEBT D3 in `extern_idempotency_replay_tracker.rs`.
+// `crates/vb_storage/src/recovery/types/replay.rs:17-23` has PRIVATE fields
 #[derive(Debug, Clone)]
 pub struct ActionReplayTracker {
     pub retry_attempts: std::collections::HashMap<(ActionId, StepIdx), u16>,
@@ -144,13 +90,6 @@ pub struct ActionReplayTracker {
         std::collections::HashMap<(ActionId, StepIdx), ActionCompletionEvidence>,
 }
 
-// Note on visibility: production declares `ActionScheduleEvidence` and
-// `ActionCompletionEvidence` as PRIVATE structs (no `pub` keyword). The
-// in-tree mirror here makes them `pub` so the companion Verus spec
-// file can attach `#[verifier::external_type_specification]` bridges
-// to them. Drift in field NAME still breaks the build; only visibility
-// is relaxed. See BINDING DEBT D3 in
-// `extern_idempotency_replay_tracker.rs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ActionScheduleEvidence {
     pub ticket: ActionTicket,
@@ -247,8 +186,6 @@ impl ActionReplayTracker {
         }
     }
 
-    /// Records that an action was completed during normal execution.
-    /// During recovery, encountering this action again will block re-execution.
     pub fn mark_completed(&mut self, action: ActionId, step: StepIdx) {
         self.completed.insert((action, step));
     }
@@ -318,8 +255,6 @@ impl ActionReplayTracker {
         .map(|_| ())
     }
 
-    /// Checks per-action attempt identity when a full schedule is retained.
-    /// Pair-only legacy histories retain their existing resolution behavior.
     pub(crate) fn require_failed_attempt_matches_schedule(
         &self,
         action: ActionId,
@@ -337,25 +272,20 @@ impl ActionReplayTracker {
         Ok(())
     }
 
-    /// Records that an action failed during normal execution.
     pub fn mark_failed(&mut self, action: ActionId, step: StepIdx) {
         self.failed.insert((action, step));
     }
 
-    /// Production proof surface: the completed set contains this action/step pair.
     #[must_use]
     pub fn has_completed(&self, action: ActionId, step: StepIdx) -> bool {
         self.completed.contains(&(action, step))
     }
 
-    /// Production proof surface: the failed set contains this action/step pair.
     #[must_use]
     pub fn has_failed(&self, action: ActionId, step: StepIdx) -> bool {
         self.failed.contains(&(action, step))
     }
 
-    /// Checks whether an action has already been resolved (completed or failed)
-    /// and must not be re-executed during recovery.
     #[must_use]
     pub fn is_resolved(&self, action: ActionId, step: StepIdx) -> bool {
         self.completed.contains(&(action, step)) || self.failed.contains(&(action, step))
@@ -435,7 +365,6 @@ fn invalid(ticket: ActionTicket) -> RecoveryError {
     }
 }
 
-// RunId/SeqNo are transparent u64 payload projections; every ticket field is retained.
 impl ActionTicket {
     fn from_actual(ticket: vb_core::ActionTicket) -> Self {
         Self { run: ticket.run.get(), seq: ticket.seq.get(),

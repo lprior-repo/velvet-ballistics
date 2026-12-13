@@ -1,9 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Action-related drive helpers: emit slot evidence, locate the
-//! collected/next/finished slot for a node, and compute the maximum
-//! parallel-in-flight branch count for the workflow.
-
 use vb_core::frame::RunFrame;
 use vb_core::ids::{RunId, SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow};
@@ -34,10 +30,6 @@ pub(super) fn emit_error_slot_evidence(
     Ok(())
 }
 
-/// Emits a `SlotWritten` evidence event for the just-finished step when
-/// the node has a collect-style output slot or a plain `output` slot.
-/// `read_slot` errors are recorded on the drive state (RE-004) and the
-/// function returns Ok — push_* capacity errors still propagate via `?`.
 pub(crate) fn emit_slot_evidence(
     run: &RunFrame,
     evidence: &mut EvidenceCollector,
@@ -107,13 +99,11 @@ fn emit_plain_slot_evidence(
         .map_err(RuntimeEngineError::Core)
 }
 
-/// The slot evidence a collect node's drive step must journal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CollectEvidenceTarget {
-    /// Journal the collected page state captured for `slot`.
-    Pagination { slot: SlotIdx },
-    /// Journal the terminal collect write for `slot`, naming the
-    /// `collector_slot` whose durable pagination state the finish consumed.
+    Pagination {
+        slot: SlotIdx,
+    },
     Finalization {
         slot: SlotIdx,
         collector_slot: SlotIdx,
@@ -144,12 +134,6 @@ impl CollectEvidenceTarget {
     }
 }
 
-/// The collect slot evidence this node produces, or `None` for any other
-/// kind. For `CollectStart` nodes, the source slot is preferred over the
-/// (possibly missing) output slot so the first page still emits a
-/// collect-bearing event. The terminal `CollectFinish` write lands on the
-/// node output, not the collector slot; it journals the finalization marker
-/// naming the collector slot so journal replay cleans up the pagination state.
 fn collect_evidence_target(node: &CompiledNode) -> Option<CollectEvidenceTarget> {
     match &node.kind {
         CompiledNodeKind::CollectStart { source, .. } => Some(CollectEvidenceTarget::Pagination {
@@ -176,8 +160,6 @@ fn collect_evidence_target(node: &CompiledNode) -> Option<CollectEvidenceTarget>
     }
 }
 
-/// Uses the constructor's shared active-branch bound. Representation overflow
-/// retains the runtime BranchLimitExceeded defense for unchecked artifacts.
 pub(crate) fn compute_max_parallel_in_flight(plan: &CompiledWorkflow) -> RuntimeEngineResult<u16> {
     vb_core::budget::compute_max_parallel_in_flight(
         (0..plan.node_count()).filter_map(|index| plan.node(StepIdx::new(index))),

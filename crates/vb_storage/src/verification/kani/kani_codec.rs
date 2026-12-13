@@ -1,11 +1,6 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! Kani harnesses proving `decode_record_header` never panics on hostile input.
-//!
-//! These proofs verify that `decode_record_header` returns an error (rather
-//! than panicking) when given malformed or truncated data.
-
 use crate::{
     codec::decode_record_header,
     constants::{CRC_OFFSET, CURRENT_SCHEMA_VERSION, RECORD_HEADER_BYTES},

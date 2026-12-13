@@ -4,7 +4,6 @@ use vb_core::workflow::CompiledWorkflow;
 
 type CaseResult<T> = Result<T, Box<dyn std::error::Error>>;
 
-/// Typed case struct for suspended policy fail-closed tests.
 struct SuspendedTestCase {
     dir: tempfile::TempDir,
     run: RunId,
@@ -254,9 +253,6 @@ fn assert_stored_decision(
     Ok(())
 }
 
-/// Test 1: Actual current Suspended policy before execute on a genuine
-/// accepted artifact / pending action. Expect typed PolicyDenied with
-/// full 9-field DecisionRecord, zero effects, unchanged pending state.
 #[test]
 fn suspended_policy_denies_execution_with_full_record() -> CaseResult<()> {
     let mut case = build_suspended_case()?;

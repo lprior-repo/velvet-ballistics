@@ -1,7 +1,3 @@
-// canonical_properties.rs
-// Property-based test: reversed root ordering preserves all values.
-// 64 generated cases under ONE run test; sampled property, not formal proof.
-
 use proptest::prelude::*;
 use proptest::test_runner::{Config as ProptestConfig, RngSeed, TestCaseError};
 

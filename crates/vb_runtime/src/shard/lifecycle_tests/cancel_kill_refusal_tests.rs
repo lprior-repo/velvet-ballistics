@@ -1,5 +1,3 @@
-// Bounded in-memory append refusal. Retained terminal identity is synthetic.
-// This does not simulate allocation failure or exercise durable recovery.
 #[cfg(not(kani))]
 #[test]
 fn cancel_kill_append_refusal_preserves_ticket_and_retained_identity() -> Result<(), String> {

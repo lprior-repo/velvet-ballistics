@@ -1,5 +1,3 @@
-// Uses imports from earlier chunk_001.rs: RuntimeError, Shard, ShardConfig, etc.
-// No additional use statements needed.
 
 fn recovery_context_test_shard() -> crate::shard::Shard {
     let config = crate::shard::ShardConfig {
@@ -27,7 +25,6 @@ fn recover_rejects_malformed_command() -> Result<(), Box<dyn std::error::Error>>
         vb_storage::admission::verify_accepted_artifact(&artifact)?.digest(),
         workflow.digest()
     );
-    // Keep the envelope checksum valid so malformed IR reaches the decoder.
     artifact.ir.clear();
     artifact.digest = vb_storage::admission::accepted_artifact_digest(&artifact)?;
     artifact.verification.digest = artifact.digest;

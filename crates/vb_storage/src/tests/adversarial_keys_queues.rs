@@ -1,6 +1,3 @@
-    // =========================================================================
-    // Section: Adversarial Key Encoding Tests
-    // =========================================================================
 
     #[test]
     fn adversarial_key_prefix_isolation_proves_different_prefixes() {
@@ -46,9 +43,6 @@
         );
     }
 
-    // =========================================================================
-    // Section: Adversarial Journal / Replay Tests
-    // =========================================================================
 
     #[test]
     fn adversarial_append_duplicate_sequence_rejected_with_exact_fields() {
@@ -109,9 +103,6 @@
         assert_eq!(actual, EventSeq::new(5));
     }
 
-    // =========================================================================
-    // Section: Adversarial Blob / Snapshot / Size Boundary Tests
-    // =========================================================================
 
     #[test]
     fn adversarial_put_blob_exceeding_max_returns_payload_too_large() {
@@ -213,9 +204,6 @@
         ));
     }
 
-    // =========================================================================
-    // Section: Adversarial Schema Migration Tests
-    // =========================================================================
 
     #[test]
     fn adversarial_schema_migration_from_zero_exact_fields() {
@@ -252,9 +240,6 @@
         assert_eq!(version, u16::MAX);
     }
 
-    // =========================================================================
-    // Section: Adversarial Queue Tests
-    // =========================================================================
 
     #[test]
     fn adversarial_queue_zero_capacity_returns_queue_capacity() {
@@ -496,8 +481,6 @@
             .enqueue_journaled(cancelled)
             .expect("queue.enqueue_journaled must succeed");
 
-        // This models the crash window where a prior attempt reached Fjall before
-        // the queue could durably drain. Retrying accepts the identical event only.
         assert!(matches!(
             queue.flush_batch(&journal),
             Ok(report) if report.drained == 2 && report.written == 2
@@ -509,9 +492,6 @@
         assert!(matches!(journal.events_for_run(run), Ok(events) if events.len() == 2));
     }
 
-    // =========================================================================
-    // Section: Adversarial Postcard / Encoding Edge Cases
-    // =========================================================================
 
     #[test]
     fn adversarial_valid_header_garbage_postcard_returns_decode_failed() {
@@ -679,7 +659,6 @@
 
     #[test]
     fn journal_error_diagnostic_code_fjall() {
-        // Fjall and Encode variants hold external errors; we verify via KeyCapacity
         assert_eq!(
             JournalError::KeyCapacity.diagnostic_code(),
             DiagnosticCode::new(0x4003)

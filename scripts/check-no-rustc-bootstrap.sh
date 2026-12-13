@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Reject RUSTC_BOOTSTRAP in scripts, config, CI, and moon task definitions.
-#
-# Per `docs/rust-governance.md`, RUSTC_BOOTSTRAP is forbidden because it
-# silently enables nightly-only language features against the stable toolchain.
-# This script mechanically fails CI if RUSTC_BOOTSTRAP appears anywhere it
-# could be picked up by a moon task or shell script.
-#
-# Bead: vb-jbe4l.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,8 +17,6 @@ self_basename="$(basename "$0")"
 scan_files() {
   local path="$1"
   if [ -d "$path" ]; then
-    # Skip self: the linter must reference the forbidden token in its own
-    # comments to describe what it rejects.
     rg -n --no-heading --color=never --glob '!'"$self_basename" 'RUSTC_BOOTSTRAP' "$path" || true
   fi
 }

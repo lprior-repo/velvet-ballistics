@@ -1,6 +1,5 @@
 package validation
 
-// Master manifest tracking all contract files and their versions
 contract_registry: {
 	[string]: {
 		path: string

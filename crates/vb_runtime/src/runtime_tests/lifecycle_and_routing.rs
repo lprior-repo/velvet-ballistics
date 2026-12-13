@@ -8,26 +8,14 @@ fn new_creates_configured_shard_count() {
     assert_eq!(runtime.tick_all(), Ok(false));
 }
 
-/// Type-level enforcement: `Runtime::new` requires an explicit `SharedRuntimeJournal`.
-///
-/// vb-8lijy: this enforces the master §18 contract at the compile boundary.
-/// If the third argument ever disappears (silently defaulting to a drop-only
-/// or volatile journal), the function-pointer coercion in this test will fail
-/// to typecheck, surfacing the regression as a compile error in CI rather
-/// than a silent production durability loss.
 #[test]
 fn new_requires_explicit_journal_at_compile_time() {
-    // The signature at the right is the contract: (shard_count, config, journal) -> RuntimeResult<Runtime>.
-    // If anyone removes the journal argument, this line stops compiling and the
-    // CI red signal is loud.
     let _new_signature: fn(
         std::num::NonZeroUsize,
         ShardConfig,
         crate::journal::SharedRuntimeJournal,
     ) -> crate::RuntimeResult<Runtime> = Runtime::new;
 
-    // The test/benchmark-only long-named factory is the explicit non-durable path.
-    // It accepts (shard_count, config) and internally wires `VolatileRuntimeJournal::shared()`.
     let _bench_signature: fn(std::num::NonZeroUsize, ShardConfig) -> crate::RuntimeResult<Runtime> =
         Runtime::new_for_tests_and_benchmarks_only;
 }
@@ -201,7 +189,6 @@ fn drain_trace_aggregates_across_shards() -> Result<(), String> {
     Ok(())
 }
 
-// Helper: workflow that finishes immediately (SetConst -> Finish).
 fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let set_const = vb_core::workflow::node(
         StepIdx::ZERO,
@@ -242,7 +229,6 @@ fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
 
 #[test]
 fn runtime_submit_direct_enqueues_on_correct_shard() {
-    // Given a 2-shard runtime
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
@@ -251,10 +237,8 @@ fn runtime_submit_direct_enqueues_on_correct_shard() {
         return;
     };
     let run = vb_core::ids::RunId::new(1);
-    // When submitting a run
     assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
-    // Then counters show 1 run submitted
     let snap = runtime.counters_snapshot();
     assert_eq!(snap.runs_submitted, 1);
 }
@@ -544,7 +528,6 @@ fn runtime_finish_releases_admitted_quota() -> Result<(), String> {
 
 #[test]
 fn runtime_cancel_run_routes_to_correct_shard() {
-    // Given a 2-shard runtime with a submitted run
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
@@ -560,18 +543,15 @@ fn runtime_cancel_run_routes_to_correct_shard() {
     assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
     assert_eq!(runtime.usage_snapshot().global_cost_usage(), cost);
-    // When cancelling the run
     assert_eq!(runtime.cancel_run(run), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
     assert_eq!(runtime.usage_snapshot().global_cost_usage(), 0);
-    // Then the failed counter is incremented
     let snap = runtime.counters_snapshot();
     assert_eq!(snap.runs_failed, 1);
 }
 
 #[test]
 fn runtime_complete_action_routes_to_correct_shard() {
-    // Given a 2-shard runtime with a suspended run
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
@@ -582,10 +562,8 @@ fn runtime_complete_action_routes_to_correct_shard() {
     let run = vb_core::ids::RunId::new(1);
     assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
-    // When completing the action
     assert_eq!(runtime.complete_action(run, StepIdx::new(0)), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
-    // Then the trace contains the ActionCompleted event
     let events = runtime.list_events(run);
     match events {
         Ok(evts) => {
@@ -790,7 +768,6 @@ fn do_action_completion_rejects_wrong_action_ticket() {
 
 #[test]
 fn runtime_inspect_run_returns_found_from_correct_shard() {
-    // Given a 2-shard runtime with a submitted run
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
@@ -801,10 +778,8 @@ fn runtime_inspect_run_returns_found_from_correct_shard() {
     let run = vb_core::ids::RunId::new(1);
     assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
-    // When inspecting the run
     assert_eq!(runtime.inspect_run(run, 42), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
-    // Then the inspect response is Found with correct fields
     let response = runtime.take_inspect_response(run);
     match response {
         Ok(Some(InspectResponse::Found(snapshot))) => {
@@ -812,7 +787,6 @@ fn runtime_inspect_run_returns_found_from_correct_shard() {
             assert_eq!(snapshot.correlation, 42);
         }
         other => {
-            // Wrong: expected Found
             assert_eq!(other, Ok(None));
         }
     }
@@ -820,34 +794,26 @@ fn runtime_inspect_run_returns_found_from_correct_shard() {
 
 #[test]
 fn runtime_tick_all_returns_false_when_any_shard_shuts_down() {
-    // Given a 2-shard runtime
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    // When shutting down only one shard
-    // Use shutdown_graceful which enqueues to all shards
     assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
-    // Then tick_all returns false
     assert_eq!(runtime.tick_all(), Ok(false));
 }
 
 #[test]
 fn runtime_tick_all_returns_true_when_all_shards_alive() {
-    // Given a 2-shard runtime with no shutdown
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config()).expect("valid test configuration");
-    // When ticking with empty queues
     let result = runtime.tick_all();
-    // Then result is true
     assert_eq!(result, Ok(true));
 }
 
 #[test]
 fn runtime_list_events_returns_events_for_target_run_only() {
-    // Given a 2-shard runtime with two runs
     let Some(shard_count) = NonZeroUsize::new(2) else {
         return;
     };
@@ -863,7 +829,6 @@ fn runtime_list_events_returns_events_for_target_run_only() {
     assert_eq!(submit_suspended(&runtime, run1, wf1), Ok(()));
     assert_eq!(submit_suspended(&runtime, run2, wf2), Ok(()));
     assert_eq!(runtime.tick_all(), Ok(true));
-    // When listing events for run1
     let events = runtime.list_events(run1);
     assert_eq!(events.is_ok(), true);
     let events = events;
@@ -871,17 +836,12 @@ fn runtime_list_events_returns_events_for_target_run_only() {
         Ok(e) => e,
         Err(_) => return,
     };
-    // Then all events are for run1 only
     let all_run1 = events.iter().all(|e| e.run_id() == run1);
     assert_eq!(all_run1, true);
 }
 
 #[test]
 fn runtime_take_inspect_response_returns_none_initially() {
-    // RA-030 wave-15 (vb-sxkz6): take_inspect_response now scans all
-    // shards and returns Err(RunNotFound) when the run is not on any
-    // shard. The "no prior inspect" property is preserved for runs that
-    // ARE on a shard; for unknown runs we expect RunNotFound.
     let Some(shard_count) = NonZeroUsize::new(1) else {
         return;
     };
@@ -911,7 +871,6 @@ fn scoped_trace_total_limit_preserves_order_across_shard_rings() -> Result<(), S
     };
     let fourth = TraceEvent::RunFinished { run };
     let unrelated = TraceEvent::RunSubmitted { run: other };
-    // Raw trace records exercise queue selection; no admitted run state is synthesized.
     let shard0 = runtime.shards.get_mut(0).ok_or("shard zero")?;
     for event in [first.clone(), unrelated.clone(), second.clone()] {
         assert!(shard0.trace_ring_mut().push(event));

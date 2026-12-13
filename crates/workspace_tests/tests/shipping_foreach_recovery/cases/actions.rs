@@ -298,7 +298,6 @@ fn completed_same_step_actions_recover_through_public_runtime() -> TestResult {
         }
     }
 
-    // The runtime that observed two completions is gone; recovery below reopens the same Fjall database.
     let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
     let mut runtime = runtime(journal.clone(), 1)?;
     assert!(matches!(

@@ -1,5 +1,3 @@
-//! Typed expression and legacy numeric-slot Choose conditions.
-
 use super::*;
 use vb_core::workflow::node;
 
@@ -54,7 +52,6 @@ fn choose_condition(
     scope: CanonicalScope<'_>,
     builder: &mut SlotCompiler,
 ) -> Result<vb_core::ExprIdx, CompileErrors> {
-    // Preserve the existing numeric-slot dialect even in a mixed branch table.
     if value.parse::<i64>().is_ok() {
         let slot = slot_from_text(value, 0, "choose.branches[].when")?;
         require_boolean_type(scope.get_type(slot))?;

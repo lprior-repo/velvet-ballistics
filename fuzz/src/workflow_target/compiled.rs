@@ -1,5 +1,3 @@
-//! Compiled IR fuzz target body.
-
 use super::node_slots::check_node_slots;
 
 pub fn fuzz_compiled_ir(data: &[u8]) {
