@@ -8,13 +8,8 @@ use super::iter::{preflight_writes, replay_next, replay_output};
 use super::nodes::{advance_to_next, replay_jump};
 use super::types::ReplayAction;
 
-/// Bit shift used to pack `max_attempts` into the high 32 bits of the
-/// repeat-state I64. Mirrors `vb_runtime::primitives::repeat::REPEAT_SHIFT`.
 const REPEAT_SHIFT: u32 = 32;
 
-/// Encodes `(max_attempts, current_attempt)` into one I64, mirroring the
-/// executor layout: high 32 bits hold `max_attempts`, low 16 bits hold the
-/// current attempt.
 fn encode_repeat_state(max_attempts: u16, current_attempt: u16) -> Result<i64, ReplayError> {
     if max_attempts == 0 || current_attempt > max_attempts {
         return Err(invalid_repeat_state());
@@ -30,7 +25,6 @@ fn encode_repeat_state(max_attempts: u16, current_attempt: u16) -> Result<i64, R
         })
 }
 
-/// Decodes a packed repeat-state I64 into `(max_attempts, current_attempt)`.
 fn decode_repeat_state(packed: i64) -> Result<(u16, u16), ReplayError> {
     let bits = u64::try_from(packed).map_err(|_| invalid_repeat_state())?;
     let max_bits = bits >> REPEAT_SHIFT;
@@ -62,8 +56,6 @@ fn invalid_repeat_state() -> ReplayError {
     }
 }
 
-/// Replays `RepeatStart`: writes packed repeat state and jumps to the body.
-/// Mirrors `vb_runtime::primitives::repeat::repeat_start`.
 pub(super) fn replay_repeat_start(
     run: &mut RunFrame,
     node: &CompiledNode,
@@ -78,8 +70,6 @@ pub(super) fn replay_repeat_start(
     replay_jump(run, body)
 }
 
-/// Replays `RepeatAttempt`: validates the packed state and jumps to the body.
-/// Mirrors `vb_runtime::primitives::repeat::repeat_attempt`.
 pub(super) fn replay_repeat_attempt(
     run: &mut RunFrame,
     attempt_slot: SlotIdx,
@@ -90,9 +80,6 @@ pub(super) fn replay_repeat_attempt(
     replay_jump(run, body)
 }
 
-/// Replays `RepeatCheck`: increments the attempt counter and routes to `done`
-/// once attempts are exhausted, else back to the body entry.
-/// Mirrors `repeat_check_with_policy`.
 pub(super) fn replay_repeat_check(
     run: &mut RunFrame,
     node: &CompiledNode,
@@ -114,8 +101,6 @@ pub(super) fn replay_repeat_check(
     replay_jump(run, target)
 }
 
-/// Replays `RepeatFinish`: writes the result value and advances.
-/// Mirrors `vb_runtime::primitives::repeat::repeat_finish`.
 pub(super) fn replay_repeat_finish(
     run: &mut RunFrame,
     node: &CompiledNode,

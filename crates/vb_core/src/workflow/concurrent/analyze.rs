@@ -165,10 +165,6 @@ pub(super) struct ConcurrentValidation {
     pub(super) requirements: PeakRequirements,
 }
 
-/// Validate concurrent slotflow requirements after all common validators have run.
-/// Caller must complete common validation in established order; this helper does not
-/// repeat or bypass them. Regions are validated for concurrency compatibility.
-/// Capacity-only path may remain typed as Unsupported until legacy/flow complete.
 pub(super) fn validate_after_common(
     parts: &WorkflowParts,
 ) -> Result<ConcurrentValidation, WorkflowError> {

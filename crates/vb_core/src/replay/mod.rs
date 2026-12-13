@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Deterministic replay engine for reconstructing slot state from journal evidence.
-//!
-//! Given a compiled workflow and step evidence, re-executes deterministic steps
-//! to reconstruct slot state. Non-deterministic nodes (Action, Ask) cause
-//! suspension with the blocking step index.
 
 use crate::errors::EngineError;
 use crate::frame::RunFrame;
@@ -21,63 +16,17 @@ pub mod step;
 pub use expr_stack::ReplayExprStack;
 pub use step::{ReplayAction, SuspensionKind};
 
-// ---------------------------------------------------------------------------
-// Error types
-// ---------------------------------------------------------------------------
-
-/// Failures that can occur during deterministic replay.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ReplayError {
-    /// The target step does not exist in the compiled workflow.
-    StepNotFound {
-        /// Requested step index.
-        step: StepIdx,
-    },
-    /// Replay encountered a non-deterministic node that cannot be replayed.
-    NonDeterministicStep {
-        /// Step index of the blocking node.
-        step: StepIdx,
-        /// Typed non-deterministic suspension kind.
-        kind: SuspensionKind,
-    },
-    /// A required slot was not populated before being read.
-    SlotNotAvailable {
-        /// Slot that was missing.
-        slot: SlotIdx,
-    },
-    /// Expression evaluation failed during replay.
-    ExpressionEvalFailed {
-        /// Step where evaluation failed.
-        step: StepIdx,
-    },
-    /// An internal error occurred during replay.
-    Internal {
-        /// Description of the internal failure.
-        reason: &'static str,
-    },
-    /// A deterministic iteration exceeded its checked resource limit.
-    IterationLimitExceeded {
-        /// Resource whose configured bound was exceeded.
-        resource: &'static str,
-    },
+    StepNotFound { step: StepIdx },
+    NonDeterministicStep { step: StepIdx, kind: SuspensionKind },
+    SlotNotAvailable { slot: SlotIdx },
+    ExpressionEvalFailed { step: StepIdx },
+    Internal { reason: &'static str },
+    IterationLimitExceeded { resource: &'static str },
 }
 
-// ---------------------------------------------------------------------------
-// Error conversion
-// ---------------------------------------------------------------------------
-
-/// Replay-wide mapping from `EngineError` to `ReplayError`.
-///
-/// Routes evidence-bearing engine failures (slot bounds, uninitialized slots,
-/// invalid program counter) to typed `ReplayError` variants that preserve the
-/// offending slot/step index. Reserves `ReplayError::Internal` for genuinely
-/// unexpected failures so the variant retains its invariant: "this should
-/// never happen in a correct journal".
-///
-/// CE-004: invalid jump/branch targets produced by `run.set_pc` now surface
-/// as `ReplayError::StepNotFound { step }` instead of collapsing to
-/// `Internal`, preserving the offending step index.
 fn engine_to_replay_err(e: EngineError) -> ReplayError {
     match e {
         EngineError::InvalidProgramCounter { step } => ReplayError::StepNotFound { step },
@@ -92,35 +41,15 @@ fn engine_to_replay_err(e: EngineError) -> ReplayError {
     }
 }
 
-// ---------------------------------------------------------------------------
-// ReplayEngine
-// ---------------------------------------------------------------------------
-
-/// Deterministic replay engine.
-///
-/// Holds a reference to a compiled workflow and re-executes deterministic nodes
-/// in order from the entry step to a target step, reconstructing slot state in
-/// the provided `ValueStore` and `RunFrame`.
 pub struct ReplayEngine<'a> {
     plan: &'a CompiledWorkflow,
 }
 
 impl<'a> ReplayEngine<'a> {
-    /// Creates a new replay engine for the given compiled workflow.
     pub fn new(plan: &'a CompiledWorkflow) -> Self {
         Self { plan }
     }
 
-    /// Replays deterministic steps from the entry point up to `target_step`.
-    ///
-    /// Returns `Ok(target_step)` if the target was reached.
-    /// Returns `Ok(suspension_point)` if a non-deterministic node blocked progress
-    /// before the target was reached.
-    ///
-    /// # Bounded execution
-    ///
-    /// The loop is bounded by `MAX_STEP_BUDGET` to prevent unbounded iteration
-    /// from back-edges (Jump nodes) in a corrupted or adversarial workflow.
     pub fn replay_up_to(
         &self,
         target_step: StepIdx,
@@ -130,7 +59,6 @@ impl<'a> ReplayEngine<'a> {
             .map(|frame| frame.pc())
     }
 
-    /// Replays deterministic steps from entry until `target_step` is reached.
     pub fn replay_frame_up_to(
         &self,
         target_step: StepIdx,
@@ -141,7 +69,6 @@ impl<'a> ReplayEngine<'a> {
         self.replay_until(target_step, store, run, ReplayTargetMode::Before)
     }
 
-    /// Replays deterministic steps through and including `target_step`.
     pub fn replay_frame_through(
         &self,
         target_step: StepIdx,
@@ -277,7 +204,6 @@ pub(crate) fn eval_expr_for_replay(
     })
 }
 
-// Re-export for tests and re-exports from submodules
 pub use ops::pop_i64_pair;
 pub use ops::pop_pair;
 pub use step::replay_step;

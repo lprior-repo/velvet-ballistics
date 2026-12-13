@@ -2,7 +2,6 @@ use super::super::{ObjectField, ValueStore};
 use crate::{SlotValue, Taint};
 use serde::Serialize;
 
-/// Serialize-only borrowed v1 checkpoint; field order matches the owned DTO.
 #[derive(Debug, Serialize)]
 pub struct ValueStoreCheckpointViewV1<'a> {
     symbols: &'a [Box<str>],
@@ -14,7 +13,6 @@ pub struct ValueStoreCheckpointViewV1<'a> {
 }
 
 impl ValueStore {
-    /// Borrows every arena in identifier order without copying their contents.
     #[must_use]
     pub fn checkpoint_view_v1(&self) -> ValueStoreCheckpointViewV1<'_> {
         ValueStoreCheckpointViewV1 {

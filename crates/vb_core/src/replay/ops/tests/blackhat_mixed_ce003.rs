@@ -1,11 +1,4 @@
-// =========================================================================
-// BLACKHAT security regression tests -- replay expression evaluation
-// =========================================================================
 
-// --- FINDING BH-OPS-01: Division of i64::MIN by -1 must overflow ---
-//
-// checked_div correctly returns None for i64::MIN / -1, but we verify
-// the replay path handles this case.
 
 #[test]
 fn blackhat_eval_div_min_by_neg_one_returns_error() -> Result<(), CoreError> {
@@ -27,7 +20,6 @@ fn blackhat_eval_div_min_by_neg_one_returns_error() -> Result<(), CoreError> {
     Ok(())
 }
 
-// --- FINDING BH-OPS-02: Subtraction of i64::MIN by 1 must underflow ---
 
 #[test]
 fn blackhat_eval_sub_min_by_one_returns_error() -> Result<(), CoreError> {
@@ -49,7 +41,6 @@ fn blackhat_eval_sub_min_by_one_returns_error() -> Result<(), CoreError> {
     Ok(())
 }
 
-// --- FINDING BH-OPS-03: Addition of i64::MAX + 1 must overflow ---
 
 #[test]
 fn blackhat_eval_add_max_plus_one_returns_error() -> Result<(), CoreError> {
@@ -71,7 +62,6 @@ fn blackhat_eval_add_max_plus_one_returns_error() -> Result<(), CoreError> {
     Ok(())
 }
 
-// --- FINDING BH-OPS-04: Multiplication overflow at boundary values ---
 
 #[test]
 fn blackhat_eval_mul_boundary_overflow() -> Result<(), CoreError> {
@@ -93,10 +83,6 @@ fn blackhat_eval_mul_boundary_overflow() -> Result<(), CoreError> {
     Ok(())
 }
 
-// --- FINDING BH-OPS-05: Taint joins across LoadSlot operations ---
-//
-// When two slots are loaded (one Clean, one Secret) and added,
-// the accumulated taint must be Secret.
 
 #[test]
 fn blackhat_taint_joins_across_expression() -> Result<(), CoreError> {
@@ -149,9 +135,6 @@ fn blackhat_taint_joins_across_expression() -> Result<(), CoreError> {
     Ok(())
 }
 
-// --- FINDING BH-OPS-06: Expression stack overflow is caught ---
-//
-// Pushing more than capacity allows must fail, not corrupt memory.
 
 #[test]
 fn blackhat_expression_stack_overflow_is_safe() -> Result<(), CoreError> {
@@ -164,7 +147,6 @@ fn blackhat_expression_stack_overflow_is_safe() -> Result<(), CoreError> {
         "BLACKHAT BH-OPS-06: stack overflow must return error, not corrupt"
     );
 
-    // Verify the stack is still consistent after the failed push
     let first = stack.pop().map_err(replay_err_to_core)?;
     assert_eq!(
         first,
@@ -174,12 +156,6 @@ fn blackhat_expression_stack_overflow_is_safe() -> Result<(), CoreError> {
     Ok(())
 }
 
-// --- FINDING BH-OPS-07: Helper ops evaluate like the engine (vb-cofe1) ---
-//
-// Replay previously rejected every helper opcode. The bead extends replay to
-// cover them with engine-matching semantics, so these tests now pin the
-// supported behavior. Wrong operand types must still fail evaluation
-// (ExpressionEvalFailed), never panic and never surface as Internal.
 
 fn eval_stack_helper(
     op: ExprOp,
@@ -606,7 +582,6 @@ fn blackhat_helper_unique_matches_engine() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- Mixed I64/F64 arithmetic (vb-cofe1) ----
 
 fn f64_value(raw: f64) -> Result<SlotValue, CoreError> {
     FiniteF64::new(raw).map(SlotValue::F64)
@@ -784,12 +759,6 @@ fn replay_mixed_add_via_expr_program() -> Result<(), CoreError> {
     Ok(())
 }
 
-// --- CE-003: Replay accessor must propagate field/list-item taint ---
-//
-// Engine evaluation joins segment taint from every object_field and list_item
-// traversal. The replay path must do the same, otherwise accessor-derived
-// values can land on the replay stack with weaker taint than the engine
-// produced, silently downgrading secret propagation.
 
 #[test]
 fn ce003_replay_object_field_taint_joins_segment() -> Result<(), CoreError> {
@@ -829,7 +798,6 @@ fn ce003_replay_object_field_taint_joins_segment() -> Result<(), CoreError> {
     )?;
 
     let mut run = make_frame(4)?;
-    // Root slot is Clean — segment taint is Secret. Combined result must be Secret.
     run.write_slot_with_taint(SlotIdx::new(0), SlotValue::Object(obj_handle), Taint::Clean)?;
     let mut stack = ReplayExprStack::new(4).map_err(replay_err_to_core)?;
     let mut taint = Taint::Clean;
@@ -922,8 +890,6 @@ fn ce003_replay_list_item_taint_joins_segment() -> Result<(), CoreError> {
 
 #[test]
 fn ce003_replay_multi_segment_path_joins_every_segment_taint() -> Result<(), CoreError> {
-    // Build: list[0] -> list_inner -> list_inner_field
-    // list_inner contains one object; list_inner_field is Secret.
     let field_sym = SymbolId::new(0);
     let mut store = ValueStore::new();
 
@@ -1005,14 +971,6 @@ fn ce003_replay_multi_segment_path_joins_every_segment_taint() -> Result<(), Cor
 
 #[test]
 fn ce003_replay_root_taint_joins_into_accumulator() -> Result<(), CoreError> {
-    // Regression for vb-a68zo follow-up vb-yt5wq: the original CE-003 tests
-    // only exercised segment taint propagation (root slot was always Clean).
-    // This test sets the root slot taint to Secret while the field it points
-    // at is Clean. A correct replay accessor must join the root taint into
-    // the accumulator so the final taint is Secret. Mutation resistance:
-    // deleting the `accumulated_taint = run.read_taint(program.root)` line
-    // (or any other "drop root taint" mutation in `eval_accessor_for_replay`)
-    // would leave the accumulator at Clean and this test would fail.
     let field_sym = SymbolId::new(0);
     let mut store = ValueStore::new();
     let fields = vec![crate::value_store::ObjectField::with_taint(
@@ -1049,8 +1007,6 @@ fn ce003_replay_root_taint_joins_into_accumulator() -> Result<(), CoreError> {
     )?;
 
     let mut run = make_frame(4)?;
-    // Root slot carries Secret taint; field itself is Clean. The accessor
-    // must surface Secret as the joined accumulator value.
     run.write_slot_with_taint(
         SlotIdx::new(0),
         SlotValue::Object(obj_handle),
@@ -1085,16 +1041,6 @@ fn ce003_replay_root_taint_joins_into_accumulator() -> Result<(), CoreError> {
 
 #[test]
 fn ce003_replay_lattice_random_respected() -> Result<(), CoreError> {
-    // Regression for vb-a68zo follow-up vb-yt5wq: the original CE-003 tests
-    // only ever produced Taint::Secret. The taint lattice orders
-    //   Clean(0) < DerivedFromSecret(1) < Secret(2) < Random(3) < TimeDependent(4)
-    // via `join_taint` (max-discriminant wins). This test puts a Random
-    // taint on the deepest segment and a Secret taint on the root slot,
-    // then asserts the accumulator is Random -- proving the join uses the
-    // lattice's max-rule rather than a hard-coded "Secret" shortcut.
-    // Mutation resistance: replacing `join_taint(accumulated_taint, segment_taint)`
-    // with identity (e.g. just `accumulated_taint`) would leave the result
-    // at Secret, and this test would fail.
     let field_sym = SymbolId::new(0);
     let mut store = ValueStore::new();
 
@@ -1146,8 +1092,6 @@ fn ce003_replay_lattice_random_respected() -> Result<(), CoreError> {
     )?;
 
     let mut run = make_frame(4)?;
-    // Root slot is Secret -- must lose to the deeper Random segment under
-    // the lattice join. Intermediate lists/objects stay Clean.
     run.write_slot_with_taint(SlotIdx::new(0), SlotValue::List(outer_list), Taint::Secret)?;
     let mut stack = ReplayExprStack::new(4).map_err(replay_err_to_core)?;
     let mut taint = Taint::Clean;

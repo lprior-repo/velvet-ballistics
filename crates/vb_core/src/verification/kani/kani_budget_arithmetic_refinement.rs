@@ -1,9 +1,6 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! VB-9WG3: refinement proof between `BudgetArithmetic.tla` four-limb
-//! arithmetic and Rust `u64` checked arithmetic.
-
 const MAX_U16_LIMB: u64 = 65_535;
 const BASE: u64 = 65_536;
 const ONE_PAST_U32: u64 = 4_294_967_296;
@@ -16,7 +13,6 @@ struct Word {
     l3: u64,
 }
 
-// Manual transcription of `BudgetArithmetic.tla` lines 57 and 60.
 const TLA_MAX_U16_WORD: Word = Word {
     l0: MAX_U16_LIMB,
     l1: 0,

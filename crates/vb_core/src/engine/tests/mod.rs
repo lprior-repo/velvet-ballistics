@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for the engine.
 
 use crate::engine::new_run_frame;
 use crate::ids::RunId;

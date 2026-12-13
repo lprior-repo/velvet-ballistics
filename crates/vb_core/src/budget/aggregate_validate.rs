@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Aggregate budget construction and policy validation: whole-workflow
-//! conversion, tenant and global quota checks, and boundedness checks.
 
 use super::{
     AggregateBudgetError, AggregateResourceBudget, BoundednessPolicy, WholeWorkflowBudget,
@@ -68,11 +66,6 @@ fn map_workflow_budget_error(_error: WorkflowError) -> AggregateBudgetError {
     AggregateBudgetError::WorkflowBudget
 }
 
-/// Checks a tenant-scoped cost quota: the tenant's already-admitted cost
-/// plus the requested run's cost must not exceed the tenant quota.
-/// This is the explicit-sum path: callers that hold a [`crate::budget::ShardUsageSnapshot`]
-/// should sum from it with [`crate::budget::ShardUsageSnapshot::tenant_cost_usage`]
-/// instead of passing a sum computed elsewhere.
 pub fn check_tenant_quota(
     tenant_cost_usage: u64,
     requested_cost: u64,
@@ -87,10 +80,6 @@ pub fn check_tenant_quota(
     check_capacity("tenant_quota_cost_units", total, tenant_quota)
 }
 
-/// Checks a shard-wide cost quota: the shard's already-admitted cost
-/// plus the requested run's cost must not exceed the global quota.
-/// The shard usage snapshot carries no summed global cost, so
-/// global-scoped admission passes the shard's summed cost explicitly.
 pub fn check_global_quota(
     global_cost_usage: u64,
     requested_cost: u64,
@@ -105,12 +94,6 @@ pub fn check_global_quota(
     check_capacity("global_quota_cost_units", total, global_quota)
 }
 
-/// Releases shard-wide cost after a terminal, cancelled, failed, shut-down,
-/// or reconciled run.
-///
-/// The shard usage snapshot carries no summed global cost, so global-scoped
-/// admission and release use the caller's shard-summed cost. Releasing more
-/// than the summed usage is a typed underflow.
 pub fn release_global_quota(
     global_cost_usage: u64,
     released_cost: u64,

@@ -38,7 +38,6 @@ pub(super) fn validate(parts: &WorkflowParts) -> FlowResult<()> {
         .get_mut(parts.entry.as_usize())
         .ok_or_else(|| invalid(parts.entry))? = true;
 
-    // Nine kind bits and one absence bit can only grow at each incoming slot.
     let height = usize::from(parts.slot_count)
         .checked_mul(10)
         .and_then(|n| n.checked_add(1))
@@ -89,8 +88,6 @@ pub(super) fn validate(parts: &WorkflowParts) -> FlowResult<()> {
     Err(capacity())
 }
 
-// Numeric order is topological only when every execution and failure edge
-// points forward. A back edge keeps the fixed-point solver and final checks.
 fn forward_only(parts: &WorkflowParts) -> FlowResult<bool> {
     for (index, node) in parts.nodes.iter().enumerate() {
         if node
@@ -119,7 +116,6 @@ fn forward(
         };
         budget.release()?;
         budget.transfer(parts, node)?;
-        // All predecessors have contributed; check before releasing this state.
         for (target, facts) in evaluate(parts, node, &state, true)? {
             let dest = incoming
                 .get_mut(target.as_usize())

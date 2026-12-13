@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Kani harnesses proving division by zero returns an error, not a panic.
-//!
-//! Contract from master doc Section 46: "division by zero" is an explicit error
-//! variant requiring proof.
 
 use crate::engine::expr_eval::ops::eval_expr_operator;
 use crate::engine::expr_eval::stack::ExprStack;

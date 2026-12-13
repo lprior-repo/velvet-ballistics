@@ -1,5 +1,3 @@
-//! Bounded checks for retained input contracts before acceptance.
-
 use crate::input_schema::MAX_INPUT_SCHEMA_DEPTH;
 use crate::limits::MAX_VALUES_PER_RUN;
 use crate::value::SlotValue;
@@ -8,29 +6,19 @@ use crate::workflow::{CompiledInputConstraint, CompiledInputSlot, InputSlotKind}
 use std::collections::HashSet;
 mod memo;
 
-/// A supplied value does not satisfy its retained input declaration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum InputValueIssue {
-    /// Value and declared kind disagree.
     Kind,
-    /// Number or payload length exceeds its bounds.
     Bounds,
-    /// An arena reference cannot be resolved from owned payloads.
     Payload,
-    /// A list member has the wrong kind.
     Element,
-    /// A closed object contains an undeclared field.
     ExtraField,
-    /// A required or defaulted field has not been materialized.
     RequiredField,
-    /// Input traversal exceeds the path bound.
     DepthExceeded,
-    /// Traversal capacity or allocation was exhausted.
     Capacity,
 }
 
-/// Classifies a value without resolving arena references.
 #[must_use]
 pub const fn input_value_kind(value: SlotValue) -> InputSlotKind {
     match value {
@@ -57,11 +45,6 @@ enum Work<'a> {
     Leave(memo::Key<'a>),
 }
 
-/// Validates complete values, including every nested payload reference.
-///
-/// Text lengths are UTF-8 bytes. Symbol references require backing payloads.
-/// Defaults must already
-/// be materialized by the owner of the input checkpoint.
 pub fn validate_input_value(
     declaration: &CompiledInputSlot,
     value: SlotValue,
@@ -195,7 +178,6 @@ pub fn validate_input_value(
     Ok(())
 }
 
-/// Checks scalar transport values against the exact immutable source payloads.
 pub fn validate_scalar_input_value(
     declaration: &CompiledInputSlot,
     value: SlotValue,

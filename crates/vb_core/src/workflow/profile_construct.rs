@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Shared checked construction for legacy and concurrent execution profiles.
 
 use super::super::WorkflowIrProfile;
 use super::super::ir_profile::validate_profile;

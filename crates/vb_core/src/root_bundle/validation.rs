@@ -1,8 +1,3 @@
-//! Owned root bundle constructor validation phases 1-3b.
-//!
-//! Validates cap consistency, arena entry counts, checkpoint integrity,
-//! and per-blob workflow caps before root slot and graph validation.
-
 use crate::errors::CoreError;
 use crate::ids::BlobId;
 use crate::limits::MAX_BLOB_BYTES_PER_VALUE;
@@ -11,9 +6,6 @@ use crate::value_store::ValueStoreCheckpointV1;
 use crate::value_store::validate_checkpoint;
 use crate::workflow::CompiledWorkflow;
 
-/// Validate cap consistency, arena counts, checkpoint, and blob caps.
-///
-/// Enforces phases 1, 2, 3, and 3b in strict order.
 pub(super) fn preflight(
     checkpoint: &ValueStoreCheckpointV1,
     workflow: &CompiledWorkflow,
@@ -25,7 +17,6 @@ pub(super) fn preflight(
     Ok(())
 }
 
-/// Phase 1: Cap nonzero and equal.
 fn phase1_cap_nonzero_equal(
     checkpoint: &ValueStoreCheckpointV1,
     workflow: &CompiledWorkflow,
@@ -63,7 +54,6 @@ fn arena_counts(checkpoint: &ValueStoreCheckpointV1) -> Result<[u64; 4], OwnedRo
     ])
 }
 
-/// Phase 2: Arena count within cap.
 fn phase2_arena_count(
     checkpoint: &ValueStoreCheckpointV1,
     workflow: &CompiledWorkflow,
@@ -82,7 +72,6 @@ fn phase2_arena_count(
     Ok(())
 }
 
-/// Phase 3: Checkpoint validation.
 fn phase3_checkpoint(checkpoint: &ValueStoreCheckpointV1) -> Result<(), OwnedRootBundleError> {
     validate_checkpoint(checkpoint).map_err(OwnedRootBundleError::Checkpoint)
 }
@@ -129,7 +118,6 @@ fn validate_blob(blob: &[u8], index: usize, limit: u64) -> Result<(), OwnedRootB
     Ok(())
 }
 
-/// Phase 3b: Per-blob workflow cap.
 fn phase3b_blob_caps(
     checkpoint: &ValueStoreCheckpointV1,
     workflow: &CompiledWorkflow,
@@ -141,7 +129,6 @@ fn phase3b_blob_caps(
     Ok(())
 }
 
-/// Pure checked arena count computation for parameterized overflow tests.
 pub fn checked_arena_count(counts: [u64; 4]) -> Result<u64, OwnedRootBundleError> {
     let mut total = 0_u64;
     for count in counts {

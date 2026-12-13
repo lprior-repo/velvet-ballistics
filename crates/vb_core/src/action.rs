@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Action ABI contract for the do/retry/on_error primitives.
-
 mod contract;
 mod error;
 mod journal;

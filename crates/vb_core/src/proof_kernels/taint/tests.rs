@@ -82,8 +82,6 @@ fn test_derived_never_downgrades() {
     assert!(derived_never_downgrades());
 }
 
-// ── Taint::rank ───────────────────────────────────────────────────────
-
 #[test]
 fn test_rank_clean() {
     assert_eq!(Taint::Clean.rank(), 0);
@@ -105,8 +103,6 @@ fn test_rank_strict_ordering() {
     assert!(Taint::DerivedFromSecret.rank() < Taint::Secret.rank());
     assert!(Taint::Clean.rank() < Taint::Secret.rank());
 }
-
-// ── join_many ─────────────────────────────────────────────────────────
 
 #[test]
 fn test_join_many_empty_slice() {
@@ -176,8 +172,6 @@ fn test_join_many_is_commutative_across_slice() {
     assert_eq!(join_many(&taints_a), join_many(&taints_b));
 }
 
-// ── all_lattice_laws ──────────────────────────────────────────────────
-
 #[test]
 fn test_all_lattice_laws_clean_clean_clean() {
     assert!(all_lattice_laws(Taint::Clean, Taint::Clean, Taint::Clean));
@@ -218,8 +212,6 @@ fn test_all_lattice_laws_mixed_all_pairs() {
     }
 }
 
-// ── Lattice law invariants via join_many ─────────────────────────────
-
 #[test]
 fn test_join_many_idempotent_via_many() {
     let taints = [Taint::Secret, Taint::Secret, Taint::Secret];
@@ -232,8 +224,6 @@ fn test_join_many_order_insensitive() {
     let b = [Taint::Clean, Taint::DerivedFromSecret, Taint::Secret];
     assert_eq!(join_many(&a), join_many(&b));
 }
-
-// ── Taint derived traits ──────────────────────────────────────────────
 
 #[test]
 fn test_taint_debug() {
@@ -280,8 +270,6 @@ fn test_taint_eq() {
     assert!(Taint::DerivedFromSecret == Taint::DerivedFromSecret);
 }
 
-// ── all_lattice_laws additional combos ─────────────────────────────────
-
 #[test]
 fn test_all_lattice_laws_clean_secret_derived() {
     assert!(all_lattice_laws(
@@ -318,8 +306,6 @@ fn test_all_lattice_laws_secret_clean_derived() {
     ));
 }
 
-// ── join_taint explicit rank comparison cases ───────────────────────────
-
 #[test]
 fn test_join_taint_derived_wins_over_clean() {
     assert_eq!(
@@ -349,8 +335,6 @@ fn test_join_taint_equal_ranks_keeps_first() {
     );
     assert_eq!(join_taint(Taint::Secret, Taint::Secret), Taint::Secret);
 }
-
-// ── Live Taint alignment (Random & TimeDependent) ────────────────────────
 
 #[test]
 fn test_random_and_time_dependent_ranks_match_live_taint() {

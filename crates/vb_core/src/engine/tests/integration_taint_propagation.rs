@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for taint propagation through EvalExpr, BuildObject,
-//! BuildList, Choose, Finish, CopySlot, and resume_action_completion paths.
-//!
-//! These tests verify POST-001 through POST-008 and INV-001 through INV-007
-//! from the vb-i94f contract.
 
 use crate::errors::EngineError;
 use crate::ids::{
@@ -23,10 +18,6 @@ use crate::action::{
 };
 use crate::engine::{EngineSignal, eval_expr_with_store, resume_action_completion, step_once};
 use crate::frame::RunFrame;
-
-// =============================================================================
-// Test Infrastructure
-// =============================================================================
 
 fn action_ticket(run: RunId, step: StepIdx, seq: SeqNo, action: ActionId) -> ActionTicket {
     ActionTicket {

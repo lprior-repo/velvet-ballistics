@@ -4,17 +4,12 @@ use crate::limits::{
     MAX_LIST_ITEMS_PER_VALUE, MAX_OBJECT_FIELDS_PER_VALUE, MAX_SYMBOL_BYTES_PER_VALUE,
 };
 
-/// Independently accepted checkpoint shape, not supplied by the hostile payload.
 #[derive(Debug, Clone, Copy)]
 pub struct CheckpointShape {
-    /// Exact positive compiled arena cap.
     pub arena_entries: usize,
-    /// Per-blob cap, already restricted to the existing core hard limit.
     pub blob_bytes: usize,
 }
 
-/// Checks every checkpoint container and scalar before owned deserialization.
-/// Graph identity, references, cycle/depth and taint checks remain strong-validator work.
 pub fn preflight_checkpoint(
     cursor: &mut Cursor<'_>,
     budget: &mut Budget,
@@ -43,7 +38,6 @@ pub fn preflight_checkpoint(
     if cursor.unsigned(64)? != expected {
         return Err(Error::Bound("arena_cap"));
     }
-    // Graph colors/key markers plus every possible bounded 64-frame DFS stack.
     budget.reserve(total, 256)?;
     budget.work(total.checked_mul(16).ok_or(Error::Overflow)?)?;
     budget.reserve(lists.checked_add(objects).ok_or(Error::Overflow)?, 4096)?;

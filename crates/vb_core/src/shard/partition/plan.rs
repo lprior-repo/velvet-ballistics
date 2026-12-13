@@ -2,10 +2,6 @@
 
 use super::{KeyRange, MAX_SHARD_COUNT, PartitionError, ShardCount};
 
-// ============================================================================
-// PartitionConfig
-// ============================================================================
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PartitionConfig {
     pub shard_count: ShardCount,
@@ -31,19 +27,12 @@ impl Default for PartitionConfig {
     }
 }
 
-// ============================================================================
-// PartitionPlan
-// ============================================================================
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PartitionPlan {
     pub ranges: Box<[KeyRange]>,
 }
 
 impl PartitionPlan {
-    /// Compute partition plan from validated config using cursor-based
-    /// accumulation with checked arithmetic. Uses u128 for span calculation
-    /// to handle the full [0, u64::MAX] keyspace.
     pub fn from_config(config: &PartitionConfig) -> Result<Self, PartitionError> {
         let n = config.shard_count.as_u64();
         let kmin = config.keyspace.start();
@@ -65,7 +54,6 @@ impl PartitionPlan {
             });
         }
 
-        // Compute span using u128 to avoid overflow for full keyspace
         let span = match u128::from(kmax)
             .checked_sub(u128::from(kmin))
             .and_then(|s| s.checked_add(1))

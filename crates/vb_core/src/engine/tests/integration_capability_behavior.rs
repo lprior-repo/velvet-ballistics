@@ -1,14 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration behavior tests for capability and idempotency systems.
-//!
-//! Covers:
-//! - Capability grant, check, revocation, scope, inheritance
-//! - Idempotency determinism, key reuse, statelessness
-//! - Capability serialization roundtrip
-//! - RetrySafety x SideEffect combinatorial coverage
-//! - Taint-based key validation
-//! - CapabilitySet structural invariants
-//! - Kani: determinism, short-circuit, monotonicity, empty-set, cross-action
 
 use crate::action::{
     ActionContract, ActionName, Idempotency, IdempotencyViolation, RetrySafety, SideEffect,
@@ -37,10 +27,6 @@ fn ensure_equal<T: core::fmt::Debug + PartialEq>(actual: T, expected: T) -> Resu
     }
 }
 
-// =============================================================================
-// 1. Capability grant: valid scope/action
-// =============================================================================
-
 #[test]
 fn capability_grant_valid_scope_and_action_returns_true() -> Result<(), String> {
     let action = ActionId::new(1);
@@ -58,10 +44,6 @@ fn capability_grant_valid_action_but_wrong_name_returns_false() -> Result<(), St
     let set = CapabilitySet::from_grants(Box::new([grant]));
     ensure_equal(set.grants(&required), false)
 }
-
-// =============================================================================
-// 2. Capability check: has capability, missing capability
-// =============================================================================
 
 #[test]
 fn capability_check_has_capability_when_exact_match() -> Result<(), String> {
@@ -89,10 +71,6 @@ fn capability_check_missing_capability_when_both_mismatch() -> Result<(), String
     ensure_equal(set.grants(&cap("secrets", ActionId::new(2))), false)
 }
 
-// =============================================================================
-// 3. Capability revocation (via reconstruction)
-// =============================================================================
-
 #[test]
 fn capability_revocation_via_reconstruction_of_empty_set() -> Result<(), String> {
     let action = ActionId::new(1);
@@ -116,10 +94,6 @@ fn capability_revocation_via_reconstruction_with_different_grants() -> Result<()
     ensure_equal(modified.grants(&cap("network", action_a)), false)?;
     ensure_equal(modified.grants(&cap("secrets", action_b)), true)
 }
-
-// =============================================================================
-// 4. Capability scope: narrow vs broad, exact match
-// =============================================================================
 
 #[test]
 fn capability_scope_narrow_grant_does_not_match_broad_required() -> Result<(), String> {
@@ -152,10 +126,6 @@ fn capability_scope_multiple_grants_first_fails_second_matches() -> Result<(), S
     ensure_equal(set.grants(&cap("wrong", action)), true)
 }
 
-// =============================================================================
-// 5. Capability inheritance: opaque dotted names
-// =============================================================================
-
 #[test]
 fn capability_opaque_dotted_names_parent_does_not_grant_child() -> Result<(), String> {
     let action = ActionId::new(1);
@@ -176,10 +146,6 @@ fn capability_opaque_dotted_names_siblings_do_not_cross_grant() -> Result<(), St
     let set = CapabilitySet::from_grants(Box::new([cap("network.http", action)]));
     ensure_equal(set.grants(&cap("network.github", action)), false)
 }
-
-// =============================================================================
-// 6. Capability expiration: verified absent (API note)
-// =============================================================================
 
 #[test]
 fn capability_expiration_api_note_no_time_fields_on_capability() {
@@ -218,10 +184,6 @@ fn capability_set_serialization_roundtrip() -> Result<(), String> {
     ensure_equal(recovered.grants(&cap("absent", ActionId::new(1))), false)?;
     ensure_equal(recovered, original)
 }
-
-// =============================================================================
-// 7. Idempotency: same key twice = same result, different keys = fresh
-// =============================================================================
 
 #[test]
 fn idempotency_same_key_slots_twice_yields_same_ok_result() -> Result<(), String> {
@@ -299,10 +261,6 @@ fn idempotency_different_key_slots_produce_independent_results() -> Result<(), S
     ensure_equal(secret_result.is_err(), true)
 }
 
-// =============================================================================
-// 8. Idempotency: key reuse after completion, concurrent same-key
-// =============================================================================
-
 #[test]
 fn idempotency_key_reuse_after_completion_deterministic() -> Result<(), String> {
     let contract = ActionContract {
@@ -350,10 +308,6 @@ fn idempotency_same_key_no_side_effect_always_ok_even_unsafe_retry() -> Result<(
     ensure_equal(first.clone(), Ok(()))?;
     ensure_equal(second, first)
 }
-
-// =============================================================================
-// 9. Idempotency storage: stateless (verified)
-// =============================================================================
 
 #[test]
 fn idempotency_storage_is_stateless_no_persistent_state_between_calls() -> Result<(), String> {
@@ -406,10 +360,6 @@ fn idempotency_stateless_new_frame_with_same_slots_returns_same_result() -> Resu
     ensure_equal(result_a, Ok(()))
 }
 
-// =============================================================================
-// 10. Capability serialization roundtrip (postcard)
-// =============================================================================
-
 #[test]
 fn capability_postcard_roundtrip_empty_name() -> Result<(), String> {
     let original = cap("", ActionId::new(0));
@@ -425,10 +375,6 @@ fn capability_postcard_roundtrip_max_action_id() -> Result<(), String> {
     let recovered: Capability = postcard::from_bytes(&bytes).map_err(|e| e.to_string())?;
     ensure_equal(recovered, original)
 }
-
-// =============================================================================
-// 11. Capability + idempotency interaction
-// =============================================================================
 
 #[test]
 fn capability_and_idempotency_are_independent_correctness_dimensions() -> Result<(), String> {
@@ -479,10 +425,6 @@ fn capability_grants_while_idempotency_fails_with_secret_key() -> Result<(), Str
     let idem_result = verify_idempotency(&contract, &key_slots, &frame);
     ensure_equal(idem_result, Err(IdempotencyViolation::SecretInKey(0)))
 }
-
-// =============================================================================
-// 12. RetrySafety x SideEffect combinations
-// =============================================================================
 
 #[test]
 fn retry_safety_safe_with_writes_passes() -> Result<(), String> {
@@ -734,10 +676,6 @@ fn retry_safety_none_side_effect_passes_for_all_retry_safeties() -> Result<(), S
     Ok(())
 }
 
-// =============================================================================
-// 13. Taint-based key validation
-// =============================================================================
-
 #[test]
 fn taint_validation_secret_key_rejected() -> Result<(), String> {
     let mut frame = test_frame(2, 2);
@@ -827,10 +765,6 @@ fn taint_validation_first_of_two_both_secret_short_circuits_on_first() -> Result
     )
 }
 
-// =============================================================================
-// 14. CapabilitySet structural tests
-// =============================================================================
-
 #[test]
 fn capability_set_empty_len_zero_and_is_empty() -> Result<(), String> {
     let set = CapabilitySet::empty();
@@ -894,10 +828,6 @@ fn capability_set_identical_grants_multiple_times_still_grants_once() -> Result<
     ensure_equal(set.grants(&cap("network", ActionId::new(1))), true)
 }
 
-// =============================================================================
-// 15. Kani proofs: exported as cfg(kani) module
-// =============================================================================
-
 #[cfg(kani)]
 mod kani {
     use crate::action::{
@@ -909,7 +839,6 @@ mod kani {
     use crate::ids::{ActionId, RunId, SlotIdx, StepIdx};
     use crate::value::{SlotValue, Taint};
 
-    /// Idempotency determinism: same inputs always produce same result.
     #[kani::proof]
     #[kani::unwind(4)]
     fn kani_idempotency_determinism() {
@@ -930,7 +859,6 @@ mod kani {
         );
     }
 
-    /// Short-circuit: first error is returned, no second error variant appears.
     #[kani::proof]
     #[kani::unwind(8)]
     fn kani_short_circuit_first_error() {
@@ -976,7 +904,6 @@ mod kani {
         }
     }
 
-    /// Monotonicity: adding grants never removes existing permissions.
     #[kani::proof]
     #[kani::unwind(6)]
     fn kani_capability_grants_monotonicity() {
@@ -999,7 +926,6 @@ mod kani {
         );
     }
 
-    /// Empty set never grants any capability.
     #[kani::proof]
     #[kani::unwind(2)]
     fn kani_empty_set_never_grants() {
@@ -1009,7 +935,6 @@ mod kani {
         kani::assert(!result, "empty capability set must never grant");
     }
 
-    /// Different actions don't cross-grant.
     #[kani::proof]
     #[kani::unwind(2)]
     fn kani_different_actions_no_cross_grant() {

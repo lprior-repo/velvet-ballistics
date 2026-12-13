@@ -1,9 +1,6 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! Kani parity harness binding the runtime step-state predicate to the
-//! Verus/TLA transition contract over all state pairs.
-
 use crate::frame::{StepState, is_valid_step_state_transition};
 
 impl kani::Arbitrary for StepState {
@@ -49,7 +46,7 @@ fn kani_step_state_transition_matches_contract() {
     );
 }
 
-#[allow(clippy::match_same_arms)] // Arms preserve the reviewed transition matrix.
+#[allow(clippy::match_same_arms)]
 fn transition_contract(current: StepState, next: StepState) -> bool {
     match (current, next) {
         (state, target) if state == target => true,
@@ -68,7 +65,6 @@ fn transition_contract(current: StepState, next: StepState) -> bool {
             | StepState::Skipped,
         ) => true,
         (StepState::Waiting | StepState::Asking, StepState::Running) => true,
-        // Master SS1940: bounded loop body re-entry through jump_to_body.
         (StepState::Succeeded, StepState::Pending) => true,
         _ => false,
     }

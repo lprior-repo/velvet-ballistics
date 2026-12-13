@@ -1,8 +1,6 @@
 #![forbid(unsafe_code)]
-//! Whole-workflow budget computation: the `WholeWorkflowBudget` type and
-//! the traversal that derives every budget dimension from the IR.
 
-use crate::budget::BoundednessPolicy;
+use crate::budget::finalize;
 use crate::ids::StepIdx;
 use crate::workflow::{ResourceContract, WorkflowError};
 
@@ -16,91 +14,43 @@ use super::successors::bounded_tracking_vec;
 #[path = "concurrent/mod.rs"]
 mod concurrent;
 
-/// Computed budget for an entire workflow, derived by walking the IR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WholeWorkflowBudget {
-    /// Sum of all step budgets across all branches.
     pub max_total_steps: u64,
-    /// Maximum slot count across all paths.
     pub max_total_slots: u64,
-    /// Maximum concurrent branches (fanout).
     pub max_fanout: u16,
-    /// Conservative structural nesting bound over reachable owners.
     pub max_nesting_depth: u16,
-    /// Maximum executable step count per workflow admission.
     pub max_steps_executable: u32,
-    /// Maximum action tickets (Do nodes) in the workflow.
     pub max_action_tickets: u32,
-    /// Maximum parallel in-flight actions.
     pub max_parallel_in_flight: u16,
-    /// Maximum retries per action.
     pub max_retries_per_action: u16,
-    /// Maximum gather pages across all CollectStart nodes.
     pub max_gather_pages: u32,
-    /// Maximum gather items across all CollectStart nodes.
     pub max_gather_items: u32,
-    /// Maximum for-each loop iterations.
     pub max_for_each_iterations: u32,
-    /// Maximum together branches in any TogetherStart.
     pub max_together_branches: u16,
-    /// Maximum repeat attempts in any RepeatStart.
     pub max_repeat_attempts: u16,
-    /// Maximum run time in seconds.
     pub max_run_time_seconds: u64,
-    /// Maximum result bytes.
     pub max_result_bytes: u32,
-    /// Maximum total slots written.
     pub max_total_slots_written: u32,
-    /// Maximum timer entries reserved for waits, asks, retries, and repeat checks.
     pub max_timer_entries: u32,
-    /// Maximum trace events reserved for deterministic execution.
     pub max_trace_events: u64,
-    /// Maximum journal batch bytes required by reachable journal-producing operations.
     pub max_journal_batch_bytes: u32,
-    /// Maximum queue entries required by reachable suspension/admission operations.
     pub max_queue_depth: u32,
-    /// Maximum IPC payload bytes required by reachable IPC operations.
     pub max_ipc_payload_bytes: u32,
-    /// Maximum blob bytes required by reachable blob/resource operations.
     pub max_blob_bytes: u64,
-    /// Maximum input bytes required by reachable input operations.
     pub max_input_bytes: u32,
-    /// Maximum simultaneously open gates, counted as reachable Ask nodes.
-    /// AskResume nodes are resumes, not new gates, and are not counted.
     pub max_open_gates: u32,
-    /// Maximum signal subscriptions, counted as reachable WaitEvent nodes.
-    /// WaitUntil nodes are timer waits, not signal subscriptions.
     pub max_signal_subscriptions: u32,
-    /// Maximum incident emissions over the run. No IR node emits incidents,
-    /// so this is bounded by total step executions: at most one incident
-    /// per executed step.
     pub max_incident_emissions: u64,
-    /// Maximum total engine transitions over the run. This is the run total
-    /// that `max_transitions_per_tick` (per-tick, from the contract) is not:
-    /// total steps times the retry factor, since a retry body re-executes.
     pub max_transitions: u64,
-    /// Maximum cumulative journal bytes over the run: the per-batch cap
-    /// times total steps. Batches hold at least one event each and journal
-    /// events are bounded by trace events, which equal total steps.
     pub max_journal_bytes_total: u64,
-    /// Maximum value-store entries over the run: at most one new top-level
-    /// entry per executed step, plus input slots and the constant pool.
-    /// Deeply nested action/input payloads are bounded at runtime by the
-    /// byte caps and the remaining-budget counter, not by this bound.
     pub max_value_store_entries: u64,
-    /// Maximum cost units over the run. Cost model: one unit per action
-    /// ticket issued, and a retry re-issues the ticket, so this equals
-    /// the action ticket bound times the retry factor, mirroring the
-    /// transition bound: a verifier that counted distinct tickets only
-    /// would under-approximate every retried action.
     pub max_cost_units: u64,
 }
 
 impl WholeWorkflowBudget {
     pub const MAX_STEPS_EXECUTABLE: u32 = 32_768;
 
-    /// Walks the compiled IR starting from `entry` and computes all
-    /// budget dimensions.
     pub fn compute(
         nodes: &[crate::workflow::CompiledNode],
         entry: StepIdx,
@@ -109,8 +59,6 @@ impl WholeWorkflowBudget {
         Self::compute_budget_local(nodes, entry, contract).map_err(WorkflowError::from)
     }
 
-    /// Internal budget traversal path with a narrow error type. This keeps Kani
-    /// from exploring unrelated `WorkflowError::Expression(CoreError)` drops.
     pub(crate) fn compute_budget_local(
         nodes: &[crate::workflow::CompiledNode],
         entry: StepIdx,
@@ -175,9 +123,7 @@ impl WholeWorkflowBudget {
             let max_parallel_in_flight = u16::try_from(peak)
                 .map_err(|_| BudgetTraversalError::StepCountOverflow { actual: peak })?;
             let max_nesting_depth = compute_structural_depth(nodes, &visited)?;
-            let max_total_slots = u64::from(contract.max_slots);
-
-            let max_run_time_seconds = BoundednessPolicy::DEFAULT.absolute_max_run_time_seconds;
+            let (max_total_slots, max_run_time_seconds) = finalize::limits(contract.max_slots);
 
             let derived = derive_budget_dimensions(max_total_steps, max_action_tickets, contract)?;
 
@@ -224,8 +170,6 @@ fn check_total_steps_representable(total: u64) -> Result<(), BudgetTraversalErro
     Ok(())
 }
 
-/// Dimensions derived from the step and ticket bounds plus the contract.
-/// Shared by the general and small-linear compute paths so both agree.
 pub(super) struct DerivedBudgetDimensions {
     pub(super) max_transitions: u64,
     pub(super) max_journal_bytes_total: u64,

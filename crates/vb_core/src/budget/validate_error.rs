@@ -1,10 +1,7 @@
 #![forbid(unsafe_code)]
-//! Budget validation failures: the budget error taxonomy and the
-//! dimension classification backing admission diagnostics.
 
 use thiserror::Error;
 
-/// Budget validation failures.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BudgetError {
@@ -57,10 +54,6 @@ pub enum BudgetError {
 }
 
 impl BudgetError {
-    /// Classifies which budget dimension failed its policy bound.
-    ///
-    /// The mapping is exhaustive: adding a variant here fails compilation
-    /// until its dimension is classified.
     #[must_use]
     pub const fn dimension(&self) -> BudgetDimension {
         match self {
@@ -91,63 +84,34 @@ impl BudgetError {
     }
 }
 
-/// Budget dimension that exceeded its policy bound.
-///
-/// Canonical classification backing `WorkflowError::BudgetPolicyExceeded`.
-/// The canonical names are frozen: diagnostics and admission mapping
-/// match on them, so renaming a string is a behavior change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BudgetDimension {
-    /// Total step count bound.
     TotalSteps,
-    /// Total slot count bound.
     TotalSlots,
-    /// Branch fanout bound.
     Fanout,
-    /// Structural nesting bound.
     NestingDepth,
-    /// Parallel in-flight bound.
     Parallel,
-    /// Action ticket bound.
     ActionTickets,
-    /// Run time bound.
     RunTime,
-    /// Result byte bound.
     ResultBytes,
-    /// Executable step bound.
     StepsExecutable,
-    /// Timer entry bound.
     TimerEntries,
-    /// Trace event bound.
     TraceEvents,
-    /// Journal batch byte bound.
     JournalBatchBytes,
-    /// Queue depth bound.
     QueueDepth,
-    /// IPC payload byte bound.
     IpcPayloadBytes,
-    /// Blob byte bound.
     BlobBytes,
-    /// Input byte bound.
     InputBytes,
-    /// Open gate bound.
     OpenGates,
-    /// Signal subscription bound.
     SignalSubscriptions,
-    /// Incident emission bound.
     IncidentEmissions,
-    /// Transition count bound.
     Transitions,
-    /// Cumulative journal byte bound.
     JournalBytesTotal,
-    /// Value-store entry bound.
     ValueStoreEntries,
-    /// Cost unit bound.
     CostUnits,
 }
 
 impl BudgetDimension {
-    /// Canonical dimension name. Frozen: diagnostics match on these strings.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {

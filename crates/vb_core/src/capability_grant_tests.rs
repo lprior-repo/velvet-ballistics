@@ -1,8 +1,17 @@
-//! Unit tests for the scoped grant lifecycle (MASTER §77.10 modes).
-
 use super::*;
 use crate::action::compute_action_idempotency_key;
 use crate::ids::{ActionId, RunId, SeqNo, StepIdx};
+
+#[test]
+fn grant_id_and_both_signature_halves_survive_wire_roundtrip() -> Result<(), postcard::Error> {
+    let id = u64::MAX;
+    let bytes = core::array::from_fn(|i| u8::try_from(i).map_or(0, core::convert::identity));
+    let wire = postcard::to_allocvec(&(GrantId::new(id), GrantSignature::from_bytes(bytes)))?;
+    let (decoded_id, signature): (GrantId, GrantSignature) = postcard::from_bytes(&wire)?;
+    assert_eq!(decoded_id.get(), id);
+    assert_eq!(signature.as_bytes(), bytes);
+    Ok(())
+}
 
 fn issuer() -> ApproverId {
     ApproverId::new("grant-issuer".into()).unwrap()
@@ -233,7 +242,6 @@ fn execute_rejects_each_binding_mismatch() {
         Err(GrantError::TicketMismatch)
     );
 
-    // Approval for scope A cannot broaden to scope B.
     let mut broad_scope = ctx();
     broad_scope.declared_scope = CapabilityScopeSpec {
         namespace: 15,
@@ -429,8 +437,6 @@ fn execute_rejects_mismatched_scope_under_prod_default() {
 fn grant_scope_admits_rejects_duplicate_element_bypass() {
     let a = scope_at(29);
     let b = scope_at(30);
-    // Duplicate [a, a] has the same length as [a, b] and is a subset of [a, b],
-    // but does NOT cover b — must be rejected under StrictExact and non-suspending StrictNarrow.
     assert!(!super::verify::grant_scope_admits(
         GrantAdmissionMode::StrictExact,
         &[a, a],
@@ -455,7 +461,6 @@ fn grant_scope_admits_rejects_duplicate_element_bypass() {
         &[a, b],
         false,
     ));
-    // Equal sets with duplicate representation still compare equal as sets.
     assert!(super::verify::grant_scope_admits(
         GrantAdmissionMode::StrictExact,
         &[a, a],

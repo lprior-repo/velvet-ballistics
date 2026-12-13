@@ -14,8 +14,6 @@ where
     }
 }
 
-// ===== ExprStack new / push / pop =====
-
 #[test]
 fn stack_new_with_valid_capacity_succeeds() -> Result<(), String> {
     let stack = ExprStack::new(4).map_err(|e| e.to_string())?;
@@ -45,7 +43,6 @@ fn stack_push_multiple_preserves_order() -> Result<(), String> {
     push_value(&mut stack, SlotValue::I64(2)).map_err(|e| e.to_string())?;
     push_value(&mut stack, SlotValue::I64(3)).map_err(|e| e.to_string())?;
     ensure_equal(stack.len(), 3)?;
-    // Pop is LIFO
     ensure_equal(
         pop_value(&mut stack).map_err(|e| e.to_string())?,
         SlotValue::I64(3),
@@ -81,8 +78,6 @@ fn stack_underflow_returns_error() -> Result<(), String> {
     }
 }
 
-// ===== pop_pair =====
-
 #[test]
 fn pop_pair_returns_left_right_ordering() -> Result<(), String> {
     let mut stack = ExprStack::new(4).map_err(|e| e.to_string())?;
@@ -104,8 +99,6 @@ fn pop_pair_underflow_returns_error() -> Result<(), String> {
     }
 }
 
-// ===== pop_triple =====
-
 #[test]
 fn pop_triple_returns_left_mid_right_ordering() -> Result<(), String> {
     let mut stack = ExprStack::new(4).map_err(|e| e.to_string())?;
@@ -117,8 +110,6 @@ fn pop_triple_returns_left_mid_right_ordering() -> Result<(), String> {
     ensure_equal(mid, SlotValue::I64(2))?;
     ensure_equal(right, SlotValue::I64(3))
 }
-
-// ===== pop_i64_pair =====
 
 #[test]
 fn pop_i64_pair_extracts_numbers() -> Result<(), String> {
@@ -144,8 +135,6 @@ fn pop_i64_pair_rejects_non_number() -> Result<(), String> {
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
-// ===== Type expectors =====
 
 #[test]
 fn expect_bool_accepts_bool() -> Result<(), String> {
@@ -278,19 +267,15 @@ fn stack_push_exactly_at_capacity_fails() {
 #[test]
 fn stack_pop_checked_sub_underflow_returns_underflow() {
     let mut stack = ExprStack::new(4).expect("valid");
-    // Directly set len to 0 and attempt pop; len==0 guard fires first.
     let result = pop_value(&mut stack);
     assert_eq!(result, Err(EngineError::ExpressionStackUnderflow));
 }
 
 #[test]
 fn stack_pop_get_failure_returns_invariant_violation() {
-    // This path is unreachable in normal use because len is clamped to
-    // capacity which is <= MAX_EXPRESSION_STACK_USIZE. We exercise the
-    // .get() failure branch by pushing then manually corrupting len.
     let mut stack = ExprStack::new(4).expect("valid");
     push_value(&mut stack, SlotValue::I64(1)).expect("push");
-    stack.len = 255; // corrupt len so get() fails
+    stack.len = 255;
     let result = pop_value(&mut stack);
     assert_eq!(
         result,

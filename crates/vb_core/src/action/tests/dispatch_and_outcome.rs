@@ -1,8 +1,4 @@
-// =========================================================================
-// Phase 18-19 tests -- Action dispatch, ticket issuance, outcome validation
-// =========================================================================
 
-// --- validate_action_dispatch ---
 
 #[test]
 fn validate_action_dispatch_succeeds_with_populated_input_and_output_slot() {
@@ -22,10 +18,9 @@ fn validate_action_dispatch_succeeds_with_populated_input_and_output_slot() {
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
     assert!(frame.is_ok());
     let mut frame = frame.ok().expect("test setup");
-    // Populate both input and output slots before dispatch.
     let write_input = frame.write_slot(SlotIdx::new(0), SlotValue::I64(42));
     assert!(write_input.is_ok());
-    let write_output = frame.write_slot(SlotIdx::new(1), SlotValue::I64(0)); // Output must be initialized too.
+    let write_output = frame.write_slot(SlotIdx::new(1), SlotValue::I64(0));
     assert!(write_output.is_ok());
     let result = validate_action_dispatch(&contract, &frame, SlotIdx::new(0), SlotIdx::new(1));
     assert_eq!(result, Ok(()));
@@ -49,7 +44,6 @@ fn validate_action_dispatch_fails_on_uninitialized_input() {
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
     assert!(frame.is_ok());
     let frame = frame.ok().expect("test setup");
-    // Slot 0 is not populated, so dispatch should fail.
     let result = validate_action_dispatch(&contract, &frame, SlotIdx::new(0), SlotIdx::new(1));
     assert_eq!(result, Err(ActionError::DispatchFailed));
 }
@@ -94,13 +88,10 @@ fn validate_action_dispatch_succeeds_with_zero_output_count() {
     let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
     assert!(frame.is_ok());
     let frame = frame.ok().expect("test setup");
-    // Even with output_slot_count=0, the output slot is within frame bounds
-    // so the taint check passes. But input is uninitialized, so dispatch fails.
     let result = validate_action_dispatch(&contract, &frame, SlotIdx::new(0), SlotIdx::new(0));
     assert_eq!(result, Err(ActionError::DispatchFailed));
 }
 
-// --- issue_action_ticket ---
 
 #[test]
 fn issue_action_ticket_captures_all_fields() {
@@ -163,7 +154,6 @@ fn issue_action_ticket_with_max_values() {
     assert_eq!(ticket.idempotency_key, u128::MAX);
 }
 
-// --- validate_action_outcome ---
 
 #[test]
 fn validate_action_outcome_ready_succeeds_with_valid_slot() {
@@ -340,7 +330,6 @@ fn validate_action_outcome_suspended_rejected() {
     assert_eq!(result, Err(ActionError::DispatchFailed));
 }
 
-// --- ActionJournalEvent ---
 
 #[test]
 fn journal_event_suspended_roundtrips_fields() {
