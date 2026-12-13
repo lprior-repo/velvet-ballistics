@@ -1,0 +1,17 @@
+diff --git a/crates/vb_compile/src/source_symbols_tests.rs b/crates/vb_compile/src/source_symbols_tests.rs
+index 653c0e30..c7eea38c 100644
+--- a/crates/vb_compile/src/source_symbols_tests.rs
++++ b/crates/vb_compile/src/source_symbols_tests.rs
+@@ -185,3 +185,12 @@ fn full_table_rejects_new_text_but_still_resolves_existing_text() -> TestResult
+     assert_eq!(table.intern("s0")?, SymbolId::new(0));
+     Ok(())
+ }
++
++#[test]
++fn non_empty_table_reports_is_empty_false() {
++    let mut table = SourceSymbolTable::new();
++    assert!(table.is_empty());
++    assert_eq!(table.intern("present"), Ok(SymbolId::new(0)));
++    assert!(!table.is_empty());
++    assert_eq!(table.len(), 1);
++}

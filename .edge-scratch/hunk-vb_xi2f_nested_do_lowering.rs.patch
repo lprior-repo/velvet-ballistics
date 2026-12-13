@@ -1,0 +1,38 @@
+diff --git a/crates/vb_compile/tests/vb_xi2f_nested_do_lowering.rs b/crates/vb_compile/tests/vb_xi2f_nested_do_lowering.rs
+index 1af68d33..d6a08def 100644
+--- a/crates/vb_compile/tests/vb_xi2f_nested_do_lowering.rs
++++ b/crates/vb_compile/tests/vb_xi2f_nested_do_lowering.rs
+@@ -367,11 +367,9 @@ fn nested_do_with_invalid_input_slot_returns_error() -> Result<(), String> {
+         "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: action_step\n          do:\n            action: \"0\"\n            input: \"99999\"\n  - id: done\n    finish:\n      result: 0\n",
+     );
+     let result = compile_workflow(yaml.as_bytes());
+-    assert!(
+-        result.is_err(),
+-        "nested do with out-of-range input slot should fail"
+-    );
+-    let errors = result.err().unwrap();
++    let Err(errors) = result else {
++        return Err("nested do with out-of-range input slot should fail".to_owned());
++    };
+     let first = errors
+         .first()
+         .ok_or_else(|| String::from("expected at least one error"))?;
+@@ -565,7 +563,7 @@ fn assert_node(
+             error_slot,
+         },
+         (None, None) => vb_core::workflow::ErrorRouting::None,
+-        (None, Some(_)) => panic!("error_slot without handler is unrepresentable"),
++        (None, Some(_)) => return Err("error_slot without handler is unrepresentable".to_owned()),
+     };
+     let expected = vb_core::CompiledNode {
+         retry: None,
+@@ -577,6 +575,8 @@ fn assert_node(
+             error,
+         },
+     };
+-    assert_eq!(*actual, expected);
++    if *actual != expected {
++        return Err(format!("node {id} mismatch: actual={actual:?}, expected={expected:?}"));
++    }
+     Ok(())
+ }

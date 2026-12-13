@@ -1,0 +1,146 @@
+diff --git a/crates/vb_compile/tests/finish_digest_structural.rs b/crates/vb_compile/tests/finish_digest_structural.rs
+index d22d56b1..0f667b04 100644
+--- a/crates/vb_compile/tests/finish_digest_structural.rs
++++ b/crates/vb_compile/tests/finish_digest_structural.rs
+@@ -37,7 +37,7 @@ use vb_core::ids::WorkflowDigest;
+ /// - But the code review checklist item forces re-examination of
+ ///   `digest_step_primitive` to handle the new variant
+ #[test]
+-fn scalarvalue_exhaustiveness_in_digest() {
++fn scalarvalue_exhaustiveness_in_digest() -> Result<(), String> {
+     // Enumerate current ScalarValue variants and verify each is
+     // conceptually covered by the digest computation.
+ 
+@@ -49,15 +49,15 @@ fn scalarvalue_exhaustiveness_in_digest() {
+             assert!(!s.is_empty(), "String variant exists and is usable");
+         }
+         ScalarValue::Integer(_) => {
+-            panic!("expected String variant");
++            return Err("expected String variant".to_owned());
+         }
+         _ => {
+             // Future unknown variant would fall through to the `_` arm
+             // in digest_step_primitive (part_05.rs:155 → b"unsupported")
+             // This is forward-compatible but must be explicitly addressed.
+-            panic!(
+-                "Unknown ScalarValue variant encountered. \
+-                 Update digest_step_primitive to handle this variant."
++            return Err(
++                "Unknown ScalarValue variant encountered. Update digest_step_primitive to handle this variant."
++                    .to_owned(),
+             );
+         }
+     }
+@@ -66,16 +66,16 @@ fn scalarvalue_exhaustiveness_in_digest() {
+     let sv_integer = ScalarValue::Integer(42);
+     match &sv_integer {
+         ScalarValue::String(_) => {
+-            panic!("expected Integer variant");
++            return Err("expected Integer variant".to_owned());
+         }
+         ScalarValue::Integer(i) => {
+             // Integer encoding: hasher.update(&i.to_le_bytes()) — part_05.rs:154
+             assert_eq!(*i, 42, "Integer variant exists and is usable");
+         }
+         _ => {
+-            panic!(
+-                "Unknown ScalarValue variant encountered. \
+-                 Update digest_step_primitive to handle this variant."
++            return Err(
++                "Unknown ScalarValue variant encountered. Update digest_step_primitive to handle this variant."
++                    .to_owned(),
+             );
+         }
+     }
+@@ -104,10 +104,10 @@ steps:
+     finish:
+       result: 0
+ "#;
+-    let s1 = parse_workflow_source(yaml_string).expect("String workflow must parse");
+-    let s2 = parse_workflow_source(yaml_integer).expect("Integer workflow must parse");
+-    let c1 = vb_compile::compile_source(&s1).expect("String workflow must compile");
+-    let c2 = vb_compile::compile_source(&s2).expect("Integer workflow must compile");
++    let s1 = parse_workflow_source(yaml_string).map_err(|e| format!("String workflow must parse: {e:?}"))?;
++    let s2 = parse_workflow_source(yaml_integer).map_err(|e| format!("Integer workflow must parse: {e:?}"))?;
++    let c1 = vb_compile::compile_source(&s1).map_err(|e| format!("String workflow must compile: {e:?}"))?;
++    let c2 = vb_compile::compile_source(&s2).map_err(|e| format!("Integer workflow must compile: {e:?}"))?;
+ 
+     // Both variants produce non-trivial (non-zero) digests
+     let zero = WorkflowDigest::from_bytes([0u8; 32]);
+@@ -130,6 +130,7 @@ steps:
+     // compile-time exhaustion checks. The code review checklist item
+     // "When adding a ScalarValue variant, update digest_step_primitive"
+     // serves as the gate. See trusted-base-ledger.jsonl TB-FINISH-001.
++    Ok(())
+ }
+ 
+ // ─────────────────────────────────────────────────────────────────
+@@ -164,7 +165,7 @@ steps:
+ /// - The only external dependency is `blake3::Hasher`, which is a pure
+ ///   cryptographic hash function
+ #[test]
+-fn audit_digest_has_no_runtime_dependencies() {
++fn audit_digest_has_no_runtime_dependencies() -> Result<(), String> {
+     // This test is primarily a documentation checkpoint.
+     // The actual audit is performed by the grep command in PO-STATIC-FINISH-002.
+     // This test verifies structural properties via the public API.
+@@ -185,9 +186,9 @@ steps:
+       result: 42
+ "#;
+ 
+-    let source = parse_workflow_source(yaml).expect("valid YAML must parse");
+-    let compiled1 = vb_compile::compile_source(&source).expect("valid source must compile");
+-    let compiled2 = vb_compile::compile_source(&source).expect("same source must compile twice");
++    let source = parse_workflow_source(yaml).map_err(|e| format!("valid YAML must parse: {e:?}"))?;
++    let compiled1 = vb_compile::compile_source(&source).map_err(|e| format!("valid source must compile: {e:?}"))?;
++    let compiled2 = vb_compile::compile_source(&source).map_err(|e| format!("same source must compile twice: {e:?}"))?;
+ 
+     let digest1 = compiled1.digest();
+     let digest2 = compiled2.digest();
+@@ -207,7 +208,7 @@ steps:
+     let compiled_digest = compiled1.digest();
+ 
+     // Confirm digest is stable across recompilation
+-    let compiled3 = vb_compile::compile_source(&source).expect("same source must compile again");
++    let compiled3 = vb_compile::compile_source(&source).map_err(|e| format!("same source must compile again: {e:?}"))?;
+     assert_eq!(
+         compiled_digest,
+         compiled3.digest(),
+@@ -216,6 +217,7 @@ steps:
+ 
+     // This test passing, combined with the grep command evidence,
+     // satisfies PO-STATIC-FINISH-002.
++    Ok(())
+ }
+ 
+ // ─────────────────────────────────────────────────────────────────
+@@ -225,7 +227,7 @@ steps:
+ /// Verify that digest changes when any step field changes.
+ /// This complements the proptest and integration test suites.
+ #[test]
+-fn digest_sensitive_to_step_primitive_type() {
++fn digest_sensitive_to_step_primitive_type() -> Result<(), String> {
+     // Two workflows: one with Set+Finish, one with just Finish
+     let yaml_with_set = r#"version: velvet-ballistics/v1
+ name: struct_test
+@@ -251,15 +253,16 @@ steps:
+       result: 0
+ "#;
+ 
+-    let source_a = parse_workflow_source(yaml_with_set).expect("valid YAML must parse");
+-    let source_b = parse_workflow_source(yaml_no_set).expect("valid YAML must parse");
++    let source_a = parse_workflow_source(yaml_with_set).map_err(|e| format!("valid YAML must parse: {e:?}"))?;
++    let source_b = parse_workflow_source(yaml_no_set).map_err(|e| format!("valid YAML must parse: {e:?}"))?;
+ 
+-    let compiled_a = vb_compile::compile_source(&source_a).expect("valid source must compile");
+-    let compiled_b = vb_compile::compile_source(&source_b).expect("valid source must compile");
++    let compiled_a = vb_compile::compile_source(&source_a).map_err(|e| format!("valid source must compile: {e:?}"))?;
++    let compiled_b = vb_compile::compile_source(&source_b).map_err(|e| format!("valid source must compile: {e:?}"))?;
+ 
+     assert_ne!(
+         compiled_a.digest(),
+         compiled_b.digest(),
+         "digest must reflect step primitive differences"
+     );
++    Ok(())
+ }
