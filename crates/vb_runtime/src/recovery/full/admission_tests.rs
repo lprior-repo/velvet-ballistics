@@ -880,3 +880,7 @@ fn recovered_capabilities_reject_extra_cap_when_required_capabilities_has_duplic
     })?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "admission_tests/concurrent_lifetime.rs"]
+mod concurrent_lifetime;
