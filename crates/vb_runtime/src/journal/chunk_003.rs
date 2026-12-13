@@ -87,10 +87,7 @@ impl RuntimeJournal for QueuedStorageRuntimeJournal {
     }
 
     fn drain_for_shutdown(&self) -> RuntimeResult<JournalWriterFlushReport> {
-        // Retire each queue batch only after its own SyncAll succeeds. A
-        // failed barrier keeps that batch in RAM for an idempotent retry.
         let report = self.queue.shutdown_durable(&self.journal)?;
-        // Also covers writes previously flushed through the profile-driven API.
         self.journal.persist_strict()?;
         Ok(report)
     }

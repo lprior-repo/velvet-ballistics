@@ -1,4 +1,3 @@
-//! Module: replay
 #![forbid(unsafe_code)]
 
 mod event_to_json;

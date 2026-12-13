@@ -1,10 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Source location tracking for YAML nodes.
-//!
-//! Provides [`SourceMap`] which maps YAML node indices to (line, column)
-//! spans extracted from the parser event stream.
-
 #[path = "yaml_source_map_build.rs"]
 mod source_map_build;
 #[path = "yaml_source_map_types.rs"]

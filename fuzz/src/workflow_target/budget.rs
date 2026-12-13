@@ -1,5 +1,3 @@
-//! Resource budget fuzz target bodies.
-
 const FUZZ_MAX_NODES: usize = 32;
 
 pub fn fuzz_resource_budget(data: &[u8]) {

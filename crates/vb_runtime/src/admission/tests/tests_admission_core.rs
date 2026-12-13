@@ -93,15 +93,12 @@ fn admission_check_capability_rejects_hierarchical_grant() {
 
 #[test]
 fn admission_check_capability_rejects_partial_prefix_grant() {
-    // Given a required capability under the network hierarchy.
     let action = ActionId::new(99);
     let required = Capability::new("network.rpc".into(), action);
     let granted = CapabilitySet::from_grants(Box::new([Capability::new("net".into(), action)]));
 
-    // When admission checks a lexical-only prefix grant.
     let result = check_capability(action, &required, &granted);
 
-    // Then it denies with the exact required and granted capabilities.
     assert_eq!(
         result,
         Err(AdmissionError::CapabilityDenied {
@@ -114,14 +111,6 @@ fn admission_check_capability_rejects_partial_prefix_grant() {
 
 #[test]
 fn admit_artifact_run_rejects_capability_superset() -> Result<(), String> {
-    // F-001 fix: strict admission rejects extras (VERUS-CARD-003 cardinality-exact).
-    // RA-023 fix: a cardinality mismatch surfaces as the typed
-    // `CapabilityCountMismatch` error rather than a fabricated
-    // `CapabilityDenied` that names a granted capability as missing.
-    //
-    // The granted set contains an extra `storage` capability that the artifact
-    // never declared. The per-capability loop succeeds (every required cap is
-    // covered); the cardinality mismatch must reject with the typed error.
     let action = ActionId::new(7);
     let required = Capability::new("network".into(), action);
     let extra = Capability::new("storage".into(), ActionId::new(8));
@@ -151,8 +140,6 @@ fn admit_artifact_run_rejects_capability_superset() -> Result<(), String> {
 
 #[test]
 fn admit_artifact_run_rejects_capability_duplicate() -> Result<(), String> {
-    // F-001 fix: strict admission rejects duplicate grants (cardinality mismatch).
-    // RA-023 fix: surface as typed `CapabilityCountMismatch`, not fabricated denial.
     let action = ActionId::new(7);
     let required = Capability::new("network".into(), action);
     let store = FixedAcceptedStore {
@@ -181,13 +168,6 @@ fn admit_artifact_run_rejects_capability_duplicate() -> Result<(), String> {
 #[test]
 fn admit_artifact_run_count_mismatch_returns_typed_error_not_capability_denied()
 -> Result<(), String> {
-    // RA-023 regression: a cardinality mismatch (over-grant / extra) must surface
-    // as a typed `CapabilityCountMismatch` error, NOT as a fabricated
-    // `CapabilityDenied` that names a granted capability as the missing one.
-    //
-    // Required = 1 capability, granted = 2 capabilities (superset).
-    // The per-capability loop will succeed (every required is covered).
-    // The count-mismatch must be reported as `CapabilityCountMismatch { required_count, granted_count }`.
     let action = ActionId::new(7);
     let required = Capability::new("network".into(), action);
     let extra = Capability::new("storage".into(), ActionId::new(8));
@@ -217,15 +197,6 @@ fn admit_artifact_run_count_mismatch_returns_typed_error_not_capability_denied()
 #[test]
 fn admit_artifact_run_count_mismatch_under_grant_returns_typed_error_not_per_cap_denial()
 -> Result<(), String> {
-    // RA-023 / RA-018: when count differs, return the typed count-mismatch
-    // error instead of fabricating a per-capability denial on a granted cap.
-    // Required = 2, granted = 1 (under-grant with different membership).
-    // The per-capability loop will fail first on the second required cap,
-    // which is the legitimate per-capability denial path. To exercise the
-    // count-mismatch path specifically we need granted ⊋ required with extras
-    // matching membership — see superset test above. This test pins the
-    // invariant that the count-mismatch error is a separate variant and
-    // cannot be confused with `CapabilityDenied`.
     let network = Capability::new("network.github".into(), ActionId::new(7));
     let filesystem = Capability::new("filesystem.read".into(), ActionId::new(8));
     let extra = Capability::new("storage.write".into(), ActionId::new(9));
@@ -255,19 +226,6 @@ fn admit_artifact_run_count_mismatch_under_grant_returns_typed_error_not_per_cap
 #[test]
 fn capability_count_mismatch_vb_ia7sq_typed_error_not_fabricated_capability_denied()
 -> Result<(), String> {
-    // vb-ia7sq / RA-018 regression: when the cardinality check is reached
-    // (i.e. every required capability is covered), a count mismatch MUST
-    // surface as a typed `CapabilityCountMismatch { required_count, granted_count }`
-    // and MUST NOT fabricate a `Capability::__capability_count_mismatch__` /
-    // `ActionId::new(0)` sentinel and mislabel the error as `CapabilityDenied`.
-    //
-    // The production path at `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:153-163` runs the per-capability
-    // loop FIRST, so the cardinality check is only reached when granted is
-    // a superset of required. We exercise that reachable case (required=3,
-    // granted=4 with membership ⊇ required) and also assert the operator
-    // diagnostic surface: the typed `AdmissionError` maps to the typed
-    // `RuntimeError::AdmissionCapabilityCountMismatch` (diagnostic code
-    // 0x201F, set in `error/diagnostics.rs:33-35`).
     let network = Capability::new("network.github".into(), ActionId::new(7));
     let filesystem = Capability::new("filesystem.read".into(), ActionId::new(8));
     let kv = Capability::new("kv.write".into(), ActionId::new(9));
@@ -297,8 +255,6 @@ fn capability_count_mismatch_vb_ia7sq_typed_error_not_fabricated_capability_deni
         })
     );
 
-    // Pin the contract: a re-admission through the same path must also yield
-    // the typed variant, never `CapabilityDenied` with a fabricated capability.
     let store2 = FixedAcceptedStore {
         artifact: accepted_artifact_with_caps(Box::new([
             Capability::new("a".into(), ActionId::new(1)),
@@ -327,10 +283,6 @@ fn capability_count_mismatch_vb_ia7sq_typed_error_not_fabricated_capability_deni
         })
     );
 
-    // Pin the operator diagnostic surface: the canonical mapping from
-    // `AdmissionError::CapabilityCountMismatch` to `RuntimeError` is the
-    // typed `AdmissionCapabilityCountMismatch` variant carrying the same
-    // raw counts (no fabrication, no `Box<dyn Error>` smuggled in).
     let mapped: RuntimeError = match &result2 {
         Err(AdmissionError::CapabilityCountMismatch {
             required_count,
@@ -354,16 +306,12 @@ fn capability_count_mismatch_vb_ia7sq_typed_error_not_fabricated_capability_deni
 #[test]
 fn admit_artifact_run_count_match_with_missing_capability_still_returns_capability_denied()
 -> Result<(), String> {
-    // RA-023 contract preservation: when cardinality is equal but membership
-    // differs, the per-capability loop must fire and surface the actual
-    // missing capability, NOT a count-mismatch error.
     let network = Capability::new("network.github".into(), ActionId::new(7));
     let filesystem = Capability::new("filesystem.read".into(), ActionId::new(8));
     let wrong = Capability::new("network.other".into(), ActionId::new(11));
     let store = FixedAcceptedStore {
         artifact: accepted_artifact_with_caps(Box::new([network.clone(), filesystem.clone()]))?,
     };
-    // Granted has the right count (2) but the second cap is wrong.
     let granted = CapabilitySet::from_grants(Box::new([network, wrong]));
 
     let result = admit_artifact_run(
@@ -387,7 +335,6 @@ fn admit_artifact_run_count_match_with_missing_capability_still_returns_capabili
 
 #[test]
 fn admit_artifact_run_accepts_capability_exact_match() -> Result<(), String> {
-    // F-001 fix: strict admission accepts exactly-equal capability sets.
     let action = ActionId::new(7);
     let required = Capability::new("network".into(), action);
     let store = FixedAcceptedStore {
@@ -819,7 +766,6 @@ fn admission_admit_run_strict_rejects_loaded_proof_digest_mismatch() -> Result<(
 
 #[test]
 fn admission_admit_run_relaxed_without_artifact() {
-    /// An artifact store that always reports artifacts as absent.
     struct NeverPresentStore;
     impl AcceptedArtifactStore for NeverPresentStore {
         fn load_accepted_artifact(
@@ -849,7 +795,6 @@ fn admission_admit_run_relaxed_without_artifact() {
 
 #[test]
 fn admission_admit_run_strict_without_artifact_rejected() {
-    /// An artifact store that always reports artifacts as absent.
     struct NeverPresentStore;
     impl AcceptedArtifactStore for NeverPresentStore {
         fn load_accepted_artifact(
@@ -869,7 +814,6 @@ fn admission_admit_run_strict_without_artifact_rejected() {
 
 #[test]
 fn admission_admit_run_journaled_without_artifact_rejected() {
-    /// An artifact store that always reports artifacts as absent.
     struct NeverPresentStore;
     impl AcceptedArtifactStore for NeverPresentStore {
         fn load_accepted_artifact(
@@ -887,13 +831,9 @@ fn admission_admit_run_journaled_without_artifact_rejected() {
     assert_eq!(result, Err(AdmissionError::ArtifactNotFound { digest }));
 }
 
-// -------------------------------------------------------------------------
-// ArtifactEnvelopeError propagation tests (B-14, B-16, B-17, B-18, B-19, B-20)
-// -------------------------------------------------------------------------
 
 #[test]
 fn load_accepted_artifact_returns_postcard_decode_failed() {
-    /// Store that always returns PostcardDecodeFailed.
     struct PostcardFailingStore;
     impl AcceptedArtifactStore for PostcardFailingStore {
         fn load_accepted_artifact(
@@ -910,8 +850,6 @@ fn load_accepted_artifact_returns_postcard_decode_failed() {
 
 #[test]
 fn load_accepted_artifact_returns_invalid_gate_count() {
-    /// Store that returns ArtifactEnvelopeError::InvalidGateCount — simulating
-    /// what StorageArtifactStore returns when loading a corrupt artifact with wrong gate count.
     struct WrongGateCountStore;
     impl AcceptedArtifactStore for WrongGateCountStore {
         fn load_accepted_artifact(
@@ -937,7 +875,6 @@ fn load_accepted_artifact_returns_invalid_gate_count() {
 
 #[test]
 fn admit_artifact_run_rejects_missing_bounded_flag() -> Result<(), String> {
-    /// Store that returns artifact with bounded=false.
     struct BoundedFalseStore;
     impl AcceptedArtifactStore for BoundedFalseStore {
         fn load_accepted_artifact(
@@ -1112,7 +1049,6 @@ fn admit_artifact_run_rejects_missing_idempotency_verified_flag() -> Result<(), 
 
 #[test]
 fn admit_artifact_run_rejects_missing_idempotency_attestation() -> Result<(), String> {
-    /// Store that returns artifact with idempotency_keyed but no attestation.
     struct MissingAttestationStore {
         action: ActionId,
     }
@@ -1145,13 +1081,9 @@ fn admit_artifact_run_rejects_missing_idempotency_attestation() -> Result<(), St
     Ok(())
 }
 
-// -------------------------------------------------------------------------
-// admit_artifact_run digest mismatch (B-11)
-// -------------------------------------------------------------------------
 
 #[test]
 fn admit_artifact_run_returns_digest_mismatch() -> Result<(), String> {
-    /// Store that returns an artifact with a different digest than requested.
     struct MismatchedDigestStore;
     impl AcceptedArtifactStore for MismatchedDigestStore {
         fn load_accepted_artifact(

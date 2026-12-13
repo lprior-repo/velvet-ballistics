@@ -10,14 +10,6 @@ fn reason_present(reason: &Option<String>) -> bool {
     reason.as_ref().is_some_and(|text| !text.trim().is_empty())
 }
 
-/// Evaluates an operator decision against a gate opened at `opened_at_ms`.
-///
-/// `requester` MUST be the durable requester from the `GateOpenedEvent`, not
-/// the caller-supplied `input.requester`: separation of duties is evaluated
-/// against the recorded requester so a submission cannot evade it by claiming
-/// a different one. Returns the durable outcome record, journaled by the
-/// caller. Approval decisions carry a digest-bound receipt; no other decision
-/// does.
 pub fn evaluate_decision(
     gate: &ManualGate,
     opened_at_ms: u64,
@@ -268,10 +260,6 @@ fn check_separation(
     Ok(())
 }
 
-/// Produces the escalation record for a gate whose deadline passed at
-/// `now_ms`, or [`GateError::NotTimedOut`] while the gate is still open.
-/// The escalation carries the gate's escalation policy digest and the
-/// original requester; it carries no decision, no approver, and no receipt.
 pub fn evaluate_timeout(
     gate: &ManualGate,
     requester: &ApproverId,

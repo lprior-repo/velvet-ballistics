@@ -68,15 +68,9 @@ fn valid_capacity_accepted() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn empty_workflow_fixture() {
-    // An empty workflow fixture uses minimal valid IR: just a zero-capacity
-    // builder that is rejected, proving the error path works.
     let result = FixtureCapacity::new(0);
     assert!(result.is_err());
 }
 
 #[test]
-fn no_external_test_util_dependency() {
-    // The test_util module must not depend on vb_cli.
-    // workspace_tests depends on vb_cli for CLI integration tests, but the
-    // helper module itself must remain CLI-free.
-}
+fn no_external_test_util_dependency() {}

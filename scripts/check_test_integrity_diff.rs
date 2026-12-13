@@ -7,9 +7,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-// ---------------------------------------------------------------------------
-// Changed-file enumeration
-// ---------------------------------------------------------------------------
 
 pub(crate) fn changed_files(
     root: &Path,
@@ -87,9 +84,6 @@ pub(crate) fn changed_files(
     }
 }
 
-// ---------------------------------------------------------------------------
-// Rename-pair enumeration (sound old/new mapping via --find-renames)
-// ---------------------------------------------------------------------------
 
 fn git_rename_pairs(root: &Path, base: &str) -> Result<Vec<RenamePair>, String> {
     let bytes = git_output_bytes(
@@ -138,7 +132,6 @@ fn git_rename_pairs(root: &Path, base: &str) -> Result<Vec<RenamePair>, String> 
             }
         }
     }
-    // Ambiguity guard: a rename source/destination must be unique.
     let mut seen_old = BTreeSet::new();
     let mut seen_new = BTreeSet::new();
     for pair in &pairs {
@@ -167,7 +160,6 @@ fn jj_rename_pairs(root: &Path, base: &str) -> Result<Vec<RenamePair>, String> {
             continue;
         }
         if trimmed.contains('{') || trimmed.contains('}') || trimmed.contains("=>") {
-            // jj renames surface as `{old => new}` (optionally after a type code).
             let Some((old, new)) = trimmed.rsplit_once("=>") else {
                 return Err(format!(
                     "ambiguous jj --types rename syntax: {trimmed:?} (fail-closed)"
@@ -206,9 +198,6 @@ pub(crate) fn rename_pairs(root: &Path, base: &str, vcs: Vcs) -> Result<Vec<Rena
     }
 }
 
-// ---------------------------------------------------------------------------
-// File content access (raw bytes) and blob resolution
-// ---------------------------------------------------------------------------
 
 pub(crate) fn base_file_bytes(root: &Path, base: &str, path: &str, vcs: Vcs) -> Option<Vec<u8>> {
     match vcs {
@@ -260,9 +249,6 @@ pub(crate) fn is_hex40(value: &str) -> bool {
     value.len() == 40 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-// ---------------------------------------------------------------------------
-// Diff scanning (per-path, strict UTF-8)
-// ---------------------------------------------------------------------------
 
 pub(crate) fn path_diff_bytes(
     root: &Path,

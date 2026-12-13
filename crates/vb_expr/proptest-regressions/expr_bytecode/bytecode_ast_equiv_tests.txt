@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 8afae1e36cca3f0e6857b19208ee4b6820a9745e6f3b4b3c3a3a9cc39e14b3e1 # shrinks to ast = Binary { op: Eq, left: Unary { op: Not, expr: Reference("$b") }, right: Literal(I64(0)) }

@@ -1,13 +1,3 @@
-//! Memory footprint benchmarks.
-//!
-//! Measures peak memory allocation for workflow execution using tracemalloc
-//! as a proxy metric reported via Criterion.
-//!
-//! NOTE: This benchmark uses tracemalloc to measure memory deltas within Criterion
-//! iterations. The "memory_footprint" name is preserved but the measurement
-//! approach uses Criterion's timing infrastructure with memory delta as the
-//! reported value.
-
 #![allow(missing_docs)]
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
@@ -28,7 +18,6 @@ fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
     )
 }
 
-/// Small workflow for memory testing.
 const SMALL_WORKFLOW_YAML: &str = r#"version: velvet-ballistics/v1
 name: bench_minimal
 when:
@@ -42,7 +31,6 @@ steps:
       result: 0
 "#;
 
-/// Builds a chain workflow with `count` SetConst nodes plus a Finish.
 fn save_chain_workflow(count: u16) -> Option<CompiledWorkflow> {
     let mut nodes = Vec::with_capacity(usize::from(count).saturating_add(1));
     let mut step = 0_u16;
@@ -90,7 +78,6 @@ fn bench_memory_footprint(c: &mut Criterion) {
 
     let mut group = c.benchmark_group("memory_footprint");
 
-    // Small workflow memory footprint
     if let Ok(ref _plan) = small_workflow {
         let wf_bytes = SMALL_WORKFLOW_YAML.len();
         group.throughput(Throughput::Bytes(
@@ -103,37 +90,27 @@ fn bench_memory_footprint(c: &mut Criterion) {
                 "fixture=small_workflow;surface=memory_peak_rss",
             ),
             |b| {
-                // Use iter_custom to measure memory within each iteration
                 b.iter_custom(|iterations| {
-                    // Baseline memory measurement
-                    // Note: We measure allocation-heavy operations, not actual RSS
-                    // RSS measurement requires platform-specific APIs outside Criterion
                     let mut total_alloc_bytes: u64 = 0;
                     let mut max_iter_bytes: u64 = 0;
 
                     let mut iter = 0u64;
                     while iter < iterations {
-                        // Allocate a fresh ValueStore for each iteration
                         let mut store = vb_core::ValueStore::new();
-                        // Write some values to measure allocation growth
                         let mut i = 0i64;
                         while i < 10 {
                             let val = SlotValue::I64(i);
-                            // These allocations contribute to memory footprint
                             if let Ok(list_id) = store.insert_list(vec![val].into_boxed_slice()) {
                                 black_box(list_id);
                             }
                             i = i.saturating_add(1);
                         }
-                        // Get approximate allocation count as memory proxy
                         let alloc_size = store.total_arena_count();
                         total_alloc_bytes = total_alloc_bytes.saturating_add(alloc_size);
                         max_iter_bytes = max_iter_bytes.max(alloc_size);
                         iter = iter.saturating_add(1);
                     }
 
-                    // Report peak allocation per iteration as proxy metric
-                    // This satisfies Criterion format while measuring memory behavior
                     let avg_bytes = total_alloc_bytes
                         .checked_div(iterations.max(1))
                         .unwrap_or(0);
@@ -143,7 +120,6 @@ fn bench_memory_footprint(c: &mut Criterion) {
         );
     }
 
-    // Save chain 1000 memory
     if let Some(ref _plan) = chain_1000 {
         let wf_bytes = 10240usize;
         group.throughput(Throughput::Bytes(
@@ -162,7 +138,6 @@ fn bench_memory_footprint(c: &mut Criterion) {
                     let mut iter = 0u64;
                     while iter < iterations {
                         let mut store = vb_core::ValueStore::new();
-                        // Allocate slot values
                         let mut i = 0i64;
                         while i < 1000 {
                             let val = SlotValue::I64(i);
@@ -181,7 +156,6 @@ fn bench_memory_footprint(c: &mut Criterion) {
         );
     }
 
-    // ValueStore growth with 1000 slot writes
     {
         let fixture_bytes = 1000usize;
         group.throughput(Throughput::Elements(1000));
@@ -205,7 +179,6 @@ fn bench_memory_footprint(c: &mut Criterion) {
                             i = i.saturating_add(1);
                         }
                         let alloc_size = store.total_arena_count();
-                        // Exact assertion: 1000 I64 values must consume measurable memory
                         assert!(
                             alloc_size > 0,
                             "1000 slot writes must allocate measurable memory"
@@ -221,7 +194,6 @@ fn bench_memory_footprint(c: &mut Criterion) {
         );
     }
 
-    // Frame pool reuse — 100 sequential runs amortize allocation
     if let Ok(ref plan) = small_workflow {
         let wf_bytes = SMALL_WORKFLOW_YAML.len();
         group.bench_function(
@@ -236,7 +208,6 @@ fn bench_memory_footprint(c: &mut Criterion) {
 
                     let mut iter = 0u64;
                     while iter < iterations {
-                        // Simulate 100 sequential runs sharing allocation pressure
                         let store = vb_core::ValueStore::new();
                         let mut run = 0u64;
                         while run < 100 {
@@ -245,7 +216,6 @@ fn bench_memory_footprint(c: &mut Criterion) {
                             }
                             run = run.saturating_add(1);
                         }
-                        // Store grows but pooled frames don't
                         let alloc_size = store.total_arena_count();
                         total_bytes = total_bytes.saturating_add(alloc_size);
                         iter = iter.saturating_add(1);

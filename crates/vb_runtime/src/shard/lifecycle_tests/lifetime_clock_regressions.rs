@@ -24,7 +24,6 @@ fn run_lifetime_with_missing_clock_fails_closed() -> Result<(), String> {
     Ok(())
 }
 
-// Synthetic zero-capacity refusal checks preservation, not allocator failure.
 #[cfg(not(kani))]
 #[test]
 fn lifetime_terminal_preflight_preserves_missing_run_precedence() -> Result<(), String> {

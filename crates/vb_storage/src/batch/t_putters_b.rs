@@ -175,10 +175,6 @@ fn batch_put_compiled_ir_commits_and_is_readable() {
 
 #[test]
 fn batch_index_key_error_aborts_commit() {
-    // Force a failing index-key construction path. `IndexStatusState::Other(0)`
-    // collides with the named variant `Submitted` (byte 0), so the
-    // `to_u8_checked()` guard inside `index_status_key` rejects the byte
-    // with a typed `JournalError::IndexStatusStateCollision`.
     let (_temp, journal) = temp_journal();
     let run = RunId::new(7777);
 
@@ -199,7 +195,6 @@ fn batch_index_key_error_aborts_commit() {
         "aborted batch commit must return Err(JournalError::BatchAborted), got {commit_result:?}"
     );
 
-    // Nothing from the aborted batch may persist: no events for the run.
     let events = journal.events_for_run(run).expect("replay should succeed");
     assert!(
         events.is_empty(),

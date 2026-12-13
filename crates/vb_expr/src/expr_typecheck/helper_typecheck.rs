@@ -2,8 +2,6 @@ use super::{ExprType, type_name};
 use crate::parser::{ExprHelper, helper_arity, helper_name};
 use crate::{ExprError, ExprResult};
 
-/// Check position-specific type domains for helper arguments.
-/// Arity must already be verified. Unknown types pass at all positions.
 pub(super) fn check_helper_positions(helper: ExprHelper, arg_types: &[ExprType]) -> ExprResult<()> {
     match helper {
         ExprHelper::Exists => Ok(()),
@@ -64,7 +62,6 @@ fn check_contains(arg_types: &[ExprType]) -> ExprResult<()> {
     }
 }
 
-/// Return the documented output type for a helper.
 pub(super) fn helper_return_type(helper: ExprHelper) -> ExprType {
     match helper {
         ExprHelper::Exists

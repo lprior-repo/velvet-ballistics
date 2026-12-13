@@ -1,17 +1,10 @@
 #![cfg(any())]
-//! Phase 0 Scaffold Tests — vb-blq
-//!
-//! These tests verify the existence and validity of project infrastructure
-//! scaffolding files. The scaffold should compile and carry enough metadata for
-//! later phase-specific tests to prove real behavior and performance.
-
 #![forbid(unsafe_code)]
 
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-/// Workspace root is two directories above this integration-test package.
 const WORKSPACE_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
 fn workspace_path(relative: &str) -> PathBuf {

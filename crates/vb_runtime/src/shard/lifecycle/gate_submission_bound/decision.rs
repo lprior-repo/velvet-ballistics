@@ -1,5 +1,4 @@
 impl Shard {
-    /// Submits a decision to an open bound gate and applies the outcome.
     pub(crate) fn submit_bound_gate_decision(
         &mut self,
         run: RunId,
@@ -111,8 +110,6 @@ impl Shard {
         Ok(())
     }
 
-    /// Journals a bound gate denial or timeout and fails its run as one atomic
-    /// batch. The gate closes only after the `RunFailed` is durable.
     fn fail_bound_gate_run(
         &mut self,
         run: RunId,
@@ -142,11 +139,6 @@ impl Shard {
         self.apply(run, RuntimeEvent::Fail)
     }
 
-    /// Fails a bound gate's run with only `RunFailed` when the decision batch
-    /// would exceed the run's journal budget. The run is restored on a
-    /// pre-commit failure. Once the run failure is durable the gate closes and
-    /// this returns `GateJournalBudgetExceeded`, so the rejected decision is
-    /// never reported as journaled.
     fn fail_bound_gate_run_on_budget(&mut self, run: RunId, gate: GateId) -> RuntimeResult<()> {
         let state = self.take_run_state(run)?;
         let rollback = state.clone();
@@ -171,7 +163,6 @@ impl Shard {
         Err(RuntimeError::GateJournalBudgetExceeded { gate })
     }
 
-    /// Escalates an open bound gate whose deadline has passed.
     pub(crate) fn escalate_timed_out_bound_gate(
         &mut self,
         run: RunId,
@@ -201,7 +192,6 @@ impl Shard {
         .map_err(|source| RuntimeError::GateEvaluationFailed { source })
     }
 
-    /// Fail-fast pre-check for direct-API bound submission.
     pub(crate) fn validate_open_bound_gate_decision(
         &self,
         run: RunId,
@@ -239,13 +229,11 @@ impl Shard {
         Ok(())
     }
 
-    /// Rejects a caller-supplied timestamp later than the runtime clock.
     pub(crate) fn check_not_future(timestamp_ms: u64) -> RuntimeResult<()> {
         let clock_ms = crate::shard::helpers::submission_time()?;
         Self::check_timestamp_not_future(timestamp_ms, clock_ms)
     }
 
-    /// Rejects `timestamp_ms` when it is later than the already-read `clock_ms`.
     pub(crate) fn check_timestamp_not_future(
         timestamp_ms: u64,
         clock_ms: u64,
@@ -261,7 +249,6 @@ impl Shard {
         Ok(())
     }
 
-    /// Rejects a live decision processed after the gate deadline, whatever its stamped time.
     fn check_processing_deadline(
         open: &crate::shard::types::BoundOpenGate,
         processed_at_ms: u64,

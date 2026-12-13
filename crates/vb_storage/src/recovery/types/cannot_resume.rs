@@ -5,43 +5,24 @@ use super::{
     MissingRunStateComponents, RecoveredStepState, RecoveryFrameSeed, UnsupportedRecoveryState,
 };
 
-/// Typed recovery decision for live resume eligibility.
-///
-/// This is deliberately wider than [`UnsupportedRecoveryState`]: a frame seed
-/// can have supported slot bytes and still be unsafe to resume because live
-/// runtime boundary state is not represented by `RunFrame`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecoveryCannotResumeState {
-    /// Slot values are not present or cannot be reconstructed.
     pub slot_values: bool,
-    /// Slot taint is not present or cannot be reconstructed.
     pub slot_taint: bool,
-    /// Action payload/result bodies are not present in durable records.
     pub action_payloads: bool,
-    /// An unresolved action boundary exists without live queue reconstruction.
     pub pending_actions: bool,
-    /// A wait/timer boundary exists without timer-wheel authority.
     pub pending_timers: bool,
-    /// An ask boundary exists without ask-ticket/resume-slot authority.
     pub pending_asks: bool,
-    /// A compiled workflow is required by the live runtime but is not represented.
     pub workflow_missing: bool,
-    /// A cold value store is required by the live runtime but is not represented.
     pub store_missing: bool,
-    /// Per-Do-step action attempt counters are required but not represented.
     pub action_attempts_missing: bool,
-    /// Admission metadata is required by the live runtime but is not represented.
     pub admission_missing: bool,
-    /// Per-run collect pagination state is required but not represented.
     pub collect_states_missing: bool,
-    /// Validated action contracts are required but not represented.
     pub action_contracts_missing: bool,
-    /// Dense action ABI digest table is required but not represented.
     pub action_abi_digests_missing: bool,
 }
 
 impl RecoveryCannotResumeState {
-    /// Fully resumable state: no missing evidence and no pending live boundary.
     pub const RESUMABLE: Self = Self {
         slot_values: false,
         slot_taint: false,
@@ -58,7 +39,6 @@ impl RecoveryCannotResumeState {
         action_abi_digests_missing: false,
     };
 
-    /// Starts classification from storage-level unsupported evidence.
     #[must_use]
     pub const fn from_unsupported(unsupported: UnsupportedRecoveryState) -> Self {
         Self {
@@ -78,15 +58,6 @@ impl RecoveryCannotResumeState {
         }
     }
 
-    /// Classifies a recovered frame seed as resumable or cannot-resume.
-    ///
-    /// The frame seed is missing every component of the live runtime
-    /// `RunState` (workflow, store, action attempts, admission,
-    /// collect states, action contracts, action ABI digests), so the
-    /// mask is [`MissingRunStateComponents::ALL`]. Tests that want to
-    /// exercise a single second-half reason token call
-    /// [`Self::mark_missing_components`] directly with
-    /// [`MissingRunStateComponents::single`] instead.
     #[must_use]
     pub fn from_seed(seed: &RecoveryFrameSeed) -> Self {
         let mut state = Self::from_unsupported(seed.unsupported);
@@ -98,15 +69,6 @@ impl RecoveryCannotResumeState {
         state
     }
 
-    /// Apply a parameter-mask of missing full-RunState components,
-    /// setting the corresponding `*_missing` flags. Replaces the
-    /// previous unconditional `mark_full_run_state_missing`. Tests
-    /// drive this with [`MissingRunStateComponents::single`] to
-    /// exercise each second-half reason token
-    /// (`"store_missing"`, `"action_attempts_missing"`, etc.) in
-    /// isolation, since the priority chain in
-    /// [`Self::unsupported_reason`] is dominated by `"workflow_missing"`
-    /// when all seven flags are set together.
     #[must_use]
     pub const fn mark_missing_components(mut self, components: MissingRunStateComponents) -> Self {
         if components.workflow {
@@ -133,12 +95,6 @@ impl RecoveryCannotResumeState {
         self
     }
 
-    /// Deprecated alias for
-    /// [`Self::mark_missing_components`] with
-    /// [`MissingRunStateComponents::ALL`]. Retained so any external
-    /// call site (currently none — only `from_seed` invokes it) keeps
-    /// compiling unchanged. New code should call
-    /// [`Self::mark_missing_components`] directly.
     #[must_use]
     #[deprecated(
         since = "0.0.0",
@@ -162,7 +118,6 @@ impl RecoveryCannotResumeState {
         }
     }
 
-    /// Returns true only when every cannot-resume flag is false.
     #[must_use]
     pub const fn is_resumable(self) -> bool {
         !self.slot_values
@@ -180,9 +135,6 @@ impl RecoveryCannotResumeState {
             && !self.action_abi_digests_missing
     }
 
-    /// Canonical reason strings ordered by classification priority
-    /// (the first true flag wins). Index `i` corresponds to
-    /// [`flag_at`](Self::flag_at).
     pub const CANNOT_RESUME_REASONS: [&str; 13] = [
         "slot_values",
         "slot_taint",
@@ -199,8 +151,6 @@ impl RecoveryCannotResumeState {
         "action_abi_digests_missing",
     ];
 
-    /// Returns the cannot-resume flag at priority index `i`. Out-of-
-    /// range indices return `false` so the walk above terminates.
     #[must_use]
     pub const fn flag_at(self, i: usize) -> bool {
         match i {
@@ -221,13 +171,6 @@ impl RecoveryCannotResumeState {
         }
     }
 
-    /// Canonical reason string for a typed `UnsupportedFrameSeed` error.
-    ///
-    /// Dispatches via the `priority_class_first_half` +
-    /// `priority_class_second_half` priority scanners plus the
-    /// `priority_reason` mapping. The first true flag in
-    /// classification-priority order wins; `"resumable"` is the
-    /// fallback when every flag is false.
     #[must_use]
     pub const fn unsupported_reason(self) -> &'static str {
         match self.priority_class_first_half() {

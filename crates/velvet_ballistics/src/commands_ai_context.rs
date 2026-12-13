@@ -1,4 +1,3 @@
-//! AI context CLI command.
 #![forbid(unsafe_code)]
 
 use std::io::{self, Write};

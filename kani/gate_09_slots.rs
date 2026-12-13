@@ -1,8 +1,3 @@
-//! Kani harnesses for Gate 9 - Slot reference bounds.
-//!
-//! K5: Slot reference bounds
-//! K6: Error slot bounds
-//! K7: Slot reference no UB
 
 #![forbid(unsafe_code)]
 
@@ -11,9 +6,6 @@ use vb_core::value::ConstValue;
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, ResourceContract, WorkflowParts};
 use vb_validate::gates::validate_gate_09_slot_references;
 
-/// K5: For all nodes, node.output < slot_count when Some.
-///
-/// Bound: slot_count (<= 65535)
 #[kani::proof]
 fn kani_gate_09_output_bounds() {
     let slot_count: u16 = kani::any();
@@ -54,7 +46,6 @@ fn kani_gate_09_output_bounds() {
     );
 }
 
-/// K6: For all nodes, node.error_slot < slot_count when Some.
 #[kani::proof]
 fn kani_gate_09_error_slot_bounds() {
     let slot_count: u16 = kani::any();
@@ -95,7 +86,6 @@ fn kani_gate_09_error_slot_bounds() {
     );
 }
 
-/// K7: SlotIdx operations do not cause UB.
 #[kani::proof]
 fn kani_gate_09_no_ub() {
     let slot_count: u16 = kani::any();
@@ -132,6 +122,5 @@ fn kani_gate_09_no_ub() {
         step_names: Box::new([]),
     };
 
-    // Must not panic
     let _result = validate_gate_09_slot_references(&parts);
 }

@@ -52,7 +52,6 @@ pub(super) fn collect_legacy_event(
         Ok(v) => Some(v),
         Err(_) => return None,
     };
-    // Legacy: just pagination state, no envelope prefix
     let pagination = CollectPaginationState {
         run_id: run,
         collector_slot: slot,

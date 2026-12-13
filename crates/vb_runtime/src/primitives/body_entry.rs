@@ -1,8 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Body entry policy: sealed trait with two ZST markers selecting
-//! legacy (jump_to_body) vs deferred-owned (jump_to) dispatch.
-
 use vb_core::EngineError;
 use vb_core::frame::RunFrame;
 use vb_core::ids::StepIdx;

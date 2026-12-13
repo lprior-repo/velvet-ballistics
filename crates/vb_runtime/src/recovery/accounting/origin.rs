@@ -2,7 +2,6 @@
 
 use crate::{RuntimeError, RuntimeResult};
 
-/// Returns the origin only when the journal contains a canonical unique prefix.
 #[must_use]
 #[cfg(test)]
 pub(crate) fn hydrate_run_budget_origin(events: &[vb_storage::JournalEvent]) -> Option<u64> {
@@ -16,7 +15,6 @@ pub(crate) fn hydrate_run_budget_origin(events: &[vb_storage::JournalEvent]) -> 
         .flatten()
 }
 
-/// Validates origin identity, uniqueness, order, and admission binding.
 pub(crate) fn recover_run_budget_origin(
     events: &[vb_storage::JournalEvent],
     run: vb_core::RunId,
@@ -180,11 +178,6 @@ fn invalid_origin_prefix() -> RuntimeError {
     }
 }
 
-/// Resolves the single durable wall-clock origin for a recovered admission.
-///
-/// A budgeted admission without any durable origin is refused with a typed
-/// missing-authority recovery error; it is never restarted at `now` and never
-/// silently expired at epoch zero.
 pub(crate) fn resolve_run_started_millis(
     admission: Option<&crate::admission::RunAdmission>,
     recovered: Option<u64>,

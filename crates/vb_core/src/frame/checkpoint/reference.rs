@@ -1,6 +1,5 @@
 use super::{RunFrame, RunFrameCheckpointV1, RunFrameCheckpointV1Error, StepState, Taint};
 
-// Native characterization oracle: the previous checked factory and its real constructor.
 pub(super) fn via_new_and_seed(
     checkpoint: RunFrameCheckpointV1,
 ) -> Result<RunFrame, RunFrameCheckpointV1Error> {

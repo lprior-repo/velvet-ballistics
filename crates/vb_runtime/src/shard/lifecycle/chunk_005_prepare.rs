@@ -25,18 +25,6 @@ fn awaiting_schedule_event(
     }
 }
 
-/// Resolves the relative timeout carried by the awaiting node.
-///
-/// `WaitUntil`, `WaitEvent`, and `Ask` all read one numeric timeout slot.
-/// The value is milliseconds from the suspension boundary, the same unit as
-/// the runtime's other typed times (`timeout_ms`, grant time). The engine
-/// validates the slot before suspension, so a missing or non-numeric slot can
-/// only come from a hand-built node; it resolves to an immediately due timer
-/// rather than panicking.
-///
-/// Shared with timer recovery: a recomputed deadline is conservative (the full
-/// timeout from the recovery point) because wall-clock instants are not
-/// durable, but it preserves live timeout semantics for resumed timers.
 pub(crate) fn awaiting_deadline(state: &RunState, step: StepIdx) -> std::time::Instant {
     let now = std::time::Instant::now();
     let Some(slot) = awaiting_timeout_slot(state, step) else {

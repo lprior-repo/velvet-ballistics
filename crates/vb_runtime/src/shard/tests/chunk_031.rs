@@ -1,9 +1,4 @@
 
-// =========================================================================
-// Numeric Timer Seam — Shard-Level Unit Tests
-// =========================================================================
-// Tests for advance_clock_to, current_tick, next_pending_timer_generation
-// on Shard using the aggregate-backed pending timer accessors.
 
 use super::TimerTick;
 
@@ -11,9 +6,6 @@ fn run_numeric(id: u64) -> super::RunId {
     super::RunId::new(id)
 }
 
-// =========================================================================
-// advance_clock_to tests
-// =========================================================================
 
 #[test]
 fn advance_clock_to_accepts_forward_tick() {
@@ -26,7 +18,6 @@ fn advance_clock_to_accepts_forward_tick() {
 fn advance_clock_to_accepts_equal_tick() {
     let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
     assert_eq!(shard.advance_clock_to(TimerTick::new(5)), Ok(()));
-    // Advancing to the same tick is a no-op success
     assert_eq!(shard.advance_clock_to(TimerTick::new(5)), Ok(()));
     assert_eq!(shard.current_tick(), TimerTick::new(5));
 }
@@ -37,7 +28,6 @@ fn advance_clock_to_rejects_backward_tick() {
     assert_eq!(shard.advance_clock_to(TimerTick::new(10)), Ok(()));
     let result = shard.advance_clock_to(TimerTick::new(5));
     assert_eq!(result, Err(RuntimeError::InvalidTimerFire));
-    // Current tick must be preserved after rejection
     assert_eq!(shard.current_tick(), TimerTick::new(10));
 }
 
@@ -45,7 +35,6 @@ fn advance_clock_to_rejects_backward_tick() {
 fn advance_clock_to_rejects_backward_from_zero() {
     let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
     assert_eq!(shard.current_tick(), TimerTick::new(0));
-    // Advancing to 0 from 0 should be a no-op
     assert_eq!(shard.advance_clock_to(TimerTick::new(0)), Ok(()));
 }
 
@@ -76,15 +65,11 @@ fn advance_clock_to_accepts_zero_tick_when_current_is_zero() {
 fn advance_clock_to_rejects_slightly_backward() {
     let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
     assert_eq!(shard.advance_clock_to(TimerTick::new(1000)), Ok(()));
-    // 999 < 1000 — should reject
     let result = shard.advance_clock_to(TimerTick::new(999));
     assert_eq!(result, Err(RuntimeError::InvalidTimerFire));
     assert_eq!(shard.current_tick(), TimerTick::new(1000));
 }
 
-// =========================================================================
-// current_tick tests
-// =========================================================================
 
 #[test]
 fn current_tick_starts_at_zero() {
@@ -119,15 +104,11 @@ fn current_tick_reflects_last_advance() {
 fn current_tick_is_read_only_and_idempotent() {
     let mut shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
     assert_eq!(shard.advance_clock_to(TimerTick::new(42)), Ok(()));
-    // Reading current_tick multiple times gives the same value
     for _ in 0..5 {
         assert_eq!(shard.current_tick(), TimerTick::new(42));
     }
 }
 
-// =========================================================================
-// next_pending_timer_generation tests
-// =========================================================================
 
 #[test]
 fn next_pending_timer_generation_returns_one_for_no_timer() {
@@ -138,7 +119,6 @@ fn next_pending_timer_generation_returns_one_for_no_timer() {
 #[test]
 fn next_pending_timer_generation_returns_one_for_multiple_unknown_runs() {
     let shard = Shard::new(ShardConfig::default()).expect("valid test configuration");
-    // No timers exist, all runs get generation 1
     assert_eq!(shard.next_pending_timer_generation(run_numeric(42)), Some(1));
     assert_eq!(shard.next_pending_timer_generation(run_numeric(99)), Some(1));
 }
@@ -222,7 +202,6 @@ fn next_pending_timer_generation_does_not_mutate_on_overflow_check() {
     );
     assert_eq!(shard.next_pending_timer_generation(r), None);
     assert_eq!(shard.next_pending_timer_generation(r), None);
-    // Timer is still present with original generation
     let timer = shard.pending_timer_get(r);
     assert_eq!(timer.map(|t| t.generation), Some(u64::MAX));
 }
@@ -260,7 +239,6 @@ fn next_pending_timer_generation_is_independent_per_run() {
     );
     assert_eq!(shard.next_pending_timer_generation(r1), Some(4));
     assert_eq!(shard.next_pending_timer_generation(r2), Some(8));
-    // r1 and r2 timers unchanged in registry
     assert_eq!(shard.pending_timer_get(r1).map(|t| t.generation), Some(3));
     assert_eq!(shard.pending_timer_get(r2).map(|t| t.generation), Some(7));
 }
@@ -285,9 +263,6 @@ fn next_pending_timer_generation_at_max_minus_one_returns_max() {
     assert_eq!(shard.next_pending_timer_generation(r), Some(u64::MAX));
 }
 
-// =========================================================================
-// pending_timer_count consistency with numeric timer seam
-// =========================================================================
 
 #[test]
 fn pending_timer_count_starts_at_zero_numeric_seam() {
@@ -329,9 +304,6 @@ fn pending_timer_count_reflects_insertions_numeric_seam() {
     assert_eq!(shard.pending_timer_count(), 2);
 }
 
-// =========================================================================
-// Shard advance_clock_to + pending timer integration
-// =========================================================================
 
 #[test]
 fn advance_clock_to_does_not_affect_pending_timers() {
@@ -352,7 +324,6 @@ fn advance_clock_to_does_not_affect_pending_timers() {
     );
     let count_before = shard.pending_timer_count();
     assert_eq!(shard.advance_clock_to(TimerTick::new(100)), Ok(()));
-    // Pending timers unchanged by clock advance (firing not yet wired)
     assert_eq!(shard.pending_timer_count(), count_before);
     assert!(shard.pending_timer_contains(r));
 }

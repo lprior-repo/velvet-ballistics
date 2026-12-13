@@ -1,23 +1,9 @@
-//! Property tests for SymbolicCode serde round-trip.
-//!
-//! Compensates: BLOCKED PO-009 H1 (serde_roundtrip).
-//! Invariant: For any registered SymbolicCode, serialize → deserialize preserves identity.
-//! For arbitrary unregistered strings, deserialize returns Err.
-//! For malformed JSON, deserialize returns Err.
-
 use vb_core::diagnostic::{CODE_REGISTRY, SymbolicCode};
-
-// ---------------------------------------------------------------------------
-// Round-trip property tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn serde_round_trip_preserves_code_for_all_registered_strings()
 -> Result<(), Box<dyn std::error::Error>> {
     for entry in CODE_REGISTRY {
-        // Skip duplicate symbolic names (cross-category duplicates return
-        // the first match's SymbolicCode, so round-trip may not be identity
-        // for later entries with the same symbolic name).
         let code = SymbolicCode::from_static(entry.symbolic)
             .ok_or_else(|| format!("'{}' must be registered", entry.symbolic))?;
         let json = serde_json::to_string(&code)?;
@@ -40,7 +26,6 @@ fn serde_round_trip_preserves_code_for_all_registered_strings()
 
 #[test]
 fn serialize_produces_json_string_of_symbolic_name() -> Result<(), Box<dyn std::error::Error>> {
-    // Spot-check a few entries.
     for name in &["DUPLICATE_KEY", "TYPE_MISMATCH", "LIMIT_EXCEEDED"] {
         let code = SymbolicCode::from_static(name)
             .ok_or_else(|| format!("'{name}' must be registered"))?;
@@ -53,10 +38,6 @@ fn serialize_produces_json_string_of_symbolic_name() -> Result<(), Box<dyn std::
     }
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Rejection property tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn deserialize_rejects_unregistered_code_name() {

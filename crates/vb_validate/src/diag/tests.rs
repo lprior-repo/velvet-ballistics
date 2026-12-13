@@ -1,5 +1,3 @@
-//! Tests for diag_codes module.
-
 use super::*;
 use std::collections::BTreeSet;
 

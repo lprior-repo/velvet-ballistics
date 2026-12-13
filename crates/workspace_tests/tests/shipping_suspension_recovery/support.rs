@@ -1,9 +1,3 @@
-//! Shared fixtures for the `shipping_suspension_recovery` scenarios.
-//!
-//! Workflows are compiled from real source YAML and driven by the production
-//! `Runtime` against a real Fjall store, so every durable prefix asserted
-//! below is evidence the runtime actually wrote.
-
 use std::num::NonZeroUsize;
 use std::path::Path;
 use std::sync::Arc;
@@ -23,8 +17,6 @@ pub(crate) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 pub(crate) const RUN: RunId = RunId::new(1909);
 
-/// Failure on `work` routes to the `recovered` ask, so recovery has to restore
-/// the handler jump before the ask suspension can continue.
 pub(crate) fn routed_failure_source() -> &'static str {
     "version: velvet-ballistics/v1\nname: shipping_routing\nwhen: {manual: {}}\nsteps:\n  - id: seed\n    set: {output: seed, value: '42'}\n  - id: work\n    on_error: {handler: recovered}\n    do: {action: '0', input: '$seed'}\n  - id: recovered\n    ask: {prompt: '$seed'}\n  - id: done\n    finish: {result: seed}\n"
 }
@@ -144,9 +136,6 @@ pub(crate) fn finish_result_slot(workflow: &CompiledWorkflow) -> TestResult<Slot
         .ok_or_else(|| String::from("compiled finish node absent").into())
 }
 
-/// Runs a routing workflow live until the handler ask suspends, then returns
-/// the durable prefix ending at the `ActionFailed` append plus the live run's
-/// ask ticket.
 pub(crate) fn live_routed_failure_prefix(
     workflow: &CompiledWorkflow,
     ask: StepIdx,
@@ -176,8 +165,6 @@ pub(crate) fn live_routed_failure_prefix(
     ))
 }
 
-/// Computes the canonical workflow digest exactly as artifact admission does:
-/// hash the postcard encoding of the parts with the digest field zeroed.
 pub(crate) fn content_digest(
     parts: &mut vb_core::workflow::WorkflowParts,
 ) -> TestResult<vb_core::WorkflowDigest> {
@@ -188,7 +175,6 @@ pub(crate) fn content_digest(
     ))
 }
 
-/// Opens a scratch store carrying only `prefix` and the compiled artifact.
 pub(crate) fn scratch_store(
     workflow: &CompiledWorkflow,
     prefix: &[JournalEvent],

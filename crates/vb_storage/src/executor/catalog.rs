@@ -6,27 +6,22 @@ use vb_core::action_pack::{
 };
 use vb_core::{ActionContract, ActionId, ActionTicket, Idempotency, RetrySafety, SideEffect};
 
-/// Trusted built-in selector. Construction always executes the concrete scratch suite.
-/// Cloning preserves that checked origin; raw report deserialization cannot create it.
 #[derive(Debug, Clone)]
 pub struct ExecutorCatalog {
     checked: ExecutedConformance,
 }
 
 impl ExecutorCatalog {
-    /// Execute duplicate/conflict/reopen/capacity cases using isolated scratch state.
     pub fn run_registered_conformance() -> Result<Self, ExecutorError> {
         Ok(Self {
             checked: super::conformance::execute_suite()?,
         })
     }
 
-    /// Inspect actual observations; they are not provider or remote-service guarantees.
     pub fn conformance(&self) -> &ExecutedConformance {
         &self.checked
     }
 
-    /// Build a checked local-register declaration. Recovery remains an explicit axis.
     pub fn register_pack(
         &self,
         contract: &ActionContract,
@@ -75,8 +70,6 @@ impl ExecutorCatalog {
         Ok(())
     }
 
-    /// Trusted local operator authorizes one exact artifact/ticket/resource.
-    /// Runtime additionally requires that the ticket and input come from its live pending action.
     pub fn issue_register_grant(
         &self,
         artifact: &crate::AcceptedArtifact,
@@ -98,7 +91,6 @@ impl ExecutorCatalog {
         grant.validate(ticket)?;
         Ok(grant)
     }
-    /// Recheck an opaque adapter receipt against the exact artifact and logical invocation.
     pub fn validate_receipt(
         &self,
         artifact: &crate::AcceptedArtifact,
@@ -116,11 +108,6 @@ impl ExecutorCatalog {
         Ok(())
     }
 
-    /// Trusted scoped-grant issuance binding lifecycle facts to one register grant.
-    /// Strict-exact: the requested scope must equal the register scope and the
-    /// declared pack scope, and the capability must equal the contract
-    /// requirement for the ticket action. The executor receives only this
-    /// narrowed scope at dispatch.
     pub fn issue_scoped_grant(
         &self,
         artifact: &crate::AcceptedArtifact,
@@ -135,7 +122,6 @@ impl ExecutorCatalog {
         )?)
     }
 
-    /// Trusted host issuance binding one grant to a concrete durable gate receipt.
     pub fn issue_scoped_grant_for_bound_gate(
         &self,
         artifact: &crate::AcceptedArtifact,
@@ -180,7 +166,6 @@ impl ExecutorCatalog {
         Ok(())
     }
 
-    /// Declared pack scope for one action; the only scope dispatch may pass on.
     pub fn declared_scope(
         &self,
         artifact: &crate::AcceptedArtifact,
@@ -189,7 +174,6 @@ impl ExecutorCatalog {
         Ok(self.pack_for(artifact, action)?.scope)
     }
 
-    /// Recovery authority is explicit and independent from idempotency enforcement.
     pub fn require_receipt_recovery(
         &self,
         artifact: &crate::AcceptedArtifact,

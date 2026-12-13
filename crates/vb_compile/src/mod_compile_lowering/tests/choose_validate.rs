@@ -90,8 +90,6 @@ fn lower_canonical_choose_single_body_set_targets_body_start() {
     }
 }
 
-// ============================================================================
-// vb-282my tests are at the end of the file.
 #[test]
 fn lower_canonical_choose_multi_body_steps_chain_to_common_next() {
     let branches = vec![crate::ChooseBranch {

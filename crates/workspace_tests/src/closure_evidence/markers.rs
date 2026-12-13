@@ -1,5 +1,3 @@
-//! Rejected evidence marker detection.
-
 const REJECTED_MARKERS: &[&str] = &[
     "summary-only",
     "summary only",

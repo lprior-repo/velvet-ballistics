@@ -210,7 +210,6 @@ fn rejects_empty_accessor_segment_with_exact_diagnostic_code() -> Result<(), Str
     }
 }
 
-// ── Adversarial expression bytecode tests ────────────────────────────────
 
 fn adv_lower_error(source: &str) -> Result<CompileError, String> {
     let expr = parse_expression(source).map_err(|error| error.to_string())?;
@@ -262,7 +261,6 @@ fn accessor_reference_without_table_rejected_with_unsupported_feature() -> Resul
 #[test]
 fn constant_pool_overflow_in_expression_rejected() -> Result<(), String> {
     let expr = parse_expression("1").map_err(|e| e.to_string())?;
-    // Pre-fill constants to u16::MAX + 1 (65536) so the next push fails
     let count = usize::from(u16::MAX) + 1;
     let mut constants = Vec::with_capacity(count);
     for i in 0..count {
@@ -337,7 +335,6 @@ fn unknown_reference_root_rejected_in_slot_accessor_path() -> Result<(), String>
 
 #[test]
 fn deeply_nested_arithmetic_produces_valid_bytecode() -> Result<(), String> {
-    // Build a left-associative chain: 1 + 2 + 3 + 4 + 5
     let (ops, constants, max_stack) = lower("1 + 2 + 3 + 4 + 5")?;
     adv_ensure(constants.len() == 5, "should have 5 constants")?;
     adv_ensure(ops.len() == 9, "should have 5 loads + 4 adds = 9 ops")?;
@@ -350,10 +347,8 @@ fn deeply_nested_arithmetic_produces_valid_bytecode() -> Result<(), String> {
 
 #[test]
 fn nested_negation_produces_correct_bytecode() -> Result<(), String> {
-    // --5 should produce: LoadConst(-1), LoadConst(-1), LoadConst(5), Mul, Mul
     let (ops, constants, max_stack) = lower("--5")?;
     adv_ensure(ops.len() == 5, "nested negation should produce 5 ops")?;
-    // Check last two ops are Mul
     let fourth = ops.get(3).ok_or("missing 4th op")?;
     let fifth = ops.get(4).ok_or("missing 5th op")?;
     adv_ensure(matches!(fourth, ExprOp::Mul), "4th op should be Mul")?;
@@ -369,9 +364,7 @@ fn nested_negation_produces_correct_bytecode() -> Result<(), String> {
     Ok(())
 }
 
-// ── Edge-case expression bytecode tests ──────────────────────────────────
 
-// 1. Empty string constant expressions
 
 #[test]
 fn empty_string_literal_rejected_as_unsupported() -> Result<(), String> {
@@ -386,7 +379,6 @@ fn empty_string_literal_rejected_as_unsupported() -> Result<(), String> {
     )
 }
 
-// 2. Non-empty string constants (rejected as ExpressionLoweringUnsupported)
 
 #[test]
 fn nonempty_string_literal_rejected_as_unsupported() -> Result<(), String> {
@@ -403,8 +395,6 @@ fn nonempty_string_literal_rejected_as_unsupported() -> Result<(), String> {
 
 #[test]
 fn string_in_helper_call_rejected_as_unsupported() -> Result<(), String> {
-    // contains($slot.0, "needle") - first arg is a reference (rejected),
-    // but the string arg alone would also fail if lowered first
     let error = adv_lower_error("contains(\"a\", \"b\")")?;
     adv_ensure(
         matches!(
@@ -416,7 +406,6 @@ fn string_in_helper_call_rejected_as_unsupported() -> Result<(), String> {
     )
 }
 
-// 3. Large integer constants (near i64::MAX, i64::MIN, zero)
 
 #[test]
 fn zero_integer_constant_lowers_correctly() -> Result<(), String> {
@@ -448,10 +437,6 @@ fn near_max_integer_constant_lowers_correctly() -> Result<(), String> {
 
 #[test]
 fn near_min_integer_constant_lowers_correctly() -> Result<(), String> {
-    // i64::MIN = -9223372036854775808 cannot be parsed as a literal because
-    // the lexer treats the minus as unary negation and 9223372036854775808
-    // overflows i64::MAX. Instead verify a large negative constant is lowered
-    // through the negation path correctly.
     let (ops, constants, _max_stack) = lower("-9999999999")?;
     adv_ensure(
         constants == vec![ConstValue::I64(-1), ConstValue::I64(9999999999)],
@@ -493,7 +478,6 @@ fn large_integer_in_binary_expression() -> Result<(), String> {
     Ok(())
 }
 
-// 4. Boolean constant expressions (true, false)
 
 #[test]
 fn true_boolean_lowers_to_const() -> Result<(), String> {
@@ -539,7 +523,6 @@ fn boolean_equality_expression_lowers_correctly() -> Result<(), String> {
     Ok(())
 }
 
-// 5. Null constant expressions
 
 #[test]
 fn null_constant_lowers_to_const() -> Result<(), String> {
@@ -579,7 +562,6 @@ fn null_inequality_expression_lowers_correctly() -> Result<(), String> {
     Ok(())
 }
 
-// 6. Nested expressions (parenthesized, deeply nested)
 
 #[test]
 fn parenthesized_expression_lowers_identically() -> Result<(), String> {
@@ -602,7 +584,6 @@ fn parenthesized_expression_lowers_identically() -> Result<(), String> {
 
 #[test]
 fn nested_parentheses_preserve_precedence() -> Result<(), String> {
-    // ((1 + 2)) should be the same as 1 + 2
     let (ops, _constants, _max_stack) = lower("((1 + 2))")?;
     adv_ensure(ops.len() == 3, "double-parenthesized 1+2 should be 3 ops")?;
     let last = ops.last().ok_or("missing last op")?;
@@ -632,7 +613,6 @@ fn deeply_nested_mixed_arithmetic_and_negation() -> Result<(), String> {
         max_stack >= 3,
         "nested negation and arithmetic should need stack >= 3",
     )?;
-    // Verify the expression compiles without error and has reasonable ops
     adv_ensure(
         ops.len() >= 7,
         "complex nested expression should have many ops",
@@ -640,7 +620,6 @@ fn deeply_nested_mixed_arithmetic_and_negation() -> Result<(), String> {
     Ok(())
 }
 
-// 7. BinaryOp edge cases (division, multiplication, subtraction)
 
 #[test]
 fn lowering_rejects_excessive_ast_depth() -> Result<(), String> {
@@ -665,7 +644,6 @@ fn lowering_rejects_excessive_ast_depth() -> Result<(), String> {
 
 #[test]
 fn lowering_rejects_ops_exceeding_max_expression_ops() -> Result<(), String> {
-    // 130 nested unary negations expand to 261 ops (> MAX_EXPRESSION_OPS = 256)
     let mut expr = crate::expression::ParsedExpression::Literal(
         crate::expression::ExpressionLiteral::I64(1),
     );

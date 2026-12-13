@@ -1,9 +1,5 @@
 use super::*;
 
-// =====================================================================
-// EvidenceCollector construction and basic operations
-// =====================================================================
-
 #[test]
 fn evidence_collector_new_is_empty() {
     let collector = EvidenceCollector::new();
@@ -45,10 +41,6 @@ fn evidence_collector_push_step_succeeded_with_no_output() {
         .expect("default capacity must accept the push");
     assert_eq!(collector.len(), 1);
 }
-
-// =====================================================================
-// EvidenceCollector drain
-// =====================================================================
 
 #[test]
 fn evidence_collector_drain_returns_all_events() {
@@ -99,10 +91,6 @@ fn evidence_collector_drain_empty_returns_nothing() {
     let events = collector.drain();
     assert!(events.is_empty());
 }
-
-// =====================================================================
-// EvidenceCollector event content
-// =====================================================================
 
 #[test]
 fn evidence_collector_events_preserve_step_index() {
@@ -198,10 +186,6 @@ fn evidence_collector_events_maintain_insertion_order() {
     );
 }
 
-// =====================================================================
-// EvidenceCollector reuse after drain
-// =====================================================================
-
 #[test]
 fn evidence_collector_accepts_events_after_drain() {
     let mut collector = EvidenceCollector::new();
@@ -219,9 +203,6 @@ fn evidence_collector_accepts_events_after_drain() {
         .expect("default capacity must accept the push");
     assert_eq!(collector.len(), 2);
 }
-// =====================================================================
-// EvidenceEvent equality and debug
-// =====================================================================
 
 #[test]
 fn evidence_event_step_started_equality() {
@@ -305,10 +286,6 @@ fn evidence_event_debug_format_contains_variant_name() {
     );
 }
 
-// =====================================================================
-// EvidenceEvent copy semantics
-// =====================================================================
-
 #[test]
 fn evidence_event_is_copy() {
     let event = EvidenceEvent::StepStarted {
@@ -317,10 +294,6 @@ fn evidence_event_is_copy() {
     let copy = event;
     assert_eq!(event, copy);
 }
-
-// =====================================================================
-// EvidenceCollector capacity bounding
-// =====================================================================
 
 #[test]
 fn evidence_collector_new_has_default_capacity() {
@@ -404,7 +377,6 @@ fn evidence_collector_step_succeeded_typed_error_at_capacity() {
 fn evidence_collector_drain_after_overflow_returns_only_kept_events() {
     let mut collector = EvidenceCollector::with_capacity(1);
     assert!(collector.push_step_started(StepIdx::new(0)).is_ok());
-    // At capacity: second push returns an error and the event is not kept.
     assert!(
         collector.push_step_started(StepIdx::new(1)).is_err(),
         "overflow push must surface as typed error",
@@ -413,10 +385,6 @@ fn evidence_collector_drain_after_overflow_returns_only_kept_events() {
     assert_eq!(events.len(), 1, "only the first event was kept");
     assert!(collector.is_empty(), "drain empties the buffer");
 }
-
-// =====================================================================
-// RuntimeEngineError runtime codes
-// =====================================================================
 
 #[test]
 fn branch_limit_exceeded_has_runtime_code() {
@@ -602,10 +570,6 @@ fn runtime_engine_error_debug_contains_variant_name() {
     );
 }
 
-// =====================================================================
-// EvidenceCollector: SlotWritten content and mixed events
-// =====================================================================
-
 #[test]
 fn evidence_collector_slot_written_preserves_slot_and_value() {
     let mut collector = EvidenceCollector::new();
@@ -711,10 +675,6 @@ fn evidence_collector_zero_capacity_returns_typed_error_for_every_push() {
     );
 }
 
-// =====================================================================
-// RetryPolicy constants and equality
-// =====================================================================
-
 #[test]
 fn retry_policy_never_has_one_attempt() {
     assert_eq!(RetryPolicy::NEVER.max_attempts, 1);
@@ -769,10 +729,6 @@ fn retry_policy_copy_semantics() {
     assert_eq!(a, b);
 }
 
-// =====================================================================
-// RuntimeSignal coverage
-// =====================================================================
-
 #[test]
 fn runtime_signal_continue_is_not_finished() {
     assert_ne!(
@@ -822,10 +778,6 @@ fn runtime_signal_clone_preserves_value() {
     assert_eq!(cloned, original);
 }
 
-// vb-qi37.3 STATE 5 RED PHASE: required collect SlotWritten extras must
-// not be silently dropped when evidence capacity is full. The approved
-// plan requires a typed error surface; the current API returns unit, so
-// compile failure is intentional red evidence for State 6.
 #[test]
 fn collect_slot_extra_capacity_full_returns_capacity_error_not_silent_drop() {
     let run_id = vb_core::ids::RunId::new(4101);

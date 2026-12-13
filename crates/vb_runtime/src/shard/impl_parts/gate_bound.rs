@@ -1,8 +1,5 @@
-// Strict durable ports for the additive bound gate events (RecordKind 54/55).
 
 impl Shard {
-    /// Strict durable bound gate-opening port. Mirrors the legacy port with
-    /// the additive `BoundManualGate` payload and event kind.
     pub(crate) fn append_gate_opened_bound_strict(
         &mut self,
         gate: vb_core::manual_gate::BoundManualGate,
@@ -64,7 +61,6 @@ impl Shard {
         Ok(Self::journal_bytes_exceeds_budget(state, projected))
     }
 
-    /// Strict durable bound gate-decision port.
     pub(crate) fn append_gate_decision_bound_strict(
         &mut self,
         record: vb_core::manual_gate::BoundGateOutcomeRecord,
@@ -93,10 +89,6 @@ impl Shard {
         Ok(())
     }
 
-    /// Strict atomic port: journals a bound gate denial or timeout and the
-    /// `RunFailed` it causes as one batch, so the gate cannot close without the
-    /// run failure being durable. Returns the projected run journal bytes, or
-    /// `None` with nothing written when that batch exceeds the run's budget.
     pub(crate) fn append_bound_gate_failure_strict(
         &mut self,
         record: vb_core::manual_gate::BoundGateOutcomeRecord,
@@ -134,8 +126,6 @@ impl Shard {
         })
     }
 
-    /// Projected run journal bytes for a bound gate failure batch, or `None`
-    /// when that batch exceeds the run's journal budget.
     fn project_bound_gate_failure_bytes(
         &self,
         record: &vb_core::manual_gate::BoundGateOutcomeRecord,
@@ -180,6 +170,7 @@ impl Shard {
         u64::try_from(encoded.len()).map_err(|_| crate::RuntimeError::EncodeFailed)
     }
 
+    #[cold]
     fn gate_decision_bound_event_bytes(
         record: &vb_core::manual_gate::BoundGateOutcomeRecord,
         seq: vb_storage::EventSeq,

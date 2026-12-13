@@ -1,5 +1,4 @@
 impl Runtime {
-    /// Collects runtime metrics from all shards.
     pub fn collect_metrics(&self) -> RuntimeMetricsSnapshot {
         let mut shards = Vec::with_capacity(self.shard_count);
         let mut runs_active = 0u32;
@@ -30,7 +29,6 @@ impl Runtime {
         }
     }
 
-    /// Returns aggregated counter snapshots from all shards.
     pub fn counters_snapshot(&self) -> CounterSnapshot {
         let mut total = CounterSnapshot {
             runs_submitted: 0,
@@ -48,10 +46,6 @@ impl Runtime {
         total
     }
 
-    /// Lists active run summaries across all shards, up to `limit` entries.
-    ///
-    /// If `workflow_filter` is provided, only runs matching that digest are included.
-    /// Returns summaries sorted by run id ascending.
     pub fn list_active_runs(
         &self,
         limit: u32,
@@ -72,7 +66,7 @@ impl Runtime {
                 if let Some(summary) = active_run_summary(*run_id, state, workflow_filter) {
                     top.push(ActiveRunById(summary));
                     if top.len() > max {
-                        let _ = top.pop();
+                        let _evicted = top.pop();
                     }
                 }
             }

@@ -1,11 +1,3 @@
-// Unicode 16.0.0 digit classification. Derived from DerivedNumericType-16.0.0.txt.
-// Numeric_Type=Decimal: field 6 of UnicodeData.txt (Nd)
-// Numeric_Type=Digit:   field 7 of UnicodeData.txt (not in field 6)
-// Numeric_Type=Numeric: kAccountingNumeric/kOtherNumeric/kPrimaryNumeric or field 8 (not 7)
-// is_digit = Decimal | Digit
-// is_decimal = Decimal only
-
-/// Inclusive ranges of codepoints with Numeric_Type=Decimal (Nd).
 const DECIMAL_RANGES: &[(u32, u32)] = &[
     (0x0030, 0x0039),
     (0x0660, 0x0669),
@@ -80,7 +72,6 @@ const DECIMAL_RANGES: &[(u32, u32)] = &[
     (0x1FBF0, 0x1FBF9),
 ];
 
-/// Inclusive ranges of codepoints with Numeric_Type=Digit (not Decimal).
 const DIGIT_RANGES: &[(u32, u32)] = &[
     (0x00B2, 0x00B3),
     (0x00B9, 0x00B9),
@@ -108,13 +99,11 @@ fn in_ranges(cp: u32, ranges: &[(u32, u32)]) -> bool {
     ranges.iter().any(|&(lo, hi)| cp >= lo && cp <= hi)
 }
 
-/// Numeric_Type=Decimal or Numeric_Type=Digit.
 pub(super) fn is_digit(c: char) -> bool {
     let cp = u32::from(c);
     in_ranges(cp, DECIMAL_RANGES) || in_ranges(cp, DIGIT_RANGES)
 }
 
-/// Numeric_Type=Decimal only.
 pub(super) fn is_decimal(c: char) -> bool {
     in_ranges(u32::from(c), DECIMAL_RANGES)
 }

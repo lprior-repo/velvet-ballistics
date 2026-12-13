@@ -1,23 +1,10 @@
 #![forbid(unsafe_code)]
-//! Topology tests for bead vb-a001: for_each compiled parity fix.
-//!
-//! Verifies that `v1_primitive_lowering` emits the correct
-//! ForEachNext next-edge on the body SetConst so run-compiled
-//! does not reject the compiled IR as unreachable.
 
 use vb_compile::{YamlCompiler, compile_workflow, lower_set, lower_steps_to_ir};
 use vb_core::ids::{ConstIdx, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::workflow::{CompiledNodeKind, WorkflowParts, node};
 
-// ---------------------------------------------------------------------------
-// Corpus YAML for the for_each workflow under vb-a001
-// ---------------------------------------------------------------------------
-
 const FOREACH_YAML: &str = "version: velvet-ballistics/v1\nname: fuzz_foreach\nwhen:\n  manual: {}\ninputs:\n  items:\n    is: list\n    of: any\n    max: 2\nsteps:\n  - id: loop\n    for_each:\n      variable: entry\n      input: \"$input.items\"\n      at_once: 1\n      steps:\n        - id: capture\n          set:\n            output: seen\n            value: \"1\"\n  - id: done\n    finish:\n      result: $input.items\n";
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 fn compile_yaml(yaml: &str) -> Result<vb_core::CompiledWorkflow, Box<dyn std::error::Error>> {
     let workflow = compile_workflow(yaml.as_bytes()).map_err(|errors| {
@@ -27,7 +14,6 @@ fn compile_yaml(yaml: &str) -> Result<vb_core::CompiledWorkflow, Box<dyn std::er
     Ok(workflow)
 }
 
-/// Returns node kind names in StepIdx order.
 fn node_kind_names(parts: &WorkflowParts) -> Vec<&'static str> {
     parts
         .nodes
@@ -72,14 +58,6 @@ fn node_kind_names(parts: &WorkflowParts) -> Vec<&'static str> {
         .collect()
 }
 
-// ---------------------------------------------------------------------------
-// vb-a001 topology tests (compiled YAML path)
-// ---------------------------------------------------------------------------
-
-/// TEST-001: for_each compiled IR has the expected node kind sequence.
-///
-/// After v1_primitive_lowering the sequence must be:
-///   [BuildList, source taint, ForEachStart, body, append, ForEachNext, ForEachJoin, Finish]
 #[test]
 fn vb_a001_for_each_node_kind_sequence() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile_yaml(FOREACH_YAML)?;
@@ -101,7 +79,6 @@ fn vb_a001_for_each_node_kind_sequence() -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
-/// TEST-002: body SetConst next edge points to ForEachNext (the vb-a001 fix).
 #[test]
 fn vb_a001_body_setconst_next_points_to_foreachnext() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile_yaml(FOREACH_YAML)?;
@@ -165,11 +142,6 @@ fn vb_a001_body_setconst_next_points_to_foreachnext() -> Result<(), Box<dyn std:
     Ok(())
 }
 
-/// TEST-003: manually constructed for_each with correct body→ForEachNext chain
-/// passes lower_steps_to_ir validation.
-///
-/// This is the direct parity test: building the IR node-by-node and verifying
-/// that a properly connected for_each passes validation.
 #[test]
 fn vb_a001_lower_steps_to_ir_accepts_connected_foreach() -> Result<(), Box<dyn std::error::Error>> {
     let input = node(
@@ -193,7 +165,6 @@ fn vb_a001_lower_steps_to_ir_accepts_connected_foreach() -> Result<(), Box<dyn s
         None,
     );
 
-    // The body continues to ForEachNext after the explicit input seed.
     let body_set = lower_set(
         StepIdx::new(2),
         SlotIdx::new(1),
@@ -237,8 +208,6 @@ fn vb_a001_lower_steps_to_ir_accepts_connected_foreach() -> Result<(), Box<dyn s
     Ok(())
 }
 
-/// TEST-004: lower_steps_to_ir rejects for_each where body SetConst has no
-/// next edge (the vb-a001 bug condition).
 #[test]
 fn vb_a001_lower_steps_to_ir_rejects_disconnected_body() -> Result<(), Box<dyn std::error::Error>> {
     let input = node(
@@ -262,13 +231,7 @@ fn vb_a001_lower_steps_to_ir_rejects_disconnected_body() -> Result<(), Box<dyn s
         None,
     );
 
-    // BUG: body SetConst next = None → unreachable nodes
-    let body_set = lower_set(
-        StepIdx::new(2),
-        SlotIdx::new(1),
-        ConstIdx::new(0),
-        None, // ← missing next edge
-    );
+    let body_set = lower_set(StepIdx::new(2), SlotIdx::new(1), ConstIdx::new(0), None);
 
     let foreach_next = node(
         StepIdx::new(3),
@@ -313,7 +276,6 @@ fn vb_a001_lower_steps_to_ir_rejects_disconnected_body() -> Result<(), Box<dyn s
     Ok(())
 }
 
-/// TEST-005: all three compile APIs produce identical for_each topology.
 #[test]
 fn vb_a001_all_compile_apis_agree_on_foreach_topology() -> Result<(), Box<dyn std::error::Error>> {
     let w1 = compile_yaml(FOREACH_YAML)?;
@@ -334,7 +296,6 @@ fn vb_a001_all_compile_apis_agree_on_foreach_topology() -> Result<(), Box<dyn st
     Ok(())
 }
 
-/// TEST-006: input, iterator, item and body output have distinct slots.
 #[test]
 fn vb_a001_for_each_slots_have_distinct_roles() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile_yaml(FOREACH_YAML)?;
@@ -393,7 +354,6 @@ fn vb_a001_for_each_slots_have_distinct_roles() -> Result<(), Box<dyn std::error
     Ok(())
 }
 
-/// TEST-007: ForEachStart body/done/iterator_slot are all valid.
 #[test]
 fn vb_a001_foreachstart_fields_valid() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile_yaml(FOREACH_YAML)?;
@@ -425,7 +385,6 @@ fn vb_a001_foreachstart_fields_valid() -> Result<(), Box<dyn std::error::Error>>
     Ok(())
 }
 
-/// TEST-008: ForEachNext targets are in-bounds.
 #[test]
 fn vb_a001_foreachnext_targets_in_bounds() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile_yaml(FOREACH_YAML)?;
@@ -448,7 +407,6 @@ fn vb_a001_foreachnext_targets_in_bounds() -> Result<(), Box<dyn std::error::Err
     Ok(())
 }
 
-/// TEST-009: canonical materialization includes initialization, taint and a join.
 #[test]
 fn vb_a001_for_each_node_count_is_four() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile_yaml(FOREACH_YAML)?;
@@ -460,7 +418,6 @@ fn vb_a001_for_each_node_count_is_four() -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
-/// TEST-010: finish node is last and has no next edge.
 #[test]
 fn vb_a001_finish_is_last_with_no_next() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile_yaml(FOREACH_YAML)?;
@@ -477,7 +434,6 @@ fn vb_a001_finish_is_last_with_no_next() -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
-/// TEST-011: for_each nodes are at expected StepIdx positions.
 #[test]
 fn vb_a001_foreach_nodes_at_expected_positions() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile_yaml(FOREACH_YAML)?;

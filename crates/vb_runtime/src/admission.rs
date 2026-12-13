@@ -1,32 +1,4 @@
 #![forbid(unsafe_code)]
-//! Runtime admission control for workflow runs.
-//!
-//! `RunAdmission` records the artifact digest, granted capabilities,
-//! and admission policy for each accepted run. `AdmissionError` enumerates
-//! the reasons a submit may be rejected at the admission gate.
-//!
-//! The implementation is split across focused chunks under `parts/`.
-//! All chunks share the parent module's `use` declarations and are
-//! `include!`-d into this shell to keep the public API and tests
-//! unchanged. Splitting by domain responsibility:
-//!
-//! - `chunk_001_types_errors_traits` - REQUIRED_GATE_COUNT, error enums,
-//!   and the `ArtifactStore` / `AcceptedArtifactStore` trait surface.
-//! - `chunk_002_records` - `RunAdmission` and `AdmissionBudgetRequest`
-//!   value types and their accessors.
-//! - `chunk_003_stores` - `AlwaysPresentArtifactStore`,
-//!   `MissingAcceptedArtifactStore`, and `StorageArtifactStore`
-//!   implementations of the artifact store traits.
-//!   The concrete `impl AcceptedArtifactStore for AlwaysPresentArtifactStore`
-//!   remains in this included chunk.
-//! - `chunk_004_validation` - envelope validation helpers and
-//!   `ArtifactEnvelopeError` -> `AdmissionError` mapping.
-//! - `chunk_005_admit_core` - the policy-dispatched
-//!   `admit_run` / `admit_artifact_run` entry points and the strict
-//!   `admit_artifact_run_with_certificate_floor` path.
-//! - `chunk_006_admit_budget` - aggregate resource budget admission
-//!   (`admit_run_with_budget`, `admit_run_with_budget_policy`,
-//!   `map_budget_error`) and `check_capability`.
 
 use std::sync::Arc;
 use thiserror::Error;
@@ -43,10 +15,6 @@ use vb_storage::RunInputBinding;
 use vb_storage::RunPolicyPin;
 use vb_storage::compat::CompatDecision;
 
-/// Performs artifact admission plus aggregate resource capacity admission.
-///
-/// Capacity failures are reported through `ResourceCapacityExceeded` with the
-/// resource name and the compared `requested` / `available` values preserved.
 pub fn admit_run_with_budget(
     store: &dyn ArtifactStore,
     policy: RuntimePolicy,
@@ -70,7 +38,6 @@ pub fn admit_run_with_budget(
     )
 }
 
-/// Performs artifact admission plus policy and aggregate capacity admission.
 pub fn admit_run_with_budget_policy(
     store: &dyn ArtifactStore,
     policy: RuntimePolicy,
@@ -100,13 +67,6 @@ pub fn admit_run_with_budget_policy(
     ))
 }
 
-/// Performs artifact admission plus tenant-scoped cost quota admission,
-/// then the usual policy and aggregate capacity admission.
-///
-/// The tenant quota caps the tenant's already-admitted cost plus this run's
-/// cost. This explicit-sum path is retained for callers without a shard
-/// usage snapshot; snapshot holders use
-/// [`admit_run_with_budget_and_tenant_quota_from_snapshot`].
 #[allow(clippy::too_many_arguments)]
 pub fn admit_run_with_budget_and_tenant_quota(
     store: &dyn ArtifactStore,
@@ -127,14 +87,6 @@ pub fn admit_run_with_budget_and_tenant_quota(
     admit_run_with_budget_policy(store, policy, digest, run_id, caps, budget)
 }
 
-/// Performs artifact admission plus tenant-scoped cost quota admission
-/// summed from a shard usage snapshot, then the usual policy and aggregate
-/// capacity admission.
-///
-/// The tenant's already-admitted cost is summed from `usage` for
-/// `tenant`; no caller-supplied sum is trusted. The returned admission
-/// records the tenant, so the shard can record this run's cost against
-/// it in the snapshot with [`ShardUsageSnapshot::record_tenant_cost`].
 #[allow(clippy::too_many_arguments)]
 pub fn admit_run_with_budget_and_tenant_quota_from_snapshot(
     store: &dyn ArtifactStore,
@@ -158,12 +110,6 @@ pub fn admit_run_with_budget_and_tenant_quota_from_snapshot(
     Ok(admission.with_tenant(tenant))
 }
 
-/// Performs artifact admission plus shard-wide cost quota admission,
-/// then the usual policy and aggregate capacity admission.
-///
-/// The global quota caps the shard's already-admitted cost plus this run's
-/// cost; the shard usage snapshot carries no summed global cost, so the
-/// shard's summed cost is passed explicitly.
 #[allow(clippy::too_many_arguments)]
 pub fn admit_run_with_budget_and_global_quota(
     store: &dyn ArtifactStore,
@@ -202,10 +148,6 @@ fn validate_requested_budget(budget: &AdmissionBudgetRequest) -> Result<(), Admi
         .map_err(map_budget_error)
 }
 
-/// Checks whether a capability is granted for an action.
-///
-/// Returns `Ok(())` if the action's capability is covered by the granted set,
-/// or `Err(AdmissionError::CapabilityDenied)` otherwise.
 pub fn check_capability(
     action: ActionId,
     required: &Capability,
@@ -235,8 +177,6 @@ mod tests;
 
 #[cfg(test)]
 mod artifact_envelope_tests {
-    // Tests are in artifact_envelope_tests.rs
-    // but we include them here via the module system.
     include!("admission/artifact_envelope_tests.rs");
 }
 

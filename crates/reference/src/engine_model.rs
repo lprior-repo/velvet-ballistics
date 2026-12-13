@@ -1,8 +1,3 @@
-//! Reference engine model.
-//!
-//! This is a slow, obvious reference implementation for the execution engine.
-//! Use this to verify the optimized implementation matches this behavior.
-
 use vb_core::engine::{EngineSignal, StepBudget};
 use vb_core::frame::{RunFrame, StepState};
 use vb_core::ids::StepIdx;
@@ -65,8 +60,6 @@ impl EngineModel {
     }
 }
 
-/// Every [`vb_core::value::SlotValue`] is a valid finish value: the value model
-/// carries no invalid sentinel, so any finished signal validates.
 pub fn validate_finish_signal(_signal: &EngineSignal) -> bool {
     true
 }

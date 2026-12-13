@@ -2,10 +2,6 @@ use super::facts::Facts;
 use super::{StepKind, Taint, TypedValue, ValueFact, ValueType, WorkflowTypes};
 use crate::{ValidationError, ValidationResult};
 
-// ---------------------------------------------------------------------------
-// Internal: step validation
-// ---------------------------------------------------------------------------
-
 pub(crate) fn validate_step_types(
     workflow: &WorkflowTypes,
     facts: &Facts,
@@ -38,14 +34,8 @@ pub(crate) fn validate_step_taint(
                 let fact = resolve_value(value, facts, slots);
                 write_slot(slots, index, fact);
             }
-            StepKind::Choose { .. } => {
-                // Taint pass only: no taint is produced or leaked by a branch
-                // condition. Type checking of the condition is handled by
-                // validate_step_types.
-            }
+            StepKind::Choose { .. } => {}
             StepKind::Finish { result } => {
-                // Section 47: No rejection of Secret or DerivedFromSecret results
-                // Taint is tracked but does not cause rejection in Finish
                 let _fact = resolve_value(result, facts, slots);
             }
         }

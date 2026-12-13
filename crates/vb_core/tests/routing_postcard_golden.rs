@@ -1,8 +1,3 @@
-//! Postcard golden bytes for `CompiledNode` routing planes.
-//!
-//! Routing retains its legacy prefix. The numeric retry policy appends one
-//! Option discriminant; old complete node encodings require artifact migration.
-
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{
     CompiledNode, CompiledNodeKind, ErrorRouting, NodeContinuation, NodeOutput, NodeRouting,
@@ -129,13 +124,7 @@ fn routed_node_appends_absent_retry_to_legacy_option_prefix() {
     assert_eq!(
         encode(&node),
         vec![
-            0x00, // id
-            0x01, 0x01, // output: Some(1)
-            0x01, 0x02, // next: Some(2)
-            0x01, 0x03, // on_error: Some(3)
-            0x01, 0x04, // error_slot: Some(4)
-            0x00, // kind: Nop
-            0x00, // retry: None
+            0x00, 0x01, 0x01, 0x01, 0x02, 0x01, 0x03, 0x01, 0x04, 0x00, 0x00,
         ]
     );
 }

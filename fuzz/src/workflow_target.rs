@@ -1,10 +1,3 @@
-//! Workflow compilation, IR, and resource budget fuzzing targets.
-//
-// The strict fuzz clippy denies `indexing_slicing`, `as_conversions`,
-// `let_underscore_must_use`, and `arithmetic_side_effects`. The broad
-// `#![allow(...)]` lines that previously suppressed those lints have been
-// removed so the strict gate is enforceable. The remaining allows are
-// documentary lints the strict command does not deny.
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::must_use_candidate)]
 #![allow(clippy::missing_panics_doc)]

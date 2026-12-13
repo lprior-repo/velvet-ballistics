@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Together parallel-branch primitive handlers.
 
 use vb_core::errors::EngineError;
 use vb_core::frame::RunFrame;
@@ -14,12 +13,6 @@ use super::helpers::{
 mod accumulator;
 use accumulator::{append_to_accumulator, collect_join_result};
 
-/// Executes TogetherStart: forks into the first branch.
-///
-/// In a deterministic synchronous runtime, together branches execute
-/// sequentially in declaration order. TogetherStart creates an empty
-/// accumulator list in the output slot, then jumps to the first
-/// TogetherBranch node.
 pub fn together_start(
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -89,17 +82,6 @@ fn validate_together_targets(
     Ok((iter_output, first_branch))
 }
 
-/// Executes TogetherBranch: runs one branch body and appends its result.
-///
-/// For branches after the first, the output slot holds the previous
-/// branch body result written by the branch body.
-/// This function reads that result from the output slot, reads the
-/// accumulator list from the dedicated accumulator slot, appends the
-/// result, writes the updated accumulator list back, then jumps to the
-/// branch entry.
-///
-/// For the first branch, no previous result exists so only the jump
-/// occurs.
 pub fn together_branch(
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -120,7 +102,6 @@ pub fn together_branch(
     jump_to(run, entry)
 }
 
-/// Executes TogetherJoin: waits for all branches and merges results.
 pub fn together_join(
     run: &mut RunFrame,
     store: &mut ValueStore,

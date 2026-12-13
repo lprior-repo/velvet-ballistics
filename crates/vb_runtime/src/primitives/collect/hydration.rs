@@ -2,7 +2,6 @@ fn core_event_seq(seq: vb_storage::EventSeq) -> EventSeq {
     EventSeq::new(seq.get())
 }
 
-/// Builds collect pagination state from durable journal events recovered for a run.
 pub fn hydrate_collect_states_from_recovered_journal(
     events: &[JournalEvent],
 ) -> Result<CollectStates, EngineError> {

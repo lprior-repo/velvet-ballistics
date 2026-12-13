@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Contract diagnostic code and message mapping.
 
 use crate::ValidationError;
 use crate::diag::diag_codes::*;

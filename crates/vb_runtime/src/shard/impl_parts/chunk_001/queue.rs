@@ -1,10 +1,4 @@
 impl Shard {
-    /// Enqueues a command. Returns `QueueFull` on overflow.
-    /// For submit variants, validates journal health before enqueueing
-    /// because handle_submit writes to journal before returning.
-    /// When an admitted per-run queue depth is resolvable for the
-    /// command's run, enqueueing past it returns
-    /// `PerRunQueueDepthExceeded` and the command is not queued.
     pub fn enqueue(&self, cmd: ShardCommand) -> RuntimeResult<()> {
         if self.control.shutting_down {
             return Err(RuntimeError::ShutdownInProgress);
@@ -89,7 +83,6 @@ impl Shard {
             | ShardCommand::SubmitWithInputsAndContracts { .. }
             | ShardCommand::SubmitTenantScoped { .. }
             | ShardCommand::SubmitTenantWithInputsAndContracts { .. } => {
-                // Probe journal health before accepting the command.
                 self.journal.probe()?;
             }
             _ => {}
@@ -117,13 +110,6 @@ impl Shard {
             .enqueue_with_reservation(command, limit, None, Some(&self.quota))
     }
 
-    /// Resolves the admitted per-run queue depth for a command, when one
-    /// is available at enqueue time. An active run's attached budget
-    /// governs; a submit variant's workflow budget is the budget that
-    /// admission will attach; a recovery command's historical admission
-    /// governs when it carries one. Commands for runs with no attached
-    /// budget, and run-less commands, have no per-run cap here and are
-    /// bounded only by shard-wide queue capacity.
     fn admitted_queue_depth(&self, cmd: &ShardCommand) -> RuntimeResult<Option<u32>> {
         match cmd {
             ShardCommand::Submit { workflow, .. }
@@ -171,37 +157,31 @@ impl Shard {
             .map(|budget| budget.max_queue_depth)
     }
 
-    /// Returns the number of commands currently pending for a run.
     #[must_use]
     pub fn command_queue_pending_for(&self, run: RunId) -> u32 {
         self.command_queue.pending_for(run)
     }
 
-    /// Returns the number of commands currently in the queue.
     #[must_use]
     pub fn command_queue_len(&self) -> usize {
         self.command_queue.len()
     }
 
-    /// Returns the remaining free slots in the command queue.
     #[must_use]
     pub fn remaining_capacity(&self) -> usize {
         self.command_queue.remaining_capacity()
     }
 
-    /// Returns true if the command queue is full.
     #[must_use]
     pub fn is_queue_full(&self) -> bool {
         self.command_queue.is_full()
     }
 
-    /// Returns the command queue capacity.
     #[must_use]
     pub fn command_queue_capacity(&self) -> usize {
         self.command_queue.capacity()
     }
 
-    /// Returns the number of active runs on this shard.
     #[must_use]
     pub fn active_run_count(&self) -> usize {
         self.runs

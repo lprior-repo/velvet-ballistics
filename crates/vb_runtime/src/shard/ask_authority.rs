@@ -5,13 +5,11 @@ use super::types::{AskAnswer, AskTicket, PendingAskAuthority, PendingTimerKind, 
 use crate::{RuntimeError, RuntimeResult};
 
 impl Shard {
-    /// Looks up the ticket for the currently pending ask boundary.
     #[must_use]
     pub fn lookup_pending_ask_ticket(&self, run: RunId, ask_step: StepIdx) -> Option<AskTicket> {
         self.pending_ask_ticket(run, ask_step)
     }
 
-    /// Looks up the ticket for the run's pending ask whose answer slot is `slot`.
     #[must_use]
     pub(crate) fn lookup_pending_ask_ticket_for_slot(
         &self,

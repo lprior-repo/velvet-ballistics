@@ -1,9 +1,3 @@
-//! Kani harnesses for Gate 10 - Node-kind-specific constraints.
-//!
-//! K8: ForEachStart has matching ForEachJoin
-//! K9: TogetherStart has matching TogetherJoin
-//! K10: ReduceStart has matching ReduceFinish
-//! K11: CollectStart has matching CollectFinish
 
 #![forbid(unsafe_code)]
 
@@ -12,7 +6,6 @@ use vb_core::value::ConstValue;
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, ResourceContract, WorkflowParts};
 use vb_validate::gates::validate_gate_10_node_kind_specific;
 
-/// K8: For all ForEachStart nodes, exists matching ForEachJoin.
 #[kani::proof]
 fn kani_gate_10_foreach_start_matches() {
     let body_idx: u16 = kani::any();
@@ -82,7 +75,6 @@ fn kani_gate_10_foreach_start_matches() {
     );
 }
 
-/// K9: For all TogetherStart nodes, exists matching TogetherJoin.
 #[kani::proof]
 fn kani_gate_10_together_start_matches() {
     let join_idx: u16 = kani::any();
@@ -152,7 +144,6 @@ fn kani_gate_10_together_start_matches() {
     );
 }
 
-/// K10: For all ReduceStart nodes, exists matching ReduceFinish.
 #[kani::proof]
 fn kani_gate_10_reduce_start_matches() {
     let body_idx: u16 = kani::any();
@@ -223,7 +214,6 @@ fn kani_gate_10_reduce_start_matches() {
     );
 }
 
-/// K11: For all CollectStart nodes, exists matching CollectFinish.
 #[kani::proof]
 fn kani_gate_10_collect_start_matches() {
     let body_idx: u16 = kani::any();

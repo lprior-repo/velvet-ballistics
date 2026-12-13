@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Response preparation and partial-write ownership, in protocol order.
 use super::{IpcResponse, IpcServerError};
 use crate::IpcFrameHeader;
 use mio::{Registry, Token, net::UnixStream};

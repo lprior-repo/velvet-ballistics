@@ -1,4 +1,3 @@
-/// validate_collect_state accepts when page_size == limit.
 #[test]
 fn validate_collect_state_accepts_page_size_at_limit() -> Result<(), String> {
     let state = CollectPaginationState {
@@ -17,7 +16,6 @@ fn validate_collect_state_accepts_page_size_at_limit() -> Result<(), String> {
     Ok(())
 }
 
-/// validate_collect_state accepts when item_count == limit.
 #[test]
 fn validate_collect_state_accepts_item_count_at_limit() -> Result<(), String> {
     let state = CollectPaginationState {
@@ -36,14 +34,12 @@ fn validate_collect_state_accepts_item_count_at_limit() -> Result<(), String> {
     Ok(())
 }
 
-/// checked_add_usize with zero operands succeeds.
 #[test]
 fn checked_add_usize_zero_plus_zero() -> Result<(), String> {
     let result = checked_add_usize(0, 0, "zero test").map_err(|e| format!("{e:?}"))?;
     ensure(result == 0, format!("expected 0, got {result}"))
 }
 
-/// CollectStates find with matching key but wrong slot returns None.
 #[test]
 fn collect_states_find_returns_none_for_wrong_slot() -> Result<(), String> {
     let mut states = CollectStates::new();
@@ -67,7 +63,6 @@ fn collect_states_find_returns_none_for_wrong_slot() -> Result<(), String> {
     )
 }
 
-/// Multiple rounds of start -> next produce independent state.
 #[test]
 fn collect_repeated_start_next_cycles() -> Result<(), String> {
     let mut run = fresh_frame();
@@ -98,9 +93,7 @@ fn collect_repeated_start_next_cycles() -> Result<(), String> {
     )
     .map_err(|e| format!("start 1: {e:?}"))?;
 
-    // collect_start routes to body for non-empty list, retaining state.
     ensure(run.pc() == body, "first cycle should start at body")?;
-    // collect_next exhausts remaining items and routes to done.
     let next_result = collect_next(&mut run, &mut store, &mut states, collector, body, done);
     ensure(
         next_result == Ok(vb_core::EngineSignal::Continue),
@@ -398,9 +391,7 @@ fn collect_next_writes_empty_page_and_removes_state_after_last_item() -> Result<
     .map_err(|e| format!("collect_start: {e:?}"))?;
     let _first_page = slot_list_id(&run, collector)?;
 
-    // collect_start routes to body for non-empty list, retaining state.
     assert_eq!(run.pc(), body);
-    // collect_next sees cursor at item_count and routes to done.
     let next_result = collect_next(&mut run, &mut store, &mut states, collector, body, done);
     assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
@@ -441,11 +432,6 @@ fn collect_next_rejects_empty_non_current_page_without_removing_state() -> Resul
     Ok(())
 }
 
-// =========================================================================
-// vb-qi37.3.1 RED PHASE: collect state isolation contract tests.
-// These tests encode the approved bead plan and are expected to fail until
-// the implementation changes collect pagination completion/isolation behavior.
-// =========================================================================
 
 fn qi37_start_collect_with_items(
     items: Vec<SlotValue>,
@@ -495,7 +481,6 @@ fn collect_start_exact_page_limit_finishes_without_active_pagination_state() -> 
     let (mut run, mut store, mut states, _source, collector, _body, done) =
         qi37_start_collect_with_items(vec![SlotValue::I64(10), SlotValue::I64(20)], 2)?;
 
-    // collect_start routes to body for non-empty list, retaining state.
     assert_eq!(run.pc(), StepIdx::new(1));
     assert_slot_list_items(
         &run,
@@ -503,13 +488,11 @@ fn collect_start_exact_page_limit_finishes_without_active_pagination_state() -> 
         collector,
         &[SlotValue::I64(10), SlotValue::I64(20)],
     );
-    // State is retained until collect_next exhausts.
     let retained = states
         .capture_state(run.run_id(), collector)
         .ok_or("missing retained state")?;
     assert_eq!(retained.cursor, 2);
     assert_eq!(retained.item_count, 2);
-    // collect_next sees cursor at item_count and routes to done.
     let next_result = collect_next(
         &mut run,
         &mut store,
@@ -552,12 +535,6 @@ fn collect_next_returns_cursor_beyond_source_error_when_cursor_is_one_above_sour
     Ok(())
 }
 
-// =========================================================================
-// vb-qi37.3 STATE 5 RED PHASE: collect pagination durability/hydration.
-// These tests intentionally target the approved typed API from the bead plan.
-// The typed variants/kinds do not exist yet; compile failure is valid red
-// evidence for State 6 and must not be hidden by accepting generic errors.
-// =========================================================================
 
 fn qi37_3_valid_state(
     run_id: RunId,

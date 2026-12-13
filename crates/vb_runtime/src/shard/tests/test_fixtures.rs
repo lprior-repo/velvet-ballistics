@@ -1,10 +1,7 @@
-//! Shared test fixture helpers for action contracts and capability grants.
-
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::ActionId;
 
-/// Create action contracts for all action IDs from 0 through the given maximum.
 pub(crate) fn contracts_through(max_action: ActionId) -> Box<[ActionContract]> {
     let target = max_action.get();
     let mut contracts = Vec::new();
@@ -36,7 +33,6 @@ pub(crate) fn contracts_through(max_action: ActionId) -> Box<[ActionContract]> {
     contracts.into_boxed_slice()
 }
 
-/// Create a capability set that grants the contract capability for the given action.
 pub(crate) fn contract_capability_for(action: ActionId) -> CapabilitySet {
     CapabilitySet::from_grants(Box::new([Capability::new(
         "__contract_required__".into(),

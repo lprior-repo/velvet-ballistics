@@ -1,23 +1,10 @@
 #![forbid(unsafe_code)]
-//! PO-015: Kani harness verifying CoreError, RuntimeError, and JournalError
-//! symbolic_code() returns registered SymbolicCode.
-//!
-//! Proves: For each variant of CoreError (46), RuntimeError (25+), and
-//! JournalError (28), symbolic_code() returns a SymbolicCode in CODE_REGISTRY;
-//! never returns None; never panics.
-//!
-//! Bound: ~100 total variants across 3 error types (unwind=100)
-//! Note: This file is a workspace_tests test target, compiled with --crate workspace_tests.
 
 #![cfg(kani)]
 
-/// Minimal SymbolicCode model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SymbolicCode(&'static str);
 
-// ---------------------------------------------------------------------------
-// CoreError model (46 variants — representative subset)
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone)]
 pub enum CoreError {
@@ -69,7 +56,6 @@ pub enum CoreError {
     WorkflowDigestMismatch,
 }
 
-/// CoreError::symbolic_code() — maps each variant to its registered code.
 impl CoreError {
     #[must_use]
     pub fn symbolic_code(&self) -> SymbolicCode {
@@ -124,9 +110,6 @@ impl CoreError {
     }
 }
 
-// ---------------------------------------------------------------------------
-// RuntimeError model (25+ variants — representative subset)
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone)]
 pub enum RuntimeError {
@@ -194,9 +177,6 @@ impl RuntimeError {
     }
 }
 
-// ---------------------------------------------------------------------------
-// JournalError model (28 variants — representative subset)
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone)]
 pub enum JournalError {
@@ -266,9 +246,6 @@ impl JournalError {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Full registry (subset needed by these error types)
-// ---------------------------------------------------------------------------
 
 const REGISTERED_CODES: &[&str] = &[
     "INVALID_COMPILED_WORKFLOW", "RUNTIME_BUDGET_EXHAUSTED", "RUNTIME_STEP_LIMIT",
@@ -310,8 +287,6 @@ fn is_registered(name: &str) -> bool {
 mod harnesses {
     use super::*;
 
-    /// PO-015: Every CoreError, RuntimeError, and JournalError variant maps
-    /// to a registered SymbolicCode.
     #[kani::proof]
     #[kani::unwind(100)]
     fn kani_error_types_symbolic_code() {
@@ -375,21 +350,18 @@ mod harnesses {
             JournalError::CompactionFailed, JournalError::StorageSealed,
         ];
 
-        // Verify CoreError
         for (i, err) in core_errors.iter().enumerate() {
             let code = err.symbolic_code();
             assert!(is_registered(code.0),
                 "CoreError variant {}: code '{}' must be registered", i, code.0);
         }
 
-        // Verify RuntimeError
         for (i, err) in runtime_errors.iter().enumerate() {
             let code = err.symbolic_code();
             assert!(is_registered(code.0),
                 "RuntimeError variant {}: code '{}' must be registered", i, code.0);
         }
 
-        // Verify JournalError
         for (i, err) in journal_errors.iter().enumerate() {
             let code = err.symbolic_code();
             assert!(is_registered(code.0),

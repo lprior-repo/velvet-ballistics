@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Recovery watermark cross-check tests.
-//!
-//! Verifies that sequence watermarks (first_seq, last_seq, snapshot seq)
-//! maintain expected invariants across recovery paths.
 
 use vb_core::{ActionId, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_storage::recovery::{
@@ -59,10 +55,6 @@ fn make_snapshot(run: RunId, seq: u64) -> RunSnapshot {
         taint: vec![0, 0],
     }
 }
-
-// ---------------------------------------------------------------------------
-// Core watermark invariant tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn watermark_first_seq_equals_first_event_seq() -> Result<(), Box<dyn std::error::Error>> {
@@ -121,10 +113,6 @@ fn watermark_single_event_has_equal_first_and_last_seq() -> Result<(), Box<dyn s
     assert_eq!(summary.first_seq, EventSeq::new(42));
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Snapshot + tail watermark cross-checks
-// ---------------------------------------------------------------------------
 
 #[test]
 fn watermark_snapshot_seq_lt_summary_first_seq() -> Result<(), Box<dyn std::error::Error>> {
@@ -203,10 +191,6 @@ fn watermark_snapshot_plus_tail_rejects_event_before_snapshot_seq() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Full-journal vs snapshot+tail watermark parity
-// ---------------------------------------------------------------------------
-
 #[test]
 fn watermark_full_journal_vs_snapshot_tail_parity() -> Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(1);
@@ -234,10 +218,6 @@ fn watermark_full_journal_vs_snapshot_tail_parity() -> Result<(), Box<dyn std::e
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// EventSeq::MAX overflow sentinel rejection
-// ---------------------------------------------------------------------------
 
 #[test]
 fn watermark_max_seq_rejected_in_validation() {
@@ -299,10 +279,6 @@ fn watermark_max_minus_one_to_max_rejected() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Empty-tail + MAX-snapshot edge case
-// ---------------------------------------------------------------------------
-
 #[test]
 fn watermark_empty_tail_with_max_snapshot_ok() {
     let run = RunId::new(1);
@@ -321,10 +297,6 @@ fn watermark_empty_tail_with_max_snapshot_ok() {
         "empty tail with MAX snapshot should succeed"
     );
 }
-
-// ---------------------------------------------------------------------------
-// Varied event variant coverage
-// ---------------------------------------------------------------------------
 
 #[test]
 fn watermark_varied_event_variants_preserve_seq() -> Result<(), Box<dyn std::error::Error>> {
@@ -408,10 +380,6 @@ fn watermark_varied_event_variants_preserve_seq() -> Result<(), Box<dyn std::err
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Journal-backed recovery watermark tests
-// ---------------------------------------------------------------------------
-
 #[test]
 fn watermark_journal_recovery_first_and_last_seq() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempfile::tempdir()?;
@@ -455,10 +423,6 @@ fn watermark_journal_recovery_rejects_max_seq() -> Result<(), Box<dyn std::error
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Frame seed recovery watermark tests
-// ---------------------------------------------------------------------------
-
 #[test]
 fn watermark_frame_seed_first_and_last_seq() -> Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(1);
@@ -494,10 +458,6 @@ fn watermark_frame_seed_rejects_max_seq() {
         "frame seed recovery must reject EventSeq::MAX"
     );
 }
-
-// ---------------------------------------------------------------------------
-// Property-based tests
-// ---------------------------------------------------------------------------
 
 use proptest::prelude::*;
 

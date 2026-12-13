@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Duplicate key detection for YAML profile.
 
 use std::collections::HashSet;
 
@@ -18,7 +17,6 @@ struct MappingFrame {
     expecting_key: bool,
 }
 
-/// Reject duplicate keys in a list of key strings.
 pub fn reject_duplicate_keys(keys: &[&str]) -> YamlResult<()> {
     let mut seen = HashSet::with_capacity(keys.len());
     for &key in keys {
@@ -29,18 +27,11 @@ pub fn reject_duplicate_keys(keys: &[&str]) -> YamlResult<()> {
     Ok(())
 }
 
-/// Extract the YAML core schema suffix from a full (`tag:yaml.org,2002:...`)
-/// or shorthand (`!!...`) core tag.
 fn core_tag_suffix(tag: &str) -> Option<&str> {
     tag.strip_prefix("tag:yaml.org,2002:")
         .or_else(|| tag.strip_prefix("!!"))
 }
 
-/// Identity of a mapping key: quoted scalars stay distinct from plain
-/// scalars with the same text, plain integers/floats/booleans/nulls normalize
-/// to their typed value, and allowed YAML core tags (`!!str`, `!!int`,
-/// `!!bool`, `!!null`, `!!float`) normalize to the same canonical identity as
-/// their untagged equivalents.
 fn key_identity(value: &str, style: ScalarStyle, tag: Option<&str>) -> String {
     if let Some(tag) = tag {
         return match core_tag_suffix(tag) {
@@ -157,10 +148,6 @@ fn is_valid_yaml_decimal_float(value: &str, require_float_syntax: bool) -> bool 
 }
 
 fn parse_plain_int(value: &str) -> Option<i64> {
-    // Manual checked parse: no Result is discarded and no lossy conversion
-    // hides an overflow (out-of-range keys simply keep string identity).
-    // Negative values accumulate downward so i64::MIN (-9223372036854775808)
-    // parses without overflowing i64::MAX.
     let (negative, digits, radix) = if let Some(hex) = value.strip_prefix("0x") {
         (false, hex, 16_u32)
     } else if let Some(oct) = value.strip_prefix("0o") {
@@ -188,7 +175,6 @@ fn parse_plain_int(value: &str) -> Option<i64> {
     }
 }
 
-/// Reject duplicate mapping keys by tracking state through the event stream.
 pub fn reject_duplicate_mapping_keys(events: &[YamlEvent]) -> YamlResult<()> {
     let mut stack: Vec<Container> = Vec::new();
     for event in events {
@@ -241,7 +227,6 @@ fn reject_container_key(
                 expected: "string",
             });
         }
-        // Container in value position completes the pending pair.
         frame.expecting_key = true;
     }
     Ok(())

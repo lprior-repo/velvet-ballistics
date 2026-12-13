@@ -131,7 +131,6 @@ fn every_direct_runtime_submit_checks_inputs_before_using_queue_capacity() -> Te
             journal.snapshot()?,
             Vec::<vb_runtime::journal::RuntimeJournalEvent>::new()
         );
-        // The sole queue slot must still accept a real caller's valid input.
         runtime.submit_compiled_with_inputs(
             run,
             workflow.clone(),
@@ -530,7 +529,6 @@ fn reject_omitted_retained_default(optional: bool) -> TestResult {
     )?;
     let slot = workflow.input_slots().first().ok_or("input missing")?.slot;
     assert_eq!(inputs.inputs(), &[(slot, SlotValue::I64(4))]);
-    // Retained bytes can be tampered with independently of their executable.
     let mut wire = serde_json::to_value(&inputs)?;
     *wire.get_mut("inputs").ok_or("inputs wire field")? =
         serde_json::to_value(Vec::<(vb_core::SlotIdx, SlotValue)>::new())?;
@@ -657,7 +655,6 @@ fn reject_rehashed_noncanonical_checkpoint(
     record: &vb_storage::OwnedRunInputsRecordV1,
     workflow: &CompiledWorkflow,
 ) -> TestResult {
-    // Postcard tuples preserve the exact ordered fields of the retained body.
     type Body = (
         u16,
         RunId,

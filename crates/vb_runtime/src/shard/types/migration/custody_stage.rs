@@ -1,10 +1,5 @@
-// Bounded queue-owned staging with retained refusal custody.
 use std::collections::VecDeque;
 
-/// Hands one staged entry to its destination; `Err` returns the unaccepted entry.
-///
-/// Concrete queue destinations implement this directly so the refusal value is
-/// not returned from a closure with a large `Err` type.
 pub(crate) trait Accept<T> {
     fn accept(self, entry: T) -> Result<(), T>;
 }
@@ -21,8 +16,6 @@ pub(crate) enum StageCreateError {
     Allocation,
 }
 
-// The owning queue retains this object through every refusal.
-// All allocation is in construction, before the first command is removed.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum TransferProgress {
     Empty,
@@ -81,8 +74,6 @@ impl<T> MigrationCustody<T> {
         Ok(())
     }
 
-    // The callback returns the unaccepted value as `Err`, e.g. ArrayQueue::push(...).
-    // No other stage insertion can occur while this exclusive borrow is held.
     pub(crate) fn transfer_front(&mut self, accept: impl Accept<T>) -> TransferProgress {
         if self.in_flight.is_none() {
             self.in_flight = self.entries.pop_front();

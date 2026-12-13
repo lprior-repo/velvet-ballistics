@@ -1,11 +1,3 @@
-// Verification artifact: proptest_choose_width.rs
-// Bead: vb-xi2f.13 | State: 5 (proof-writer)
-// PO: PO-PROPTEST-001 — choose_width result >= 1 and matches expected node count
-// Command: cargo test -p vb_compile --test proptest_choose_width -- --nocapture
-//
-// GOD RULE 1: Uses proptest strategies for random branch configurations.
-// GOD RULE 2: Binds to production compile_workflow (public API).
-
 #![forbid(unsafe_code)]
 
 use proptest::prelude::*;
@@ -14,10 +6,8 @@ fn choose_workflow_yaml(branch_body_counts: &[u8]) -> String {
     let mut yaml =
         String::from("version: velvet-ballistics/v1\nname: test\nwhen:\n  manual: {}\nsteps:\n");
 
-    // Setup step: create an output that the finish step can reference
     yaml.push_str("  - id: setup\n    set:\n      output: result\n      value: \"true\"\n");
 
-    // Choose step
     yaml.push_str("  - id: pick\n    choose:\n      branches:\n");
     for (i, &count) in branch_body_counts.iter().enumerate() {
         yaml.push_str(&format!("        - when: \"{}\"\n", i));
@@ -34,7 +24,6 @@ fn choose_workflow_yaml(branch_body_counts: &[u8]) -> String {
     }
     yaml.push_str("      otherwise: done\n");
 
-    // Finish step
     yaml.push_str("  - id: done\n    finish:\n      result: result\n");
 
     yaml
@@ -53,7 +42,6 @@ proptest! {
 
         if let Ok(workflow) = result {
             let nc = workflow.node_count();
-            // Expected nodes: 1 Setup + 1 ChooseSlot + sum(body steps) + 1 Finish
             let total_body: u16 = body_counts.iter().map(|&c| u16::from(c)).sum();
             let expected = 3u16.saturating_add(total_body);
             prop_assert_eq!(nc, expected,

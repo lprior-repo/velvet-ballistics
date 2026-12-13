@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-//! Expression lexer, parser, type checker, bytecode compiler, and evaluator.
-//!
-//! Owns the full expression evaluation pipeline for Velvet Ballistics.
 
 pub mod expr_bytecode;
 pub mod expr_eval;
@@ -20,7 +17,6 @@ mod expr_builtin_eval;
 #[cfg(test)]
 mod expr_eval_tests;
 
-// Re-exports for backward compatibility (vb_expr public API)
 pub use expr_bytecode as bytecode;
 pub use expr_eval as eval;
 pub use expr_lexer as lexer;
@@ -28,7 +24,6 @@ pub use expr_parser as parser;
 pub use expr_stack_ops as stack_ops;
 pub use expr_typecheck as typecheck;
 
-// Expression error type
 use thiserror::Error;
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
@@ -84,7 +79,6 @@ pub enum ExprError {
 
 pub type ExprResult<T> = Result<T, ExprError>;
 
-// Re-exports from expr modules (vb_expr public API)
 pub use bytecode::{
     ReferenceResolver, check_expr_stack_bound, compile_expr, compile_expr_to_bytecode,
     compile_expr_with_pool, compile_expr_with_resolver,
@@ -160,7 +154,6 @@ mod core_error_conversion_tests {
 
     #[test]
     fn core_error_fallback_maps_to_expr_unexpected_eof() {
-        // Use a CoreError variant not explicitly mapped
         let core_err = vb_core::CoreError::InvalidProgramCounter {
             step: vb_core::StepIdx::new(0),
         };

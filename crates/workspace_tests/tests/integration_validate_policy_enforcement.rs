@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for vb_validate policy enforcement edge cases.
-//!
-//! Tests validation gate enforcement on edge cases that require full
-//! WorkflowParts construction and pipeline execution.
 
 use vb_core::ids::{ConstIdx, SlotIdx, StepIdx, SymbolId};
 use vb_core::value::ConstValue;
@@ -25,15 +21,9 @@ fn nop_node(index: u16) -> CompiledNode {
     )
 }
 
-// ---------------------------------------------------------------------------
-// Gate 7: Expression stack depth edge cases
-// ---------------------------------------------------------------------------
-
-/// Gate 7: expression stack depth mismatch at declared boundary.
 #[test]
 fn gate_7_rejects_expression_stack_mismatch_at_boundary() -> Result<(), Box<dyn std::error::Error>>
 {
-    // Build an expression with actual max_stack = 2 but declared = 1
     let ops = vec![
         ExprOp::LoadSlot(SlotIdx::new(0)),
         ExprOp::LoadSlot(SlotIdx::new(1)),
@@ -50,10 +40,9 @@ fn gate_7_rejects_expression_stack_mismatch_at_boundary() -> Result<(), Box<dyn 
         &[],
     );
 
-    // Mutate max_stack to be wrong
     let mut parts = parts;
     if let Some(e) = parts.expressions.get_mut(0) {
-        e.max_stack = 1; // Wrong: actual is 2
+        e.max_stack = 1;
     }
 
     let result = validate(&parts);
@@ -64,7 +53,6 @@ fn gate_7_rejects_expression_stack_mismatch_at_boundary() -> Result<(), Box<dyn 
     Ok(())
 }
 
-/// Gate 7: empty expressions pass.
 #[test]
 fn gate_7_accepts_empty_expressions() {
     let parts = make_parts(
@@ -84,7 +72,6 @@ fn gate_7_accepts_empty_expressions() {
     );
 }
 
-/// Gate 7: single-slot load passes.
 #[test]
 fn gate_7_accepts_single_slot_load() -> Result<(), Box<dyn std::error::Error>> {
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0))];
@@ -103,14 +90,8 @@ fn gate_7_accepts_single_slot_load() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Gate 8: Accessor path edge cases
-// ---------------------------------------------------------------------------
-
-/// Gate 8: accessor path depth exactly at limit passes.
 #[test]
 fn gate_8_accepts_accessor_path_at_max_depth() {
-    // Build an accessor with depth = 16 (exactly at typical max)
     let path: Vec<PathSegment> = (0u32..16)
         .map(|i| PathSegment::Field(SymbolId::new(i)))
         .collect();
@@ -123,7 +104,7 @@ fn gate_8_accepts_accessor_path_at_max_depth() {
     let parts = make_parts(
         vec![finish_node(0, 0)],
         1,
-        16, // symbols_count matches path length
+        16,
         Vec::new(),
         vec![accessor],
         Vec::new(),
@@ -138,17 +119,16 @@ fn gate_8_accepts_accessor_path_at_max_depth() {
     );
 }
 
-/// Gate 8: accessor root slot out of bounds fails.
 #[test]
 fn gate_8_rejects_accessor_root_out_of_bounds() {
     let accessor = AccessorProgram {
-        root: SlotIdx::new(99), // slot_count = 1, so this is OOB
+        root: SlotIdx::new(99),
         path: vec![PathSegment::Field(SymbolId::new(0))].into_boxed_slice(),
     };
 
     let parts = make_parts(
         vec![finish_node(0, 0)],
-        1, // slot_count
+        1,
         1,
         Vec::new(),
         vec![accessor],
@@ -163,7 +143,6 @@ fn gate_8_rejects_accessor_root_out_of_bounds() {
     ));
 }
 
-/// Gate 8: accessor symbol out of bounds fails.
 #[test]
 fn gate_8_rejects_accessor_symbol_out_of_bounds() {
     let accessor = AccessorProgram {
@@ -174,7 +153,7 @@ fn gate_8_rejects_accessor_symbol_out_of_bounds() {
     let parts = make_parts(
         vec![finish_node(0, 0)],
         1,
-        1, // symbols_count = 1, so symbol 99 is OOB
+        1,
         Vec::new(),
         vec![accessor],
         Vec::new(),
@@ -188,14 +167,8 @@ fn gate_8_rejects_accessor_symbol_out_of_bounds() {
     ));
 }
 
-// ---------------------------------------------------------------------------
-// Gate 9: Slot reference edge cases
-// ---------------------------------------------------------------------------
-
-/// Gate 9: slot reference exactly at slot_count boundary passes.
 #[test]
 fn gate_9_accepts_slot_reference_at_upper_bound() {
-    // slot_count = 3, valid slots are 0, 1, 2
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Nop,
@@ -212,10 +185,8 @@ fn gate_9_accepts_slot_reference_at_upper_bound() {
     );
 }
 
-/// Gate 9: slot reference out of bounds fails.
 #[test]
 fn gate_9_rejects_slot_reference_out_of_bounds() {
-    // slot_count = 2, slot 3 is OOB
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Nop,
@@ -231,10 +202,8 @@ fn gate_9_rejects_slot_reference_out_of_bounds() {
     ));
 }
 
-/// Gate 9: error_slot reference out of bounds fails.
 #[test]
 fn gate_9_rejects_error_slot_reference_out_of_bounds() {
-    // slot_count = 1, error_slot = 5 is OOB
     let node = vb_core::workflow::node_with_handler(
         StepIdx::ZERO,
         CompiledNodeKind::Finish {
@@ -254,11 +223,6 @@ fn gate_9_rejects_error_slot_reference_out_of_bounds() {
     ));
 }
 
-// ---------------------------------------------------------------------------
-// Gate 10: Node-kind-specific edge cases
-// ---------------------------------------------------------------------------
-
-/// Gate 10: finish node with valid result slot passes.
 #[test]
 fn gate_10_accepts_finish_node_with_valid_result() {
     let parts = make_parts(
@@ -278,11 +242,6 @@ fn gate_10_accepts_finish_node_with_valid_result() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Gate 13: Slot dependency cycle edge cases
-// ---------------------------------------------------------------------------
-
-/// Gate 13: no cycles in linear workflow passes.
 #[test]
 fn gate_13_accepts_linear_workflow_with_no_cycles() {
     let nodes = vec![nop_node(0), nop_node(1), finish_node(2, 0)];
@@ -291,11 +250,6 @@ fn gate_13_accepts_linear_workflow_with_no_cycles() {
     assert!(result.is_ok(), "linear workflow should pass: {:?}", result);
 }
 
-// ---------------------------------------------------------------------------
-// Gate 14: Slot type consistency edge cases
-// ---------------------------------------------------------------------------
-
-/// Gate 14: single slot written with consistent type passes.
 #[test]
 fn gate_14_accepts_single_slot_consistent_type() {
     let node = vb_core::workflow::node(
@@ -324,10 +278,8 @@ fn gate_14_accepts_single_slot_consistent_type() {
     );
 }
 
-/// Gate 14: slot written with mixed types fails.
 #[test]
 fn gate_14_rejects_slot_written_with_mixed_types() {
-    // Two nodes writing the same slot with different types
     let node_a = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {
@@ -362,14 +314,8 @@ fn gate_14_rejects_slot_written_with_mixed_types() {
     ));
 }
 
-// ---------------------------------------------------------------------------
-// ValidationPipeline edge cases
-// ---------------------------------------------------------------------------
-
-/// ValidationPipeline can disable specific gates individually.
 #[test]
 fn validation_pipeline_selective_gate_disable() {
-    // Build parts that would fail gate 9 (slot OOB)
     let node = vb_core::workflow::node(
         StepIdx::new(1),
         CompiledNodeKind::Nop,
@@ -389,7 +335,6 @@ fn validation_pipeline_selective_gate_disable() {
         &[],
     );
 
-    // With gate 9 disabled, validation should pass
     let pipeline = ValidationPipeline {
         gate_09_slot_references: false,
         ..ValidationPipeline::all_gates()
@@ -402,7 +347,6 @@ fn validation_pipeline_selective_gate_disable() {
     );
 }
 
-/// ValidationPipeline::all_gates enables all gates.
 #[test]
 fn validation_pipeline_all_gates_enabled() {
     let pipeline = ValidationPipeline::all_gates();
@@ -417,7 +361,6 @@ fn validation_pipeline_all_gates_enabled() {
     assert!(pipeline.gate_15_determinism_proof);
 }
 
-/// ValidationPipeline::no_gates disables all gates.
 #[test]
 fn validation_pipeline_no_gates_disabled() {
     let pipeline = ValidationPipeline::no_gates();
@@ -432,7 +375,6 @@ fn validation_pipeline_no_gates_disabled() {
     assert!(!pipeline.gate_15_determinism_proof);
 }
 
-/// ValidationPipeline copy is independent.
 #[test]
 fn validation_pipeline_copy_is_independent() {
     let pipeline_a = ValidationPipeline::all_gates();
@@ -443,7 +385,6 @@ fn validation_pipeline_copy_is_independent() {
     assert!(!pipeline_b.gate_09_slot_references);
 }
 
-/// ValidationPipeline default is all_gates.
 #[test]
 fn validation_pipeline_default_is_all_gates() {
     let default = ValidationPipeline::default();
@@ -459,11 +400,6 @@ fn validation_pipeline_default_is_all_gates() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// ValidationError Display edge cases
-// ---------------------------------------------------------------------------
-
-/// ValidationError::DuplicateKey Display.
 #[test]
 fn validation_error_duplicate_key_display() {
     let err = ValidationError::DuplicateKey;
@@ -474,7 +410,6 @@ fn validation_error_duplicate_key_display() {
     );
 }
 
-/// ValidationError::ForbiddenYamlFeature Display.
 #[test]
 fn validation_error_forbidden_yaml_feature_display() {
     let err = ValidationError::ForbiddenYamlFeature;
@@ -485,7 +420,6 @@ fn validation_error_forbidden_yaml_feature_display() {
     );
 }
 
-/// ValidationError::MissingRequiredField Display with field name.
 #[test]
 fn validation_error_missing_required_field_display() {
     let err = ValidationError::MissingRequiredField {
@@ -495,7 +429,6 @@ fn validation_error_missing_required_field_display() {
     assert!(msg.contains("name"), "should contain field name: {msg}");
 }
 
-/// ValidationError::TypeMismatch Display with expected and found.
 #[test]
 fn validation_error_type_mismatch_display() {
     let err = ValidationError::TypeMismatch {
@@ -509,7 +442,6 @@ fn validation_error_type_mismatch_display() {
     );
 }
 
-/// ValidationError::SlotDependencyCycle Display with slot and chain.
 #[test]
 fn validation_error_slot_dependency_cycle_display() {
     let err = ValidationError::SlotDependencyCycle {
@@ -523,7 +455,6 @@ fn validation_error_slot_dependency_cycle_display() {
     );
 }
 
-/// ValidationError::ExpressionStackExceeded Display.
 #[test]
 fn validation_error_expression_stack_exceeded_display() {
     let err = ValidationError::ExpressionStackExceeded {
@@ -537,7 +468,6 @@ fn validation_error_expression_stack_exceeded_display() {
     );
 }
 
-/// ValidationError::ActionContractMissing Display.
 #[test]
 fn validation_error_action_contract_missing_display() {
     let err = ValidationError::ActionContractMissing {
@@ -551,7 +481,6 @@ fn validation_error_action_contract_missing_display() {
     );
 }
 
-/// ValidationError::NonDeterministicPath Display.
 #[test]
 fn validation_error_non_deterministic_path_display() {
     let err = ValidationError::NonDeterministicPath {

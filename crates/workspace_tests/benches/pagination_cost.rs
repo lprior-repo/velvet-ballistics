@@ -1,7 +1,3 @@
-//! Pagination cost benchmarks.
-//!
-//! Measures CollectStates table operations: insert, upsert, find (existing and missing).
-
 #![allow(missing_docs)]
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
@@ -19,7 +15,6 @@ fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
     )
 }
 
-/// Creates a CollectStates table with `count` entries.
 fn collect_states_with_n_entries(count: usize) -> CollectStates {
     let mut states = CollectStates::new();
     let mut i = 0usize;
@@ -43,7 +38,6 @@ fn collect_states_with_n_entries(count: usize) -> CollectStates {
     states
 }
 
-/// Creates a CollectStates table with exactly 1 entry.
 fn collect_states_1_entry() -> (CollectStates, RunId, SlotIdx, ListId) {
     let mut states = CollectStates::new();
     let run_id = RunId::new(1);
@@ -65,7 +59,6 @@ fn collect_states_1_entry() -> (CollectStates, RunId, SlotIdx, ListId) {
     (states, run_id, slot, current_page)
 }
 
-/// CollectStates with 10-page lineage for testing lineage tracking.
 fn collect_states_10_page_lineage() -> (CollectStates, RunId, SlotIdx) {
     let mut states = CollectStates::new();
     let run_id = RunId::new(42);
@@ -95,7 +88,6 @@ fn collect_states_10_page_lineage() -> (CollectStates, RunId, SlotIdx) {
 fn bench_pagination_cost(c: &mut Criterion) {
     let mut group = c.benchmark_group("pagination_cost");
 
-    // Insert first entry into empty table
     {
         let fixture_bytes = 1usize;
         group.throughput(Throughput::Elements(1));
@@ -123,9 +115,7 @@ fn bench_pagination_cost(c: &mut Criterion) {
                         start_millis: 0,
                     };
                     let result = states.upsert(state);
-                    // Exact assertion: insert must succeed
                     assert!(result.is_ok(), "first insert into empty table must succeed");
-                    // Exact assertion: state must be retrievable with exact values
                     let found = states.find(run_id, slot, ListId::new(2));
                     assert!(found.is_some(), "inserted state must be findable");
                     let found_state = found.expect("exists");
@@ -144,7 +134,6 @@ fn bench_pagination_cost(c: &mut Criterion) {
         );
     }
 
-    // Upsert second page — replaces existing state, records lineage
     {
         let fixture_bytes = 1usize;
         group.bench_function(
@@ -157,7 +146,6 @@ fn bench_pagination_cost(c: &mut Criterion) {
                 b.iter(|| {
                     let (mut states, run_id, slot, first_page) = collect_states_1_entry();
 
-                    // Upsert second page state
                     let second_page = ListId::new(3);
                     let second_state = CollectPaginationState {
                         run_id,
@@ -172,10 +160,8 @@ fn bench_pagination_cost(c: &mut Criterion) {
                         start_millis: 0,
                     };
                     let result = states.upsert(second_state);
-                    // Exact assertion: upsert must succeed
                     assert!(result.is_ok(), "second page upsert must succeed");
 
-                    // Find second page — exact cursor value
                     let found = states.find(run_id, slot, second_page);
                     assert!(found.is_some(), "second page must be findable after upsert");
                     let found_state = found.expect("exists");
@@ -185,19 +171,13 @@ fn bench_pagination_cost(c: &mut Criterion) {
                         "current_page must be ListId(3)"
                     );
 
-                    // Old first page must NOT be findable under first_page key
-                    // (it was moved to lineage)
                     let _old_found = states.find(run_id, slot, first_page);
-                    // After upsert, find returns the NEWEST state for this (run, slot)
-                    // regardless of which current_page we query — but the state
-                    // should reflect the updated values
                     black_box(found);
                 });
             },
         );
     }
 
-    // Find existing entry in 100-entry table
     {
         let fixture_bytes = 100usize;
         group.throughput(Throughput::Elements(100));
@@ -210,12 +190,10 @@ fn bench_pagination_cost(c: &mut Criterion) {
             |b| {
                 let states = collect_states_with_n_entries(100);
                 b.iter(|| {
-                    // Find entry at RunId(50), SlotIdx(50)
                     let run_id = RunId::new(50);
                     let slot = SlotIdx::new(u16::try_from(50 % 256).unwrap_or(0));
                     let current_page = ListId::new(50);
                     let found = states.find(run_id, slot, current_page);
-                    // Exact assertion: must return exact cursor value
                     assert!(
                         found.is_some(),
                         "entry at (50, slot) must be findable in 100-entry table"
@@ -230,7 +208,6 @@ fn bench_pagination_cost(c: &mut Criterion) {
         );
     }
 
-    // Find missing entry in 100-entry table
     {
         let fixture_bytes = 100usize;
         group.bench_function(
@@ -242,12 +219,10 @@ fn bench_pagination_cost(c: &mut Criterion) {
             |b| {
                 let states = collect_states_with_n_entries(100);
                 b.iter(|| {
-                    // Find non-existent entry
-                    let run_id = RunId::new(9999); // Not in table
+                    let run_id = RunId::new(9999);
                     let slot = SlotIdx::new(255);
                     let current_page = ListId::new(9999);
                     let found = states.find(run_id, slot, current_page);
-                    // Exact assertion: must return None (not an error)
                     assert!(
                         found.is_none(),
                         "find for non-existent key must return None, not Err"
@@ -258,7 +233,6 @@ fn bench_pagination_cost(c: &mut Criterion) {
         );
     }
 
-    // Lineage tracking — 10 pages of history
     {
         let fixture_bytes = 10usize;
         group.bench_function(
@@ -270,9 +244,7 @@ fn bench_pagination_cost(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let (states, run_id, slot) = collect_states_10_page_lineage();
-                    // After 10 pages, find should return page 9's state
                     let found = states.find(run_id, slot, ListId::new(9));
-                    // Exact assertion: 10th page state must exist with correct cursor
                     assert!(
                         found.is_some(),
                         "10th page state must exist in lineage table"

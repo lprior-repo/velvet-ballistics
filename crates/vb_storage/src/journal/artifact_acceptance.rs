@@ -1,15 +1,3 @@
-//! Private artifact acceptance counter and issuance helpers.
-//!
-//! This module owns the artifact sequence counter stored in the
-//! `artifact_acceptance` metadata keyspace. It provides a single private
-//! helper, `issue_artifact`, that performs the entire RMW sequence:
-//! read counter, increment, stamp, rebind digest, encode record, stage
-//! both writes in one `fjall::OwnedWriteBatch`, and commit with policy-
-//! appropriate durability.
-//!
-//! All helpers here are private (`fn` not `pub fn`). No new public API is
-//! exposed through this module.
-
 use std::num::NonZeroU64;
 
 use crate::admission::AcceptedArtifact;
@@ -25,38 +13,24 @@ use crate::records::RecordKind;
 use crate::types::EventSeq;
 use vb_core::RuntimePolicy;
 
-/// Private wrapper for issued artifact sequence numbers.
-///
-/// Wraps `NonZeroU64` because issued sequences always start at 1.
-/// This type is not exported; only `EventSeq` appears in the public API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct IssuedArtifactSequence(std::num::NonZeroU64);
 
 impl IssuedArtifactSequence {
-    /// Creates a new issued sequence from a validated non-zero value.
-    /// The caller must have already incremented the counter and ensured
-    /// the value is strictly greater than zero.
     #[inline]
     fn new(value: u64) -> Result<Self, JournalError> {
         let nz = NonZeroU64::new(value).ok_or(JournalError::SequenceOverflow)?;
         Ok(Self(nz))
     }
 
-    /// Converts to the public EventSeq type for embedding in the artifact.
     #[inline]
     pub(crate) fn to_event_seq(self) -> EventSeq {
         EventSeq::new(self.0.get())
     }
 }
 
-/// The literal key for the last-issued counter in the artifact_acceptance
-/// keyspace. The dedicated keyspace already isolates this key; no prefix
-/// is needed.
 pub(crate) const LAST_ISSUED_KEY: &[u8] = b"last_issued";
 
-/// Reads the last issued artifact sequence from the metadata keyspace.
-///
-/// Returns 0 if the counter key is absent (no artifacts issued yet).
 fn read_counter(journal: &FjallJournal) -> Result<u64, JournalError> {
     match journal.artifact_acceptance.get(LAST_ISSUED_KEY)? {
         Some(value) => decode_counter_value(&value),
@@ -64,10 +38,6 @@ fn read_counter(journal: &FjallJournal) -> Result<u64, JournalError> {
     }
 }
 
-/// Decodes a counter value from bytes.
-///
-/// Uses safe fixed array TryFrom; no unchecked slicing or indexing.
-/// Value must be exactly 8 bytes (big-endian u64).
 fn decode_counter_value(value: &[u8]) -> Result<u64, JournalError> {
     if value.len() != 8 {
         return Err(JournalError::MalformedKeyspaceRow {
@@ -76,7 +46,6 @@ fn decode_counter_value(value: &[u8]) -> Result<u64, JournalError> {
             actual_len: value.len(),
         });
     }
-    // Safe fixed array TryFrom (no unchecked indexing or copy_from_slice)
     let bytes: [u8; 8] = value
         .try_into()
         .map_err(|_| JournalError::MalformedKeyspaceRow {
@@ -87,12 +56,10 @@ fn decode_counter_value(value: &[u8]) -> Result<u64, JournalError> {
     Ok(u64::from_be_bytes(bytes))
 }
 
-/// Encodes a counter value to big-endian bytes.
 fn encode_counter_value(value: u64) -> [u8; 8] {
     value.to_be_bytes()
 }
 
-/// Increment the counter and prepare the stamped artifact.
 fn prepare_artifact(
     last: u64,
     artifact: AcceptedArtifact,
@@ -105,7 +72,6 @@ fn prepare_artifact(
     Ok((next, stamped))
 }
 
-/// Encode the stamped artifact into a compiled IR record and envelope.
 fn encode_record(stamped: &AcceptedArtifact) -> Result<(CompiledIrRecord, Vec<u8>), JournalError> {
     let ir = postcard::to_allocvec(stamped).map_err(JournalError::PostcardEncodeFailed)?;
     let record = CompiledIrRecord {
@@ -123,7 +89,6 @@ fn encode_record(stamped: &AcceptedArtifact) -> Result<(CompiledIrRecord, Vec<u8
     Ok((record, encoded))
 }
 
-/// Build the raw OwnedWriteBatch with counter and artifact writes.
 fn build_batch(
     journal: &FjallJournal,
     next: u64,
@@ -142,7 +107,6 @@ fn build_batch(
     Ok(batch)
 }
 
-/// Apply policy durability and commit the batch.
 fn commit_batch(
     _journal: &FjallJournal,
     mut batch: fjall::OwnedWriteBatch,
@@ -166,8 +130,6 @@ fn commit_batch(
     Ok(())
 }
 
-/// Atomically issues the next artifact sequence and persists the
-/// stamped artifact in a single `fjall::OwnedWriteBatch`.
 fn issue_artifact(
     journal: &FjallJournal,
     artifact: AcceptedArtifact,
@@ -186,7 +148,6 @@ fn issue_artifact(
     Ok(stamped)
 }
 
-/// Exposes the private issuance helper to admission.rs via pub(crate).
 pub(crate) fn issue_next_artifact_sequence(
     journal: &FjallJournal,
     artifact: AcceptedArtifact,
@@ -195,7 +156,6 @@ pub(crate) fn issue_next_artifact_sequence(
     issue_artifact(journal, artifact, policy)
 }
 
-/// Prepares issuance under the caller-owned journal write lock; publishes nothing.
 pub(crate) fn prepare_artifact_with_sequence(
     journal: &FjallJournal,
     artifact: AcceptedArtifact,

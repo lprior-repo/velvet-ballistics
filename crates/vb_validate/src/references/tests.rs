@@ -1,7 +1,3 @@
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 #[cfg(test)]
 use crate::ValidationError;
 #[cfg(test)]
@@ -38,7 +34,6 @@ fn make_tables(inputs: &[&str], vars: &[&str], secrets: &[&str], step_ids: &[&st
     }
 }
 
-// Private helper used by tests
 fn string_set(names: &[String]) -> std::collections::HashSet<String> {
     names.iter().cloned().collect()
 }
@@ -108,7 +103,6 @@ fn rejects_unknown_root() {
 
 #[test]
 fn step_reference_allowed_without_context() {
-    // Step references are now allowed at workflow level (no context)
     let tables = make_tables(&[], &[], &[], &["build"]);
     assert_eq!(
         validate_single_reference("$steps.build.result", &tables),
@@ -156,13 +150,8 @@ fn full_validation_rejects_unknown_reference() {
     ));
 }
 
-// ---------------------------------------------------------------------------
-// BDD exact-assertion tests
-// ---------------------------------------------------------------------------
-
 #[test]
 fn validate_references_accepts_valid_forward_references() {
-    // Given a workflow with declared inputs, vars, secrets
     let workflow = WorkflowRefs {
         inputs: vec!["user".to_owned()],
         vars: vec!["count".to_owned()],
@@ -174,16 +163,12 @@ fn validate_references_accepts_valid_forward_references() {
             "$secrets.token".to_owned(),
         ],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns Ok
     assert_eq!(result, Ok(()));
 }
 
 #[test]
 fn validate_references_accepts_step_reference_at_workflow_level() {
-    // Given a workflow referencing a declared step
-    // Step references are now allowed at workflow level (no step context)
     let workflow = WorkflowRefs {
         inputs: vec![],
         vars: vec![],
@@ -191,15 +176,12 @@ fn validate_references_accepts_step_reference_at_workflow_level() {
         step_ids: vec!["build".to_owned()],
         references: vec!["$steps.build.result".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns Ok (step reference allowed without context)
     assert_eq!(result, Ok(()));
 }
 
 #[test]
 fn validate_references_rejects_unknown_input_reference_exact() {
-    // Given a workflow referencing an undeclared input
     let workflow = WorkflowRefs {
         inputs: vec!["user".to_owned()],
         vars: vec![],
@@ -207,9 +189,7 @@ fn validate_references_rejects_unknown_input_reference_exact() {
         step_ids: vec![],
         references: vec!["$input.nonexistent".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns UnknownReference with exact reference
     assert_eq!(
         result,
         Err(ValidationError::UnknownReference {
@@ -220,7 +200,6 @@ fn validate_references_rejects_unknown_input_reference_exact() {
 
 #[test]
 fn validate_references_rejects_runtime_reference_exact() {
-    // Given a workflow referencing $runtime.something
     let workflow = WorkflowRefs {
         inputs: vec![],
         vars: vec![],
@@ -228,15 +207,12 @@ fn validate_references_rejects_runtime_reference_exact() {
         step_ids: vec![],
         references: vec!["$runtime.memory".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns DirectRuntimeReference
     assert_eq!(result, Err(ValidationError::DirectRuntimeReference));
 }
 
 #[test]
 fn validate_references_rejects_bare_now_exact() {
-    // Given a workflow referencing $now
     let workflow = WorkflowRefs {
         inputs: vec![],
         vars: vec![],
@@ -244,15 +220,12 @@ fn validate_references_rejects_bare_now_exact() {
         step_ids: vec![],
         references: vec!["$now".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns DirectRuntimeReference
     assert_eq!(result, Err(ValidationError::DirectRuntimeReference));
 }
 
 #[test]
 fn validate_references_rejects_unknown_root_exact() {
-    // Given a workflow referencing an unknown root like $env.HOME
     let workflow = WorkflowRefs {
         inputs: vec![],
         vars: vec![],
@@ -260,9 +233,7 @@ fn validate_references_rejects_unknown_root_exact() {
         step_ids: vec![],
         references: vec!["$env.HOME".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns UnknownReference with exact reference
     assert_eq!(
         result,
         Err(ValidationError::UnknownReference {
@@ -273,17 +244,10 @@ fn validate_references_rejects_unknown_root_exact() {
 
 #[test]
 fn validate_references_accepts_var_alias() {
-    // Given a workflow with declared var and a reference using "var" (alias for "vars")
     let tables = make_tables(&[], &["count"], &[], &[]);
-    // When validate_single_reference is called with "$var.count"
     let result = validate_single_reference("$var.count", &tables);
-    // Then it returns Ok
     assert_eq!(result, Ok(()));
 }
-
-// ---------------------------------------------------------------------------
-// Adversarial BDD tests: validation bypass attacks
-// ---------------------------------------------------------------------------
 
 #[test]
 fn undeclared_secret_reference_uses_secret_specific_diagnostic() {
@@ -316,8 +280,6 @@ fn malformed_secret_references_keep_unknown_reference_classification() {
 
 #[test]
 fn adversarial_step_reference_allowed_at_workflow_level() {
-    // Step references are now allowed at workflow level (no step context)
-    // This is the intended new behavior for vb-xi2f.7
     let workflow = WorkflowRefs {
         inputs: vec![],
         vars: vec![],
@@ -325,15 +287,12 @@ fn adversarial_step_reference_allowed_at_workflow_level() {
         step_ids: vec!["build".to_owned()],
         references: vec!["$steps.build.result".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns Ok (step reference allowed without context)
     assert_eq!(result, Ok(()));
 }
 
 #[test]
 fn adversarial_future_reference_to_nonexistent_step_is_rejected_as_unknown() {
-    // Given a workflow referencing $steps.ghost where "ghost" is NOT declared
     let workflow = WorkflowRefs {
         inputs: vec![],
         vars: vec![],
@@ -341,9 +300,7 @@ fn adversarial_future_reference_to_nonexistent_step_is_rejected_as_unknown() {
         step_ids: vec!["build".to_owned()],
         references: vec!["$steps.ghost.output".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns UnknownReference (E0201) -- step does not exist
     assert_eq!(
         result,
         Err(ValidationError::UnknownReference {
@@ -354,7 +311,6 @@ fn adversarial_future_reference_to_nonexistent_step_is_rejected_as_unknown() {
 
 #[test]
 fn adversarial_runtime_reference_via_dollar_runtime_is_rejected() {
-    // Given a workflow referencing $runtime.something
     let workflow = WorkflowRefs {
         inputs: vec![],
         vars: vec![],
@@ -362,15 +318,12 @@ fn adversarial_runtime_reference_via_dollar_runtime_is_rejected() {
         step_ids: vec![],
         references: vec!["$runtime.memory".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns DirectRuntimeReference (E0204)
     assert_eq!(result, Err(ValidationError::DirectRuntimeReference));
 }
 
 #[test]
 fn adversarial_bare_dollar_now_is_rejected_as_runtime() {
-    // Given a workflow with a bare $now reference
     let workflow = WorkflowRefs {
         inputs: vec![],
         vars: vec![],
@@ -378,15 +331,12 @@ fn adversarial_bare_dollar_now_is_rejected_as_runtime() {
         step_ids: vec![],
         references: vec!["$now".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns DirectRuntimeReference (E0204)
     assert_eq!(result, Err(ValidationError::DirectRuntimeReference));
 }
 
 #[test]
 fn adversarial_bare_dollar_random_is_rejected_as_runtime() {
-    // Given a workflow with a bare $random reference
     let workflow = WorkflowRefs {
         inputs: vec![],
         vars: vec![],
@@ -394,15 +344,12 @@ fn adversarial_bare_dollar_random_is_rejected_as_runtime() {
         step_ids: vec![],
         references: vec!["$random".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns DirectRuntimeReference (E0204)
     assert_eq!(result, Err(ValidationError::DirectRuntimeReference));
 }
 
 #[test]
 fn adversarial_unknown_root_dollar_env_is_rejected() {
-    // Given a workflow referencing $env.HOME
     let workflow = WorkflowRefs {
         inputs: vec![],
         vars: vec![],
@@ -410,9 +357,7 @@ fn adversarial_unknown_root_dollar_env_is_rejected() {
         step_ids: vec![],
         references: vec!["$env.HOME".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns UnknownReference (E0201)
     assert_eq!(
         result,
         Err(ValidationError::UnknownReference {
@@ -423,7 +368,6 @@ fn adversarial_unknown_root_dollar_env_is_rejected() {
 
 #[test]
 fn adversarial_mixed_valid_and_invalid_references_fails_on_first_invalid() {
-    // Given a workflow with valid refs then an invalid one
     let workflow = WorkflowRefs {
         inputs: vec!["user".to_owned()],
         vars: vec!["count".to_owned()],
@@ -433,12 +377,10 @@ fn adversarial_mixed_valid_and_invalid_references_fails_on_first_invalid() {
             "$input.user".to_owned(),
             "$vars.count".to_owned(),
             "$secrets.token".to_owned(),
-            "$input.ghost".to_owned(), // invalid -- not declared
+            "$input.ghost".to_owned(),
         ],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns UnknownReference for the invalid one
     assert_eq!(
         result,
         Err(ValidationError::UnknownReference {
@@ -449,28 +391,20 @@ fn adversarial_mixed_valid_and_invalid_references_fails_on_first_invalid() {
 
 #[test]
 fn adversarial_step_reference_without_field_allowed_without_context() {
-    // Given a workflow referencing $steps.build (bare step, no dot suffix)
-    // Without step context, step references are now allowed
     let tables = make_tables(&[], &[], &[], &["build"]);
-    // When validate_single_reference is called with "$steps.build"
     let result = validate_single_reference("$steps.build", &tables);
-    // Then "build" IS in step_ids, so Ok (allowed without context)
     assert_eq!(result, Ok(()));
 }
 
 #[test]
 fn adversarial_non_dollar_prefixed_reference_passes_silently() {
-    // Given a non-dollar reference like "just_text"
     let tables = make_tables(&[], &[], &[], &[]);
-    // When validate_single_reference is called
     let result = validate_single_reference("just_text", &tables);
-    // Then it returns Ok -- non-dollar refs are not validated here
     assert_eq!(result, Ok(()));
 }
 
 #[test]
 fn adversarial_declared_secret_reference_is_accepted() {
-    // Given a workflow where secret is properly declared and referenced
     let workflow = WorkflowRefs {
         inputs: vec![],
         vars: vec![],
@@ -478,39 +412,28 @@ fn adversarial_declared_secret_reference_is_accepted() {
         step_ids: vec!["done".to_owned()],
         references: vec!["$secrets.api_key".to_owned()],
     };
-    // When validate_references is called
     let result = validate_references(&workflow);
-    // Then it returns Ok -- secret is declared
     assert_eq!(result, Ok(()));
 }
 
 #[test]
 fn adversarial_var_reference_using_vars_root_is_accepted() {
-    // Given a declared var and reference using "$vars.count"
     let tables = make_tables(&[], &["count"], &[], &[]);
-    // When validate_single_reference is called
     let result = validate_single_reference("$vars.count", &tables);
-    // Then it returns Ok
     assert_eq!(result, Ok(()));
 }
 
 #[test]
 fn adversarial_var_reference_using_var_singular_root_is_accepted() {
-    // Given a declared var and reference using "$var.count" (singular alias)
     let tables = make_tables(&[], &["count"], &[], &[]);
-    // When validate_single_reference is called
     let result = validate_single_reference("$var.count", &tables);
-    // Then it returns Ok
     assert_eq!(result, Ok(()));
 }
 
 #[test]
 fn adversarial_step_reference_to_nonexistent_step_without_dot_is_unknown() {
-    // Given a step reference "$steps.ghost" where "ghost" is not declared
     let tables = make_tables(&[], &[], &[], &["build"]);
-    // When validate_single_reference is called
     let result = validate_single_reference("$steps.ghost", &tables);
-    // Then it returns UnknownReference (E0201) -- ghost not in step_ids
     assert_eq!(
         result,
         Err(ValidationError::UnknownReference {
@@ -521,11 +444,8 @@ fn adversarial_step_reference_to_nonexistent_step_without_dot_is_unknown() {
 
 #[test]
 fn adversarial_unknown_bare_dollar_word_is_rejected() {
-    // Given a bare reference "$something" (no dot)
     let tables = make_tables(&[], &[], &[], &[]);
-    // When validate_single_reference is called
     let result = validate_single_reference("$something", &tables);
-    // Then it returns UnknownReference (E0201) -- not "now" or "random"
     assert_eq!(
         result,
         Err(ValidationError::UnknownReference {
@@ -533,10 +453,6 @@ fn adversarial_unknown_bare_dollar_word_is_rejected() {
         })
     );
 }
-
-// ---------------------------------------------------------------------------
-// Tests for prior-step validation with context
-// ---------------------------------------------------------------------------
 
 #[test]
 fn parse_step_reference_parses_valid_step_reference() {
@@ -548,28 +464,22 @@ fn parse_step_reference_parses_valid_step_reference() {
         parse_step_reference("$step.build.output"),
         Some(("build", "output"))
     );
-    assert_eq!(parse_step_reference("$steps.build"), None); // missing field
-    assert_eq!(parse_step_reference("$input.user"), None); // not a step reference
-    assert_eq!(parse_step_reference("steps.build.output"), None); // missing $
+    assert_eq!(parse_step_reference("$steps.build"), None);
+    assert_eq!(parse_step_reference("$input.user"), None);
+    assert_eq!(parse_step_reference("steps.build.output"), None);
 }
 
 #[test]
 fn prior_step_reference_allowed_with_context() {
-    // Given step_ids ["step1", "step2", "step3"] and current step index 2
     let tables = make_tables(&[], &[], &[], &["step1", "step2", "step3"]);
-    // When validating a reference to step1 (index 0) from step3 (index 2)
     let result = validate_single_reference_with_context("$steps.step1.output", &tables, Some(2));
-    // Then it succeeds (prior step reference)
     assert_eq!(result, Ok(()));
 }
 
 #[test]
 fn future_step_reference_rejected_with_context() {
-    // Given step_ids ["step1", "step2", "step3"] and current step index 1
     let tables = make_tables(&[], &[], &[], &["step1", "step2", "step3"]);
-    // When validating a reference to step3 (index 2) from step2 (index 1)
     let result = validate_single_reference_with_context("$steps.step3.output", &tables, Some(1));
-    // Then it fails (future step reference)
     assert!(matches!(
         result,
         Err(ValidationError::FutureReference { .. })
@@ -578,11 +488,8 @@ fn future_step_reference_rejected_with_context() {
 
 #[test]
 fn same_step_reference_rejected_with_context() {
-    // Given step_ids ["step1", "step2", "step3"] and current step index 1
     let tables = make_tables(&[], &[], &[], &["step1", "step2", "step3"]);
-    // When validating a reference to step2 (index 1) from step2 (index 1)
     let result = validate_single_reference_with_context("$steps.step2.output", &tables, Some(1));
-    // Then it fails (same-step reference)
     assert!(matches!(
         result,
         Err(ValidationError::FutureReference { .. })
@@ -591,11 +498,8 @@ fn same_step_reference_rejected_with_context() {
 
 #[test]
 fn step_reference_allowed_without_context_via_workflow_validation() {
-    // Given step_ids ["build"]
     let tables = make_tables(&[], &[], &[], &["build"]);
-    // When validating without step context via workflow validation
     let result = validate_single_reference("$steps.build.output", &tables);
-    // Then it succeeds (no context means allow)
     assert_eq!(result, Ok(()));
 }
 

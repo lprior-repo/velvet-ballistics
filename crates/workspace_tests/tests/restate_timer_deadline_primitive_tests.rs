@@ -1,16 +1,4 @@
 #![forbid(unsafe_code)]
-//! Primitive-level behavior tests proving invariants documented in the
-//! state11 proof-preparation report for vb-wfi4:
-//!
-//! - TimerWheel `collect_expired_keys` purity (via public `fire_expired`)
-//! - `compute_delay` loop bound invariants
-//! - `fast_forward_cursor` bounds
-//! - Documented invariant categories: index consistency, run uniqueness,
-//!   generation monotonicity, deadline ordering, bounded operations,
-//!   state-machine determinism, arithmetic safety, total functions.
-//!
-//! Every test exercises a public API and asserts exact values or error
-//! variants. No `is_ok()`, `is_err()`, or silent wildcard branches.
 
 use std::time::{Duration, Instant};
 
@@ -29,8 +17,6 @@ use vb_runtime::primitives::retry::{
 };
 use vb_runtime::shard::timer_wheel::{TimerEntry, TimerWheel, TimerWheelError};
 use vb_runtime::shard::types::PendingTimerKind;
-
-// ── Helpers ────────────────────────────────────────────────────────────────
 
 fn make_run(id: u64) -> RunId {
     RunId::new(id)
@@ -55,10 +41,6 @@ fn non_retryable_failure(code: ActionFailureCode) -> ActionFailure {
         encoded_len: 0,
     }
 }
-
-// ============================================================================
-// Section 1: collect_expired_keys purity (tested via fire_expired public API)
-// ============================================================================
 
 mod collect_expired_keys_purity {
     use super::*;
@@ -137,7 +119,6 @@ mod collect_expired_keys_purity {
         let fired = wheel.fire_expired(now);
         assert_eq!(fired.len(), 3);
         assert!(wheel.is_empty());
-        // All by_run entries removed
         assert_eq!(wheel.get_entry(make_run(1)), None);
         assert_eq!(wheel.get_entry(make_run(2)), None);
         assert_eq!(wheel.get_entry(make_run(3)), None);
@@ -201,18 +182,12 @@ mod collect_expired_keys_purity {
 
     #[test]
     fn fire_expired_pure_collection_via_observable_len_after_single_fire() {
-        // Prove collect_expired_keys does not mutate: after fire_expired(now),
-        // all expired entries are removed. Re-calling fire_expired with the
-        // same now should return empty — the pure key collection always
-        // produces the same set for the same state.
         let mut wheel = TimerWheel::new();
         let now = Instant::now();
         let past = now - Duration::from_millis(1);
         let _ = wheel.insert(make_run(1), past, PendingTimerKind::Wait);
-        // First fire
         let fired1 = wheel.fire_expired(now);
         assert_eq!(fired1.len(), 1);
-        // Second fire with same now — wheel is now empty below "now"
         let fired2 = wheel.fire_expired(now);
         assert_eq!(fired2, Vec::new());
         assert!(wheel.is_empty());
@@ -244,17 +219,12 @@ mod collect_expired_keys_purity {
         let _ = wheel.insert(make_run(2), d2, PendingTimerKind::Ask);
         let _ = wheel.insert(make_run(3), d3, PendingTimerKind::Wait);
         let _ = wheel.insert(make_run(4), d4, PendingTimerKind::Ask);
-        // Fire at an intermediate point
         let mid = base - Duration::from_millis(15);
         let fired = wheel.fire_expired(mid);
-        assert_eq!(fired.len(), 2); // d1 and d2
+        assert_eq!(fired.len(), 2);
         assert_eq!(wheel.len(), 2);
     }
 }
-
-// ============================================================================
-// Section 2: compute_delay loop bound invariants
-// ============================================================================
 
 mod compute_delay_loop_bounds {
     use super::*;
@@ -268,8 +238,6 @@ mod compute_delay_loop_bounds {
         RetryPolicy::new(max_attempts, delay_ms, multiplier, strategy).expect("valid policy")
     }
 
-    // ── None strategy ──────────────────────────────────────────────────
-
     #[test]
     fn compute_delay_none_always_zero_for_all_attempts() {
         let policy = policy_with(3, 100, 1, DelayStrategy::None);
@@ -279,8 +247,6 @@ mod compute_delay_loop_bounds {
         assert_eq!(compute_delay(&policy, 10), 0);
         assert_eq!(compute_delay(&policy, 100), 0);
     }
-
-    // ── Fixed strategy ─────────────────────────────────────────────────
 
     #[test]
     fn compute_delay_fixed_always_returns_base_delay() {
@@ -306,8 +272,6 @@ mod compute_delay_loop_bounds {
         assert_eq!(compute_delay(&policy, 100), u32::MAX);
     }
 
-    // ── Exponential backoff ────────────────────────────────────────────
-
     #[test]
     fn compute_delay_exponential_attempt_1_returns_base() {
         let policy = policy_with(5, 100, 2, DelayStrategy::ExponentialBackoff);
@@ -317,31 +281,30 @@ mod compute_delay_loop_bounds {
     #[test]
     fn compute_delay_exponential_doubles_each_step() {
         let policy = policy_with(5, 100, 2, DelayStrategy::ExponentialBackoff);
-        assert_eq!(compute_delay(&policy, 1), 100); // 100 * 2^0
-        assert_eq!(compute_delay(&policy, 2), 200); // 100 * 2^1
-        assert_eq!(compute_delay(&policy, 3), 400); // 100 * 2^2
-        assert_eq!(compute_delay(&policy, 4), 800); // 100 * 2^3
+        assert_eq!(compute_delay(&policy, 1), 100);
+        assert_eq!(compute_delay(&policy, 2), 200);
+        assert_eq!(compute_delay(&policy, 3), 400);
+        assert_eq!(compute_delay(&policy, 4), 800);
     }
 
     #[test]
     fn compute_delay_exponential_with_multiplier_3() {
         let policy = policy_with(5, 50, 3, DelayStrategy::ExponentialBackoff);
-        assert_eq!(compute_delay(&policy, 1), 50); // 50 * 3^0
-        assert_eq!(compute_delay(&policy, 2), 150); // 50 * 3^1
-        assert_eq!(compute_delay(&policy, 3), 450); // 50 * 3^2
+        assert_eq!(compute_delay(&policy, 1), 50);
+        assert_eq!(compute_delay(&policy, 2), 150);
+        assert_eq!(compute_delay(&policy, 3), 450);
     }
 
     #[test]
     fn compute_delay_exponential_with_multiplier_10() {
         let policy = policy_with(4, 2, 10, DelayStrategy::ExponentialBackoff);
-        assert_eq!(compute_delay(&policy, 1), 2); // 2 * 10^0
-        assert_eq!(compute_delay(&policy, 2), 20); // 2 * 10^1
-        assert_eq!(compute_delay(&policy, 3), 200); // 2 * 10^2
+        assert_eq!(compute_delay(&policy, 1), 2);
+        assert_eq!(compute_delay(&policy, 2), 20);
+        assert_eq!(compute_delay(&policy, 3), 200);
     }
 
     #[test]
     fn compute_delay_exponential_saturates_at_u32_max_on_overflow() {
-        // base=u32::MAX, multiplier=2 -> immediate overflow on first fold
         let policy = policy_with(100, u32::MAX, 2, DelayStrategy::ExponentialBackoff);
         assert_eq!(compute_delay(&policy, 1), u32::MAX);
         assert_eq!(compute_delay(&policy, 2), u32::MAX);
@@ -349,11 +312,9 @@ mod compute_delay_loop_bounds {
 
     #[test]
     fn compute_delay_exponential_saturates_at_second_multiplication() {
-        // Start just above half: u32::MAX/2 + 1 so that *2 overflows u32
         let over_half = u32::MAX / 2 + 1;
         let policy = policy_with(4, over_half, 2, DelayStrategy::ExponentialBackoff);
         assert_eq!(compute_delay(&policy, 1), over_half);
-        // next: over_half * 2 = (u32::MAX/2 + 1) * 2 = u32::MAX + 1 -> overflows -> u32::MAX
         assert_eq!(compute_delay(&policy, 2), u32::MAX);
     }
 
@@ -381,11 +342,8 @@ mod compute_delay_loop_bounds {
 
     #[test]
     fn compute_delay_exponential_attempt_u16_max_is_bounded() {
-        // This exercises the documented loop bound: at most u16::MAX=65535 iterations.
         let policy = policy_with(u16::MAX, 1, 2, DelayStrategy::ExponentialBackoff);
         let delay = compute_delay(&policy, u16::MAX);
-        // With base=1, multiplier=2, and exponent = u16::MAX - 1,
-        // delay = 1 * 2^(u16::MAX-1) which will overflow to u32::MAX.
         assert_eq!(delay, u32::MAX);
     }
 
@@ -401,9 +359,7 @@ mod compute_delay_loop_bounds {
 
     #[test]
     fn compute_delay_exponential_many_iterations_correct() {
-        // Verify explicit fold for a manual count to prove loop visits each exponent.
         let policy = policy_with(10, 3, 2, DelayStrategy::ExponentialBackoff);
-        // attempt 7 -> exponent = 6, delay = 3 * 2^6 = 192
         assert_eq!(compute_delay(&policy, 7), 192);
     }
 
@@ -420,10 +376,6 @@ mod compute_delay_loop_bounds {
         assert_eq!(compute_delay(&exp, 2), 100);
     }
 }
-
-// ============================================================================
-// Section 3: fast_forward_cursor bounds
-// ============================================================================
 
 mod fast_forward_cursor_bounds {
     use super::*;
@@ -468,8 +420,6 @@ mod fast_forward_cursor_bounds {
     fn fast_forward_stops_at_exhaustion() -> Result<(), RetryPolicyMathError> {
         let p = policy(2, 10, false);
         let start = p.initial_cursor()?;
-        // Policy has max_attempts=2. Fast-forward by 5 should exhaust after
-        // consuming remaining attempts (2 attempts total).
         let result = p.fast_forward_cursor(MAX_INTERVAL, start, 5);
         match result {
             Ok(cursor) => {
@@ -524,7 +474,6 @@ mod fast_forward_cursor_bounds {
 
     #[test]
     fn fast_forward_with_max_u16_count_is_bounded() -> Result<(), RetryPolicyMathError> {
-        // Documented invariant: iterates at most count times (u16::MAX=65535).
         let p = policy(2, 0, false);
         let start = p.initial_cursor()?;
         let result = p.fast_forward_cursor(MAX_INTERVAL, start, u16::MAX);
@@ -582,12 +531,11 @@ mod fast_forward_cursor_bounds {
     #[test]
     fn fast_forward_with_exponential_backoff_correct_delay_progression()
     -> Result<(), RetryPolicyMathError> {
-        let p = policy(5, 10, true); // exponential backoff, base=10
+        let p = policy(5, 10, true);
         let start = p.initial_cursor()?;
         let result = p.fast_forward_cursor(MAX_INTERVAL, start, 2);
         match result {
             Ok(cursor) => {
-                // After advancing 2: attempt=3, delay after attempt 2 = 10*2^1=20
                 assert_eq!(cursor.attempt, 3);
                 assert_eq!(cursor.delay_ms, 20);
             }
@@ -604,7 +552,6 @@ mod fast_forward_cursor_bounds {
     -> Result<(), RetryPolicyMathError> {
         let p = policy(4, 1, false);
         let start = p.initial_cursor()?;
-        // 3 fast-forwards from attempt 1 to attempt 4 (last attempt)
         let result = p.fast_forward_cursor(MAX_INTERVAL, start, 3);
         match result {
             Ok(cursor) => {
@@ -617,7 +564,6 @@ mod fast_forward_cursor_bounds {
                 panic!("{msg}");
             }
         }
-        // One more forward should exhaust
         let result2 = p.fast_forward_cursor(MAX_INTERVAL, start, 4);
         match result2 {
             Ok(cursor) => {
@@ -632,14 +578,8 @@ mod fast_forward_cursor_bounds {
     }
 }
 
-// ============================================================================
-// Section 4: TimerWheel documented invariants
-// ============================================================================
-
 mod timer_wheel_documented_invariants {
     use super::*;
-
-    // ── invariant 1: index consistency ─────────────────────────────────
 
     #[test]
     fn index_consistency_after_insert_order() {
@@ -650,7 +590,6 @@ mod timer_wheel_documented_invariants {
         let _ = wheel.insert(make_run(10), d1, PendingTimerKind::Wait);
         let _ = wheel.insert(make_run(20), d2, PendingTimerKind::Ask);
         let _ = wheel.insert(make_run(30), d3, PendingTimerKind::Wait);
-        // Each run should have exactly one entry
         assert_eq!(wheel.len(), 3);
         assert_eq!(
             wheel.get_entry(make_run(10)).map(|e| e.run),
@@ -702,14 +641,11 @@ mod timer_wheel_documented_invariants {
         }
     }
 
-    // ── invariant 2: run uniqueness ────────────────────────────────────
-
     #[test]
     fn run_uniqueness_single_entry_per_run_id() {
         let mut wheel = TimerWheel::new();
         let now = Instant::now();
         let _ = wheel.insert(make_run(1), now, PendingTimerKind::Wait);
-        // Inserting same run_id again replaces the entry
         let _ = wheel.insert(
             make_run(1),
             now + Duration::from_millis(10),
@@ -725,10 +661,8 @@ mod timer_wheel_documented_invariants {
         let d2 = d1 + Duration::from_millis(10);
         let _ = wheel.insert(make_run(1), d1, PendingTimerKind::Wait);
         let _ = wheel.insert(make_run(1), d2, PendingTimerKind::Ask);
-        // The old entry at d1 should be cancelled; only the new entry remains
         assert_eq!(wheel.len(), 1);
         assert_eq!(wheel.get_kind(make_run(1)), Some(PendingTimerKind::Ask));
-        // next_deadline should be d2, not d1
         assert_eq!(wheel.next_deadline(), Some(d2));
     }
 
@@ -742,8 +676,6 @@ mod timer_wheel_documented_invariants {
         assert_eq!(wheel.get_kind(make_run(1)), Some(PendingTimerKind::Wait));
         assert_eq!(wheel.get_kind(make_run(2)), Some(PendingTimerKind::Ask));
     }
-
-    // ── invariant 3: generation monotonicity ───────────────────────────
 
     #[test]
     fn generation_starts_at_one_for_new_run() {
@@ -799,14 +731,11 @@ mod timer_wheel_documented_invariants {
 
     #[test]
     fn generation_exhausted_error_is_publicly_accessible() {
-        // Verify the error variant exists and is equal to itself
         assert_eq!(
             TimerWheelError::GenerationExhausted,
             TimerWheelError::GenerationExhausted
         );
     }
-
-    // ── invariant 4: deadline ordering ─────────────────────────────────
 
     #[test]
     fn deadline_ordering_next_deadline_returns_earliest() {
@@ -845,7 +774,6 @@ mod timer_wheel_documented_invariants {
     fn deadline_ordering_insert_out_of_order_preserves_chronology() {
         let mut wheel = TimerWheel::new();
         let base = Instant::now();
-        // Insert in non-chronological order
         let _ = wheel.insert(
             make_run(1),
             base + Duration::from_millis(100),
@@ -866,8 +794,6 @@ mod timer_wheel_documented_invariants {
             Some(base + Duration::from_millis(10))
         );
     }
-
-    // ── invariant 5: bounded operations ────────────────────────────────
 
     #[test]
     fn bounded_operations_len_after_each_operation() {
@@ -969,13 +895,10 @@ mod timer_wheel_documented_invariants {
         assert_eq!(wheel.len(), 20);
     }
 
-    // ── invariant cross-check: consistency after operations ────────────
-
     #[test]
     fn consistency_after_mixed_operations() {
         let mut wheel = TimerWheel::new();
         let base = Instant::now();
-        // Insert 5
         for i in 0u64..5 {
             let _ = wheel.insert(
                 make_run(i),
@@ -984,20 +907,17 @@ mod timer_wheel_documented_invariants {
             );
         }
         assert_eq!(wheel.len(), 5);
-        // Cancel 2
         wheel.cancel(make_run(1));
         wheel.cancel(make_run(3));
         assert_eq!(wheel.len(), 3);
-        // Replace 1
         let _ = wheel.insert(
             make_run(0),
             base + Duration::from_millis(20),
             PendingTimerKind::Ask,
         );
         assert_eq!(wheel.len(), 3);
-        // Fire expired at base
         let fired = wheel.fire_expired(base);
-        assert_eq!(fired, Vec::new()); // all deadlines are future
+        assert_eq!(fired, Vec::new());
         assert_eq!(wheel.len(), 3);
     }
 
@@ -1013,7 +933,6 @@ mod timer_wheel_documented_invariants {
             PendingTimerKind::Ask,
         );
         let gen2 = wheel.get_entry(make_run(1)).map(|e| e.generation);
-        // After cancel+reinsert, generation resets to 1 (run no longer in by_run)
         wheel.cancel(make_run(1));
         let _ = wheel.insert(
             make_run(1),
@@ -1024,7 +943,6 @@ mod timer_wheel_documented_invariants {
         match (gen1, gen2, gen3) {
             (Some(g1), Some(g2), Some(g3)) => {
                 assert!(g2 > g1, "replacement must increment generation");
-                // After cancel, generation resets to 1 for new insert
                 assert_eq!(g3, 1, "after cancel, generation resets to 1");
                 assert_eq!(wheel.len(), 1);
             }
@@ -1032,10 +950,6 @@ mod timer_wheel_documented_invariants {
         }
     }
 }
-
-// ============================================================================
-// Section 5: RetryState invariants
-// ============================================================================
 
 mod retry_state_invariants {
     use super::*;
@@ -1052,8 +966,6 @@ mod retry_state_invariants {
 
     #[test]
     fn is_exhausted_when_remaining_is_zero() {
-        // Create policy with max_attempts=1, then evaluate_retry once.
-        // After first retry: remaining goes 1->0.
         let policy = RetryPolicy::new(1, 0, 1, DelayStrategy::None).expect("valid");
         let state = RetryState::from_policy(&policy);
         let failure = retryable_failure(ActionFailureCode::Timeout);
@@ -1091,7 +1003,6 @@ mod retry_state_invariants {
 
     #[test]
     fn encode_decode_roundtrip_after_evaluate_retry() {
-        // Advance through evaluate_retry to get a state with non-zero delay
         let policy = RetryPolicy::new(5, 100, 1, DelayStrategy::Fixed).expect("valid");
         let state = RetryState::from_policy(&policy);
         let failure = retryable_failure(ActionFailureCode::Timeout);
@@ -1115,7 +1026,6 @@ mod retry_state_invariants {
 
     #[test]
     fn encode_decode_roundtrip_zero_delay_state() {
-        // A state from no-retry policy with delay=0 roundtrips
         let policy = RetryPolicy::no_retry();
         let state = RetryState::from_policy(&policy);
         let packed = state.encode().expect("encode must succeed");
@@ -1126,7 +1036,6 @@ mod retry_state_invariants {
 
     #[test]
     fn decode_rejects_zero_attempt_with_nonzero_remaining() {
-        // Layout: delay=0, attempt=0, remaining=1
         let packed: i64 = 0x0000_0000_0000_0001;
         let result = RetryState::decode(packed);
         assert_eq!(result, Err(RetryPolicyError::InvalidRetryState));
@@ -1134,7 +1043,6 @@ mod retry_state_invariants {
 
     #[test]
     fn decode_rejects_negative_packed_with_zero_attempt_nonzero_remaining() {
-        // Layout: delay=1 in [63:32], attempt=0 in [31:16], remaining=5 in [15:0]
         let packed: i64 = 0x0000_0001_0000_0005;
         let result = RetryState::decode(packed);
         assert_eq!(result, Err(RetryPolicyError::InvalidRetryState));
@@ -1145,7 +1053,6 @@ mod retry_state_invariants {
         let max_attempts: u16 = 5;
         let policy = RetryPolicy::new(max_attempts, 0, 1, DelayStrategy::None).expect("valid");
         let state = RetryState::from_policy(&policy);
-        // Initial: current_attempt=1, remaining=5 -> 1+5=6 <= 5+1=6
         let total = state.current_attempt().saturating_add(state.remaining());
         assert!(total <= max_attempts.saturating_add(1));
     }
@@ -1159,7 +1066,6 @@ mod retry_state_invariants {
         let decision = evaluate_retry(&state, &policy, &failure, RetrySafety::Safe);
         match decision {
             RetryDecision::Retry { state: next, .. } => {
-                // current_attempt=2, remaining=4 -> 2+4=6 <= 5+1=6
                 let total = next.current_attempt().saturating_add(next.remaining());
                 assert!(total <= max_attempts.saturating_add(1));
             }
@@ -1187,7 +1093,6 @@ mod retry_state_invariants {
 
     #[test]
     fn retry_state_exhausted_state_is_detectable() {
-        // Exhausted state after max_attempts=1 policy: remaining goes 1->0
         let policy = RetryPolicy::new(1, 0, 1, DelayStrategy::None).expect("valid");
         let state = RetryState::from_policy(&policy);
         let failure = retryable_failure(ActionFailureCode::Timeout);
@@ -1206,10 +1111,6 @@ mod retry_state_invariants {
         }
     }
 }
-
-// ============================================================================
-// Section 6: evaluate_retry invariants
-// ============================================================================
 
 mod evaluate_retry_invariants {
     use super::*;
@@ -1249,12 +1150,10 @@ mod evaluate_retry_invariants {
 
     #[test]
     fn evaluate_retry_exhausted_when_remaining_zero_and_retryable() {
-        // Reach a state with remaining=0 via a max_attempts=1 policy
         let policy_1 = RetryPolicy::new(1, 0, 1, DelayStrategy::None).expect("valid");
         let state = RetryState::from_policy(&policy_1);
         let failure = retryable_failure(ActionFailureCode::Timeout);
         let decision = evaluate_retry(&state, &policy_1, &failure, RetrySafety::Safe);
-        // First retry: remaining goes 1->0
         let exhausted_state = match decision {
             RetryDecision::Retry { state, .. } => state,
             other => {
@@ -1263,7 +1162,6 @@ mod evaluate_retry_invariants {
             }
         };
         assert_eq!(exhausted_state.remaining(), 0);
-        // Second try with the same policy but using the exhausted state
         let decision2 = evaluate_retry(&exhausted_state, &policy_1, &failure, RetrySafety::Safe);
         assert_eq!(decision2, RetryDecision::Exhausted { max_attempts: 1 });
     }
@@ -1291,7 +1189,6 @@ mod evaluate_retry_invariants {
         let policy = policy_3_fixed();
         let failure = retryable_failure(ActionFailureCode::Timeout);
 
-        // Attempt 1: remaining=3 -> retry, remaining becomes 2
         let state1 = RetryState::from_policy(&policy);
         let d1 = evaluate_retry(&state1, &policy, &failure, RetrySafety::Safe);
         let (next_state, _) = match d1 {
@@ -1304,7 +1201,6 @@ mod evaluate_retry_invariants {
         assert_eq!(next_state.current_attempt(), 2);
         assert_eq!(next_state.remaining(), 2);
 
-        // Attempt 2: remaining=2 -> retry, remaining becomes 1
         let d2 = evaluate_retry(&next_state, &policy, &failure, RetrySafety::Safe);
         let (next_state2, _) = match d2 {
             RetryDecision::Retry { state, delay_ms } => (state, delay_ms),
@@ -1316,7 +1212,6 @@ mod evaluate_retry_invariants {
         assert_eq!(next_state2.current_attempt(), 3);
         assert_eq!(next_state2.remaining(), 1);
 
-        // Attempt 3: remaining=1 -> retry, remaining becomes 0
         let d3 = evaluate_retry(&next_state2, &policy, &failure, RetrySafety::Safe);
         let next_state3 = match d3 {
             RetryDecision::Retry { state, .. } => state,
@@ -1327,7 +1222,6 @@ mod evaluate_retry_invariants {
         };
         assert_eq!(next_state3.remaining(), 0);
 
-        // Attempt 4: remaining=0 -> exhausted
         let d4 = evaluate_retry(&next_state3, &policy, &failure, RetrySafety::Safe);
         assert_eq!(d4, RetryDecision::Exhausted { max_attempts: 3 });
     }
@@ -1338,7 +1232,6 @@ mod evaluate_retry_invariants {
         let state = RetryState::from_policy(&policy);
         let failure = retryable_failure(ActionFailureCode::Timeout);
         let d1 = evaluate_retry(&state, &policy, &failure, RetrySafety::Safe);
-        // remaining=1 -> goes to 0 but still a Retry decision
         let next = match d1 {
             RetryDecision::Retry { state, .. } => state,
             other => {
@@ -1347,7 +1240,6 @@ mod evaluate_retry_invariants {
             }
         };
         assert_eq!(next.remaining(), 0);
-        // Next failure exhausts
         let d2 = evaluate_retry(&next, &policy, &failure, RetrySafety::Safe);
         assert_eq!(d2, RetryDecision::Exhausted { max_attempts: 1 });
     }
@@ -1390,14 +1282,9 @@ mod evaluate_retry_invariants {
         let failure = retryable_failure(ActionFailureCode::Timeout);
         let d1 = evaluate_retry(&state, &p1, &failure, RetrySafety::Safe);
         let d2 = evaluate_retry(&state, &p2, &failure, RetrySafety::Safe);
-        // Same state, different policies produce different delays
         assert_ne!(d1, d2);
     }
 }
-
-// ============================================================================
-// Section 7: is_failure_retriable purity
-// ============================================================================
 
 mod is_failure_retriable_purity {
     use super::*;
@@ -1477,10 +1364,6 @@ mod is_failure_retriable_purity {
         assert_eq!(a, b);
     }
 }
-
-// ============================================================================
-// Section 8: RetryPolicy construction and invariants
-// ============================================================================
 
 mod retry_policy_construction {
     use super::*;
@@ -1574,10 +1457,6 @@ mod retry_policy_construction {
     }
 }
 
-// ============================================================================
-// Section 9: exhaustion_error
-// ============================================================================
-
 mod exhaustion_error_invariants {
     use super::*;
 
@@ -1606,10 +1485,6 @@ mod exhaustion_error_invariants {
         assert_ne!(e1, e2);
     }
 }
-
-// ============================================================================
-// Section 10: RetryPolicyLimits validation (engine retry_math)
-// ============================================================================
 
 mod retry_policy_limits_validation {
     use super::*;
@@ -1720,7 +1595,6 @@ mod retry_policy_limits_validation {
             base_delay_ms: 200,
             exponential_backoff: false,
         };
-        // delay=200 but max_interval_ms=100 -> clamped to 100
         assert_eq!(p.delay_for_attempt(100, 1), Ok(100));
     }
 
@@ -1756,7 +1630,6 @@ mod retry_policy_limits_validation {
             base_delay_ms: 0,
             exponential_backoff: false,
         };
-        // Cursor with remaining > max_attempts
         let bad_cursor = RetryCursor {
             attempt: 1,
             remaining: 100,
@@ -1804,10 +1677,6 @@ mod retry_policy_limits_validation {
         );
     }
 }
-
-// ============================================================================
-// Section 11: DelayStrategy and RetryPolicyError value semantics
-// ============================================================================
 
 mod value_semantics {
     use super::*;
@@ -1905,8 +1774,6 @@ mod value_semantics {
         assert_eq!(RetryDecision::NotRetriable, RetryDecision::NotRetriable);
     }
 
-    // ── TimerWheelError equality ───────────────────────────────────────
-
     #[test]
     fn timer_wheel_error_generation_exhausted_equals_itself() {
         assert_eq!(
@@ -1968,8 +1835,6 @@ mod value_semantics {
         };
         assert_ne!(a, b);
     }
-
-    // ── PendingTimerKind ───────────────────────────────────────────────
 
     #[test]
     fn pending_timer_kind_wait_equals_wait() {

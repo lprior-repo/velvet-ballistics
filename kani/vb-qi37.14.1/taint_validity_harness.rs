@@ -1,8 +1,3 @@
-// VB-INV006-KANI: taint validity invariant
-//
-// Claim: After write_slot_with_taint returns Ok, the slot's taint is
-//        one of {Clean, DerivedFromSecret, Secret}.
-// Bound: slot_count ∈ [0, 32]
 
 #![forbid(unsafe_code)]
 

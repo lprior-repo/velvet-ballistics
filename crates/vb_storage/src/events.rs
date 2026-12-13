@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Journal event types and record kind identifiers.
-//!
-//! `JournalEvent` and `DurableActionOutcome` live in `event.rs`; this
-//! module hosts the impl block plus the wire-format re-exports. The
-//! wire-format sub-modules (`wire*`) and their `decode_*` /
-//! `is_schema_one_shared_envelope_compatible` re-exports are unchanged.
 
 #[cfg(test)]
 use vb_core::RunId;

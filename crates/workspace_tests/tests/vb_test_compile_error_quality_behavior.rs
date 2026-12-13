@@ -1,17 +1,6 @@
 #![forbid(unsafe_code)]
-//! BEHAVIOR tests for vb_compile error message quality and diagnostic behavior.
-//!
-//! Focus areas:
-//! - Error message format and content
-//! - Diagnostic code range reporting
-//! - Error location accuracy (line/column)
-//! - User-facing error message sharpness
 
 use vb_compile::{CompileError, CompileErrors, YamlCompiler};
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 fn parse_ast_error(source: &[u8]) -> Result<CompileError, String> {
     match YamlCompiler::default().parse_ast(source) {
@@ -30,11 +19,6 @@ fn all_parse_ast_errors(source: &[u8]) -> Result<CompileErrors, String> {
     }
 }
 
-// ---------------------------------------------------------------------------
-// CompileErrors collection and Display format
-// ---------------------------------------------------------------------------
-
-/// CompileErrors Display format is "[index] error" with newline between.
 #[test]
 fn compile_errors_display_format() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -53,7 +37,6 @@ steps:
         Err(CompileErrors(es)) => CompileErrors(es),
     };
     let msg = errors.to_string();
-    // Should be formatted as "[0] <error>"
     assert!(
         msg.starts_with("[0]"),
         "CompileErrors Display should start with '[0]': {msg}"
@@ -61,7 +44,6 @@ steps:
     Ok(())
 }
 
-/// CompileErrors::diagnostic_codes iterates all error codes in order.
 #[test]
 fn compile_errors_diagnostic_codes_iterates_all() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -94,11 +76,6 @@ steps:
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// CompileError::code() — stable machine-readable diagnostic codes
-// ---------------------------------------------------------------------------
-
-/// DuplicateKey has stable code "DUPLICATE_KEY".
 #[test]
 fn compile_error_code_duplicate_key() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -122,7 +99,6 @@ steps:
     Ok(())
 }
 
-/// DuplicateStepId has stable code "DUPLICATE_ID".
 #[test]
 fn compile_error_code_duplicate_step_id() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -146,7 +122,6 @@ steps:
     Ok(())
 }
 
-/// NonStringKey has stable code "FORBIDDEN_YAML_FEATURE".
 #[test]
 fn compile_error_code_non_string_key() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -168,7 +143,6 @@ steps:
     Ok(())
 }
 
-/// AliasForbidden has stable code "FORBIDDEN_YAML_FEATURE".
 #[test]
 fn compile_error_code_alias_forbidden() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -192,7 +166,6 @@ key: *anchor
     Ok(())
 }
 
-/// TagForbidden has stable code "FORBIDDEN_YAML_FEATURE".
 #[test]
 fn compile_error_code_tag_forbidden() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -214,7 +187,6 @@ steps:
     Ok(())
 }
 
-/// EmptySource has stable code "MISSING_REQUIRED_FIELD".
 #[test]
 fn compile_error_code_empty_source() -> Result<(), Box<dyn std::error::Error>> {
     let error = parse_ast_error(b"")?;
@@ -227,7 +199,6 @@ fn compile_error_code_empty_source() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// UnknownTopLevelField has stable code "UNKNOWN_TOP_LEVEL_FIELD".
 #[test]
 fn compile_error_code_unknown_toplevel_field() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -250,7 +221,6 @@ steps:
     Ok(())
 }
 
-/// UnknownStepField has stable code "UNKNOWN_STEP_FIELD".
 #[test]
 fn compile_error_code_unknown_step_field() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -273,7 +243,6 @@ steps:
     Ok(())
 }
 
-/// InvalidVersion has stable code "INVALID_VERSION".
 #[test]
 fn compile_error_code_invalid_version() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -295,7 +264,6 @@ steps:
     Ok(())
 }
 
-/// EmptySteps has stable code "MISSING_STEP_PRIMITIVE".
 #[test]
 fn compile_error_code_empty_steps() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -315,7 +283,6 @@ steps: []
     Ok(())
 }
 
-/// MissingStepId has stable code "MISSING_REQUIRED_FIELD".
 #[test]
 fn compile_error_code_missing_step_id() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -336,7 +303,6 @@ steps:
     Ok(())
 }
 
-/// StepShape has stable code "TYPE_MISMATCH".
 #[test]
 fn compile_error_code_step_shape_not_mapping() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -357,7 +323,6 @@ steps:
     Ok(())
 }
 
-/// MultipleStepPrimitives has stable code "MULTIPLE_STEP_PRIMITIVES".
 #[test]
 fn compile_error_code_multiple_step_primitives() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -380,7 +345,6 @@ steps:
     Ok(())
 }
 
-/// MissingStepPrimitive has stable code "MISSING_STEP_PRIMITIVE".
 #[test]
 fn compile_error_code_missing_step_primitive() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -401,11 +365,6 @@ steps:
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Expression lexer errors with byte index reporting
-// ---------------------------------------------------------------------------
-
-/// ExpressionUnexpectedChar reports the byte index and unexpected character.
 #[test]
 fn expression_error_includes_byte_index_and_char() -> Result<(), Box<dyn std::error::Error>> {
     use vb_compile::expression::parse_expression;
@@ -416,7 +375,6 @@ fn expression_error_includes_byte_index_and_char() -> Result<(), Box<dyn std::er
     };
     let msg = err.to_string();
 
-    // Message must include byte index and the unexpected character
     assert!(
         msg.contains("byte"),
         "ExpressionUnexpectedChar message should mention 'byte': {msg}"
@@ -433,19 +391,16 @@ fn expression_error_includes_byte_index_and_char() -> Result<(), Box<dyn std::er
     Ok(())
 }
 
-/// Expression lexer error reports byte index for unterminated string.
 #[test]
 fn expression_error_unterminated_string_includes_index() -> Result<(), Box<dyn std::error::Error>> {
     use vb_compile::expression::parse_expression;
 
-    // Test with a string that's unclosed - the expression '"x' has an unclosed quote
     let result = parse_expression("\"x");
     let Err(err) = result else {
         return Err("expected expression parse error".into());
     };
     let msg = err.to_string();
 
-    // Should mention byte/index for the error location
     assert!(
         msg.contains("byte") || msg.contains("index"),
         "Expression error message should mention byte/index: {msg}"
@@ -458,13 +413,11 @@ fn expression_error_unterminated_string_includes_index() -> Result<(), Box<dyn s
     Ok(())
 }
 
-/// ExpressionIntegerOutOfRange reports byte index.
 #[test]
 fn expression_error_integer_out_of_range_includes_index() -> Result<(), Box<dyn std::error::Error>>
 {
     use vb_compile::expression::parse_expression;
 
-    // Extremely large integer
     let result = parse_expression("99999999999999999999999999999");
     let Err(err) = result else {
         return Err("expected expression parse error".into());
@@ -483,11 +436,6 @@ fn expression_error_integer_out_of_range_includes_index() -> Result<(), Box<dyn 
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Error message sharpness — user-facing content quality
-// ---------------------------------------------------------------------------
-
-/// DuplicateKey error message mentions the duplicated key name.
 #[test]
 fn duplicate_key_message_includes_key_name() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -511,7 +459,6 @@ steps:
     Ok(())
 }
 
-/// DuplicateStepId error message mentions the duplicated step id.
 #[test]
 fn duplicate_step_id_message_includes_id() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -535,7 +482,6 @@ steps:
     Ok(())
 }
 
-/// UnknownStepField error message includes the step index and unknown field name.
 #[test]
 fn unknown_step_field_message_includes_step_index_and_field()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -559,7 +505,6 @@ steps:
     Ok(())
 }
 
-/// InvalidName error message mentions the field and invalid value.
 #[test]
 fn invalid_name_message_includes_field_and_value() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -574,7 +519,6 @@ steps:
     let error = parse_ast_error(source)?;
     let msg = error.to_string();
 
-    // "invalid name with spaces" should trigger InvalidName
     assert!(
         msg.contains("invalid") || msg.contains("name") || msg.contains("valid"),
         "InvalidName message should mention the invalid value or 'valid': {msg}"
@@ -582,13 +526,8 @@ steps:
     Ok(())
 }
 
-/// BackwardBranchTarget error message mentions step index and target.
 #[test]
 fn backward_branch_target_message_mentions_step_info() {
-    // Note: Creating a true backward branch requires specific conditions
-    // that the compiler may not easily produce. This test verifies that
-    // the error message, if it occurs, is informative.
-    // The key assertion is that error messages have meaningful content.
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -600,17 +539,13 @@ steps:
   - id: second
     set: { output: y_val, value: "2" }
 "#;
-    // This source compiles successfully, so we skip the assertion
-    // but verify the test structure is sound
     let result = YamlCompiler::default().compile(source);
-    // If compilation ever starts failing for this YAML, we should get a useful error
     if let Err(err) = result {
         let msg = err.to_string();
         assert!(!msg.is_empty(), "Error message must not be empty: {msg}");
     }
 }
 
-/// SourceTooLarge error message includes actual size and limit.
 #[test]
 fn source_too_large_message_includes_actual_and_limit() -> Result<(), Box<dyn std::error::Error>> {
     let compiler = YamlCompiler::new(vb_compile::YamlLimits {
@@ -631,7 +566,6 @@ fn source_too_large_message_includes_actual_and_limit() -> Result<(), Box<dyn st
     Ok(())
 }
 
-/// DocumentCount error message includes the actual count.
 #[test]
 fn document_count_message_includes_count() -> Result<(), Box<dyn std::error::Error>> {
     let source = b"---\nname: first\n---\nname: second\n";
@@ -645,11 +579,6 @@ fn document_count_message_includes_count() -> Result<(), Box<dyn std::error::Err
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// diagnostic_code() is alias for code()
-// ---------------------------------------------------------------------------
-
-/// diagnostic_code() returns the same value as code().
 #[test]
 fn diagnostic_code_alias_for_code() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -671,19 +600,12 @@ steps:
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// CompileError Display format for each major variant
-// ---------------------------------------------------------------------------
-
-/// CompileError Display impl must not panic and must produce non-empty string.
 #[test]
 fn all_error_variants_display_non_empty() -> Result<(), Box<dyn std::error::Error>> {
-    // EmptySource - must produce non-empty Display
     let empty_err = parse_ast_error(b"")?;
     let msg = empty_err.to_string();
     assert!(!msg.is_empty(), "EmptySource Display must not be empty");
 
-    // DuplicateKey - must produce non-empty Display
     let dup_err = parse_ast_error(
         br#"
 version: velvet-ballistics/v1
@@ -704,7 +626,6 @@ steps:
     Ok(())
 }
 
-/// Unknown trigger kind message mentions the unknown kind.
 #[test]
 fn unknown_trigger_kind_message_contains_trigger_value() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -726,7 +647,6 @@ steps:
     Ok(())
 }
 
-/// FieldShape error mentions field name and expected type.
 #[test]
 fn field_shape_message_mentions_field_and_expected() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -739,7 +659,6 @@ steps:
     set: not_a_mapping
 "#;
     let errors = all_parse_ast_errors(source)?;
-    // At minimum we get an error with a non-empty message
     assert!(
         !errors.is_empty(),
         "should have at least one error for invalid set value"
@@ -751,11 +670,6 @@ steps:
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Error severity and actionability
-// ---------------------------------------------------------------------------
-
-/// Error messages must not contain generic placeholder text.
 #[test]
 fn error_messages_have_specific_content() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -771,7 +685,6 @@ steps:
     let error = parse_ast_error(source)?;
     let msg = error.to_string();
 
-    // Error message must not be a generic placeholder
     assert!(
         !msg.contains("TODO"),
         "Error message must not contain TODO placeholder: {msg}"
@@ -784,7 +697,6 @@ steps:
         !msg.contains("XXX"),
         "Error message must not contain XXX placeholder: {msg}"
     );
-    // Error message should contain actionable information
     assert!(
         msg.len() > 10,
         "Error message should have meaningful length: {msg}"
@@ -792,10 +704,8 @@ steps:
     Ok(())
 }
 
-/// Each error code maps to a specific machine-readable string constant.
 #[test]
 fn error_codes_are_string_constants() -> Result<(), Box<dyn std::error::Error>> {
-    // Verify codes are all uppercase ASCII identifiers
     let source = br#"
 version: velvet-ballistics/v1
 name: test
@@ -822,7 +732,6 @@ steps:
     Ok(())
 }
 
-/// CompileErrors provides first() to get the primary error.
 #[test]
 fn compile_errors_first_gives_primary_error() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -841,7 +750,6 @@ steps:
         first.is_some(),
         "CompileErrors::first() must return Some for errors"
     );
-    // The first error should be about duplicate name
     let first_code = first.map(|e| e.code());
     assert!(
         first_code.as_ref().map(|c| c.as_str()) == Some("DUPLICATE_KEY")
@@ -851,7 +759,6 @@ steps:
     Ok(())
 }
 
-/// CompileErrors::len returns accurate count.
 #[test]
 fn compile_errors_len_is_accurate() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -873,7 +780,6 @@ steps:
     Ok(())
 }
 
-/// MergeKeyForbidden has stable code "FORBIDDEN_YAML_FEATURE".
 #[test]
 fn compile_error_code_merge_key_forbidden() {
     let source = br#"
@@ -885,7 +791,6 @@ steps:
   - id: done
     finish: { result: 0 }
 "#;
-    // Parse and get a compile error - verify we get some error with a code
     let result = YamlCompiler::default().parse_ast(source);
     assert!(result.is_err(), "should produce an error");
     if let Err(CompileErrors(errors)) = result {

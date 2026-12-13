@@ -1,5 +1,3 @@
-//! Command dispatch: routes parsed `Command` to handler modules.
-
 #![forbid(unsafe_code)]
 
 use std::ffi::OsString;

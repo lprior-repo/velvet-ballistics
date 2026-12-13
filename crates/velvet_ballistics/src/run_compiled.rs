@@ -1,5 +1,3 @@
-//! Module: run_compiled
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_run_compiled(
@@ -143,9 +141,6 @@ pub(crate) fn map_runtime_inputs(
         }
         mapped.push((slot.slot, *value));
     }
-    // A short value list no longer silently drops trailing ports: every
-    // required slot without a supplied value fails here, before admission.
-    // Optional and defaulted slots are satisfied downstream by storage.
     for slot in input_slots.iter().skip(values.len()) {
         if slot.constraint.requires_value() {
             return Err(InputMappingError::MissingRequiredInput { slot: slot.slot });

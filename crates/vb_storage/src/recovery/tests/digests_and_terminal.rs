@@ -213,7 +213,6 @@ fn replay_detects_out_of_order_step() {
     assert!(matches!(err, RecoveryError::ReplayDivergence { .. }));
 }
 
-// --- New Recovery Tests ---
 
 #[test]
 fn check_workflow_source_digest_returns_mismatch_when_digests_differ() {
@@ -447,13 +446,8 @@ fn verify_digests_full_zero_digest_corruption_is_not_silently_equal() {
     let action = ActionId::new(13);
     let step = StepIdx::new(0);
 
-    // Sanity: zero digests are byte-equal (this is why the typed-error
-    // path is required). If a future regression re-introduces a
-    // zero-digest fallback, two corrupted contracts would compare as
-    // equal and silently pass.
     assert_eq!(zero, zero, "sanity: zero digests are byte-equal");
 
-    // Two mismatched non-zero digests must surface as ActionAbiMismatch.
     let action_evidence = [ActionAbiDigestComparison::new(
         action,
         sample_digest(1),
@@ -474,8 +468,6 @@ fn verify_digests_full_zero_digest_corruption_is_not_silently_equal() {
         "asymmetric action-ABI digest must reject, got {result_action:?}"
     );
 
-    // Two mismatched non-zero policy digests must surface as
-    // PolicyDigestMismatch, not silently pass.
     let policy_evidence = [PolicyDigestComparison::new(
         step,
         sample_digest(1),
@@ -648,10 +640,7 @@ fn extract_terminal_returns_none_for_non_terminal_event() {
     assert!(terminal.is_none());
 }
 
-// --- Recovery frame seed divergence and edge case tests ---
 
-/// Multi-run divergence: `summarize_recovery_events` with events for different RunIds
-/// should return ReplayDivergence error.
 #[test]
 fn summarize_recovery_events_rejects_multi_run_divergence() {
     let run_a = RunId::new(500);
@@ -687,8 +676,6 @@ fn summarize_recovery_events_rejects_multi_run_divergence() {
     assert!(detail.contains("multiple runs"));
 }
 
-/// Multi-run divergence: `recover_runtime_frame_seed_from_events` with mixed RunIds
-/// should return ReplayDivergence error.
 #[test]
 fn frame_seed_rejects_multi_run_divergence() {
     let run_a = RunId::new(600);
@@ -724,8 +711,6 @@ fn frame_seed_rejects_multi_run_divergence() {
     assert!(detail.contains("multiple runs"));
 }
 
-/// Empty events: both `summarize_recovery_events` and
-/// `recover_runtime_frame_seed_from_events` should return NoRecoveryData.
 #[test]
 fn empty_events_returns_no_recovery_data() {
     let events: Vec<JournalEvent> = vec![];
@@ -747,8 +732,6 @@ fn empty_events_returns_no_recovery_data() {
     };
 }
 
-/// When no steps have started, `first_step` should default to `StepIdx::ZERO`.
-/// A run with only SlotWritten events (no StepStarted/StepSucceeded) exercises this path.
 #[test]
 fn frame_seed_first_step_defaults_to_zero_when_no_steps_started() -> Result<(), String> {
     let run = RunId::new(700);
@@ -782,8 +765,6 @@ fn frame_seed_first_step_defaults_to_zero_when_no_steps_started() -> Result<(), 
     Ok(())
 }
 
-/// SlotWrittenEvent slot-dimension tracking without StepSucceeded:
-/// `max_slot` should update from SlotWritten events alone.
 #[test]
 fn slot_written_events_track_max_slot_without_step_succeeded() {
     let run = RunId::new(800);
@@ -826,12 +807,10 @@ fn slot_written_events_track_max_slot_without_step_succeeded() {
 
     let seed = recover_runtime_frame_seed_from_events(&events)
         .expect("seed should recover from SlotWritten-only events");
-    // max_slot is 7, so slot_count should be 7 + 1 = 8
     assert_eq!(seed.slot_count, 8);
     assert_eq!(seed.summary.slots_written, 3);
 }
 
-// --- RecoveryError variant exact tests ---
 
 #[test]
 fn recovery_error_action_abi_mismatch_constructs_correctly() {

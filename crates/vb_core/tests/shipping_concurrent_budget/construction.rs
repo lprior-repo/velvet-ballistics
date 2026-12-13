@@ -23,8 +23,6 @@ fn with_join_output(mut node: CompiledNode) -> CompiledNode {
 }
 
 fn constructor_nodes() -> Box<[CompiledNode]> {
-    // Use non-suspending SetConst for checked constructor admission while
-    // preserving the shared budget counting fixture's action-ticket semantics.
     let nodes = vec![
         n(
             0,
@@ -95,7 +93,6 @@ fn parts() -> WorkflowParts {
     }
 }
 
-// Historical case identity retained; C1/C4 require checked acceptance.
 #[test]
 fn constructor_stays_closed_pending_ir_validation() -> Result<(), WorkflowError> {
     let original = parts();
@@ -142,8 +139,6 @@ fn budget_fixture_remains_closed_under_legacy_constructor() {
 
 #[test]
 fn checked_constructor_rejects_original_budget_fixture() {
-    // Original shared budget fixture uses action (Do) inside lane, which
-    // must be rejected by the checked ConcurrentV3 constructor.
     let original = group(None, 1)
         .into_iter()
         .map(with_join_output)

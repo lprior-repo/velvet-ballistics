@@ -1,4 +1,3 @@
-//! Constructor-level compiled-IR slot-flow regressions.
 mod slot_flow_support;
 use slot_flow_support::*;
 use vb_core::workflow::{

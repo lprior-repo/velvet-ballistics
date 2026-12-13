@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Basic reference validation tests.
-//!
-//! Unit tests for reference validation covering declared references,
-//! unknown references, runtime references, and step references.
 
 #[cfg(test)]
 mod tests {

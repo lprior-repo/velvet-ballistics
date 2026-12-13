@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Trace event helpers.
 
 use vb_runtime::runtime::Runtime;
 use vb_runtime::trace::TraceEvent;
@@ -107,7 +106,6 @@ pub fn count_response_trace(count: usize) -> IpcResponse {
     count_response(count, IpcResponseKind::Trace)
 }
 
-/// Handles drain-trace.
 pub fn handle_drain_trace(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     let Ok(IpcPayload::DrainTrace {
         run_id,

@@ -40,12 +40,10 @@ mod storage_tests {
 
     static NEXT_SCOPE: AtomicU64 = AtomicU64::new(1);
 
-    /// One journal per test process; nextest runs each test in its own process.
     fn shared_journal() -> &'static FjallJournal {
         &SHARED.journal
     }
 
-    /// Fresh run-id namespace per proptest case; OR run ids below 2^32 into it.
     fn fresh_scope() -> u64 {
         NEXT_SCOPE.fetch_add(1, Ordering::Relaxed) << 32
     }
@@ -580,7 +578,7 @@ mod storage_tests {
                 },
                 JournalEvent::RunKilled {
                     run,
-                    seq: EventSeq::new(2), // gap: seq 1 is missing
+                    seq: EventSeq::new(2),
                     attempt: 1,
                 },
             ];
@@ -605,7 +603,6 @@ mod storage_tests {
 
     #[test]
     fn prop_replay_duplicate_detection() {
-        // Old registered test ID preserved as entry point.
         prop_duplicate_seq_rejected_at_append();
     }
 

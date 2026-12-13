@@ -2,9 +2,6 @@ use super::check_test_integrity_commands::{git_allow_fail, git_output, jj_output
 use super::{RootInfo, Vcs};
 use std::path::{Path, PathBuf};
 
-// ---------------------------------------------------------------------------
-// Root / base resolution
-// ---------------------------------------------------------------------------
 
 pub(crate) fn root_dir() -> Result<RootInfo, String> {
     if let Ok(text) = git_output(&["rev-parse", "--show-toplevel"], Path::new(".")) {

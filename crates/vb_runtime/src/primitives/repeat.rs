@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Repeat adapters preserving live body-entry policy around the shared numeric kernel.
 
 use super::body_entry::{BodyEntryPolicy, LegacyEntry};
 use super::helpers::jump_to;
@@ -16,7 +15,6 @@ fn apply_flow<P: BodyEntryPolicy>(
     }
 }
 
-/// Initializes the packed attempt slot and enters the body.
 pub fn repeat_start(
     run: &mut RunFrame,
     max_attempts: u16,
@@ -28,7 +26,6 @@ pub fn repeat_start(
     apply_flow::<LegacyEntry>(run, flow)
 }
 
-/// Validates the attempt state and enters the legacy body.
 pub fn repeat_attempt(
     run: &mut RunFrame,
     attempt_slot: SlotIdx,
@@ -50,7 +47,6 @@ pub(crate) fn repeat_check_with_policy<P: BodyEntryPolicy>(
     apply_flow::<P>(run, flow)
 }
 
-/// Uses the legacy entry-only reset without claiming complete owned-region authority.
 pub fn repeat_check(
     run: &mut RunFrame,
     attempt_slot: SlotIdx,
@@ -61,7 +57,6 @@ pub fn repeat_check(
     repeat_check_with_policy::<LegacyEntry>(run, attempt_slot, done, next, step)
 }
 
-/// Copies the result and taint, then advances.
 pub fn repeat_finish(
     run: &mut RunFrame,
     result: SlotIdx,

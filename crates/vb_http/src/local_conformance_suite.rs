@@ -12,8 +12,6 @@ const WRONG_TYPE: &[u8] = b"HTTP/1.1 200 Status\r\nContent-Type: application/jso
 
 const POSITIVE: &[u8] = b"HTTP/1.1 200 Status\r\nContent-Type: application/json\r\nContent-Length: 17\r\nConnection: close\r\n\r\n{\"total_count\":3}";
 
-// Transport rejects incomplete declared bodies and conflicting framing, never
-// converting a partial JSON prefix or ambiguous length into a workflow count.
 const TRUNCATED: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 18\r\nConnection: close\r\n\r\n{\"total_count\":3}";
 
 const CONFLICTING_LENGTH: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 17\r\nContent-Length: 18\r\nConnection: close\r\n\r\n{\"total_count\":3}";
@@ -34,9 +32,6 @@ fn workflow_case(
     Ok(observed)
 }
 
-/// Explicit invocation only, closed cases, no arbitrary URL, callback or report input.
-/// Private implementation: callers cannot supply cases, URLs, reports or callbacks.
-/// Witness construction occurs only after every check and worker reaping succeeds.
 pub(super) fn run_local_stage() -> Result<ExecutedLocalHttpConformance, CaseFailure> {
     with_custody(|owner| {
         if owner.worker.is_some() {

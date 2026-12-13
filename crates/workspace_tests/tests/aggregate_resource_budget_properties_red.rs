@@ -1,27 +1,8 @@
 use proptest::prelude::{ProptestConfig, *};
 
 const BUDGET_RS: &str = include_str!("../../vb_core/src/budget.rs");
-// The aggregate budget implementation is split across `budget.rs` and
-// its `budget/` submodules; the checked add/subtract impls moved to
-// `budget/usage_arith.rs` in the source-length split series, so the shell
-// alone no longer contains `try_add_budget`. Concatenate the submodule
-// so the proptest sees the same surface the production binary sees.
 const BUDGET_USAGE_RS: &str = include_str!("../../vb_core/src/budget/usage.rs");
 const BUDGET_USAGE_ARITH_RS: &str = include_str!("../../vb_core/src/budget/usage_arith.rs");
-// The aggregate budget types and validation moved to
-// `budget/aggregate.rs` and `budget/aggregate_validate.rs` in the
-// source-length split series, so the shell alone no longer contains
-// `AggregateResourceBudget` or its dimension names.
-// The boundedness policy, budget error taxonomy, and dimension
-// classification moved to `budget/validate.rs` and
-// `budget/validate_error.rs` in the source-length split series, so the
-// shell alone no longer contains `BoundednessPolicy` or `BudgetError`.
-// The budget computation and its small-linear fast path moved to
-// `budget/compute.rs` and `budget/small_linear.rs`, so the shell alone
-// no longer contains `WholeWorkflowBudget` or `compute_budget_local`.
-// The traversal error type and its conversions moved to
-// `budget/traversal_error.rs`, so the shell alone no longer contains
-// `BudgetTraversalError` or its `From` conversions.
 const BUDGET_AGGREGATE_RS: &str = include_str!("../../vb_core/src/budget/aggregate.rs");
 const BUDGET_AGGREGATE_VALIDATE_RS: &str =
     include_str!("../../vb_core/src/budget/aggregate_validate.rs");
@@ -30,24 +11,12 @@ const BUDGET_SMALL_LINEAR_RS: &str = include_str!("../../vb_core/src/budget/smal
 const BUDGET_VALIDATE_RS: &str = include_str!("../../vb_core/src/budget/validate.rs");
 const BUDGET_VALIDATE_ERROR_RS: &str = include_str!("../../vb_core/src/budget/validate_error.rs");
 const BUDGET_TRAVERSAL_ERROR_RS: &str = include_str!("../../vb_core/src/budget/traversal_error.rs");
-// The admission shell is split across focused chunks under `parts/` that
-// are `include!`-d into `admission.rs` at compile time. The runtime-source
-// literals this proptest searches for (`admit_run_with_budget`,
-// `ResourceCapacityExceeded`) live in the chunks; the shell alone won't
-// satisfy `.contains(...)`. Concatenate the chunks so the proptest sees
-// the same surface the production binary sees.
 const ADMISSION_RS: &str = include_str!("../../vb_runtime/src/admission.rs");
 const ADMISSION_ERRORS_RS: &str =
     include_str!("../../vb_runtime/src/admission/parts/chunk_001_types_errors_traits.rs");
 const ADMISSION_BUDGET_RS: &str =
     include_str!("../../vb_runtime/src/admission/parts/chunk_006_admit_budget.rs");
 
-/// Total runtime surface area of the admission module after the shell
-/// glues its chunks in via `include!`. Asserted at proptest time so the
-/// split does not silently re-break surface-area checks. See commit
-/// that fixed the BLOCK_GLOBAL `proptest_admission_with_budget...`
-/// failure (the literal `admit_run_with_budget` lives only in
-/// `chunk_006_admit_budget.rs`).
 fn admission_production_surface() -> String {
     let mut s = String::from(ADMISSION_RS);
     s.push('\n');
@@ -57,9 +26,6 @@ fn admission_production_surface() -> String {
     s
 }
 
-/// Total production surface area of the aggregate budget module after
-/// the shell glues its `budget/` submodules in. Asserted at proptest
-/// time so the split does not silently re-break surface-area checks.
 fn budget_production_surface() -> String {
     let mut s = String::from(BUDGET_RS);
     s.push('\n');

@@ -1,4 +1,3 @@
-//! System-status command output.
 #![forbid(unsafe_code)]
 
 use crate::args::{OutputFormat, SystemStatusOptions};

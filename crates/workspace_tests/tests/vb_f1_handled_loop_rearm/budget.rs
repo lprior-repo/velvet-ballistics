@@ -19,8 +19,6 @@ fn descendant_only_error_exit_counts_expensive_handler_skipped_by_normal_done() 
             + "- id: end_iteration\n  set: {output: end_iteration, value: '7'}\n"),
     ));
     let mut parts = vb_compile::compile_workflow(yaml.as_bytes())?.to_parts();
-    // Valid hand IR can declare recovery only on the failing descendant;
-    // its ancestor header must not accidentally supply budget reachability.
     for node in &mut parts.nodes {
         if !matches!(node.kind, K::EvalExpr { .. }) {
             node.routing.error = ErrorRouting::None;

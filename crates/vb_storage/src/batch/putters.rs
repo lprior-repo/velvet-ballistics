@@ -15,7 +15,6 @@ use crate::records::{
 };
 
 impl<'j> JournalWriteBatch<'j> {
-    /// Inserts a workflow source record, verifying digest before staging.
     pub fn put_workflow_source(
         &mut self,
         record: &WorkflowSourceRecord,
@@ -50,14 +49,6 @@ impl<'j> JournalWriteBatch<'j> {
         Ok(())
     }
 
-    /// Inserts a compiled IR record into the batch.
-    ///
-    /// The IR bytes are verified against the claimed digest before staging
-    /// so a forged `CompiledIrRecord { digest, ir }` cannot be persisted
-    /// under the digest key (master §18 invariant 8: digest↔content binding).
-    /// Mirrors the abort-flag contract of [`Self::put_workflow_source`]
-    /// and [`Self::put_blob`]: every fallible step sets
-    /// `self.aborted = true` before propagating the typed error.
     pub fn put_compiled_ir(&mut self, record: &CompiledIrRecord) -> Result<(), JournalError> {
         if let Err(e) = crate::journal::verify_compiled_ir_record_digest(record) {
             self.aborted = true;
@@ -87,12 +78,6 @@ impl<'j> JournalWriteBatch<'j> {
         Ok(())
     }
 
-    /// Inserts a run header record into the batch.
-    ///
-    /// Mirrors the abort-flag contract of [`Self::put_workflow_source`]
-    /// and [`Self::put_blob`]: every fallible step sets
-    /// `self.aborted = true` before propagating the typed error, so a
-    /// subsequent `commit()` cannot persist a partial batch.
     pub fn put_run_header(&mut self, record: &RunHeaderRecord) -> Result<(), JournalError> {
         let key = match run_header_key(record.run) {
             Ok(k) => k,
@@ -118,9 +103,6 @@ impl<'j> JournalWriteBatch<'j> {
         Ok(())
     }
 
-    /// Inserts a blob record into the batch.
-    ///
-    /// The blob bytes are verified against the claimed digest before staging.
     pub fn put_blob(&mut self, record: &BlobRecord) -> Result<(), JournalError> {
         if let Err(e) = crate::journal::verify_content_digest(&record.bytes, &record.digest) {
             self.aborted = true;

@@ -1,7 +1,5 @@
 use super::*;
 
-// --- All constants are non-zero ---
-
 #[test]
 fn max_steps_per_workflow_is_nonzero() {
     assert_ne!(MAX_STEPS_PER_WORKFLOW, 0);
@@ -110,8 +108,6 @@ fn max_step_budget_is_nonzero() {
     assert_ne!(MAX_STEP_BUDGET, 0);
 }
 
-// --- Relationship invariants ---
-
 #[test]
 fn max_slots_per_step_fits_in_max_slots_per_workflow() {
     assert!(
@@ -152,8 +148,6 @@ fn max_path_depth_less_than_max_expression_depth() {
     );
 }
 
-// --- Reasonable upper bounds ---
-
 #[test]
 fn max_steps_per_workflow_fits_in_u16() {
     assert!(
@@ -185,8 +179,6 @@ fn max_values_per_run_is_at_least_one_million() {
     );
 }
 
-// --- Type-fit invariants ---
-
 #[test]
 fn max_constants_fits_in_u16() {
     assert!(
@@ -213,8 +205,6 @@ fn max_accessors_fits_in_u16() {
 
 #[test]
 fn max_list_items_per_value_fits_in_u32() {
-    // On any platform we support, u32::MAX (4_294_967_295) is representable
-    // as usize. We check that the constant is at most 4 billion.
     const U32_MAX_USIZE: usize = 4_294_967_295;
     assert!(
         MAX_LIST_ITEMS_PER_VALUE <= U32_MAX_USIZE,
@@ -245,8 +235,6 @@ fn constants_less_than_or_equal_to_slots_per_workflow() {
         "constants must not exceed total slots per workflow"
     );
 }
-
-// --- New limits are non-zero ---
 
 #[test]
 fn max_input_bytes_is_nonzero() {
@@ -293,11 +281,8 @@ fn max_journal_batch_bytes_is_nonzero() {
     assert_ne!(MAX_JOURNAL_BATCH_BYTES, 0);
 }
 
-// --- Relationship invariants for new limits ---
-
 #[test]
 fn max_input_bytes_fits_in_u32() {
-    // already u32, sanity check it's not u32::MAX which would indicate unbounded
     assert!(MAX_INPUT_BYTES < u32::MAX);
 }
 

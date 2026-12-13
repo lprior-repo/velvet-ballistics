@@ -53,7 +53,6 @@ fn registered_suite_executes_duplicate_conflicts_and_reopen() -> TestResult {
     let audit = postcard::to_allocvec(report)?;
     let restored: vb_storage::executor::ConformanceReport = postcard::from_bytes(&audit)?;
     assert_eq!(&restored, report);
-    // No constructor accepts this deserialized report to mint ExecutedConformance.
     let fresh = ExecutorCatalog::run_registered_conformance()?;
     assert_eq!(fresh.conformance().digest(), catalog.conformance().digest());
     Ok(())

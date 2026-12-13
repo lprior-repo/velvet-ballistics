@@ -1,5 +1,3 @@
-//! Independent cold-path IR verifier. No compiler or source-language dependency.
-
 use super::*;
 use vb_core::artifact::{
     ArtifactEvidence, ArtifactVerificationEvidence, AssumptionId, ObligationClosure,
@@ -24,8 +22,6 @@ mod historical_schema3;
 #[path = "verification/historical_schema3_tests.rs"]
 mod historical_schema3_tests;
 
-/// Prepare a checked envelope without writing a journal or claiming a durable ack.
-/// External assumptions in the ledger remain assumptions, not executed evidence.
 pub fn prepare_compiled_artifact(
     workflow: &CompiledWorkflow,
     policy: RuntimePolicy,
@@ -62,8 +58,6 @@ pub(crate) fn prepare_with_profile(
     Ok(artifact)
 }
 
-/// Recompute checks and evidence from hostile artifact bytes before runtime use.
-/// Legacy claims require regeneration; a rehashed forged ledger is still rejected.
 pub fn verify_accepted_artifact(
     artifact: &AcceptedArtifact,
 ) -> Result<CompiledWorkflow, JournalError> {
@@ -113,7 +107,6 @@ pub fn verify_accepted_artifact(
     Ok(workflow)
 }
 
-/// Verify that a caller cannot upgrade a weaker artifact to a stronger policy.
 pub fn verify_accepted_artifact_for_policy(
     artifact: &AcceptedArtifact,
     policy: RuntimePolicy,
@@ -140,15 +133,6 @@ fn checked_evidence_schema(
     }
 }
 
-/// Routes one evidence schema version through the §77.17 algebra at the
-/// [`crate::compat::CompatBoundary::ArtifactEnvelope`] boundary. Only
-/// the known legacy lines (the v1 `Unverified` era and v2) carry a
-/// migration path, and the path is explicit: the caller sees
-/// `MigrationRequired` and must regenerate the evidence, never a silent
-/// default substitution. Anything else unknown fails closed as
-/// `Rejected`. No replay allowance is declared on this path, so the
-/// wildcard arm fails `ReplayOnly` closed with every unknown future
-/// class.
 pub(crate) fn classify_evidence_held(held: u16) -> JournalError {
     let inputs = crate::compat::wire_version_inputs(
         crate::compat::CompatBoundary::ArtifactEnvelope,
@@ -248,7 +232,6 @@ fn digest(bytes: &[u8]) -> WorkflowDigest {
 }
 
 fn verifier_digest() -> WorkflowDigest {
-    // Fingerprints verifier entrypoints, not a signed compiler/build identity.
     let mut hasher = blake3::Hasher::new();
     hasher.update(include_bytes!("verification.rs"));
     hasher.update(include_bytes!("verification/ledger.rs"));

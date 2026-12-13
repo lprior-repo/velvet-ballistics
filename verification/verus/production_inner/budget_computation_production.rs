@@ -1,129 +1,29 @@
-// SPDX-License-Identifier: MIT
-//
-// ============================================================================
-// IN-TREE PRODUCTION-SOURCE MIRROR for budget.rs (budget_computation scope)
-// ============================================================================
-//
-// This file is the WEAK (production_inner/) production mirror for the
-// `budget_computation.rs` Verus spec. It is a hand-written structural
-// mirror of the production CollectStart / ForEachStart / RepeatStart /
-// ReduceStart budget arithmetic surface in `crates/vb_core/src/budget.rs`
-// and its `budget/` submodules (`loop_body.rs`, `loop_region.rs`,
-// `reachable.rs`) with the following substitutions relative to direct `#[path]`
-// inclusion of the production source:
-//
-//   1. Production `use thiserror::Error;` and `#[derive(... serde::Serialize,
 //      serde::Deserialize ...)]` at budget.rs:8 / :881 are NOT re-included.
-//      The mirror uses a `#[derive(Clone, Copy, ...)]` subset that
-//      Verus 0.2026.05.05 can parse without proc-macro support. Field
-//      NAMES and TYPES match production byte-for-byte, so any drift
-//      in the budget.rs field names or discriminant shapes breaks
-//      this mirror.
-//
-//   2. Production `#[error("...")]` thiserror attributes on
-//      BudgetTraversalError variants are stripped; the discriminant
-//      set is preserved verbatim. The error Display strings live only
-//      in production; the mirror only carries the discriminant shape.
-//
-//   3. The arithmetic, lookup, and stack operations below are ordinary Rust
-//      inside the existing `#[verifier::external]` boundary. Verus skips their
-//      bodies. The companion assume_specification contracts describe their
-//      behavior; lemmas verify consequences of those contracts. Body counting
-//      is still a factored input, not a verified traversal in this mirror.
-//
 // DRIFT POLICY: This file MUST be regenerated from
-// `crates/vb_core/src/budget.rs` and its `budget/` submodules
-// (`loop_body.rs`, `loop_region.rs`, `reachable.rs`) whenever
-// production changes. The
-// mirror is annotated at the top of every section with the
-// originating production line range so regeneration is mechanical.
-//
-// This file is included by the companion extern file
-// (`verification/verus/extern_budget_computation.rs`) via `#[path]`
-// so the type declarations are nameable in spec mode. Each
-// production method body is marked `#[verifier::external]` so the
-// body is opaque while the signature participates in
-// `assume_specification` binding in the companion spec file
-// `budget_computation.rs`.
-//
-// ============================================================================
-// BINDING LEDGER — production ↔ mirror ↔ spec
-// ============================================================================
-//   - `count_and_push_loop_body`            <- crates/vb_core/src/budget/loop_body.rs:224-251
-//        (production: CollectStart / ForEachStart / RepeatStart /
-//         ReduceStart body multiplication by iteration limit;
-//         the multiplication is `body_count.checked_mul(iter_count)` at
-//         loop_body.rs:237 and the addition is `total.checked_add(product)`
-//         at loop_body.rs:243; the trailing `push_done_continuation`
-//         call at loop_body.rs:248 is performed inline via the
-//         `push_done_continuation` mirror below; `body_count` is a
-//         factored input, production computes it via
-//         `count_body_region_nodes` at loop_body.rs:234)
-//        -> mirrored as `count_and_push_loop_body`, including the declared
-//           error-exit filter from budget/loop_region.rs:174-189
-//
-//   - `find_node_position`                   <- crates/vb_core/src/budget.rs:154-178
-//        (production: direct-index fast path, linear id scan, direct
-//         fallback; `StepOutOfBounds` only when the step id is absent
-//         and `step.as_usize() >= node_count`)
-//        -> mirrored as `find_node_position`
-//
-//   - `push_done_continuation`              <- crates/vb_core/src/budget/loop_body.rs:253-269
-//        (production: pushes the successor id when the done node ends
-//         the workflow (`NodeContinuation::End`) and a successor node
-//         exists, then always pushes `done`; lookup failure converts
-//         via `From<BudgetTraversalError>` at budget/traversal_error.rs:54-62 to
-//         `TotalStepsExceeded { actual: u64::MAX, limit: u64::MAX }`)
-//        -> mirrored as `push_done_continuation`
-//
-//   - `checked_step_add`                    <- crates/vb_core/src/budget/loop_body.rs:214-219
-//        (production: pure checked_add of two u64 step totals with
-//         StepCountOverflow error)
-//        -> mirrored as `checked_step_add`
-//
+//   - `count_and_push_loop_body`            <- crates/vb_core/src/budget/loop_body.rs:222-249
+//         loop_body.rs:235 and the addition is `total.checked_add(product)`
+//         at loop_body.rs:241; the trailing `push_done_continuation`
+//         call at loop_body.rs:246 is performed inline via the
+//         `count_body_region_nodes` at loop_body.rs:232)
+//           error-exit filter from budget/loop_region.rs:162-177
+//   - `find_node_position`                   <- crates/vb_core/src/budget.rs:133-157
+//   - `push_done_continuation`              <- crates/vb_core/src/budget/loop_body.rs:251-267
+//         via `From<BudgetTraversalError>` at budget/traversal_error.rs:33-40 to
+//   - `checked_step_add`                    <- crates/vb_core/src/budget/loop_body.rs:213-218
 //   - `update_workflow_metrics` CollectStart arm
-//                                          <- crates/vb_core/src/budget/reachable.rs:169-181
-//        (production: `pages = ceil(limit / max(page_size, 1))`,
-//         `u32::try_from(pages)`, `max_gather_pages.checked_add(pages)`
-//         and `max_gather_items.checked_add(*limit)`)
-//        -> mirrored as `collect_start_update_metrics`
-//
-//   - `visit_node_for_total_steps`          <- crates/vb_core/src/budget/loop_body.rs:21-144
-//        (production: DFS step counter; only the per-step
-//         `total.checked_add(1)` at loop_body.rs:43-47 is referenced,
-//         failing with `StepOutOfBounds` on u64 overflow)
-//        -> mirrored as `count_total_steps_step_increment`
-//
-//   - `visit_body_region_node`              <- crates/vb_core/src/budget/loop_region.rs:25-124
-//        (production: per-body `count.checked_add(1)` at loop_region.rs:47-52
-//         with `TotalStepsExceeded` on u64 overflow)
-//        -> mirrored as `body_region_step_increment`
-//
-// ============================================================================
-// TRUST BOUNDARY
-// ============================================================================
-// The production bodies of every fn in this file are NOT verified by
-// Verus. Each exec fn below is `#[verifier::external]` so Verus skips
-// body verification, and the contracts attached via
-// `assume_specification` in the companion spec file
-// (`budget_computation.rs`) state the production behavior the spec
-// proofs discharge. Drift between the mirror and the production source
-// is reported as binding-debt item outside Verus.
+//                                          <- crates/vb_core/src/budget/reachable.rs:164-176
+//   - `visit_node_for_total_steps`          <- crates/vb_core/src/budget/loop_body.rs:20-143
+//         `total.checked_add(1)` at loop_body.rs:42-46 is referenced,
+//   - `visit_body_region_node`              <- crates/vb_core/src/budget/loop_region.rs:19-116
+//        (production: per-body `count.checked_add(1)` at loop_region.rs:39-44
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
 
 use vstd::prelude::*;
 
-// ============================================================================
-// ID types — mirrors of `crates/vb_core/src/ids/mod.rs`
-// ============================================================================
-//
-// The production `ids` module is a `macro_rules!`-generated family of
-// newtype structs. The mirror below replicates only the types
-// referenced by the CollectStart budget arithmetic surface.
 
-/// Mirror of `StepIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:70`.
+// Mirror of `StepIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:49`.
 #[derive(Clone, Copy)]
 pub struct StepIdx(pub u16);
 
@@ -139,7 +39,7 @@ impl StepIdx {
     }
 }
 
-/// Mirror of `SlotIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:71`.
+// Mirror of `SlotIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:50`.
 #[derive(Clone, Copy)]
 pub struct SlotIdx(pub u16);
 
@@ -155,7 +55,7 @@ impl SlotIdx {
     }
 }
 
-/// Mirror of `ConstIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:75`.
+// Mirror of `ConstIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:54`.
 #[derive(Clone, Copy)]
 pub struct ConstIdx(pub u16);
 
@@ -171,17 +71,9 @@ impl ConstIdx {
     }
 }
 
-// ============================================================================
-// ResourceContract — restricted mirror
-// ============================================================================
-//
-// Mirror of `crates/vb_core/src/workflow/resource_contract.rs:8-45`. Field names
-// and types match production line-by-line so any drift in budget.rs
-// use sites breaks the mirror.
+// Mirror of `crates/vb_core/src/workflow/resource_contract.rs:6-25`. Field names
 
-/// Mirror of production `ResourceContract` at
-/// `crates/vb_core/src/workflow/resource_contract.rs:8-45`. Field-by-field copy
-/// of the production struct.
+// `crates/vb_core/src/workflow/resource_contract.rs:6-25`. Field-by-field copy
 #[derive(Clone, Copy)]
 pub struct ResourceContract {
     pub max_steps: u16,
@@ -204,13 +96,6 @@ pub struct ResourceContract {
     pub allows_secret_results: bool,
 }
 
-// ============================================================================
-// CompiledNode / CompiledNodeKind — restricted mirrors
-// ============================================================================
-//
-// Production `CompiledNodeKind` has 30+ variants; the mirror below
-// covers the loop-header arms that drive CollectStart budget
-// arithmetic plus the placeholder branches that the DFS visits.
 
 #[allow(non_camel_case_types)]
 #[derive(Clone, Copy)]
@@ -268,10 +153,7 @@ pub enum CompiledNodeKind {
     Other,
 }
 
-/// Mirror of production `CompiledNode` at
-/// `crates/vb_core/src/workflow/node.rs:14-25`. Every field name,
-/// type, and visibility matches production exactly. Drift in any
-/// field breaks the mirror.
+// `crates/vb_core/src/workflow/node.rs:8-14`. Every field name,
 #[derive(Clone, Copy)]
 pub struct CompiledRetryPolicy {
     pub max_attempts: u16,
@@ -287,8 +169,7 @@ pub struct CompiledNode {
     pub retry: Option<CompiledRetryPolicy>,
 }
 
-/// Mirror of production `NodeOutput` at
-/// `crates/vb_core/src/workflow/node.rs:29-34`.
+// `crates/vb_core/src/workflow/node.rs:17-20`.
 #[derive(Clone, Copy)]
 pub enum NodeOutput {
     Discard,
@@ -304,16 +185,14 @@ impl NodeOutput {
     }
 }
 
-/// Mirror of production `NodeRouting` at
-/// `crates/vb_core/src/workflow/node.rs:49-54`.
+// `crates/vb_core/src/workflow/node.rs:33-36`.
 #[derive(Clone, Copy)]
 pub struct NodeRouting {
     pub next: NodeContinuation,
     pub error: ErrorRouting,
 }
 
-/// Mirror of production `NodeContinuation` at
-/// `crates/vb_core/src/workflow/node.rs:58-63`.
+// `crates/vb_core/src/workflow/node.rs:39-42`.
 #[derive(Clone, Copy)]
 pub enum NodeContinuation {
     End,
@@ -329,8 +208,7 @@ impl NodeContinuation {
     }
 }
 
-/// Mirror of production `ErrorRouting` at
-/// `crates/vb_core/src/workflow/node.rs:104-114`.
+// `crates/vb_core/src/workflow/node.rs:73-79`.
 #[derive(Clone, Copy)]
 pub enum ErrorRouting {
     None,
@@ -349,18 +227,9 @@ impl ErrorRouting {
     }
 }
 
-// ============================================================================
-// BudgetTraversalError / BudgetError — restricted mirrors
-// ============================================================================
-//
-// Mirror of `crates/vb_core/src/budget.rs:259-283` and `:706-753`.
-// Restricted to the discriminant arms referenced by the CollectStart
-// budget arithmetic surface (StepCountOverflow, EntryOutOfBounds,
-// StepOutOfBounds, JumpCycle, DepthOverflow, TotalStepsExceeded).
+// Mirror of `crates/vb_core/src/budget.rs:234-258` and `:706-753`.
 
-/// Mirror of production `BudgetTraversalError` discriminant set at
-/// `crates/vb_core/src/budget.rs:259-283`. Restricted to the
-/// variants the CollectStart budget arithmetic surface can produce.
+// `crates/vb_core/src/budget.rs:234-258`. Restricted to the
 #[derive(Clone, Copy)]
 pub enum BudgetTraversalError {
     EntryOutOfBounds { entry: StepIdx },
@@ -370,35 +239,20 @@ pub enum BudgetTraversalError {
     JumpCycle { step: StepIdx, target: StepIdx },
 }
 
-/// Mirror of production `BudgetError` discriminant set at
-/// `crates/vb_core/src/budget.rs:706-753`. Restricted to the variants
-/// the CollectStart budget arithmetic surface produces
-/// (`TotalStepsExceeded` from `count_and_push_loop_body` /
-/// `count_nested_for_region`).
+// `BudgetError::TotalStepsExceeded` at `crates/vb_core/src/budget/validate_error.rs:7-9`
 #[derive(Clone, Copy)]
 pub enum BudgetError {
     TotalStepsExceeded { actual: u64, limit: u64 },
 }
 
-// ============================================================================
-// Companion namespace `crate::workflow` — marker mirror
-// ============================================================================
-//
-// This provides the namespace for the budget.rs use sites
-// (`use crate::workflow::CompiledNode`, `use crate::workflow::WorkflowError`).
-// Each is a marker type — production bodies are not re-verified inside
-// Verus.
 
 pub mod workflow {
     use super::{CompiledNode, CompiledNodeKind, StepIdx};
 
-    /// Re-export of `super::CompiledNode` at the `crate::workflow::` path.
     pub use super::CompiledNode as CompiledNodeT;
     pub use super::CompiledNodeKind as CompiledNodeKindT;
 
-    /// Marker mirror of production `WorkflowError` at
-    /// `crates/vb_core/src/workflow/error.rs:13-250`. Restricted to the
-    /// variants referenced by budget.rs.
+    // `crates/vb_core/src/workflow/error.rs:11-103`. Restricted to the
     #[derive(Clone, Copy)]
     pub enum WorkflowError {
         EntryOutOfBounds { entry: StepIdx },
@@ -422,25 +276,9 @@ pub mod workflow {
     }
 }
 
-// ============================================================================
-// Extern fns — `#[verifier::external]` wrappers mirroring production
-// signatures and arithmetic bodies
-// ============================================================================
-//
-// Each exec fn below re-states the production signature exactly. The
-// bodies are real Rust (Verus skips verification) and they perform
-// the same checked arithmetic the production code performs, so any
-// drift between the mirror and the production source breaks the
-// binding. The contracts are attached via `assume_specification` in
-// `budget_computation.rs`.
 
-/// Mirrors the successful body-count phase of production
-/// `crates/vb_core/src/budget/loop_body.rs:224-251`.
-/// `body_count` is the existing factored result of count_body_region_nodes;
-/// its traversal and errors remain outside this arithmetic/stack projection.
-/// After checked arithmetic, the done component is pushed, then the exact
-/// filter from `crates/vb_core/src/budget/loop_region.rs:174-189` is inlined.
-/// Both production slices participate in the existing weak external boundary.
+// `crates/vb_core/src/budget/loop_body.rs:222-249`.
+// filter from `crates/vb_core/src/budget/loop_region.rs:162-177` is inlined.
 #[verifier::external]
 pub fn count_and_push_loop_body(
     _body_count: u64,
@@ -475,8 +313,6 @@ pub fn count_and_push_loop_body(
     if let Err(error) = push_done_continuation(nodes, done, node_count, stack) {
         return Err(error);
     }
-    // Inline production push_body_error_exits, preserving declared-node order.
-    // Newtype ordering is spelled through its u16 payload in this mirror.
     for node in nodes {
         if body.0 <= node.id.0 && node.id.0 < done.0 {
             if let Some(handler) = node.routing.error.handler() {
@@ -489,18 +325,7 @@ pub fn count_and_push_loop_body(
     Ok(total)
 }
 
-/// Production wrapper for `find_node_position` at
-/// `crates/vb_core/src/budget.rs:154-178`. Body is a faithful copy
-/// of the production body with one substitution: the production
-/// `&[CompiledNode]` slice parameter is `&Vec<CompiledNode>` here.
-/// Body skipped by Verus.
-///
-/// Lookup order is exactly production: the direct-index fast path
-/// (`step.as_usize() < node_count` with a matching id), then the
-/// linear id scan, then the direct fallback (`step.as_usize() <
-/// node_count` regardless of the id stored there). Failure is
-/// `StepOutOfBounds { step }` only when the id is absent from the
-/// node list and the direct index is out of range.
+// `crates/vb_core/src/budget.rs:133-157`. Body is a faithful copy
 #[verifier::external]
 pub fn find_node_position(
     nodes: &Vec<CompiledNode>,
@@ -526,20 +351,8 @@ pub fn find_node_position(
     Err(BudgetTraversalError::StepOutOfBounds { step })
 }
 
-/// Production wrapper for `push_done_continuation` at
-/// `crates/vb_core/src/budget/loop_body.rs:253-269`. Body is a faithful copy
-/// of the production body with two substitutions: the production
-/// `&[CompiledNode]` slice parameter is `&Vec<CompiledNode>` here,
-/// and the `?` error conversion is written out as a `match` returning
-/// `TotalStepsExceeded { actual: u64::MAX, limit: u64::MAX }`, which
-/// is exactly the production `From<BudgetTraversalError>` mapping at
-/// budget/traversal_error.rs:54-62. The nested `if let` chain of production is
-/// written as nested `if` blocks with identical short-circuit order.
-/// Body skipped by Verus.
-///
-/// The stack effect is: push the successor node's id when the done
-/// node ends the workflow (`NodeContinuation::End`) and a successor
-/// node exists at `done_idx + 1`, then always push `done`.
+// `crates/vb_core/src/budget/loop_body.rs:251-267`. Body is a faithful copy
+// budget/traversal_error.rs:33-40. The nested `if let` chain of production is
 #[verifier::external]
 pub fn push_done_continuation(
     nodes: &Vec<CompiledNode>,
@@ -574,9 +387,7 @@ pub fn push_done_continuation(
     Ok(())
 }
 
-/// Production wrapper for `checked_step_add` at
-/// `crates/vb_core/src/budget/loop_body.rs:214-219`. Pure checked_add of two
-/// u64 step totals. Body skipped by Verus.
+// `crates/vb_core/src/budget/loop_body.rs:213-218`. Pure checked_add of two
 #[verifier::external]
 pub fn checked_step_add(left: u64, right: u64) -> Result<u64, BudgetTraversalError> {
     match left.checked_add(right) {
@@ -585,30 +396,7 @@ pub fn checked_step_add(left: u64, right: u64) -> Result<u64, BudgetTraversalErr
     }
 }
 
-/// Production mirror of the `CollectStart` arm of
-/// `update_workflow_metrics` at `crates/vb_core/src/budget/reachable.rs:169-181`:
-///
-///   CompiledNodeKind::CollectStart { limit, page_size, .. } => {
-///       let per_page = u64::from(*page_size).max(1);
-///       let pages = u64::from(*limit).div_ceil(per_page);
-///       let pages = u32::try_from(pages)
-///           .map_err(|_| BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
-///       *max_gather_pages = max_gather_pages
-///           .checked_add(pages)
-///           .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
-///       *max_gather_items = max_gather_items
-///           .checked_add(*limit)
-///           .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
-///   }
-///
-/// This mirror exposes the page computation and the two arithmetic
-/// operations as a single exec fn returning
-/// `(new_gather_pages, new_gather_items)`. Pages is the ceiling of
-/// `limit / max(page_size, 1)`, not a constant 1: `limit = 0` adds
-/// zero pages, and `page_size = 0` behaves as `page_size = 1`. All
-/// three failures (page count above `u32::MAX`, pages addition
-/// overflow, items addition overflow) report
-/// `StepCountOverflow { actual: u64::MAX }`, in production order.
+// `update_workflow_metrics` at `crates/vb_core/src/budget/reachable.rs:164-176`:
 #[verifier::external]
 pub fn collect_start_update_metrics(
     max_gather_pages: u32,
@@ -635,18 +423,7 @@ pub fn collect_start_update_metrics(
     Ok((new_pages, new_items))
 }
 
-/// Production wrapper for the per-step increment in
-/// `visit_node_for_total_steps` at `crates/vb_core/src/budget/loop_body.rs:43-47`:
-///
-///   total = match total.checked_add(1) {
-///       Some(v) => v,
-///       None => return Err(BudgetTraversalError::StepOutOfBounds { step: current }),
-///   };
-///
-/// This mirror exposes the arithmetic as a pure decision fn. The
-/// overflow error carries the step being visited, not a
-/// `StepCountOverflow` sentinel: production reports
-/// `StepOutOfBounds { step: current }` here.
+// `visit_node_for_total_steps` at `crates/vb_core/src/budget/loop_body.rs:42-46`:
 #[verifier::external]
 pub fn count_total_steps_step_increment(
     total: u64,
@@ -658,15 +435,7 @@ pub fn count_total_steps_step_increment(
     }
 }
 
-/// Production wrapper for the per-body increment in
-/// `visit_body_region_node` at `crates/vb_core/src/budget/loop_region.rs:47-52`:
-///
-///   count = count
-///       .checked_add(1)
-///       .ok_or(BudgetError::TotalStepsExceeded {
-///           actual: u64::MAX,
-///           limit: u64::MAX,
-///       })?;
+// `visit_body_region_node` at `crates/vb_core/src/budget/loop_region.rs:39-44`:
 #[verifier::external]
 pub fn body_region_step_increment(count: u64) -> Result<u64, BudgetError> {
     match count.checked_add(1) {

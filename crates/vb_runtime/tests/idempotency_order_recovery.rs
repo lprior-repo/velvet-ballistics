@@ -59,6 +59,38 @@ fn maximum_capacity_construction_stays_lazy_and_usable() {
 }
 
 #[test]
+fn duplicate_policy_keys_do_not_refresh_or_evict_at_capacity() {
+    let policy = Idempotency::AtLeastOnceExternal;
+    let mut tracker = IdempotencyTracker::new(2);
+    assert!(tracker.track_for_policy(policy, 1));
+    assert_eq!(tracker.mark_completed_for_policy(policy, 2), Ok(()));
+    assert!(!tracker.track_for_policy(policy, 1));
+    assert_eq!(
+        tracker.mark_completed_for_policy(policy, 1),
+        Err(ActionError::CompletionAlreadyRecorded)
+    );
+    assert!(tracker.is_completed_for_policy(policy, 2));
+    assert_eq!(tracker.mark_completed_for_policy(policy, 3), Ok(()));
+    assert!(!tracker.is_completed_for_policy(policy, 1));
+    assert!(tracker.is_completed_for_policy(policy, 2));
+    assert!(tracker.track_for_policy(policy, 1));
+    assert!(!tracker.is_completed_for_policy(policy, 2));
+    assert!(tracker.is_completed_for_policy(policy, 3));
+    assert!(tracker.is_completed_for_policy(policy, 1));
+}
+
+#[test]
+fn zero_policy_capacity_retains_only_the_latest_distinct_key() {
+    let policy = Idempotency::AtLeastOnceExternal;
+    let mut tracker = IdempotencyTracker::new(0);
+    for key in (0..2).cycle().take(4096) {
+        assert!(tracker.track_for_policy(policy, key));
+        assert!(!tracker.track_for_policy(policy, key));
+        assert!(!tracker.is_completed_for_policy(policy, key ^ 1));
+    }
+}
+
+#[test]
 fn ticket_eviction_keeps_independent_policy_deduplication() {
     let mut tracker = IdempotencyTracker::new(1);
     let policy = Idempotency::AtLeastOnceExternal;

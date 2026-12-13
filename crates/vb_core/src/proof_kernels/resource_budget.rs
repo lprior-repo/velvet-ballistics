@@ -1,8 +1,3 @@
-//! Resource budget proof kernel.
-//!
-//! This is a tiny, pure, sequential Rust kernel for resource budget verification.
-//! Suitable for Verus/Aeneas extraction to Lean.
-
 #[derive(Debug, Clone, Default)]
 pub struct Budget {
     pub steps: u64,

@@ -1,7 +1,3 @@
-//! vb-9y985 permutation matrix: every YAML command × malformed classes,
-//! flag permutations, path/encoding permutations, and QA regression cases.
-//! Loop-generated cases; each iteration is an asserted case.
-
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -133,7 +129,6 @@ fn qa_flag_permutations() -> TestResult {
     let dir = tempdir()?;
     let file = write(&dir, "valid.yaml", VALID.as_bytes())?;
     let f = file.to_str().ok_or("utf8 path")?;
-    // Surplus positional rejected on every single-file command.
     for command in [
         "validate",
         "verify",
@@ -146,7 +141,6 @@ fn qa_flag_permutations() -> TestResult {
         assert_eq!(code, 2, "{command} surplus positional: {err}");
         assert!(err.contains("unexpected argument"), "{command}: {err}");
     }
-    // Duplicate value flags rejected.
     for args in [
         vec!["validate", f, "--emit", "text", "--emit", "yaml"],
         vec!["verify", f, "--profile", "quick", "--profile", "full"],
@@ -155,10 +149,8 @@ fn qa_flag_permutations() -> TestResult {
         assert_eq!(code, 2, "duplicate flag accepted: {args:?} {err}");
         assert!(err.contains("duplicate flag"), "{err}");
     }
-    // Equals form works.
     let (code, _o, err) = cli(&["validate", f, "--emit=yaml"])?;
     assert_eq!(code, 0, "equals form rejected: {err}");
-    // Empty path values rejected with exit 2, never panic 101.
     for args in [
         vec!["doctor", "--db", ""],
         vec!["ipc-serve", "--socket", "/tmp/x.sock", "--db", ""],
@@ -263,7 +255,6 @@ fn qa_error_echo_truncated_and_utf16_named() -> TestResult {
         "error echo unbounded: {} bytes",
         err.len()
     );
-    // UTF-16LE with BOM is named, not a raw UTF-8 failure.
     let mut utf16: Vec<u8> = vec![0xff, 0xfe];
     for b in VALID.as_bytes() {
         utf16.push(*b);

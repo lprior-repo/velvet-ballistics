@@ -1,8 +1,3 @@
-//! Kani harness: verify Err(SideEffectingDeterministicPure) when
-//! side_effect!=None AND idempotency==DeterministicPure (regardless of retry_safety).
-//!
-//! Obligation: KANI-DECISION-005
-//! Requirement: POST-004
 
 #![forbid(unsafe_code)]
 
@@ -10,9 +5,6 @@ use vb_core::action::{ActionContract, Idempotency, RetrySafety, SideEffect};
 use vb_core::ids::ActionId;
 use vb_validate::idempotency_contract::is_statically_idempotent_contract;
 
-/// KANI-DECISION-005: Err(SideEffectingDeterministicPure) when side_effect!=None AND idempotency==DeterministicPure.
-///
-/// All 15 combinations (5 non-None side_effects × 3 RetrySafety variants) must reject.
 #[kani::proof]
 #[kani::unwind(6)]
 fn decision_table_deterministic_rejected() {

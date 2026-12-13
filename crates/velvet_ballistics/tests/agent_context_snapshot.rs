@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Snapshot and determinism tests for agent-context command.
 
 use serde_json::Value;
 use std::ffi::OsStr;

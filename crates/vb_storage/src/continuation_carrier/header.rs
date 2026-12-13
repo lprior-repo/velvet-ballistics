@@ -2,7 +2,6 @@ use super::CarrierError;
 use crate::EventSeq;
 use vb_core::RunId;
 
-/// Immutable explicit scalar identity; wire validity is not runtime authority.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ContinuationCarrierHeader {
     run: RunId,
@@ -13,7 +12,6 @@ pub struct ContinuationCarrierHeader {
 }
 
 impl ContinuationCarrierHeader {
-    /// Fixes both versions to one and checks all scalar invariants.
     pub fn new(
         run: RunId,
         own_seq: EventSeq,
@@ -36,27 +34,22 @@ impl ContinuationCarrierHeader {
         })
     }
 
-    /// Actual run identifier, unchanged.
     pub const fn run(self) -> RunId {
         self.run
     }
 
-    /// This carrier's actual sequence.
     pub const fn own_seq(self) -> EventSeq {
         self.own_seq
     }
 
-    /// Encoded actual attempt; never normalized.
     pub const fn actual_attempt(self) -> u16 {
         self.attempt
     }
 
-    /// Claimed prior sequence; independently verified durable provenance is separate.
     pub const fn prior_seq(self) -> EventSeq {
         self.prior_seq
     }
 
-    /// Complete component content digest, including all nested state bindings.
     pub const fn component_digest(self) -> [u8; 32] {
         self.digest
     }

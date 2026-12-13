@@ -19,9 +19,6 @@ mod pop_critical_section_tests {
         let mut observed = false;
         let dequeued = queue.pop_unfenced_queued_observed(|| {
             observed = true;
-            // This is precisely the old Q+1 window: a raw slot is available,
-            // but A has not yet been removed from its index maps. A producer
-            // must not be able to acquire any part of the canonical bundle.
             assert_eq!(queue.inner.len(), 0);
             assert!(matches!(
                 queue.pending.try_lock(),
@@ -50,8 +47,6 @@ mod pop_critical_section_tests {
             ShardCommandQueue::lock_or_recover(&queue.pending_submissions).len(),
             0
         );
-        // The real public path reuses the same helper and must release all
-        // locks, permitting a distinct run to use the one raw slot afterward.
         queue.enqueue_with_limit(inspect(2), Some(1))?;
         assert_eq!(queue.pending_for(RunId::new(2)), 1);
         assert_eq!(queue.pop(), Some(inspect(2)));

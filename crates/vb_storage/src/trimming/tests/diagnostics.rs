@@ -49,7 +49,6 @@ fn diagnostic_returns_eligible_and_blocked_runs() {
     let run_b = RunId::new(10_001);
     let digest = WorkflowDigest::from_bytes([0x55; DIGEST_BYTES]);
 
-    // Run A: has events and snapshot
     let events_a: Vec<JournalEvent> = (0..6u64)
         .map(|i| {
             if i == 0 {
@@ -72,7 +71,6 @@ fn diagnostic_returns_eligible_and_blocked_runs() {
     };
     journal.put_snapshot(&snapshot_a).expect("snapshot A ok");
 
-    // Run B: has events but NO snapshot
     let events_b = [make_event(run_b, 0), make_step_started(run_b, 1, 0)];
     journal
         .append_strict_batch(&events_b)
@@ -181,7 +179,6 @@ fn diagnostic_blocks_run_without_durable_snapshot() {
         .append_strict_batch(&events)
         .expect("batch should succeed");
     write_header(&journal, run, digest);
-    // No snapshot written
 
     let diag = journal
         .trim_eligibility_diagnostic(TrimPolicy::default())
@@ -213,7 +210,6 @@ fn diagnostic_blocks_recent_terminal_run_under_retention() {
     let workflow_id = WorkflowId::new(3);
     let digest = WorkflowDigest::from_bytes([0x88; DIGEST_BYTES]);
 
-    // Terminal run: events 0..=3 with RunFinished at seq 3
     let events: Vec<JournalEvent> = (0..4u64)
         .map(|i| {
             if i == 0 {
@@ -275,7 +271,6 @@ fn diagnostic_allows_non_terminal_run_despite_retention() {
     let workflow_id = WorkflowId::new(4);
     let digest = WorkflowDigest::from_bytes([0x99; DIGEST_BYTES]);
 
-    // Non-terminal run: no RunFinished event
     let events: Vec<JournalEvent> = (0..3u64)
         .map(|i| {
             if i == 0 {
@@ -359,7 +354,6 @@ fn diagnostic_does_not_delete_events() {
     let before = journal
         .events_for_run(run)
         .expect("events before diagnostic");
-    // Snapshot at seq 3 covers events 0..3; only seq 4 remains for replay
     assert_eq!(before.len(), 1, "events after snapshot should be 1 (seq 4)");
 
     let _diag = journal
@@ -457,7 +451,6 @@ fn diagnostic_fails_closed_on_corrupt_snapshot_value() -> Result<(), Box<dyn std
     };
     journal.put_run_header(&header)?;
 
-    // Write a valid snapshot key with a corrupt value that cannot decode.
     let corrupt_key = crate::keys::run_snapshot_key(run, EventSeq::new(2))?;
     journal
         .run_snapshot

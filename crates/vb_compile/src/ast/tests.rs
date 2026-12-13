@@ -419,11 +419,6 @@ fn symbolic_condition(condition: &'static str) -> String {
     )
 }
 
-// ── SECURITY: compile-time parse hardening tests ──────────────────────────
-
-/// SECURITY: Verify that an out-of-range action ID reports the actual value,
-/// not a hardcoded sentinel. Before the fix, parse_action_idx always reported
-/// `u16::MAX` regardless of the actual overflow value.
 #[test]
 fn security_action_id_overflow_reports_actual_value() -> Result<(), String> {
     let error = parse_err(
@@ -449,10 +444,6 @@ steps:
     }
 }
 
-/// SECURITY: Verify that a non-integer branch target produces a shape error
-/// instead of a misleading BranchTargetOutOfRange with sentinel value -1.
-/// Before the fix, parse_step_idx reported value:-1 for string targets.
-/// The validation pipeline reports the actual YAML field name (e.g. "on_true").
 #[test]
 fn security_non_integer_branch_target_reports_shape_error() -> Result<(), String> {
     let error = parse_err(
@@ -486,8 +477,6 @@ steps:
     }
 }
 
-/// SECURITY: Verify that negative branch targets still produce
-/// BranchTargetOutOfRange with the actual negative value.
 #[test]
 fn security_negative_branch_target_reports_actual_value() -> Result<(), String> {
     let error = parse_err(
@@ -517,8 +506,6 @@ steps:
     }
 }
 
-/// SECURITY: Verify that an out-of-range action ID at u16::MAX + 1 boundary
-/// reports the correct overflow value, not the limit value.
 #[test]
 fn security_action_id_boundary_overflow_reports_actual() -> Result<(), String> {
     let error = parse_err(

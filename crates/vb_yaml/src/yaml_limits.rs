@@ -1,28 +1,18 @@
 #![forbid(unsafe_code)]
 
-//! Strict YAML profile limits.
-
 use crate::yaml_error::{YamlError, YamlResult};
 
-/// Strict YAML profile limits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct YamlLimits {
-    /// Maximum source text size in bytes.
     pub max_source_bytes: usize,
-    /// Maximum nesting depth.
     pub max_depth: u16,
-    /// Maximum value nodes, including containers; mapping keys are excluded.
     pub max_nodes: u32,
-    /// Maximum sequence length.
     pub max_sequence_len: usize,
-    /// Maximum mapping entry count.
     pub max_mapping_entries: usize,
-    /// Maximum scalar value length in bytes.
     pub max_scalar_bytes: usize,
 }
 
 impl YamlLimits {
-    /// Validate that all configured limits are positive (non-zero).
     pub fn validate(&self) -> YamlResult<()> {
         if self.max_source_bytes == 0 {
             return Err(YamlError::FieldShape {

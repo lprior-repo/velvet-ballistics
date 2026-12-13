@@ -1,5 +1,3 @@
-/// Executes CollectStart: reads source list, writes the first page,
-/// and jumps to body or done.
 #[allow(clippy::too_many_arguments)]
 pub fn collect_start(
     run: &mut RunFrame,
@@ -25,8 +23,6 @@ pub fn collect_start(
     collect_start_with_request(run, store, states, request)
 }
 
-/// Executes CollectPage: reads current page from collector slot
-/// and dispatches to body for processing.
 pub fn collect_page(
     run: &mut RunFrame,
     _store: &mut ValueStore,
@@ -148,7 +144,6 @@ fn upsert_started_collect(
     })
 }
 
-/// Executes CollectNext by advancing the bounded pagination cursor.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn collect_next_with_policy<P: super::body_entry::BodyEntryPolicy>(
     run: &mut RunFrame,
@@ -177,7 +172,6 @@ pub(crate) fn collect_next_with_policy<P: super::body_entry::BodyEntryPolicy>(
     )
 }
 
-/// Legacy entry-only state reset; this API does not validate a complete region.
 pub fn collect_next(
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -274,7 +268,6 @@ fn finish_collect_terminal(
     jump_to(run, done)
 }
 
-/// Executes CollectFinish: writes the collected result to output.
 pub fn collect_finish(
     run: &mut RunFrame,
     states: &mut CollectStates,

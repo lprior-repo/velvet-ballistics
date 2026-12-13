@@ -18,7 +18,6 @@ impl Capacity {
     }
 }
 
-/// A private identity is never itself a public capability.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Key {
     pub(super) run: vb_core::RunId,

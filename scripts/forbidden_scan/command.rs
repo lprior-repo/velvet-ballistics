@@ -8,7 +8,6 @@ use super::patterns::DEFAULT_FIRST_PARTY_CRATES;
 use super::scan::scan_crate;
 use super::types::{ScanResult, ScanSummary};
 
-/// Run the forbidden-scan command.
 pub fn cmd_forbidden_scan(
     crate_globs: Option<&[String]>,
     allowlist_path: Option<&str>,
@@ -27,7 +26,6 @@ pub fn cmd_forbidden_scan(
         let src_path = crate_path.join("src");
 
         if !src_path.exists() {
-            // Try root src for single-crate workspaces
             let root_src = crate_path.join("src");
             if !root_src.exists() {
                 write_stderr_line(format_args!(
@@ -54,7 +52,6 @@ pub fn cmd_forbidden_scan(
         summary.crates_scanned.push(crate_name.clone());
     }
 
-    // Deduplicate findings by file:line:pattern
     all_findings.sort_by(|a, b| (&a.file, a.line, &a.pattern).cmp(&(&b.file, b.line, &b.pattern)));
     all_findings.dedup_by(|a, b| a.file == b.file && a.line == b.line && a.pattern == b.pattern);
 
@@ -64,7 +61,6 @@ pub fn cmd_forbidden_scan(
         .collect::<std::collections::HashSet<_>>()
         .len();
 
-    // Report findings
     if all_findings.is_empty() {
         write_stdout_line(format_args!(
             "forbidden-scan: PASS — no forbidden patterns found"
@@ -99,7 +95,6 @@ pub fn cmd_forbidden_scan(
     }
     write_stdout_line(format_args!(""))?;
 
-    // Print detailed findings
     let mut current_file: Option<PathBuf> = None;
     for finding in &all_findings {
         if current_file.as_ref() != Some(&finding.file) {
@@ -146,7 +141,6 @@ fn glob_match(pattern: &str, name: &str) -> bool {
     if pattern == name {
         return true;
     }
-    // Simple glob: treat * as wildcard
     if pattern.contains('*') {
         let parts: Vec<&str> = pattern.split('*').collect();
         match parts.as_slice() {

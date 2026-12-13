@@ -34,8 +34,6 @@ pub(crate) fn apply_justifications(
     for finding in findings {
         let mut matched_record: Option<&JustificationRecord> = None;
         for (index, record) in records.iter().enumerate() {
-            // Inactive records (a different full base commit) can neither waive
-            // nor error; only records for the resolved base are applied.
             if record.base_commit != resolved_base {
                 continue;
             }
@@ -54,8 +52,6 @@ pub(crate) fn apply_justifications(
         }
     }
 
-    // Only ACTIVE records (matching the resolved base) that reference no
-    // finding are stale errors. Inactive other-base records are ignored.
     let unmatched: Vec<&JustificationRecord> = records
         .iter()
         .enumerate()

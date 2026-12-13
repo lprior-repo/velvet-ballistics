@@ -22,10 +22,6 @@ mod tests {
         WorkflowDigest::from_bytes([byte; 32])
     }
 
-    // =========================================================================
-    // RecoveryError variant tests
-    // =========================================================================
-
     #[test]
     fn recovery_error_journal_error_from_source() {
         let source =
@@ -154,10 +150,6 @@ mod tests {
         ));
     }
 
-    // =========================================================================
-    // RecoveryTerminalState variant tests
-    // =========================================================================
-
     #[test]
     fn recovery_terminal_state_cancelled() {
         let state = RecoveryTerminalState::Cancelled;
@@ -185,10 +177,6 @@ mod tests {
         assert_eq!(a, b);
         assert_ne!(a, c);
     }
-
-    // =========================================================================
-    // RecoveryRuntimeSummary construction tests
-    // =========================================================================
 
     #[test]
     fn recovery_runtime_summary_construction() {
@@ -246,10 +234,6 @@ mod tests {
         assert_eq!(summary.terminal, None);
         assert_eq!(summary.workflow, None);
     }
-
-    // =========================================================================
-    // UnsupportedRecoveryState tests
-    // =========================================================================
 
     #[test]
     fn unsupported_recovery_state_supported_is_all_false() {
@@ -350,10 +334,6 @@ mod tests {
         assert_eq!(state.unsupported_reason(), "pending_actions");
     }
 
-    // =========================================================================
-    // RecoveryHydration::summary tests (PO-VB-NEW-4/5 behavioral pins)
-    // =========================================================================
-
     fn sample_summary(run: RunId) -> RecoveryRuntimeSummary {
         RecoveryRuntimeSummary {
             run,
@@ -400,10 +380,6 @@ mod tests {
         let hydration = RecoveryHydration::from_frame_seed(seed);
         assert_eq!(hydration.summary(), summary);
     }
-
-    // =========================================================================
-    // summarize_recovery_events tests
-    // =========================================================================
 
     #[test]
     fn summarize_recovery_events_with_run_finished() {
@@ -551,10 +527,6 @@ mod tests {
         assert_eq!(summary.suspensions, 1);
     }
 
-    // =========================================================================
-    // recover_run_admission_from_events tests
-    // =========================================================================
-
     #[test]
     fn recover_run_admission_from_events_finds_latest() {
         let run = RunId::new(200);
@@ -611,10 +583,6 @@ mod tests {
         let admission = recover_run_admission_from_events(&events);
         assert!(admission.is_none());
     }
-
-    // =========================================================================
-    // recover_runtime_frame_seed_from_events tests
-    // =========================================================================
 
     #[test]
     fn recover_runtime_frame_seed_from_events_reconstructs_pc() {
@@ -717,10 +685,6 @@ mod tests {
         let result = recover_runtime_frame_seed_from_events(&events);
         assert!(matches!(result, Err(RecoveryError::NoRecoveryData { .. })));
     }
-
-    // =========================================================================
-    // apply_summary_event tests
-    // =========================================================================
 
     #[test]
     fn apply_summary_event_run_accepted_sets_workflow() {
@@ -877,10 +841,6 @@ mod tests {
         assert_eq!(summary.suspensions, 0);
     }
 
-    // =========================================================================
-    // ActionReplayTracker tests
-    // =========================================================================
-
     #[test]
     fn action_replay_tracker_new_is_empty() {
         let tracker = ActionReplayTracker::new();
@@ -918,10 +878,6 @@ mod tests {
         assert!(!tracker.is_resolved(other_action, step));
         assert!(!tracker.is_resolved(action, StepIdx::new(8)));
     }
-
-    // =========================================================================
-    // replay_events with PRE-001 (attempt filtering) tests
-    // =========================================================================
 
     #[test]
     fn replay_events_skips_old_attempt_events() {
@@ -981,10 +937,6 @@ mod tests {
         assert!(matches!(result, Ok(_)));
         assert!(result.unwrap().is_empty());
     }
-
-    // =========================================================================
-    // is_terminal_event tests
-    // =========================================================================
 
     #[test]
     fn is_terminal_event_run_finished_is_true() {
@@ -1093,10 +1045,6 @@ mod tests {
         assert!(!is_terminal_event(&event));
     }
 
-    // =========================================================================
-    // extract_terminal tests
-    // =========================================================================
-
     #[test]
     fn extract_terminal_empty_events() {
         let events: Vec<JournalEvent> = vec![];
@@ -1201,7 +1149,6 @@ mod tests {
         assert!(matches!(terminal, Some(JournalEvent::RunCancelled { .. })));
     }
 
-    // ══ vb-hbav B15: RecoveryError exhaustiveness compile-time check ════════
     #[test]
     fn recovery_error_match_covers_all_variants() {
         fn _exhaustive_match(e: &RecoveryError) -> &'static str {
@@ -1229,12 +1176,6 @@ mod tests {
         }
         let _ = _exhaustive_match;
     }
-
-    // -------------------------------------------------------------------
-    // VB-NOORE (wildcard elimination): `apply_accounting_event` must
-    // enumerate every `JournalEvent` variant explicitly so that adding a
-    // new variant fails the recovery build at compile time.
-    // -------------------------------------------------------------------
 
     #[allow(dead_code)]
     const _: () = {

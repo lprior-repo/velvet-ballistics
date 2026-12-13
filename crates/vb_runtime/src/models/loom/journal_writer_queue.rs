@@ -1,13 +1,3 @@
-//! VB-CONC-001: Journal writer queue concurrent append/drain
-//!
-//! Model: JournalWriterQueue with concurrent append from action threads
-//! and drain from journal writer thread.
-//! Invariant: queue length never exceeds configured capacity.
-//!
-//! Obligation: VB-CONC-001
-//! Verifier: loom
-//! Command: RUSTFLAGS="--cfg loom" cargo test -p vb_runtime journal_writer_queue
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 

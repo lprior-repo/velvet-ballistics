@@ -1,5 +1,3 @@
-//! Canonical input digest bound into every policy decision record.
-
 use crate::{RuntimeError, RuntimeResult};
 use vb_core::action::ActionTicket;
 use vb_core::policy::{PolicyDigest, encode_taint_canonical};

@@ -1,24 +1,3 @@
-//!
-//! Proptest module for RA-030 wave-15 follow-up — shard_for_run routing.
-//!
-//! Bead: vb-sxkz6
-//! Obligations: obl-ps-ra030-correctness-proptest,
-//!              obl-ps-ra030-determinism-proptest,
-//!              obl-ps-ra030-bounded-cost-proptest,
-//!              obl-ps-ra030-answer-ask-proptest,
-//!              obl-ps-ra030-list-events-proptest,
-//!              obl-ps-ra030-take-inspect-proptest,
-//!              obl-ps-ra030-capture-timer-proptest,
-//!              obl-ps-ra030-timer-fired-proptest,
-//!              obl-ps-ra030-no-silent-drop-proptest.
-//!
-//! Behaviors covered:
-//! - C1: shard_for_run returns owner or NotFound
-//! - C2: home fast path
-//! - C4: unknown run returns RunNotFound
-//! - C6: determinism
-//! - C7: bounded scan cost
-
 #![cfg(test)]
 
 use std::num::NonZeroUsize;
@@ -92,8 +71,6 @@ fn make_timer_entry(run: RunId) -> TimerEntry {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 
-    /// Property C1 + C4: answer_ask on unknown run returns RunNotFound
-    /// regardless of shard_count or run id.
     #[test]
     fn sxkz6_answer_ask_routing(
         shard_count in 1usize..=4,
@@ -107,7 +84,6 @@ proptest! {
         prop_assert!(matches!(result, Err(RuntimeError::RunNotFound)));
     }
 
-    /// Property C4: list_events on unknown run returns RunNotFound.
     #[test]
     fn sxkz6_list_events_routing(
         shard_count in 1usize..=4,
@@ -120,7 +96,6 @@ proptest! {
         prop_assert!(matches!(result, Err(RuntimeError::RunNotFound)));
     }
 
-    /// Property C4: take_inspect_response on unknown run returns RunNotFound.
     #[test]
     fn sxkz6_take_inspect_routing(
         shard_count in 1usize..=4,
@@ -133,7 +108,6 @@ proptest! {
         prop_assert!(matches!(result, Err(RuntimeError::RunNotFound)));
     }
 
-    /// Property C4: capture_timer_entry on unknown run returns RunNotFound.
     #[test]
     fn sxkz6_capture_timer_routing(
         shard_count in 1usize..=4,
@@ -146,7 +120,6 @@ proptest! {
         prop_assert!(matches!(result, Err(RuntimeError::RunNotFound)));
     }
 
-    /// Property C4: timer_entry_fired on unknown run returns RunNotFound.
     #[test]
     fn sxkz6_timer_fired_routing(
         shard_count in 1usize..=4,
@@ -160,7 +133,6 @@ proptest! {
         prop_assert!(matches!(result, Err(RuntimeError::RunNotFound)));
     }
 
-    /// Property C6 + C7: shard_index is deterministic and bounded.
     #[test]
     fn sxkz6_shard_for_run_determinism(
         shard_count in 1u64..=4,
@@ -174,8 +146,6 @@ proptest! {
         }
     }
 
-    /// Property: migrated run routing returns Ok on answer_ask.
-    /// Mirrors the unit test runtime_answer_ask_finds_run_on_migrated_shard.
     #[test]
     fn sxkz6_no_silent_drop(
         shard_count in 2usize..=4,
@@ -184,12 +154,10 @@ proptest! {
         let count = NonZeroUsize::new(shard_count).unwrap();
         let runtime = Runtime::new_for_tests_and_benchmarks_only(count, ShardConfig::default()).expect("valid test configuration");
         let run = RunId::new(run_raw);
-        // Compute home shard manually (mirrors shard_index logic).
         let home = (run_raw % (shard_count as u64)) as usize;
         if home >= shard_count || home == 0 {
             return Ok(());
         }
-        // No placement yet; answer_ask should return RunNotFound.
         let answer = make_answer(run);
         let result = runtime.answer_ask(answer);
         prop_assert!(matches!(result, Err(RuntimeError::RunNotFound)));

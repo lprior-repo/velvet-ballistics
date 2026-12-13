@@ -1,9 +1,5 @@
 #![forbid(unsafe_code)]
 #![cfg(not(miri))]
-//! CLI integration tests — truth serum adversarial audit as executable tests.
-//!
-//! These tests encode the exact scenarios from the manual truth-serum audit
-//! so they run on every `cargo test` invocation.
 
 use vb_core::ids::{SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::value::SlotValue;
@@ -56,10 +52,6 @@ fn input_slot_parts() -> WorkflowParts {
         step_names: Box::default(),
     }
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 fn minimal_parts(nodes: Box<[CompiledNode]>) -> WorkflowParts {
     WorkflowParts {

@@ -291,7 +291,6 @@ mod secret_authority {
             artifact.digest
         );
         assert_eq!(failed.frame.pc(), StepIdx::new(1));
-        // Capture uses the real admitted state and checked frame transitions.
         failed.frame.mark_running(StepIdx::new(1))?;
         failed.frame.mark_failed(StepIdx::new(1))?;
         let retired = failed.store.insert_symbol("retained checkpoint payload")?;
@@ -424,7 +423,6 @@ mod secret_authority {
                 tampered.validate_against(&fixture.workflow, checkpoint.artifact_digest, &[]),
                 Err(crate::run_checkpoint::RunCheckpointV1Error::InvalidNestedState)
             );
-            // The loose frame remains valid; the attached full checkpoint is authoritative.
             let command = RecoverRunCommand::for_retry(checkpoint.clone(), fixture.next_seq)?
                 .with_retry_checkpoint(tampered);
             let mut target = Shard::new_with_journal(

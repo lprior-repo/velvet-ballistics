@@ -1,4 +1,3 @@
-//! Workflow validation command and helpers.
 #![forbid(unsafe_code)]
 
 use std::path::Path;
@@ -25,13 +24,6 @@ macro_rules! emit_json_or_return {
     }};
 }
 
-/// Run the `validate` command: YAML parse and compilation check only.
-///
-/// This performs lightweight validation (not full verification):
-/// - Phase 1: strict YAML profile and AST parse via vb_yaml
-/// - Phase 2: full compilation pipeline (schema, references, control flow, type/taint)
-///
-/// Returns `ExitCode::SUCCESS` if validation passes.
 pub(crate) fn cmd_validate(workflow: &Path, output: OutputFormat) -> ExitCode {
     let bytes = match read_file(workflow, output, CliExitCode::ValidationFailed) {
         Ok(b) => b,
@@ -59,12 +51,13 @@ pub(crate) fn cmd_validate(workflow: &Path, output: OutputFormat) -> ExitCode {
         }
     };
 
-    // Phase 1: strict YAML profile and AST parse via vb_compile yaml layer
     match vb_compile::parse_workflow_source(text) {
         Ok(_ast) => {}
         Err(e) => {
-            write_failure_message(
+            let diagnostics = vb_compile::source_diagnostics::diagnose_yaml(&bytes, &e);
+            crate::source_diagnostic::write_workflow_failure(
                 &format!("YAML parse error: {e}"),
+                std::slice::from_ref(&diagnostics),
                 output,
                 CliExitCode::ValidationFailed,
             );
@@ -72,12 +65,16 @@ pub(crate) fn cmd_validate(workflow: &Path, output: OutputFormat) -> ExitCode {
         }
     }
 
-    // Phase 2: full compilation pipeline (schema, references, control flow, type/taint)
     let compiled = match vb_compile::compile_workflow(&bytes) {
         Ok(c) => c,
         Err(errors) => {
-            let message = compile_errors_message(&errors.0);
-            write_failure_message(&message, output, CliExitCode::ValidationFailed);
+            let diagnostics = vb_compile::source_diagnostics::diagnose(&bytes, &errors.0);
+            crate::source_diagnostic::write_workflow_failure(
+                &compile_errors_message(&errors.0),
+                &diagnostics,
+                output,
+                CliExitCode::ValidationFailed,
+            );
             return CliExitCode::ValidationFailed.into();
         }
     };
@@ -100,7 +97,6 @@ pub(crate) fn cmd_validate(workflow: &Path, output: OutputFormat) -> ExitCode {
 pub(crate) fn compile_errors_message(errors: &[vb_compile::CompileError]) -> String {
     let mut msg = String::from("compilation failed:\n");
     for e in errors {
-        // Error text can echo user input (expressions, names); bound it.
         let text = e.to_string();
         const MAX_ERROR_CHARS: usize = 240;
         if text.chars().count() > MAX_ERROR_CHARS {

@@ -1,5 +1,3 @@
-//! Pending-action ticket lookup from journal events.
-
 use vb_core::CompiledWorkflow;
 use vb_core::ids::{ActionId, RunId, WorkflowDigest};
 use vb_storage::recovery::RecoveredPendingAction;
@@ -32,7 +30,6 @@ pub(crate) fn validate_replayed_action_abi_events(
     Ok(())
 }
 
-/// Returns the single durable pending-action ticket needed by live recovery.
 pub(crate) fn pending_action_ticket_from_events(
     seed: &vb_storage::recovery::RecoveryFrameSeed,
     events: &[vb_storage::JournalEvent],

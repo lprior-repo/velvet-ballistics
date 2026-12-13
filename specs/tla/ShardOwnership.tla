@@ -1,8 +1,8 @@
-(* ShardOwnership.tla
- *
- * Invariant: A run has exactly one shard owner.
- * This ensures no two shards can mutate the same run concurrently.
- *)
+
+
+
+
+
 
 ---- MODULE ShardOwnership ----
 

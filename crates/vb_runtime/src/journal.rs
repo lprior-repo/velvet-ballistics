@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Runtime-local journal append port.
 
 include!("journal/chunk_001.rs");
 include!("journal/chunk_001b.rs");

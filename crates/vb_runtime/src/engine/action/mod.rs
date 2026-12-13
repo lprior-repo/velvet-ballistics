@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Action execution helpers for runtime engine.
-
 use vb_core::action::{
     ActionContract, ActionError, ActionFailure, ActionFailureCode, ActionOutcome, ActionTicket,
     Idempotency, SideEffect, propagate_action_taint,
@@ -150,10 +148,6 @@ pub fn execute_do_without_contract(
     granted: &CapabilitySet,
     retry_policy: RetryPolicy,
 ) -> RuntimeEngineResult<RuntimeSignal> {
-    // BH-FIX: Even without a contract, we must read input taint and enforce
-    // taint checking. Without a contract we assume the most conservative
-    // idempotency (DeterministicPure), which means secret inputs are rejected.
-    // Uninitialized slots are treated as Clean (no data = no taint).
     let input_taint = match run.read_taint(input) {
         Ok(t) => t,
         Err(CoreError::SlotUninitialized { .. }) => Taint::Clean,
@@ -173,7 +167,6 @@ pub fn execute_do_without_contract(
     }))
 }
 
-/// Backward-compatible execute_retry_check.
 pub fn execute_retry_check(
     current_attempt: u16,
     policy: RetryPolicy,
@@ -187,7 +180,6 @@ pub fn execute_retry_check(
     }
 }
 
-/// Backward-compatible execute_error_handler.
 pub fn execute_error_handler(failure: &ActionFailure, handler: StepIdx, body: StepIdx) -> StepIdx {
     if failure.retry_policy == vb_core::action::RetryPolicy::Retryable
         || failure.code != ActionFailureCode::Unknown
@@ -198,11 +190,6 @@ pub fn execute_error_handler(failure: &ActionFailure, handler: StepIdx, body: St
     }
 }
 
-/// Resumes an action outcome into the run frame.
-///
-/// When a retryable failure occurs, the original ticket is used to build a
-/// retry ticket with the correct action ID, incremented sequence number,
-/// incremented attempt count, and recomputed idempotency key.
 pub fn resume_action_outcome(
     original_ticket: &ActionTicket,
     outcome: ActionOutcome,
@@ -269,15 +256,10 @@ fn retry_ticket(original_ticket: &ActionTicket) -> RuntimeEngineResult<ActionTic
         fencing_token: 0,
     })
 }
-/// Computes a deterministic idempotency key from run, sequence, and action.
-///
-/// Uses wrapping multiply-add hashing (FNV-1a-inspired) to mix all three
-/// inputs into a u128 without bit-field overlap or silent fallback degradation.
 pub fn compute_idempotency_key(run: RunId, run_attempt: u16, seq: SeqNo, action: ActionId) -> u128 {
     vb_core::action::compute_action_idempotency_key(run, run_attempt, seq, action)
 }
 
-/// Resolves an action contract from the registry.
 pub fn resolve_contract(
     action: ActionId,
     contracts: &[ActionContract],

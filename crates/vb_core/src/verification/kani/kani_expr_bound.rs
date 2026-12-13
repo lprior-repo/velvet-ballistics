@@ -1,5 +1,3 @@
-//! Kani harnesses for `check_expr_stack_bound` correctness proof.
-
 #![forbid(unsafe_code)]
 
 use crate::errors::CoreError;
@@ -229,9 +227,6 @@ const fn chain_ops<const N: usize>() -> [ExprOp; N] {
 
 const OVER_BOUND_OPS: [ExprOp; MAX_EXPRESSION_OPS + 1] = chain_ops::<{ MAX_EXPRESSION_OPS + 1 }>();
 
-/// The over-bound program is rejected by the op-count check before the
-/// stack loop runs, so the loop is unreachable on this path; unwind(2)
-/// only bounds dead-code unrolling and does not weaken the proof.
 #[kani::proof]
 #[kani::unwind(2)]
 fn harness_expr_ops_over_bound_rejected() {

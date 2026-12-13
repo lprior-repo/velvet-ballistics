@@ -1,12 +1,3 @@
-//! CLI Postcard Module
-//!
-//! This module provides binary Postcard output with bounded allocation.
-//! Postcard payloads are validated against header before decode.
-//!
-//! ## Contract Clauses
-//! - INV-005: Postcard payloads respect bounded allocation (header_len + payload_len validated before decode)
-//! - POST-007: Postcard output validates magic + header length before payload decode
-
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 

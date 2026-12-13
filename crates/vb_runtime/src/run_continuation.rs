@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Content-bound non-retry continuation at two quiescent Collect completion cuts.
-//!
-//! Callers must independently establish the committed receipt/prefix and attempt.
-//! This component never authorizes public recovery or registered live effects.
 
 mod transport;
 pub use transport::{
@@ -27,14 +23,12 @@ use crate::shard::types::{RegisteredExecutionMode, RunState};
 use payload::{Body, Wire};
 use vb_core::{RunFrame, ValueStore, WorkflowDigest};
 
-/// Immutable complete continuation; decoding alone cannot expose a RunState.
 #[derive(Debug)]
 pub struct RunContinuationV1 {
     data: Wire,
 }
 
 impl RunContinuationV1 {
-    /// Captures actual state without changing its PC, step states or attempts.
     pub fn capture(
         state: &RunState,
         authority: &ContinuationAuthority,
@@ -61,7 +55,6 @@ impl RunContinuationV1 {
         Ok(result)
     }
 
-    /// Validates the complete payload against independently accepted content authority.
     pub fn validate_against(
         &self,
         authority: &ContinuationAuthority,
@@ -70,7 +63,6 @@ impl RunContinuationV1 {
         validation::validate(&self.data.body, authority)
     }
 
-    /// Restores exact mutable state and requires reconciliation of registered effects.
     pub fn restore(
         self,
         authority: ContinuationAuthority,
@@ -79,12 +71,10 @@ impl RunContinuationV1 {
         restore_state(self.data.body, authority)
     }
 
-    /// Exact continuation content digest, excluding the digest field itself.
     pub const fn digest(&self) -> WorkflowDigest {
         self.data.digest
     }
 
-    /// The compiled quiescent boundary validated during capture or decoding.
     pub const fn cut(&self) -> ContinuationCut {
         self.data.body.boundary.cut
     }

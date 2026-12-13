@@ -1,8 +1,4 @@
 impl ShardCommand {
-    /// Returns the run this command belongs to, when the command has one.
-    ///
-    /// Ticket and answer variants carry the run inside their ticket rather
-    /// than as a direct field; `Shutdown` carries no run.
     #[must_use]
     pub fn run_id(&self) -> Option<RunId> {
         self.gate_command_run_id()

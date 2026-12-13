@@ -5,11 +5,6 @@
     clippy::indexing_slicing,
     clippy::unwrap_used
 )]
-//! Unit tests for RecordKind::RunKilled (kind 28) storage admission.
-//!
-//! Covers behaviors B42-B53 from the cancel/kill lattice test plan.
-//! These tests verify that kind 28 is properly admitted into the journal
-//! event family but rejected from snapshot, blob, and unknown families.
 
 use super::*;
 use crate::{
@@ -25,10 +20,6 @@ use crate::codec::validation::{
     is_known_record_kind, unknown_record_kind_value, validate_kind_family, validate_known_kind,
 };
 
-// =============================================================================
-// B42: RecordKind::RunKilled.id() == 28
-// =============================================================================
-
 #[test]
 fn record_kind_run_killed_id_is_28() {
     assert_eq!(
@@ -38,10 +29,6 @@ fn record_kind_run_killed_id_is_28() {
     );
 }
 
-// =============================================================================
-// B43: is_known_record_kind(28) returns true
-// =============================================================================
-
 #[test]
 fn is_known_record_kind_28_returns_true() {
     assert!(
@@ -49,10 +36,6 @@ fn is_known_record_kind_28_returns_true() {
         "kind 28 must be recognized as a known record kind"
     );
 }
-
-// =============================================================================
-// B44: validate_kind_family(MAGIC_JOURNAL_EVENT, 28) returns Ok
-// =============================================================================
 
 #[test]
 fn validate_kind_family_journal_event_28_returns_ok() {
@@ -63,10 +46,6 @@ fn validate_kind_family_journal_event_28_returns_ok() {
         result
     );
 }
-
-// =============================================================================
-// B45: validate_kind_family(MAGIC_SNAPSHOT, 28) returns Err
-// =============================================================================
 
 #[test]
 fn validate_kind_family_snapshot_28_returns_rejection() {
@@ -84,10 +63,6 @@ fn validate_kind_family_snapshot_28_returns_rejection() {
     );
 }
 
-// =============================================================================
-// B46: validate_kind_family(MAGIC_BLOB, 28) returns Err
-// =============================================================================
-
 #[test]
 fn validate_kind_family_blob_28_returns_rejection() {
     let result = validate_kind_family(MAGIC_BLOB, 28);
@@ -103,10 +78,6 @@ fn validate_kind_family_blob_28_returns_rejection() {
         result
     );
 }
-
-// =============================================================================
-// B47: encode_record for RunKilled produces valid bytes
-// =============================================================================
 
 #[test]
 fn encode_record_runkilled_produces_valid_bytes() {
@@ -133,10 +104,6 @@ fn encode_record_runkilled_produces_valid_bytes() {
         "encoded RunKilled must be larger than header alone"
     );
 }
-
-// =============================================================================
-// B48: decode_record round-trip for RunKilled
-// =============================================================================
 
 #[test]
 fn decode_record_runkilled_roundtrip() {
@@ -167,10 +134,6 @@ fn decode_record_runkilled_roundtrip() {
     );
 }
 
-// =============================================================================
-// B49: decode_journal_event validates RunKilled
-// =============================================================================
-
 #[test]
 fn decode_journal_event_runkilled_passes_validation() {
     let original = JournalEvent::RunKilled {
@@ -195,10 +158,6 @@ fn decode_journal_event_runkilled_passes_validation() {
     assert_eq!(decoded, original);
 }
 
-// =============================================================================
-// B49-ext: decode_journal_event rejects RunKilled with RunId(0)
-// =============================================================================
-
 #[test]
 fn decode_journal_event_runkilled_zero_run_rejected() {
     let event = JournalEvent::RunKilled {
@@ -206,7 +165,6 @@ fn decode_journal_event_runkilled_zero_run_rejected() {
         seq: EventSeq::new(0),
         attempt: 1,
     };
-    // RunId(0) is valid for serialization, but is_valid() returns false
     let bytes = encode_record(
         MAGIC_JOURNAL_EVENT,
         RecordKind::RunKilled,
@@ -223,10 +181,6 @@ fn decode_journal_event_runkilled_zero_run_rejected() {
         result
     );
 }
-
-// =============================================================================
-// B49-ext: decode_journal_event rejects RunKilled with attempt=0
-// =============================================================================
 
 #[test]
 fn decode_journal_event_runkilled_zero_attempt_rejected() {
@@ -252,10 +206,6 @@ fn decode_journal_event_runkilled_zero_attempt_rejected() {
     );
 }
 
-// =============================================================================
-// B50: validate_known_kind(28) returns Ok
-// =============================================================================
-
 #[test]
 fn validate_known_kind_28_returns_ok() {
     let result = validate_known_kind(28);
@@ -266,10 +216,6 @@ fn validate_known_kind_28_returns_ok() {
     );
 }
 
-// =============================================================================
-// B51: unknown_record_kind_value(28) returns None
-// =============================================================================
-
 #[test]
 fn unknown_record_kind_value_28_returns_none() {
     let result = unknown_record_kind_value(28);
@@ -279,10 +225,6 @@ fn unknown_record_kind_value_28_returns_none() {
     );
 }
 
-// =============================================================================
-// B52: is_known_record_kind(29) returns true
-// =============================================================================
-
 #[test]
 fn is_known_record_kind_29_returns_true() {
     assert!(
@@ -291,10 +233,6 @@ fn is_known_record_kind_29_returns_true() {
     );
 }
 
-// =============================================================================
-// B52-ext: is_known_record_kind(0xFFFF) returns false
-// =============================================================================
-
 #[test]
 fn is_known_record_kind_0xffff_returns_false() {
     assert!(
@@ -302,10 +240,6 @@ fn is_known_record_kind_0xffff_returns_false() {
         "kind 0xFFFF must NOT be recognized as a known record kind"
     );
 }
-
-// =============================================================================
-// B53: validate_kind_family(MAGIC_JOURNAL_EVENT, 29) returns Ok
-// =============================================================================
 
 #[test]
 fn validate_kind_family_journal_event_29_returns_ok() {
@@ -316,10 +250,6 @@ fn validate_kind_family_journal_event_29_returns_ok() {
         result
     );
 }
-
-// =============================================================================
-// Boundary tests: validate_kind_family for various magic/kind combinations
-// =============================================================================
 
 #[test]
 fn validate_kind_family_accepts_kind_10_with_journal_magic() {
@@ -381,10 +311,6 @@ fn validate_kind_family_rejects_unknown_magic() {
     );
 }
 
-// =============================================================================
-// is_known_record_kind boundary tests
-// =============================================================================
-
 #[test]
 fn is_known_record_kind_0_returns_false() {
     assert!(!is_known_record_kind(0));
@@ -435,10 +361,6 @@ fn is_known_record_kind_52_returns_false() {
     assert!(!is_known_record_kind(52));
 }
 
-// =============================================================================
-// unknown_record_kind_value: coherence with is_known_record_kind
-// =============================================================================
-
 #[test]
 fn unknown_record_kind_value_29_returns_none() {
     let result = unknown_record_kind_value(29);
@@ -457,10 +379,6 @@ fn unknown_record_kind_value_known_returns_none_for_kind_1() {
     assert_eq!(result, None);
 }
 
-// =============================================================================
-// validate_known_kind: rejects unknown kinds
-// =============================================================================
-
 #[test]
 fn validate_known_kind_accepts_kind_29() {
     let result = validate_known_kind(29);
@@ -477,22 +395,14 @@ fn validate_known_kind_accepts_kind_10() {
     assert!(result.is_ok(), "validate_known_kind(10) must return Ok");
 }
 
-// =============================================================================
-// Regression: kind 28 does not weaken key invariants
-// =============================================================================
-
 #[test]
 fn kind_28_does_not_affect_known_kinds_elsewhere() {
-    // Ensure adding kind 28 didn't accidentally allow adjacent un-admitted kinds
     assert!(is_known_record_kind(4));
     assert!(!is_known_record_kind(5));
     assert!(!is_known_record_kind(5));
     assert!(!is_known_record_kind(9));
-    // kind 31 (WaitResolved) is admitted by RE-009
-    // kinds 39 (RunAdmissionPinned) and 41 (RunAdmissionBoundPinned) are now admitted
     assert!(is_known_record_kind(39));
     assert!(is_known_record_kind(41));
-    // Kinds 49 and 51 are admitted; 52 is the first un-admitted kind.
     assert!(is_known_record_kind(49));
     assert!(is_known_record_kind(51));
     assert!(!is_known_record_kind(52));

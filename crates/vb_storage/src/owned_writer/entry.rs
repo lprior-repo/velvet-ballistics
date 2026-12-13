@@ -27,7 +27,6 @@ impl Entry {
         vb_core::RunId::new(self.run.load(Ordering::Acquire))
     }
 
-    /// Called only for a proven free slot under the sole registry gate.
     pub(super) fn claim(&self, key: Key) {
         self.run.store(key.run.get(), Ordering::Relaxed);
         self.generation
@@ -55,8 +54,6 @@ impl Entry {
         }
     }
 
-    /// No gate acquisition: uncertainty is published in the store even if its
-    /// gate is busy/poisoned. Safe leases cannot be consumed while borrowed here.
     pub(super) fn quarantine(&self, key: Key, reason: Reason) -> Result<Reason, Error> {
         self.check(key)?;
         let encoded = match reason {
@@ -72,7 +69,6 @@ impl Entry {
         }
     }
 
-    /// Only this checked healthy transition can make a slot reusable.
     pub(super) fn release(&self, key: Key) -> Result<(), Error> {
         self.check(key)?;
         if let Some(reason) = self.reason()? {

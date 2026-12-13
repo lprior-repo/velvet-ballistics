@@ -1,15 +1,6 @@
-//! Property-based tests for vb_yaml YAML parsing and profile validation.
-//!
-//! These tests discover and verify the YAML parser's actual behavior,
-//! including edge cases the parser accepts or rejects.
-
 use proptest::prelude::*;
 
 use crate::{parse_yaml_events, validate_yaml_profile};
-
-// ─────────────────────────────────────────────────────────────────
-// Property: Valid simple YAML mapping parses
-// ─────────────────────────────────────────────────────────────────
 
 fn is_yaml_1_1_ambiguous(scalar: &str) -> bool {
     matches!(
@@ -32,10 +23,6 @@ proptest! {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────
-// Property: Quoted scalars parse successfully
-// ─────────────────────────────────────────────────────────────────
-
 proptest! {
     #[test]
     fn quoted_scalars_parse(value in "[a-zA-Z ]{1,20}") {
@@ -53,10 +40,6 @@ proptest! {
         assert!(result.is_ok(), "Double-quoted scalar should parse: {}", yaml);
     }
 }
-
-// ─────────────────────────────────────────────────────────────────
-// Property: YAML anchors and aliases are rejected
-// ─────────────────────────────────────────────────────────────────
 
 proptest! {
     #[test]
@@ -84,10 +67,6 @@ proptest! {
         assert!(result.is_err(), "YAML with custom tag should be rejected");
     }
 }
-
-// ─────────────────────────────────────────────────────────────────
-// Property: YAML 1.1 ambiguous scalars are rejected
-// ─────────────────────────────────────────────────────────────────
 
 #[test]
 fn test_ambiguous_scalars() {
@@ -123,7 +102,6 @@ proptest! {
         key in "[a-zA-Z][a-zA-Z0-9_]{0,5}",
         val in prop_oneof!["yes", "no", "on", "off", "y", "n"],
     ) {
-        // Always test a YAML 1.1 ambiguous scalar
         let yaml = format!("{}: {}\n", key, val);
         let result = validate_yaml_profile(&yaml);
         prop_assert!(
@@ -134,10 +112,6 @@ proptest! {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────
-// Property: Duplicate keys are rejected
-// ─────────────────────────────────────────────────────────────────
-
 proptest! {
     #[test]
     fn duplicate_keys_rejected(key in "[a-zA-Z][a-zA-Z0-9_]{0,5}", val1 in "[0-9]{1,3}", val2 in "[0-9]{1,3}") {
@@ -146,10 +120,6 @@ proptest! {
         assert!(result.is_err(), "YAML with duplicate keys should be rejected");
     }
 }
-
-// ─────────────────────────────────────────────────────────────────
-// Property: Empty lines are tolerated
-// ─────────────────────────────────────────────────────────────────
 
 proptest! {
     #[test]
@@ -163,10 +133,6 @@ proptest! {
         );
     }
 }
-
-// ─────────────────────────────────────────────────────────────────
-// Property: Multi-line strings are handled
-// ─────────────────────────────────────────────────────────────────
 
 proptest! {
     #[test]
@@ -193,10 +159,6 @@ fn multiline_literal_preserves_newlines() {
     assert!(result.is_ok(), "Multi-line literal should parse");
 }
 
-// ─────────────────────────────────────────────────────────────────
-// Property: Event stream consistency
-// ─────────────────────────────────────────────────────────────────
-
 proptest! {
     #[test]
     fn event_stream_boundaries(value in "[a-zA-Z0-9]{1,10}") {
@@ -211,15 +173,9 @@ proptest! {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────
-// Property: Empty and minimal documents
-// ─────────────────────────────────────────────────────────────────
-
 #[test]
 fn empty_document_parses() {
     let _result = parse_yaml_events("");
-    // Empty document may be valid or not depending on parser;
-    // the key property is it doesn't panic.
 }
 
 #[test]
@@ -229,10 +185,6 @@ fn multiple_mappings_parse() {
     assert!(result.is_ok(), "Multiple mappings should parse");
 }
 
-// ─────────────────────────────────────────────────────────────────
-// Property: Long strings parse
-// ─────────────────────────────────────────────────────────────────
-
 proptest! {
     #[test]
     fn long_strings_parse(value in "[a-zA-Z0-9 ]{1,1000}") {
@@ -241,10 +193,6 @@ proptest! {
         assert!(result.is_ok(), "Long string should parse");
     }
 }
-
-// ─────────────────────────────────────────────────────────────────
-// Property: Unicode strings parse
-// ─────────────────────────────────────────────────────────────────
 
 proptest! {
     #[test]

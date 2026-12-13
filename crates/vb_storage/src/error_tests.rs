@@ -9,70 +9,6 @@
     clippy::panic_in_result_fn,
     clippy::unwrap_used
 )]
-// JOURNALERROR TEST COVERAGE AUDIT
-//
-// Tested variants:
-// - AdmissionRequired: admission_required_variant_and_display
-// - ArtifactInvalid: artifact_invalid_variant_and_fields, artifact_invalid_display_format, artifact_invalid_error_code
-// - InputTooLarge: input_too_large_variant_and_fields, input_too_large_display_format, input_too_large_error_code
-// - InputSchemaMismatch: input_schema_mismatch_variant_and_display, input_schema_mismatch_error_code
-// - CapabilityDenied: capability_denied_variant_and_display, capability_denied_error_code
-// - SecretUnavailable: secret_unavailable_variant_and_display, secret_unavailable_error_code
-// - RunAlreadyExists: run_already_exists_variant_and_display, run_already_exists_error_code
-// - ActiveRunCapacityExceeded: active_run_capacity_exceeded_variant_and_display, active_run_capacity_exceeded_error_code
-// - FrameAllocationFailed: frame_allocation_failed_variant_and_display, frame_allocation_failed_error_code
-// - AdmissionJournalFailed: admission_journal_failed_variant_and_display, admission_journal_failed_error_code
-// - TooManyEvents: too_many_events_variant_and_fields, too_many_events_display_format, too_many_events_error_code
-// - ReplayAllocationFailed: replay_allocation_failed_variant_and_fields, replay_allocation_failed_display_format, replay_allocation_failed_error_code
-// - ClockUnavailable: clock_unavailable_variant_and_display, clock_unavailable_error_code
-// - InvalidGateCount: invalid_gate_count_variant_and_fields, invalid_gate_count_display_format, invalid_gate_count_error_code
-// - MissingRequiredProofFlag: missing_required_proof_flag_variant_and_fields, missing_required_proof_flag_display_format, missing_required_proof_flag_error_code
-// - KeyCapacity: key_capacity_variant_and_display, key_capacity_error_code
-// - WriteLockPoisoned: write_lock_poisoned_variant_and_display, write_lock_poisoned_error_code
-// - QueueCapacity: queue_capacity_variant_and_display, queue_capacity_error_code
-// - QueueFull: queue_full_variant_and_display, queue_full_error_code
-// - QueueShutdown: queue_shutdown_variant_and_display, queue_shutdown_error_code
-// - SequenceOverflow: sequence_overflow_variant_and_display, sequence_overflow_error_code
-// - InvalidEvent: invalid_event_variant_and_display, invalid_event_error_code
-// - ArtifactMalformed: artifact_malformed_variant_and_display, artifact_malformed_error_code
-// - ArtifactChecksumMismatch: artifact_checksum_mismatch_variant_and_display, artifact_checksum_mismatch_error_code
-// - InvalidRunId: invalid_run_id_variant_and_fields, invalid_run_id_display_format, invalid_run_id_error_code
-// - StrictDurabilityFailed: strict_durability_failed_variant_and_display, strict_durability_failed_error_code
-// - ProcessLockHeld: process_lock_held_variant_and_fields, process_lock_held_display_format, process_lock_held_error_code
-// - ProcessLockIo: process_lock_io_variant_and_fields, process_lock_io_display_format, process_lock_io_error_code
-// - DuplicateStagedKey: duplicate_staged_key_variant_and_fields, duplicate_staged_key_display_format, duplicate_staged_key_error_code
-// - JournalBatchBytesExceeded: journal_batch_bytes_exceeded_variant_and_fields, journal_batch_bytes_exceeded_display_format, journal_batch_bytes_exceeded_error_code
-// - BatchAborted: batch_aborted_variant_and_display, batch_aborted_error_code
-// - ReplayKeyMismatch: replay_key_mismatch_variant_and_fields, replay_key_mismatch_display_format, replay_key_mismatch_error_code
-// - ReplayEnvelopeSequenceMismatch: replay_envelope_sequence_mismatch_variant_and_fields, replay_envelope_sequence_mismatch_display_format, replay_envelope_sequence_mismatch_error_code
-// - RecordKindPayloadMismatch: record_kind_payload_mismatch_variant_and_fields, record_kind_payload_mismatch_display_format, record_kind_payload_mismatch_error_code
-// - PostcardEncodeFailed: postcard_encode_failed_variant_and_source, postcard_encode_failed_display_format, postcard_encode_failed_error_code
-// - ArtifactValidation: artifact_validation_variant_and_source, artifact_validation_display_format, artifact_validation_error_code
-// - ArtifactActionRegistry: artifact_action_registry_variant_and_source, artifact_action_registry_display_format, artifact_action_registry_error_code
-// - WorkflowReconstruction: workflow_reconstruction_variant_and_source, workflow_reconstruction_display_format, workflow_reconstruction_error_code
-// - CompiledIrReadback: compiled_ir_readback_variant_and_source, compiled_ir_readback_display_format, compiled_ir_readback_error_code
-// - AdmissionAllocationFailed: admission_allocation_failed_variant_and_source, admission_allocation_failed_display_format, admission_allocation_failed_error_code
-// - OwnedInputs: owned_inputs_variant_and_source, owned_inputs_display_format, owned_inputs_error_code
-// - IndexStatusStateCollision: index_status_state_collision_variant_and_fields, index_status_state_collision_display_format, index_status_state_collision_error_code
-// - InvalidConfig: invalid_config_variant_and_fields, invalid_config_display_format, invalid_config_error_code
-// - UnsupportedReadOnly: unsupported_read_only_variant_and_display, unsupported_read_only_error_code
-// - EmergencyDenyMarkerUnsupportedVersion: emergency_deny_marker_unsupported_version_variant_and_fields, emergency_deny_marker_unsupported_version_display_format, emergency_deny_marker_unsupported_version_error_code
-// - EmergencyDenyMarkerMalformed: emergency_deny_marker_malformed_variant_and_display, emergency_deny_marker_malformed_error_code
-//
-// Tested in sibling suites (direct construction + diagnostic-code assertion
-// in error_code_tests.rs, behavioral production in tests/error_variants_and_bdd.rs):
-// - DuplicateEvent, SequenceGap, BadMagic, UnsupportedSchemaVersion,
-//   HeaderLengthMismatch, PayloadTooLarge, HeaderChecksumMismatch,
-//   PayloadDigestMismatch, UnexpectedEof, PostcardDecodeFailed: both suites
-// - WrongRun, ArtifactNotFound, Trim, ArtifactVersionIncompatible: error_code_tests.rs
-// - MigrationRequired, UnknownRecordKind, RecordKindFamilyMismatch,
-//   MalformedKeyspaceRow: tests/error_variants_and_bdd.rs
-//
-// Untested variants (documented external-wrapper exceptions; see
-// docs/error-variant-completeness.md):
-// - Fjall: no direct test (wraps fjall::Error, no stable public constructor)
-// - Encode: no direct test (wraps postcard::Error, no stable public constructor)
-//
 mod error_tests {
     use crate::JournalError;
     use crate::OwnedInputError;
@@ -83,10 +19,6 @@ mod error_tests {
     use vb_core::action::ActionRegistryError;
     use vb_core::{DiagnosticCode, RunId};
     use vb_validate::ValidationError;
-
-    // -----------------------------------------------------------------------
-    // AdmissionRequired
-    // -----------------------------------------------------------------------
 
     #[test]
     fn admission_required_variant_and_display() {
@@ -102,10 +34,6 @@ mod error_tests {
         );
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
     }
-
-    // -----------------------------------------------------------------------
-    // ArtifactInvalid
-    // -----------------------------------------------------------------------
 
     #[test]
     fn artifact_invalid_variant_and_fields() {
@@ -142,10 +70,6 @@ mod error_tests {
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
     }
 
-    // -----------------------------------------------------------------------
-    // InputTooLarge
-    // -----------------------------------------------------------------------
-
     #[test]
     fn input_too_large_variant_and_fields() {
         let err = JournalError::InputTooLarge {
@@ -181,10 +105,6 @@ mod error_tests {
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
     }
 
-    // -----------------------------------------------------------------------
-    // InputSchemaMismatch
-    // -----------------------------------------------------------------------
-
     #[test]
     fn input_schema_mismatch_variant_and_display() {
         let err = JournalError::InputSchemaMismatch;
@@ -204,10 +124,6 @@ mod error_tests {
         let err = JournalError::InputSchemaMismatch;
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
     }
-
-    // -----------------------------------------------------------------------
-    // CapabilityDenied
-    // -----------------------------------------------------------------------
 
     #[test]
     fn capability_denied_variant_and_display() {
@@ -229,10 +145,6 @@ mod error_tests {
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
     }
 
-    // -----------------------------------------------------------------------
-    // SecretUnavailable
-    // -----------------------------------------------------------------------
-
     #[test]
     fn secret_unavailable_variant_and_display() {
         let err = JournalError::SecretUnavailable;
@@ -252,10 +164,6 @@ mod error_tests {
         let err = JournalError::SecretUnavailable;
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
     }
-
-    // -----------------------------------------------------------------------
-    // RunAlreadyExists
-    // -----------------------------------------------------------------------
 
     #[test]
     fn run_already_exists_variant_and_display() {
@@ -277,10 +185,6 @@ mod error_tests {
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
     }
 
-    // -----------------------------------------------------------------------
-    // ActiveRunCapacityExceeded
-    // -----------------------------------------------------------------------
-
     #[test]
     fn active_run_capacity_exceeded_variant_and_display() {
         let err = JournalError::ActiveRunCapacityExceeded;
@@ -300,10 +204,6 @@ mod error_tests {
         let err = JournalError::ActiveRunCapacityExceeded;
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
     }
-
-    // -----------------------------------------------------------------------
-    // FrameAllocationFailed
-    // -----------------------------------------------------------------------
 
     #[test]
     fn frame_allocation_failed_variant_and_display() {
@@ -325,10 +225,6 @@ mod error_tests {
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
     }
 
-    // -----------------------------------------------------------------------
-    // AdmissionJournalFailed
-    // -----------------------------------------------------------------------
-
     #[test]
     fn admission_journal_failed_variant_and_display() {
         let err = JournalError::AdmissionJournalFailed;
@@ -348,10 +244,6 @@ mod error_tests {
         let err = JournalError::AdmissionJournalFailed;
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
     }
-
-    // -----------------------------------------------------------------------
-    // TooManyEvents
-    // -----------------------------------------------------------------------
 
     #[test]
     fn too_many_events_variant_and_fields() {
@@ -408,10 +300,6 @@ mod error_tests {
         );
     }
 
-    // -----------------------------------------------------------------------
-    // ReplayAllocationFailed
-    // -----------------------------------------------------------------------
-
     #[test]
     fn replay_allocation_failed_variant_and_fields() {
         let run = RunId::new(99);
@@ -465,10 +353,6 @@ mod error_tests {
         );
     }
 
-    // -----------------------------------------------------------------------
-    // ClockUnavailable
-    // -----------------------------------------------------------------------
-
     #[test]
     fn clock_unavailable_variant_and_display() {
         let err = JournalError::ClockUnavailable;
@@ -488,10 +372,6 @@ mod error_tests {
         let err = JournalError::ClockUnavailable;
         assert_eq!(err.diagnostic_code(), JournalError::ARTIFACT_MALFORMED_CODE,);
     }
-
-    // -----------------------------------------------------------------------
-    // InvalidGateCount
-    // -----------------------------------------------------------------------
 
     #[test]
     fn invalid_gate_count_variant_and_fields() {
@@ -527,10 +407,6 @@ mod error_tests {
             DiagnosticCode::new(0x401C),
         );
     }
-
-    // -----------------------------------------------------------------------
-    // MissingRequiredProofFlag
-    // -----------------------------------------------------------------------
 
     #[test]
     fn missing_required_proof_flag_variant_and_fields() {
@@ -574,10 +450,6 @@ mod error_tests {
         );
     }
 
-    // -----------------------------------------------------------------------
-    // KeyCapacity
-    // -----------------------------------------------------------------------
-
     #[test]
     fn key_capacity_variant_and_display() {
         let err = JournalError::KeyCapacity;
@@ -598,10 +470,6 @@ mod error_tests {
         assert_eq!(err.diagnostic_code(), JournalError::KEY_CAPACITY_CODE,);
         assert_eq!(JournalError::KEY_CAPACITY_CODE, DiagnosticCode::new(0x4003),);
     }
-
-    // -----------------------------------------------------------------------
-    // WriteLockPoisoned
-    // -----------------------------------------------------------------------
 
     #[test]
     fn write_lock_poisoned_variant_and_display() {
@@ -630,10 +498,6 @@ mod error_tests {
         );
     }
 
-    // -----------------------------------------------------------------------
-    // QueueCapacity
-    // -----------------------------------------------------------------------
-
     #[test]
     fn queue_capacity_variant_and_display() {
         let err = JournalError::QueueCapacity;
@@ -658,10 +522,6 @@ mod error_tests {
         );
     }
 
-    // -----------------------------------------------------------------------
-    // QueueFull
-    // -----------------------------------------------------------------------
-
     #[test]
     fn queue_full_variant_and_display() {
         let err = JournalError::QueueFull;
@@ -682,10 +542,6 @@ mod error_tests {
         assert_eq!(err.diagnostic_code(), JournalError::QUEUE_FULL_CODE,);
         assert_eq!(JournalError::QUEUE_FULL_CODE, DiagnosticCode::new(0x4007),);
     }
-
-    // -----------------------------------------------------------------------
-    // QueueShutdown
-    // -----------------------------------------------------------------------
 
     #[test]
     fn queue_shutdown_variant_and_display() {
@@ -711,10 +567,6 @@ mod error_tests {
         );
     }
 
-    // -----------------------------------------------------------------------
-    // SequenceOverflow
-    // -----------------------------------------------------------------------
-
     #[test]
     fn sequence_overflow_variant_and_display() {
         let err = JournalError::SequenceOverflow;
@@ -738,10 +590,6 @@ mod error_tests {
             DiagnosticCode::new(0x400A),
         );
     }
-
-    // -----------------------------------------------------------------------
-    // InvalidEvent
-    // -----------------------------------------------------------------------
 
     #[test]
     fn invalid_event_variant_and_display() {
@@ -767,10 +615,6 @@ mod error_tests {
         );
     }
 
-    // -----------------------------------------------------------------------
-    // ArtifactMalformed
-    // -----------------------------------------------------------------------
-
     #[test]
     fn artifact_malformed_variant_and_display() {
         let err = JournalError::ArtifactMalformed;
@@ -794,10 +638,6 @@ mod error_tests {
             DiagnosticCode::new(0x4017),
         );
     }
-
-    // -----------------------------------------------------------------------
-    // ArtifactChecksumMismatch
-    // -----------------------------------------------------------------------
 
     #[test]
     fn artifact_checksum_mismatch_variant_and_display() {
@@ -825,10 +665,6 @@ mod error_tests {
             DiagnosticCode::new(0x4018),
         );
     }
-
-    // -----------------------------------------------------------------------
-    // InvalidRunId
-    // -----------------------------------------------------------------------
 
     #[test]
     fn invalid_run_id_variant_and_fields() {
@@ -861,10 +697,6 @@ mod error_tests {
         );
     }
 
-    // -----------------------------------------------------------------------
-    // StrictDurabilityFailed
-    // -----------------------------------------------------------------------
-
     #[test]
     fn strict_durability_failed_variant_and_display() {
         let err = JournalError::StrictDurabilityFailed;
@@ -888,10 +720,6 @@ mod error_tests {
             DiagnosticCode::new(0x4017),
         );
     }
-
-    // -----------------------------------------------------------------------
-    // ProcessLockHeld
-    // -----------------------------------------------------------------------
 
     #[test]
     fn process_lock_held_variant_and_fields() {
@@ -952,10 +780,6 @@ mod error_tests {
             DiagnosticCode::new(0x401A),
         );
     }
-
-    // -----------------------------------------------------------------------
-    // ProcessLockIo
-    // -----------------------------------------------------------------------
 
     #[test]
     fn process_lock_io_variant_and_fields() {

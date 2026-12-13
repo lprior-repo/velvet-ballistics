@@ -1,5 +1,3 @@
-//! Canonical finish lowering: last-step result binding and name padding.
-
 use super::*;
 use crate::mod_compile_errors::{CompileError, CompileErrors};
 use vb_core::StepIdx;

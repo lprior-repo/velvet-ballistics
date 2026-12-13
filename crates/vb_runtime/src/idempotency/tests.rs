@@ -1,5 +1,3 @@
-//! Idempotency tracker tests.
-
 use vb_core::action::{ActionTicket, Idempotency};
 use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
 
@@ -102,7 +100,6 @@ fn idempotency_tracker_eviction_oldest_removed() {
 
     assert_eq!(tracker.mark_completed(&ticket_a), Ok(()));
     assert_eq!(tracker.mark_completed(&ticket_b), Ok(()));
-    // At capacity. Adding ticket_c should evict ticket_a.
     assert_eq!(tracker.mark_completed(&ticket_c), Ok(()));
     assert!(!tracker.is_completed(&ticket_a));
     assert!(tracker.is_completed(&ticket_b));
@@ -122,28 +119,19 @@ fn idempotency_tracker_capacity_one_evicts_on_second_insert() {
     assert_eq!(tracker.len(), 1);
 }
 
-// =====================================================================
-// Policy-aware tracking (VB-REPLAY-002)
-// =====================================================================
-
 #[test]
 fn policy_aware_tracking_deterministic_pure_skips_tracking() {
-    // DeterministicPure: track_for_policy always returns true (new),
-    // but is_completed_for_policy always returns false (not tracked).
     let mut tracker = IdempotencyTracker::with_default_capacity();
     let key = 100u128;
 
     assert!(tracker.track_for_policy(Idempotency::DeterministicPure, key));
-    // NOT tracked — is_completed_for_policy returns false for DeterministicPure
     assert!(!tracker.is_completed_for_policy(Idempotency::DeterministicPure, key));
-    // is_completed (general) also returns false since nothing was tracked
     let ticket = make_ticket(key);
     assert!(!tracker.is_completed(&ticket));
 }
 
 #[test]
 fn policy_aware_tracking_idempotent_external_skips_tracking() {
-    // IdempotentExternal: same as DeterministicPure — skip tracking.
     let mut tracker = IdempotencyTracker::with_default_capacity();
     let key = 200u128;
 
@@ -155,21 +143,16 @@ fn policy_aware_tracking_idempotent_external_skips_tracking() {
 
 #[test]
 fn policy_aware_tracking_at_least_once_external_tracks() {
-    // AtLeastOnceExternal: track_for_policy records and deduplicates.
     let mut tracker = IdempotencyTracker::with_default_capacity();
     let key = 300u128;
 
-    // First dispatch: new — returns true
     assert!(tracker.track_for_policy(Idempotency::AtLeastOnceExternal, key));
-    // Second dispatch: duplicate — returns false
     assert!(!tracker.track_for_policy(Idempotency::AtLeastOnceExternal, key));
-    // is_completed_for_policy: true after tracking
     assert!(tracker.is_completed_for_policy(Idempotency::AtLeastOnceExternal, key));
 }
 
 #[test]
 fn policy_aware_tracking_at_least_once_mark_completed_updates_set() {
-    // mark_completed_for_policy with AtLeastOnceExternal adds to the set.
     let mut tracker = IdempotencyTracker::with_default_capacity();
     let key = 400u128;
 
@@ -178,7 +161,6 @@ fn policy_aware_tracking_at_least_once_mark_completed_updates_set() {
         Ok(())
     );
     assert!(tracker.is_completed_for_policy(Idempotency::AtLeastOnceExternal, key));
-    // Duplicate completion: rejected
     assert_eq!(
         tracker.mark_completed_for_policy(Idempotency::AtLeastOnceExternal, key),
         Err(vb_core::action::ActionError::CompletionAlreadyRecorded)
@@ -187,17 +169,13 @@ fn policy_aware_tracking_at_least_once_mark_completed_updates_set() {
 
 #[test]
 fn policy_aware_tracking_different_policies_independent() {
-    // Keys are tracked independently per policy class.
     let mut tracker = IdempotencyTracker::with_default_capacity();
     let key = 500u128;
 
-    // DeterministicPure: not tracked
     assert!(tracker.track_for_policy(Idempotency::DeterministicPure, key));
     assert!(!tracker.is_completed_for_policy(Idempotency::DeterministicPure, key));
 
-    // Same key, AtLeastOnceExternal: tracked separately
     assert!(tracker.track_for_policy(Idempotency::AtLeastOnceExternal, key));
     assert!(tracker.is_completed_for_policy(Idempotency::AtLeastOnceExternal, key));
-    // DeterministicPure still not tracked
     assert!(!tracker.is_completed_for_policy(Idempotency::DeterministicPure, key));
 }

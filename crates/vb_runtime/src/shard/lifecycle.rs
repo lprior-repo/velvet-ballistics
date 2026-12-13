@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Run lifecycle management: submit, resume, cancel, action completion, timers.
 
 #[path = "lifecycle/execution_binding.rs"]
 mod execution_binding;

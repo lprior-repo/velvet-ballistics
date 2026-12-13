@@ -53,8 +53,6 @@ fn test_frame() -> Result<crate::frame::RunFrame, String> {
     crate::frame::RunFrame::new(RunId::new(1), StepIdx::new(0), 1, 2).map_err(|e| e.to_string())
 }
 
-// ===== Empty path returns root value =====
-
 #[test]
 fn eval_accessor_empty_path_returns_root_slot() -> Result<(), String> {
     let workflow = accessor_workflow(Box::new([]))?;
@@ -79,8 +77,6 @@ fn eval_accessor_without_store_empty_path_returns_root() -> Result<(), String> {
     ensure_equal(value, SlotValue::Bool(true))
 }
 
-// ===== Field traversal on objects =====
-
 #[test]
 fn eval_accessor_object_field_traversal() -> Result<(), String> {
     let workflow =
@@ -104,8 +100,6 @@ fn eval_accessor_object_field_traversal() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     ensure_equal(value, SlotValue::I64(123))
 }
-
-// ===== Index traversal on lists =====
 
 #[test]
 fn eval_accessor_list_index_traversal() -> Result<(), String> {
@@ -139,11 +133,8 @@ fn eval_accessor_list_second_index() -> Result<(), String> {
     ensure_equal(value, SlotValue::Bool(true))
 }
 
-// ===== Multi-segment path =====
-
 #[test]
 fn eval_accessor_multi_segment_path() -> Result<(), String> {
-    // Object with field -> list at index 0
     let workflow = accessor_workflow(
         vec![PathSegment::Field(SymbolId::new(5)), PathSegment::Index(0)].into_boxed_slice(),
     )?;
@@ -169,8 +160,6 @@ fn eval_accessor_multi_segment_path() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     ensure_equal(value, SlotValue::I64(777))
 }
-
-// ===== Error cases =====
 
 #[test]
 fn eval_accessor_rejects_field_on_scalar() -> Result<(), String> {
@@ -261,7 +250,6 @@ fn eval_accessor_rejects_index_on_object() -> Result<(), String> {
 
 #[test]
 fn eval_accessor_missing_object_field_returns_error() -> Result<(), String> {
-    // Use SymbolId(7) instead of 99 to stay within symbols_count
     let workflow = accessor_workflow_with_symbols(
         vec![PathSegment::Field(SymbolId::new(7))].into_boxed_slice(),
         10,
@@ -346,8 +334,6 @@ fn eval_accessor_out_of_bounds_accessor_index_returns_error() -> Result<(), Stri
     }
 }
 
-// ===== Without-store path traversal error =====
-
 #[test]
 fn eval_accessor_without_store_non_empty_path_returns_traversal_error() -> Result<(), String> {
     let workflow =
@@ -365,8 +351,6 @@ fn eval_accessor_without_store_non_empty_path_returns_traversal_error() -> Resul
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
-// ===== eval_accessor_with_taint_inner coverage =====
 
 #[test]
 fn eval_accessor_with_taint_empty_path_returns_root_and_taint() -> Result<(), String> {
@@ -460,7 +444,6 @@ fn eval_accessor_with_taint_multi_segment_joins_taints() -> Result<(), String> {
         eval_accessor_with_taint_inner(&workflow, &run, &mut store, AccessorIdx::new(0))
             .map_err(|e| e.to_string())?;
     ensure_equal(value, SlotValue::I64(777))?;
-    // Taint should be joined: Clean -> DerivedFromSecret -> Secret
     ensure_equal(taint, Taint::Secret)
 }
 
@@ -480,8 +463,6 @@ fn eval_accessor_with_taint_out_of_bounds_accessor_index_returns_error() -> Resu
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
-// ===== eval_load_accessor coverage =====
 
 #[test]
 fn eval_load_accessor_pushes_value_and_accumulates_taint() -> Result<(), String> {

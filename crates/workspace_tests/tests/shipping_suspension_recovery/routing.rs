@@ -1,6 +1,3 @@
-//! Error-routing replay and recovery scenarios: the unrouted `ActionFailed`
-//! gap and the already-started handler window.
-
 use vb_core::action::ActionFailureCode;
 use vb_core::{SlotValue, StepState, Taint};
 use vb_runtime::recovery::RuntimeRecoveryProduct;
@@ -13,11 +10,6 @@ use super::support::{
     scratch_store, submit,
 };
 
-/// Given a live run whose action failure routed to its `on_error` ask handler,
-/// When the durable prefix ends at the `ActionFailed` append and the store is
-/// reopened,
-/// Then recovery restores the handler jump, does not reissue the action, and
-/// the suspension completes with the authored result.
 #[test]
 fn recovered_unrouted_action_failure_restores_the_handler_without_reissuing_the_action()
 -> TestResult {
@@ -104,11 +96,6 @@ fn recovered_unrouted_action_failure_restores_the_handler_without_reissuing_the_
     Ok(())
 }
 
-/// Given a live run that already journaled the handler's `StepStarted` after
-/// the action failure, When the store is reopened from that prefix, Then
-/// recovery resumes inside the already-started handler, replays the failed step
-/// as `Failed`, journals no duplicate handler entry, does not reissue the
-/// action, and the handler's ask completes the run.
 #[test]
 fn recovered_started_handler_resumes_without_reissuing_the_action() -> TestResult {
     let directory = tempfile::tempdir()?;

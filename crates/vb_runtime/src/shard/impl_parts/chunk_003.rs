@@ -1,7 +1,6 @@
 use crate::shard::types::{is_valid_step_budget_per_tick, is_valid_trace_capacity};
 
 impl ShardConfig {
-    /// Creates a new ShardConfig, validating capacity limits.
     pub fn new(
         command_queue_capacity: usize,
         trace_capacity: usize,

@@ -1,5 +1,3 @@
-// vb-qi37.7.3 Benchmarks — Symbol Bounds & Resource Contract Validation
-// Criterion benchmarks for validate_gate_08 and validate_resource_contract hot paths.
 
 use criterion::{Criterion, Throughput};
 use vb_core::engine::validate_resource_contract;
@@ -7,9 +5,6 @@ use vb_core::ids::{SlotIdx, StepIdx, SymbolId};
 use vb_core::workflow::{AccessorProgram, CompiledNodeKind, PathSegment, ResourceContract, WorkflowParts, node,};
 use vb_validate::gates::validate_gate_08_accessor_path_segments;
 
-// ---------------------------------------------------------------------------
-// Helper: minimal WorkflowParts factory
-// ---------------------------------------------------------------------------
 
 fn make_parts(
     slot_count: u16,
@@ -40,9 +35,6 @@ fn accessor(root: u16, path: Vec<PathSegment>) -> AccessorProgram {
     }
 }
 
-// ---------------------------------------------------------------------------
-// BM-01: validate_gate_08 — empty accessors (baseline)
-// ---------------------------------------------------------------------------
 
 pub fn bench_gate_08_empty_accessors(c: &mut Criterion) {
     let parts = make_parts(1, 0, vec![]);
@@ -54,9 +46,6 @@ pub fn bench_gate_08_empty_accessors(c: &mut Criterion) {
     group.finish();
 }
 
-// ---------------------------------------------------------------------------
-// BM-02: validate_gate_08 — single valid field segment
-// ---------------------------------------------------------------------------
 
 pub fn bench_gate_08_single_field_segment(c: &mut Criterion) {
     let parts = make_parts(
@@ -71,9 +60,6 @@ pub fn bench_gate_08_single_field_segment(c: &mut Criterion) {
     });
 }
 
-// ---------------------------------------------------------------------------
-// BM-03: validate_gate_08 — multiple field segments (at boundary)
-// ---------------------------------------------------------------------------
 
 pub fn bench_gate_08_multiple_field_segments(c: &mut Criterion) {
     let parts = make_parts(
@@ -95,9 +81,6 @@ pub fn bench_gate_08_multiple_field_segments(c: &mut Criterion) {
     });
 }
 
-// ---------------------------------------------------------------------------
-// BM-04: validate_gate_08 — many accessors (10 accessors)
-// ---------------------------------------------------------------------------
 
 pub fn bench_gate_08_many_accessors(c: &mut Criterion) {
     let accessors: Vec<_> = (0u16..10)
@@ -116,13 +99,9 @@ pub fn bench_gate_08_many_accessors(c: &mut Criterion) {
     });
 }
 
-// ---------------------------------------------------------------------------
-// BM-05: validate_resource_contract — within bounds (DEFAULT contract)
-// ---------------------------------------------------------------------------
 
 pub fn bench_resource_contract_within_bounds(c: &mut Criterion) {
     let parts = make_parts(1, 0, vec![]);
-    // Default contract is within all bounds
     let mut group = c.benchmark_group("validate_resource_contract/within_bounds");
     group.throughput(Throughput::Elements(1));
     group.bench_function("validate_resource_contract", |b| {
@@ -130,9 +109,6 @@ pub fn bench_resource_contract_within_bounds(c: &mut Criterion) {
     });
 }
 
-// ---------------------------------------------------------------------------
-// BM-06: validate_resource_contract — max_steps at hard limit
-// ---------------------------------------------------------------------------
 
 pub fn bench_resource_contract_max_steps_at_limit(c: &mut Criterion) {
     let mut parts = make_parts(1, 0, vec![]);
@@ -144,9 +120,6 @@ pub fn bench_resource_contract_max_steps_at_limit(c: &mut Criterion) {
     });
 }
 
-// ---------------------------------------------------------------------------
-// BM-07: validate_resource_contract — all fields at limit
-// ---------------------------------------------------------------------------
 
 pub fn bench_resource_contract_all_at_limit(c: &mut Criterion) {
     let mut parts = make_parts(1, 0, vec![]);

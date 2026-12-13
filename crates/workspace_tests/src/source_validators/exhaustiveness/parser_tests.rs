@@ -120,7 +120,6 @@ fn attributed_struct_variant_fields_not_reported() -> Result<(), String> {
     assert!(variants.contains(&"Full".to_owned()));
     assert!(variants.contains(&"SizeMismatch".to_owned()));
     assert!(variants.contains(&"VersionError".to_owned()));
-    // Field types must not appear as variants
     assert!(!variants.contains(&"EventSeq".to_owned()));
     assert!(!variants.contains(&"RunId".to_owned()));
     assert!(!variants.contains(&"u16".to_owned()));
@@ -132,7 +131,6 @@ fn nested_braces_in_enum_body() -> Result<(), String> {
     let text = "pub enum TestError { VariantOne, VariantTwo { data: String } }";
     let body = extract_enum_body(text, "TestError")?
         .ok_or_else(|| "enum not found".to_owned())?;
-    // Should extract the entire enum body including nested braces
     assert!(body.contains("VariantOne"));
     assert!(body.contains("VariantTwo"));
     assert!(body.contains("data: String"));
@@ -144,7 +142,6 @@ fn nested_braces_in_function_body() -> Result<(), String> {
     let text = "fn foo() { if true { return; } else { panic!(); } }";
     let body = extract_function_body(text, "foo")?
         .ok_or_else(|| "function not found".to_owned())?;
-    // Should extract the entire function body including nested braces
     assert!(body.contains("if true"));
     assert!(body.contains("return;"));
     assert!(body.contains("panic!();"));
@@ -155,7 +152,6 @@ fn nested_braces_in_function_body() -> Result<(), String> {
 fn missing_closing_brace_error() {
     let text = "pub enum TestError { VariantOne";
     let result = extract_enum_body(text, "TestError");
-    // Truncated definitions must fail with an explicit unmatched-brace error
     assert!(result.is_err());
 }
 
@@ -180,10 +176,6 @@ fn generic_function_name() -> Result<(), String> {
 
 #[test]
 fn legacy_generic_spacing_rejected() -> Result<(), String> {
-    // Legacy contract parity: original Python checker rejects space
-    // between generic closing > and opening (. Not a general Rust
-    // grammar claim; this checker intentionally preserves that
-    // original strict pattern.
     let text = "fn process<T> (x: T) { let y = x; }";
     let body = extract_function_body(text, "process")?;
     assert!(
@@ -191,7 +183,6 @@ fn legacy_generic_spacing_rejected() -> Result<(), String> {
         "generic with space before paren must be rejected"
     );
 
-    // Positive control: no-gap generic still extracts
     let text2 = "fn process<T>(x: T) { let y = x; }";
     let body2 = extract_function_body(text2, "process")?
         .ok_or_else(|| "function not found".to_owned())?;
@@ -202,7 +193,6 @@ fn legacy_generic_spacing_rejected() -> Result<(), String> {
 #[test]
 fn similarly_prefixed_wrong_function_name() -> Result<(), String> {
     let text = "fn process(x) { let y = x; }\nfn process_all(xs) { }";
-    // Should find `process`, not `process_all`
     let body = extract_function_body(text, "process")?
         .ok_or_else(|| "function not found".to_owned())?;
     assert!(body.contains("let y"));
@@ -213,7 +203,6 @@ fn similarly_prefixed_wrong_function_name() -> Result<(), String> {
 #[test]
 fn only_prefixed_name_when_requesting_base() -> Result<(), String> {
     let text = "fn process_all(xs) { }";
-    // Should not find `process` when only `process_all` exists
     let body = extract_function_body(text, "process")?;
     assert!(body.is_none());
     Ok(())
@@ -222,7 +211,6 @@ fn only_prefixed_name_when_requesting_base() -> Result<(), String> {
 #[test]
 fn notfn_wrong_prefix_when_requesting_fn() -> Result<(), String> {
     let text = "notfn foo() { }";
-    // Should not find `foo` when prefix is `notfn`
     let body = extract_function_body(text, "foo")?;
     assert!(body.is_none());
     Ok(())
@@ -257,39 +245,32 @@ fn unicode_before_enum() -> Result<(), String> {
 
 #[test]
 fn brace_step_depth_overflow() {
-    // Simulate depth at u32::MAX — opening brace should fail
     let result = brace_step(u32::MAX, (0, '{'));
     assert!(matches!(result, ControlFlow::Break(Err(_))));
 }
 
 #[test]
 fn brace_step_depth_underflow() {
-    // Simulate depth at 0 — closing brace should fail
     let result = brace_step(0, (0, '}'));
     assert!(matches!(result, ControlFlow::Break(Err(_))));
 }
 
 #[test]
 fn brace_step_valid_depth_change() {
-    // Opening brace increases depth
     let result = brace_step(5, (0, '{'));
     assert!(matches!(result, ControlFlow::Continue(6)));
 
-    // Closing brace decreases depth
     let result = brace_step(6, (0, '}'));
     assert!(matches!(result, ControlFlow::Continue(5)));
 
-    // Non-brace char keeps depth the same
     let result = brace_step(5, (0, 'a'));
     assert!(matches!(result, ControlFlow::Continue(5)));
 }
 
 #[test]
 fn duplicate_enum_variant_names_deduplicated() -> Result<(), String> {
-    // Enum with duplicate variant names — set semantics should produce unique variants
     let body = "Full,\n    Full,\n    Disconnected,\n    Disconnected,\n    Timeout\n";
     let variants = extract_enum_variants(body)?;
-    // Should deduplicate to 3 unique variants
     assert_eq!(variants.len(), 3);
     assert!(variants.contains(&"Full".to_owned()));
     assert!(variants.contains(&"Disconnected".to_owned()));
@@ -299,29 +280,24 @@ fn duplicate_enum_variant_names_deduplicated() -> Result<(), String> {
 
 #[test]
 fn exact_nested_enum_body_extraction() -> Result<(), String> {
-    // Verify exact complete body extraction, not just contains
     let text = "pub enum TestError { VariantOne, VariantTwo { data: String } } trailing";
     let body = extract_enum_body(text, "TestError")?
         .ok_or_else(|| "enum not found".to_owned())?;
-    // Exact match — no truncation, no extra content
     assert_eq!(body, " VariantOne, VariantTwo { data: String } ");
     Ok(())
 }
 
 #[test]
 fn exact_nested_function_body_extraction() -> Result<(), String> {
-    // Verify exact complete function body with nested braces
     let text = "fn foo() { if true { return; } else { panic!(); } } trailing";
     let body = extract_function_body(text, "foo")?
         .ok_or_else(|| "function not found".to_owned())?;
-    // Exact match — all nested braces included, no truncation
     assert_eq!(body, " if true { return; } else { panic!(); } ");
     Ok(())
 }
 
 #[test]
 fn multiline_struct_field_variant_extraction() -> Result<(), String> {
-    // Genuinely multiline struct variant with uppercase field types
     let body = "#[error(\"size mismatch\")]\n\
 SizeMismatch {\n\
 expected: EventSeq,\n\
@@ -333,7 +309,6 @@ VersionError(u16),\n";
     assert_eq!(variants.len(), 2);
     assert!(variants.contains(&"SizeMismatch".to_owned()));
     assert!(variants.contains(&"VersionError".to_owned()));
-    // Field types must not appear as variants
     assert!(!variants.contains(&"EventSeq".to_owned()));
     assert!(!variants.contains(&"RunId".to_owned()));
     assert!(!variants.contains(&"u16".to_owned()));
@@ -342,10 +317,8 @@ VersionError(u16),\n";
 
 #[test]
 fn find_mentioned_variants_deduplicates_repeated_mentions() -> Result<(), String> {
-    // Repeated qualified mentions interleaved with a different variant
     let body = "match err { Test::VarOne => {}, Test::VarTwo => {}, Test::VarOne => {}, Test::VarThree => {}, Test::VarTwo => {} }";
     let mentioned = find_mentioned_variants(body, "Test")?;
-    // Set semantics: exactly 3 unique variants despite 5 total mentions
     assert_eq!(mentioned.len(), 3);
     assert!(mentioned.contains(&"VarOne".to_owned()));
     assert!(mentioned.contains(&"VarTwo".to_owned()));

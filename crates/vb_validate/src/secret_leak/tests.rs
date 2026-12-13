@@ -1,5 +1,3 @@
-//! Tests for resource limit validation.
-
 use crate::ValidationError;
 use crate::type_taint::{
     ResourceLimits, StepKind, StepTypes, TypedValue, ValueType, WorkflowTypes,
@@ -22,8 +20,6 @@ fn finish_step(id: &str, result: TypedValue) -> StepTypes {
         kind: StepKind::Finish { result },
     }
 }
-
-// -- Pass cases --
 
 #[test]
 fn accepts_within_bounds() {
@@ -78,8 +74,6 @@ fn accepts_declared_below_hard() {
         Ok(())
     );
 }
-
-// -- Fail cases --
 
 #[test]
 fn rejects_zero_declared_limit() {

@@ -1,4 +1,3 @@
-//! Exact shared F1 helpers, limited to this target to avoid unused test code.
 use std::sync::Arc;
 use vb_compile::compile_workflow;
 use vb_core::{CompiledWorkflow, SlotValue};
@@ -23,7 +22,6 @@ pub(crate) fn test_runtime_with_journal() -> Result<(Runtime, Arc<VolatileRuntim
     };
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let shard_count = std::num::NonZeroUsize::new(1).ok_or("shard count must be non-zero")?;
-    // Coerce Arc<VolatileRuntimeJournal> to Arc<dyn RuntimeJournal>
     let shared: Arc<dyn vb_runtime::journal::RuntimeJournal> = journal.clone();
     let runtime = Runtime::new(shard_count, config, shared).map_err(|err| err.to_string())?;
     Ok((runtime, journal))

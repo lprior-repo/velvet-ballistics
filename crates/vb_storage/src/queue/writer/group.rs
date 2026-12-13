@@ -101,7 +101,6 @@ impl JournalWriterQueue {
         input_bytes: u64,
         event_count: NonZeroUsize,
     ) -> Result<u64, JournalError> {
-        // Validate every payload before capacity; no queue mutation precedes either check.
         let record_bytes = total_batch_record_bytes(events, self.max_event_payload_bytes)?
             .and_then(|bytes| bytes.checked_add(input_bytes));
         let available = self

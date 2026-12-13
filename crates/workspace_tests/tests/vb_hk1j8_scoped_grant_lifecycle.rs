@@ -1,9 +1,3 @@
-//! Scoped capability grant lifecycle before live dispatch (vb-hk1j8).
-//!
-//! Strict-exact wedge: every live dispatch presents a scoped grant plus a
-//! typed dispatch view. Wrong bindings, expired windows, and revocation
-//! reject before any effect; recovery reads stay identity-gated only.
-
 #![forbid(unsafe_code)]
 
 use std::sync::Arc;
@@ -507,7 +501,6 @@ fn revocation_blocks_live_effect_while_history_reads() -> TestResult {
         1_500,
     )?;
 
-    // Revoked id blocks the next live effect; nothing is journaled for it.
     let blocked = fixture.runtime.execute_registered_action(
         &mut adapter,
         fixture.run,
@@ -525,7 +518,6 @@ fn revocation_blocks_live_effect_while_history_reads() -> TestResult {
     assert_eq!(adapter.value(scope_a())?, Some(100));
     assert_eq!(decision_count(&fixture.journal, fixture.run)?, 1);
 
-    // Stale epoch blocks the same way.
     let mut future = dispatch1.clone();
     future.min_epoch = RevocationEpoch::new(2);
     let stale = fixture.runtime.execute_registered_action(
@@ -543,7 +535,6 @@ fn revocation_blocks_live_effect_while_history_reads() -> TestResult {
     ));
     assert_eq!(adapter.effect_count()?, 1);
 
-    // Reconcile still reads history for the committed effect.
     let reread = fixture.runtime.reconcile_registered_action(
         &mut adapter,
         fixture.run,
@@ -557,7 +548,6 @@ fn revocation_blocks_live_effect_while_history_reads() -> TestResult {
         "no receipt exists for the blocked effect, reconcile must report missing"
     );
 
-    // Clean view dispatches the narrowed effect and completes the run.
     let receipt = fixture.runtime.execute_registered_action(
         &mut adapter,
         fixture.run,
@@ -570,7 +560,6 @@ fn revocation_blocks_live_effect_while_history_reads() -> TestResult {
     assert_eq!(adapter.value(scope_a())?, Some(100));
     fixture.runtime.tick_all()?;
 
-    // Reopen: durable evidence survives; revocation still enforced on check.
     drop(adapter);
     drop(fixture.runtime);
     drop(fixture.journal);

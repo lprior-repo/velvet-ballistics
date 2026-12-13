@@ -43,6 +43,38 @@ fn assert_blocked_without_writing(path: &Path) -> TestResult {
 }
 
 #[test]
+fn deliver_boundary_exact_max_path_bytes_reaches_root_validation() {
+    let prefix = "/dev/";
+    let mut path = format!(
+        "{prefix}{}",
+        "a".repeat(super::MAX_PATH_BYTES.saturating_sub(prefix.len()))
+    );
+    assert_eq!(path.len(), 4096);
+    assert_eq!(
+        validate_new_file_path(Path::new(&path)),
+        Err(DeliverSinkError::BlockedPath)
+    );
+    path.push('a');
+    assert_eq!(
+        validate_new_file_path(Path::new(&path)),
+        Err(DeliverSinkError::OverlongPath)
+    );
+}
+
+#[test]
+fn deliver_boundary_non_directory_parent_returns_io_error() -> TestResult {
+    let dir = directory()?;
+    let blocker = dir.path().join("file");
+    fs::write(&blocker, b"x")?;
+    assert_eq!(
+        validate_new_file_path(&blocker.join("out.jsonl")),
+        Err(DeliverSinkError::Io(std::io::ErrorKind::NotADirectory))
+    );
+    assert_eq!(fs::read(blocker)?, b"x");
+    Ok(())
+}
+
+#[test]
 fn deliver_boundary_dot_parent_aliases_are_blocked_parse_only() -> TestResult {
     let dir = directory()?;
     let unique = dir

@@ -1,4 +1,3 @@
-//! Velvet Ballistics binary entrypoint.
 #![forbid(unsafe_code)]
 
 macro_rules! outln {
@@ -67,6 +66,7 @@ mod run_compiled_runtime;
 mod run_ops;
 mod run_step;
 mod simulate;
+mod source_diagnostic;
 mod step_helpers;
 mod step_helpers_display;
 mod submit;

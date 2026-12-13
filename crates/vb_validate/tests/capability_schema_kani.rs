@@ -18,10 +18,6 @@ fn make_step(fields: Vec<(&str, FieldValue)>) -> StepDoc {
     StepDoc::from_pairs(fields.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
 }
 
-// ===========================================================================
-// PROPTEST LAYER: Property-based schema invariant testing (15 properties)
-// ===========================================================================
-
 proptest! {
     #![proptest_config(ProptestConfig {
         failure_persistence: None,
@@ -304,10 +300,6 @@ proptest! {
     }
 }
 
-// ===========================================================================
-// KANI LAYER: Bounded model checking harnesses (15 harnesses)
-// ===========================================================================
-
 #[cfg(kani)]
 mod kani_harnesses {
     use super::*;
@@ -527,31 +519,6 @@ mod kani_harnesses {
         );
     }
 }
-
-// ===========================================================================
-// FUZZ TARGET IDEAS (cargo-fuzz seeds)
-// ===========================================================================
-//
-// Target 1: fuzz_validate_workflow_schema
-// Feed arbitrary byte buffers as serialised WorkflowDoc-like structures.
-// The validator must never panic, OOM, or deadlock.
-//
-// Target 2: fuzz_trigger_validator
-// Feed random trigger kind/body combos. Covers "when" block shapes
-// that Kani can't explore due to unbounded path depth in trigger bodies.
-//
-// Target 3: fuzz_id_grammar
-// Feed random strings (including Unicode, null bytes, extremely long
-// strings) to ID validation paths via validate_workflow_schema.
-//
-// Target 4: fuzz_step_primitive_counting
-// Feed random field name/value combos to validate_single_primitive.
-// Ensures no allocator panic or overflow when step field count is
-// extremely large.
-
-// ===========================================================================
-// UNIT TESTS: Exact-assertion tests (19 tests)
-// ===========================================================================
 
 #[test]
 fn kani_integration_valid_workflow_passes_all_schema_gates() {

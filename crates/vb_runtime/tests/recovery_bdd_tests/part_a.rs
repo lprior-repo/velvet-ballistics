@@ -1,7 +1,3 @@
-// ---------------------------------------------------------------------------
-// B-001: Persisted Header Bind
-// GA-001a — Full header with matching digests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn header_binds_target_run_when_digests_match() {
@@ -36,14 +32,12 @@ fn header_binds_target_run_when_digests_match() {
 
     let journal = open_journal(&dir);
 
-    // GA-001a: Workflow source digest matches
     let result = check_workflow_source_digest(&journal, run, digest);
     assert!(
         result.is_ok(),
         "check_workflow_source_digest should succeed when digest matches"
     );
 
-    // GA-001a: Summary binds target run identity
     let hydration =
         recover_runtime_summary(&journal, run).expect("summary recovery should succeed");
     match hydration {
@@ -58,10 +52,6 @@ fn header_binds_target_run_when_digests_match() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// B-001: Persisted Header Bind
-// GA-001b — Workflow source digest mismatch
-// ---------------------------------------------------------------------------
 
 #[test]
 fn header_rejects_workflow_source_digest_mismatch() {
@@ -83,7 +73,6 @@ fn header_rejects_workflow_source_digest_mismatch() {
 
     let journal = open_journal(&dir);
 
-    // GA-001b: Mismatch returns typed error
     let result = check_workflow_source_digest(&journal, run, wrong_digest);
     let Err(RecoveryError::WorkflowSourceDigestMismatch { expected, found }) = result else {
         panic!("expected WorkflowSourceDigestMismatch, got: {result:?}");
@@ -92,17 +81,12 @@ fn header_rejects_workflow_source_digest_mismatch() {
     assert_eq!(found, stored_digest, "found digest is the stored one");
 }
 
-// ---------------------------------------------------------------------------
-// B-001: Persisted Header Bind
-// GA-001c — Compiled IR digest mismatch
-// ---------------------------------------------------------------------------
 
 #[test]
 fn header_rejects_compiled_ir_digest_mismatch() {
     let stored_digest = test_digest(0xC1);
     let wrong_digest = test_digest(0xFF);
 
-    // GA-001c: Compiled IR mismatch returns typed error
     let result = check_compiled_ir_digest(wrong_digest, stored_digest);
     let Err(RecoveryError::CompiledIrDigestMismatch { expected, found }) = result else {
         panic!("expected CompiledIrDigestMismatch, got: {result:?}");
@@ -111,10 +95,6 @@ fn header_rejects_compiled_ir_digest_mismatch() {
     assert_eq!(found, stored_digest);
 }
 
-// ---------------------------------------------------------------------------
-// B-002: Full-Journal Replay Exactness
-// GA-002a — Full journal reconstructs exact pc, steps, slots, taint, terminal
-// ---------------------------------------------------------------------------
 
 #[test]
 fn full_journal_reconstructs_exact_pc_steps_slots_taint_terminal() {
@@ -164,7 +144,6 @@ fn full_journal_reconstructs_exact_pc_steps_slots_taint_terminal() {
 
     let journal = open_journal(&dir);
 
-    // GA-002a: Hydration reconstructs exact state
     let hydration =
         recover_runtime_summary(&journal, run).expect("recover_runtime_summary should succeed");
 
@@ -187,7 +166,6 @@ fn full_journal_reconstructs_exact_pc_steps_slots_taint_terminal() {
         other => panic!("expected Summary hydration, got {other:?}"),
     }
 
-    // GA-002a: Full-journal replay reconstructs equivalent event set
     let mut tracker = ActionReplayTracker::new();
     let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])
         .expect("full journal replay should succeed");
@@ -197,18 +175,8 @@ fn full_journal_reconstructs_exact_pc_steps_slots_taint_terminal() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// B-002: Full-Journal Replay Exactness
-// GA-002b — Full journal replay rejects sequence gap
-// (Already covered in replay_resume.rs — reference only)
-// ---------------------------------------------------------------------------
 
-// NOTE: sequence_gap_returns_replay_divergence is in replay_resume.rs
 
-// ---------------------------------------------------------------------------
-// B-003: Snapshot-plus-Tail Monotonicity
-// GA-003a — Snapshot plus tail applies only events after watermark
-// ---------------------------------------------------------------------------
 
 #[test]
 fn snapshot_plus_tail_applies_tail_after_watermark() {
@@ -216,7 +184,6 @@ fn snapshot_plus_tail_applies_tail_after_watermark() {
     let run = RunId::new(3001);
     let digest = test_digest(0xA3);
 
-    // Snapshot at seq 1
     let snapshot = RunSnapshot {
         run,
         seq: EventSeq::new(1),
@@ -225,7 +192,6 @@ fn snapshot_plus_tail_applies_tail_after_watermark() {
         taint: vec![],
     };
 
-    // Tail events strictly after snapshot watermark
     let tail = vec![
         JournalEvent::StepStarted {
             run,
@@ -263,15 +229,10 @@ fn snapshot_plus_tail_applies_tail_after_watermark() {
 
     let _journal = open_journal(&dir);
 
-    // GA-003a: Tail after snapshot watermark with a missing slot payload fails closed.
     let result = hydrate_run_frame(&snapshot, &tail, run);
     assert_unsupported_frame_seed(result, run, "slot_values");
 }
 
-// ---------------------------------------------------------------------------
-// B-003: Snapshot-plus-Tail Monotonicity
-// GA-003b — Tail before snapshot is rejected
-// ---------------------------------------------------------------------------
 
 #[test]
 fn snapshot_plus_tail_rejects_tail_before_snapshot() {
@@ -279,7 +240,6 @@ fn snapshot_plus_tail_rejects_tail_before_snapshot() {
     let run = RunId::new(3002);
     let digest = test_digest(0xB3);
 
-    // Snapshot at seq 3
     let snapshot = RunSnapshot {
         run,
         seq: EventSeq::new(3),
@@ -288,17 +248,16 @@ fn snapshot_plus_tail_rejects_tail_before_snapshot() {
         taint: vec![],
     };
 
-    // Tail includes event AT snapshot seq (seq 3) — not strictly after
     let tail = vec![
         JournalEvent::StepStarted {
             run,
-            seq: EventSeq::new(2), // BEFORE snapshot watermark
+            seq: EventSeq::new(2),
             step: StepIdx::new(1),
             attempt: 1,
         },
         JournalEvent::StepStarted {
             run,
-            seq: EventSeq::new(4), // After snapshot — valid
+            seq: EventSeq::new(4),
             step: StepIdx::new(2),
             attempt: 1,
         },
@@ -318,7 +277,6 @@ fn snapshot_plus_tail_rejects_tail_before_snapshot() {
 
     let _journal = open_journal(&dir);
 
-    // GA-003b: Tail before snapshot watermark returns ReplayDivergence
     let result = hydrate_run_frame(&snapshot, &tail, run);
     let Err(RecoveryError::ReplayDivergence { step, detail }) = result else {
         panic!("expected ReplayDivergence, got: {result:?}");
@@ -330,10 +288,6 @@ fn snapshot_plus_tail_rejects_tail_before_snapshot() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// B-003: Snapshot-plus-Tail Monotonicity
-// GA-003c — Same snapshot and tail replays equivalently twice (idempotent)
-// ---------------------------------------------------------------------------
 
 #[test]
 fn snapshot_plus_tail_idempotent_on_same_input() {
@@ -363,7 +317,6 @@ fn snapshot_plus_tail_idempotent_on_same_input() {
         },
     ];
 
-    // GA-003c: Replay twice — results must be equivalent
     let result_a = hydrate_run_frame(&snapshot, &tail, run);
     let result_b = hydrate_run_frame(&snapshot, &tail, run);
 
@@ -392,10 +345,6 @@ fn snapshot_plus_tail_idempotent_on_same_input() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// B-004: Wait State Continuity
-// GA-004a — Waiting run resumes from durable wait identity
-// ---------------------------------------------------------------------------
 
 #[test]
 fn wait_identity_and_state_survive_across_restart() {
@@ -431,7 +380,6 @@ fn wait_identity_and_state_survive_across_restart() {
 
     let journal = open_journal(&dir);
 
-    // GA-004a: Wait state preserved after restart
     let hydration =
         recover_runtime_summary(&journal, run).expect("summary recovery should succeed");
 
@@ -449,13 +397,11 @@ fn wait_identity_and_state_survive_across_restart() {
         other => panic!("expected Summary hydration for waiting run, got {other:?}"),
     }
 
-    // GA-004a: No in-memory wait state used — all from durable events
     let mut tracker = ActionReplayTracker::new();
     let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])
         .expect("full journal replay should succeed");
     assert_eq!(replayed.len(), events.len());
 
-    // WaitScheduledEvent is present in durable log
     assert!(
         replayed
             .iter()
@@ -464,10 +410,6 @@ fn wait_identity_and_state_survive_across_restart() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// B-005: Ask State and Answer Taint Continuity
-// GA-005a — Asking run and answer event preserve answer slot and taint
-// ---------------------------------------------------------------------------
 
 #[test]
 fn ask_answer_slot_value_and_taint_survive_across_restart() {
@@ -517,7 +459,6 @@ fn ask_answer_slot_value_and_taint_survive_across_restart() {
 
     let journal = open_journal(&dir);
 
-    // GA-005a: Ask/answer preserved in durable log
     let hydration =
         recover_runtime_summary(&journal, run).expect("summary recovery should succeed");
 
@@ -536,7 +477,6 @@ fn ask_answer_slot_value_and_taint_survive_across_restart() {
     let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])
         .expect("full journal replay should succeed");
 
-    // AskScheduledEvent and AskAnsweredEvent must be in durable log
     assert!(
         replayed
             .iter()
@@ -551,10 +491,6 @@ fn ask_answer_slot_value_and_taint_survive_across_restart() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// B-006: Action Ticket No Duplicate Execution
-// GA-006a — Resolved action ticket is not re-executed
-// ---------------------------------------------------------------------------
 
 #[test]
 fn resolved_action_not_reexecuted_on_restart() {
@@ -599,7 +535,6 @@ fn resolved_action_not_reexecuted_on_restart() {
 
     let journal = open_journal(&dir);
 
-    // GA-006a: After restart, action is marked resolved — no re-execution
     let mut tracker = ActionReplayTracker::new();
     let _replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])
         .expect("full journal replay should succeed");
@@ -609,13 +544,10 @@ fn resolved_action_not_reexecuted_on_restart() {
         "completed action must be marked resolved after restart"
     );
 
-    // Replaying again with the same tracker should NOT fail
-    // (the completed event is idempotent on the tracker state)
     let _events_again = journal
         .events_for_run(run)
         .expect("events_for_run should succeed");
     let mut tracker2 = ActionReplayTracker::new();
-    // Pre-mark as completed to simulate the state after first replay
     tracker2.mark_completed(action_id, StepIdx::ZERO);
     let result2 = recover_full_journal(&journal, run, &mut tracker2, &[], &[]);
     assert!(
@@ -629,10 +561,6 @@ fn resolved_action_not_reexecuted_on_restart() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// B-006: Action Ticket No Duplicate Execution
-// GA-006b — Non-idempotent pending action fails closed
-// ---------------------------------------------------------------------------
 
 #[test]
 fn non_idempotent_pending_action_fails_closed() {
@@ -641,7 +569,6 @@ fn non_idempotent_pending_action_fails_closed() {
     let digest = test_digest(0xB6);
     let action_id = ActionId::new(43);
 
-    // Schedule same action twice (non-idempotent scenario)
     let events = vec![
         JournalEvent::RunAccepted {
             run,
@@ -669,12 +596,11 @@ fn non_idempotent_pending_action_fails_closed() {
             action: action_id,
             attempt: 1,
         },
-        // Attempt to re-schedule same action (blocked)
         JournalEvent::ActionScheduled {
             run,
             seq: EventSeq::new(5),
             step: StepIdx::ZERO,
-            action: action_id, // Same action, same step — non-idempotent
+            action: action_id,
             attempt: 1,
         },
     ];
@@ -686,7 +612,6 @@ fn non_idempotent_pending_action_fails_closed() {
 
     let journal = open_journal(&dir);
 
-    // GA-006b: Non-idempotent pending action fails closed
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
@@ -697,12 +622,6 @@ fn non_idempotent_pending_action_fails_closed() {
     assert_eq!(step, StepIdx::ZERO);
 }
 
-// ---------------------------------------------------------------------------
-// B-007: Collect Pagination Cursor and Extra Survival
-// GA-007a — Mid-collect pagination state survives restart
-// NOTE: This tests the storage layer extra field preservation.
-// Full collect hydration is in vb_runtime. Here we test the JournalEvent.extra round-trip.
-// ---------------------------------------------------------------------------
 
 #[test]
 fn collect_cursor_page_order_survive_via_extra_field() {
@@ -710,7 +629,6 @@ fn collect_cursor_page_order_survive_via_extra_field() {
     let run = RunId::new(7001);
     let digest = test_digest(0xA7);
 
-    // Serialize collect pagination state via postcard
     let extra_bytes: Vec<u8> =
         postcard::to_allocvec(&("collect_state_v1".as_bytes(), 42usize, 3usize, 10usize))
             .expect("postcard serialize should succeed");
@@ -744,7 +662,6 @@ fn collect_cursor_page_order_survive_via_extra_field() {
 
     let journal = open_journal(&dir);
 
-    // GA-007a: Extra field survives across restart
     let recovered = journal
         .events_for_run(run)
         .expect("events_for_run should succeed");
@@ -764,12 +681,6 @@ fn collect_cursor_page_order_survive_via_extra_field() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// B-007: Collect Pagination
-// GA-007b — Corrupt collect extra returns typed error
-// NOTE: The runtime layer validates extra bytes. Storage layer must not panic on corrupt bytes.
-// GA-007c — Wrong collect identity extra returns typed error
-// ---------------------------------------------------------------------------
 
 #[test]
 fn corrupt_collect_extra_does_not_panic_storage_layer() {
@@ -777,7 +688,6 @@ fn corrupt_collect_extra_does_not_panic_storage_layer() {
     let run = RunId::new(7002);
     let digest = test_digest(0xB7);
 
-    // Corrupt extra bytes (invalid postcard)
     let corrupt_extra = vec![0xFF, 0xFE, 0xFD, 0xFC];
 
     let events = vec![
@@ -803,8 +713,6 @@ fn corrupt_collect_extra_does_not_panic_storage_layer() {
 
     let journal = open_journal(&dir);
 
-    // GA-007b: Corrupt extra must not panic the storage layer
-    // The storage layer accepts any bytes in extra; validation happens at runtime boundary
     let recovered = journal
         .events_for_run(run)
         .expect("events_for_run should succeed regardless of extra validity");
@@ -819,7 +727,6 @@ fn corrupt_collect_extra_does_not_panic_storage_layer() {
         _ => panic!("expected SlotWrittenEvent"),
     }
 
-    // GA-007b: recover_runtime_summary handles corrupt extra gracefully
     let hydration = recover_runtime_summary(&journal, run)
         .expect("summary recovery should handle corrupt extra");
     match hydration {
@@ -831,10 +738,6 @@ fn corrupt_collect_extra_does_not_panic_storage_layer() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// B-008: No Empty Success Frame for Non-Empty Run
-// GA-008a — Non-empty run with header only returns NoRecoveryData
-// ---------------------------------------------------------------------------
 
 #[test]
 fn non_empty_run_with_header_only_returns_no_recovery_data() {
@@ -842,7 +745,6 @@ fn non_empty_run_with_header_only_returns_no_recovery_data() {
     let run = RunId::new(8001);
     let digest = test_digest(0xA8);
 
-    // Only RunAccepted — no other events
     let events = vec![JournalEvent::RunAccepted {
         run,
         seq: EventSeq::new(0),
@@ -856,8 +758,6 @@ fn non_empty_run_with_header_only_returns_no_recovery_data() {
 
     let journal = open_journal(&dir);
 
-    // GA-008a: recover_runtime_summary must not return empty successful frame
-    // It should either succeed with minimal summary OR return NoRecoveryData
     let hydration = recover_runtime_summary(&journal, run)
         .expect("summary recovery should succeed for header-only run");
 
@@ -872,7 +772,6 @@ fn non_empty_run_with_header_only_returns_no_recovery_data() {
                 summary.terminal, None,
                 "no terminal state for header-only run"
             );
-            // This is NOT an empty success frame — it's a valid minimal summary
         }
         RecoveryHydration::FrameSeed(_) => {
             panic!("expected Summary hydration for header-only run");
@@ -880,7 +779,6 @@ fn non_empty_run_with_header_only_returns_no_recovery_data() {
         other => panic!("expected Summary hydration for header-only run, got {other:?}"),
     }
 
-    // GA-008a: hydrate_run_frame_from_events with only RunAccepted must return NoRecoveryData
     let result = hydrate_run_frame_from_events(&events, run);
     assert!(
         matches!(result, Err(RecoveryError::NoRecoveryData { run: found }) if found == run)
@@ -893,10 +791,6 @@ fn non_empty_run_with_header_only_returns_no_recovery_data() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// B-009: Invariant-Driven Idempotent Replay
-// GA-009a — Same journal and snapshot replays equivalently twice
-// ---------------------------------------------------------------------------
 
 #[test]
 fn same_journal_and_snapshot_replayed_twice_equivalent() {
@@ -929,7 +823,6 @@ fn same_journal_and_snapshot_replayed_twice_equivalent() {
         write_events_strict(&journal, &events);
     }
 
-    // GA-009a: Replay twice — results must be equivalent
     let (summary_a, summary_b) = {
         let h1 = {
             let j1 = open_journal(&dir);
@@ -952,10 +845,6 @@ fn same_journal_and_snapshot_replayed_twice_equivalent() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// B-009: Invariant-Driven Idempotent Replay
-// GA-009b — Stale attempt terminal state is not mixed into active attempt
-// ---------------------------------------------------------------------------
 
 #[test]
 fn stale_attempt_state_not_mixed_into_active_attempt() {
@@ -963,7 +852,6 @@ fn stale_attempt_state_not_mixed_into_active_attempt() {
     let run = RunId::new(9002);
     let digest = test_digest(0xB9);
 
-    // Events from attempt 1 (older) and attempt 2 (latest)
     let events = vec![
         JournalEvent::RunAccepted {
             run,
@@ -974,7 +862,7 @@ fn stale_attempt_state_not_mixed_into_active_attempt() {
             run,
             seq: EventSeq::new(1),
             step: StepIdx::ZERO,
-            attempt: 1, // older attempt
+            attempt: 1,
         },
         JournalEvent::StepSucceeded {
             run,
@@ -986,14 +874,13 @@ fn stale_attempt_state_not_mixed_into_active_attempt() {
             run,
             seq: EventSeq::new(3),
             result: SlotIdx::ZERO,
-            attempt: 1, // attempt 1 terminal
+            attempt: 1,
         },
-        // Attempt 2 starts fresh
         JournalEvent::StepStarted {
             run,
             seq: EventSeq::new(4),
             step: StepIdx::ZERO,
-            attempt: 2, // latest attempt
+            attempt: 2,
         },
     ];
 
@@ -1004,7 +891,6 @@ fn stale_attempt_state_not_mixed_into_active_attempt() {
 
     let journal = open_journal(&dir);
 
-    // GA-009b: Only attempt 2 state appears in recovery output
     let hydration =
         recover_runtime_summary(&journal, run).expect("summary recovery should succeed");
 
@@ -1031,19 +917,8 @@ fn stale_attempt_state_not_mixed_into_active_attempt() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// B-010: Digest Mismatch Typed Rejection
-// GA-010a — Workflow source digest mismatch (already covered by B-001b)
-// GA-010b — Compiled IR digest mismatch (already covered by B-001c)
-// ---------------------------------------------------------------------------
 
-// See: header_rejects_workflow_source_digest_mismatch
-// See: header_rejects_compiled_ir_digest_mismatch
 
-// ---------------------------------------------------------------------------
-// B-011: Snapshot Dimension Overflow Typed Rejection
-// GA-011a — Frame dimension overflow returns typed error
-// ---------------------------------------------------------------------------
 
 #[test]
 fn frame_dimension_overflow_returns_typed_error() {
@@ -1051,7 +926,6 @@ fn frame_dimension_overflow_returns_typed_error() {
     let run = RunId::new(11001);
     let digest = test_digest(0xAB);
 
-    // Snapshot at seq 1 with empty slots
     let snapshot = RunSnapshot {
         run,
         seq: EventSeq::new(1),
@@ -1060,16 +934,10 @@ fn frame_dimension_overflow_returns_typed_error() {
         taint: vec![],
     };
 
-    // Tail with a slot index at u16::MAX to overflow slot_count derivation
-    // derive_dimensions_from_snapshot_and_tail computes max_slot + 1;
-    // u16::MAX + 1 overflows and returns FrameDimensionOverflow.
-    // The slot value must decode successfully so the typed cannot-
-    // resume gate (BLOCKER 4) does not reject with "slot_values"
-    // first; the dimension overflow path must run.
     let tail = vec![JournalEvent::SlotWrittenEvent {
         run,
         seq: EventSeq::new(2),
-        slot: SlotIdx::new(u16::MAX), // overflow: max_slot + 1 = u16::MAX + 1
+        slot: SlotIdx::new(u16::MAX),
         value: Some(
             postcard::to_allocvec(&SlotValue::I64(0)).expect("slot value encoding should succeed"),
         ),
@@ -1091,7 +959,6 @@ fn frame_dimension_overflow_returns_typed_error() {
 
     let _journal = open_journal(&dir);
 
-    // GA-011a: hydrate_run_frame returns FrameDimensionOverflow for overflowing dimensions
     let result = hydrate_run_frame(&snapshot, &tail, run);
     let Err(RecoveryError::FrameDimensionOverflow { run: found }) = result else {
         panic!("expected FrameDimensionOverflow for overflowing slot index, got: {result:?}");

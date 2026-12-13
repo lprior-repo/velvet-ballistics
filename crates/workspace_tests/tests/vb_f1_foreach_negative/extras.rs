@@ -134,7 +134,6 @@ steps:
         ));
     }
 
-    // Six fixed steps plus copy, append and next for each input item.
     if max1_budget.max_total_steps != 9 {
         return Err(format!(
             "expected max1 budget max_total_steps 9, got {}",

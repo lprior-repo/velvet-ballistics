@@ -93,7 +93,6 @@ mod pop_submission_index_tests {
         assert_submission_count(&queue, run, Some(1));
         assert_eq!(queue.pending_for(run), 1);
         assert_eq!(ledger.global_usage(), quota.cost_units);
-        // A duplicate arriving while one remains must still be unreserved.
         queue.enqueue_with_reservation(command.clone(), Some(3), Some(quota), Some(&ledger))?;
         assert_submission_count(&queue, run, Some(2));
         for remaining in [Some(1), None] {
@@ -110,7 +109,6 @@ mod pop_submission_index_tests {
                 .is_none()
         );
         assert!(queue.is_empty());
-        // Dequeue returned responsibility to this test, not to a fake runtime.
         let held = first.quota.ok_or("missing returned custody")?;
         ledger.release(held.tenant, held.cost_units)?;
         assert_eq!(ledger.global_usage(), 0);
@@ -154,8 +152,6 @@ mod pop_submission_index_tests {
         );
         let charged = ledger.usage();
         let twice = quota.cost_units.checked_mul(2).ok_or("quota overflow")?;
-        // A pending control command is NOT a pending submission. New Submit
-        // must attempt a fresh reservation and fail at the exact-C ceiling.
         assert_eq!(
             queue.enqueue_with_reservation(command.clone(), Some(3), Some(quota), Some(&ledger)),
             Err(crate::RuntimeError::ResourceQuotaExceeded {

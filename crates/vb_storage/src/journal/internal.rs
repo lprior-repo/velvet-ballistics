@@ -33,21 +33,6 @@ impl FjallJournal {
         Ok(Some(record))
     }
 
-    /// Appends one event to the LSM memtable without forcing a durability barrier.
-    ///
-    /// The event is committed to the WAL-backed LSM memtable and is visible
-    /// to subsequent readers (replay / `events_for_run`) immediately on
-    /// return.  "Unfsynced" is precise: the write survives process-level
-    /// recovery (crash + restart reads back the memtable) but has not been
-    /// force-flushed to stable storage.  Callers that require strict
-    /// durability must invoke `persist_strict` after staging.
-    ///
-    /// The runtime journal path uses this entry point for direct appends.
-    /// To keep recovery scans consistent with the durable event log,
-    /// derived index mutations are staged into the SAME
-    /// `fjall::OwnedWriteBatch` as the event write and committed
-    /// atomically. A process crash between the event insert and an index
-    /// mutation is impossible because they share one batch.
     pub(crate) fn append_unfsynced(&self, event: &JournalEvent) -> Result<(), JournalError> {
         let _guard = self
             .write_lock
@@ -70,8 +55,6 @@ impl FjallJournal {
             event,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
-        // Stage event + recovery indexes on one batch so each derived
-        // index mutation succeeds or fails with the event write.
         let mut batch = self.database.batch();
         self.stage_recovery_index_ops(&mut batch, event)?;
         batch.insert(&self.events, key, value);
@@ -79,15 +62,6 @@ impl FjallJournal {
         Ok(())
     }
 
-    /// Appends a queued event idempotently without forcing an fsync.
-    ///
-    /// The event is committed to the LSM memtable and is visible to
-    /// subsequent readers (replay / `events_for_run`) immediately on
-    /// return.  "Unfsynced" is the precise term: the write is durable
-    /// against process-level recovery (crash + restart reads back the
-    /// memtable) but has not been force-flushed to stable storage.
-    /// Callers that require strict durability must invoke
-    /// `persist_strict` after staging.
     #[cfg(test)]
     pub(crate) fn append_queued_unfsynced(&self, event: &JournalEvent) -> Result<(), JournalError> {
         match self.append_unfsynced(event) {

@@ -4,7 +4,6 @@ mod attempts;
 mod immediate_retry;
 
 impl Runtime {
-    /// Builds a typed durable recovery product without mutating shard state.
     pub fn recover_product(
         &self,
         run: RunId,
@@ -133,19 +132,6 @@ impl Runtime {
             })
     }
 
-    /// Reconstructs a typed [`vb_storage::recovery::RecoveryFrameSeedProduct`]
-    /// from the durable event slice.
-    ///
-    /// **FINDING-002 typestate closure.** This helper no longer accepts
-    /// the raw [`vb_storage::recovery::RecoveryFrameSeed`] DTO. It threads
-    /// the storage-classified typestate product into the runtime
-    /// `RecoveredSeedProductContext`, so the storage
-    /// `RecoveryCannotResumeState` witness survives into
-    /// `RuntimeRecoveryProduct::CannotResume { reason }` without being
-    /// erased by a raw-DTO roundtrip. The internal call uses
-    /// `recover_runtime_frame_seed_from_events` (the non-`_raw_` entry
-    /// point) so the storage layer performs the cannot-resume/resumable
-    /// classification once and the runtime reuses that classification.
     fn recover_frame_seed_from_events(
         events: &[vb_storage::JournalEvent],
     ) -> RuntimeResult<vb_storage::recovery::RecoveryFrameSeedProduct> {
@@ -220,9 +206,6 @@ impl Runtime {
             &retained_inputs,
             &expected,
         )?;
-        // Enforce receipt-only reconciliation for recovered registered actions:
-        // a pending registered action must be reconciliable from the durable
-        // receipt before the run is allowed to resume (no live re-execution).
         self.validate_registered_recovery(&recovered.artifact, boundary)?;
         Self::product_from_recovered_seed(run, prefix, evidence, boundary, retained_inputs)
     }

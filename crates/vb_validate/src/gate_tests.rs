@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Tests for plan verifier gates.
 
 use crate::ValidationError;
 use crate::test_helpers::{copy_node, finish_node, make_parts, nop_node};
@@ -7,10 +6,6 @@ use vb_core::ids::{ConstIdx, ExprIdx, SlotIdx, StepIdx, SymbolId};
 use vb_core::workflow::{
     AccessorProgram, CompiledNodeKind, ExprOp, ExprProgram, PathSegment, ResourceContract,
 };
-
-// ---------------------------------------------------------------------------
-// Gate 7 tests
-// ---------------------------------------------------------------------------
 
 use crate::gate_07_stack::compute_stack_depth;
 use crate::gate_07_stack::validate_gate_07_expression_stack_depth;
@@ -36,7 +31,7 @@ fn gate_07_rejects_stack_mismatch() {
     let mut parts = make_parts(vec![finish_node(0, 0)], 1);
     parts.expressions = Box::new([ExprProgram {
         ops: Box::new([ExprOp::LoadSlot(SlotIdx::new(0))]),
-        max_stack: 2, // wrong: actual max is 1
+        max_stack: 2,
     }]);
     assert!(matches!(
         validate_gate_07_expression_stack_depth(&parts),
@@ -53,7 +48,7 @@ fn gate_07_rejects_stack_exceeding_contract() {
     };
     parts.expressions = Box::new([ExprProgram {
         ops: Box::new([ExprOp::LoadSlot(SlotIdx::new(0))]),
-        max_stack: 3, // exceeds contract of 2
+        max_stack: 3,
     }]);
     assert!(matches!(
         validate_gate_07_expression_stack_depth(&parts),
@@ -65,7 +60,7 @@ fn gate_07_rejects_stack_exceeding_contract() {
 fn gate_07_rejects_contract_exceeding_protocol_limit() {
     let mut parts = make_parts(vec![finish_node(0, 0)], 1);
     parts.resource_contract = ResourceContract {
-        max_expr_stack: 128, // exceeds protocol limit of 64
+        max_expr_stack: 128,
         ..ResourceContract::DEFAULT
     };
     assert!(matches!(
@@ -78,7 +73,7 @@ fn gate_07_rejects_contract_exceeding_protocol_limit() {
 fn gate_07_rejects_underflow_binary_op_on_empty_stack() {
     let mut parts = make_parts(vec![finish_node(0, 0)], 1);
     parts.expressions = Box::new([ExprProgram {
-        ops: Box::new([ExprOp::Eq]), // pops 2 from empty stack => underflow
+        ops: Box::new([ExprOp::Eq]),
         max_stack: 0,
     }]);
     assert!(matches!(
@@ -106,7 +101,6 @@ fn compute_stack_depth_load_and_binary() {
         ExprOp::LoadSlot(SlotIdx::new(1)),
         ExprOp::Eq,
     ];
-    // max depth = 2 (after two loads), then Eq reduces to 1
     assert_eq!(compute_stack_depth(&ops), Ok(2));
 }
 
@@ -115,10 +109,6 @@ fn compute_stack_depth_empty() {
     let ops: Vec<ExprOp> = vec![];
     assert_eq!(compute_stack_depth(&ops), Ok(0));
 }
-
-// ---------------------------------------------------------------------------
-// Gate 8 tests
-// ---------------------------------------------------------------------------
 
 use crate::gate_08_accessor::validate_gate_08_accessor_path_segments;
 
@@ -143,7 +133,7 @@ fn gate_08_accepts_valid_accessor() {
 fn gate_08_rejects_accessor_root_out_of_range() {
     let mut parts = make_parts(vec![finish_node(0, 0)], 1);
     parts.accessors = Box::new([AccessorProgram {
-        root: SlotIdx::new(5), // out of range for slot_count=1
+        root: SlotIdx::new(5),
         path: Box::new([]),
     }]);
     assert!(matches!(
@@ -198,10 +188,6 @@ fn gate_08_accepts_zero_index_segment() {
     assert_eq!(validate_gate_08_accessor_path_segments(&parts), Ok(()));
 }
 
-// ---------------------------------------------------------------------------
-// Gate 9 tests
-// ---------------------------------------------------------------------------
-
 use crate::gate_09_slots::validate_gate_09_slot_references;
 
 #[test]
@@ -227,7 +213,7 @@ fn gate_09_rejects_output_slot_out_of_range() {
 
 #[test]
 fn gate_09_rejects_copy_source_out_of_range() {
-    let node = copy_node(0, 50, 0); // source=50 out of range for slot_count=1
+    let node = copy_node(0, 50, 0);
     let parts = make_parts(vec![node], 1);
     assert!(matches!(
         validate_gate_09_slot_references(&parts),
@@ -293,10 +279,6 @@ fn gate_09_rejects_build_list_slot_out_of_range() {
         Err(ValidationError::SlotReferenceOutOfRange { .. })
     ));
 }
-
-// ---------------------------------------------------------------------------
-// Gate 11 tests
-// ---------------------------------------------------------------------------
 
 use crate::gate_11_loop::validate_gate_11_loop_body_graph;
 
@@ -419,7 +401,6 @@ fn gate_11_rejects_together_branch_out_of_range() {
 
 #[test]
 fn gate_11_rejects_loop_body_before_start() {
-    // Body at index 0, start at index 0 => not forward
     let nodes = vec![vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::ForEachStart {
@@ -492,7 +473,6 @@ fn gate_11_accepts_together_with_empty_branches() {
         finish_node(1, 0),
     ];
     let parts = make_parts(nodes, 1);
-    // Empty branches is structurally valid per gate 11 (no out-of-range steps)
     assert_eq!(validate_gate_11_loop_body_graph(&parts), Ok(()));
 }
 
@@ -523,10 +503,6 @@ fn gate_11_accepts_single_node_workflow() {
     assert_eq!(validate_gate_11_loop_body_graph(&parts), Ok(()));
 }
 
-// ---------------------------------------------------------------------------
-// Gate 13 tests
-// ---------------------------------------------------------------------------
-
 use crate::gate_13_cycles::validate_gate_13_no_slot_cycles;
 
 #[test]
@@ -537,7 +513,6 @@ fn gate_13_accepts_empty_slots() {
 
 #[test]
 fn gate_13_accepts_linear_slot_chain() {
-    // slot 0 <- const, slot 1 <- slot 0, slot 2 <- slot 1
     let nodes = vec![
         vb_core::workflow::node(
             StepIdx::new(0),
@@ -563,7 +538,6 @@ fn gate_13_accepts_linear_slot_chain() {
 
 #[test]
 fn gate_13_rejects_direct_slot_cycle() {
-    // slot 0 writes from slot 1, slot 1 writes from slot 0 => cycle
     let nodes = vec![
         vb_core::workflow::node(
             StepIdx::new(0),
@@ -591,8 +565,6 @@ fn gate_13_rejects_direct_slot_cycle() {
 
 #[test]
 fn gate_13_accepts_self_copy_is_not_cycle() {
-    // A node that reads and writes the same slot is not a cycle in our
-    // model because we filter out self-edges in the adjacency list.
     let nodes = vec![vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::Copy {
@@ -607,7 +579,6 @@ fn gate_13_accepts_self_copy_is_not_cycle() {
 
 #[test]
 fn gate_13_rejects_three_slot_cycle() {
-    // slot 0 <- slot 1, slot 1 <- slot 2, slot 2 <- slot 0
     let nodes = vec![
         vb_core::workflow::node(
             StepIdx::new(0),
@@ -643,8 +614,6 @@ fn gate_13_rejects_three_slot_cycle() {
 
 #[test]
 fn gate_13_accepts_diamond_dependency() {
-    // slot 0 <- const, slot 1 <- slot 0, slot 2 <- slot 0, slot 3 <- slot 1 + slot 2
-    // No cycle.
     let nodes = vec![
         vb_core::workflow::node(
             StepIdx::new(0),
@@ -678,8 +647,6 @@ fn gate_13_accepts_diamond_dependency() {
 
 #[test]
 fn gate_13_rejects_cycle_through_eval_expr() {
-    // slot 0 writes from an expression that loads slot 1,
-    // slot 1 writes from slot 0 => cycle through EvalExpr.
     let mut parts = make_parts(
         vec![
             vb_core::workflow::node(
@@ -716,7 +683,6 @@ fn gate_13_rejects_cycle_through_eval_expr() {
 
 #[test]
 fn gate_13_accepts_linear_chain_through_eval_expr() {
-    // slot 0 <- const, slot 1 <- expr(slot 0) => no cycle
     let mut parts = make_parts(
         vec![
             vb_core::workflow::node(
@@ -747,7 +713,6 @@ fn gate_13_accepts_linear_chain_through_eval_expr() {
 
 #[test]
 fn gate_13_rejects_three_slot_cycle_through_eval_expr() {
-    // slot 0 <- expr(slot 2), slot 1 <- slot 0, slot 2 <- slot 1 => cycle
     let mut parts = make_parts(
         vec![
             vb_core::workflow::node(
@@ -790,7 +755,6 @@ fn gate_13_rejects_three_slot_cycle_through_eval_expr() {
     );
 }
 
-// ══ vb-hbav B16: ValidationError exhaustiveness compile-time check ════════
 #[test]
 fn validation_error_match_covers_all_variants() {
     fn _exhaustive_match(e: &ValidationError) -> &'static str {

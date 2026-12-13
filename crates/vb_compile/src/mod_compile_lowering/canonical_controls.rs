@@ -1,5 +1,3 @@
-//! Shared control edges around a complete authored step.
-
 use super::*;
 use vb_core::{
     CompiledNodeKind, ExprBranch,

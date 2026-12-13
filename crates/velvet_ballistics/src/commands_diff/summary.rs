@@ -1,6 +1,5 @@
 use vb_storage::events::JournalEvent;
 
-/// Produce a short JSON summary of a single event for diff display.
 pub fn diff_event_summary(event: &JournalEvent) -> serde_json::Value {
     match event {
         JournalEvent::RunAccepted { seq, .. } => {
@@ -86,7 +85,6 @@ pub fn diff_event_summary(event: &JournalEvent) -> serde_json::Value {
     }
 }
 
-/// Return the static name string for an event variant.
 pub fn event_name(event: &JournalEvent) -> &'static str {
     match event {
         JournalEvent::RunAccepted { .. } => "RunAccepted",

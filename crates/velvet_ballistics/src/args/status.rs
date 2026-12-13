@@ -1,4 +1,3 @@
-//! Status command parsers.
 #![forbid(unsafe_code)]
 
 use std::ffi::OsString;
@@ -15,7 +14,6 @@ pub(super) fn parse_status(args: &[OsString]) -> Result<Command, ParseError> {
     Ok(Command::Status { options, output })
 }
 
-/// Handle `--active-runs` for `parse_status_options`.
 fn parse_status_active_runs(
     args: &[OsString],
     options: StatusOptions,
@@ -35,7 +33,6 @@ fn parse_status_active_runs(
     ))
 }
 
-/// Handle `--queue-depth` for `parse_status_options`.
 fn parse_status_queue_depth(
     args: &[OsString],
     options: StatusOptions,
@@ -55,7 +52,6 @@ fn parse_status_queue_depth(
     ))
 }
 
-/// Handle `--trace-dropped` for `parse_status_options`.
 fn parse_status_trace_dropped(
     args: &[OsString],
     options: StatusOptions,

@@ -10,7 +10,6 @@ use crate::workflow::{
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseResult;
 
-/// Source is supplied by the caller; collector and result are initialized by the loop.
 pub(super) fn make_collect_workflow(limit: u32, page_size: u32) -> WorkflowParts {
     let source = SlotIdx::new(0);
     let collector = SlotIdx::new(1);
@@ -80,8 +79,6 @@ pub(super) fn make_collect_workflow(limit: u32, page_size: u32) -> WorkflowParts
 
 pub(super) fn check_collect_budget(limit: u32, page_size: u32) -> TestCaseResult {
     let parts = make_collect_workflow(limit, page_size);
-    // Start and finish execute once; the body and latch have a conservative
-    // minimum of one activation even when the declared item limit is zero.
     let steps = u64::from(limit)
         .max(1)
         .checked_mul(2)

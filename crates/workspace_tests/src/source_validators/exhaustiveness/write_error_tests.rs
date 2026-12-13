@@ -1,6 +1,3 @@
-// BIN unit tests for write errors.
-// Uses real report_success/report_results through generic Write.
-
 use super::checks::{Check, Oracle};
 use super::{report_results, report_success};
 use std::io::Write;

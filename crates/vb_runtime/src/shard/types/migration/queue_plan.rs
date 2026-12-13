@@ -121,7 +121,6 @@ impl ShardCommandQueue {
     }
 }
 
-// Avoid HashTable::entry reserving before it discovers an occupied key.
 fn replace_or_insert_planned_depth(depths: &mut IndexMap<RunId, u32>, run: RunId, depth: u32) {
     if let Some(recorded) = depths.get_mut(&run) {
         *recorded = depth;

@@ -8,16 +8,6 @@
     clippy::panic,
     clippy::unwrap_used
 )]
-//! Integration tests for vb-jggy: Persist execution attempt numbers and reject stale completions.
-//!
-//! These tests verify:
-//! - POST-001: `RunState::action_attempts` is zero-initialized at admission
-//! - POST-003: `RuntimeJournalEvent::StepSucceeded` and `RuntimeJournalEvent::ActionFailed` carry `attempt: u16`
-//! - POST-004/INV-003: `validate_ticket_attempt` is called BEFORE journal mutation
-//! - POST-005: Stale completions return `Err(RuntimeError::StaleAttempt)` BEFORE any state mutation
-//! - POST-006: `record_scheduled_attempt` is called when ticket is issued
-//!
-//! These tests are expected to FAIL until vb-jggy implementation is complete.
 
 use vb_core::action::{
     ActionContract, ActionFailure, ActionFailureCode, ActionName, ActionOutputReady, ActionTicket,
@@ -298,11 +288,6 @@ fn non_retryable_failure() -> ActionFailure {
     }
 }
 
-// =============================================================================
-// POST-001: RunState::action_attempts records first scheduled attempt after the first tick
-// =============================================================================
-
-/// B17: handle_submit_with_inputs records first scheduled action attempts
 #[test]
 fn handle_submit_with_inputs_records_first_action_attempts() {
     let mut shard = Shard::new(small_config()).expect("valid test configuration");
@@ -319,7 +304,6 @@ fn handle_submit_with_inputs_records_first_action_attempts() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Verify action_attempts records scheduled attempt state after tick.
     let Some(state) = shard.run_state_get_mut(run) else {
         panic!("run should exist");
     };
@@ -336,7 +320,6 @@ fn handle_submit_with_inputs_records_first_action_attempts() {
     );
 }
 
-/// B17 variant: single step workflow records first scheduled action attempt
 #[test]
 fn handle_submit_records_first_action_attempt_single_step() {
     let mut shard = Shard::new(small_config()).expect("valid test configuration");
@@ -359,11 +342,6 @@ fn handle_submit_records_first_action_attempt_single_step() {
     );
 }
 
-// =============================================================================
-// POST-003: RuntimeJournalEvent carries attempt field
-// =============================================================================
-
-/// B30: RuntimeJournalEvent::StepSucceeded carries attempt field
 #[test]
 fn step_succeeded_carries_attempt_field() {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
@@ -376,11 +354,9 @@ fn step_succeeded_carries_attempt_field() {
     };
     let run = RunId::new(10);
 
-    // Submit and drive to action
     submit_with_contracts(&shard, run, wf);
     assert_eq!(shard.tick(), Ok(true));
 
-    // Complete action with attempt=1
     let ticket = make_ticket(run, StepIdx::ZERO, 1, 1);
     let output = ActionOutputReady {
         output_slot: SlotIdx::ZERO,
@@ -394,7 +370,6 @@ fn step_succeeded_carries_attempt_field() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Check durable action completion envelope carries attempt.
     let events = journal.snapshot().expect("journal snapshot should work");
     let completion_attempts: Vec<_> = events
         .iter()
@@ -418,7 +393,6 @@ fn step_succeeded_carries_attempt_field() {
     );
 }
 
-/// B31: RuntimeJournalEvent::ActionFailed carries attempt field
 #[test]
 fn action_failed_carries_attempt_field() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
@@ -469,7 +443,6 @@ fn action_failed_carries_attempt_field() -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
-/// Verify StepSucceeded with higher attempt number is persisted correctly
 #[test]
 fn step_succeeded_carries_retry_attempt_number() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
@@ -482,11 +455,9 @@ fn step_succeeded_carries_retry_attempt_number() -> Result<(), Box<dyn std::erro
     };
     let run = RunId::new(12);
 
-    // Submit and drive to first action
     submit_with_contracts(&shard, run, wf);
     assert_eq!(shard.tick(), Ok(true));
 
-    // Fail ticket 1 (retryable)
     let ticket1 = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket 1")?;
@@ -500,7 +471,6 @@ fn step_succeeded_carries_retry_attempt_number() -> Result<(), Box<dyn std::erro
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Fail ticket 2 (retryable)
     let ticket2 = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket 2")?;
@@ -514,7 +484,6 @@ fn step_succeeded_carries_retry_attempt_number() -> Result<(), Box<dyn std::erro
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Complete ticket 3 (matching attempt=3)
     let ticket3 = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket 3")?;
@@ -534,7 +503,6 @@ fn step_succeeded_carries_retry_attempt_number() -> Result<(), Box<dyn std::erro
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Check attempt=3 was persisted in the durable action completion envelope.
     let events = journal.snapshot()?;
     let completion_with_attempt_3: bool = events.iter().any(|e| {
         matches!(
@@ -551,11 +519,6 @@ fn step_succeeded_carries_retry_attempt_number() -> Result<(), Box<dyn std::erro
     Ok(())
 }
 
-// =============================================================================
-// POST-004/INV-003: validate_ticket_attempt called BEFORE journal mutation
-// =============================================================================
-
-/// B21: handle_action_completion rejects stale attempt BEFORE journal write
 #[test]
 fn stale_attempt_completion_rejected_before_journal_write() -> Result<(), Box<dyn std::error::Error>>
 {
@@ -569,11 +532,9 @@ fn stale_attempt_completion_rejected_before_journal_write() -> Result<(), Box<dy
     };
     let run = RunId::new(20);
 
-    // Submit and drive to first action
     submit_with_contracts(&shard, run, wf);
     assert_eq!(shard.tick(), Ok(true));
 
-    // Drive failure to advance to ticket 2
     let ticket1 = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket 1")?;
@@ -587,7 +548,6 @@ fn stale_attempt_completion_rejected_before_journal_write() -> Result<(), Box<dy
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Capture real ticket 2 (will become stale)
     let ticket2 = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket 2")?;
@@ -595,7 +555,6 @@ fn stale_attempt_completion_rejected_before_journal_write() -> Result<(), Box<dy
     let ticket2_attempt = ticket2.attempt;
     assert_eq!(ticket2_attempt, 2, "ticket2 should have attempt=2");
 
-    // Drive failure to advance to ticket 3
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: ticket2,
@@ -605,17 +564,14 @@ fn stale_attempt_completion_rejected_before_journal_write() -> Result<(), Box<dy
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Now current attempt is 3, but we'll try to complete with the saved ticket 2 attempt
     let ticket3 = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket 3")?;
     assert_eq!(ticket3.attempt, 3, "ticket3 should have attempt=3");
 
-    // Capture state before stale completion attempt
     let journal_before = journal.snapshot()?;
     let counters_before = shard.counters().snapshot();
 
-    // Attempt stale completion with saved ticket 2 attempt number
     let stale_ticket = ticket2;
     let output = ActionOutputReady {
         output_slot: SlotIdx::ZERO,
@@ -638,14 +594,12 @@ fn stale_attempt_completion_rejected_before_journal_write() -> Result<(), Box<dy
         })
     );
 
-    // Verify NO new journal events were written
     let journal_after = journal.snapshot()?;
     assert_eq!(
         journal_before, journal_after,
         "Journal must not be mutated when stale attempt is rejected"
     );
 
-    // Verify counters unchanged
     let counters_after = shard.counters().snapshot();
     assert_eq!(
         counters_before.runs_completed, counters_after.runs_completed,
@@ -659,7 +613,6 @@ fn stale_attempt_completion_rejected_before_journal_write() -> Result<(), Box<dy
     Ok(())
 }
 
-/// B28: handle_action_failure rejects stale attempt BEFORE journal write
 #[test]
 fn stale_attempt_failure_rejected_before_journal_write() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
@@ -672,11 +625,9 @@ fn stale_attempt_failure_rejected_before_journal_write() -> Result<(), Box<dyn s
     };
     let run = RunId::new(21);
 
-    // Submit and drive to first action
     submit_with_contracts(&shard, run, wf);
     assert_eq!(shard.tick(), Ok(true));
 
-    // Drive failure to advance to ticket 2
     let ticket1 = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket 1")?;
@@ -690,7 +641,6 @@ fn stale_attempt_failure_rejected_before_journal_write() -> Result<(), Box<dyn s
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Capture real ticket 2 (will become stale)
     let ticket2 = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket 2")?;
@@ -698,7 +648,6 @@ fn stale_attempt_failure_rejected_before_journal_write() -> Result<(), Box<dyn s
     let ticket2_attempt = ticket2.attempt;
     assert_eq!(ticket2_attempt, 2, "ticket2 should have attempt=2");
 
-    // Drive failure to advance to ticket 3
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
             ticket: ticket2,
@@ -708,16 +657,13 @@ fn stale_attempt_failure_rejected_before_journal_write() -> Result<(), Box<dyn s
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Now current attempt is 3, but we'll try to fail with the saved ticket 2 attempt
     let ticket3 = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket 3")?;
     assert_eq!(ticket3.attempt, 3, "ticket3 should have attempt=3");
 
-    // Capture state before stale failure attempt
     let journal_before = journal.snapshot()?;
 
-    // Attempt stale failure with saved ticket 2 attempt number
     let stale_ticket = ticket2;
     assert_eq!(
         shard.enqueue(ShardCommand::ActionFailed {
@@ -734,7 +680,6 @@ fn stale_attempt_failure_rejected_before_journal_write() -> Result<(), Box<dyn s
         })
     );
 
-    // Verify NO new journal events were written
     let journal_after = journal.snapshot()?;
     assert_eq!(
         journal_before, journal_after,
@@ -744,11 +689,6 @@ fn stale_attempt_failure_rejected_before_journal_write() -> Result<(), Box<dyn s
     Ok(())
 }
 
-// =============================================================================
-// POST-006: record_scheduled_attempt is called when ticket is issued
-// =============================================================================
-
-/// Verify action_attempts advances when action is scheduled (via drive_run)
 #[test]
 fn action_attempts_advances_after_scheduling() {
     let mut shard = Shard::new(small_config()).expect("valid test configuration");
@@ -757,7 +697,6 @@ fn action_attempts_advances_after_scheduling() {
     };
     let run = RunId::new(30);
 
-    // Initially action_attempts[0] = 0
     submit_with_contracts(&shard, run, wf);
     assert_eq!(shard.tick(), Ok(true));
 
@@ -769,7 +708,6 @@ fn action_attempts_advances_after_scheduling() {
     );
 }
 
-/// Verify action_attempts monotonically advances on retry scheduling
 #[test]
 fn action_attempts_monotonically_advances_on_retry() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
@@ -782,11 +720,9 @@ fn action_attempts_monotonically_advances_on_retry() -> Result<(), Box<dyn std::
     };
     let run = RunId::new(31);
 
-    // Submit and drive to action (step 1)
     submit_with_contracts(&shard, run, wf);
     assert_eq!(shard.tick(), Ok(true));
 
-    // action_attempts[1] should be 1 after first scheduling
     {
         let state = shard.run_state_get_mut(run).ok_or("run should exist")?;
         assert_eq!(
@@ -796,7 +732,6 @@ fn action_attempts_monotonically_advances_on_retry() -> Result<(), Box<dyn std::
         );
     }
 
-    // Fail with retryable policy - this should trigger a retry
     let ticket1 = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket 1")?;
@@ -810,7 +745,6 @@ fn action_attempts_monotonically_advances_on_retry() -> Result<(), Box<dyn std::
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // action_attempts[1] should now be 2 (retry scheduled)
     {
         let state = shard
             .run_state_get_mut(run)
@@ -822,7 +756,6 @@ fn action_attempts_monotonically_advances_on_retry() -> Result<(), Box<dyn std::
         );
     }
 
-    // Fail again with retry using real issued ticket
     let ticket2 = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket 2")?;
@@ -836,7 +769,6 @@ fn action_attempts_monotonically_advances_on_retry() -> Result<(), Box<dyn std::
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // action_attempts[1] should now be 3
     {
         let state = shard.run_state_get_mut(run).ok_or("run should exist")?;
         assert_eq!(
@@ -849,11 +781,6 @@ fn action_attempts_monotonically_advances_on_retry() -> Result<(), Box<dyn std::
     Ok(())
 }
 
-// =============================================================================
-// INV-004: Monotonicity - action_attempts never decreases
-// =============================================================================
-
-/// Verify action_attempts for a step never decreases over multiple operations
 #[test]
 fn action_attempts_never_decreases_across_operations() {
     let mut shard = Shard::new(small_config()).expect("valid test configuration");
@@ -873,7 +800,6 @@ fn action_attempts_never_decreases_across_operations() {
         .copied()
         .expect("step 0 exists");
 
-    // Verify normal scheduling did not create a zero/underflowed attempt.
     let final_attempt = shard
         .run_state_get(run)
         .expect("run exists")
@@ -887,11 +813,6 @@ fn action_attempts_never_decreases_across_operations() {
     );
 }
 
-// =============================================================================
-// Error cases: EncodeFailed on completion/failure paths
-// =============================================================================
-
-/// Happy completion persists a concrete successful step event.
 #[test]
 fn completion_happy_path_writes_output_and_event() -> Result<(), Box<dyn std::error::Error>> {
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
@@ -940,11 +861,6 @@ fn completion_happy_path_writes_output_and_event() -> Result<(), Box<dyn std::er
     Ok(())
 }
 
-// =============================================================================
-// BDD Scenario: validate_ticket_attempt accepts valid ticket
-// =============================================================================
-
-/// B7: validate_ticket_attempt accepts valid ticket (current=1, attempt=2)
 #[test]
 fn validate_ticket_attempt_accepts_valid_ticket() -> Result<(), Box<dyn std::error::Error>> {
     let mut shard = Shard::new(small_config()).expect("valid test configuration");
@@ -956,7 +872,6 @@ fn validate_ticket_attempt_accepts_valid_ticket() -> Result<(), Box<dyn std::err
     submit_with_contracts(&shard, run, wf);
     assert_eq!(shard.tick(), Ok(true));
 
-    // Complete with real issued ticket (attempt=1, equal to current=1 — valid)
     let ticket = shard
         .pending_action_get(run)
         .ok_or("action should have issued ticket")?;
@@ -975,11 +890,6 @@ fn validate_ticket_attempt_accepts_valid_ticket() -> Result<(), Box<dyn std::err
     Ok(())
 }
 
-// =============================================================================
-// BDD Scenario: equal attempt is not stale
-// =============================================================================
-
-/// Equal attempt (current=1, incoming=1) is NOT stale
 #[test]
 fn equal_attempt_is_not_stale() {
     let mut shard = Shard::new(small_config()).expect("valid test configuration");
@@ -991,8 +901,6 @@ fn equal_attempt_is_not_stale() {
     submit_with_contracts(&shard, run, wf);
     assert_eq!(shard.tick(), Ok(true));
 
-    // action_attempts[0] = 1 after scheduling
-    // Try to complete with attempt=1 (equal, not stale)
     let ticket = make_ticket(run, StepIdx::ZERO, 1, 1);
     let output = ActionOutputReady {
         output_slot: SlotIdx::ZERO,
@@ -1004,7 +912,6 @@ fn equal_attempt_is_not_stale() {
         shard.enqueue(ShardCommand::ActionCompleted { ticket, output }),
         Ok(())
     );
-    // Equal attempt should NOT return StaleAttempt error
     let result = shard.tick();
     assert!(
         !matches!(result, Err(RuntimeError::StaleAttempt { .. })),
@@ -1012,11 +919,6 @@ fn equal_attempt_is_not_stale() {
     );
 }
 
-// =============================================================================
-// BDD Scenario: future attempt when current > 0 is rejected (G005 fixed)
-// =============================================================================
-
-/// Future attempt within ticket capacity is rejected.
 #[test]
 fn future_attempt_within_capacity_is_rejected() {
     let mut shard = Shard::new(small_config()).expect("valid test configuration");
@@ -1028,8 +930,6 @@ fn future_attempt_within_capacity_is_rejected() {
     submit_with_contracts(&shard, run, wf);
     assert_eq!(shard.tick(), Ok(true));
 
-    // action_attempts[0] = 1
-    // Try to complete with attempt=3 (future but within ticket capacity — must be rejected).
     let ticket = make_ticket(run, StepIdx::ZERO, 3, 5);
     let output = ActionOutputReady {
         output_slot: SlotIdx::ZERO,
@@ -1041,7 +941,6 @@ fn future_attempt_within_capacity_is_rejected() {
         shard.enqueue(ShardCommand::ActionCompleted { ticket, output }),
         Ok(())
     );
-    // G005: future attempt within capacity must be rejected with InvalidActionCompletion
     assert_eq!(
         shard.tick(),
         Err(RuntimeError::InvalidActionCompletion),
@@ -1049,11 +948,6 @@ fn future_attempt_within_capacity_is_rejected() {
     );
 }
 
-// =============================================================================
-// Multiple steps: verify attempt counters are independent
-// =============================================================================
-
-/// Verify each step has independent attempt counter
 #[test]
 fn each_step_has_independent_attempt_counter() {
     let mut shard = Shard::new(small_config()).expect("valid test configuration");
@@ -1065,8 +959,6 @@ fn each_step_has_independent_attempt_counter() {
     submit_with_contracts(&shard, run, wf);
     assert_eq!(shard.tick(), Ok(true));
 
-    // Step 0 should have attempt=1 (first action scheduled)
-    // Step 1 should have attempt=0 (not yet reached)
     let state = shard.run_state_get_mut(run).expect("run should exist");
     assert_eq!(
         state.action_attempts.get(0).copied(),

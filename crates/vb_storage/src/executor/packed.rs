@@ -10,7 +10,6 @@ use vb_core::{
 const MAX_PACKS: usize = 64;
 
 impl ExecutorCatalog {
-    /// Cold preparation checks registered executor authority and actual conformance.
     pub fn prepare_artifact(
         &self,
         workflow: &CompiledWorkflow,
@@ -30,7 +29,6 @@ impl ExecutorCatalog {
         )?)
     }
 
-    /// Verify hostile serialized pack metadata against this actual registered catalog.
     pub fn verify_artifact(
         &self,
         artifact: &AcceptedArtifact,
@@ -44,7 +42,6 @@ impl ExecutorCatalog {
         Ok(workflow)
     }
 
-    /// Persist exact checked metadata and verify its strict durable readback.
     pub fn submit_artifact(
         &self,
         journal: &FjallJournal,

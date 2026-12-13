@@ -1,24 +1,8 @@
-//! Flux-rs refinement annotations for sequence bounds in `vb_storage` types.
-//!
-//! This module binds EventSeq range invariants and contiguity models to the
-//! production storage types so that `cargo flux` can verify sequence ordering,
-//! contiguity, and replay bounds at the type level.
-
 #![forbid(unsafe_code)]
 
 extern crate flux_rs;
 use flux_rs::attrs::*;
 
-// ============================================================================
-// EventSeq refined type — range invariant
-// ============================================================================
-
-/// Refined EventSeq: a sequence value bounded to [0, u64::MAX].
-///
-/// The invariant is trivially satisfied by the raw `u64` inner value because
-/// `u64` itself cannot hold values outside `[0, u64::MAX]`. The refinement
-/// records the invariant so that callers and downstream functions can
-/// reason about the sequence without needing explicit bounds checks.
 #[flux_rs::refined_by(raw: u64)]
 #[flux_rs::invariant(0 <= raw && raw <= u64::MAX)]
 pub struct EventSeqRefined {
@@ -26,41 +10,30 @@ pub struct EventSeqRefined {
     raw: u64,
 }
 
-/// Trusted model: `EventSeq::new(v)` produces a valid refined sequence.
 #[flux_rs::trusted]
 #[flux_rs::sig(fn(v: u64) -> EventSeqRefined[v])]
 fn model_event_seq_new_is_valid(v: u64) -> EventSeqRefined {
     EventSeqRefined { raw: v }
 }
 
-/// Trusted model: `EventSeq::get()` returns the raw value that satisfies the
-/// invariant.
 #[flux_rs::trusted]
 #[flux_rs::sig(fn(s: EventSeqRefined[v]) -> u64[v])]
 fn model_event_seq_get_preserves_invariant(s: EventSeqRefined) -> u64 {
     s.raw
 }
 
-/// Trusted model: EventSeq::ZERO has raw value 0.
 #[flux_rs::trusted]
 #[flux_rs::sig(fn() -> bool[true])]
 fn model_event_seq_zero_is_zero() -> bool {
     true
 }
 
-/// Trusted model: EventSeq::MAX has raw value u64::MAX.
 #[flux_rs::trusted]
 #[flux_rs::sig(fn() -> bool[true])]
 fn model_event_seq_max_is_max() -> bool {
     true
 }
 
-// ============================================================================
-// Sequence contiguity refinements
-// ============================================================================
-
-/// A sequence of u64 values is contiguous when each element is exactly one
-/// greater than the previous (checked against `u64::MAX` overflow).
 #[flux_rs::sig(fn(seqs: &[u64]) -> bool[is_contiguous_seq_array(seqs)])]
 fn model_is_contiguous_seq_array(seqs: &[u64]) -> bool {
     seqs.iter()
@@ -68,8 +41,6 @@ fn model_is_contiguous_seq_array(seqs: &[u64]) -> bool {
         .all(|(&prev, &next)| prev.checked_add(1) == Some(next))
 }
 
-/// A sequence with a gap (non-contiguous) is detected when any adjacent pair
-/// fails the checked-add-one check.
 #[flux_rs::sig(fn(seqs: &[u64]) -> bool[has_sequence_gap(seqs)])]
 fn model_has_sequence_gap(seqs: &[u64]) -> bool {
     seqs.iter()
@@ -77,8 +48,6 @@ fn model_has_sequence_gap(seqs: &[u64]) -> bool {
         .any(|(&prev, &next)| prev.checked_add(1) != Some(next))
 }
 
-/// A sequence contains a duplicate when any two distinct positions hold the
-/// same value. Duplicate detection implies non-contiguity for length >= 2.
 #[flux_rs::sig(fn(seqs: &[u64]) -> bool[has_sequence_duplicate(seqs)])]
 fn model_has_sequence_duplicate(seqs: &[u64]) -> bool {
     for (i, &left) in seqs.iter().enumerate() {
@@ -93,9 +62,6 @@ fn model_has_sequence_duplicate(seqs: &[u64]) -> bool {
     false
 }
 
-/// Contiguity is transitive: if a prefix is contiguous and the next element
-/// extends it by exactly one without overflowing `u64::MAX`, the full sequence
-/// is contiguous.
 #[flux_rs::sig(
     fn(prefix: &[u64], next_val: u64) -> bool[
         is_contiguous_seq_array(prefix) && (prefix.is_empty() || prefix[prefix.len() - 1] < u64::MAX && prefix[prefix.len() - 1] + 1 == next_val)
@@ -111,18 +77,11 @@ fn model_contiguity_extends(prefix: &[u64], next_val: u64) -> bool {
     }
 }
 
-// ============================================================================
-// Step ordering refinements
-// ============================================================================
-
-/// Step indices are bounded to [0, u16::MAX] by construction.
 #[flux_rs::sig(fn(idx: u16) -> bool[0 <= idx && idx <= u16::MAX])]
 fn model_step_idx_in_bounds(idx: u16) -> bool {
     true
 }
 
-/// Step ordering diverges when the current step is strictly less than the
-/// previous step (monotonic non-decreasing invariant violation).
 #[flux_rs::sig(fn(previous: Option<u16>, current: u16) -> bool[step_order_diverges(previous, current)])]
 fn model_step_order_diverges(previous: Option<u16>, current: u16) -> bool {
     match previous {
@@ -131,7 +90,6 @@ fn model_step_order_diverges(previous: Option<u16>, current: u16) -> bool {
     }
 }
 
-/// Monotonic step ordering is preserved when the current step is >= previous.
 #[flux_rs::sig(fn(previous: Option<u16>, current: u16) -> bool[step_order_preserved(previous, current)])]
 fn model_step_order_preserved(previous: Option<u16>, current: u16) -> bool {
     match previous {
@@ -140,12 +98,6 @@ fn model_step_order_preserved(previous: Option<u16>, current: u16) -> bool {
     }
 }
 
-// ============================================================================
-// Replay bounds refinements
-// ============================================================================
-
-/// Tail events must have sequence values strictly greater than the snapshot
-/// sequence for replay to be valid.
 #[flux_rs::sig(
     fn(snapshot_seq: u64, tail_seqs: &[u64]) -> bool[tail_events_after_snapshot(snapshot_seq, tail_seqs)]
 )]
@@ -158,8 +110,6 @@ fn model_tail_events_after_snapshot(snapshot_seq: u64, tail_seqs: &[u64]) -> boo
     true
 }
 
-/// Tail validation rejects any event whose sequence is not strictly after the
-/// snapshot sequence.
 #[flux_rs::sig(
     fn(snapshot_seq: u64, tail_seqs: &[u64]) -> bool[!tail_events_after_snapshot(snapshot_seq, tail_seqs)]
 )]
@@ -172,8 +122,6 @@ fn model_tail_events_rejection(snapshot_seq: u64, tail_seqs: &[u64]) -> bool {
     false
 }
 
-/// Attempt filter: stale attempts are those strictly below the maximum
-/// attempt found in the event set.
 #[flux_rs::sig(fn(attempt: Option<u16>, max_attempt: u16) -> bool[is_stale_attempt(attempt, max_attempt)])]
 fn model_is_stale_attempt(attempt: Option<u16>, max_attempt: u16) -> bool {
     let a = match attempt {
@@ -183,7 +131,6 @@ fn model_is_stale_attempt(attempt: Option<u16>, max_attempt: u16) -> bool {
     a < max_attempt
 }
 
-/// Attempt filter: current attempts are those >= max_attempt.
 #[flux_rs::sig(fn(attempt: Option<u16>, max_attempt: u16) -> bool[is_current_attempt(attempt, max_attempt)])]
 fn model_is_current_attempt(attempt: Option<u16>, max_attempt: u16) -> bool {
     let a = match attempt {
@@ -193,7 +140,6 @@ fn model_is_current_attempt(attempt: Option<u16>, max_attempt: u16) -> bool {
     a >= max_attempt
 }
 
-/// Max attempt is at least 1 for any non-empty event set.
 #[flux_rs::sig(fn(attempts: &[u16]) -> bool[max_attempt_ge_one(attempts)])]
 fn model_max_attempt_ge_one(attempts: &[u16]) -> bool {
     let mut max = 1u16;
@@ -204,10 +150,6 @@ fn model_max_attempt_ge_one(attempts: &[u16]) -> bool {
     }
     max >= 1
 }
-
-// ============================================================================
-// Tests — runtime verification of model correctness
-// ============================================================================
 
 #[cfg(test)]
 #[path = "flux_sequence/tests.rs"]

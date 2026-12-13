@@ -1,18 +1,4 @@
 #![forbid(unsafe_code)]
-//! Recovery module for velvet-ballistics journal.
-//!
-//! Organized into:
-//! - `types`: Recovery error types and state types
-//! - `replay`: Core replay logic and event processing
-//! - `recover`: High-level recovery orchestration
-//!
-//! Provides:
-//! - Digest mismatch detection (workflow source, compiled IR, action ABI, policy)
-//! - Full primitive replay (all node kinds)
-//! - Non-idempotent action policy: block re-execution during recovery
-//! - Replay divergence detection with typed error
-//! - Snapshot-plus-tail journal recovery
-//! - Full journal recovery when no snapshot available
 
 pub mod complete_scalar;
 pub mod hydrate;
@@ -25,8 +11,6 @@ pub mod types;
 #[path = "../verification/kani/recovery_kani.rs"]
 pub mod kani;
 
-// Flux-rs compiler-injected refinements for replay bounds.
-// `flux_rs` is injected by `cargo flux` compiler plugin; no Cargo dependency.
 #[cfg(flux)]
 pub mod flux_replay;
 
@@ -39,10 +23,6 @@ mod vb_h6ix_tests;
 #[cfg(test)]
 mod recovery_unit_tests;
 
-// ============================================================================
-// Re-exports - types
-// ============================================================================
-
 pub use types::{
     ActionAbiDigestComparison, ActionReplayTracker, DigestCheck, DigestPair,
     DigestVerificationRequest, FullDigestEvidence, MissingRunStateComponent,
@@ -54,10 +34,6 @@ pub use types::{
     UnsupportedRecoveryState,
 };
 
-// ============================================================================
-// Re-exports - replay
-// ============================================================================
-
 pub use replay::{
     OwnedForEachReplay, OwnedForEachReplayWithCollectSnapshots, RecoveryFrameSeedBuilder,
     extract_terminal, is_owned_for_each_contract, is_owned_input_replay_contract,
@@ -68,10 +44,6 @@ pub use replay::{
     recover_snapshot_plus_tail, replay_events, replay_owned_for_each,
     replay_owned_for_each_with_collect_snapshots, summarize_recovery_events,
 };
-
-// ============================================================================
-// Re-exports - recover
-// ============================================================================
 
 pub use hydrate::{hydrate_run_frame, hydrate_run_frame_from_events};
 pub use recover::{

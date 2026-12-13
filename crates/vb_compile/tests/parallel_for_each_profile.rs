@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Whole-source `for_each.at_once` profile selection and layout geometry.
 
 use vb_compile::{CompileError, CompileErrors, compile_workflow};
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow, WorkflowIrProfile};

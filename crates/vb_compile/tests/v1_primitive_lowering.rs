@@ -954,7 +954,6 @@ fn assert_exact_flow_error(error: &CompileError, found: &str) -> Result<(), Stri
 
 #[test]
 fn lower_choose_rejects_more_than_64_branches() -> Result<(), String> {
-    // Given: 65 branches (exceeds the 64 branch limit)
     let too_many_branches: Vec<SlotBranch> = (0..65u16)
         .map(|i| SlotBranch {
             condition: SlotIdx::new(i),
@@ -963,7 +962,6 @@ fn lower_choose_rejects_more_than_64_branches() -> Result<(), String> {
         .collect();
     let mut builder = vb_compile::SlotCompiler::new();
 
-    // When: lower_choose is called with 65 branches
     let result = lower_choose(
         StepIdx::new(0),
         too_many_branches,
@@ -971,7 +969,6 @@ fn lower_choose_rejects_more_than_64_branches() -> Result<(), String> {
         &mut builder,
     );
 
-    // Then: it must fail with PrimitiveLoweringLimitExceeded
     match result {
         Err(CompileError::PrimitiveLoweringLimitExceeded {
             primitive,
@@ -995,14 +992,12 @@ fn lower_choose_rejects_more_than_64_branches() -> Result<(), String> {
 
 #[test]
 fn lower_choose_accepts_valid_otherwise_target() -> Result<(), String> {
-    // Given: a single branch with a valid otherwise target
     let single_branch = vec![SlotBranch {
         condition: SlotIdx::new(0),
         target: StepIdx::new(1),
     }];
     let mut builder = vb_compile::SlotCompiler::new();
 
-    // When: lower_choose is called with valid otherwise
     let result = lower_choose(
         StepIdx::new(0),
         single_branch,
@@ -1010,7 +1005,6 @@ fn lower_choose_accepts_valid_otherwise_target() -> Result<(), String> {
         &mut builder,
     );
 
-    // Then: it must succeed and produce a ChooseSlot node
     let node = result.map_err(|e| format!("lower_choose failed: {e}"))?;
     match node.kind {
         CompiledNodeKind::ChooseSlot {
@@ -1029,11 +1023,9 @@ fn lower_choose_accepts_valid_otherwise_target() -> Result<(), String> {
 
 #[test]
 fn lower_choose_accepts_empty_branches_with_otherwise() -> Result<(), String> {
-    // Given: empty branches with a valid otherwise target
     let empty_branches: Vec<SlotBranch> = vec![];
     let mut builder = vb_compile::SlotCompiler::new();
 
-    // When: lower_choose is called with empty branches but otherwise is Some
     let result = lower_choose(
         StepIdx::new(0),
         empty_branches,
@@ -1041,7 +1033,6 @@ fn lower_choose_accepts_empty_branches_with_otherwise() -> Result<(), String> {
         &mut builder,
     );
 
-    // Then: it must succeed (empty branches with otherwise is valid)
     let node = result.map_err(|e| format!("lower_choose failed: {e}"))?;
     match node.kind {
         CompiledNodeKind::ChooseSlot {
@@ -1060,14 +1051,11 @@ fn lower_choose_accepts_empty_branches_with_otherwise() -> Result<(), String> {
 
 #[test]
 fn lower_choose_rejects_empty_branches_without_otherwise() -> Result<(), String> {
-    // Given: empty branches with no otherwise target
     let empty_branches: Vec<SlotBranch> = vec![];
     let mut builder = vb_compile::SlotCompiler::new();
 
-    // When: lower_choose is called with empty branches and no otherwise
     let result = lower_choose(StepIdx::new(0), empty_branches, None, &mut builder);
 
-    // Then: it must fail with EmptyBranchTable
     match result {
         Err(CompileError::Workflow(WorkflowError::EmptyBranchTable)) => {}
         other => {
@@ -1199,18 +1187,8 @@ mod wait_digest;
 
 use wait_digest::compile_case;
 
-// ── Section 9.4: PI-8 Non-Wait workflow digest determinism ──
-
-/// PI-8: Non-Wait workflows produce deterministic digests after the Wait fix.
-/// For any workflow without Wait steps, compiling the same source twice must
-/// produce identical digests. This verifies the Wait arm addition did not
-/// introduce non-determinism into non-Wait digest computation.
-/// NOTE: PI-8 does NOT assert "unchanged from pre-fix" — pre-fix baseline
-/// comparison is covered by existing regression test PI-5
-/// (`proptest_equal_primitive_sources_compile_to_equal_digest_and_ir`).
 #[test]
 fn proptest_non_wait_workflows_digests_are_deterministic_after_wait_fix() -> Result<(), String> {
-    // Filter to non-Wait primitive cases that compile successfully.
     let non_wait_cases: Vec<&PrimitiveCase> = PRIMITIVE_CASES
         .iter()
         .filter(|case| {
@@ -1221,7 +1199,6 @@ fn proptest_non_wait_workflows_digests_are_deterministic_after_wait_fix() -> Res
         })
         .collect();
 
-    // Each case is compiled twice; digests must match.
     for case in non_wait_cases {
         let digest1_digest = compile_case(case)?.digest();
         let digest2_digest = compile_case(case)?.digest();
@@ -2074,10 +2051,6 @@ fn compile_workflow_accepts_multi_step_together_branch() -> Result<(), String> {
     assert_dense_node_ids(&workflow, "multi_step_together")?;
     assert_all_targets_in_range(&workflow, "multi_step_together")
 }
-
-// ─────────────────────────────────────────────────────────────────
-// vb-awhr: choose otherwise handling and fanout limit fixes
-// ─────────────────────────────────────────────────────────────────
 
 #[test]
 fn compile_workflow_choose_two_branches_with_otherwise() -> Result<(), String> {

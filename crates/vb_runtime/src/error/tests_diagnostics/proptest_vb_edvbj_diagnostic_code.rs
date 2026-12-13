@@ -1,9 +1,3 @@
-// SPDX-License-Identifier: MIT
-//
-// Proptest: RuntimeError::UnsupportedRuntimeJournalEventMapping diagnostic
-// codes are invariant across event kinds. Every kind maps to the core
-// internal-invariant code and carries no runtime code.
-
 #![cfg(test)]
 
 use crate::error::RuntimeError;

@@ -1,4 +1,3 @@
-//! Argument parsing for velvet_ballistics.
 #![forbid(unsafe_code)]
 
 pub(crate) mod action;
@@ -19,7 +18,6 @@ pub(crate) mod workflow;
 #[cfg(test)]
 mod tests;
 
-// Re-export public types used throughout the crate
 pub(crate) use answer_selector::AnswerSelector;
 pub(crate) use error::ParseError;
 pub(crate) use shared::parse_args;

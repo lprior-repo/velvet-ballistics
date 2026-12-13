@@ -1,4 +1,3 @@
-/// Test store that provides a real executor catalog for Packed verification.
 struct CatalogProvidingStore {
     catalog: Option<Arc<vb_storage::executor::ExecutorCatalog>>,
     artifact: Option<AcceptedArtifact>,
@@ -30,7 +29,6 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
     let catalog = vb_storage::executor::ExecutorCatalog::run_registered_conformance()
         .map_err(|e| e.to_string())?;
 
-    // Create a workflow with an action contract using matching IDs
     let action = ActionId::new(0);
     let cap = Capability::new("velvet.register.write".into(), action);
     let contract = vb_core::action::ActionContract {
@@ -61,7 +59,6 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
 
     let contracts = Box::new([contract]);
 
-    // Build workflow with action0 using accessible test helper
     let cap = Capability::new("velvet.register.write".into(), ActionId::new(0));
     let artifact_with_caps =
         crate::admission::tests::evidence_test_support::accepted_artifact_with_caps(Box::new([
@@ -71,7 +68,6 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
     let workflow = vb_storage::admission::verify_accepted_artifact(&artifact_with_caps)
         .map_err(|e| e.to_string())?;
 
-    // Submit as Packed with genuine catalog and pack
     let artifact = catalog
         .submit_artifact(
             &journal,
@@ -82,7 +78,6 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
         )
         .map_err(|e| e.to_string())?;
 
-    // Verification should succeed with correct pack
     let store = CatalogProvidingStore {
         catalog: Some(Arc::new(catalog.clone())),
         artifact: Some(artifact.clone()),
@@ -97,7 +92,6 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
     );
     assert!(matches!(result, Ok(_)));
 
-    // Now tamper: replace with a pack for a different action
     let other_action = ActionId::new(99);
     let other_cap = Capability::new("velvet.register.write".into(), other_action);
     let other_contract = vb_core::action::ActionContract {
@@ -130,7 +124,6 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
             base: packed.base.clone(),
             packs: Box::new([other_pack]),
         }));
-    // Recompute artifact digest so check_envelope passes and reaches check_packs
     tampered.digest =
         vb_storage::admission::accepted_artifact_digest(&tampered).map_err(|e| e.to_string())?;
     tampered.verification.digest = tampered.digest;
@@ -147,12 +140,10 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error() -> Re
             .ok_or("expected artifact in store")?,
         Some(RuntimePolicy::Strict),
     );
-    // Must fail with exact PackMismatch executor error (unit variant, no action field)
     match result2 {
         Err(StoredArtifactVerificationError::Executor(
             vb_storage::executor::ExecutorError::PackMismatch,
         )) => {
-            // Correct: exact pack mismatch
         }
         other => {
             return Err(format!("expected exact PackMismatch, got {:?}", other));

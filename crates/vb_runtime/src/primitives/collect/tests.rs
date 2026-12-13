@@ -56,7 +56,6 @@ fn captured_collect_extra(run: &mut RunFrame, collector: SlotIdx) -> Result<Vec<
     let mut store = ValueStore::new();
     let mut states = fresh_states();
     let source = SlotIdx::new(0);
-    // Use 2 items with page_size=1 so state is preserved after first page
     list_in_slot(
         &mut *run,
         &mut store,

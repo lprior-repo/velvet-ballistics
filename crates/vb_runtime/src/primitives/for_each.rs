@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! ForEach iteration primitive handlers.
 
 use vb_core::errors::EngineError;
 use vb_core::frame::RunFrame;
@@ -14,8 +13,6 @@ use super::helpers::{
 };
 mod start;
 
-/// Executes ForEachStart: validates input list, binds first item, and writes
-/// the cursor-based iterator state to the output slot.
 #[allow(clippy::too_many_arguments)]
 pub fn for_each_start(
     run: &mut RunFrame,
@@ -93,7 +90,6 @@ fn start_first_iteration(
     jump_to(run, plan.body)
 }
 
-/// Executes ForEachNext: advances the cursor, binds the next item, or exits.
 pub(crate) fn for_each_next_with_policy<P: super::body_entry::BodyEntryPolicy>(
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -223,7 +219,6 @@ fn commit_for_each_advance<P: super::body_entry::BodyEntryPolicy>(
     P::jump(run, plan.body)
 }
 
-/// Legacy entry-only state reset; this API does not validate a complete region.
 pub fn for_each_next(
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -242,7 +237,6 @@ pub fn for_each_next(
     )
 }
 
-/// Executes ForEachJoin: materializes ordered loop results to the output slot.
 pub fn for_each_join(
     run: &mut RunFrame,
     materialized: SlotIdx,

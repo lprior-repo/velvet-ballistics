@@ -23,6 +23,7 @@ impl VerifiedWorkflow {
         }
     }
 
+    #[cold]
     fn retry_state(
         self,
         checkpoint: RunCheckpointV1,

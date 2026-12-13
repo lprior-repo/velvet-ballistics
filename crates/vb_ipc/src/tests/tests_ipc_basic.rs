@@ -244,7 +244,6 @@ fn ingress_frame_accessors_return_correct_values() {
     assert_eq!(frame.payload().bytes().as_ref(), b"payload");
 }
 
-// ── Error variant exact-assertion tests ────────────────────────────────────────
 
 #[test]
 fn decode_returns_disconnected_when_buffer_empty() {

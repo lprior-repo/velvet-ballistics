@@ -1,13 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for vb_storage + vb_runtime recovery scenarios.
-//!
-//! Tests edge cases not covered in vb_storage/src/recovery/tests.rs or
-//! vb_qi37_1_1_red_recovery_contract_test.rs:
-//! - ActionReplayTracker boundary states
-//! - Multiple step recovery with mixed outcomes
-//! - Partial journal recovery with snapshot corruption detection
-//! - Pending action recovery with various action states
-//! - Digest mismatch propagation through recovery boundaries
 
 use vb_core::{ActionId, RunId, SlotIdx, SlotValue, StepIdx, WorkflowDigest};
 use vb_runtime::RuntimeError;
@@ -17,10 +8,6 @@ use vb_storage::recovery::{
     recover_runtime_frame_seed_from_events,
 };
 use vb_storage::{EventSeq, JournalEvent};
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 #[path = "common/mod.rs"]
 mod common;
@@ -100,14 +87,9 @@ fn run_failed_event(run: RunId, seq: u64, attempt: u16) -> JournalEvent {
     }
 }
 
-// ---------------------------------------------------------------------------
-// ActionReplayTracker edge cases
-// ---------------------------------------------------------------------------
-
 #[test]
 fn action_replay_tracker_new_is_empty() {
     let tracker = ActionReplayTracker::new();
-    // A new tracker should not report any action as resolved
     assert!(!tracker.is_resolved(ActionId::new(42), StepIdx::ZERO));
 }
 
@@ -143,10 +125,6 @@ fn action_replay_tracker_different_actions_not_resolved() {
     assert!(!tracker.is_resolved(action_b, step));
 }
 
-// ---------------------------------------------------------------------------
-// Multiple step recovery with mixed outcomes
-// ---------------------------------------------------------------------------
-
 #[test]
 fn recovery_with_three_steps_all_succeeding() -> TestResult {
     let run = RunId::new(100);
@@ -166,10 +144,7 @@ fn recovery_with_three_steps_all_succeeding() -> TestResult {
     ];
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
-    // step_count is derived from max step index seen
-    assert_eq!(seed.step_count, 3); // steps 0, 1, 2 → count is 3
-    // Without a CompiledWorkflow, slot recovery behavior may vary
-    // Just verify that some slots were recovered
+    assert_eq!(seed.step_count, 3);
     assert!(!seed.slots.is_empty(), "should recover at least some slots");
     Ok(())
 }
@@ -182,7 +157,7 @@ fn recovery_with_multiple_attempts_on_same_step() -> TestResult {
     let events = vec![
         run_accepted_event(run, workflow),
         step_started_event(run, 1, StepIdx::ZERO, 1),
-        step_started_event(run, 2, StepIdx::ZERO, 2), // Second attempt without explicit failure
+        step_started_event(run, 2, StepIdx::ZERO, 2),
         slot_written_event(run, 3, SlotIdx::ZERO, SlotValue::I64(99), 2)?,
         step_succeeded_event(run, 4, StepIdx::ZERO, SlotIdx::ZERO),
     ];
@@ -190,15 +165,10 @@ fn recovery_with_multiple_attempts_on_same_step() -> TestResult {
     let seed = recover_runtime_frame_seed_from_events(&events)?;
     assert_eq!(seed.slots.len(), 1);
     let first = seed.slots.first().ok_or("expected recovered slot")?;
-    // Only the second attempt's value should survive
     assert_eq!(first.value, SlotValue::I64(99));
     assert_eq!(first.slot, SlotIdx::ZERO);
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Pending action recovery edge cases
-// ---------------------------------------------------------------------------
 
 #[test]
 fn recovery_preserves_pending_action_in_incomplete_run() -> TestResult {
@@ -209,11 +179,9 @@ fn recovery_preserves_pending_action_in_incomplete_run() -> TestResult {
         run_accepted_event(run, workflow),
         step_started_event(run, 1, StepIdx::ZERO, 1),
         action_scheduled_event(run, 2, StepIdx::ZERO, 42),
-        // Run ends while action is still pending - no completion event
     ];
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
-    // The seed should be recoverable even with pending action
     assert_eq!(seed.summary.steps_started, 1);
     Ok(())
 }
@@ -236,13 +204,8 @@ fn recovery_with_action_completed_after_pending() -> TestResult {
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Unsupported state detection
-// ---------------------------------------------------------------------------
-
 #[test]
 fn recovery_detects_unsupported_slot_taint() {
-    // Build a seed with unsupported slot taint flag
     let seed = RecoveryFrameSeed {
         summary: RecoveryRuntimeSummary {
             run: RunId::new(105),
@@ -266,7 +229,7 @@ fn recovery_detects_unsupported_slot_taint() {
         pending_actions: Vec::new(),
         unsupported: UnsupportedRecoveryState {
             slot_values: false,
-            slot_taint: true, // Marked as unsupported
+            slot_taint: true,
             action_payloads: false,
             pending_actions: false,
         },
@@ -281,10 +244,6 @@ fn recovery_detects_unsupported_slot_taint() {
         })
     );
 }
-
-// ---------------------------------------------------------------------------
-// Workflow digest handling
-// ---------------------------------------------------------------------------
 
 #[test]
 fn recovery_with_no_workflow_digest_in_summary() -> TestResult {
@@ -301,25 +260,18 @@ fn recovery_with_no_workflow_digest_in_summary() -> TestResult {
     ];
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
-    // Workflow digest is stored in summary
     assert!(seed.summary.workflow.is_some());
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Compact sequence number handling
-// ---------------------------------------------------------------------------
 
 #[test]
 fn recovery_with_gaps_in_sequence_numbers() -> TestResult {
     let run = RunId::new(107);
     let workflow = WorkflowDigest::from_bytes([8; 32]);
 
-    // Simulate a journal with some events trimmed
     let events = vec![
         run_accepted_event(run, workflow),
         step_started_event(run, 1, StepIdx::ZERO, 1),
-        // Seq 2 missing/trimmed
         step_succeeded_event(run, 3, StepIdx::ZERO, SlotIdx::ZERO),
     ];
 
@@ -336,7 +288,7 @@ fn recovery_with_zero_sequence_first_event() -> TestResult {
     let events = vec![
         JournalEvent::RunAccepted {
             run,
-            seq: EventSeq::ZERO, // Explicit zero
+            seq: EventSeq::ZERO,
             workflow,
         },
         step_started_event(run, 1, StepIdx::ZERO, 1),
@@ -347,10 +299,6 @@ fn recovery_with_zero_sequence_first_event() -> TestResult {
     assert_eq!(seed.summary.first_seq, EventSeq::ZERO);
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Run failure recovery
-// ---------------------------------------------------------------------------
 
 #[test]
 fn recovery_from_run_failure() -> TestResult {

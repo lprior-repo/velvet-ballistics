@@ -1,9 +1,5 @@
 #![forbid(unsafe_code)]
-//! Fact table for type/taint validation.
-
 #![allow(unreachable_pub)]
-//!
-//! Builds and resolves facts for inputs, vars, and secrets.
 
 use std::collections::HashMap;
 
@@ -13,7 +9,6 @@ use crate::type_sigs::{
     InputDecl, StepTypes, Taint, TypedValue, ValueFact, ValueType, WorkflowTypes,
 };
 
-/// Requires a value type to be boolean (or Any).
 pub(crate) fn require_boolean(actual: ValueType) -> ValidationResult<()> {
     if matches!(actual, ValueType::Boolean | ValueType::Any) {
         Ok(())
@@ -25,7 +20,6 @@ pub(crate) fn require_boolean(actual: ValueType) -> ValidationResult<()> {
     }
 }
 
-/// Resolves a typed value to its fact (type + taint).
 pub(crate) fn resolve_value(
     value: &TypedValue,
     facts: &Facts,
@@ -74,14 +68,12 @@ fn resolve_composite(
     }
 }
 
-/// Writes a fact into a slot index.
 pub(crate) fn write_slot(slots: &mut [Option<ValueFact>], index: usize, fact: ValueFact) {
     if let Some(slot) = slots.get_mut(index) {
         *slot = Some(fact);
     }
 }
 
-/// Resolved facts for inputs, vars, secrets, and step slots.
 pub(crate) struct Facts {
     inputs: HashMap<String, ValueFact>,
     vars: HashMap<String, ValueFact>,

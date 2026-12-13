@@ -1,8 +1,8 @@
-(* RecoveryReplayErrors.tla
- * Obligation-specific finite liveness model for TLA-005 error coverage.
- * It splits RecoveryError reachability away from journal replay interleavings so
- * TLC can prove the coverage obligation without timing out the safety model.
- *)
+
+
+
+
+
 
 ---- MODULE RecoveryReplayErrors ----
 

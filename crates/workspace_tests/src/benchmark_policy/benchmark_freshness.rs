@@ -3,15 +3,6 @@ use std::process::{Command, Output};
 
 use crate::benchmark_policy::error::{Context, bail};
 
-/// Explicit conservative set of performance-relevant paths.
-///
-/// A benchmark measurement is only sound when every byte that could influence
-/// the measured program is identical between the measured commit and the actual
-/// working tree. This list is intentionally conservative: any tracked or
-/// untracked change under one of these roots invalidates the evidence.
-///
-/// Excluded are only clearly-unrelated roots: `evidence/`, `docs/`, `.beads/`,
-/// reports, specs, schemas, design, reference, fuzz, and verification artifacts.
 const PERF_RELEVANT_PATHS: &[&str] = &[
     "Cargo.toml",
     "Cargo.lock",
@@ -26,27 +17,14 @@ const PERF_RELEVANT_PATHS: &[&str] = &[
     ".moon/",
 ];
 
-/// Build-output / VCS / cache directories excluded from the untracked-input
-/// scan. Everything else under a relevant root is treated as an input, even
-/// when `.gitignore` hides it, so an ignored `.cargo/config` or ignored
-/// `include!`d source still invalidates the evidence.
 const UNTRACKED_EXCLUDES: &[&str] = &["target", ".git", ".jj", ".moon/cache"];
 
-/// Validates that `evidence_commit` resolves to a commit that is an ancestor of
-/// `current_commit` and whose perf-relevant inputs are byte-identical to the
-/// actual working tree (including staged changes) with no untracked relevant
-/// inputs.
-///
-/// This always compares against the working tree — never only commit-to-commit —
-/// so a dirty working tree or staged change is rejected even when the evidence
-/// commit equals current HEAD.
 pub(crate) fn validate_evidence_freshness(
     root: &Path,
     evidence_commit: &str,
     current_commit: &str,
     line_number: usize,
 ) -> crate::benchmark_policy::error::Result<()> {
-    // Resolve to the actual commit object (peels tags, rejects blob/tree/missing).
     let resolved = resolve_commit(root, evidence_commit, line_number)?;
 
     if !is_ancestor(root, &resolved, current_commit)? {
@@ -68,11 +46,6 @@ pub(crate) fn validate_evidence_freshness(
     Ok(())
 }
 
-/// Resolves a commit spec to a full 40-char SHA via `<commit>^{commit}`.
-///
-/// The `^{commit}` peel guarantees the object is a commit: tags pointing at a
-/// blob/tree, raw blob/tree SHAs, missing objects, and ambiguous short prefixes
-/// all fail the `git rev-parse --verify` invocation.
 pub(crate) fn resolve_commit(
     root: &Path,
     commit: &str,
@@ -118,14 +91,6 @@ fn is_ancestor(
     }
 }
 
-/// Returns perf-relevant paths that differ between the measured commit's tree
-/// and the actual working tree (staged and unstaged).
-///
-/// `git diff <commit>` compares the commit against the working tree, so it
-/// captures both staged and unstaged modifications relative to that commit.
-/// `--no-renames` disables rename detection (a move-out of a relevant path must
-/// still surface as a delete), and `-z` emits NUL-separated raw paths so no
-/// path component is ever lossy-decoded.
 fn changed_paths_vs_working_tree(
     root: &Path,
     measured_commit: &str,
@@ -173,13 +138,6 @@ fn is_perf_relevant_path(path: &str) -> bool {
     })
 }
 
-/// Enumerates untracked files under perf-relevant roots, including files hidden
-/// by `.gitignore`.
-///
-/// `--exclude-standard` is intentionally NOT used: an ignored `.cargo/config` or
-/// ignored `include!`d Rust source still changes the measured program, so it
-/// must invalidate the evidence. Only build output and VCS/cache directories are
-/// excluded, via explicit `--exclude` patterns.
 fn find_untracked_relevant_files(
     root: &Path,
 ) -> crate::benchmark_policy::error::Result<Vec<String>> {

@@ -1,5 +1,3 @@
-//! Issue parsing from bd children JSON.
-
 #[derive(Debug, Clone)]
 pub(crate) struct Issue {
     pub(crate) bead_id: String,

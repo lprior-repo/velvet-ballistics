@@ -22,7 +22,6 @@ fn reduce_next_node(workflow: &vb_core::CompiledWorkflow) -> TestResult<&vb_core
         .ok_or_else(|| "ReduceNext absent".into())
 }
 
-/// `source_reduce_replay_rejects_corrupt_iterator_handle`
 #[test]
 fn source_reduce_replay_rejects_corrupt_iterator_handle() -> TestResult {
     let workflow = compile(SOURCE)?;
@@ -58,7 +57,6 @@ fn source_reduce_replay_rejects_corrupt_iterator_handle() -> TestResult {
     Ok(())
 }
 
-/// `source_reduce_live_rejects_corrupt_iterator_handle_typed`
 #[test]
 fn source_reduce_live_rejects_corrupt_iterator_handle_typed() -> TestResult {
     let workflow = compile(SOURCE)?;

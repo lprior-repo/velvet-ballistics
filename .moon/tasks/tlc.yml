@@ -1,5 +1,3 @@
-# TLA+ TLC model checking tasks
-# These tasks run formal verification using the TLA+ model checker (TLC)
 
 fileGroups:
   tla_sources:
@@ -24,8 +22,6 @@ tasks:
         echo "Missing TLC runner: install a tlc wrapper or set TLA2TOOLS_JAR to an existing tla2tools.jar" >&2
         exit 127
       fi
-      # Run the fail-closed CI baseline root models. Heavier exploratory specs stay
-      # outside this CI task until they have bounded, time-safe configs.
       for spec in \
         verification/tla/WorkflowBoundedAdmission.tla \
         verification/tla/IdempotencySafety.tla

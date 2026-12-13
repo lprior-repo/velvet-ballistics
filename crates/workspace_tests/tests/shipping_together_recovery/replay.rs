@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Deterministic replay parity against the live Together execution.
 
 use super::support::*;
 use vb_compile::compile_workflow;
@@ -49,8 +48,6 @@ fn replay_engine_matches_live_together_slots_and_counters() -> TestResult {
     Ok(())
 }
 
-/// Seeds the declared secret input, then records the pre-execution state so the
-/// live engine and the deterministic replay helpers start from identical state.
 fn seeded_tainted_plan() -> TestResult<(vb_core::CompiledWorkflow, RunFrame, ValueStore, SlotIdx)> {
     let plan = tainted_plan()?;
     let hidden = hidden_slot(&plan)?;

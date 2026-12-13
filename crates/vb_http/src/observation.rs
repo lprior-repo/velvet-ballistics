@@ -25,8 +25,6 @@ impl std::fmt::Display for ResponseStatus {
     }
 }
 
-/// Opaque response bytes produced by the transport's bounded body reader.
-/// Construction is crate-private; this observation grants no execution authority.
 pub struct HttpObservation {
     pub(crate) status: ResponseStatus,
     pub(crate) body: Vec<u8>,
@@ -98,7 +96,6 @@ fn validate_capture(headers: &HeaderMap) -> Result<(), AttemptFailure> {
         if total > MAX_OBSERVED_HEADER_BYTES {
             return Err(AttemptFailure::HeaderLimit);
         }
-        // The checked aggregate bound also bounds value validation before any copy.
         if !value
             .as_bytes()
             .iter()
@@ -140,7 +137,6 @@ impl HttpObservationWithHeaders {
         self.headers.fields.len()
     }
 
-    /// Parsed map order, with one borrowed view per occurrence; no wire-order claim.
     pub fn headers(&self) -> impl ExactSizeIterator<Item = ObservedResponseHeader<'_>> + '_ {
         self.headers
             .fields

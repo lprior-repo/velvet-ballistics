@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for basic engine workflow execution.
 
 use crate::errors::EngineError;
 use crate::frame::StepState;
@@ -12,8 +11,6 @@ use super::{ensure_equal, test_frame, test_store};
 use crate::engine::{
     EngineSignal, StepBudget, build_list_impl, build_object_impl, run_until_blocked, step_once,
 };
-
-// ===== Basic workflow execution =====
 
 #[test]
 fn set_chain_finishes_with_slot_value() -> Result<(), String> {
@@ -76,8 +73,6 @@ fn set_const_rejects_missing_constant() -> Result<(), String> {
     }
 }
 
-// ===== Copy node =====
-
 #[test]
 fn copy_preserves_value_and_taint() -> Result<(), String> {
     let workflow = copy_workflow(Some(SlotIdx::new(1))).map_err(|error| error.to_string())?;
@@ -120,8 +115,6 @@ fn failed_node_is_marked_failed_on_typed_error() -> Result<(), String> {
     ensure_equal(run.step_state(StepIdx::new(0)), Ok(StepState::Failed))?;
     Ok(())
 }
-
-// ===== Build list/object =====
 
 #[test]
 fn build_list_copies_slot_values_in_exact_item_order() -> Result<(), String> {
@@ -264,8 +257,6 @@ fn build_nodes_finish_with_constructed_handles() -> Result<(), String> {
     )?;
     Ok(())
 }
-
-// ===== Workflow helpers =====
 
 fn tiny_workflow(value: ConstValue) -> Result<CompiledWorkflow, crate::WorkflowError> {
     CompiledWorkflow::try_from_parts(tiny_workflow_parts(value))

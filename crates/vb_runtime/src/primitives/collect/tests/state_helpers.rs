@@ -365,8 +365,6 @@ fn collect_start_uses_source_as_collector_when_output_is_none_for_non_empty() ->
         source,
         vec![SlotValue::I64(1), SlotValue::I64(2)],
     );
-    // When output is None, source slot is used as the collector.
-    // This means the source slot is overwritten with the first page.
     let result = collect_start(
         &mut run,
         &mut store,
@@ -384,19 +382,16 @@ fn collect_start_uses_source_as_collector_when_output_is_none_for_non_empty() ->
         signal == vb_core::EngineSignal::Continue,
         "expected Continue",
     )?;
-    // collect_start routes to body for non-empty list, retaining state.
     ensure(
         run.pc() == body,
         format!("expected pc={body:?}, got {:?}", run.pc()),
     )?;
-    // Before collect_next, the source slot should hold the first page (a list of 2 items)
     assert_slot_list_items(
         &run,
         &store,
         source,
         &[SlotValue::I64(1), SlotValue::I64(2)],
     );
-    // collect_next exhausts remaining items and routes to done.
     let next_result = collect_next(&mut run, &mut store, &mut states, source, body, done);
     ensure(
         next_result == Ok(vb_core::EngineSignal::Continue),
@@ -406,7 +401,6 @@ fn collect_start_uses_source_as_collector_when_output_is_none_for_non_empty() ->
         run.pc() == done,
         format!("expected pc={done:?}, got {:?}", run.pc()),
     )?;
-    // After collect_next, the source slot should be empty.
     assert_slot_list_items(
         &run,
         &store,
@@ -426,7 +420,6 @@ fn collect_next_validates_state_consistency() -> Result<(), String> {
     let collector = SlotIdx::new(1);
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
-    // Set up a source list with 5 items
     list_in_slot(
         &mut run,
         &mut store,
@@ -439,7 +432,6 @@ fn collect_next_validates_state_consistency() -> Result<(), String> {
             SlotValue::I64(5),
         ],
     );
-    // Start collect with page_size=2
     collect_start(
         &mut run,
         &mut store,
@@ -453,12 +445,10 @@ fn collect_next_validates_state_consistency() -> Result<(), String> {
         None,
     )
     .map_err(|e| format!("collect_start failed: {e:?}"))?;
-    // Now modify the source list to have a different length (simulating mutation)
     let new_items: Vec<SlotValue> = (0..10).map(SlotValue::I64).collect();
     let new_id = store
         .insert_list(new_items.into_boxed_slice())
         .map_err(|e| format!("{e:?}"))?;
-    // Find the state and get the source ListId
     let current_page = match *run.read_slot(collector).map_err(|e| format!("{e:?}"))? {
         SlotValue::List(id) => id,
         other => return Err(format!("expected List, got {other:?}")),
@@ -466,21 +456,11 @@ fn collect_next_validates_state_consistency() -> Result<(), String> {
     let state = states
         .find(run.run_id(), collector, current_page)
         .ok_or("state not found")?;
-    // Replace source with a different-length list
     let mut modified_state = state;
-    // Write a new source with wrong length into the store using the same source id
-    // Since we can't mutate store in-place, let's trigger the validation via
-    // collect_next which reads from store.list(state.source)
-    // We need the source list to have a different length than state.item_count
-    // Insert a new list and update the state's source to point to it
-    // Actually we can write over the source slot in the run, but the state
-    // tracks the original source ListId. Let's insert a new list into the store
-    // and update the pagination state to point to it.
     modified_state.source = new_id;
     states
         .upsert(modified_state)
         .map_err(|e| format!("{e:?}"))?;
-    // Now collect_next should fail because source length changed
     let result = collect_next(&mut run, &mut store, &mut states, collector, body, done);
     match result {
         Err(EngineError::InvalidCompiledWorkflow { reason }) => ensure(
@@ -500,7 +480,6 @@ fn collect_finish_removes_state_after_writing_output() -> Result<(), String> {
     let next = StepIdx::new(3);
     run.write_slot(collector, SlotValue::I64(77))
         .map_err(|e| format!("{e:?}"))?;
-    // Insert a state to verify it's removed
     let state = CollectPaginationState {
         run_id: run.run_id(),
         collector_slot: collector,
@@ -544,9 +523,6 @@ fn millis_since_epoch_returns_reasonable_value() -> Result<(), String> {
     )
 }
 
-/// When a `DeterministicTimeSource` is installed for the thread, `millis_since_epoch`
-/// returns the injected value rather than wall-clock time. This makes collect-primitive
-/// elapsed-time computation fully deterministic for tests.
 #[test]
 fn millis_since_epoch_uses_deterministic_time_source() -> Result<(), String> {
     use crate::primitives::collect::{
@@ -562,7 +538,6 @@ fn millis_since_epoch_uses_deterministic_time_source() -> Result<(), String> {
         format!("expected injected {injected}, got {observed}"),
     )?;
 
-    // Switch to a different injected value mid-test to prove it's read each call.
     let injected2: u64 = 1_800_000_000_000;
     install_deterministic_time_source_for_test(DeterministicTimeSource::new(injected2));
     let observed2 = millis_since_epoch().map_err(|e| format!("{e:?}"))?;
@@ -571,7 +546,6 @@ fn millis_since_epoch_uses_deterministic_time_source() -> Result<(), String> {
         format!("expected injected {injected2}, got {observed2}"),
     )?;
 
-    // Restore real time and verify wall-clock returns a reasonable value.
     restore_real_time_source_for_test();
     let wall = millis_since_epoch().map_err(|e| format!("{e:?}"))?;
     ensure(
@@ -581,8 +555,6 @@ fn millis_since_epoch_uses_deterministic_time_source() -> Result<(), String> {
     Ok(())
 }
 
-/// `u64::MAX` must be representable as an injected timestamp rather than
-/// colliding with an "unset" sentinel.
 #[test]
 fn millis_since_epoch_supports_u64_max_override() -> Result<(), String> {
     use crate::primitives::collect::{
@@ -600,8 +572,6 @@ fn millis_since_epoch_supports_u64_max_override() -> Result<(), String> {
     )
 }
 
-/// Installing a deterministic time source affects only the calling thread so
-/// concurrent tests observing wall-clock time do not race.
 #[test]
 fn millis_since_epoch_override_is_thread_local() -> Result<(), String> {
     use crate::primitives::collect::{

@@ -1,7 +1,5 @@
-// Open-gate registry helpers shared by legacy and bound gate paths.
 
 impl Shard {
-    /// Returns the first open gate id for a run, in opening order, if any.
     pub(crate) fn open_gate_for(&self, run: RunId) -> Option<GateId> {
         self.open_gates
             .values()
@@ -15,7 +13,6 @@ impl Shard {
             })
     }
 
-    /// Counts open gates for one run across both registries.
     pub(crate) fn open_gate_count(&self, run: RunId) -> u64 {
         let legacy = self
             .open_gates
@@ -28,17 +25,12 @@ impl Shard {
             .fold(legacy, |count, _| count.saturating_add(1))
     }
 
-    /// Removes every open gate owned by a terminal run.
     pub(crate) fn retire_run_gates(&mut self, run: RunId) {
         self.open_gates.retain(|_, open| open.gate.run != run);
         self.bound_open_gates
             .retain(|_, open| open.gate.gate.run != run);
     }
 
-    /// Reserves one slot in the shard-wide open-gate registry.
-    ///
-    /// Legacy and bound gates share the configured `max_open_gates` cap,
-    /// including runs admitted without a resource budget.
     fn reserve_open_gate_slot(&mut self) -> RuntimeResult<()> {
         let total = self
             .open_gates

@@ -1,9 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Suspension and action handlers: Wait/Ask, Do, ErrorHandler.
-//! These produce runtime signals that suspend the drive loop
-//! or route execution to an error-handler body.
-
 use crate::engine::execute::dispatch::action_signal::ActionDispatchContext;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{ActionId, SeqNo, SlotIdx, StepIdx};
@@ -12,7 +8,6 @@ use crate::engine::action::{execute_do, execute_do_without_contract, resolve_con
 use crate::engine::signal::runtime_from_core;
 use crate::engine::types::{RuntimeEngineError, RuntimeEngineResult, RuntimeSignal};
 
-// ── Wait/Ask handlers ────────────────────────────────────────────
 pub(super) fn handle_wait_until(
     run: &mut RunFrame,
     deadline_slot: SlotIdx,
@@ -54,7 +49,6 @@ pub(super) fn handle_ask_resume(
         .map(runtime_from_core)
 }
 
-// ── Do handler ───────────────────────────────────────────────────
 pub(super) fn handle_do(
     ctx: &ActionDispatchContext<'_>,
     action: ActionId,
@@ -118,7 +112,6 @@ fn execute_with_contract(
     )
 }
 
-// ── ErrorHandler handler ─────────────────────────────────────────
 pub(super) fn handle_error_handler(
     run: &mut RunFrame,
     handler_body: StepIdx,

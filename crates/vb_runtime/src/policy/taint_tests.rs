@@ -1,6 +1,3 @@
-//! Tests for digest sensitivity to taint variants.
-//! Each taint produces a valid, distinct digest.
-
 use super::*;
 use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
 
@@ -111,7 +108,6 @@ fn all_taint_variants_produce_distinct_digests() -> RuntimeResult<()> {
         digests.push((taint, record.input_digest));
     }
 
-    // Verify all digests are distinct using pairwise comparison via iterators
     let mut remaining = digests.as_slice();
     while remaining.len() > 1 {
         if let Some((first_item, rest)) = remaining.split_first() {

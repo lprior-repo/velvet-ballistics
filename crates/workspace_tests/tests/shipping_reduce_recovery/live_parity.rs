@@ -13,7 +13,6 @@ fn value(raw: i64) -> SlotValue {
     SlotValue::I64(raw)
 }
 
-/// `source_reduce_live_and_replay_parity_for_empty_single_and_multiple`
 #[test]
 fn source_reduce_live_and_replay_parity_for_empty_single_and_multiple() -> TestResult {
     for values in [Vec::new(), vec![value(3)], vec![value(3), value(7)]] {
@@ -86,7 +85,6 @@ fn source_reduce_live_and_replay_parity_for_empty_single_and_multiple() -> TestR
     Ok(())
 }
 
-/// `source_reduce_live_and_replay_evidence_names_accumulator_and_iterator`
 #[test]
 fn source_reduce_live_and_replay_evidence_names_accumulator_and_iterator() -> TestResult {
     let workflow = compile(SOURCE)?;
@@ -120,7 +118,6 @@ fn source_reduce_live_and_replay_evidence_names_accumulator_and_iterator() -> Te
     Ok(())
 }
 
-/// `source_reduce_preserves_source_taints_across_all_variants`
 #[test]
 fn source_reduce_preserves_source_taints_across_all_variants() -> TestResult {
     for taint in [

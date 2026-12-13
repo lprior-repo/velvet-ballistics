@@ -1,5 +1,3 @@
-//! Admission and artifact fuzz target bodies.
-
 use super::errors::assert_typed_journal_error;
 
 pub fn fuzz_admission_flow(data: &[u8]) {

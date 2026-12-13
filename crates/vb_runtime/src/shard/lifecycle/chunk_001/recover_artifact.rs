@@ -1,4 +1,5 @@
 impl Shard {
+    #[cold]
     fn load_recovery_artifact(
         &self,
         digest: vb_core::WorkflowDigest,

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Shared native linkage for the existing weak constructor/replay proof bridges.
-# This builds real source; it supplies no verifier contracts or trusted bodies.
 
 verus_native_manifest() {
   local root="$1"
@@ -28,7 +26,6 @@ verus_native_build() {
   {
     flock --exclusive 9
     verus_native_manifest "$root" > "$evidence/source-before.sha256" || return 1
-    # Moon can supply RUSTC independently of the selected Cargo toolchain.
     if ! RUSTC="$native_rustc" RUSTC_WRAPPER= CARGO_TARGET_DIR="$root/target/verus-native-build" \
       rustup run "$native_toolchain" cargo build --manifest-path "$root/Cargo.toml" \
         --locked --offline --lib -p vb_core -p vb_storage --message-format=json \
@@ -93,7 +90,6 @@ verus_native_check_facade() {
     printf 'Unexpected native facade path.\n' >&2
     return 1
   fi
-  # A native facade cannot declare a local type, wrapper, cfg fork, or validator.
   code=$(sed '/^[[:space:]]*\/\//d; /^[[:space:]]*$/d' "$mirror" | tr -d '[:space:]')
   if [ "$code" != 'pubusevb_core::*;pubusevb_core::workflow::*;' ]; then
     printf 'Native constructor facade contains code other than the two exact production reexports.\n' >&2

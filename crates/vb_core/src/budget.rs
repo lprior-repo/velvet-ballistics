@@ -1,8 +1,6 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(kani, allow(dead_code))]
 
-//! Whole-workflow budget computation and boundedness policy enforcement.
-
 use crate::ids::StepIdx;
 use crate::workflow::WorkflowError;
 use loop_region::visit_body_region_node;
@@ -22,9 +20,6 @@ pub use validate_error::{BudgetDimension, BudgetError};
 pub use remaining::{BudgetExhaustionOutcome, RemainingBudget, RemainingBudgetError};
 pub(crate) use traversal_error::BudgetTraversalError;
 
-/// Peak branch reservations across Together scopes. Joins release reservations
-/// before subsequent scopes; nested forks add to active outer reservations.
-/// As with structural depth, alternate-entry IR is conservative.
 pub fn compute_max_parallel_in_flight<'a>(
     nodes: impl IntoIterator<Item = &'a crate::workflow::CompiledNode>,
 ) -> Result<u16, WorkflowError> {
@@ -32,13 +27,9 @@ pub fn compute_max_parallel_in_flight<'a>(
     u16::try_from(peak).map_err(|_| WorkflowError::StepCountOverflow { actual: peak })
 }
 
-/// Validates step ceiling dimensions (max_step_budget_per_tick and
-/// max_transitions_per_tick) against hard limits.
 pub fn validate_step_ceilings(
     budget: &AggregateResourceBudget,
 ) -> Result<(), AggregateBudgetError> {
-    // Hard limit for step budget per tick - derived from MAX_STEPS_PER_TICK if defined,
-    // otherwise use a conservative upper bound.
     const HARD_MAX_STEP_BUDGET_PER_TICK: u64 = 1_000_000;
     const HARD_MAX_TRANSITIONS_PER_TICK: u64 = 1_000_000;
 
@@ -132,22 +123,11 @@ impl From<WorkflowError> for BudgetError {
     }
 }
 
-/// Counts the worst-case total number of runtime steps by performing a DFS walk
-/// from the entry node. Unlike a naive unique-node count, this function accounts
-/// for loop iteration limits: when a loop header (ForEachStart, CollectStart,
-/// RepeatStart, ReduceStart) is encountered, the body subgraph step count is
-/// multiplied by the iteration limit and added once for the header itself.
-///
-/// The algorithm works in two phases:
-/// 1. **Body counting phase**: A DFS walk counts unique nodes in each loop body
-///    region (nodes reachable from `body` but not from `done`). This avoids
-///    infinite recursion from back-edges.
-/// 2. **Worst-case multiplication**: Loop body counts are multiplied by the
-///    declared iteration limits and summed with non-loop node counts.
 mod aggregate;
 mod aggregate_validate;
 mod compute;
 mod conditional_counter;
+mod finalize;
 mod lifetime;
 mod parallel;
 mod small_linear;
@@ -214,10 +194,6 @@ mod vb_qi37_2_4_state8_tests;
 
 #[cfg(test)]
 mod depth_overflow_tests {
-    //! Regression tests for CB-004 / `vb-lk26g`:
-    //! `compute_child_depth` must return `BudgetTraversalError::DepthOverflow`
-    //! carrying the actual pre-overflow depth value, not the lossy
-    //! `StepCountOverflow { actual: u64::MAX }` sentinel it used to produce.
 
     use super::BudgetTraversalError;
     use super::depth::compute_child_depth;

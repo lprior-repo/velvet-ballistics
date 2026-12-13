@@ -156,7 +156,6 @@ impl Shard {
         state: RunState,
         finished: bool,
     ) -> Result<(), DriveApplyFailure> {
-        // Reserve before transferring state into the terminal transition.
         self.reserve_terminal_run_slot(run)
             .map_err(DriveApplyFailure::BeforeCommit)?;
         let outcome = if finished {
@@ -204,7 +203,6 @@ impl Shard {
         trace_events: Vec<TraceEvent>,
         finished: bool,
     ) -> Result<(), DriveApplyFailure> {
-        // Reserve without evicting terminal identity before committing this batch.
         self.reserve_terminal_run_slot(run)
             .map_err(DriveApplyFailure::BeforeCommit)?;
         self.append_journal_event_batch(&journal_events)

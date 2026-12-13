@@ -208,3 +208,37 @@ fn decode_and_header_deadline_limits_are_inherited_from_request_digest() -> Test
     }
     Ok(())
 }
+
+#[test]
+fn check_identity_rejects_each_invalid_principal_before_invocation_check() -> TestResult {
+    let (_action, base_decl, base_policy) = fixture()?;
+    let invalid: ApproverId = postcard::from_bytes(&postcard::to_allocvec("")?)?;
+    assert!(!invalid.is_valid());
+
+    let mut d1 = base_decl.clone();
+    let mut p1 = base_policy.clone();
+    d1.subject = invalid.clone();
+    p1.artifact = WorkflowDigest::from_bytes([9; 32]);
+    assert_eq!(
+        check_identity(&d1, &p1),
+        Err(DeclarationRejection::Identity)
+    );
+
+    let mut p2 = base_policy.clone();
+    p2.expected_issuer = invalid.clone();
+    p2.artifact = WorkflowDigest::from_bytes([9; 32]);
+    assert_eq!(
+        check_identity(&base_decl, &p2),
+        Err(DeclarationRejection::Identity)
+    );
+
+    let mut p3 = base_policy.clone();
+    p3.expected_subject = invalid;
+    p3.artifact = WorkflowDigest::from_bytes([9; 32]);
+    assert_eq!(
+        check_identity(&base_decl, &p3),
+        Err(DeclarationRejection::Identity)
+    );
+
+    Ok(())
+}

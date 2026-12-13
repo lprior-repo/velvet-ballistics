@@ -1,6 +1,3 @@
-# Proof Obligation Registry for velvet-ballistics
-# Source of truth for all formal verification requirements
-# Each obligation maps to: section references, proof level, required commands, evidence artifact
 
 proof_levels:
   L0:
@@ -34,9 +31,6 @@ proof_levels:
 
 obligations:
 
-  # ============================================================
-  # CORE TAINT LATTICE (Section 47)
-  # ============================================================
   - id: VB-CORE-TAINT-001
     section: [47]
     statement: |
@@ -126,9 +120,6 @@ obligations:
       - cargo nextest run -p vb_core taint_
     note: "Spec contradiction DRIFT-SECTION-68 - legacy sections claimed Always Clean"
 
-  # ============================================================
-  # STEP STATE MACHINE (Section 45)
-  # ============================================================
   - id: VB-CORE-STATE-001
     section: [45]
     statement: |
@@ -180,9 +171,6 @@ obligations:
     commands:
       - cargo nextest run -p vb_core invalid_transition_rejected_in_run_frame_mark
 
-  # ============================================================
-  # STEP BUDGET (Section 15, 45)
-  # ============================================================
   - id: VB-CORE-BUDGET-001
     section: [15, 45]
     statement: |
@@ -226,9 +214,6 @@ obligations:
       - verus verification/verus/step_budget.rs
       - cargo kani --package vb_core --harness kani_step_budget
 
-  # ============================================================
-  # CHECKED ID INDEXING (Section 9, 15)
-  # ============================================================
   - id: VB-CORE-IDX-001
     section: [9, 15]
     statement: |
@@ -256,11 +241,8 @@ obligations:
     required:
       forbidden_patterns: ["as_usize.*index", "as_usize.*get"]
     commands:
-      - cargo xtask forbidden-scan --pattern as_usize_index --crate vb_core
+      - moon run :quality -- forbidden-scan --pattern as_usize_index --crate vb_core
 
-  # ============================================================
-  # ENGINE SIGNAL (Section 15, 45)
-  # ============================================================
   - id: VB-CORE-SIGNAL-001
     section: [15, 45]
     statement: |
@@ -278,24 +260,6 @@ obligations:
       - cargo fuzz run expr_eval
     note: "Spec contradiction DRIFT-SIGNAL - canonicalize to Finished(SlotValue, Taint)"
 
-  # ============================================================
-  # RESOURCE BUDGET ARITHMETIC (Section 64)
-  # ============================================================
-  # NOTE: VB-CORE-RESOURCE-001/002/003 previously referenced
-  # `verification/verus/resource_budget.rs`, which bound to the
-  # 12-field proof-kernel shadow in
-  # `crates/vb_core/src/proof_kernels/resource_budget.rs` rather
-  # than to the actual production `WholeWorkflowBudget` (24 fields)
-  # in `crates/vb_core/src/budget.rs`. The proof-kernel `Budget`
-  # was a separate verification-only abstraction (Verus/Aeneas
-  # Lean extraction target) and is NOT production. The canonical
-  # production binding for `WholeWorkflowBudget` lives in
-  # `verification/verus/extern_budget_bounded.rs` /
-  # `verification/verus/budget_bounded.rs`. The 12-field shadow
-  # spec was rejected by proof-review.md (4 empty bodies,
-  # vacuous proofs, structurally disconnected from production).
-  # These obligations are redirected to the canonical production-
-  # bound files.
 
   - id: VB-CORE-RESOURCE-001
     section: [64]
@@ -354,9 +318,6 @@ obligations:
       - cargo kani --package vb_core --harness kani_resource_budget_bounded
       - cargo nextest run -p vb_core whole_workflow_budget_within_policy
 
-  # ============================================================
-  # IPC DECODER (Section 18, 21, 50)
-  # ============================================================
   - id: VB-IPC-DECODE-001
     section: [18, 21, 50]
     statement: |
@@ -408,9 +369,6 @@ obligations:
       - cargo nextest run -p vb_ipc decode_frame_roundtrip
     note: "Spec contradiction DRIFT-IPC-FORMAT - Section 18 vs Section 21"
 
-  # ============================================================
-  # RECORD ENVELOPE DECODE (Section 18, 49)
-  # ============================================================
   - id: VB-STORAGE-DECODE-001
     section: [18, 49]
     statement: |
@@ -498,9 +456,6 @@ obligations:
       - cargo nextest run -p vb_storage digest
     note: "Kani leg re-pointed 2026-11-12: kani_record_digest.rs never existed; the digest-before-decode property is the subject of kani_harness_digest_before_postcard in crates/vb_storage/src/verification/kani/kani_postcard_envelope_wire.rs. Kani run 2026-11-12 on this box FAILS pre-existing: 2 of 3302 checks failed (3300 undetermined) — blake3 __cpuid_count InlineAsm is unsupported by Kani, and the harness payload loop exceeds its #[kani::unwind(4)] bound; the harness assertions are undetermined, not passed. No vb_storage code changes in this branch, so the failure is independent of this re-point. Test leg covered by codec::tests::decode_rejects_mismatched_digest_in_header."
 
-  # ============================================================
-  # REPLAY SEAMS (Section 49, 68) - vb-jpq7.24
-  # ============================================================
   - id: VB-STORAGE-REPLAY-001
     section: [49, 68]
     statement: |
@@ -519,9 +474,6 @@ obligations:
       events_for_run_seams: deductively_verified
     note: "Production-bound Verus contracts for journal replay seams; proof binds to exec functions"
 
-  # ============================================================
-  # REPLAY / JOURNAL SAFETY (Section 49, 68)
-  # ============================================================
   - id: VB-REPLAY-001
     section: [49, 68]
     statement: |
@@ -538,16 +490,8 @@ obligations:
     commands:
       - tla2tools JournalBeforeDispatch.tla
       - cargo nextest run -p vb_runtime journal_before
-      - cargo xtask crash-lab --workflow minimal --crash-at action_dispatch
+      - moon run :quality -- crash-lab --workflow minimal --crash-at action_dispatch
 
-  # ============================================================
-  # ACTION DISPATCHER DETERMINISM (Section 49) - production-bound
-  # Verus contracts for vb_runtime::engine::action::execute_do and the
-  # six sibling exec wrappers. Pure projections of every public fn in
-  # crates/vb_runtime/src/engine/action/mod.rs are bound via
-  # assume_specification; outcome-kind validity and discriminant-set
-  # closure are proved non-vacuously.
-  # ============================================================
   - id: VB-RUNTIME-EXEC-DO-001
     section: [49]
     statement: |
@@ -668,11 +612,8 @@ obligations:
       diff_test: [replay_suite]
     commands:
       - cargo nextest run -p vb_storage snapshot_tail_matches_full_journal
-      - cargo xtask diff-test --suite replay
+      - moon run :quality -- diff-test --suite replay
 
-  # ============================================================
-  # FJALL DURABILITY (Section 52)
-  # ============================================================
   - id: VB-STORAGE-FJALL-001
     section: [52]
     statement: |
@@ -690,9 +631,6 @@ obligations:
       - cargo nextest run -p vb_storage fjall_fsync_boundary
     note: "Externally assumed - Fjall fsync correctness is a trusted external dependency"
 
-  # ============================================================
-  # EXPRESSION EVALUATOR (Section 46)
-  # ============================================================
   - id: VB-EXPR-001
     section: [46]
     statement: |
@@ -744,11 +682,6 @@ obligations:
       - cargo fuzz run expr_eval
     note: "Spec contradiction DRIFT-F64 - implement or reject at typecheck"
 
-  # ============================================================
-  # COMPILE DIGEST / PRIMITIVE COVERAGE (Section 21)
-  # Covers canonical_digest completeness per StepPrimitive variant.
-  # Bead: vb-xi2f.31 (Repeat digest coverage).
-  # ============================================================
   - id: VB-COMPILE-DIGEST-REPEAT-001
     section: [21]
     statement: |
@@ -843,8 +776,6 @@ obligations:
       - cargo test --package vb_compile --test digest_repeat_unit test_repeat_same_config -- --nocapture
     note: "Kani blocked by BLOCKER-BLAKE3-INLINEASM. Full vb_compile crate test suite (306 tests) passes, confirming no regression."
 
-  # REFERENCE MODEL CORRECTNESS
-  # ============================================================
   - id: VB-REF-001
     section: [17, 45, 47]
     statement: |
@@ -871,9 +802,6 @@ obligations:
     commands:
       - cargo nextest run -p velvet-ballistics-workspace-tests --test reference_models taint_vs_reference
 
-  # ============================================================
-  # CONCURRENCY SEAMS (Loom)
-  # ============================================================
   - id: VB-CONC-001
     section: [49]
     statement: |
@@ -885,7 +813,7 @@ obligations:
     required:
       loom: journal_writer_queue
     commands:
-      - cargo xtask loom --model journal_writer_queue
+      - moon run :quality -- loom --model journal_writer_queue
 
   - id: VB-CONC-002
     section: [49]
@@ -898,7 +826,7 @@ obligations:
     required:
       loom: action_completion_cancel
     commands:
-      - cargo xtask loom --model action_completion_cancel
+      - moon run :quality -- loom --model action_completion_cancel
 
   - id: VB-CONC-003
     section: [49]
@@ -911,7 +839,7 @@ obligations:
     required:
       loom: timer_fired_cancel
     commands:
-      - cargo xtask loom --model timer_fired_cancel
+      - moon run :quality -- loom --model timer_fired_cancel
 
   - id: VB-CONC-004
     section: [49]
@@ -924,7 +852,7 @@ obligations:
     required:
       loom: shutdown_drain
     commands:
-      - cargo xtask loom --model shutdown_drain
+      - moon run :quality -- loom --model shutdown_drain
 
   - id: VB-CONC-005
     section: [49]
@@ -937,7 +865,7 @@ obligations:
     required:
       loom: bounded_queue
     commands:
-      - cargo xtask loom --model bounded_queue
+      - moon run :quality -- loom --model bounded_queue
 
   - id: VB-CONC-006
     section: [49]
@@ -950,7 +878,7 @@ obligations:
     required:
       loom: shutdown_admission
     commands:
-      - cargo xtask loom --model shutdown_admission
+      - moon run :quality -- loom --model shutdown_admission
 
   - id: VB-CONC-007
     section: [49]
@@ -963,28 +891,10 @@ obligations:
     required:
       loom: queue_full_migration
     commands:
-      - cargo xtask loom --model queue_full_migration
+      - moon run :quality -- loom --model queue_full_migration
 
-# ============================================================
-# VERUS SPEC REGISTRY (STRONG PRODUCTION BINDING)
-# ============================================================
-# Compact registration index of every STRONG-bound Verus spec file
-# under verification/verus/ that establishes an auditable production
-# binding via the extern_*.rs mirror + #[path] mechanism (GOD RULE 2).
-# Each entry maps a spec file to its primary production source. The
-# detailed obligation entries above (VB-*) cite these files where
-# relevant; this section is the canonical lookup for which production
-# source each Verus spec file is bound to.
-#
-# Trust boundary: every extern mirror wraps production exec bodies in
-# #[verifier::external] so Verus verifies only structural resolution,
-# discriminant-set closure, and contract well-formedness — not the
-# production body semantics. Drift between the mirror and the
-# production source is the explicit drift-detection mechanism.
-# ============================================================
 verus_registry:
 
-  # --- vb_core safety kernels ------------------------------------------
   - id: PO-VERUS-001
     description: "WholeWorkflowBudget boundedness: sequential, nested, branch, aggregate, diagnostic totals stay within BoundednessPolicy limits (no u64 overflow on composition)."
     verus: verification/verus/budget_bounded.rs
@@ -1030,7 +940,6 @@ verus_registry:
     verus: verification/verus/try_from_parts.rs
     production: crates/vb_core/src/workflow/mod.rs
 
-  # --- vb_runtime / vb_storage admission gates -------------------------
   - id: PO-VERUS-010
     description: "Accepted-artifact admission: WorkflowDigest, VerificationProof, AcceptedArtifact, prepared-proof shape (gate_count 0, bounded + idempotency claimed), proof_matches_prepared_shape (vb-qi37.4)."
     verus: verification/verus/admission_artifact_model.rs
@@ -1071,38 +980,17 @@ verus_registry:
     verus: verification/verus/idempotency_decision.rs
     production: crates/vb_storage/src/admission.rs
 
-  # --- Recovery kernels -------------------------------------------------
   - id: PO-VERUS-018
     description: "Recovery boundary verification: reject_unsupported_live_frame_state, check_compiled_ir_digest, check_workflow_source_digest, hydration/refusal classification bound to production recovery decision surfaces (PO-003A, PO-011..017, PO-019..020, PO-027..029); digest checks at crates/vb_storage/src/recovery/recover.rs:32-50 and :53-62, classification types in crates/vb_storage/src/recovery/types/ (mod.rs re-exports)."
     verus: verification/verus/recovery_verification.rs
     production: crates/vb_storage/src/recovery/types/mod.rs
 
-  # PO-VERUS-019 (Recovery hydration contracts) DELETED:
-  #   The Verus spec `verification/verus/recovery_hydration_contracts.rs`
-  #   and its companion `extern_recovery_hydration_contracts.rs` and
-  #   `production_inner/recovery_hydration_contracts_production.rs`
-  #   were a vacuum proof. The spec's `recovery_decision_pure` exec
-  #   wrapper took a fabricated `SpecRecoveryInput` (16-field struct)
-  #   with no single production counterpart. The actual production
-  #   hydration decision is split across
-  #   `crates/vb_storage/src/recovery/hydrate/`
-  #   (hydrate_run_frame in mod.rs, hydrate_run_frame_from_events in
-  #   from_events.rs, hydrate_snapshot_tail_preconditions and
-  #   validate_*_metadata in preconditions.rs,
-  #   validate_recovery_data_present in preconditions.rs) and
-  #   `crates/vb_storage/src/recovery/recover.rs`
-  #   (recover_runtime_summary, recover_runtime_frame_seed,
-  #   check_workflow_source_digest, check_compiled_ir_digest), each
-  #   with a signature that cannot be reduced to
-  #   `(SpecRecoveryInput) -> Result<SpecRecoverySuccess, SpecRecoveryError>`.
-  #   Per GOD RULE 2, the file was deleted (not bound).
 
   - id: PO-VERUS-020
     description: "ActionReplayTracker monotonicity: tracker only records action attempts, never rewinds; matches production crates/vb_storage/src/recovery/types/replay.rs:25-245 verbatim (VERUS-REPLAY-004)."
     verus: verification/verus/idempotency_replay_tracker.rs
     production: crates/vb_storage/src/recovery/types/replay.rs
 
-  # --- IPC kernels ------------------------------------------------------
   - id: PO-VERUS-021
     description: "IPC capacity bounds: QueueCapacity::new, MaxPayloadBytes arithmetic bound to production bounded.rs (REFINE-IPC-002 / PO-002)."
     verus: verification/verus/ipc_capacity_bounds.rs
@@ -1118,7 +1006,6 @@ verus_registry:
     verus: verification/verus/ipc_strict_admission.rs
     production: crates/vb_runtime/src/ipc_refinement.rs
 
-  # --- Compile kernels --------------------------------------------------
   - id: PO-VERUS-024
     description: "lower_canonical_collect emission invariants: SpecCompileError::StepFieldShape match; StepIdx/SlotIdx checked bounds (PO-011)."
     verus: verification/verus/collect_lowering.rs
@@ -1162,9 +1049,6 @@ verus_registry:
     verus: verification/verus/vb-6da68-append-strict-commit.rs
     production: crates/vb_storage/src/journal/append.rs
 
-# ============================================================
-# EVIDENCE FORMAT
-# ============================================================
 evidence_schema:
   kind: ProofEvidence
   bead: string
@@ -1187,9 +1071,6 @@ evidence_schema:
     replay_safety: model_checked_and_crash_lab_evidenced | model_checked | fuzzed
     fjall_durability: externally_assumed_with_strict_fsync_boundary | operationally_evidenced
 
-# ============================================================
-# PROOF LEVEL ASSIGNMENTS BY CRATE
-# ============================================================
 proof_matrix:
   vb_core::ids:
     proof_strategy: "Kani + Verus. Prove checked conversion, checked indexing, no unchecked arithmetic/casts."

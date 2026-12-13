@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Together branch failure policy: routing, reservation release, terminal checks.
 
 use super::support::*;
 use vb_core::{CompiledNodeKind, SlotValue};

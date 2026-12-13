@@ -84,7 +84,6 @@ fn missing() -> SlotFlowError {
         reason: SlotFlowFailure::InvalidReference,
     }
 }
-// Historical case identity retained; raw flow success alone is not the acceptance oracle.
 #[test]
 fn raw_flow_does_not_open_constructor() -> Result<(), WorkflowError> {
     let original = f::foreach(3, 3);

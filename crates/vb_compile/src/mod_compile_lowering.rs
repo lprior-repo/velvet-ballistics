@@ -1,5 +1,3 @@
-//! Private compile lowering module.
-
 mod canonical_values;
 mod list_input;
 mod numeric_source_inputs;
@@ -22,16 +20,18 @@ mod part_14;
 mod skipped_outputs;
 mod source_slot_reservation;
 
-// vb-tkcc7: dead always-false-gated kani/ and kani_proofs/ harness dirs deleted outright
-// (stale pre-refactor StepAst refs; no kani CI runner covers vb_compile).
-
 #[cfg(test)]
 mod tests;
 
-// vb-qb2k2: the stale aggregate `property_tests` module is retired because no
-// `property_tests.rs` or `property_tests/mod.rs` exists. Register the focused
-// lowering property suites here so they can exercise private lowering seams
-// without a silent disabled module declaration.
+#[cfg(test)]
+#[path = "mod_compile_lowering/canonical_choose_scoped_tests.rs"]
+mod canonical_choose_scoped_tests;
+#[cfg(test)]
+#[path = "mod_compile_lowering/canonical_collect_scoped_tests.rs"]
+mod canonical_collect_scoped_tests;
+#[cfg(test)]
+#[path = "mod_compile_lowering/canonical_for_each_scoped_tests.rs"]
+mod canonical_for_each_scoped_tests;
 #[cfg(test)]
 #[path = "mod_compile_lowering/canonical_reduce_proptests.rs"]
 mod canonical_reduce_proptests;
@@ -53,24 +53,12 @@ mod proptest_error_parity;
 #[cfg(test)]
 #[path = "proptest_step_offset.rs"]
 mod proptest_step_offset;
-// vb-8eocj.9.1: rebound from dead part_03 caller API to the lexical
-// N-step bounded_collect production lowering.
-#[cfg(test)]
-#[path = "mod_compile_lowering/canonical_choose_scoped_tests.rs"]
-mod canonical_choose_scoped_tests;
-#[cfg(test)]
-#[path = "mod_compile_lowering/canonical_collect_scoped_tests.rs"]
-mod canonical_collect_scoped_tests;
-#[cfg(test)]
-#[path = "mod_compile_lowering/canonical_for_each_scoped_tests.rs"]
-mod canonical_for_each_scoped_tests;
 #[cfg(test)]
 #[path = "mod_compile_lowering/vb_8mdp_7_collect.rs"]
 mod vb_8mdp_7_collect;
 
 #[allow(unused_imports)]
 pub(crate) use part_01::*;
-// compile_source is needed by external integration tests.
 pub use part_01::{author_value_to_owned, compile_source};
 #[allow(unused_imports)]
 pub(crate) use part_02::*;
@@ -103,10 +91,6 @@ pub(crate) use part_14::*;
 #[allow(unused_imports)]
 pub(crate) use vb_core::workflow::{ErrorRouting, NodeContinuation, NodeOutput, NodeRouting};
 
-/// Builds the checked workflow under the execution profile its node set requires.
-///
-/// The profile is chosen once at the compiler boundary: any concurrent node
-/// selects `ConcurrentV3`, everything else keeps the legacy serial profile.
 pub(crate) fn checked_workflow(
     parts: vb_core::WorkflowParts,
 ) -> Result<vb_core::CompiledWorkflow, vb_core::WorkflowError> {

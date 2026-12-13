@@ -1,9 +1,4 @@
-#![allow(dead_code)] // Per-target subsets: each test root imports only the builders it calls.
-//! Shared runtime/config/tick fixtures for workspace_tests targets.
-//!
-//! Hoisted from byte-identical per-file copies (see bead vb-xqcaf wave 2).
-//! `test_config` roots were renamed to `relaxed_config` at call sites;
-//! bodies were identical (32/64/16/8/Relaxed).
+#![allow(dead_code)]
 
 use std::num::NonZeroUsize;
 

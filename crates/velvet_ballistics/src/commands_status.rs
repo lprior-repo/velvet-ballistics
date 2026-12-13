@@ -1,4 +1,3 @@
-//! Runtime status command output.
 #![forbid(unsafe_code)]
 
 use vb_runtime::shard::{Shard, ShardConfig, ShardHealth, ShardStatus};
@@ -6,7 +5,6 @@ use vb_runtime::shard::{Shard, ShardConfig, ShardHealth, ShardStatus};
 use crate::args::{OutputFormat, StatusOptions};
 use crate::cli_envelope;
 
-/// Serializable status view for CLI output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CliStatus {
     pub(crate) health: &'static str,
@@ -22,8 +20,6 @@ pub(crate) struct CliStatus {
     pub(crate) runtime_policy: &'static str,
 }
 
-/// Builds a status snapshot from a transient shard. Optional values are diagnostic overlays for
-/// no-runtime smoke tests and do not mutate a shard.
 pub(crate) fn build_status(options: StatusOptions) -> vb_runtime::RuntimeResult<CliStatus> {
     let shard = Shard::new(ShardConfig::default())?;
     let status = shard.status();

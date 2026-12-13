@@ -1,14 +1,3 @@
-// Unit tests for canonical_digest and digest_step_primitive
-// Bead: vb-xi2f.34 — Finish Digest Semantics
-//
-// These tests exercise the pub(crate) digest functions in
-// mod_compile_lowering::part_05. Because the test module is declared
-// via #[path] inside part_05.rs, it has access to super::* and
-// therefore to canonical_digest and digest_step_primitive.
-//
-// Test plan: UT-1 through UT-8 (Section 9.1)
-// Contract clauses: C1–C10
-
 #![forbid(unsafe_code)]
 
 use super::*;
@@ -16,23 +5,18 @@ use crate::parse_workflow_source;
 use crate::{ScalarValue, StepPrimitive};
 use vb_core::WorkflowDigest;
 
-// ── Helpers ────────────────────────────────────────────────────────
-
-/// Build a Finish StepPrimitive with a String result.
 fn finish_string(value: &str) -> StepPrimitive {
     StepPrimitive::Finish {
         result: ScalarValue::String(value.to_string()),
     }
 }
 
-/// Build a Finish StepPrimitive with an Integer result.
 fn finish_integer(value: i64) -> StepPrimitive {
     StepPrimitive::Finish {
         result: ScalarValue::Integer(value),
     }
 }
 
-/// Hash a manual byte sequence and return the blake3 output bytes.
 fn hash_bytes(data: &[&[u8]]) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     for chunk in data {
@@ -41,67 +25,44 @@ fn hash_bytes(data: &[&[u8]]) -> [u8; 32] {
     hasher.finalize().into()
 }
 
-/// Call digest_step_primitive with a hasher and return the final hash bytes.
 fn hash_primitive(primitive: &StepPrimitive) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     digest_step_primitive(&mut hasher, primitive).expect("valid test primitive");
     hasher.finalize().into()
 }
 
-/// Parse a minimal YAML source and return its canonical digest.
 fn digest_yaml(yaml: &str) -> WorkflowDigest {
     let source = parse_workflow_source(yaml).expect("valid YAML must parse");
     canonical_digest(&source).expect("valid test input")
 }
 
-// ── UT-1: Finish discriminator prefix (B9) ─────────────────────────
-
-/// Verify that digest_step_primitive writes b"finish" discriminator
-/// for a Finish primitive. The digest produced by the function (which
-/// writes b"finish" + result encoding) differs from a digest produced
-/// by hashing only the result encoding without the discriminator.
 #[test]
 fn digest_step_primitive_finish_writes_finish_discriminator() {
     let primitive = finish_integer(42);
 
-    // Hash produced by digest_step_primitive: b"finish" + 42i64 LE
     let actual = hash_primitive(&primitive);
 
-    // Hash produced manually: only 42i64 LE (no discriminator)
     let manual_no_discriminator = hash_bytes(&[&42_i64.to_le_bytes()]);
 
-    // Hashes must differ — discriminator changes digest
     assert_ne!(
         actual, manual_no_discriminator,
         "Finish discriminator must affect the digest"
     );
 
-    // New encoding: b"finish" + type tag (0x02 for i64) + tagged i64 value
-    // Type tag adds domain separation between string and integer results
-    let manual_with_discriminator = hash_bytes(&[
-        b"finish",
-        &[0x02], // Integer type tag
-        &[0x02], // TAG_I64
-        &42_i64.to_le_bytes(),
-    ]);
+    let manual_with_discriminator =
+        hash_bytes(&[b"finish", &[0x02], &[0x02], &42_i64.to_le_bytes()]);
 
-    // Hashes must match — encoding is deterministic
     assert_eq!(
         actual, manual_with_discriminator,
         "Finish encoding must match manual b\"finish\" + type tag + tagged i64 bytes"
     );
 }
 
-// ── UT-2: String result encoding (B10) ─────────────────────────────
-
-/// Verify that digest_step_primitive encodes String result as
-/// b"finish" followed by the raw UTF-8 bytes of the string.
 #[test]
 fn digest_step_primitive_finish_encodes_string_result_as_utf8_bytes() {
     let primitive = finish_string("my_output");
 
     let actual = hash_primitive(&primitive);
-    // New encoding: b"finish" + type tag (0x01 for string) + tagged string value
     let value_bytes = b"my_output";
     let len = u32::try_from(value_bytes.len())
         .unwrap_or(u32::MAX)
@@ -114,12 +75,10 @@ fn digest_step_primitive_finish_encodes_string_result_as_utf8_bytes() {
     );
 }
 
-/// String empty case: empty string result still writes discriminator.
 #[test]
 fn digest_step_primitive_finish_encodes_empty_string() {
     let primitive = finish_string("");
     let actual = hash_primitive(&primitive);
-    // New encoding: b"finish" + type tag (0x01) + tagged empty string
     let len = u32::try_from(0).unwrap_or(u32::MAX).to_le_bytes();
     let expected = hash_bytes(&[b"finish", &[0x01], &[0x01], &len]);
 
@@ -128,7 +87,6 @@ fn digest_step_primitive_finish_encodes_empty_string() {
         "Finish String result empty string must produce valid hash"
     );
 
-    // Differ from Integer(0) encoding
     let int_primitive = finish_integer(0);
     let int_hash = hash_primitive(&int_primitive);
     assert_ne!(
@@ -137,13 +95,11 @@ fn digest_step_primitive_finish_encodes_empty_string() {
     );
 }
 
-/// Unicode: non-ASCII string content is hashed as raw UTF-8 bytes.
 #[test]
 fn digest_step_primitive_finish_encodes_unicode_string() {
     let primitive = finish_string("ré∑umé");
 
     let actual = hash_primitive(&primitive);
-    // New encoding: b"finish" + type tag (0x01) + tagged string value
     let value_bytes = "ré∑umé".as_bytes();
     let len = u32::try_from(value_bytes.len())
         .unwrap_or(u32::MAX)
@@ -156,16 +112,11 @@ fn digest_step_primitive_finish_encodes_unicode_string() {
     );
 }
 
-// ── UT-3: Integer result encoding (B11) ────────────────────────────
-
-/// Verify that digest_step_primitive encodes Integer result as
-/// b"finish" followed by i64::to_le_bytes().
 #[test]
 fn digest_step_primitive_finish_encodes_integer_result_as_le_bytes() {
     let primitive = finish_integer(42);
 
     let actual = hash_primitive(&primitive);
-    // New encoding: b"finish" + type tag (0x02) + tagged i64 value
     let expected = hash_bytes(&[b"finish", &[0x02], &[0x02], &42_i64.to_le_bytes()]);
 
     assert_eq!(
@@ -174,13 +125,11 @@ fn digest_step_primitive_finish_encodes_integer_result_as_le_bytes() {
     );
 }
 
-/// Integer zero: all-zero LE bytes.
 #[test]
 fn digest_step_primitive_finish_encodes_integer_zero() {
     let primitive = finish_integer(0);
 
     let actual = hash_primitive(&primitive);
-    // New encoding: b"finish" + type tag (0x02) + tagged i64 value
     let expected = hash_bytes(&[b"finish", &[0x02], &[0x02], &[0u8; 8]]);
 
     assert_eq!(
@@ -189,13 +138,11 @@ fn digest_step_primitive_finish_encodes_integer_zero() {
     );
 }
 
-/// Integer negative: -1 produces all-0xFF LE bytes.
 #[test]
 fn digest_step_primitive_finish_encodes_integer_negative() {
     let primitive = finish_integer(-1);
 
     let actual = hash_primitive(&primitive);
-    // New encoding: b"finish" + type tag (0x02) + tagged i64 value
     let expected = hash_bytes(&[b"finish", &[0x02], &[0x02], &[0xFF_u8; 8]]);
 
     assert_eq!(
@@ -204,13 +151,11 @@ fn digest_step_primitive_finish_encodes_integer_negative() {
     );
 }
 
-/// Integer i64::MIN: boundary value.
 #[test]
 fn digest_step_primitive_finish_encodes_integer_min() {
     let primitive = finish_integer(i64::MIN);
 
     let actual = hash_primitive(&primitive);
-    // New encoding: b"finish" + type tag (0x02) + tagged i64 value
     let expected = hash_bytes(&[b"finish", &[0x02], &[0x02], &i64::MIN.to_le_bytes()]);
 
     assert_eq!(
@@ -219,13 +164,11 @@ fn digest_step_primitive_finish_encodes_integer_min() {
     );
 }
 
-/// Integer i64::MAX: boundary value.
 #[test]
 fn digest_step_primitive_finish_encodes_integer_max() {
     let primitive = finish_integer(i64::MAX);
 
     let actual = hash_primitive(&primitive);
-    // New encoding: b"finish" + type tag (0x02) + tagged i64 value
     let expected = hash_bytes(&[b"finish", &[0x02], &[0x02], &i64::MAX.to_le_bytes()]);
 
     assert_eq!(
@@ -234,10 +177,6 @@ fn digest_step_primitive_finish_encodes_integer_max() {
     );
 }
 
-// ── UT-4: String vs Integer discrimination (B15) ────────────────────
-
-/// Verify that Finish { result: String("42") } and
-/// Finish { result: Integer(42) } produce different digests.
 #[test]
 fn digest_step_primitive_finish_string_vs_integer_produce_different_encoding_bytes() {
     let string_prim = finish_string("42");
@@ -252,8 +191,6 @@ fn digest_step_primitive_finish_string_vs_integer_produce_different_encoding_byt
     );
 }
 
-/// Verify that Finish String and Finish Integer have different encoding
-/// lengths (String is variable-length, Integer is always 8 bytes).
 #[test]
 fn digest_step_primitive_finish_string_and_integer_have_different_byte_lengths() {
     let string_prim = finish_string("42");
@@ -268,9 +205,6 @@ fn digest_step_primitive_finish_string_and_integer_have_different_byte_lengths()
     );
 }
 
-// ── UT-5: Canonical digest determinism (B6) ─────────────────────────
-
-/// Verify that canonical_digest returns identical digests for identical sources.
 #[test]
 fn canonical_digest_is_deterministic_for_identical_source() {
     let yaml = r#"version: velvet-ballistics/v1
@@ -289,7 +223,6 @@ steps:
         d1, d2,
         "canonical_digest must be deterministic for identical source"
     );
-    // Digest must be non-zero
     let zero = WorkflowDigest::from_bytes([0u8; 32]);
     assert_ne!(
         d1, zero,
@@ -297,9 +230,6 @@ steps:
     );
 }
 
-// ── UT-6: Step ID sensitivity (B4) ─────────────────────────────────
-
-/// Verify that changing the Finish step's id changes the canonical digest.
 #[test]
 fn canonical_digest_sensitive_to_step_id() {
     let yaml_a = r#"version: velvet-ballistics/v1
@@ -329,9 +259,6 @@ steps:
     );
 }
 
-// ── UT-7: Version field contribution (B1) ─────────────────────────
-
-/// Verify that the workflow version field contributes to the digest.
 #[test]
 fn canonical_digest_includes_version_field() {
     let yaml_v1 = r#"version: velvet-ballistics/v1
@@ -361,7 +288,6 @@ steps:
     );
 }
 
-/// Verify that the workflow name field contributes to the digest.
 #[test]
 fn canonical_digest_includes_name_field() {
     let yaml_a = r#"version: velvet-ballistics/v1
@@ -391,22 +317,10 @@ steps:
     );
 }
 
-// ── UT-8: Unknown ScalarValue → b"unsupported" (B12) ─────────────
-
-/// Verify that both String and Integer ScalarValue variants are
-/// explicitly matched in digest_step_primitive (not falling through
-/// to the `_` arm that produces b"unsupported").
-///
-/// Since ScalarValue is #[non_exhaustive], we cannot construct a new variant
-/// from outside the defining crate. We verify that current variants produce
-/// hashes that differ from the "unsupported" fallback, proving they are
-/// matched explicitly.
 #[test]
 fn digest_step_primitive_finish_writes_unsupported_for_unknown_scalar_value() {
-    // The `_` arm produces: b"finish" + b"unsupported"
     let unsupported_hash = hash_bytes(&[b"finish", b"unsupported"]);
 
-    // Verify String variant is matched explicitly
     let string_prim = finish_string("test_unsupported_check");
     let string_hash = hash_primitive(&string_prim);
     assert_ne!(
@@ -414,7 +328,6 @@ fn digest_step_primitive_finish_writes_unsupported_for_unknown_scalar_value() {
         "String variant must NOT fall through to the `_` arm"
     );
 
-    // Verify Integer variant is matched explicitly
     let int_prim = finish_integer(0);
     let int_hash = hash_primitive(&int_prim);
     assert_ne!(
@@ -423,9 +336,6 @@ fn digest_step_primitive_finish_writes_unsupported_for_unknown_scalar_value() {
     );
 }
 
-// ── Additional: Trigger field sensitivity ────────────────────────
-
-/// Verify that different trigger types produce different digests.
 #[test]
 fn canonical_digest_sensitive_to_trigger_type() {
     let yaml_manual = r#"version: velvet-ballistics/v1
@@ -455,7 +365,6 @@ steps:
     );
 }
 
-/// Verify that schedule cron parameter changes digest.
 #[test]
 fn canonical_digest_sensitive_to_schedule_param() {
     let yaml_a = r#"version: velvet-ballistics/v1
@@ -487,8 +396,6 @@ steps:
     );
 }
 
-/// Verify that different finish result Integer values produce different digests
-/// at the unit level (direct canonical_digest call).
 #[test]
 fn canonical_digest_sensitive_to_finish_integer_value() {
     let yaml_0 = r#"version: velvet-ballistics/v1
@@ -518,7 +425,6 @@ steps:
     );
 }
 
-/// Verify that different finish result String values produce different digests.
 #[test]
 fn canonical_digest_sensitive_to_finish_string_value() {
     let yaml_a = r#"version: velvet-ballistics/v1
@@ -556,7 +462,6 @@ steps:
     );
 }
 
-/// Verify that step count changes digest (multi-step vs single-step).
 #[test]
 fn canonical_digest_sensitive_to_step_count() {
     let yaml_1step = r#"version: velvet-ballistics/v1
@@ -590,7 +495,6 @@ steps:
     );
 }
 
-/// Verify that identical multi-step workflows produce identical digests.
 #[test]
 fn canonical_digest_deterministic_for_multi_step_workflow() {
     let yaml = r#"version: velvet-ballistics/v1

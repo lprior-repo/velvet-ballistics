@@ -1,11 +1,9 @@
 #![forbid(unsafe_code)]
-//! Dimension-by-dimension comparison of two workflow models.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::model::WorkflowModel;
 
-/// One detected semantic difference.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Change {
     pub(super) category: &'static str,
@@ -16,7 +14,6 @@ fn change(category: &'static str, message: String) -> Change {
     Change { category, message }
 }
 
-/// Every semantic difference between `old` and `new`, grouped by dimension.
 pub(super) fn compare(old: &WorkflowModel, new: &WorkflowModel) -> Vec<Change> {
     let mut changes = Vec::new();
     if old.name != new.name {

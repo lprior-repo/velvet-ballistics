@@ -21,21 +21,6 @@ type AwaitingTimerPlan = (
 );
 
 impl Shard {
-    /// Handles an ask answer for a suspended run.
-    ///
-    /// # Flux refinement (PO-vb282my-AA-FLUX-001):
-    /// Atomic journal-before-mutation ordering guarantee:
-    /// SlotWritten, AskAnswered, and StepSucceeded are appended as one
-    /// same-run journal batch. The shard advances the per-run sequence only
-    /// after the batch returns Ok, so a failed answer append cannot leave a
-    /// partial durable prefix or mutate the live run frame / pending timer.
-    ///
-    /// Flux signature (requires flux-rs toolchain):
-    /// ```flux
-    /// #[flux_rs::sig(fn(&mut Shard, answer: AskAnswer) -> RuntimeResult<()>
-    ///     ensures result.is_err() || journal_has(SlotWritten{run, slot})
-    /// )]
-    /// ```
     pub(crate) fn handle_ask_answer(&mut self, answer: AskAnswer) -> RuntimeResult<()> {
         let run = answer.ticket.run;
         self.validate_ask_answer_request(run, answer)?;

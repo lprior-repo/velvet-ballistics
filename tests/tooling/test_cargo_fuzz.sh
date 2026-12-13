@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Integration tests for cargo fuzz (I33-I36)
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 PASSED=0; FAILED=0
@@ -29,7 +28,6 @@ test_i34() {
     printf 'SKIP: cargo fuzz not available\n'; return 0
   fi
   local out; out="$(cargo fuzz list 2>&1)"; local rc=$?
-  # Aligned with I33: fail on non-zero exit (tool is confirmed available via --help above)
   [ "$rc" -eq 0 ] || { printf 'exit %d\n' "$rc"; return 1; }
   local cnt; cnt="$(echo "$out" | grep -c . || echo 0)"
   [ "$cnt" -ge 1 ] || { printf '0 targets\n'; return 1; }

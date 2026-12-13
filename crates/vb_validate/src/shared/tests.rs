@@ -65,8 +65,6 @@ fn validate_convenience_catches_bad_slot_reference() {
 
 #[test]
 fn selective_gates_skip_disabled() {
-    // Gate 9 catches out-of-range slot refs; disable it and the same
-    // parts should pass.
     let node = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::Nop,
@@ -83,9 +81,6 @@ fn selective_gates_skip_disabled() {
 
 #[test]
 fn pipeline_short_circuits_on_first_error() {
-    // Construct parts that fail gate 9 (slot out of range). Gate 7 would
-    // also fail if the stack depth is wrong, but we set up a case where
-    // only gate 9 fails.
     let node = vb_core::workflow::node(
         StepIdx::new(0),
         CompiledNodeKind::Nop,

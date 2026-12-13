@@ -1,5 +1,3 @@
-# Verus proof verification tasks
-# These tasks run formal verification using the Verus proof engine
 
 fileGroups:
   verus_sources:

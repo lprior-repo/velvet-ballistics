@@ -1,42 +1,8 @@
-// SPDX-License-Identifier: MIT
-//
-// ============================================================================
-// IN-TREE PRODUCTION-SOURCE MIRROR for strict-admission witness
-// ============================================================================
-//
-// This file is a VERBATIM mirror of the production strict-admission
-// witness types and decision fns.
-//
-// DRIFT POLICY: `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:91-113`
-// Production source coverage:
-//   - `SpecRuntimePolicy`  <- mirror of `vb_core::policy::RuntimePolicy`
-//                                (crates/vb_core/src/policy.rs)
-//   - `SpecWitnessKind`    <- mirror of strict-admission witness kinds
-//   - `SpecStrictWitnessResult`
-//                              <- mirror of strict-admission decision
-//                                 output variants at
-//                                 crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:91-113
-//   - `production_strict_like`        <- production strict-policy gate
-//   - `production_storage_backed`     <- production storage-backed gate
-//   - `strict_admission_witness_decision`
-//                                       <- production composite decision fn:
-//                                          strict-like policy plus a
-//                                          storage-backed witness plus the
-//                                          prepared-proof shape
-//                                          (verification_proof_core at
-//                                          crates/vb_storage/src/admission/proof.rs:103-118;
-//                                          enforced by verify_accepted_artifact at
-//                                          crates/vb_storage/src/admission/verification.rs:60-90,
-//                                          which rejects any deviation with
-//                                          ArtifactEvidenceInvalid). The
-//                                          legacy 15-gate shape is the
-//                                          AlwaysPresentArtifactStore fixture
-//                                          only
-//                                          (crates/vb_runtime/src/admission/parts/chunk_003_stores.rs:74-91).
-// Regenerate this file whenever production changes. Any rename of
-// `SpecRuntimePolicy`, `SpecWitnessKind`, or `SpecStrictWitnessResult`
-// variants breaks the `extern_strict_admission_witness` Verus build
-// at compile time.
+// DRIFT POLICY: `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:67-89`
+//                                 crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:67-89
+//                                          crates/vb_storage/src/admission/proof.rs:63-78;
+//                                          crates/vb_storage/src/admission/verification.rs:56-84,
+//                                          (crates/vb_runtime/src/admission/parts/chunk_003_stores.rs:59-76).
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
@@ -98,13 +64,7 @@ pub fn strict_admission_witness_decision(
     } else if !production_storage_backed(witness) {
         SpecStrictWitnessResult::WitnessNotStorageBacked
     } else if gate_count != 0 {
-        // Prepared gate count: `verification_proof_core` forces
-        // gate_count 0 for every admitted artifact
-        // (crates/vb_storage/src/admission/proof.rs:103-118). The literal is
-        // used here rather than a named const: a `pub const` in this
-        // mirror triggers a known Verus erasure bug (see the
-        // spec-side PREPARED_GATE_COUNT in strict_admission_witness.rs
-        // for the same work-around as REQUIRED_GATE_COUNT).
+        // (crates/vb_storage/src/admission/proof.rs:63-78). The literal is
         SpecStrictWitnessResult::GateCountInvalid
     } else if !prepared_proof_shape {
         SpecStrictWitnessResult::RequiredProofFlagMissing

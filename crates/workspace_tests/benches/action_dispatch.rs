@@ -1,7 +1,3 @@
-//! Action dispatch benchmarks.
-//!
-//! Measures ActionRegistry dispatch overhead with 1, 10, and 100 registered actions.
-
 #![allow(missing_docs)]
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
@@ -25,7 +21,6 @@ fn metadata(name: &str, fixture_bytes: usize, extra: &str) -> String {
     )
 }
 
-/// Creates an ActionRegistry with `count` registered actions.
 fn registry_with_n_actions(count: usize) -> ActionRegistry {
     let mut registry = ActionRegistry::new();
     let mut i = 0usize;
@@ -41,7 +36,6 @@ fn registry_with_n_actions(count: usize) -> ActionRegistry {
     registry
 }
 
-/// Creates a simple ActionInput for the given action ID.
 fn action_input(action: ActionId) -> vb_core::action::ActionResult<ActionInput> {
     let contract = action_contract(action);
     let payload = [0u8];
@@ -78,7 +72,6 @@ fn action_input_or_exit(action: ActionId) -> ActionInput {
     }
 }
 
-/// Creates an ActionContract for the given action ID.
 fn action_contract(action: ActionId) -> ActionContract {
     let name = match ActionName::new(format!("test-action-{}", action.get())) {
         Ok(value) => value,
@@ -106,7 +99,6 @@ fn bench_action_dispatch(c: &mut Criterion) {
 
     let mut group = c.benchmark_group("action_dispatch");
 
-    // Single registered action
     {
         let fixture_bytes = 1usize;
         group.throughput(Throughput::Elements(1));
@@ -121,7 +113,6 @@ fn bench_action_dispatch(c: &mut Criterion) {
                     let input = action_input_or_exit(ActionId::new(0));
                     let contract = action_contract(ActionId::new(0));
                     let result = registry_1.dispatch(black_box(&input), black_box(&contract));
-                    // Exact assertion: dispatch must succeed with known outcome
                     assert!(
                         result.is_ok(),
                         "dispatch of registered action 0 must succeed"
@@ -138,7 +129,6 @@ fn bench_action_dispatch(c: &mut Criterion) {
         );
     }
 
-    // 10 registered actions
     {
         let fixture_bytes = 10usize;
         group.throughput(Throughput::Elements(10));
@@ -153,7 +143,6 @@ fn bench_action_dispatch(c: &mut Criterion) {
                     let input = action_input_or_exit(ActionId::new(9));
                     let contract = action_contract(ActionId::new(9));
                     let result = registry_10.dispatch(black_box(&input), black_box(&contract));
-                    // Exact assertion: last registered action must dispatch correctly
                     assert!(
                         result.is_ok(),
                         "dispatch of action 9 must succeed with 10-action registry"
@@ -170,7 +159,6 @@ fn bench_action_dispatch(c: &mut Criterion) {
         );
     }
 
-    // 100 registered actions
     {
         let fixture_bytes = 100usize;
         group.throughput(Throughput::Elements(100));
@@ -185,7 +173,6 @@ fn bench_action_dispatch(c: &mut Criterion) {
                     let input = action_input_or_exit(ActionId::new(99));
                     let contract = action_contract(ActionId::new(99));
                     let result = registry_100.dispatch(black_box(&input), black_box(&contract));
-                    // Exact assertion: last action in 100-action registry
                     assert!(
                         result.is_ok(),
                         "dispatch of action 99 must succeed with 100-action registry"
@@ -202,7 +189,6 @@ fn bench_action_dispatch(c: &mut Criterion) {
         );
     }
 
-    // Unknown action dispatch — error path
     {
         let fixture_bytes = 10usize;
         group.bench_function(
@@ -213,10 +199,9 @@ fn bench_action_dispatch(c: &mut Criterion) {
             ),
             |b| {
                 b.iter(|| {
-                    let input = action_input_or_exit(ActionId::new(999)); // Not registered
+                    let input = action_input_or_exit(ActionId::new(999));
                     let contract = action_contract(ActionId::new(999));
                     let result = registry_10.dispatch(black_box(&input), black_box(&contract));
-                    // Exact assertion: must return UnknownAction error
                     assert!(result.is_err(), "dispatch of unknown action must fail");
                     let err = result.expect_err("error");
                     match err {
@@ -231,7 +216,6 @@ fn bench_action_dispatch(c: &mut Criterion) {
         );
     }
 
-    // Resolve compile-time — lookup without dispatch
     {
         let fixture_bytes = 10usize;
         group.bench_function(
@@ -243,7 +227,6 @@ fn bench_action_dispatch(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let result = registry_10.resolve_compile_time(black_box(ActionId::new(5)));
-                    // Exact assertion: action 5 must resolve to correct contract
                     assert!(
                         result.is_ok(),
                         "resolve_compile_time of action 5 must succeed"
@@ -256,8 +239,6 @@ fn bench_action_dispatch(c: &mut Criterion) {
         );
     }
 
-    // Resolve compile-time — lookup cycling through all registered ids, so no
-    // single-id specialization can stand in for the lookup cost.
     {
         let fixture_bytes = 10usize;
         group.bench_function(

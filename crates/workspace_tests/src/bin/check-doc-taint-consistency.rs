@@ -1,7 +1,3 @@
-//! Doc taint consistency checker CLI.
-//!
-//! Pure calculation is in the doc_taint_consistency module; this is the shell.
-
 use std::io::{self, Write};
 use std::path::Path;
 

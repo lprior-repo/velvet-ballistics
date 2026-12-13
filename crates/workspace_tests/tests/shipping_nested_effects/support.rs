@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Shared owned-admission fixture for three-level nested effect qualification.
-//!
-//! Bead: vb-eirmk.4.7.3. Every case starts from real source bytes, compiles to
-//! checked IR, is admitted as an owned submission on a strict Fjall journal,
-//! and drives the public `Runtime` ports.
 
 use std::num::NonZeroUsize;
 use std::sync::Arc;
@@ -31,7 +26,6 @@ fn current_time_millis() -> TestResult<u64> {
     Ok(u64::try_from(millis)?)
 }
 
-/// One owned submission whose Fjall directory survives runtime drops.
 pub(crate) struct Case {
     pub(crate) directory: tempfile::TempDir,
     pub(crate) workflow: CompiledWorkflow,
@@ -213,7 +207,6 @@ pub(crate) fn run_finished(events: &[JournalEvent]) -> TestResult<(SlotValue, Ta
     Ok((postcard::from_bytes(bytes)?, taint))
 }
 
-/// Asserts the run reached exactly one clean terminal completion.
 pub(crate) fn assert_completed(runtime: &Runtime, events: &[JournalEvent]) {
     assert_eq!(runtime.counters_snapshot().runs_completed, 1, "{events:?}");
     assert_eq!(runtime.counters_snapshot().runs_failed, 0, "{events:?}");
@@ -226,7 +219,6 @@ pub(crate) fn assert_completed(runtime: &Runtime, events: &[JournalEvent]) {
     );
 }
 
-/// Journal length used to prove a refused authority appended nothing.
 pub(crate) fn journal_len(case: &Case, journal: &FjallJournal) -> TestResult<usize> {
     Ok(case.events(journal)?.len())
 }

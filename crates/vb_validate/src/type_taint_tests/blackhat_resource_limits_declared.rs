@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// BLACKHAT: Resource limits - declared exceeding hard limits
-// ---------------------------------------------------------------------------
 
 #[test]
 fn blackhat_max_accessors_exceeding_hard_limit_rejected() {

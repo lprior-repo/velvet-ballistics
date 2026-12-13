@@ -1,25 +1,8 @@
 #![forbid(unsafe_code)]
-//! ResourceContract type integrity tests (Behaviors B1–B5).
-//! Bead: vb-xi2f.35 — P1: digest covers resource contract semantics.
-//!
-//! Verifies that ResourceContract has exactly 17 fields including
-//! max_transitions_per_tick and allows_secret_results.
 
 use vb_core::ResourceContract;
 use vb_core::workflow::{SecretResultPolicy, node};
 
-// ---------------------------------------------------------------------------
-// B1: Canonical type has exactly 17 fields
-// ---------------------------------------------------------------------------
-
-/// This test proves that ResourceContract has exactly 17 fields by
-/// constructing the struct with all 17 fields named. If a field is missing,
-/// this won't compile. If an extra field is expected but missing, the
-/// struct literal will have an extra `..ResourceContract::DEFAULT` but
-/// still produce a compilation error for the missing field.
-///
-/// This is primarily a COMPILE-TIME test — the runtime assertions just
-/// provide additional confidence.
 #[test]
 fn resource_contract_canonical_type_has_17_fields() {
     let c = ResourceContract {
@@ -43,7 +26,6 @@ fn resource_contract_canonical_type_has_17_fields() {
         allows_secret_results: SecretResultPolicy::Deny,
     };
 
-    // Verify field values reflect what we set
     assert_eq!(c.max_steps, 1);
     assert_eq!(c.max_slots, 1);
     assert_eq!(c.max_constants, 1);
@@ -63,10 +45,6 @@ fn resource_contract_canonical_type_has_17_fields() {
     assert_eq!(c.max_journal_batch_bytes, 1);
     assert_eq!(c.allows_secret_results, SecretResultPolicy::Deny);
 }
-
-// ---------------------------------------------------------------------------
-// B2: CompiledWorkflow accepts 17-field ResourceContract
-// ---------------------------------------------------------------------------
 
 #[test]
 fn compiled_workflow_accepts_17_field_resource_contract() -> Result<(), Box<dyn std::error::Error>>
@@ -104,10 +82,6 @@ fn compiled_workflow_accepts_17_field_resource_contract() -> Result<(), Box<dyn 
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// B3: resource_contract() returns full 17-field contract
-// ---------------------------------------------------------------------------
 
 #[test]
 fn compiled_workflow_resource_contract_returns_full_17_field_contract()
@@ -158,7 +132,6 @@ fn compiled_workflow_resource_contract_returns_full_17_field_contract()
         SecretResultPolicy::Allow,
         "allows_secret_results roundtrip"
     );
-    // Spot-check a few more fields to ensure full roundtrip
     assert_eq!(
         returned.max_input_bytes, c.max_input_bytes,
         "max_input_bytes roundtrip"
@@ -175,24 +148,6 @@ fn compiled_workflow_resource_contract_returns_full_17_field_contract()
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// B4/B5: Import paths (static checks)
-// ---------------------------------------------------------------------------
-//
-// B4: Validation imports canonical type — verified by B2 and B3 which
-//     successfully construct and validate WorkflowParts with the 17-field
-//     ResourceContract. If validation imported the 16-field duplicate,
-//     these tests would fail with type mismatches.
-//
-// B5: 16-field duplicate is inaccessible — verified by the fact that
-//     ResourceContract (from vb_core) has exactly 17 fields. Any code
-//     depending on a 16-field variant would fail to compile against
-//     the public API.
-
-// ---------------------------------------------------------------------------
-// Additional: DEFAULT contract has 17 reasonable values
-// ---------------------------------------------------------------------------
-
 #[test]
 fn resource_contract_default_has_reasonable_values() {
     let c = ResourceContract::DEFAULT;
@@ -206,7 +161,6 @@ fn resource_contract_default_has_reasonable_values() {
         c.max_transitions_per_tick > 0,
         "DEFAULT max_transitions_per_tick must be > 0"
     );
-    // allows_secret_results defaults to false (conservative)
     assert_eq!(
         c.allows_secret_results,
         SecretResultPolicy::Deny,
@@ -214,25 +168,16 @@ fn resource_contract_default_has_reasonable_values() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Additional: ResourceContract implements Copy (transparently)
-// ---------------------------------------------------------------------------
-
 #[test]
 fn resource_contract_is_copy() {
     let c = ResourceContract::DEFAULT;
-    let c2 = c; // Copy, not move
+    let c2 = c;
     assert_eq!(c, c2);
 }
-
-// ---------------------------------------------------------------------------
-// Additional: ResourceContract field-level doc-check
-// ---------------------------------------------------------------------------
 
 #[test]
 fn resource_contract_all_17_fields_accessible() {
     let c = ResourceContract::DEFAULT;
-    // Access all fields — this is a compile-time check that each field exists
     let _fields = (
         c.max_steps,
         c.max_slots,

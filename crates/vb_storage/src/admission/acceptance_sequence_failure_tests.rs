@@ -1,5 +1,3 @@
-//! Failure-mode tests for the artifact acceptance sequence counter and issuance path.
-
 use crate::admission::*;
 use crate::error::JournalError;
 use crate::types::EventSeq;
@@ -7,7 +5,6 @@ use vb_core::RuntimePolicy;
 
 use super::{minimal_workflow, temp_journal};
 
-/// Shared helper: read counter value or report error/absent.
 fn counter_value(journal: &crate::FjallJournal) -> Result<Option<u64>, String> {
     let raw = journal
         .artifact_acceptance
@@ -28,7 +25,6 @@ fn counter_value(journal: &crate::FjallJournal) -> Result<Option<u64>, String> {
     }
 }
 
-/// Shared helper: verify compiled-IR keyspace is empty.
 fn compiled_empty(journal: &crate::FjallJournal) -> Result<(), String> {
     if journal.compiled_ir.iter().next().is_some() {
         return Err("compiled_ir should be empty but has entries".to_string());
@@ -36,7 +32,6 @@ fn compiled_empty(journal: &crate::FjallJournal) -> Result<(), String> {
     Ok(())
 }
 
-/// Shared helper: full artifact readback and verification.
 fn verify_artifact_readback(
     journal: &crate::FjallJournal,
     digest: vb_core::WorkflowDigest,
@@ -69,7 +64,6 @@ fn verify_artifact_readback(
     Ok(())
 }
 
-/// Strict durability failure is precommit; counter must remain at 0.
 #[test]
 fn strict_persist_failure_is_precommit_counter_unchanged() -> Result<(), String> {
     let journal = temp_journal().map_err(|e| format!("temp_journal: {e}"))?;
@@ -102,7 +96,6 @@ fn strict_persist_failure_is_precommit_counter_unchanged() -> Result<(), String>
     Ok(())
 }
 
-/// Batch commit failure is precommit; counter and artifact keyspace must remain unchanged.
 #[test]
 fn batch_commit_failure_is_precommit_no_state_change() -> Result<(), String> {
     let journal = temp_journal().map_err(|e| format!("temp_journal: {e}"))?;
@@ -138,8 +131,6 @@ fn batch_commit_failure_is_precommit_no_state_change() -> Result<(), String> {
     Ok(())
 }
 
-/// Compiled-IR readback failure occurs AFTER commit; counter advances and
-/// artifact record exists despite the error.
 #[test]
 fn compiled_ir_readback_failure_is_postcommit_artifact_exists() -> Result<(), String> {
     let journal = temp_journal().map_err(|e| format!("temp_journal: {e}"))?;
@@ -184,8 +175,6 @@ fn compiled_ir_readback_failure_is_postcommit_artifact_exists() -> Result<(), St
     Ok(())
 }
 
-/// Invalid workflow canonical digest is rejected before any counter or artifact
-/// mutation. This tests the checksum validation gate.
 #[test]
 fn invalid_workflow_canonical_digest_rejected_before_mutation() -> Result<(), String> {
     let journal = temp_journal().map_err(|e| format!("temp_journal: {e}"))?;
@@ -221,8 +210,6 @@ fn invalid_workflow_canonical_digest_rejected_before_mutation() -> Result<(), St
     Ok(())
 }
 
-/// Counter overflow: at u64::MAX - 1, one more submission succeeds at u64::MAX,
-/// then the next fails with SequenceOverflow.
 #[test]
 fn counter_overflow_at_u64_max() -> Result<(), String> {
     let journal = temp_journal().map_err(|e| format!("temp_journal: {e}"))?;

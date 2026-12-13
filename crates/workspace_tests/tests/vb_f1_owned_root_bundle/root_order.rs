@@ -6,7 +6,6 @@ use vb_core::workflow::{CompiledInputConstraint, CompiledInputSlot, InputSlotKin
 
 #[test]
 fn out_of_range_before_duplicate_and_missing() -> TestResult<()> {
-    // Given: workflow with input slots 0 and 2, roots include out-of-range slot 3
     let wf = fixture(
         3,
         vec![
@@ -31,12 +30,10 @@ fn out_of_range_before_duplicate_and_missing() -> TestResult<()> {
         (SlotIdx::new(3), SlotValue::I64(3), Taint::Clean),
     ]);
 
-    // When: constructing root bundle
     let err = OwnedRootBundle::new(roots, cp, &wf)
         .err()
         .ok_or("expected error")?;
 
-    // Then: out-of-range error is reported first
     match err {
         OwnedRootBundleError::RootSlotOutOfRange { slot, max } => {
             assert_eq!(slot, SlotIdx::new(3));
@@ -49,7 +46,6 @@ fn out_of_range_before_duplicate_and_missing() -> TestResult<()> {
 
 #[test]
 fn duplicate_before_extra_and_missing() -> TestResult<()> {
-    // Given: workflow with input slots 0 and 2, roots have duplicate slot 1
     let wf = fixture(
         3,
         vec![
@@ -74,12 +70,10 @@ fn duplicate_before_extra_and_missing() -> TestResult<()> {
         (SlotIdx::new(0), SlotValue::I64(3), Taint::Clean),
     ]);
 
-    // When: constructing root bundle
     let err = OwnedRootBundle::new(roots, cp, &wf)
         .err()
         .ok_or("expected error")?;
 
-    // Then: duplicate error is reported before extra/missing
     match err {
         OwnedRootBundleError::RootSlotDuplicate { slot } => {
             assert_eq!(slot, SlotIdx::new(1));
@@ -91,7 +85,6 @@ fn duplicate_before_extra_and_missing() -> TestResult<()> {
 
 #[test]
 fn extra_before_missing() -> TestResult<()> {
-    // Given: workflow with input slots 0 and 2, roots have extra slot 1
     let wf = fixture(
         3,
         vec![
@@ -115,12 +108,10 @@ fn extra_before_missing() -> TestResult<()> {
         (SlotIdx::new(0), SlotValue::I64(2), Taint::Clean),
     ]);
 
-    // When: constructing root bundle
     let err = OwnedRootBundle::new(roots, cp, &wf)
         .err()
         .ok_or("expected error")?;
 
-    // Then: extra slot error is reported before missing
     match err {
         OwnedRootBundleError::RootSlotExtra { slot } => {
             assert_eq!(slot, SlotIdx::new(1));
@@ -132,7 +123,6 @@ fn extra_before_missing() -> TestResult<()> {
 
 #[test]
 fn missing_slot_detected() -> TestResult<()> {
-    // Given: workflow with input slots 0 and 2, no root values provided
     let wf = fixture(
         3,
         vec![
@@ -153,12 +143,10 @@ fn missing_slot_detected() -> TestResult<()> {
     let cp = checkpoint(8);
     let roots = Box::from([]);
 
-    // When: constructing root bundle
     let err = OwnedRootBundle::new(roots, cp, &wf)
         .err()
         .ok_or("expected error")?;
 
-    // Then: missing slot 0 is reported (first in declaration order)
     match err {
         OwnedRootBundleError::RootSlotMissing { slot } => {
             assert_eq!(slot, SlotIdx::new(0));

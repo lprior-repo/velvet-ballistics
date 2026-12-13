@@ -1,15 +1,4 @@
 #![forbid(unsafe_code)]
-//! Differential test for VB-EXPR-001: bytecode evaluation against a
-//! tree-walking AST evaluator over the same expression, slots, and store.
-//!
-//! The AST evaluator exists only in this module. It shares the leaf
-//! semantics with the bytecode path (`eval_binary_op`, `eval_unary_op`,
-//! `eval_helper_with_store`) and differs only in traversal: tree walk
-//! against the compiler's postfix stack machine, so agreement pins the
-//! compiler's lowering. Each path builds its own fixture store with the
-//! same insertion order, so store-allocated ids agree. Recursion depth
-//! is bounded by the parser's 64-level limit for parsed sources and by
-//! construction (at most 3) for generated ASTs.
 
 use crate::bytecode::compile_expr_with_resolver;
 use crate::eval::{

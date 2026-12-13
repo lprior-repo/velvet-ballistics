@@ -1,7 +1,3 @@
-//! Shipping acceptance: checked ConcurrentV3 constructor with exact cached
-//! frame/group requirement oracles. Validates the full constructor pipeline
-//! for the five concurrent node kinds.
-
 use vb_core::ids::{BranchCount, FanoutLimit, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::workflow::{
     CompiledInputConstraint, CompiledInputSlot, CompiledNodeKind, CompiledWorkflow, InputSlotKind,

@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Section 36 mandatory test coverage: FiniteF64, SlotValue, StepBudget,
-//! RunFrame, try_from_parts, and engine invariants.
 
 use vb_core::errors::{CoreError, CoreResult};
 use vb_core::frame::{RunFrame, StepState};
@@ -16,10 +14,6 @@ use vb_core::workflow::{
     WorkflowParts, node,
 };
 use vb_core::{EngineSignal, StepBudget, run_until_blocked, step_once};
-
-// =========================================================================
-// 1. FiniteF64 arithmetic through expression evaluation
-// =========================================================================
 
 #[test]
 fn finite_f64_addition_via_expr_yields_finite_result() {
@@ -102,7 +96,6 @@ fn finite_f64_overflow_addition_returns_error() {
         .into_boxed_slice(),
         vec![ConstValue::I64(i64::MAX), ConstValue::I64(1)].into_boxed_slice(),
     );
-    // checked_add returns None on overflow, mapped to a resource limit error
     assert!(
         matches!(
             result,
@@ -148,10 +141,6 @@ fn finite_f64_subtraction_underflow_returns_error() {
         "underflowing subtraction must return an error"
     );
 }
-
-// =========================================================================
-// 2. SlotValue type_name stability for every variant
-// =========================================================================
 
 #[test]
 fn slot_value_type_name_null_is_stable() {
@@ -200,18 +189,11 @@ fn slot_value_type_name_blob_is_stable() {
 
 #[test]
 fn slot_value_text_uses_handles_not_inline_strings() {
-    // Text values are represented as Symbol (interned handle) or Blob (byte handle),
-    // never as inline String data. SlotValue has no String variant.
     let symbol_val = SlotValue::Symbol(SymbolId::new(42));
     let blob_val = SlotValue::Blob(BlobId::new(7));
-    // These compile, proving no inline string representation exists
     assert_eq!(symbol_val.type_name(), "symbol");
     assert_eq!(blob_val.type_name(), "blob");
 }
-
-// =========================================================================
-// 3. ConstValue::to_slot_value mapping -- every variant, no silent Null
-// =========================================================================
 
 #[test]
 fn const_value_null_maps_to_slot_value_null() {
@@ -267,9 +249,6 @@ fn const_value_symbol_maps_to_slot_value_symbol() {
 
 #[test]
 fn const_value_to_slot_value_no_silent_null_fallback() {
-    // Every variant is explicitly mapped. If a new variant were added and not
-    // handled, the compiler would issue a non-exhaustive match error.
-    // This test documents the exhaustive mapping by exercising all variants.
     let mappings: [SlotValue; 5] = [
         ConstValue::Null
             .to_slot_value()
@@ -288,7 +267,6 @@ fn const_value_to_slot_value_no_silent_null_fallback() {
             .to_slot_value()
             .unwrap_or(SlotValue::Bool(false)),
     ];
-    // None of them should be a fallback -- they all return their specific variant
     let [m0, m1, m2, m3, m4] = mappings;
     assert_eq!(m0, SlotValue::Null);
     assert_eq!(m1, SlotValue::Bool(true));
@@ -296,10 +274,6 @@ fn const_value_to_slot_value_no_silent_null_fallback() {
     assert!(matches!(m3, SlotValue::F64(_)));
     assert_eq!(m4, SlotValue::Symbol(SymbolId::new(0)));
 }
-
-// =========================================================================
-// 4. StepBudget exhaustion
-// =========================================================================
 
 #[test]
 fn step_budget_exhaustion_returns_false_without_error() -> CoreResult<()> {
@@ -327,10 +301,8 @@ fn step_budget_cannot_go_negative() -> CoreResult<()> {
     let mut budget = StepBudget::new(1);
     assert_eq!(budget.try_take()?, true);
     assert_eq!(budget.remaining(), 0);
-    // Already at zero -- take returns false, remaining stays zero
     assert_eq!(budget.try_take()?, false);
     assert_eq!(budget.remaining(), 0);
-    // Repeated takes never go negative
     assert_eq!(budget.try_take()?, false);
     assert_eq!(budget.remaining(), 0);
     Ok(())
@@ -339,7 +311,6 @@ fn step_budget_cannot_go_negative() -> CoreResult<()> {
 #[test]
 fn step_budget_zero_never_errors() -> CoreResult<()> {
     let mut budget = StepBudget::new(0);
-    // Many takes on an exhausted budget all succeed (returning false)
     for _ in 0..100 {
         let taken = budget.try_take()?;
         assert_eq!(taken, false);
@@ -350,16 +321,11 @@ fn step_budget_zero_never_errors() -> CoreResult<()> {
 
 #[test]
 fn step_budget_saturating_sub_prevents_underflow() -> CoreResult<()> {
-    // Even with a budget of 1, after taking, remaining is 0 (not underflowed)
     let mut budget = StepBudget::new(1);
     assert_eq!(budget.try_take()?, true);
     assert_eq!(budget.remaining(), 0);
     Ok(())
 }
-
-// =========================================================================
-// 5. RunFrame bounds checking
-// =========================================================================
 
 #[test]
 fn run_frame_out_of_bounds_slot_access_returns_typed_error() {
@@ -488,10 +454,6 @@ fn run_frame_first_step_out_of_bounds_returns_invalid_program_counter() {
     );
 }
 
-// =========================================================================
-// 6. CompiledWorkflow::try_from_parts
-// =========================================================================
-
 fn default_contract() -> ResourceContract {
     ResourceContract::DEFAULT
 }
@@ -557,7 +519,6 @@ fn try_from_parts_rejects_invalid_entry_pc() {
 #[test]
 fn try_from_parts_rejects_node_id_mismatch() {
     let mut parts = valid_parts();
-    // Swap node IDs so index 0 has id=1 and index 1 has id=0
     if let Some(node) = parts.nodes.first_mut() {
         node.id = StepIdx::new(1);
     }
@@ -574,7 +535,6 @@ fn try_from_parts_rejects_node_id_mismatch() {
 #[test]
 fn try_from_parts_rejects_backward_edge() {
     let mut parts = valid_parts();
-    // Node 0 points forward to 1 (OK), but node 1 points back to 0 (invalid)
     if let Some(node) = parts.nodes.first_mut() {
         node.routing.next = NodeContinuation::Step(StepIdx::new(1));
     }
@@ -593,7 +553,6 @@ fn try_from_parts_rejects_backward_edge() {
 
 #[test]
 fn try_from_parts_rejects_unreachable_node() {
-    // Create a 3-node workflow where node 2 is unreachable
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -641,7 +600,6 @@ fn try_from_parts_rejects_unreachable_node() {
 #[test]
 fn try_from_parts_rejects_slot_out_of_bounds_in_node() {
     let mut parts = valid_parts();
-    // Finish node references slot 99 but slot_count is 1
     if let Some(node) = parts.nodes.get_mut(1) {
         node.kind = CompiledNodeKind::Finish {
             result: SlotIdx::new(99),
@@ -659,7 +617,6 @@ fn try_from_parts_rejects_slot_out_of_bounds_in_node() {
 #[test]
 fn try_from_parts_rejects_step_out_of_bounds_in_next() {
     let mut parts = valid_parts();
-    // Node 0 points to step 99 but there are only 2 nodes
     if let Some(node) = parts.nodes.first_mut() {
         node.routing.next = NodeContinuation::Step(StepIdx::new(99));
     }
@@ -675,7 +632,6 @@ fn try_from_parts_rejects_step_out_of_bounds_in_next() {
 #[test]
 fn try_from_parts_rejects_const_out_of_bounds() {
     let mut parts = valid_parts();
-    // SetConst references constant 5 but pool has only 1 entry
     if let Some(node) = parts.nodes.first_mut() {
         node.kind = CompiledNodeKind::SetConst {
             value: ConstIdx::new(5),
@@ -750,16 +706,11 @@ fn try_from_parts_accepts_valid_parts() {
     assert!(matches!(result, Ok(_)), "valid parts should be accepted");
 }
 
-// =========================================================================
-// 7. Engine invariant tests
-// =========================================================================
-
 #[test]
 fn terminal_succeeded_state_never_transitions_back_to_running() -> CoreResult<()> {
     let mut frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1)?;
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_succeeded(StepIdx::new(0))?;
-    // Succeeded -> Running must be rejected
     let result = frame.mark_running(StepIdx::new(0));
     assert_eq!(
         result,
@@ -767,7 +718,6 @@ fn terminal_succeeded_state_never_transitions_back_to_running() -> CoreResult<()
             reason: "invalid_state_transition".into()
         })
     );
-    // State remains Succeeded
     assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Succeeded);
     Ok(())
 }
@@ -777,7 +727,6 @@ fn terminal_failed_state_never_transitions_to_succeeded() -> CoreResult<()> {
     let mut frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1)?;
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_failed(StepIdx::new(0))?;
-    // Failed -> Succeeded must be rejected
     let result = frame.mark_succeeded(StepIdx::new(0));
     assert_eq!(
         result,
@@ -807,7 +756,6 @@ fn terminal_cancelled_state_never_transitions_to_running() -> CoreResult<()> {
 
 #[test]
 fn failed_step_does_not_become_succeeded_without_error_handler() -> Result<(), String> {
-    // Set up a workflow that fails (Copy node without output slot)
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -859,7 +807,6 @@ fn failed_step_does_not_become_succeeded_without_error_handler() -> Result<(), S
         .map_err(|e| e.to_string())?;
     let mut store = ValueStore::new();
 
-    // step_once will fail because output slot is None on the Copy node
     let result = step_once(&workflow, &mut frame, &mut store);
     assert!(matches!(result, Err(CoreError::MissingOutputSlot { .. })));
     assert_eq!(
@@ -869,7 +816,6 @@ fn failed_step_does_not_become_succeeded_without_error_handler() -> Result<(), S
         StepState::Failed
     );
 
-    // After failure, cannot transition to Succeeded
     let transition_result = frame.mark_succeeded(StepIdx::new(0));
     assert_eq!(
         transition_result,
@@ -980,14 +926,12 @@ fn budget_exhaustion_then_resume_advances_correctly() -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     let mut store = ValueStore::new();
 
-    // Exhaust with budget=1 -- completes first step only
     let result1 = run_until_blocked(&workflow, &mut frame, StepBudget::new(1), &mut store)
         .map_err(|e| e.to_string())?;
     assert_eq!(result1, EngineSignal::StepBudgetExhausted);
     assert_eq!(frame.executed(), 1);
     assert_eq!(frame.pc(), StepIdx::new(1));
 
-    // Resume with sufficient budget -- completes second step
     let result2 = run_until_blocked(&workflow, &mut frame, StepBudget::MAX, &mut store)
         .map_err(|e| e.to_string())?;
     assert_eq!(
@@ -1000,8 +944,6 @@ fn budget_exhaustion_then_resume_advances_correctly() -> Result<(), String> {
 
 #[test]
 fn taint_propagation_join_returns_most_restrictive() {
-    // All 9 input combinations for join_taint, verified against the lattice:
-    //   Clean(0) < DerivedFromSecret(1) < Secret(2)
     assert_eq!(join_taint(Taint::Clean, Taint::Clean), Taint::Clean);
     assert_eq!(
         join_taint(Taint::Clean, Taint::DerivedFromSecret),
@@ -1042,7 +984,6 @@ fn waiting_step_can_resume_to_running() -> CoreResult<()> {
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_waiting(StepIdx::new(0))?;
     assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Waiting);
-    // Waiting -> Running is a valid resume transition
     frame.mark_running(StepIdx::new(0))?;
     assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Running);
     Ok(())
@@ -1054,7 +995,6 @@ fn asking_step_can_resume_to_running() -> CoreResult<()> {
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_asking(StepIdx::new(0))?;
     assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Asking);
-    // Asking -> Running is a valid resume transition
     frame.mark_running(StepIdx::new(0))?;
     assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Running);
     Ok(())
@@ -1063,7 +1003,6 @@ fn asking_step_can_resume_to_running() -> CoreResult<()> {
 #[test]
 fn idempotent_state_transitions_are_allowed() -> CoreResult<()> {
     let mut frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 5, 1)?;
-    // Repeated marks of the same state are idempotent
     frame.mark_running(StepIdx::new(0))?;
     frame.mark_running(StepIdx::new(0))?;
     assert_eq!(frame.step_state(StepIdx::new(0))?, StepState::Running);
@@ -1083,10 +1022,6 @@ fn idempotent_state_transitions_are_allowed() -> CoreResult<()> {
     assert_eq!(frame.step_state(StepIdx::new(2))?, StepState::Cancelled);
     Ok(())
 }
-
-// =========================================================================
-// Helpers
-// =========================================================================
 
 fn eval_expr_value(
     ops: Box<[ExprOp]>,
@@ -1128,10 +1063,6 @@ fn eval_expr_value(
     vb_core::eval_expr(&workflow, &frame, ExprIdx::new(0)).map(|(value, _taint)| value)
 }
 
-// =========================================================================
-// 8. Engine validate: resource_contract bounds
-// =========================================================================
-
 fn parts_with_contract(contract: ResourceContract) -> WorkflowParts {
     WorkflowParts {
         semantic_source_identity: None,
@@ -1166,8 +1097,6 @@ fn validate_resource_contract_rejects_oversized_max_steps() {
         max_steps: u16::MAX,
         ..ResourceContract::DEFAULT
     };
-    // MAX_STEPS_PER_WORKFLOW == 65_535 == u16::MAX, so max_steps == u16::MAX is exactly at the limit
-    // and should NOT be rejected. Test that an at-limit contract passes.
     let parts = parts_with_contract(contract);
     let result = vb_core::validate_resource_contract(&parts);
     assert_eq!(usize::from(u16::MAX), MAX_STEPS_PER_WORKFLOW);
@@ -1184,7 +1113,6 @@ fn validate_resource_contract_rejects_oversized_max_slots() {
         ..ResourceContract::DEFAULT
     };
     let parts = parts_with_contract(contract);
-    // max_slots == u16::MAX == MAX_SLOTS_PER_WORKFLOW (65_535), at-limit passes
     let result = vb_core::validate_resource_contract(&parts);
     assert!(
         result.is_ok(),
@@ -1200,7 +1128,6 @@ fn validate_resource_contract_rejects_oversized_max_constants() {
         ..ResourceContract::DEFAULT
     };
     let parts = parts_with_contract(contract);
-    // max_constants == u16::MAX == MAX_CONSTANTS (65_535), at-limit passes
     assert_eq!(usize::from(u16::MAX), MAX_CONSTANTS);
     let result = vb_core::validate_resource_contract(&parts);
     assert_eq!(result, Ok(()));
@@ -1210,7 +1137,6 @@ fn validate_resource_contract_rejects_oversized_max_constants() {
 fn validate_resource_contract_rejects_oversized_max_accessors() {
     use vb_core::limits::MAX_ACCESSORS;
     let oversized: u16 = u16::try_from(MAX_ACCESSORS.saturating_add(1)).unwrap_or(u16::MAX);
-    // If MAX_ACCESSORS < u16::MAX we can construct an oversized value
     let contract = ResourceContract {
         max_accessors: oversized,
         ..ResourceContract::DEFAULT
@@ -1275,11 +1201,8 @@ fn validate_resource_contract_accepts_at_limit_max_expr_stack() {
 
 #[test]
 fn validate_resource_contract_rejects_each_resource_individually() {
-    // Test that each resource check fires independently by constructing
-    // a contract that exceeds just one resource at a time.
     use vb_core::limits::{MAX_ACCESSORS, MAX_EXPRESSION_STACK, MAX_EXPRESSIONS};
 
-    // max_accessors check
     if MAX_ACCESSORS < usize::from(u16::MAX) {
         let contract = ResourceContract {
             max_accessors: u16::try_from(MAX_ACCESSORS.saturating_add(1)).unwrap_or(u16::MAX),
@@ -1289,7 +1212,6 @@ fn validate_resource_contract_rejects_each_resource_individually() {
         assert!(vb_core::validate_resource_contract(&parts).is_err());
     }
 
-    // max_expressions check
     if MAX_EXPRESSIONS < usize::from(u16::MAX) {
         let contract = ResourceContract {
             max_expressions: u16::try_from(MAX_EXPRESSIONS.saturating_add(1)).unwrap_or(u16::MAX),
@@ -1299,7 +1221,6 @@ fn validate_resource_contract_rejects_each_resource_individually() {
         assert!(vb_core::validate_resource_contract(&parts).is_err());
     }
 
-    // max_expr_stack check
     let contract = ResourceContract {
         max_expr_stack: MAX_EXPRESSION_STACK.saturating_add(1),
         ..ResourceContract::DEFAULT
@@ -1307,10 +1228,6 @@ fn validate_resource_contract_rejects_each_resource_individually() {
     let parts = parts_with_contract(contract);
     assert!(vb_core::validate_resource_contract(&parts).is_err());
 }
-
-// =========================================================================
-// 9. Engine validate: node_bounds
-// =========================================================================
 
 #[test]
 fn validate_node_bounds_accepts_valid_parts() {
@@ -1388,10 +1305,6 @@ fn validate_node_bounds_accepts_next_at_last_index() {
         "next pointing to last valid node index should pass"
     );
 }
-
-// =========================================================================
-// 10. Engine validate: transition_target
-// =========================================================================
 
 #[test]
 fn validate_transition_target_accepts_valid_finish() {
@@ -1717,10 +1630,6 @@ fn validate_transition_target_accepts_valid_multi_node_workflow() {
     );
 }
 
-// =========================================================================
-// 11. Engine validate: compiled_workflow round-trip
-// =========================================================================
-
 #[test]
 fn validate_compiled_workflow_accepts_valid_parts() {
     let parts = valid_parts();
@@ -1734,17 +1643,13 @@ fn validate_compiled_workflow_accepts_valid_parts() {
 #[test]
 fn validate_compiled_workflow_rejects_invalid_parts() {
     let mut parts = valid_parts();
-    parts.slot_count = 0; // SetConst outputs to SlotIdx(0) but slot_count is 0
+    parts.slot_count = 0;
     let result = vb_core::validate_compiled_workflow(&parts);
     assert!(
         result.is_err(),
         "workflow with slot out of bounds should be rejected"
     );
 }
-
-// =========================================================================
-// 12. Budget enforcement: kill validate_budget mutant
-// =========================================================================
 
 fn budget_parts_with_steps(step_count: usize, contract: ResourceContract) -> WorkflowParts {
     let mut nodes = Vec::new();
@@ -1789,7 +1694,6 @@ fn budget_parts_with_steps(step_count: usize, contract: ResourceContract) -> Wor
 
 #[test]
 fn budget_rejects_workflow_exceeding_max_steps() {
-    // ResourceContract with max_steps=1 but 2 nodes
     let contract = ResourceContract {
         max_steps: 1,
         ..ResourceContract::DEFAULT
@@ -1806,7 +1710,7 @@ fn budget_rejects_workflow_exceeding_max_steps() {
 fn budget_rejects_workflow_exceeding_max_slots() {
     let contract = ResourceContract {
         max_steps: 10,
-        max_slots: 0, // No slots allowed
+        max_slots: 0,
         ..ResourceContract::DEFAULT
     };
     let mut parts = budget_parts_with_steps(1, contract);
@@ -1843,10 +1747,6 @@ fn budget_accepts_workflow_at_exact_limits() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// 13. Expression stack depth: kill ExprStack::len mutant
-// =========================================================================
-
 #[test]
 fn expression_stack_underflow_detected_on_binary_op_with_one_value() {
     let result = eval_expr_value(
@@ -1861,7 +1761,6 @@ fn expression_stack_underflow_detected_on_binary_op_with_one_value() {
 
 #[test]
 fn expression_stack_overflow_detected() {
-    // Push more values than the stack can hold
     let ops: Vec<ExprOp> = (0_u16..65)
         .map(|i| ExprOp::LoadConst(ConstIdx::new(i)))
         .collect();
@@ -1872,10 +1771,6 @@ fn expression_stack_overflow_detected() {
         "loading 65 values onto stack with max_stack=64 must overflow"
     );
 }
-
-// =========================================================================
-// 14. Comparison operators: kill mutants in comparison evaluation
-// =========================================================================
 
 #[test]
 fn comparison_lt_returns_true_for_less() {
@@ -1961,10 +1856,6 @@ fn comparison_gte_returns_false_for_less() {
     assert_eq!(result, Ok(SlotValue::Bool(false)));
 }
 
-// =========================================================================
-// 15. Arithmetic operators: kill mutants in arithmetic evaluation
-// =========================================================================
-
 #[test]
 fn arithmetic_subtraction_produces_correct_result() {
     let result = eval_expr_value(
@@ -2004,7 +1895,7 @@ fn arithmetic_division_produces_truncated_result() {
         .into_boxed_slice(),
         vec![ConstValue::I64(10), ConstValue::I64(3)].into_boxed_slice(),
     );
-    assert_eq!(result, Ok(SlotValue::I64(3))); // truncated division
+    assert_eq!(result, Ok(SlotValue::I64(3)));
 }
 
 #[test]
@@ -2020,10 +1911,6 @@ fn arithmetic_division_by_larger_yields_zero() {
     );
     assert_eq!(result, Ok(SlotValue::I64(0)));
 }
-
-// =========================================================================
-// 16. Entry validation: kill validate_entry mutant
-// =========================================================================
 
 #[test]
 fn entry_validation_rejects_entry_past_node_count() {
@@ -2047,14 +1934,9 @@ fn entry_validation_accepts_zero_entry_for_single_node() {
     );
 }
 
-// =========================================================================
-// 17. Reachability: kill validate_reachability mutants
-// =========================================================================
-
 #[test]
 fn reachability_rejects_unreachable_second_node() {
     let mut parts = valid_parts();
-    // Add a third node that is unreachable (node 0 -> node 1, node 2 has no predecessor)
     parts.nodes = vec![
         node(
             StepIdx::new(0),
@@ -2127,14 +2009,9 @@ fn reachability_accepts_linear_chain() {
     assert!(matches!(result, Ok(_)), "linear chain should be reachable");
 }
 
-// =========================================================================
-// 18. Forward edge validation: kill validate_forward_target / push_loop_span
-// =========================================================================
-
 #[test]
 fn forward_edge_rejects_backward_next() {
     let mut parts = valid_parts();
-    // Node 0 -> Node 2 -> Node 1 (backward edge)
     parts.nodes = vec![
         node(
             StepIdx::new(0),
@@ -2176,13 +2053,8 @@ fn forward_edge_rejects_backward_next() {
     );
 }
 
-// =========================================================================
-// 19. Branch route validation: kill validate_branch_route mutant
-// =========================================================================
-
 #[test]
 fn branch_route_rejects_empty_branches_without_otherwise() {
-    // Single-node workflow with empty branches and no otherwise
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -2246,14 +2118,9 @@ fn branch_route_accepts_empty_branches_with_otherwise() {
     );
 }
 
-// =========================================================================
-// 20. Expression op count validation: kill validate_expr_op_count mutant
-// =========================================================================
-
 #[test]
 fn expression_rejects_program_exceeding_op_limit() {
     use vb_core::limits::MAX_EXPRESSION_OPS;
-    // Build an expression with MAX_EXPRESSION_OPS + 1 ops (all LoadConst)
     let ops: Vec<ExprOp> = (0..=MAX_EXPRESSION_OPS)
         .map(|i| ExprOp::LoadConst(ConstIdx::new(u16::try_from(i).unwrap_or(0))))
         .collect();
@@ -2263,10 +2130,6 @@ fn expression_rejects_program_exceeding_op_limit() {
         "expression exceeding max ops must be rejected"
     );
 }
-
-// =========================================================================
-// 21. Display formatters: kill Display mutants
-// =========================================================================
 
 #[test]
 fn finite_f64_display_outputs_reasonable_string() -> Result<(), String> {
@@ -2317,20 +2180,15 @@ fn slot_value_display_with_store_returns_non_xyzzy() {
     );
 }
 
-// =========================================================================
-// 22. Validate accessor and expression: kill validate_accessor / validate_expressions
-// =========================================================================
-
 #[test]
 fn accessor_validation_rejects_accessor_index_out_of_bounds() -> Result<(), String> {
     let mut parts = valid_parts();
-    // Create an expression that references accessor index 0 when no accessors exist
     let expr = ExprProgram::try_from_ops(
         vec![ExprOp::LoadAccessor(AccessorIdx::new(0))].into_boxed_slice(),
     )
     .map_err(|e| e.to_string())?;
     parts.expressions = vec![expr].into_boxed_slice();
-    parts.accessors = Box::new([]); // No accessors
+    parts.accessors = Box::new([]);
     let result = CompiledWorkflow::try_from_parts(parts);
     assert!(
         result.is_err(),
@@ -2360,15 +2218,11 @@ fn accessor_validation_accepts_valid_accessor_reference() -> Result<(), String> 
     Ok(())
 }
 
-// =========================================================================
-// 23. Validate accessor root slot: kill validate_accessors mutant
-// =========================================================================
-
 #[test]
 fn accessor_root_slot_must_be_in_bounds() -> Result<(), String> {
     let mut parts = valid_parts();
     let accessor = AccessorProgram {
-        root: SlotIdx::new(99), // slot_count is 1, so 99 is out of bounds
+        root: SlotIdx::new(99),
         path: Box::new([]),
     };
     let expr = ExprProgram::try_from_ops(
@@ -2393,10 +2247,6 @@ fn accessor_root_slot_must_be_in_bounds() -> Result<(), String> {
     );
     Ok(())
 }
-
-// =========================================================================
-// 24. Validate kind_edges: kill validate_kind_edges and push_loop_span mutants
-// =========================================================================
 
 #[test]
 fn kind_edges_rejects_backward_done_in_for_each_start() {
@@ -2441,24 +2291,14 @@ fn kind_edges_rejects_backward_done_in_for_each_start() {
         ..ResourceContract::DEFAULT
     };
     let result = CompiledWorkflow::try_from_parts(parts);
-    // body=2 from ForEachStart at index 0 is forward (ok), done=1 is forward (ok)
-    // ForEachNext at index 2 has body=2 which is NOT forward (same index)
-    // done=1 from ForEachNext at index 2 is backward
     assert!(
         result.is_err(),
         "backward done edge in ForEachNext must be rejected"
     );
 }
 
-// =========================================================================
-// 25. Validate final expression depth: kill validate_expr_final_depth mutant
-// =========================================================================
-
 #[test]
 fn expression_with_only_push_at_depth_zero_is_rejected() {
-    // An expression with just LoadConst leaves depth 1, not 0
-    // But an expression that ends with depth 0 would be an error
-    // Let's test that a well-formed expression (one value left) is accepted
     let result = eval_expr_value(
         vec![ExprOp::LoadConst(ConstIdx::new(0))].into_boxed_slice(),
         vec![ConstValue::I64(42)].into_boxed_slice(),
@@ -2469,10 +2309,8 @@ fn expression_with_only_push_at_depth_zero_is_rejected() {
 #[test]
 fn expression_with_no_ops_is_rejected() {
     let result = ExprProgram::try_from_ops(Box::new([]));
-    // Empty program should be rejected (no result to leave on stack)
     assert!(
         result.is_err() || {
-            // If it succeeds, the expression would leave 0 items on the finish check
             if let Ok(prog) = result {
                 let mut parts = valid_parts();
                 parts.expressions = vec![prog].into_boxed_slice();

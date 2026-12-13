@@ -1,15 +1,12 @@
-/// Frame pool metrics reflect submissions and completions.
 #[test]
 fn shard_frame_pool_metrics_after_submit_and_finish() {
     let config = small_config();
     let mut shard = Shard::new(config).expect("valid test configuration");
 
-    // Initially no pools
     let (free, total) = shard.frame_pool_metrics();
     assert_eq!(free, 0);
     assert_eq!(total, 0);
 
-    // Submit a finished workflow -> pool created and frame returned
     let Some(wf) = finished_workflow() else {
         return;
     };
@@ -36,8 +33,6 @@ fn shard_frame_pool_metrics_after_submit_and_finish() {
     );
 }
 
-/// Verify that snapshot_run returns NotFound after a run finishes via
-/// error handler routing.
 #[test]
 fn shard_snapshot_after_error_handler_finish() {
     let config = small_config();
@@ -61,7 +56,6 @@ fn shard_snapshot_after_error_handler_finish() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Fail the action to route to handler, which then completes
     let ticket = pending_action_ticket(&shard, run, vb_core::ids::StepIdx::new(1), 1);
     let failure = vb_core::action::ActionFailure {
         code: vb_core::ActionFailureCode::Timeout,
@@ -77,7 +71,6 @@ fn shard_snapshot_after_error_handler_finish() {
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
 
-    // Snapshot should return NotFound
     let response = shard.snapshot_run(run, 1);
     assert_eq!(
         response,
@@ -88,7 +81,6 @@ fn shard_snapshot_after_error_handler_finish() {
     );
 }
 
-/// Capacity boundary: submit, cancel, then new submit in same tick sequence.
 #[test]
 fn shard_capacity_one_submit_cancel_submit_sequence() {
     let config = ShardConfig {
@@ -101,7 +93,6 @@ fn shard_capacity_one_submit_cancel_submit_sequence() {
     };
     let mut shard = Shard::new(config).expect("valid test configuration");
 
-    // Submit + tick -> suspended
     let Some(wf1) = suspended_workflow() else {
         return;
     };
@@ -118,7 +109,6 @@ fn shard_capacity_one_submit_cancel_submit_sequence() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Cancel + tick
     assert_eq!(
         shard.enqueue(ShardCommand::Cancel {
             run: run1,
@@ -128,7 +118,6 @@ fn shard_capacity_one_submit_cancel_submit_sequence() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // New submit should succeed (capacity freed)
     let Some(wf2) = finished_workflow() else {
         return;
     };
@@ -148,7 +137,6 @@ fn shard_capacity_one_submit_cancel_submit_sequence() {
     assert_eq!(shard.counters().snapshot().runs_submitted, 2);
 }
 
-/// Verify that PendingTimer fields are correct after timed wait submission.
 #[test]
 fn shard_pending_timer_fields_are_correct() {
     let config = small_config();
@@ -172,14 +160,13 @@ fn shard_pending_timer_fields_are_correct() {
     let timer = shard.pending_timer_get(run);
     match timer {
         Some(t) => {
-            assert_eq!(t.step, vb_core::ids::StepIdx::new(1)); // WaitUntil is at step 1
+            assert_eq!(t.step, vb_core::ids::StepIdx::new(1));
             assert_eq!(t.kind, super::types::PendingTimerKind::Wait);
         }
         None => assert!(false, "expected pending timer"),
     }
 }
 
-/// AskAnswer with I64 value completes the ask workflow correctly.
 #[test]
 fn shard_ask_answered_with_i64_value() {
     let config = small_config();
@@ -213,13 +200,11 @@ fn shard_ask_answered_with_i64_value() {
     assert_eq!(shard.enqueue(ShardCommand::AskAnswered { answer }), Ok(()));
     assert_eq!(shard.tick(), Ok(true));
 
-    // Run should complete
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
     assert_eq!(shard.counters().snapshot().runs_failed, 0);
     assert_eq!(shard.pending_timer_count(), 0);
 }
 
-/// ShardConfig::new at the max command queue capacity boundary succeeds.
 #[test]
 fn shard_config_new_at_max_capacity_boundary() {
     let result = ShardConfig::new(
@@ -247,7 +232,6 @@ fn shard_config_new_at_max_capacity_boundary() {
     );
 }
 
-/// ShardConfig::new at the minimum valid capacity (1) succeeds.
 #[test]
 fn shard_config_new_at_minimum_capacity() {
     let result = ShardConfig::new(1, 1, 1, 1, 1,

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Guarded Do lowering: conditional action execution with Choose node.
 
 use super::CanonicalScope;
 use super::canonical_do::lower_canonical_do;
@@ -11,11 +10,6 @@ use vb_core::workflow::node;
 use vb_core::{CompiledNodeKind, ExprBranch, ExprIdx, SlotIdx, StepIdx};
 use vb_expr::expr_typecheck::ExprType;
 
-/// Lowers a top-level Do step, optionally guarded by a condition.
-///
-/// When a condition is present, emits a Choose node at the given id that
-/// branches to the real Do node at id+1. The Do node uses the original
-/// authored step index for slot computation.
 pub(super) fn lower_top_level_do(
     step: &crate::StepAst,
     index: usize,

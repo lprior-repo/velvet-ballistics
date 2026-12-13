@@ -1,11 +1,3 @@
-// =========================================================================
-// Proptest: taint propagation invariants
-//
-// Replaces ~80 duplicate tests (sections 38, comprehensive taint,
-// comprehensive taint+type-check, accessors, clean workflow, taint merge,
-// boundary, type-check, and resource limits). Generates arbitrary
-// WorkflowTypes graphs and verifies core invariants.
-// =========================================================================
 
 use proptest::prelude::*;
 

@@ -1,82 +1,60 @@
 #![forbid(unsafe_code)]
-//! Validation error types and result types for velvet-ballistics.
-//!
-//! This module contains the core error taxonomy for workflow validation,
-//! including all `ValidationError` variants and the `ValidationResult` type.
 
 use thiserror::Error;
 
 mod symbolic;
 
-/// Validation error codes matching the master contract (Section 16).
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ValidationError {
-    /// Returned when a YAML document contains duplicate mapping keys.
     #[error("DUPLICATE_KEY")]
     DuplicateKey,
 
-    /// Returned when a YAML feature (e.g., anchors, tags) is used that is forbidden by policy.
     #[error("FORBIDDEN_YAML_FEATURE")]
     ForbiddenYamlFeature,
 
-    /// Returned when a top-level field name is not recognized in the schema.
     #[error("UNKNOWN_TOP_LEVEL_FIELD")]
     UnknownTopLevelField,
 
-    /// Returned when a field within a step is not recognized in the schema.
     #[error("UNKNOWN_STEP_FIELD")]
     UnknownStepField,
 
-    /// Returned when a required field is absent from a document or step.
     #[error("MISSING_REQUIRED_FIELD: {field}")]
     MissingRequiredField { field: String },
 
-    /// Returned when the document version string is not supported or malformed.
     #[error("INVALID_VERSION: {version}")]
     InvalidVersion { version: String },
 
-    /// Returned when an identifier does not conform to the required format.
     #[error("INVALID_ID: {id}")]
     InvalidId { id: String },
 
-    /// Returned when an identifier collides with a reserved name.
     #[error("RESERVED_ID: {id}")]
     ReservedId { id: String },
 
-    /// Returned when an identifier is used more than once in the same scope.
     #[error("DUPLICATE_ID: {id}")]
     DuplicateId { id: String },
 
-    /// Returned when a step contains more than one primitive value (e.g., both a string and a list).
     #[error("MULTIPLE_STEP_PRIMITIVES")]
     MultipleStepPrimitives,
 
-    /// Returned when a step lacks any primitive value.
     #[error("MISSING_STEP_PRIMITIVE")]
     MissingStepPrimitive,
 
-    /// Returned when a reference target does not exist in the registry.
     #[error("UNKNOWN_REFERENCE: {reference}")]
     UnknownReference { reference: String },
 
-    /// Returned when a reference points to a version newer than the current document.
     #[error("FUTURE_REFERENCE: {reference}")]
     FutureReference { reference: String },
 
-    /// Returned when a secret is referenced without being declared in the secrets section.
     #[error("SECRET_NOT_DECLARED: {secret}")]
     SecretNotDeclared { secret: String },
 
-    /// Returned when a step directly references runtime data without an indirection.
     #[error("DIRECT_RUNTIME_REFERENCE")]
     DirectRuntimeReference,
 
-    /// Returned when the target of a `then` branch is not a valid step reference.
     #[error("INVALID_THEN_TARGET")]
     InvalidThenTarget,
 
-    /// Returned when control flow forms a cycle (e.g., step references itself).
     #[error("CONTROL_FLOW_CYCLE")]
     ControlFlowCycle,
 
@@ -137,7 +115,6 @@ pub enum ValidationError {
     #[error("HTTP_TRIGGER_OUT_OF_CORE")]
     HttpTriggerOutOfCore,
 
-    // Gate 7: Expression stack depth bounded
     #[error("EXPRESSION_STACK_EXCEEDED: declared {declared}, limit {limit}")]
     ExpressionStackExceeded { declared: usize, limit: usize },
 
@@ -150,7 +127,6 @@ pub enum ValidationError {
         computed: usize,
     },
 
-    // Gate 8: Accessor path segments valid
     #[error(
         "ACCESSOR_SLOT_OUT_OF_RANGE: accessor {accessor_index}, slot {slot}, slot_count {slot_count}"
     )]
@@ -183,7 +159,6 @@ pub enum ValidationError {
         symbols_count: u32,
     },
 
-    // Gate 9: Slot references within bounds
     #[error("SLOT_REFERENCE_OUT_OF_RANGE: slot {slot}, slot_count {slot_count}, context {context}")]
     SlotReferenceOutOfRange {
         slot: usize,
@@ -191,7 +166,6 @@ pub enum ValidationError {
         context: String,
     },
 
-    // Gate 11: Loop body graph well-formed
     #[error(
         "LOOP_BODY_STEP_OUT_OF_RANGE: step {step}, node_count {node_count}, source_node {source_node}, label {label}"
     )]
@@ -202,15 +176,12 @@ pub enum ValidationError {
         label: String,
     },
 
-    // Gate 13: No slot dependency cycles
     #[error("SLOT_DEPENDENCY_CYCLE: slot {slot}, chain {chain}")]
     SlotDependencyCycle { slot: usize, chain: String },
 
-    // Gate 10: Node-kind-specific constraints
     #[error("NODE_KIND_CONSTRAINT: node {node_index}, detail {detail}")]
     NodeKindConstraintViolation { node_index: usize, detail: String },
 
-    // Gate 12: Action contract completeness
     #[error(
         "ACTION_CONTRACT_MISSING: action_id {action_id} referenced by Do node {node_index} has no contract"
     )]
@@ -265,17 +236,14 @@ pub enum ValidationError {
         name: String,
     },
 
-    // Gate 14: Slot type consistency
     #[error("SLOT_TYPE_INCONSISTENCY: slot {slot}, writers have incompatible kinds")]
     SlotTypeInconsistency { slot: usize },
 
-    // Gate 15: Determinism proof
     #[error(
         "NON_DETERMINISTIC_PATH: from node {from_node} to node {to_node} contains no suspension point"
     )]
     NonDeterministicPath { from_node: usize, to_node: usize },
 
-    // Contract-discovery errors (vb-6f02)
     #[error("MISSING_SCHEMA_VERSION")]
     MissingSchemaVersion,
 
@@ -290,5 +258,4 @@ pub enum ValidationError {
     },
 }
 
-/// Result type for validation operations.
 pub type ValidationResult<T> = Result<T, ValidationError>;

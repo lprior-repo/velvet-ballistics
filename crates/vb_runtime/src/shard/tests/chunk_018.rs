@@ -1,4 +1,3 @@
-// BH-SHD-10: Cancel non-existent run produces no journal event.
 #[test]
 fn bh_shd_10_cancel_nonexistent_run_no_journal_event() {
     let config = small_config();
@@ -23,9 +22,6 @@ fn bh_shd_10_cancel_nonexistent_run_no_journal_event() {
     assert_eq!(shard.counters().snapshot().runs_failed, 0);
 }
 
-// BH-SHD-11: step_budget_per_tick=0 creates permanent DoS.
-// Runs are accepted but never execute any steps.
-// Severity: Medium. Config should reject step_budget_per_tick=0.
 #[test]
 fn bh_shd_11_zero_step_budget_never_executes() {
     let config = ShardConfig {
@@ -57,10 +53,8 @@ fn bh_shd_11_zero_step_budget_never_executes() {
     assert_eq!(shard.tick(), Ok(true));
     assert_eq!(shard.active_run_count(), 1);
     assert_eq!(shard.counters().snapshot().runs_completed, 0);
-    // BH-SHD-11: Run is stuck forever with zero budget
 }
 
-// BH-SHD-12: Legacy completion on finished run errors correctly.
 #[test]
 fn bh_shd_12_legacy_completion_on_finished_run_errors() {
     let config = small_config();
@@ -90,7 +84,6 @@ fn bh_shd_12_legacy_completion_on_finished_run_errors() {
     assert_eq!(shard.tick(), Err(RuntimeError::RunNotFound));
 }
 
-// BH-SHD-13: TimerFire after cancel returns RunNotFound.
 #[test]
 fn bh_shd_13_timer_fire_after_cancel_returns_run_not_found() {
     let config = small_config();
@@ -120,7 +113,6 @@ fn bh_shd_13_timer_fire_after_cancel_returns_run_not_found() {
     assert_eq!(shard.tick(), Err(RuntimeError::InvalidTimerFire));
 }
 
-// BH-SHD-14: Inspect after immediate completion returns NotFound.
 #[test]
 fn bh_shd_14_inspect_after_immediate_completion_returns_not_found() {
     let config = small_config();
@@ -159,12 +151,7 @@ fn bh_shd_14_inspect_after_immediate_completion_returns_not_found() {
     }
 }
 
-// =========================================================================
-// Additional lifecycle coverage: submit/cancel/resume/inspect boundaries,
-// capacity enforcement, and state machine edge cases.
-// =========================================================================
 
-/// Submit multiple runs, cancel some, inspect the remainder -- verify counters.
 #[test]
 fn shard_submit_cancel_inspect_mixed_lifecycle() {
     let config = ShardConfig {
@@ -183,7 +170,6 @@ fn shard_submit_cancel_inspect_mixed_lifecycle() {
         return;
     };
 
-    // Submit a finishing run (completes immediately)
     assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithContracts {
             run: super::RunId::new(900),
@@ -195,7 +181,6 @@ fn shard_submit_cancel_inspect_mixed_lifecycle() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Submit a suspended run
     assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
             inputs: Box::from([(vb_core::SlotIdx::ZERO, vb_core::SlotValue::I64(0))]),
@@ -208,7 +193,6 @@ fn shard_submit_cancel_inspect_mixed_lifecycle() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Cancel the suspended run
     assert_eq!(
         shard.enqueue(ShardCommand::Cancel {
             run: super::RunId::new(901),
@@ -218,7 +202,6 @@ fn shard_submit_cancel_inspect_mixed_lifecycle() {
     );
     assert_eq!(shard.tick(), Ok(true));
 
-    // Inspect the finished run (should be NotFound since it completed)
     assert_eq!(
         shard.enqueue(ShardCommand::Inspect {
             run: super::RunId::new(900),
@@ -235,13 +218,11 @@ fn shard_submit_cancel_inspect_mixed_lifecycle() {
         })
     );
 
-    // Counters: 2 submitted, 1 completed, 1 failed (cancelled)
     assert_eq!(shard.counters().snapshot().runs_submitted, 2);
     assert_eq!(shard.counters().snapshot().runs_completed, 1);
     assert_eq!(shard.counters().snapshot().runs_failed, 1);
 }
 
-/// SubmitWithInputs with empty inputs behaves identically to Submit.
 #[test]
 fn shard_submit_with_empty_inputs_matches_submit() {
     let config = small_config();

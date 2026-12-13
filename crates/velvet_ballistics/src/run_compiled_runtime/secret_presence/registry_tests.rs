@@ -42,7 +42,6 @@ fn available_names_survive_other_workflows_and_are_deduplicated() -> TestResult 
     names.install(&mut runtime, &second);
     names.install(&mut runtime, &second);
     assert_eq!(names.names.len(), 2);
-    // B's preparation must not revoke A before A reaches admission/queued execution.
     runtime.submit_compiled(vb_core::RunId::new(1), first)?;
     runtime.submit_compiled(vb_core::RunId::new(2), second)?;
     runtime.tick_all()?;

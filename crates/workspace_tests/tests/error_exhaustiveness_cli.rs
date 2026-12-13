@@ -1,9 +1,3 @@
-//! Regression test: attributed multiline enum variants must be parsed correctly.
-//!
-//! This is the core bug fix: the old regex `(?:^|,)\s*([A-Z][A-Za-z0-9_]*)` failed
-//! to match variants on separate lines with `#[error(...)]` attributes. The fix
-//! processes line by line, skipping attribute lines, matching the Python reference.
-
 #![forbid(unsafe_code)]
 
 use std::fs;
@@ -67,7 +61,6 @@ fn make_wildcard_oracle(root: &PathBuf, wildcard: &str) -> TestResult<PathBuf> {
         wildcard
     );
     create_file(root, "fuzz/src/ipc_target.rs", &typed_content)?;
-    // Also update the proptest oracle to avoid false failures
     let proptest_content = format!(
         "pub fn assert_known_ipc_error(error: IpcError) -> bool {{\n\
          use IpcError::*;\n\
@@ -94,7 +87,6 @@ fn make_full_oracle(root: &PathBuf, mentions: &str) -> TestResult {
         mentions
     );
     create_file(root, "fuzz/src/ipc_target.rs", &typed_content)?;
-    // Proptest oracle uses different function name
     let proptest_content = format!(
         "pub fn assert_known_ipc_error(error: IpcError) -> bool {{\n\
          use IpcError::*;\n\
@@ -112,13 +104,11 @@ fn make_full_oracle(root: &PathBuf, mentions: &str) -> TestResult {
 }
 
 fn make_stubs(root: &PathBuf) -> TestResult {
-    // JournalError enum with Foo variant
     create_file(
         root,
         "crates/vb_storage/src/error/mod.rs",
         "#[derive(Debug)]\npub enum JournalError { Foo }\n",
     )?;
-    // JournalError oracles (4 of them) - must mention Foo
     let journal_oracles = [
         "fuzz/src/journal_target/errors.rs",
         "fuzz/fuzz_targets/decode_record.rs",
@@ -140,19 +130,16 @@ fn make_stubs(root: &PathBuf) -> TestResult {
             ),
         )?;
     }
-    // IpcError second oracle (proptest) - will be overridden by test-specific oracle
     create_file(
         root,
         "fuzz/tests/proptest_ipc_error_exhaustiveness.rs",
         "pub fn assert_known_ipc_error(e: IpcError) -> bool { true }",
     )?;
-    // ValidationError enum with Bar variant
     create_file(
         root,
         "crates/vb_validate/src/validation_errors.rs",
         "#[derive(Debug)]\npub enum ValidationError { Bar }\n",
     )?;
-    // ValidationError oracle - must mention Bar
     create_file(
         root,
         "fuzz/src/validation_target/verifier.rs",
@@ -165,7 +152,6 @@ fn make_stubs(root: &PathBuf) -> TestResult {
 fn attributed_multiline_enum_variants_are_parsed() -> TestResult {
     let root = make_test_env("attributed_multiline")?;
     make_stubs(&root)?;
-    // Production-like: each variant on its own line with #[error(...)] attribute
     make_enum_file(
         &root,
         "#[error(\"full\")]\n\
@@ -175,7 +161,6 @@ fn attributed_multiline_enum_variants_are_parsed() -> TestResult {
          #[error(\"too large\")]\n\
          PayloadTooLarge,\n",
     )?;
-    // Oracle mentions all three with qualified names
     make_full_oracle(
         &root,
         "IpcError::Full => true,\n\
@@ -210,7 +195,6 @@ fn removing_required_mention_fails() -> TestResult {
          #[error(\"too large\")]\n\
          PayloadTooLarge,\n",
     )?;
-    // Oracle only mentions two — PayloadTooLarge is missing
     make_oracle_file(
         &root,
         "Full => true,\n\
@@ -378,7 +362,6 @@ fn graceful_wildcard_empty_braces_fails() -> TestResult {
          #[error(\"disconnected\")]\n\
          Disconnected,\n",
     )?;
-    // Oracle uses graceful wildcard: _ => {}
     make_wildcard_oracle(&root, "_ => {}")?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
@@ -580,7 +563,6 @@ fn duplicate_mentions_count_once() -> TestResult {
          #[error(\"disconnected\")]\n\
          Disconnected,\n",
     )?;
-    // Oracle mentions Full twice — should still pass (set behavior)
     make_full_oracle(
         &root,
         "IpcError::Full => true,\n\
@@ -612,8 +594,6 @@ fn mention_outside_oracle_function_not_counted() -> TestResult {
          #[error(\"disconnected\")]\n\
          Disconnected,\n",
     )?;
-    // Oracle has Disconnected mentioned in a comment (not in function body)
-    // and only Full mentioned in the actual match arms
     let content = "pub fn assert_typed_ipc_error(error: IpcError) -> bool {\n\
          use IpcError::*;\n\
          match error {\n\
@@ -629,7 +609,6 @@ fn mention_outside_oracle_function_not_counted() -> TestResult {
     let path = dir.join("ipc_target.rs");
     fs::write(&path, content)?;
 
-    // Also update the proptest oracle
     let proptest_content = "pub fn assert_known_ipc_error(error: IpcError) -> bool {\n\
          use IpcError::*;\n\
          match error {\n\
@@ -664,14 +643,12 @@ fn mention_outside_oracle_function_not_counted() -> TestResult {
 fn nested_braces_in_enum_body() -> TestResult {
     let root = make_test_env("nested_enum_braces")?;
     make_stubs(&root)?;
-    // Enum with nested braces in variant data
     let content = "#[derive(Debug)]\npub enum IpcError {\n    Full,\n    Config { params: HashMap<String, String> }\n}\nimpl IpcError {}\n";
     let dir = root.join("crates/vb_ipc/src");
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("error.rs");
     fs::write(&path, content)?;
 
-    // Oracle mentions both variants
     make_full_oracle(
         &root,
         "IpcError::Full => true,\n\
@@ -713,14 +690,12 @@ fn missing_root_argument_fails() -> TestResult {
 fn duplicate_enum_variant_names_deduplicated() -> TestResult {
     let root = make_test_env("duplicate_enum_variants")?;
     make_stubs(&root)?;
-    // Enum with duplicate variant names — should deduplicate
     let content = "#[derive(Debug)]\npub enum IpcError {\n    Full,\n    Full,\n    Disconnected,\n    Disconnected,\n    Timeout\n}\nimpl IpcError {}\n";
     let dir = root.join("crates/vb_ipc/src");
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("error.rs");
     fs::write(&path, content)?;
 
-    // Oracle mentions all three unique variants
     make_full_oracle(
         &root,
         "IpcError::Full => true,\n\
@@ -739,7 +714,6 @@ fn duplicate_enum_variant_names_deduplicated() -> TestResult {
         String::from_utf8_lossy(&result.stderr)
     );
     let stdout = String::from_utf8_lossy(&result.stdout);
-    // Should report 3 unique variants, not 5
     assert!(
         stdout.contains("3 variants"),
         "Expected variant count 3 (deduplicated). stdout: {}",
@@ -752,7 +726,6 @@ fn duplicate_enum_variant_names_deduplicated() -> TestResult {
 fn multiline_struct_field_variants_parsed() -> TestResult {
     let root = make_test_env("multiline_struct_fields")?;
     make_stubs(&root)?;
-    // Genuinely multiline struct variant with uppercase field types
     let content = "#[derive(Debug)]\npub enum IpcError {\n\
     #[error(\"size mismatch\")]\n\
     SizeMismatch {\n\
@@ -790,7 +763,6 @@ fn multiline_struct_field_variants_parsed() -> TestResult {
 fn unrelated_function_mention_not_counted() -> TestResult {
     let root = make_test_env("unrelated_function")?;
     make_stubs(&root)?;
-    // Enum with three variants
     make_enum_file(
         &root,
         "#[error(\"full\")]\n\
@@ -801,8 +773,6 @@ fn unrelated_function_mention_not_counted() -> TestResult {
          Timeout,\n",
     )?;
 
-    // Oracle mentions Full and Timeout, but NOT Disconnected
-    // Disconnected is mentioned in a SEPARATE unrelated function
     let content = "pub fn assert_typed_ipc_error(error: IpcError) -> bool {\n\
          use IpcError::*;\n\
          match error {\n\
@@ -820,7 +790,6 @@ fn unrelated_function_mention_not_counted() -> TestResult {
     let path = dir.join("ipc_target.rs");
     fs::write(&path, content)?;
 
-    // Proptest oracle mentions all three (so it passes)
     let proptest_content = "pub fn assert_known_ipc_error(error: IpcError) -> bool {\n\
          use IpcError::*;\n\
          match error {\n\
@@ -845,13 +814,11 @@ fn unrelated_function_mention_not_counted() -> TestResult {
         "Expected failure because Disconnected not in oracle. stderr: {}",
         stderr
     );
-    // Should report Disconnected as missing in the oracle function
     assert!(
         stderr.contains("Disconnected"),
         "Expected Disconnected in error. stderr: {}",
         stderr
     );
-    // Should NOT report Full as missing (it IS in the oracle)
     assert!(
         !stderr.contains("Full"),
         "Full should not be reported as missing. stderr: {}",
@@ -864,7 +831,6 @@ fn unrelated_function_mention_not_counted() -> TestResult {
 fn all_seven_output_count_lines() -> TestResult {
     let root = &make_test_env("seven_count_lines")?;
 
-    // JournalError with 5 variants (multiline enum, fully qualified oracle mentions)
     let journal_enum = "#[derive(Debug)]\n\
         pub enum JournalError {\n\
         #[error(\"foo\")]\n\
@@ -902,7 +868,6 @@ fn all_seven_output_count_lines() -> TestResult {
         create_file(root, path, oracle_content)?;
     }
 
-    // IpcError with 3 variants
     let ipc_enum = "#[derive(Debug)]\n\
         pub enum IpcError {\n\
         #[error(\"a\")]\n\
@@ -933,7 +898,6 @@ fn all_seven_output_count_lines() -> TestResult {
         create_file(root, path, oracle_content)?;
     }
 
-    // ValidationError with 2 variants
     let val_enum = "#[derive(Debug)]\n\
         pub enum ValidationError {\n\
         #[error(\"x\")]\n\
@@ -965,7 +929,6 @@ fn all_seven_output_count_lines() -> TestResult {
 
     let stdout = String::from_utf8_lossy(&result.stdout);
 
-    // JournalError: 4 oracles × 5 variants
     assert!(
         stdout.contains("JournalError in fuzz/src/journal_target/errors.rs::assert_typed_journal_error: 5 variants")
             && stdout.contains("JournalError in fuzz/fuzz_targets/decode_record.rs::assert_typed_journal_error: 5 variants")
@@ -975,7 +938,6 @@ fn all_seven_output_count_lines() -> TestResult {
         stdout
     );
 
-    // IpcError: 2 oracles × 3 variants
     assert!(
         stdout.contains("IpcError in fuzz/src/ipc_target.rs::assert_typed_ipc_error: 3 variants")
             && stdout.contains("IpcError in fuzz/tests/proptest_ipc_error_exhaustiveness.rs::assert_known_ipc_error: 3 variants"),
@@ -983,14 +945,12 @@ fn all_seven_output_count_lines() -> TestResult {
         stdout
     );
 
-    // ValidationError: 1 oracle × 2 variants
     assert!(
         stdout.contains("ValidationError in fuzz/src/validation_target/verifier.rs::assert_typed_validation_error: 2 variants"),
         "Expected 1 ValidationError line with 2 variants. stdout: {}",
         stdout
     );
 
-    // Total: 7 lines
     let lines: Vec<&str> = stdout.lines().collect();
     let ok_lines: Vec<&str> = lines
         .iter()
@@ -1010,7 +970,6 @@ fn all_seven_output_count_lines() -> TestResult {
 fn multiple_independent_failures_all_reported() -> TestResult {
     let root = &make_test_env("multiple_failures")?;
 
-    // JournalError: parse failure (empty enum)
     create_file(
         root,
         "crates/vb_storage/src/error/mod.rs",
@@ -1037,7 +996,6 @@ fn multiple_independent_failures_all_reported() -> TestResult {
         )?;
     }
 
-    // IpcError: coverage failure (missing variant) — multiline enum, fully qualified mentions
     let ipc_enum = "#[derive(Debug)]\n\
         pub enum IpcError {\n\
         #[error(\"a\")]\n\
@@ -1065,7 +1023,6 @@ fn multiple_independent_failures_all_reported() -> TestResult {
     }",
     )?;
 
-    // ValidationError: success
     let val_enum = "#[derive(Debug)]\n\
         pub enum ValidationError {\n\
         #[error(\"x\")]\n\
@@ -1099,28 +1056,24 @@ fn multiple_independent_failures_all_reported() -> TestResult {
 
     let stderr = String::from_utf8_lossy(&result.stderr);
 
-    // JournalError parse failure should be reported
     assert!(
         stderr.contains("JournalError enum parse failed"),
         "Expected JournalError enum parse failed. stderr: {}",
         stderr
     );
 
-    // IpcError coverage failure should be reported — only C missing in first oracle
     assert!(
         stderr.contains("IpcError missing in fuzz/src/ipc_target.rs::assert_typed_ipc_error: C"),
         "Expected C missing in first IpcError oracle. stderr: {}",
         stderr
     );
 
-    // IpcError second oracle should be complete (no missing variants reported)
     assert!(
         !stderr.contains("proptest_ipc_error_exhaustiveness"),
         "Second IpcError oracle should be complete. stderr: {}",
         stderr
     );
 
-    // ValidationError should still have passed (its OK line should appear in stdout)
     let stdout = String::from_utf8_lossy(&result.stdout);
     assert!(
         stdout.contains("ValidationError in fuzz/src/validation_target/verifier.rs::assert_typed_validation_error: 1 variants"),
@@ -1134,7 +1087,6 @@ fn multiple_independent_failures_all_reported() -> TestResult {
 fn sorted_missing_variants_in_error_message() -> TestResult {
     let root = make_test_env("sorted_missing")?;
     make_stubs(&root)?;
-    // Enum variants in reverse alphabetical order
     make_enum_file(
         &root,
         "#[error(\"z\")]\n\
@@ -1147,7 +1099,6 @@ fn sorted_missing_variants_in_error_message() -> TestResult {
          Whiskey,\n",
     )?;
 
-    // Oracle only mentions the first one (Zebra)
     make_oracle_file(&root, "Zebra => true")?;
 
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
@@ -1162,7 +1113,6 @@ fn sorted_missing_variants_in_error_message() -> TestResult {
         stderr
     );
 
-    // Missing variants should be reported in sorted order
     assert!(
         stderr.contains("Whiskey, Xray, Yellow"),
         "Expected sorted missing variants. stderr: {}",

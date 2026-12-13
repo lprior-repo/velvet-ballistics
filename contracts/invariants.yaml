@@ -1,12 +1,6 @@
-# Mechanical Invariants for velvet-ballistics
-# Executable rules checked by `cargo xtask invariants`
-# Source of truth for what "mechanically enforced" means
 
 invariants:
 
-  # ============================================================
-  # RUNTIME CORE: NO YAML/JSON/HTTP
-  # ============================================================
   - id: no_runtime_yaml
     applies_to:
       - crates/vb_core/**
@@ -51,9 +45,6 @@ invariants:
       - actix
     description: "Runtime core must not contain HTTP servers or clients"
 
-  # ============================================================
-  # HOT PATH: NO ALLOCATION / FORMATTING
-  # ============================================================
   - id: no_hot_path_formatting
     applies_to:
       - crates/vb_core/src/engine.rs
@@ -86,9 +77,6 @@ invariants:
       - frame_pool initialization (pre-allocated)
       - trace ring initialization (pre-allocated)
 
-  # ============================================================
-  # INDEX SAFETY: NO UNCHECKED ARITHMETIC
-  # ============================================================
   - id: no_unchecked_indexing
     applies_to:
       - crates/**
@@ -127,9 +115,6 @@ invariants:
       - checked casts via TryFrom/TryInto
       - checked casts via From/TryFrom traits
 
-  # ============================================================
-  # ERROR HANDLING: NO IGNORED RESULTS
-  # ============================================================
   - id: no_ignored_result
     applies_to:
       - crates/**
@@ -149,9 +134,6 @@ invariants:
       - unwrap\(\)
       - expect\(
 
-  # ============================================================
-  # STATE MACHINE: VALID TRANSITIONS ONLY
-  # ============================================================
   - id: step_state_valid_transitions
     applies_to:
       - crates/vb_core/src/frame.rs
@@ -161,7 +143,9 @@ invariants:
       Running → Succeeded, Failed, Waiting, Asking, Cancelled, Skipped
       Waiting → Running
       Asking → Running
-      Succeeded/Failed/Cancelled/Skipped → themselves only
+      Succeeded → Pending only for interpreter-controlled bounded loop body re-entry
+      Failed/Cancelled/Skipped → themselves only
+      Idempotent re-mark is valid for every state
 
   - id: terminal_state_immutable
     applies_to:
@@ -170,9 +154,6 @@ invariants:
       Once a run reaches terminal state (Succeeded, Failed, Cancelled, Skipped),
       it cannot transition back to Running or any non-terminal state
 
-  # ============================================================
-  # TAINT: LATTICE LAWS
-  # ============================================================
   - id: taint_lattice_join_associative
     applies_to:
       - crates/vb_core/src/value.rs
@@ -203,9 +184,6 @@ invariants:
       - crates/vb_core/src/value.rs
     description: "join_taint(Clean, DerivedFromSecret) == DerivedFromSecret"
 
-  # ============================================================
-  # BUDGET: NEVER NEGATIVE / UNDERFLOW
-  # ============================================================
   - id: budget_try_take_never_underflows
     applies_to:
       - crates/vb_core/src/engine.rs
@@ -221,9 +199,6 @@ invariants:
       - crates/vb_core/src/engine.rs
     description: "Budget 0 causes immediate StepBudgetExhausted"
 
-  # ============================================================
-  # HANDLE VALIDITY
-  # ============================================================
   - id: handle_validity_checked
     applies_to:
       - crates/vb_core/src/value.rs
@@ -231,9 +206,6 @@ invariants:
       All handle accesses (SymbolId, ListId, ObjectId, BlobId) go through
       validity checks. Handle is valid iff id.as_usize() < arena.len()
 
-  # ============================================================
-  # RESOURCE BOUNDS
-  # ============================================================
   - id: slot_count_bounded
     applies_to:
       - crates/vb_core/src/frame.rs
@@ -254,9 +226,6 @@ invariants:
       - crates/vb_expr/src/expr_bytecode/mod.rs
     description: "Expression op count is bounded to MAX_OPS (256)"
 
-  # ============================================================
-  # IPC: REJECT BEFORE ALLOCATION
-  # ============================================================
   - id: ipc_reject_before_alloc
     applies_to:
       - crates/vb_ipc/src/frame.rs
@@ -269,9 +238,6 @@ invariants:
       - crates/vb_ipc/src/frame.rs
     description: "Failed header validation must not allocate payload buffer"
 
-  # ============================================================
-  # STORAGE: RECORD DECODE ORDER
-  # ============================================================
   - id: record_magic_before_alloc
     applies_to:
       - crates/vb_storage/src/codec/header.rs
@@ -282,9 +248,6 @@ invariants:
       - crates/vb_storage/src/codec/header.rs
     description: "Record decoder validates CRC before trusting Postcard decode"
 
-  # ============================================================
-  # JOURNAL: BEFORE-DISPATCH
-  # ============================================================
   - id: journal_before_dispatch
     applies_to:
       - crates/vb_runtime/src/journal.rs
@@ -296,9 +259,6 @@ invariants:
       - crates/vb_runtime/src/engine/action/mod.rs
     description: "ActionCompleted journal event committed before frame mutated"
 
-  # ============================================================
-  # NO UNSAFE IN FIRST PARTY
-  # ============================================================
   - id: no_unsafe_in_first_party
     applies_to:
       - crates/vb_core/**
@@ -310,9 +270,6 @@ invariants:
       - crates/vb_ipc/**
     description: "First-party crates must have #![forbid(unsafe_code)]"
 
-  # ============================================================
-  # NO PANIC IN FIRST PARTY
-  # ============================================================
   - id: no_panic_in_first_party
     applies_to:
       - crates/vb_core/**
@@ -331,9 +288,6 @@ invariants:
       - OOM (std::alloc::AllocError) where explicitly noted
       - Catastrophic allocator failure (explicitly documented)
 
-  # ============================================================
-  # IDEMPOTENCY
-  # ============================================================
   - id: idempotency_key_well_formed
     applies_to:
       - crates/vb_runtime/src/idempotency.rs
@@ -344,19 +298,12 @@ invariants:
       - crates/vb_runtime/src/idempotency.rs
     description: "Non-idempotent actions are not re-executed during replay"
 
-  # ============================================================
-  # ============================================================
-  # COMPILE DIGEST COMPLETENESS
-  # ============================================================
   - id: digest_primitive_coverage
     applies_to:
       - crates/vb_compile/src/mod_compile_lowering/part_05.rs
     description: "digest_step_primitive must consume all semantic fields of each StepPrimitive variant (not just the variant name). Currently fixed for Repeat; ForEach, Together, Collect, Aggregate, Wait, Ask deferred."
     tracking_bead: vb-xi2f.31
 
-  # ============================================================
-  # SHARD OWNERSHIP
-  # ============================================================
   - id: single_shard_owner
     applies_to:
       - crates/vb_runtime/src/shard/mod.rs
@@ -367,28 +314,25 @@ invariants:
       - crates/vb_runtime/src/shard/mod.rs
     description: "No global mutable run map across shards"
 
-# ============================================================
-# SCAN COMMANDS PER INVARIANT
-# ============================================================
 scan_commands:
   no_runtime_yaml:
-    - cargo xtask forbidden-scan --crate vb_core --pattern yaml
-    - cargo xtask forbidden-scan --crate vb_runtime --pattern yaml
-    - cargo xtask forbidden-scan --crate vb_storage --pattern yaml
-    - cargo xtask forbidden-scan --crate vb_ipc --pattern yaml
+    - moon run :quality -- forbidden-scan --crate vb_core --pattern yaml
+    - moon run :quality -- forbidden-scan --crate vb_runtime --pattern yaml
+    - moon run :quality -- forbidden-scan --crate vb_storage --pattern yaml
+    - moon run :quality -- forbidden-scan --crate vb_ipc --pattern yaml
 
   no_runtime_json:
-    - cargo xtask forbidden-scan --crate vb_core --pattern serde_json
-    - cargo xtask forbidden-scan --crate vb_runtime --pattern serde_json
-    - cargo xtask forbidden-scan --crate vb_storage --pattern serde_json
+    - moon run :quality -- forbidden-scan --crate vb_core --pattern serde_json
+    - moon run :quality -- forbidden-scan --crate vb_runtime --pattern serde_json
+    - moon run :quality -- forbidden-scan --crate vb_storage --pattern serde_json
 
   no_hot_path_formatting:
-    - cargo xtask hotpath-scan --crate vb_core --pattern format
-    - cargo xtask hotpath-scan --crate vb_runtime --pattern format
+    - moon run :quality -- hotpath-scan --crate vb_core --pattern format
+    - moon run :quality -- hotpath-scan --crate vb_runtime --pattern format
 
   no_unchecked_indexing:
-    - cargo xtask forbidden-scan --pattern get_unchecked --crate vb_core
-    - cargo xtask forbidden-scan --pattern slice::from_raw_parts
+    - moon run :quality -- forbidden-scan --pattern get_unchecked --crate vb_core
+    - moon run :quality -- forbidden-scan --pattern slice::from_raw_parts
 
   no_unsafe_in_first_party:
     - cargo clippy --workspace --lib --bins --examples -- -D unsafe_code

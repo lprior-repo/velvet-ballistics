@@ -2,7 +2,6 @@
 
 use crate::agent_context;
 
-/// OBL-001: build() never panics for any version string.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_build_no_panic() {
@@ -10,7 +9,6 @@ fn kani_build_no_panic() {
     let _result = agent_context::build(&version);
 }
 
-/// OBL-002: build() output always contains required top-level fields.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_build_has_required_fields() {
@@ -23,7 +21,6 @@ fn kani_build_has_required_fields() {
     assert!(result.get("version").is_some());
 }
 
-/// OBL-003: build() output always includes active_gates and known_blockers.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_build_has_runtime_policy_fields() {
@@ -34,7 +31,6 @@ fn kani_build_has_runtime_policy_fields() {
     assert!(result.get("known_blockers").is_some());
 }
 
-/// OBL-004: agent_context command is always present in commands.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_commands_includes_agent_context() {
@@ -49,7 +45,6 @@ fn kani_commands_includes_agent_context() {
     }
 }
 
-/// OBL-005: exit_codes covers all defined codes 0 through 9.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_exit_codes_has_defined_range() {
@@ -70,7 +65,6 @@ fn kani_exit_codes_has_defined_range() {
     }
 }
 
-/// OBL-006: known_blockers has all three categories.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_known_blockers_has_all_categories() {
@@ -86,7 +80,6 @@ fn kani_known_blockers_has_all_categories() {
     }
 }
 
-/// OBL-007: build() output is bounded to 8 KiB when serialized.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_output_size_bounded() {
@@ -106,7 +99,6 @@ fn kani_output_size_bounded() {
     );
 }
 
-/// OBL-008: build() is deterministic — same version produces identical output.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_build_deterministic() {
@@ -117,7 +109,6 @@ fn kani_build_deterministic() {
     assert_eq!(first, second);
 }
 
-/// OBL-009: Serialized output is always valid JSON (roundtrip property).
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_build_serializable_roundtrip() {
@@ -130,7 +121,6 @@ fn kani_build_serializable_roundtrip() {
     assert!(decoded.is_ok());
 }
 
-/// OBL-010: agent_contract boolean fields are actual booleans (not strings/nulls).
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_agent_contract_booleans_are_bools() {
@@ -153,7 +143,6 @@ fn kani_agent_contract_booleans_are_bools() {
     }
 }
 
-/// OBL-011: vocabulary_policy arrays are actual arrays.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_vocabulary_policy_arrays_are_arrays() {
@@ -170,7 +159,6 @@ fn kani_vocabulary_policy_arrays_are_arrays() {
     }
 }
 
-/// OBL-012: known_blockers policy has exactly 9 entries.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_known_blockers_policy_count_exact() {
@@ -183,7 +171,6 @@ fn kani_known_blockers_policy_count_exact() {
     }
 }
 
-/// OBL-013: known_blockers resource has exactly 3 entries.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_known_blockers_resource_count_exact() {
@@ -196,7 +183,6 @@ fn kani_known_blockers_resource_count_exact() {
     }
 }
 
-/// OBL-014: known_blockers capability has exactly 3 entries.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_known_blockers_capability_count_exact() {
@@ -209,7 +195,6 @@ fn kani_known_blockers_capability_count_exact() {
     }
 }
 
-/// OBL-015: every command definition contains a "summary" key.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_all_commands_have_summary() {
@@ -231,7 +216,6 @@ fn kani_all_commands_have_summary() {
     }
 }
 
-/// OBL-016: build() never returns null — output is always an Object.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_build_output_is_object() {
@@ -240,7 +224,6 @@ fn kani_build_output_is_object() {
     assert!(result.is_object());
 }
 
-/// OBL-017: enums key is always an object with exactly 3 variants.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_enums_has_all_variants() {
@@ -257,7 +240,6 @@ fn kani_enums_has_all_variants() {
     }
 }
 
-/// OBL-018: Non-version structural fields are independent of version input.
 #[kani::proof]
 #[kani::unwind(5)]
 fn kani_non_version_fields_independent_of_version() {

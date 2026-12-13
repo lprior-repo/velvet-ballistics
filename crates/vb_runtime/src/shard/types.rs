@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Single-threaded shard owning mutable run state directly.
 
 use core::num::NonZeroU16;
 use crossbeam_queue::ArrayQueue;
@@ -24,10 +23,6 @@ use crate::journal::SharedRuntimeJournal;
 use crate::primitives::collect::{CollectStates, CollectStatesCheckpointV1};
 
 use crate::trace::TraceRing;
-
-// Aggregate resource model touchpoints for vb-qi37.2.1:
-// ShardConfig aggregate_capacity, Shard active_usage, Shard reservations,
-// RunState AggregateReservation, ShardStatus active_usage aggregate_capacity.
 
 include!("types/pending_timer.rs");
 

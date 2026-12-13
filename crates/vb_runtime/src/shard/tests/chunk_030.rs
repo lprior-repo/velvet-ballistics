@@ -1,7 +1,4 @@
 
-// =========================================================================
-// Section 1: Shard Creation and Ownership
-// =========================================================================
 
 #[test]
 fn shard_created_with_default_config_has_expected_properties() {
@@ -126,9 +123,6 @@ fn shard_config_new_accepts_maximum_capacity_limit() {
     assert_eq!(result.is_ok(), true);
 }
 
-// =========================================================================
-// Section 2: Shard State Machine
-// =========================================================================
 
 #[test]
 fn shard_status_reports_running_health_for_fresh_shard() {
@@ -211,9 +205,6 @@ fn shard_tick_returns_false_when_shutting_down_and_queue_empty() {
     assert_eq!(shard.is_shutting_down(), true);
 }
 
-// =========================================================================
-// Section 3: Shard Migration Between Owners (Drain / Queue Transfer)
-// =========================================================================
 
 #[test]
 fn shard_drain_for_shutdown_clears_queue_and_shuts_down() {
@@ -294,9 +285,6 @@ fn shard_can_process_commands_in_fifo_order() {
     assert_eq!(shard.active_run_count(), 2);
 }
 
-// =========================================================================
-// Section 4: Shard Resource Allocation and Deallocation
-// =========================================================================
 
 #[test]
 fn shard_command_queue_initial_capacity_matches_config() {
@@ -390,9 +378,6 @@ fn shard_snapshot_run_returns_found_for_active_run() {
     }
 }
 
-// =========================================================================
-// Section 5: Shard Capacity Enforcement
-// =========================================================================
 
 #[test]
 fn shard_enqueue_rejects_when_queue_is_full() {
@@ -533,9 +518,6 @@ fn shard_queue_is_empty_and_full_are_mutually_consistent() {
     assert_eq!(shard.is_queue_full(), true);
 }
 
-// =========================================================================
-// Section 6: Concurrent Shard Access Patterns
-// =========================================================================
 
 #[test]
 fn shard_multiple_runs_different_states_preserve_isolation() {
@@ -683,9 +665,6 @@ fn shard_cancel_command_removes_run_and_frees_resources() {
     assert_eq!(shard.pending_timer_count(), 0);
 }
 
-// =========================================================================
-// Section 7: Shard Recovery After Failure
-// =========================================================================
 
 #[test]
 fn shard_remains_operational_after_tick_returns_error_for_bad_command() {
@@ -836,9 +815,6 @@ fn shard_timer_entry_returns_none_for_unknown_run() {
     assert_eq!(entry, None);
 }
 
-// =========================================================================
-// Section 8: Kani — Shard capacity never exceeded, state transitions valid
-// =========================================================================
 
 #[cfg(kani)]
 mod kani_proofs {

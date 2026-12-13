@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Retry/try_again policy primitives for bounded retries with delay and exhaustion.
-//!
-//! Provides `RetryPolicy` for configuring retry behavior, `RetryState` for
-//! tracking the retry state machine, and enforcement of `ActionFailure.retry_policy`
-//! to prevent retrying non-retriable failures.
 
 use vb_core::action::{ActionFailure, RetrySafety};
 use vb_core::errors::CoreError;
@@ -15,26 +10,14 @@ mod policy;
 
 pub use self::policy::{DelayStrategy, RetryPolicy, RetryPolicyError};
 
-/// Current state of the retry state machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RetryState {
-    /// Which attempt we are on (1-indexed, starts at 1).
     current_attempt: u16,
-    /// How many attempts remain (including the current one).
     remaining: u16,
-    /// The current delay in milliseconds to apply before the next attempt.
     current_delay_ms: u32,
 }
 
 impl RetryState {
-    /// Creates a new retry state from a policy, ready for the first attempt.
-    ///
-    /// The state starts with `current_attempt = 1` and `remaining = max_attempts`.
-    /// Note: because `evaluate_retry` decrements `remaining` on each failure and
-    /// exhausts only when `remaining == 0`, `remaining = max_attempts` allows
-    /// `max_attempts` retry transitions (including one retry for
-    /// `RetryPolicy::no_retry()`, where `max_attempts == 1`). This behavior is
-    /// preserved for compatibility with existing retry tests.
     #[must_use]
     pub fn from_policy(policy: &RetryPolicy) -> Self {
         Self {
@@ -44,41 +27,26 @@ impl RetryState {
         }
     }
 
-    /// Returns the current attempt number (1-indexed).
     #[must_use]
     pub const fn current_attempt(&self) -> u16 {
         self.current_attempt
     }
 
-    /// Returns the number of remaining attempts.
     #[must_use]
     pub const fn remaining(&self) -> u16 {
         self.remaining
     }
 
-    /// Returns the delay in milliseconds before the next attempt.
     #[must_use]
     pub const fn current_delay_ms(&self) -> u32 {
         self.current_delay_ms
     }
 
-    /// Returns true if all attempts have been exhausted.
     #[must_use]
     pub const fn is_exhausted(&self) -> bool {
         self.remaining == 0
     }
 
-    /// Encodes the retry state into an I64 slot value.
-    ///
-    /// Layout:
-    /// - Bits \[63:32\] = current_delay_ms (u32)
-    /// - Bits \[31:16\] = current_attempt (u16)
-    /// - Bits \[15:0\]  = remaining (u16)
-    ///
-    /// All bit ranges fit within the non-negative i64 space since the
-    /// maximum delay (u32::MAX) occupies bits \[63:32\] but the high bit
-    /// (sign bit) can only be set if delay >= 2^31, which we accept as
-    /// a valid encoding that still round-trips correctly through i64.
     pub fn encode(&self) -> Result<i64, RetryPolicyError> {
         let delay_high = i64::from(self.current_delay_ms)
             .checked_shl(32)
@@ -93,16 +61,13 @@ impl RetryState {
             .ok_or(RetryPolicyError::InvalidRetryState)
     }
 
-    /// Decodes a retry state from an I64 slot value.
     pub fn decode(packed: i64) -> Result<Self, RetryPolicyError> {
-        // Use bitwise operations on the i64 directly to avoid sign issues.
         let current_delay_ms = u32::try_from((packed >> 32) & 0xFFFF_FFFF_i64)
             .map_err(|_| RetryPolicyError::InvalidRetryState)?;
         let current_attempt = u16::try_from((packed >> 16) & 0xFFFF_i64)
             .map_err(|_| RetryPolicyError::InvalidRetryState)?;
         let remaining =
             u16::try_from(packed & 0xFFFF_i64).map_err(|_| RetryPolicyError::InvalidRetryState)?;
-        // current_attempt must be >= 1 unless this is a zero-initialized state
         if current_attempt == 0 && remaining > 0 {
             return Err(RetryPolicyError::InvalidRetryState);
         }
@@ -113,7 +78,6 @@ impl RetryState {
         })
     }
 
-    /// Writes the retry state to a frame slot.
     pub fn write_to_slot(
         &self,
         frame: &mut RunFrame,
@@ -125,7 +89,6 @@ impl RetryState {
             .map_err(|_| RetryPolicyError::InvalidRetryState)
     }
 
-    /// Reads the retry state from a frame slot.
     pub fn read_from_slot(frame: &RunFrame, slot: SlotIdx) -> Result<Self, RetryPolicyError> {
         let value = frame
             .read_slot(slot)
@@ -140,51 +103,25 @@ impl RetryState {
     }
 }
 
-/// Outcome of evaluating whether a retry should proceed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RetryDecision {
-    /// The failure can be retried; this is the updated state and delay.
-    Retry {
-        /// Updated retry state after decrementing remaining.
-        state: RetryState,
-        /// Delay in milliseconds to wait before the next attempt.
-        delay_ms: u32,
-    },
-    /// All attempts exhausted. The step should be marked failed.
-    Exhausted {
-        /// The max_attempts from the original policy.
-        max_attempts: u16,
-    },
-    /// The failure is not retriable. Must not retry regardless of policy.
+    Retry { state: RetryState, delay_ms: u32 },
+    Exhausted { max_attempts: u16 },
     NotRetriable,
 }
 
-/// Checks whether a failure is retriable given the action's retry safety.
-///
-/// - `RetrySafety::Safe`: always retriable if the failure's `retry_policy` is `Retryable`.
-/// - `RetrySafety::KeyRequired`: retriable if `retry_policy` is `Retryable` (key check is done
-///   separately during dispatch via `verify_idempotency`).
-/// - `RetrySafety::Unsafe`: never retriable regardless of the failure's policy.
 pub fn is_failure_retriable(failure: &ActionFailure, retry_safety: RetrySafety) -> bool {
     match retry_safety {
         RetrySafety::Unsafe => false,
         RetrySafety::Safe | RetrySafety::KeyRequired => {
             failure.retry_policy == vb_core::action::RetryPolicy::Retryable
         }
-        // Handle any future RetrySafety variants as not retriable (safest default).
         #[allow(unreachable_code)]
         _ => false,
     }
 }
 
-/// Evaluates a retry decision given the current state, policy, and failure.
-///
-/// This is the core retry state machine transition:
-/// 1. Check if the failure is retriable (combines `ActionFailure.retry_policy` and
-///    `RetrySafety`). Non-retriable failures produce `RetryDecision::NotRetriable`.
-/// 2. If retriable and attempts remain, decrement remaining and compute delay.
-/// 3. If retriable but no attempts remain, produce `RetryDecision::Exhausted`.
 pub fn evaluate_retry(
     state: &RetryState,
     policy: &RetryPolicy,
@@ -201,7 +138,6 @@ pub fn evaluate_retry(
         };
     }
 
-    // Decrement remaining and compute next state.
     let new_remaining = state.remaining.saturating_sub(1);
     let new_attempt = state.current_attempt.saturating_add(1);
     let delay_ms = compute_delay(policy, state.current_attempt);
@@ -218,19 +154,11 @@ pub fn evaluate_retry(
     }
 }
 
-/// Computes the delay for the next attempt based on policy and current attempt number.
-///
-/// - `DelayStrategy::None`: always 0.
-/// - `DelayStrategy::Fixed`: always `policy.delay_ms`.
-/// - `DelayStrategy::ExponentialBackoff`: `delay_ms * backoff_multiplier^(attempt-1)`,
-///   saturating at `u32::MAX`.
 pub fn compute_delay(policy: &RetryPolicy, current_attempt: u16) -> u32 {
     match policy.strategy() {
         DelayStrategy::None => 0,
         DelayStrategy::Fixed => policy.delay_ms(),
         DelayStrategy::ExponentialBackoff => {
-            // For attempt N, the delay before attempt N+1 is:
-            // base * multiplier^(N-1) where N is the attempt just completed.
             let exponent = if current_attempt > 0 {
                 u32::from(current_attempt.saturating_sub(1))
             } else {
@@ -256,15 +184,10 @@ pub fn compute_delay(policy: &RetryPolicy, current_attempt: u16) -> u32 {
     }
 }
 
-/// Handles exhaustion by producing a `CoreError::RepeatExhausted` with the
-/// retry-exhausted diagnostic information.
 pub fn exhaustion_error(max_attempts: u16) -> CoreError {
     CoreError::RepeatExhausted { max: max_attempts }
 }
 
-/// High-level retry step handler: initializes retry state and writes it to a slot.
-///
-/// This is used by the TryAgain start node to set up the retry state machine.
 pub fn retry_start(
     run: &mut RunFrame,
     policy: &RetryPolicy,
@@ -274,10 +197,6 @@ pub fn retry_start(
     state.write_to_slot(run, slot)
 }
 
-/// High-level retry step handler: advances the retry state after a failure.
-///
-/// Returns the retry decision. If `RetryDecision::Retry`, the updated state is
-/// written back to the slot. If `Exhausted` or `NotRetriable`, the slot is not modified.
 pub fn retry_on_failure(
     run: &mut RunFrame,
     slot: SlotIdx,

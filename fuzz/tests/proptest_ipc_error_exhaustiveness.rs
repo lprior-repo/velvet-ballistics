@@ -1,15 +1,7 @@
-//! **PO-vb-hbav-023**: Proptest IpcError exhaustiveness.
-//!
-//! For arbitrary header+payload bytes, `decode_frame_header` and
-//! `decode_frame_payload` must return `IpcError` variants matching the
-//! currently-defined production variants.
-
 use proptest::prelude::*;
 use vb_ipc::{CommandFlags, IPC_HEADER_LEN, IpcCommand, IpcError, MaxPayloadBytes};
 
 proptest! {
-    /// Verify that every error result from IPC frame decode matches a known
-    /// IpcError variant. Unknown variants must cause the test to fail.
     #[test]
     fn proptest_ipc_frame_errors_are_typed(
         header in prop::collection::vec(any::<u8>(), IPC_HEADER_LEN..=IPC_HEADER_LEN),
@@ -20,7 +12,6 @@ proptest! {
 
         let max_payload = MaxPayloadBytes::DEFAULT;
 
-        // Test header decode
         match vb_ipc::IpcFrameHeader::decode(&header_bytes, max_payload) {
             Ok(header) => match vb_ipc::frame::decode_frame_payload(&header, &payload) {
                 Ok(_payload) => {}
@@ -29,14 +20,12 @@ proptest! {
             Err(error) => assert_known_ipc_error(error)?,
         }
 
-        // Test simple header decode
         match vb_ipc::frame::decode_frame_header(&header_bytes) {
             Ok(_header) => {}
             Err(error) => assert_known_ipc_error(error)?,
         }
     }
 
-    /// Test validate_frame_magic with arbitrary bytes.
     #[test]
     fn proptest_validate_frame_magic_typed(data in prop::collection::vec(any::<u8>(), 0..64)) {
         match vb_ipc::frame::validate_frame_magic(&data) {
@@ -45,8 +34,6 @@ proptest! {
         }
     }
 
-    /// Actual encoded Health headers with low-byte non-zero flags trigger
-    /// InvalidCommandFlags (valid mask is 0x0000 for Health).
     #[test]
     fn proptest_invalid_command_flags_qualifies(
         correlation in any::<u64>(),
@@ -74,8 +61,6 @@ proptest! {
         )?;
     }
 
-    /// Actual encoded Health headers with high-byte reserved flags trigger
-    /// ReservedBitsSet (reserved global mask 0xFF00 takes precedence).
     #[test]
     fn proptest_reserved_bits_set_qualifies(
         correlation in any::<u64>(),
@@ -105,7 +90,6 @@ proptest! {
     }
 }
 
-/// Shared helper: assert exact decode error variant and qualify through oracle.
 fn assert_decode_error(
     result: Result<vb_ipc::IpcFrameHeader, IpcError>,
     expected: &IpcError,
@@ -122,8 +106,6 @@ fn assert_decode_error(
     }
 }
 
-/// Asserts that an IPC error is a known typed variant.
-/// Fails if an unknown variant is encountered.
 fn assert_known_ipc_error(error: IpcError) -> Result<(), TestCaseError> {
     match error {
         IpcError::Full

@@ -1,4 +1,3 @@
-//! Private answer command selector and wire encoding.
 #![forbid(unsafe_code)]
 
 use vb_core::ids::SlotIdx;
@@ -9,7 +8,6 @@ pub(crate) enum AnswerSelector {
 }
 
 impl AnswerSelector {
-    /// Slot tickets live above `u16::MAX`, disjoint from step-indexed tickets.
     pub(crate) fn wire_ticket(self) -> u64 {
         match self {
             Self::Slot(slot) => u64::from(slot.get()) | SLOT_TICKET_FLAG,

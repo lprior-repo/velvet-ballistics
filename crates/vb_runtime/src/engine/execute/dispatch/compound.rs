@@ -1,11 +1,3 @@
-//! Compound-family dispatchers (`Collect` / `Reduce` / `Repeat`).
-//!
-//! Split out of `dispatch.rs` to keep the orchestrator and the primitive
-//! families under the source-length limit. These helpers own the arms for
-//! the collect, reduce, and repeat `CompiledNodeKind` families and share
-//! the parent's defensive [`family_invariant`] typed error for their
-//! unreachable `_` arms.
-
 use vb_core::frame::RunFrame;
 use vb_core::value_store::ValueStore;
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow};

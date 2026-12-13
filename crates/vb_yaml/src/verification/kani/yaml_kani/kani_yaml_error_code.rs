@@ -1,17 +1,8 @@
 #![forbid(unsafe_code)]
-//! PO-006: Kani harness verifying every YamlError variant maps to a
-//! registered SymbolicCode in the registry.
-//!
-//! Proves: For each of 20 YamlError variants, code() returns a SymbolicCode
-//! that is in the CODE_REGISTRY.
-//!
-//! Bound: 20 YamlError variants (unwind=20)
 
-/// Minimal model of SymbolicCode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SymbolicCode(&'static str);
 
-/// Minimal model of YamlError (20 variants).
 #[derive(Debug, Clone)]
 pub enum YamlError {
     DuplicateKey {
@@ -78,7 +69,6 @@ pub enum YamlError {
     },
 }
 
-/// YamlError::code() — maps each variant to its registered SymbolicCode.
 impl YamlError {
     #[must_use]
     pub fn code(&self) -> SymbolicCode {
@@ -107,7 +97,6 @@ impl YamlError {
     }
 }
 
-/// The set of registered symbolic codes that YamlError variants map to.
 const REGISTERED_CODES: &[&str] = &[
     "DUPLICATE_KEY",
     "FORBIDDEN_YAML_FEATURE",
@@ -127,7 +116,6 @@ fn is_registered(name: &str) -> bool {
 mod harnesses {
     use super::*;
 
-    /// PO-006: Every YamlError variant's code() returns a registered SymbolicCode.
     #[kani::proof]
     #[kani::unwind(20)]
     fn kani_yaml_error_code_registered() {

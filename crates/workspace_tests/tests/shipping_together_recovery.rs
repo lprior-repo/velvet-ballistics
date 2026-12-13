@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Together live, cold-reopen and replay shipping qualification.
-//!
-//! Scenarios are split into registered submodules so each stays reviewable:
-//! branch order and taint, activation/budget behaviour, deterministic replay,
-//! journal reopen, and evidence rejection. Nested Together rejection remains
-//! enforced by the compiler; nothing here relaxes it.
 
 #[path = "shipping_together_recovery/activations.rs"]
 mod activations;

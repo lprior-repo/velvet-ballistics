@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Tests for schema validation.
-
 #![allow(unreachable_pub)]
 use crate::ValidationError;
 use crate::schema_support::schema_doc::{
@@ -203,10 +201,6 @@ fn accepts_max_length_id() {
     let max_id = "a".repeat(64);
     assert!(is_valid_id(&max_id));
 }
-
-// ---------------------------------------------------------------------------
-// BDD exact-assertion tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn validate_workflow_schema_returns_unknown_top_level_field_for_invalid_field() {
@@ -730,10 +724,6 @@ fn validate_workflow_schema_rejects_empty_workflow() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Accessor and query tests
-// ---------------------------------------------------------------------------
-
 #[test]
 fn get_string_returns_some_for_existing_string_field() {
     let doc = make_workflow(vec![("name", FieldValue::String("hello".to_owned()))]);
@@ -932,10 +922,6 @@ fn from_pairs_creates_step_with_given_pairs() {
     assert_eq!(step.get_string("id"), Some("s1"));
     assert_eq!(step.field_names(), vec!["id", "do"]);
 }
-
-// ---------------------------------------------------------------------------
-// Adversarial BDD tests: validation bypass attacks
-// ---------------------------------------------------------------------------
 
 #[test]
 fn adversarial_version_v2_is_rejected_as_invalid_version() {

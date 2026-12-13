@@ -170,9 +170,6 @@ fn encode_decode_roundtrip_retry_scheduled() -> Result<(), JournalError> {
 
 #[test]
 fn kind_31_wait_resolved_record_roundtrip() -> Result<(), JournalError> {
-    // PO: RE-009 — WaitResolvedEvent (kind 31) is the resumption of a suspended
-    // run, distinct from RetryScheduledEvent (kind 19). This test pins the
-    // wire-format roundtrip so future codec changes cannot silently break it.
     let event = JournalEvent::WaitResolvedEvent {
         run: RunId::new(71),
         seq: EventSeq::new(9),
@@ -329,8 +326,6 @@ fn encode_decode_roundtrip_empty_blob_payload() -> Result<(), JournalError> {
 
 #[test]
 fn encode_decode_with_max_sequence() -> Result<(), JournalError> {
-    // u64::MAX is the overflow sentinel that `is_valid()` rejects, so use the
-    // largest representable value that still passes the invariant gate.
     let event = JournalEvent::RunCancelled {
         run: RunId::new(u64::MAX),
         seq: EventSeq::new(u64::MAX - 1),
@@ -369,13 +364,11 @@ fn decode_header_rejects_unknown_record_kind() -> Result<(), JournalError> {
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    // Overwrite the kind field at offset 6 with an invalid value
     let invalid_kind: u16 = 999;
     let kind_bytes = invalid_kind.to_le_bytes();
     if let Some(slice) = bytes.get_mut(6..8) {
         slice.copy_from_slice(&kind_bytes);
     }
-    // Recompute CRC after modifying header
     let checksum = crc32c::crc32c(&bytes[..CRC_OFFSET]);
     let crc_bytes = checksum.to_le_bytes();
     if let Some(slice) = bytes.get_mut(CRC_OFFSET..CRC_OFFSET.saturating_add(4)) {

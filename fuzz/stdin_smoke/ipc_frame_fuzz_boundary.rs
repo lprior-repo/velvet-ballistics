@@ -1,5 +1,3 @@
-//! Fuzz target: ipc_frame_fuzz_boundary.
-
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {
     run_with_stdin(fuzz_lib::fuzz_ipc_frame_boundary)

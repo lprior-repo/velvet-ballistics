@@ -6,7 +6,6 @@ fn materialized_terminal_owner_outranks_ambiguous_pending_placement() -> Result<
     let run = RunId::new(28_001);
     let home = runtime.shard_index(run);
     let owner = if home == 0 { 1 } else { 0 };
-    // Synthetic terminal identity requires checkout custody before insertion.
     runtime
         .shards
         .get_mut(owner)
@@ -101,7 +100,6 @@ fn mutable_route_matches_unique_and_ambiguous_pending_placement() -> Result<(), 
     );
     assert_eq!(migration_pending(&runtime, home, run.get())?, 1);
     assert_eq!(migration_pending(&runtime, target, run.get())?, 2);
-    // Placement alone must not mint a completion or Ask boundary authority.
     assert!(runtime.lookup_pending_action_ticket(run, 0).is_none());
     assert!(
         runtime

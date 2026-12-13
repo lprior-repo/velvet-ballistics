@@ -1,7 +1,3 @@
-//! PS-002 proptest: PendingTimer matches_authority (POB-vb-fzgdn-009)
-//! Production binding: crates/vb_runtime/src/shard/types.rs PendingTimer::matches_authority
-//!
-//! Property: matches_authority returns true iff all fields match exactly.
 
 use proptest::prelude::*;
 use std::time::Instant;

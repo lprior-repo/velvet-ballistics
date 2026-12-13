@@ -1,5 +1,4 @@
 #![cfg(kani)]
-//! Schema generators cover two nested levels and up to two children per node.
 use super::*;
 use crate::input_schema::{CompiledInputField, InputDefaultValue};
 use crate::workflow::source_metadata::{CompiledSecretRequirement, WorkflowSourceMetadata};

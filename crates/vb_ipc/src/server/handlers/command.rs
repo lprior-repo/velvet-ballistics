@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Command handlers that advance run state.
 
 use vb_core::action::{ActionFailure, ActionFailureCode, RetryPolicy};
 use vb_core::value::{SlotValue, Taint};
@@ -13,7 +12,6 @@ use super::{
 use crate::server::IpcResponse;
 use crate::server::ticket::{AnswerTarget, answer_target_from_ticket, payload_len};
 
-/// Handles answer-ask.
 pub fn handle_answer_ask(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     let Ok(crate::IpcPayload::AnswerAsk {
         run_id,
@@ -39,18 +37,11 @@ pub fn handle_answer_ask(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     let encoded_len = match u32::try_from(answer.len()) {
         Ok(len) => len,
         Err(_) => {
-            // MAX_ANSWER_ASK_BYTES (65536) is well below u32::MAX, so this
-            // branch is logically unreachable due to the prior bounds check.
-            // The match handles the fallible conversion without panicking.
             return IpcResponse::RuntimeError {
                 message: String::from("answer payload size exceeds u32::MAX"),
             };
         }
     };
-    // Decode the caller's answer bytes as a postcard-serialized SlotValue.
-    // The bytes are expected to be valid postcard-encoded SlotValue with no
-    // trailing bytes; if decode fails, return an error rather than silently
-    // discarding data.
     let value = match postcard::take_from_bytes::<SlotValue>(&answer) {
         Ok((v, [])) => v,
         Ok(_) | Err(_) => {
@@ -84,7 +75,6 @@ pub fn handle_answer_ask(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     }
 }
 
-/// Handles complete-action.
 pub fn handle_complete_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     let Ok(crate::IpcPayload::CompleteAction {
         run_id,
@@ -135,7 +125,6 @@ pub fn handle_complete_action(payload: &[u8], runtime: &mut Runtime) -> IpcRespo
     }
 }
 
-/// Handles a bound manual-gate decision submitted over IPC.
 pub fn handle_submit_bound_gate_decision(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     let Ok(crate::IpcPayload::SubmitBoundGateDecision { run_id, input }) =
         decode_payload::<crate::IpcPayload>(payload)
@@ -152,7 +141,6 @@ pub fn handle_submit_bound_gate_decision(payload: &[u8], runtime: &mut Runtime) 
     }
 }
 
-/// Handles fail-action.
 pub fn handle_fail_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     let Ok(crate::IpcPayload::FailAction {
         run_id,

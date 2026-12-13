@@ -1,4 +1,3 @@
-//! Fuzz target: generated_compare.
 
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {

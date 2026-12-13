@@ -1,5 +1,3 @@
-//! `--db` baseline selection and artifact decoding.
-
 use std::path::Path;
 
 use vb_core::action::{ActionContract, ActionName};
@@ -43,7 +41,6 @@ steps:
     finish: {result: '$seed'}
 ";
 
-/// Stores `yaml` as an accepted artifact and returns its stored digest.
 fn store(db: &Path, yaml: &str) -> Result<String, Box<dyn std::error::Error>> {
     let compiled = vb_compile::compile_workflow(yaml.as_bytes())?;
     let journal = vb_storage::FjallJournal::open(db, None)?;

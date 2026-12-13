@@ -47,8 +47,6 @@ fn preflight(
             EngineError::InvalidProgramCounter { step },
         ))?;
 
-        // Presence check only: nested entries are rearmable, so a missing
-        // entry means the loop-region cache was not populated.
         if plan.nested_activation_blocked(step).is_none() {
             return Err(invalid("loop activation metadata missing"));
         }
@@ -76,8 +74,6 @@ fn reset_completed(
     body: StepIdx,
     control: StepIdx,
 ) -> RuntimeEngineResult<()> {
-    // Discharge failures before resetting their successful handler witnesses.
-    // Forward order preserves any later failed-handler witnesses as well.
     for raw in body.get()..control.get() {
         let step = StepIdx::new(raw);
         if run.step_state(step).map_err(RuntimeEngineError::Core)? == StepState::Failed {
@@ -113,10 +109,6 @@ pub(super) fn loop_body_rearm(
     reset_completed(plan, run, body, control)
 }
 
-/// Activation validation that can accept a step whose `StepStarted` is already
-/// durable. `allow_running` is set only for a journal-authorized handler entry
-/// (see `transitions::resumes_journaled_handler`); every other structural check
-/// still applies.
 pub(super) fn validate_activation(
     plan: &CompiledWorkflow,
     node: &CompiledNode,

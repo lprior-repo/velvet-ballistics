@@ -1,7 +1,3 @@
-// VB-ERR001-KANI: error handling exhaustiveness
-//
-// Claim: step_once returns Err for all EngineError variants without panicking.
-//        All error paths return Err without crashing.
 
 #![forbid(unsafe_code)]
 

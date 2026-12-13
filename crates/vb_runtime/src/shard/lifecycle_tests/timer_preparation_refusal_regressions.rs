@@ -3,8 +3,6 @@ fn timer_preparation_capacity_refusal_restores_checked_out_run_diagnostic() -> R
     let run = RunId::new(86_030);
     let (mut shard, journal) = timer_due_regression_fixture(run)?;
     let timer = shard.pending_timer_remove(run).ok_or("initial timer")?;
-    // Synthetic orphan timer fills the private boundary table while leaving
-    // room to restore the real run. This is not public admission or an OOM test.
     let synthetic = RunId::new(86_031);
     shard
         .checked_out_run_insert(synthetic)
@@ -47,17 +45,12 @@ enum TimerPreflightDiagnostic {
     ChargedBytesOverflow,
 }
 
-// These tests inject private boundary conditions into an admitted wait fixture
-// and call the internal transition directly. They establish restoration on the
-// error branches, not public workflow reachability, allocator failure, or OOM.
 fn timer_preflight_restoration_diagnostic(case: TimerPreflightDiagnostic) -> Result<(), String> {
     let run = RunId::new(86_040);
     let (mut shard, journal) = timer_due_regression_fixture(run)?;
     let kind = match case {
         TimerPreflightDiagnostic::AskCapacity => {
             let step = shard.run_state_get(run).ok_or("waiting run")?.frame.pc();
-            // Deliberately orphaned authority fills the ask table. Ask on this
-            // wait fixture is an internal branch probe, not a valid public ask.
             shard.record_pending_ask_authority(
                 RunId::new(86_041),
                 step,
@@ -138,9 +131,6 @@ fn timer_charged_bytes_overflow_restores_owned_state_diagnostic() -> Result<(), 
 fn timer_preflight_rollback_collision_retains_both_errors_diagnostic() -> Result<(), String> {
     let run = RunId::new(86_042);
     let (mut shard, journal) = timer_due_regression_fixture(run)?;
-    // Deliberately violate checkout ownership using a clone of a still-retained
-    // run, and inject sequence exhaustion. This probes diagnostic error chaining,
-    // not a publicly reachable duplicate-state or sequence-exhaustion scenario.
     shard
         .seed_journal_sequence(run, vb_storage::EventSeq::new(u64::MAX))
         .map_err(|error| error.to_string())?;

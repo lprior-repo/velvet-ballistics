@@ -1,9 +1,3 @@
-//! Byte-flipping mutation testing for storage codec.
-//!
-//! Takes a valid JournalEvent, encodes it to the storage envelope format,
-//! then systematically flips bytes and verifies that each corrupted version
-//! either decodes correctly (equivalent mutation) or produces a typed error
-//! — never panicking.
 
 #![no_main]
 use libfuzzer_sys::fuzz_target;

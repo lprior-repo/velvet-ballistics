@@ -1,4 +1,3 @@
-//! Cold F3 acceptance agrees with actual runtime-issued Ask authority.
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::{
     CompiledNodeKind as K, CompiledWorkflow, RunId, RuntimePolicy, SlotIdx, SlotValue, StepIdx,

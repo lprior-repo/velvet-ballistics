@@ -1,14 +1,4 @@
 #![forbid(unsafe_code)]
-//! Slot hydration, taint recovery, and replay error mapping.
-//!
-//! `RecoveredSlots` is the per-step recovery output: an ordered list of
-//! `(slot, value, taint)` triples plus a flag tracking whether every value
-//! can be replayed deterministically. Production paths are deterministic
-//! replay through the last succeeded step and durable-event fallback.
-//!
-//! Also provides the `max_step`/`min_step`/`max_slot` combiners, the
-//! `RecoveredSlotTaint` helpers, and the `FrameSeedAccumulator` slot
-//! recorders.
 
 use vb_core::replay::{ReplayEngine, ReplayError};
 use vb_core::value_store::ValueStore;
@@ -24,17 +14,14 @@ mod taint;
 pub(crate) use taint::legacy_slot_taint;
 pub(super) use taint::record_slot_write;
 
-/// Step-index maximum combiner used by the accumulator's step recorders.
 pub(super) fn max_step(current: Option<StepIdx>, candidate: StepIdx) -> Option<StepIdx> {
     current.map_or(Some(candidate), |step| Some(step.max(candidate)))
 }
 
-/// Step-index minimum combiner used by the accumulator's first-step tracking.
 pub(super) fn min_step(current: Option<StepIdx>, candidate: StepIdx) -> Option<StepIdx> {
     current.map_or(Some(candidate), |step| Some(step.min(candidate)))
 }
 
-/// Slot-index maximum combiner used by the accumulator's slot recorders.
 pub(super) fn max_slot(current: Option<SlotIdx>, candidate: SlotIdx) -> Option<SlotIdx> {
     current.map_or(Some(candidate), |slot| Some(slot.max(candidate)))
 }
@@ -133,10 +120,6 @@ fn initialized_recovered_slots(
         .into_iter()
         .map(|(slot, value, taint)| RecoveredSlotEntry { slot, value, taint })
         .collect();
-    // Sort by slot index so seeded replay output is deterministic
-    // across runs. The source collection's iteration order is not
-    // stable, so without this sort the recovered slot vec would
-    // differ between runs that share the same event log.
     entries.sort_by_key(|entry| entry.slot);
     Ok(entries)
 }
@@ -201,8 +184,6 @@ pub(crate) fn replay_error_to_recovery(error: ReplayError) -> RecoveryError {
             step: StepIdx::ZERO,
             detail: reason.to_owned(),
         },
-        // `ReplayError` is `#[non_exhaustive]`; unknown variants
-        // map to a generic replay divergence error.
         _ => RecoveryError::ReplayDivergence {
             step: StepIdx::ZERO,
             detail: "unknown replay error".to_owned(),
@@ -211,8 +192,6 @@ pub(crate) fn replay_error_to_recovery(error: ReplayError) -> RecoveryError {
 }
 
 impl FrameSeedAccumulator {
-    /// Records a `RunFinished` slot index onto the accumulator, bumping
-    /// the maximum slot index and returning the accumulator for chaining.
     pub(super) fn record_slot(mut self, slot: SlotIdx) -> Self {
         self.max_slot_idx = max_slot(self.max_slot_idx, slot);
         self

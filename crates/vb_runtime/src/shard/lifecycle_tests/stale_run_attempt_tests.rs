@@ -1,5 +1,3 @@
-// Source-level regression fixtures. The controlled state edit below is not a
-// claim that a retry/checkpoint/recovery transition has executed.
 type StaleRunFixture = (
     Shard,
     std::sync::Arc<crate::journal::VolatileRuntimeJournal>,
@@ -12,8 +10,6 @@ fn stale_run_fixture() -> Result<StaleRunFixture, String> {
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)
         .map_err(|error| format!("stale-run shard setup: {error:?}"))?;
-    // Bind the real top-level completion guard to this existing allowed route.
-    // This fixture deliberately does not simulate a packed registered executor.
     assert!(shard.artifact_store.executor_catalog().is_none());
     let run = RunId::new(61_201);
     let workflow = require_workflow("stale-run suspended", suspended_workflow())?;
@@ -21,7 +17,6 @@ fn stale_run_fixture() -> Result<StaleRunFixture, String> {
     let old = shard.pending_action_get(run).ok_or("missing initial ticket")?;
     assert_eq!(old.run_attempt, 1);
     assert_eq!(old.attempt, 1);
-    // Literal negative controls below must change the issued identity.
     assert_ne!(old.seq, SeqNo::new(1));
     assert_ne!(old.capacity, 2);
     assert_ne!(old.fencing_token, 0);
@@ -135,8 +130,6 @@ fn prior_run_diagnostic_does_not_replace_identity_or_future_rejections() -> Resu
                 RuntimeError::RunNotFound
             }
             _ => {
-                // A pending ticket inconsistent with live authority is not the
-                // narrowly classified previous-run case.
                 let state = shard.run_state_get_mut(current.run).ok_or("missing live state")?;
                 state.run_attempt = core::num::NonZeroU16::new(3).ok_or("invalid attempt")?;
                 RuntimeError::InvalidActionCompletion
@@ -198,8 +191,6 @@ fn previous_run_attempt_failure_rejects_before_effects() -> Result<(), String> {
 #[test]
 fn previous_run_attempt_registered_context_rejects_before_artifact_lookup() -> Result<(), String> {
     let (mut shard, journal, old, current) = stale_run_fixture()?;
-    // This is the actual first gate of handle_registered_action_completion.
-    // No fabricated receipt or claim of packed-executor success coverage.
     assert_stale_route_rejected_without_effects(
         &mut shard, &journal, current.run,
         RuntimeError::StaleAttempt { incoming: 1, current: 2 },
@@ -215,7 +206,6 @@ fn canonical_zero_and_future_run_attempts_remain_invalid() -> Result<(), String>
 
     for run_attempt in [0, 3, u16::MAX] {
         let incoming = rekey_run_ticket(current, run_attempt);
-        // A canonical key is not proof of valid run-attempt authority.
         assert!(vb_core::action::action_ticket_has_valid_key(incoming));
         assert_eq!(incoming.run_attempt, run_attempt);
         assert_eq!(incoming.run, current.run);

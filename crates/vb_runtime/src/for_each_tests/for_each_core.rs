@@ -63,9 +63,6 @@ fn for_each_start_returns_done_when_list_is_empty() {
 
 #[test]
 fn for_each_next_returns_continue_while_items_remain() {
-    // Given a frame with a 2-item source list, after for_each_start the
-    // iterator slot holds a (source_id, cursor=1) state. for_each_next
-    // advances the cursor to 1 and binds the second item.
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
@@ -90,7 +87,6 @@ fn for_each_next_returns_continue_while_items_remain() {
         Some(iter_slot),
     );
     assert_eq!(start, Ok(vb_core::EngineSignal::Continue));
-    // The state list now encodes (source_id, cursor=1).
 
     let result = for_each_next(&mut run, &mut store, iter_slot, body, done, Some(item_slot));
 
@@ -169,18 +165,15 @@ fn for_each_join_materializes_ordered_results() {
     );
 }
 
-// BDD tests for for_each primitives
 
 #[test]
 fn for_each_start_returns_error_when_input_is_not_list() {
-    // Given a frame with a non-list value in input slot
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
     let output_slot = SlotIdx::new(2);
     assert_eq!(run.write_slot(input, SlotValue::I64(42)), Ok(()));
-    // When calling for_each_start
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -191,7 +184,6 @@ fn for_each_start_returns_error_when_input_is_not_list() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then it returns TypeMismatch error
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
             assert_eq!(expected, "list");
@@ -205,7 +197,6 @@ fn for_each_start_returns_error_when_input_is_not_list() {
 
 #[test]
 fn for_each_start_returns_error_when_limit_exceeded() {
-    // Given a frame with a 3-item list and limit=2
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
@@ -217,7 +208,6 @@ fn for_each_start_returns_error_when_limit_exceeded() {
         input,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
     );
-    // When calling for_each_start with limit=2
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
     let result = for_each_start(
@@ -230,7 +220,6 @@ fn for_each_start_returns_error_when_limit_exceeded() {
         done,
         Some(output_slot),
     );
-    // Then it returns IterationLimitExceeded
     match result {
         Err(EngineError::IterationLimitExceeded { resource }) => {
             assert_eq!(resource, "for_each_limit");
@@ -243,13 +232,11 @@ fn for_each_start_returns_error_when_limit_exceeded() {
 
 #[test]
 fn for_each_start_returns_error_when_output_missing() {
-    // Given a frame with a list in input but no output slot
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
     list_in_slot(&mut run, &mut store, input, vec![SlotValue::I64(1)]);
-    // When calling for_each_start with output=None
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -260,7 +247,6 @@ fn for_each_start_returns_error_when_output_missing() {
         StepIdx::new(2),
         None,
     );
-    // Then it returns MissingOutputSlot
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -273,7 +259,6 @@ fn for_each_start_returns_error_when_output_missing() {
 
 #[test]
 fn for_each_start_binds_first_item_to_item_slot() {
-    // Given a frame with a multi-item list
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
@@ -285,7 +270,6 @@ fn for_each_start_binds_first_item_to_item_slot() {
         input,
         vec![SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)],
     );
-    // When calling for_each_start
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -296,7 +280,6 @@ fn for_each_start_binds_first_item_to_item_slot() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then item_slot has the first item
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(
         *run.read_slot(item_slot)
@@ -308,7 +291,6 @@ fn for_each_start_binds_first_item_to_item_slot() {
 
 #[test]
 fn for_each_start_writes_tail_to_output_slot() {
-    // Given a frame with a 3-item list
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
@@ -320,7 +302,6 @@ fn for_each_start_writes_tail_to_output_slot() {
         input,
         vec![SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)],
     );
-    // When calling for_each_start
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -331,7 +312,6 @@ fn for_each_start_writes_tail_to_output_slot() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then output_slot has a list (the tail)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(output_slot)
@@ -347,14 +327,12 @@ fn for_each_start_writes_tail_to_output_slot() {
 
 #[test]
 fn for_each_next_returns_done_when_tail_empty() {
-    // Given a frame with an empty list in iterator slot
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
     let output_slot = SlotIdx::new(1);
     let done = StepIdx::new(3);
     list_in_slot(&mut run, &mut store, iterator_slot, vec![]);
-    // When calling for_each_next
     let result = for_each_next(
         &mut run,
         &mut store,
@@ -363,15 +341,12 @@ fn for_each_next_returns_done_when_tail_empty() {
         done,
         Some(output_slot),
     );
-    // Then it jumps to done
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
 }
 
 #[test]
 fn for_each_next_returns_error_when_output_missing() {
-    // Given a frame with a real iterator state (source_id, cursor=0) but
-    // no output slot.
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
@@ -389,7 +364,6 @@ fn for_each_next_returns_error_when_output_missing() {
         run.write_slot(iterator_slot, SlotValue::List(state_id)),
         Ok(())
     );
-    // When calling for_each_next with output=None
     let result = for_each_next(
         &mut run,
         &mut store,
@@ -398,7 +372,6 @@ fn for_each_next_returns_error_when_output_missing() {
         StepIdx::new(2),
         None,
     );
-    // Then it returns MissingOutputSlot
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -411,13 +384,11 @@ fn for_each_next_returns_error_when_output_missing() {
 
 #[test]
 fn for_each_next_returns_error_when_iterator_is_not_list() {
-    // Given a frame with a non-list in iterator slot
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
     let output_slot = SlotIdx::new(1);
     assert_eq!(run.write_slot(iterator_slot, SlotValue::Bool(true)), Ok(()));
-    // When calling for_each_next
     let result = for_each_next(
         &mut run,
         &mut store,
@@ -426,7 +397,6 @@ fn for_each_next_returns_error_when_iterator_is_not_list() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then it returns TypeMismatch
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
             assert_eq!(expected, "list");
@@ -440,9 +410,7 @@ fn for_each_next_returns_error_when_iterator_is_not_list() {
 
 #[test]
 fn for_each_join_returns_error_when_output_missing() {
-    // Given a frame
     let mut run = fresh_frame();
-    // When calling for_each_join with output=None
     let result = for_each_join(
         &mut run,
         SlotIdx::new(0),
@@ -450,7 +418,6 @@ fn for_each_join_returns_error_when_output_missing() {
         Some(StepIdx::new(1)),
         StepIdx::ZERO,
     );
-    // Then it returns MissingOutputSlot
     match result {
         Err(EngineError::MissingOutputSlot { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -463,7 +430,6 @@ fn for_each_join_returns_error_when_output_missing() {
 
 #[test]
 fn for_each_join_returns_error_when_next_missing() {
-    // Given a frame
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let materialized_slot = SlotIdx::new(0);
@@ -474,7 +440,6 @@ fn for_each_join_returns_error_when_next_missing() {
         materialized_slot,
         vec![SlotValue::I64(1)],
     );
-    // When calling for_each_join with next=None
     let result = for_each_join(
         &mut run,
         materialized_slot,
@@ -482,7 +447,6 @@ fn for_each_join_returns_error_when_next_missing() {
         None,
         StepIdx::ZERO,
     );
-    // Then it returns MissingNextStep
     match result {
         Err(EngineError::MissingNextStep { step }) => {
             assert_eq!(step, StepIdx::ZERO);
@@ -495,7 +459,6 @@ fn for_each_join_returns_error_when_next_missing() {
 
 #[test]
 fn for_each_start_increments_executed_counter() {
-    // Given a frame with a list
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
@@ -503,7 +466,6 @@ fn for_each_start_increments_executed_counter() {
     let output_slot = SlotIdx::new(2);
     list_in_slot(&mut run, &mut store, input, vec![SlotValue::I64(1)]);
     let executed_before = run.executed();
-    // When calling for_each_start
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -514,14 +476,12 @@ fn for_each_start_increments_executed_counter() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then executed counter incremented
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.executed(), executed_before + 1);
 }
 
 #[test]
 fn for_each_next_increments_executed_counter() {
-    // Given a frame with a real iterator state (source_id, cursor=0)
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
@@ -534,7 +494,6 @@ fn for_each_next_increments_executed_counter() {
         0,
     );
     let executed_before = run.executed();
-    // When calling for_each_next
     let result = for_each_next(
         &mut run,
         &mut store,
@@ -543,21 +502,18 @@ fn for_each_next_increments_executed_counter() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then executed counter incremented
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.executed(), executed_before + 1);
 }
 
 #[test]
 fn for_each_single_item_list_tail_is_empty() {
-    // Given a frame with a single-item list
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
     let output_slot = SlotIdx::new(2);
     list_in_slot(&mut run, &mut store, input, vec![SlotValue::I64(42)]);
-    // When calling for_each_start
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -568,7 +524,6 @@ fn for_each_single_item_list_tail_is_empty() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then item_slot is the single item
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(
         *run.read_slot(item_slot)
@@ -576,8 +531,6 @@ fn for_each_single_item_list_tail_is_empty() {
             .unwrap_or_else(|| panic!("read must succeed")),
         SlotValue::I64(42)
     );
-    // And the iterator state in output_slot encodes (source_id, cursor=1).
-    // RP-016: state is a bounded 2-element list, not a materialized tail.
     match *run
         .read_slot(output_slot)
         .ok()
@@ -599,7 +552,6 @@ fn for_each_single_item_list_tail_is_empty() {
 
 #[test]
 fn for_each_next_writes_cursor_state_to_iterator_slot() {
-    // Given a frame with a 3-item source encoded as iterator state (cursor=0)
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
@@ -611,7 +563,6 @@ fn for_each_next_writes_cursor_state_to_iterator_slot() {
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
         0,
     );
-    // When calling for_each_next
     let result = for_each_next(
         &mut run,
         &mut store,
@@ -620,7 +571,6 @@ fn for_each_next_writes_cursor_state_to_iterator_slot() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then output has the first item and iterator state advances to cursor=1
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(
         *run.read_slot(output_slot)
@@ -638,7 +588,6 @@ fn for_each_next_writes_cursor_state_to_iterator_slot() {
                 .list(state_id)
                 .ok()
                 .unwrap_or_else(|| panic!("list read must succeed"));
-            // RP-016: state is always 2 elements regardless of source size
             assert_eq!(state.len(), 2);
             assert_eq!(state.get(1).copied(), Some(SlotValue::I64(1)));
         }
@@ -648,11 +597,9 @@ fn for_each_next_writes_cursor_state_to_iterator_slot() {
     }
 }
 
-// ── Adversarial BDD tests for for_each ──────────────────────────────
 
 #[test]
 fn for_each_start_limit_zero_allows_empty_list() {
-    // Given a frame with an empty list and limit=0
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
@@ -660,7 +607,6 @@ fn for_each_start_limit_zero_allows_empty_list() {
     let output_slot = SlotIdx::new(2);
     let done = StepIdx::new(3);
     list_in_slot(&mut run, &mut store, input, vec![]);
-    // When calling for_each_start with limit=0
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -671,21 +617,18 @@ fn for_each_start_limit_zero_allows_empty_list() {
         done,
         Some(output_slot),
     );
-    // Then it jumps to done (0 items <= 0 limit)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
 }
 
 #[test]
 fn for_each_start_limit_zero_rejects_single_item() {
-    // Given a frame with a single-item list and limit=0
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     let item_slot = SlotIdx::new(1);
     let output_slot = SlotIdx::new(2);
     list_in_slot(&mut run, &mut store, input, vec![SlotValue::I64(1)]);
-    // When calling for_each_start with limit=0
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -696,7 +639,6 @@ fn for_each_start_limit_zero_rejects_single_item() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then it returns IterationLimitExceeded (1 > 0)
     match result {
         Err(EngineError::IterationLimitExceeded { resource }) => {
             assert_eq!(resource, "for_each_limit");
@@ -709,7 +651,6 @@ fn for_each_start_limit_zero_rejects_single_item() {
 
 #[test]
 fn for_each_start_limit_exactly_at_boundary_accepts() {
-    // Given a frame with a 3-item list and limit=3
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
@@ -722,7 +663,6 @@ fn for_each_start_limit_exactly_at_boundary_accepts() {
         input,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
     );
-    // When calling for_each_start with limit=3 (exactly the item count)
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -733,14 +673,12 @@ fn for_each_start_limit_exactly_at_boundary_accepts() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then it succeeds (3 <= 3)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), body);
 }
 
 #[test]
 fn for_each_start_limit_exceeded_by_one_rejects() {
-    // Given a frame with a 4-item list and limit=3
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
@@ -757,7 +695,6 @@ fn for_each_start_limit_exceeded_by_one_rejects() {
             SlotValue::I64(4),
         ],
     );
-    // When calling for_each_start with limit=3
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -768,7 +705,6 @@ fn for_each_start_limit_exceeded_by_one_rejects() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then it returns IterationLimitExceeded (4 > 3)
     match result {
         Err(EngineError::IterationLimitExceeded { resource }) => {
             assert_eq!(resource, "for_each_limit");
@@ -781,7 +717,6 @@ fn for_each_start_limit_exceeded_by_one_rejects() {
 
 #[test]
 fn for_each_start_item_slot_corruption_after_bind() {
-    // Given a frame where item_slot is overwritten after for_each_start
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
@@ -794,7 +729,6 @@ fn for_each_start_item_slot_corruption_after_bind() {
         input,
         vec![SlotValue::I64(10), SlotValue::I64(20)],
     );
-    // When calling for_each_start
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -806,16 +740,13 @@ fn for_each_start_item_slot_corruption_after_bind() {
         Some(output_slot),
     );
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    // Then item_slot has the first item
     assert_eq!(
         *run.read_slot(item_slot)
             .ok()
             .unwrap_or_else(|| panic!("must read")),
         SlotValue::I64(10)
     );
-    // When the item_slot is externally corrupted
     assert_eq!(run.write_slot(item_slot, SlotValue::I64(999)), Ok(()));
-    // Then the corruption persists (item_slot no longer has original value)
     assert_eq!(
         *run.read_slot(item_slot)
             .ok()
@@ -826,7 +757,6 @@ fn for_each_start_item_slot_corruption_after_bind() {
 
 #[test]
 fn for_each_start_empty_list_does_not_modify_item_slot() {
-    // Given a frame with a pre-set item_slot and empty input list
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
@@ -835,7 +765,6 @@ fn for_each_start_empty_list_does_not_modify_item_slot() {
     let done = StepIdx::new(3);
     assert_eq!(run.write_slot(item_slot, SlotValue::I64(999)), Ok(()));
     list_in_slot(&mut run, &mut store, input, vec![]);
-    // When calling for_each_start
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -846,7 +775,6 @@ fn for_each_start_empty_list_does_not_modify_item_slot() {
         done,
         Some(output_slot),
     );
-    // Then it jumps to done and item_slot is unchanged (not bound to first item)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
     assert_eq!(
@@ -859,12 +787,10 @@ fn for_each_start_empty_list_does_not_modify_item_slot() {
 
 #[test]
 fn for_each_start_null_input_returns_type_mismatch() {
-    // Given a frame with Null in the input slot
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
     assert_eq!(run.write_slot(input, SlotValue::Null), Ok(()));
-    // When calling for_each_start
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -875,7 +801,6 @@ fn for_each_start_null_input_returns_type_mismatch() {
         StepIdx::new(2),
         Some(SlotIdx::new(2)),
     );
-    // Then it returns TypeMismatch (null is not a list)
     match result {
         Err(EngineError::TypeMismatch { expected, found }) => {
             assert_eq!(expected, "list");
@@ -889,7 +814,6 @@ fn for_each_start_null_input_returns_type_mismatch() {
 
 #[test]
 fn for_each_next_output_slot_same_as_iterator_overwrite() {
-    // Given a frame where output_slot == iterator_slot, with cursor state
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
@@ -901,7 +825,6 @@ fn for_each_next_output_slot_same_as_iterator_overwrite() {
         vec![SlotValue::I64(1), SlotValue::I64(2)],
         0,
     );
-    // When calling for_each_next with output == iterator_slot
     let result = for_each_next(
         &mut run,
         &mut store,
@@ -910,8 +833,6 @@ fn for_each_next_output_slot_same_as_iterator_overwrite() {
         StepIdx::new(2),
         Some(iterator_slot),
     );
-    // Then it succeeds -- output first writes item, then overwrites with
-    // the next 2-element cursor state (cursor=1).
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     match *run
         .read_slot(iterator_slot)
@@ -934,7 +855,6 @@ fn for_each_next_output_slot_same_as_iterator_overwrite() {
 
 #[test]
 fn for_each_start_drains_single_item_producing_empty_cursor() {
-    // Given a frame with a single-item list
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let input = SlotIdx::new(0);
@@ -942,7 +862,6 @@ fn for_each_start_drains_single_item_producing_empty_cursor() {
     let output_slot = SlotIdx::new(2);
     let body = StepIdx::new(1);
     list_in_slot(&mut run, &mut store, input, vec![SlotValue::I64(42)]);
-    // When calling for_each_start
     let result = for_each_start(
         &mut run,
         &mut store,
@@ -953,8 +872,6 @@ fn for_each_start_drains_single_item_producing_empty_cursor() {
         StepIdx::new(2),
         Some(output_slot),
     );
-    // Then item_slot has 42 and the iterator state has cursor=1 == source len,
-    // so the next for_each_next call must jump to done.
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), body);
     assert_eq!(
@@ -984,7 +901,6 @@ fn for_each_start_drains_single_item_producing_empty_cursor() {
 
 #[test]
 fn for_each_next_on_two_item_list_exhausts_after_one_call() {
-    // Given a frame with a 2-item source encoded as iterator state (cursor=0)
     let mut run = fresh_frame();
     let mut store = ValueStore::new();
     let iterator_slot = SlotIdx::new(0);
@@ -998,7 +914,6 @@ fn for_each_next_on_two_item_list_exhausts_after_one_call() {
         vec![SlotValue::I64(7), SlotValue::I64(8)],
         0,
     );
-    // When calling for_each_next once
     let result = for_each_next(
         &mut run,
         &mut store,
@@ -1009,7 +924,6 @@ fn for_each_next_on_two_item_list_exhausts_after_one_call() {
     );
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), body);
-    // The iterator state advanced to cursor=1
     match *run
         .read_slot(iterator_slot)
         .ok()
@@ -1027,8 +941,6 @@ fn for_each_next_on_two_item_list_exhausts_after_one_call() {
             assert_eq!(other, SlotValue::I64(0));
         }
     }
-    // When calling for_each_next again, cursor advances to 2 (= source len)
-    // and the function must jump to done.
     let result2 = for_each_next(
         &mut run,
         &mut store,
@@ -1037,7 +949,6 @@ fn for_each_next_on_two_item_list_exhausts_after_one_call() {
         done,
         Some(output_slot),
     );
-    // Then it still processes the last item and routes to done.
     assert_eq!(result2, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), body);
     match *run
@@ -1050,9 +961,6 @@ fn for_each_next_on_two_item_list_exhausts_after_one_call() {
                 .list(state_id)
                 .ok()
                 .unwrap_or_else(|| panic!("must read"));
-            // After exhausting, cursor == source len (2). The state still
-            // carries the 2-element format; for_each_next on it must jump
-            // to done on the next call.
             assert_eq!(state.len(), 2);
             assert_eq!(state.get(1).copied(), Some(SlotValue::I64(2)));
         }
@@ -1060,7 +968,6 @@ fn for_each_next_on_two_item_list_exhausts_after_one_call() {
             assert_eq!(other, SlotValue::I64(0));
         }
     }
-    // When calling for_each_next a third time on the exhausted cursor
     let result3 = for_each_next(
         &mut run,
         &mut store,
@@ -1069,7 +976,6 @@ fn for_each_next_on_two_item_list_exhausts_after_one_call() {
         done,
         Some(output_slot),
     );
-    // Then it jumps to done
     assert_eq!(result3, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
 }

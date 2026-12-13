@@ -162,13 +162,10 @@ mod recover_duplicate_guard_tests {
             action_contracts: Box::default(),
         };
         shard.admit_run_state(run, state, RuntimeState::Initial)?;
-        // Isolate the live-map guard instead of relying on runtime-state overlap.
         shard.runtime_state_terminal_clear(run);
         Ok(())
     }
 
-    // Synthetic ownership tests, not a valid-artifact recovery reproduction.
-    // No persistent Store, recovery replay, driver tick or process is invoked.
     #[test]
     fn duplicate_recovery_guard_and_queue_cleanup_preserve_owned_quota() -> TestResult {
         for ownership in [0, 1, 2] {

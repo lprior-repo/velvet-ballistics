@@ -1,7 +1,3 @@
-//! PS-003 proptest: Invalid authority cannot mutate state (POB-vb-fzgdn-014)
-//! Production binding: crates/vb_runtime/src/shard/types.rs PendingTimer::matches_authority
-//!
-//! Property: matches_authority rejects various combinations of wrong inputs.
 
 use proptest::prelude::*;
 use vb_runtime::shard::{PendingTimer, PendingTimerKind};
@@ -34,7 +30,6 @@ proptest! {
             deadline: std::time::Instant::now(),
         };
         prop_assert!(!timer.matches_authority(gen, timer.deadline, PendingTimerKind::Ask));
-        // Symmetric: Ask timer won't match Wait authority
         let ask_timer = PendingTimer {
             step: vb_core::ids::StepIdx::ZERO,
             kind: PendingTimerKind::Ask,

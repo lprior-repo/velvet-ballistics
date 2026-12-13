@@ -16,7 +16,6 @@ pub(super) fn read_json(path: &str) -> Result<Value, HelperError> {
 }
 
 pub(super) fn parse_json(bytes: &[u8]) -> Result<Value, HelperError> {
-    // serde_json intentionally rejects Python's nonstandard NaN and Infinity constants.
     serde_json::from_slice(bytes).map_err(HelperError::Json)
 }
 

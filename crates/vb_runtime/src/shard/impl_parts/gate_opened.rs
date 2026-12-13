@@ -1,13 +1,4 @@
 impl Shard {
-    /// Strict durable gate opening port.
-    ///
-    /// Validates the gate structurally and the requester identity,
-    /// computes checked next sequence, reserves map capacity, measures
-    /// the stored opened event and charges it to the run's cumulative
-    /// journal-bytes counter before appending, calls the journal's
-    /// strict port, and advances the per-run sequence only after
-    /// success. On any failure the gate, the pending state, the next
-    /// sequence, and the counter are unchanged.
     pub(crate) fn append_gate_opened_strict(
         &mut self,
         gate: vb_core::manual_gate::ManualGate,
@@ -48,10 +39,6 @@ impl Shard {
         Ok(())
     }
 
-    /// Postcard bytes of the stored gate-opened event.
-    ///
-    /// The gate is stored as the whole storage `JournalEvent`, so the
-    /// measure covers the stored record including its run and sequence.
     fn gate_opened_event_bytes(
         gate: &vb_core::manual_gate::ManualGate,
         opened_at_ms: u64,

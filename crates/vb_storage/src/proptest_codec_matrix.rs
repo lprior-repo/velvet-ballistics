@@ -10,13 +10,10 @@ use blake3::hash;
 use proptest::test_runner::TestCaseError;
 use vb_core::RunId;
 
-/// Deterministic coordinates for all matrix rows.
 const MATRIX_RUN: u64 = 907;
 const MATRIX_SEQ: u64 = 83;
 const MATRIX_ATTEMPT: u16 = 9;
 
-/// The 21 selected journaled kind IDs, with their RecordKind values.
-/// RunKilled is 28; kind 30 (Snapshot) is deliberately excluded.
 const SELECTED_KINDS: [(u16, RecordKind); 21] = [
     (10, RecordKind::RunAccepted),
     (11, RecordKind::StepStarted),
@@ -43,7 +40,6 @@ const SELECTED_KINDS: [(u16, RecordKind); 21] = [
 
 const NO_ATTEMPT_KINDS: [u16; 5] = [10, 24, 25, 26, 27];
 
-/// Run the full 21-row kind matrix with deterministic coordinates.
 fn matrix_encode_decode_all_kinds() -> Result<(), TestCaseError> {
     let run = RunId::new(MATRIX_RUN);
     let seq = EventSeq::new(MATRIX_SEQ);
@@ -81,7 +77,6 @@ fn matrix_encode_decode_all_kinds() -> Result<(), TestCaseError> {
             )));
         }
 
-        // Encode via the production API.
         let encoded = encode_record(
             MAGIC_JOURNAL_EVENT,
             *kind,
@@ -91,7 +86,6 @@ fn matrix_encode_decode_all_kinds() -> Result<(), TestCaseError> {
         )
         .map_err(|e| TestCaseError::fail(format!("encode failed for kind {kind_id}: {e}")))?;
 
-        // Verify the envelope header fields before decoding.
         if encoded.len() <= RECORD_HEADER_BYTES {
             return Err(TestCaseError::fail(format!(
                 "kind {kind_id}: encoded length too short ({})",
@@ -125,7 +119,6 @@ fn matrix_encode_decode_all_kinds() -> Result<(), TestCaseError> {
             )));
         }
 
-        // Decode and compare the payload back to the original.
         let (envelope, decoded) = decode_record::<JournalEvent>(
             &encoded,
             MAGIC_JOURNAL_EVENT,
@@ -133,7 +126,6 @@ fn matrix_encode_decode_all_kinds() -> Result<(), TestCaseError> {
         )
         .map_err(|e| TestCaseError::fail(format!("decode failed for kind {kind_id}: {e}")))?;
 
-        // Envelope must match original.
         if envelope.magic != MAGIC_JOURNAL_EVENT {
             return Err(TestCaseError::fail(format!(
                 "kind {kind_id}: decoded envelope magic mismatch"
@@ -150,14 +142,12 @@ fn matrix_encode_decode_all_kinds() -> Result<(), TestCaseError> {
             )));
         }
 
-        // Decoded event must be byte-identical to the original.
         if decoded != event {
             return Err(TestCaseError::fail(format!(
                 "kind {kind_id}: decoded event differs from original"
             )));
         }
 
-        // Event metadata must round-trip exactly.
         if decoded.run_id() != run {
             return Err(TestCaseError::fail(format!(
                 "kind {kind_id}: decoded run_id mismatch"
@@ -179,8 +169,6 @@ fn matrix_encode_decode_all_kinds() -> Result<(), TestCaseError> {
             )));
         }
 
-        // Attempt parity: five kinds have no attempt field; the other 16
-        // must round-trip the exact attempt value.
         let has_attempt = !NO_ATTEMPT_KINDS.contains(kind_id);
         let expected_attempt = if has_attempt {
             Some(MATRIX_ATTEMPT)
@@ -244,7 +232,6 @@ fn blob_roundtrip_empty() -> Result<(), TestCaseError> {
     Ok(())
 }
 
-/// Blob positive control uses the 4095-byte (domain max minus one) payload.
 fn blob_roundtrip_max_minus_one() -> Result<(), TestCaseError> {
     let bytes: Vec<u8> = (0u8..=u8::MAX).cycle().take(4095).collect();
     let digest = hash(&bytes);

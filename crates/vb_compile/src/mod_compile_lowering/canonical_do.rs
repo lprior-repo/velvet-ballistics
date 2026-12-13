@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Do (action) node lowering with checked numeric ActionId and direct slot input.
 
 use super::CanonicalScope;
 use super::canonical_references::resolve_slot_reference_scoped;
@@ -10,10 +9,6 @@ use crate::mod_compile_lowering::SlotCompiler;
 use crate::mod_compile_lowering::part_05::lower_do;
 use vb_core::{ActionId, SlotIdx, StepIdx};
 
-/// Lowers a Do (action) primitive with checked numeric ActionId and direct slot input.
-///
-/// Uses the authored step_index (not the lowered StepIdx id) for slot computation,
-/// because composites expand IDs.
 pub(super) fn lower_canonical_do(
     id: StepIdx,
     step_index: usize,

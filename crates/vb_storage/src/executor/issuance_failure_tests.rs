@@ -1,16 +1,8 @@
-//! Issuance failure tests for executor catalog packed admission.
-//! Verifies fault handling, counter state, and error wrapping through
-//! the executor catalog's packed submission path.
-
 use super::issuance_test_support::*;
 use crate::JournalError;
 use crate::executor::ExecutorError;
 use vb_core::RuntimePolicy;
 
-/// Strict/Journaled/Relaxed fresh journal: precommit persist failure yields
-/// EXACT ExecutorError::Artifact(JournalError::StrictDurabilityFailed).
-/// Counter unchanged (None) and compiled_ir empty BEFORE retry; retry gets
-/// seq 1, counter 1, fixture.check full readback.
 #[test]
 fn strict_persist_failure_is_precommit() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -41,10 +33,6 @@ fn check_persist_precommit(fixture: &PackedFixture, policy: RuntimePolicy) -> Te
     fixture.check(&fresh.1, &artifact, policy)
 }
 
-/// Injected batch commit failure is precommit: EXACT
-/// ExecutorError::Artifact(JournalError::Fjall(fjall::Error::Io(io))) with
-/// io.kind() == Other. Counter and compiled IR unchanged before retry;
-/// retry yields seq 1 and full readback.
 #[test]
 fn batch_commit_failure_is_precommit() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -71,10 +59,6 @@ fn batch_commit_failure_is_precommit() -> TestResult {
     fixture.check(&journal, &artifact, RuntimePolicy::Strict)
 }
 
-/// Injected compiled IR readback failure is POSTCOMMIT: counter advances to 1,
-/// artifact record is persisted, but submission yields EXACT
-/// ExecutorError::Corrupt (NOT ArtifactMalformed). Followup submission
-/// succeeds at seq 2.
 #[test]
 fn compiled_ir_readback_failure_is_postcommit() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -100,8 +84,6 @@ fn compiled_ir_readback_failure_is_postcommit() -> TestResult {
     fixture.check(&journal, &artifact2, RuntimePolicy::Strict)
 }
 
-/// Packed submission with invalid empty packs fails with EXACT
-/// ExecutorError::PackMismatch before any counter or compiled_ir change.
 #[test]
 fn empty_packs_yield_pack_mismatch() -> TestResult {
     let fixture = PackedFixture::new()?;

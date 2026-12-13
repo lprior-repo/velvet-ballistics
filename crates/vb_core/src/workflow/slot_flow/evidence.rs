@@ -2,8 +2,6 @@ use super::graph::Route;
 use super::{Context, FlowResult};
 use crate::workflow::CompiledNodeKind as K;
 
-// The executable drive observes outputs even for control nodes that do not
-// write them. Loop evidence has branch-specific exceptions to that rule.
 pub(super) fn check(ctx: &Context<'_>, route: Route) -> FlowResult<()> {
     match ctx.node.kind {
         K::ReduceStart { accumulator, .. } => {

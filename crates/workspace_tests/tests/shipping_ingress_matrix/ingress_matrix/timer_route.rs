@@ -1,6 +1,3 @@
-//! Timed `WaitUntil` over the real Unix socket, dropped while suspended,
-//! recovered as `WaitingTimer`, fired, and terminalized.
-
 #![forbid(unsafe_code)]
 
 use std::io::Write;

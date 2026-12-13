@@ -1,7 +1,6 @@
 use super::WorkflowSourceMetadata;
 use crate::{CoreError, CoreResult, SymbolId, ValueStore};
 
-/// Installs payloads into an empty arena, or verifies an existing prefix.
 pub fn seed_source_symbols(
     metadata: &WorkflowSourceMetadata,
     store: &mut ValueStore,

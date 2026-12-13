@@ -236,10 +236,8 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         Some(journal_bytes),
     );
 
-    // Phase 1: Drive recovery — restores action contracts and schedules Do
     shard.handle_recover(command)?;
 
-    // Verify action contracts were restored from the artifact (exact match)
     let state = shard
         .run_state_get(run_id)
         .ok_or("run state not found after recovery; recovery failed")?;
@@ -249,8 +247,6 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         "recovered run action_contracts must exactly match artifact"
     );
 
-    // The explicit historical receipt carries the exact admitted input,
-    // artifact, policy pin, and workflow-derived budget into recovery.
     let admission = state
         .admission
         .as_ref()
@@ -281,11 +277,6 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         "recovered admission must grant exactly the artifact's required capabilities"
     );
 
-    // Now prove that when a genuine failed-state checkpoint IS supplied via the
-    // public .with_retry_checkpoint() builder, and the checkpoint carries a
-    // different policy pin than the artifact, the shard rejects it with the
-    // exact admission_policy_pin_mismatch error. This exercises the real
-    // checkpoint capture, frame hydration, and policy pin validation path.
     let original_state_clone = state.clone();
     assert_raw_checkpoint_wrong_pin_rejected(
         &mut shard,
@@ -295,7 +286,6 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         &accepted_artifact,
     )?;
 
-    // Verify the Do action was scheduled with the correct ticket fields
     let ticket = shard
         .pending_action_get(run_id)
         .ok_or("pending action not found after recovery; Do action was not scheduled")?;
@@ -304,7 +294,6 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
     assert_eq!(ticket.action, vb_core::ids::ActionId::new(0));
     assert_eq!(ticket.attempt, 1);
 
-    // Phase 2: Complete the action using the REAL API (ShardCommand::ActionCompleted)
     let output = vb_core::action::ActionOutputReady {
         output_slot: vb_core::ids::SlotIdx::new(1),
         value: vb_core::value::SlotValue::I64(42),
@@ -313,14 +302,12 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
     };
     shard.enqueue(crate::shard::ShardCommand::ActionCompleted { ticket, output })?;
 
-    // Drive to completion: ActionCompleted → Finish → RunFinished
     let ticked = shard.tick()?;
     assert!(
         ticked,
         "tick should return true after processing the action completion"
     );
 
-    // Verify run finished
     assert!(
         shard.terminal_runs_contains(run_id),
         "run should be in terminal state after action completion and finish"
@@ -330,11 +317,8 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         "run state should be removed after terminal completion"
     );
 
-    // Phase 3: Verify real journal evidence
     let events = journal.snapshot()?;
 
-    // When action contracts are present, the runtime uses the new
-    // ActionCompletedEnvelope format (atomic durable envelope).
     let action_completed_count = events
         .iter()
         .filter(|e| {
@@ -350,7 +334,6 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         "exactly one action completion journal event expected (Completed or Envelope)"
     );
 
-    // Exactly one RunFinished event
     let run_finished_events: Vec<_> = events
         .iter()
         .filter(|e| matches!(e, crate::journal::RuntimeJournalEvent::RunFinished { .. }))
@@ -360,7 +343,6 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         1,
         "exactly one RunFinished journal event expected"
     );
-    // Verify the RunFinished event has the correct run id and result slot
     assert!(matches!(run_finished_events.first(),
             Some(crate::journal::RuntimeJournalEvent::RunFinished { run, result, attempt: 1})
                 if *run == run_id && *result == vb_core::ids::SlotIdx::new(1)));
@@ -385,10 +367,6 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
         )]
     );
 
-    // Phase 4: Duplicate completion must NOT produce a second RunFinished
-    // After the run is terminal, a duplicate ActionCompleted is rejected
-    // with an error (InvalidActionCompletion or RunNotFound), not silently
-    // accepted. Verify the error is thrown and journal is unchanged.
     shard.enqueue(crate::shard::ShardCommand::ActionCompleted {
         ticket,
         output: vb_core::action::ActionOutputReady {
@@ -398,8 +376,6 @@ fn recover_restores_action_contracts_schedules_completes_and_finishes()
             encoded_len: 2,
         },
     })?;
-    // tick() should return Err because the duplicate completion targets
-    // a run that has already finished (terminal)
     let tick_result = shard.tick();
     assert_eq!(tick_result, Err(crate::RuntimeError::RunNotFound));
 
@@ -429,20 +405,12 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let run_id = original.frame.run_id();
 
-    // Record the complete original state before any probe.
     let original_pending = shard.pending_boundary_snapshot(0, 8);
     let original_journal = journal.snapshot()?;
 
-    // Clone the recovered state to build a failed fixture. The original frame
-    // is Running, so we must genuinely transition it to Failed via the real
-    // frame API — not pretend a non-failed frame can be checkpointed.
     let mut failed = original.clone();
     failed.frame.mark_failed(vb_core::ids::StepIdx::ZERO)?;
 
-    // Forge a policy pin that differs from the artifact's actual policy digest.
-    // The original recovered admission has an Unverified raw pin (no digest).
-    // Use a fabricated digest to guarantee the forged pin mismatches the real
-    // computed policy digest, proving the checkpoint pin validation path.
     let wrong_pin = vb_core::ids::WorkflowDigest::from_bytes([44u8; 32]);
     assert_ne!(
         wrong_pin,
@@ -457,8 +425,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         .with_policy_pin(vb_storage::RunPolicyPin::Pinned(wrong_pin));
     failed.admission = Some(forged_admission);
 
-    // Capture a genuinely valid checkpoint from the failed state. This exercises
-    // the real RunCheckpointV1::capture path with its admission validation.
     let checkpoint = crate::run_checkpoint::RunCheckpointV1::capture(
         run_id,
         artifact_digest,
@@ -468,12 +434,9 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         &failed,
     )?;
 
-    // Hydrate a valid retry frame from the checkpoint for the recovery command.
     let retry_frame = vb_core::frame::RunFrame::from_checkpoint_v1(checkpoint.frame.clone())
         .map_err(|error| format!("retry frame fixture failed: {error:?}"))?;
 
-    // Build the public recovery command with the retry checkpoint attached via
-    // the exact .with_retry_checkpoint() builder path that production uses.
     let command = RecoverRunCommand::new(
         run_id,
         retry_frame,
@@ -498,8 +461,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     )
     .with_retry_checkpoint(checkpoint);
 
-    // Occupied-run rejection takes precedence over command validation and must
-    // leave the existing owner untouched, even when the command has a bad pin.
     let result = shard.handle_recover(command.clone());
     assert_eq!(
         result,
@@ -507,9 +468,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         "occupied shard must reject duplicate recovery before authority validation"
     );
 
-    // The failed probe must leave the shard's state, pending boundaries, and
-    // journal exactly unchanged. Only the cloned failed fixture mutated; the
-    // real shard's recovered run is untouched.
     assert_eq!(
         shard.run_state_get(run_id),
         Some(&original),
@@ -526,8 +484,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         "journal must be unchanged after rejected checkpoint probe"
     );
 
-    // Probe the same forged authority on an unoccupied shard so duplicate
-    // rejection cannot mask the original exact policy-pin validation oracle.
     let pin_config = crate::shard::ShardConfig {
         command_queue_capacity: 64,
         trace_capacity: 64,
@@ -555,13 +511,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     assert_eq!(pin_shard.pending_boundary_snapshot(0, 8), pin_pending);
     assert_eq!(pin_journal.snapshot()?, pin_journal_before);
 
-    // Second probe: admission policy mismatch (Strict configured vs Relaxed
-    // actual shard policy) with a valid pinned receipt. The pin check
-    // passes, but the configured policy in the admission record does not match
-    // the shard's actual runtime policy. This should be rejected with
-    // admission_policy_mismatch.
-    // Use a fresh shard so the run is not already tracked (avoids RunAlreadyExists
-    // masking the policy admission check).
     let mut failed_policy = original.clone();
     failed_policy
         .frame
@@ -612,7 +561,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     )
     .with_retry_checkpoint(policy_checkpoint);
 
-    // Fresh shard with matching Relaxed policy, same config as original.
     let fresh_config = crate::shard::ShardConfig {
         command_queue_capacity: 64,
         trace_capacity: 64,
@@ -628,13 +576,9 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         shard.artifact_store.clone(),
     ).expect("valid test configuration");
 
-    // Capture fresh shard pre-state: empty pending and journal.
     let fresh_pending = fresh_shard.pending_boundary_snapshot(0, 8);
     let fresh_journal_snapshot = fresh_journal.snapshot()?;
 
-    // The fresh shard must reject because the admission's configured policy (Strict)
-    // differs from the actual shard policy (Relaxed), while the pinned artifact
-    // digest remains valid.
     let policy_result = fresh_shard.handle_recover(policy_command);
     assert_eq!(
         policy_result,
@@ -644,8 +588,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         "fresh shard must reject retry checkpoint with admission policy mismatch"
     );
 
-    // The rejected policy probe must leave the fresh shard with no run state
-    // and empty pending/journal.
     assert_eq!(
         fresh_shard.run_state_get(run_id),
         None,
@@ -662,7 +604,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         "fresh shard journal must be unchanged after rejected policy mismatch probe"
     );
 
-    // The original shard's state must also remain unchanged from the first probe.
     assert_eq!(
         shard.run_state_get(run_id),
         Some(&original),
@@ -679,10 +620,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         "original shard journal must be unchanged after both checkpoint probes"
     );
 
-    // Positive control: a valid failed checkpoint with matching admission,
-    // correct artifact identity, and genuine policy provenance must recover
-    // successfully. This proves the checkpoint machinery works when fixtures
-    // are internally consistent, not just that invalid fixtures are rejected.
     let mut valid_failed = original.clone();
     valid_failed
         .frame
@@ -724,7 +661,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     )
     .with_retry_checkpoint(valid_checkpoint);
 
-    // Fresh shard with matching Relaxed policy. Must recover successfully.
     let positive_config = crate::shard::ShardConfig {
         command_queue_capacity: 64,
         trace_capacity: 64,
@@ -750,7 +686,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         .run_state_get(run_id)
         .ok_or("positive control run state not found after recovery")?;
 
-    // Admission restored exactly from the valid checkpoint.
     assert_eq!(
         restored.admission, valid_failed.admission,
         "positive control: admission must match the valid budgeted checkpoint"
@@ -768,7 +703,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
         "positive control: failed-step retry recovery must restore Live execution"
     );
 
-    // Verify the Do action was rescheduled after positive control recovery.
     let restored_ticket = positive_shard
         .pending_action_get(run_id)
         .ok_or("positive control: pending action not found after recovery")?;
@@ -777,7 +711,6 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     assert_eq!(restored_ticket.action, vb_core::ids::ActionId::new(0));
     assert_eq!(restored_ticket.attempt, 1);
 
-    // Original shard, its journal, and pending state remain unchanged.
     assert_eq!(
         shard.run_state_get(run_id),
         Some(&original),

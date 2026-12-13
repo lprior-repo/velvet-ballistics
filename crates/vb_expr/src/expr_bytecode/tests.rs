@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Bytecode compilation tests.
 
 mod adversarial;
 
@@ -125,8 +124,6 @@ fn compiles_all_arithmetic_ops() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- F64 bytecode tests ---
-
 #[test]
 fn compiles_float_literal_to_f64_constant() -> crate::ExprResult<()> {
     let (program, constants) = compile_with_pool("3.14")?;
@@ -218,8 +215,6 @@ fn rejects_text_literals_explicitly() {
         Err(crate::ExprError::UnsupportedLiteral { literal }) if literal == "text"
     ));
 }
-
-// --- BDD bytecode tests ---
 
 #[test]
 fn compile_expr_to_bytecode_produces_non_empty_bytecode() -> crate::ExprResult<()> {
@@ -378,8 +373,6 @@ fn compile_with_pool(
     Ok((program, constants))
 }
 
-// --- Constant folding: comparison operators ---
-
 #[test]
 fn constant_folds_eq_true() -> crate::ExprResult<()> {
     let tokens = lex_expr("5 == 5")?;
@@ -497,8 +490,6 @@ fn constant_folds_nested_arithmetic() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- Compilation: precedence and nesting ---
-
 #[test]
 fn compiles_deeply_nested_arithmetic() -> crate::ExprResult<()> {
     let (program, _) = compile_with_pool("1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10")?;
@@ -544,8 +535,6 @@ fn compiles_mixed_boolean_comparison() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- push_constant boundary tests ---
-
 #[test]
 fn push_constant_returns_correct_index() -> crate::ExprResult<()> {
     let mut constants: Vec<ConstValue> = vec![ConstValue::I64(1), ConstValue::I64(2)];
@@ -558,8 +547,6 @@ fn push_constant_returns_correct_index() -> crate::ExprResult<()> {
     );
     Ok(())
 }
-
-// --- check_expr_stack_bound tests ---
 
 #[test]
 fn check_expr_stack_bound_with_single_load() -> crate::ExprResult<()> {
@@ -585,13 +572,11 @@ fn check_expr_stack_bound_rejects_underflow() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- Reference resolver edge cases ---
-
 #[test]
 fn compile_with_resolver_uses_slots_for_multiple_refs() -> crate::ExprResult<()> {
     let (program, _) = compile_expr("$a * $b", &resolve_test_reference)?;
     let ops = program.ops.as_ref();
-    assert_eq!(ops.len(), 3); // LoadSlot, LoadSlot, Mul
+    assert_eq!(ops.len(), 3);
     assert!(matches!(ops.first(), Some(ExprOp::LoadSlot(_))));
     assert!(matches!(ops.get(1), Some(ExprOp::LoadSlot(_))));
     Ok(())

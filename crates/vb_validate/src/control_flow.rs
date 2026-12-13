@@ -1,23 +1,13 @@
 #![forbid(unsafe_code)]
-//! Control-flow validation for workflow documents.
-//!
-//! Validates CFG construction, rejects backward branches (cycles), ensures
-//! forward-only `then` targets, and checks that all steps are reachable
-//! from the workflow entry.
 
 use crate::{ValidationError, ValidationResult};
 
-/// Validates control flow for a workflow's step graph.
-///
-/// Checks that branch targets are valid indices, that all then/branch
-/// targets point forward, and that every step is reachable from step 0.
 pub fn validate_control_flow(flow: &WorkflowFlow) -> ValidationResult<()> {
     validate_forward_only_then(flow)?;
     validate_reachability(flow)?;
     Ok(())
 }
 
-/// Validates that all branch targets point to valid forward-only indices.
 pub fn validate_forward_only_then(flow: &WorkflowFlow) -> ValidationResult<()> {
     for (step_index, step) in flow.steps.iter().enumerate() {
         for &target in &step.branch_targets {
@@ -30,7 +20,6 @@ pub fn validate_forward_only_then(flow: &WorkflowFlow) -> ValidationResult<()> {
     Ok(())
 }
 
-/// Validates that all steps are reachable from step 0.
 pub fn validate_reachability(flow: &WorkflowFlow) -> ValidationResult<()> {
     if flow.steps.is_empty() {
         return Err(ValidationError::UnreachableStep {
@@ -111,31 +100,17 @@ fn reject_unreachable(flow: &WorkflowFlow, reachable: &[bool]) -> ValidationResu
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Control-flow model
-// ---------------------------------------------------------------------------
-
-/// Workflow step graph for control-flow validation.
 #[derive(Debug, Clone, Default)]
 pub struct WorkflowFlow {
-    /// Steps in declaration order.
     pub steps: Vec<StepFlow>,
 }
 
-/// Single step's control-flow edges.
 #[derive(Debug, Clone, Default)]
 pub struct StepFlow {
-    /// Step ID (for diagnostics).
     pub id: Option<String>,
-    /// Branch targets (e.g., choose on_true, on_false).
     pub branch_targets: Vec<usize>,
-    /// Explicit then target, if any. If None, falls through to next step.
     pub then_target: Option<usize>,
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 #[cfg(test)]
 #[path = "control_flow/tests.rs"]

@@ -1,5 +1,3 @@
-// File IO helpers for the error exhaustiveness checker.
-
 use std::fs;
 use std::path::Path;
 

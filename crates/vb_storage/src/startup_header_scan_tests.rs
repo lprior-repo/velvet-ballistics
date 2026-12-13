@@ -170,8 +170,6 @@ fn assert_corrupt_key_prevents_visitors(key: Vec<u8>) -> TestResult {
 
 #[test]
 fn startup_scan_rejects_short_key_before_any_visitor() -> TestResult {
-    // Fjall rejects empty keys before they reach the scan, so the smallest
-    // corrupt key that can exist in the keyspace is one byte.
     assert_corrupt_key_prevents_visitors(vec![0x7f])
 }
 

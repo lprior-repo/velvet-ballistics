@@ -1,167 +1,154 @@
 #![forbid(unsafe_code)]
 #![cfg(kani)]
-//! VB-IPC-POSTCARD-ENVELOPE-001: IPC frame decode order verification
-//!
-//! These proofs verify the strict decode step ordering enforced by
-//! `IpcFrameHeader::decode`:
-//! - Step 2 (magic) must precede Step 3 (version)
-//! - Step 5 (reserved) must precede Step 6 (payload_len)
 
-use crate::{
-    bounded::MaxPayloadBytes,
-    commands::IpcCommand,
-    constants::{IPC_HEADER_LEN, IPC_MAGIC, IPC_VERSION},
-    error::IpcError,
-    frame_types::IpcFrameHeader,
-};
+use crate::{IPC_HEADER_LEN, IPC_MAGIC, IPC_VERSION, IpcError, IpcFrameHeader, MaxPayloadBytes};
 
-/// VB-IPC-POSTCARD-ENVELOPE-001 H1:
-/// Prove that `InvalidMagic` is returned before `UnsupportedVersion`.
-/// For any arbitrary 24-byte header, if magic is wrong, version is never checked.
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_harness_ipc_decode_order() {
-    // Generate arbitrary 24-byte header
     let bytes: [u8; IPC_HEADER_LEN] = kani::any();
-
-    // Set an arbitrary magic at offset 0 (may or may not match IPC_MAGIC)
-    let magic: u32 = kani::any();
-    let mut bytes = bytes;
-    bytes[0..4].copy_from_slice(&magic.to_le_bytes());
-    bytes[4..6].copy_from_slice(&IPC_VERSION.to_le_bytes());
-    bytes[6..8].copy_from_slice(&IpcCommand::Health.as_u16().to_le_bytes());
-    bytes[8..10].copy_from_slice(&0u16.to_le_bytes()); // flags
-    bytes[10..12].copy_from_slice(&0u16.to_le_bytes()); // reserved
-    bytes[12..20].copy_from_slice(&0u64.to_le_bytes()); // correlation
-    bytes[20..24].copy_from_slice(&0u32.to_le_bytes()); // payload_len
-
-    let result = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT);
-
-    // If magic is wrong, we MUST get InvalidMagic, not UnsupportedVersion
+    let [
+        a,
+        b,
+        c,
+        d,
+        e,
+        f,
+        _,
+        _,
+        _,
+        _,
+        g,
+        h,
+        _,
+        _,
+        _,
+        _,
+        _,
+        _,
+        _,
+        _,
+        i,
+        j,
+        k,
+        l,
+    ] = bytes;
+    let magic = u32::from_le_bytes([a, b, c, d]);
+    let version = u16::from_le_bytes([e, f]);
+    let reserved = u16::from_le_bytes([g, h]);
+    let payload_len = u32::from_le_bytes([i, j, k, l]);
+    let limit = MaxPayloadBytes::DEFAULT;
+    let result = IpcFrameHeader::decode(&bytes, limit);
     if magic != IPC_MAGIC {
-        match result {
-            Err(IpcError::InvalidMagic { actual }) => {
-                kani::assert(actual == magic, "InvalidMagic contains wrong magic");
-                kani::cover!(true, "InvalidMagic returned for wrong magic");
-            }
-            Ok(_) => {
-                kani::assert(false, "wrong magic should never return Ok");
-            }
-            Err(_) => {
-                // Only InvalidMagic is acceptable for wrong magic
-            }
-        }
+        kani::assert(
+            result == Err(IpcError::InvalidMagic { actual: magic }),
+            "magic first",
+        );
+    } else if version != IPC_VERSION {
+        kani::assert(
+            result == Err(IpcError::UnsupportedVersion { actual: version }),
+            "version before body",
+        );
+    } else if reserved != 0 {
+        kani::assert(
+            result == Err(IpcError::ReservedNonZero { actual: reserved }),
+            "reserved before payload",
+        );
+    } else if let Ok(actual) = usize::try_from(payload_len)
+        && actual > limit.get()
+    {
+        kani::assert(
+            result
+                == Err(IpcError::PayloadTooLarge {
+                    actual,
+                    limit: limit.get(),
+                }),
+            "length before flags",
+        );
     }
-
-    // COVER: various error paths
     kani::cover!(result.is_ok(), "decode succeeds");
     kani::cover!(
         matches!(result, Err(IpcError::InvalidMagic { .. })),
-        "InvalidMagic error"
+        "bad magic"
     );
     kani::cover!(
         matches!(result, Err(IpcError::UnsupportedVersion { .. })),
-        "UnsupportedVersion error"
+        "bad version"
     );
     kani::cover!(
         matches!(result, Err(IpcError::ReservedNonZero { .. })),
-        "ReservedNonZero error"
+        "reserved bits"
     );
     kani::cover!(
         matches!(result, Err(IpcError::PayloadTooLarge { .. })),
-        "PayloadTooLarge error"
+        "oversize"
     );
 }
 
-/// VB-IPC-POSTCARD-ENVELOPE-001 H2:
-/// Prove that `ReservedNonZero` is returned before `PayloadTooLarge`.
-/// For any header with non-zero reserved field, we get ReservedNonZero
-/// before any payload_len bounds check.
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_harness_ipc_reserved_nonzero_before_payload_len() {
-    let mut bytes: [u8; IPC_HEADER_LEN] = kani::any();
-
-    // Set correct magic
-    bytes[0..4].copy_from_slice(&IPC_MAGIC.to_le_bytes());
-    // Set valid version
-    bytes[4..6].copy_from_slice(&IPC_VERSION.to_le_bytes());
-    bytes[6..8].copy_from_slice(&IpcCommand::Health.as_u16().to_le_bytes());
-    bytes[8..10].copy_from_slice(&0u16.to_le_bytes()); // flags
-
-    // Set non-zero reserved at offset 10..12
-    let reserved: u16 = kani::any();
+    let bytes: [u8; IPC_HEADER_LEN] = kani::any();
+    let [
+        a,
+        b,
+        c,
+        d,
+        e,
+        f,
+        _,
+        _,
+        _,
+        _,
+        g,
+        h,
+        _,
+        _,
+        _,
+        _,
+        _,
+        _,
+        _,
+        _,
+        i,
+        j,
+        k,
+        l,
+    ] = bytes;
+    kani::assume(u32::from_le_bytes([a, b, c, d]) == IPC_MAGIC);
+    kani::assume(u16::from_le_bytes([e, f]) == IPC_VERSION);
+    let reserved = u16::from_le_bytes([g, h]);
     kani::assume(reserved != 0);
-    bytes[10..12].copy_from_slice(&reserved.to_le_bytes());
-
-    bytes[12..20].copy_from_slice(&0u64.to_le_bytes()); // correlation
-
-    // Set potentially oversized payload_len at offset 20..24
-    let payload_len: u32 = kani::any();
-    bytes[20..24].copy_from_slice(&payload_len.to_le_bytes());
-
-    let result = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT);
-
-    // Must return ReservedNonZero before checking payload_len
-    match result {
-        Err(IpcError::ReservedNonZero { actual }) => {
-            kani::assert(actual == reserved, "ReservedNonZero contains wrong value");
-            kani::cover!(true, "ReservedNonZero returned");
-        }
-        Err(IpcError::InvalidMagic { .. }) => {
-            // Magic check happens first - both are valid
-        }
-        Ok(_) => {
-            kani::assert(false, "non-zero reserved should not return Ok");
-        }
-        Err(_) => {
-            // Other errors before ReservedNonZero
-        }
-    }
-
-    // COVER: ReservedNonZero path
+    let limit = MaxPayloadBytes::DEFAULT;
+    let result = IpcFrameHeader::decode(&bytes, limit);
+    kani::assert(
+        result == Err(IpcError::ReservedNonZero { actual: reserved }),
+        "reserved error takes priority",
+    );
     kani::cover!(
-        matches!(result, Err(IpcError::ReservedNonZero { .. })),
-        "reserved nonzero path"
+        usize::try_from(u32::from_le_bytes([i, j, k, l])).is_ok_and(|n| n > limit.get()),
+        "both fields invalid"
     );
 }
 
-/// VB-IPC-POSTCARD-ENVELOPE-001 H3:
-/// Prove IPC magic check happens before version check for all possible 24-byte inputs.
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_harness_ipc_magic_before_version() {
-    // Generate arbitrary magic value
-    let arbitrary_magic: u32 = kani::any();
-
-    let mut bytes: [u8; IPC_HEADER_LEN] = kani::any();
-    bytes[0..4].copy_from_slice(&arbitrary_magic.to_le_bytes());
-    bytes[4..6].copy_from_slice(&(IPC_VERSION + 1).to_le_bytes()); // wrong version
-    bytes[6..8].copy_from_slice(&IpcCommand::Health.as_u16().to_le_bytes());
-    bytes[8..10].copy_from_slice(&0u16.to_le_bytes());
-    bytes[10..12].copy_from_slice(&0u16.to_le_bytes());
-    bytes[12..20].copy_from_slice(&0u64.to_le_bytes());
-    bytes[20..24].copy_from_slice(&0u32.to_le_bytes());
-
+    let bytes: [u8; IPC_HEADER_LEN] = kani::any();
+    let [a, b, c, d, e, f, ..] = bytes;
+    let magic = u32::from_le_bytes([a, b, c, d]);
+    let version = u16::from_le_bytes([e, f]);
+    kani::assume(version != IPC_VERSION);
     let result = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT);
-
-    // If magic is wrong, InvalidMagic must be returned (not UnsupportedVersion)
-    if arbitrary_magic != IPC_MAGIC {
-        match result {
-            Err(IpcError::InvalidMagic { .. }) => {
-                kani::cover!(true, "InvalidMagic path");
-            }
-            Ok(_) => {
-                kani::assert(false, "wrong magic should not return Ok");
-            }
-            Err(_) => {
-                // Should be InvalidMagic, but any error is before version check
-            }
-        }
-    }
-
-    kani::cover!(
-        matches!(result, Err(IpcError::InvalidMagic { .. })),
-        "invalid magic detected"
+    let expected = if magic == IPC_MAGIC {
+        IpcError::UnsupportedVersion { actual: version }
+    } else {
+        IpcError::InvalidMagic { actual: magic }
+    };
+    kani::assert(
+        result == Err(expected),
+        "magic error takes priority over version",
     );
+    kani::cover!(magic != IPC_MAGIC, "both magic and version invalid");
+    kani::cover!(magic == IPC_MAGIC, "only version invalid in prefix");
 }

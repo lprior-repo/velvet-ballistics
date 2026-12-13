@@ -27,6 +27,9 @@ tempfile.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 regex = "=1.12.3"
+syn = { version = "=2.0.117", features = ["full", "visit"] }
+vb_core = { path = "../vb_core" }
+vb_storage = { path = "../vb_storage" }
 
 [dev-dependencies]
 blake3.workspace = true
@@ -48,7 +51,6 @@ vb_core = { path = "../vb_core", features = ["verus-kernels", "test-util"] }
 velvet_ballistics = { package = "velvet-ballistics", path = "../velvet_ballistics" }
 vb_ipc = { path = "../vb_ipc" }
 vb_runtime = { path = "../vb_runtime" }
-vb_storage = { path = "../vb_storage" }
 vb_validate = { path = "../vb_validate" }
 
 [[test]]
@@ -236,19 +238,16 @@ path = "tests/behavior_symbolic_code_serde.rs"
 name = "e2e_diagnostic_chain"
 path = "tests/e2e_diagnostic_chain.rs"
 
-# === vb-8mdp.11 Doctor Key-Decode Tests ===
 
 [[test]]
 name = "restate_doctor_key_decode_tests"
 path = "tests/restate_doctor_key_decode_tests.rs"
 
-# === vb-s25h2 Full-Journal Reader (recovery equivalence) ===
 
 [[test]]
 name = "vb_s25h2_full_journal_reader"
 path = "tests/vb_s25h2_full_journal_reader.rs"
 
-# === vb-8mdp.7 Resource Admission Proptests ===
 
 [[test]]
 name = "restate_shutdown_drain_tests"

@@ -1,13 +1,13 @@
-(* RecoveryReplayFull.tla
- * Bounded finite recovery replay model for vb-2tpu.
- *
- * The original model allowed arbitrary event types, arbitrary sequence order,
- * arbitrary digest-stage jumps, and a MAX_SEQ/MAX_EVENTS product large enough
- * to time out before producing TLC PASS evidence.  This model keeps the same
- * contract clauses but makes the state machine finite and obligation-focused:
- * ordered tail appends after snapshots, incomplete-run discovery, replay
- * idempotency, digest-order state, and explicit RecoveryError coverage.
- *)
+
+
+
+
+
+
+
+
+
+
 
 ---- MODULE RecoveryReplayFull ----
 

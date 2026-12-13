@@ -1,13 +1,3 @@
-//! Property test: Every CoreError variant maps to a non-zero DiagnosticCode
-//! that is registered in CODE_REGISTRY.
-//!
-//! PO-001 / PS-001: Error code stability — diagnostic_code across all CoreError variants.
-//!
-//! Invariants:
-//!   - Every CoreError variant's diagnostic_code() is non-zero.
-//!   - Every CoreError variant's diagnostic_code() has a CODE_REGISTRY entry.
-//!   - Every CoreError variant's symbolic_code() is registered and roundtrips.
-
 use vb_core::action::{
     ActionFailure, ActionFailureCode, ActionFailureReport, ActionResumeRejection,
     ActionResumeReport, ActionTicket, RetryPolicy, compute_action_idempotency_key,
@@ -53,7 +43,6 @@ fn resume_report(rejection: ActionResumeRejection) -> ActionResumeReport {
     )
 }
 
-/// Build every CoreError variant (53 total) with plausible field values.
 fn all_core_error_variants() -> Vec<CoreError> {
     vec![
         CoreError::InvalidProgramCounter {

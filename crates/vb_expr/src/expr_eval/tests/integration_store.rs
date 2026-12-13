@@ -1,12 +1,4 @@
 #![forbid(unsafe_code)]
-//! Store-aware and end-to-end integration tests for the expression evaluator.
-//!
-//! Split from `integration.rs` so every file in `expr_eval/tests/` stays
-//! under the 1500-line `test_in_src` cap. This half owns all tests that
-//! exercise `ValueStore`-aware helpers (`Empty`, `Unique`, `Length`, `Sum`,
-//! `Count`, `Contains`, `StartsWith`, `EndsWith`, `Has`, `Append`,
-//! `AppendIf`, `Merge`, `Exists`) plus the lex -> parse -> compile -> eval
-//! pipeline cases that close out the integration suite.
 
 use vb_core::value_store::ValueStore;
 use vb_core::{ConstIdx, ConstValue, ExprOp, ExprProgram, SlotIdx, SlotValue};
@@ -21,7 +13,6 @@ use crate::eval::{
     eval_expr_program, eval_expr_program_with_store, eval_helper_with_store, ExprHelper,
 };
 
-// ===== Store-aware helper tests =====
 
 #[test]
 fn eval_helper_with_store_empty_returns_true_for_null() -> ExprResult<()> {
@@ -543,7 +534,6 @@ fn eval_helper_with_store_sum_returns_integer_overflow_on_overflow() -> ExprResu
     Ok(())
 }
 
-// ===== Store-aware: length on empty objects and edge cases =====
 
 #[test]
 fn eval_helper_with_store_length_returns_zero_for_empty_list() -> ExprResult<()> {
@@ -597,7 +587,6 @@ fn eval_helper_with_store_length_rejects_i64() -> ExprResult<()> {
     Ok(())
 }
 
-// ===== Store-aware: count tests =====
 
 #[test]
 fn eval_helper_with_store_count_returns_zero_for_empty_list() -> ExprResult<()> {
@@ -620,7 +609,6 @@ fn eval_helper_with_store_count_rejects_non_list() -> ExprResult<()> {
     Ok(())
 }
 
-// ===== Store-aware: contains edge cases =====
 
 #[test]
 fn eval_helper_with_store_contains_returns_true_for_empty_needle() -> ExprResult<()> {
@@ -652,7 +640,6 @@ fn eval_helper_with_store_contains_returns_false_for_empty_haystack() -> ExprRes
     Ok(())
 }
 
-// ===== Store-aware: starts_with / ends_with edge cases =====
 
 #[test]
 fn eval_helper_with_store_starts_with_returns_false_for_non_prefix() -> ExprResult<()> {
@@ -714,7 +701,6 @@ fn eval_helper_with_store_ends_with_returns_true_for_empty_suffix() -> ExprResul
     Ok(())
 }
 
-// ===== Store-aware: merge overlapping keys =====
 
 #[test]
 fn eval_helper_with_store_merge_overwrites_overlapping_keys() -> ExprResult<()> {
@@ -756,7 +742,6 @@ fn eval_helper_with_store_merge_overwrites_overlapping_keys() -> ExprResult<()> 
     Ok(())
 }
 
-// ===== Store-aware: unique variations =====
 
 #[test]
 fn eval_helper_with_store_unique_all_same_returns_one_element() -> ExprResult<()> {
@@ -803,7 +788,6 @@ fn eval_helper_with_store_unique_already_unique_returns_same_count() -> ExprResu
     Ok(())
 }
 
-// ===== Store-aware: sum variations =====
 
 #[test]
 fn eval_helper_with_store_sum_empty_list_returns_zero() -> ExprResult<()> {
@@ -852,7 +836,6 @@ fn eval_helper_with_store_sum_rejects_non_list() -> ExprResult<()> {
     Ok(())
 }
 
-// ===== Store-aware: empty on non-empty objects =====
 
 #[test]
 fn eval_helper_with_store_empty_returns_false_for_nonempty_object() -> ExprResult<()> {
@@ -874,7 +857,6 @@ fn eval_helper_with_store_empty_returns_false_for_nonempty_object() -> ExprResul
     Ok(())
 }
 
-// ===== Store-aware: exists with store =====
 
 #[test]
 fn eval_helper_with_store_exists_returns_true_for_symbol() -> ExprResult<()> {
@@ -888,7 +870,6 @@ fn eval_helper_with_store_exists_returns_true_for_symbol() -> ExprResult<()> {
     Ok(())
 }
 
-// ===== End-to-end: nested arithmetic with precedence =====
 
 #[test]
 fn eval_expr_program_nested_arithmetic_with_precedence() -> ExprResult<()> {

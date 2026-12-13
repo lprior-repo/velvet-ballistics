@@ -2,8 +2,6 @@
 #![deny(unused_must_use)]
 #![deny(unreachable_pub)]
 #![deny(rust_2018_idioms)]
-// Pedantic allows: documentation-only lints that would require pervasive changes
-// with no functional impact on correctness or safety.
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::must_use_candidate)]
 #![allow(clippy::doc_markdown)]
@@ -41,11 +39,6 @@
         clippy::approx_constant
     )
 )]
-
-//! Hot-path runtime engine for velvet-ballistics.
-//!
-//! Owns shard scheduling, frame pools, action dispatch, timer wheels,
-//! bounded queues, and deterministic step execution.
 
 pub mod action;
 pub mod action_queue;
@@ -110,7 +103,6 @@ pub mod trace;
 #[cfg(all(kani, feature = "kani-yaml-e2e-admission-matrix"))]
 pub mod yaml_e2e_admission_matrix;
 
-// Verification harnesses gated internally (kani/test/verus/flux via cfg)
 mod verification;
 
 pub use error::{RuntimeError, RuntimeResult};

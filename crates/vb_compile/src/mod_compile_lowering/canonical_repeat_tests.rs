@@ -1,5 +1,3 @@
-//! Compile-only regressions; runtime re-entry is qualified by source-drive tests.
-
 use crate::{CompileError, compile_workflow};
 use vb_core::workflow::{NodeContinuation, NodeOutput};
 use vb_core::{

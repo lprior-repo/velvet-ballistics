@@ -1,13 +1,3 @@
-// Fuzz target for wait digest field sensitivity (PO-003).
-// Bead: vb-xi2f.32
-// Verifier: cargo-fuzz
-// Command: cargo fuzz run wait_digest_sensitivity -- -max_len=64 -max_total_time=120
-//
-// Verifies that different wait event/timeout values
-// produce different WorkflowDigest values. Mutates event
-// and timeout bytes; maps them to integer-like strings
-// that pass the YAML validator.
-
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -38,7 +28,6 @@ fuzz_target!(|data: &[u8]| {
     let event = event_num.to_string();
     let timeout = timeout_num.to_string();
 
-    // Build two different workflows and verify digests differ
     let alt_event_str = alt_event_num.to_string();
     let alt_timeout_str = alt_timeout_num.to_string();
     let src_a = fuzz_lib_build_workflow(Some(&event), Some(&timeout));
@@ -66,7 +55,6 @@ fuzz_target!(|data: &[u8]| {
     let digest_a = wf_a.digest();
     let digest_b = wf_b.digest();
 
-    // If the two configurations are different, digests must differ
     if source_a != source_b {
         assert!(
             digest_a != digest_b,

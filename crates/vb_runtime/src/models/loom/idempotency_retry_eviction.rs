@@ -1,15 +1,3 @@
-//! vb-ko29.7 LOOM-IDEMPOTENCY-001/002: idempotency retry collision and
-//! eviction/conflict interleavings.
-//!
-//! Verifier: loom.
-//! Command: `RUSTFLAGS="--cfg loom" cargo test -p vb_runtime --lib models::loom::idempotency_retry_eviction -- --nocapture`.
-//!
-//! This model intentionally uses local sync indirection (`crate::models::sync`)
-//! around the non-concurrent `IdempotencyTracker`.  The production tracker is a
-//! synchronous data structure; callers must serialize access.  The model checks
-//! that every serialized interleaving of retry admission, completion, duplicate
-//! completion, and FIFO eviction resolves to an explicit local lattice outcome.
-
 #[cfg(test)]
 use crate::idempotency::IdempotencyTracker;
 #[cfg(test)]
@@ -57,8 +45,6 @@ fn check_bounded_model(model: impl Fn() + Sync + Send + 'static) {
     builder.check(model);
 }
 
-/// LOOM-IDEMPOTENCY-001: two same-scope retry admissions race with an
-/// independently serialized completion for the same idempotency key.
 #[test]
 fn same_scope_retry_admission_completion_collision_is_single_winner() {
     check_bounded_model(|| {
@@ -147,8 +133,6 @@ fn same_scope_retry_admission_completion_collision_is_single_winner() {
     });
 }
 
-/// LOOM-IDEMPOTENCY-002: a duplicate completion for an already tracked key races
-/// a capacity-one FIFO eviction caused by a different key.
 #[test]
 fn eviction_conflict_interleaving_preserves_capacity_and_explicit_outcome() {
     check_bounded_model(|| {

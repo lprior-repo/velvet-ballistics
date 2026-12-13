@@ -34,23 +34,12 @@ fn resumed_storage_event(run: RunId, seq: EventSeq, timestamp: u64) -> RuntimeRe
     })
 }
 
-// Counts the number of times `clone_for_dispatch` is invoked on the
-// current thread. Used by the
-// `storage_event_clones_the_event_exactly_once_per_dispatch` regression test
-// to assert that dispatching a `RuntimeJournalEvent` through `storage_event`
-// performs exactly one full-event clone. Thread-local so concurrently
-// running tests cannot inflate each other's counts; each test resets its
-// own thread's count before asserting.
 #[cfg(test)]
 std::thread_local! {
     static STORAGE_EVENT_CLONE_COUNT: std::cell::Cell<usize> =
         const { std::cell::Cell::new(0) };
 }
 
-/// Clones a `RuntimeJournalEvent` for dispatch into one of the per-variant
-/// helpers. In test builds this also increments the calling thread's
-/// `STORAGE_EVENT_CLONE_COUNT` so the single-clone invariant is enforced by
-/// an executable assertion; in release builds it is a plain clone.
 fn clone_for_dispatch(event: &RuntimeJournalEvent) -> RuntimeJournalEvent {
     #[cfg(test)]
     {
@@ -231,7 +220,6 @@ impl RuntimeJournal for StorageRuntimeJournal {
     }
 }
 
-/// Runtime journal adapter that stages lifecycle events through `JournalWriterQueue`.
 pub struct QueuedStorageRuntimeJournal {
     journal: Arc<FjallJournal>,
     queue: Arc<JournalWriterQueue>,
@@ -239,7 +227,6 @@ pub struct QueuedStorageRuntimeJournal {
 }
 
 impl QueuedStorageRuntimeJournal {
-    /// Creates a queued adapter that enqueues journaled requests.
     #[must_use]
     pub fn journaled(journal: Arc<FjallJournal>, queue: Arc<JournalWriterQueue>) -> Self {
         Self {
@@ -249,7 +236,6 @@ impl QueuedStorageRuntimeJournal {
         }
     }
 
-    /// Creates a queued adapter that enqueues strict requests.
     #[must_use]
     pub fn strict(journal: Arc<FjallJournal>, queue: Arc<JournalWriterQueue>) -> Self {
         Self {
@@ -259,7 +245,6 @@ impl QueuedStorageRuntimeJournal {
         }
     }
 
-    /// Creates a shared queued journaled adapter for direct runtime construction.
     #[must_use]
     pub fn shared_journaled(
         journal: Arc<FjallJournal>,
@@ -268,7 +253,6 @@ impl QueuedStorageRuntimeJournal {
         Arc::new(Self::journaled(journal, queue))
     }
 
-    /// Creates a shared queued strict adapter for direct runtime construction.
     #[must_use]
     pub fn shared_strict(
         journal: Arc<FjallJournal>,
@@ -277,14 +261,12 @@ impl QueuedStorageRuntimeJournal {
         Arc::new(Self::strict(journal, queue))
     }
 
-    /// Flushes a bounded batch from the queue into Fjall.
     pub fn flush_batch(&self) -> RuntimeResult<JournalWriterFlushReport> {
         self.queue
             .flush_batch(&self.journal)
             .map_err(RuntimeError::from)
     }
 
-    /// Drains all queued journal writes into Fjall.
     pub fn drain_all(&self) -> RuntimeResult<JournalWriterFlushReport> {
         self.queue
             .drain_all(&self.journal)

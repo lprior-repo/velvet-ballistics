@@ -1,4 +1,3 @@
-// Cargo-fuzz target for batch state preservation (PS-004, C5).
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 

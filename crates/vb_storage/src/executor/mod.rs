@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Registered local execution. Serialized reports are audit data, never checked authority.
 mod authority;
 mod catalog;
 mod conformance;

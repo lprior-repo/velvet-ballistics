@@ -1571,7 +1571,6 @@ fn expected_bdd_public_surface_evidence()
 
 #[test]
 fn normalize_observation_strips_only_allowed_cold_metadata_when_runs_are_isolated() {
-    // Given: two public observations that differ only in allowed cold metadata.
     let left = accepted_observation();
     let right = PublicObservation {
         temp_path_signature: 1_606,
@@ -1581,11 +1580,9 @@ fn normalize_observation_strips_only_allowed_cold_metadata_when_runs_are_isolate
         ..accepted_observation()
     };
 
-    // When: both observations are normalized through the public proof-kernel surface.
     let left_norm = normalize_observation(left);
     let right_norm = normalize_observation(right);
 
-    // Then: semantic projection is exact and cross-run comparison accepts equality.
     assert_eq!(terminal_label(left_norm.result), "Ok");
     assert_eq!(terminal_label(right_norm.result), "Ok");
     assert_eq!(taint_label(left_norm.taint), "Clean");
@@ -1607,22 +1604,18 @@ fn normalize_observation_strips_only_allowed_cold_metadata_when_runs_are_isolate
 
 #[test]
 fn compare_cross_run_returns_nondeterministic_observation_when_semantic_field_changes() {
-    // Given: two accepted observations with one semantic payload digest delta.
     let right = PublicObservation {
         event_payload_signature: 9_202,
         ..accepted_observation()
     };
 
-    // When: the public comparison surface compares the runs.
     let result = compare_cross_run(accepted_observation(), right);
 
-    // Then: the exact contract taxonomy rejects the unlisted semantic delta.
     assert_eq!(outcome_label(result), "NondeterministicObservation");
 }
 
 #[test]
 fn compare_cross_run_rejects_every_normalized_semantic_field_delta() {
-    // Given: every semantic field projected into NormalizedObservation is mutated once.
     let cases = [
         (
             "result",
@@ -1736,7 +1729,6 @@ fn compare_cross_run_rejects_every_normalized_semantic_field_delta() {
         ),
     ];
 
-    // When/Then: every semantic delta returns the exact cross-run taxonomy.
     for (field, right) in cases {
         assert_eq!(
             (
@@ -1750,7 +1742,6 @@ fn compare_cross_run_rejects_every_normalized_semantic_field_delta() {
 
 #[test]
 fn normalize_observation_preserves_all_semantic_fields_and_erases_only_metadata_fields() {
-    // Given: one public observation containing non-default semantic and metadata signatures.
     let observation = PublicObservation {
         result: TerminalResult::Blocked,
         taint: TaintStatus::Unknown,
@@ -1774,10 +1765,8 @@ fn normalize_observation_preserves_all_semantic_fields_and_erases_only_metadata_
         generated_run_signature: 9_004,
     };
 
-    // When: normalization projects to the public semantic observation surface.
     let normalized = normalize_observation(observation);
 
-    // Then: every semantic field is preserved exactly and cold metadata is absent by type.
     assert_eq!(terminal_label(normalized.result), "Blocked");
     assert_eq!(taint_label(normalized.taint), "Unknown");
     assert_eq!(normalized.event_signature, 1_001);
@@ -1796,7 +1785,6 @@ fn normalize_observation_preserves_all_semantic_fields_and_erases_only_metadata_
 
 #[test]
 fn compare_replay_returns_digest_mismatch_before_policy_sequence_or_semantic_deltas() {
-    // Given: replay reports with digest, policy, sequence, and semantic deltas all present.
     let first = PublicObservation {
         digest_status: DigestStatus {
             workflow_source_matches: false,
@@ -1809,16 +1797,13 @@ fn compare_replay_returns_digest_mismatch_before_policy_sequence_or_semantic_del
     };
     let second = accepted_observation();
 
-    // When: replay comparison is requested.
     let result = compare_replay(first, second);
 
-    // Then: digest mismatch has the highest exact priority.
     assert_eq!(outcome_label(result), "ReplayDigestMismatch");
 }
 
 #[test]
 fn compare_replay_returns_digest_mismatch_for_each_digest_role_before_later_failures() {
-    // Given: every digest role is independently false while policy/sequence/semantic failures coexist.
     let cases = [
         (
             "workflow-source",
@@ -1850,7 +1835,6 @@ fn compare_replay_returns_digest_mismatch_for_each_digest_role_before_later_fail
         ),
     ];
 
-    // When/Then: all digest roles map to the exact highest-priority replay diagnostic.
     for (role, digest_status) in cases {
         let first = PublicObservation {
             digest_status,
@@ -1871,7 +1855,6 @@ fn compare_replay_returns_digest_mismatch_for_each_digest_role_before_later_fail
 
 #[test]
 fn compare_replay_returns_policy_blocked_before_sequence_or_normalized_mismatch() {
-    // Given: clean digests plus blocked policy, sequence, and semantic deltas.
     let first = PublicObservation {
         replay_policy_blocked: true,
         event_signature: 9_101,
@@ -1879,32 +1862,26 @@ fn compare_replay_returns_policy_blocked_before_sequence_or_normalized_mismatch(
         ..accepted_observation()
     };
 
-    // When: replay comparison is requested.
     let result = compare_replay(first, accepted_observation());
 
-    // Then: replay policy blocking outranks sequence and semantic mismatch.
     assert_eq!(outcome_label(result), "ReplayPolicyBlocked");
 }
 
 #[test]
 fn compare_replay_returns_sequence_violation_before_normalized_mismatch() {
-    // Given: clean digest and policy state with event order and semantic deltas.
     let first = PublicObservation {
         event_signature: 9_101,
         semantic_taint_signature: 9_505,
         ..accepted_observation()
     };
 
-    // When: replay comparison is requested.
     let result = compare_replay(first, accepted_observation());
 
-    // Then: sequence violation outranks normalized semantic mismatch.
     assert_eq!(outcome_label(result), "ReplaySequenceViolation");
 }
 
 #[test]
 fn compare_generated_ir_returns_unsupported_subset_before_divergence() {
-    // Given: generated parity observations where unsupported subset and divergence coexist.
     let generated = PublicObservation {
         unsupported_generated_subset: true,
         result: TerminalResult::Failed,
@@ -1912,31 +1889,25 @@ fn compare_generated_ir_returns_unsupported_subset_before_divergence() {
         ..accepted_observation()
     };
 
-    // When: generated/IR comparison is requested through the public proof-kernel surface.
     let result = compare_generated_ir(accepted_observation(), generated);
 
-    // Then: unsupported generated subset fails closed before divergence evidence.
     assert_eq!(outcome_label(result), "UnsupportedGeneratedSubset");
 }
 
 #[test]
 fn compare_generated_ir_returns_divergence_when_supported_observations_differ() {
-    // Given: supported generated/IR observations with a semantic terminal delta.
     let generated = PublicObservation {
         result: TerminalResult::Blocked,
         ..accepted_observation()
     };
 
-    // When: generated/IR comparison is requested.
     let result = compare_generated_ir(accepted_observation(), generated);
 
-    // Then: supported semantic deltas return the exact generated/IR divergence taxonomy.
     assert_eq!(outcome_label(result), "GeneratedIrDivergence");
 }
 
 #[test]
 fn compare_generated_ir_priority_order_is_unsupported_then_divergence_then_equal() {
-    // Given: generated/IR cases for every priority branch.
     let cases = [
         (
             "unsupported-ir-side",
@@ -1975,7 +1946,6 @@ fn compare_generated_ir_priority_order_is_unsupported_then_divergence_then_equal
         ),
     ];
 
-    // When/Then: the public comparison surface follows the required priority order exactly.
     for (label, ir, generated, expected) in cases {
         assert_eq!(
             (label, outcome_label(compare_generated_ir(ir, generated))),
@@ -1986,7 +1956,6 @@ fn compare_generated_ir_priority_order_is_unsupported_then_divergence_then_equal
 
 #[test]
 fn digest_status_all_match_returns_false_for_each_single_digest_mismatch() {
-    // Given: each digest role is independently mismatched.
     let cases = [
         (
             "workflow-source",
@@ -2018,7 +1987,6 @@ fn digest_status_all_match_returns_false_for_each_single_digest_mismatch() {
         ),
     ];
 
-    // When/Then: every single false digest bit rejects all-match with exact case labels.
     for (label, status) in cases {
         assert_eq!((label, status.all_match()), (label, false));
     }
@@ -2027,7 +1995,6 @@ fn digest_status_all_match_returns_false_for_each_single_digest_mismatch() {
 
 #[test]
 fn digest_status_all_match_is_true_only_for_all_sixteen_matching_bit_combinations() {
-    // Given/When/Then: every digest bit combination is checked to kill && -> || mutants.
     for workflow_source_matches in [false, true] {
         for compiled_ir_matches in [false, true] {
             for action_abi_matches in [false, true] {
@@ -2054,20 +2021,15 @@ fn digest_status_all_match_is_true_only_for_all_sixteen_matching_bit_combination
 
 #[test]
 fn bdd_kyyf_001_to_006_require_executable_public_surfaces_not_catalog_bookkeeping_only() {
-    // Given: executable public BDD contracts for runtime, storage/replay/CLI,
-    // recovery, corrupt evidence, generated/IR parity, and unsupported subset behavior.
     let expected = expected_bdd_public_surface_evidence();
 
-    // When: the suite exercises public runtime/storage/recovery/codegen surfaces directly.
     let actual = execute_required_bdd_public_surfaces();
 
-    // Then: catalog row edits are insufficient; only real public-surface evidence satisfies this.
     assert_eq!(actual, expected);
 }
 
 #[test]
 fn bdd_kyyf_007_malformed_catalog_rows_emit_exact_strength_diagnostics() {
-    // Given: malformed vb-kyyf catalog rows for every mandated traceability failure.
     let cases = [
         (
             "missing-evidence",
@@ -2152,7 +2114,6 @@ fn bdd_kyyf_007_malformed_catalog_rows_emit_exact_strength_diagnostics() {
         ),
     ];
 
-    // When/Then: each malformed row returns the exact typed diagnostic, not a string-only check.
     for (label, scenario, expected) in cases {
         assert_eq!(
             (
@@ -2168,7 +2129,6 @@ fn bdd_kyyf_007_malformed_catalog_rows_emit_exact_strength_diagnostics() {
 
 #[test]
 fn given_vb_kyyf_scenario_finishes_when_runner_reports_then_evidence_path_is_traceable() {
-    // Given: the public acceptance catalog is the release runner evidence surface.
     let required = [
         BDD_KYYF_001,
         BDD_KYYF_002,
@@ -2194,7 +2154,6 @@ fn given_vb_kyyf_scenario_finishes_when_runner_reports_then_evidence_path_is_tra
         );
     }
 
-    // When/Then: every vb-kyyf BDD scenario must be executable, public, and traceable.
     for scenario_id in required {
         let matching: Vec<_> = scenarios
             .iter()

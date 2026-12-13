@@ -1,7 +1,5 @@
-//! Convert a journal event to a JSON value for structured output.
 #![forbid(unsafe_code)]
 
-/// Convert a journal event to a JSON value for structured output.
 pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Value {
     match event {
         vb_storage::JournalEvent::RunAccepted { seq, run, workflow } => {

@@ -1,7 +1,3 @@
-//! Scoped Choose/Together: branch bodies through shared dispatch, join/skip
-//! outputs, boolean conditions, lexical isolation, deterministic slots.
-//! Bead: vb-eirmk.4.2. All tests drive public `compile_workflow`; no
-//! constructor-only coverage.
 #![forbid(unsafe_code)]
 
 use crate::{CompileError, compile_workflow};

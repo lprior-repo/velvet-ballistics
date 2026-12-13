@@ -1,5 +1,3 @@
-//! Module: incident_ops
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_diff(

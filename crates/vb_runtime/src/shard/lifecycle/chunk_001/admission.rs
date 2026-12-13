@@ -70,12 +70,6 @@ impl Shard {
         Ok(())
     }
 
-    /// Validates admission requirements for a submitted run with action contracts.
-    ///
-    /// Checks: contract ID matches its registry index, duplicate action IDs,
-    /// well-formed contract names, that granted capabilities cover the required
-    /// capabilities declared by the contracts, and that each workflow Do action
-    /// has a corresponding contract at its registry index.
     pub(crate) fn validate_submit_admission_with_contracts(
         &self,
         run: RunId,

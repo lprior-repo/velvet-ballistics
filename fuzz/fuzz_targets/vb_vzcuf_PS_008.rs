@@ -1,4 +1,3 @@
-// Cargo-fuzz target for guard precedence (PS-008, C6).
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 

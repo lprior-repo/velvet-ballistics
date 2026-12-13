@@ -1,8 +1,3 @@
-// Codec fixtures: deterministic event construction for property and matrix tests.
-// Matches each RecordKind to its actual JournalEvent variant with exact declared
-// fields using source-backed recipes. Uses pinned UNIX_EPOCH timestamps and
-// ConstValue::Null for RunAnswered. No wall clock or new dependencies.
-
 use crate::{EventSeq, JournalEvent, RecordKind};
 use chrono::DateTime;
 use chrono::Utc;
@@ -10,10 +5,6 @@ use proptest::test_runner::TestCaseError;
 use vb_core::{ConstValue, RunId};
 use vb_core::{SlotIdx, StepIdx};
 
-/// Construct a JournalEvent from a RecordKind, generated run/seq/attempt coordinates,
-/// and source-backed recipes. Returns TestCaseError::fail for unsupported kinds.
-/// The 16 attempt-bearing variants use the actual generated attempt; IDs
-/// 10,24,25,26,27 have no attempt.
 pub(super) fn journal_event(
     kind: RecordKind,
     run: RunId,

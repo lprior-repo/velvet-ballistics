@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration behavior tests for object_list and node_helpers.
-//! Covers ValueStore list/object CRUD, RunFrame-based build ops,
-//! node helpers (set_const, copy_slot), workflow structure, error
-//! paths, taint propagation, and proptest invariants.
 
 use crate::errors::EngineError;
 use crate::ids::{ConstIdx, ListId, ObjectId, RunId, SlotIdx, StepIdx, SymbolId, WorkflowDigest};
@@ -15,8 +11,6 @@ use crate::engine::{EngineSignal, StepBudget, run_until_blocked};
 
 use super::{ensure_equal, test_frame, test_store};
 use proptest::prelude::*;
-
-// ===== 1. Object list creation =====
 
 #[test]
 fn list_creation_empty_produces_empty_list() -> Result<(), String> {
@@ -130,8 +124,6 @@ fn object_creation_multiple_fields_preserves_order() -> Result<(), String> {
     ensure_equal(fields[2].value, SlotValue::I64(3))
 }
 
-// ===== 2. Object list index access =====
-
 #[test]
 fn list_index_access_valid_index_returns_correct_item() -> Result<(), String> {
     let mut store = test_store();
@@ -237,8 +229,6 @@ fn list_index_access_out_of_bounds_list_returns_error() -> Result<(), String> {
     }
 }
 
-// ===== 3. Iteration =====
-
 #[test]
 fn list_forward_iteration_yields_all_items_in_order() -> Result<(), String> {
     let mut store = test_store();
@@ -307,8 +297,6 @@ fn object_iteration_preserves_field_insertion_order() -> Result<(), String> {
     ensure_equal(fields[1].key, SymbolId::new(20))
 }
 
-// ===== 4. Length/Count =====
-
 #[test]
 fn list_length_empty_returns_zero() -> Result<(), String> {
     let mut store = test_store();
@@ -360,8 +348,6 @@ fn object_length_multiple_returns_correct_count() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     ensure_equal(store.object(oid).map_err(|e| e.to_string())?.len(), 7)
 }
-
-// ===== 5. First/Last =====
 
 #[test]
 fn list_first_non_empty_returns_first_element() -> Result<(), String> {
@@ -415,8 +401,6 @@ fn list_single_element_first_and_last_are_same() -> Result<(), String> {
     ensure_equal(items.first(), Some(&SlotValue::I64(42)))?;
     ensure_equal(items.last(), Some(&SlotValue::I64(42)))
 }
-
-// ===== 6. Filter/Predicate =====
 
 fn is_positive(v: &SlotValue) -> bool {
     matches!(v, SlotValue::I64(n) if *n > 0)
@@ -476,8 +460,6 @@ fn list_filter_on_empty_returns_empty() -> Result<(), String> {
     ensure_equal(positive.is_empty(), true)
 }
 
-// ===== 7. Map/Transform =====
-
 fn double_i64(v: &SlotValue) -> SlotValue {
     match v {
         SlotValue::I64(n) => SlotValue::I64(n * 2),
@@ -529,8 +511,6 @@ fn list_map_preserves_original_unchanged() -> Result<(), String> {
     ensure_equal(items[1], SlotValue::I64(2))
 }
 
-// ===== 8. Sort =====
-
 #[test]
 fn list_sort_ascending_reorders_elements() -> Result<(), String> {
     let mut store = test_store();
@@ -567,8 +547,6 @@ fn list_sort_empty_does_not_panic() -> Result<(), String> {
     });
     ensure_equal(sorted.is_empty(), true)
 }
-
-// ===== 9. Dedup =====
 
 #[test]
 fn list_dedup_removes_consecutive_duplicates() -> Result<(), String> {
@@ -619,8 +597,6 @@ fn list_dedup_empty_does_not_panic() -> Result<(), String> {
     deduped.dedup();
     ensure_equal(deduped.is_empty(), true)
 }
-
-// ===== 10. Node helpers =====
 
 fn set_const_workflow(value: ConstValue) -> Result<CompiledWorkflow, crate::WorkflowError> {
     CompiledWorkflow::try_from_parts(WorkflowParts {
@@ -777,8 +753,6 @@ fn copy_slot_clean_taint_preserves_clean() -> Result<(), String> {
     )
 }
 
-// ===== 11. Node type detection =====
-
 #[test]
 fn node_kind_detects_set_const() {
     let node = crate::workflow::node(
@@ -854,8 +828,6 @@ fn node_kind_detects_nop() {
     );
     assert!(matches!(node.kind, CompiledNodeKind::Nop));
 }
-
-// ===== 12. Workflow chain/graph =====
 
 fn three_node_chain_workflow() -> Result<CompiledWorkflow, crate::WorkflowError> {
     CompiledWorkflow::try_from_parts(WorkflowParts {
@@ -958,8 +930,6 @@ fn workflow_children_reachable_via_next_pointers() -> Result<(), String> {
     ensure_equal(parts.nodes[1].routing.next.step(), Some(StepIdx::new(2)))?;
     ensure_equal(parts.nodes[2].routing.next.step(), None)
 }
-
-// ===== 13. Error paths =====
 
 fn missing_output_workflow() -> Result<CompiledWorkflow, crate::WorkflowError> {
     let parts = WorkflowParts {
@@ -1115,8 +1085,6 @@ fn finish_on_uninitialized_slot_returns_error() -> Result<(), String> {
         other => Err(format!("expected SlotUninitialized, got {other:?}")),
     }
 }
-
-// ===== 14. Proptest invariants =====
 
 proptest! {
     #[test]

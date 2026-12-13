@@ -207,7 +207,6 @@ fn resequence(events: &mut [E]) -> TestResult {
         let next = first
             .checked_add(u64::try_from(index)?)
             .ok_or("event sequence overflow")?;
-        // Continuation identity precedes the steps and keeps its original sequence.
         if matches!(event, E::RunContinuation { .. }) {
             assert_eq!(event.seq().get(), next);
             continue;

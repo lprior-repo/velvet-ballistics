@@ -12,11 +12,9 @@ pub(crate) fn scan_crate(
 ) -> anyhow::Result<Vec<ScanResult>> {
     let mut findings = Vec::new();
 
-    // Find all .rs files
     let rs_files = collect_rs_files(crate_src_path)?;
 
     for file_path in &rs_files {
-        // Check if file is in generated/perf directory or is a test file (skip those)
         let rel_path = file_path.strip_prefix(crate_src_path).unwrap_or(file_path);
         let rel_str = rel_path.to_string_lossy();
         if should_skip_rs_file(&rel_str) {
@@ -43,7 +41,6 @@ fn collect_rs_files(dir: &Path) -> anyhow::Result<Vec<PathBuf>> {
             let entry = entry?;
             let path = entry.path();
             if path.is_dir() {
-                // Skip test dirs and target dirs
                 let name = path
                     .file_name()
                     .map(|n| n.to_string_lossy())
@@ -67,9 +64,7 @@ fn scan_file(file_path: &PathBuf, allowlist: &[String]) -> anyhow::Result<Vec<Sc
 
     let ignored_lines = cfg_test_lines(&lines);
 
-    // Check forbidden patterns
     for (pattern, description) in FORBIDDEN_PATTERNS {
-        // Skip if pattern is in allowlist
         if allowlist.iter().any(|a| a == *pattern) {
             continue;
         }
@@ -79,7 +74,6 @@ fn scan_file(file_path: &PathBuf, allowlist: &[String]) -> anyhow::Result<Vec<Sc
                 continue;
             }
             if line.contains("dbg!") && pattern == &r"\b\.unwrap\(\)" {
-                // Skip dbg! invocations that might contain .unwrap()
                 continue;
             }
             if regex_contains(line, pattern) {
@@ -94,7 +88,6 @@ fn scan_file(file_path: &PathBuf, allowlist: &[String]) -> anyhow::Result<Vec<Sc
         }
     }
 
-    // Check unsafe blocks (excluding allowlisted)
     for (line_num, line) in lines.iter().enumerate() {
         if ignored_lines.contains(&line_num) {
             continue;
@@ -136,16 +129,6 @@ fn should_skip_rs_file(rel_path: &str) -> bool {
         || rel_path.starts_with("kani_")
         || rel_path.contains("/kani/")
         || rel_path.contains("/kani_")
-        // Verification extern-body files: Flux `#[extern_spec]` and Verus
-        // `#[verifier::external_body]` modules under any `verification/` tree
-        // are compiled by their own toolchains (flux-rs, verus), not by rustc.
-        // Their module roots (e.g. `crates/vb_runtime/src/verification/mod.rs`)
-        // gate the contents behind `#[cfg(flux)]` / `#[cfg(verus)]`, and the
-        // bodies intentionally use `unimplemented!()` because the real bodies
-        // live in the referenced production source files. Treat them as
-        // trusted extern-bodies; they are never reachable from production
-        // rustc builds. Sibling kani/loom/proptest trees under verification/
-        // are already covered by the preceding rules.
         || rel_path.starts_with("verification/")
         || rel_path.contains("/verification/")
 }

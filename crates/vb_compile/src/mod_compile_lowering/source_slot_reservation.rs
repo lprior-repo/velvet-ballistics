@@ -1,17 +1,8 @@
-//! Reserve source-visible slots before allocating private lowering state.
-
 use super::SlotCompiler;
 use crate::{CompileError, ScalarValue, StepAst, StepPrimitive, WorkflowSource};
 
-/// A compiled workflow cannot contain more source steps than numeric node IDs.
 const MAX_SOURCE_STEPS: usize = 65_535;
 
-/// Preserves the existing positional source-slot contract without reserving
-/// literal values, action IDs, iteration counts, or generated node indices.
-///
-/// The walk is iterative and bounded by the representable source-step count.
-/// It computes the complete reservation before mutating `builder`, so a late
-/// invalid reference cannot leave a partial reservation behind.
 pub(super) fn reserve_source_slots(
     source: &WorkflowSource,
     builder: &mut SlotCompiler,
@@ -101,9 +92,6 @@ fn reserve_optional(count: &mut u16, text: Option<&str>) -> Result<(), CompileEr
 }
 
 fn reserve_numeric(count: &mut u16, text: &str) -> Result<(), CompileError> {
-    // Non-numeric references retain their existing lowering/validation path.
-    // In particular, a quoted finish name and a literal Set value are never
-    // silently reclassified as runtime slot indices by this reservation pass.
     if let Ok(value) = text.parse::<i64>() {
         reserve_integer(count, value)?;
     }

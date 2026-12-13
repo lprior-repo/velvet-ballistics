@@ -194,7 +194,6 @@ fn queued_retry_flushes_emitted_prefix_and_resumes_drive() -> Result<(), String>
         retry_workflow()?,
         &[(SlotIdx::ZERO, SlotValue::I64(0))],
     );
-    // Submission events sit in the queue: nothing durable yet.
     assert!(
         journal
             .events_for_run(run)
@@ -209,7 +208,6 @@ fn queued_retry_flushes_emitted_prefix_and_resumes_drive() -> Result<(), String>
         Ok(())
     );
     assert_eq!(shard.tick(), Ok(true));
-    // The retry flushed the emitted prefix (durable) and resumed the drive.
     assert!(
         !journal
             .events_for_run(run)
@@ -224,8 +222,6 @@ fn queued_retry_flushes_emitted_prefix_and_resumes_drive() -> Result<(), String>
     Ok(())
 }
 
-/// Journal stub that always reports a pending high-water, even after a
-/// flush. Exercises the fail-closed arm of the retry watermark gate.
 struct NeverDurableJournal;
 
 impl crate::journal::RuntimeJournal for NeverDurableJournal {
@@ -293,7 +289,6 @@ fn blocked_retry_reports_typed_error_and_keeps_run() -> Result<(), String> {
             ));
         }
     }
-    // Nothing mutated: run, pending action, and attempt counter are intact.
     let state = shard
         .run_state_get(run)
         .ok_or("blocked retry must keep the run")?;

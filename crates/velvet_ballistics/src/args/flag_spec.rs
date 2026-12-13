@@ -1,4 +1,3 @@
-//! Flag specification for known commands.
 #![forbid(unsafe_code)]
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

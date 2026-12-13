@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! drive_with_actions compatibility tests (dwa_*).
-
 use super::common::{fin, mkr, mkwf, mkwfc, nop, setc, ws};
 use crate::engine::drive::drive_with_actions;
 use crate::engine::types::{RetryPolicy, RuntimeSignal};
@@ -27,9 +25,6 @@ mod tests {
         Ok(())
     }
 
-    /// drive_with_actions with a single Nop step and budget=1.
-    /// The Nop consumes the one budget unit, then the next loop iteration
-    /// fails to take budget and returns StepBudgetExhausted.
     #[test]
     fn dwa_single_nop_budget_one() -> Result<(), String> {
         let wf = mkwf(vec![nop(0, 1), fin(1, 0)], 2, &[0])?;
@@ -44,8 +39,6 @@ mod tests {
         }
     }
 
-    /// drive_with_actions budget exhaustion: 3-step workflow with budget=1
-    /// exhausts after the first step, never reaching the remaining steps.
     #[test]
     fn dwa_budget_exhaustion() -> Result<(), String> {
         let wf = mkwf(vec![nop(0, 1), nop(1, 2), fin(2, 0)], 2, &[0])?;
@@ -58,8 +51,6 @@ mod tests {
         Ok(())
     }
 
-    /// drive_with_actions with SetConst step writes a constant value to a
-    /// slot and the Finish node reads that same slot.
     #[test]
     fn dwa_set_const_step() -> Result<(), String> {
         let wf = mkwfc(

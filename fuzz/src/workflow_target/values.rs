@@ -1,5 +1,3 @@
-//! Slot value fuzz target body.
-
 pub fn fuzz_slot_value_roundtrip(data: &[u8]) {
     let Ok(decoded): Result<vb_core::SlotValue, _> = postcard::from_bytes(data) else {
         return;

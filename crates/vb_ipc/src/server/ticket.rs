@@ -1,17 +1,13 @@
 #![forbid(unsafe_code)]
-//! Ticket conversion helpers.
 
 use vb_core::ids::{SlotIdx, StepIdx};
 
-/// Answer target carried by an `AnswerAsk` wire ticket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AnswerTarget {
     Step(StepIdx),
     Slot(SlotIdx),
 }
 
-/// Tickets up to `u16::MAX` name an ask step; tickets in `65536..=131071`
-/// name an answer slot (`ticket - 65536`). Anything else is rejected.
 pub(crate) fn answer_target_from_ticket(ticket: u64) -> Option<AnswerTarget> {
     if let Ok(step) = u16::try_from(ticket) {
         return Some(AnswerTarget::Step(StepIdx::new(step)));
@@ -29,14 +25,6 @@ pub(crate) fn step_from_ticket(ticket: u64) -> Option<StepIdx> {
     }
 }
 
-/// Returns the step index carried in the lower 16 bits of a wire ticket.
-///
-/// This is the only field derivable from the wire ticket alone. The remaining
-/// `ActionTicket` fields (`seq`, `action`, `attempt`, `idempotency_key`,
-/// `capacity`) MUST be reconstructed from runtime state via
-/// `Runtime::lookup_pending_action_ticket`. The IPC layer MUST NOT fabricate
-/// these fields from defaults; doing so bypasses the idempotency-key check
-/// and the per-action validation chain (see bead vb-xb62s).
 #[must_use]
 pub fn wire_ticket_step(ticket: u64) -> Option<StepIdx> {
     step_from_ticket(ticket)
@@ -49,8 +37,6 @@ pub fn payload_len(len: usize) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    // ── wire_ticket_step / step_from_ticket tests ──
 
     #[test]
     fn wire_ticket_step_returns_step_for_zero() {
@@ -96,8 +82,6 @@ mod tests {
             assert_eq!(wire_ticket_step(u64::from(i)), Some(StepIdx::new(i)));
         }
     }
-
-    // ── payload_len tests ──
 
     #[test]
     fn payload_len_zero() {

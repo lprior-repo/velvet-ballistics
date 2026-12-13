@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Tail-field and suspension primitive parsing for workflow steps.
 
 use super::{lookup, reject_unknown_fields, require_scalar_in, require_str_in, require_u16};
 use crate::yaml_ast::types::{ErrorHandlerAst, RetryPolicy, StepAst, StepPrimitive};

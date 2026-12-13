@@ -1,10 +1,3 @@
-//! YAML parsing fuzzing targets.
-//
-// The strict fuzz clippy denies `indexing_slicing`, `as_conversions`,
-// `let_underscore_must_use`, and `arithmetic_side_effects`. The broad
-// `#![allow(...)]` lines that previously suppressed those lints have been
-// removed so the strict gate is enforceable. The remaining allows are
-// documentary lints the strict command does not deny.
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::must_use_candidate)]
 #![allow(clippy::missing_panics_doc)]
@@ -167,11 +160,6 @@ pub fn fuzz_span_bridge(data: &[u8]) {
         let _root = map.span_for_path("$");
         let _manual = map.span_for_path("$.when.manual");
         let _step_zero = map.span_for_path("$.steps[0]");
-        // `_root`, `_manual`, and `_step_zero` are deliberately bound to
-        // underscore-prefixed identifiers so the strict
-        // `let_underscore_must_use` lint stays triggered only on
-        // bare `let _ = must_use_call()`. They prove the lookup table
-        // returns a span option without exercising it.
     }
 }
 
@@ -181,15 +169,12 @@ mod tests {
 
     #[test]
     fn large_yaml_exceeds_4096_bound() -> Result<(), Box<dyn std::error::Error>> {
-        // Build valid YAML with >4096 events: a sequence of 5001 scalars
-        // stays within default max_sequence_len=10000 and max_source_bytes=1048576.
         let item_count = 5001usize;
         let mut yaml = "items:\n".to_string();
         for i in 0..item_count {
             yaml.push_str(&format!("  - item{}\n", i));
         }
 
-        // Validate via the real compile pipeline
         vb_compile::validate_yaml_profile(&yaml)?;
 
         let events = vb_compile::parse_yaml_events(&yaml)?;
@@ -216,8 +201,6 @@ mod tests {
             source_map.len()
         );
 
-        // This assertion will fail with MAX_FUZZ_PAYLOAD_USIZE=4096 (RED)
-        // and pass once the constant is fixed to 100000 (GREEN).
         fuzz_yaml_events(yaml.as_bytes());
         Ok(())
     }

@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Self-test for the Moon `test` task isolated-scratch policy (vb-x6o83).
-# Extracts the real task script from .moon/tasks/all.yml and runs it with
-# stubbed flock/timeout/rustup, asserting: fresh unique TMPDIR under the
-# system TMPDIR, cleanup on success and failure, exit-code propagation,
-# ambient-TMPDIR-override parent selection, and spaces in paths.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -67,26 +62,22 @@ run_task() {
 
 fail() { echo "FAIL: $1"; exit 1; }
 
-# Case 1: default base (/tmp), success.
 code="$(run_task "base1" 0 env -u TMPDIR)"
 [ "$code" -eq 0 ] || fail "success run exited ${code}"
 seen1="$(cat "${work}/out/seen_base1")"
 case "$seen1" in /tmp/moon-test-*) ;; *) fail "TMPDIR not fresh scratch: ${seen1}" ;; esac
 [ -e "$seen1" ] && fail "scratch not cleaned on success: ${seen1}"
 
-# Case 2: uniqueness across runs.
 code="$(run_task "base2" 0 env -u TMPDIR)"
 [ "$code" -eq 0 ] || fail "second run exited ${code}"
 seen2="$(cat "${work}/out/seen_base2")"
 [ "$seen1" != "$seen2" ] || fail "scratch not unique: ${seen1}"
 
-# Case 3: failure propagates exit code and still cleans up.
 code="$(run_task "fail" 3 env -u TMPDIR)"
 [ "$code" -eq 3 ] || fail "exit code not propagated, got ${code}"
 seen3="$(cat "${work}/out/seen_fail")"
 [ -e "$seen3" ] && fail "scratch not cleaned on failure: ${seen3}"
 
-# Case 4: ambient TMPDIR override (with spaces) selects the parent.
 override_base="${work}/override base"
 mkdir -p "$override_base"
 code="$(run_task "override" 0 env "TMPDIR=${override_base}")"

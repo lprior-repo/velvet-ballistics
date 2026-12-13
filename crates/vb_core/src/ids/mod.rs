@@ -1,29 +1,11 @@
 #![forbid(unsafe_code)]
 
-//! Compact numeric identifiers used by the hot runtime.
-//!
-//! This module exposes the numeric identifier types used by the runtime:
-//!
-//! - Generic numeric IDs produced by the `numeric_id!` macro and its
-//!   `checked_index!` extension (WorkflowId, StepIdx, SlotIdx, ExprIdx,
-//!   ActionId, AccessorIdx, ConstIdx, SymbolId, ListId, ObjectId, BlobId,
-//!   RunId, EventSeq, SeqNo, TenantId).
-//! - Hand-written domain identifiers (BranchIdx, FanoutLimit, MaxAttempts,
-//!   RetryCount, BranchCount) and the `WorkflowDigest` content hash.
-//! - Kani harnesses for ID boundary and proof obligations
-//!   (`kani_id_bounds`, `kani_id_arbitrary`, `kani_shard_index_bounds`).
-//!
-//! The hand-written domain types live in `parts/chunk_001_custom_types.rs`
-//! and are `include!`-d into this module to keep the public surface and
-//! macro/derived-type definitions in a single, scannable file.
-
 use core::num::ParseIntError;
 use core::str::FromStr;
 use serde::{Deserialize, Serialize};
 
 macro_rules! numeric_id {
     ($name:ident, $inner:ty, $accessor:ident) => {
-        #[doc = concat!(stringify!($name), " numeric identifier.")]
         #[derive(
             Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
         )]
@@ -31,13 +13,11 @@ macro_rules! numeric_id {
         pub struct $name($inner);
 
         impl $name {
-            /// Creates an identifier from a validated integer.
             #[must_use]
             pub const fn new(value: $inner) -> Self {
                 Self(value)
             }
 
-            /// Returns the raw identifier value.
             #[must_use]
             pub const fn $accessor(self) -> $inner {
                 self.0
@@ -57,7 +37,6 @@ macro_rules! numeric_id {
 macro_rules! checked_index {
     ($name:ident) => {
         impl $name {
-            /// Returns the index as `usize` for checked slice access.
             #[must_use]
             pub fn as_usize(self) -> usize {
                 usize::from(self.0)

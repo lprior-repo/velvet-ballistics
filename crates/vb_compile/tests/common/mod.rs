@@ -1,20 +1,9 @@
-// Shared test helpers for digest behavior tests.
-// Bead: vb-xi2f.33 / P1: digest covers ask semantics
-//
-// Provides reusable constructors for WorkflowSource values used
-// across all digest behavior test files. Each function builds a
-// minimal valid source with the specified primitive configuration.
-
 #![forbid(unsafe_code)]
-#![allow(dead_code)] // shared test helpers used across multiple test targets
+#![allow(dead_code)]
 
 use vb_compile::{ScalarValue, StepAst, StepPrimitive, TriggerAst, WorkflowSource};
 use vb_yaml::yaml_ast::types::WorkflowSourceParts;
 
-/// Build a minimal WorkflowSource with a single Ask step and a Finish step.
-///
-/// The Finish step is required because valid workflow YAML always ends with
-/// a terminating primitive (Finish is the simplest).
 pub(crate) fn ask_source(prompt: &str, timeout: Option<&str>) -> WorkflowSource {
     WorkflowSource::new(WorkflowSourceParts {
         version: "velvet-ballistics/v1".to_string(),
@@ -55,7 +44,6 @@ pub(crate) fn ask_source(prompt: &str, timeout: Option<&str>) -> WorkflowSource 
     })
 }
 
-/// Build a WorkflowSource with only a Set step.
 pub(crate) fn set_source(output: &str, value: &str) -> WorkflowSource {
     WorkflowSource::new(WorkflowSourceParts {
         version: "velvet-ballistics/v1".to_string(),
@@ -82,7 +70,6 @@ pub(crate) fn set_source(output: &str, value: &str) -> WorkflowSource {
     })
 }
 
-/// Build a WorkflowSource with only a Finish step (String result).
 pub(crate) fn finish_source_string(result: &str) -> WorkflowSource {
     WorkflowSource::new(WorkflowSourceParts {
         version: "velvet-ballistics/v1".to_string(),
@@ -108,7 +95,6 @@ pub(crate) fn finish_source_string(result: &str) -> WorkflowSource {
     })
 }
 
-/// Build a WorkflowSource with only a Finish step (Integer result).
 pub(crate) fn finish_source_integer(value: i64) -> WorkflowSource {
     WorkflowSource::new(WorkflowSourceParts {
         version: "velvet-ballistics/v1".to_string(),
@@ -134,7 +120,6 @@ pub(crate) fn finish_source_integer(value: i64) -> WorkflowSource {
     })
 }
 
-/// Build a WorkflowSource with Set + Finish steps (regression test).
 pub(crate) fn set_finish_source() -> WorkflowSource {
     WorkflowSource::new(WorkflowSourceParts {
         version: "velvet-ballistics/v1".to_string(),
@@ -175,7 +160,6 @@ pub(crate) fn set_finish_source() -> WorkflowSource {
     })
 }
 
-/// Build a WorkflowSource with zero steps.
 pub(crate) fn empty_source() -> WorkflowSource {
     WorkflowSource::new(WorkflowSourceParts {
         version: "velvet-ballistics/v1".to_string(),
@@ -190,7 +174,6 @@ pub(crate) fn empty_source() -> WorkflowSource {
     })
 }
 
-/// Build a WorkflowSource with a custom name (for name-sensitivity tests).
 pub(crate) fn named_source(name: &str, steps: Vec<StepAst>) -> WorkflowSource {
     WorkflowSource::new(WorkflowSourceParts {
         version: "velvet-ballistics/v1".to_string(),
@@ -205,7 +188,6 @@ pub(crate) fn named_source(name: &str, steps: Vec<StepAst>) -> WorkflowSource {
     })
 }
 
-/// Build a WorkflowSource with a custom trigger (for trigger-sensitivity tests).
 pub(crate) fn triggered_source(trigger: TriggerAst, steps: Vec<StepAst>) -> WorkflowSource {
     WorkflowSource::new(WorkflowSourceParts {
         version: "velvet-ballistics/v1".to_string(),
@@ -220,7 +202,6 @@ pub(crate) fn triggered_source(trigger: TriggerAst, steps: Vec<StepAst>) -> Work
     })
 }
 
-/// Build a WorkflowSource with a custom version and name.
 pub(crate) fn versioned_source(version: &str, name: &str, steps: Vec<StepAst>) -> WorkflowSource {
     WorkflowSource::new(WorkflowSourceParts {
         version: version.to_string(),

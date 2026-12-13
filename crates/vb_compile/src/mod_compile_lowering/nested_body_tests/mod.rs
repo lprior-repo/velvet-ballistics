@@ -1,8 +1,3 @@
-//! Nested body composition: loops and branches inside loop bodies.
-//!
-//! Compile-only layout proofs; execution is qualified by runtime drive tests
-//! and the workspace `nested_composition` end-to-end suite.
-
 use crate::{CompileError, compile_workflow};
 use vb_core::workflow::{NodeContinuation, NodeOutput};
 use vb_core::{

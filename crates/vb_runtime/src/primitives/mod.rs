@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Iteration and compound primitive handlers.
 
 pub(crate) mod body_entry;
 pub mod collect;

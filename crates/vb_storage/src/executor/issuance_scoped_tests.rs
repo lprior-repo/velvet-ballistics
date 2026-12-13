@@ -1,6 +1,3 @@
-//! Scoped-grant issuance tests: trusted binding of lifecycle facts to one
-//! register grant (strict-exact narrowing, capability equality).
-
 use super::issuance_test_support::*;
 use crate::executor::ExecutorError;
 use vb_core::action::compute_action_idempotency_key;
@@ -49,7 +46,6 @@ fn params() -> Result<ScopedGrantParams, Box<dyn std::error::Error>> {
     })
 }
 
-/// Valid issuance binds artifact, ticket, capability, and declared scope.
 #[test]
 fn scoped_issuance_binds_exact_declarations() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -74,7 +70,6 @@ fn scoped_issuance_binds_exact_declarations() -> TestResult {
     Ok(())
 }
 
-/// Over-broad scope is rejected: params must equal register and pack scope.
 #[test]
 fn scoped_issuance_rejects_overgrant_scope() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -98,7 +93,6 @@ fn scoped_issuance_rejects_overgrant_scope() -> TestResult {
     Ok(())
 }
 
-/// Capability outside the contract requirement is rejected.
 #[test]
 fn scoped_issuance_rejects_foreign_capability() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -119,7 +113,6 @@ fn scoped_issuance_rejects_foreign_capability() -> TestResult {
     Ok(())
 }
 
-/// Register grant bound to another artifact cannot back this issuance.
 #[test]
 fn scoped_issuance_rejects_foreign_register_grant() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -140,7 +133,6 @@ fn scoped_issuance_rejects_foreign_register_grant() -> TestResult {
     Ok(())
 }
 
-/// Tampering with artifact contracts after register-grant issuance is rejected.
 #[test]
 fn scoped_issuance_rejects_tampered_artifact_capabilities() -> TestResult {
     let fixture = PackedFixture::new()?;
@@ -167,7 +159,6 @@ fn scoped_issuance_rejects_tampered_artifact_capabilities() -> TestResult {
     Ok(())
 }
 
-/// Tickets with a zero run_attempt are rejected at register-grant issuance.
 #[test]
 fn register_grant_rejects_zero_run_attempt() -> TestResult {
     let fixture = PackedFixture::new()?;

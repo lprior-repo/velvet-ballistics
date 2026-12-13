@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Shared CLI output helpers.
 
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -50,18 +49,7 @@ pub(crate) fn json_out_exit(value: &serde_json::Value, output: OutputFormat) -> 
 }
 
 pub(crate) fn write_failure_message(message: &str, output: OutputFormat, code: CliExitCode) {
-    if output == OutputFormat::Text {
-        write_stderr_line(format_args!("{message}"));
-        return;
-    }
-
-    let value = serde_json::json!({
-        "success": false,
-        "error": format!("{code:?}"),
-        "exit_code": u8::from(code),
-        "message": message,
-    });
-    json_error(&value, output);
+    crate::source_diagnostic::write_workflow_failure(message, &[], output, code);
 }
 
 pub(crate) fn json_error(value: &serde_json::Value, output: OutputFormat) {

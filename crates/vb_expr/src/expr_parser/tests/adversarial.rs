@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Adversarial parser tests.
-
 #![allow(dead_code, unused_imports)]
 
 use crate::ExprError;
@@ -120,11 +118,6 @@ fn parse_expr_rejects_helper_with_too_many_args() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// BLACKHAT security regression tests -- parser
-// =========================================================================
-
-/// BH-PA-001: Deep nesting does not cause stack overflow in the parser.
 #[test]
 fn blackhat_pa_001_deep_nesting_no_crash() {
     let depth = usize::from(crate::parser::MAX_DEPTH).saturating_add(2);
@@ -138,7 +131,6 @@ fn blackhat_pa_001_deep_nesting_no_crash() {
     );
 }
 
-/// BH-PA-002: Unknown identifier without parens is rejected.
 #[test]
 fn blackhat_pa_002_unknown_identifier_rejected() -> crate::ExprResult<()> {
     let result = parse("foo");
@@ -151,7 +143,6 @@ fn blackhat_pa_002_unknown_identifier_rejected() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-PA-003: Helper arity mismatch produces typed error.
 #[test]
 fn blackhat_pa_003_helper_arity_mismatch() -> crate::ExprResult<()> {
     let result = parse("contains(1)");
@@ -171,7 +162,6 @@ fn blackhat_pa_003_helper_arity_mismatch() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-PA-004: Trailing operator produces error.
 #[test]
 fn blackhat_pa_004_trailing_operator() {
     let result = parse("1 +");
@@ -181,7 +171,6 @@ fn blackhat_pa_004_trailing_operator() {
     );
 }
 
-/// BH-PA-005: Empty parentheses rejected.
 #[test]
 fn blackhat_pa_005_empty_parens_rejected() {
     let result = parse("()");
@@ -191,7 +180,6 @@ fn blackhat_pa_005_empty_parens_rejected() {
     );
 }
 
-/// BH-PA-006: Double operator rejected.
 #[test]
 fn blackhat_pa_006_double_operator_rejected() {
     let result = parse("1 + * 2");
@@ -201,7 +189,6 @@ fn blackhat_pa_006_double_operator_rejected() {
     );
 }
 
-/// BH-PA-007: Extra right paren rejected.
 #[test]
 fn blackhat_pa_007_extra_rparen_rejected() {
     let result = parse("1)");
@@ -211,7 +198,6 @@ fn blackhat_pa_007_extra_rparen_rejected() {
     );
 }
 
-/// BH-PA-008: Missing right paren rejected.
 #[test]
 fn blackhat_pa_008_missing_rparen_rejected() {
     let result = parse("(1 + 2");
@@ -221,11 +207,6 @@ fn blackhat_pa_008_missing_rparen_rejected() {
     );
 }
 
-// =========================================================================
-// Adversarial: boundary conditions
-// =========================================================================
-
-/// Parsing at exact MAX_DEPTH succeeds.
 #[test]
 fn parse_expr_at_max_depth_succeeds() -> crate::ExprResult<()> {
     let depth = usize::from(crate::parser::MAX_DEPTH);
@@ -237,7 +218,6 @@ fn parse_expr_at_max_depth_succeeds() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Parsing at MAX_DEPTH + 1 fails.
 #[test]
 fn parse_expr_one_past_max_depth_fails() {
     let depth = usize::from(crate::parser::MAX_DEPTH).saturating_add(1);
@@ -251,7 +231,6 @@ fn parse_expr_one_past_max_depth_fails() {
     );
 }
 
-/// 8 args on a 2-arity helper is rejected as arity mismatch.
 #[test]
 fn parse_expr_eight_args_on_two_arity_helper_is_arity_mismatch() -> crate::ExprResult<()> {
     let result = parse("contains(1, 2, 3, 4, 5, 6, 7, 8)");
@@ -269,7 +248,6 @@ fn parse_expr_eight_args_on_two_arity_helper_is_arity_mismatch() -> crate::ExprR
     Ok(())
 }
 
-/// Max helper args on a 1-arity helper is rejected as arity mismatch.
 #[test]
 fn parse_expr_eight_args_on_unary_helper_is_arity_mismatch() -> crate::ExprResult<()> {
     let result = parse("exists(1, 2, 3, 4, 5, 6, 7, 8)");
@@ -287,11 +265,6 @@ fn parse_expr_eight_args_on_unary_helper_is_arity_mismatch() -> crate::ExprResul
     Ok(())
 }
 
-// =========================================================================
-// Adversarial: unary combinatorics
-// =========================================================================
-
-/// Many chained negations.
 #[test]
 fn parse_expr_many_chained_negations() -> crate::ExprResult<()> {
     let expr = parse("-----42")?;
@@ -305,7 +278,6 @@ fn parse_expr_many_chained_negations() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Mixed not and neg chained.
 #[test]
 fn parse_expr_mixed_not_and_neg_chain() -> crate::ExprResult<()> {
     let expr = parse("not - not - true")?;
@@ -321,7 +293,6 @@ fn parse_expr_mixed_not_and_neg_chain() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Unary not on helper call.
 #[test]
 fn parse_expr_not_on_helper_call() -> crate::ExprResult<()> {
     let expr = parse("not exists($x)")?;
@@ -333,7 +304,6 @@ fn parse_expr_not_on_helper_call() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Unary neg on helper call.
 #[test]
 fn parse_expr_neg_on_helper_call() -> crate::ExprResult<()> {
     let expr = parse("-length($items)")?;
@@ -345,11 +315,6 @@ fn parse_expr_neg_on_helper_call() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// Adversarial: binary combinatorics
-// =========================================================================
-
-/// Ternary-equivalent binary chain with correct associativity.
 #[test]
 fn parse_expr_long_left_assoc_chain() -> crate::ExprResult<()> {
     let expr = parse("1 + 2 + 3 + 4 + 5")?;
@@ -365,7 +330,6 @@ fn parse_expr_long_left_assoc_chain() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Mixed right-associative implicit from precedence: a + b * c + d
 #[test]
 fn parse_expr_mixed_precedence_chain() -> crate::ExprResult<()> {
     let expr = parse("1 + 2 * 3 + 4 / 2")?;
@@ -381,11 +345,9 @@ fn parse_expr_mixed_precedence_chain() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// All comparison operators in a chain (each pair).
 #[test]
 fn parse_expr_all_comparisons_in_one_expr() -> crate::ExprResult<()> {
     let expr = parse("1 < 2 and 3 <= 4 and 5 > 4 and 6 >= 5 and 7 == 7 and 8 != 9")?;
-    // Five `and`s form the left spine. Rights descend, leftmost leaf is Lt 1,2.
     let (op1, left1, right1) = as_binary(&expr)?;
     assert_eq!(op1, BinaryOp::And);
     let (op_b1, bl1, br1) = as_binary(right1)?;
@@ -423,7 +385,6 @@ fn parse_expr_all_comparisons_in_one_expr() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Or binds looser than And with three terms.
 #[test]
 fn parse_expr_a_and_b_or_c_and_d() -> crate::ExprResult<()> {
     let expr = parse("true and false or false and true")?;
@@ -436,11 +397,6 @@ fn parse_expr_a_and_b_or_c_and_d() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// Adversarial: complex expressions
-// =========================================================================
-
-/// Helper call used as binary operand.
 #[test]
 fn parse_expr_helper_in_binary_expression() -> crate::ExprResult<()> {
     let expr = parse("length($x) > 0 and empty($y) == false")?;
@@ -453,7 +409,6 @@ fn parse_expr_helper_in_binary_expression() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Nested parenthesized binary inside helper args.
 #[test]
 fn parse_expr_parens_inside_helper_args() -> crate::ExprResult<()> {
     let expr = parse("contains((1 + 2), (3 * 4))")?;
@@ -463,7 +418,6 @@ fn parse_expr_parens_inside_helper_args() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// String literal equality.
 #[test]
 fn parse_expr_string_eq_string() -> crate::ExprResult<()> {
     let expr = parse("\"abc\" == \"abc\"")?;
@@ -477,7 +431,6 @@ fn parse_expr_string_eq_string() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Float in expression with all numeric operators.
 #[test]
 fn parse_expr_float_with_all_arith_ops() -> crate::ExprResult<()> {
     let expr = parse("1.5 + 2.5 * 3.0 / 1.0 - 0.5")?;
@@ -488,7 +441,6 @@ fn parse_expr_float_with_all_arith_ops() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Null in comparisons.
 #[test]
 fn parse_expr_null_in_comparison() -> crate::ExprResult<()> {
     let expr = parse("null != true")?;
@@ -499,7 +451,6 @@ fn parse_expr_null_in_comparison() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Reference as unary neg operand.
 #[test]
 fn parse_expr_neg_on_reference() -> crate::ExprResult<()> {
     let expr = parse("-$value")?;
@@ -509,7 +460,6 @@ fn parse_expr_neg_on_reference() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Maximum depth within helper args.
 #[test]
 fn parse_expr_deeply_nested_in_helper_args() -> crate::ExprResult<()> {
     let depth = usize::from(crate::parser::MAX_DEPTH).saturating_sub(2);
@@ -523,11 +473,6 @@ fn parse_expr_deeply_nested_in_helper_args() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// Adversarial: overflow and limits
-// =========================================================================
-
-/// Very large integer at i64 boundary.
 #[test]
 fn parse_expr_max_i64() -> crate::ExprResult<()> {
     let expr = parse("9223372036854775807")?;
@@ -538,7 +483,6 @@ fn parse_expr_max_i64() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Negative i64::MAX as unary neg (i64::MIN is special in lexer).
 #[test]
 fn parse_expr_neg_max_i64() -> crate::ExprResult<()> {
     let expr = parse("-9223372036854775807")?;
@@ -551,7 +495,6 @@ fn parse_expr_neg_max_i64() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// Many unary ops approaching but within depth limit.
 #[test]
 fn parse_expr_many_unary_ops_within_depth() -> crate::ExprResult<()> {
     let depth = usize::from(crate::parser::MAX_DEPTH);
@@ -567,11 +510,6 @@ fn parse_expr_many_unary_ops_within_depth() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// =========================================================================
-// Adversarial: malformation edge cases
-// =========================================================================
-
-/// Unclosed paren with multiple tokens inside.
 #[test]
 fn parse_expr_rejects_unclosed_paren_with_content() {
     let result = parse("(1 + 2 * 3");
@@ -581,7 +519,6 @@ fn parse_expr_rejects_unclosed_paren_with_content() {
     );
 }
 
-/// Two consecutive open parens then a close.
 #[test]
 fn parse_expr_rejects_extra_open_paren() {
     let result = parse("((1)");
@@ -591,7 +528,6 @@ fn parse_expr_rejects_extra_open_paren() {
     );
 }
 
-/// Expression containing a bare comma.
 #[test]
 fn parse_expr_rejects_bare_comma() {
     let result = parse("1 , 2");
@@ -601,7 +537,6 @@ fn parse_expr_rejects_bare_comma() {
     );
 }
 
-/// Valid expression followed by extra tokens.
 #[test]
 fn parse_expr_rejects_extra_tokens_after_valid_expr() {
     let result = parse("1 + 2 3");
@@ -611,7 +546,6 @@ fn parse_expr_rejects_extra_tokens_after_valid_expr() {
     );
 }
 
-/// Expression that exceeds MAX_DEPTH via unary nesting.
 #[test]
 fn parse_expr_unary_nesting_exceeding_max_depth() {
     let depth = usize::from(crate::parser::MAX_DEPTH).saturating_add(2);
@@ -623,11 +557,6 @@ fn parse_expr_unary_nesting_exceeding_max_depth() {
     );
 }
 
-// =========================================================================
-// BLACKHAT security regression tests (continued)
-// =========================================================================
-
-/// BH-PA-009: Too many helper args rejected at boundary.
 #[test]
 fn blackhat_pa_009_too_many_helper_args_at_boundary() {
     let result = parse("contains(1, 2, 3, 4, 5, 6, 7, 8, 9)");
@@ -637,7 +566,6 @@ fn blackhat_pa_009_too_many_helper_args_at_boundary() {
     );
 }
 
-/// BH-PA-010: Unknown helper within binary expression.
 #[test]
 fn blackhat_pa_010_unknown_helper_in_binary_expr() {
     let result = parse("bad_func(1) and true");
@@ -647,7 +575,6 @@ fn blackhat_pa_010_unknown_helper_in_binary_expr() {
     );
 }
 
-/// BH-PA-011: Deeply nested binary left-recursion stays within depth.
 #[test]
 fn blackhat_pa_011_deep_binary_chain_no_overflow() -> crate::ExprResult<()> {
     let depth = usize::from(crate::parser::MAX_DEPTH);
@@ -659,7 +586,6 @@ fn blackhat_pa_011_deep_binary_chain_no_overflow() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-PA-012: Empty string literal parses correctly.
 #[test]
 fn blackhat_pa_012_empty_string_literal() -> crate::ExprResult<()> {
     let expr = parse("\"\"")?;
@@ -667,7 +593,6 @@ fn blackhat_pa_012_empty_string_literal() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-PA-013: Helper with deeply nested expression argument.
 #[test]
 fn blackhat_pa_013_helper_with_deep_arg_expr() -> crate::ExprResult<()> {
     let depth = usize::from(crate::parser::MAX_DEPTH).saturating_sub(3);
@@ -681,7 +606,6 @@ fn blackhat_pa_013_helper_with_deep_arg_expr() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-PA-014: Multi-digit integer edge case.
 #[test]
 fn blackhat_pa_014_multi_digit_integers() -> crate::ExprResult<()> {
     let expr = parse("100 + 9999")?;
@@ -692,7 +616,6 @@ fn blackhat_pa_014_multi_digit_integers() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-PA-015: Negation of zero.
 #[test]
 fn blackhat_pa_015_negation_of_zero() -> crate::ExprResult<()> {
     let expr = parse("-0")?;

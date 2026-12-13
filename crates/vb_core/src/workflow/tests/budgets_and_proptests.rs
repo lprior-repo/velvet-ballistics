@@ -40,9 +40,6 @@ fn compiled_workflow_expression_returns_some_for_valid_expression() -> Result<()
     Ok(())
 }
 
-// =========================================================================
-// ExprBranch and SlotBranch construction tests
-// =========================================================================
 
 #[test]
 fn expr_branch_constructs_and_fields_match() {
@@ -64,9 +61,6 @@ fn slot_branch_constructs_and_fields_match() {
     assert_eq!(branch.target, StepIdx::new(3));
 }
 
-// =========================================================================
-// WorkflowError display and equality tests
-// =========================================================================
 
 #[test]
 fn workflow_error_empty_nodes_display() {
@@ -451,16 +445,7 @@ mod proptests {
         }
     }
 
-    // =========================================================================
-    // Property A: Valid minimal workflow always passes validation
-    //
-    // Generate random (but structurally valid) workflows with 2-10 steps,
-    // each forming a SetConst -> ... -> Finish chain.
-    // =========================================================================
 
-    /// Builds a valid linear workflow with `step_count` nodes.
-    /// Nodes 0..N-2 are SetConst, node N-1 is Finish.
-    /// slot_count = 1 (slot 0 is used throughout).
     fn build_valid_chain(step_count: usize) -> WorkflowParts {
         let last = step_count.saturating_sub(1);
         let mut nodes: Vec<CompiledNode> = (0..last)
@@ -567,11 +552,6 @@ mod proptests {
         }
     }
 
-    // =========================================================================
-    // Property B: SlotIdx out of bounds always rejected
-    //
-    // Generate workflows where Finish or SetConst references a slot >= slot_count.
-    // =========================================================================
 
     proptest! {
         #[test]
@@ -652,11 +632,6 @@ mod proptests {
         }
     }
 
-    // =========================================================================
-    // Property C: Duplicate StepIdx always rejected
-    //
-    // Generate workflows with two nodes claiming the same StepIdx.
-    // =========================================================================
 
     proptest! {
         #[test]
@@ -701,11 +676,6 @@ mod proptests {
         }
     }
 
-    // =========================================================================
-    // Property D: Unreachable nodes always rejected
-    //
-    // Generate workflows where an extra node exists but no other node points to it.
-    // =========================================================================
 
     proptest! {
         #[test]
@@ -741,7 +711,6 @@ mod proptests {
             let result = CompiledWorkflow::try_from_parts(parts);
             match result {
                 Err(WorkflowError::UnreachableNode { step }) => {
-                    // The first unreachable node should be at index chain_len.
                     prop_assert_eq!(step, StepIdx::new(u16::try_from(chain_n).map_or(u16::MAX, |v| v)));
                 }
                 other => {
@@ -753,11 +722,6 @@ mod proptests {
         }
     }
 
-    // =========================================================================
-    // Property E: Resource contract bounds respected
-    //
-    // Workflows with step_count > max_steps fail with ResourceContractExceeded.
-    // =========================================================================
 
     proptest! {
         #[test]
@@ -766,7 +730,6 @@ mod proptests {
             shortfall in 1u16..5u16
         ) {
             let max_steps_declared = actual_steps.saturating_sub(shortfall);
-            // Build a valid chain but with a contract that doesn't cover it.
             let valid_parts = build_valid_chain(usize::from(actual_steps));
             let parts = WorkflowParts {
                 semantic_source_identity: None,
@@ -796,7 +759,6 @@ mod proptests {
             shortfall in 1u16..5u16
         ) {
             let declared_slots = actual_slots.saturating_sub(shortfall);
-            // Single node that uses a slot at the boundary.
             let parts = WorkflowParts {
                 semantic_source_identity: None,
                 source_metadata: None,
@@ -857,9 +819,6 @@ mod proptests {
         }
     }
 
-    // =========================================================================
-    // Phase 45 tests — ResourceContract default values
-    // =========================================================================
 
     #[test]
     fn resource_contract_default_has_reasonable_max_steps() {
@@ -902,7 +861,3 @@ mod proptests {
     }
 }
 
-// =========================================================================
-// Edge-case tests — CompiledNode variants, CompiledNodeKind, ExprOp,
-// ExprProgram, ExprBranch/SlotBranch
-// =========================================================================

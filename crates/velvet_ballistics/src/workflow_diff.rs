@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! `diff <workflow.yaml> (--against <old.yaml> | --db <path>)`: textual,
-//! semantic and digest comparison of two workflow definitions.
-//!
-//! Exit codes follow the operator contract: 0 no semantic changes, 1
-//! semantic changes detected, 2 any error (including output failures).
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -29,7 +24,6 @@ use baseline::{Baseline, Loaded};
 use compare::Change;
 use report::DiffReport;
 
-/// Exit status for "semantic changes detected" (operator contract: 1).
 const SEMANTIC_CHANGES_EXIT: u8 = 1;
 
 pub(crate) fn cmd_workflow_diff(
@@ -52,8 +46,6 @@ pub(crate) fn cmd_workflow_diff(
     }
 }
 
-/// Writes the report; every failure (serialization, frame limit, stdout)
-/// is returned so the caller maps it to the error exit.
 fn emit(report: &DiffReport, output: OutputFormat) -> Result<(), String> {
     if output == OutputFormat::Text {
         return report
@@ -65,7 +57,6 @@ fn emit(report: &DiffReport, output: OutputFormat) -> Result<(), String> {
     json_out(&report.to_value(), output).map_err(|error| format!("output failed: {error}"))
 }
 
-/// Current registry contracts: the governing contracts of every YAML side.
 fn current_contracts() -> Result<Vec<vb_core::action::ActionContract>, String> {
     let registry = crate::action_specs::registered_cli_actions()
         .map_err(|error| format!("action registry unavailable: {error:?}"))?;
@@ -76,7 +67,6 @@ fn current_contracts() -> Result<Vec<vb_core::action::ActionContract>, String> {
         .collect())
 }
 
-/// Loads both sides, compares them and assembles the report.
 fn execute(
     workflow: &Path,
     against: Option<&Path>,
@@ -88,7 +78,6 @@ fn execute(
     diff_loaded(&workflow.display().to_string(), &old, &new)
 }
 
-/// Compares a loaded baseline against the loaded new workflow.
 fn diff_loaded(label: &str, old: &Baseline, new: &Loaded) -> Result<DiffReport, String> {
     let old_model = model::build(&old.loaded.compiled, &old.loaded.contracts)?;
     let new_model = model::build(&new.compiled, &new.contracts)?;
@@ -118,8 +107,6 @@ fn text_diff(old: Option<&[u8]>, new: Option<&[u8]>) -> Option<text::LineDiff> {
     ))
 }
 
-/// Compiled content differs although no compared dimension did: expressions,
-/// constants or slot wiring changed, which these dimensions do not itemize.
 fn digest_only_change(old: &str, new: &str) -> Change {
     Change {
         category: "digest",

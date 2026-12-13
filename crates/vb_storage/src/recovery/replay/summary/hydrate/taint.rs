@@ -1,9 +1,3 @@
-//! Per-slot taint recovery for `SlotWritten` events.
-//!
-//! Decodes the optional extra sidecar, falls back to the legacy taint rule
-//! when it is absent, and records the decoded value and taint onto the
-//! frame seed accumulator.
-
 use vb_core::{SlotIdx, SlotValue, Taint};
 
 use crate::recovery::types::{RecoveryError, RecoveryResult};
@@ -61,20 +55,9 @@ fn legacy_frame_extra_recovered_slot_taint(value: SlotValue) -> RecoveredSlotTai
 }
 
 pub(crate) fn legacy_slot_taint(_value: SlotValue) -> Taint {
-    // vb-i21a2 (SR-013): `Bool(false)` MUST NOT downgrade to `Taint::Clean`.
-    // Master §47 declares `Clean < DerivedFromSecret < Secret` and forbids
-    // any asymmetric downgrade from secret-provenance frames. Legacy
-    // frames lack a taint sidecar, so their taint provenance is unknown —
-    // the lattice-preserving choice is the most restrictive variant for
-    // the variant family rather than collapsing `Bool(false)` to Clean
-    // while `Bool(true)` stays `DerivedFromSecret`. We collapse every
-    // legacy `Bool` and `Null` to `Secret` so the recovered run never
-    // under-taints a value whose source provenance is unprovable.
     Taint::Secret
 }
 
-/// Records a `SlotWrittenEvent` payload onto the accumulator, decoding
-/// the postcard value and recovering the per-slot taint.
 pub(in crate::recovery::replay::summary) fn record_slot_write(
     mut accumulator: FrameSeedAccumulator,
     slot: SlotIdx,

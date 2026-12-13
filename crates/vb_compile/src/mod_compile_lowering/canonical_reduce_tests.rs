@@ -1,7 +1,3 @@
-//! Compile-only reduce coverage: multi-step layout, typed initial parsing,
-//! accumulator type preservation, and loop-body alias rejection.
-//!
-
 use super::{checked_width_n, parse_typed_initial};
 use crate::{CompileError, CompileErrors, compile_workflow};
 use vb_core::workflow::{NodeContinuation, NodeOutput};
@@ -614,15 +610,6 @@ mod generic_body_regressions {
         );
         let workflow = compile(&text)?;
         let parts = workflow.to_parts();
-        // node 0: initial answer set
-        // node 1: reduce copy input
-        // node 2: reduce start
-        // node 3: first body step (set step1 = acc + 1)
-        // node 4: second body step (set step2 = step1 * 2)
-        // node 5: accumulator copy (multi-body adds copy node)
-        // node 6: reduce next
-        // node 7: reduce done
-        // node 8: finish
         assert_eq!(parts.nodes.len(), 9);
         for (index, node) in parts.nodes.iter().enumerate() {
             assert_eq!(node.id.as_usize(), index);
@@ -657,13 +644,6 @@ mod generic_body_regressions {
         );
         let workflow = compile(&text)?;
         let parts = workflow.to_parts();
-        // node 0: initial answer set
-        // node 1: reduce copy input
-        // node 2: reduce start
-        // node 3: body step (single, no copy node needed)
-        // node 4: reduce next
-        // node 5: reduce done
-        // node 6: finish
         assert_eq!(parts.nodes.len(), 7);
         for (index, node) in parts.nodes.iter().enumerate() {
             assert_eq!(node.id.as_usize(), index);
@@ -722,7 +702,6 @@ mod generic_body_regressions {
         let text = format!(
             "{HEADER}steps:\n  - id: sum\n    reduce:\n      input: \"8\"\n      variable: acc\n      initial: '0'\n      steps:\n        - id: step_wait\n          wait:\n            timeout: '10'\n  - id: done\n    finish: {{result: 'answer'}}\n"
         );
-        // A wait-only body cannot supply the next accumulator value.
         crate::parse_workflow_source(&text).map_err(|e| format!("parse: {e:?}"))?;
         let errors = compile_workflow(text.as_bytes())
             .err()

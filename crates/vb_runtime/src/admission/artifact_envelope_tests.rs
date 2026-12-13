@@ -1,5 +1,3 @@
-// Test writer agent: vb-lp2v proof-admission acceptance scenarios
-// Tests ArtifactEnvelopeError variants and AdmissionError variants via public API.
 
 #[cfg(test)]
 mod artifact_envelope_bdd_tests {
@@ -18,7 +16,6 @@ mod artifact_envelope_bdd_tests {
             .map_err(|_| ArtifactEnvelopeError::ArtifactEvidenceInvalid)
     }
 
-    /// Store that always returns ArtifactNotFound.
     struct NotFoundStore;
     impl AcceptedArtifactStore for NotFoundStore {
         fn load_accepted_artifact(
@@ -29,21 +26,18 @@ mod artifact_envelope_bdd_tests {
         }
     }
 
-    /// Store that returns a corrupt (non-postcard) payload.
     struct CorruptBytesStore;
     impl AcceptedArtifactStore for CorruptBytesStore {
         fn load_accepted_artifact(
             &self,
             _digest: WorkflowDigest,
         ) -> Result<AcceptedArtifact, ArtifactEnvelopeError> {
-            // postcard::from_bytes will fail on non-valid bytes
             let corrupt_bytes = vec![0xFF, 0xFE, 0xFD];
             let artifact: Result<AcceptedArtifact, _> = postcard::from_bytes(&corrupt_bytes);
             artifact.map_err(|_| ArtifactEnvelopeError::PostcardDecodeFailed)
         }
     }
 
-    /// Store that returns an artifact with wrong gate count.
     struct WrongGateCountStore {
         gate_count: u8,
     }
@@ -60,13 +54,11 @@ mod artifact_envelope_bdd_tests {
             let mut artifact = valid_artifact()?;
             let proof = &mut artifact.verification;
             proof.gate_count = self.gate_count;
-            // Validate envelope - this is what StorageArtifactStore does
             validate_accepted_artifact_envelope(self, &artifact)?;
             Ok(artifact)
         }
     }
 
-    /// Store that changes one checked metadata field in a valid artifact.
     struct TamperedProofStore {
         flag: ProofFlagVariant,
     }
@@ -98,13 +90,11 @@ mod artifact_envelope_bdd_tests {
                 ProofFlagVariant::Replayable => proof.replayable_claimed = true,
                 ProofFlagVariant::IdempotencyVerified => proof.idempotency_verified_claimed = false,
             }
-            // Validate envelope - this is what StorageArtifactStore does
             validate_accepted_artifact_envelope(self, &artifact)?;
             Ok(artifact)
         }
     }
 
-    /// Store that returns an artifact with keyed action not attested.
     struct MissingAttestationStore {
         keyed: Box<[ActionId]>,
         attested: Box<[ActionId]>,
@@ -123,13 +113,11 @@ mod artifact_envelope_bdd_tests {
             let proof = &mut artifact.verification;
             proof.idempotency_keyed = self.keyed.clone();
             proof.idempotency_attested = self.attested.clone();
-            // Validate envelope - this is what StorageArtifactStore does
             validate_accepted_artifact_envelope(self, &artifact)?;
             Ok(artifact)
         }
     }
 
-    /// Store that returns an artifact with a different digest inside than requested.
     struct DigestMismatchStore;
     impl DigestMismatchStore {
         fn new(_inner_digest: WorkflowDigest) -> Self {
@@ -145,7 +133,6 @@ mod artifact_envelope_bdd_tests {
         }
     }
 
-    /// A simple ArtifactStore that reports artifact existence by digest.
     struct SimpleArtifactStore {
         exists: bool,
     }
@@ -160,9 +147,6 @@ mod artifact_envelope_bdd_tests {
         }
     }
 
-    // =====================================================================
-    // Test 1: load_accepted_artifact_returns_not_found_for_unknown_digest
-    // =====================================================================
     #[test]
     fn load_accepted_artifact_returns_not_found_for_unknown_digest() {
         let store = NotFoundStore;
@@ -181,9 +165,6 @@ mod artifact_envelope_bdd_tests {
         );
     }
 
-    // =====================================================================
-    // Test 2: load_accepted_artifact_returns_postcard_decode_failed_for_corrupt_bytes
-    // =====================================================================
     #[test]
     fn load_accepted_artifact_returns_postcard_decode_failed_for_corrupt_bytes() {
         let store = CorruptBytesStore;
@@ -198,9 +179,6 @@ mod artifact_envelope_bdd_tests {
         );
     }
 
-    // =====================================================================
-    // Test 3: load_accepted_artifact_returns_invalid_gate_count_when_gate_count_not_15
-    // =====================================================================
     #[test]
     fn load_accepted_artifact_rejects_fabricated_gate_count() {
         let store = WrongGateCountStore::new(7);
@@ -215,9 +193,6 @@ mod artifact_envelope_bdd_tests {
         );
     }
 
-    // =====================================================================
-    // Test 4: load_accepted_artifact_rejects_changed_bounded_metadata
-    // =====================================================================
     #[test]
     fn load_accepted_artifact_rejects_changed_bounded_metadata() {
         let store = TamperedProofStore::new(ProofFlagVariant::Bounded);
@@ -232,9 +207,6 @@ mod artifact_envelope_bdd_tests {
         );
     }
 
-    // =====================================================================
-    // Test 5: load_accepted_artifact_rejects_forged_taint_safe_claim
-    // =====================================================================
     #[test]
     fn load_accepted_artifact_rejects_forged_taint_safe_claim() {
         let store = TamperedProofStore::new(ProofFlagVariant::TaintSafe);
@@ -249,9 +221,6 @@ mod artifact_envelope_bdd_tests {
         );
     }
 
-    // =====================================================================
-    // Test 6: load_accepted_artifact_rejects_forged_retry_safe_claim
-    // =====================================================================
     #[test]
     fn load_accepted_artifact_rejects_forged_retry_safe_claim() {
         let store = TamperedProofStore::new(ProofFlagVariant::RetrySafe);
@@ -266,9 +235,6 @@ mod artifact_envelope_bdd_tests {
         );
     }
 
-    // =====================================================================
-    // Test 7: load_accepted_artifact_rejects_forged_durable_claim
-    // =====================================================================
     #[test]
     fn load_accepted_artifact_rejects_forged_durable_claim() {
         let store = TamperedProofStore::new(ProofFlagVariant::Durable);
@@ -283,9 +249,6 @@ mod artifact_envelope_bdd_tests {
         );
     }
 
-    // =====================================================================
-    // Test 8: load_accepted_artifact_rejects_forged_replayable_claim
-    // =====================================================================
     #[test]
     fn load_accepted_artifact_rejects_forged_replayable_claim() {
         let store = TamperedProofStore::new(ProofFlagVariant::Replayable);
@@ -300,9 +263,6 @@ mod artifact_envelope_bdd_tests {
         );
     }
 
-    // =====================================================================
-    // Test 9: load_accepted_artifact_rejects_changed_idempotency_verified_metadata
-    // =====================================================================
     #[test]
     fn load_accepted_artifact_rejects_changed_idempotency_verified_metadata() {
         let store = TamperedProofStore::new(ProofFlagVariant::IdempotencyVerified);
@@ -317,9 +277,6 @@ mod artifact_envelope_bdd_tests {
         );
     }
 
-    // =====================================================================
-    // Test 10: admit_artifact_run_returns_digest_mismatch_when_stored_digest_differs
-    // =====================================================================
     #[test]
     fn admit_artifact_run_returns_digest_mismatch_when_stored_digest_differs() -> Result<(), String>
     {
@@ -351,9 +308,6 @@ mod artifact_envelope_bdd_tests {
         Ok(())
     }
 
-    // =====================================================================
-    // Test 11: admit_run_with_budget_returns_resource_capacity_exceeded_when_budget_too_large
-    // =====================================================================
     #[test]
     fn admit_run_with_budget_returns_resource_capacity_exceeded_when_budget_too_large() {
         let digest = WorkflowDigest::from_bytes([0xCC_u8; 32]);
@@ -361,7 +315,6 @@ mod artifact_envelope_bdd_tests {
         let caps = CapabilitySet::empty();
         let store = SimpleArtifactStore::new(true);
 
-        // Request a budget where max_steps_executable=10 but capacity only allows 5.
         let requested_budget = AggregateResourceBudget {
             max_steps_executable: 10,
             max_action_tickets: 5,
@@ -393,9 +346,8 @@ mod artifact_envelope_bdd_tests {
             max_cost_units: 0,
         };
 
-        // Capacity that is smaller than requested for max_steps_executable.
         let available_capacity = AggregateResourceCapacity {
-            max_steps_executable: 5, // < requested 10
+            max_steps_executable: 5,
             max_action_tickets: 10,
             max_parallel_in_flight: 5,
             max_gather_pages: 10,
@@ -447,13 +399,9 @@ mod artifact_envelope_bdd_tests {
         );
     }
 
-    // =====================================================================
-    // Test 12: load_accepted_artifact_rejects_unbound_idempotency_attestation
-    // =====================================================================
     #[test]
     fn load_accepted_artifact_rejects_unbound_idempotency_attestation() {
         let action = ActionId::new(99);
-        // keyed = [action], attested = []  => action is keyed but NOT attested
         let store = MissingAttestationStore::new(Box::new([action]), Box::new([]));
         let digest = WorkflowDigest::from_bytes([0xDD_u8; 32]);
 

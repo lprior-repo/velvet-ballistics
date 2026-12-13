@@ -41,7 +41,6 @@ impl<'input, 'field> Parser<'input, 'field> {
         self.expect_byte(b'{')?;
         self.node()?;
         self.push(State::ObjectKey { allow_end: true })?;
-        // Every successful nonterminal step consumes at least one input byte.
         for _ in 0..=MAX_INPUT_BYTES {
             self.whitespace()?;
             if self.depth == 0 {

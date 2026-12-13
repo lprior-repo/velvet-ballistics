@@ -9,7 +9,6 @@ mod catalog;
 mod issuance;
 pub use catalog::ExecutorCatalogSubmissionContext;
 
-/// Complete prepared admission. Private members prevent partial publication.
 pub struct RunSubmission {
     source: WorkflowSourceRecord,
     artifact: AcceptedArtifact,
@@ -21,7 +20,6 @@ pub struct RunSubmission {
 }
 
 impl RunSubmission {
-    /// Binds retained inputs, source and header to the exact executable artifact.
     pub fn new(
         source: WorkflowSourceRecord,
         artifact: AcceptedArtifact,
@@ -45,7 +43,6 @@ impl RunSubmission {
         Ok(submission)
     }
 
-    /// Prepares complete owned retained inputs for the same atomic submission path.
     pub fn owned(
         source: WorkflowSourceRecord,
         artifact: AcceptedArtifact,

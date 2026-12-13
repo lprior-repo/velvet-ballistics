@@ -1,5 +1,3 @@
-//! Reuse canonical primitive lowering within a lexical body.
-
 use super::BranchBindings;
 use crate::mod_compile_lowering::part_01::ForEachInputs;
 use crate::mod_compile_lowering::{SlotCompiler, lower_canonical_step};

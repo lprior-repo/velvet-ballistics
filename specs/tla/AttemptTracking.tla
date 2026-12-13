@@ -1,8 +1,8 @@
-(* AttemptTracking.tla
- *
- * Invariant: A stale ActionCompleted event cannot mutate the latest attempt.
- * This ensures that old attempts don't overwrite newer ones during replay.
- *)
+
+
+
+
+
 
 ---- MODULE AttemptTracking ----
 
@@ -30,11 +30,11 @@ FailAction(run, step, action, attempt) ==
     /\ journal' = Append(journal, [type |-> "ActionFailed", run |-> run, step |-> step, action |-> action, attempt |-> attempt])
     /\ latest_attempt' = latest_attempt
 
-\* Stale completion: attempt < latest_attempt[<<run, step>>]
+
 IsStale(run, step, attempt) ==
     attempt < latest_attempt[<<run, step>>]
 
-\* Safety: stale completions must be rejected
+
 StaleCompletionRejected ==
     \A event \in DOMAIN journal :
         journal[event].type = "ActionCompleted"

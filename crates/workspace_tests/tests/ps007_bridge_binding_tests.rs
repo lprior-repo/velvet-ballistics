@@ -1,17 +1,3 @@
-//! PS-007 core/storage bridge binding tests (vb-mvvrr).
-//!
-//! Deterministic boundary evidence for the `vb_vzcuf_PS_007` fuzz oracle:
-//! the bridge budget the fuzzer exercises is the actual production
-//! conversion behavior, not scalar aliases.
-//!
-//! Behaviors covered:
-//! - B1: storage batch default equals core policy max (cross-crate bridge).
-//! - B2: record budget decomposes into header + payload exactly.
-//! - B3: one max-size record overshoots a fresh default batch by one header.
-//! - B4: fresh batch carries the production byte limit; small append admitted.
-//! - B5: oversized-payload event rejected with typed `PayloadTooLarge`.
-//! - B6: second medium append rejected with typed `JournalBatchBytesExceeded`.
-
 #![forbid(unsafe_code)]
 
 use vb_core::{BoundednessPolicy, RunId, StepIdx, WorkflowDigest};
@@ -41,10 +27,6 @@ fn checkpoint_event(run: RunId, seq: u64, payload_len: usize) -> JournalEvent {
     }
 }
 
-// ============================================================================
-// B1: storage batch default equals core policy max (cross-crate bridge)
-// ============================================================================
-
 #[test]
 fn bridge_storage_default_equals_core_policy_max() {
     let storage_default: u64 = DEFAULT_JOURNAL_BATCH_BYTE_LIMIT;
@@ -55,10 +37,6 @@ fn bridge_storage_default_equals_core_policy_max() {
     );
     assert!(storage_default > 0, "bridge budget must be non-zero");
 }
-
-// ============================================================================
-// B2: record budget decomposes into header + payload exactly
-// ============================================================================
 
 #[test]
 fn bridge_record_budget_decomposes_into_header_plus_payload() {
@@ -76,10 +54,6 @@ fn bridge_record_budget_decomposes_into_header_plus_payload() {
     );
 }
 
-// ============================================================================
-// B3: one max-size record overshoots a fresh default batch by one header
-// ============================================================================
-
 #[test]
 fn bridge_max_record_overshoots_default_batch_by_one_header() {
     let header = u64::from(RECORD_HEADER_LEN);
@@ -90,10 +64,6 @@ fn bridge_max_record_overshoots_default_batch_by_one_header() {
         "max record must overshoot the default batch budget by exactly one header"
     );
 }
-
-// ============================================================================
-// B4: fresh batch carries the production byte limit; small append admitted
-// ============================================================================
 
 #[test]
 fn bridge_fresh_batch_limit_matches_production_default() -> Result<(), Box<dyn std::error::Error>> {
@@ -125,10 +95,6 @@ fn bridge_fresh_batch_limit_matches_production_default() -> Result<(), Box<dyn s
     );
     Ok(())
 }
-
-// ============================================================================
-// B5: oversized-payload event rejected with typed PayloadTooLarge
-// ============================================================================
 
 #[test]
 fn bridge_oversized_payload_rejected_with_typed_error() -> Result<(), Box<dyn std::error::Error>> {
@@ -165,16 +131,11 @@ fn bridge_oversized_payload_rejected_with_typed_error() -> Result<(), Box<dyn st
     Ok(())
 }
 
-// ============================================================================
-// B6: second medium append rejected with typed JournalBatchBytesExceeded
-// ============================================================================
-
 #[test]
 fn bridge_second_medium_append_exceeds_batch_budget() -> Result<(), Box<dyn std::error::Error>> {
     let (_temp, journal) = temp_journal()?;
     let mut batch = journal.batch();
     let run = RunId::new(13);
-    // ~700 KiB payload: one fits the 1 MiB default budget, two do not.
     let event_a = checkpoint_event(run, 0, 700_000);
     let first = batch.append_event(&event_a);
     assert!(

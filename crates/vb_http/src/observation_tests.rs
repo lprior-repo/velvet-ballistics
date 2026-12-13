@@ -1,6 +1,9 @@
 use super::*;
 use ureq::http::{HeaderMap, HeaderName, HeaderValue};
 
+#[path = "observation_law_tests.rs"]
+mod laws;
+
 fn response(status: u16, body: &[u8], json_media: bool) -> HttpObservation {
     HttpObservation {
         status: ResponseStatus(status),

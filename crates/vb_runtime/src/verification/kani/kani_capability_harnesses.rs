@@ -1,6 +1,3 @@
-// Kani harness for KAN-CHECK-CAP-001: check_capability action match/mismatch and name grant/deny
-// Verifies no UB, no panic, and Ok or Err(CapabilityDenied) for all combinations
-
 #![forbid(unsafe_code)]
 
 use crate::admission::{
@@ -15,14 +12,10 @@ use vb_core::policy::RuntimePolicy;
 mod kani_capability_harnesses {
     use super::*;
 
-    /// Generate an arbitrary Box<str> for capability names.
-    /// Uses arbitrary bytes converted to UTF-8, filtering empty strings.
     fn arbitrary_capability_name() -> Box<str> {
         let bytes: [u8; 16] = kani::any();
         let s = String::from_utf8_lossy(&bytes);
-        // Split at null and take first part to avoid trailing null issues.
         let name = s.split('\0').next().unwrap_or("cap");
-        // Ensure non-empty; if empty, use default.
         if name.is_empty() {
             Box::from("cap")
         } else {
@@ -293,7 +286,6 @@ mod kani_capability_harnesses {
     #[kani::proof]
     fn check_capability_grants_exact_match() {
         let action_id = ActionId::new(7);
-        // GOD RULE fix: use arbitrary capability name instead of hardcoded "action".
         let name = arbitrary_capability_name();
         let required = Capability::new(name.clone(), action_id);
         let exact = CapabilitySet::from_grants(Box::new([Capability::new(name, action_id)]));
@@ -307,7 +299,6 @@ mod kani_capability_harnesses {
     #[kani::proof]
     fn check_capability_action_match_name_grants() {
         let action_id = ActionId::new(1);
-        // GOD RULE fix: use arbitrary capability name instead of hardcoded "network".
         let name = arbitrary_capability_name();
         let required = Capability::new(name.clone(), action_id);
         let grant = Capability::new(name, action_id);
@@ -320,10 +311,8 @@ mod kani_capability_harnesses {
     #[kani::proof]
     fn check_capability_action_match_name_denies() {
         let action_id = ActionId::new(1);
-        // GOD RULE fix: use arbitrary capability names instead of hardcoded "secrets"/"network".
         let req_name = arbitrary_capability_name();
         let grant_name = arbitrary_capability_name();
-        // Ensure names differ so the denial case is triggered.
         kani::assume(&*req_name != &*grant_name);
         let required = Capability::new(req_name, action_id);
         let grant = Capability::new(grant_name, action_id);
@@ -340,7 +329,6 @@ mod kani_capability_harnesses {
     #[kani::proof]
     fn check_capability_action_mismatch_name_grants() {
         let action_id = ActionId::new(1);
-        // GOD RULE fix: use arbitrary capability name instead of hardcoded "network".
         let name = arbitrary_capability_name();
         let required = Capability::new(name.clone(), action_id);
         let grant = Capability::new(name, ActionId::new(99));
@@ -357,7 +345,6 @@ mod kani_capability_harnesses {
     #[kani::proof]
     fn check_capability_action_mismatch_name_denies() {
         let action_id = ActionId::new(1);
-        // GOD RULE fix: use arbitrary capability names instead of hardcoded "secrets"/"network".
         let req_name = arbitrary_capability_name();
         let grant_name = arbitrary_capability_name();
         let required = Capability::new(req_name, action_id);
@@ -375,10 +362,7 @@ mod kani_capability_harnesses {
     #[kani::proof]
     fn check_capability_hierarchical_rejects_subpath() {
         let action_id = ActionId::new(1);
-        // GOD RULE fix: use arbitrary hierarchical capability names instead of hardcoded "network.api"/"network".
-        // Generate two arbitrary names where req_name is a subpath of grant_name.
         let req_name = arbitrary_capability_name();
-        // Construct grant_name as req_name + ".api" suffix for hierarchical test.
         let grant_name = format!("{}.api", &*req_name);
         let required = Capability::new(req_name, action_id);
         let grant = Capability::new(Box::from(grant_name), action_id);
@@ -395,16 +379,12 @@ mod kani_capability_harnesses {
     #[kani::proof]
     fn check_capability_partial_segment_rejected() {
         let action_id = ActionId::new(1);
-        // GOD RULE fix: use arbitrary capability names instead of hardcoded "network"/"net".
-        // Generate req_name and grant_name where grant_name is a prefix of req_name.
         let req_name = arbitrary_capability_name();
-        // Construct grant_name as first 3 chars of req_name (if available) to test partial segment.
         let grant_name: Box<str> = if req_name.len() >= 3 {
             Box::from(&req_name[..3])
         } else {
             req_name.clone()
         };
-        // Ensure grant_name != req_name to trigger the partial segment rejection.
         kani::assume(&*grant_name != &*req_name);
         let required = Capability::new(req_name, action_id);
         let grant = Capability::new(grant_name, action_id);

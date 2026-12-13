@@ -1,5 +1,4 @@
 impl Shard {
-    /// Opens a bound manual gate and suspends the run until decided.
     pub(crate) fn open_bound_gate(
         &mut self,
         gate: BoundManualGate,

@@ -1,6 +1,3 @@
-// vb-3l40a: Admission contract validation tests with real Do workflows.
-// Validates action contract IDs against actual workflow Do actions.
-// Uses imports from chunk_001.rs via shared module scope.
 
 use vb_core::policy::RuntimePolicy;
 use vb_core::workflow::CompiledInputSlot;
@@ -62,7 +59,6 @@ fn do_workflow(action_id: u16) -> Result<CompiledWorkflow, Box<dyn std::error::E
     .map_err(|e| format!("workflow must compile: {}", e).into())
 }
 
-/// SetConst->Do->Finish workflow with real input for Do.
 fn setconst_do_workflow(action_id: u16) -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
     let set = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::ZERO), Some(StepIdx::new(1)));
     let do_node = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Do { action: ActionId::new(action_id), input: SlotIdx::ZERO, }, Some(SlotIdx::new(1)), Some(StepIdx::new(2)));
@@ -86,7 +82,6 @@ fn setconst_do_workflow(action_id: u16) -> Result<CompiledWorkflow, Box<dyn std:
     .map_err(|e| format!("workflow must compile: {}", e).into())
 }
 
-/// Do->Finish workflow with typed input slot for seeded input tests.
 fn input_slot_do_workflow(action_id: u16) -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
     let do_node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Do { action: ActionId::new(action_id), input: SlotIdx::ZERO, }, Some(SlotIdx::new(1)), Some(StepIdx::new(1)));
     let finish = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Finish { result: SlotIdx::new(1), }, None, None);
@@ -263,7 +258,6 @@ fn validate_contracts_rejection_is_non_mutating() -> Result<(), Box<dyn std::err
 
 #[test]
 fn validate_contracts_accepts_reused_action_ids() -> Result<(), Box<dyn std::error::Error>> {
-    // Workflow with same action appearing twice
     let node1 = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
@@ -315,7 +309,6 @@ fn validate_contracts_accepts_reused_action_ids() -> Result<(), Box<dyn std::err
 fn validate_contracts_rejects_empty_action_name() -> Result<(), Box<dyn std::error::Error>> {
     let shard = test_shard();
     let workflow = do_workflow(0)?;
-    // Use postcard to deserialize an empty ActionName (constructor rejects "")
     let empty_bytes = b"\x00\x00";
     let empty_name: vb_core::action::ActionName = postcard::from_bytes(empty_bytes)?;
     let contract = vb_core::action::ActionContract {
@@ -350,7 +343,6 @@ fn validate_contracts_rejects_empty_action_name() -> Result<(), Box<dyn std::err
 #[test]
 fn validate_contracts_accepts_multiple_distinct_action_ids()
 -> Result<(), Box<dyn std::error::Error>> {
-    // Workflow with two distinct actions
     let node1 = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
@@ -423,7 +415,6 @@ fn validate_contracts_rejects_missing_referenced_action() -> Result<(), Box<dyn 
 
 #[test]
 fn validate_contracts_accepts_unused_dense_entries() -> Result<(), Box<dyn std::error::Error>> {
-    // Registry with 3 contracts, workflow only uses action 0
     let shard = test_shard();
     let workflow = do_workflow(0)?;
     let contract0 = make_contract(0, "used")?;
@@ -468,8 +459,6 @@ fn validate_contracts_rejects_sparse_registry() -> Result<(), Box<dyn std::error
 #[test]
 fn validate_contracts_duplicate_precedes_index_mismatch() -> Result<(), Box<dyn std::error::Error>>
 {
-    // Two contracts with ID 3, at indices 0 and 1 — duplicate must be detected
-    // before the index mismatch at index 0
     let shard = test_shard();
     let workflow = do_workflow(0)?;
     let contract_a = make_contract(3, "dup")?;
@@ -490,7 +479,6 @@ fn validate_contracts_duplicate_precedes_index_mismatch() -> Result<(), Box<dyn 
     Ok(())
 }
 
-// Direct shard boundary validation tests with journal immutability checks.
 
 #[test]
 fn shard_boundary_validates_fabricated_id_before_admission()
@@ -663,7 +651,6 @@ fn shard_boundary_accepts_valid_contract_and_executes_do() -> Result<(), Box<dyn
         "run must be removed from active state"
     );
 
-    // Verify journal evidence: RunFinished, no RunFailed
     let events = journal.snapshot()?;
     let run_finished: Vec<_> = events
         .iter()
@@ -684,7 +671,6 @@ fn shard_boundary_accepts_valid_contract_and_executes_do() -> Result<(), Box<dyn
         .collect();
     assert_eq!(run_failed.len(), 0, "no RunFailed journal events expected");
 
-    // Verify ActionCompletedEnvelope with correct output value (100)
     let completed: Vec<_> = events
         .iter()
         .filter_map(|event| match event {
@@ -780,7 +766,6 @@ fn shard_boundary_accepts_valid_contract_with_seeded_input()
     assert!(tick2, "tick after completion should make progress");
     assert!(shard.terminal_runs_contains(run), "run must be terminal");
 
-    // Verify journal evidence: RunFinished, no RunFailed
     let events = journal.snapshot()?;
     let run_finished: Vec<_> = events
         .iter()
@@ -801,7 +786,6 @@ fn shard_boundary_accepts_valid_contract_with_seeded_input()
         .collect();
     assert_eq!(run_failed.len(), 0, "no RunFailed journal events expected");
 
-    // Verify ActionCompletedEnvelope with correct output value (200)
     let completed: Vec<_> = events
         .iter()
         .filter_map(|event| match event {

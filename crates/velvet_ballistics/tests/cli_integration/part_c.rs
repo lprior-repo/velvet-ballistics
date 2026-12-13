@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// Phase 10: Taint propagation via action ABI
-// ---------------------------------------------------------------------------
 
 #[test]
 fn taint_secret_propagates_through_deterministic_action() {
@@ -33,9 +30,6 @@ fn taint_derived_propagates() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Phase 11: IPC command enum completeness
-// ---------------------------------------------------------------------------
 
 #[test]
 fn ipc_all_commands_have_distinct_codes() {
@@ -61,9 +55,6 @@ fn ipc_all_commands_have_distinct_codes() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Phase 12: Limits are enforced
-// ---------------------------------------------------------------------------
 
 #[test]
 fn limits_max_expression_stack_is_bounded() {
@@ -80,9 +71,6 @@ fn limits_max_steps_per_workflow_is_bounded() {
     assert!(max <= 65535, "max steps must be bounded: got {max}");
 }
 
-// ---------------------------------------------------------------------------
-// Phase 13: CLI validate subcommand
-// ---------------------------------------------------------------------------
 
 #[test]
 fn cli_validate_valid_minimal_workflow_succeeds() {
@@ -237,9 +225,6 @@ steps:
     );
 }
 
-// ---------------------------------------------------------------------------
-// Phase 14: CLI compile subcommand
-// ---------------------------------------------------------------------------
 
 #[test]
 fn cli_compile_valid_workflow_produces_ir() {
@@ -398,9 +383,6 @@ fn cli_compile_preserves_workflow_digest() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Phase 15: CLI run subcommand
-// ---------------------------------------------------------------------------
 
 #[test]
 fn cli_run_minimal_workflow_completes() {
@@ -542,9 +524,6 @@ fn cli_run_invalid_workflow_returns_error_exit_code() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Phase 16: CLI inspect subcommand
-// ---------------------------------------------------------------------------
 
 #[test]
 fn cli_inspect_compiled_run_shows_status_and_event_count() {
@@ -611,9 +590,6 @@ fn cli_inspect_nonexistent_run_shows_no_events() {
             return;
         }
     };
-    // An existing but empty database: a missing run must report "no events
-    // found". A missing database directory is a distinct error covered by
-    // qa_findings_regression::read_commands_reject_missing_db_directory.
     let db_path = dir.path().join("empty-db");
     if std::fs::create_dir_all(&db_path).is_err() {
         assert!(forced_assertion_failure(), "db dir setup failed");
@@ -636,9 +612,6 @@ fn cli_inspect_nonexistent_run_shows_no_events() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Doctor trim eligibility integration tests (vb-zo9d)
-// ---------------------------------------------------------------------------
 
 #[test]
 fn cli_doctor_json_includes_trim_eligibility_check() {
@@ -651,7 +624,6 @@ fn cli_doctor_json_includes_trim_eligibility_check() {
     };
     let db_path = dir.path().join("doctor-trim-db");
 
-    // Set up journal with one run that has a snapshot
     let journal = match vb_storage::FjallJournal::open(&db_path, None) {
         Ok(j) => j,
         Err(err) => {
@@ -805,7 +777,6 @@ fn cli_doctor_text_reports_trim_eligibility() {
         return;
     }
 
-    // No snapshot — run should be blocked
     drop(journal);
 
     let output = match run_cli(&[
@@ -931,9 +902,6 @@ fn cli_doctor_returns_storage_error_for_unreadable_path() {
             return;
         }
     };
-    // A regular file where the journal directory should be: opening a
-    // journal below it fails with ENOTDIR for every user including root,
-    // while a merely nonexistent path is created and opens fine as root.
     let blocker = dir.path().join("blocker");
     if !write_test_file(&blocker, b"not a directory") {
         return;

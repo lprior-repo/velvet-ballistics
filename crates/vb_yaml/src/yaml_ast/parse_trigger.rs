@@ -1,12 +1,10 @@
 #![forbid(unsafe_code)]
-//! Trigger parsing logic.
 
 use crate::yaml_error::{YamlError, YamlResult};
 
 use super::parse::{lookup, mapping, reject_unknown_fields, require_str_in};
 use super::types::*;
 
-/// Parse the trigger declaration from a workflow node.
 pub(super) fn parse_trigger(node: &saphyr::Yaml<'_>) -> YamlResult<TriggerAst> {
     if let Some(when_val) = lookup(node, "when") {
         return parse_when_trigger(when_val);

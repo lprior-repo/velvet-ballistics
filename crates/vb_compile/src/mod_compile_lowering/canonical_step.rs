@@ -1,4 +1,3 @@
-//! Canonical dispatch for one complete authored step.
 use super::*;
 
 #[allow(clippy::too_many_arguments)]
@@ -76,7 +75,6 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_step(
             )?;
             if let Some(slot) = output_slot {
                 step_outputs.insert(step.id.to_string(), slot);
-                // Do action outputs are dynamic; no static type inference
             }
             Ok(output_slot)
         }

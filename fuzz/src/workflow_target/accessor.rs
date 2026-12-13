@@ -1,5 +1,3 @@
-//! Accessor traversal fuzz target body.
-
 const FUZZ_MAX_ACCESSOR_DEPTH: usize = 16;
 
 pub fn fuzz_accessor_traversal(data: &[u8]) {
@@ -87,10 +85,6 @@ fn build_accessors(
     let mut offset = 2usize;
     for _ in 0..accessor_count {
         let root_byte = data.get(offset).copied().unwrap_or(0);
-        // `slot_count` is constructed by `fuzz_accessor_traversal` as
-        // `u16::from(byte0.wrapping_rem(16)).saturating_add(1)`, which
-        // guarantees `slot_count >= 1`; the divisor is therefore always
-        // non-zero and `wrapping_rem` cannot panic.
         #[allow(
             clippy::arithmetic_side_effects,
             reason = "wrapping_rem is intentionally side-effect-free on overflow/zero divisor; the lint's concern does not apply"

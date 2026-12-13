@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Single-threaded shard owning mutable run state directly.
 
 mod ask_authority;
 pub mod completion_watermark;
@@ -32,10 +31,8 @@ pub use types::{
     TimerDeadline, TimerDuration, TimerKind, TimerTick, UnregisterOutcome,
 };
 
-// Re-export vb_core types needed by tests
 pub use vb_core::ids::RunId;
 
-// Re-export helpers for tests
 pub use helpers::{
     advance_after_action_completion, advance_after_timer_fire, find_error_handler_for_failure,
     new_action_attempts, record_retry_attempt, record_scheduled_attempt,

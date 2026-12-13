@@ -1,4 +1,3 @@
-//! Shared parsing utilities.
 #![forbid(unsafe_code)]
 
 use std::ffi::OsString;
@@ -8,11 +7,6 @@ use super::error::ParseError;
 pub(super) use super::flag_validation::validate_known_flags;
 use super::types::OutputFormat;
 
-/// Parse `--emit text|yaml|postcard` output format flags.
-///
-/// Legacy `--json`/`--jsonl` flags remain accepted for backward compatibility
-/// with existing CLI tests and default to `OutputFormat::Text` when `--emit`
-/// is omitted, without overriding an explicit `--emit` format.
 pub(super) fn parse_output_format(args: &[OsString]) -> OutputFormat {
     match named_flag(args, "--emit").as_deref() {
         Some("yaml") => OutputFormat::Yaml,
@@ -25,13 +19,10 @@ pub(super) fn parse_compile_output_format(_args: &[OsString]) -> OutputFormat {
     OutputFormat::Text
 }
 
-/// Strip any attached `=<value>` payload from an unknown flag token so error
-/// messages never echo potentially sensitive flag values.
 pub(super) fn strip_flag_value(token: &str) -> &str {
     token.split_once('=').map_or(token, |(name, _)| name)
 }
 
-/// Reject empty, whitespace-containing, or control-character `run_id` values.
 pub(super) fn validate_run_id(run_id: &str) -> Result<(), ParseError> {
     if run_id.is_empty() {
         return Err(ParseError::InvalidArgument("run_id is empty".into()));
@@ -74,9 +65,6 @@ pub(super) fn has_flag(args: &[OsString], flag: &str) -> bool {
         .any(|arg| arg == flag)
 }
 
-/// Find the first positional argument (not starting with `-`, or the first
-/// argument after `--`) starting at `start_idx`.
-/// This correctly skips over named flags and their values to locate the workflow path.
 pub(super) fn find_positional(args: &[OsString], start_idx: usize) -> Option<PathBuf> {
     let command = args.get(1)?.to_str()?;
     let mut index = start_idx;
@@ -113,7 +101,6 @@ pub(super) fn has_subcommand_help(args: &[OsString]) -> bool {
     }
 }
 
-/// Main entry point for argument parsing.
 pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, ParseError> {
     let raw_subcommand = args.get(1).ok_or(ParseError::NoCommand)?;
     let subcommand = raw_subcommand

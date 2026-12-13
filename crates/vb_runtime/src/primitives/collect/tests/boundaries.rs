@@ -340,7 +340,6 @@ fn collect_start_page_size_at_limit_boundary() {
         None,
     );
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    // collect_start routes to body for non-empty list, retaining state.
     assert_eq!(run.pc(), StepIdx::new(1));
 }
 
@@ -432,7 +431,6 @@ fn collect_start_without_time_limit_stores_none() {
         None,
     );
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
-    // A nonempty first page retains state even when all items fit.
     assert_eq!(
         states
             .capture_state(run.run_id(), collector)
@@ -497,7 +495,6 @@ fn check_time_limit_ok_when_no_limit_set() {
     assert_eq!(check_time_limit(&state), Ok(()));
 }
 
-// ── Result-returning tests with ensure pattern ─────────────────────
 
 fn ensure(condition: bool, message: impl Into<String>) -> Result<(), String> {
     if condition {

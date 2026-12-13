@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Expression tokenizer producing bounded token streams.
-//!
-//! Uses [`logos`] to generate a finite-state lexer, then converts the raw
-//! `LogosToken` stream into the public [`Token`] type while enforcing
-//! source-length and token-count bounds.
 
 use crate::{ExprError, ExprResult};
 use logos::Logos;
@@ -16,12 +11,9 @@ pub(crate) mod miri_tests;
 pub mod tests;
 pub mod types;
 
-/// Maximum source bytes accepted by the lexer.
 const MAX_SOURCE_BYTES: usize = 4096;
-/// Maximum tokens per expression (excluding the End token).
 const MAX_TOKENS: usize = 256;
 
-/// Tokenizes an expression source string into a bounded token vector.
 pub fn lex_expr(input: &str) -> ExprResult<Vec<Token>> {
     let spanned = lex_expr_spanned(input)?;
     let mut tokens = Vec::with_capacity(spanned.len());
@@ -31,7 +23,6 @@ pub fn lex_expr(input: &str) -> ExprResult<Vec<Token>> {
     Ok(tokens)
 }
 
-/// Tokenizes an expression source string into bounded tokens with byte spans.
 pub fn lex_expr_spanned(input: &str) -> ExprResult<Vec<SpannedToken>> {
     if input.len() > MAX_SOURCE_BYTES {
         return Err(ExprError::ExpressionTooLong {
@@ -49,8 +40,6 @@ pub fn lex_expr_spanned(input: &str) -> ExprResult<Vec<SpannedToken>> {
             let tok = convert_logos_token(logos_tok, lexer.slice())?;
             push_spanned_token(&mut tokens, tok, span.start, span.end)?;
         } else {
-            // Logos reports an error for unrecognized input.
-            // Check for unterminated string (opening " with no closing quote).
             let slice = lexer.slice();
             if slice.starts_with('"') {
                 return Err(ExprError::UnterminatedString);
@@ -64,20 +53,10 @@ pub fn lex_expr_spanned(input: &str) -> ExprResult<Vec<SpannedToken>> {
     Ok(tokens)
 }
 
-// ---------------------------------------------------------------------------
-// Internal logos token enum
-// ---------------------------------------------------------------------------
-
-/// Internal token type produced by the logos-generated state machine.
-///
-/// Logos handles whitespace skipping, operator disambiguation, and basic
-/// pattern matching. Keyword classification and literal parsing happen in
-/// [`convert_logos_token`].
 #[derive(Debug, Clone, Logos, PartialEq, Eq)]
 #[logos(skip r"[ \t\r\n]+")]
 #[logos(error = ())]
 enum LogosToken {
-    // --- Operators ---
     #[token("==")]
     EqEq,
     #[token("!=")]
@@ -99,7 +78,6 @@ enum LogosToken {
     #[token("/")]
     Slash,
 
-    // --- Delimiters ---
     #[token("(")]
     LParen,
     #[token(")")]
@@ -107,36 +85,28 @@ enum LogosToken {
     #[token(",")]
     Comma,
 
-    // --- References: $identifier[.identifier]* ---
     #[regex(r"\$[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*")]
     Reference,
 
-    /// Lone dollar sign (not followed by a valid reference body).
     #[token("$")]
     Dollar,
 
-    // --- String literals (terminated) ---
     #[regex(r#""[^"]*""#)]
     StringLiteral,
 
-    /// Opening double-quote that is NOT part of a terminated string literal.
     #[token("\"")]
     UnterminatedString,
 
-    // --- Integers ---
     #[regex(r"[0-9]+")]
     Integer,
 
-    // --- Floating-point literals ---
     #[regex(r"[0-9]+\.[0-9]+")]
     Float,
 
-    // --- Identifiers / keywords ---
     #[regex(r"[a-zA-Z_][a-zA-Z0-9_]*")]
     Ident,
 }
 
-/// Converts a [`LogosToken`] and its source slice into a public [`Token`].
 fn convert_logos_token(tok: LogosToken, slice: &str) -> ExprResult<Token> {
     match tok {
         LogosToken::EqEq => Ok(Token::Operator(BinaryOp::Eq)),
@@ -176,8 +146,6 @@ fn convert_logos_token(tok: LogosToken, slice: &str) -> ExprResult<Token> {
     }
 }
 
-/// Classifies an identifier: keywords become operators/literals, everything
-/// else becomes [`Token::Identifier`].
 fn classify_ident(text: &str) -> Token {
     match text {
         "true" => Token::Literal(LiteralToken::Bool(true)),
@@ -190,11 +158,7 @@ fn classify_ident(text: &str) -> Token {
     }
 }
 
-/// Strips the leading and trailing double-quote from a string literal.
-///
-/// The caller guarantees `s` starts and ends with `"`.
 fn strip_quotes(s: &str) -> ExprResult<&str> {
-    // Length is at least 2 (opening + closing quote).
     let end = s.len().saturating_sub(1);
     s.get(1..end).ok_or(ExprError::UnterminatedString)
 }
@@ -218,9 +182,6 @@ fn push_spanned_token(
     Ok(())
 }
 
-/// Returns the infix binding power for a binary operator.
-///
-/// Returns `(left_bp, right_bp)` where higher values bind tighter.
 pub fn infix_binding_power(op: BinaryOp) -> (u8, u8) {
     match op {
         BinaryOp::Or => (1, 2),

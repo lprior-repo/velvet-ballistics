@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Semantic projection of a compiled workflow, keyed by stable step labels so
-//! that diffs survive step renumbering.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,11 +15,9 @@ use crate::action_specs::{
 };
 use crate::commands_workflow::{collect_kind_edges, node_kind_label};
 
-/// Comparable facts extracted from one compiled workflow.
 pub(super) struct WorkflowModel {
     pub(super) name: String,
     pub(super) digest: String,
-    /// Fingerprint of compiled instructions and their referenced symbol payloads.
     pub(super) content: String,
     pub(super) step_count: u16,
     pub(super) steps: BTreeSet<String>,
@@ -32,7 +28,6 @@ pub(super) struct WorkflowModel {
     pub(super) retries: BTreeMap<String, String>,
 }
 
-/// Lower-case hex rendering of a workflow digest.
 pub(super) fn digest_hex(digest: vb_core::WorkflowDigest) -> String {
     digest
         .as_bytes()
@@ -41,8 +36,6 @@ pub(super) fn digest_hex(digest: vb_core::WorkflowDigest) -> String {
         .collect()
 }
 
-/// Builds the comparable model; `contracts` are the action contracts that
-/// govern this workflow (persisted ones for a stored baseline).
 pub(super) fn build(
     workflow: &CompiledWorkflow,
     contracts: &[ActionContract],
@@ -62,7 +55,6 @@ pub(super) fn build(
     })
 }
 
-/// Ignore source spelling while retaining the strings resolved by executable IR.
 fn content_fingerprint(workflow: &CompiledWorkflow) -> Result<String, String> {
     let mut parts = workflow.to_parts();
     let payloads = executable_symbol_payloads(&parts, workflow.source_metadata());
@@ -76,7 +68,6 @@ fn content_fingerprint(workflow: &CompiledWorkflow) -> Result<String, String> {
     )))
 }
 
-/// Strings of every symbol the executable parts reference, in program order.
 fn executable_symbol_payloads<'a>(
     parts: &WorkflowParts,
     metadata: Option<&'a WorkflowSourceMetadata>,
@@ -109,7 +100,6 @@ fn executable_symbol_payloads<'a>(
         .collect()
 }
 
-/// One label per node: `<step id>:<node kind>`, numbered when still ambiguous.
 fn step_keys(workflow: &CompiledWorkflow) -> Vec<String> {
     let mut seen: BTreeMap<String, usize> = BTreeMap::new();
     (0..workflow.node_count())
@@ -194,7 +184,6 @@ fn action_summaries(contracts: &[ActionContract]) -> BTreeMap<u16, String> {
         .collect()
 }
 
-/// Capabilities are sorted and de-duplicated so declaration order is not a change.
 fn capability_names(contract: &ActionContract) -> String {
     let required: BTreeSet<_> = contract
         .required_capabilities

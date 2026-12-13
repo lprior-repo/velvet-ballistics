@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
-//! IPC client tests.
 
 use super::{IpcClient, IpcClientError, recv_response, send_command};
 use crate::server::{IpcResponse, IpcServer};
+use crate::tests::temp_socket_path;
 use std::io::{Read, Write};
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
@@ -11,35 +11,27 @@ use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::ShardConfig;
 
 #[test]
-fn connect_ipc_rejects_nonexistent_socket() {
-    let path = std::env::temp_dir().join("vb_ipc_test_nonexistent_39f2.socket");
-    let result = IpcClient::connect(&path);
-
+fn connect_ipc_rejects_nonexistent_socket() -> Result<(), &'static str> {
+    let error = IpcClient::connect(&temp_socket_path("absent"))
+        .err()
+        .ok_or("connecting to a nonexistent socket must fail")?;
     assert!(
-        result.is_err(),
-        "connecting to a nonexistent socket must fail"
+        matches!(&error, IpcClientError::ConnectFailed { source } if source.kind() == std::io::ErrorKind::NotFound)
     );
-    let Err(error) = result else {
-        return;
-    };
     let message = error.to_string();
     assert!(
         message.contains("connect failed"),
         "error message should mention connect failed, got: {message}"
     );
+    Ok(())
 }
-
-// ── Client behavior tests ──
 
 #[test]
 fn connect_ipc_returns_connect_failed_error_variant() {
-    // Given: a path to a socket that does not exist
-    let path = std::env::temp_dir().join("vb_ipc_test_noexist_77a3.socket");
+    let path = temp_socket_path("absent");
 
-    // When: attempting to connect
     let result = IpcClient::connect(&path);
 
-    // Then: the error is ConnectFailed with a source
     assert!(
         matches!(result, Err(IpcClientError::ConnectFailed { .. })),
         "expected ConnectFailed, but result is {}",
@@ -53,14 +45,11 @@ fn connect_ipc_returns_connect_failed_error_variant() {
 
 #[test]
 fn ipc_client_error_connect_failed_display() {
-    // Given: a ConnectFailed error
     let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "not found");
     let error = IpcClientError::ConnectFailed { source: io_err };
 
-    // When: displaying the error
     let message = error.to_string();
 
-    // Then: message mentions connect failed
     assert!(
         message.contains("connect failed"),
         "expected 'connect failed' in '{message}'"
@@ -69,14 +58,11 @@ fn ipc_client_error_connect_failed_display() {
 
 #[test]
 fn ipc_client_error_io_error_display() {
-    // Given: an IoError variant
     let io_err = std::io::Error::new(std::io::ErrorKind::BrokenPipe, "broken pipe");
     let error = IpcClientError::IoError { source: io_err };
 
-    // When: displaying the error
     let message = error.to_string();
 
-    // Then: message mentions io error
     assert!(
         message.contains("io error"),
         "expected 'io error' in '{message}'"
@@ -85,14 +71,11 @@ fn ipc_client_error_io_error_display() {
 
 #[test]
 fn ipc_client_error_frame_error_display() {
-    // Given: a FrameError variant
     let ipc_err = crate::IpcError::InvalidMagic { actual: 99 };
     let error = IpcClientError::FrameError { source: ipc_err };
 
-    // When: displaying the error
     let message = error.to_string();
 
-    // Then: message mentions frame error
     assert!(
         message.contains("frame error"),
         "expected 'frame error' in '{message}'"
@@ -101,13 +84,10 @@ fn ipc_client_error_frame_error_display() {
 
 #[test]
 fn ipc_client_error_encode_failed_display() {
-    // Given: an EncodeFailed variant
     let error = IpcClientError::EncodeFailed;
 
-    // When: displaying the error
     let message = error.to_string();
 
-    // Then: message mentions encode failed
     assert!(
         message.contains("payload encode failed"),
         "expected 'payload encode failed' in '{message}'"
@@ -116,13 +96,9 @@ fn ipc_client_error_encode_failed_display() {
 
 #[test]
 fn send_command_returns_connect_failed_when_socket_closed() {
-    // Given: a client connected to a socket that immediately closes
-    // We test with a nonexistent socket path (connection fails)
-    let path = std::env::temp_dir().join("vb_ipc_test_send_fail_55b1.socket");
+    let path = temp_socket_path("send");
     let client = IpcClient::connect(&path);
 
-    // When: connection fails, no client to send with
-    // Then: verify the client was not created
     assert!(
         matches!(client, Err(IpcClientError::ConnectFailed { .. })),
         "expected ConnectFailed, but result is {}",
@@ -136,12 +112,9 @@ fn send_command_returns_connect_failed_when_socket_closed() {
 
 #[test]
 fn recv_response_header_returns_error_without_server() {
-    // Given: a client connected to nothing (connection will fail)
-    let path = std::env::temp_dir().join("vb_ipc_test_recv_fail_88c2.socket");
+    let path = temp_socket_path("recv");
     let client = IpcClient::connect(&path);
 
-    // When: connection fails
-    // Then: no recv possible
     assert!(
         matches!(client, Err(IpcClientError::ConnectFailed { .. })),
         "expected ConnectFailed, but result is {}",
@@ -153,17 +126,12 @@ fn recv_response_header_returns_error_without_server() {
     );
 }
 
-// ══ Adversarial client tests ══
-
 #[test]
 fn adversarial_connect_to_directory_returns_connect_failed() {
-    // Given: a path that is a directory, not a socket
     let path = std::env::temp_dir();
 
-    // When: trying to connect
     let result = IpcClient::connect(&path);
 
-    // Then: ConnectFailed
     assert!(
         matches!(result, Err(IpcClientError::ConnectFailed { .. })),
         "expected ConnectFailed, but result is {}",
@@ -177,13 +145,10 @@ fn adversarial_connect_to_directory_returns_connect_failed() {
 
 #[test]
 fn adversarial_connect_to_empty_path_returns_connect_failed() {
-    // Given: an empty path
     let path = PathBuf::from("");
 
-    // When: trying to connect
     let result = IpcClient::connect(&path);
 
-    // Then: ConnectFailed
     assert!(
         matches!(result, Err(IpcClientError::ConnectFailed { .. })),
         "expected ConnectFailed, but result is {}",
@@ -197,13 +162,10 @@ fn adversarial_connect_to_empty_path_returns_connect_failed() {
 
 #[test]
 fn adversarial_connect_to_nested_nonexistent_returns_connect_failed() {
-    // Given: a deeply nested nonexistent path
-    let path = std::env::temp_dir().join("vb_ipc_noexist_a1b2/noexist_subdir/noexist.socket");
+    let path = temp_socket_path("missing").join("sub/s");
 
-    // When: trying to connect
     let result = IpcClient::connect(&path);
 
-    // Then: ConnectFailed
     assert!(
         matches!(result, Err(IpcClientError::ConnectFailed { .. })),
         "expected ConnectFailed, but result is {}",
@@ -217,7 +179,6 @@ fn adversarial_connect_to_nested_nonexistent_returns_connect_failed() {
 
 #[test]
 fn adversarial_client_error_variants_are_distinct() {
-    // Given: all four IpcClientError variants
     let connect_err = IpcClientError::ConnectFailed {
         source: std::io::Error::new(std::io::ErrorKind::NotFound, "not found"),
     };
@@ -229,28 +190,10 @@ fn adversarial_client_error_variants_are_distinct() {
     };
     let encode_err = IpcClientError::EncodeFailed;
 
-    // When: checking Display output
-    // Then: each has a distinct message prefix
     assert!(connect_err.to_string().contains("connect failed"));
     assert!(io_err.to_string().contains("io error"));
     assert!(frame_err.to_string().contains("frame error"));
     assert!(encode_err.to_string().contains("payload encode failed"));
-}
-
-// ── helpers ─────────────────────────────────────────────────────────────────
-
-fn temp_socket_path(name: &str) -> PathBuf {
-    // Per-test uniqueness is guaranteed by the process id (parallel cargo
-    // test workers) and a static monotonic counter (successive invocations
-    // within the same process). The previous test run's stale socket, if
-    // any, is removed by `IpcServer::bind` via `remove_file`.
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let pid = std::process::id();
-    let counter = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir();
-    let name = name.chars().take(8).collect::<String>();
-    dir.join(format!("vb_client_{name}_{pid}_{counter:04x}.sock"))
 }
 
 struct CleanupPath<'a>(&'a std::path::Path);
@@ -267,11 +210,9 @@ fn make_runtime() -> Runtime {
         .expect("valid test configuration")
 }
 
-// ── success path tests ──────────────────────────────────────────────────────
-
 #[test]
 fn send_command_with_valid_payload_succeeds() {
-    let path = temp_socket_path("send_command_ok");
+    let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
     let mut server = IpcServer::bind(&path).unwrap();
     let mut runtime = make_runtime();
@@ -365,7 +306,7 @@ fn recv_response_payload_reads_matching_payload() {
 
 #[test]
 fn recv_response_returns_full_frame() {
-    let path = temp_socket_path("recv_response_full");
+    let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
     let mut server = IpcServer::bind(&path).unwrap();
     let mut runtime = make_runtime();
@@ -389,7 +330,7 @@ fn recv_response_returns_full_frame() {
 
 #[test]
 fn health_sends_command_and_receives_healthy() {
-    let path = temp_socket_path("health_roundtrip");
+    let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
     let mut server = IpcServer::bind(&path).unwrap();
     let mut runtime = make_runtime();
@@ -413,7 +354,7 @@ fn health_sends_command_and_receives_healthy() {
 
 #[test]
 fn shutdown_sends_shutdown_command() {
-    let path = temp_socket_path("shutdown_cmd");
+    let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
     let mut server = IpcServer::bind(&path).unwrap();
     let mut runtime = make_runtime();
@@ -503,8 +444,6 @@ fn shutdown_writes_bytes_to_stream() {
     assert_eq!(header.command, crate::IpcCommand::Shutdown);
     assert_eq!(header.correlation, 99);
 }
-
-// ── failure path tests ──────────────────────────────────────────────────────
 
 #[test]
 fn recv_response_header_fails_with_frame_error_on_bad_magic() {
@@ -631,7 +570,7 @@ fn top_level_recv_response_delegates_and_decodes() {
 
 #[test]
 fn send_command_writes_bytes_to_server_accepted_stream() {
-    let path = temp_socket_path("send_command_server");
+    let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
     let mut server = IpcServer::bind(&path).unwrap();
     let mut runtime = make_runtime();
@@ -697,4 +636,108 @@ fn send_command_writes_bytes_to_server_accepted_stream() {
         }
     }
     assert_eq!(payload_buf, encoded_payload);
+}
+
+#[test]
+fn send_raw_rejects_payload_exceeding_default_max() -> std::io::Result<()> {
+    let (client_stream, _server_stream) = std::os::unix::net::UnixStream::pair()?;
+    let mut client = IpcClient {
+        stream: client_stream,
+    };
+    client.stream.set_nonblocking(true)?;
+    let limit = crate::MaxPayloadBytes::DEFAULT.get();
+    let oversized = vec![0u8; limit.saturating_add(1)];
+    let result = client.send_raw(crate::IpcCommand::Health, 1, &oversized);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::PayloadTooLarge { actual, limit: err_limit }
+            }) if actual == oversized.len() && err_limit == limit
+        ),
+        "send_raw must reject payloads larger than MaxPayloadBytes::DEFAULT"
+    );
+    Ok(())
+}
+
+#[test]
+fn recv_response_rejects_trailing_bytes_after_valid_response()
+-> Result<(), Box<dyn std::error::Error>> {
+    let (stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
+    let mut client = IpcClient { stream };
+    let mut payload = postcard::to_allocvec(&IpcResponse::Healthy)?;
+    payload.push(0xFF);
+    let payload_len = u32::try_from(payload.len())?;
+    let header = crate::IpcFrameHeader::new(crate::IpcCommand::Health, 0, 5, payload_len);
+    server_stream.write_all(&header.encode()?)?;
+    server_stream.write_all(&payload)?;
+    server_stream.flush()?;
+
+    let result = client.recv_response(crate::MaxPayloadBytes::DEFAULT);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::ResponseDecodeFailed
+            })
+        ),
+        "trailing garbage bytes after a valid response must be rejected"
+    );
+    Ok(())
+}
+
+#[test]
+fn recv_response_header_bounded_enforces_explicit_limit() -> Result<(), Box<dyn std::error::Error>>
+{
+    let (stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
+    let mut client = IpcClient { stream };
+    let header = crate::IpcFrameHeader::new(crate::IpcCommand::Health, 0, 12, 64);
+    server_stream.write_all(&header.encode()?)?;
+    server_stream.flush()?;
+
+    let limit = crate::MaxPayloadBytes::new(NonZeroUsize::MIN);
+    let result = client.recv_response_header_bounded(limit);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::PayloadTooLarge {
+                    actual: 64,
+                    limit: 1
+                }
+            })
+        ),
+        "recv_response_header_bounded must reject headers exceeding explicit max_payload"
+    );
+    Ok(())
+}
+
+#[test]
+fn connect_sets_default_io_timeouts_and_recv_times_out_on_stalled_peer()
+-> Result<(), Box<dyn std::error::Error>> {
+    let path = temp_socket_path("client");
+    let _cleanup = CleanupPath(&path);
+    let _server = IpcServer::bind(&path)?;
+    let mut client = IpcClient::connect(&path)?;
+    assert_eq!(
+        client.stream.read_timeout()?,
+        Some(IpcClient::DEFAULT_IO_TIMEOUT)
+    );
+    assert_eq!(
+        client.stream.write_timeout()?,
+        Some(IpcClient::DEFAULT_IO_TIMEOUT)
+    );
+    client.set_read_timeout(Some(Duration::from_millis(25)))?;
+    client.set_write_timeout(Some(Duration::from_millis(25)))?;
+    let result = client.recv_response(crate::MaxPayloadBytes::DEFAULT);
+    assert!(
+        matches!(
+            result,
+            Err(IpcClientError::FrameError {
+                source: crate::IpcError::HeaderDecodeFailed
+            })
+        ),
+        "stalled server must trigger read timeout error instead of blocking indefinitely"
+    );
+    Ok(())
 }

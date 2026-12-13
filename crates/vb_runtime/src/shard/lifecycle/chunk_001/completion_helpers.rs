@@ -32,7 +32,6 @@ impl Shard {
     }
 
     fn fail_completion_journal_budget(&mut self, run: RunId) -> RuntimeResult<()> {
-        // Terminal cleanup removes authority only after the fallback commits.
         self.fail_command_run_on_journal_budget(run)
     }
 
@@ -80,7 +79,6 @@ impl Shard {
             .run_state_get(run)
             .map(|state| state.run_attempt.get())
             .ok_or(RuntimeError::RunNotFound)?;
-        // Keep missing-run precedence and reserve before terminal journal effects.
         self.reserve_terminal_run_slot(run)?;
         self.reserve_checked_out_run_slot(run)?;
         let events = [

@@ -75,8 +75,6 @@ fn exercise_with_capacity(
     let input = workflow.input_slots().first().ok_or("input")?.slot;
     let mut store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
     let list = if full_arena {
-        // Every arena entry belongs to the actual input graph. Admission fits
-        // exactly; only the future iterator allocation is refused at runtime.
         let mut leaves = Vec::new();
         for _ in 2..workflow.resource_contract().max_slots {
             leaves.push(SlotValue::List(

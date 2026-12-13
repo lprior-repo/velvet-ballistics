@@ -1,8 +1,5 @@
 use super::*;
 
-/// Reconciles a bound gate grant with no durable receipt on a pack of the
-/// given recovery class. Returns the executor refusal after proving it had no
-/// effect on the adapter, runtime, or journal.
 fn refused_reconcile_without_receipt(
     recovery: RecoveryClass,
 ) -> Result<ExecutorError, Box<dyn std::error::Error>> {
@@ -89,9 +86,6 @@ fn refused_reconcile_without_receipt(
 #[test]
 fn blocked_pack_reconcile_refuses_pack_mismatch_before_receipt_lookup_without_effect() -> TestResult
 {
-    // No receipt exists. The control below differs only in recovery class and
-    // reaches ReceiptMissing, so this PackMismatch comes from the Blocked-pack
-    // guard before the receipt lookup.
     match refused_reconcile_without_receipt(RecoveryClass::Blocked)? {
         ExecutorError::PackMismatch => Ok(()),
         other => Err(format!("expected blocked-pack PackMismatch refusal; got {other:?}").into()),
@@ -100,9 +94,6 @@ fn blocked_pack_reconcile_refuses_pack_mismatch_before_receipt_lookup_without_ef
 
 #[test]
 fn reconcile_receipt_pack_without_receipt_refuses_with_receipt_missing() -> TestResult {
-    // Control: the same setup on a non-Blocked pack reaches the receipt lookup
-    // and reports ReceiptMissing, so the Blocked test's PackMismatch is caused
-    // by the Blocked class. Removing that guard fails the Blocked test, not this one.
     match refused_reconcile_without_receipt(RecoveryClass::ReconcileReceipt)? {
         ExecutorError::ReceiptMissing => Ok(()),
         other => Err(format!("expected ReceiptMissing control refusal; got {other:?}").into()),

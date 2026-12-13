@@ -1,14 +1,4 @@
 #![forbid(unsafe_code)]
-//! Behavior tests for vb_validate policy enforcement.
-//!
-//! Tests the enforcement behavior of validation gates:
-//! - Policy rule evaluation behavior
-//! - Enforcement action behavior
-//! - Policy bypass attempts and rejection
-//! - Exact violation reporting
-//!
-//! These are behavior tests that prove the observable behavior of the
-//! validation pipeline against constructed WorkflowParts inputs.
 
 use vb_core::ids::{ActionId, ConstIdx, SlotIdx, StepIdx, SymbolId};
 use vb_core::value::ConstValue;
@@ -31,14 +21,8 @@ fn validate_gate_11_only(parts: &WorkflowParts) -> Result<(), ValidationError> {
     .validate(parts)
 }
 
-// ---------------------------------------------------------------------------
-// Policy Rule Evaluation Behavior: Gate 7 - Expression Stack Depth
-// ---------------------------------------------------------------------------
-
-/// Policy rule: expression stack depth must not exceed resource contract limit.
 #[test]
 fn gate_07_policy_rule_rejects_contract_exceeding_protocol_limit() {
-    // Given a resource contract that exceeds the 64-byte protocol limit
     let mut parts = make_parts(
         vec![finish_node(0, 0)],
         1,
@@ -49,14 +33,12 @@ fn gate_07_policy_rule_rejects_contract_exceeding_protocol_limit() {
         &[],
     );
     parts.resource_contract = ResourceContract {
-        max_expr_stack: 128, // Protocol limit is 64
+        max_expr_stack: 128,
         ..ResourceContract::DEFAULT
     };
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then the policy enforcement rejects with exact error
     assert!(matches!(
         result,
         Err(ValidationError::ExpressionStackExceeded {
@@ -66,11 +48,9 @@ fn gate_07_policy_rule_rejects_contract_exceeding_protocol_limit() {
     ));
 }
 
-/// Policy rule: expression max_stack must match computed stack depth.
 #[test]
 fn gate_07_policy_rule_rejects_mismatched_declared_stack() -> Result<(), Box<dyn std::error::Error>>
 {
-    // Given an expression with declared max_stack=2 but actual computed=1
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0))];
     let expr = ExprProgram::try_from_ops(ops.into_boxed_slice())?;
     let mut parts = make_parts(
@@ -83,15 +63,12 @@ fn gate_07_policy_rule_rejects_mismatched_declared_stack() -> Result<(), Box<dyn
         &[],
     );
 
-    // Mutate max_stack to be wrong
     if let Some(e) = parts.expressions.get_mut(0) {
-        e.max_stack = 2; // Wrong: actual computed is 1
+        e.max_stack = 2;
     }
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then the policy enforcement reports exact mismatch
     assert!(matches!(
         result,
         Err(ValidationError::ExpressionStackMismatch {
@@ -103,11 +80,9 @@ fn gate_07_policy_rule_rejects_mismatched_declared_stack() -> Result<(), Box<dyn
     Ok(())
 }
 
-/// Policy rule: expression stack depth must not exceed contract.
 #[test]
 fn gate_07_policy_rule_rejects_expression_exceeding_contract()
 -> Result<(), Box<dyn std::error::Error>> {
-    // Given an expression that exceeds the resource contract limit
     let ops = vec![
         ExprOp::LoadSlot(SlotIdx::new(0)),
         ExprOp::LoadSlot(SlotIdx::new(1)),
@@ -124,14 +99,12 @@ fn gate_07_policy_rule_rejects_expression_exceeding_contract()
         &[],
     );
     parts.resource_contract = ResourceContract {
-        max_expr_stack: 1, // Contract is 1, but expression has depth 2
+        max_expr_stack: 1,
         ..ResourceContract::DEFAULT
     };
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement rejects with exact error
     assert!(matches!(
         result,
         Err(ValidationError::ExpressionStackExceeded { .. })
@@ -139,16 +112,10 @@ fn gate_07_policy_rule_rejects_expression_exceeding_contract()
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Policy Rule Evaluation Behavior: Gate 8 - Accessor Path Segments
-// ---------------------------------------------------------------------------
-
-/// Policy rule: accessor root slot must be within slot_count.
 #[test]
 fn gate_08_policy_rule_rejects_accessor_root_out_of_range() {
-    // Given an accessor with root slot beyond slot_count
     let accessor = AccessorProgram {
-        root: SlotIdx::new(99), // slot_count = 1
+        root: SlotIdx::new(99),
         path: vec![PathSegment::Field(SymbolId::new(0))].into_boxed_slice(),
     };
     let parts = make_parts(
@@ -161,10 +128,8 @@ fn gate_08_policy_rule_rejects_accessor_root_out_of_range() {
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact slot range error
     assert!(matches!(
         result,
         Err(ValidationError::AccessorSlotOutOfRange {
@@ -175,13 +140,11 @@ fn gate_08_policy_rule_rejects_accessor_root_out_of_range() {
     ));
 }
 
-/// Policy rule: accessor field symbol must be within symbols_count.
 #[test]
 fn gate_08_policy_rule_rejects_accessor_symbol_out_of_bounds() {
-    // Given an accessor with a field symbol beyond symbols_count
     let accessor = AccessorProgram {
         root: SlotIdx::ZERO,
-        path: vec![PathSegment::Field(SymbolId::new(99))].into_boxed_slice(), // symbols_count = 1
+        path: vec![PathSegment::Field(SymbolId::new(99))].into_boxed_slice(),
     };
     let parts = make_parts(
         vec![finish_node(0, 0)],
@@ -193,10 +156,8 @@ fn gate_08_policy_rule_rejects_accessor_symbol_out_of_bounds() {
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact symbol bounds error
     assert!(matches!(
         result,
         Err(ValidationError::AccessorSymbolOutOfBounds {
@@ -208,10 +169,8 @@ fn gate_08_policy_rule_rejects_accessor_symbol_out_of_bounds() {
     ));
 }
 
-/// Policy rule: accessor index segment cannot be sentinel value.
 #[test]
 fn gate_08_policy_rule_rejects_sentinel_index_segment() {
-    // Given an accessor with u32::MAX index segment (sentinel)
     let accessor = AccessorProgram {
         root: SlotIdx::ZERO,
         path: vec![PathSegment::Index(u32::MAX)].into_boxed_slice(),
@@ -226,10 +185,8 @@ fn gate_08_policy_rule_rejects_sentinel_index_segment() {
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement rejects with exact path invalid error
     assert!(matches!(
         result,
         Err(ValidationError::AccessorPathInvalid {
@@ -239,10 +196,8 @@ fn gate_08_policy_rule_rejects_sentinel_index_segment() {
     ));
 }
 
-/// Policy rule: accessor path depth cannot exceed max limit.
 #[test]
 fn gate_08_policy_rule_rejects_accessor_path_too_deep() {
-    // Given an accessor with path depth exceeding 16
     let path: Vec<PathSegment> = (0_u32..20)
         .map(|i| PathSegment::Field(SymbolId::new(i)))
         .collect();
@@ -260,10 +215,8 @@ fn gate_08_policy_rule_rejects_accessor_path_too_deep() {
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact depth error
     assert!(matches!(
         result,
         Err(ValidationError::AccessorPathTooDeep {
@@ -274,14 +227,8 @@ fn gate_08_policy_rule_rejects_accessor_path_too_deep() {
     ));
 }
 
-// ---------------------------------------------------------------------------
-// Policy Rule Evaluation Behavior: Gate 9 - Slot References
-// ---------------------------------------------------------------------------
-
-/// Policy rule: all slot references must be within declared slot_count.
 #[test]
 fn gate_09_policy_rule_rejects_output_slot_out_of_range() {
-    // Given a node with output slot beyond slot_count
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Nop,
@@ -290,10 +237,8 @@ fn gate_09_policy_rule_rejects_output_slot_out_of_range() {
     );
     let parts = make_parts(vec![node], 1, 0, Vec::new(), Vec::new(), Vec::new(), &[]);
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact slot range error
     assert!(matches!(
         result,
         Err(ValidationError::SlotReferenceOutOfRange {
@@ -304,10 +249,8 @@ fn gate_09_policy_rule_rejects_output_slot_out_of_range() {
     ));
 }
 
-/// Policy rule: error_slot references must be within slot_count.
 #[test]
 fn gate_09_policy_rule_rejects_error_slot_out_of_range() {
-    // Given a node with error_slot beyond slot_count
     let node = CompiledNode {
         retry: None,
         id: StepIdx::ZERO,
@@ -316,7 +259,7 @@ fn gate_09_policy_rule_rejects_error_slot_out_of_range() {
             next: NodeContinuation::End,
             error: ErrorRouting::Handler {
                 handler: StepIdx::ZERO,
-                error_slot: Some(SlotIdx::new(50)), // slot_count = 1
+                error_slot: Some(SlotIdx::new(50)),
             },
         },
         kind: CompiledNodeKind::Finish {
@@ -325,10 +268,8 @@ fn gate_09_policy_rule_rejects_error_slot_out_of_range() {
     };
     let parts = make_parts(vec![node], 1, 0, Vec::new(), Vec::new(), Vec::new(), &[]);
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact slot range error
     assert!(matches!(
         result,
         Err(ValidationError::SlotReferenceOutOfRange {
@@ -339,11 +280,9 @@ fn gate_09_policy_rule_rejects_error_slot_out_of_range() {
     ));
 }
 
-/// Policy rule: expression LoadSlot must reference valid slot.
 #[test]
 fn gate_09_policy_rule_rejects_expr_load_slot_out_of_range()
 -> Result<(), Box<dyn std::error::Error>> {
-    // Given an expression with LoadSlot referencing beyond slot_count
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(99))];
     let expr = ExprProgram::try_from_ops(ops.into_boxed_slice())?;
     let parts = make_parts(
@@ -356,10 +295,8 @@ fn gate_09_policy_rule_rejects_expr_load_slot_out_of_range()
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact slot range error
     assert!(matches!(
         result,
         Err(ValidationError::SlotReferenceOutOfRange {
@@ -371,21 +308,13 @@ fn gate_09_policy_rule_rejects_expr_load_slot_out_of_range()
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Policy Rule Evaluation Behavior: Gate 10 - Node Kind Specific Constraints
-// ---------------------------------------------------------------------------
-
-/// Policy rule: Finish node result slot must be within slot_count.
 #[test]
 fn gate_10_policy_rule_rejects_finish_result_out_of_range() {
-    // Given a Finish node with result slot beyond slot_count
-    let node = finish_node(0, 99); // slot_count = 1
+    let node = finish_node(0, 99);
     let parts = make_parts(vec![node], 1, 0, Vec::new(), Vec::new(), Vec::new(), &[]);
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact constraint violation
     assert!(matches!(
         result,
         Err(ValidationError::NodeKindConstraintViolation {
@@ -395,10 +324,8 @@ fn gate_10_policy_rule_rejects_finish_result_out_of_range() {
     ));
 }
 
-/// Policy rule: SetConst const index must be within constant pool.
 #[test]
 fn gate_10_policy_rule_rejects_setconst_const_out_of_range() {
-    // Given a SetConst node with const index beyond constant pool
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {
@@ -417,10 +344,8 @@ fn gate_10_policy_rule_rejects_setconst_const_out_of_range() {
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact constraint violation
     assert!(matches!(
         result,
         Err(ValidationError::NodeKindConstraintViolation {
@@ -430,10 +355,8 @@ fn gate_10_policy_rule_rejects_setconst_const_out_of_range() {
     ));
 }
 
-/// Policy rule: Do node action_id sentinel value is invalid.
 #[test]
 fn gate_10_policy_rule_rejects_sentinel_action_id() {
-    // Given a Do node with sentinel action_id (u16::MAX)
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
@@ -453,10 +376,8 @@ fn gate_10_policy_rule_rejects_sentinel_action_id() {
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement rejects with exact error about sentinel action_id
     assert!(matches!(
         result,
         Err(ValidationError::NodeKindConstraintViolation {
@@ -466,10 +387,8 @@ fn gate_10_policy_rule_rejects_sentinel_action_id() {
     ));
 }
 
-/// Policy rule: Choose branch expression index must be within expression count.
 #[test]
 fn gate_10_policy_rule_rejects_choose_expr_out_of_range() {
-    // Given a Choose node with expression index beyond expression count
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Choose {
@@ -496,10 +415,8 @@ fn gate_10_policy_rule_rejects_choose_expr_out_of_range() {
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact constraint violation
     assert!(matches!(
         result,
         Err(ValidationError::NodeKindConstraintViolation {
@@ -509,14 +426,8 @@ fn gate_10_policy_rule_rejects_choose_expr_out_of_range() {
     ));
 }
 
-// ---------------------------------------------------------------------------
-// Policy Rule Evaluation Behavior: Gate 11 - Loop Body Graph
-// ---------------------------------------------------------------------------
-
-/// Policy rule: ForEach body step must be within node count.
 #[test]
 fn gate_11_policy_rule_rejects_for_each_body_out_of_range() {
-    // Given a ForEachStart with body step beyond node count
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::ForEachStart {
@@ -539,10 +450,8 @@ fn gate_11_policy_rule_rejects_for_each_body_out_of_range() {
         &[],
     );
 
-    // When validation runs
     let result = validate_gate_11_only(&parts);
 
-    // Then enforcement reports exact loop body range error
     assert!(matches!(
         result,
         Err(ValidationError::LoopBodyStepOutOfRange {
@@ -554,10 +463,8 @@ fn gate_11_policy_rule_rejects_for_each_body_out_of_range() {
     ));
 }
 
-/// Policy rule: ForEach done step must be within node count.
 #[test]
 fn gate_11_policy_rule_rejects_for_each_done_out_of_range() {
-    // Given a ForEachStart with done step beyond node count
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::ForEachStart {
@@ -580,10 +487,8 @@ fn gate_11_policy_rule_rejects_for_each_done_out_of_range() {
         &[],
     );
 
-    // When validation runs
     let result = validate_gate_11_only(&parts);
 
-    // Then enforcement reports exact loop body range error
     assert!(matches!(
         result,
         Err(ValidationError::LoopBodyStepOutOfRange {
@@ -595,10 +500,8 @@ fn gate_11_policy_rule_rejects_for_each_done_out_of_range() {
     ));
 }
 
-/// Policy rule: ForEach body must come after ForEachStart.
 #[test]
 fn gate_11_policy_rule_rejects_loop_body_before_start() {
-    // Given a ForEachStart where body step <= start index
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::ForEachStart {
@@ -621,10 +524,8 @@ fn gate_11_policy_rule_rejects_loop_body_before_start() {
         &[],
     );
 
-    // When validation runs
     let result = validate_gate_11_only(&parts);
 
-    // Then enforcement reports exact loop body range error
     assert!(matches!(
         result,
         Err(ValidationError::LoopBodyStepOutOfRange {
@@ -636,10 +537,8 @@ fn gate_11_policy_rule_rejects_loop_body_before_start() {
     ));
 }
 
-/// Policy rule: ForEach done must come after body.
 #[test]
 fn gate_11_policy_rule_rejects_for_each_done_before_body() {
-    // Given a ForEachStart where done <= body
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::ForEachStart {
@@ -662,10 +561,8 @@ fn gate_11_policy_rule_rejects_for_each_done_before_body() {
         &[],
     );
 
-    // When validation runs
     let result = validate_gate_11_only(&parts);
 
-    // Then enforcement reports exact error about done ordering
     assert!(matches!(
         result,
         Err(ValidationError::LoopBodyStepOutOfRange {
@@ -677,10 +574,8 @@ fn gate_11_policy_rule_rejects_for_each_done_before_body() {
     ));
 }
 
-/// Policy rule: TogetherStart branch steps must be within node count.
 #[test]
 fn gate_11_policy_rule_rejects_together_branch_out_of_range() {
-    // Given a TogetherStart with branch step beyond node count
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::TogetherStart {
@@ -700,10 +595,8 @@ fn gate_11_policy_rule_rejects_together_branch_out_of_range() {
         &[],
     );
 
-    // When validation runs
     let result = validate_gate_11_only(&parts);
 
-    // Then enforcement reports exact loop body range error
     assert!(matches!(
         result,
         Err(ValidationError::LoopBodyStepOutOfRange {
@@ -715,10 +608,8 @@ fn gate_11_policy_rule_rejects_together_branch_out_of_range() {
     ));
 }
 
-/// Policy rule: TogetherStart join must be within node count.
 #[test]
 fn gate_11_policy_rule_rejects_together_join_out_of_range() {
-    // Given a TogetherStart with join step beyond node count
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::TogetherStart {
@@ -738,10 +629,8 @@ fn gate_11_policy_rule_rejects_together_join_out_of_range() {
         &[],
     );
 
-    // When validation runs
     let result = validate_gate_11_only(&parts);
 
-    // Then enforcement reports exact loop body range error
     assert!(matches!(
         result,
         Err(ValidationError::LoopBodyStepOutOfRange {
@@ -753,14 +642,8 @@ fn gate_11_policy_rule_rejects_together_join_out_of_range() {
     ));
 }
 
-// ---------------------------------------------------------------------------
-// Policy Rule Evaluation Behavior: Gate 13 - Slot Dependency Cycles
-// ---------------------------------------------------------------------------
-
-/// Policy rule: direct slot cycle (slot A depends on slot B which depends on A).
 #[test]
 fn gate_13_policy_rule_rejects_direct_slot_cycle() {
-    // Given a direct cycle: slot 0 <- slot 1, slot 1 <- slot 0
     let nodes = vec![
         vb_core::workflow::node(
             StepIdx::ZERO,
@@ -781,10 +664,8 @@ fn gate_13_policy_rule_rejects_direct_slot_cycle() {
     ];
     let parts = make_parts(nodes, 2, 0, Vec::new(), Vec::new(), Vec::new(), &[]);
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact cycle error with chain
     assert!(matches!(
         result,
         Err(ValidationError::SlotDependencyCycle {
@@ -794,10 +675,8 @@ fn gate_13_policy_rule_rejects_direct_slot_cycle() {
     ));
 }
 
-/// Policy rule: transitive slot cycle (slot A <- slot B <- slot C <- slot A).
 #[test]
 fn gate_13_policy_rule_rejects_three_slot_cycle() {
-    // Given a transitive cycle: slot 0 <- slot 1 <- slot 2 <- slot 0
     let nodes = vec![
         vb_core::workflow::node(
             StepIdx::ZERO,
@@ -826,20 +705,16 @@ fn gate_13_policy_rule_rejects_three_slot_cycle() {
     ];
     let parts = make_parts(nodes, 3, 0, Vec::new(), Vec::new(), Vec::new(), &[]);
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact cycle error
     assert!(matches!(
         result,
         Err(ValidationError::SlotDependencyCycle { .. })
     ));
 }
 
-/// Policy rule: no cycle when slot depends on itself via expression (self-read).
 #[test]
 fn gate_13_policy_rule_accepts_self_read_via_expression() {
-    // Given an EvalExpr that reads slot 0 and writes to slot 0 (self-read, not cycle)
     let parts = make_parts(
         vec![
             vb_core::workflow::node(
@@ -863,10 +738,8 @@ fn gate_13_policy_rule_accepts_self_read_via_expression() {
         &[0],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement accepts (self-read is not a cycle)
     assert!(
         result.is_ok(),
         "self-read via expression should not be a cycle: {:?}",
@@ -874,14 +747,8 @@ fn gate_13_policy_rule_accepts_self_read_via_expression() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Policy Rule Evaluation Behavior: Gate 14 - Slot Type Consistency
-// ---------------------------------------------------------------------------
-
-/// Policy rule: same slot cannot be written with incompatible types.
 #[test]
 fn gate_14_policy_rule_rejects_slot_type_inconsistency_i64_vs_bool() {
-    // Given two SetConst nodes writing same slot with different types
     let nodes = vec![
         vb_core::workflow::node(
             StepIdx::ZERO,
@@ -910,20 +777,16 @@ fn gate_14_policy_rule_rejects_slot_type_inconsistency_i64_vs_bool() {
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement reports exact type inconsistency error
     assert!(matches!(
         result,
         Err(ValidationError::SlotTypeInconsistency { slot: 0 })
     ));
 }
 
-/// Policy rule: same slot written with same type is consistent.
 #[test]
 fn gate_14_policy_rule_accepts_slot_consistent_type() {
-    // Given two SetConst nodes writing same slot with same type
     let nodes = vec![
         vb_core::workflow::node(
             StepIdx::ZERO,
@@ -952,10 +815,8 @@ fn gate_14_policy_rule_accepts_slot_consistent_type() {
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement accepts
     assert!(
         result.is_ok(),
         "same type to same slot should pass: {:?}",
@@ -963,14 +824,8 @@ fn gate_14_policy_rule_accepts_slot_consistent_type() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Policy Rule Evaluation Behavior: Gate 15 - Determinism Proof
-// ---------------------------------------------------------------------------
-
-/// Policy rule: consecutive Do nodes with forward bounded resume are valid.
 #[test]
 fn gate_15_policy_rule_accepts_consecutive_do_nodes() {
-    // Given two consecutive Do nodes (both non-deterministic)
     let nodes = vec![
         vb_core::workflow::node(
             StepIdx::ZERO,
@@ -1001,14 +856,11 @@ fn gate_15_policy_rule_accepts_consecutive_do_nodes() {
         &[0],
     );
 
-    // When validation runs
     assert_eq!(validate(&parts), Ok(()));
 }
 
-/// Policy rule: consecutive Ask nodes with forward bounded resume are valid.
 #[test]
 fn gate_15_policy_rule_accepts_consecutive_ask_nodes() {
-    // Given two consecutive Ask nodes
     let nodes = vec![
         vb_core::workflow::node(
             StepIdx::ZERO,
@@ -1031,14 +883,11 @@ fn gate_15_policy_rule_accepts_consecutive_ask_nodes() {
     ];
     let parts = make_parts(nodes, 1, 0, Vec::new(), Vec::new(), Vec::new(), &[0]);
 
-    // When validation runs
     assert_eq!(validate(&parts), Ok(()));
 }
 
-/// Policy rule: Do followed by deterministic node is valid.
 #[test]
 fn gate_15_policy_rule_accepts_do_followed_by_deterministic() {
-    // Given a Do node followed by a deterministic SetConst
     let nodes = vec![
         vb_core::workflow::node(
             StepIdx::ZERO,
@@ -1068,10 +917,8 @@ fn gate_15_policy_rule_accepts_do_followed_by_deterministic() {
         &[0],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then enforcement accepts
     assert!(
         result.is_ok(),
         "Do followed by SetConst should pass: {:?}",
@@ -1079,14 +926,8 @@ fn gate_15_policy_rule_accepts_do_followed_by_deterministic() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Enforcement Action Behavior: ValidationPipeline Selective Gates
-// ---------------------------------------------------------------------------
-
-/// Enforcement action: disabling gate allows bypassing that policy check.
 #[test]
 fn enforcement_action_allows_bypass_when_gate_disabled() {
-    // Given parts that would fail gate 9 (slot OOB)
     let node = vb_core::workflow::node(
         StepIdx::new(1),
         CompiledNodeKind::Nop,
@@ -1106,14 +947,12 @@ fn enforcement_action_allows_bypass_when_gate_disabled() {
         &[],
     );
 
-    // When validated with gate 9 disabled
     let pipeline = ValidationPipeline {
         gate_09_slot_references: false,
         ..ValidationPipeline::all_gates()
     };
     let result = pipeline.validate(&parts);
 
-    // Then enforcement allows bypass
     assert!(
         result.is_ok(),
         "with gate 9 disabled, should pass: {:?}",
@@ -1121,10 +960,8 @@ fn enforcement_action_allows_bypass_when_gate_disabled() {
     );
 }
 
-/// Enforcement action: enabling only specific gate enforces only that policy.
 #[test]
 fn enforcement_action_enforces_only_enabled_gates() {
-    // Given parts that would fail gate 9 (slot OOB)
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Nop,
@@ -1133,7 +970,6 @@ fn enforcement_action_enforces_only_enabled_gates() {
     );
     let parts = make_parts(vec![node], 1, 0, Vec::new(), Vec::new(), Vec::new(), &[]);
 
-    // When validated with ONLY gate 9 enabled
     let pipeline = ValidationPipeline {
         gate_07_expression_stack: false,
         gate_08_accessor_paths: false,
@@ -1147,17 +983,14 @@ fn enforcement_action_enforces_only_enabled_gates() {
     };
     let result = pipeline.validate(&parts);
 
-    // Then enforcement catches the error
     assert!(matches!(
         result,
         Err(ValidationError::SlotReferenceOutOfRange { .. })
     ));
 }
 
-/// Enforcement action: pipeline short-circuits on first failing gate.
 #[test]
 fn enforcement_action_short_circuits_on_first_failure() {
-    // Given parts that fail gate 7 first (before gate 9 would also fail)
     let mut parts = make_parts(
         vec![finish_node(0, 0)],
         1,
@@ -1168,28 +1001,20 @@ fn enforcement_action_short_circuits_on_first_failure() {
         &[],
     );
     parts.resource_contract = ResourceContract {
-        max_expr_stack: 128, // Exceeds protocol limit of 64
+        max_expr_stack: 128,
         ..ResourceContract::DEFAULT
     };
 
-    // When validated
     let result = validate(&parts);
 
-    // Then enforcement returns gate 7 error, not gate 9
     assert!(matches!(
         result,
         Err(ValidationError::ExpressionStackExceeded { .. })
     ));
 }
 
-// ---------------------------------------------------------------------------
-// Policy Bypass Attempts and Rejection
-// ---------------------------------------------------------------------------
-
-/// Bypass attempt: using sentinel slot index is rejected.
 #[test]
 fn bypass_attempt_rejects_sentinel_slot_index() {
-    // Given a node with SlotIdx::MAX
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Nop,
@@ -1198,37 +1023,26 @@ fn bypass_attempt_rejects_sentinel_slot_index() {
     );
     let parts = make_parts(vec![node], 1, 0, Vec::new(), Vec::new(), Vec::new(), &[]);
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then bypass is rejected
     assert!(matches!(
         result,
         Err(ValidationError::SlotReferenceOutOfRange { .. })
     ));
 }
 
-/// Bypass attempt: using unknown node kind is rejected.
 #[test]
 fn bypass_attempt_rejects_unknown_node_kind() {
-    // Given a node with an unknown variant (via non_exhaustive)
-    // This is actually caught by the match in gate_09
     let node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None);
     let parts = make_parts(vec![node], 1, 0, Vec::new(), Vec::new(), Vec::new(), &[]);
 
-    // When validation runs with a node that would hit the wildcard
     let result = validate(&parts);
 
-    // Should pass since Nop is valid
     assert!(result.is_ok());
 }
 
-/// Bypass attempt: using reserved ID is rejected.
 #[test]
 fn bypass_attempt_rejects_reserved_id() {
-    // This is a schema-level check - in compiled IR we check via other gates
-    // The reserved ID check is in schema validation
-    // This test verifies gate 10 catches Do with sentinel action_id
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
@@ -1248,20 +1062,16 @@ fn bypass_attempt_rejects_reserved_id() {
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then bypass is rejected
     assert!(matches!(
         result,
         Err(ValidationError::NodeKindConstraintViolation { .. })
     ));
 }
 
-/// Bypass attempt: cycle through expression is detected.
 #[test]
 fn bypass_attempt_rejects_cycle_through_expression() {
-    // Given slot 0 depends on expr(slot 1) and slot 1 depends on slot 0
     let parts = make_parts(
         vec![
             vb_core::workflow::node(
@@ -1292,21 +1102,14 @@ fn bypass_attempt_rejects_cycle_through_expression() {
         &[],
     );
 
-    // When validation runs
     let result = validate(&parts);
 
-    // Then cycle is detected
     assert!(matches!(
         result,
         Err(ValidationError::SlotDependencyCycle { .. })
     ));
 }
 
-// ---------------------------------------------------------------------------
-// Exact Violation Reporting
-// ---------------------------------------------------------------------------
-
-/// Exact violation: ExpressionStackExceeded reports declared and limit.
 #[test]
 fn exact_violation_expression_stack_exceeded_has_all_fields() {
     let err = ValidationError::ExpressionStackExceeded {
@@ -1320,7 +1123,6 @@ fn exact_violation_expression_stack_exceeded_has_all_fields() {
     assert!(msg.contains("64"));
 }
 
-/// Exact violation: SlotDependencyCycle reports slot and chain.
 #[test]
 fn exact_violation_slot_dependency_cycle_has_all_fields() {
     let err = ValidationError::SlotDependencyCycle {
@@ -1332,7 +1134,6 @@ fn exact_violation_slot_dependency_cycle_has_all_fields() {
     assert!(msg.contains("slot 5 -> slot 3 -> slot 1 -> slot 5"));
 }
 
-/// Exact violation: ActionContractMissing reports action_id and node_index.
 #[test]
 fn exact_violation_action_contract_missing_has_all_fields() {
     let err = ValidationError::ActionContractMissing {
@@ -1344,7 +1145,6 @@ fn exact_violation_action_contract_missing_has_all_fields() {
     assert!(msg.contains("7"));
 }
 
-/// Exact violation: NodeKindConstraintViolation reports node_index and detail.
 #[test]
 fn exact_violation_node_kind_constraint_has_node_and_detail() {
     let err = ValidationError::NodeKindConstraintViolation {
@@ -1356,7 +1156,6 @@ fn exact_violation_node_kind_constraint_has_node_and_detail() {
     assert!(msg.contains("Finish result slot 99 out of range"));
 }
 
-/// Exact violation: CapabilityNameTooLong reports all parameters.
 #[test]
 fn exact_violation_capability_name_too_long_has_all_params() {
     let err = ValidationError::CapabilityNameTooLong {
@@ -1372,7 +1171,6 @@ fn exact_violation_capability_name_too_long_has_all_params() {
     assert!(msg.contains("128"));
 }
 
-/// Exact violation: LoopBodyStepOutOfRange reports all context.
 #[test]
 fn exact_violation_loop_body_step_out_of_range_has_all_context() {
     let err = ValidationError::LoopBodyStepOutOfRange {
@@ -1388,7 +1186,6 @@ fn exact_violation_loop_body_step_out_of_range_has_all_context() {
     assert!(msg.contains("for_each body"));
 }
 
-/// Exact violation: NonDeterministicPath reports from_node and to_node.
 #[test]
 fn exact_violation_non_deterministic_path_has_both_nodes() {
     let err = ValidationError::NonDeterministicPath {
@@ -1402,9 +1199,6 @@ fn exact_violation_non_deterministic_path_has_both_nodes() {
 
 #[test]
 fn gate_15_suspension_resume_targets_rejected() {
-    // Gate 11 (LoopBodyStepOutOfRange) runs before Gate 15 and catches
-    // out-of-range next targets first. Only in-range targets (0, 1) reach
-    // Gate 15's NodeKindConstraintViolation check.
     let cases = [
         (0_u16, 0_u16),
         (0_u16, 2_u16),
@@ -1443,7 +1237,6 @@ fn gate_15_suspension_resume_targets_rejected() {
             let parts = make_parts(nodes, 1, 0, Vec::new(), Vec::new(), Vec::new(), &[0]);
 
             if target >= 2 {
-                // Gate 11 intercepts out-of-range targets before Gate 15
                 assert_eq!(
                     validate(&parts),
                     Err(ValidationError::LoopBodyStepOutOfRange {
@@ -1454,7 +1247,6 @@ fn gate_15_suspension_resume_targets_rejected() {
                     })
                 );
             } else {
-                // In-range targets reach Gate 15
                 assert_eq!(
                     validate(&parts),
                     Err(ValidationError::NodeKindConstraintViolation {

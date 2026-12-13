@@ -48,8 +48,6 @@ fn make_node(id: u16, tag: usize, next: Option<u16>, error: Option<u16>) -> Comp
 
 fn compare(nodes: &[CompiledNode], entry: u16, contract: &ResourceContract) {
     let actual = WholeWorkflowBudget::compute(nodes, StepIdx::new(entry), contract);
-    // Every authored edge is None, 0 or 1. These padding nodes are unreachable
-    // and force the unchanged production general traversal by exceeding len 2.
     let mut general = nodes.to_vec();
     for id in [1, 2] {
         if general.len() == usize::from(id) {

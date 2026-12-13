@@ -1,9 +1,4 @@
-// =========================================================================
-// Additional coverage: state machine transitions, pagination boundaries,
-// capacity enforcement, and collect lifecycle edge cases.
-// =========================================================================
 
-/// Full start -> page -> next -> next -> done lifecycle with page_size=1.
 #[test]
 fn collect_full_lifecycle_single_item_pages() -> Result<(), String> {
     let mut run = fresh_frame();
@@ -80,7 +75,6 @@ fn collect_full_lifecycle_single_item_pages() -> Result<(), String> {
     Ok(())
 }
 
-/// Captured pagination extra hydrates a fresh state table and preserves CollectNext progress.
 #[test]
 fn collect_pagination_extra_round_trips_for_recovery() -> Result<(), String> {
     let mut run = fresh_frame();
@@ -126,7 +120,6 @@ fn collect_pagination_extra_round_trips_for_recovery() -> Result<(), String> {
     Ok(())
 }
 
-/// Corrupt durable pagination extra is rejected instead of silently losing cursor state.
 #[test]
 fn collect_pagination_extra_rejects_corrupt_bytes() -> Result<(), String> {
     let mut states = fresh_states();
@@ -230,7 +223,6 @@ fn collect_pagination_extra_recovered_journal_round_trips_and_resumes_next_page(
     Ok(())
 }
 
-/// Hydration must not accept extras from another run or collector slot.
 #[test]
 fn collect_pagination_extra_rejects_identity_mismatch() -> Result<(), String> {
     let mut run = fresh_frame();
@@ -279,7 +271,6 @@ fn collect_pagination_extra_recovered_journal_rejects_identity_mismatch() -> Res
     Ok(())
 }
 
-/// CollectFinish propagates list values to the output slot.
 #[test]
 fn collect_finish_propagates_list_to_output() -> Result<(), String> {
     let mut run = fresh_frame();
@@ -320,7 +311,6 @@ fn collect_finish_propagates_list_to_output() -> Result<(), String> {
     )
 }
 
-/// CollectPage on a non-empty list at an arbitrary step advances to body.
 #[test]
 fn collect_page_with_nonempty_collector_advances_to_body() -> Result<(), String> {
     let mut run = fresh_frame();
@@ -355,7 +345,6 @@ fn collect_page_with_nonempty_collector_advances_to_body() -> Result<(), String>
     )
 }
 
-/// Limit boundary: exact match succeeds, one over fails.
 #[test]
 fn collect_start_limit_boundary_exact_vs_one_over() -> Result<(), String> {
     let mut run1 = fresh_frame();
@@ -422,7 +411,6 @@ fn collect_start_limit_boundary_exact_vs_one_over() -> Result<(), String> {
     }
 }
 
-/// CollectNext with expired time_limit returns CollectTimeLimitExceeded.
 #[test]
 fn collect_next_time_limit_exceeded_returns_error() -> Result<(), String> {
     let mut run = fresh_frame();
@@ -453,7 +441,6 @@ fn collect_next_time_limit_exceeded_returns_error() -> Result<(), String> {
     )
     .map_err(|e| format!("collect_start: {e:?}"))?;
 
-    // Corrupt start_millis to 0 to guarantee expiry
     let current_page = match *run.read_slot(collector).map_err(|e| format!("{e:?}"))? {
         SlotValue::List(id) => id,
         other => return Err(format!("expected List, got {other:?}")),
@@ -475,7 +462,6 @@ fn collect_next_time_limit_exceeded_returns_error() -> Result<(), String> {
     }
 }
 
-/// Two entries with different run IDs do not collide.
 #[test]
 fn collect_states_independent_entries_per_run() -> Result<(), String> {
     let mut states = CollectStates::new();
@@ -521,7 +507,6 @@ fn collect_states_independent_entries_per_run() -> Result<(), String> {
     )
 }
 
-/// Remove on a non-existent key is a silent no-op.
 #[test]
 fn collect_states_remove_nonexistent_is_noop() -> Result<(), String> {
     let mut states = CollectStates::new();
@@ -532,7 +517,6 @@ fn collect_states_remove_nonexistent_is_noop() -> Result<(), String> {
     )
 }
 
-/// copy_page_range with start at end of items returns empty page.
 #[test]
 fn copy_page_range_at_end_returns_empty() -> Result<(), String> {
     let items: Box<[SlotValue]> = vec![SlotValue::I64(1), SlotValue::I64(2)].into_boxed_slice();
@@ -543,7 +527,6 @@ fn copy_page_range_at_end_returns_empty() -> Result<(), String> {
     )
 }
 
-/// copy_page_range with start beyond length returns error.
 #[test]
 fn copy_page_range_start_beyond_length_returns_error() -> Result<(), String> {
     let items: Box<[SlotValue]> = vec![SlotValue::I64(1)].into_boxed_slice();
@@ -559,7 +542,6 @@ fn copy_page_range_start_beyond_length_returns_error() -> Result<(), String> {
     }
 }
 
-/// copy_prefix with zero-length items returns empty page.
 #[test]
 fn copy_prefix_empty_items_returns_empty() -> Result<(), String> {
     let items: Box<[SlotValue]> = vec![].into_boxed_slice();
@@ -567,7 +549,6 @@ fn copy_prefix_empty_items_returns_empty() -> Result<(), String> {
     ensure(page.is_empty(), "empty items should produce empty prefix")
 }
 
-/// CollectFinish propagates taint from collector to output.
 #[test]
 fn collect_finish_propagates_taint() -> Result<(), String> {
     let mut run = fresh_frame();
@@ -595,7 +576,6 @@ fn collect_finish_propagates_taint() -> Result<(), String> {
     )
 }
 
-/// CollectNext where cursor exactly equals item_count goes to done.
 #[test]
 fn collect_next_cursor_at_item_count_goes_to_done() -> Result<(), String> {
     let mut run = fresh_frame();
@@ -626,9 +606,7 @@ fn collect_next_cursor_at_item_count_goes_to_done() -> Result<(), String> {
     )
     .map_err(|e| format!("{e:?}"))?;
 
-    // collect_start routes to body for non-empty list, retaining state.
     assert_eq!(run.pc(), body);
-    // collect_next sees cursor at item_count and routes to done.
     let next_result = collect_next(&mut run, &mut store, &mut states, collector, body, done);
     assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);

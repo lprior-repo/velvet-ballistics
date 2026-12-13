@@ -1,4 +1,3 @@
-//! Queue payload and pending-byte reservation behaviors.
 use super::*;
 use crate::EventSeq;
 use vb_core::{RunId, StepIdx};

@@ -1,4 +1,3 @@
-//! Atomic bounded queue commits and explicit durability selection.
 use super::group::selected_flush_len;
 use super::stage::{stage_queued_event, stage_queued_inputs};
 use super::{
@@ -18,14 +17,6 @@ struct PreparedBatch {
 }
 
 impl JournalWriterQueue {
-    /// Flushes at most one configured batch atomically. Strict entries select
-    /// SyncAll; journaled-only entries use Fjall's lazy WAL durability.
-    /// Matching durable events are idempotent; divergent duplicates are errors.
-    /// The queue mutex covers selection, staging, commit and retirement.
-    ///
-    /// Master49 ordering: commit_prepared MUST succeed before retire_committed
-    /// removes any deque entry. A failed staging or commit leaves the batch owned
-    /// by the queue. Atomic same-run batches are selected without splitting.
     pub fn flush_batch(
         &self,
         journal: &FjallJournal,
@@ -33,8 +24,6 @@ impl JournalWriterQueue {
         self.flush_batch_with_durability(journal, FlushDurability::ProfileDriven)
     }
 
-    /// Commits one bounded batch with a synchronous durability barrier before
-    /// removing entries, including those admitted as journaled work.
     pub fn flush_batch_durable(
         &self,
         journal: &FjallJournal,
@@ -110,8 +99,6 @@ fn commit_prepared(prepared: PreparedBatch, journal: &FjallJournal) -> Result<()
     let batch = batch.durability(mode);
     #[cfg(test)]
     inject_commit_failure(journal)?;
-    // Fjall3.1.4 short-circuits an empty batch. Matching visible entries may
-    // come from an earlier unsynced append, so their retirement needs a barrier.
     if has_strict && batch.is_empty() {
         journal.persist_strict()?;
     }

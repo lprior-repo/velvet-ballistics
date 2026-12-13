@@ -1,4 +1,3 @@
-//! Bounded cold-start discovery from retained headers and durable journal rows.
 use crate::{
     JournalError,
     codec::{decode_journal_event, validate_replayed_event},
@@ -14,41 +13,23 @@ use fjall::Readable;
 use std::num::NonZeroUsize;
 use vb_core::RunId;
 
-/// Failure before discovery completes, or refusal by the recovery visitor.
 #[derive(Debug, thiserror::Error)]
 pub enum StartupDiscoveryError<E: std::error::Error + 'static> {
-    /// The row limit cannot admit an overflow probe.
     #[error("invalid startup discovery limit")]
     InvalidLimit,
-    /// The combined keyspaces exceed the row-work limit.
     #[error("startup discovery exceeds {limit} rows")]
-    RowLimitExceeded {
-        /// Configured maximum number of rows.
-        limit: usize,
-    },
-    /// The combined encoded values exceed the byte-work limit.
+    RowLimitExceeded { limit: usize },
     #[error("startup discovery exceeds {limit} encoded bytes")]
-    ByteLimitExceeded {
-        /// Configured maximum number of encoded bytes.
-        limit: usize,
-    },
-    /// Bounded run identifier storage could not be reserved.
+    ByteLimitExceeded { limit: usize },
     #[error("startup discovery allocation failed")]
     AllocationFailed,
-    /// A retained key, record or storage operation failed validation.
     #[error("startup discovery storage failure: {0}")]
     Storage(#[source] JournalError),
-    /// Recovery refused a discovered run.
     #[error("startup discovery visitor failure: {0}")]
     Visitor(#[source] E),
 }
 
 impl FjallJournal {
-    /// Visits each run once after validating both complete keyspaces from one snapshot.
-    ///
-    /// Row, byte, allocation and record failures invoke no visitors. The byte limit
-    /// bounds encoded values processed, but Fjall materializes each row before this
-    /// application check. Visitors retain responsibility for recovery authority.
     pub fn try_for_each_startup_run_bounded<E, F>(
         &self,
         max_rows: NonZeroUsize,

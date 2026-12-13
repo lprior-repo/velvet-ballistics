@@ -1,8 +1,3 @@
-//! Shared test helpers for validation gate tests.
-//!
-//! These helpers are duplicated across multiple gate test modules. Extract them
-//! here to avoid copy-paste maintenance burden.
-
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, ResourceContract, WorkflowParts, node};
 

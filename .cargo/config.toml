@@ -1,12 +1,3 @@
-# Portable workspace Cargo configuration.
-#
-# For local compiler caching (e.g., sccache) or custom build parallelism,
-# set `RUSTC_WRAPPER` in your environment or configure `[build]` in your
-# user-level `~/.cargo/config.toml`, for example:
-#
-# [build]
-# rustc-wrapper = "sccache"
-# # jobs = 8
 
 [alias]
 check-all = "check --workspace --all-targets --all-features"

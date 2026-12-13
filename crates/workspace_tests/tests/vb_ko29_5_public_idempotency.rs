@@ -1,5 +1,3 @@
-//! Public behavior tests for bead vb-ko29.5 idempotency permutations.
-
 #![forbid(unsafe_code)]
 
 mod vb_ko29_5_fixture;
@@ -71,7 +69,6 @@ fn append_run_accepted(
 #[test]
 fn given_duplicate_success_event_when_appended_then_duplicate_event_variant_and_count_unchanged()
 -> Result<(), String> {
-    // Given
     let (_dir, journal) = temp_journal()?;
     let run = RunId::new(10);
     let event = append_run_accepted(&journal, run, 0)?;
@@ -80,10 +77,8 @@ fn given_duplicate_success_event_when_appended_then_duplicate_event_variant_and_
         .map_err(|error| error.to_string())?
         .len();
 
-    // When
     let result = journal.append_strict(&event);
 
-    // Then
     match result {
         Err(JournalError::DuplicateEvent { run: got, seq }) => {
             assert_eq!(got, run);
@@ -103,7 +98,6 @@ fn given_duplicate_success_event_when_appended_then_duplicate_event_variant_and_
 #[test]
 fn given_duplicate_failure_event_when_appended_then_duplicate_event_variant_and_count_unchanged()
 -> Result<(), String> {
-    // Given
     let (_dir, journal) = temp_journal()?;
     let run = RunId::new(11);
     append_run_accepted(&journal, run, 0)?;
@@ -122,10 +116,8 @@ fn given_duplicate_failure_event_when_appended_then_duplicate_event_variant_and_
         .map_err(|error| error.to_string())?
         .len();
 
-    // When
     let result = journal.append_strict(&failed);
 
-    // Then
     match result {
         Err(JournalError::DuplicateEvent { run: got, seq }) => {
             assert_eq!(got, run);
@@ -145,7 +137,6 @@ fn given_duplicate_failure_event_when_appended_then_duplicate_event_variant_and_
 #[test]
 fn given_diverged_attempt_count_when_duplicate_appended_then_duplicate_event_variant()
 -> Result<(), String> {
-    // Given
     let (_dir, journal) = temp_journal()?;
     let run = RunId::new(12);
     append_run_accepted(&journal, run, 0)?;
@@ -164,7 +155,6 @@ fn given_diverged_attempt_count_when_duplicate_appended_then_duplicate_event_var
         .map_err(|error| error.to_string())?
         .len();
 
-    // When
     let failed_again = JournalEvent::ActionFailedEvent {
         run,
         seq: EventSeq::new(1),
@@ -174,7 +164,6 @@ fn given_diverged_attempt_count_when_duplicate_appended_then_duplicate_event_var
     };
     let result = journal.append_strict(&failed_again);
 
-    // Then
     match result {
         Err(JournalError::DuplicateEvent { run: got, seq }) => {
             assert_eq!(got, run);
@@ -196,13 +185,11 @@ fn given_diverged_attempt_count_when_duplicate_appended_then_duplicate_event_var
 #[test]
 fn given_divergent_artifact_digest_when_strict_admission_runs_then_digest_mismatch_is_exact()
 -> Result<(), String> {
-    // Given
     let artifact = accepted_artifact_fixture()?;
     let stored = artifact.digest;
     let requested = digest(0x21);
     let store = FixedAcceptedStore { artifact };
 
-    // When
     let result = admit_artifact_run(
         &store,
         RuntimePolicy::Strict,
@@ -211,7 +198,6 @@ fn given_divergent_artifact_digest_when_strict_admission_runs_then_digest_mismat
         vb_core::CapabilitySet::empty(),
     );
 
-    // Then
     assert_eq!(
         result,
         Err(AdmissionError::ArtifactDigestMismatch {
@@ -225,7 +211,6 @@ fn given_divergent_artifact_digest_when_strict_admission_runs_then_digest_mismat
 #[test]
 fn given_conflicting_certificate_proof_digest_when_strict_admission_runs_then_digest_mismatch_is_exact()
 -> Result<(), String> {
-    // Given
     let artifact = accepted_artifact_fixture()?;
     let requested = artifact.digest;
     let proof_digest = digest(0x32);
@@ -233,7 +218,6 @@ fn given_conflicting_certificate_proof_digest_when_strict_admission_runs_then_di
     tampered.verification.digest = proof_digest;
     let store = FixedAcceptedStore { artifact: tampered };
 
-    // When
     let result = admit_artifact_run(
         &store,
         RuntimePolicy::Strict,
@@ -242,7 +226,6 @@ fn given_conflicting_certificate_proof_digest_when_strict_admission_runs_then_di
         vb_core::CapabilitySet::empty(),
     );
 
-    // Then
     assert_eq!(
         result,
         Err(AdmissionError::ArtifactDigestMismatch {
@@ -256,7 +239,6 @@ fn given_conflicting_certificate_proof_digest_when_strict_admission_runs_then_di
 #[test]
 fn given_stale_certificate_floor_when_strict_admission_runs_then_stale_error_and_journal_unchanged()
 -> Result<(), String> {
-    // Given
     let (_dir, journal) = temp_journal()?;
     let artifact = accepted_artifact_fixture()?;
     let mut tampered = artifact.clone();
@@ -271,7 +253,6 @@ fn given_stale_certificate_floor_when_strict_admission_runs_then_stale_error_and
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
 
-    // When
     let result = admit_artifact_run_with_certificate_floor(
         &store,
         RuntimePolicy::Strict,
@@ -281,7 +262,6 @@ fn given_stale_certificate_floor_when_strict_admission_runs_then_stale_error_and
         EventSeq::new(5),
     );
 
-    // Then
     assert_eq!(
         result,
         Err(AdmissionError::ArtifactCertificateStale {
@@ -312,7 +292,6 @@ fn given_stale_certificate_floor_when_strict_admission_runs_then_stale_error_and
 #[test]
 fn given_wrong_digest_and_stale_floor_when_strict_admission_runs_then_digest_mismatch_wins_and_journal_unchanged()
 -> Result<(), String> {
-    // Given
     let (_dir, journal) = temp_journal()?;
     let artifact = accepted_artifact_fixture()?;
     let mut tampered = artifact.clone();
@@ -328,7 +307,6 @@ fn given_wrong_digest_and_stale_floor_when_strict_admission_runs_then_digest_mis
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
 
-    // When
     let result = admit_artifact_run_with_certificate_floor(
         &store,
         RuntimePolicy::Strict,
@@ -338,7 +316,6 @@ fn given_wrong_digest_and_stale_floor_when_strict_admission_runs_then_digest_mis
         EventSeq::new(5),
     );
 
-    // Then
     assert_eq!(
         result,
         Err(AdmissionError::ArtifactDigestMismatch {
@@ -373,7 +350,6 @@ fn given_completed_action_before_restart_when_replayed_then_no_redispatch_and_ev
     assert!(tracker.is_resolved(ticket.action, ticket.step));
     assert_eq!(replayed, before);
 
-    // Verify scheduled ABI equals completed ABI equals expected digest and is nonzero.
     let scheduled_abi = before
         .iter()
         .find_map(|e| {
@@ -510,16 +486,13 @@ fn given_evicted_runtime_key_when_durable_journal_replayed_then_recovery_resolve
 #[test]
 fn given_same_sequence_different_run_when_appended_then_cross_run_sequences_are_independent()
 -> Result<(), String> {
-    // Given
     let (_dir, journal) = temp_journal()?;
     let run_a = RunId::new(13);
     let run_b = RunId::new(14);
 
-    // When
     let event_a = append_run_accepted(&journal, run_a, 0)?;
     let event_b = append_run_accepted(&journal, run_b, 0)?;
 
-    // Then
     let events_a = journal
         .events_for_run(run_a)
         .map_err(|error| error.to_string())?;
@@ -533,15 +506,12 @@ fn given_same_sequence_different_run_when_appended_then_cross_run_sequences_are_
 
 #[test]
 fn given_same_run_different_sequence_when_appended_then_order_is_preserved() -> Result<(), String> {
-    // Given
     let (_dir, journal) = temp_journal()?;
     let run = RunId::new(15);
 
-    // When
     let event_0 = append_run_accepted(&journal, run, 0)?;
     let event_1 = append_run_accepted(&journal, run, 1)?;
 
-    // Then
     let events = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
@@ -552,7 +522,6 @@ fn given_same_run_different_sequence_when_appended_then_order_is_preserved() -> 
 #[test]
 fn given_duplicate_lifecycle_command_when_retried_then_lifecycle_duplicate_request_and_count_unchanged()
 -> Result<(), String> {
-    // Given
     let (_dir, journal) = temp_journal()?;
     let run = RunId::new(16);
     append_run_accepted(&journal, run, 0)?;
@@ -564,14 +533,12 @@ fn given_duplicate_lifecycle_command_when_retried_then_lifecycle_duplicate_reque
         })
         .map_err(|error| error.to_string())?;
 
-    // When
     let first = lifecycle::retry(run, &journal);
     let before = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
     let second = lifecycle::retry(run, &journal);
 
-    // Then
     assert!(matches!(first, Ok(())));
     match second {
         Err(CoreError::LifecycleDuplicateRequest { code, command, .. }) => {
@@ -594,7 +561,6 @@ fn given_duplicate_lifecycle_command_when_retried_then_lifecycle_duplicate_reque
 #[test]
 fn given_completed_run_when_lifecycle_retry_uses_stale_key_then_lifecycle_stale_request()
 -> Result<(), String> {
-    // Given
     let (_dir, journal) = temp_journal()?;
     let run = RunId::new(17);
     append_run_accepted(&journal, run, 0)?;
@@ -607,13 +573,11 @@ fn given_completed_run_when_lifecycle_retry_uses_stale_key_then_lifecycle_stale_
         })
         .map_err(|error| error.to_string())?;
 
-    // When
     let before = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
     let result = lifecycle::retry(run, &journal);
 
-    // Then
     match result {
         Err(CoreError::LifecycleStaleRequest { code, command, .. }) => {
             assert_eq!(code, CoreError::LIFECYCLE_STALE_REQUEST_CODE);
@@ -635,16 +599,13 @@ fn given_completed_run_when_lifecycle_retry_uses_stale_key_then_lifecycle_stale_
 #[test]
 fn given_same_sequence_in_different_runs_when_appended_then_cross_scope_journals_are_isolated()
 -> Result<(), String> {
-    // Given
     let (_dir, journal) = temp_journal()?;
     let run_a = RunId::new(18);
     let run_b = RunId::new(19);
 
-    // When
     let event_a = append_run_accepted(&journal, run_a, 0)?;
     let event_b = append_run_accepted(&journal, run_b, 0)?;
 
-    // Then
     let events_a = journal
         .events_for_run(run_a)
         .map_err(|error| error.to_string())?;
@@ -659,7 +620,6 @@ fn given_same_sequence_in_different_runs_when_appended_then_cross_scope_journals
 #[test]
 fn given_distinct_run_scopes_when_lifecycle_retry_runs_then_each_scope_appends_its_own_retry()
 -> Result<(), String> {
-    // Given
     let (_dir, journal) = temp_journal()?;
     let run_a = RunId::new(20);
     let run_b = RunId::new(21);
@@ -680,11 +640,9 @@ fn given_distinct_run_scopes_when_lifecycle_retry_runs_then_each_scope_appends_i
         })
         .map_err(|error| error.to_string())?;
 
-    // When
     lifecycle::retry(run_a, &journal).map_err(|error| error.to_string())?;
     lifecycle::retry(run_b, &journal).map_err(|error| error.to_string())?;
 
-    // Then
     let events_a = journal
         .events_for_run(run_a)
         .map_err(|error| error.to_string())?;
@@ -701,14 +659,11 @@ fn given_distinct_run_scopes_when_lifecycle_retry_runs_then_each_scope_appends_i
 #[test]
 fn given_retry_required_policy_when_same_key_dispatched_twice_then_second_dispatch_is_denied()
 -> Result<(), String> {
-    // Given
     let mut tracker = vb_runtime::idempotency::IdempotencyTracker::with_default_capacity();
 
-    // When
     let first = tracker.track_for_policy(Idempotency::AtLeastOnceExternal, 9010);
     let second = tracker.track_for_policy(Idempotency::AtLeastOnceExternal, 9010);
 
-    // Then
     assert_eq!(first, true);
     assert_eq!(second, false);
     assert_eq!(
@@ -728,14 +683,10 @@ fn count_retried(events: &[JournalEvent]) -> usize {
 #[test]
 fn given_no_schedule_event_when_expected_abi_then_replay_journal_rejects_with_abi_mismatch()
 -> Result<(), String> {
-    // Negative regression: when expected_action_abi_digests is nonempty but
-    // the journal contains no ActionScheduled or ActionScheduledTicket event,
-    // replay_journal must reject with ActionAbiMismatch.
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let journal = FjallJournal::open(dir.path(), None).map_err(|e| e.to_string())?;
     let run = RunId::new(999);
 
-    // Append only a RunAdmission event — no schedule event.
     let admission_event = JournalEvent::RunAdmission {
         run,
         seq: EventSeq::new(0),
@@ -767,9 +718,6 @@ fn given_no_schedule_event_when_expected_abi_then_replay_journal_rejects_with_ab
 #[test]
 fn given_real_producer_wrong_expected_abi_when_replayed_then_rejected_with_abi_mismatch()
 -> Result<(), String> {
-    // Real producer schedule guard: if the expected ABI digest differs from the
-    // actual scheduled action's contract ABI, replay_journal must reject with
-    // ActionAbiMismatch, not accept a mismatched completion.
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let run = RunId::new(2001);
     let (ticket, abi_digest) = vb_ko29_5_fixture::produce_completed_run_with_abi(dir.path(), run)?;
@@ -779,7 +727,6 @@ fn given_real_producer_wrong_expected_abi_when_replayed_then_rejected_with_abi_m
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
 
-    // Expect a different ABI than what was actually scheduled.
     let wrong_abi = digest(0xAA);
     assert_ne!(wrong_abi, abi_digest, "wrong ABI must differ from actual");
     let expected = vec![(ticket.action, wrong_abi)];
@@ -794,7 +741,6 @@ fn given_real_producer_wrong_expected_abi_when_replayed_then_rejected_with_abi_m
         other => return Err(format!("expected ActionAbiMismatch, got {other:?}")),
     }
 
-    // Journal must be unchanged.
     let after = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
@@ -805,9 +751,6 @@ fn given_real_producer_wrong_expected_abi_when_replayed_then_rejected_with_abi_m
 #[test]
 fn given_real_producer_zero_expected_abi_when_replayed_then_rejected_with_abi_mismatch()
 -> Result<(), String> {
-    // Real producer schedule guard: a zero expected ABI digest must be rejected
-    // because real actions always have a nonzero contract ABI. This prevents
-    // callers from bypassing the schedule guard by passing a null digest.
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let run = RunId::new(2002);
     let (ticket, abi_digest) = vb_ko29_5_fixture::produce_completed_run_with_abi(dir.path(), run)?;
@@ -817,8 +760,6 @@ fn given_real_producer_zero_expected_abi_when_replayed_then_rejected_with_abi_mi
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
 
-    // Expect a zero ABI digest — should be rejected because real scheduled
-    // actions have nonzero contract ABIs.
     let zero_abi = WorkflowDigest::from_bytes([0u8; 32]);
     assert_ne!(zero_abi, abi_digest, "zero ABI must differ from actual");
     let expected = vec![(ticket.action, zero_abi)];
@@ -833,7 +774,6 @@ fn given_real_producer_zero_expected_abi_when_replayed_then_rejected_with_abi_mi
         other => return Err(format!("expected ActionAbiMismatch, got {other:?}")),
     }
 
-    // Journal must be unchanged.
     let after = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;

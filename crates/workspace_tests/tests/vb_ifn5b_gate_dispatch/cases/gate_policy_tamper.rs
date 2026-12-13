@@ -228,7 +228,6 @@ fn assert_policy_rejected(
         "evidence" => GateError::EvidenceNotShown,
         "reason" => GateError::ReasonRequired,
         "timeout" => {
-            // approval_for opens at now-100 and decides at now, so decided is opened+100.
             let decided_at_ms = opened_at.checked_add(100).ok_or("decided overflow")?;
             assert_eq!(record.record.decided_at_ms, decided_at_ms);
             GateError::DecisionAfterTimeout {

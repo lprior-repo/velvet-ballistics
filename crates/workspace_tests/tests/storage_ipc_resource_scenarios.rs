@@ -9,12 +9,6 @@ use vb_ipc::{
 
 const DEFAULT_MAX_IPC_PAYLOAD_BYTES: usize = 1_048_576;
 
-// =========================================================================
-// OBL-IPC-001: IPC frame rejected over payload limit
-// =========================================================================
-// Given: IPC frame with payload > max_ipc_payload_bytes
-// When: Frame decoded
-// Then: Decode returns payload size error
 #[test]
 fn test_ipc_frame_rejected_over_payload_limit() -> Result<(), IpcError> {
     let limit = MaxPayloadBytes::DEFAULT;
@@ -41,12 +35,6 @@ fn test_ipc_frame_rejected_over_payload_limit() -> Result<(), IpcError> {
     Ok(())
 }
 
-// =========================================================================
-// OBL-IPC-002: IPC frame accepted at payload limit
-// =========================================================================
-// Given: IPC frame with payload == max_ipc_payload_bytes
-// When: Frame decoded
-// Then: Decode succeeds
 #[test]
 fn test_ipc_frame_accepted_at_payload_limit() -> Result<(), IpcError> {
     let at_limit = DEFAULT_MAX_IPC_PAYLOAD_BYTES;

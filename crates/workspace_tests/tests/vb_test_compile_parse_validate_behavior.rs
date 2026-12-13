@@ -1,14 +1,6 @@
 #![forbid(unsafe_code)]
-//! Behavior tests for vb_compile parsing and validation.
-//!
-//! Tests parse error detection, validation rule enforcement, exact error
-//! message content, and happy-path compilation success.
 
 use vb_compile::{CompileError, CompileErrors, YamlCompiler, compile_workflow, strict_yaml};
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 fn parse_error(source: &[u8]) -> Result<CompileError, String> {
     match YamlCompiler::default().parse_ast(source) {
@@ -35,10 +27,6 @@ fn compile_errors(source: &[u8]) -> Result<Vec<CompileError>, String> {
         Err(CompileErrors(errors)) => Ok(errors),
     }
 }
-
-// ---------------------------------------------------------------------------
-// Parse Error Detection — Empty Source
-// ---------------------------------------------------------------------------
 
 #[test]
 fn parse_rejects_totally_empty_source() -> Result<(), Box<dyn std::error::Error>> {
@@ -83,10 +71,6 @@ fn parse_rejects_source_too_large() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Parse Error Detection — Document Count
-// ---------------------------------------------------------------------------
-
 #[test]
 fn parse_rejects_multiple_documents() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -121,10 +105,6 @@ steps:
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Parse Error Detection — YAML Structural
-// ---------------------------------------------------------------------------
-
 #[test]
 fn parse_rejects_top_level_scalar() -> Result<(), Box<dyn std::error::Error>> {
     let source = b"just a scalar\n";
@@ -138,11 +118,8 @@ fn parse_rejects_top_level_scalar() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn parse_rejects_invalid_yaml_syntax() -> Result<(), Box<dyn std::error::Error>> {
-    // Missing colon after key at top level produces TopLevelNotMapping
-    // since the parser treats it as a scalar key
     let source = b"version velvet-ballistics/v1\n";
     let error = parse_error(source)?;
-    // TopLevelNotMapping is the error for this malformed YAML
     assert!(
         matches!(error, CompileError::TopLevelNotMapping),
         "Invalid YAML syntax at top level should produce error, got: {error:?}"
@@ -202,10 +179,6 @@ key: !custom_tag value
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Validation — Duplicate Keys
-// ---------------------------------------------------------------------------
 
 #[test]
 fn parse_rejects_duplicate_top_level_key() -> Result<(), Box<dyn std::error::Error>> {
@@ -279,10 +252,6 @@ steps:
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Validation — Name Rules
-// ---------------------------------------------------------------------------
 
 #[test]
 fn parse_rejects_name_with_spaces() -> Result<(), Box<dyn std::error::Error>> {
@@ -376,10 +345,6 @@ steps:
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Validation — Version
-// ---------------------------------------------------------------------------
-
 #[test]
 fn parse_rejects_missing_version() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -399,10 +364,6 @@ steps:
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Validation — Trigger
-// ---------------------------------------------------------------------------
 
 #[test]
 fn parse_rejects_multiple_triggers() -> Result<(), Box<dyn std::error::Error>> {
@@ -451,10 +412,6 @@ steps:
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Validation — Steps
-// ---------------------------------------------------------------------------
 
 #[test]
 fn parse_rejects_empty_steps() -> Result<(), Box<dyn std::error::Error>> {
@@ -582,10 +539,6 @@ steps:
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Validation — Finish Step Rules
-// ---------------------------------------------------------------------------
-
 #[test]
 fn parse_rejects_finish_not_last() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -622,7 +575,6 @@ steps:
     finish:
 "#;
     let errors = all_errors(source)?;
-    // The error could be StepFieldShape (if it parses as non-mapping) or MissingStepField
     let has_expected_error = errors.iter().any(|e| {
         matches!(e, CompileError::MissingStepField { .. })
             || matches!(e, CompileError::StepFieldShape { .. })
@@ -633,10 +585,6 @@ steps:
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Validation — Wait Step Rules
-// ---------------------------------------------------------------------------
 
 #[test]
 fn parse_rejects_empty_wait_event() {
@@ -656,10 +604,6 @@ steps:
     let result = compile_workflow(source);
     assert!(result.is_err(), "empty wait event should be rejected");
 }
-
-// ---------------------------------------------------------------------------
-// Compilation Success — Happy Path (via compile_workflow)
-// ---------------------------------------------------------------------------
 
 #[test]
 fn compile_produces_valid_workflow_for_minimal_manual_trigger()
@@ -709,8 +653,6 @@ steps:
 
 #[test]
 fn compile_produces_valid_workflow_with_webhook_trigger() {
-    // webhook: {} means webhook trigger with no configuration
-    // which is valid for the canonical compiler handoff
     let source = br#"
 version: velvet-ballistics/v1
 name: webhook_workflow
@@ -911,10 +853,6 @@ steps:
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Exact Error Message Content Assertions
-// ---------------------------------------------------------------------------
-
 #[test]
 fn error_message_for_duplicate_key_contains_key_name() -> Result<(), Box<dyn std::error::Error>> {
     let source = br#"
@@ -1065,10 +1003,6 @@ steps:
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Compilation Pipeline Integration
-// ---------------------------------------------------------------------------
 
 #[test]
 fn compile_workflow_rejects_invalid_finish_not_last() {

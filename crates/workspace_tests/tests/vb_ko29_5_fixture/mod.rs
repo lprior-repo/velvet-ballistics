@@ -1,9 +1,3 @@
-//! Real runtime producer fixture for vb-ko29.5 idempotency tests.
-//!
-//! Uses the actual Runtime, StorageRuntimeJournal, FjallJournal, and real
-//! action contracts to produce genuine tickets and journal events.
-//! No fabricated or struct-literal tickets.
-
 use std::sync::Arc;
 
 use vb_core::action::{
@@ -24,7 +18,6 @@ use vb_storage::{FjallJournal, JournalEvent};
 pub(crate) fn shard_count() -> Result<std::num::NonZeroUsize, String> {
     std::num::NonZeroUsize::new(1).ok_or_else(|| "shard count must be non-zero".to_string())
 }
-// ABI digest is now extracted from the journal event after scheduling.
 #[path = "../common/mod.rs"]
 mod common;
 
@@ -101,8 +94,6 @@ fn pending_ticket(runtime: &Runtime, run: RunId) -> Result<ActionTicket, String>
         .ok_or_else(|| format!("run {run:?} has no pending action ticket"))
 }
 
-/// Run the producer workflow once with the given RunId, completing the action.
-/// Returns the actual ticket and the action contract's ABI digest.
 pub(crate) fn produce_completed_run_with_abi(
     path: &std::path::Path,
     run: RunId,

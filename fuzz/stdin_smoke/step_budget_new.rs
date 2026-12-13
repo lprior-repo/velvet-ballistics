@@ -1,12 +1,3 @@
-//! Fuzz target: step_budget_new (FUZZ-001)
-//!
-//! Specifically targets StepBudget::new clamping boundary at MAX_STEP_BUDGET.
-//! Verifies that StepBudget::new never panics for any u64 input and always
-//! produces a remaining value in [0, MAX_STEP_BUDGET].
-//!
-//! Obligation: FUZZ-001 (vb-qi37.2.5)
-//! Command: cargo fuzz run step_budget_new -- -runs=10000
-
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {
     run_with_stdin(fuzz_lib::fuzz_step_budget_new)

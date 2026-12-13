@@ -11,14 +11,9 @@ fn check_time_limit(state: &CollectPaginationState) -> Result<(), EngineError> {
 use std::cell::Cell;
 
 std::thread_local! {
-    /// Thread-local override for the time source used by collect pagination.
-    /// `None` means "no override; use wall clock".
     static TIME_OVERRIDE_MILLIS: Cell<Option<u64>> = const { Cell::new(None) };
 }
 
-/// Returns current time in milliseconds. Defaults to wall clock via
-/// `RealTimeSource`; tests can inject a `DeterministicTimeSource` via the
-/// thread-local override without racing parallel test threads.
 fn millis_since_epoch() -> Result<u64, EngineError> {
     if let Some(override_val) = TIME_OVERRIDE_MILLIS.with(Cell::get) {
         return Ok(override_val);
@@ -33,13 +28,11 @@ fn millis_since_epoch() -> Result<u64, EngineError> {
     })
 }
 
-/// Install a deterministic time source for the current thread (used in tests).
 pub fn install_deterministic_time_source_for_test(source: DeterministicTimeSource) {
     let millis = source.now_millis().unwrap_or(0);
     TIME_OVERRIDE_MILLIS.with(|slot| slot.set(Some(millis)));
 }
 
-/// Restore the real wall-clock time source for the current thread (used in tests).
 pub fn restore_real_time_source_for_test() {
     TIME_OVERRIDE_MILLIS.with(|slot| slot.set(None));
 }

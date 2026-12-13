@@ -1,8 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Gate 10 checks for scalar index references: constants, expressions, slots,
-//! action ids, object/list fields, and jump targets.
-
 use super::{Limits, ensure_below};
 use crate::{ValidationError, ValidationResult};
 use vb_core::ids::{ActionId, SlotIdx, SymbolId};
@@ -69,7 +66,6 @@ fn check_do(
         format_args!("Do input slot"),
         "slot_count",
     )?;
-    // Action ID must be valid (non-sentinel).
     if action.get() == u16::MAX {
         return Err(ValidationError::NodeKindConstraintViolation {
             node_index,

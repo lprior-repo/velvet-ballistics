@@ -1,4 +1,3 @@
-//! Actual Runtime + Fjall shutdown ownership regressions.
 #[path = "shutdown_fixtures.rs"]
 mod fixtures;
 use crate::RuntimeError;

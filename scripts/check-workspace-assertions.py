@@ -8,7 +8,6 @@ import tomllib
 from pathlib import Path
 
 
-# Authoritative master §34: exact 11 members
 ACTIVE_MEMBERS = frozenset(
     {
         "crates/vb_core",
@@ -32,7 +31,6 @@ DEFERRED_MEMBERS = frozenset(
     }
 )
 
-# Excluded: xtask and target/miri-tmp
 EXPECTED_EXCLUDES = frozenset({"xtask", "target/miri-tmp"})
 
 BOUNDARY_CRATES = frozenset({"vb_core", "vb_runtime", "vb_storage", "vb_ipc"})
@@ -44,7 +42,6 @@ FORBIDDEN_RUNTIME_FORMAT_DEPENDENCIES = frozenset(
 )
 DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
 
-# Product package: velvet-ballistics (binary + lib)
 EXPECTED_PACKAGE_NAMES = {
     "crates/vb_core": "vb_core",
     "crates/vb_yaml": "vb_yaml",

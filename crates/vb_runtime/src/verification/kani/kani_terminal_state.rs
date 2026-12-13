@@ -1,13 +1,3 @@
-//! Kani harnesses for VB-REPLAY-006: a terminal run never becomes running again.
-//!
-//! Proved against the production `RunAggregate` membership functions in
-//! `crate::shard::types`: once a run is retained as terminal, every re-entry
-//! path rejects it — runtime-state insert, pending-timer insert, and
-//! pending-action insert — and terminal membership sticks.
-//!
-//! Memory note: CBMC exhausts a 7.7GB box on both harnesses (3 OOM attempts
-//! 2026-11-12); run where more memory is available.
-
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 

@@ -81,10 +81,6 @@ fn nested_steps(step: &crate::StepAst) -> Vec<&crate::StepAst> {
     }
 }
 
-/// Node overhead of one `for_each` construct.
-///
-/// Serial lowering emits list initialization, source taint, start, append,
-/// advance and join. Concurrent lowering emits start, lane end and join.
 pub(in crate::mod_compile_lowering) fn for_each_overhead(
     at_once: Option<u32>,
     body: &[crate::StepAst],

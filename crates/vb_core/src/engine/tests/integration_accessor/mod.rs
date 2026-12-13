@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for accessor evaluation.
 
 use crate::RunFrame;
 use crate::errors::EngineError;
@@ -297,10 +296,6 @@ fn accessor_workflow_with_opts(
     })
 }
 
-// =====================================================================
-// 1. Empty path returns root for all scalar types
-// =====================================================================
-
 #[test]
 fn eval_accessor_with_store_empty_path_returns_root_null() -> Result<(), String> {
     let workflow = accessor_workflow(Box::new([])).map_err(|e| e.to_string())?;
@@ -408,10 +403,6 @@ fn eval_accessor_empty_path_returns_root_blob_without_store() -> Result<(), Stri
     ensure_equal(value, SlotValue::Blob(BlobId::new(9)))
 }
 
-// =====================================================================
-// 2. Object field retrieval: nested, sub-object
-// =====================================================================
-
 #[test]
 fn eval_accessor_nested_object_field_traversal() -> Result<(), String> {
     let workflow = accessor_workflow(
@@ -488,10 +479,6 @@ fn eval_accessor_sub_object_returns_the_object() -> Result<(), String> {
     ensure_equal(value, SlotValue::Object(inner_obj))
 }
 
-// =====================================================================
-// 3. List index: last
-// =====================================================================
-
 #[test]
 fn eval_accessor_list_last_index() -> Result<(), String> {
     let workflow = accessor_workflow(vec![PathSegment::Index(2)].into_boxed_slice())
@@ -510,10 +497,6 @@ fn eval_accessor_list_last_index() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     ensure_equal(value, SlotValue::I64(3))
 }
-
-// =====================================================================
-// 4. Deep nested traversal
-// =====================================================================
 
 #[test]
 fn eval_accessor_three_level_field_traversal_abc() -> Result<(), String> {
@@ -629,10 +612,6 @@ fn eval_accessor_index_then_field_traversal() -> Result<(), String> {
     ensure_equal(value, SlotValue::I64(777))
 }
 
-// =====================================================================
-// 5. Error: null.field, symbol.field, blob.field
-// =====================================================================
-
 #[test]
 fn eval_accessor_rejects_field_on_null() -> Result<(), String> {
     let workflow = accessor_workflow(vec![PathSegment::Field(SymbolId::new(0))].into_boxed_slice())
@@ -695,10 +674,6 @@ fn eval_accessor_rejects_field_on_blob() -> Result<(), String> {
     }
 }
 
-// =====================================================================
-// 6. Error: null[0], i64[0], blob[0]
-// =====================================================================
-
 #[test]
 fn eval_accessor_rejects_index_on_null() -> Result<(), String> {
     let workflow = accessor_workflow(vec![PathSegment::Index(0)].into_boxed_slice())
@@ -756,10 +731,6 @@ fn eval_accessor_rejects_index_on_blob() -> Result<(), String> {
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
-// =====================================================================
-// 7. Error: missing field in nested object, OOB index in nested list
-// =====================================================================
 
 #[test]
 fn eval_accessor_missing_field_in_nested_object_returns_error() -> Result<(), String> {
@@ -834,10 +805,6 @@ fn eval_accessor_oob_index_in_nested_list_returns_error() -> Result<(), String> 
     }
 }
 
-// =====================================================================
-// 8. Error: large index on empty list
-// =====================================================================
-
 #[test]
 fn eval_accessor_large_index_on_empty_list_returns_error() -> Result<(), String> {
     let workflow = accessor_workflow(vec![PathSegment::Index(1_000_000)].into_boxed_slice())
@@ -889,10 +856,6 @@ fn accessor_workflow_rejects_u32_max_index_as_reserved_value() -> Result<(), Str
     }
 }
 
-// =====================================================================
-// 9. Determinism: same input → same output
-// =====================================================================
-
 #[test]
 fn eval_accessor_is_deterministic_for_field_access() -> Result<(), String> {
     let workflow = accessor_workflow(vec![PathSegment::Field(SymbolId::new(3))].into_boxed_slice())
@@ -913,7 +876,6 @@ fn eval_accessor_is_deterministic_for_field_access() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
 
     let mut store2 = test_store();
-    // Re-insert the same object into store2
     let obj2 = store2
         .insert_object(
             vec![ObjectField {
@@ -982,10 +944,6 @@ fn eval_accessor_deterministic_error_same_as_same_error() -> Result<(), String> 
     }
 }
 
-// =====================================================================
-// 10. Chain of fields returns leaf (max depth), 32 fields rejected
-// =====================================================================
-
 #[test]
 fn eval_accessor_chain_of_16_fields_returns_leaf() -> Result<(), String> {
     let chain_len: usize = 16;
@@ -1043,10 +1001,6 @@ fn accessor_workflow_rejects_path_depth_32_exceeds_maximum() -> Result<(), Strin
         Ok(_) => Err("expected path depth rejection".into()),
     }
 }
-
-// =====================================================================
-// 11. Two indexes in a row: list[i][j]
-// =====================================================================
 
 #[test]
 fn eval_accessor_two_indexes_in_a_row() -> Result<(), String> {
@@ -1107,10 +1061,6 @@ fn eval_accessor_two_indexes_index_0_then_index_1() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     ensure_equal(value, SlotValue::I64(20))
 }
-
-// =====================================================================
-// 12. Null inside field/list returns null
-// =====================================================================
 
 #[test]
 fn eval_accessor_null_inside_field_returns_null() -> Result<(), String> {
@@ -1194,13 +1144,8 @@ fn eval_accessor_null_inside_nested_object_returns_null() -> Result<(), String> 
     ensure_equal(value, SlotValue::Null)
 }
 
-// =====================================================================
-// 13. Root slot out of bounds
-// =====================================================================
-
 #[test]
 fn eval_accessor_root_slot_out_of_bounds_returns_error() -> Result<(), String> {
-    // Root slot 10 with slot_count 10 is OOB at workflow construction time.
     let workflow_result = accessor_workflow_with_opts(Box::new([]), 10, SlotIdx::new(10), 10);
     match workflow_result {
         Err(e) => {
@@ -1241,10 +1186,6 @@ fn eval_accessor_with_store_root_slot_out_of_bounds_returns_error() -> Result<()
         }
     }
 }
-
-// =====================================================================
-// Additional edge-case tests
-// =====================================================================
 
 #[test]
 fn eval_accessor_non_empty_path_on_uninitialized_slot_returns_error() -> Result<(), String> {

@@ -1,6 +1,5 @@
 package validation
 
-// CLI envelope contract — defines the xtask command interface
 kind: "cli_envelope"
 schema_version: "1.0.0"
 

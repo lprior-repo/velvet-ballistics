@@ -1,8 +1,3 @@
-//! Reference resource budget model.
-//!
-//! This is the canonical reference implementation for resource budget arithmetic.
-//! Use this to verify the optimized implementation matches this behavior.
-
 mod accumulator;
 
 pub use accumulator::BudgetAccumulator;
@@ -135,16 +130,20 @@ mod tests {
         let mut a = BudgetAccumulator::new();
         a.max_steps_executable = 10;
         a.max_action_tickets = 5;
+        a.max_parallel_in_flight = 3;
 
         let mut b = BudgetAccumulator::new();
         b.max_steps_executable = 7;
         b.max_action_tickets = 8;
+        b.max_parallel_in_flight = 4;
 
         let model = ResourceModel::new();
         let result = model.compute_branch(&a, &b);
 
         assert_eq!(result.max_steps_executable, 10);
         assert_eq!(result.max_action_tickets, 8);
+        assert_eq!(result.max_parallel_in_flight, 4);
+        assert_eq!(model.compute_branch(&b, &a).max_parallel_in_flight, 4);
     }
 
     #[test]
@@ -186,8 +185,9 @@ mod tests {
         let model = ResourceModel::new();
         let result = model.validate_against_policy(&budget, &policy);
 
-        assert!(result.is_err());
-        let violations = result.unwrap_err();
-        assert!(violations.iter().any(|v| v.contains("max_action_tickets")));
+        assert!(matches!(
+            result,
+            Err(violations) if violations.iter().any(|v| v.contains("max_action_tickets"))
+        ));
     }
 }

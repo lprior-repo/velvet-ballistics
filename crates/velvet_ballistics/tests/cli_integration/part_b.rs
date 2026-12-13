@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// Phase 1: YAML parsing — vb_yaml
-// ---------------------------------------------------------------------------
 
 #[test]
 fn yaml_parse_empty_source_returns_error() {
@@ -162,9 +159,6 @@ steps:
     );
 }
 
-// ---------------------------------------------------------------------------
-// Phase 2: Validation — vb_validate
-// ---------------------------------------------------------------------------
 
 #[test]
 fn validate_schema_rejects_bad_version() {
@@ -183,9 +177,6 @@ fn validate_schema_rejects_bad_version() {
     assert!(result.is_err(), "bad version string should fail validation");
 }
 
-// ---------------------------------------------------------------------------
-// Phase 3: Expression engine — vb_expr
-// ---------------------------------------------------------------------------
 
 #[test]
 fn expr_lex_and_parse_simple_addition() {
@@ -307,9 +298,6 @@ fn expr_variable_reference() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Phase 4: Core IR validation
-// ---------------------------------------------------------------------------
 
 #[test]
 fn core_workflow_rejects_out_of_bounds_step() {
@@ -334,9 +322,6 @@ fn core_workflow_rejects_invalid_jump_target() {
     assert!(result.is_err(), "invalid jump target should fail");
 }
 
-// ---------------------------------------------------------------------------
-// Phase 5: Compile pipeline
-// ---------------------------------------------------------------------------
 
 #[test]
 fn compile_rejects_non_utf8_input() {
@@ -373,9 +358,6 @@ fn compile_rejects_invalid_yaml() {
     assert!(result.is_err(), "broken YAML should fail compile");
 }
 
-// ---------------------------------------------------------------------------
-// Phase 6: IPC frame encode/decode roundtrip
-// ---------------------------------------------------------------------------
 
 #[test]
 fn ipc_frame_roundtrip() {
@@ -409,9 +391,6 @@ fn ipc_frame_roundtrip() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Phase 7: Storage record encode/decode roundtrip
-// ---------------------------------------------------------------------------
 
 #[test]
 fn storage_encode_decode_roundtrip() {
@@ -424,9 +403,6 @@ fn storage_encode_decode_roundtrip() {
         label: String,
     }
 
-    // TestPayload has no payload-level record-kind discriminant, so the
-    // default no-op parity check is correct. Implementing the trait is
-    // required by `decode_record`'s new bound.
     impl EnforceKindParity for TestPayload {}
 
     let payload = TestPayload {
@@ -485,7 +461,6 @@ fn storage_corrupt_record_fails_decode() {
         }
     };
 
-    // Corrupt last byte
     if let Some(last) = encoded.last_mut() {
         *last = last.wrapping_add(1);
     }
@@ -494,9 +469,6 @@ fn storage_corrupt_record_fails_decode() {
     assert!(result.is_err(), "corrupted record should fail decode");
 }
 
-// ---------------------------------------------------------------------------
-// Phase 8: Runtime engine signal types
-// ---------------------------------------------------------------------------
 
 #[test]
 fn runtime_signal_debug_format() {

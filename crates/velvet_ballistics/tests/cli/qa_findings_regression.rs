@@ -1,12 +1,3 @@
-//! Regression tests for hands-on QA findings (vb-c5wp6).
-//!
-//! 1. `run` twice into the same durable database must succeed with distinct
-//!    run ids (previously the second run failed at header persistence because
-//!    every execution reused run 1).
-//! 2. Read commands against a nonexistent `--db` must report the missing
-//!    directory instead of "no events found".
-//! 3. `<command> --help` must print scoped usage, not the full command list.
-
 use std::fs;
 use std::path::Path;
 use std::process::Command;

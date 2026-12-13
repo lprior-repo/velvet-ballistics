@@ -1,51 +1,30 @@
 #![forbid(unsafe_code)]
-//! Versioned, deterministic checkpoint representation for collect state.
 
 use serde::{Deserialize, Serialize};
 use vb_core::ids::{ListId, RunId, SlotIdx};
 
 use super::CollectPaginationState;
 
-/// Complete v1 checkpoint of pagination and stale-page lineage metadata.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CollectStatesCheckpointV1 {
-    /// Active pagination states in canonical `(run, collector_slot)` order.
     pub entries: Vec<CollectPaginationState>,
-    /// Previous and stale page lineage in canonical key order.
     pub lineages: Vec<CollectPageLineageCheckpointV1>,
-    /// Items consumed by every collect page delivered so far, including
-    /// collects whose pagination state was already removed at completion.
-    /// Checkpoints written before this field existed do not decode;
-    /// that failure is loud, never a silent reinterpretation.
     pub total_items_consumed: u64,
-    /// Pages delivered by every collect so far, including collects whose
-    /// pagination state was already removed at completion.
-    /// Checkpoints written before this field existed do not decode;
-    /// that failure is loud, never a silent reinterpretation.
     pub total_pages_delivered: u64,
 }
 
-/// V1 checkpoint entry for one collector's page lineage.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CollectPageLineageCheckpointV1 {
-    /// Run owning the collector.
     pub run_id: RunId,
-    /// Collector slot key.
     pub collector_slot: SlotIdx,
-    /// Immediately preceding current page, if present.
     pub previous_page: Option<ListId>,
-    /// Pages older than `previous_page`, in observation order.
     pub stale_pages: Vec<ListId>,
 }
 
-/// Validation failures while restoring a collect checkpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CollectStatesCheckpointV1Error {
-    /// An active pagination key is duplicated.
     DuplicateEntry,
-    /// A page-lineage key is duplicated.
     DuplicateLineage,
-    /// Page lineage has no corresponding active pagination state.
     OrphanLineage,
 }
 

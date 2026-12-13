@@ -1,122 +1,46 @@
-// SPDX-License-Identifier: MIT
-//
-// ============================================================================
-// IN-TREE PRODUCTION-SOURCE MIRROR for budget.rs (budget_bounded scope)
-// ============================================================================
-//
-// This file is the WEAK (production_inner/) production mirror for the
-// `budget_bounded.rs` Verus spec. It is a hand-written structural mirror
-// of the production surface in `crates/vb_core/src/budget.rs` and its
-// `budget/` submodules (`usage.rs`, `loop_body.rs`) with the
-// following substitutions relative to direct `#[path]` inclusion of the
-// production source:
-//
-//   1. Production `use thiserror::Error;` and `#[derive(... serde::Serialize,
-//      serde::Deserialize ...)]` at budget/validate_error.rs:5 / aggregate.rs:16 are NOT re-included.
-//      The mirror uses a `#[derive(Clone, Copy, ...)]` subset that
-//      Verus 0.2026.05.05 can parse without proc-macro support. Field
-//      NAMES and TYPES match production byte-for-byte, so any drift
-//      in the budget.rs field names or discriminant shapes breaks
-//      this mirror.
-//
-//   2. Production `#[error("...")]` thiserror attributes on BudgetError
-//      variants are stripped; the discriminant set is preserved verbatim.
-//      AggregateBudgetError::WorkflowBudget keeps only the discriminant;
-//      its native WorkflowError payload is omitted from this WEAK mirror.
-//      The error Display strings live only in production; the mirror
-//      only carries the discriminant shape.
-//
-//   3. Production method bodies of `WholeWorkflowBudget::compute`,
-//      `BoundednessPolicy::validate`, `validate_aggregate_budget`,
-//      `validate_step_ceilings`, `add_dim`, `sub_dim`,
-//      `aggregate_resource_usage_*` are all replaced by no-op
-//      `loop {}` placeholders marked `#[verifier::external]`. Verus
-//      skips body verification; the spec contracts attached via
-//      `assume_specification` in the companion spec file
-//      `budget_bounded.rs` state the production behavior the spec
-//      proofs discharge.
-//
+//      serde::Deserialize ...)]` at budget/validate_error.rs:3 / aggregate.rs:9 are NOT re-included.
 // DRIFT POLICY: This file MUST be regenerated from
-// `crates/vb_core/src/budget.rs` and its `budget/` submodules
-// (`usage.rs`, `usage_arith.rs`, `loop_body.rs`, `aggregate.rs`, `aggregate_validate.rs`, `validate.rs`, `validate_error.rs`, `compute.rs`, `small_linear.rs`) whenever production changes. The
-// mirror is annotated at the top of every section with the
-// originating production line range so regeneration is mechanical.
-//
-// This file is included by the companion extern file
-// (`verification/verus/extern_budget_bounded.rs`) via `#[path]` so the
-// type declarations are nameable in spec mode. Each production
-// method body is marked `#[verifier::external]` so the body is opaque
-// while the signature participates in `assume_specification` binding
-// in the companion spec file `budget_bounded.rs`.
-//
-// ============================================================================
-// BINDING LEDGER
-// ============================================================================
-//   - `WholeWorkflowBudget`                  <- crates/vb_core/src/budget/compute.rs:21-97
-// Production `crates/vb_core/src/budget/compute.rs:21-97`
-//   - `WholeWorkflowBudget::compute`         <- crates/vb_core/src/budget/compute.rs:104-110
-// Production `crates/vb_core/src/budget/compute.rs:104-110`
-//   - `BoundednessPolicy`                    <- crates/vb_core/src/budget/validate.rs:9-56
-// Production `crates/vb_core/src/budget/validate.rs:9-56`
-//   - `BoundednessPolicy::validate`          <- crates/vb_core/src/budget/validate.rs:88-147
-// Production `crates/vb_core/src/budget/validate.rs:88-147`
-//   - `BudgetError`                          <- crates/vb_core/src/budget/validate_error.rs:10-57
-//   - `AggregateResourceBudget`              <- crates/vb_core/src/budget/aggregate.rs:17-55
-// Production `crates/vb_core/src/budget/aggregate.rs:17-55`
-//   - `AggregateResourceBudget::from_workflow`  <- crates/vb_core/src/budget/aggregate_validate.rs:12-22
+//   - `WholeWorkflowBudget`                  <- crates/vb_core/src/budget/compute.rs:18-49
+// Production `crates/vb_core/src/budget/compute.rs:18-49`
+//   - `WholeWorkflowBudget::compute`         <- crates/vb_core/src/budget/compute.rs:54-60
+// Production `crates/vb_core/src/budget/compute.rs:54-60`
+//   - `BoundednessPolicy`                    <- crates/vb_core/src/budget/validate.rs:6-30
+// Production `crates/vb_core/src/budget/validate.rs:6-30`
+//   - `BoundednessPolicy::validate`          <- crates/vb_core/src/budget/validate.rs:59-118
+// Production `crates/vb_core/src/budget/validate.rs:59-118`
+//   - `BudgetError`                          <- crates/vb_core/src/budget/validate_error.rs:7-54
+//   - `AggregateResourceBudget`              <- crates/vb_core/src/budget/aggregate.rs:10-38
+// Production `crates/vb_core/src/budget/aggregate.rs:10-38`
+//   - `AggregateResourceBudget::from_workflow`  <- crates/vb_core/src/budget/aggregate_validate.rs:10-20
 //   - `AggregateResourceBudget::from_whole_workflow_budget`
-//                                            <- crates/vb_core/src/budget/aggregate_validate.rs:24-58
-// Production `crates/vb_core/src/budget/aggregate_validate.rs:24-58`
-//   - `AggregateResourceCapacity`            <- crates/vb_core/src/budget/aggregate.rs:59-100
-// Production `crates/vb_core/src/budget/aggregate.rs:59-100`
-//   - `AggregateResourceUsage`               <- crates/vb_core/src/budget/aggregate.rs:104-138
-// Production `crates/vb_core/src/budget/aggregate.rs:104-138`
+//                                            <- crates/vb_core/src/budget/aggregate_validate.rs:22-56
+// Production `crates/vb_core/src/budget/aggregate_validate.rs:22-56`
+//   - `AggregateResourceCapacity`            <- crates/vb_core/src/budget/aggregate.rs:42-68
+// Production `crates/vb_core/src/budget/aggregate.rs:42-68`
+//   - `AggregateResourceUsage`               <- crates/vb_core/src/budget/aggregate.rs:72-96
+// Production `crates/vb_core/src/budget/aggregate.rs:72-96`
 //   - `AggregateResourceUsage::try_add_budget`
-//                                            <- crates/vb_core/src/budget/usage_arith.rs:9-123
-// Production `crates/vb_core/src/budget/usage_arith.rs:9-123`
+//                                            <- crates/vb_core/src/budget/usage_arith.rs:8-122
+// Production `crates/vb_core/src/budget/usage_arith.rs:8-122`
 //   - `AggregateResourceUsage::try_subtract_budget`
-//                                            <- crates/vb_core/src/budget/usage_arith.rs:125-239
-// Production `crates/vb_core/src/budget/usage_arith.rs:125-239`
-//   - `AggregateResourceUsage::fits_within`   <- crates/vb_core/src/budget/usage.rs:11-140
-// Production `crates/vb_core/src/budget/usage.rs:11-140`
-//   - `AggregateResourceUsage::check_policy` <- crates/vb_core/src/budget/usage.rs:145-236
-// Production `crates/vb_core/src/budget/usage.rs:145-236`
-//   - `validate_aggregate_budget`            <- crates/vb_core/src/budget/aggregate_validate.rs:125-259
-// Production `crates/vb_core/src/budget/aggregate_validate.rs:125-259`
-//   - `validate_step_ceilings`               <- crates/vb_core/src/budget.rs:24-59
-//   - `add_dim`, `sub_dim`                   <- crates/vb_core/src/budget.rs:61-79
-// Production `crates/vb_core/src/budget.rs:61-79`
-//                                            (pure checked_add / checked_sub;
-//                                             these are the pure decision fns
-//                                             we exercise via `assume_specification`)
+//                                            <- crates/vb_core/src/budget/usage_arith.rs:124-238
+// Production `crates/vb_core/src/budget/usage_arith.rs:124-238`
+//   - `AggregateResourceUsage::fits_within`   <- crates/vb_core/src/budget/usage.rs:9-138
+// Production `crates/vb_core/src/budget/usage.rs:9-138`
+//   - `AggregateResourceUsage::check_policy` <- crates/vb_core/src/budget/usage.rs:140-231
+// Production `crates/vb_core/src/budget/usage.rs:140-231`
+//   - `validate_aggregate_budget`            <- crates/vb_core/src/budget/aggregate_validate.rs:108-242
+// Production `crates/vb_core/src/budget/aggregate_validate.rs:108-242`
+//   - `validate_step_ceilings`               <- crates/vb_core/src/budget.rs:22-50
+//   - `add_dim`, `sub_dim`                   <- crates/vb_core/src/budget.rs:52-70
+// Production `crates/vb_core/src/budget.rs:52-70`
 //   - `count_total_steps`                    <- crates/vb_core/src/budget/loop_body.rs:11-17
-//                                            (pure DFS step counter; spec mirror is
-//                                             `spec_count_total_steps_result` below)
-//
-// ============================================================================
-// TRUST BOUNDARY
-// ============================================================================
-// The production bodies of every fn in this file are NOT verified by
-// Verus. Each exec fn below is `#[verifier::external]` so Verus skips
-// body verification, and the contracts attached via `assume_specification`
-// in the companion spec file (`budget_bounded.rs`) state the production
-// behavior the spec proofs discharge. Drift between the mirror and the
-// production source is reported as binding-debt item outside Verus.
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
 
-// ============================================================================
-// ID types — mirrors of `crates/vb_core/src/ids/mod.rs`
-// ============================================================================
-//
-// The production `ids` module is a `macro_rules!`-generated family of newtype
-// structs (RunId(u64), StepIdx(u16), SlotIdx(u16), ...). The mirror below
-// replicates every type referenced by `budget.rs`. Each type exposes the
-// same constructor / accessor surface the production code uses so a
-// signature drift breaks this mirror.
 
-/// Mirror of `RunId` (u64 newtype) at `crates/vb_core/src/ids/mod.rs:80`.
+// Mirror of `RunId` (u64 newtype) at `crates/vb_core/src/ids/mod.rs:59`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct RunId(pub u64);
 
@@ -129,7 +53,7 @@ impl RunId {
     }
 }
 
-/// Mirror of `StepIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:70`.
+// Mirror of `StepIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:49`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct StepIdx(pub u16);
 
@@ -145,7 +69,7 @@ impl StepIdx {
     }
 }
 
-/// Mirror of `SlotIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:71`.
+// Mirror of `SlotIdx` (u16 newtype) at `crates/vb_core/src/ids/mod.rs:50`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct SlotIdx(pub u16);
 
@@ -161,18 +85,7 @@ impl SlotIdx {
     }
 }
 
-// ============================================================================
-// CompiledNodeKind — restricted mirror used by the spec contract surface
-// ============================================================================
-//
-// The production `CompiledNodeKind` enum at
-// `crates/vb_core/src/workflow/node_kind.rs:14-181` has 34 variants. The
-// mirror below is the spec-side discriminant set the spec proofs reason
-// about. We do NOT mirror every variant because the budget-bounded spec
-// only needs the discriminant shape to refer to node-kind arms in the
-// budget traversal decision fns (ForEachStart / CollectStart / etc.).
-// This mirror is intentionally restricted; the production enum is
-// referenced only by name in the spec contracts.
+// `crates/vb_core/src/workflow/node_kind.rs:12-153` has 34 variants. The
 
 #[allow(non_camel_case_types)]
 #[derive(Clone, Copy)]
@@ -217,12 +130,8 @@ pub enum CompiledNodeKind {
     Other,
 }
 
-// ============================================================================
-// ResourceContract — mirror of `crates/vb_core/src/workflow/resource_contract.rs:8-45`
-// ============================================================================
+// ResourceContract — mirror of `crates/vb_core/src/workflow/resource_contract.rs:6-25`
 
-/// Mirror of `ResourceContract`. Field names and types match production
-/// line-by-line so any drift in budget.rs use sites breaks the mirror.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ResourceContract {
     pub max_steps: u16,
@@ -245,18 +154,9 @@ pub struct ResourceContract {
     pub allows_secret_results: bool,
 }
 
-// ============================================================================
-// WholeWorkflowBudget — production mirror
-// ============================================================================
-//
-// Mirror of `crates/vb_core/src/budget/compute.rs:17-93`. Every field name, type,
-// and visibility matches production exactly. Drift in any field breaks
-// the mirror.
+// Mirror of `crates/vb_core/src/budget/compute.rs:15-47`. Every field name, type,
 
-/// Mirror of production `WholeWorkflowBudget` at
-/// `crates/vb_core/src/budget/compute.rs:17-93`. Field-by-field copy of the
-/// production struct. The exec fn `WholeWorkflowBudget::compute` below
-/// is `#[verifier::external]` and accepts the production signature.
+// `crates/vb_core/src/budget/compute.rs:15-47`. Field-by-field copy of the
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct WholeWorkflowBudget {
     pub max_total_steps: u64,
@@ -292,29 +192,20 @@ pub struct WholeWorkflowBudget {
 }
 
 impl WholeWorkflowBudget {
-    /// Production wrapper for `WholeWorkflowBudget::compute` at
-    /// `crates/vb_core/src/budget/compute.rs:100-106`. Body skipped by Verus;
-    /// contract attached via `assume_specification` in the spec file.
+    // `crates/vb_core/src/budget/compute.rs:52-56`. Body skipped by Verus;
     #[verifier::external]
     pub fn compute(
         _nodes: &[super::workflow::CompiledNode],
         _entry: StepIdx,
         _contract: &ResourceContract,
     ) -> Result<Self, super::workflow::WorkflowError> {
-        // Placeholder body — production logic lives in budget.rs and
-        // is not re-verified here.
         loop {}
     }
 }
 
-// ============================================================================
-// BoundednessPolicy — production mirror
-// ============================================================================
-//
-// Mirror of `crates/vb_core/src/budget/validate.rs:9-56`.
+// Mirror of `crates/vb_core/src/budget/validate.rs:6-30`.
 
-/// Mirror of production `BoundednessPolicy` at
-/// `crates/vb_core/src/budget/validate.rs:9-56`.
+// `crates/vb_core/src/budget/validate.rs:6-30`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct BoundednessPolicy {
     pub max_total_steps: u64,
@@ -343,10 +234,7 @@ pub struct BoundednessPolicy {
 }
 
 impl BoundednessPolicy {
-    /// Production constant `BoundednessPolicy::DEFAULT` at
-    /// `crates/vb_core/src/budget/validate.rs:60-84`. Verus treats this as
-    /// an external constant; the spec mirrors it via
-    /// `spec_boundedness_policy_default` in the companion spec file.
+    // `crates/vb_core/src/budget/validate.rs:33-57`. Verus treats this as
     #[allow(non_upper_case_globals)]
     pub const DEFAULT: Self = Self {
         max_total_steps: 1_000_000,
@@ -374,24 +262,16 @@ impl BoundednessPolicy {
         absolute_max_cost_units: 100_000,
     };
 
-    /// Production wrapper for `BoundednessPolicy::validate` at
-    /// `crates/vb_core/src/budget/validate.rs:88-147`.
+    // `crates/vb_core/src/budget/validate.rs:59-118`.
     #[verifier::external]
     pub fn validate(&self, _budget: &WholeWorkflowBudget) -> Result<(), BudgetError> {
         loop {}
     }
 }
 
-// ============================================================================
-// BudgetError — production mirror (discriminant set)
-// ============================================================================
-//
-// Mirror of `crates/vb_core/src/budget/validate_error.rs:10-57`. The full production
-// enum has 23 variants, all mirrored here.
+// Mirror of `crates/vb_core/src/budget/validate_error.rs:7-54`. The full production
 
-/// Mirror of production `BudgetError` discriminant set at
-/// `crates/vb_core/src/budget/validate_error.rs:10-57`. All 23 production variants
-/// are mirrored.
+// `crates/vb_core/src/budget/validate_error.rs:7-54`. All 23 production variants
 #[derive(Clone, Copy)]
 pub enum BudgetError {
     TotalStepsExceeded { actual: u64, limit: u64 },
@@ -419,16 +299,9 @@ pub enum BudgetError {
     CostUnitsExceeded { actual: u64, limit: u64 },
 }
 
-// ============================================================================
-// Aggregate resource types — production mirror
-// ============================================================================
-//
-// Mirror of `crates/vb_core/src/budget/aggregate.rs:17-283`. These types are the
-// runtime-admission surface that the boundedness policy validates
-// against.
+// Mirror of `crates/vb_core/src/budget/aggregate.rs:10-188`. These types are the
 
-/// Mirror of production `AggregateResourceBudget` at
-/// `crates/vb_core/src/budget/aggregate.rs:17-55`.
+// `crates/vb_core/src/budget/aggregate.rs:10-38`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct AggregateResourceBudget {
     pub max_steps_executable: u32,
@@ -461,8 +334,7 @@ pub struct AggregateResourceBudget {
     pub max_cost_units: u64,
 }
 
-/// Mirror of production `AggregateResourceCapacity` at
-/// `crates/vb_core/src/budget/aggregate.rs:59-100`.
+// `crates/vb_core/src/budget/aggregate.rs:42-68`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct AggregateResourceCapacity {
     pub max_steps_executable: u64,
@@ -493,8 +365,7 @@ pub struct AggregateResourceCapacity {
     pub global_quota_cost_units: u64,
 }
 
-/// Mirror of production `AggregateResourceUsage` at
-/// `crates/vb_core/src/budget/aggregate.rs:104-138`.
+// `crates/vb_core/src/budget/aggregate.rs:72-96`.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub struct AggregateResourceUsage {
     pub max_steps_executable: u64,
@@ -523,15 +394,9 @@ pub struct AggregateResourceUsage {
     pub max_cost_units: u64,
 }
 
-// ============================================================================
-// AggregateBudgetError — production mirror (restricted variants)
-// ============================================================================
-//
-// Mirror of `crates/vb_core/src/budget/aggregate.rs:214-283`.
+// Mirror of `crates/vb_core/src/budget/aggregate.rs:156-188`.
 
-/// Mirror of production `AggregateBudgetError` at
-/// `crates/vb_core/src/budget/aggregate.rs:214-283`. All 9 production discriminants
-/// are mirrored; the native WorkflowBudget payload is omitted.
+// `crates/vb_core/src/budget/aggregate.rs:156-188`. All 9 production discriminants
 #[derive(Clone, Copy)]
 pub enum AggregateBudgetError {
     PolicyExceeded {
@@ -567,18 +432,8 @@ pub enum AggregateBudgetError {
     },
 }
 
-// ============================================================================
-// Extern fns — `#[verifier::external]` wrappers mirroring production
-// signatures
-// ============================================================================
-//
-// These exec fns re-export the production decision logic. Verus skips
-// body verification (the bodies are no-op `loop {}`); the actual
-// contracts are attached via `assume_specification` in the companion
-// spec file (`budget_bounded.rs`).
 
-/// Production wrapper for `WholeWorkflowBudget::compute` at
-/// `crates/vb_core/src/budget/compute.rs:100-106`. Body skipped by Verus.
+// `crates/vb_core/src/budget/compute.rs:52-56`. Body skipped by Verus.
 #[verifier::external]
 pub fn whole_workflow_budget_compute(
     nodes: &[super::workflow::CompiledNode],
@@ -588,8 +443,7 @@ pub fn whole_workflow_budget_compute(
     WholeWorkflowBudget::compute(nodes, entry, contract)
 }
 
-/// Production wrapper for `BoundednessPolicy::validate` at
-/// `crates/vb_core/src/budget/validate.rs:88-147`. Body skipped by Verus.
+// `crates/vb_core/src/budget/validate.rs:59-118`. Body skipped by Verus.
 #[verifier::external]
 pub fn boundedness_policy_validate(
     policy: &BoundednessPolicy,
@@ -598,23 +452,17 @@ pub fn boundedness_policy_validate(
     policy.validate(budget)
 }
 
-/// Production wrapper for `validate_aggregate_budget` at
-/// `crates/vb_core/src/budget/aggregate_validate.rs:125-259`. Body skipped by Verus.
+// `crates/vb_core/src/budget/aggregate_validate.rs:108-242`. Body skipped by Verus.
 #[verifier::external]
 pub fn validate_aggregate_budget(
     budget: &AggregateResourceBudget,
     policy: &BoundednessPolicy,
 ) -> Result<(), AggregateBudgetError> {
-    // Production signature is `pub fn validate_aggregate_budget(...)`
-    // and returns `Result<(), AggregateBudgetError>`.
     let _ = (budget, policy);
     loop {}
 }
 
-/// Production wrapper for `validate_step_ceilings` at
-/// `crates/vb_core/src/budget.rs:24-59`. Body is a faithful copy
-/// of the production body; the local hard-limit constants are part
-/// of that body. Body skipped by Verus.
+// `crates/vb_core/src/budget.rs:22-50`. Body is a faithful copy
 #[verifier::external]
 pub fn validate_step_ceilings(
     budget: &AggregateResourceBudget,
@@ -651,10 +499,7 @@ pub fn validate_step_ceilings(
     Ok(())
 }
 
-/// Production wrapper for `add_dim` at
-/// `crates/vb_core/src/budget.rs:61-69`. Pure checked_add — this
-/// is a pure decision fn and the spec attaches an `assume_specification`
-/// contract in `budget_bounded.rs`.
+// `crates/vb_core/src/budget.rs:52-60`. Pure checked_add — this
 #[verifier::external]
 pub fn add_dim(
     current: u64,
@@ -666,9 +511,7 @@ pub fn add_dim(
         .ok_or(AggregateBudgetError::Overflow { resource })
 }
 
-/// Production wrapper for `sub_dim` at
-/// `crates/vb_core/src/budget.rs:71-79`. Pure checked_sub — pure
-/// decision fn with `assume_specification` contract in the spec.
+// `crates/vb_core/src/budget.rs:62-70`. Pure checked_sub — pure
 #[verifier::external]
 pub fn sub_dim(
     current: u64,
@@ -680,8 +523,7 @@ pub fn sub_dim(
         .ok_or(AggregateBudgetError::Underflow { resource })
 }
 
-/// Production wrapper for `AggregateResourceUsage::try_add_budget` at
-/// `crates/vb_core/src/budget/usage_arith.rs:9-123`.
+// `crates/vb_core/src/budget/usage_arith.rs:8-122`.
 #[verifier::external]
 pub fn aggregate_resource_usage_try_add_budget(
     usage: &AggregateResourceUsage,
@@ -691,8 +533,7 @@ pub fn aggregate_resource_usage_try_add_budget(
     loop {}
 }
 
-/// Production wrapper for `AggregateResourceUsage::try_subtract_budget`
-/// at `crates/vb_core/src/budget/usage_arith.rs:125-239`.
+// at `crates/vb_core/src/budget/usage_arith.rs:124-238`.
 #[verifier::external]
 pub fn aggregate_resource_usage_try_subtract_budget(
     usage: &AggregateResourceUsage,
@@ -702,8 +543,7 @@ pub fn aggregate_resource_usage_try_subtract_budget(
     loop {}
 }
 
-/// Production wrapper for `AggregateResourceUsage::fits_within` at
-/// `crates/vb_core/src/budget/usage.rs:11-140`.
+// `crates/vb_core/src/budget/usage.rs:9-138`.
 #[verifier::external]
 pub fn aggregate_resource_usage_fits_within(
     usage: &AggregateResourceUsage,
@@ -713,8 +553,7 @@ pub fn aggregate_resource_usage_fits_within(
     loop {}
 }
 
-/// Production wrapper for `AggregateResourceUsage::check_policy` at
-/// `crates/vb_core/src/budget/usage.rs:145-236`.
+// `crates/vb_core/src/budget/usage.rs:140-231`.
 #[verifier::external]
 pub fn aggregate_resource_usage_check_policy(
     usage: &AggregateResourceUsage,
@@ -724,32 +563,12 @@ pub fn aggregate_resource_usage_check_policy(
     loop {}
 }
 
-// ============================================================================
-// Companion namespace `crate::workflow` shim
-// ============================================================================
-//
-// This provides the namespace for the budget.rs use sites
-// (`use crate::workflow::CompiledNode` etc.). It is a marker type —
-// production bodies are not re-verified inside Verus.
-//
-// `pub mod limits { ... }` was previously declared here to mirror the
-// production constant `MAX_LIST_ITEMS_PER_VALUE = 65_535` at
-// `crates/vb_core/src/limits.rs:71`. It has been removed because
-// declaring a `pub const` in this mirror triggers a Verus internal
-// error (`VerusErasureCtxt has not been initialized`) on the
-// `--crate-type=lib` invocation that does NOT pass `--no-lifetime`.
-// The constant now lives in the spec file's `verus!` block at
-// `verification/verus/budget_bounded.rs` alongside the four
-// `SPEC_MAX_*` constants. See the binding-ledger comment there for
-// the production source line and the drift detection rationale.
+// `crates/vb_core/src/limits.rs:33`. It has been removed because
 
 pub mod workflow {
     use super::{SlotIdx, StepIdx};
 
-    /// Mirror of production `CompiledNode` at
-    /// `crates/vb_core/src/workflow/node.rs:14-25`. Every field name,
-    /// type, and visibility matches production exactly. Drift in any
-    /// field breaks the mirror.
+    // `crates/vb_core/src/workflow/node.rs:8-14`. Every field name,
     #[derive(Clone, Copy)]
     pub struct CompiledRetryPolicy {
         pub max_attempts: u16,
@@ -765,8 +584,7 @@ pub mod workflow {
         pub kind: super::CompiledNodeKind,
     }
 
-    /// Mirror of production `NodeOutput` at
-    /// `crates/vb_core/src/workflow/node.rs:29-34`.
+    // `crates/vb_core/src/workflow/node.rs:17-20`.
     #[derive(Clone, Copy)]
     pub enum NodeOutput {
         Discard,
@@ -782,16 +600,14 @@ pub mod workflow {
         }
     }
 
-    /// Mirror of production `NodeRouting` at
-    /// `crates/vb_core/src/workflow/node.rs:49-54`.
+    // `crates/vb_core/src/workflow/node.rs:33-36`.
     #[derive(Clone, Copy)]
     pub struct NodeRouting {
         pub next: NodeContinuation,
         pub error: ErrorRouting,
     }
 
-    /// Mirror of production `NodeContinuation` at
-    /// `crates/vb_core/src/workflow/node.rs:58-63`.
+    // `crates/vb_core/src/workflow/node.rs:39-42`.
     #[derive(Clone, Copy)]
     pub enum NodeContinuation {
         End,
@@ -807,8 +623,7 @@ pub mod workflow {
         }
     }
 
-    /// Mirror of production `ErrorRouting` at
-    /// `crates/vb_core/src/workflow/node.rs:104-114`.
+    // `crates/vb_core/src/workflow/node.rs:73-79`.
     #[derive(Clone, Copy)]
     pub enum ErrorRouting {
         None,
@@ -827,9 +642,7 @@ pub mod workflow {
         }
     }
 
-    /// Marker mirror of production `WorkflowError` discriminant set at
-    /// `crates/vb_core/src/workflow/error.rs:13-250`. Restricted to the
-    /// variants referenced by budget.rs.
+    // `crates/vb_core/src/workflow/error.rs:11-103`. Restricted to the
     #[derive(Clone, Copy)]
     pub enum WorkflowError {
         EntryOutOfBounds { entry: StepIdx },
@@ -853,19 +666,3 @@ pub mod workflow {
     }
 }
 
-// ============================================================================
-// Spec-side mirror of the budget limit constants referenced by spec
-// ============================================================================
-//
-// The four `SPEC_MAX_*` constants (SPEC_MAX_STEPS_PER_WORKFLOW,
-// SPEC_MAX_STEP_BUDGET, SPEC_MAX_PARALLEL_IN_FLIGHT,
-// SPEC_MAX_ACTION_TICKETS) AND the `MAX_LIST_ITEMS_PER_VALUE`
-// constant are declared inside the spec file's `verus!` block, NOT
-// here. Declaring a `pub const` in this extern file triggers a Verus
-// internal error (`VerusErasureCtxt has not been initialized`) on
-// the `--crate-type=lib` invocation that does NOT pass `--no-lifetime`;
-// the spec file mirrors each constant with the same value and a
-// binding-ledger comment that cites the production source line. This
-// matches the established workaround used in
-// `extern_signals_try_take.rs`, `extern_signals_invariant.rs`,
-// `extern_vb_vzcuf_PS_006.rs`, and `extern_step_state_machine.rs`.

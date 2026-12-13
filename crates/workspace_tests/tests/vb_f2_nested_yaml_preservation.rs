@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Source-compiled nested activation across one-step budget boundaries.
 
 use vb_compile::compile_workflow;
 use vb_core::{

@@ -1,5 +1,3 @@
-//! Module: run_cancel
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_answer(
@@ -9,7 +7,6 @@ pub(crate) fn cmd_answer(
     db: &std::path::Path,
     output: OutputFormat,
 ) -> ExitCode {
-    // Parse run_id
     let rid = match run_id.parse::<u64>() {
         Ok(id) => vb_core::RunId::new(id),
         Err(e) => {
@@ -28,7 +25,6 @@ pub(crate) fn cmd_answer(
         }
     };
 
-    // Read value_file as bytes (expected to be postcard-encoded SlotValue), bounded to IPC limit.
     let answer_bytes = match crate::file_io::read_file_bounded(
         value_file,
         vb_ipc::MaxPayloadBytes::DEFAULT.get(),
@@ -39,11 +35,8 @@ pub(crate) fn cmd_answer(
         Err(code) => return code,
     };
 
-    // Derive IPC socket path from db path: <db_parent>/<db_stem>.sock
-    // e.g., /var/lib/vb/run.db -> /var/lib/vb/run.sock
     let socket_path = db.with_extension("sock");
 
-    // Connect to the IPC server
     let mut client = match IpcClient::connect(&socket_path) {
         Ok(c) => c,
         Err(e) => {
@@ -65,7 +58,6 @@ pub(crate) fn cmd_answer(
         }
     };
 
-    // Construct the IPC payload
     let payload = IpcPayload::AnswerAsk {
         run_id: rid,
         ticket: selector.wire_ticket(),
@@ -73,7 +65,6 @@ pub(crate) fn cmd_answer(
         taint: None,
     };
 
-    // Send the command
     if let Err(e) = client.send_command(IpcCommand::AnswerAsk, 0, &payload) {
         if output != OutputFormat::Text {
             json_error(
@@ -89,7 +80,6 @@ pub(crate) fn cmd_answer(
         return CliExitCode::IpcError.into();
     }
 
-    // Receive and process the response
     match client.recv_response(vb_ipc::MaxPayloadBytes::DEFAULT) {
         Ok((_header, response)) => match response {
             vb_ipc::server::IpcResponse::AcceptedRun { run_id: _ } => {

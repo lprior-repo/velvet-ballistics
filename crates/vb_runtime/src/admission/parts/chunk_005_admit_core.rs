@@ -1,9 +1,3 @@
-/// Performs the admission gate check for a submit.
-///
-/// - Strict / Journaled: artifact must exist in the store.
-/// - Relaxed: always succeeds.
-///
-/// Returns a `RunAdmission` on success or an `AdmissionError` on rejection.
 pub fn admit_run(
     store: &dyn AcceptedArtifactStore,
     policy: RuntimePolicy,
@@ -53,20 +47,6 @@ fn admit_run_artifact(
     Ok((artifact.digest, Some(decision)))
 }
 
-/// Performs full admission gate check with artifact validation before run creation.
-///
-/// For `RuntimePolicy::Strict` and `RuntimePolicy::Journaled`:
-///   - Loads and validates the accepted artifact from storage
-///   - Checks that the artifact has all 15 gates passing and proof flags set
-///   - Validates that granted capabilities cover the artifact's required capabilities
-///
-/// For `RuntimePolicy::Relaxed`:
-///   - Skips artifact loading and capability checking
-///   - Returns a lightweight RunAdmission with no budget
-///
-/// Returns `Ok(RunAdmission)` on success, or an `AdmissionError` on rejection.
-/// On error, no run frame is allocated, no run state is inserted, and no
-/// `RunAccepted` journal event is recorded.
 pub fn admit_artifact_run(
     store: &dyn AcceptedArtifactStore,
     policy: RuntimePolicy,
@@ -84,10 +64,6 @@ pub fn admit_artifact_run(
     )
 }
 
-/// Performs full artifact admission with a caller-supplied certificate freshness floor.
-///
-/// This preserves relaxed-mode behavior and rejects Strict/Journaled artifacts whose
-/// `accepted_at_seq` is below `required_at_least` after envelope validation.
 pub fn admit_artifact_run_with_certificate_floor(
     store: &dyn AcceptedArtifactStore,
     policy: RuntimePolicy,

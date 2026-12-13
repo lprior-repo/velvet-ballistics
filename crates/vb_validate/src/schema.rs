@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Schema validation for workflow documents.
-//!
-//! Validates required/unknown fields, version strings, trigger declarations,
-//! ID grammar rules, step field shapes, and single-primitive constraints.
 
 use crate::{ValidationError, ValidationResult};
 
@@ -80,10 +76,6 @@ const RESERVED_IDS: &[&str] = &[
     "finish",
 ];
 
-/// Validates a workflow document against the v1 schema.
-///
-/// Checks required fields, unknown fields, version, trigger, IDs,
-/// step fields, and single-primitive rules.
 pub fn validate_workflow_schema(doc: &WorkflowDoc) -> ValidationResult<()> {
     validate_duplicate_fields(doc)?;
     validate_required_fields(doc)?;
@@ -117,7 +109,6 @@ fn validate_no_duplicate_names(fields: &[(String, FieldValue)]) -> ValidationRes
     Ok(())
 }
 
-/// Checks that the version field matches the canonical version string.
 pub fn validate_version(doc: &WorkflowDoc) -> ValidationResult<()> {
     match doc.get_string("version") {
         Some(version) if version == CANONICAL_VERSION => Ok(()),
@@ -130,7 +121,6 @@ pub fn validate_version(doc: &WorkflowDoc) -> ValidationResult<()> {
     }
 }
 
-/// Validates all step and top-level IDs against grammar, reserved words, and duplicates.
 pub fn validate_ids(doc: &WorkflowDoc) -> ValidationResult<()> {
     let name = doc
         .get_string("name")
@@ -161,7 +151,6 @@ pub fn validate_ids(doc: &WorkflowDoc) -> ValidationResult<()> {
     Ok(())
 }
 
-/// Validates step field shapes and the single-primitive constraint.
 pub fn validate_step_fields(doc: &WorkflowDoc) -> ValidationResult<()> {
     let steps = doc
         .get_sequence("steps")
@@ -204,7 +193,6 @@ fn validate_step_unknown_fields(step: &StepDoc) -> ValidationResult<()> {
     Ok(())
 }
 
-/// Ensures exactly one primitive field per step.
 pub fn validate_single_primitive(step: &StepDoc) -> ValidationResult<()> {
     let mut count = 0_usize;
     for (field, _) in &step.fields {
@@ -270,10 +258,6 @@ pub(crate) fn is_valid_id(id: &str) -> bool {
 fn is_reserved_id(id: &str) -> bool {
     RESERVED_IDS.contains(&id)
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 #[cfg(test)]
 #[path = "schema/tests.rs"]

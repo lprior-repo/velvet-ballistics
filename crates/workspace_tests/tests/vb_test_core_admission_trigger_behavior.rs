@@ -1,13 +1,4 @@
 #![forbid(unsafe_code)]
-//! BEHAVIOR tests for vb_core admission control and trigger contract behavior.
-//!
-//! These tests cover:
-//! - Admission policy enforcement behavior (RuntimePolicy)
-//! - Trigger condition evaluation behavior (EngineSignal emission)
-//! - Fail-closed vs fail-open behavior paths (error routing)
-//! - Sharp assertions on exact state transitions (StepState machine)
-//!
-//! All tests use sharp assertions on exact error variants and state transitions.
 
 use vb_core::action::{
     ActionContract, ActionFailure, ActionFailureCode, ActionName, ActionOutputReady, ActionTicket,
@@ -27,10 +18,6 @@ use vb_core::{
     EngineSignal, ErrorHandlerOutcome, StepBudget, drive_deterministic, resume_action_completion,
     resume_action_failure, route_error_handler, step_once,
 };
-
-// ============================================================================
-// Test helpers
-// ============================================================================
 
 fn digest(bytes: u8) -> WorkflowDigest {
     WorkflowDigest::from_bytes([bytes; 32])
@@ -282,17 +269,11 @@ fn do_node_workflow() -> Result<CompiledWorkflow, String> {
     .map_err(|e| e.to_string())
 }
 
-// ============================================================================
-// ADMISSION POLICY ENFORCEMENT BEHAVIOR
-// Tests for RuntimePolicy variant behavior
-// ============================================================================
-
 mod admission_policy_enforcement {
     use super::*;
 
     #[test]
     fn runtime_policy_variants_are_exhaustive() {
-        // Sharp assertion: RuntimePolicy has exactly 3 variants
         match RuntimePolicy::Strict {
             RuntimePolicy::Strict => {}
             RuntimePolicy::Journaled => panic!("should be Strict"),
@@ -315,10 +296,8 @@ mod admission_policy_enforcement {
 
     #[test]
     fn runtime_policy_strict_requires_artifact() {
-        // Strict policy enforces artifact verification
         let policy = RuntimePolicy::Strict;
         assert_eq!(policy, RuntimePolicy::Strict);
-        // Sharp assertion: Strict is not Journaled
         assert_ne!(policy, RuntimePolicy::Journaled);
         assert_ne!(policy, RuntimePolicy::Relaxed);
     }
@@ -366,11 +345,6 @@ mod admission_policy_enforcement {
     }
 }
 
-// ============================================================================
-// TRIGGER CONDITION EVALUATION BEHAVIOR
-// Tests for EngineSignal emission based on step execution
-// ============================================================================
-
 mod trigger_condition_evaluation {
     use super::*;
     use vb_core::workflow::node;
@@ -381,14 +355,11 @@ mod trigger_condition_evaluation {
         let mut run = make_frame(&workflow)?;
         let mut store = vb_core::value_store::ValueStore::new();
 
-        // Precondition: initialize slot so finish doesn't fail
         run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
             .map_err(|e| e.to_string())?;
 
-        // Execute step 0 (Nop-like SetConst)
         let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
 
-        // Sharp assertion: Continue signal emitted
         assert_eq!(result, EngineSignal::Continue);
         assert_eq!(run.pc(), StepIdx::new(1));
         Ok(())
@@ -400,14 +371,12 @@ mod trigger_condition_evaluation {
         let mut run = make_frame(&workflow)?;
         let mut store = vb_core::value_store::ValueStore::new();
 
-        // Initialize and advance to finish step
         run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
             .map_err(|e| e.to_string())?;
         run.set_pc(StepIdx::new(1)).map_err(|e| e.to_string())?;
 
         let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
 
-        // Sharp assertion: Finished signal with exact value
         match result {
             EngineSignal::Finished(value, taint) => {
                 assert_eq!(value, SlotValue::I64(42));
@@ -426,9 +395,7 @@ mod trigger_condition_evaluation {
 
         let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
 
-        // Sharp assertion: AwaitingAction signal
         assert_eq!(result, EngineSignal::AwaitingAction);
-        // PC does not advance for AwaitingAction
         assert_eq!(run.pc(), StepIdx::new(0));
         Ok(())
     }
@@ -528,13 +495,11 @@ mod trigger_condition_evaluation {
         let mut run = make_frame(&workflow)?;
         let mut store = vb_core::value_store::ValueStore::new();
 
-        // Zero budget should emit StepBudgetExhausted immediately
         let mut budget = StepBudget::new(0);
         let result = drive_deterministic(&workflow, &mut run, &mut budget, &mut store)
             .map_err(|e| e.to_string())?;
 
         assert_eq!(result, EngineSignal::StepBudgetExhausted);
-        // No steps executed
         assert_eq!(run.executed(), 0);
         Ok(())
     }
@@ -554,18 +519,12 @@ mod trigger_condition_evaluation {
     }
 }
 
-// ============================================================================
-// FAIL-CLOSED VS FAIL-OPEN BEHAVIOR PATHS
-// Tests for error routing with/without error handlers
-// ============================================================================
-
 mod fail_closed_vs_fail_open {
     use super::*;
     use vb_core::workflow::{node, node_with_handler};
 
     #[test]
     fn error_handler_present_routes_to_handler() -> Result<(), String> {
-        // Workflow where step 2 is the error handler body
         let workflow = workflow_with_error_handler(StepIdx::new(2), StepIdx::new(2))?;
         let mut run = make_frame(&workflow)?;
         let error = CoreError::DivisionByZero;
@@ -573,9 +532,7 @@ mod fail_closed_vs_fail_open {
         let outcome = route_error_handler(&workflow, &mut run, StepIdx::new(0), &error.into())
             .map_err(|e| e.to_string())?;
 
-        // Sharp assertion: Routed outcome
         assert_eq!(outcome, ErrorHandlerOutcome::Routed);
-        // PC should be at handler step
         assert_eq!(run.pc(), StepIdx::new(2));
         Ok(())
     }
@@ -589,10 +546,9 @@ mod fail_closed_vs_fail_open {
         route_error_handler(&workflow, &mut run, StepIdx::new(0), &error.into())
             .map_err(|e| e.to_string())?;
 
-        // Error slot (SlotIdx::new(1)) should contain failed step index as I64
         let slot_value = run.read_slot(SlotIdx::new(1)).map_err(|e| e.to_string())?;
         match slot_value {
-            SlotValue::I64(val) => assert_eq!(*val, 0), // StepIdx(0).get() == 0
+            SlotValue::I64(val) => assert_eq!(*val, 0),
             other => return Err(format!("expected I64 in error slot, got {:?}", other)),
         }
         Ok(())
@@ -607,7 +563,6 @@ mod fail_closed_vs_fail_open {
         let outcome = route_error_handler(&workflow, &mut run, StepIdx::new(0), &error.into())
             .map_err(|e| e.to_string())?;
 
-        // Sharp assertion: NoHandler outcome (fail-closed: error propagates)
         assert_eq!(outcome, ErrorHandlerOutcome::NoHandler);
         Ok(())
     }
@@ -633,7 +588,6 @@ mod fail_closed_vs_fail_open {
         let mut run = make_frame(&workflow)?;
         let mut store = vb_core::value_store::ValueStore::new();
 
-        // Execute the Do node to get into suspended state
         step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
 
         let ticket = action_ticket(1, 0, 1, 1);
@@ -656,7 +610,6 @@ mod fail_closed_vs_fail_open {
         )
         .map_err(|e| e.to_string())?;
 
-        // No handler is configured, so the failure is unhandled and the step is failed.
         assert_eq!(signal, EngineSignal::ActionFailureUnhandled);
         assert_eq!(
             run.step_state(StepIdx::new(0)).map_err(|e| e.to_string())?,
@@ -667,12 +620,11 @@ mod fail_closed_vs_fail_open {
 
     #[test]
     fn division_by_zero_error_routes_correctly() -> Result<(), String> {
-        // Create workflow with expression that will cause division by zero
         let expr = vb_core::workflow::ExprProgram::try_from_ops(
             vec![
-                ExprOp::LoadConst(ConstIdx::new(0)), // push 0
-                ExprOp::LoadConst(ConstIdx::new(1)), // push 1
-                ExprOp::Div,                         // 1/0 - division by zero
+                ExprOp::LoadConst(ConstIdx::new(0)),
+                ExprOp::LoadConst(ConstIdx::new(1)),
+                ExprOp::Div,
             ]
             .into_boxed_slice(),
         )
@@ -729,8 +681,6 @@ mod fail_closed_vs_fail_open {
 
         let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
 
-        // Sharp assertion: DivisionByZero is caught and routed to handler
-        // Continue signal because error routing succeeded
         assert_eq!(result, EngineSignal::Continue);
         assert_eq!(run.pc(), StepIdx::new(2));
         Ok(())
@@ -789,7 +739,6 @@ mod fail_closed_vs_fail_open {
 
         let result = step_once(&workflow, &mut run, &mut store);
 
-        // Sharp assertion: Error propagates (fail-closed)
         match result {
             Err(CoreError::DivisionByZero) => {}
             Err(other) => return Err(format!("expected DivisionByZero, got {:?}", other)),
@@ -799,11 +748,6 @@ mod fail_closed_vs_fail_open {
     }
 }
 
-// ============================================================================
-// SHARP ASSERTIONS ON EXACT STATE TRANSITIONS
-// Tests for StepState machine transitions
-// ============================================================================
-
 mod state_transitions {
     use super::*;
 
@@ -812,13 +756,11 @@ mod state_transitions {
         let workflow = make_simple_workflow()?;
         let mut run = make_frame(&workflow)?;
 
-        // Initial state
         assert_eq!(
             run.step_state(StepIdx::new(0)).map_err(|e| e.to_string())?,
             StepState::Pending
         );
 
-        // Mark running
         run.mark_running(StepIdx::new(0))
             .map_err(|e| e.to_string())?;
         assert_eq!(
@@ -826,7 +768,6 @@ mod state_transitions {
             StepState::Running
         );
 
-        // Mark succeeded
         run.mark_succeeded(StepIdx::new(0))
             .map_err(|e| e.to_string())?;
         assert_eq!(
@@ -846,7 +787,6 @@ mod state_transitions {
         run.mark_succeeded(StepIdx::new(0))
             .map_err(|e| e.to_string())?;
 
-        // Sharp assertion: Cannot transition from Succeeded back to Running
         let result = run.mark_running(StepIdx::new(0));
         assert!(result.is_err());
         match result {
@@ -874,7 +814,6 @@ mod state_transitions {
         run.mark_failed(StepIdx::new(0))
             .map_err(|e| e.to_string())?;
 
-        // Sharp assertion: Cannot transition from Failed to Succeeded
         let result = run.mark_succeeded(StepIdx::new(0));
         assert!(result.is_err());
         match result {
@@ -902,7 +841,6 @@ mod state_transitions {
         run.mark_cancelled(StepIdx::new(0))
             .map_err(|e| e.to_string())?;
 
-        // Sharp assertion: Cannot transition from Cancelled back to Running
         let result = run.mark_running(StepIdx::new(0));
         assert!(result.is_err());
         match result {
@@ -930,7 +868,6 @@ mod state_transitions {
         run.mark_skipped(StepIdx::new(0))
             .map_err(|e| e.to_string())?;
 
-        // Sharp assertion: Cannot transition from Skipped to Failed
         let result = run.mark_failed(StepIdx::new(0));
         assert!(result.is_err());
         match result {
@@ -953,7 +890,6 @@ mod state_transitions {
         let workflow = make_simple_workflow()?;
         let mut run = make_frame(&workflow)?;
 
-        // Waiting state
         run.mark_running(StepIdx::new(0))
             .map_err(|e| e.to_string())?;
         run.mark_waiting(StepIdx::new(0))
@@ -963,7 +899,6 @@ mod state_transitions {
             StepState::Waiting
         );
 
-        // Asking state
         run.mark_running(StepIdx::new(1))
             .map_err(|e| e.to_string())?;
         run.mark_asking(StepIdx::new(1))
@@ -980,9 +915,7 @@ mod state_transitions {
         let workflow = make_simple_workflow()?;
         let mut run = make_frame(&workflow)?;
 
-        // Pending -> Running (allowed)
         assert!(run.mark_running(StepIdx::new(0)).is_ok());
-        // Pending -> Skipped (allowed via Running)
         run.mark_running(StepIdx::new(1))
             .map_err(|e| e.to_string())?;
         run.mark_skipped(StepIdx::new(1))
@@ -999,7 +932,6 @@ mod state_transitions {
         let workflow = make_simple_workflow()?;
         let mut run = make_frame(&workflow)?;
 
-        // Sharp assertion: PC must be within step_count
         let result = run.set_pc(StepIdx::new(9999));
         assert!(result.is_err());
         match result {
@@ -1017,10 +949,8 @@ mod state_transitions {
         let workflow = make_simple_workflow()?;
         let mut run = make_frame(&workflow)?;
 
-        // Sharp assertion: Valid PC values are accepted
         assert!(run.set_pc(StepIdx::new(0)).is_ok());
         assert!(run.set_pc(StepIdx::new(1)).is_ok());
-        // Exactly at step_count is invalid
         assert!(run.set_pc(StepIdx::new(2)).is_err());
         Ok(())
     }
@@ -1030,7 +960,6 @@ mod state_transitions {
         let workflow = make_simple_workflow()?;
         let mut run = make_frame(&workflow)?;
 
-        // Normal increments work
         run.increment_executed().map_err(|e| e.to_string())?;
         assert_eq!(run.executed(), 1);
 
@@ -1044,7 +973,6 @@ mod state_transitions {
         let workflow = make_simple_workflow()?;
         let run = make_frame(&workflow)?;
 
-        // Sharp assertion: Reading uninitialized slot returns specific error
         let result = run.read_slot(SlotIdx::new(0));
         assert!(result.is_err());
         match result {
@@ -1075,7 +1003,6 @@ mod state_transitions {
         let workflow = make_simple_workflow()?;
         let mut run = make_frame(&workflow)?;
 
-        // Sharp assertion: Cannot write taint to uninitialized slot
         let result = run.write_taint(SlotIdx::new(0), Taint::Secret);
         assert!(result.is_err());
         match result {
@@ -1089,10 +1016,6 @@ mod state_transitions {
     }
 }
 
-// ============================================================================
-// RESOURCE CONTRACT ADMISSION BEHAVIOR
-// ============================================================================
-
 mod resource_contract_admission {
     use super::*;
     use vb_core::workflow::node;
@@ -1101,7 +1024,6 @@ mod resource_contract_admission {
     fn resource_contract_default_has_conservative_bounds() {
         let contract = ResourceContract::DEFAULT;
 
-        // Sharp assertions on default bounds
         assert_eq!(contract.max_steps, 10_000);
         assert_eq!(contract.max_slots, 1_024);
         assert_eq!(contract.max_constants, u16::MAX);
@@ -1113,10 +1035,8 @@ mod resource_contract_admission {
 
     #[test]
     fn resource_contract_builder_rejects_excessive_bounds() {
-        // Attempting to create a contract with bounds exceeding hard limits
-        // should be rejected during workflow validation
         let contract = ResourceContract {
-            max_steps: u16::MAX, // Exceeds MAX_STEPS_PER_WORKFLOW
+            max_steps: u16::MAX,
             max_slots: u16::MAX,
             max_constants: u16::MAX,
             max_accessors: u16::MAX,
@@ -1136,7 +1056,6 @@ mod resource_contract_admission {
             allows_secret_results: SecretResultPolicy::Deny,
         };
 
-        // Validation happens in CompiledWorkflow::try_from_parts
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -1163,14 +1082,9 @@ mod resource_contract_admission {
         };
 
         let result = CompiledWorkflow::try_from_parts(parts);
-        // Sharp assertion: Validation should fail due to excessive max_steps
         assert!(result.is_err());
     }
 }
-
-// ============================================================================
-// CAPABILITY ADMISSION BEHAVIOR
-// ============================================================================
 
 mod capability_admission {
     use super::*;
@@ -1180,7 +1094,6 @@ mod capability_admission {
         let caps = CapabilitySet::empty();
         let required = Capability::new("network".into(), ActionId::new(1));
 
-        // Sharp assertion: Empty set grants nothing
         assert!(!caps.grants(&required));
     }
 
@@ -1192,7 +1105,6 @@ mod capability_admission {
         )]));
 
         let required = Capability::new("network".into(), ActionId::new(1));
-        // Sharp assertion: Exact match grants
         assert!(caps.grants(&required));
     }
 
@@ -1202,7 +1114,6 @@ mod capability_admission {
             CapabilitySet::from_grants(Box::new([Capability::new("net".into(), ActionId::new(1))]));
 
         let required = Capability::new("network".into(), ActionId::new(1));
-        // Sharp assertion: Partial prefix does NOT grant
         assert!(!caps.grants(&required));
     }
 
@@ -1214,7 +1125,6 @@ mod capability_admission {
         )]));
 
         let wrong_action = Capability::new("network".into(), ActionId::new(2));
-        // Sharp assertion: Same name but different action does NOT grant
         assert!(!caps.grants(&wrong_action));
     }
 
@@ -1226,7 +1136,6 @@ mod capability_admission {
         )]));
 
         let nested = Capability::new("network.github".into(), ActionId::new(1));
-        // Sharp assertion: Hierarchical prefix does NOT grant
         assert!(!caps.grants(&nested));
     }
 
@@ -1236,7 +1145,6 @@ mod capability_admission {
             CapabilitySet::from_grants(Box::new([Capability::new("".into(), ActionId::new(1))]));
 
         let required = Capability::new("network".into(), ActionId::new(1));
-        // Sharp assertion: Empty name grants nothing
         assert!(!caps.grants(&required));
     }
 
@@ -1245,7 +1153,6 @@ mod capability_admission {
         let required = Capability::new("network".into(), ActionId::new(1));
         let granted = CapabilitySet::empty();
 
-        // CoreError::CapabilityDenied carries the exact capability required
         let error = CoreError::CapabilityDenied {
             action: ActionId::new(1),
             required: required.clone(),
@@ -1267,30 +1174,22 @@ mod capability_admission {
     }
 }
 
-// ============================================================================
-// STEP BUDGET TRIGGER BEHAVIOR
-// ============================================================================
-
 mod step_budget_trigger {
     use super::*;
 
     #[test]
     fn step_budget_zero_never_returns_true() {
         let mut budget = StepBudget::new(0);
-        // Sharp assertion: Zero budget returns false on first try_take
         assert_eq!(budget.try_take().unwrap(), false);
-        // Subsequent tries also return false
         assert_eq!(budget.try_take().unwrap(), false);
     }
 
     #[test]
     fn step_budget_exact_count_succeeds() {
         let mut budget = StepBudget::new(3);
-        // Sharp assertion: Exactly 3 successful takes
         assert_eq!(budget.try_take().unwrap(), true);
         assert_eq!(budget.try_take().unwrap(), true);
         assert_eq!(budget.try_take().unwrap(), true);
-        // Fourth returns false
         assert_eq!(budget.try_take().unwrap(), false);
     }
 
@@ -1309,7 +1208,6 @@ mod step_budget_trigger {
     #[test]
     fn step_budget_clamps_to_max() {
         let budget = StepBudget::new(u64::MAX);
-        // Sharp assertion: u64::MAX is clamped to MAX_STEP_BUDGET
         let max = vb_core::limits::MAX_STEP_BUDGET;
         assert_eq!(budget.remaining(), max);
     }
@@ -1323,22 +1221,16 @@ mod step_budget_trigger {
         run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
             .map_err(|e| e.to_string())?;
 
-        // Budget of 1: only one step should execute
         let mut budget = StepBudget::new(1);
         let result = drive_deterministic(&workflow, &mut run, &mut budget, &mut store)
             .map_err(|e| e.to_string())?;
 
-        // Sharp assertion: Budget exhausted after exactly 1 step
         assert_eq!(result, EngineSignal::StepBudgetExhausted);
         assert_eq!(run.executed(), 1);
         assert_eq!(run.pc(), StepIdx::new(1));
         Ok(())
     }
 }
-
-// ============================================================================
-// EXECUTION SIGNAL EXHAUSTION PATHS
-// ============================================================================
 
 mod signal_exhaustion_paths {
     use super::*;
@@ -1382,7 +1274,6 @@ mod signal_exhaustion_paths {
     #[test]
     fn continue_is_not_terminal() {
         let signal = EngineSignal::Continue;
-        // Sharp assertion: Continue is not equal to any terminal signal
         assert_ne!(signal, EngineSignal::StepBudgetExhausted);
         assert_ne!(
             signal,
@@ -1390,10 +1281,6 @@ mod signal_exhaustion_paths {
         );
     }
 }
-
-// ============================================================================
-// ACTION RESUMPTION BEHAVIOR
-// ============================================================================
 
 mod action_resumption {
     use super::*;
@@ -1404,7 +1291,6 @@ mod action_resumption {
         let mut run = make_frame(&workflow)?;
         let mut store = vb_core::value_store::ValueStore::new();
 
-        // Suspend on Do node
         step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
 
         let ticket = action_ticket(1, 0, 1, 1);
@@ -1427,7 +1313,6 @@ mod action_resumption {
         )
         .map_err(|e| e.to_string())?;
 
-        // Sharp assertion: Output written and PC advanced
         assert_eq!(signal, EngineSignal::Continue);
         assert_eq!(run.pc(), StepIdx::new(1));
         let output = run.read_slot(SlotIdx::new(0)).map_err(|e| e.to_string())?;
@@ -1463,7 +1348,6 @@ mod action_resumption {
         )
         .map_err(|e| e.to_string())?;
 
-        // Sharp assertion: Step marked as Succeeded
         assert_eq!(
             run.step_state(StepIdx::new(0)).map_err(|e| e.to_string())?,
             StepState::Succeeded

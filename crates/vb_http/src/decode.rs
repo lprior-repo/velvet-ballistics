@@ -7,7 +7,6 @@ mod string;
 pub use error::DecodeError;
 pub use limits::DecodeLimits;
 
-/// A root object's selected field after complete bounded JSON validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum IntegerField {
     Missing,
@@ -19,8 +18,6 @@ pub(crate) enum IntegerField {
     },
 }
 
-/// Preserve integer sign and overflow without a floating-point conversion.
-/// The caller applies its field-specific type/range policy after validation.
 pub(crate) fn decode_integer_field(
     body: &[u8],
     limits: DecodeLimits,

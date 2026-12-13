@@ -1,8 +1,6 @@
-    // --- 6. Timer resume order: multiple waits, deterministic processing ---
 
     #[test]
     fn scheduler_timer_fire_processes_correct_run() {
-        // Given a 1-shard runtime with two waiting runs
         let Some(shard_count) = NonZeroUsize::new(1) else {
             return;
         };
@@ -21,7 +19,6 @@
         assert_eq!(runtime.submit_compiled(run2, wf2), Ok(()));
         assert_eq!(runtime.tick_all(), Ok(true));
 
-        // Both runs are now in wait state. Fire captured timer authority for run1 only.
         let Ok(entry1) = runtime.capture_timer_entry(run1) else {
             return;
         };
@@ -33,11 +30,9 @@
         assert_eq!(runtime.timer_entry_fired(entry1), Ok(()));
         assert_eq!(runtime.tick_all(), Ok(true));
 
-        // Then run1 completed but run2 is still waiting
         let snap = runtime.counters_snapshot();
         assert_eq!(snap.runs_completed, 1);
 
-        // run2 is still present (inspect returns Found)
         let inspect = runtime.snapshot_run(run2, 5);
         match inspect {
             Ok(InspectResponse::Found(s)) => {
@@ -54,7 +49,6 @@
             }
         }
 
-        // Now fire captured timer authority for run2.
         let Ok(entry2) = runtime.capture_timer_entry(run2) else {
             return;
         };
@@ -69,11 +63,9 @@
         assert_eq!(snap2.runs_completed, 2);
     }
 
-    // --- 7. Action completion resumes correct run ---
 
     #[test]
     fn scheduler_action_completion_resumes_correct_run_among_many() {
-        // Given a 1-shard runtime with three suspended runs
         let Some(shard_count) = NonZeroUsize::new(1) else {
             return;
         };
@@ -98,8 +90,6 @@
         assert_eq!(submit_action_then_finish(&runtime, run3, wf3), Ok(()));
         assert_eq!(runtime.tick_all(), Ok(true));
 
-        // All three runs are suspended on their Do actions.
-        // Complete only run2's action.
         let ticket = ActionTicket {
             run: run2,
             step: StepIdx::ZERO,
@@ -120,15 +110,12 @@
         assert_eq!(runtime.complete_action_with_output(ticket, output), Ok(()));
         assert_eq!(runtime.tick_all(), Ok(true));
 
-        // Then only run2 completed
         let snap = runtime.counters_snapshot();
         assert_eq!(snap.runs_completed, 1);
 
-        // run1 and run3 are still present and suspended
         assert_suspended_run_is_found(&runtime, run1, 6);
         assert_suspended_run_is_found(&runtime, run3, 6);
 
-        // Verify the completed run's trace shows the finish
         let trace = runtime.list_events(run2);
         match trace {
             Ok(evts) => {
@@ -158,11 +145,9 @@
         }
     }
 
-    // --- 8. No task-per-step: scheduler processes within step budget ---
 
     #[test]
     fn scheduler_no_task_per_step_processes_within_budget() {
-        // Given a runtime with step_budget_per_tick = 100 (sufficient for short workflows)
         let config = ShardConfig {
             command_queue_capacity: 16,
             trace_capacity: 64,
@@ -175,30 +160,22 @@
             return;
         };
         let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, config).expect("valid test configuration");
-        // Use the finished_workflow (SetConst -> Finish, 2 steps)
         let Some(wf) = finished_workflow() else {
             return;
         };
         let run = vb_core::ids::RunId::new(620);
 
-        // When submitting the workflow
         assert_eq!(runtime.submit_direct(run, wf), Ok(()));
-        // A single tick processes the submit command and drives to completion
-        // The scheduler does NOT spawn a task per step; it drives all steps
-        // within the budget of one tick synchronously.
         assert_eq!(runtime.tick_all(), Ok(true));
 
-        // Then the run completes in a single tick (no task-per-step behavior)
         let snap = runtime.counters_snapshot();
         assert_eq!(snap.runs_submitted, 1);
         assert_eq!(snap.runs_completed, 1);
-        // Verify steps executed is exactly 2 (SetConst + Finish)
         assert!(snap.steps_executed >= 2);
     }
 
     #[test]
     fn scheduler_single_tick_does_not_spawn_concurrent_tasks() {
-        // Given a runtime with a suspended run
         let Some(shard_count) = NonZeroUsize::new(1) else {
             return;
         };
@@ -211,16 +188,13 @@
         assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
         assert_eq!(runtime.tick_all(), Ok(true));
 
-        // When inspecting the run, it is in a suspended state with deterministic PC
         assert_eq!(runtime.inspect_run(run, 10), Ok(()));
         assert_eq!(runtime.tick_all(), Ok(true));
         let response = runtime.take_inspect_response(run);
         match response {
             Ok(Some(InspectResponse::Found(snap))) => {
-                // The PC is at step 0 (the Do step that suspended)
                 assert_eq!(snap.run, run);
                 assert_eq!(snap.correlation, 10);
-                // PC should be at the suspended step (0 for our single-node workflow)
                 assert!(snap.pc == StepIdx::ZERO);
             }
             other => {
@@ -556,7 +530,6 @@
         assert_eq!(snapshot.truncated(), truncated);
     }
 
-    // --- Helper: wait-then-finish workflow (SetConst -> WaitUntil -> Finish) ---
 
     fn wait_then_finish_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
         let set_deadline = vb_core::workflow::node(

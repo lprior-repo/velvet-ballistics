@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Scalar and leaf step helpers for `lower_canonical_step` (part_02).
-//!
-//! The dispatcher matches on the `StepPrimitive` discriminant and
-//! delegates each arm here; every helper below is a verbatim relocation
-//! of one former arm body, prefixed by a `let`-`else` that destructures
-//! the already-matched variant.
 
 use super::*;
 use crate::mod_compile_errors::{CompileError, CompileErrors};
@@ -67,7 +61,6 @@ pub(super) fn lower_step_do(
     )?;
     if let Some(slot) = output_slot {
         ctx.step_outputs.insert(step.id.to_string(), slot);
-        // Do action outputs are dynamic; no static type inference
     }
     Ok(())
 }

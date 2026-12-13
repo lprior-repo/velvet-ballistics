@@ -1,25 +1,3 @@
-//! End-to-end workflow YAML generator + property sweep.
-//! Bead: vb-ngv7u
-//! PO: PO-SWEEP-001 (typed compile outcomes), PO-SWEEP-002 (compile
-//! determinism), PO-SWEEP-003 (bounded execution outcomes), PO-SWEEP-004
-//! (hostile-input typed rejection).
-//!
-//! Production bindings:
-//! - `vb_compile::compile_workflow` in crates/vb_compile/src/mod_compile_core.rs
-//! - `drive_deterministic_full` in crates/vb_runtime/src/engine/drive/loop_step.rs
-//! - `RuntimeSignal` in crates/vb_runtime/src/engine/types.rs
-//!
-//! Strategy: a deterministic seeded generator emits YAML workflows spanning
-//! the step alphabet (set/save/do/choose/for_each/wait/ask/repeat/finish)
-//! crossed with header, input, literal, and reference mutations. Every
-//! emitted source must produce a typed outcome (never a panic), compile
-//! deterministically, and — when input-free and compilable — drive to a
-//! typed terminal signal under a fixed step budget.
-//!
-//! Budget: `VB_SWEEP_N` sets generated cases (default 256, cap 8192).
-//! Deep sweep: `VB_SWEEP_N=4096 cargo test -p
-//! velvet-ballistics-workspace-tests --test e2e_yaml_sweep -- --test-threads=1`.
-
 #![forbid(unsafe_code)]
 
 use rand::rngs::StdRng;
@@ -35,21 +13,13 @@ const DRIVE_BUDGET: u64 = 512;
 const SHAPE_COUNT: usize = 9;
 
 const SEEDS: &[&str] = &[
-    // set + finish baseline.
     "version: velvet-ballistics/v1\nname: sweep_set\nwhen:\n  manual: {}\nsteps:\n  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: end\n    finish: { result: \"$seed\" }",
-    // Legacy save + finish baseline.
     "version: velvet-ballistics/v1\nname: sweep_save\nwhen:\n  manual: {}\nsteps:\n  - id: build_result\n    save:\n      output: saved\n      value: '42'\n  - id: done\n    finish:\n      result: saved\n",
-    // choose with branches + otherwise.
     "version: velvet-ballistics/v1\nname: sweep_choose\nwhen:\n  manual: {}\nsteps:\n  - id: flag\n    set:\n      output: flag_value\n      value: \"true\"\n  - id: route\n    choose:\n      branches:\n        - when: \"0\"\n          steps:\n            - id: body_set\n              set:\n                output: branch_value\n                value: \"7\"\n      otherwise: done\n  - id: done\n    finish:\n      result: 0\n",
-    // Bounded for_each over a declared list input.
     "version: velvet-ballistics/v1\nname: sweep_foreach\nwhen:\n  manual: {}\ninputs:\n  entries: {is: list, of: any, max: 4}\nsteps:\n  - id: seed\n    set:\n      output: anchor\n      value: '42'\n  - id: bounded\n    for_each:\n      input: '$input.entries'\n      variable: entry\n      at_once: 1\n      steps:\n        - id: copy_first\n          set:\n            output: copied\n            value: '$entry'\n  - id: done\n    finish:\n      result: anchor\n",
-    // do action boundary (suspends awaiting action).
     "version: velvet-ballistics/v1\nname: sweep_do\nwhen:\n  manual: {}\nsteps:\n  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: act\n    do: { action: \"1\", input: \"$seed\" }\n  - id: end\n    finish: { result: \"$seed\" }",
-    // wait boundary.
     "version: velvet-ballistics/v1\nname: sweep_wait\nwhen:\n  manual: {}\nsteps:\n  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: w\n    wait: { event: \"1\" }\n  - id: end\n    finish: { result: \"$seed\" }",
-    // ask boundary.
     "version: velvet-ballistics/v1\nname: sweep_ask\nwhen:\n  manual: {}\nsteps:\n  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: q\n    ask: { prompt: \"1\" }\n  - id: end\n    finish: { result: \"$seed\" }",
-    // Bounded repeat with do body.
     "version: velvet-ballistics/v1\nname: sweep_repeat\nwhen:\n  manual: {}\nsteps:\n  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: r\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: inner\n          do: { action: \"1\", input: \"$seed\" }\n  - id: end\n    finish: { result: \"$seed\" }",
 ];
 
@@ -225,8 +195,6 @@ fn build_source(seed: u64, variant: u8) -> String {
     source
 }
 
-/// PO-SWEEP-001: every source maps to a typed outcome. Ok carries at least
-/// one node; Err carries at least one diagnostic.
 fn assert_typed_outcome(source: &[u8]) -> Option<CompiledWorkflow> {
     match compile_workflow(source) {
         Ok(workflow) => {
@@ -248,7 +216,6 @@ fn assert_typed_outcome(source: &[u8]) -> Option<CompiledWorkflow> {
     }
 }
 
-/// PO-SWEEP-002: compilation is deterministic for identical bytes.
 fn outcome_disc<T, E>(result: &Result<T, E>) -> u8 {
     match result {
         Ok(_) => 0,
@@ -305,8 +272,6 @@ fn signal_kind(signal: &RuntimeSignal) -> u8 {
     }
 }
 
-/// PO-SWEEP-003: input-free workflows drive to a typed signal under budget,
-/// deterministically across fresh frames.
 fn assert_bounded_drive(workflow: &CompiledWorkflow, source: &[u8]) {
     if !workflow.input_slots().is_empty() {
         return;
@@ -388,7 +353,6 @@ fn sweep_seeds_are_typed_and_deterministic() {
     }
 }
 
-/// PO-SWEEP-004: hostile bytes are rejected with typed diagnostics.
 #[test]
 fn sweep_hostile_inputs_rejected_typed() {
     for hostile in HOSTILE {
@@ -424,9 +388,6 @@ fn sweep_generated_sources_are_typed_and_deterministic() {
     }
 }
 
-/// Outcome census for deep runs. Silent unless `VB_SWEEP_STATS` is set.
-/// Prints Ok/Err totals, per-variant Ok counts, and drive-signal mix so a
-/// deep sweep reports what it actually covered.
 #[test]
 fn sweep_outcome_stats() {
     if std::env::var("VB_SWEEP_STATS").is_err() {
@@ -486,7 +447,6 @@ mod sweep_props {
     use proptest::prelude::*;
 
     proptest! {
-        /// Generated sources across all shape variants stay typed.
         #[test]
         fn prop_generated_source_typed(seed in any::<u64>(), variant in 0..8u8) {
             let source = build_source(seed, variant);

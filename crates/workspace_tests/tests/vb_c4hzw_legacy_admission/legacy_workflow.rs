@@ -3,8 +3,6 @@ use blake3::Hasher;
 use vb_core::ids::{ActionId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::workflow::{CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts};
 
-/// Workflow with genuine Ask step (slot 0), AskResume (slot 1),
-/// Do action (slot 1→2), Finish (slot 2). Three slots.
 pub(super) fn legacy_ask_action_workflow(action: ActionId) -> Result<CompiledWorkflow, String> {
     let mut parts = WorkflowParts {
         semantic_source_identity: None,

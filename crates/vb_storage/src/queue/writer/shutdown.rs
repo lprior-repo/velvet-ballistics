@@ -1,9 +1,6 @@
-//! Durable shutdown owns failed batches until their barrier succeeds.
 use super::{FjallJournal, JournalError, JournalWriterFlushReport, JournalWriterQueue};
 
 impl JournalWriterQueue {
-    /// Stops admission and synchronously commits each accepted batch before
-    /// removing it. Failed batches remain queued and this operation is retryable.
     pub fn shutdown_durable(
         &self,
         journal: &FjallJournal,
@@ -21,8 +18,6 @@ impl JournalWriterQueue {
         Ok(())
     }
 
-    // Admission is closed; every nonempty flush removes at least one item.
-    // Capacity plus one includes the final empty observation.
     fn drain_durable(
         &self,
         journal: &FjallJournal,

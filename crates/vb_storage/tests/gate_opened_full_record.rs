@@ -1,11 +1,3 @@
-//! Wire contract for the durable manual-gate opening event (§77.15).
-//!
-//! `JournalEvent::GateOpenedEvent` carries the gate definition as opened,
-//! its opening time, and the requesting operator under the stable
-//! `RecordKind::GateOpened` tag (48). The codec round-trip, the run-match
-//! enforcement, Fjall persistence across reopen, and the lifecycle-neutral
-//! classification are all pinned here.
-
 #![forbid(unsafe_code)]
 
 use vb_core::ids::{ActionId, RunId};

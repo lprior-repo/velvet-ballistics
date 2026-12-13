@@ -1,14 +1,6 @@
-// =========================================================================
-// BLACKHAT security regression tests
-// =========================================================================
 
 #[test]
 fn blackhat_resource_limits_max_slots_does_not_compare_against_step_count() {
-    // `WorkflowTypes` does not carry the actual slot count, so the validator
-    // must NOT compare `steps.len()` against `max_slots` (that would be a
-    // false-positive rejection whenever steps.len() > max_slots). The check
-    // reduces to: declared `max_slots` must be non-zero and at most the
-    // protocol hard limit.
     let wf = WorkflowTypes {
         inputs: vec![],
         vars: vec![],
@@ -19,7 +11,7 @@ fn blackhat_resource_limits_max_slots_does_not_compare_against_step_count() {
         ],
         resource_contract: ResourceLimits {
             max_steps: 10,
-            max_slots: 1, // declared less than steps.len()=2; must still pass
+            max_slots: 1,
             max_constants: 8_192,
             ..ResourceLimits::default()
         },
@@ -35,18 +27,13 @@ fn blackhat_resource_limits_max_slots_does_not_compare_against_step_count() {
 
 #[test]
 fn blackhat_resource_limits_max_constants_does_not_accept_hard_zero_actual() {
-    // `WorkflowTypes` does not carry the actual constants count, so the
-    // validator must NOT pass `0` as the actual value (that would make the
-    // `actual > declared` check always false, silently masking any
-    // actual-exceeds-declared violation). The check reduces to: declared
-    // `max_constants` must be non-zero and at most the protocol hard limit.
     let wf = WorkflowTypes {
         inputs: vec![],
         vars: vec![],
         secrets: vec![],
         steps: vec![],
         resource_contract: ResourceLimits {
-            max_constants: 1, // declared = 1, hard = 8_192, must pass
+            max_constants: 1,
             ..ResourceLimits::default()
         },
     };

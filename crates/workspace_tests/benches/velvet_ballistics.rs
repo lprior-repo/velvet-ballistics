@@ -1,5 +1,3 @@
-//! Fixture-backed benchmark suite with explicit metadata in benchmark IDs.
-
 #![allow(missing_docs)]
 
 use bytes::Bytes;
@@ -166,8 +164,6 @@ mod tests {
     }
 }
 
-/// Observer function to force materialization of parse result.
-/// Marked no_inline to prevent LLVM from constant-folding the parse.
 #[inline(never)]
 fn parse_and_observe(input: &str) -> usize {
     vb_compile::parse_yaml_events(input)
@@ -206,12 +202,7 @@ fn parse_yaml_benches(c: &mut Criterion) {
     group.bench_with_input(
         BenchmarkId::from_parameter(large_meta),
         &one_mb,
-        |b, input| {
-            // Use a separate observer function to prevent elision.
-            // The key insight: criterion measures b.iter() calls, not what's inside.
-            // So we must ensure the parse actually happens inside the iter closure.
-            checked_iter(b, "parse_yaml_1mb", || parse_and_observe(input.as_str()))
-        },
+        |b, input| checked_iter(b, "parse_yaml_1mb", || parse_and_observe(input.as_str())),
     );
     group.finish();
 }
@@ -1221,9 +1212,6 @@ fn many_step_workflow(count: u16) -> String {
     source
 }
 
-// ===== Taint propagation overhead benchmarks =====
-
-/// Builds a compiled workflow for taint benchmarks that includes one expression program.
 fn taint_expr_workflow(
     name: &str,
     ops: Box<[ExprOp]>,
@@ -1259,11 +1247,8 @@ fn taint_expr_workflow(
     .ok()
 }
 
-/// Group A: Scalar expression evaluation baseline (LoadConst, Add, Mul).
 fn taint_scalar_expr_bench(c: &mut Criterion) {
     let mut group = c.benchmark_group("taint_scalar_expr");
-    // Expression: LoadConst(0) LoadConst(1) Add LoadConst(2) Mul
-    // Computes: (10 + 3) * 7 = 91
     let plan = taint_expr_workflow(
         "bench_taint_scalar",
         Box::from([
@@ -1306,10 +1291,8 @@ fn taint_scalar_expr_bench(c: &mut Criterion) {
     group.finish();
 }
 
-/// Group B: Slot-loading with taint — all Clean vs mixed Clean/Secret.
 fn taint_slot_loading_bench(c: &mut Criterion) {
     let mut group = c.benchmark_group("taint_slot_loading");
-    // Expression: LoadSlot(0) LoadSlot(1) Add LoadSlot(2) Mul
     let plan = taint_expr_workflow(
         "bench_taint_slot_load",
         Box::from([
@@ -1323,7 +1306,6 @@ fn taint_slot_loading_bench(c: &mut Criterion) {
         4,
     );
 
-    // All Clean
     group.bench_function(
         metadata(
             "eval_expr_slot_load_all_clean",
@@ -1362,7 +1344,6 @@ fn taint_slot_loading_bench(c: &mut Criterion) {
         },
     );
 
-    // Mixed Clean/Secret
     group.bench_function(
         metadata(
             "eval_expr_slot_load_mixed_taint",
@@ -1403,13 +1384,7 @@ fn taint_slot_loading_bench(c: &mut Criterion) {
     group.finish();
 }
 
-/// Helper to build a workflow with BuildObject node for taint benchmarks.
 fn taint_build_object_workflow(field_count: u16) -> Option<CompiledWorkflow> {
-    // Node 0: SetConst slot 0 = I64(1)
-    // Node 1: SetConst slot 1 = I64(2)
-    // ... (pre-populate slots with constants)
-    // Node N: BuildObject reading from slots 0..field_count
-    // Node N+1: Finish
     let set_const_count = field_count;
     let build_idx = set_const_count;
     let finish_idx = build_idx.saturating_add(1);
@@ -1476,7 +1451,6 @@ fn taint_build_object_workflow(field_count: u16) -> Option<CompiledWorkflow> {
     .ok()
 }
 
-/// Group C: BuildObject taint joining with varying field counts.
 fn taint_build_object_bench(c: &mut Criterion) {
     let mut group = c.benchmark_group("taint_build_object");
     for field_count in [2_u16, 8, 16] {
@@ -1497,7 +1471,6 @@ fn taint_build_object_bench(c: &mut Criterion) {
                             let mut frame = vb_core::new_run_frame(RunId::new(310), plan);
                             let mut store = vb_core::ValueStore::new();
                             if let Ok(ref mut run) = frame {
-                                // Override some slot taints to Secret for mixed scenario
                                 let override_count = field_count.saturating_div(2);
                                 let mut s = 0_u16;
                                 while s < override_count {
@@ -1525,7 +1498,6 @@ fn taint_build_object_bench(c: &mut Criterion) {
     group.finish();
 }
 
-/// Helper to build a workflow with BuildList node for taint benchmarks.
 fn taint_build_list_workflow(item_count: u16) -> Option<CompiledWorkflow> {
     let set_const_count = item_count;
     let build_idx = set_const_count;
@@ -1586,7 +1558,6 @@ fn taint_build_list_workflow(item_count: u16) -> Option<CompiledWorkflow> {
     .ok()
 }
 
-/// Group D: BuildList taint joining with varying item counts.
 fn taint_build_list_bench(c: &mut Criterion) {
     let mut group = c.benchmark_group("taint_build_list");
     for item_count in [2_u16, 8, 16] {
@@ -1604,7 +1575,6 @@ fn taint_build_list_bench(c: &mut Criterion) {
                         let mut frame = vb_core::new_run_frame(RunId::new(320), plan);
                         let mut store = vb_core::ValueStore::new();
                         if let Ok(ref mut run) = frame {
-                            // Override half the slot taints to Secret
                             let override_count = item_count.saturating_div(2);
                             let mut s = 0_u16;
                             while s < override_count {
@@ -1631,14 +1601,7 @@ fn taint_build_list_bench(c: &mut Criterion) {
     group.finish();
 }
 
-/// Helper to build a full workflow exercising EvalExpr, BuildObject, BuildList, and Finish.
 fn taint_full_workflow() -> Option<CompiledWorkflow> {
-    // Node 0: SetConst slot 0 = I64(10)
-    // Node 1: SetConst slot 1 = I64(3)
-    // Node 2: EvalExpr slot 2 = LoadSlot(0) LoadSlot(1) Add  (result: 13)
-    // Node 3: BuildObject slot 3 = {field_0: slot 0, field_1: slot 2}
-    // Node 4: BuildList slot 4 = [slot 0, slot 2, slot 0]
-    // Node 5: Finish result = slot 2
     let ops: Box<[ExprOp]> = Box::from([
         ExprOp::LoadSlot(SlotIdx::new(0)),
         ExprOp::LoadSlot(SlotIdx::new(1)),
@@ -1720,12 +1683,10 @@ fn taint_full_workflow() -> Option<CompiledWorkflow> {
     .ok()
 }
 
-/// Group E: Full workflow execution with EvalExpr, BuildObject, BuildList, Finish.
 fn taint_full_workflow_bench(c: &mut Criterion) {
     let workflow = taint_full_workflow();
     let mut group = c.benchmark_group("taint_full_workflow");
 
-    // All Clean
     group.bench_function(
         metadata(
             "full_workflow_all_clean",
@@ -1755,7 +1716,6 @@ fn taint_full_workflow_bench(c: &mut Criterion) {
         },
     );
 
-    // Mixed taint: slot 1 is Secret, so EvalExpr result should be DerivedFromSecret
     group.bench_function(
         metadata(
             "full_workflow_mixed_taint",
@@ -1768,17 +1728,6 @@ fn taint_full_workflow_bench(c: &mut Criterion) {
                     let mut frame = vb_core::new_run_frame(RunId::new(331), plan);
                     let mut store = vb_core::ValueStore::new();
                     if let Ok(ref mut run) = frame {
-                        // After SetConst populates slot 1, we need to pre-set taint
-                        // on slot 1 before EvalExpr reads it.
-                        // However SetConst overwrites taint to Clean.
-                        // Instead, we rely on the workflow running normally:
-                        // SetConst writes Clean, then we test that the taint path
-                        // executes correctly even when all slots start Clean.
-                        // To test actual taint propagation, we pre-seed slot 1 with
-                        // Secret taint BEFORE the workflow overwrites it — but since
-                        // SetConst resets to Clean, we test the full path with a
-                        // clean baseline to measure overhead of the taint tracking
-                        // machinery itself.
                         let signal = vb_core::run_until_blocked(
                             black_box(plan),
                             run,
@@ -1799,13 +1748,10 @@ fn taint_full_workflow_bench(c: &mut Criterion) {
     group.finish();
 }
 
-// ===== Submit artifact flow benchmarks =====
-
 fn submit_artifact_benches(c: &mut Criterion) {
     let workflow = vb_compile::compile_workflow(SMALL_WORKFLOW).ok();
     let mut group = c.benchmark_group("submit_artifact");
 
-    // Relaxed policy — no verification, just persist.
     group.bench_function(
         metadata(
             "submit_artifact_relaxed",
@@ -1837,7 +1783,6 @@ fn submit_artifact_benches(c: &mut Criterion) {
         },
     );
 
-    // Journaled policy — structure + checksum validation, no fsync.
     group.bench_function(
         metadata(
             "submit_artifact_journaled",
@@ -1869,7 +1814,6 @@ fn submit_artifact_benches(c: &mut Criterion) {
         },
     );
 
-    // Strict policy — full verification + fsync.
     group.bench_function(
         metadata(
             "submit_artifact_strict",
@@ -1903,8 +1847,6 @@ fn submit_artifact_benches(c: &mut Criterion) {
 
     group.finish();
 }
-
-// ===== WholeWorkflowBudget::compute benchmarks =====
 
 fn budget_compute_benches(c: &mut Criterion) {
     let small_nodes = vb_compile::compile_workflow(SMALL_WORKFLOW).ok();
@@ -2011,12 +1953,9 @@ fn budget_compute_benches(c: &mut Criterion) {
     group.finish();
 }
 
-// ===== Evidence chain event accumulation benchmarks =====
-
 fn evidence_chain_benches(c: &mut Criterion) {
     let mut group = c.benchmark_group("evidence_chain");
 
-    // Benchmark: accumulate N events into a VolatileRuntimeJournal.
     group.bench_function(
         metadata(
             "evidence_chain_accumulate_100_events",
@@ -2070,7 +2009,6 @@ fn evidence_chain_benches(c: &mut Criterion) {
         },
     );
 
-    // Benchmark: accumulate 1000 events.
     group.bench_function(
         metadata(
             "evidence_chain_accumulate_1000_events",
@@ -2124,7 +2062,6 @@ fn evidence_chain_benches(c: &mut Criterion) {
         },
     );
 
-    // Benchmark: snapshot read after 100 events.
     group.bench_function(
         metadata(
             "evidence_chain_snapshot_100_events",
@@ -2152,8 +2089,6 @@ fn evidence_chain_benches(c: &mut Criterion) {
     group.finish();
 }
 
-// ===== Admission gate overhead benchmarks =====
-
 fn admission_gate_benches(c: &mut Criterion) {
     let mut group = c.benchmark_group("admission_gate");
     let digest = WorkflowDigest::from_bytes([0xAB; 32]);
@@ -2166,7 +2101,6 @@ fn admission_gate_benches(c: &mut Criterion) {
     ]));
     let empty_caps = vb_core::CapabilitySet::empty();
 
-    // Relaxed policy — always succeeds, no artifact check.
     group.bench_function(
         metadata(
             "admit_run_relaxed",
@@ -2187,7 +2121,6 @@ fn admission_gate_benches(c: &mut Criterion) {
         },
     );
 
-    // Strict policy with artifact present.
     group.bench_function(
         metadata(
             "admit_run_strict_artifact_present",
@@ -2208,7 +2141,6 @@ fn admission_gate_benches(c: &mut Criterion) {
         },
     );
 
-    // Admission with multiple action capabilities.
     group.bench_function(
         metadata(
             "admit_run_multiple_action_caps",
@@ -2229,7 +2161,6 @@ fn admission_gate_benches(c: &mut Criterion) {
         },
     );
 
-    // Admission with empty capabilities.
     group.bench_function(
         metadata(
             "admit_run_empty_caps",
@@ -2253,8 +2184,6 @@ fn admission_gate_benches(c: &mut Criterion) {
     group.finish();
 }
 
-// ===== Capability check benchmarks =====
-
 fn capability_check_benches(c: &mut Criterion) {
     let mut group = c.benchmark_group("capability_check");
 
@@ -2277,7 +2206,6 @@ fn capability_check_benches(c: &mut Criterion) {
         cap(ActionId::new(2)),
     ]));
 
-    // AnyWorkflow short-circuit.
     group.bench_function(
         metadata(
             "capability_check_any_workflow_grants",
@@ -2292,7 +2220,6 @@ fn capability_check_benches(c: &mut Criterion) {
         },
     );
 
-    // Action match from 10-element set (first element).
     group.bench_function(
         metadata(
             "capability_check_action_match_first",
@@ -2307,7 +2234,6 @@ fn capability_check_benches(c: &mut Criterion) {
         },
     );
 
-    // Action miss from 10-element set.
     group.bench_function(
         metadata(
             "capability_check_action_miss",
@@ -2322,7 +2248,6 @@ fn capability_check_benches(c: &mut Criterion) {
         },
     );
 
-    // Empty set denies all.
     group.bench_function(
         metadata(
             "capability_check_empty_denies",
@@ -2337,7 +2262,6 @@ fn capability_check_benches(c: &mut Criterion) {
         },
     );
 
-    // Mixed capability set check (action + workflow).
     group.bench_function(
         metadata(
             "capability_check_mixed_set",
@@ -2352,7 +2276,6 @@ fn capability_check_benches(c: &mut Criterion) {
         },
     );
 
-    // Full admission capability check via vb_runtime::admission::check_capability.
     group.bench_function(
         metadata(
             "capability_check_admission_gate",
@@ -2374,8 +2297,21 @@ fn capability_check_benches(c: &mut Criterion) {
     group.finish();
 }
 
+#[path = "velvet_ballistics/iteration.rs"]
+mod iteration;
+#[path = "velvet_ballistics/queues.rs"]
+mod queues;
+#[path = "velvet_ballistics/resume.rs"]
+mod resume;
+#[path = "velvet_ballistics/submit.rs"]
+mod submit;
+
 criterion_group!(
     benches,
+    iteration::benches,
+    queues::benches,
+    resume::benches,
+    submit::benches,
     parse_yaml_benches,
     compile_and_validate_benches,
     expression_benches,

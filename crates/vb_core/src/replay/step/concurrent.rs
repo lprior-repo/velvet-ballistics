@@ -37,7 +37,6 @@ fn jump(run: &mut RunFrame, target: StepIdx) -> Result<ReplayAction, ReplayError
     Ok(ReplayAction::Continue(target))
 }
 
-/// Replays one lane body through the same step dispatcher until its lane end.
 fn run_lane(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,

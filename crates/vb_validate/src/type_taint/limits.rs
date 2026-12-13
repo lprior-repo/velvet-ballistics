@@ -1,7 +1,6 @@
 use super::{ResourceLimits, WorkflowTypes};
 use crate::{ValidationError, ValidationResult};
 
-/// Validates resource contract bounds against protocol hard limits.
 pub fn validate_resource_limits(
     workflow: &WorkflowTypes,
     hard_limits: &ResourceLimits,
@@ -12,21 +11,11 @@ pub fn validate_resource_limits(
         workflow.resource_contract.max_steps,
         hard_limits.max_steps,
     )?;
-    // `WorkflowTypes` does not carry the actual slot count, so we can only
-    // check the declared bound against the protocol hard limit. Using
-    // `workflow.steps.len()` here would be a copy-paste error (it is the
-    // step count, not the slot count) and would produce false-positive
-    // `LimitExceeded` errors whenever steps.len() > max_slots.
     check_declared_bound(
         "max_slots",
         workflow.resource_contract.max_slots,
         hard_limits.max_slots,
     )?;
-    // `WorkflowTypes` does not carry the actual constants count, so the
-    // actual-vs-declared check is not possible. Passing `0` here would make
-    // the `actual > declared` check always false, silently masking any
-    // actual-exceeds-declared violation. The declared bound check is the
-    // strongest check we can perform on this struct.
     check_declared_bound(
         "max_constants",
         workflow.resource_contract.max_constants,
@@ -98,10 +87,6 @@ pub fn validate_resource_limits(
         hard_limits.max_journal_batch_bytes,
     )
 }
-
-// ---------------------------------------------------------------------------
-// Internal: resource checking
-// ---------------------------------------------------------------------------
 
 fn check_resource_bound(
     resource: &str,

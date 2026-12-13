@@ -1,5 +1,3 @@
-//! Per-cell owned shipping assertions over the frozen nested matrix.
-
 use vb_core::SlotValue;
 
 use crate::flow::{one_over_refusal, run_cell};

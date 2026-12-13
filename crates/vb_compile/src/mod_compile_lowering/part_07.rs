@@ -13,7 +13,6 @@ use vb_core::{
     StepIdx, WorkflowDigest, WorkflowError, WorkflowParts,
 };
 
-/// Lowers a `repeat` primitive into retry IR nodes.
 pub fn lower_repeat(
     id: StepIdx,
     max_attempts: u16,
@@ -55,23 +54,17 @@ pub fn lower_repeat(
     ])
 }
 
-/// Type-safe discriminator for the two legal `wait` shapes.
-///
-/// Replaces the previous `is_event: bool` parameter, which allowed invalid
-/// combinations such as passing `is_event = false` with a `timeout_slot`,
-/// which would be silently discarded.
 #[non_exhaustive]
 pub enum WaitKind {
-    /// `wait.until` — waits until a deadline slot is reached; no timeout.
-    Until { deadline: SlotIdx },
-    /// `wait.event` — waits for an event slot, with an optional timeout.
+    Until {
+        deadline: SlotIdx,
+    },
     Event {
         event: SlotIdx,
         timeout: Option<SlotIdx>,
     },
 }
 
-/// Lowers a `wait` primitive into `WaitUntil` or `WaitEvent` IR nodes.
 pub fn lower_wait(id: StepIdx, kind: WaitKind, builder: &mut SlotCompiler) -> CompiledNode {
     let compiled_kind = match kind {
         WaitKind::Until { deadline } => {
@@ -94,7 +87,6 @@ pub fn lower_wait(id: StepIdx, kind: WaitKind, builder: &mut SlotCompiler) -> Co
     node(id, compiled_kind, None, None)
 }
 
-/// Lowers an `ask` primitive into `Ask` and `AskResume` IR nodes.
 pub fn lower_ask(
     id: StepIdx,
     prompt: SlotIdx,
@@ -134,16 +126,11 @@ pub fn lower_ask(
     ])
 }
 
-/// Lowers a `finish` primitive into a terminal `Finish` node.
 pub fn lower_finish(id: StepIdx, result: SlotIdx, builder: &mut SlotCompiler) -> CompiledNode {
     builder.record_slot(result);
     node(id, CompiledNodeKind::Finish { result }, None, None)
 }
 
-/// Mutable slot compiler state for building node arrays.
-///
-/// Tracks slot allocation, constant pool, expression programs, accessor
-/// programs, and input slot metadata during step lowering.
 #[derive(Debug)]
 pub struct SlotCompiler {
     pub(super) body_depth: u16,

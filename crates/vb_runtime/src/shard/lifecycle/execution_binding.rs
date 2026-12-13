@@ -1,4 +1,3 @@
-//! Bind the exact execution tuple to the independently checked accepted artifact.
 use crate::admission::{AcceptedArtifactStore, ArtifactEnvelopeError};
 use crate::{RuntimeError, RuntimeResult};
 use vb_core::{ActionContract, CompiledWorkflow, RuntimePolicy, WorkflowDigest};
@@ -66,10 +65,6 @@ fn compare_execution_tuple(
     Ok(())
 }
 
-/// Compares submitter action ABI digests against the accepted artifact's
-/// contracts before the full contract-equality comparison, so a divergent
-/// submitter contract surfaces as a specific `AdmissionActionAbiDigestMismatch`
-/// rather than a generic `AdmissionArtifactInvalid`.
 fn compare_action_abi_digests(
     artifact: &AcceptedArtifact,
     contracts: &[ActionContract],

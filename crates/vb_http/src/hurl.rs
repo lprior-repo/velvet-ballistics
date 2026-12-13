@@ -1,5 +1,3 @@
-//! Pure, bounded Hurl subset. Bodies remain opaque; this module performs no I/O.
-
 #[path = "hurl_evaluation.rs"]
 mod evaluation;
 #[path = "hurl_headers.rs"]

@@ -1,5 +1,3 @@
-//! Module: events
-
 use crate::app_impl::prelude::*;
 use crate::inspect::write_vb_kyyf_trace;
 use crate::replay::{event_to_json, write_locked_read_surface};

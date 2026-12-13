@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Shared helper functions for primitive handlers.
 
 use vb_core::errors::EngineError;
 use vb_core::frame::RunFrame;
@@ -20,10 +19,6 @@ pub(crate) fn empty_list() -> Box<[SlotValue]> {
     Vec::<SlotValue>::new().into_boxed_slice()
 }
 
-/// Builds a 2-element iterator state list encoding `(source_id, cursor)`.
-/// This is the compact alternative to materializing the tail of the source
-/// list on every iteration step. Both `source_id` and `cursor` are stored
-/// as `SlotValue::I64`; the state list is immutable once inserted.
 pub(crate) fn build_iterator_state(
     source_id: ListId,
     cursor: usize,
@@ -36,8 +31,6 @@ pub(crate) fn build_iterator_state(
     Ok(vec![SlotValue::I64(source_token), SlotValue::I64(cursor_token)].into_boxed_slice())
 }
 
-/// Decodes a 2-element iterator state list into `(source_id, cursor)`.
-/// Returns an internal-invariant error on a malformed state.
 pub(crate) fn decode_iterator_state(items: &[SlotValue]) -> Result<(ListId, usize), EngineError> {
     if items.len() != 2 {
         return Err(EngineError::InternalInvariantViolation {

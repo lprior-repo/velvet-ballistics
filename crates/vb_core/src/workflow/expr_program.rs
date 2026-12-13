@@ -1,28 +1,22 @@
 #![forbid(unsafe_code)]
-//! Bounded postfix expression bytecode programs and stack validation.
 
 use crate::errors::{CoreError, CoreResult};
 use crate::ids::{AccessorIdx, ConstIdx, SlotIdx};
 use crate::limits::{MAX_EXPRESSION_OPS, MAX_EXPRESSION_STACK};
 use serde::{Deserialize, Serialize};
 
-/// Bounded postfix expression bytecode program.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExprProgram {
-    /// Postfix bytecode operations.
     pub ops: Box<[ExprOp]>,
-    /// Maximum stack entries required by this program.
     pub max_stack: u8,
 }
 
 impl ExprProgram {
-    /// Builds a program and computes the exact required stack depth.
     pub fn try_from_ops(ops: Box<[ExprOp]>) -> CoreResult<Self> {
         let max_stack = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK)?;
         Ok(Self { ops, max_stack })
     }
 
-    /// Builds a program from untrusted parts and rejects stale stack metadata.
     pub fn try_from_parts(ops: Box<[ExprOp]>, max_stack: u8) -> CoreResult<Self> {
         let computed = check_expr_stack_bound(&ops, max_stack)?;
         if computed == max_stack {
@@ -35,71 +29,40 @@ impl ExprProgram {
     }
 }
 
-/// Postfix expression bytecode operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ExprOp {
-    /// Push a runtime slot value.
     LoadSlot(SlotIdx),
-    /// Push a constant-pool value.
     LoadConst(ConstIdx),
-    /// Push a value resolved by an accessor program.
     LoadAccessor(AccessorIdx),
-    /// Equality comparison.
     Eq,
-    /// Inequality comparison.
     NotEq,
-    /// Greater-than comparison.
     Gt,
-    /// Greater-than-or-equal comparison.
     Gte,
-    /// Less-than comparison.
     Lt,
-    /// Less-than-or-equal comparison.
     Lte,
-    /// Boolean conjunction.
     And,
-    /// Boolean disjunction.
     Or,
-    /// Boolean negation.
     Not,
-    /// Numeric addition.
     Add,
-    /// Numeric subtraction.
     Sub,
-    /// Numeric multiplication.
     Mul,
-    /// Numeric division.
     Div,
-    /// `contains` helper.
     Contains,
-    /// `starts_with` helper.
     StartsWith,
-    /// `ends_with` helper.
     EndsWith,
-    /// `has` helper.
     Has,
-    /// `exists` helper.
     Exists,
-    /// `length` helper.
     Length,
-    /// `empty` helper.
     Empty,
-    /// `append` helper.
     Append,
-    /// `append_if` helper.
     AppendIf,
-    /// `merge` helper.
     Merge,
-    /// `sum` helper.
     Sum,
-    /// `count` helper.
     Count,
-    /// `unique` helper.
     Unique,
 }
 
-/// Validates stack effects and returns the exact required stack depth.
 pub fn check_expr_stack_bound(ops: &[ExprOp], capacity: u8) -> CoreResult<u8> {
     validate_expr_op_count(ops)?;
     let mut depth = 0u8;
@@ -177,6 +140,3 @@ const fn expr_stack_effect(op: ExprOp) -> StackEffect {
 const fn effect(pop: u8, push: u8) -> StackEffect {
     StackEffect { pop, push }
 }
-
-// ============================================================================
-// Lifecycle state machine

@@ -138,7 +138,6 @@ const fn resource_contract(
     }
 }
 
-// -- WorkflowError exact variant assertions --
 
 #[test]
 fn workflow_error_empty_nodes_exact_variant() -> Result<(), String> {
@@ -322,11 +321,7 @@ fn workflow_error_empty_branch_table_exact_variant() -> Result<(), String> {
     }
 }
 
-// =========================================================================
-// Adversarial BDD tests -- workflow validation attack vectors
-// =========================================================================
 
-// --- Empty nodes attack vector ---
 
 #[test]
 fn workflow_empty_nodes_rejected_with_empty_nodes_error() -> Result<(), String> {
@@ -353,7 +348,6 @@ fn workflow_empty_nodes_rejected_with_empty_nodes_error() -> Result<(), String> 
     }
 }
 
-// --- Entry step beyond node array ---
 
 #[test]
 fn workflow_entry_step_at_node_count_rejected_with_entry_out_of_bounds() -> Result<(), String> {
@@ -375,7 +369,7 @@ fn workflow_entry_step_at_node_count_rejected_with_entry_out_of_bounds() -> Resu
         constants: Box::new([]),
         slot_count: 0,
         symbols_count: 0,
-        entry: StepIdx::new(1), // exactly at len
+        entry: StepIdx::new(1),
         resource_contract: resource_contract(1, 0, 0, 0, 0),
         step_names: Box::new([]),
     };
@@ -386,7 +380,6 @@ fn workflow_entry_step_at_node_count_rejected_with_entry_out_of_bounds() -> Resu
     }
 }
 
-// --- SetConst with out-of-bounds constant pool index ---
 
 #[test]
 fn workflow_set_const_out_of_bounds_constant_returns_const_out_of_bounds() -> Result<(), String> {
@@ -410,7 +403,6 @@ fn workflow_set_const_out_of_bounds_constant_returns_const_out_of_bounds() -> Re
     }
 }
 
-// --- Copy with out-of-bounds source slot ---
 
 #[test]
 fn workflow_copy_out_of_bounds_source_slot_returns_slot_out_of_bounds() -> Result<(), String> {
@@ -432,7 +424,6 @@ fn workflow_copy_out_of_bounds_source_slot_returns_slot_out_of_bounds() -> Resul
     }
 }
 
-// --- EvalExpr with out-of-bounds expression index ---
 
 #[test]
 fn workflow_eval_expr_out_of_bounds_returns_expression_wrapped_error() -> Result<(), String> {
@@ -458,7 +449,6 @@ fn workflow_eval_expr_out_of_bounds_returns_expression_wrapped_error() -> Result
     }
 }
 
-// --- Node with output slot beyond slot_count ---
 
 #[test]
 fn workflow_node_output_slot_out_of_bounds_returns_slot_out_of_bounds() -> Result<(), String> {
@@ -478,7 +468,6 @@ fn workflow_node_output_slot_out_of_bounds_returns_slot_out_of_bounds() -> Resul
     }
 }
 
-// --- Jump target out of bounds ---
 
 #[test]
 fn workflow_jump_target_out_of_bounds_returns_step_out_of_bounds() -> Result<(), String> {
@@ -499,7 +488,6 @@ fn workflow_jump_target_out_of_bounds_returns_step_out_of_bounds() -> Result<(),
     }
 }
 
-// --- Finish with result slot out of bounds ---
 
 #[test]
 fn workflow_finish_result_slot_out_of_bounds_returns_slot_out_of_bounds() -> Result<(), String> {
@@ -521,7 +509,6 @@ fn workflow_finish_result_slot_out_of_bounds_returns_slot_out_of_bounds() -> Res
     }
 }
 
-// --- Nop with next step out of bounds ---
 
 #[test]
 fn workflow_nop_next_step_out_of_bounds_returns_step_out_of_bounds() -> Result<(), String> {
@@ -540,7 +527,6 @@ fn workflow_nop_next_step_out_of_bounds_returns_step_out_of_bounds() -> Result<(
     }
 }
 
-// --- Resource contract max_steps set to 0 with 1 node ---
 
 #[test]
 fn workflow_zero_max_steps_with_one_node_returns_resource_contract_exceeded() -> Result<(), String>
@@ -576,7 +562,6 @@ fn workflow_zero_max_steps_with_one_node_returns_resource_contract_exceeded() ->
     }
 }
 
-// --- BuildList with slot out of bounds ---
 
 #[test]
 fn workflow_build_list_slot_out_of_bounds_returns_slot_out_of_bounds() -> Result<(), String> {
@@ -598,7 +583,6 @@ fn workflow_build_list_slot_out_of_bounds_returns_slot_out_of_bounds() -> Result
     }
 }
 
-// --- TogetherStart with out-of-bounds branch target ---
 
 #[test]
 fn workflow_together_start_branch_out_of_bounds_returns_step_out_of_bounds() -> Result<(), String> {
@@ -625,7 +609,6 @@ fn workflow_together_start_branch_out_of_bounds_returns_step_out_of_bounds() -> 
     }
 }
 
-// --- TogetherStart with out-of-bounds join target ---
 
 #[test]
 fn workflow_together_start_join_out_of_bounds_returns_step_out_of_bounds() -> Result<(), String> {
@@ -651,7 +634,6 @@ fn workflow_together_start_join_out_of_bounds_returns_step_out_of_bounds() -> Re
     }
 }
 
-// --- TogetherJoin with branch_count=0 is rejected ---
 
 #[test]
 fn workflow_together_join_zero_branch_count_returns_resource_exceeded() -> Result<(), String> {
@@ -676,7 +658,6 @@ fn workflow_together_join_zero_branch_count_returns_resource_exceeded() -> Resul
     }
 }
 
-// --- RepeatStart with max_attempts=0 is rejected ---
 
 #[test]
 fn workflow_repeat_start_zero_max_attempts_returns_resource_exceeded() -> Result<(), String> {
@@ -706,7 +687,6 @@ fn workflow_repeat_start_zero_max_attempts_returns_resource_exceeded() -> Result
     }
 }
 
-// --- Node ID mismatch at different positions ---
 
 #[test]
 fn workflow_second_node_id_mismatch_returns_node_id_mismatch() -> Result<(), String> {
@@ -733,7 +713,6 @@ fn workflow_second_node_id_mismatch_returns_node_id_mismatch() -> Result<(), Str
     }
 }
 
-// --- CompiledWorkflow accessor and constant lookup return None for invalid indices ---
 
 #[test]
 fn compiled_workflow_constant_returns_none_for_out_of_bounds() -> Result<(), String> {

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Shared fixtures and helpers for the Together shipping scenarios.
 
 use core::num::NonZeroUsize;
 use std::sync::Arc;
@@ -15,7 +14,6 @@ pub(crate) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 pub(crate) const RUN: RunId = RunId::new(8_101);
 
-/// Three declared branches with distinguishable results, no external inputs.
 pub(crate) const FANOUT: &str = r#"version: velvet-ballistics/v1
 name: together_shipping_fanout
 when: {manual: {}}
@@ -41,7 +39,6 @@ steps:
     finish: {result: '$step.fanout'}
 "#;
 
-/// First branch reads a secret input; the second is a constant branch.
 pub(crate) const TAINTED_FANOUT: &str = r#"version: velvet-ballistics/v1
 name: together_shipping_taint
 when: {manual: {}}
@@ -63,7 +60,6 @@ steps:
     finish: {result: '$step.fanout'}
 "#;
 
-/// Second branch fails; the handler on the Together step must take over.
 pub(crate) const FAILING_FANOUT: &str = r#"version: velvet-ballistics/v1
 name: together_shipping_failure
 when: {manual: {}}
@@ -159,7 +155,6 @@ pub(crate) fn events(live: &Live) -> TestResult<Vec<JournalEvent>> {
     Ok(live.journal.events_for_run_full(RUN)?)
 }
 
-/// Persists a rewritten event prefix in a fresh store for rejection probes.
 pub(crate) fn journal_with(
     events: &[JournalEvent],
 ) -> TestResult<(tempfile::TempDir, Arc<FjallJournal>)> {

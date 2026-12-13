@@ -1,10 +1,3 @@
-//! Deep-nesting TCO regression: iterative digest walks preserve recursive bytes.
-//!
-//! 64-deep digests equal the recursive baseline; 65-deep fails closed with
-//! `PrimitiveLoweringLimitExceeded` on a bounded stack. Baselines below are
-//! test-local recursive references mirroring the pre-TCO byte order
-//! (pre-order + `TAG_END`), independent of the production heap-stack engine.
-
 use crate::mod_compile_lowering::part_05::{digest_author_value, digest_step_primitive};
 use crate::{AuthorEntry, AuthorValue, CompileError, StepAst, StepPrimitive};
 use blake3::Hasher;
@@ -313,7 +306,6 @@ fn foreach_wrap(id: &str, body: Vec<StepAst>) -> StepAst {
     }
 }
 
-/// `levels` ForEach wrappers around a Set leaf. Innermost Set depth == `levels`.
 fn build_foreach_chain(levels: usize) -> StepPrimitive {
     let mut body = vec![set_leaf("leaf")];
     let mut remaining = levels;

@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Runtime admission requires checked artifact evidence bound to the actual payload.
-//! Historical proof flags and gate counts do not establish that authority.
 
 use proptest::{prop_assert_eq, proptest};
 use vb_core::artifact::ArtifactEvidence;

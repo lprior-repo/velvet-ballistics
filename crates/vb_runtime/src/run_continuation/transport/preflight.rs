@@ -3,7 +3,6 @@ use super::{TransportFailure, operation::Operation};
 use vb_core::value_store::transport::{CheckpointShape, CheckpointWireCursor as Cursor};
 use vb_core::value_store::transport::{CheckpointTransportError as Error, preflight_checkpoint};
 
-/// Unforgeable witness borrowing precisely the input and independent authority.
 pub(super) struct Witness<'a> {
     pub(super) bytes: &'a [u8],
     pub(super) authority: &'a ContinuationAuthority,
@@ -25,12 +24,9 @@ pub(super) fn inspect<'a>(
     preflight_checkpoint(&mut cursor, &mut op.budget, shape)?;
     attempts(&mut cursor, authority, op)?;
     cursor.matching(op.known(&authority.admission)?)?;
-    // Both supported terminal cuts require genuinely empty pagination AND lineage.
     if cursor.length(0, "collect_entries")? != 0 || cursor.length(0, "collect_lineages")? != 0 {
         return Err(Error::Malformed("collect_tables").into());
     }
-    // The checkpoint serializes both cumulative collect counters after the
-    // two empty tables; skipping them shifts every later authority match.
     cursor.unsigned(64)?;
     cursor.unsigned(64)?;
     cursor.matching(op.known(&authority.contracts)?)?;

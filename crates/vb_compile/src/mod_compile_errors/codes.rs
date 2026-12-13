@@ -6,7 +6,6 @@ use thiserror::Error;
 use vb_core::{ActionId, HasSymbolicCode, SideEffect, SymbolicCode, WorkflowError};
 
 impl CompileError {
-    /// Stable machine-readable validation diagnostic code.
     #[must_use]
     pub fn code(&self) -> SymbolicCode {
         let s: &'static str = match self {
@@ -96,18 +95,12 @@ impl CompileError {
             Self::Validation(error) => validation_error_code(error),
             Self::CanonicalYaml { category, .. } => canonical_yaml_code(category),
         };
-        // Safety invariant: all symbolic strings returned by CompileError::code()
-        // are registered in vb_core::CODE_REGISTRY. This is verified by
-        // behavior tests (B-040) and proptest coverage.
         if let Some(code) = SymbolicCode::from_static(s) {
             return code;
         }
-        // Unreachable: all match arms use strings registered in CODE_REGISTRY.
-        // Use centralized sentinel to satisfy zero-expect.
         SymbolicCode::INTERNAL_INVARIANT
     }
 
-    /// Alias for integrations that name the machine field explicitly.
     #[must_use]
     pub fn diagnostic_code(&self) -> SymbolicCode {
         self.code()

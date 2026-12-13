@@ -1,9 +1,3 @@
-//! CLI dispatcher and shared implementation prelude.
-//!
-//! This module re-exports the items used by `main.rs` and by the split
-//! submodules under `use crate::app_impl::prelude::*;` so that the
-//! `prelude::*` glob import keeps resolving.
-
 #![forbid(unsafe_code)]
 
 use std::process::ExitCode;

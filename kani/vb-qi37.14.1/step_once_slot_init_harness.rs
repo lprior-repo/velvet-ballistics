@@ -1,8 +1,3 @@
-// VB-INV003-KANI: slot initialization invariant
-//
-// Claim: No slot is read that was not first written in the same step
-//        execution. Slots are initialized to None; reading None before
-//        write returns SlotUninitialized error (not a panic).
 
 #![forbid(unsafe_code)]
 

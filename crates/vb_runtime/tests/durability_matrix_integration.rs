@@ -5,7 +5,6 @@
     clippy::get_first,
     clippy::indexing_slicing
 )]
-//! Integration tests for durability matrix: handler persistence-before-ack.
 
 use std::sync::Arc;
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -52,10 +51,6 @@ fn submit_suspended(
     })?;
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Workflow fixtures
-// ---------------------------------------------------------------------------
 
 fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let set_const = vb_core::workflow::node(
@@ -244,10 +239,6 @@ fn small_config() -> ShardConfig {
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     }
 }
-
-// ---------------------------------------------------------------------------
-// Persistence-before-ack tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn submit_handler_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
@@ -501,10 +492,6 @@ fn timer_fired_persists_before_ack() -> Result<(), Box<dyn std::error::Error>> {
     );
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// Gate tests for missing evidence
-// ---------------------------------------------------------------------------
 
 use vb_runtime::durability_matrix::{
     verify_ack_after_persist, verify_matrix_completeness, verify_matrix_replay_proofs,

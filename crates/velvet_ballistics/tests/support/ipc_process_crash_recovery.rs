@@ -62,7 +62,6 @@ pub(crate) struct CrashFixture {
 impl CrashFixture {
     pub(crate) fn new() -> TestResult<Self> {
         let root = tempfile::Builder::new().prefix("vb-pcr-").tempdir()?;
-        // start_server permits socket leaves of at most 20 bytes, plus NUL.
         if root
             .path()
             .join("xxxxxxxxxxxxxxxxxxxx")

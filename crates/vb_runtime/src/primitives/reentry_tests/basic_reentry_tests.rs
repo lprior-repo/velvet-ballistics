@@ -1,6 +1,3 @@
-/// Verifies that for_each_next correctly handles re-entry after body completion.
-/// The bug: when the body step is in Succeeded state, for_each_next cannot
-/// re-enter because Succeeded→Pending transition is missing.
 #[test]
 fn vb_y4pa_001_for_each_two_item_reentry() {
     let mut run = fresh_frame();
@@ -12,7 +9,6 @@ fn vb_y4pa_001_for_each_two_item_reentry() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    // Two-item list: [10, 20]
     list_in_slot(
         &mut run,
         &mut store,
@@ -20,7 +16,6 @@ fn vb_y4pa_001_for_each_two_item_reentry() {
         vec![SlotValue::I64(10), SlotValue::I64(20)],
     );
 
-    // Start: binds first item (10), tail [20] in iterator_slot
     let start_result = for_each_start(
         &mut run,
         &mut store,
@@ -34,14 +29,10 @@ fn vb_y4pa_001_for_each_two_item_reentry() {
     assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), body);
 
-    // Body step starts executing
     let body_step = StepIdx::new(1);
     run.mark_running(body_step).unwrap();
-    // Body completes
     run.mark_succeeded(body_step).unwrap();
 
-    // Now for_each_next is called for second item
-    // BUG: Without Succeeded→Pending transition, this may fail
     let next_result = for_each_next(
         &mut run,
         &mut store,
@@ -51,15 +42,12 @@ fn vb_y4pa_001_for_each_two_item_reentry() {
         Some(item_slot),
     );
 
-    // The second iteration should process item 20
     assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), body);
 
-    // item_slot should have 20 (the second item)
     assert_eq!(*run.read_slot(item_slot).ok().unwrap(), SlotValue::I64(20));
 }
 
-/// Verifies that reduce_next correctly handles re-entry after body completion.
 #[test]
 fn vb_y4pa_002_reduce_reentry() {
     let mut run = fresh_frame();
@@ -67,11 +55,10 @@ fn vb_y4pa_002_reduce_reentry() {
 
     let input = SlotIdx::new(0);
     let accumulator = SlotIdx::new(1);
-    let iterator_slot = SlotIdx::new(3); // output slot holds the tail list
+    let iterator_slot = SlotIdx::new(3);
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    // Two-item list: [5, 6]
     list_in_slot(
         &mut run,
         &mut store,
@@ -79,7 +66,6 @@ fn vb_y4pa_002_reduce_reentry() {
         vec![SlotValue::I64(5), SlotValue::I64(6)],
     );
 
-    // Start reduce - writes tail to output (slot 3 = iterator_slot)
     let plan = minimal_workflow();
     let start_result = reduce_start(
         &plan,
@@ -91,16 +77,14 @@ fn vb_y4pa_002_reduce_reentry() {
         65_535,
         body,
         done,
-        Some(iterator_slot), // tail goes here
+        Some(iterator_slot),
     );
     assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
 
-    // Body completes
     let body_step = StepIdx::new(1);
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // reduce_next re-entry - reads from iterator_slot (slot 3)
     let next_result = reduce_next(
         &mut run,
         &mut store,
@@ -108,14 +92,13 @@ fn vb_y4pa_002_reduce_reentry() {
         accumulator,
         body,
         done,
-        Some(SlotIdx::new(4)), // output for the item
+        Some(SlotIdx::new(4)),
     );
 
     assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), body);
 }
 
-/// Verifies that collect_next correctly handles re-entry after page body completion.
 #[test]
 fn vb_y4pa_003_collect_next_reentry() {
     let mut run = fresh_frame();
@@ -127,7 +110,6 @@ fn vb_y4pa_003_collect_next_reentry() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    // 4 items with page_size=2: first page [10, 20], second page [30, 40]
     list_in_slot(
         &mut run,
         &mut store,
@@ -140,14 +122,13 @@ fn vb_y4pa_003_collect_next_reentry() {
         ],
     );
 
-    // Start collect
     let start_result = collect_start(
         &mut run,
         &mut store,
         &mut states,
         source,
         100,
-        2, // page_size=2
+        2,
         body,
         done,
         Some(collector_slot),
@@ -155,12 +136,10 @@ fn vb_y4pa_003_collect_next_reentry() {
     );
     assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
 
-    // First page body completes
     let body_step = StepIdx::new(1);
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // collect_next re-entry for second page
     let next_result = collect_next(
         &mut run,
         &mut store,
@@ -174,7 +153,6 @@ fn vb_y4pa_003_collect_next_reentry() {
     assert_eq!(run.pc(), body);
 }
 
-/// Verifies that collect_page correctly handles re-entry after body completion.
 #[test]
 fn vb_y4pa_004_collect_page_reentry() {
     let mut run = fresh_frame();
@@ -206,12 +184,10 @@ fn vb_y4pa_004_collect_page_reentry() {
         None,
     );
 
-    // First page body completes
     let body_step = StepIdx::new(1);
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // collect_page re-entry
     let page_result = collect_page(
         &mut run,
         &mut store,
@@ -224,7 +200,6 @@ fn vb_y4pa_004_collect_page_reentry() {
     assert_eq!(page_result, Ok(vb_core::EngineSignal::Continue));
 }
 
-/// Verifies that repeat_attempt correctly handles re-entry after body completion.
 #[test]
 fn vb_y4pa_005_repeat_attempt_reentry() {
     let mut run = fresh_frame();
@@ -233,23 +208,19 @@ fn vb_y4pa_005_repeat_attempt_reentry() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    // repeat_start initializes: max=3, current=0
     let start_result = repeat_start(&mut run, 3, body, done, Some(attempt_slot));
     assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
 
-    // Body completes (first attempt done)
     let body_step = StepIdx::new(1);
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // repeat_attempt re-entry - should read current attempt and jump to body
     let attempt_result = repeat_attempt(&mut run, attempt_slot, body, done);
 
     assert_eq!(attempt_result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), body);
 }
 
-/// Verifies that repeat_check correctly handles re-entry after body completion.
 #[test]
 fn vb_y4pa_006_repeat_check_reentry() {
     let mut run = fresh_frame();
@@ -258,24 +229,20 @@ fn vb_y4pa_006_repeat_check_reentry() {
     let done = StepIdx::new(2);
     let next_body = StepIdx::new(1);
 
-    // Set up: max_attempts=3, current_attempt=1 (two more attempts remain)
     let packed: i64 = (3_i64 << 32) | 1_i64;
     run.write_slot(attempt_slot, SlotValue::I64(packed))
         .unwrap();
 
-    // Body completes
     let body_step = StepIdx::new(1);
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // repeat_check re-entry - should increment to 2 and route to body
     let check_result = repeat_check(&mut run, attempt_slot, done, Some(next_body), StepIdx::ZERO);
 
     assert_eq!(check_result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), next_body);
 }
 
-/// Minimal workflow for reduce tests.
 fn minimal_workflow() -> vb_core::workflow::CompiledWorkflow {
     use vb_core::value::ConstValue;
     use vb_core::workflow::{
@@ -301,12 +268,7 @@ fn minimal_workflow() -> vb_core::workflow::CompiledWorkflow {
     CompiledWorkflow::try_from_parts(parts).unwrap()
 }
 
-// =====================================================================
-// TC-005 to TC-014: Additional reentry unit tests
-// =====================================================================
 
-/// TC-005: for_each_three_item_reentry
-/// 3-item list [A, B, C]: body runs for each item without state machine error.
 #[test]
 fn tc005_for_each_three_item_reentry() {
     let mut run = fresh_frame();
@@ -325,7 +287,6 @@ fn tc005_for_each_three_item_reentry() {
         vec![SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)],
     );
 
-    // Start: binds first item (10)
     let start_result = for_each_start(
         &mut run,
         &mut store,
@@ -340,12 +301,10 @@ fn tc005_for_each_three_item_reentry() {
     assert_eq!(run.pc(), body);
     assert_eq!(*run.read_slot(item_slot).ok().unwrap(), SlotValue::I64(10));
 
-    // Body runs for item 10 → Succeeded
     let body_step = StepIdx::new(1);
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // for_each_next for item 20
     let next1 = for_each_next(
         &mut run,
         &mut store,
@@ -358,11 +317,9 @@ fn tc005_for_each_three_item_reentry() {
     assert_eq!(run.pc(), body);
     assert_eq!(*run.read_slot(item_slot).ok().unwrap(), SlotValue::I64(20));
 
-    // Body runs for item 20 → Succeeded
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // for_each_next for item 30
     let next2 = for_each_next(
         &mut run,
         &mut store,
@@ -375,11 +332,9 @@ fn tc005_for_each_three_item_reentry() {
     assert_eq!(run.pc(), body);
     assert_eq!(*run.read_slot(item_slot).ok().unwrap(), SlotValue::I64(30));
 
-    // Body runs for item 30 → Succeeded
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // for_each_next with empty tail → done
     let next_done = for_each_next(
         &mut run,
         &mut store,
@@ -392,8 +347,6 @@ fn tc005_for_each_three_item_reentry() {
     assert_eq!(run.pc(), done);
 }
 
-/// TC-006: for_each_empty_list_does_not_reenter
-/// Empty list: for_each_start jumps to done, for_each_next not called.
 #[test]
 fn tc006_for_each_empty_list_does_not_reenter() {
     let mut run = fresh_frame();
@@ -407,7 +360,6 @@ fn tc006_for_each_empty_list_does_not_reenter() {
 
     list_in_slot(&mut run, &mut store, input, vec![]);
 
-    // for_each_start with empty list jumps directly to done
     let start_result = for_each_start(
         &mut run,
         &mut store,
@@ -421,15 +373,12 @@ fn tc006_for_each_empty_list_does_not_reenter() {
     assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
 
-    // Body step should still be Pending (never executed)
     assert_eq!(
         run.step_state(body).unwrap(),
         vb_core::frame::StepState::Pending
     );
 }
 
-/// TC-007: reduce_three_item_accumulator
-/// 3-item list [1, 2, 3] with initial accumulator 0.
 #[test]
 fn tc007_reduce_three_item_accumulator() {
     let mut run = fresh_frame();
@@ -463,12 +412,10 @@ fn tc007_reduce_three_item_accumulator() {
     );
     assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
 
-    // Body completes for item 1
     let body_step = StepIdx::new(1);
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // reduce_next binds item 2
     let next1 = reduce_next(
         &mut run,
         &mut store,
@@ -484,7 +431,6 @@ fn tc007_reduce_three_item_accumulator() {
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // reduce_next binds item 3
     let next2 = reduce_next(
         &mut run,
         &mut store,
@@ -500,7 +446,6 @@ fn tc007_reduce_three_item_accumulator() {
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // reduce_next with empty tail → done
     let done_result = reduce_next(
         &mut run,
         &mut store,
@@ -514,8 +459,6 @@ fn tc007_reduce_three_item_accumulator() {
     assert_eq!(run.pc(), done);
 }
 
-/// TC-008: reduce_body_succeeded_resets_on_reentry
-/// Body step is Succeeded from previous iteration, reduce_next re-entry succeeds.
 #[test]
 fn tc008_reduce_body_succeeded_resets_on_reentry() {
     let mut run = fresh_frame();
@@ -527,7 +470,6 @@ fn tc008_reduce_body_succeeded_resets_on_reentry() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    // Two-item list: reduce_start binds first, tail in iterator
     list_in_slot(
         &mut run,
         &mut store,
@@ -551,18 +493,15 @@ fn tc008_reduce_body_succeeded_resets_on_reentry() {
     .ok()
     .unwrap();
 
-    // Simulate body step completing (Succeeded)
     let body_step = StepIdx::new(1);
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // Verify body is Succeeded
     assert_eq!(
         run.step_state(body_step).unwrap(),
         vb_core::frame::StepState::Succeeded
     );
 
-    // reduce_next re-entry: iterator has [6], should return Continue and PC at body
     let next_result = reduce_next(
         &mut run,
         &mut store,
@@ -572,13 +511,10 @@ fn tc008_reduce_body_succeeded_resets_on_reentry() {
         done,
         Some(SlotIdx::new(4)),
     );
-    // Verify Continue is returned and PC is at body
     assert_eq!(next_result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), body);
 }
 
-/// TC-009: collect_four_page_reentry
-/// 8 items, page_size=2 (4 pages total): pages processed correctly.
 #[test]
 fn tc009_collect_four_page_reentry() {
     let mut run = fresh_frame();
@@ -590,7 +526,6 @@ fn tc009_collect_four_page_reentry() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    // 8 items: [1, 2, 3, 4, 5, 6, 7, 8], page_size=2
     list_in_slot(
         &mut run,
         &mut store,
@@ -607,7 +542,6 @@ fn tc009_collect_four_page_reentry() {
         ],
     );
 
-    // Start collect
     let start_result = collect_start(
         &mut run,
         &mut store,
@@ -624,7 +558,6 @@ fn tc009_collect_four_page_reentry() {
 
     let body_step = StepIdx::new(1);
 
-    // Process 3 pages (body Succeeded each time), then re-entry for page 4
     for _page in 0..3 {
         run.mark_running(body_step).unwrap();
         run.mark_succeeded(body_step).unwrap();
@@ -641,11 +574,9 @@ fn tc009_collect_four_page_reentry() {
         assert_eq!(run.pc(), body);
     }
 
-    // 4th page body completes
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // Final collect_next → done
     let final_next = collect_next(
         &mut run,
         &mut store,
@@ -658,8 +589,6 @@ fn tc009_collect_four_page_reentry() {
     assert_eq!(run.pc(), done);
 }
 
-/// TC-010: collect_page_body_succeeded_resets
-/// Body step Succeeded after first page, jump_to_body resets for re-entry.
 #[test]
 fn tc010_collect_page_body_succeeded_resets() {
     let mut run = fresh_frame();
@@ -698,7 +627,6 @@ fn tc010_collect_page_body_succeeded_resets() {
     .ok()
     .unwrap();
 
-    // First page body completes → Succeeded
     let body_step = StepIdx::new(1);
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
@@ -707,7 +635,6 @@ fn tc010_collect_page_body_succeeded_resets() {
         vb_core::frame::StepState::Succeeded
     );
 
-    // collect_page re-entry via jump_to_body
     let page_result = collect_page(
         &mut run,
         &mut store,
@@ -717,15 +644,12 @@ fn tc010_collect_page_body_succeeded_resets() {
         done,
     );
     assert_eq!(page_result, Ok(vb_core::EngineSignal::Continue));
-    // Body step should now be Pending
     assert_eq!(
         run.step_state(body_step).unwrap(),
         vb_core::frame::StepState::Pending
     );
 }
 
-/// TC-011: repeat_max_attempts_exhausted
-/// max_attempts=3: 3 attempts complete, repeat_check routes to done.
 #[test]
 fn tc011_repeat_max_attempts_exhausted() {
     let mut run = fresh_frame();
@@ -734,7 +658,6 @@ fn tc011_repeat_max_attempts_exhausted() {
     let done = StepIdx::new(2);
     let next_body = StepIdx::new(1);
 
-    // max=3, current=2 (after increment will be 3 which equals max)
     let packed: i64 = (3_i64 << 32) | 2_i64;
     run.write_slot(attempt_slot, SlotValue::I64(packed))
         .unwrap();
@@ -743,12 +666,10 @@ fn tc011_repeat_max_attempts_exhausted() {
     run.mark_running(body_step).unwrap();
     run.mark_succeeded(body_step).unwrap();
 
-    // repeat_check: current=2, next_attempt=3, 3 >= 3 → done
     let check_result = repeat_check(&mut run, attempt_slot, done, Some(next_body), StepIdx::ZERO);
     assert_eq!(check_result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
 
-    // Attempt counter updated to 3
     let updated = match *run.read_slot(attempt_slot).unwrap() {
         SlotValue::I64(v) => v,
         _ => panic!("expected I64"),
@@ -757,8 +678,6 @@ fn tc011_repeat_max_attempts_exhausted() {
     assert_eq!(current, 3);
 }
 
-/// TC-012: repeat_body_state_resets_on_each_attempt
-/// repeat_attempt called 3 times sequentially, each re-entry succeeds.
 #[test]
 fn tc012_repeat_body_state_resets_on_each_attempt() {
     let mut run = fresh_frame();
@@ -767,26 +686,21 @@ fn tc012_repeat_body_state_resets_on_each_attempt() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    // max=3, current=0
     let start_result = repeat_start(&mut run, 3, body, done, Some(attempt_slot));
     assert_eq!(start_result, Ok(vb_core::EngineSignal::Continue));
 
     let body_step = StepIdx::new(1);
 
     for _attempt in 0..3 {
-        // Body completes (Succeeded)
         run.mark_running(body_step).unwrap();
         run.mark_succeeded(body_step).unwrap();
 
-        // repeat_attempt re-entry: should return Continue and set PC to body
         let attempt_result = repeat_attempt(&mut run, attempt_slot, body, done);
         assert_eq!(attempt_result, Ok(vb_core::EngineSignal::Continue));
         assert_eq!(run.pc(), body);
     }
 }
 
-/// TC-013: for_each_next_jumps_to_done_when_iterator_empty
-/// Empty iterator (but body step is Succeeded from prior run).
 #[test]
 fn tc013_for_each_next_jumps_to_done_when_iterator_empty() {
     let mut run = fresh_frame();
@@ -797,10 +711,8 @@ fn tc013_for_each_next_jumps_to_done_when_iterator_empty() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    // Empty iterator
     list_in_slot(&mut run, &mut store, iterator_slot, vec![]);
 
-    // Body step is Succeeded from previous iteration
     let body_step = StepIdx::new(1);
     run.mark_succeeded(body_step).unwrap();
 
@@ -813,13 +725,10 @@ fn tc013_for_each_next_jumps_to_done_when_iterator_empty() {
         Some(item_slot),
     );
 
-    // Should jump to done (empty iterator takes precedence over body state)
     assert_eq!(result, Ok(vb_core::EngineSignal::Continue));
     assert_eq!(run.pc(), done);
 }
 
-/// TC-014: reduce_next_rejects_empty_iterator_state
-/// An empty reduce iterator list is a corrupted compact cursor handle.
 #[test]
 fn tc014_reduce_next_rejects_empty_iterator_state() {
     let mut run = fresh_frame();
@@ -830,7 +739,6 @@ fn tc014_reduce_next_rejects_empty_iterator_state() {
     let body = StepIdx::new(1);
     let done = StepIdx::new(2);
 
-    // Empty iterator handle is a corrupted compact cursor state
     list_in_slot(&mut run, &mut store, iterator_slot, vec![]);
     let before = run.pc();
 

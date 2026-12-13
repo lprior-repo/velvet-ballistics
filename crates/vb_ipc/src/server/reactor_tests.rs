@@ -1,5 +1,5 @@
-//! Production reactor regressions discovered by vb-cyz6d / vb-2a9i3.
 use super::{IpcResponse, IpcServer};
+use crate::tests::temp_socket_path;
 use crate::{IpcCommand, IpcFrameHeader, MaxPayloadBytes};
 use std::io::{Read, Write};
 use std::num::NonZeroUsize;
@@ -14,12 +14,6 @@ fn runtime() -> Runtime {
     config.policy = vb_core::policy::RuntimePolicy::Relaxed;
     Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)
         .expect("valid test configuration")
-}
-
-fn path(case: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir();
-    let name = format!("vb_reactor_{case}_{}.sock", std::process::id());
-    dir.join(name)
 }
 
 fn health(correlation: u64, payload: usize) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
@@ -53,7 +47,7 @@ fn response(
 
 #[test]
 fn complete_frame_larger_than_read_chunk_makes_progress() -> TestResult {
-    let path = path("large");
+    let path = temp_socket_path("large");
     let mut server = IpcServer::bind(&path)?;
     let mut runtime = runtime();
     let mut client = UnixStream::connect(&path)?;
@@ -69,7 +63,7 @@ fn complete_frame_larger_than_read_chunk_makes_progress() -> TestResult {
 
 #[test]
 fn listener_drains_a_preconnected_burst() -> TestResult {
-    let path = path("burst");
+    let path = temp_socket_path("burst");
     let mut server = IpcServer::bind(&path)?;
     let mut runtime = runtime();
     let mut clients = Vec::new();
@@ -92,7 +86,7 @@ fn listener_drains_a_preconnected_burst() -> TestResult {
 
 #[test]
 fn overload_rejects_extra_peer_and_existing_client_stays_usable() -> TestResult {
-    let path = path("overload");
+    let path = temp_socket_path("overload");
     let mut server = IpcServer::bind(&path)?;
     let mut runtime = runtime();
     let mut clients = Vec::new();
@@ -160,7 +154,7 @@ fn pending_response_cannot_be_replaced() -> TestResult {
 
 #[test]
 fn shutdown_poll_waits_until_pending_acknowledgement_is_written() -> TestResult {
-    let path = path("shutdown_pending");
+    let path = temp_socket_path("shutdown_pending");
     let mut server = IpcServer::bind(&path)?;
     let mut runtime = runtime();
     let mut client = UnixStream::connect(&path)?;
@@ -216,7 +210,7 @@ fn shutdown_poll_waits_until_pending_acknowledgement_is_written() -> TestResult 
 
 #[test]
 fn invalid_magic_stops_after_four_buffered_bytes() -> TestResult {
-    let path = path("magic_prefix");
+    let path = temp_socket_path("magic_prefix");
     let mut server = IpcServer::bind(&path)?;
     let mut runtime = runtime();
     let mut client = UnixStream::connect(&path)?;
@@ -245,7 +239,7 @@ fn invalid_magic_stops_after_four_buffered_bytes() -> TestResult {
 
 #[test]
 fn stalled_idle_client_is_evicted_after_timeout() -> TestResult {
-    let path = path("idle_evict");
+    let path = temp_socket_path("idle_evict");
     let mut server = IpcServer::bind(&path)?;
     let mut config = ShardConfig::default();
     config.policy = vb_core::policy::RuntimePolicy::Relaxed;
@@ -269,7 +263,7 @@ fn stalled_idle_client_is_evicted_after_timeout() -> TestResult {
 
 #[test]
 fn bind_reclaims_stale_socket_and_preserves_active_listener() -> TestResult {
-    let path = path("stale_reclaim");
+    let path = temp_socket_path("stale_reclaim");
     {
         let _stale = std::os::unix::net::UnixListener::bind(&path)?;
     }

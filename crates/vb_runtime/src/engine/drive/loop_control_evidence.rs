@@ -1,9 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Loop control node slot evidence for ForEach and Repeat. Emits
-//! SlotWritten events for the actual writes performed by each
-//! iteration branch.
-
 use vb_core::engine::EngineError;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{SlotIdx, StepIdx};

@@ -1,13 +1,3 @@
-//! Fuzz target for collect hydration from recovered journal events.
-//!
-//! Tests `hydrate_collect_states_from_recovered_journal` with:
-//! - Mix of collect and non-collect SlotWritten events
-//! - Corrupted extra bytes
-//! - Mismatched run/slot/seq identifiers
-//! - Out-of-order event sequences
-//! - Duplicate events
-//! - Truncated payloads
-
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;

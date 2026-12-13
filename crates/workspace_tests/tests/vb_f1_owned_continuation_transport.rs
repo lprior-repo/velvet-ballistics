@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Bounded component evidence; public durable cold recovery remains Root-held.
 #[path = "vb_f1_owned_continuation_common/arenas.rs"]
 mod arenas;
 #[path = "vb_f1_owned_continuation_common/evidence.rs"]
@@ -32,7 +31,6 @@ mod action_evidence;
 #[path = "vb_f1_owned_continuation_transport/action_fixture.rs"]
 mod action_fixture;
 
-/// Additive cold-carrier fixture bridge; original 19 test bodies/helpers are unchanged.
 pub fn carrier_fixture(
     after: bool,
     blob_bytes: usize,

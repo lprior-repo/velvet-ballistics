@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Behavioral tests for the shared numeric promotion kernel.
 
 use crate::errors::CoreError;
 use crate::ids::{ListId, SymbolId};

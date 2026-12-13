@@ -1,26 +1,8 @@
-//! Fuzz target for the YAML source-span bridge (`build_source_map` and
-//! `build_semantic_source_map`).
-//!
-//! ## INVARIANT Oracle
-//!
-//! Replaces crash-only fuzzing with structural and determinism assertions:
-//! - `build_source_map` is deterministic — two builds from the same text
-//!   produce identical span mappings (asserted at target level).
-//! - `build_semantic_source_map` is deterministic — two builds from the same
-//!   text resolve identical JSON-pointer paths to identical spans.
-//! - `SourceSpan` is identity-equal to its input coordinates (enforced inside
-//!   `fuzz_lib::fuzz_span_bridge`).
-//! - `SourceMap::span_for_node(index)` returns `Some` exactly when an entry
-//!   for `index` was emitted by the build (enforced inside
-//!   `fuzz_lib::fuzz_span_bridge`).
-
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
-    // Target-level oracle: span bridge is deterministic. Two builds from the
-    // same text MUST produce identical span mappings.
     if let Ok(text) = std::str::from_utf8(data) {
         if let Ok(map_a) = vb_compile::build_source_map(text)
             && let Ok(map_b) = vb_compile::build_source_map(text)

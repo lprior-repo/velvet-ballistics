@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Compiled-workflow summary JSON for the AI context packet.
 
 use serde_json::Value;
 

@@ -1,5 +1,3 @@
-// Destination validation for pending-command migration.
-// Read-only authority validation, no reservation or queue mutation.
 impl Shard {
     pub(crate) fn preflight_migration_command(
         &self,

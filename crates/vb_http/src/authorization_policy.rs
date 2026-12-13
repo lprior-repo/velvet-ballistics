@@ -1,6 +1,3 @@
-//! Pure declaration checks, not authorization, dispatch permission or durable evidence.
-//! All policy/time/revocation inputs are caller-supplied and remain untrusted here.
-
 use crate::{RequestRejection, WorkflowCountAction};
 use std::num::NonZeroU64;
 use vb_core::action_pack::RequestDigest;
@@ -8,7 +5,6 @@ use vb_core::capability_grant::{GrantId, GrantTimeMs, MAX_REVOKED_IDS, Revocatio
 use vb_core::manual_gate::ApproverId;
 use vb_core::{ActionId, WorkflowDigest};
 
-/// Untrusted versioned declaration. Constructing this value grants nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpDeclarationV1 {
     pub version: u16,
@@ -23,7 +19,6 @@ pub struct HttpDeclarationV1 {
     pub revocation_epoch: RevocationEpoch,
 }
 
-/// Explicit expected values; not an issuer or proof that these values are authorized.
 #[derive(Debug, Clone)]
 pub struct HttpRequestPolicy {
     pub artifact: WorkflowDigest,
@@ -36,8 +31,6 @@ pub struct HttpRequestPolicy {
     pub max_lifetime_ms: NonZeroU64,
 }
 
-/// A declaration matched one supplied policy snapshot. Never an execution token.
-/// No signature, issuer authority, durable intent or persistence was verified.
 #[derive(Debug)]
 pub struct ValidatedHttpDeclaration {
     declaration: HttpDeclarationV1,

@@ -1,8 +1,3 @@
-//! Black-box CLI tests for vb-eirmk.74.3.1.1 closure evidence field type validation.
-//!
-//! Validates that non-string required string fields produce field-specific type
-//! errors, fixing the false-pass bug where raw_log_path=0 returned PASS.
-
 #![forbid(unsafe_code)]
 
 use std::fs;
@@ -92,7 +87,6 @@ fn write_bd_response(dir: &str, bead_id: &str) -> TestResult<String> {
     Ok(path)
 }
 
-/// Create a valid baseline row that passes all validation.
 fn baseline_row(fixture: &TestFixture) -> TestResult<serde_json::Value> {
     let raw_log_path = format!("{}/raw.log", fixture.dir);
     let log_content = format!(
@@ -145,7 +139,6 @@ fn run_checker(
     Ok((exit_code, stdout, stderr))
 }
 
-/// Substitute a non-string value into a required string field and run the checker.
 fn run_with_type_error(
     fixture: &TestFixture,
     field: &str,

@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! VB-STORAGE-DECODE-004: Record payload_len validation verification
-//!
-//! Property: `decode_record_header` validates payload_len against max_payload_len
-//! and returns `PayloadTooLarge` when exceeded.
-//!
-//! This harness verifies payload length validation in record header decoding.
 
 use crate::codec::header::decode_record_header;
 use crate::constants::{
@@ -13,12 +7,11 @@ use crate::constants::{
 use crate::error::JournalError;
 use crate::records::RecordKind;
 
-/// VB-STORAGE-DECODE-004 H1: decode accepts payload_len within max
 #[kani::proof]
 fn kani_record_payload_len_within_max() {
     let expected_magic: u32 = 0x5650424Cu32;
     let max_payload: u32 = 1024;
-    let payload_len: u32 = 512; // Within max
+    let payload_len: u32 = 512;
 
     let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
     header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
@@ -41,12 +34,11 @@ fn kani_record_payload_len_within_max() {
     }
 }
 
-/// VB-STORAGE-DECODE-004 H2: decode rejects payload_len exceeding max
 #[kani::proof]
 fn kani_record_payload_len_exceeds_max() {
     let expected_magic: u32 = 0x5650424Cu32;
     let max_payload: u32 = 1024;
-    let payload_len: u32 = 2048; // Exceeds max
+    let payload_len: u32 = 2048;
 
     let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
     header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
@@ -68,12 +60,11 @@ fn kani_record_payload_len_exceeds_max() {
     }
 }
 
-/// VB-STORAGE-DECODE-004 H3: decode rejects payload_len exactly at max + 1
 #[kani::proof]
 fn kani_record_payload_len_exactly_over_max() {
     let expected_magic: u32 = 0x5650424Cu32;
     let max_payload: u32 = 100;
-    let payload_len: u32 = 101; // Exactly over
+    let payload_len: u32 = 101;
 
     let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
     header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
@@ -93,12 +84,11 @@ fn kani_record_payload_len_exactly_over_max() {
     );
 }
 
-/// VB-STORAGE-DECODE-004 H4: decode accepts payload_len exactly at max
 #[kani::proof]
 fn kani_record_payload_len_exactly_at_max() {
     let expected_magic: u32 = 0x5650424Cu32;
     let max_payload: u32 = 100;
-    let payload_len: u32 = 100; // Exactly at max
+    let payload_len: u32 = 100;
 
     let mut header_bytes = [0u8; RECORD_HEADER_BYTES];
     header_bytes[0..4].copy_from_slice(&expected_magic.to_le_bytes());
@@ -121,7 +111,6 @@ fn kani_record_payload_len_exactly_at_max() {
     }
 }
 
-/// VB-STORAGE-DECODE-004 H5: decode with zero max_payload rejects non-zero payload
 #[kani::proof]
 fn kani_record_payload_len_rejects_nonzero_when_max_zero() {
     let expected_magic: u32 = 0x5650424Cu32;

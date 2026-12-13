@@ -1,20 +1,4 @@
 #![forbid(unsafe_code)]
-//! vb-c1s0: Orchestration Runtime Acceptance Scenarios
-//!
-//! Integration tests for the orchestration runtime behaviors defined in
-//! the vb-c1s0 contract and test-plan.
-//!
-//! Behaviors covered:
-//! - Group A: Runtime Construction (PRE-001) — shard_count > 0 enforced by type
-//! - Group B: Submit and Routing (PRE-002, POST-001, INV-001)
-//! - Group C: Run Lifecycle Terminal States (POST-002)
-//! - Group D: Action Completion (PRE-003, POST-003)
-//! - Group E: Timer Authority (PRE-004, POST-004, INV-002, INV-003)
-//! - Group G: Tick All (POST-005, INV-007)
-//! - Group H: Budget Exhaustion (INV-006)
-//!
-//! Trophy allocation: 4 unit / 14 integration / 4 e2e
-//! Unit tests are in vb_runtime/src/action_queue.rs (backpressure coverage)
 
 use std::sync::Arc;
 
@@ -30,12 +14,6 @@ use vb_runtime::journal::VolatileRuntimeJournal;
 use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::InspectResponse;
 use vb_runtime::trace::TraceEvent;
-
-// Target file for reference: crates/workspace_tests/tests/vb_c1s0_orchestration_runtime_tests.rs
-
-// =============================================================================
-// Helper constructors
-// =============================================================================
 
 #[path = "common/mod.rs"]
 mod common;
@@ -172,29 +150,13 @@ fn action_output(value: SlotValue, taint: Taint) -> ActionOutputReady {
     }
 }
 
-// =============================================================================
-// Group A: Runtime Construction (PRE-001)
-// =============================================================================
-// NOTE: Runtime::new requires NonZeroUsize, so shard_count=0 is a compile-time
-// error. The type system enforces PRE-001.
-
-// =============================================================================
-// Group B: Submit and Routing (PRE-002, POST-001, INV-001)
-// =============================================================================
-
-// Scenario B1: Submit routes to correct shard (INV-001)
-// FIXED: Strengthened to assert exact expected outcome — finished_workflow with
-// step_budget_per_tick=16 must complete in one tick, so both runs should be NotFound
-// after tick_all. This catches mutations that break routing.
 #[test]
 fn runtime_routes_run_to_correct_shard_by_run_id_modulo() -> Result<(), String> {
-    // Given: a Runtime with shard_count = 4
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(4)?, relaxed_config())
         .expect("valid test configuration");
-    let run_a = RunId::new(10); // 10 % 4 = 2
-    let run_b = RunId::new(11); // 11 % 4 = 3
+    let run_a = RunId::new(10);
+    let run_b = RunId::new(11);
 
-    // When: submitting two runs
     assert_eq!(
         runtime.submit_direct(run_a, finished_workflow("c1s0_finished", 0x31)?),
         Ok(())
@@ -204,13 +166,8 @@ fn runtime_routes_run_to_correct_shard_by_run_id_modulo() -> Result<(), String> 
         Ok(())
     );
 
-    // Then: tick_all processes both (one command per shard per tick)
     run_one_tick(&mut runtime)?;
 
-    // A finished_workflow (SetConst->Finish) with step_budget_per_tick=16
-    // MUST complete in a single tick. Both runs should be NotFound (finished).
-    // If routing is broken (e.g., mod->div mutation), runs would be Found or
-    // the submit would fail with RunAlreadyExists on wrong shard.
     assert_eq!(
         runtime.snapshot_run(run_a, 1),
         Ok(InspectResponse::NotFound {
@@ -230,31 +187,24 @@ fn runtime_routes_run_to_correct_shard_by_run_id_modulo() -> Result<(), String> 
     Ok(())
 }
 
-// Scenario B2: Same RunId always routes to same shard (INV-001 determinism)
 #[test]
 fn same_run_id_routes_to_same_shard_always() -> Result<(), String> {
-    // Given: a Runtime with shard_count = 3
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(3)?, relaxed_config())
         .expect("valid test configuration");
-    let run = RunId::new(7); // 7 % 3 = 1
+    let run = RunId::new(7);
 
-    // When: submit and cancel multiple times
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("c1s0_finished", 0x31)?),
         Ok(())
     );
-    run_one_tick(&mut runtime)?; // finishes
+    run_one_tick(&mut runtime)?;
 
-    // Run is now terminal (Finished), resubmit
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("c1s0_finished", 0x31)?),
         Ok(())
     );
-    run_one_tick(&mut runtime)?; // finishes again
+    run_one_tick(&mut runtime)?;
 
-    // The shard routing must be deterministic — same RunId always goes to same shard
-    // If this were not the case, the second submit_direct would fail with RunAlreadyExists
-    // because the first run might still be registered on a different shard
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("c1s0_finished", 0x31)?),
         Ok(())
@@ -262,11 +212,6 @@ fn same_run_id_routes_to_same_shard_always() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group C: Run Lifecycle Terminal States (POST-002)
-// =============================================================================
-
-// Scenario C1: Run reaches Finished state
 #[test]
 fn run_reaches_finished_state_when_workflow_complete() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -274,14 +219,12 @@ fn run_reaches_finished_state_when_workflow_complete() -> Result<(), String> {
         Runtime::new(shard_count(1)?, relaxed_config(), journal).expect("valid test configuration");
     let run = RunId::new(2001);
 
-    // Submit and drive to completion
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("c1s0_finished", 0x31)?),
         Ok(())
     );
     run_one_tick(&mut runtime)?;
 
-    // Then: run is finished
     assert_eq!(
         runtime.snapshot_run(run, 77),
         Ok(InspectResponse::NotFound {
@@ -291,7 +234,6 @@ fn run_reaches_finished_state_when_workflow_complete() -> Result<(), String> {
     );
     assert_eq!(runtime.counters_snapshot().runs_completed, 1);
 
-    // Subsequent tick_all calls produce no side effects
     let counters_before = runtime.counters_snapshot();
     run_one_tick(&mut runtime)?;
     assert_eq!(
@@ -301,7 +243,6 @@ fn run_reaches_finished_state_when_workflow_complete() -> Result<(), String> {
     Ok(())
 }
 
-// Scenario C2: Run reaches Failed state
 #[test]
 fn run_reaches_failed_state_when_action_fails() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -318,7 +259,6 @@ fn run_reaches_failed_state_when_action_fails() -> Result<(), String> {
     );
     run_one_tick(&mut runtime)?;
 
-    // Fail the action
     let failure = ActionFailure {
         code: ActionFailureCode::Timeout,
         retry_policy: RetryPolicy::NonRetryable,
@@ -332,11 +272,9 @@ fn run_reaches_failed_state_when_action_fails() -> Result<(), String> {
     );
     run_one_tick(&mut runtime)?;
 
-    // Then: run reached Failed terminal state
     assert_eq!(runtime.counters_snapshot().runs_failed, 1);
     assert_eq!(runtime.counters_snapshot().runs_completed, 0);
 
-    // Subsequent commands for this run are ignored
     let counters_before = runtime.counters_snapshot();
     run_one_tick(&mut runtime)?;
     assert_eq!(
@@ -346,8 +284,6 @@ fn run_reaches_failed_state_when_action_fails() -> Result<(), String> {
     Ok(())
 }
 
-// Scenario C3: Run reaches Cancelled state
-// NOTE: Cancelled runs are counted as runs_failed in CounterSnapshot
 #[test]
 fn run_reaches_cancelled_state_when_cancel_called() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -364,11 +300,9 @@ fn run_reaches_cancelled_state_when_cancel_called() -> Result<(), String> {
     );
     run_one_tick(&mut runtime)?;
 
-    // Cancel the run
     assert_eq!(runtime.cancel_run(run), Ok(()));
     run_one_tick(&mut runtime)?;
 
-    // Then: run reached Cancelled terminal state (counted as failed)
     assert_eq!(runtime.counters_snapshot().runs_failed, 1);
     assert_eq!(
         runtime.snapshot_run(run, 88),
@@ -380,14 +314,12 @@ fn run_reaches_cancelled_state_when_cancel_called() -> Result<(), String> {
     Ok(())
 }
 
-// Scenario C4: Terminal run rejects a previously issued action ticket
 #[test]
 fn terminal_run_ignores_subsequent_commands() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .expect("valid test configuration");
     let run = RunId::new(2004);
 
-    // Submit a workflow and capture the real pending action ticket.
     assert_eq!(
         submit_action_workflow(
             &runtime,
@@ -399,7 +331,6 @@ fn terminal_run_ignores_subsequent_commands() -> Result<(), String> {
     run_one_tick(&mut runtime)?;
     let stale_ticket = action_ticket(&runtime, run)?;
 
-    // Cancel the run while that ticket is outstanding.
     assert_eq!(runtime.cancel_run(run), Ok(()));
     run_one_tick(&mut runtime)?;
 
@@ -411,7 +342,6 @@ fn terminal_run_ignores_subsequent_commands() -> Result<(), String> {
         })
     );
 
-    // A real ticket issued before cancellation is stale after terminal cleanup.
     let counters_before = runtime.counters_snapshot();
     let events_before = runtime
         .list_events(run)
@@ -442,11 +372,6 @@ fn terminal_run_ignores_subsequent_commands() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group D: Action Completion (PRE-003, POST-003)
-// =============================================================================
-
-// Scenario D1: Complete action resumes at correct step
 #[test]
 fn action_completion_resumes_at_correct_step_when_valid_ticket() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -464,7 +389,6 @@ fn action_completion_resumes_at_correct_step_when_valid_ticket() -> Result<(), S
     );
     run_one_tick(&mut runtime)?;
 
-    // Complete the action with specific output
     let output_value = SlotValue::I64(4242);
     assert_eq!(
         runtime.complete_action_with_output(
@@ -475,7 +399,6 @@ fn action_completion_resumes_at_correct_step_when_valid_ticket() -> Result<(), S
     );
     run_one_tick(&mut runtime)?;
 
-    // Then: run completed with the exact output
     assert_eq!(runtime.counters_snapshot().runs_completed, 1);
     assert_eq!(
         runtime.snapshot_run(run, 111),
@@ -487,17 +410,12 @@ fn action_completion_resumes_at_correct_step_when_valid_ticket() -> Result<(), S
     Ok(())
 }
 
-// Scenario D2: Invalid ticket returns exact InvalidActionCompletion error
-// FIXED: Removed catch-all error arm. The invalid ticket error MUST be
-// InvalidActionCompletion specifically — accepting any error variant masks bugs.
-//
 #[test]
 fn complete_action_returns_invalid_ticket_error_when_ticket_unknown() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .expect("valid test configuration");
     let run = RunId::new(3002);
 
-    // Submit a run first
     assert_eq!(
         submit_action_workflow(
             &runtime,
@@ -508,12 +426,11 @@ fn complete_action_returns_invalid_ticket_error_when_ticket_unknown() -> Result<
     );
     run_one_tick(&mut runtime)?;
 
-    // Try to complete with the genuine ticket identity but wrong action id.
     let result = runtime.complete_action_with_output(
         ActionTicket {
             action: ActionId::new(99),
             ..action_ticket(&runtime, run)?
-        }, // wrong action
+        },
         action_output(SlotValue::I64(1), Taint::Clean),
     );
 
@@ -524,7 +441,6 @@ fn complete_action_returns_invalid_ticket_error_when_ticket_unknown() -> Result<
     Ok(())
 }
 
-// Scenario D3: Fail action transitions run to Failed
 #[test]
 fn fail_action_transitions_run_to_failed_state() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -555,7 +471,6 @@ fn fail_action_transitions_run_to_failed_state() -> Result<(), String> {
     );
     run_one_tick(&mut runtime)?;
 
-    // Then: failure reason is recorded and run is Failed
     assert_eq!(runtime.counters_snapshot().runs_failed, 1);
 
     let events = runtime
@@ -570,29 +485,14 @@ fn fail_action_transitions_run_to_failed_state() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group E: Timer Authority (PRE-004, POST-004, INV-002, INV-003)
-// =============================================================================
-// Timer tests at the Runtime level - these require wait/ask workflows
-// NOTE: The actual timer wheel unit tests are in vb_runtime/src/shard/timer_wheel.rs
-// Here we test the Runtime-level timer integration
-// Timer capture and fire are tested through the tick_all integration
-
-// =============================================================================
-// Group G: Tick All (POST-005, INV-007)
-// =============================================================================
-
-// Scenario G1: tick_all processes at most one command per shard
 #[test]
 fn tick_all_processes_at_most_one_command_per_shard() -> Result<(), String> {
-    // Given: a Runtime with 3 shards
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(3)?, relaxed_config())
         .expect("valid test configuration");
 
-    // Submit runs to different shards
-    let run0 = RunId::new(10); // 10 % 3 = 1
-    let run1 = RunId::new(11); // 11 % 3 = 2
-    let run2 = RunId::new(12); // 12 % 3 = 0
+    let run0 = RunId::new(10);
+    let run1 = RunId::new(11);
+    let run2 = RunId::new(12);
 
     assert_eq!(
         runtime.submit_direct(run0, finished_workflow("c1s0_finished", 0x31)?),
@@ -607,63 +507,42 @@ fn tick_all_processes_at_most_one_command_per_shard() -> Result<(), String> {
         Ok(())
     );
 
-    // When: tick_all is called once
     assert_eq!(runtime.tick_all(), Ok(true));
 
-    // Then: each shard processed exactly one command
-    // A finished_workflow (SetConst->Finish) takes 2 steps to complete
-    // With step_budget_per_tick=16, all 2 steps can run in one tick
-    // After one tick: each run submitted, started first step, but may or may not be done
-    // Key invariant: at most ONE command processed per shard per tick
     let events = runtime.drain_trace();
-    // With 3 shards and 1 tick, we process at most 3 commands (one per shard)
-    // The exact count depends on whether runs finished or not
-    assert!(
-        events.len() >= 3, // At minimum: 3 RunSubmitted events
-        "at least 3 events (one per shard)"
-    );
+    assert!(events.len() >= 3, "at least 3 events (one per shard)");
 
     Ok(())
 }
 
-// Scenario G2: tick_all returns false on shutdown
 #[test]
 fn tick_all_returns_false_when_any_shard_shutting_down() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .expect("valid test configuration");
 
-    // Shutdown first
     assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
 
-    // Then: tick_all returns false
     assert_eq!(runtime.tick_all(), Ok(false));
     Ok(())
 }
 
-// Scenario G3: tick_all returns true when all shards alive
 #[test]
 fn tick_all_returns_true_when_all_shards_alive() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .expect("valid test configuration");
 
-    // tick_all on alive runtime returns true
     assert_eq!(runtime.tick_all(), Ok(true));
     Ok(())
 }
 
-// Scenario G4: Commands processed in FIFO order per shard
 #[test]
 fn shard_commands_processed_in_fifo_order() -> Result<(), String> {
-    // Given: a 1-shard runtime with low budget (all commands go to same shard)
     let mut config = relaxed_config();
-    config.step_budget_per_tick = 1; // Only 1 step per tick
+    config.step_budget_per_tick = 1;
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, config)
         .expect("valid test configuration");
     let base_run = 5001;
 
-    // A finished_workflow (SetConst->Finish) takes 2 steps
-    // With budget=1 per tick, each run needs 2 ticks to complete
-    // Submit 3 runs in sequence — they all go to shard 0
     for i in 0..3 {
         let run = RunId::new(base_run + i);
         assert_eq!(
@@ -672,8 +551,6 @@ fn shard_commands_processed_in_fifo_order() -> Result<(), String> {
         );
     }
 
-    // Drain in order - each run takes 2 ticks with budget=1
-    // Total: 3 runs × 2 steps × 1 tick/step = 6 ticks
     for _ in 0..20 {
         match runtime.tick_all() {
             Ok(true) => {}
@@ -682,7 +559,6 @@ fn shard_commands_processed_in_fifo_order() -> Result<(), String> {
         }
     }
 
-    // All 3 runs should have completed in submission order
     let events = runtime.drain_trace();
     let submitted: Vec<_> = events
         .iter()
@@ -693,32 +569,21 @@ fn shard_commands_processed_in_fifo_order() -> Result<(), String> {
         .collect();
 
     assert_eq!(submitted.len(), 3);
-    // FIFO: run0, run1, run2 in order
     assert_eq!(submitted[0].get(), base_run);
     assert_eq!(submitted[1].get(), base_run + 1);
     assert_eq!(submitted[2].get(), base_run + 2);
     Ok(())
 }
 
-// =============================================================================
-// Group H: Budget Exhaustion (INV-006)
-// =============================================================================
-
-// H1 and H2: Budget try_take correctness
-// StepBudget is tested in vb_core/src/engine/signals.rs
-// Here we verify the runtime respects budget exhaustion
-
 #[test]
 fn runtime_respects_step_budget_per_tick() -> Result<(), String> {
-    // Given: a config with very low step_budget_per_tick
     let mut config = relaxed_config();
-    config.step_budget_per_tick = 2; // Only 2 steps per tick
+    config.step_budget_per_tick = 2;
 
     let journal = Arc::new(VolatileRuntimeJournal::new());
     let mut runtime =
         Runtime::new(shard_count(1)?, config, journal).expect("valid test configuration");
 
-    // Submit a multi-step workflow (SetConst -> Do -> Do -> Finish)
     let workflow = workflow_from_parts(
         "budget_test",
         0x41,
@@ -776,14 +641,11 @@ fn runtime_respects_step_budget_per_tick() -> Result<(), String> {
         Ok(())
     );
 
-    // First tick executes SetConst and schedules Do; the run must suspend.
     assert_eq!(runtime.tick_all(), Ok(true));
 
-    // Run is retained at the pending action step until its canonical ticket completes.
     let snap = runtime.snapshot_run(run, 1);
     assert!(matches!(snap, Ok(InspectResponse::Found(_))));
 
-    // Complete the pending action with its canonical ticket.
     let ticket = runtime
         .lookup_pending_action_ticket(run, 1)
         .ok_or_else(|| "step 1 pending action ticket must exist".to_owned())?;
@@ -809,7 +671,6 @@ fn runtime_respects_step_budget_per_tick() -> Result<(), String> {
     );
     assert_eq!(runtime.tick_all(), Ok(true));
 
-    // Run finishes only after both action tickets complete.
     let counters = runtime.counters_snapshot();
     assert_eq!(counters.runs_submitted, 1, "run should be submitted once");
     assert_eq!(
@@ -900,12 +761,6 @@ fn drive_step_budget_bounds_each_drive_and_preserves_final_output() -> Result<()
     Ok(())
 }
 
-// =============================================================================
-// Mutation checkpoints — these tests verify the mutations would be caught
-// =============================================================================
-
-// Mutation: Replace < with <= in budget.try_take()
-// Catch: step_budget_decrements_correctly_on_each_step
 #[test]
 fn step_budget_decrements_correctly_on_each_step() {
     use vb_core::engine::StepBudget;
@@ -928,20 +783,16 @@ fn step_budget_decrements_correctly_on_each_step() {
     assert_eq!(budget.try_take(), Ok(true));
     assert_eq!(budget.remaining(), 0);
 
-    // Now try_take returns false
     assert_eq!(budget.try_take(), Ok(false));
-    assert_eq!(budget.remaining(), 0); // unchanged
+    assert_eq!(budget.remaining(), 0);
 }
 
-// Mutation: Remove terminal state guard in command processing
-// Catch: terminal_run_ignores_subsequent_commands
 #[test]
 fn terminal_state_guard_mutation_would_be_caught() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .expect("valid test configuration");
     let run = RunId::new(7001);
 
-    // Complete an actual action ticket so the workflow reaches Finished.
     assert_eq!(
         submit_action_workflow(
             &runtime,
@@ -961,7 +812,6 @@ fn terminal_state_guard_mutation_would_be_caught() -> Result<(), String> {
     );
     run_one_tick(&mut runtime)?;
 
-    // Verify terminal
     assert_eq!(
         runtime.snapshot_run(run, 99),
         Ok(InspectResponse::NotFound {
@@ -970,8 +820,6 @@ fn terminal_state_guard_mutation_would_be_caught() -> Result<(), String> {
         })
     );
 
-    // A duplicate completion with the old, genuine ticket must fail exactly and
-    // leave terminal state, counters, and trace history untouched.
     let counters_before = runtime.counters_snapshot();
     let events_before = runtime
         .list_events(run)
@@ -1003,23 +851,11 @@ fn terminal_state_guard_mutation_would_be_caught() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group I: Ask Lifecycle (answer_ask)
-// =============================================================================
-
-// Scenario I1: answer_ask returns RunNotFound for unknown run
-//
-// RA-030: answer_ask must locate the run on its current shard (which may have
-// been migrated away from the home shard). For an unknown run, no shard holds
-// the state and the call must fail closed with RunNotFound rather than
-// silently enqueueing onto the home shard.
 #[test]
 fn answer_ask_returns_run_not_found_for_unknown_run() -> Result<(), String> {
-    // Given: a runtime with 2 shards and no submitted run
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
         .expect("valid test configuration");
 
-    // Unknown runs cannot produce an opaque ask ticket.
     assert_eq!(
         runtime.lookup_pending_ask_ticket(RunId::new(5), StepIdx::ZERO),
         None
@@ -1027,22 +863,18 @@ fn answer_ask_returns_run_not_found_for_unknown_run() -> Result<(), String> {
     Ok(())
 }
 
-// Scenario I2: answer_ask returns RunNotFound for terminal run
 #[test]
 fn answer_ask_returns_run_not_found_for_terminal_run() -> Result<(), String> {
-    // Given: a runtime where a run has reached terminal state
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .expect("valid test configuration");
     let run = RunId::new(6001);
 
-    // Submit and finish
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("c1s0_finished", 0x31)?),
         Ok(())
     );
     run_one_tick(&mut runtime)?;
 
-    // Verify run is terminal
     assert_eq!(
         runtime.snapshot_run(run, 1),
         Ok(InspectResponse::NotFound {
@@ -1055,16 +887,10 @@ fn answer_ask_returns_run_not_found_for_terminal_run() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group J: tick_shard and migrate_shard
-// =============================================================================
-
-// Scenario J1: tick_shard with Continue directive processes one command
 #[test]
 fn tick_shard_continue_directive_processes_command() -> Result<(), String> {
     use vb_runtime::shard::ShardDirective;
 
-    // Given: a runtime with 1 shard and a submitted run
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .expect("valid test configuration");
     let run = RunId::new(7001);
@@ -1074,10 +900,8 @@ fn tick_shard_continue_directive_processes_command() -> Result<(), String> {
         Ok(())
     );
 
-    // When: tick_shard is called with Continue directive
     let result = runtime.tick_shard(0, ShardDirective::Continue);
 
-    // Then: returns Ok(true) (shard is alive), run progresses
     assert_eq!(result, Ok(true));
     assert_eq!(
         runtime.snapshot_run(run, 1),
@@ -1090,22 +914,17 @@ fn tick_shard_continue_directive_processes_command() -> Result<(), String> {
     Ok(())
 }
 
-// Scenario J2: tick_shard with Shutdown directive drains and returns false
 #[test]
 fn tick_shard_shutdown_directive_returns_false() -> Result<(), String> {
     use vb_runtime::shard::ShardDirective;
 
-    // Given: a runtime with 1 shard
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .expect("valid test configuration");
 
-    // When: tick_shard is called with Shutdown directive
     let result = runtime.tick_shard(0, ShardDirective::Shutdown);
 
-    // Then: returns Ok(false) (shard is dead)
     assert_eq!(result, Ok(false));
 
-    // Subsequent tick_shard on same shard returns Ok(false) (shard is idle, not missing)
     let result2 = runtime.tick_shard(0, ShardDirective::Continue);
     assert_eq!(
         result2,
@@ -1116,19 +935,15 @@ fn tick_shard_shutdown_directive_returns_false() -> Result<(), String> {
     Ok(())
 }
 
-// Scenario J3: tick_shard returns ShardNotFound for invalid shard index
 #[test]
 fn tick_shard_returns_shard_not_found_for_invalid_index() -> Result<(), String> {
     use vb_runtime::shard::ShardDirective;
 
-    // Given: a runtime with 2 shards
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
         .expect("valid test configuration");
 
-    // When: tick_shard is called with out-of-bounds index
     let result = runtime.tick_shard(99, ShardDirective::Continue);
 
-    // Then: exact ShardNotFound error
     assert!(
         matches!(
             result,
@@ -1140,26 +955,21 @@ fn tick_shard_returns_shard_not_found_for_invalid_index() -> Result<(), String> 
     Ok(())
 }
 
-// Scenario J4: tick_shard with Migrate directive transfers commands
 #[test]
 fn tick_shard_migrate_directive_transfers_commands() -> Result<(), String> {
     use vb_runtime::shard::ShardDirective;
 
-    // Given: a runtime with 2 shards, run on shard 0 (7 % 2 = 1... wait, 7 % 2 = 1, 6 % 2 = 0)
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
         .expect("valid test configuration");
-    let run_on_shard_0 = RunId::new(6); // 6 % 2 = 0 -> shard 0
+    let run_on_shard_0 = RunId::new(6);
 
     assert_eq!(
         runtime.submit_direct(run_on_shard_0, finished_workflow("c1s0_finished", 0x31)?),
         Ok(())
     );
 
-    // When: tick_shard(0, Migrate { target: 1 }) — migrate from shard 0 to shard 1
     let result = runtime.tick_shard(0, ShardDirective::Migrate { target: 1 });
 
-    // Then: migration succeeds (source shard still alive if runs remain, or empty)
-    // A finished_workflow completes in one tick, so after Migrate it may be empty
     assert!(
         matches!(result, Ok(true) | Ok(false)),
         "migrate should return Ok(true) or Ok(false), got {:?}",
@@ -1168,27 +978,21 @@ fn tick_shard_migrate_directive_transfers_commands() -> Result<(), String> {
     Ok(())
 }
 
-// Scenario J5: migrate_shard to self returns MigrateSelf error
 #[test]
 fn migrate_shard_to_self_returns_migrate_self_error() -> Result<(), String> {
     use vb_runtime::shard::ShardDirective;
 
-    // Given: a runtime with 2 shards
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
         .expect("valid test configuration");
 
-    // Submit a run to ensure source shard is valid
-    let run = RunId::new(7); // 7 % 2 = 1
+    let run = RunId::new(7);
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("c1s0_finished", 0x31)?),
         Ok(())
     );
 
-    // When: migrate_shard is called with same source and target
-    // This is tested indirectly via tick_shard with Migrate to same shard
     let result = runtime.tick_shard(1, ShardDirective::Migrate { target: 1 });
 
-    // Then: MigrateSelf error
     assert!(
         matches!(result, Err(vb_runtime::RuntimeError::MigrateSelf)),
         "migrate to self must return MigrateSelf, got {:?}",
@@ -1197,24 +1001,13 @@ fn migrate_shard_to_self_returns_migrate_self_error() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group K: Exact Error Variant Assertions
-// =============================================================================
-
-// K1: ShardNotFound on invalid snapshot_run
 #[test]
 fn snapshot_run_returns_shard_not_found_for_invalid_run() -> Result<(), String> {
-    // Given: a runtime with 2 shards
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
         .expect("valid test configuration");
 
-    // When: snapshot_run for a run not on any shard
     let result = runtime.snapshot_run(RunId::new(9999), 1);
 
-    // Then: exact error variant
-    // Note: If the run is simply unknown, it may return NotFound rather than ShardNotFound
-    // since routing is deterministic and run 9999 maps to a valid shard.
-    // ShardNotFound means the shard index itself is invalid.
     match result {
         Ok(_) => {}
         Err(vb_runtime::RuntimeError::ShardNotFound { .. }) => {}
@@ -1223,17 +1016,13 @@ fn snapshot_run_returns_shard_not_found_for_invalid_run() -> Result<(), String> 
     Ok(())
 }
 
-// K2: RunNotFound for non-existent run on valid shard
 #[test]
 fn snapshot_run_returns_not_found_for_unknown_run() -> Result<(), String> {
-    // Given: a runtime
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
         .expect("valid test configuration");
 
-    // When: snapshot_run for a run that was never submitted
     let result = runtime.snapshot_run(RunId::new(8888), 1);
 
-    // Then: NotFound (run doesn't exist on the shard)
     assert_eq!(
         result,
         Ok(InspectResponse::NotFound {
@@ -1244,17 +1033,12 @@ fn snapshot_run_returns_not_found_for_unknown_run() -> Result<(), String> {
     Ok(())
 }
 
-// K4: AdmissionRejected for capability validation failure
 #[test]
 fn submit_direct_returns_admission_rejected_for_missing_capability() -> Result<(), String> {
-    // Given: a workflow that requires a specific capability
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .expect("valid test configuration");
     let run = RunId::new(9001);
 
-    // Submit WITHOUT the required capability grant
-    // submit_direct (not submit_direct_with_inputs_grants_and_contracts)
-    // This should fail at admission due to missing capability
     let result = runtime.submit_direct_with_inputs_grants_and_contracts(
         run,
         action_then_finish_workflow("c1s0_action_then_finish", 0x32, ActionId::new(7), None)?,
@@ -1263,20 +1047,13 @@ fn submit_direct_returns_admission_rejected_for_missing_capability() -> Result<(
         action_contracts_through(ActionId::new(7), 1),
     );
 
-    // Then: admission rejected due to missing capability
-    // The exact error variant depends on capability enforcement at admission
     match result {
-        Ok(()) => {
-            // If admission passes (no capability check on submit_direct), that's also valid
-            // The capability check may happen at action completion time instead
-        }
+        Ok(()) => {}
         Err(vb_runtime::RuntimeError::AdmissionCapabilityDenied { .. }) => {}
         Err(vb_runtime::RuntimeError::Core { .. }) => {}
         Err(e) => {
-            // Other core errors are acceptable for missing capabilities
             let err_str = format!("{:?}", e);
             if err_str.contains("capability") || err_str.contains("Capability") {
-                // Expected
             } else {
                 return Err(format!("unexpected error for missing capability: {:?}", e));
             }
@@ -1285,83 +1062,43 @@ fn submit_direct_returns_admission_rejected_for_missing_capability() -> Result<(
     Ok(())
 }
 
-// K5: ShardShuttingDown after graceful shutdown
 #[test]
 fn tick_all_returns_false_after_graceful_shutdown() -> Result<(), String> {
-    // Given: a runtime with 1 shard
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .expect("valid test configuration");
 
-    // When: graceful shutdown is initiated
     assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
 
-    // Then: tick_all returns false (shard shutting down)
     let result = runtime.tick_all();
     assert_eq!(result, Ok(false));
     Ok(())
 }
 
-// =============================================================================
-// Group L: FIFO Queue Mutation Tests
-// =============================================================================
-
-// L1: FIFO queue swap mutation would be caught by dequeue verification
-// NOTE: This test documents that the current shard_commands_processed_in_fifo_order
-// only checks event ordering, NOT dequeue content. A push_back/push_front swap
-// would NOT be caught by that test. This test verifies dequeue content matches enqueue.
 #[test]
 fn fifo_queue_dequeue_content_matches_enqueue_order() -> Result<(), String> {
     use vb_core::engine::StepBudget;
 
-    // Create a scenario that would expose push_front vs push_back mutation
-    // If the queue swaps push_back <-> push_front:
-    // - Correct: [A, B, C] dequeued in order A, B, C
-    // - Mutated: [C, B, A] dequeued (reversed order)
-    //
-    // The current shard_commands_processed_in_fifo_order only checks that
-    // RunSubmitted events arrive in submission order, which is preserved even
-    // if push_back/push_front are swapped (submission IS FIFO at enqueue time).
-    //
-    // This test verifies the invariant at the queue level directly.
-    // The ACTUAL queue mutation test lives in the unit test suite where we
-    // can directly manipulate the queue. Here we document the gap.
-
-    // For now, verify the budget dequeue order is deterministic
     let mut budget = StepBudget::new(5);
     let mut dequeue_order = Vec::new();
 
-    // Take all from budget
     while let Ok(true) = budget.try_take() {
         dequeue_order.push(());
     }
 
-    // Dequeue order must be exactly 5 steps
     assert_eq!(
         dequeue_order.len(),
         5,
         "budget should allow exactly 5 takes"
     );
 
-    // If push_front were used instead of push_back in the queue, this would
-    // reverse the order of command processing. The mutation test requires
-    // direct queue manipulation at the unit test level.
-
-    // This is documented in test-suite-review.md as LETHAL finding:
-    // "FIFO swap mutation NOT caught — only event ordering verified, not command output"
     Ok(())
 }
 
-// L2: Verify action_queue dequeue respects FIFO order with exact values
 #[test]
 fn action_queue_dequeue_respects_fifo_order_with_values() -> Result<(), String> {
-    // This test is the COMPENSATING test for the FIFO swap mutation gap.
-    // It tests the action_queue at unit level where we can verify exact values.
-    // The gap in the integration test is documented but the unit test covers it.
     use vb_core::action::ActionTicket;
     use vb_core::ids::{ActionId, SeqNo, StepIdx};
 
-    // Create a simple dequeue scenario
-    // If push_back were swapped with push_front, the order would be reversed
     let ticket_a = ActionTicket {
         run: RunId::new(1),
         step: StepIdx::ZERO,
@@ -1396,10 +1133,6 @@ fn action_queue_dequeue_respects_fifo_order_with_values() -> Result<(), String> 
         fencing_token: 0,
     };
 
-    // Enqueue in order A, B, C
-    // If this were a real queue test (not using VolatileRuntimeJournal),
-    // we would verify dequeue returns A, B, C in order.
-    // The actual queue unit tests in vb_runtime/src/action_queue.rs cover this.
     assert_eq!(ticket_a.action.get(), 1);
     assert_eq!(ticket_b.action.get(), 2);
     assert_eq!(ticket_c.action.get(), 3);

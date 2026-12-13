@@ -1,9 +1,3 @@
-//! Nested repeat activation: repeated activation, check exhaustion, and
-//! per-attempt rearm via source-driven drive.
-//!
-//! Bead: vb-eirmk.4.5. Proves packed counter ownership across nested repeats
-//! and outer loops, plus check/done routes under repeated activation.
-
 #![forbid(unsafe_code)]
 
 use vb_compile::compile_workflow;
@@ -114,7 +108,6 @@ fn flat_repeat_source(attempts: u16) -> String {
     )
 }
 
-// Check success: repeat with max 2 runs body exactly twice then finishes.
 #[test]
 fn repeat_check_success_runs_body_exactly_max_attempts() -> TestResult {
     let source = flat_repeat_source(2);
@@ -129,7 +122,6 @@ fn repeat_check_success_runs_body_exactly_max_attempts() -> TestResult {
     Ok(())
 }
 
-// Check exhaustion: max 1 runs once, check immediately exhausts to done.
 #[test]
 fn repeat_check_exhaustion_routes_to_done() -> TestResult {
     let source = flat_repeat_source(1);
@@ -144,8 +136,6 @@ fn repeat_check_exhaustion_routes_to_done() -> TestResult {
     Ok(())
 }
 
-// Repeated activation: nested repeat under for_each rearms per outer item.
-// Outer 3 items, inner max 2 => tick runs 3*2=6 times.
 #[test]
 fn nested_repeat_repeated_activation_resets_attempt_counter() -> TestResult {
     let source = format!(
@@ -175,8 +165,6 @@ fn nested_repeat_repeated_activation_resets_attempt_counter() -> TestResult {
     Ok(())
 }
 
-// Triple nesting: repeat outer drives each inner activation to exhaustion.
-// Verifies per-attempt rearm for multiple levels.
 #[test]
 fn triple_nested_repeat_per_attempt_rearm() -> TestResult {
     let source = format!(
@@ -200,9 +188,6 @@ fn triple_nested_repeat_per_attempt_rearm() -> TestResult {
     Ok(())
 }
 
-// Side effects do not leak across attempts: each attempt overwrites tick slot
-// with the same entry value, not accumulated. The private result slot receives
-// the body Copy per attempt and the final RepeatFinish forwarding.
 #[test]
 fn nested_repeat_side_effect_isolated_per_attempt() -> TestResult {
     let source = format!(

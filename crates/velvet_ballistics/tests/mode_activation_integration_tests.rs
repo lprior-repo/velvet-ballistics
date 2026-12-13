@@ -1,15 +1,3 @@
-//! Integration tests for mode activation boundaries (POST-002, POST-003, POST-004, POST-005).
-//!
-//! These tests run the actual velvet-ballistics binary and verify:
-//! - Pure commands succeed without storage present (POST-002)
-//! - Storage commands fail fast with StorageError on invalid paths (POST-004)
-//! - Exit codes are stable regardless of inactive subsystems (POST-005)
-//! - FjallJournal::open is called only from Storage/Runtime mode commands (INV-001)
-//!
-//! RED PHASE: These tests fail because ModeError/command_mode are not yet implemented.
-//! The binary will still run, but the mode activation boundary enforcement is not yet
-//! in place.
-
 #![forbid(unsafe_code)]
 
 use std::ffi::{OsStr, OsString};
@@ -41,7 +29,6 @@ steps:
   - id: step1
 "#;
 
-/// The velvet-ballistics binary path.
 fn velvet_bin() -> PathBuf {
     if let Some(path) = option_env!("CARGO_BIN_EXE_velvet-ballistics") {
         return PathBuf::from(path);
@@ -68,7 +55,6 @@ fn velvet_bin() -> PathBuf {
     }
 }
 
-/// Run the velvet-ballistics binary with the given args.
 fn run_bin<I>(args: I) -> Output
 where
     I: IntoIterator,
@@ -98,7 +84,6 @@ where
     }
 }
 
-/// Create a minimal valid workflow YAML in a temp directory.
 fn temp_workflow(contents: &str) -> tempfile::TempDir {
     let dir = must_tempdir("tempdir available");
     let workflow_path = dir.path().join("workflow.yaml");
@@ -106,7 +91,6 @@ fn temp_workflow(contents: &str) -> tempfile::TempDir {
     dir
 }
 
-/// Create an empty input bin file in a temp directory.
 fn temp_input_bin() -> tempfile::TempDir {
     let dir = must_tempdir("tempdir available");
     let input_path = dir.path().join("input.bin");
@@ -143,21 +127,13 @@ fn must_metadata(path: &std::path::Path) -> std::fs::Metadata {
     }
 }
 
-// =============================================================================
-// SECTION 1: Pure Mode — validate (POST-002)
-// =============================================================================
-
 #[test]
 fn validate_succeeds_on_valid_workflow_without_storage() {
-    // POST-002: Pure commands run without storage runtime or UI side effects
-    // Given: a valid workflow.yaml
     let dir = temp_workflow(VALID_WORKFLOW);
     let workflow = dir.path().join("workflow.yaml");
 
-    // When: user runs validate
     let output = run_bin(["velvet-ballistics", "validate", &workflow.to_string_lossy()]);
 
-    // Then: exit code is 0
     assert_eq!(
         output.status.code(),
         Some(0),
@@ -183,11 +159,9 @@ fn validate_fails_on_invalid_workflow_without_storage() {
 
 #[test]
 fn validate_succeeds_when_no_storage_path_exists() {
-    // POST-005: Running validate with no storage path present succeeds with code 0
     let dir = temp_workflow(VALID_WORKFLOW);
     let workflow = dir.path().join("workflow.yaml");
 
-    // No --db argument, no storage path
     let output = run_bin(["velvet-ballistics", "validate", &workflow.to_string_lossy()]);
 
     assert_eq!(
@@ -197,10 +171,6 @@ fn validate_succeeds_when_no_storage_path_exists() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
-
-// =============================================================================
-// SECTION 2: Pure Mode — verify (POST-002)
-// =============================================================================
 
 #[test]
 fn verify_succeeds_on_passing_workflow() {
@@ -258,7 +228,6 @@ fn verify_succeeds_with_json_output() {
 
 #[test]
 fn verify_fails_with_exit_2_on_failing_workflow() {
-    // BDD: verify fails with exit 2 (ValidationFailed) on failing workflow
     let dir = temp_workflow(INVALID_WORKFLOW);
     let workflow = dir.path().join("workflow.yaml");
 
@@ -273,7 +242,6 @@ fn verify_fails_with_exit_2_on_failing_workflow() {
 
 #[test]
 fn verify_does_not_require_db() {
-    // POST-002: verify does NOT require --db
     let dir = temp_workflow(VALID_WORKFLOW);
     let workflow = dir.path().join("workflow.yaml");
 
@@ -286,13 +254,8 @@ fn verify_does_not_require_db() {
     );
 }
 
-// =============================================================================
-// SECTION 3: Pure Mode — compile (POST-002)
-// =============================================================================
-
 #[test]
 fn compile_produces_ir_without_storage() {
-    // POST-002: compile does NOT open FjallJournal
     let dir = temp_workflow(VALID_WORKFLOW);
     let workflow = dir.path().join("workflow.yaml");
     let output_path = dir.path().join("out.vbir");
@@ -318,13 +281,8 @@ fn compile_produces_ir_without_storage() {
     assert!(meta.len() > 0, "compile output must be non-empty");
 }
 
-// =============================================================================
-// SECTION 4: Pure Mode — bench-run (POST-002)
-// =============================================================================
-
 #[test]
 fn bench_run_executes_in_memory_without_storage() {
-    // POST-002: bench-run does NOT call FjallJournal::open
     let dir = temp_workflow(VALID_WORKFLOW);
     let workflow = dir.path().join("workflow.yaml");
 
@@ -353,7 +311,6 @@ fn bench_run_executes_in_memory_without_storage() {
 
 #[test]
 fn bench_run_does_not_fail_with_storage_error() {
-    // INV-001: bench-run must NOT produce StorageError (5) even with --db
     let dir = temp_workflow(VALID_WORKFLOW);
     let workflow = dir.path().join("workflow.yaml");
     let missing_db = dir.path().join("nonexistent_journal_path");
@@ -373,13 +330,8 @@ fn bench_run_does_not_fail_with_storage_error() {
     );
 }
 
-// =============================================================================
-// SECTION 5: Pure Mode — agent-context (POST-002)
-// =============================================================================
-
 #[test]
 fn agent_context_emits_cli_schema_without_storage() {
-    // POST-002: agent-context is Pure (static JSON build)
     let output = run_bin(["velvet-ballistics", "agent-context"]);
 
     assert_eq!(
@@ -399,13 +351,8 @@ fn agent_context_emits_cli_schema_without_storage() {
     );
 }
 
-// =============================================================================
-// SECTION 6: Pure Mode — status (POST-002)
-// =============================================================================
-
 #[test]
 fn status_reports_in_memory_without_storage() {
-    // POST-002: status is Pure (transient Shard::new)
     let output = run_bin(["velvet-ballistics", "status"]);
 
     assert_eq!(
@@ -420,10 +367,6 @@ fn status_reports_in_memory_without_storage() {
         "status output must have running/shutting_down, got: {stdout}"
     );
 }
-
-// =============================================================================
-// SECTION 7: Pure Mode — graph (POST-002)
-// =============================================================================
 
 #[test]
 fn graph_outputs_dot_without_storage() {
@@ -445,10 +388,6 @@ fn graph_outputs_dot_without_storage() {
     );
 }
 
-// =============================================================================
-// SECTION 8: Pure Mode — simulate (POST-002)
-// =============================================================================
-
 #[test]
 fn simulate_dry_runs_without_storage() {
     let dir = temp_workflow(VALID_WORKFLOW);
@@ -463,10 +402,6 @@ fn simulate_dry_runs_without_storage() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
-
-// =============================================================================
-// SECTION 9: Pure Mode — action list/inspect (POST-002)
-// =============================================================================
 
 #[test]
 fn action_list_succeeds_without_storage() {
@@ -484,7 +419,6 @@ fn action_list_succeeds_without_storage() {
 fn action_inspect_succeeds_without_storage() {
     let output = run_bin(["velvet-ballistics", "action", "inspect", "1"]);
 
-    // Either success or "action not found" is acceptable — but not StorageError
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         !stderr.contains("StorageError"),
@@ -492,13 +426,8 @@ fn action_inspect_succeeds_without_storage() {
     );
 }
 
-// =============================================================================
-// SECTION 10: Storage Mode — run with durability=none (POST-003)
-// =============================================================================
-
 #[test]
 fn run_durability_none_skips_storage() {
-    // POST-003: run with durability=none skips FjallJournal::open
     let dir = temp_workflow(VALID_WORKFLOW);
     let workflow = dir.path().join("workflow.yaml");
     let input_dir = temp_input_bin();
@@ -525,14 +454,8 @@ fn run_durability_none_skips_storage() {
     );
 }
 
-// =============================================================================
-// SECTION 11: Storage Mode — inspect (POST-004, ERR-STORAGE-INIT)
-// =============================================================================
-
 #[test]
 fn inspect_fails_fast_with_storage_error_on_invalid_path() {
-    // POST-004: Mode activation is fail-fast before any subsystem init
-    // ERR-STORAGE-INIT: Invalid --db path produces CliExitCode::StorageError (5)
     let dir = must_tempdir("invalid db tempdir");
     let invalid_db = dir.path().join("not-a-directory");
     must_write(
@@ -562,10 +485,6 @@ fn inspect_fails_fast_with_storage_error_on_invalid_path() {
     );
 }
 
-// =============================================================================
-// SECTION 12: Storage Mode — doctor (POST-004)
-// =============================================================================
-
 #[test]
 fn doctor_fails_fast_on_invalid_path() {
     let dir = must_tempdir("invalid db tempdir");
@@ -591,13 +510,8 @@ fn doctor_fails_fast_on_invalid_path() {
     );
 }
 
-// =============================================================================
-// SECTION 13: Storage Mode — submit (POST-003)
-// =============================================================================
-
 #[test]
 fn submit_opens_fjall_journal() {
-    // POST-003: submit opens FjallJournal regardless of durability
     let dir = temp_workflow(VALID_WORKFLOW);
     let workflow = dir.path().join("workflow.yaml");
     let input_dir = temp_input_bin();
@@ -625,13 +539,8 @@ fn submit_opens_fjall_journal() {
     );
 }
 
-// =============================================================================
-// SECTION 14: Argument Parsing Errors (ERR-Taxonomy)
-// =============================================================================
-
 #[test]
 fn unknown_command_exits_with_code_2_and_lists_valid_commands() {
-    // ERR-Taxonomy: ParseError::UnknownCommand → exit 2 (ValidationFailed) + valid command list
     let output = run_bin(["velvet-ballistics", "foobar"]);
 
     assert_eq!(
@@ -652,11 +561,9 @@ fn unknown_command_exits_with_code_2_and_lists_valid_commands() {
 
 #[test]
 fn inspect_without_db_fails() {
-    // parse_args requires --db for storage commands
     let dir = temp_workflow(VALID_WORKFLOW);
     let _workflow = dir.path().join("workflow.yaml");
 
-    // Running inspect without --db should fail
     let output = run_bin(["velvet-ballistics", "inspect", "1"]);
 
     assert_ne!(
@@ -671,18 +578,11 @@ fn inspect_without_db_fails() {
     );
 }
 
-// =============================================================================
-// SECTION 15: Exit Code Stability (POST-005)
-// =============================================================================
-
 #[test]
 fn pure_commands_exit_independent_of_storage_availability() {
-    // POST-005: Pure command exit code depends only on workflow validity,
-    // not on storage/runtime availability
     let dir = temp_workflow(VALID_WORKFLOW);
     let workflow = dir.path().join("workflow.yaml");
 
-    // validate should succeed even if /tmp/nonexistent/storage/path does not exist
     let output = run_bin(["velvet-ballistics", "validate", &workflow.to_string_lossy()]);
 
     assert_eq!(
@@ -692,14 +592,8 @@ fn pure_commands_exit_independent_of_storage_availability() {
     );
 }
 
-// =============================================================================
-// SECTION 16: Meta — All Pure Commands Classified Correctly (INV-001)
-// =============================================================================
-
 #[test]
 fn all_pure_commands_do_not_produce_storage_error() {
-    // INV-001: Pure commands must NOT produce StorageError (5)
-    // This is a meta-test that verifies the mode classification is correct.
     let dir = temp_workflow(VALID_WORKFLOW);
     let workflow = dir.path().join("workflow.yaml");
     let out_path = dir.path().join("out.vbir");

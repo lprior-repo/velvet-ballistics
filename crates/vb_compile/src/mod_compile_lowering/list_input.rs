@@ -2,7 +2,6 @@ use super::SlotCompiler;
 use crate::{CompileError, CompileErrors};
 use vb_core::{CompiledNodeKind as K, ExprOp, InputSlotKind, SlotIdx};
 
-/// Bound only the latest known producer; unknown control/data origins use the store cap.
 pub(super) fn input_limit(
     mut source: SlotIdx,
     builder: &SlotCompiler,
@@ -49,7 +48,6 @@ pub(super) fn input_limit(
         .map_or(hard_max, |max| max.min(hard_max)))
 }
 
-/// A direct lexical slot needs no prelude; accessors/expressions are evaluated once.
 pub(super) fn source_width(input: &str) -> usize {
     let input = input.trim();
     if !input.is_empty() && input.bytes().all(|byte| byte.is_ascii_digit()) {

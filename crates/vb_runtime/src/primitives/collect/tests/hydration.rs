@@ -355,11 +355,6 @@ fn collect_hydration_corrupt_slot_value_with_collect_extra_returns_decode_failed
     Ok(())
 }
 
-// =========================================================================
-// vb-hbav B01-B09: collect_page behavior hardening tests.
-// Sharp assertions on exact error variants, PC advancement, signal values,
-// empty/boundary/heterogeneous inputs, and collector slot boundaries.
-// =========================================================================
 
 #[test]
 fn collect_page_returns_continue_signal_on_success() {

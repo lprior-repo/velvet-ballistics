@@ -118,12 +118,10 @@ fn accepted_artifact(
 
 #[test]
 fn test_admission_accepts_when_all_verification_gates_pass() -> TestResult {
-    // Given: a verified artifact prepared from a valid compiled workflow.
     let artifact = accepted_artifact(Box::new([]), Box::new([]))?;
     let digest = artifact.digest;
     let store = ScenarioArtifactStore { artifact };
 
-    // When: strict admission runs through the public runtime admission API.
     let observed = admit_artifact_run(
         &store,
         RuntimePolicy::Strict,
@@ -132,7 +130,6 @@ fn test_admission_accepts_when_all_verification_gates_pass() -> TestResult {
         CapabilitySet::empty(),
     );
 
-    // Then: the run is admitted and the certificate records exact digest and policy evidence.
     assert!(matches!(
         observed,
         Ok(admission)
@@ -145,7 +142,6 @@ fn test_admission_accepts_when_all_verification_gates_pass() -> TestResult {
 
 #[test]
 fn test_strict_verify_emits_certificate_when_workflow_is_safe() -> TestResult {
-    // Given: a strict artifact with capability and idempotency evidence for a safe action.
     let action = ActionId::new(0);
     let capability = Capability::new("network.github".into(), action);
     let grants = CapabilitySet::from_grants(Box::new([capability.clone()]));
@@ -154,7 +150,6 @@ fn test_strict_verify_emits_certificate_when_workflow_is_safe() -> TestResult {
     };
     let digest = store.artifact.digest;
 
-    // When: strict admission validates the artifact through the public runtime surface.
     let observed = admit_artifact_run(
         &store,
         RuntimePolicy::Strict,
@@ -163,10 +158,6 @@ fn test_strict_verify_emits_certificate_when_workflow_is_safe() -> TestResult {
         grants.clone(),
     );
 
-    // Then: the admission certificate carries granted capability evidence.
-    // IdempotencyClassification is RuntimeValidated (static declaration check), not
-    // OperatorAttested; prepare_compiled_artifact intentionally does not infer
-    // OPERATOR ATTESTATIONS from action declarations.
     assert!(matches!(
         observed,
         Ok(admission)
@@ -179,7 +170,6 @@ fn test_strict_verify_emits_certificate_when_workflow_is_safe() -> TestResult {
 
 #[test]
 fn test_admission_rejects_when_capability_missing() -> TestResult {
-    // Given: an accepted artifact that requires an explicit public capability grant.
     let action = ActionId::new(0);
     let required = Capability::new("filesystem.read".into(), action);
     let granted = CapabilitySet::empty();
@@ -188,7 +178,6 @@ fn test_admission_rejects_when_capability_missing() -> TestResult {
     };
     let digest = store.artifact.digest;
 
-    // When: strict admission runs without the required grant.
     let observed = admit_artifact_run(
         &store,
         RuntimePolicy::Strict,
@@ -197,7 +186,6 @@ fn test_admission_rejects_when_capability_missing() -> TestResult {
         granted.clone(),
     );
 
-    // Then: admission fails closed with the exact missing-capability diagnostic.
     assert_eq!(
         observed,
         Err(AdmissionError::CapabilityDenied {
@@ -211,7 +199,6 @@ fn test_admission_rejects_when_capability_missing() -> TestResult {
 
 #[test]
 fn test_admission_rejects_when_ir_digest_mismatches_artifact() -> TestResult {
-    // Given: a stored accepted artifact whose verification proof names a different digest.
     let artifact = accepted_artifact(Box::new([]), Box::new([]))?;
     let requested = artifact.digest;
     let found = WorkflowDigest::from_bytes([0xBB; 32]);
@@ -219,7 +206,6 @@ fn test_admission_rejects_when_ir_digest_mismatches_artifact() -> TestResult {
     artifact.verification.digest = found;
     let store = ScenarioArtifactStore { artifact };
 
-    // When: strict admission validates the artifact envelope.
     let observed = admit_artifact_run(
         &store,
         RuntimePolicy::Strict,
@@ -228,7 +214,6 @@ fn test_admission_rejects_when_ir_digest_mismatches_artifact() -> TestResult {
         CapabilitySet::empty(),
     );
 
-    // Then: admission rejects the digest mismatch before admitting the run.
     assert_eq!(
         observed,
         Err(AdmissionError::ArtifactDigestMismatch { requested, found })

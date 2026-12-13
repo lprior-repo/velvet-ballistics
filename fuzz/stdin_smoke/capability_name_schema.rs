@@ -1,5 +1,3 @@
-//! Fuzz target: capability_name_schema.
-
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {
     run_with_stdin(fuzz_lib::fuzz_capability_name_schema)

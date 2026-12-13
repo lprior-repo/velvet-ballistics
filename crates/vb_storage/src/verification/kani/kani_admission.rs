@@ -1,10 +1,3 @@
-//! Kani harnesses for pure vb_storage admission value invariants.
-//!
-//! Storage-backed admission functions require a live `FjallJournal` handle and
-//! are verified by behavior tests, not by arbitrary Kani construction of an
-//! external database handle. This module keeps the Kani lane focused on pure
-//! admission data invariants that Kani can model without stubs.
-
 #![forbid(unsafe_code)]
 
 use crate::admission::{VerificationProof, admit_compiled_artifact, submit_artifact};

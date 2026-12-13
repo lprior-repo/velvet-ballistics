@@ -1,34 +1,13 @@
-// SPDX-License-Identifier: MIT
-//
-// ============================================================================
-// IN-TREE PRODUCTION-SOURCE MIRROR for accepted-cli digest binding
-// ============================================================================
-//
-// This file is a handwritten structural mirror of selected production
-// admission fields and isolated digest predicates, not a verbatim copy.
-//
-// DRIFT POLICY: `crates/vb_runtime/src/admission/parts/chunk_002_records.rs:6-34`
-//                + `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:91-130,156-173,208-224`
-// Production source coverage:
-//   - `WorkflowDigest`           <- crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:241-255
-//   - `AcceptedArtifact`         <- crates/vb_storage/src/admission.rs:41-77
-//   - `RunAdmission`             <- crates/vb_runtime/src/admission/parts/chunk_002_records.rs:6-34
-//   - `RunAdmission::new`        <- crates/vb_runtime/src/admission/parts/chunk_002_records.rs:51-69
+// DRIFT POLICY: `crates/vb_runtime/src/admission/parts/chunk_002_records.rs:2-13`
+//                + `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:67-106,132-149,184-200`
+//   - `WorkflowDigest`           <- crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:182-194
+//   - `AcceptedArtifact`         <- crates/vb_storage/src/admission.rs:24-35
+//   - `RunAdmission`             <- crates/vb_runtime/src/admission/parts/chunk_002_records.rs:2-13
+//   - `RunAdmission::new`        <- crates/vb_runtime/src/admission/parts/chunk_002_records.rs:23-41
 //   - `RunAdmission::artifact_digest`
-//                                   <- crates/vb_runtime/src/admission/parts/chunk_002_records.rs:161-165
-//   - digest acceptance and proof-digest checks
-//                                   <- `verify_admission_digest` at
-//                                      crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:156-173
-//   - returned RunAdmission construction
-//                                   <- `admission_from_artifact` at
-//                                      crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:208-224
-// The production check permits a request matching `source_digest` while
-// `artifact.digest` differs. Thus the mirror's 5-way equality predicate
-// is stronger than this production check; the mirror does not prove the
-// entire admission call chain.
-// Regenerate this file when the mirrored production fields or decision
-// conditions change. Names and signatures in the mirror detect only
-// the structural drift actually represented here.
+//                                   <- crates/vb_runtime/src/admission/parts/chunk_002_records.rs:115-118
+//                                      crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:132-149
+//                                      crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:184-200
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
@@ -62,23 +41,8 @@ pub struct SpecRunAdmission {
     pub artifact_digest: SpecWorkflowDigest,
 }
 
-/// Mirror of the artifact/request condition in `verify_admission_digest`
-/// at `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:156-165`:
-///
-/// ```ignore
-/// if artifact.digest != artifact_digest && artifact.source_digest != artifact_digest {
-///     return Err(AdmissionError::ArtifactDigestMismatch { ... });
-/// }
-/// ```
-///
-/// Returns `true` iff the strict-policy check PASSES (no error), i.e.
-/// `artifact.digest == header_digest || artifact.source_digest == header_digest`.
-///
-/// Equality is performed on the inner `u64` payload (the `SpecWorkflowDigest`
-/// mirror intentionally omits `PartialEq` per the standard vstd
-/// `discriminant_value` avoidance pattern; see
-/// `verification/verus/production_inner/admission_artifact_production.rs:406-408`
-/// for the same field-level equality pattern).
+// at `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:132-141`:
+// `verification/verus/production_inner/admission_artifact_production.rs:196-197`
 #[verifier::external]
 pub fn production_artifact_digest_eq_header(
     artifact: &SpecAcceptedArtifact,
@@ -87,17 +51,7 @@ pub fn production_artifact_digest_eq_header(
     artifact.digest.0 == header_digest.0 || artifact.source_digest.0 == header_digest.0
 }
 
-/// Mirror of the verification-digest condition in `verify_admission_digest`
-/// at `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:166-173`:
-///
-/// ```ignore
-/// if artifact.verification.digest != artifact.digest {
-///     return Err(AdmissionError::ArtifactDigestMismatch { ... });
-/// }
-/// ```
-///
-/// Returns `true` iff the strict-policy check PASSES (no error), i.e.
-/// `artifact.verification.digest == artifact.digest`.
+// at `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:142-149`:
 #[verifier::external]
 pub fn production_proof_digest_eq_artifact(artifact: &SpecAcceptedArtifact) -> bool {
     artifact.verification.digest.0 == artifact.digest.0
@@ -117,13 +71,7 @@ pub fn production_run_admission_artifact_digest(
     admission.artifact_digest
 }
 
-/// This mirror expresses a standalone 5-way equality predicate. Production's
-/// `verify_admission_digest` at
-/// `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:156-173`
-/// allows the request to match `source_digest` while `artifact.digest`
-/// differs, so successful production admission does not establish this
-/// predicate for all inputs. This mirror does not prove the complete
-/// admission call chain.
+// `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:132-149`
 #[verifier::external]
 pub fn production_digest_binding_total(
     source: SpecWorkflowDigest,

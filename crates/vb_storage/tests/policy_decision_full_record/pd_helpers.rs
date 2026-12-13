@@ -7,8 +7,6 @@ use vb_core::policy::{
 };
 use vb_core::value::Taint;
 
-/// Build an ActionTicket with all 8 fields distinct and non-trivial.
-/// The idempotency key is computed canonically from run/run_attempt/seq/action.
 pub(crate) fn make_ticket(run: u64, step: u16, seq: u64, action: u16) -> ActionTicket {
     let run_id = RunId::new(run);
     let step_id = StepIdx::new(step);
@@ -28,12 +26,10 @@ pub(crate) fn make_ticket(run: u64, step: u16, seq: u64, action: u16) -> ActionT
     }
 }
 
-/// Build a distinct non-zero PolicyDigest from a seed byte.
 pub(crate) fn make_digest(seed: u8) -> PolicyDigest {
     PolicyDigest::from_bytes([seed; 32])
 }
 
-/// Build a decision record with matching outer run and ticket run.
 pub(crate) fn make_decision(run: u64, outcome: DecisionCode, layer: PolicyLayer) -> DecisionRecord {
     DecisionRecord {
         ticket: make_ticket(run, 2, 7, 5),

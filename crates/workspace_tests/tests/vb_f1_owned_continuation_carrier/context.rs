@@ -25,15 +25,12 @@ fn direct_serde_and_generic_codec_cannot_bypass_context() -> TestResult {
         ),
         Err(JournalError::InvalidEvent)
     ));
-    // A correct header but wrong full payload digest must still return context
-    // refusal, demonstrating generic43 is stopped BEFORE payload hash traversal.
     let mut raw = envelope(&[43, 1, 17, 2], 2)?;
     *raw.last_mut().ok_or("payload")? ^= 1;
     assert!(matches!(
         decode_record::<JournalEvent>(&raw, vb_storage::MAGIC_JOURNAL_EVENT, 1_048_576),
         Err(JournalError::InvalidEvent)
     ));
-    // Only tag43 is read by direct Deserialize; it never needs an opaque length.
     let mut huge = vec![43];
     huge.extend_from_slice(&[255; 128]);
     assert!(postcard::from_bytes::<JournalEvent>(&huge).is_err());

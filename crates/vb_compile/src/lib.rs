@@ -1,24 +1,15 @@
 #![forbid(unsafe_code)]
-// Pedantic allows: documentation-only lints that would require pervasive changes
-// with no functional impact on correctness or safety.
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::must_use_candidate)]
 #![allow(clippy::doc_markdown)]
 #![allow(clippy::too_many_lines)]
 #![allow(clippy::return_self_not_must_use)]
-//! Cold-path YAML compiler boundary.
-//!
-//! ```
-//! // Verify old public expr_proofs migration path still resolves
-//! use vb_compile::expr_proofs;
-//! ```
-//!
-//! YAML enters the system only through this crate. The hot engine consumes only
-//! `vb_core::CompiledWorkflow` values built from native Rust `saphyr` parsing.
+#![doc = r###"```
+use vb_compile::expr_proofs;
+```"###]
 
 pub mod ast;
 
-// Preserve the original public paths while the dedicated crates own the code.
 pub use vb_expr::{
     expr_bytecode, expr_eval, expr_lexer, expr_parser, expr_proofs, expr_stack_ops, expr_typecheck,
 };
@@ -35,10 +26,10 @@ pub mod mod_compile_lowering;
 mod mod_compile_validation;
 mod references;
 mod schema;
+pub mod source_diagnostics;
 pub mod strict_yaml;
 mod type_taint;
 
-// Import expression and YAML modules from dedicated crates
 pub use vb_expr::{
     ExprError, ExprResult, ReferenceResolver, bytecode, check_expr_stack_bound, compile_expr,
     compile_expr_to_bytecode, compile_expr_with_pool, compile_expr_with_resolver, eval,
@@ -58,20 +49,12 @@ pub use vb_yaml::{
 
 pub use vb_yaml::WorkflowSourceParts;
 
-// Proptest properties for Finish digest verification (vb-xi2f.34).
 #[cfg(test)]
 mod proptest_finish_digest;
 
-// Proptest properties for ChooseSlot lowering (vb-282my).
 #[cfg(test)]
 mod proptest_choose_lowering;
 
-// vb-tkcc7: the dead always-false-gated kani fleet (15 wired modules + orphan files)
-// was deleted outright. Re-enabling was rejected: the harnesses referenced the
-// pre-refactor StepAst enum, the canonical kani CI story covers vb_core and
-// vb_validate only, and digest/lowering behavior keeps proptest/unit coverage.
-
-// Internal test modules (error variant completeness, together digest unit tests).
 #[cfg(test)]
 mod tests;
 
@@ -101,20 +84,13 @@ pub use lwr::{
 };
 pub(crate) use validation::validate_public_name;
 
-// Re-export the shared validation error types from `vb_validate` so that
-// downstream consumers of this crate can optionally use the standalone
-// validator's error domain without depending on `vb_validate` directly.
 pub use vb_validate::{ValidationError, ValidationResult};
 
-// Re-export the YAML entry points directly from the dedicated `vb_yaml` crate,
-// which owns these functions. Names and signatures are unchanged.
 pub use vb_yaml::{
     load_fixture_source, parse_workflow_source, parse_workflow_source_with_limits,
     parse_yaml_events, reject_forbidden_yaml_features,
 };
 
-// Test-only module: it exercises test-gated `vb_yaml` internals and holds
-// no production items, so normal builds exclude it entirely.
 #[cfg(test)]
 mod tests_target_identity;
 

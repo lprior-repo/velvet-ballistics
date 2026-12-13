@@ -1,11 +1,4 @@
 #![forbid(unsafe_code)]
-//! Envelope-only record inspection.
-//!
-//! `decode_envelope_only` decodes the 60-byte record header, verifies the
-//! BLAKE3 payload digest against the actual payload bytes, and returns the
-//! envelope metadata plus the raw payload slice WITHOUT calling postcard
-//! deserialization. This is useful for inspection (doctor) and filtering
-//! operations that only need header data.
 
 use crate::{
     codec::header::decode_record_header,
@@ -15,48 +8,17 @@ use crate::{
     types::{RecordEnvelope, RecordHeader},
 };
 
-/// Decodes a record header, verifies the BLAKE3 payload digest, and returns
-/// envelope metadata + raw payload.
-///
-/// Unlike `decode_record`, this does NOT call postcard deserialization
-/// on the payload. It returns the raw payload bytes as a subslice of
-/// the input, suitable for inspection-only workflows.
-///
-/// # Preconditions
-///
-/// `bytes` must contain exactly `RECORD_HEADER_BYTES + header.payload_len`
-/// bytes starting at offset 0. The 60-byte header at offset 0 must satisfy
-/// `decode_record_header` (valid magic, schema, kind, family, length, and
-/// CRC32C header checksum).
-///
-/// # Postconditions
-///
-/// On `Ok`, the returned `&[u8]` slice exactly matches the bytes whose
-/// BLAKE3 hash equals the digest stored in the envelope header. The
-/// returned slice borrows from `bytes`.
-///
-/// # Errors
-///
-/// Returns `JournalError` if the header is malformed, the magic is wrong,
-/// the schema is unsupported, the kind is unknown, the length is wrong,
-/// the payload is too large, the CRC checksum fails, or the BLAKE3
-/// payload digest does not match the payload bytes.
 #[allow(
     dead_code,
     reason = "inspection-only entry point retained for doctor/filtering workflows"
 )]
 pub(crate) fn decode_envelope_only(bytes: &[u8]) -> Result<(RecordEnvelope, &[u8]), JournalError> {
-    // Validate and decode the header.
-    // We accept MAGIC_JOURNAL_EVENT as the default expected magic.
-    // For mixed-magic input, the caller should pre-filter or use
-    // a lower-level decode path.
     let header: RecordHeader = decode_record_header(
         bytes,
         crate::constants::MAGIC_JOURNAL_EVENT,
         crate::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
 
-    // Extract the raw payload: bytes[60..60+payload_len]
     let payload_start = RECORD_HEADER_BYTES;
     let payload_len: usize = header
         .payload_len
@@ -74,7 +36,6 @@ pub(crate) fn decode_envelope_only(bytes: &[u8]) -> Result<(RecordEnvelope, &[u8
         ));
     }
 
-    // Fail closed: envelope-only decode must still detect payload tampering.
     verify_digest_match(raw_payload, header.payload_digest)?;
 
     let envelope = RecordEnvelope {
@@ -95,8 +56,6 @@ pub(crate) fn decode_envelope_only(bytes: &[u8]) -> Result<(RecordEnvelope, &[u8
     clippy::as_conversions
 )]
 mod tests {
-    //! Regression tests for SC-011: envelope-only decode must verify
-    //! the BLAKE3 payload digest stored in the record header.
 
     use super::decode_envelope_only;
     use crate::{
@@ -140,9 +99,6 @@ mod tests {
         let original_payload = b"original payload bytes";
         let mut record = build_valid_record(original_payload);
 
-        // Tamper with the first payload byte so it no longer matches the
-        // BLAKE3 digest stored in the header. The header itself remains
-        // valid (digest and CRC still describe the original payload).
         let tampered_offset = record.len() - original_payload.len();
         record[tampered_offset] ^= 0xFF;
 
@@ -160,8 +116,6 @@ mod tests {
         let payload = b"payload to truncate";
         let mut record = build_valid_record(payload);
 
-        // Drop the last payload byte so the trailing slice no longer
-        // covers the full digest input.
         let truncated_len = record.len() - 1;
         record.truncate(truncated_len);
 

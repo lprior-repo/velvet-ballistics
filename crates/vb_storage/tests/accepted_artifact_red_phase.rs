@@ -150,8 +150,6 @@ fn accepted_artifact_encoder_binds_ir_digest_to_ir_bytes_not_workflow_parts_dige
 fn accepted_artifact_validator_produces_typed_ledger_with_expected_flags() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
     let proof = &artifact.verification;
-    // Display-only flags: gate_count is 0, durable is always false.
-    // Only bounded_claimed and idempotency_verified_claimed are true.
     assert_eq!(proof.gate_count, 0);
     assert!(proof.bounded_claimed, "bounded_claimed flag must be true");
     assert!(
@@ -242,7 +240,6 @@ fn accepted_artifact_encoder_records_empty_required_capabilities() -> Result<(),
 #[test]
 fn accepted_artifact_submission_records_first_accepted_at_seq() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
-    // Fresh journal submissions start at the first issued artifact sequence.
     assert_eq!(artifact.accepted_at_seq.get(), 1);
     Ok(())
 }

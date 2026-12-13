@@ -1,7 +1,3 @@
-// =====================================================================
-// 14. Proptest: valid access never panics, deterministic, empty=identity, invalid always errors
-// =====================================================================
-
 use super::*;
 use crate::engine::eval_accessor;
 use crate::engine::eval_accessor_with_store;

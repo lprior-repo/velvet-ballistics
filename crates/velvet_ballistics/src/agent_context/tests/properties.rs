@@ -77,7 +77,6 @@ proptest! {
         prop_assert!(blockers.contains_key("capability"));
     }
 
-    // ── Extended property tests ──────────────────────────────────
 
     #[test]
     fn prop_build_always_has_all_top_level_keys(version in "\\PC*") {

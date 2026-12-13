@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Public expression operator boundary regressions.
 
 use vb_core::SlotValue;
 

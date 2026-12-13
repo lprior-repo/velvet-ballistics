@@ -1,10 +1,6 @@
-//! vb-jpq7.33 GOD RULE 2 FIX for vb_storage: Proofs that call production functions.
-
 #![forbid(unsafe_code)]
 
 use crate::recovery::UnsupportedRecoveryState;
-
-// PO-029: UnsupportedRecoveryState::union — calls PRODUCTION union
 
 #[kani::proof]
 #[kani::unwind(4)]
@@ -76,8 +72,6 @@ fn vbjpq733_unsupported_union_supported_identity() {
         "SUPPORTED left identity",
     );
 }
-
-// PO-030: UnsupportedRecoveryState::is_fully_supported — calls PRODUCTION
 
 #[kani::proof]
 #[kani::unwind(4)]

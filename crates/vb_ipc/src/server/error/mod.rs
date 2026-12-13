@@ -1,63 +1,32 @@
 #![forbid(unsafe_code)]
-//! IPC server errors.
 
 use crate::IpcError;
 
-/// IPC server errors.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum IpcServerError {
-    /// Failed to bind to the socket path.
     #[error("bind failed: {source}")]
-    BindFailed {
-        /// Underlying IO error.
-        source: std::io::Error,
-    },
-    /// Poll operation failed.
+    BindFailed { source: std::io::Error },
     #[error("poll failed: {source}")]
-    PollFailed {
-        /// Underlying IO error.
-        source: std::io::Error,
-    },
-    /// Accept operation failed.
+    PollFailed { source: std::io::Error },
     #[error("accept failed: {source}")]
-    AcceptFailed {
-        /// Underlying IO error.
-        source: std::io::Error,
-    },
-    /// Too many concurrent clients.
+    AcceptFailed { source: std::io::Error },
     #[error("too many clients")]
     TooManyClients,
-    /// Failed to encode response payload.
     #[error("response encode failed")]
     ResponseEncodeFailed,
-    /// A previous response still owns the bounded output buffer.
     #[error("previous IPC response is still pending")]
     ResponsePending,
-    /// Failed to read a request from a peer.
     #[error("request read failed: {source}")]
-    RequestReadFailed {
-        /// Underlying IO error.
-        source: std::io::Error,
-    },
-    /// Failed to write response to client.
+    RequestReadFailed { source: std::io::Error },
     #[error("response write failed: {source}")]
-    ResponseWriteFailed {
-        /// Underlying IO error.
-        source: std::io::Error,
-    },
-    /// Client frame did not contain enough bytes for the declared frame.
+    ResponseWriteFailed { source: std::io::Error },
     #[error("incomplete IPC frame")]
     IncompleteFrame,
-    /// Client read buffer exceeded the configured single-frame bound.
     #[error("IPC read buffer exceeded configured frame bound")]
     ReadBufferTooLarge,
-    /// Client frame failed typed validation.
     #[error("invalid IPC frame: {source}")]
-    FrameInvalid {
-        /// Typed IPC frame error.
-        source: IpcError,
-    },
+    FrameInvalid { source: IpcError },
 }
 
 impl PartialEq for IpcServerError {
@@ -92,7 +61,6 @@ impl PartialEq for IpcServerError {
 impl Eq for IpcServerError {}
 
 impl IpcServerError {
-    /// Returns the stable section 17 runtime code when this server error has a direct mapping.
     #[must_use]
     pub fn runtime_code(&self) -> Option<&'static str> {
         match self {

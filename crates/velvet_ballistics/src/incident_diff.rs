@@ -1,5 +1,3 @@
-//! Module: incident_diff
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_incident(run_id: &str, db: &std::path::Path, output: OutputFormat) -> ExitCode {
@@ -109,10 +107,11 @@ pub(crate) fn cmd_incident(run_id: &str, db: &std::path::Path, output: OutputFor
                 outln!("    (none)");
             } else {
                 for se in &report.side_effects {
-                    let step = &se["step"];
-                    let action = &se["action"];
-                    let certainty = se["certainty"]
-                        .as_str()
+                    let step = se.get("step").unwrap_or(&serde_json::Value::Null);
+                    let action = se.get("action").unwrap_or(&serde_json::Value::Null);
+                    let certainty = se
+                        .get("certainty")
+                        .and_then(serde_json::Value::as_str)
                         .map_or("unknown", std::convert::identity);
                     outln!("    step={step} action={action} certainty={certainty}");
                 }

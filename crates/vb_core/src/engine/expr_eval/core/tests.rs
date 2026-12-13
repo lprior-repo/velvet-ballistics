@@ -1,5 +1,3 @@
-//! Tests for expression evaluation core.
-
 use super::*;
 use crate::ids::{AccessorIdx, ConstIdx, ExprIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use crate::value::{ConstValue, SlotValue, Taint};
@@ -56,8 +54,6 @@ fn make_run(slot_count: u16) -> Result<crate::frame::RunFrame, String> {
         .map_err(|e| e.to_string())
 }
 
-// ===== LoadConst =====
-
 #[test]
 fn eval_load_const_returns_constant_value() -> Result<(), String> {
     let workflow = make_workflow(
@@ -88,8 +84,6 @@ fn eval_load_const_rejects_out_of_bounds() -> Result<(), String> {
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
-// ===== LoadSlot =====
 
 #[test]
 fn eval_load_slot_reads_slot_value() -> Result<(), String> {
@@ -142,8 +136,6 @@ fn eval_load_slot_joins_taint_from_multiple_slots() -> Result<(), String> {
     ensure_equal(taint, Taint::DerivedFromSecret)
 }
 
-// ===== ExprOutOfBounds =====
-
 #[test]
 fn eval_expr_rejects_out_of_bounds_expr_index() -> Result<(), String> {
     let workflow = make_workflow(
@@ -160,12 +152,8 @@ fn eval_expr_rejects_out_of_bounds_expr_index() -> Result<(), String> {
     }
 }
 
-// ===== Empty expression produces error =====
-
 #[test]
 fn eval_empty_expression_rejected_by_stack_bound_check() -> Result<(), String> {
-    // Empty expression ops cause check_expr_stack_bound to fail at the
-    // workflow construction stage, since the final stack depth is 0 (underflow).
     let result = make_workflow(vec![], vec![], 1);
     match result {
         Err(msg) if msg.contains("expression stack underflow") => Ok(()),
@@ -173,8 +161,6 @@ fn eval_empty_expression_rejected_by_stack_bound_check() -> Result<(), String> {
         other => Err(format!("expected stack error, got {other:?}")),
     }
 }
-
-// ===== LoadAccessor through expression =====
 
 #[test]
 fn eval_load_accessor_with_empty_path_reads_root() -> Result<(), String> {
@@ -219,8 +205,6 @@ fn eval_load_accessor_with_empty_path_reads_root() -> Result<(), String> {
     ensure_equal(value, SlotValue::I64(77))
 }
 
-// ===== eval_expr (without store) =====
-
 #[test]
 fn eval_expr_without_store_loads_const() -> Result<(), String> {
     let workflow = make_workflow(
@@ -234,11 +218,8 @@ fn eval_expr_without_store_loads_const() -> Result<(), String> {
     ensure_equal(taint, Taint::Clean)
 }
 
-// ===== Multi-op expression =====
-
 #[test]
 fn eval_multi_op_expression_produces_correct_result() -> Result<(), String> {
-    // (10 + 20) * 3 = 90
     let workflow = make_workflow(
         vec![
             ExprOp::LoadConst(ConstIdx::new(0)),
@@ -257,8 +238,6 @@ fn eval_multi_op_expression_produces_correct_result() -> Result<(), String> {
     ensure_equal(value, SlotValue::I64(90))
 }
 
-// ===== eval_load_slot error branches =====
-
 #[test]
 fn eval_load_slot_rejects_out_of_bounds_slot() -> Result<(), String> {
     let workflow = make_workflow(vec![ExprOp::LoadSlot(SlotIdx::new(5))], vec![], 1)?;
@@ -274,7 +253,7 @@ fn eval_load_slot_rejects_out_of_bounds_slot() -> Result<(), String> {
 #[test]
 fn eval_load_slot_rejects_uninitialized_slot() -> Result<(), String> {
     let workflow = make_workflow(vec![ExprOp::LoadSlot(SlotIdx::new(0))], vec![], 2)?;
-    let run = make_run(2)?; // slot 0 is uninitialized
+    let run = make_run(2)?;
     let mut store = ValueStore::new();
     let result = eval_expr_with_store(&workflow, &run, &mut store, ExprIdx::new(0));
     match result {

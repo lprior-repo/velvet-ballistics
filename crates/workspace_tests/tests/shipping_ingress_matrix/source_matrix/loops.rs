@@ -1,5 +1,3 @@
-//! for_each, together, collect, reduce, and bounded repeat scenarios.
-
 #![forbid(unsafe_code)]
 
 use std::path::Path;

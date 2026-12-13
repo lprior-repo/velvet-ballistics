@@ -1,4 +1,3 @@
-// ---- Nop step ----
 
 #[test]
 fn replay_nop_advances_to_next() -> Result<(), CoreError> {
@@ -93,7 +92,6 @@ fn replay_nop_missing_next_returns_error() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- SetConst step ----
 
 #[test]
 fn replay_set_const_writes_slot() -> Result<(), CoreError> {
@@ -282,7 +280,6 @@ fn replay_set_const_missing_output_returns_error() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- Copy step ----
 
 #[test]
 fn replay_copy_transfers_value_and_taint() -> Result<(), CoreError> {

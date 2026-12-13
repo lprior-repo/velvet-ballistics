@@ -71,10 +71,6 @@ fn recoverable_timed_ask(
     Some(RecoveredTimerSuspension::new(step, boundary_seq))
 }
 
-/// Validates a suspended ask against the compiled workflow and the durable
-/// ask schedule. `timed` selects asks with (versus without) a timeout slot;
-/// a timed ask additionally implies timer authority, which the shard restores
-/// from the recovered timeout slot.
 fn recoverable_ask_schedule(
     seed: &RecoveryFrameSeed,
     workflow: &CompiledWorkflow,
@@ -172,8 +168,6 @@ pub(super) fn recoverable_waiting_timer_boundary(
     current
 }
 
-/// Validates a suspended wait against the compiled workflow and the durable
-/// wait schedule. Untimed event waits use the separate open-boundary path.
 fn recoverable_waiting_timer(
     seed: &RecoveryFrameSeed,
     workflow: &CompiledWorkflow,

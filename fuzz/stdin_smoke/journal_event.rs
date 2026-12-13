@@ -1,4 +1,3 @@
-//! Fuzz target: journal_event.
 
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {

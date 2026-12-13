@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Shared helpers for deterministic concurrent-group execution.
-
 use vb_core::frame::RunFrame;
 use vb_core::ids::{ListId, SlotIdx, StepIdx};
 use vb_core::value::{SlotValue, Taint};
@@ -16,7 +14,6 @@ pub(super) fn invariant(reason: &'static str) -> RuntimeEngineError {
     })
 }
 
-/// Static per-lane step bound: every node may run once per item/attempt scale.
 pub(super) fn lane_bound(plan: &CompiledWorkflow, work: usize) -> usize {
     usize::from(plan.node_count())
         .saturating_mul(work.saturating_add(1))
@@ -24,8 +21,6 @@ pub(super) fn lane_bound(plan: &CompiledWorkflow, work: usize) -> usize {
         .saturating_add(1)
 }
 
-/// Cross-checks the lanes a group is about to run against the cached checked
-/// requirements and the declared fanout policy.
 pub(super) fn check_lane_bound(
     plan: &CompiledWorkflow,
     owner: StepIdx,

@@ -1,24 +1,9 @@
-// SPDX-License-Identifier: MIT
-//
-// ============================================================================
-// IN-TREE PRODUCTION-SOURCE MIRROR for accepted-artifact admission decision
-// ============================================================================
-//
-// This file is a VERBATIM mirror of the production artifact envelope
-// error taxonomy and admission decision types.
-//
-// Production sources mirrored:
-//   - `vb_runtime::admission::ArtifactEnvelopeError` (crates/vb_runtime/src/admission/parts/chunk_001_types_errors_traits.rs:10-63)
-//   - `vb_runtime::admission::map_artifact_envelope_error` (crates/vb_runtime/src/admission/parts/chunk_004_validation.rs:41-64)
-//   - `vb_runtime::admission::admit_artifact_run_with_certificate_floor` strict branch
-//     (crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:91-113)
-//
-// DRIFT POLICY: `crates/vb_runtime/src/admission/parts/chunk_001_types_errors_traits.rs:10-63`,
-// `crates/vb_runtime/src/admission/parts/chunk_004_validation.rs:41-64`,
-// `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:91-113`
-// Regenerate this file whenever production changes. Any new variant
-// added to `ArtifactEnvelopeError` or any signature change in the
-// strict-branch decision surface breaks the `extern_*` Verus build.
+//   - `vb_runtime::admission::ArtifactEnvelopeError` (crates/vb_runtime/src/admission/parts/chunk_001_types_errors_traits.rs:5-40)
+//   - `vb_runtime::admission::map_artifact_envelope_error` (crates/vb_runtime/src/admission/parts/chunk_004_validation.rs:33-56)
+//     (crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:67-89)
+// DRIFT POLICY: `crates/vb_runtime/src/admission/parts/chunk_001_types_errors_traits.rs:5-40`,
+// `crates/vb_runtime/src/admission/parts/chunk_004_validation.rs:33-56`,
+// `crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs:67-89`
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
@@ -76,22 +61,8 @@ pub fn admission_decision_ok() -> SpecAdmissionOutcome {
     }
 }
 
-// Production dispatch table: collapses the 12 production
-// `ArtifactEnvelopeError` variants from
-// `vb_runtime::admission::map_artifact_envelope_error`
-// (crates/vb_runtime/src/admission/parts/chunk_004_validation.rs:41-64) into the 5-class
-// `SpecAdmissionError` lattice used by the spec predicate
-// `spec_outcome_error` at
-// `verification/verus/accepted_artifact_admission_decision.rs:106-141`.
-//
-// The 1-to-many collapse rule (production -> spec):
-//   - `ArtifactNotFound`            -> `StrictAdmissionMissingArtifact`
-//   - `PostcardDecodeFailed`        -> `MalformedAcceptedArtifact`
-//   - `ArtifactEvidenceInvalid`     -> `InvalidVerificationProof`
-//   - `InvalidGateCount`            -> `InvalidVerificationProof`
-//   - 6x `MissingRequiredProofFlag*`-> `InvalidVerificationProof`
-//   - `MissingIdempotencyAttestation` -> `InvalidVerificationProof`
-//   - `ArtifactDigestMismatch`     -> `DigestMismatch`
+// (crates/vb_runtime/src/admission/parts/chunk_004_validation.rs:33-56) into the 5-class
+// `verification/verus/accepted_artifact_admission_decision.rs:18-53`.
 #[verifier::external]
 fn map_to_spec_error(err: SpecArtifactEnvelopeError) -> SpecAdmissionError {
     match err {

@@ -1,8 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! cat1–cat5 drive-loop workflow tests: nop, set-const, copy, finish,
-//! choose-slot, wait/ask, error-handler, budget.
-
 use super::common::{askn, cpy, cslot, dd, errh, fin, mkr, mkwf, mkwfc, nop, setc, ws, wuntil};
 use crate::engine::types::RuntimeSignal;
 use vb_core::engine::StepBudget;

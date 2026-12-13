@@ -931,12 +931,8 @@ fn pending_actions_fail_closed_with_typed_cannot_resume_state() {
     assert!(boundary.unsupported_state().pending_actions);
 }
 
-/// Behavior test proving the hydration gap: no FullRunState variant,
-/// no Resumable status, and no full RunState hydration from durable evidence.
-/// This test verifies the current gap and provides the target for vb-h5j05.
 #[test]
 fn hydration_gap_full_run_state_not_yet_implemented() {
-    // 1. A fully-supported frame seed (all storage flags false, no pending)
     let run = RunId::new(100);
     let summary = RecoveryRuntimeSummary {
         run,
@@ -976,14 +972,10 @@ fn hydration_gap_full_run_state_not_yet_implemented() {
         unsupported: UnsupportedRecoveryState::SUPPORTED,
     };
 
-    // Verify the seed can hydrate a frame but cannot resume a live RunState
-    // until runtime-only components are recovered.
     let cannot_resume = seed.cannot_resume_state();
     assert_eq!(cannot_resume.is_resumable(), false);
     assert_eq!(cannot_resume.workflow_missing, true);
 
-    // 2. The runtime boundary refuses live frame hydration until the full
-    //    RunState components are recoverable.
     let boundary = DurableFrameRecoveryBoundary::from_seed(seed.clone());
     let frame_result = boundary.hydrate_run_frame();
     assert_eq!(
@@ -993,32 +985,13 @@ fn hydration_gap_full_run_state_not_yet_implemented() {
         })
     );
 
-    // 3. Runtime boundary reports CannotResume because the frame seed lacks
-    //    full-RunState fields. After vb-h5j05: this should return
-    //    Resumable(full_run_state) when all full-RunState fields are also
-    //    recoverable.
     match boundary.resume_status() {
-        RecoveryResumeStatus::CannotResume(_) => {
-            // Frame seed alone cannot resume because full RunState fields
-            // (workflow, store, action_attempts, admission, collect_states,
-            // action_contracts) are not represented by durable events.
-            // The typed cannot-resume state records the expected gap before
-            // vb-h5j05 is implemented.
-        }
+        RecoveryResumeStatus::CannotResume(_) => {}
         RecoveryResumeStatus::SummaryOnly => {
             assert!(false, "Expected CannotResume, got SummaryOnly");
         }
     }
-
-    // 4. TODO (vb-h5j05): After FullRunState variant exists:
-    //    let hydration = RecoveryHydration::FullRunState(full_state);
-    //    let boundary = recovery_boundary_from_hydration(hydration);
-    //    assert!(matches!(boundary.resume_status(), RecoveryResumeStatus::Resumable(_)));
 }
-
-// =============================================================================
-// vb-hz9v8 (finding C): run_is_currently_terminal attempt/suffix classification
-// =============================================================================
 
 fn rcp_event(run: RunId, seq: u64, attempt: u16) -> vb_storage::JournalEvent {
     vb_storage::JournalEvent::RetryCheckpoint {
@@ -1060,8 +1033,6 @@ fn finished_event(run: RunId, seq: u64, attempt: u16) -> vb_storage::JournalEven
 #[test]
 fn terminal_gate_failed_run_with_checkpoint_is_terminal() {
     let run = RunId::new(27_001);
-    // RunFailed(1) followed by RetryCheckpoint(2), no further events: the checkpoint's
-    // future attempt must not hide the current terminal RunFailed.
     let events = vec![failed_event(run, 0, 1), rcp_event(run, 1, 2)];
     assert!(super::run_is_currently_terminal(&events));
 }
@@ -1069,8 +1040,6 @@ fn terminal_gate_failed_run_with_checkpoint_is_terminal() {
 #[test]
 fn terminal_gate_explicitly_retried_active_run_is_not_terminal() {
     let run = RunId::new(27_002);
-    // RunFailed(1), RetryCheckpoint(2), then a genuine attempt-2 execution: the stale
-    // attempt-1 terminal must not block resumption.
     let events = vec![
         failed_event(run, 0, 1),
         rcp_event(run, 1, 2),

@@ -1,12 +1,4 @@
 #![forbid(unsafe_code)]
-//! Event-to-summary application for journal recovery.
-//!
-//! `apply_summary_event` performs a single unconditional event-to-summary
-//! transition. `apply_summary_event_checked` is the idempotency-aware variant
-//! used by `summarize_recovery_events` to honour `ActionReplayTracker` state.
-//! The envelope action completion recorders live as an `impl` block on
-//! `FrameSeedAccumulator` to keep envelope digest verification co-located
-//! with the rest of the action-replay path.
 
 use crate::recovery::hydrate_support::verify_action_ticket_event;
 use crate::recovery::types::{
@@ -19,7 +11,6 @@ use vb_core::{ActionId, RunId, StepIdx};
 mod envelope;
 pub(super) use envelope::ActionCompletionEnvelopeApply;
 
-/// Applies an event's effects to a runtime summary.
 pub fn apply_summary_event(summary: &mut RecoveryRuntimeSummary, event: &JournalEvent) {
     match event {
         JournalEvent::RunContinuation { .. } => {}
@@ -62,9 +53,6 @@ pub fn apply_summary_event(summary: &mut RecoveryRuntimeSummary, event: &Journal
             summary.suspensions = summary.suspensions.saturating_add(1);
         }
         JournalEvent::AskAnsweredEvent { .. } => {}
-        // WaitResolvedEvent is a resumption, not a fresh suspension: the run
-        // unblocks because the wait condition was satisfied. It must not
-        // inflate the suspension counter (regression check for RE-009).
         JournalEvent::WaitResolvedEvent { .. } => {}
         JournalEvent::AskTimedOutEvent { .. } => {
             summary.steps_succeeded = summary.steps_succeeded.saturating_add(1);
@@ -81,10 +69,6 @@ pub fn apply_summary_event(summary: &mut RecoveryRuntimeSummary, event: &Journal
         JournalEvent::RunFailedEvent { .. } => {
             summary.terminal = Some(RecoveryTerminalState::Failed);
         }
-        // Lifecycle events (RunResumed, RunRetried, RunAnswered) do not carry sequence
-        // numbers and are not part of the durable event log ordering for recovery summary.
-        // Policy, gate, compatibility, and tenant admission decisions, and gate
-        // openings, are informational facts and do not affect the summary state.
         JournalEvent::RunResumed { .. }
         | JournalEvent::RunRetried { .. }
         | JournalEvent::RunAnswered { .. }
@@ -99,7 +83,6 @@ pub fn apply_summary_event(summary: &mut RecoveryRuntimeSummary, event: &Journal
     }
 }
 
-/// Builds a summary-only recovery product from already ordered journal events.
 pub fn summarize_recovery_events(events: &[JournalEvent]) -> RecoveryResult<RecoveryHydration> {
     let Some(first) = events.first() else {
         return Err(RecoveryError::NoRecoveryData { run: RunId::new(0) });

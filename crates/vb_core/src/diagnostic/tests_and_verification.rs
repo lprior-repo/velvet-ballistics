@@ -1,7 +1,3 @@
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 #[cfg(test)]
 mod tests {
     use crate::diagnostic::{
@@ -11,7 +7,13 @@ mod tests {
     use crate::span::Span;
     use core::str::FromStr;
 
-    // ---- DiagnosticCode existing tests ----
+    #[test]
+    fn category_labels_distinguish_boundary_and_core_failures() {
+        assert_eq!(CodeCategory::Ipc.name(), "IPC");
+        assert_eq!(CodeCategory::Runtime.name(), "RUNTIME");
+        assert_eq!(CodeCategory::RuntimeBoundary.name(), "RUNTIME_BOUNDARY");
+        assert_eq!(CodeCategory::WorkflowIr.name(), "WORKFLOW_IR");
+    }
 
     #[test]
     fn diagnostic_code_preserves_packed_value() {
@@ -47,22 +49,18 @@ mod tests {
             DiagnosticCode::from_str("E4015"),
             Ok(DiagnosticCode::new(0x4015))
         );
-        // New: E3020 action/audit codes (REPAIR-7 range fix)
         assert_eq!(
             DiagnosticCode::from_str("E3020"),
             Ok(DiagnosticCode::new(0x3020))
         );
-        // New: E05xx gate verifier codes
         assert_eq!(
             DiagnosticCode::from_str("E0501"),
             Ok(DiagnosticCode::new(0x0501))
         );
-        // New: E06xx contract discovery codes
         assert_eq!(
             DiagnosticCode::from_str("E0601"),
             Ok(DiagnosticCode::new(0x0601))
         );
-        // New: E4020 boundary
         assert_eq!(
             DiagnosticCode::from_str("E4020"),
             Ok(DiagnosticCode::new(0x4020))
@@ -84,8 +82,6 @@ mod tests {
             Err(DiagnosticCodeParseError::UnsupportedCode)
         );
     }
-
-    // ---- SymbolicCode tests ----
 
     #[test]
     fn symbolic_code_from_static_known_code() {
@@ -122,7 +118,6 @@ mod tests {
             .ok_or("TYPE_MISMATCH should be registered")?;
         let b = a;
         assert_eq!(a, b);
-        // Both usable after copy
         assert_eq!(a.as_str(), "TYPE_MISMATCH");
         assert_eq!(b.as_str(), "TYPE_MISMATCH");
         Ok(())
@@ -156,8 +151,6 @@ mod tests {
         let result: Result<SymbolicCode, _> = "BOGUS_CODE".parse();
         assert!(result.is_err());
     }
-
-    // ---- CODE_REGISTRY tests ----
 
     #[test]
     fn registry_symbolic_to_numeric_roundtrip() {
@@ -324,8 +317,6 @@ mod tests {
         assert!(sc.is_none());
     }
 
-    // ---- Serialization tests ----
-
     #[test]
     fn symbolic_code_serde_json_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
         let code = SymbolicCode::from_static("DUPLICATE_KEY")
@@ -343,8 +334,6 @@ mod tests {
         assert!(result.is_err(), "unregistered codes must be rejected");
     }
 
-    // ---- Diagnostic tests ----
-
     #[test]
     fn diagnostic_new_from_symbolic_code() -> Result<(), Box<dyn std::error::Error>> {
         let code = SymbolicCode::from_static("DUPLICATE_KEY")
@@ -361,7 +350,6 @@ mod tests {
         assert_eq!(diag.numeric_code.code(), 0x0101);
         assert_eq!(diag.message.as_ref(), "duplicate key found");
         assert_eq!(diag.severity, Severity::Error);
-        // Invariant: numeric_code.symbolic_code() == Some(code)
         assert_eq!(diag.numeric_code.symbolic_code(), Some(code));
         Ok(())
     }
@@ -394,8 +382,6 @@ mod tests {
 
         assert!(diag.is_none());
     }
-
-    // ---- DiagnosticCodeParseError exact variant assertions ----
 
     #[test]
     fn diagnostic_code_parse_error_invalid_format_when_missing_prefix() {
@@ -439,8 +425,6 @@ mod tests {
         assert_eq!(result, Err(DiagnosticCodeParseError::UnsupportedCode));
     }
 
-    // ---- is_supported_code extended range tests ----
-
     #[test]
     fn is_supported_code_accepts_e0501() {
         assert!(is_supported_code(0x0501));
@@ -466,8 +450,6 @@ mod tests {
         assert!(!is_supported_code(0x0604));
     }
 
-    // ---- is_supported_code REPAIR-7: action/audit codes (0x3020-0x3022) ----
-
     #[test]
     fn is_supported_code_accepts_e3020() {
         assert!(is_supported_code(0x3020), "ACTION_RESULT_AUDIT_MISMATCH");
@@ -485,8 +467,6 @@ mod tests {
 
     #[test]
     fn is_supported_code_rejects_e301c_through_e301f() {
-        // 0x301C-0x301F are genuine gaps between Runtime 0x301B and
-        // action/audit codes at 0x3020-0x3022.
         for code in 0x301Cu16..=0x301F {
             assert!(!is_supported_code(code), "E{:04X} must be rejected", code);
         }

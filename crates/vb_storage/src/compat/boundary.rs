@@ -1,37 +1,22 @@
-/// The twelve MASTER §77.17 boundaries. Input and output schemas share one
-/// boundary, matching the spec's "input/output schemas" item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(u8)]
 #[non_exhaustive]
 pub enum CompatBoundary {
-    /// Compiled workflow IR versions.
     IrVersion = 0,
-    /// Action ABI versions.
     ActionAbi = 1,
-    /// Input and output schema versions.
     InputOutputSchema = 2,
-    /// Policy input schema versions.
     PolicyInputSchema = 3,
-    /// Signal schema versions.
     SignalSchema = 4,
-    /// Journal event versions.
     JournalEventVersion = 5,
-    /// Snapshot versions.
     SnapshotVersion = 6,
-    /// Debug map versions.
     DebugMapVersion = 7,
-    /// Resource contract versions.
     ResourceContract = 8,
-    /// Incident bundle versions.
     IncidentBundle = 9,
-    /// SDK ABI versions.
     SdkAbi = 10,
-    /// Artifact envelope versions.
     ArtifactEnvelope = 11,
 }
 
 impl CompatBoundary {
-    /// All twelve boundaries, in spec order.
     pub const ALL: [CompatBoundary; 12] = [
         CompatBoundary::IrVersion,
         CompatBoundary::ActionAbi,
@@ -47,7 +32,6 @@ impl CompatBoundary {
         CompatBoundary::ArtifactEnvelope,
     ];
 
-    /// Stable name used in rule-digest encoding and diagnostics.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {

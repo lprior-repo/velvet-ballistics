@@ -1,8 +1,6 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! Kani harnesses for the shard command queue boundary.
-
 use crate::shard::types::{MAX_COMMAND_QUEUE_CAPACITY, is_valid_command_queue_capacity};
 
 #[kani::proof]

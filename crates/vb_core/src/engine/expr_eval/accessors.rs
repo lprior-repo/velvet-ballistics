@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Accessor evaluation.
 
 use crate::errors::EngineError;
 use crate::ids::AccessorIdx;
@@ -79,7 +78,6 @@ const fn path_segment_name(segment: crate::workflow::PathSegment) -> &'static st
     }
 }
 
-/// Taint-aware segment traversal. Returns the resolved value and its stored taint.
 fn traverse_accessor_segment_with_taint(
     store: &ValueStore,
     current: SlotValue,
@@ -98,8 +96,6 @@ fn traverse_accessor_segment_with_taint(
         }),
     }
 }
-
-// ===== Public API =====
 
 pub(super) fn eval_accessor_inner(
     plan: &CompiledWorkflow,

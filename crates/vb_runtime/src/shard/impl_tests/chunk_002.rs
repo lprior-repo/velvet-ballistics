@@ -1,6 +1,3 @@
-// =======================================================================
-// snapshot_run (direct, non-queued)
-// =======================================================================
 
 #[test]
 fn snapshot_run_returns_not_found_for_missing_run() {
@@ -39,9 +36,6 @@ fn submit_finished_run(shard: &mut Shard, run: RunId) {
     assert_eq!(shard.tick(), Ok(true));
 }
 
-// =======================================================================
-// Frame pool metrics
-// =======================================================================
 
 #[test]
 fn frame_pool_metrics_zero_initially() {
@@ -51,9 +45,6 @@ fn frame_pool_metrics_zero_initially() {
     assert_eq!(total, 0);
 }
 
-// =======================================================================
-// Boundary conditions
-// =======================================================================
 
 #[test]
 fn shard_with_run_id_zero() {
@@ -104,7 +95,6 @@ fn shard_handles_multiple_sequential_finished_runs() {
 
 #[test]
 fn shard_with_run_id_zero_volatile_journal() -> Result<(), &'static str> {
-    // RunId zero must be accepted by explicitly Volatile storage-free journals.
     let journal = crate::journal::VolatileRuntimeJournal::new();
     let shared: crate::journal::SharedRuntimeJournal = std::sync::Arc::new(journal);
     let mut shard = Shard::new_with_journal(small_config(), shared).expect("valid test configuration");

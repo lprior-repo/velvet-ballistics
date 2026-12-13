@@ -7,15 +7,11 @@ use vb_storage::recovery::{RecoveryCannotResumeState, RecoveryRuntimeSummary};
 
 use super::boundary::{RecoveredRunBoundary, RecoveredRunBoundaryKind};
 
-/// Public recovery product emitted by the durable runtime recovery boundary.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RuntimeRecoveryProduct {
-    /// Durable evidence is summary-only and cannot be turned into live state.
     SummaryOnly(SummaryRecoveryProduct),
-    /// Durable evidence was parsed but cannot safely resume.
     CannotResume(NonResumableRecoveryProduct),
-    /// Durable evidence is sufficient to rebuild a live run in the shard.
     Resumable(Box<ResumableRecoveryProduct>),
 }
 
@@ -32,9 +28,6 @@ impl RuntimeRecoveryProduct {
         })
     }
 
-    /// Terminal-lifecycle rejection: the frame seed is otherwise resumable, but the
-    /// run's latest terminal evidence (`RunFailed`/`RunFinished`/`RunCancelled`/`RunKilled`)
-    /// belongs to its current attempt, so automatic recovery must not re-drive it.
     #[must_use]
     pub(crate) const fn cannot_resume_terminal(summary: RecoveryRuntimeSummary) -> Self {
         Self::CannotResume(NonResumableRecoveryProduct {
@@ -72,7 +65,6 @@ impl RuntimeRecoveryProduct {
     }
 }
 
-/// Summary-only product with private construction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SummaryRecoveryProduct {
     summary: RecoveryRuntimeSummary,
@@ -85,14 +77,10 @@ impl SummaryRecoveryProduct {
     }
 }
 
-/// Cannot-resume product with an explicit typed reason witness.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NonResumableRecoveryProduct {
     summary: RecoveryRuntimeSummary,
     state: RecoveryCannotResumeState,
-    /// Explicit reason token. `None` derives the reason from `state`; `Some` overrides
-    /// (used for terminal-lifecycle rejections where the frame seed is otherwise
-    /// resumable but the run has reached a terminal state).
     reason: Option<&'static str>,
 }
 
@@ -116,7 +104,6 @@ impl NonResumableRecoveryProduct {
     }
 }
 
-/// Resumable product with private construction and private live-frame fields.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResumableRecoveryProduct {
     run: RunId,
@@ -130,12 +117,7 @@ pub struct ResumableRecoveryProduct {
     retry_checkpoint: Option<crate::run_checkpoint::RunCheckpointV1>,
     open_gates: Vec<crate::shard::types::OpenGate>,
     bound_open_gates: Vec<crate::shard::types::BoundOpenGate>,
-    /// Original historical admission validated against the durable artifact;
-    /// must be restored verbatim rather than rebuilt from current policy.
     admission: crate::admission::RunAdmission,
-    /// Restored cold value store for arena-handle resolution, present when
-    /// the run retained owned inputs. Rebuilt into the shard `RunState`
-    /// instead of the default empty store.
     restored_store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
     run_started_millis: Option<u64>,
     recovered_action_attempts: Option<Box<[u16]>>,
@@ -210,7 +192,6 @@ impl ResumableRecoveryProduct {
     }
 }
 
-/// Constructor arguments for a resumable recovery product.
 pub(crate) struct ResumableRecoveryParts {
     pub(crate) run: RunId,
     pub(crate) summary: RecoveryRuntimeSummary,
@@ -223,11 +204,7 @@ pub(crate) struct ResumableRecoveryParts {
     pub(crate) retry_checkpoint: Option<crate::run_checkpoint::RunCheckpointV1>,
     pub(crate) open_gates: Vec<crate::shard::types::OpenGate>,
     pub(crate) bound_open_gates: Vec<crate::shard::types::BoundOpenGate>,
-    /// Original historical admission validated against the durable artifact;
-    /// must be restored verbatim rather than rebuilt from current policy.
     pub(crate) admission: crate::admission::RunAdmission,
-    /// Restored cold value store for arena-handle resolution, present when
-    /// the run retained owned inputs.
     pub(crate) restored_store: Option<vb_core::value_store::ValueStoreCheckpointV1>,
     pub(crate) run_started_millis: Option<u64>,
     pub(crate) recovered_action_attempts: Option<Box<[u16]>>,

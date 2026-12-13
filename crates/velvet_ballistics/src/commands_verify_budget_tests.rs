@@ -94,7 +94,7 @@ fn full_verification_pipeline_succeeds() -> Result<(), String> {
         VerifyProfile::Standard,
         VerifyProfile::Full,
     ] {
-        match run_verification(yaml, bytes, profile) {
+        match run_verification(yaml, bytes, profile, &mut Vec::new()) {
             Ok(result) => {
                 if profile == VerifyProfile::Quick {
                     let expected = vec!["yaml_parse", "compilation", "ir_validation"];

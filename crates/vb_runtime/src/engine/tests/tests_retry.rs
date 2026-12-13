@@ -1,6 +1,3 @@
-// =====================================================================
-// Basic retry policy tests
-// =====================================================================
 
 #[test]
 fn retry_policy_never_has_max_attempts_one() {
@@ -37,9 +34,6 @@ fn retry_policy_clone_preserves_values() {
     assert_eq!(cloned.exponential_backoff, true);
 }
 
-// =====================================================================
-// Retry check tests
-// =====================================================================
 
 #[test]
 fn retry_check_routes_to_body_when_attempts_remain() {
@@ -95,9 +89,6 @@ fn retry_check_returns_done_when_attempts_equal_max() {
     assert_eq!(target, StepIdx::new(10));
 }
 
-// =====================================================================
-// Error handler tests
-// =====================================================================
 
 #[test]
 fn error_handler_routes_to_handler_on_retryable_failure() {

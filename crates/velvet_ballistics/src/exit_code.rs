@@ -2,34 +2,19 @@
 
 use std::process::ExitCode;
 
-/// Stable exit codes for the velvet-ballistics CLI.
-///
-/// Each variant maps to a distinct byte value so that callers and
-/// integration tests can match on the process exit status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 #[allow(dead_code)]
 pub(crate) enum CliExitCode {
-    /// Operation completed successfully.
     Success = 0,
-    /// Runtime execution or step evaluation failed.
     RuntimeFailed = 1,
-    /// Input validation or argument parsing failed.
     ValidationFailed = 2,
-    /// Workflow compilation or code generation failed.
     CompileFailed = 3,
-    /// Workflow verification (e.g. step isolation precondition) failed.
     VerificationFailed = 4,
-    /// Storage, journal, or persistence operation failed.
     StorageError = 5,
-    /// IPC server operation failed.
     IpcError = 6,
-    /// Action policy violation.
     ActionPolicyError = 7,
-    /// Replay divergence detected, including domain-specific rule divergence
-    /// after the internal error has been mapped to a public CLI status.
     ReplayDivergence = 8,
-    /// Lifecycle command rejected (e.g. resume on completed, retry on active).
     LifecycleError = 9,
 }
 
@@ -57,7 +42,6 @@ impl From<CliExitCode> for u8 {
 }
 
 impl CliExitCode {
-    /// Every defined exit code in discriminant order.
     pub(crate) const ALL: [CliExitCode; 10] = [
         CliExitCode::Success,
         CliExitCode::RuntimeFailed,
@@ -71,7 +55,6 @@ impl CliExitCode {
         CliExitCode::LifecycleError,
     ];
 
-    /// Short human label for this code, as surfaced in agent-context output.
     pub(crate) fn description(self) -> &'static str {
         match self {
             CliExitCode::Success => "success",

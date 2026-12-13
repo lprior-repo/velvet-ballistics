@@ -57,7 +57,6 @@ impl Shard {
         self.reject_unregistered_completion(ticket)?;
         self.validate_legacy_action_state(ticket)?;
         if self.append_legacy_action_event(run, ticket)? {
-            // Retain authority until the fallback terminal append commits.
             return self.fail_command_run_on_journal_budget(run);
         }
         self.finish_legacy_action_success(run, ticket)
@@ -137,8 +136,6 @@ impl Shard {
         let budget_exceeded =
             self.append_action_failure_events(run, &preflight, retry_timer.as_ref())?;
         if budget_exceeded {
-            // Retain live frame and pending action authority until the fallback
-            // terminal append commits.
             return self.fail_command_run_on_journal_budget(run);
         }
         self.apply_action_failure_frame(run, &preflight)?;

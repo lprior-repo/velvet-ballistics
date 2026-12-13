@@ -1,6 +1,3 @@
-// =====================================================================
-// Resolve contract tests
-// =====================================================================
 
 #[test]
 fn resolve_contract_returns_unknown_action_for_empty_contracts() {
@@ -16,9 +13,6 @@ fn resolve_contract_returns_unknown_action_for_empty_contracts() {
     );
 }
 
-// =====================================================================
-// Drive loop tests
-// =====================================================================
 
 #[test]
 fn drive_deterministic_budget_zero_returns_step_budget_exhausted() {

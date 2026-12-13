@@ -1,15 +1,8 @@
-//! Flux-rs refinement annotations for `vb_storage` codec validation.
-//! Binds `validate_kind_family`, `is_known_record_kind`, journal payload-kind
-//! parity, and replay contiguity models to production storage behavior.
-
 #![forbid(unsafe_code)]
 
 extern crate flux_rs;
 use flux_rs::attrs::*;
 
-/// Trusted model for known storage record kinds, including journal kinds
-/// 10..=29, WaitResolved=31, ActionAbandoned=32, and the split stable
-/// tags StepSucceeded=33, ActionScheduledTicket=34, ActionCompletedEnvelope=35.
 #[flux_rs::trusted]
 #[sig(fn(kind: u16) -> bool[{
     kind == 1 || kind == 2 || kind == 3 || kind == 30 ||
@@ -21,14 +14,12 @@ fn model_is_known_record_kind(kind: u16) -> bool {
     crate::codec::validation::is_known_record_kind(kind)
 }
 
-/// Trusted model for kind-family validation.
 #[flux_rs::trusted]
 #[sig(fn(magic: u32, kind: u16) -> Result<(), crate::JournalError>)]
 fn model_validate_kind_family(magic: u32, kind: u16) -> Result<(), crate::JournalError> {
     crate::codec::validation::validate_kind_family(magic, kind)
 }
 
-/// Journal magic admits journal kinds 10..=29 plus stable split tags 31..=35.
 #[flux_rs::trusted]
 #[sig(fn(kind: u16) -> bool[{
     ((kind >= 10 && kind <= 29) || (kind >= 31 && kind <= 35)) ==
@@ -40,21 +31,18 @@ fn model_journal_kind_valid(kind: u16) -> bool {
     result.is_ok()
 }
 
-/// Returns whether journal-family validation accepts `kind`.
 #[flux_rs::trusted]
 fn model_validate_kind_family_ok(kind: u16) -> bool {
     crate::codec::validation::validate_kind_family(crate::constants::MAGIC_JOURNAL_EVENT, kind)
         .is_ok()
 }
 
-/// `AskTimedOut` keeps stable kind id 29.
 #[flux_rs::trusted]
 #[sig(fn() -> bool[true])]
 fn model_ask_timed_out_kind_id_stable() -> bool {
     crate::RecordKind::AskTimedOut.id() == 29
 }
 
-/// `AskTimedOut` payload implies wire kind 29 exactly.
 #[flux_rs::trusted]
 #[sig(fn(run_val: u64{run_val > 0}, seq_val: u64{seq_val < u64::MAX}, attempt_val: u16{attempt_val > 0}) -> bool[true])]
 fn model_ask_timed_out_payload_kind_is_29(run_val: u64, seq_val: u64, attempt_val: u16) -> bool {
@@ -67,7 +55,6 @@ fn model_ask_timed_out_payload_kind_is_29(run_val: u64, seq_val: u64, attempt_va
     event.record_kind().id() == crate::RecordKind::AskTimedOut.id()
 }
 
-/// Codec parity rejects `AskTimedOut` under `AskAnswered` kind.
 #[flux_rs::trusted]
 #[sig(fn(run_val: u64{run_val > 0}, seq_val: u64{seq_val < u64::MAX}, attempt_val: u16{attempt_val > 0}) -> bool[true])]
 fn model_ask_timed_out_rejects_ask_answered_envelope(
@@ -96,21 +83,18 @@ fn model_ask_timed_out_rejects_ask_answered_envelope(
     )
 }
 
-/// Snapshot magic rejects journal kind 28.
 #[flux_rs::trusted]
 #[sig(fn() -> bool[true])]
 fn model_kind_28_rejected_for_snapshot() -> bool {
     crate::codec::validation::validate_kind_family(crate::constants::MAGIC_SNAPSHOT, 28).is_err()
 }
 
-/// Blob magic rejects journal kind 28.
 #[flux_rs::trusted]
 #[sig(fn() -> bool[true])]
 fn model_kind_28_rejected_for_blob() -> bool {
     crate::codec::validation::validate_kind_family(crate::constants::MAGIC_BLOB, 28).is_err()
 }
 
-/// `RunKilled` events preserve run, sequence, attempt, and kind fields.
 #[flux_rs::trusted]
 #[sig(fn(run_val: u64{run_val > 0}, seq_val: u64{seq_val < u64::MAX}, attempt_val: u16{attempt_val > 0}) -> bool[true])]
 fn model_runkilled_field_preservation(run_val: u64, seq_val: u64, attempt_val: u16) -> bool {
@@ -125,14 +109,12 @@ fn model_runkilled_field_preservation(run_val: u64, seq_val: u64, attempt_val: u
         && matches!(event.record_kind(), crate::RecordKind::RunKilled)
 }
 
-/// `RunKilled` keeps stable kind id 28.
 #[flux_rs::trusted]
 #[sig(fn() -> bool[true])]
 fn model_runkilled_kind_id_stable() -> bool {
     crate::RecordKind::RunKilled.id() == 28
 }
 
-/// Replay sequence contiguity model.
 #[flux_rs::trusted]
 #[sig(fn(seqs: &[u64]) -> bool[true])]
 fn model_contiguous_check(seqs: &[u64]) -> bool {
@@ -147,7 +129,6 @@ fn model_contiguous_check(seqs: &[u64]) -> bool {
     true
 }
 
-/// A sequence with a gap is non-contiguous.
 #[flux_rs::trusted]
 #[sig(fn(seqs: &[u64]) -> bool[true])]
 fn model_gap_detection(seqs: &[u64]) -> bool {
@@ -164,7 +145,6 @@ fn model_gap_detection(seqs: &[u64]) -> bool {
     has_gap
 }
 
-/// Duplicate sequence values are non-contiguous.
 #[flux_rs::trusted]
 #[sig(fn(seqs: &[u64]) -> bool[true])]
 fn model_duplicate_detection(seqs: &[u64]) -> bool {

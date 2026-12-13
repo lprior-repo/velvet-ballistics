@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Expression-based Set value lowering with static type checking.
 
 use super::CanonicalScope;
 use super::canonical_references::StepReferenceResolver;
@@ -15,16 +14,6 @@ use vb_core::workflow::node;
 use vb_core::{CompiledNodeKind, ConstValue, SlotIdx, StepIdx};
 use vb_expr::expr_typecheck::ExprType;
 
-/// Lowers a Set primitive with expression value support and static type checking.
-///
-/// Supports:
-/// - I64 constants (existing shape preserved for backward compatibility)
-/// - Bool, Null, F64 literals
-/// - Typed scalar expressions
-/// - References to prior step outputs by name or step ID
-///
-/// Type errors for statically known types (e.g., `true + 2`) are rejected.
-/// Dynamic action outputs remain Unknown (no false precision or rejection).
 pub(in crate::mod_compile_lowering) fn lower_canonical_set_expression(
     id: StepIdx,
     slot: SlotIdx,
@@ -57,13 +46,11 @@ fn lower_set_expression(
     local_name: Option<&str>,
     builder: &mut SlotCompiler,
 ) -> Result<ExprType, CompileErrors> {
-    // Try I64 constant first (preserves existing SetConst shape)
     if let Ok(constant) = value.parse::<i64>() {
         lower_set_constant(id, slot, constant, next, builder)?;
         return Ok(ExprType::I64);
     }
 
-    // Compile as expression program with type checking
     let inferred = compile_and_emit_set(id, slot, value, next, scope, local_name, builder)?;
     Ok(inferred)
 }
@@ -108,7 +95,6 @@ fn compile_and_emit_set(
     Ok(inferred)
 }
 
-/// Compile and type-check using the same lexical environment as Set and Do.
 pub(in crate::mod_compile_lowering) fn compile_canonical_expression(
     value: &str,
     scope: CanonicalScope<'_>,

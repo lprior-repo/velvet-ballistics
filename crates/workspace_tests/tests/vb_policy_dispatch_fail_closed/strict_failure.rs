@@ -1,8 +1,5 @@
 use super::*;
 
-/// Test 3: Strict-port typed failure via test-only RuntimeJournal wrapper.
-/// Real store, journal, catalog, grants, register remain actual. Override
-/// only append_policy_decision_strict to inject a strict port failure.
 #[test]
 fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestResult {
     let dir = tempfile::tempdir()?;
@@ -26,7 +23,6 @@ fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestRe
         &[pack],
     )?;
 
-    // Use a test wrapper that overrides only append_policy_decision_strict.
     let wrapped = Arc::new(FailingPolicyPortJournal::new(
         journal.clone(),
         catalog.clone(),
@@ -64,7 +60,6 @@ fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestRe
         33,
     )?;
 
-    // Save pending state before execute for fail-closed verification.
     let pending_before = runtime.pending_boundary_snapshot(8);
 
     let register_path = dir.path().join("register");
@@ -77,7 +72,6 @@ fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestRe
         vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]),
     );
 
-    // Expect exact typed error propagation.
     match result {
         Err(RegisteredExecutionError::Runtime(runtime_err)) => {
             assert!(
@@ -97,21 +91,18 @@ fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestRe
         }
     }
 
-    // Zero effects on the real FjallRegister.
     assert_eq!(
         adapter.effect_count()?,
         0,
         "strict port failure must not produce any effect"
     );
 
-    // Pending state unchanged after strict port failure.
     let pending_after = runtime.pending_boundary_snapshot(8);
     assert_eq!(
         pending_after, pending_before,
         "strict port failure must not alter pending state"
     );
 
-    // Pending ticket unchanged — compare exact identity.
     let ticket_after = runtime
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or("expected pending action ticket after failure")?;
@@ -121,7 +112,6 @@ fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestRe
         "pending ticket must remain identical after strict port failure"
     );
 
-    // No stored decisions (strict port failed before any event).
     let events = vb_storage::read_run_events(&journal, run)?;
     let decision_events: Vec<_> = events
         .iter()
@@ -136,8 +126,6 @@ fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestRe
         "strict port failure must not store any policy decision"
     );
 
-    // Verify the port was called exactly once with the expected decision
-    // and the actual current sequence number.
     let expected_seq = {
         let events = vb_storage::read_run_events(&journal, run)?;
         let last = events

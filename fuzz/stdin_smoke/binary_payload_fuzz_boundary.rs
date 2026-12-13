@@ -1,5 +1,3 @@
-//! Fuzz target: binary_payload_fuzz_boundary.
-
 #[cfg(feature = "fuzz")]
 fn main() -> std::process::ExitCode {
     run_with_stdin(fuzz_lib::fuzz_binary_payload_boundary)

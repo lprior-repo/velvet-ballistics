@@ -66,16 +66,13 @@ for target in "${targets[@]}"; do
 
   evidence_file="$EVIDENCE_DIR/$(basename "${target%.rs}").txt"
   declare -A VERUS_FILE_FLAGS=(
-    # Verus currently hits an internal lifetime-erasure error on this
-    # production-bound mirror; --no-lifetime is the tool-suggested workaround
-    # and does not change the spec contracts checked by this target.
     [budget_bounded]="--no-lifetime"
   )
   stem="$(basename "${target%.rs}")"
   extra_flags="${VERUS_FILE_FLAGS[$stem]:-}"
   if [ -n "$extra_flags" ]; then
-    # shellcheck disable=SC2206
-    verus_args=($extra_flags --crate-type=lib)
+    read -r -a verus_args <<< "$extra_flags"
+    verus_args+=(--crate-type=lib)
   else
     verus_args=(--crate-type=lib)
   fi

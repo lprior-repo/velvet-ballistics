@@ -1,17 +1,4 @@
 #![forbid(unsafe_code)]
-//! vb_test_runtime_lifecycle_state_behavior: Runtime Lifecycle and State Machine Behavior Tests
-//!
-//! Integration tests targeting runtime lifecycle and state machine behavior:
-//! - State machine transitions (exact states and transitions)
-//! - Lifecycle events (start, pause, resume, stop)
-//! - Resource cleanup behavior
-//! - Sharp assertions on state values
-//!
-//! Behaviors covered:
-//! - RuntimeState transitions: Initial → Running → Resumable → Failed/Terminal
-//! - Lifecycle operations: submit, cancel, resume, complete_action, fail_action
-//! - Resource cleanup: frame release, counter updates, journal events, trace events
-//! - Shutdown: graceful drain, tick_all behavior post-shutdown
 
 use std::sync::Arc;
 
@@ -27,10 +14,6 @@ use vb_runtime::journal::{RuntimeJournalEvent, VolatileRuntimeJournal};
 use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::{InspectResponse, RuntimeState, ShardConfig, ShardDirective};
 use vb_runtime::trace::TraceEvent;
-
-// =============================================================================
-// Helper Constructors
-// =============================================================================
 
 #[path = "common/mod.rs"]
 mod common;
@@ -106,11 +89,6 @@ fn submit_action_then_finish(
     )
 }
 
-// =============================================================================
-// Group L1: State Machine Transitions
-// =============================================================================
-
-/// L1-1: Submit transitions run from absent to Initial state
 #[test]
 fn submit_transitions_run_from_absent_to_initial() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -118,13 +96,11 @@ fn submit_transitions_run_from_absent_to_initial() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10001);
 
-    // Submit a finished workflow
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
     );
 
-    // Submit queues the command; the journal records submission when a tick processes it.
     tick_count(&mut runtime, 2)?;
 
     let events = journal
@@ -137,14 +113,12 @@ fn submit_transitions_run_from_absent_to_initial() -> Result<(), String> {
         "journal must contain RunSubmitted event"
     );
 
-    // Counters reflect submission
     let counters = runtime.counters_snapshot();
     assert_eq!(counters.runs_submitted, 1, "run must be submitted");
     assert_eq!(counters.runs_completed, 1, "run must complete");
     Ok(())
 }
 
-/// L1-2: Action suspension transitions run from Running to Resumable
 #[test]
 fn action_suspension_transitions_run_to_resumable() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -152,7 +126,6 @@ fn action_suspension_transitions_run_to_resumable() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10002);
 
-    // Submit workflow that suspends on action
     assert_eq!(
         submit_action_then_finish(
             &runtime,
@@ -163,7 +136,6 @@ fn action_suspension_transitions_run_to_resumable() -> Result<(), String> {
     );
     tick_count(&mut runtime, 2)?;
 
-    // After first tick, action was scheduled (run is now suspended/resumable)
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -179,7 +151,6 @@ fn action_suspension_transitions_run_to_resumable() -> Result<(), String> {
         "journal must contain ActionScheduled event for step 0"
     );
 
-    // Counters: submitted, waiting for action completion
     let counters = runtime.counters_snapshot();
     assert_eq!(counters.runs_submitted, 1, "must be submitted");
     assert_eq!(
@@ -189,7 +160,6 @@ fn action_suspension_transitions_run_to_resumable() -> Result<(), String> {
     Ok(())
 }
 
-/// L1-3: Action completion transitions run from Resumable to Running then Finished
 #[test]
 fn action_completion_transitions_run_from_resumable_to_finished() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -197,7 +167,6 @@ fn action_completion_transitions_run_from_resumable_to_finished() -> Result<(), 
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10003);
 
-    // Submit and tick to suspend
     assert_eq!(
         submit_action_then_finish(
             &runtime,
@@ -208,7 +177,6 @@ fn action_completion_transitions_run_from_resumable_to_finished() -> Result<(), 
     );
     tick_and_drain(&mut runtime)?;
 
-    // Complete the action
     assert_eq!(
         runtime.complete_action_with_output(
             action_ticket(&runtime, run)?,
@@ -218,12 +186,10 @@ fn action_completion_transitions_run_from_resumable_to_finished() -> Result<(), 
     );
     tick_and_drain(&mut runtime)?;
 
-    // Run should now be finished
     let counters = runtime.counters_snapshot();
     assert_eq!(counters.runs_completed, 1, "run must complete after action");
     assert_eq!(counters.runs_failed, 0, "run must NOT be failed");
 
-    // Journal must have RunFinished
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -236,7 +202,6 @@ fn action_completion_transitions_run_from_resumable_to_finished() -> Result<(), 
     Ok(())
 }
 
-/// L1-4: Fail action transitions run to Failed terminal state
 #[test]
 fn fail_action_transitions_run_to_failed() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -244,7 +209,6 @@ fn fail_action_transitions_run_to_failed() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10004);
 
-    // Submit and tick to suspend
     assert_eq!(
         submit_action_then_finish(
             &runtime,
@@ -255,7 +219,6 @@ fn fail_action_transitions_run_to_failed() -> Result<(), String> {
     );
     tick_and_drain(&mut runtime)?;
 
-    // Fail the action
     let failure = ActionFailure {
         code: ActionFailureCode::Rejected,
         retry_policy: RetryPolicy::NonRetryable,
@@ -269,12 +232,10 @@ fn fail_action_transitions_run_to_failed() -> Result<(), String> {
     );
     tick_and_drain(&mut runtime)?;
 
-    // Run should be failed
     let counters = runtime.counters_snapshot();
     assert_eq!(counters.runs_failed, 1, "run must be failed");
     assert_eq!(counters.runs_completed, 0, "run must NOT be completed");
 
-    // Journal must have RunFailed
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -287,7 +248,6 @@ fn fail_action_transitions_run_to_failed() -> Result<(), String> {
     Ok(())
 }
 
-/// L1-5: Cancel transitions run to Failed terminal state
 #[test]
 fn cancel_run_transitions_run_to_failed() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -295,7 +255,6 @@ fn cancel_run_transitions_run_to_failed() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10005);
 
-    // Submit and tick to make active
     assert_eq!(
         submit_action_then_finish(
             &runtime,
@@ -306,11 +265,9 @@ fn cancel_run_transitions_run_to_failed() -> Result<(), String> {
     );
     tick_and_drain(&mut runtime)?;
 
-    // Cancel the run
     assert_eq!(runtime.cancel_run(run), Ok(()));
     tick_and_drain(&mut runtime)?;
 
-    // Run should be failed (cancelled runs count as failed)
     let counters = runtime.counters_snapshot();
     assert_eq!(
         counters.runs_failed, 1,
@@ -321,7 +278,6 @@ fn cancel_run_transitions_run_to_failed() -> Result<(), String> {
         "cancelled run must NOT be completed"
     );
 
-    // Journal must have RunCancelled
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -334,21 +290,18 @@ fn cancel_run_transitions_run_to_failed() -> Result<(), String> {
     Ok(())
 }
 
-/// L1-6: Terminal state is final - no further transitions occur
 #[test]
 fn terminal_state_is_final_no_further_transitions() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10006);
 
-    // Submit and wait for completion
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
     );
     tick_and_drain(&mut runtime)?;
 
-    // Verify terminal state
     assert_eq!(
         runtime.snapshot_run(run, 1),
         Ok(InspectResponse::NotFound {
@@ -358,7 +311,6 @@ fn terminal_state_is_final_no_further_transitions() -> Result<(), String> {
         "run should be terminal (NotFound)"
     );
 
-    // Multiple subsequent ticks should have no effect
     let counters_before = runtime.counters_snapshot();
     for _ in 0..5 {
         runtime
@@ -367,7 +319,6 @@ fn terminal_state_is_final_no_further_transitions() -> Result<(), String> {
     }
     let counters_after = runtime.counters_snapshot();
 
-    // Counters must not change
     assert_eq!(
         counters_before.runs_completed, counters_after.runs_completed,
         "completed counter must not change after terminal state"
@@ -379,11 +330,6 @@ fn terminal_state_is_final_no_further_transitions() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group L2: Lifecycle Events
-// =============================================================================
-
-/// L2-1: Submit lifecycle event is recorded when the queued submit is processed
 #[test]
 fn submit_lifecycle_event_recorded_before_tick() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -391,14 +337,12 @@ fn submit_lifecycle_event_recorded_before_tick() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20001);
 
-    // Submit - event is recorded when the shard processes the queued command.
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
     );
     tick_and_drain(&mut runtime)?;
 
-    // Journal has RunSubmitted after the submit command is processed.
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -411,7 +355,6 @@ fn submit_lifecycle_event_recorded_before_tick() -> Result<(), String> {
     Ok(())
 }
 
-/// L2-2: ActionScheduled lifecycle event is recorded when action is triggered
 #[test]
 fn action_scheduled_lifecycle_event_recorded() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -419,7 +362,6 @@ fn action_scheduled_lifecycle_event_recorded() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20002);
 
-    // Submit workflow that suspends
     assert_eq!(
         submit_action_then_finish(
             &runtime,
@@ -430,7 +372,6 @@ fn action_scheduled_lifecycle_event_recorded() -> Result<(), String> {
     );
     tick_and_drain(&mut runtime)?;
 
-    // ActionScheduled event must be in journal
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -448,7 +389,6 @@ fn action_scheduled_lifecycle_event_recorded() -> Result<(), String> {
     Ok(())
 }
 
-/// L2-3: StepStarted lifecycle event is recorded when step begins
 #[test]
 fn step_started_lifecycle_event_recorded() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -456,7 +396,6 @@ fn step_started_lifecycle_event_recorded() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20003);
 
-    // Submit workflow that suspends on action
     assert_eq!(
         submit_action_then_finish(
             &runtime,
@@ -467,7 +406,6 @@ fn step_started_lifecycle_event_recorded() -> Result<(), String> {
     );
     tick_and_drain(&mut runtime)?;
 
-    // StepStarted event must be in journal
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -481,7 +419,6 @@ fn step_started_lifecycle_event_recorded() -> Result<(), String> {
     Ok(())
 }
 
-/// L2-4: RunFinished lifecycle event is recorded on successful completion
 #[test]
 fn run_finished_lifecycle_event_recorded() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -489,14 +426,12 @@ fn run_finished_lifecycle_event_recorded() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20004);
 
-    // Submit and complete a simple workflow
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
     );
     tick_and_drain(&mut runtime)?;
 
-    // RunFinished must be in journal
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -509,7 +444,6 @@ fn run_finished_lifecycle_event_recorded() -> Result<(), String> {
     Ok(())
 }
 
-/// L2-5: RunFailed lifecycle event is recorded on failure
 #[test]
 fn run_failed_lifecycle_event_recorded() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -517,7 +451,6 @@ fn run_failed_lifecycle_event_recorded() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20005);
 
-    // Submit and fail
     assert_eq!(
         submit_action_then_finish(
             &runtime,
@@ -541,7 +474,6 @@ fn run_failed_lifecycle_event_recorded() -> Result<(), String> {
     );
     tick_and_drain(&mut runtime)?;
 
-    // RunFailed must be in journal
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -554,25 +486,18 @@ fn run_failed_lifecycle_event_recorded() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group L3: Resource Cleanup Behavior
-// =============================================================================
-
-/// L3-1: Frame is released when run finishes
 #[test]
 fn frame_released_on_run_finish() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30001);
 
-    // Submit and complete
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
     );
     tick_and_drain(&mut runtime)?;
 
-    // Run is terminal - snapshot returns NotFound
     assert_eq!(
         runtime.snapshot_run(run, 1),
         Ok(InspectResponse::NotFound {
@@ -581,39 +506,33 @@ fn frame_released_on_run_finish() -> Result<(), String> {
         })
     );
 
-    // Counters show completion
     let counters = runtime.counters_snapshot();
     assert_eq!(counters.runs_completed, 1, "run must be completed");
     Ok(())
 }
 
-/// L3-2: Pending timers are cleaned up when run finishes
 #[test]
 fn pending_timers_cleaned_up_on_run_finish() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30002);
 
-    // Submit and complete - no pending timers for simple workflow
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
     );
     tick_and_drain(&mut runtime)?;
 
-    // Run completed without issues
     let counters = runtime.counters_snapshot();
     assert_eq!(counters.runs_completed, 1, "run must complete cleanly");
     Ok(())
 }
 
-/// L3-3: Counters are updated correctly on submit
 #[test]
 fn counters_updated_on_submit() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    // Submit multiple runs
     assert_eq!(
         runtime.submit_direct(RunId::new(30010), finished_workflow("finished", 0xA1)?),
         Ok(())
@@ -644,13 +563,11 @@ fn counters_updated_on_submit() -> Result<(), String> {
     Ok(())
 }
 
-/// L3-4: Counters are updated correctly on completion
 #[test]
 fn counters_updated_on_completion() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    // Submit and tick to complete
     assert_eq!(
         runtime.submit_direct(RunId::new(30020), finished_workflow("finished", 0xA1)?),
         Ok(())
@@ -668,7 +585,6 @@ fn counters_updated_on_completion() -> Result<(), String> {
     Ok(())
 }
 
-/// L3-5: Counters are updated correctly on failure
 #[test]
 fn counters_updated_on_failure() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -676,7 +592,6 @@ fn counters_updated_on_failure() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30030);
 
-    // Submit, suspend, then fail
     assert_eq!(
         submit_action_then_finish(
             &runtime,
@@ -707,21 +622,18 @@ fn counters_updated_on_failure() -> Result<(), String> {
     Ok(())
 }
 
-/// L3-6: Trace events are recorded for run lifecycle
 #[test]
 fn trace_events_recorded_for_run_lifecycle() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30040);
 
-    // Submit
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
     );
     tick_and_drain(&mut runtime)?;
 
-    // Trace must contain lifecycle events
     let events = runtime
         .list_events(run)
         .map_err(|e| format!("list_events failed: {e:?}"))?;
@@ -730,7 +642,6 @@ fn trace_events_recorded_for_run_lifecycle() -> Result<(), String> {
         "trace must not be empty after lifecycle"
     );
 
-    // Must have at least RunSubmitted and RunFinished
     let target_run = run;
     let has_submitted = events
         .iter()
@@ -744,7 +655,6 @@ fn trace_events_recorded_for_run_lifecycle() -> Result<(), String> {
     Ok(())
 }
 
-/// L3-7: Shutdown drains pending work before journal drain
 #[test]
 fn shutdown_drains_before_journal_drain() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -752,22 +662,19 @@ fn shutdown_drains_before_journal_drain() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30050);
 
-    // Submit a run that will complete
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
     );
     assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(false)); // false = all shards shut down
+    assert_eq!(runtime.tick_all(), Ok(false));
 
-    // Run must have completed during shutdown drain
     let counters = runtime.counters_snapshot();
     assert_eq!(
         counters.runs_completed, 1,
         "run must complete during shutdown drain"
     );
 
-    // Journal must have RunFinished from drain processing
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
@@ -780,11 +687,6 @@ fn shutdown_drains_before_journal_drain() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group L4: Sharp Assertions on State Values
-// =============================================================================
-
-/// L4-1: snapshot_run returns exact NotFound for finished run
 #[test]
 fn snapshot_run_returns_not_found_for_finished_run() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -797,7 +699,6 @@ fn snapshot_run_returns_not_found_for_finished_run() -> Result<(), String> {
     );
     tick_and_drain(&mut runtime)?;
 
-    // EXACT assertion - not just "not Found" but exact NotFound variant
     assert_eq!(
         runtime.snapshot_run(run, 42),
         Ok(InspectResponse::NotFound {
@@ -809,7 +710,6 @@ fn snapshot_run_returns_not_found_for_finished_run() -> Result<(), String> {
     Ok(())
 }
 
-/// L4-2: snapshot_run returns Found with exact fields for active run
 #[test]
 fn snapshot_run_returns_found_with_exact_fields() -> Result<(), String> {
     let journal = Arc::new(VolatileRuntimeJournal::new());
@@ -817,7 +717,6 @@ fn snapshot_run_returns_found_with_exact_fields() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(40002);
 
-    // Submit a suspended workflow
     assert_eq!(
         submit_action_then_finish(
             &runtime,
@@ -828,11 +727,9 @@ fn snapshot_run_returns_found_with_exact_fields() -> Result<(), String> {
     );
     tick_and_drain(&mut runtime)?;
 
-    // Inspect to get response
     assert_eq!(runtime.inspect_run(run, 99), Ok(()));
     tick_and_drain(&mut runtime)?;
 
-    // EXACT assertion on Found response
     match runtime.take_inspect_response(run) {
         Ok(Some(InspectResponse::Found(snap))) => {
             assert_eq!(snap.run, run, "snap.run must equal run");
@@ -850,7 +747,6 @@ fn snapshot_run_returns_found_with_exact_fields() -> Result<(), String> {
     Ok(())
 }
 
-/// L4-3: Counters return exact zero values initially
 #[test]
 fn counters_return_exact_zero_initially() -> Result<(), String> {
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -864,7 +760,6 @@ fn counters_return_exact_zero_initially() -> Result<(), String> {
     Ok(())
 }
 
-/// L4-4: tick_all returns exact true when all shards alive
 #[test]
 fn tick_all_returns_exact_true_when_alive() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -875,7 +770,6 @@ fn tick_all_returns_exact_true_when_alive() -> Result<(), String> {
     Ok(())
 }
 
-/// L4-5: tick_all returns exact false after shutdown
 #[test]
 fn tick_all_returns_exact_false_after_shutdown() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -890,7 +784,6 @@ fn tick_all_returns_exact_false_after_shutdown() -> Result<(), String> {
     Ok(())
 }
 
-/// L4-6: Error variants are exact - QueueFull on full queue
 #[test]
 fn submit_returns_exact_queue_full_on_full_queue() -> Result<(), String> {
     let config = ShardConfig {
@@ -904,13 +797,11 @@ fn submit_returns_exact_queue_full_on_full_queue() -> Result<(), String> {
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, config)
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    // Fill the queue
     assert_eq!(
         runtime.submit_direct(RunId::new(40010), finished_workflow("finished", 0xA1)?),
         Ok(())
     );
 
-    // Next submit returns exact QueueFull error
     assert_eq!(
         runtime.submit_direct(RunId::new(40011), finished_workflow("finished", 0xA1)?),
         Err(vb_runtime::RuntimeError::QueueFull),
@@ -919,13 +810,11 @@ fn submit_returns_exact_queue_full_on_full_queue() -> Result<(), String> {
     Ok(())
 }
 
-/// L4-7: Error variants are exact - ShardNotFound on invalid shard
 #[test]
 fn tick_shard_returns_exact_shard_not_found() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    // Invalid shard index
     let result = runtime.tick_shard(99, ShardDirective::Continue);
     assert!(
         matches!(
@@ -938,10 +827,8 @@ fn tick_shard_returns_exact_shard_not_found() -> Result<(), String> {
     Ok(())
 }
 
-/// L4-8: RuntimeState has exact is_resumable behavior
 #[test]
 fn runtime_state_is_resumable_is_exact() -> Result<(), String> {
-    // Test the enum variants directly
     assert!(
         RuntimeState::Resumable.is_resumable(),
         "Resumable must be resumable"
@@ -965,11 +852,6 @@ fn runtime_state_is_resumable_is_exact() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group L5: Shard Directive Behavior
-// =============================================================================
-
-/// L5-1: ShardDirective::Continue processes one command
 #[test]
 fn shard_directive_continue_processes_one_command() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -981,10 +863,8 @@ fn shard_directive_continue_processes_one_command() -> Result<(), String> {
         Ok(())
     );
 
-    // Continue directive processes submit command
     assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
 
-    // Run should be finished after Continue processed submit
     assert_eq!(
         runtime.snapshot_run(run, 1),
         Ok(InspectResponse::NotFound {
@@ -995,7 +875,6 @@ fn shard_directive_continue_processes_one_command() -> Result<(), String> {
     Ok(())
 }
 
-/// L5-2: ShardDirective::Suspend preserves queue without processing
 #[test]
 fn shard_directive_suspend_preserves_queue() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -1007,17 +886,14 @@ fn shard_directive_suspend_preserves_queue() -> Result<(), String> {
         Ok(())
     );
 
-    // Suspend directive - queue depth unchanged
     assert_eq!(runtime.tick_shard(0, ShardDirective::Suspend), Ok(true));
 
-    // Submit counter still 0 (Suspend skipped processing)
     let counters = runtime.counters_snapshot();
     assert_eq!(
         counters.runs_submitted, 0,
         "Suspend must NOT process commands"
     );
 
-    // Now Continue - should process
     assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
     assert_eq!(
         runtime.counters_snapshot().runs_submitted,
@@ -1027,17 +903,14 @@ fn shard_directive_suspend_preserves_queue() -> Result<(), String> {
     Ok(())
 }
 
-/// L5-3: ShardDirective::Shutdown drains and returns false
 #[test]
 fn shard_directive_shutdown_drains_and_returns_false() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    // Shutdown directive
     let result = runtime.tick_shard(0, ShardDirective::Shutdown);
     assert_eq!(result, Ok(false), "Shutdown must return Ok(false)");
 
-    // Subsequent tick_shard Continue also returns false (shard is dead)
     let result2 = runtime.tick_shard(0, ShardDirective::Continue);
     assert_eq!(
         result2,
@@ -1047,13 +920,11 @@ fn shard_directive_shutdown_drains_and_returns_false() -> Result<(), String> {
     Ok(())
 }
 
-/// L5-4: ShardDirective::Migrate to self returns MigrateSelf error
 #[test]
 fn shard_directive_migrate_to_self_returns_migrate_self() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    // Migrate to self is an error
     let result = runtime.tick_shard(0, ShardDirective::Migrate { target: 0 });
     assert!(
         matches!(result, Err(vb_runtime::RuntimeError::MigrateSelf)),
@@ -1063,13 +934,11 @@ fn shard_directive_migrate_to_self_returns_migrate_self() -> Result<(), String> 
     Ok(())
 }
 
-/// L5-5: ShardDirective::Migrate to invalid shard returns ShardNotFound
 #[test]
 fn shard_directive_migrate_to_invalid_returns_shard_not_found() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    // Migrate to non-existent shard
     let result = runtime.tick_shard(0, ShardDirective::Migrate { target: 99 });
     assert!(
         matches!(
@@ -1082,7 +951,6 @@ fn shard_directive_migrate_to_invalid_returns_shard_not_found() -> Result<(), St
     Ok(())
 }
 
-/// L5-6: ShardDirective::Cancel is unsupported
 #[test]
 fn shard_directive_cancel_is_unsupported() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -1102,7 +970,6 @@ fn shard_directive_cancel_is_unsupported() -> Result<(), String> {
     Ok(())
 }
 
-/// L5-7: ShardDirective::Barrier is unsupported
 #[test]
 fn shard_directive_barrier_is_unsupported() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -1122,28 +989,18 @@ fn shard_directive_barrier_is_unsupported() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group L6: Multi-Shard Behavior
-// =============================================================================
-
-/// L6-1: Same RunId always goes to same shard (routing is deterministic)
-/// This is verified indirectly: if routing were non-deterministic,
-/// resubmitting the same run_id after it completes would either fail with
-/// RunAlreadyExists (if still on shard) or behave inconsistently.
 #[test]
 fn same_run_id_routes_to_same_shard() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(2)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
-    let run = RunId::new(7); // 7 % 2 = 1 (shard 1)
+    let run = RunId::new(7);
 
-    // Submit and complete
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
     );
     tick_and_drain(&mut runtime)?;
 
-    // Verify terminal state
     assert_eq!(
         runtime.snapshot_run(run, 1),
         Ok(InspectResponse::NotFound {
@@ -1152,15 +1009,12 @@ fn same_run_id_routes_to_same_shard() -> Result<(), String> {
         })
     );
 
-    // Re-submit same run - if routing were non-deterministic, this might fail
-    // With deterministic routing, this succeeds (run was removed from shard)
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
     );
     tick_and_drain(&mut runtime)?;
 
-    // Counters show 2 submissions
     let counters = runtime.counters_snapshot();
     assert_eq!(
         counters.runs_submitted, 2,
@@ -1169,14 +1023,11 @@ fn same_run_id_routes_to_same_shard() -> Result<(), String> {
     Ok(())
 }
 
-/// L6-2: tick_all processes one command per shard
 #[test]
 fn tick_all_processes_one_command_per_shard() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(3)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    // Submit 3 runs to 3 different shards (run_id % 3 = shard)
-    // Run 0 -> shard 0, Run 1 -> shard 1, Run 2 -> shard 2
     assert_eq!(
         runtime.submit_direct(RunId::new(0), finished_workflow("finished", 0xA1)?),
         Ok(())
@@ -1190,22 +1041,18 @@ fn tick_all_processes_one_command_per_shard() -> Result<(), String> {
         Ok(())
     );
 
-    // One tick processes all 3 commands (one per shard)
     assert_eq!(runtime.tick_all(), Ok(true));
 
-    // All 3 runs should be complete
     let counters = runtime.counters_snapshot();
     assert_eq!(counters.runs_completed, 3, "all 3 runs must complete");
     Ok(())
 }
 
-/// L6-3: Shutdown processes all shards
 #[test]
 fn shutdown_processes_all_shards() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(3)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    // Shutdown all shards
     assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
     assert_eq!(
         runtime.tick_all(),
@@ -1215,21 +1062,19 @@ fn shutdown_processes_all_shards() -> Result<(), String> {
     Ok(())
 }
 
-/// L6-4: Active runs tracked per shard independently
 #[test]
 fn active_runs_tracked_per_shard_independently() -> Result<(), String> {
     let config = ShardConfig {
         command_queue_capacity: 16,
         trace_capacity: 16,
         step_budget_per_tick: 4,
-        max_active_runs: 2, // Only 2 active runs per shard
+        max_active_runs: 2,
         max_open_gates: 1024,
         policy: RuntimePolicy::Relaxed,
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, config)
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    // Submit 2 runs (both go to shard 0)
     assert_eq!(
         runtime.submit_direct(RunId::new(0), finished_workflow("finished", 0xA1)?),
         Ok(())
@@ -1240,11 +1085,9 @@ fn active_runs_tracked_per_shard_independently() -> Result<(), String> {
     );
     tick_count(&mut runtime, 2)?;
 
-    // Both should complete
     let counters = runtime.counters_snapshot();
     assert_eq!(counters.runs_completed, 2, "both runs must complete");
 
-    // Now try to submit more runs
     assert_eq!(
         runtime.submit_direct(RunId::new(2), finished_workflow("finished", 0xA1)?),
         Ok(())
@@ -1254,18 +1097,11 @@ fn active_runs_tracked_per_shard_independently() -> Result<(), String> {
         Ok(())
     );
 
-    // Tick - should handle capacity exceeded
     let result = runtime.tick_all();
     match result {
-        Ok(true) => {
-            // Some work was done
-        }
-        Ok(false) => {
-            // All shards shut down
-        }
-        Err(vb_runtime::RuntimeError::ActiveRunCapacityExceeded { capacity: 2 }) => {
-            // Expected - max_active_runs = 2
-        }
+        Ok(true) => {}
+        Ok(false) => {}
+        Err(vb_runtime::RuntimeError::ActiveRunCapacityExceeded { capacity: 2 }) => {}
         Err(e) => {
             return Err(format!("unexpected error: {:?}", e));
         }
@@ -1273,30 +1109,22 @@ fn active_runs_tracked_per_shard_independently() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// Group L7: Trace Event Ordering
-// =============================================================================
-
-/// L7-1: Trace events appear in deterministic order
 #[test]
 fn trace_events_appear_in_deterministic_order() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(70001);
 
-    // Submit and complete
     assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
     );
     tick_and_drain(&mut runtime)?;
 
-    // Get events in order
     let events = runtime
         .list_events(run)
         .map_err(|e| format!("list_events failed: {e:?}"))?;
 
-    // Find positions
     let target_run = run;
     let submit_idx = events
         .iter()
@@ -1308,7 +1136,6 @@ fn trace_events_appear_in_deterministic_order() -> Result<(), String> {
     assert!(submit_idx.is_some(), "RunSubmitted must be in trace");
     assert!(finish_idx.is_some(), "RunFinished must be in trace");
 
-    // RunSubmitted must come before RunFinished
     assert!(
         submit_idx < finish_idx,
         "RunSubmitted (idx {:?}) must come before RunFinished (idx {:?})",
@@ -1318,7 +1145,6 @@ fn trace_events_appear_in_deterministic_order() -> Result<(), String> {
     Ok(())
 }
 
-/// L7-2: list_events is non-destructive (idempotent)
 #[test]
 fn list_events_is_non_destructive() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -1331,7 +1157,6 @@ fn list_events_is_non_destructive() -> Result<(), String> {
     );
     tick_and_drain(&mut runtime)?;
 
-    // Call list_events multiple times
     let first = runtime
         .list_events(run)
         .map_err(|e| format!("list_events failed: {e:?}"))?;
@@ -1339,7 +1164,6 @@ fn list_events_is_non_destructive() -> Result<(), String> {
         .list_events(run)
         .map_err(|e| format!("list_events failed: {e:?}"))?;
 
-    // Must return same events
     assert_eq!(
         first, second,
         "list_events must be idempotent (non-destructive)"
@@ -1347,7 +1171,6 @@ fn list_events_is_non_destructive() -> Result<(), String> {
     Ok(())
 }
 
-/// L7-3: drain_trace removes events from trace ring
 #[test]
 fn drain_trace_removes_events() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
@@ -1360,11 +1183,9 @@ fn drain_trace_removes_events() -> Result<(), String> {
     );
     tick_and_drain(&mut runtime)?;
 
-    // First drain returns events
     let first = runtime.drain_trace();
     assert!(!first.is_empty(), "first drain must return events");
 
-    // Second drain returns empty
     let second = runtime.drain_trace();
     assert!(second.is_empty(), "second drain must be empty");
     Ok(())

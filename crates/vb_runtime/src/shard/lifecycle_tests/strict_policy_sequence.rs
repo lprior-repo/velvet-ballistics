@@ -1,6 +1,3 @@
-// Policy decision lifecycle tests: shard-level strict port behavior.
-// Tests call real Shard::append_policy_decision_strict with actual pending
-// action tickets obtained by submitting workflows and ticking to suspension.
 
 use std::sync::{Arc, Mutex};
 
@@ -19,7 +16,6 @@ use crate::journal::{RuntimeJournal, RuntimeJournalEvent};
 use super::super::super::types::{Shard, ShardCommand};
 use super::{require_workflow, small_config, suspended_workflow};
 
-// Test-local recording journal that captures strict policy decision calls.
 #[derive(Debug, Default)]
 struct RecordingJournal {
     strict_calls: Mutex<Vec<(DecisionRecord, vb_storage::EventSeq)>>,
@@ -63,11 +59,6 @@ impl RuntimeJournal for RecordingJournal {
         events: &[RuntimeJournalEvent],
         _start_seq: vb_storage::EventSeq,
     ) -> RuntimeResult<()> {
-        // RecordingJournal is a test fixture that only observes the strict
-        // policy decision port; it does not claim real durability semantics
-        // or record lifecycle event payloads. The shard's lifecycle paths
-        // (submit, tick, policy decision) exercise this fake via
-        // append_sequenced_batch; for test purposes every event is accepted.
         for event in events {
             self.append(event.clone())?;
         }

@@ -1,4 +1,3 @@
-//! Separate real guarded-Do fixture; the original action-free SOURCE is untouched.
 use super::support::{Fixture, ROOT, TestResult};
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::{InputSlotKind, SlotIdx, SlotValue, StepIdx, Taint, WorkflowDigest, new_run_frame};

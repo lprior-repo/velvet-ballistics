@@ -182,7 +182,6 @@ mod internal_tests {
         let report = queue.shutdown(&journal).expect("shutdown should succeed");
         assert!(report.drained > 0, "shutdown should drain pending events");
 
-        // After shutdown, new enqueues should fail
         let result = queue.enqueue_journaled(make_event(run, 1));
         assert!(
             matches!(result, Err(JournalError::QueueShutdown)),
@@ -207,7 +206,6 @@ mod internal_tests {
         assert_eq!(report.drained, 5, "shutdown should drain all 5 events");
         assert_eq!(report.written, 5, "shutdown should write all 5 events");
 
-        // Verify events are persisted
         let events = journal.events_for_run(run).expect("replay should succeed");
         assert_eq!(
             events.len(),
@@ -226,7 +224,6 @@ mod internal_tests {
         assert_eq!(report.drained, 0, "empty shutdown should drain 0");
         assert_eq!(report.written, 0, "empty shutdown should write 0");
 
-        // Still rejects new writes
         let result = queue.enqueue_journaled(make_event(RunId::new(1), 0));
         assert!(
             matches!(result, Err(JournalError::QueueShutdown)),
@@ -258,12 +255,10 @@ mod internal_tests {
                 .unwrap_or_else(|_| panic!("enqueue {} should succeed", i));
         }
 
-        // batch_size is 2, so first flush drains 2
         let report = queue.flush_batch(&journal).expect("flush should succeed");
         assert_eq!(report.drained, 2, "first flush should drain batch_size (2)");
         assert_eq!(report.written, 2);
 
-        // Still 3 remaining
         let counts = queue
             .pending_profile_counts()
             .expect("counts should succeed");
@@ -286,7 +281,6 @@ mod internal_tests {
         assert_eq!(report.drained, 5, "drain_all should drain all 5 events");
         assert_eq!(report.written, 5);
 
-        // Queue should now be empty
         let counts = queue
             .pending_profile_counts()
             .expect("counts should succeed");
@@ -634,14 +628,12 @@ mod internal_tests {
         let queue = JournalWriterQueue::new(8, 2, StorageLimits::DEFAULT)
             .expect("queue creation should succeed");
         let run = RunId::new(121);
-        // Batch 1: strict + journaled (has_strict = true)
         queue
             .enqueue_strict(make_event(run, 0))
             .expect("enqueue strict");
         queue
             .enqueue_journaled(make_event(run, 1))
             .expect("enqueue journaled");
-        // Batch 2: journaled only (has_strict = false)
         queue
             .enqueue_journaled(make_event(run, 2))
             .expect("enqueue journaled");
@@ -831,7 +823,6 @@ mod internal_tests {
         assert_eq!(counts_before.strict, 2);
         assert_eq!(counts_before.journaled, 2);
 
-        // batch_size=2, has_strict=true (strict at index 0), drains first 2 items
         queue.flush_batch(&journal).expect("flush should succeed");
 
         let counts_after = queue.pending_profile_counts().expect("counts after flush");
@@ -899,7 +890,6 @@ mod internal_tests {
     #[test]
     fn flush_batch_single_event_with_large_batch_size() {
         let (_temp, journal) = temp_journal();
-        // batch_size=10 but only 1 event enqueued
         let queue = JournalWriterQueue::new(10, 10, StorageLimits::DEFAULT)
             .expect("queue creation should succeed");
         let run = RunId::new(220);
@@ -933,7 +923,6 @@ mod internal_tests {
             .expect("queue creation should succeed");
         let run = RunId::new(230);
 
-        // First round: enqueue 2 events and flush
         queue
             .enqueue_journaled(make_event(run, 0))
             .expect("enqueue 0");
@@ -944,7 +933,6 @@ mod internal_tests {
         assert_eq!(r1.drained, 2);
         assert_eq!(r1.written, 2);
 
-        // Second round: enqueue 2 more events and flush
         queue
             .enqueue_journaled(make_event(run, 2))
             .expect("enqueue 2");
@@ -955,7 +943,6 @@ mod internal_tests {
         assert_eq!(r2.drained, 2);
         assert_eq!(r2.written, 2);
 
-        // All 4 events should be in journal
         let events = journal.events_for_run(run).expect("replay should succeed");
         assert_eq!(events.len(), 4, "journal should have all 4 events");
         for (i, ev) in events.iter().enumerate() {
@@ -972,7 +959,6 @@ mod internal_tests {
     #[test]
     fn flush_batch_size_equals_queue_size_drains_all() {
         let (_temp, journal) = temp_journal();
-        // batch_size=5, capacity=5, enqueue 5 events
         let queue = JournalWriterQueue::new(5, 5, StorageLimits::DEFAULT)
             .expect("queue creation should succeed");
         let run = RunId::new(240);
@@ -999,7 +985,6 @@ mod internal_tests {
             .expect("queue creation should succeed");
         let run = RunId::new(250);
 
-        // Enqueue 4 journaled, 2 strict
         for i in 0..4u64 {
             queue
                 .enqueue_journaled(make_event(run, i))
@@ -1012,7 +997,6 @@ mod internal_tests {
         assert_eq!(counts_before.journaled, 4);
         assert_eq!(counts_before.strict, 2);
 
-        // batch_size=2, first 2 are journaled (no strict in this batch)
         queue.flush_batch(&journal).expect("flush");
 
         let counts_after = queue.pending_profile_counts().expect("counts after");
@@ -1033,7 +1017,6 @@ mod internal_tests {
             .expect("queue creation should succeed");
         let run = RunId::new(260);
 
-        // Enqueue and flush some events
         queue
             .enqueue_journaled(make_event(run, 0))
             .expect("enqueue 0");
@@ -1042,7 +1025,6 @@ mod internal_tests {
             .expect("enqueue 1");
         queue.flush_batch(&journal).expect("flush");
 
-        // Add more events then shutdown
         queue.enqueue_strict(make_event(run, 2)).expect("enqueue 2");
         queue
             .enqueue_journaled(make_event(run, 3))
@@ -1055,7 +1037,6 @@ mod internal_tests {
         );
         assert_eq!(report.written, 2);
 
-        // Verify all 4 events in journal
         let events = journal.events_for_run(run).expect("replay should succeed");
         assert_eq!(events.len(), 4);
     }
@@ -1066,7 +1047,6 @@ mod internal_tests {
             .expect("queue creation should succeed");
         let run = RunId::new(270);
 
-        // Fill to exact capacity
         for i in 0..3u64 {
             queue
                 .enqueue_journaled(make_event(run, i))
@@ -1078,7 +1058,6 @@ mod internal_tests {
             .expect("counts should succeed");
         assert_eq!(counts.journaled, 3);
 
-        // Next enqueue must fail
         let result = queue.enqueue_journaled(make_event(run, 3));
         assert!(
             matches!(result, Err(JournalError::QueueFull)),
@@ -1093,13 +1072,6 @@ mod internal_tests {
         let queue = JournalWriterQueue::new(4, 4, StorageLimits::DEFAULT)
             .expect("queue creation should succeed");
         let run = RunId::new(280);
-        // Two events with identical (run, seq) but distinct payloads.
-        // Pre-fix: both pass the durable-store idempotency check
-        // (key absent until commit), both insert into the OwnedWriteBatch,
-        // and the second silently overwrites the first at commit time.
-        // Post-fix: the per-flush `staged_keys` set in stage_queued_event
-        // catches the duplicate BEFORE the durable check, returning
-        // DuplicateStagedKey. Nothing is committed.
         let first = make_event(run, 0);
         let second = JournalEvent::RunAccepted {
             run,
@@ -1124,8 +1096,6 @@ mod internal_tests {
             result
         );
 
-        // After the fix, the OwnedWriteBatch is never committed, so
-        // the events keyspace remains empty for this run.
         let events = journal.events_for_run(run).expect("replay should succeed");
         assert!(
             events.is_empty(),
@@ -1136,14 +1106,6 @@ mod internal_tests {
 
     #[test]
     fn flush_batch_across_calls_handles_idempotent_retry() {
-        // Regression: ensure cross-flush (queued back-to-back across
-        // separate flush_batch calls) duplicate (run, seq) still works
-        // via the durable-store existing-bytes check inside
-        // stage_queued_event. The first flush writes the event; the
-        // second flush re-enqueues the same event and must be treated
-        // as an idempotent retry (Ok, no second insert) — NOT as a
-        // staged-in-flush duplicate (the dedup set is per-flush and
-        // does not carry across calls).
         let (_temp, journal) = temp_journal();
         let queue = JournalWriterQueue::new(4, 4, StorageLimits::DEFAULT)
             .expect("queue creation should succeed");
@@ -1159,8 +1121,6 @@ mod internal_tests {
         assert_eq!(r1.drained, 1);
         assert_eq!(r1.written, 1);
 
-        // Re-enqueue the same (run, seq) AFTER the durable store
-        // already holds it. This must be an idempotent retry.
         queue
             .enqueue_journaled(event.clone())
             .expect("second enqueue should succeed");

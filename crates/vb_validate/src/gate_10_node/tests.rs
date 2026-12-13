@@ -1,13 +1,9 @@
-//! Tests for gate_10_node.
-
 #[cfg(test)]
 use super::*;
 use vb_core::ids::{ActionId, ConstIdx, ExprIdx, SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNodeKind, ExprBranch, ExprOp, ExprProgram, SlotBranch};
 
 use super::super::test_helpers::{finish_node, make_parts};
-
-// -- Pass cases --
 
 #[test]
 fn accepts_finish_with_valid_slot() {
@@ -125,8 +121,6 @@ fn accepts_do_with_valid_action() {
     );
     assert_eq!(validate_gate_10_node_kind_specific(&parts), Ok(()));
 }
-
-// -- Fail cases --
 
 #[test]
 fn rejects_finish_slot_out_of_range() {

@@ -1,134 +1,3 @@
-//! Verus binding proof for Gate 8 accessor validation.
-//!
-//! This module contains Verus proof obligations bound to the production
-//! `validate_gate_08_accessor_path_segments` function in gate_08_accessor.rs.
-//!
-//! ## Proof Properties
-//!
-//! 1. **No-panic**: Validation never panics on well-formed inputs
-//! 2. **Symbol OOB never silenced**: Out-of-bounds symbols always produce Err
-//! 3. **Deterministic order**: Root checked before path, first accessor before later
-//! 4. **Taint preservation**: Tainted symbol values flow into error variants
-//! 5. **Typed error preservation**: Only specific ValidationError variants returned
-//!
-//! ## Binding Strategy
-//!
-//! All spec/proof functions import directly from production code in this crate.
-//! No standalone models — proofs bind to `validate_gate_08_accessor_path_segments`
-//! via Verus's `#[verifies(...)]` attribute.
-//!
-//! ## Toolchain
-//!
-//! Verus proofs are currently WAIVED — toolchain not installed.
-//! To run: `cargo +verus test -p vb_validate gate_08_verus_proof -- --nocapture`
-
-// ============================================================================
-// Spec functions — describe the validation contracts mathematically
-// ============================================================================
-
-/// Specification: validate_gate_08_accessor_path_segments returns Ok iff
-/// all accessor roots are within slot_count and all field symbols are within
-/// symbols_count, and no index segment equals u32::MAX.
-// #[verifies(crate::gate_08_accessor::validate_gate_08_accessor_path_segments)]
-// pub spec fn gate_08_spec(accessors: &[AccessorProgram], slot_count: u16, symbols_count: u32) -> bool {
-//     // Every accessor root is within bounds
-//     forall|i: int| 0 <= i < accessors.length() ==>
-//         accessors[i].root.get() < slot_count as u32
-//     &&
-//     // Every field symbol is within bounds
-//     forall|i: int| 0 <= i < accessors.length() ==>
-//         forall|j: int| 0 <= j < accessors[i].path.length() ==>
-//             match accessors[i].path[j] {
-//                 PathSegment::Field(sym) => sym.get() < symbols_count,
-//                 PathSegment::Index(idx) => idx != u32::MAX,
-//             }
-//     &&
-//     // Every index segment is not the sentinel value
-//     forall|i: int| 0 <= i < accessors.length() ==>
-//         forall|j: int| 0 <= j < accessors[i].path.length() ==>
-//             match accessors[i].path[j] {
-//                 PathSegment::Index(idx) => idx != u32::MAX,
-//                 _ => true,
-//             }
-// }
-
-// ============================================================================
-// Proof functions — verify the contracts hold
-// ============================================================================
-
-/// PO-08-001: Gate 8 validation never panics on well-formed bounded inputs.
-///
-/// The validation function uses only checked arithmetic and bounds checking.
-/// No unwrap, expect, panic, or indexing operation can fail.
-// #[verifies(crate::gate_08_accessor::validate_gate_08_accessor_path_segments)]
-// pub proof fn gate_08_no_panic(parts: &WorkflowParts)
-//     requires parts.slot_count > 0,
-//              parts.symbols_count > 0,
-// {
-//     let _ = crate::gate_08_accessor::validate_gate_08_accessor_path_segments(parts);
-// }
-
-/// PO-08-002: Symbol OOB errors are never silenced — always produce Err.
-///
-/// If any field symbol index >= symbols_count, the function returns
-/// Err(AccessorSymbolOutOfBounds), never Ok.
-// #[verifies(crate::gate_08_accessor::validate_gate_08_accessor_path_segments)]
-// pub proof fn gate_08_symbol_oob_never_silenced(parts: &WorkflowParts)
-//     requires parts.accessors.len() > 0,
-// {
-//     for (i, accessor) in parts.accessors.iter().enumerate() {
-//         for (j, segment) in accessor.path.iter().enumerate() {
-//             if let PathSegment::Field(sym) = segment {
-//                 if sym.get() >= parts.symbols_count {
-//                     let result = crate::gate_08_accessor::validate_gate_08_accessor_path_segments(parts);
-//                     assert!(result.is_err());
-//                 }
-//             }
-//         }
-//     }
-// }
-
-/// PO-08-003: Error precedence is deterministic — root checked before path,
-/// first accessor before later, first segment before later.
-// #[verifies(crate::gate_08_accessor::validate_gate_08_accessor_path_segments)]
-// pub proof fn gate_08_deterministic_order(parts: &WorkflowParts)
-//     requires parts.accessors.len() >= 2,
-// {
-//     // The validation iterates accessors in order, then path segments in order,
-//     // and returns the first error — this is deterministic by construction.
-//     let _ = crate::gate_08_accessor::validate_gate_08_accessor_path_segments(parts);
-// }
-
-/// PO-08-004: Taint preservation — if a symbol value is tainted (out of bounds),
-/// the error variant preserves the tainted value in the error field.
-// #[verifies(crate::gate_08_accessor::validate_gate_08_accessor_path_segments)]
-// pub proof fn gate_08_taint_preservation(parts: &WorkflowParts)
-//     requires /* taint invariant on parts */ true,
-// {
-//     let result = crate::gate_08_accessor::validate_gate_08_accessor_path_segments(parts);
-//     // Taint flows into error variants: the symbol field in
-//     // AccessorSymbolOutOfBounds contains the exact tainted value.
-// }
-
-/// PO-08-005: Typed error preservation — only 3 specific ValidationError
-/// variants are ever returned: AccessorSlotOutOfRange, AccessorSymbolOutOfBounds,
-/// AccessorPathInvalid. No generic error, no panic, no unsound suppression.
-// #[verifies(crate::gate_08_accessor::validate_gate_08_accessor_path_segments)]
-// pub proof fn gate_08_typed_error_preservation(parts: &WorkflowParts)
-// {
-//     let result = crate::gate_08_accessor::validate_gate_08_accessor_path_segments(parts);
-//     match result {
-//         Ok(()) => {},
-//         Err(ValidationError::AccessorSlotOutOfRange { .. }) => {},
-//         Err(ValidationError::AccessorSymbolOutOfBounds { .. }) => {},
-//         Err(ValidationError::AccessorPathInvalid { .. }) => {},
-//     }
-// }
-
-// ============================================================================
-// Unit tests — exercise same properties against production code
-// ============================================================================
-
 #[cfg(test)]
 mod verus_unit_tests {
     use crate::ValidationError;
@@ -168,7 +37,6 @@ mod verus_unit_tests {
         }
     }
 
-    /// PO-08-001 unit test: validation never panics
     #[test]
     fn test_no_panic_on_valid_inputs() {
         let parts = make_parts(
@@ -189,7 +57,6 @@ mod verus_unit_tests {
         assert!(result.is_ok(), "valid inputs should pass");
     }
 
-    /// PO-08-002 unit test: symbol OOB never silenced
     #[test]
     fn test_symbol_oob_never_silenced() {
         let parts = make_parts(
@@ -215,7 +82,6 @@ mod verus_unit_tests {
         }
     }
 
-    /// PO-08-003 unit test: root checked before path
     #[test]
     fn test_root_precedence() {
         let parts = make_parts(
@@ -233,10 +99,8 @@ mod verus_unit_tests {
         }
     }
 
-    /// PO-08-005 unit test: only typed errors returned
     #[test]
     fn test_typed_error_preservation() {
-        // Test all three error types
         let parts_oob_slot = make_parts(
             1,
             1,

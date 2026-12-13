@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for the expression evaluator.
 
 use vb_core::limits::MAX_EXPRESSION_STACK;
 use vb_core::value_store::ValueStore;
@@ -217,7 +216,6 @@ fn end_to_end_lex_parse_compile_eval() -> ExprResult<()> {
     Ok(())
 }
 
-// --- BDD evaluator tests ---
 
 #[test]
 fn eval_binary_op_adds_two_numbers() -> ExprResult<()> {
@@ -362,7 +360,6 @@ fn eval_binary_op_returns_division_by_zero() -> ExprResult<()> {
     Ok(())
 }
 
-// --- Adversarial BDD evaluator tests ---
 
 #[test]
 fn eval_binary_op_i64_max_plus_one_is_error() -> ExprResult<()> {

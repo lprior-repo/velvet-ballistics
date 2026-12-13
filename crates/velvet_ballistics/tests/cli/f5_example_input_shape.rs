@@ -20,7 +20,6 @@ fn shape_error() -> CompileError {
 fn public_compile_rejects_default_matching_nonmapping_examples() -> TestResult {
     for input in ["3", "[3]", "null"] {
         let text = source(&format!("  - input: {input}\n    expected: {{value: 42}}"));
-        // The source AST preserves author values; compilation enforces example policy.
         let parsed = vb_compile::parse_workflow_source(&text)?;
         let expected = Err(CompileErrors(vec![shape_error()]));
         assert_eq!(

@@ -8,7 +8,6 @@ use super::support::{TestResult, checkpoint, fixture};
 
 #[test]
 fn key_reuse_across_objects_accepted() -> TestResult<()> {
-    // Given: workflow declares two Object input slots
     let wf = fixture(
         2,
         vec![
@@ -27,7 +26,6 @@ fn key_reuse_across_objects_accepted() -> TestResult<()> {
         4,
     )?;
 
-    // Given: two objects each with one field using the same key symbol
     let mut cp = checkpoint(8);
     cp.symbols.push(Box::from("key"));
     cp.objects.push(Box::from([ObjectField::clean(
@@ -39,7 +37,6 @@ fn key_reuse_across_objects_accepted() -> TestResult<()> {
         SlotValue::I64(2),
     )]));
 
-    // When: bundle is constructed with both objects as roots
     let roots: Box<[(SlotIdx, SlotValue, Taint)]> = Box::from([
         (
             SlotIdx::new(0),
@@ -55,7 +52,6 @@ fn key_reuse_across_objects_accepted() -> TestResult<()> {
 
     let bundle = OwnedRootBundle::new(roots.clone(), cp.clone(), &wf)?;
 
-    // Then: bundle accepts and preserves both roots
     assert!(bundle.matches_workflow(&wf));
     assert_eq!(bundle.roots(), roots.as_ref());
     assert_eq!(bundle.checkpoint(), &cp);
@@ -83,7 +79,6 @@ fn key_reuse_across_objects_accepted() -> TestResult<()> {
 
 #[test]
 fn indirect_mixed_cycle_rejected() -> TestResult<()> {
-    // Given: workflow declares one List input slot
     let wf = fixture(
         1,
         vec![CompiledInputSlot {
@@ -95,7 +90,6 @@ fn indirect_mixed_cycle_rejected() -> TestResult<()> {
         4,
     )?;
 
-    // Given: list contains object, object field references list (cycle)
     let mut cp = checkpoint(8);
     cp.symbols.push(Box::from("key"));
     cp.lists
@@ -106,7 +100,6 @@ fn indirect_mixed_cycle_rejected() -> TestResult<()> {
         SlotValue::List(ListId::new(0)),
     )]));
 
-    // When: bundle is constructed with list as root
     let roots: Box<[(SlotIdx, SlotValue, Taint)]> = Box::from([(
         SlotIdx::new(0),
         SlotValue::List(ListId::new(0)),
@@ -115,7 +108,6 @@ fn indirect_mixed_cycle_rejected() -> TestResult<()> {
 
     let result = OwnedRootBundle::new(roots, cp, &wf);
 
-    // Then: cycle is detected with exact list node
     let err = result.err().ok_or("expected cycle error")?;
     match err {
         OwnedRootBundleError::GraphCycle { node } => {

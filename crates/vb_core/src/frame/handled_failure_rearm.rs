@@ -10,7 +10,6 @@ fn unauthorized() -> CoreError {
 }
 
 impl RunFrame {
-    /// Checks recovery authority without changing failure evidence or frame state.
     pub fn validate_handled_failure_rearm(
         &self,
         plan: &CompiledWorkflow,
@@ -31,8 +30,6 @@ impl RunFrame {
         }
 
         let mut current = failed;
-        // A handler can itself fail and recover. Only actual, forward declared
-        // error edges inside this owned activation can discharge the failure.
         for _ in 0..plan.node_count() {
             let Some(handler) = plan
                 .node(current)
@@ -52,8 +49,6 @@ impl RunFrame {
         Err(unauthorized())
     }
 
-    /// Rearms a recovered failure only at its validated owner's successful backedge.
-    /// General `mark_pending` deliberately continues to reject Failed states.
     pub fn rearm_handled_failure(
         &mut self,
         plan: &CompiledWorkflow,

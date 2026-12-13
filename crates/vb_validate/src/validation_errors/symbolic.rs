@@ -1,11 +1,9 @@
 #![forbid(unsafe_code)]
-//! Symbolic diagnostic-code mapping for validation errors.
 
 use super::ValidationError;
 use vb_core::diagnostic::{HasSymbolicCode, SymbolicCode};
 
 impl ValidationError {
-    /// Returns the stable [`SymbolicCode`] for this validation error variant.
     #[must_use]
     pub fn code(&self) -> SymbolicCode {
         let s: &'static str = match self {

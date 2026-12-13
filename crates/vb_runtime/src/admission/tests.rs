@@ -4,7 +4,6 @@ use crate::admission::AlwaysPresentArtifactStore;
 use vb_core::ids::WorkflowDigest;
 use vb_storage::RunPolicyPin;
 
-/// Builds a minimal compiled workflow for policy digest computation.
 fn build_workflow_with_single_action() -> Result<vb_core::workflow::CompiledWorkflow, String> {
     use vb_core::workflow::{CompiledNodeKind, ResourceContract, WorkflowParts};
     let node = vb_core::workflow::node(

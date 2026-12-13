@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Resource contract validation tests (Behaviors E1–E11).
-//! Bead: vb-xi2f.35 — P1: digest covers resource contract semantics.
 
 use vb_core::ids::ConstIdx;
 use vb_core::workflow::{ContractResource, SecretResultPolicy, node};
@@ -9,11 +7,6 @@ use vb_core::{
     WorkflowDigest, WorkflowError, WorkflowParts,
 };
 
-// ---------------------------------------------------------------------------
-// Test helpers - construct minimal WorkflowParts for validation
-// ---------------------------------------------------------------------------
-
-/// Creates a ResourceContract with the given fields and safe defaults for others.
 fn contract(
     max_steps: u16,
     max_slots: u16,
@@ -44,7 +37,6 @@ fn contract(
     }
 }
 
-/// Creates a minimal single-node Nop WorkflowParts with the given contract.
 fn nop_parts(contract: ResourceContract) -> WorkflowParts {
     WorkflowParts {
         semantic_source_identity: None,
@@ -64,28 +56,24 @@ fn nop_parts(contract: ResourceContract) -> WorkflowParts {
     }
 }
 
-/// Creates parts with a specific slot count and contract.
 fn slot_parts(contract: ResourceContract, slot_count: u16) -> WorkflowParts {
     let mut parts = nop_parts(contract);
     parts.slot_count = slot_count;
     parts
 }
 
-/// Creates parts with specific expressions and contract.
 fn expr_parts(contract: ResourceContract, expressions: Box<[ExprProgram]>) -> WorkflowParts {
     let mut parts = nop_parts(contract);
     parts.expressions = expressions;
     parts
 }
 
-/// Creates parts with specific constants and contract.
 fn const_parts(contract: ResourceContract, constants: Box<[ConstValue]>) -> WorkflowParts {
     let mut parts = nop_parts(contract);
     parts.constants = constants;
     parts
 }
 
-/// Creates parts with specific accessors and contract.
 fn accessor_parts(
     contract: ResourceContract,
     accessors: Box<[vb_core::AccessorProgram]>,
@@ -95,18 +83,12 @@ fn accessor_parts(
     parts
 }
 
-/// Creates a load-const ExprOp.
 fn load(index: u16) -> ExprOp {
     ExprOp::LoadConst(ConstIdx::new(index))
 }
 
-// ---------------------------------------------------------------------------
-// E1–E6: Per-field ResourceContractExceeded
-// ---------------------------------------------------------------------------
-
 #[test]
 fn validation_rejects_nodes_exceeding_max_steps_contract() {
-    // Contract allows 0 steps, but we have 1 node
     let parts = nop_parts(contract(0, 10, 10, 10, 10, 10));
     assert_eq!(
         CompiledWorkflow::try_from_parts(parts),
@@ -125,7 +107,6 @@ fn validation_accepts_nodes_at_exact_max_steps_limit() -> Result<(), Box<dyn std
 
 #[test]
 fn validation_rejects_slots_exceeding_max_slots_contract() {
-    // Contract allows 0 slots, but we request 1
     let parts = slot_parts(contract(10, 0, 10, 10, 10, 10), 1);
     assert_eq!(
         CompiledWorkflow::try_from_parts(parts),
@@ -198,7 +179,6 @@ fn validation_accepts_accessors_at_exact_max_accessors_limit()
         contract(10, 1, 10, 1, 10, 10),
         vec![accessor].into_boxed_slice(),
     );
-    // Ensure slot_count covers the root slot index
     parts.slot_count = 1;
     let _workflow = CompiledWorkflow::try_from_parts(parts)?;
     Ok(())
@@ -236,7 +216,6 @@ fn validation_accepts_expressions_at_exact_max_expressions_limit()
 #[test]
 fn validation_rejects_expr_stack_exceeding_max_expr_stack_contract()
 -> Result<(), Box<dyn std::error::Error>> {
-    // Expression with max_stack=2, contract allows 1
     let expr = ExprProgram::try_from_ops(vec![load(0), load(0), ExprOp::Eq].into_boxed_slice())?;
     let parts = expr_parts(
         contract(10, 10, 10, 10, 1, 1),
@@ -262,16 +241,6 @@ fn validation_accepts_expr_stack_at_exact_max_expr_stack_limit()
     let _workflow = CompiledWorkflow::try_from_parts(parts)?;
     Ok(())
 }
-
-// ---------------------------------------------------------------------------
-// E7: Hard limit exceeded (ResourceContractTooLarge)
-//
-// NOTE: Most MAX_* limits (max_steps, max_slots, max_constants, max_accessors,
-// max_expressions) equal their type maximum (u16::MAX=65535), so they cannot
-// be exceeded via the u16 contract field. The tests below verify:
-//   - max_expr_stack can be exceeded (MAX_EXPRESSION_STACK=64, u8 supports >64)
-//   - Values at the hard limit are accepted
-// ---------------------------------------------------------------------------
 
 #[test]
 fn validation_rejects_contract_when_max_expr_stack_exceeds_hard_limit() {
@@ -367,10 +336,6 @@ fn validation_rejects_expressions_exceeding_hard_limit() -> Result<(), Box<dyn s
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// E8: Declared at hard limit, actual exceeds — gives ResourceContractExceeded not TooLarge
-// ---------------------------------------------------------------------------
-
 #[test]
 fn validation_rejects_exceeded_contract_when_declared_at_hard_limit_for_constants()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -403,18 +368,6 @@ fn validation_accepts_when_declared_at_hard_limit_and_actual_within()
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// E9: max_transitions_per_tick validation
-// ---------------------------------------------------------------------------
-
-// Note: max_transitions_per_tick=0 is validated in validate_step_ceilings,
-// which is called from AggregateResourceBudget creation, not from try_from_parts.
-// The budget validation in try_from_parts calls validate_budget which uses
-// BoundednessPolicy, not step ceilings.
-//
-// These tests verify the contract field is present and preserved.
-// Zero-value validation is covered by Kani harness PO-K11 and the validate_step_ceilings function.
-
 #[test]
 fn resource_contract_preserves_max_transitions_per_tick_field()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -445,10 +398,6 @@ fn resource_contract_preserves_max_transitions_per_tick_at_hard_limit()
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// E10: max_step_budget_per_tick validation
-// ---------------------------------------------------------------------------
-
 #[test]
 fn resource_contract_preserves_max_step_budget_per_tick_field()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -464,14 +413,8 @@ fn resource_contract_preserves_max_step_budget_per_tick_field()
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// E11: Error variant specificity — verified through all E1-E10 tests above
-// which assert exact resource identifiers
-// ---------------------------------------------------------------------------
-
 #[test]
 fn validation_errors_carry_specific_resource_identifiers() {
-    // Verify all 6 primary dimensions produce the right resource name
     let test_cases: &[(ContractResource, ResourceContract, Box<[ConstValue]>)] = &[
         (
             ContractResource::Steps,
@@ -498,10 +441,6 @@ fn validation_errors_carry_specific_resource_identifiers() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Additional: zero contract rejects non-empty nop_parts cleanly
-// ---------------------------------------------------------------------------
-
 #[test]
 fn validation_accepts_when_actual_and_declared_are_both_zero() {
     let parts = nop_parts(contract(0, 0, 0, 0, 0, 0));
@@ -510,10 +449,6 @@ fn validation_accepts_when_actual_and_declared_are_both_zero() {
         Err(WorkflowError::EmptyNodes | WorkflowError::ResourceContractExceeded { .. })
     ));
 }
-
-// ---------------------------------------------------------------------------
-// allows_secret_results field preservation
-// ---------------------------------------------------------------------------
 
 #[test]
 fn resource_contract_preserves_allows_secret_results_field()

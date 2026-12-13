@@ -1,14 +1,5 @@
-//! Property tests for SymbolicCode construction and identity.
-//!
-//! Compensates: BLOCKED PO-001 (kani_from_static_validation).
-//! Invariant: from_static(s).is_some() iff s exists in CODE_REGISTRY.
-
 use proptest::prelude::*;
 use vb_core::diagnostic::{CODE_REGISTRY, SymbolicCode, numeric_to_symbolic, symbolic_to_numeric};
-
-// ---------------------------------------------------------------------------
-// Strategies
-// ---------------------------------------------------------------------------
 
 fn arb_registered_str() -> impl Strategy<Value = &'static str> {
     let names: Vec<&'static str> = CODE_REGISTRY.iter().map(|e| e.symbolic).collect();
@@ -20,10 +11,6 @@ fn arb_unregistered_ascii() -> impl Strategy<Value = String> {
         CODE_REGISTRY.iter().all(|e| e.symbolic != s.as_str())
     })
 }
-
-// ---------------------------------------------------------------------------
-// SymbolicCode property tests
-// ---------------------------------------------------------------------------
 
 proptest! {
     #[test]
@@ -133,10 +120,6 @@ proptest! {
         prop_assert!(back.is_some());
     }
 }
-
-// ---------------------------------------------------------------------------
-// Strateless tests (no proptest macro needed)
-// ---------------------------------------------------------------------------
 
 #[test]
 fn from_static_returns_none_for_empty_string() {

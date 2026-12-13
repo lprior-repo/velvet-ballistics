@@ -146,7 +146,6 @@ pub(super) fn foreach(input: u16, item: u16, limit: u32, at_once: u16) -> Workfl
         constraint: CompiledInputConstraint::required(),
     }]);
     result.resource_contract.max_fanout = 2;
-    // Keep default payload/step policy; declare the tested collection item bound.
     result.resource_contract.max_collect_items = 65_535;
     result
 }

@@ -1,5 +1,3 @@
-//! Leaf calls preserve ancestor reads before publishing the local binding.
-
 use super::*;
 use vb_core::ActionId;
 

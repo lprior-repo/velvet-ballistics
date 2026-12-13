@@ -4,14 +4,12 @@ use crate::{
 };
 use vb_core::{AggregateResourceBudget, Capability, CapabilitySet, RuntimePolicy};
 
-/// Transient trusted inputs for one packed registered-artifact submission.
 pub struct ExecutorCatalogSubmissionContext<'a> {
     catalog: &'a crate::executor::ExecutorCatalog,
     granted_capabilities: CapabilitySet,
 }
 
 impl<'a> ExecutorCatalogSubmissionContext<'a> {
-    /// Binds the actual registered catalog to caller-supplied capabilities.
     pub fn new(
         catalog: &'a crate::executor::ExecutorCatalog,
         granted_capabilities: CapabilitySet,
@@ -24,7 +22,6 @@ impl<'a> ExecutorCatalogSubmissionContext<'a> {
 }
 
 impl RunSubmission {
-    /// Prepares owned inputs with a real executor catalog for registered artifacts.
     pub fn owned_with_executor_catalog(
         source: WorkflowSourceRecord,
         artifact: crate::AcceptedArtifact,
@@ -110,7 +107,6 @@ fn validate_capability_grants(
 }
 
 impl FjallJournal {
-    /// Commits a catalog-verified packed artifact and owned inputs atomically.
     pub fn commit_run_submission_with_executor_catalog(
         &self,
         submission: &RunSubmission,

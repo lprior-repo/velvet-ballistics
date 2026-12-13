@@ -1,6 +1,3 @@
-//! Admission and recovery failure matrix: queue overflow, duplicate delivery,
-//! and durable digest mismatch.
-
 #![forbid(unsafe_code)]
 
 use vb_core::value::Taint;

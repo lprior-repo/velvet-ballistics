@@ -1,21 +1,10 @@
 #![forbid(unsafe_code)]
-//! Reference resolution for expressions referencing prior step outputs.
 
 use super::CanonicalScope;
 use crate::CompileError;
 use std::collections::HashMap;
 use vb_core::{AccessorIdx, AccessorProgram, ExprOp, PathSegment, SlotIdx};
 
-/// Resolves expression references to prior step outputs.
-///
-/// Maintains two separate maps:
-/// - `outputs`: output names (Set aliases) -> slots
-/// - `step_outputs`: step IDs -> slots
-///
-/// Resolution rules:
-/// - `$step.id` / `$steps.id`: explicit step reference, only checks step_outputs
-/// - Direct `$name`: checks both maps, rejects if found in different slots
-/// - Numeric: backward compatibility slot index
 pub(super) struct StepReferenceResolver<'a> {
     scope: CanonicalScope<'a>,
     symbols: Option<&'a mut crate::source_symbols::SourceSymbolTable>,
@@ -98,7 +87,6 @@ impl<'a> StepReferenceResolver<'a> {
     }
 }
 
-/// Parse and resolve a direct slot reference from text.
 pub(crate) fn resolve_slot_reference(
     reference: &str,
     outputs: &HashMap<String, SlotIdx>,
@@ -123,7 +111,6 @@ fn resolve_dollar_reference(
             root: Box::from(reference),
         })?;
 
-    // Explicit step ID reference: $step.id or $steps.id
     if let Some((root, tail)) = body.split_once('.') {
         match root {
             "step" | "steps" => return resolve_explicit_step_id(tail, reference, step_outputs),
@@ -141,7 +128,6 @@ fn resolve_dollar_reference(
         }
     }
 
-    // Direct name: check both maps
     resolve_direct_name(body, reference, outputs, step_outputs)
 }
 
@@ -189,7 +175,6 @@ fn resolve_direct_name(
         (Some(slot), None) => Ok(slot),
         (None, Some(slot)) => Ok(slot),
         (Some(_), Some(_)) => {
-            // Ambiguous: found in both maps with different slots
             Err(CompileError::ExpressionLoweringUnsupported {
                 feature: format!(
                     "ambiguous reference '{}' found in both output names and step IDs with different slots",
@@ -218,7 +203,6 @@ fn resolve_numeric_slot(text: &str) -> Result<SlotIdx, CompileError> {
         .map_err(|_| CompileError::SlotIndexOutOfRange { value })
 }
 
-/// Implementation of the expression bytecode reference resolver.
 impl crate::expression_bytecode::ExpressionReferenceResolver for StepReferenceResolver<'_> {
     fn resolve_text(&mut self, text: &str) -> Result<vb_core::SymbolId, CompileError> {
         self.symbols

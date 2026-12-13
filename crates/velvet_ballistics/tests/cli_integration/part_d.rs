@@ -1,6 +1,3 @@
-// ---------------------------------------------------------------------------
-// vb-qi37.13.4: Structured output contract tests
-// ---------------------------------------------------------------------------
 
 fn stdout_contains_no_panic_text(stdout: &str) {
     assert!(
@@ -107,8 +104,6 @@ fn cli_validate_help_short_circuits_missing_workflow_io() -> Result<(), Box<dyn 
 
     assert_cli_success(&output, "validate --help");
     assert_eq!(output_stderr(&output), "");
-    // Scoped per-command help (vb-c5wp6): usage for validate only, not the
-    // full command list. Full help remains available via bare `help`.
     assert!(
         output_stdout(&output).contains("validate   <workflow.yaml>"),
         "stdout={}",
@@ -554,9 +549,6 @@ fn cli_emit_yaml_contract_is_not_silent_when_master_emit_mode_is_requested() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// vb-qi37.15.1: simulate command black-box tests
-// ---------------------------------------------------------------------------
 
 #[test]
 fn cli_simulate_valid_workflow_reports_dry_run_summary() {
@@ -704,9 +696,6 @@ fn cli_simulate_does_not_create_db_side_effects() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// vb-qi37.15.2: submit command and job ledger tests
-// ---------------------------------------------------------------------------
 
 fn parse_submit_run_id(stdout: &str) -> Option<String> {
     stdout
@@ -914,9 +903,6 @@ fn cli_submit_rejects_unknown_durability() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Extended CLI integration: end-to-end paths, error handling, and edge cases
-// ---------------------------------------------------------------------------
 
 #[test]
 fn cli_replay_journaled_run_produces_deterministic_output() {

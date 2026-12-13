@@ -1,5 +1,3 @@
-//! Property-based tests for serialization roundtrip integrity.
-
 use crate::RecordKind;
 use crate::codec::{decode_record, encode_record, validate_known_record_kind};
 use crate::constants::DIGEST_BYTES;
@@ -11,7 +9,6 @@ use crate::constants::MAGIC_BLOB;
 
 const MAX_PAYLOAD: u32 = 65536;
 
-/// Compute a test digest for content.
 fn test_digest(data: &[u8]) -> [u8; DIGEST_BYTES] {
     let mut hasher = Hasher::new();
     hasher.update(data);
@@ -20,7 +17,6 @@ fn test_digest(data: &[u8]) -> [u8; DIGEST_BYTES] {
         .unwrap_or([0u8; DIGEST_BYTES])
 }
 
-// Property: Blob content roundtrip preserves bytes.
 proptest! {
     #[test]
     fn blob_content_roundtrip(data in "[a-zA-Z0-9 ]{0,5000}") {
@@ -38,13 +34,12 @@ proptest! {
         let envelope = decoded.0;
         let result: BlobRecord = decoded.1;
 
-        assert_eq!(envelope.record_kind, 40); // RecordKind::Blob = 40
+        assert_eq!(envelope.record_kind, 40);
         assert_eq!(result.digest, record.digest);
         assert_eq!(result.bytes, record.bytes);
     }
 }
 
-// Property: Binary blob roundtrip preserves bytes.
 proptest! {
     #[test]
     fn binary_blob_roundtrip(bytes in "[a-zA-Z0-9 ]{0,1000}") {
@@ -62,12 +57,11 @@ proptest! {
         let envelope = decoded.0;
         let result: BlobRecord = decoded.1;
 
-        assert_eq!(envelope.record_kind, 40); // RecordKind::Blob = 40
+        assert_eq!(envelope.record_kind, 40);
         assert_eq!(result.bytes, data);
     }
 }
 
-// Property: Record kind validation is consistent.
 proptest! {
     #[test]
     fn known_kind_validation(kind in 0u16..=65535) {
@@ -77,7 +71,6 @@ proptest! {
     }
 }
 
-// Property: Empty blob roundtrips.
 #[test]
 fn empty_blob_roundtrip() {
     let digest = test_digest(&[]);

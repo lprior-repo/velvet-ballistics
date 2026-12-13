@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Container step helpers for `lower_canonical_step` (part_02).
-//!
-//! The dispatcher matches on the `StepPrimitive` discriminant and
-//! delegates each arm here; every helper below is a verbatim relocation
-//! of one former arm body, prefixed by a `let`-`else` that destructures
-//! the already-matched variant.
 
 use super::*;
 use crate::mod_compile_errors::CompileErrors;

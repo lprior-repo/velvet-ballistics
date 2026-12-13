@@ -1,4 +1,3 @@
-//! Cold host presence authority. Names only; values are never loaded.
 use super::Shard;
 use crate::{RuntimeError, RuntimeResult};
 use vb_core::CompiledWorkflow;
@@ -89,7 +88,6 @@ impl Shard {
         Ok(filled)
     }
 
-    /// Installs host-confirmed requirement names for subsequent admissions.
     pub fn set_available_secret_names(&mut self, names: std::sync::Arc<[Box<str>]>) {
         self.secret_availability = names;
     }

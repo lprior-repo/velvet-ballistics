@@ -1,19 +1,8 @@
-//! Property test: Every ValidationError variant maps to a registered
-//! SymbolicCode in CODE_REGISTRY (46 variants including gate-specific E05xx
-//! and contract-discovery E06xx codes).
-//!
-//! PO-010 / PS-010: Error code stability — all ValidationError variants registered.
-//!
-//! Invariants:
-//!   - Every ValidationError::code() returns a SymbolicCode.
-//!   - Every returned symbolic name exists in CODE_REGISTRY.
-
 use vb_core::diagnostic::{CODE_REGISTRY, SymbolicCode};
 use vb_validate::ValidationError;
 
 fn all_validation_error_variants() -> Vec<ValidationError> {
     vec![
-        // Schema errors (E01xx)
         ValidationError::DuplicateKey,
         ValidationError::ForbiddenYamlFeature,
         ValidationError::UnknownTopLevelField,
@@ -31,7 +20,6 @@ fn all_validation_error_variants() -> Vec<ValidationError> {
         ValidationError::DuplicateId { id: "step1".into() },
         ValidationError::MultipleStepPrimitives,
         ValidationError::MissingStepPrimitive,
-        // Reference errors (E02xx)
         ValidationError::UnknownReference {
             reference: "nonexistent".into(),
         },
@@ -42,7 +30,6 @@ fn all_validation_error_variants() -> Vec<ValidationError> {
             secret: "api_key".into(),
         },
         ValidationError::DirectRuntimeReference,
-        // Control flow errors (E03xx)
         ValidationError::InvalidThenTarget,
         ValidationError::ControlFlowCycle,
         ValidationError::UnreachableStep {
@@ -54,7 +41,6 @@ fn all_validation_error_variants() -> Vec<ValidationError> {
         ValidationError::InvalidCollect,
         ValidationError::InvalidReduce,
         ValidationError::InvalidRepeat,
-        // Type/taint errors (E04xx)
         ValidationError::InvalidWait,
         ValidationError::InvalidAsk,
         ValidationError::InvalidFinish,
@@ -76,7 +62,6 @@ fn all_validation_error_variants() -> Vec<ValidationError> {
             trigger: "cron".into(),
         },
         ValidationError::HttpTriggerOutOfCore,
-        // Gate verifier errors (E05xx)
         ValidationError::ExpressionStackExceeded {
             declared: 100,
             limit: 50,
@@ -156,7 +141,6 @@ fn all_validation_error_variants() -> Vec<ValidationError> {
 #[test]
 fn all_validation_error_variants_enumerated() {
     let variants = all_validation_error_variants();
-    // We expect 46 variants. Count what we have:
     assert!(
         variants.len() >= 46,
         "Expected at least 46 ValidationError variants, found {}",
@@ -168,7 +152,6 @@ fn all_validation_error_variants_enumerated() {
 fn every_validation_error_code_is_registered() {
     for error in &all_validation_error_variants() {
         let code = error.code();
-        // Verify reconstruction from static string
         let reconstructed = SymbolicCode::from_static(code.as_str());
         assert!(
             reconstructed.is_some(),
@@ -177,7 +160,6 @@ fn every_validation_error_code_is_registered() {
             code.as_str(),
             error
         );
-        // Verify in CODE_REGISTRY
         assert!(
             CODE_REGISTRY.iter().any(|e| e.symbolic == code.as_str()),
             "ValidationError code '{}' not found in CODE_REGISTRY. Variant: {:?}",
@@ -189,7 +171,6 @@ fn every_validation_error_code_is_registered() {
 
 #[test]
 fn validation_error_schema_codes_cover_section16_names() {
-    // Verify that each Section 16 code name has at least one variant
     let section16_names: &[&str] = &[
         "DUPLICATE_KEY",
         "FORBIDDEN_YAML_FEATURE",

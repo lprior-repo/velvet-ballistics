@@ -3,8 +3,6 @@ use super::{OwnedWriterError, OwnedWriterQuarantine};
 use crate::FjallJournal;
 use std::sync::Arc;
 
-/// Non-Clone capability retaining its actual journal until release or Drop.
-/// No public field constructor or deserializer can fabricate an owner.
 pub struct OwnedWriterLease {
     journal: Arc<FjallJournal>,
     pub(super) key: Key,
@@ -24,18 +22,14 @@ impl OwnedWriterLease {
         &self.journal
     }
 
-    /// Actual owning run identifier.
     pub fn run(&self) -> vb_core::RunId {
         self.key.run
     }
 
-    /// Checked store-lifetime generation; never reset by healthy run retirement.
     pub fn generation(&self) -> u64 {
         self.key.generation.get()
     }
 
-    /// Publishes sticky uncertainty directly in the actual store-owned entry.
-    /// Repeated calls preserve and return the first uncertainty reason.
     pub fn quarantine(
         &self,
         reason: OwnedWriterQuarantine,
@@ -43,8 +37,6 @@ impl OwnedWriterLease {
         self.journal.owned_writers.quarantine(self.key, reason)
     }
 
-    /// Makes exactly one nonblocking healthy release attempt. A refusal retains
-    /// the entry; Drop does not silently retry or clear quarantined ownership.
     pub fn try_release(mut self) -> Result<(), OwnedWriterError> {
         self.drop_checked = true;
         self.journal.owned_writers.release(self.key)

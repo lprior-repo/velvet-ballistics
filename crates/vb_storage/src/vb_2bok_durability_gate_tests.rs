@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Durability Gate Tests for vb-2bok — RED PHASE
-//!
-//! These tests define expected behavior for the durability gate boundary
-//! (vb_storage admission.rs).
 
 #[cfg(test)]
 #[allow(
@@ -26,10 +22,6 @@ mod durability_gate_tests {
         WorkflowSourceRecord,
     };
     use vb_core::{CompiledWorkflow, RunId, RuntimePolicy, SlotIdx, StepIdx, WorkflowDigest};
-
-    // =========================================================================
-    // Test fixtures and helpers
-    // =========================================================================
 
     fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), JournalError> {
         let temp = tempfile::tempdir().map_err(|_| JournalError::ArtifactMalformed)?;

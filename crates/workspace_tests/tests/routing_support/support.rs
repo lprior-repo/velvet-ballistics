@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Shared node/part builders for validation integration tests.
-//!
-//! Consolidates the duplicated `make_parts` / `finish_node` / `nop_node`
-//! copies (bead vb-9a2f7 Slice A). Variants with distinct routing semantics
-//! stay local to their test file.
 
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::value::ConstValue;

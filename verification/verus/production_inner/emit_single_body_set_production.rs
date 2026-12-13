@@ -1,61 +1,15 @@
-// SPDX-License-Identifier: MIT
-//
-// ============================================================================
-// IN-TREE PRODUCTION-SOURCE MIRROR for `emit_single_body_set`
-// ============================================================================
-//
-// This file is a structural mirror of the production exec fn
-// `emit_single_body_set` at
-// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:96-179`.
-//
+// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:96-177`.
 // Production decision shape (from part_04.rs:96-179):
-//   - body.len() != 1
-//     -> Err(CompileError::StepFieldShape {
-//          step: diagnostic_step,
-//          field: "steps",
-//          expected: "exactly one set step",
-//        })
 //     (part_04.rs:105-111)
-//   - step.primitive == Set { value, .. }
 //     -> Ok(()) (part_04.rs:120-126)
-//   - step.primitive == Do { action, input }
 //     -> Ok(()) (part_04.rs:127-171; parse errors are not part of the
-//        spec PO)
-//   - step.primitive == other
-//     -> Err(CompileError::UnsupportedStepPrimitive {
-//          step: diagnostic_step,
-//          primitive: canonical_primitive_name(other),
-//        })
 //     (part_04.rs:172-177)
-//
-// Substitutions (required for `verus --crate-type=lib` standalone):
-//
-//   1. `CompileError::StepFieldShape` at
-//      `crates/vb_compile/src/mod_compile_errors/kind.rs:123-124` and
-//      `CompileError::UnsupportedStepPrimitive` at crates/vb_compile/src/mod_compile_errors/kind.rs:117-118
-//      are mirrored as `SpecCompileError` with `&'static str` payloads
-//      flattened to `u8` tags. Field structure (3 payload fields for
-//      `StepFieldShape`, 2 for `UnsupportedStepPrimitive`) is preserved
-//      exactly so any rename or arity change breaks this mirror.
+//      `crates/vb_compile/src/mod_compile_errors/kind.rs:122-123` and
+//      `CompileError::UnsupportedStepPrimitive` at crates/vb_compile/src/mod_compile_errors/kind.rs:116-117
 //   2. `&[crate::StepAst]` (production part_04.rs:97) is collapsed to
-//      `(body_len: usize, primitive_tag: u8)` so the projection does
-//      not depend on the production AST type.
-//   3. `id: StepIdx`, `slot: SlotIdx`, `next: Option<StepIdx>`,
-//      `&mut SlotCompiler`, and `reuse_first_constant: bool` are unused
-//      by the dispatch and are omitted from the projection.
-//   4. `canonical_primitive_name` (defined at
-//      `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:125-141`)
-//      is collapsed to the `PRIMITIVE_*_TAG` mapping so the projection
-//      does not need to model the production `StepPrimitive` enum.
-//
-// The projection body is marked `#[verifier::external]` so Verus skips
-// body verification; the companion spec file attaches the production
-// contract via `assume_specification`.
-//
+//      `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:96-108`)
 // DRIFT POLICY: This file MUST be regenerated from
-// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:96-179`
-// whenever production changes. Each section header cites the
-// originating production line range.
+// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:96-177`
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
@@ -64,164 +18,107 @@ use vstd::prelude::*;
 
 verus! {
 
-// ============================================================================
-// Production type mirrors
-// ============================================================================
-//
-// Mirror of `StepIdx` (u16 newtype) at
-// `crates/vb_core/src/ids/mod.rs:70` (numeric_id! invocation; macro :24-55). The mirror exposes the inner
-// field as `pub` so the spec proofs can name `id.0` for arithmetic
-// reasoning when needed.
+// `crates/vb_core/src/ids/mod.rs:49` (numeric_id! invocation; macro :24-55). The mirror exposes the inner
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct StepIdx(pub u16);
 
 impl StepIdx {
-    /// Mirror of `StepIdx::new(value: u16) -> Self` at
-    /// `crates/vb_core/src/ids/mod.rs:36` (numeric_id! macro body).
+    // `crates/vb_core/src/ids/mod.rs:17-19` (numeric_id! macro body).
     pub const fn new(value: u16) -> Self {
         Self(value)
     }
 
-    /// Mirror of `StepIdx::get(self) -> u16` at
-    /// `crates/vb_core/src/ids/mod.rs:42` (numeric_id! macro body).
+    // `crates/vb_core/src/ids/mod.rs:22-24` (numeric_id! macro body).
     pub const fn get(self) -> u16 {
         self.0
     }
 
-    /// Mirror of `StepIdx::as_usize(self) -> usize` at
-    /// `crates/vb_core/src/ids/mod.rs:62` (checked_index! macro body; invoked for StepIdx at :85).
+    // `crates/vb_core/src/ids/mod.rs:41-43` (checked_index! macro body; invoked for StepIdx at :85).
     pub const fn as_usize(self) -> usize {
         self.0 as usize
     }
 }
 
-/// Mirror of `SlotIdx` (u16 newtype) at
-/// `crates/vb_core/src/ids/mod.rs:71` (numeric_id! invocation).
+// `crates/vb_core/src/ids/mod.rs:50` (numeric_id! invocation).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct SlotIdx(pub u16);
 
 impl SlotIdx {
-    /// Mirror of `SlotIdx::new(value: u16) -> Self` at
-    /// `crates/vb_core/src/ids/mod.rs:36` (numeric_id! macro body).
+    // `crates/vb_core/src/ids/mod.rs:17-19` (numeric_id! macro body).
     pub const fn new(value: u16) -> Self {
         Self(value)
     }
 
-    /// Mirror of `SlotIdx::get(self) -> u16` at
-    /// `crates/vb_core/src/ids/mod.rs:42` (numeric_id! macro body).
+    // `crates/vb_core/src/ids/mod.rs:22-24` (numeric_id! macro body).
     pub const fn get(self) -> u16 {
         self.0
     }
 }
 
-// ============================================================================
-// Primitive name tag mapping
-// ============================================================================
-//
-// Mirrors `canonical_primitive_name` at
-// `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:125-141`.
-// Each tag is a unique spec-side handle for one of the production
-// `StepPrimitive` variants.
-/// Production: `StepPrimitive::Set { .. }` (part_05_digest.rs:127)
+// `crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs:96-108`.
+// Production: `StepPrimitive::Set { .. }` (part_05_digest.rs:96)
 pub const PRIMITIVE_SET_TAG: u8 = 0;
 
-/// Production: `StepPrimitive::Do { .. }` (part_05_digest.rs:129)
+// Production: `StepPrimitive::Do { .. }` (part_05_digest.rs:96)
 pub const PRIMITIVE_DO_TAG: u8 = 1;
 
-/// Production: `StepPrimitive::Save { .. }` (part_05_digest.rs:128)
+// Production: `StepPrimitive::Save { .. }` (part_05_digest.rs:96)
 pub const PRIMITIVE_SAVE_TAG: u8 = 2;
 
-/// Production: `StepPrimitive::Choose { .. }` (part_05_digest.rs:130)
+// Production: `StepPrimitive::Choose { .. }` (part_05_digest.rs:97)
 pub const PRIMITIVE_CHOOSE_TAG: u8 = 3;
 
-/// Production: `StepPrimitive::ForEach { .. }` (part_05_digest.rs:131)
+// Production: `StepPrimitive::ForEach { .. }` (part_05_digest.rs:98)
 pub const PRIMITIVE_FOR_EACH_TAG: u8 = 4;
 
-/// Production: `StepPrimitive::Together { .. }` (part_05_digest.rs:132)
+// Production: `StepPrimitive::Together { .. }` (part_05_digest.rs:99)
 pub const PRIMITIVE_TOGETHER_TAG: u8 = 5;
 
-/// Production: `StepPrimitive::Collect { .. }` (part_05_digest.rs:133)
+// Production: `StepPrimitive::Collect { .. }` (part_05_digest.rs:100)
 pub const PRIMITIVE_COLLECT_TAG: u8 = 6;
 
-/// Production: `StepPrimitive::Aggregate { .. }` (part_05_digest.rs:134)
+// Production: `StepPrimitive::Aggregate { .. }` (part_05_digest.rs:101)
 pub const PRIMITIVE_AGGREGATE_TAG: u8 = 7;
 
-/// Production: `StepPrimitive::Repeat { .. }` (part_05_digest.rs:135)
+// Production: `StepPrimitive::Repeat { .. }` (part_05_digest.rs:102)
 pub const PRIMITIVE_REPEAT_TAG: u8 = 8;
 
-/// Production: `StepPrimitive::Wait { .. }` (part_05_digest.rs:136)
+// Production: `StepPrimitive::Wait { .. }` (part_05_digest.rs:103)
 pub const PRIMITIVE_WAIT_TAG: u8 = 9;
 
-/// Production: `StepPrimitive::Ask { .. }` (part_05_digest.rs:137)
+// Production: `StepPrimitive::Ask { .. }` (part_05_digest.rs:104)
 pub const PRIMITIVE_ASK_TAG: u8 = 10;
 
-/// Production: `StepPrimitive::Finish { .. }` (part_05_digest.rs:138)
+// Production: `StepPrimitive::Finish { .. }` (part_05_digest.rs:105)
 pub const PRIMITIVE_FINISH_TAG: u8 = 11;
 
-// ============================================================================
-// SpecCompileError — production error variant mirror
-// ============================================================================
-//
-// Mirrors the two `CompileError` variants that `emit_single_body_set`
-// constructs:
-//   - `CompileError::StepFieldShape` at crates/vb_compile/src/mod_compile_errors/kind.rs:123-124
-//     (production fields: `step: usize`, `field: &'static str`,
-//      `expected: &'static str`).
-//   - `CompileError::UnsupportedStepPrimitive` at crates/vb_compile/src/mod_compile_errors/kind.rs:117-118
-//     (production fields: `step: usize`, `primitive: &'static str`).
-//
-// For the purpose of this binding we mirror each variant
-// structurally but flatten the `&'static str` payloads to `u8` tags
-// so the projection does not depend on vstd modelling of string
-// literals. The field types are preserved structurally to surface
-// drift: any rename, type change, or arity change in the production
-// variants breaks the mirror and the `assume_specification` contract.
-/// Mirror of the two `CompileError` variants constructed by
-/// `emit_single_body_set`.
+//   - `CompileError::StepFieldShape` at crates/vb_compile/src/mod_compile_errors/kind.rs:122-123
+//   - `CompileError::UnsupportedStepPrimitive` at crates/vb_compile/src/mod_compile_errors/kind.rs:116-117
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum SpecCompileError {
-    /// Mirror of `CompileError::StepFieldShape` at crates/vb_compile/src/mod_compile_errors/kind.rs:123-124.
+    // Mirror of `CompileError::StepFieldShape` at crates/vb_compile/src/mod_compile_errors/kind.rs:122-123.
     StepFieldShape {
-        /// Widened to u64 to avoid Verus integer-width confusion
-        /// when comparing against `usize` arguments.
         step: u64,
-        /// `0` corresponds to the production literal `"steps"`.
         field: u8,
-        /// `0` corresponds to `"exactly one set step"`,
-        /// `1` corresponds to `"one set step"`.
         expected: u8,
     },
-    /// Mirror of `CompileError::UnsupportedStepPrimitive` at
-    /// crates/vb_compile/src/mod_compile_errors/kind.rs:117-118.
+    // crates/vb_compile/src/mod_compile_errors/kind.rs:116-117.
     UnsupportedStepPrimitive {
-        /// Widened to u64.
         step: u64,
-        /// Tag corresponding to the production `&'static str`:
-        /// see the `PRIMITIVE_*_TAG` constants above.
         primitive: u8,
     },
 }
 
-/// `field` tag for the literal `"steps"` (production: crates/vb_compile/src/mod_compile_errors/kind.rs:124).
+// `field` tag for the literal `"steps"` (production: crates/vb_compile/src/mod_compile_errors/kind.rs:123).
 pub const FIELD_STEPS: u8 = 0;
 
-/// `expected` tag for the literal `"exactly one set step"` (production:
-/// part_04.rs:109).
+// part_04.rs:109).
 pub const EXPECTED_EXACTLY_ONE_SET_STEP: u8 = 0;
 
-/// `expected` tag for the literal `"one set step"` (production:
-/// part_04.rs:116). Reserved for the unreachable
-/// `body.first().ok_or_else(...)` branch; the projection does not
-/// surface it because `body.len() != 1` short-circuits first.
+// part_04.rs:116). Reserved for the unreachable
 pub const EXPECTED_ONE_SET_STEP: u8 = 1;
 
-// ============================================================================
-// Production exec wrapper — `#[verifier::external]` projection
-// ============================================================================
-/// Mirror of the production dispatch in `emit_single_body_set` at
-/// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:96-179`.
-///
-/// The body reproduces the production decision shape exactly.
+// `crates/vb_compile/src/mod_compile_lowering/part_04.rs:96-177`.
 #[verifier::external]
 pub fn emit_single_body_set_projection(
     body_len: usize,
@@ -248,4 +145,4 @@ pub fn emit_single_body_set_projection(
     }
 }
 
-} // verus!
+}

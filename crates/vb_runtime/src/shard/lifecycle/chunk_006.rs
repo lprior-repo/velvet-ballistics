@@ -17,7 +17,6 @@ impl Shard {
         let Some(run) = run else {
             return Ok(());
         };
-        // Rotate before drive_run's swap removal to retain the other runs' order.
         let (run, state) = self
             .runs
             .shift_remove_entry(&run)
@@ -26,15 +25,6 @@ impl Shard {
         self.drive_run(run)
     }
 
-    /// §77.17 run-start enforcement: re-checks the run's journaled
-    /// compatibility decisions before its first live effects.
-    ///
-    /// Runs only when the run is (re)starting (`Initial` after submit or
-    /// recovery, `Resuming` after resume). Continuation drives enter with
-    /// `Running` or `Resumable`, so a started run never re-scans its
-    /// journal per step. Noop and volatile journals hold no decisions and
-    /// pass unchanged. A blocked (re)start leaves the run admitted and
-    /// retryable, exactly like a pre-commit drive failure.
     fn gate_compat_run_start(&self, run: RunId) -> RuntimeResult<()> {
         match self.runtime_state_get(run) {
             Some(RuntimeState::Initial) | Some(RuntimeState::Resuming) => {}

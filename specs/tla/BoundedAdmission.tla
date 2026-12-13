@@ -1,8 +1,8 @@
-(* BoundedAdmission.tla
- *
- * Invariant: A run is not admitted unless its aggregate budget was verified and
- * resources were reserved. This ensures boundedness guarantees before run starts.
- *)
+
+
+
+
+
 
 ---- MODULE BoundedAdmission ----
 

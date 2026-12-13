@@ -1,6 +1,3 @@
-//! Source-primitive terminal matrix: compile, accepted artifact, direct
-//! submission, real journal, exact terminal result and taint.
-
 #![forbid(unsafe_code)]
 
 use vb_core::value::Taint;

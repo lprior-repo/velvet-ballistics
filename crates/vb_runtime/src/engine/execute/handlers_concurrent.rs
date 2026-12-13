@@ -1,12 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Deterministic concurrent-group execution.
-//!
-//! Concurrent execution is an upper bound, not a throughput guarantee: lanes run
-//! one at a time in ordinal order and values are collected in that order.
-//! Every lane node goes through `begin_drive_step`/`finish_drive_step`, so it
-//! consumes drive-step budget and emits the same evidence as the main loop.
-
 use vb_core::errors::EngineError;
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::value::{SlotValue, Taint, join_taint};

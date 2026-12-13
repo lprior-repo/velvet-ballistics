@@ -1,8 +1,3 @@
-//! Property test: CoreError, RuntimeError, JournalError symbolic code registration.
-//!
-//! Compensates: BLOCKED PO-015.
-//! Invariant: Every sampled variant maps to a SymbolicCode registered in CODE_REGISTRY.
-
 #![forbid(unsafe_code)]
 
 use vb_core::diagnostic::{CODE_REGISTRY, HasSymbolicCode, SymbolicCode};

@@ -1,6 +1,3 @@
-// Follow-up lifecycle acceptance, dependent on migration_quota_regressions.rs.
-// These tests would execute volatile submission/kill paths if run. They are not
-// source-only or custody-only tests; authoring them does not clear execution holds.
 fn assert_migration_lifecycle_charge(runtime: &Runtime, cost: u64) {
     assert_eq!(runtime.global_cost_usage(), cost);
     assert_eq!(
@@ -211,8 +208,6 @@ fn migration_live_source_duplicate_refusal_preserves_owner_and_pending_action() 
             .ok_or("target shard")?
             .run_state_contains(run)
     );
-    // Dequeue normally instead of destructively inspecting custody; the duplicate
-    // must fail without releasing the live owner's existing C charge.
     assert_eq!(
         runtime.tick_shard(shard_error_index(source), ShardDirective::Continue),
         Err(RuntimeError::RunAlreadyExists)

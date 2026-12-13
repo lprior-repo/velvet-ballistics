@@ -1,20 +1,6 @@
 #![cfg(test)]
 #![forbid(unsafe_code)]
 
-//! Proptest: vb_8mdp_7_resource_contract_budget_properties (BT-001)
-//!
-//! Behaviors covered: B-017 (try_add_budget overflow), B-018 (try_subtract_budget
-//! underflow), B-019 (fits_within capacity exceeded), B-020 (WholeWorkflowBudget
-//! compute determinism).
-//!
-//! Invariants:
-//!   I1: try_add_budget returns Ok(new) or Err(Overflow) only — never panics
-//!   I2: try_subtract_budget returns Ok(new) or Err(Underflow) only — never panics
-//!   I3: On Err, original usage is unchanged
-//!   I4: fits_within returns Ok(()) when usage ≤ capacity for all dimensions
-//!   I5: fits_within returns CapacityExceeded when any dimension exceeds capacity
-//!   I6: WholeWorkflowBudget::compute is deterministic — same inputs → same output
-
 use proptest::prelude::*;
 
 use crate::budget::{
@@ -26,25 +12,15 @@ use crate::workflow::{
     CompiledNode, CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node,
 };
 
-// ─────────────────────────────────────────────────────────────────
-// Generation strategies
-// ─────────────────────────────────────────────────────────────────
-
-/// Generate a u64 value in 0..=u64::MAX/4.
 fn safe_u64() -> impl Strategy<Value = u64> {
     0u64..=u64::MAX / 4
 }
 
-/// Generate a u64 value bounded to u32::MAX for capacity-compatible fields.
 fn safe_u32_max_u64() -> impl Strategy<Value = u64> {
     0u64..=u64::from(u32::MAX)
 }
 
-/// Generate an AggregateResourceUsage by layering smaller tuples.
 fn arb_usage() -> impl Strategy<Value = AggregateResourceUsage> {
-    // max_parallel_in_flight is u64 in usage but u32 in capacity; bound to
-    // u32::MAX so fits_within and try_add/try_sub comparisons work correctly.
-    // Layer 1: 7 fields, Layer 2: 5 fields, Layer 3: 5 fields = 17 total
     let l1 = (
         safe_u64(),
         safe_u64(),
@@ -89,7 +65,6 @@ fn arb_usage() -> impl Strategy<Value = AggregateResourceUsage> {
     )
 }
 
-/// Generate an AggregateResourceBudget by layering smaller tuples.
 fn arb_budget() -> impl Strategy<Value = AggregateResourceBudget> {
     let l1 = (
         safe_u64().prop_map(|v| v as u32),
@@ -159,7 +134,6 @@ fn arb_budget() -> impl Strategy<Value = AggregateResourceBudget> {
     )
 }
 
-/// Generate a capacity starting from usage, ensuring it's large enough.
 fn arb_capacity_larger_than(usage: &AggregateResourceUsage) -> AggregateResourceCapacity {
     AggregateResourceCapacity {
         max_steps_executable: usage.max_steps_executable.saturating_add(1_000_000),
@@ -194,7 +168,6 @@ fn arb_capacity_larger_than(usage: &AggregateResourceUsage) -> AggregateResource
     }
 }
 
-/// Generate a capacity smaller than usage in at least one dimension.
 fn arb_capacity_smaller_than(usage: &AggregateResourceUsage) -> AggregateResourceCapacity {
     AggregateResourceCapacity {
         max_steps_executable: usage.max_steps_executable.saturating_sub(1).max(0),
@@ -226,7 +199,6 @@ fn arb_capacity_smaller_than(usage: &AggregateResourceUsage) -> AggregateResourc
     }
 }
 
-/// A zeroed-out AggregateResourceBudget.
 fn budget_zero() -> AggregateResourceBudget {
     AggregateResourceBudget {
         max_steps_executable: 0,
@@ -260,8 +232,6 @@ fn budget_zero() -> AggregateResourceBudget {
     }
 }
 
-/// Build a minimal nop workflow for determinism tests.
-/// Returns None if construction fails (should not happen with valid inputs).
 fn minimal_nop_workflow() -> Option<CompiledWorkflow> {
     let digest = WorkflowDigest::from_bytes([0x11; 32]);
     let nodes: Box<[CompiledNode]> =
@@ -285,12 +255,7 @@ fn minimal_nop_workflow() -> Option<CompiledWorkflow> {
     CompiledWorkflow::try_from_parts(parts).ok()
 }
 
-// ─────────────────────────────────────────────────────────────────
-// Proptest suites
-// ─────────────────────────────────────────────────────────────────
-
 proptest! {
-    // ── I1: try_add_budget returns Ok or Overflow only; never panics ──
 
     #[test]
     fn try_add_budget_returns_ok_or_overflow(
@@ -301,10 +266,8 @@ proptest! {
         let result = original.try_add_budget(&budget);
         match result {
             Ok(_new) => {
-                // I1 pass — Ok is acceptable
             }
             Err(ref e) => {
-                // Must be Overflow — not Underflow or CapacityExceeded
                 prop_assert!(
                     matches!(e, crate::budget::AggregateBudgetError::Overflow { .. }),
                     "try_add_budget on reasonable values should only error with Overflow, got {e:?}"
@@ -313,7 +276,6 @@ proptest! {
         }
     }
 
-    // ── I2: try_subtract_budget returns Ok or Underflow only ──
 
     #[test]
     fn try_subtract_budget_returns_ok_or_underflow(
@@ -333,7 +295,6 @@ proptest! {
         }
     }
 
-    // ── I3: On Err, original usage is unchanged ──
 
     #[test]
     fn usage_unchanged_on_add_overflow(
@@ -361,12 +322,6 @@ proptest! {
         }
     }
 
-    // ── I4: fits_within returns Ok when usage ≤ capacity for all dimensions ──
-    //
-    // max_parallel_in_flight is u32 in AggregateResourceCapacity but u64 in
-    // AggregateResourceUsage. The implementation converts capacity back to u64
-    // via `u64::from(capacity.max_parallel_in_flight)`. arb_usage generates
-    // max_parallel_in_flight ≤ u32::MAX so capacity generation is always compatible.
 
     #[test]
     fn fits_within_ok_when_within_capacity(
@@ -378,13 +333,11 @@ proptest! {
             "fits_within should be Ok when all dims are within capacity");
     }
 
-    // ── I5: fits_within returns CapacityExceeded when a dim exceeds capacity ──
 
     #[test]
     fn fits_within_err_when_usage_exceeds_capacity(
         usage in arb_usage(),
     ) {
-        // Ensure at least one dimension has non-zero usage so it can exceed
         let usage_with_some = AggregateResourceUsage {
             max_active_runs: usage.max_active_runs.max(5),
             ..usage
@@ -399,7 +352,6 @@ proptest! {
         }
     }
 
-    // ── I6: WholeWorkflowBudget::compute is deterministic ──
 
     #[test]
     fn whole_workflow_budget_compute_is_deterministic(
@@ -408,7 +360,6 @@ proptest! {
         let workflow = match minimal_nop_workflow() {
             Some(wf) => wf,
             None => {
-                // Test helper construction failed; skip this case gracefully
                 return Ok(());
             }
         };
@@ -433,12 +384,6 @@ proptest! {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────
-// ResourceContract seed strategy (subset of 19 budget fields we vary)
-// ─────────────────────────────────────────────────────────────────
-
-/// A subset of ResourceContract fields that affect budget compute.
-/// We only vary the fields that are non-trivial for the minimal workflow test.
 #[derive(Debug)]
 struct ResourceContractSeed {
     max_steps: u16,
@@ -447,21 +392,14 @@ struct ResourceContractSeed {
 }
 
 fn arb_resource_contract_seed() -> impl Strategy<Value = ResourceContractSeed> {
-    (
-        (1u16..=1000u16), // max_steps
-        (1u16..=1024u16), // max_slots
-        (1u16..=64u16),   // max_fanout
-    )
-        .prop_map(|(max_steps, max_slots, max_fanout)| ResourceContractSeed {
+    ((1u16..=1000u16), (1u16..=1024u16), (1u16..=64u16)).prop_map(
+        |(max_steps, max_slots, max_fanout)| ResourceContractSeed {
             max_steps,
             max_slots,
             max_fanout,
-        })
+        },
+    )
 }
-
-// ─────────────────────────────────────────────────────────────────
-// Deterministic unit tests (non-proptest)
-// ─────────────────────────────────────────────────────────────────
 
 #[test]
 fn try_add_budget_overflow_specific_dim() {
@@ -570,7 +508,7 @@ fn try_add_budget_happy_path_increments_all_dims() {
     assert!(result.is_ok(), "try_add_budget should succeed: {result:?}");
     let new_usage = match result {
         Ok(u) => u,
-        Err(_) => return, // skip rest if unexpected failure
+        Err(_) => return,
     };
     assert_eq!(
         new_usage.max_steps_executable, 10,
@@ -588,7 +526,6 @@ fn try_add_budget_happy_path_increments_all_dims() {
 
 #[test]
 fn budget_from_contract_default_is_constant() {
-    // Verify that DEFAULT contract produces a consistent, non-panicking budget
     let result_a = AggregateResourceBudget::from_whole_workflow_budget(
         WholeWorkflowBudget {
             max_total_steps: 0,

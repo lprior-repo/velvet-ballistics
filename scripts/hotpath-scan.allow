@@ -1,5 +1,3 @@
-# Explicit exceptions for scripts/hotpath-scan.sh.
-# Format: crates/<crate>/src/<file>.rs|TOKEN|owner=<name>|reviewed_by=<name>|test=<evidence>|reason=<why>
 crates/vb_core/src/replay/step.rs|HashMap|owner=runtime-core|reviewed_by=architectural-drift|test=bash-scripts-hotpath-scan|reason=replay collect state keyed by bounded SlotIdx during deterministic replay
 crates/vb_core/src/value_store.rs|IndexMap|owner=runtime-core|reviewed_by=architectural-drift|test=bash-scripts-hotpath-scan|reason=value store preserves object field insertion order for deterministic semantics
 crates/vb_runtime/src/action_queue.rs|std::sync::mpsc|owner=runtime-core|reviewed_by=architectural-drift|test=bash-scripts-hotpath-scan|reason=bounded SyncSender/Receiver queue with explicit capacity and existing behavior tests

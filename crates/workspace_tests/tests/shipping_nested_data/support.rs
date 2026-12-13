@@ -1,5 +1,3 @@
-//! Source fixture assembly, owned admission, terminal evidence, and step lookup.
-
 use std::time::{SystemTime, UNIX_EPOCH};
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::value::join_taint;
@@ -26,8 +24,6 @@ pub(crate) const RUN: RunId = RunId::new(7_113);
 const LEAF: &str = "- id: leaf\n  set: {output: leaf, value: '9'}\n";
 const TAIL: &str = "- id: tail\n  set: {output: tail, value: '$input.items.0'}\n";
 
-/// Builds the frozen helper's nested source: inner compound, per-outer tail,
-/// outer compound, terminal over the outer control result.
 pub(crate) fn nested_source(outer: &str, inner: &str) -> TestResult<String> {
     let mut body = compound(inner, "inner", LEAF)?;
     body.push_str(TAIL);
@@ -60,7 +56,6 @@ pub(crate) struct Prepared {
     pub input_slot: SlotIdx,
 }
 
-/// Compiles, fully validates, and builds a real owned submission.
 pub(crate) fn prepare(
     source: &str,
     values: &[SlotValue],

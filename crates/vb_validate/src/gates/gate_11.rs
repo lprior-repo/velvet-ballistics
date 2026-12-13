@@ -11,17 +11,6 @@ use crate::ValidationResult;
 use vb_core::ids::StepIdx;
 use vb_core::workflow::{CompiledNodeKind, WorkflowParts};
 
-// ---------------------------------------------------------------------------
-// Gate 11: ForEach/Together body graph is well-formed
-// ---------------------------------------------------------------------------
-
-/// Validates that ForEach and Together body subgraphs are structurally
-/// well-formed: body targets exist, done targets exist, inner loops nest
-/// correctly, and no dangling references.
-///
-/// Gate 11 (idempotency / structural): loop bodies must point to valid steps
-/// within the node array, done targets must be valid, and inner loop spans
-/// must be contained within their outer loop spans.
 pub fn validate_gate_11_loop_body_graph(parts: &WorkflowParts) -> ValidationResult<()> {
     let node_count = parts.nodes.len();
     if node_count == 0 {

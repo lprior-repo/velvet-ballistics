@@ -1,17 +1,7 @@
-// SPDX-License-Identifier: MIT
-//
-// IN-TREE PRODUCTION-SOURCE MIRROR for cancel/kill lifecycle lattice.
-//
-// This file is the WEAK `production_inner/` binding surface for
-// `verification/verus/cancel_kill_lattice.rs`. It mirrors the observable
-// state predicates and method names used by
-// `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-116`.
-//
+// `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-115`.
 // DRIFT POLICY: This file MUST be reviewed against
-// `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-116` whenever
-// production cancel/kill lifecycle behavior changes.
-//
-// Production `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-116`
+// `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-115` whenever
+// Production `crates/vb_runtime/src/shard/lifecycle/chunk_002_run_control.rs:46-115`
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 
@@ -46,9 +36,6 @@ pub struct Frame(pub u64);
 #[derive(Clone, Copy)]
 pub struct RunState {
     pub frame: Frame,
-    /// Durable run attempt. Production stores a `NonZeroU16`; the mirror
-    /// models the count as a plain `u16` because the lattice proofs never
-    /// reason about the attempt value, only thread it to journal events.
     pub run_attempt: u16,
 }
 

@@ -1,4 +1,3 @@
-//! Workflow command parsers.
 #![forbid(unsafe_code)]
 
 use std::ffi::OsString;

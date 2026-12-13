@@ -67,7 +67,6 @@ fn retry_await_charges_second_action_scheduled_ticket_bytes() -> Result<(), Stri
     let charged = second_counter
         .checked_sub(first_counter)
         .ok_or_else(|| "counter must not decrease across the retry".to_string())?;
-    // Command-path retries charge every appended event, including ActionFailed.
     assert_eq!(charged, appended);
     assert!(
         charged > second_ticket_bytes,
@@ -140,8 +139,6 @@ fn empty_evidence_fail_charges_run_failed_bytes() -> Result<(), String> {
     };
     let checkpoint = postcard::from_bytes::<crate::run_checkpoint::RunCheckpointV1>(payload)
         .map_err(|error| format!("checkpoint decode failed: {error:?}"))?;
-    // The stored counter includes the RunFailed event charged before capture
-    // and the RetryCheckpoint event's own postcard bytes.
     assert_eq!(
         checkpoint.journal_bytes_written,
         failed_len

@@ -1,8 +1,5 @@
 #![forbid(unsafe_code)]
 
-// Manual QA smoke test for vb-5h50 trimming
-// Run with: cargo test -p vb_storage --test manual_qa_smoke -- --nocapture
-
 use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 use vb_storage::constants::DIGEST_BYTES;
 use vb_storage::{EventSeq, JournalEvent, RunHeaderRecord, RunSnapshot};
@@ -73,7 +70,6 @@ fn smoke_happy_path_trim() -> Result<(), Box<dyn std::error::Error>> {
 
     let remaining = journal.events_for_run(run)?;
     println!("Remaining events after trim: {}", remaining.len());
-    // Snapshot at seq 3 covers events 0..3; events 4,5 remain for replay
     assert_eq!(remaining.len(), 2);
     Ok(())
 }

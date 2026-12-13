@@ -1,5 +1,3 @@
-//! Collect pagination fuzz target body.
-
 pub fn fuzz_collect_page_pagination(data: &[u8]) {
     let Some(&first) = data.first() else {
         return;

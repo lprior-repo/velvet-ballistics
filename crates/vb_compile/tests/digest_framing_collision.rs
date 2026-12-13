@@ -1,16 +1,3 @@
-//! Regression test for canonical digest collision caused by unframed
-//! concatenation of step id and output variable names.
-//!
-//! Bead: vb-a2l02
-//!
-//! Two semantically distinct Repeat workflows:
-//! - step id "a" with output variable "setb"
-//! - step id "aset" with output variable "b"
-//!
-//! Previously collided because the raw concatenation produced
-//! identical byte sequences. After the fix, framing must separate
-//! the fields and the digests must differ.
-
 use vb_compile::{canonical_digest, compile_source, parse_workflow_source};
 
 const TEMPLATE: &str = r#"version: velvet-ballistics/v1
@@ -81,8 +68,6 @@ fn nested_step_id_output_framing_collision_regression() -> Result<(), String> {
     Ok(())
 }
 
-// Optional field None vs Some discriminant test
-// Wait(None, Some("x")) must differ from Wait(Some("none"), Some("x"))
 #[test]
 fn optional_field_none_vs_some_discriminant() -> Result<(), String> {
     let a = r#"version: velvet-ballistics/v1
@@ -124,7 +109,6 @@ steps:
     Ok(())
 }
 
-// Finish String vs Integer type tag test
 #[test]
 fn finish_string_vs_integer_type_tag() -> Result<(), String> {
     let a = r#"version: velvet-ballistics/v1
@@ -158,7 +142,6 @@ steps:
     Ok(())
 }
 
-// Do action/input fields must be hashed
 #[test]
 fn do_action_input_fields_hashed() -> Result<(), String> {
     let a = r#"version: velvet-ballistics/v1
@@ -198,7 +181,6 @@ steps:
     Ok(())
 }
 
-// Save value must be hashed
 #[test]
 fn save_value_hashed() -> Result<(), String> {
     let a = r#"version: velvet-ballistics/v1
@@ -238,7 +220,6 @@ steps:
     Ok(())
 }
 
-// Input declarations must be hashed
 #[test]
 fn input_declarations_hashed() -> Result<(), String> {
     let a = r#"version: velvet-ballistics/v1
@@ -274,8 +255,6 @@ steps:
     Ok(())
 }
 
-// AuthorValue Text vs Sequence boundary: type-tag framing must distinguish a
-// scalar string from a single-element sequence containing the same string.
 #[test]
 fn author_value_text_vs_sequence_boundary() -> Result<(), String> {
     let a = r#"version: velvet-ballistics/v1
@@ -314,8 +293,6 @@ steps:
     Ok(())
 }
 
-// AuthorValue Sequence vs Mapping boundary: a sequence of `key: value` pairs
-// must not collide with the equivalent mapping (different container tags).
 #[test]
 fn author_value_sequence_vs_mapping_boundary() -> Result<(), String> {
     let a = r#"version: velvet-ballistics/v1
@@ -356,7 +333,6 @@ steps:
     Ok(())
 }
 
-// YAML key order must be canonical (sorted)
 #[test]
 fn yaml_key_order_canonical() -> Result<(), String> {
     let a = r#"version: velvet-ballistics/v1

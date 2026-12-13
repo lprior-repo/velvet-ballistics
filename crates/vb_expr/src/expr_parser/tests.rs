@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! BDD parser tests.
 
 #[allow(unused_imports)]
 use crate::ExprError;
@@ -76,8 +75,6 @@ fn rejects_parse_depth() {
     let result = parse(&source);
     assert!(matches!(result, Err(ExprError::ParseDepthExceeded { .. })));
 }
-
-// --- BDD parser tests ---
 
 #[test]
 fn parse_expr_parses_simple_addition() -> crate::ExprResult<()> {
@@ -188,8 +185,6 @@ fn parse_expr_parses_variable_reference() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- extended BDD: literal types ---
-
 #[test]
 fn parse_expr_parses_null_literal() -> crate::ExprResult<()> {
     let expr = parse("null")?;
@@ -232,8 +227,6 @@ fn parse_expr_parses_text_literal_empty_string() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- extended BDD: binary operators ---
-
 #[test]
 fn parse_expr_parses_subtraction() -> crate::ExprResult<()> {
     let expr = parse("10 - 4")?;
@@ -273,8 +266,6 @@ fn parse_expr_parses_and_without_or() -> crate::ExprResult<()> {
     assert_eq!(*right, ExprAst::Literal(ExprLiteral::Bool(false)));
     Ok(())
 }
-
-// --- extended BDD: precedence chains ---
 
 #[test]
 fn parse_expr_mul_binds_tighter_than_add_on_right() -> crate::ExprResult<()> {
@@ -345,8 +336,6 @@ fn parse_expr_full_precedence_tower_is_respected() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- extended BDD: parentheses ---
-
 #[test]
 fn parse_expr_single_parenthesized_literal() -> crate::ExprResult<()> {
     let expr = parse("(42)")?;
@@ -383,8 +372,6 @@ fn parse_expr_nested_parens_with_binary_inside() -> crate::ExprResult<()> {
     assert_eq!(rop, BinaryOp::Div);
     Ok(())
 }
-
-// --- extended BDD: unary operators ---
 
 #[test]
 fn parse_expr_not_on_reference() -> crate::ExprResult<()> {
@@ -425,8 +412,6 @@ fn parse_expr_neg_on_int_creates_unary() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- extended BDD: mixed unary + binary ---
-
 #[test]
 fn parse_expr_unary_not_with_binary_and() -> crate::ExprResult<()> {
     let expr = parse("not $a and $b")?;
@@ -449,8 +434,6 @@ fn parse_expr_unary_neg_with_binary_mul() -> crate::ExprResult<()> {
     assert_eq!(*right, ExprAst::Literal(ExprLiteral::I64(4)));
     Ok(())
 }
-
-// --- extended BDD: helper calls ---
 
 #[test]
 fn parse_expr_helper_exists_arity_1() -> crate::ExprResult<()> {
@@ -607,8 +590,6 @@ fn parse_expr_helper_call_with_expr_args() -> crate::ExprResult<()> {
     Ok(())
 }
 
-// --- extended BDD: error cases ---
-
 #[test]
 fn parse_expr_rejects_bare_identifier_without_parens() {
     let result = parse("foobar");
@@ -661,8 +642,6 @@ fn parse_expr_rejects_triple_operator_chain() -> crate::ExprResult<()> {
     assert!(matches!(result, Err(ExprError::UnexpectedToken { .. })));
     Ok(())
 }
-
-// --- F64 literal parser tests ---
 
 #[test]
 fn parse_expr_parses_float_literal() -> crate::ExprResult<()> {

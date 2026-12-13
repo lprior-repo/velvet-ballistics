@@ -1,5 +1,3 @@
-//! CLI argument parsing for the closure-evidence checker.
-
 use std::io::Write;
 
 pub(crate) const DEFAULT_PARENT: &str = "vb-jpq7";

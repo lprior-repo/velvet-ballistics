@@ -1,4 +1,3 @@
-// Cargo-fuzz target for overflow safety (PS-002, C7).
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 

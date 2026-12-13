@@ -1,13 +1,4 @@
 impl Runtime {
-    /// Validates a caller-supplied retry checkpoint against the run's durable journal.
-    ///
-    /// The durable failure boundary ends in `RunFailedEvent { seq: S, attempt: A }` followed by
-    /// `RetryCheckpoint { seq: S+1, attempt: A+1 }`. The supplied checkpoint must decode to the
-    /// exact latest durable `RetryCheckpoint` payload (binding run/step/attempt/prior_seq/
-    /// artifact/workflow/policy/grants/frame/store/collect/contracts), its `prior_seq` must name
-    /// the immediately preceding `RunFailedEvent` sequence, and `next_seq` must be the sequence
-    /// immediately after the checkpoint. Checked arithmetic throughout; every rejection is
-    /// fail-closed with no state or journal mutation.
     fn validate_retry_checkpoint_against_durable_chain(
         &self,
         run: RunId,

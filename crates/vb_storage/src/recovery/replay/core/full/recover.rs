@@ -3,20 +3,6 @@ use crate::recovery::types::{ActionReplayTracker, RecoveryError, RecoveryResult}
 use crate::{FjallJournal, JournalEvent};
 use vb_core::{ActionId, RunId, StepIdx, WorkflowDigest};
 
-/// Replays a full journal for a run when no snapshot is available.
-/// Returns the ordered sequence of journal events and populates the action tracker.
-///
-/// ## GAP-3: Policy Digest Verification
-///
-/// When `expected_policy_digests` is non-empty, the journal must contain a
-/// `RunAdmission` or `RunAdmissionBudget` event with a non-zero
-/// `RunPolicyPin::Pinned` digest matching every expected entry; otherwise
-/// `PolicyDigestMismatch` is returned for the failing step.
-/// vb-xk9y9: Action ABI digest verification. When expected_action_abi_digests
-/// is non-empty, the journal must contain at least one ActionScheduled event,
-/// otherwise the action ABI digests cannot be verified and we return
-/// ActionAbiMismatch for the first expected action. This is the symmetric
-/// contract to GAP-3 (policy digest verification).
 pub fn recover_full_journal(
     journal: &FjallJournal,
     run: RunId,
@@ -49,15 +35,6 @@ pub fn recover_full_journal(
     replay_events(&events, tracker, expected_action_abi_digests)
 }
 
-/// Verifies `expected_policy_digests` against the latest admitted policy pin
-/// recorded in `events`.
-///
-/// When `expected_policy_digests` is empty, no policy verification is requested
-/// and this returns `Ok(())`. Otherwise, the journal must contain a
-/// `RunAdmission` or `RunAdmissionBudget` event with a non-zero
-/// `RunPolicyPin::Pinned(found)` digest that matches every non-zero expected
-/// digest; otherwise `RecoveryError::PolicyDigestMismatch { step }` is returned
-/// for the failing (or first expected) step.
 pub(super) fn verify_expected_policy_digests(
     events: &[JournalEvent],
     expected_policy_digests: &[(StepIdx, WorkflowDigest)],

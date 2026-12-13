@@ -5,8 +5,6 @@ use crate::ExprError;
 use crate::eval::{eval_binary_op, eval_unary_op};
 use crate::lexer::{BinaryOp, UnaryOp};
 
-/// BH-BE-001: The production API distinguishes zero division from overflow.
-/// The removed historical test-only checked_div copy was not a live caller.
 #[test]
 fn blackhat_be_001_public_division_error_boundaries() {
     for (left, right, expected) in [
@@ -21,7 +19,6 @@ fn blackhat_be_001_public_division_error_boundaries() {
     }
 }
 
-/// BH-BE-002: Public eval_binary_op correctly handles i64::MIN / -1.
 #[test]
 fn blackhat_be_002_public_api_correctly_handles_min_div_neg_one() {
     let result = eval_binary_op(BinaryOp::Div, SlotValue::I64(i64::MIN), SlotValue::I64(-1));
@@ -31,42 +28,36 @@ fn blackhat_be_002_public_api_correctly_handles_min_div_neg_one() {
     };
 }
 
-/// BH-BE-003: eval_binary_op addition overflow detection.
 #[test]
 fn blackhat_be_003_add_overflow() {
     let r = eval_binary_op(BinaryOp::Add, SlotValue::I64(i64::MAX), SlotValue::I64(1));
     assert!(matches!(r, Err(ExprError::IntegerOverflow)));
 }
 
-/// BH-BE-004: eval_binary_op subtraction overflow detection.
 #[test]
 fn blackhat_be_004_sub_overflow() {
     let r = eval_binary_op(BinaryOp::Sub, SlotValue::I64(i64::MIN), SlotValue::I64(1));
     assert!(matches!(r, Err(ExprError::IntegerOverflow)));
 }
 
-/// BH-BE-005: eval_binary_op multiplication overflow detection.
 #[test]
 fn blackhat_be_005_mul_overflow() {
     let r = eval_binary_op(BinaryOp::Mul, SlotValue::I64(i64::MAX), SlotValue::I64(2));
     assert!(matches!(r, Err(ExprError::IntegerOverflow)));
 }
 
-/// BH-BE-006: eval_unary_op negation overflow detection.
 #[test]
 fn blackhat_be_006_neg_overflow() {
     let r = eval_unary_op(UnaryOp::Neg, SlotValue::I64(i64::MIN));
     assert!(matches!(r, Err(ExprError::IntegerOverflow)));
 }
 
-/// BH-BE-007: Division by zero returns correct error.
 #[test]
 fn blackhat_be_007_div_by_zero() {
     let r = eval_binary_op(BinaryOp::Div, SlotValue::I64(1), SlotValue::I64(0));
     assert!(matches!(r, Err(ExprError::DivisionByZero)));
 }
 
-/// BH-BE-008: Type confusion rejected for all cross-type operations.
 #[test]
 fn blackhat_be_008_type_confusion() {
     assert!(matches!(
@@ -83,7 +74,6 @@ fn blackhat_be_008_type_confusion() {
     ));
 }
 
-/// BH-BE-009: End-to-end bytecode program with i64::MIN / -1.
 #[test]
 fn blackhat_be_009_program_i64_min_div_neg_one() -> crate::ExprResult<()> {
     use vb_core::{ConstIdx, ConstValue, ExprOp, ExprProgram};
@@ -107,7 +97,6 @@ fn blackhat_be_009_program_i64_min_div_neg_one() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BE-010: Stack underflow from empty stack returns error, not panic.
 #[test]
 fn blackhat_be_010_stack_underflow_no_panic() -> crate::ExprResult<()> {
     use vb_core::{ExprOp, ExprProgram};
@@ -125,7 +114,6 @@ fn blackhat_be_010_stack_underflow_no_panic() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BE-011: Out-of-bounds slot and constant access returns error, not panic.
 #[test]
 fn blackhat_be_011_oob_access_no_panic() -> crate::ExprResult<()> {
     use vb_core::{ConstIdx, ExprOp, ExprProgram, SlotIdx};
@@ -145,7 +133,6 @@ fn blackhat_be_011_oob_access_no_panic() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BE-012: Cross-type equality does not panic.
 #[test]
 fn blackhat_be_012_cross_type_equality_no_panic() -> crate::ExprResult<()> {
     let r = eval_binary_op(BinaryOp::Eq, SlotValue::Null, SlotValue::I64(1))?;
@@ -157,7 +144,6 @@ fn blackhat_be_012_cross_type_equality_no_panic() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BE-013: Division truncation is correct (toward zero).
 #[test]
 fn blackhat_be_013_division_truncation() -> crate::ExprResult<()> {
     let r = eval_binary_op(BinaryOp::Div, SlotValue::I64(7), SlotValue::I64(2))?;
@@ -171,7 +157,6 @@ fn blackhat_be_013_division_truncation() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BE-014: End-to-end overflow in nested multiplication.
 #[test]
 fn blackhat_be_014_e2e_overflow_nested() -> crate::ExprResult<()> {
     let source = "1000000 * 1000000 * 1000000 * 10";
@@ -187,7 +172,6 @@ fn blackhat_be_014_e2e_overflow_nested() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BE-015: End-to-end correct precision for large non-overflowing values.
 #[test]
 fn blackhat_be_015_e2e_large_value_no_wrap() -> crate::ExprResult<()> {
     let source = "1000000 * 1000000 * 1000000";
@@ -200,7 +184,6 @@ fn blackhat_be_015_e2e_large_value_no_wrap() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BE-016: Negation of zero and positive values does not overflow.
 #[test]
 fn blackhat_be_016_neg_zero_no_overflow() -> crate::ExprResult<()> {
     let r = eval_unary_op(UnaryOp::Neg, SlotValue::I64(0))?;
@@ -212,7 +195,6 @@ fn blackhat_be_016_neg_zero_no_overflow() -> crate::ExprResult<()> {
     Ok(())
 }
 
-/// BH-BE-017: Addition overflow at both boundaries.
 #[test]
 fn blackhat_be_017_add_both_boundaries() {
     let r = eval_binary_op(BinaryOp::Add, SlotValue::I64(i64::MAX), SlotValue::I64(1));
@@ -221,7 +203,6 @@ fn blackhat_be_017_add_both_boundaries() {
     assert!(matches!(r, Err(ExprError::IntegerOverflow)));
 }
 
-/// BH-BE-018: Subtraction overflow at both boundaries.
 #[test]
 fn blackhat_be_018_sub_both_boundaries() {
     let r = eval_binary_op(BinaryOp::Sub, SlotValue::I64(i64::MIN), SlotValue::I64(1));

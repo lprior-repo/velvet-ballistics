@@ -1,8 +1,3 @@
-//! PS-010 proptest: Atomic fire + state preservation (POB-vb-fzgdn-045)
-//! Production binding: crates/vb_runtime/src/shard/timer_wheel.rs TimerWheel
-//!
-//! Property: TimerWheel operations maintain internal consistency between
-//! by_deadline and by_run indices.
 
 use proptest::prelude::*;
 use vb_runtime::shard::PendingTimerKind;
@@ -26,7 +21,6 @@ proptest! {
         prop_assert!(wheel.is_empty());
         prop_assert_eq!(wheel.len(), 0);
 
-        // Verify no entries remain accessible
         for i in 0..n_runs {
             let run = vb_core::ids::RunId::new(u64::from(i).saturating_add(1));
             prop_assert!(wheel.get_entry(run).is_none());

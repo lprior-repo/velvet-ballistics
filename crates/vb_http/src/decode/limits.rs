@@ -12,8 +12,6 @@ pub struct DecodeLimits {
 }
 
 impl DecodeLimits {
-    /// Budgets count containers/values and object keys as nodes; depth counts containers.
-    /// String limits count decoded UTF-8 bytes separately for each key/value string.
     pub fn new(
         body_bytes: usize,
         depth: usize,

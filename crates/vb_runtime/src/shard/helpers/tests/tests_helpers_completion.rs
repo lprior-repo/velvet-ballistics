@@ -80,8 +80,6 @@ fn validate_action_completion_rejects_future_attempt_when_attempt_exceeds_curren
         capacity: 10,
         ..ticket(RunId::new(1), StepIdx::ZERO, 5)
     };
-    // G005: future-attempt rejection now implemented
-    // validate_ticket_attempt returns Err(InvalidActionCompletion) for attempt > current
     let result = validate_action_completion(&state, t);
     assert_eq!(result, Err(RuntimeError::InvalidActionCompletion));
     Ok(())
@@ -225,7 +223,6 @@ fn validate_action_completion_rejects_when_step_is_failed() {
 
 #[test]
 fn validate_action_completion_rejects_when_node_is_not_do() {
-    // Build a workflow where step 0 is not Do.
     let label_node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Nop,
@@ -295,9 +292,6 @@ fn validate_action_completion_accepts_boundary_min_valid_attempt_capacity_one() 
     assert_eq!(result, Ok(()));
 }
 
-// =======================================================================
-// normalize_scheduled_ticket additional tests
-// =======================================================================
 
 #[test]
 fn normalize_scheduled_ticket_promotes_to_one_when_current_and_ticket_are_zero() {
@@ -312,7 +306,6 @@ fn normalize_scheduled_ticket_promotes_to_one_when_current_and_ticket_are_zero()
         ..ticket(RunId::new(1), StepIdx::ZERO, 0)
     };
     let result = normalize_scheduled_ticket(&state, t);
-    // current=0, ticket.attempt=0, so attempt = max(0,0).max(1) = 1
     assert_eq!(result, Ok(ActionTicket { attempt: 1, ..t }));
 }
 
@@ -329,9 +322,6 @@ fn normalize_scheduled_ticket_rejects_when_step_out_of_bounds() {
     assert_eq!(result, Err(RuntimeError::InvalidActionCompletion));
 }
 
-// =======================================================================
-// validate_action_completion -- boundary vs capacity tests
-// =======================================================================
 
 #[test]
 fn validate_action_completion_accepts_equal_attempt_and_capacity() {
@@ -392,9 +382,6 @@ fn validate_action_completion_rejects_when_attempt_over_capacity_and_current_zer
     );
 }
 
-// =======================================================================
-// record_retry_attempt rejects when attempt exceeds max_attempts
-// =======================================================================
 
 #[test]
 fn record_retry_attempt_rejects_when_attempt_exceeds_max_attempts() {
@@ -416,9 +403,6 @@ fn record_retry_attempt_rejects_when_attempt_exceeds_max_attempts() {
     );
 }
 
-// =======================================================================
-// record_retry_attempt overflow boundary at u16::MAX
-// =======================================================================
 
 #[test]
 fn record_retry_attempt_at_u16_max_returns_overflow_error() {
@@ -435,26 +419,14 @@ fn record_retry_attempt_at_u16_max_returns_overflow_error() {
         capacity: u16::MAX,
         ..ticket(RunId::new(1), StepIdx::ZERO, u16::MAX)
     };
-    // max_attempts = u16::MAX + 1 is not representable, so
-    // to truly trigger overflow we'd need max_attempts > u16::MAX.
-    // With max_attempts == u16::MAX, *attempt >= max_attempts so it returns Ok(false)
-    // The overflow path requires *attempt to be less than max_attempts but
-    // *attempt + 1 to overflow. *attempt can be at most (max_attempts - 1).
-    // If max_attempts == u16::MAX, then *attempt == u16::MAX - 1 triggers checked_add(1) -> Some(u16::MAX).
-    // No overflow possible since max_attempts is u16.
-    // This test verifies that at the edge, the function returns correctly.
     let policy = crate::engine::RetryPolicy {
         max_attempts: u16::MAX,
         base_delay_ms: 0,
         exponential_backoff: false,
     };
-    // attempt (=current=u16::MAX) >= max_attempts (=u16::MAX) → Ok(false)
     assert_eq!(record_retry_attempt(&mut state, t, policy), Ok(false));
 }
 
-// =======================================================================
-// record_retry_attempt with attempt equal to max minus 1 (last retry)
-// =======================================================================
 
 #[test]
 fn record_retry_attempt_returns_true_on_last_retry_below_max() {
@@ -473,14 +445,10 @@ fn record_retry_attempt_returns_true_on_last_retry_below_max() {
         base_delay_ms: 0,
         exponential_backoff: false,
     };
-    // 4 < 5, so should increment to 5 and return true
     assert_eq!(record_retry_attempt(&mut state, t, policy), Ok(true));
     assert_eq!(state.action_attempts.get(0).copied(), Some(5));
 }
 
-// =======================================================================
-// Proptest: attempt fence classification
-// =======================================================================
 
 mod proptest_tests {
     use proptest::prelude::*;
@@ -544,7 +512,6 @@ mod proptest_tests {
             )),
             ..ProptestConfig::default()
         })]
-        /// Property: validate_action_completion never panics for arbitrary u16 inputs.
         #[test]
         fn prop_validate_action_completion_never_panics(
             attempt in 0u16..=u16::MAX,
@@ -567,10 +534,6 @@ mod proptest_tests {
             let _result = validate_action_completion(&state, t);
         }
 
-        /// Property: For any valid (attempt, capacity, current):
-        ///   attempt == 0 OR capacity == 0 OR attempt > capacity => Err(AttemptBeyondMax)
-        ///   attempt < current => Err(StaleAttempt)
-        ///   attempt == current => Ok(())
         #[test]
         fn prop_validate_ticket_attempt_classifies_all_attempt_relations(
             attempt in 1u16..=65500u16,
@@ -607,7 +570,6 @@ mod proptest_tests {
             } else if attempt == current {
                 prop_assert_eq!(result, Ok(()));
             } else {
-                // attempt > current but <= capacity — future attempt rejected (G005 fixed)
                 prop_assert_eq!(
                     result,
                     Err(RuntimeError::InvalidActionCompletion),

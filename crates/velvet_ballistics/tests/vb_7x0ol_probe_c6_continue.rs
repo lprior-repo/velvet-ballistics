@@ -1,8 +1,3 @@
-// Independent recovery re-review test (vb-7x0ol). Extends the C6
-// retained-input recovery scenario to actually CONTINUE the recovered run
-// and observe the exact finish result, proving the recovered run continues
-// with the exact retained input value.
-
 use std::{fs, num::NonZeroUsize, path::Path, process::Command, sync::Arc};
 use vb_core::RuntimePolicy;
 use vb_core::{RunId, SlotIdx, SlotValue};
@@ -59,10 +54,6 @@ fn submit(yaml: &Path, input: &Path, db: &Path) -> Result<RunId, Box<dyn std::er
     ))
 }
 
-/// C6 continue: submit -> delete files -> cold reopen -> recover_and_resume ->
-/// drive to completion -> the durable RunFinished result slot must be the
-/// retained input slot (0), proving the recovered run continues with the exact
-/// retained input value (not a default, not a journal-overlay erasure).
 #[test]
 fn recovered_run_continues_to_exact_finish_result_slot() -> TestResult {
     for value in [i64::MIN, -7, 0, 41, i64::MAX] {

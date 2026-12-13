@@ -3,9 +3,6 @@ use super::{Finding, JustificationRecord};
 use std::collections::BTreeSet;
 use std::path::Path;
 
-// ---------------------------------------------------------------------------
-// Justifications (hash-bound, exact)
-// ---------------------------------------------------------------------------
 
 fn is_code_level_skip_detail(detail: &str) -> bool {
     let d = detail.trim();
@@ -184,13 +181,8 @@ impl JustificationRecord {
             return Ok(false);
         }
 
-        // The record must bind the ACTUAL current state of the finding's
-        // location (old_path). An unrelated new_path or ABSENT while the file
-        // still exists must not waive the finding.
         let actual_current_old = resolve_current_blob(root, &self.old_path)?;
         if actual_current_old.is_some() {
-            // Original still exists: new_path must be the same path and its
-            // exact current hash must match.
             if self.new_path != self.old_path || self.new_blob == "ABSENT" {
                 return Ok(false);
             }
@@ -198,8 +190,6 @@ impl JustificationRecord {
                 return Ok(false);
             }
         } else {
-            // Original is actually absent: only a real relocation/replacement
-            // (different path, exact blob) or an explicit ABSENT is allowed.
             if self.new_path == "ABSENT" {
                 if self.new_blob != "ABSENT" {
                     return Ok(false);

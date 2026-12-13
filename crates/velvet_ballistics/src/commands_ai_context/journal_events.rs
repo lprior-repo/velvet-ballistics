@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Journal-event JSON for the AI context packet.
 
 use serde_json::{Map, Value};
 

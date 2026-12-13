@@ -132,7 +132,6 @@ fn emit_body(
     )
 }
 
-/// Emits concurrent lowering only when the body has no suspension boundary.
 pub(super) fn lower_bounded_for_each(
     index: usize,
     id: StepIdx,

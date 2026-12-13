@@ -1,11 +1,8 @@
-    /// K-S1: read_slot never panics for SlotIdx within valid bounds.
-    /// Uses kani::any() for slot_count with assume bound > 0 and <= 16.
-    /// NOTE: Tighter bound (slot_count <= 16) prevents Kani timeout from large symbolic state space.
     #[kani::proof]
     fn read_slot_no_panic() {
         let slot_count: u16 = kani::any();
         kani::assume(slot_count > 0);
-        kani::assume(slot_count <= 16); // Tighter bound to reduce symbolic state space
+        kani::assume(slot_count <= 16);
 
         let slot_raw: u16 = kani::any();
         kani::assume(slot_raw < slot_count);
@@ -22,14 +19,11 @@
         kani::assert(result.is_ok(), "read_slot with valid idx returns Ok");
     }
 
-    /// K-S2: write_slot never panics for SlotIdx within valid bounds.
-    /// Uses kani::any() for slot_count with assume bound > 0 and <= 16.
-    /// NOTE: Tighter bound (slot_count <= 16) prevents Kani timeout from large symbolic state space.
     #[kani::proof]
     fn write_slot_no_panic() {
         let slot_count: u16 = kani::any();
         kani::assume(slot_count > 0);
-        kani::assume(slot_count <= 16); // Tighter bound to reduce symbolic state space
+        kani::assume(slot_count <= 16);
 
         let slot_raw: u16 = kani::any();
         kani::assume(slot_raw < slot_count);

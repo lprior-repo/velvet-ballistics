@@ -1,5 +1,3 @@
-//! Accumulator list maintenance for together fork/join primitives.
-
 use vb_core::errors::EngineError;
 use vb_core::frame::RunFrame;
 use vb_core::ids::SlotIdx;
@@ -28,13 +26,6 @@ pub(super) fn collect_join_result(
     Ok((final_list, join_taint(acc_taint, out_taint)))
 }
 
-/// Reads the current accumulator list from the accumulator slot,
-/// appends the given value, and writes the updated list back.
-///
-/// The accumulator slot must hold a `SlotValue::List`. A new list is
-/// allocated in the store containing all existing elements plus the
-/// new value, and the updated list handle is written back to the
-/// accumulator slot.
 pub(super) fn append_to_accumulator(
     run: &mut RunFrame,
     store: &mut ValueStore,

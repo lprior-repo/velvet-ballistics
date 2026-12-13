@@ -1,5 +1,3 @@
-//! Checked-IR handler surface and workflow-less replay classification.
-
 use vb_core::action::ActionFailureCode;
 use vb_core::workflow::{CompiledNodeKind, CompiledWorkflow, ErrorRouting, WorkflowError};
 use vb_core::{SlotValue, StepState, Taint};
@@ -11,9 +9,6 @@ use super::support::{
     live_routed_failure_prefix, open, pending_ask, routed_failure_source, scratch_store, submit,
 };
 
-/// Given the checked-IR constructor, When an error handler points backward
-/// from the failing step, Then construction is refused with `BackwardEdge`,
-/// so no reachable artifact can carry a backward handler transition.
 #[test]
 fn checked_ir_rejects_a_backward_error_handler() -> TestResult {
     let workflow = vb_compile::compile_workflow(routed_failure_source().as_bytes())?;
@@ -35,11 +30,6 @@ fn checked_ir_rejects_a_backward_error_handler() -> TestResult {
     }
 }
 
-/// Given a source workflow re-admitted with a legacy `ErrorHandler` wrapper
-/// whose body is the failing step and whose handler is an earlier step, When
-/// the parts are checked, Then the constructor refuses the wrapper with
-/// `BackwardEdge`, so no reachable artifact can carry a backward wrapper
-/// handler for recovery to repair.
 #[test]
 fn checked_ir_rejects_a_legacy_backward_wrapper_handler() -> TestResult {
     let base = vb_compile::compile_workflow(routed_failure_source().as_bytes())?;
@@ -84,10 +74,6 @@ fn checked_ir_rejects_a_legacy_backward_wrapper_handler() -> TestResult {
     }
 }
 
-/// Given a source workflow re-admitted with a numeric error slot on the
-/// failing step, When the action-failure prefix is recovered, Then the
-/// recovered frame carries `I64(failed_step)` in that slot even though the
-/// live failure path never journaled the slot write.
 #[test]
 fn recovered_legacy_error_slot_carries_the_failed_step() -> TestResult {
     let base = vb_compile::compile_workflow(routed_failure_source().as_bytes())?;
@@ -160,9 +146,6 @@ fn recovered_legacy_error_slot_carries_the_failed_step() -> TestResult {
     Ok(())
 }
 
-/// Given the workflow-less storage replay entry point, When it classifies a
-/// durable prefix, Then the product is `CannotResume`, so no caller can treat
-/// that evidence as resume authority and silently re-drive a run.
 #[test]
 fn workflow_less_seed_never_authorizes_resume() -> TestResult {
     let workflow = vb_compile::compile_workflow(routed_failure_source().as_bytes())?;

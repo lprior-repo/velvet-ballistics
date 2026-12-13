@@ -80,7 +80,6 @@ fn collect_frame_extra(run: RunId, slot: SlotIdx) -> Result<Vec<u8>, String> {
 #[test]
 fn given_explicit_replay_limit_when_more_events_exist_then_too_many_events_and_code_are_returned()
 -> Result<(), String> {
-    // Given: a run has two contiguous durable events but the caller allows only one.
     let (_temp, journal) = journal_at_temp_path()?;
     let run = RunId::new(73_001);
     journal
@@ -93,10 +92,8 @@ fn given_explicit_replay_limit_when_more_events_exist_then_too_many_events_and_c
         return Err("non-zero replay limit must be accepted".to_owned());
     };
 
-    // When: bounded replay reaches the second event.
     let result = journal.events_for_run_bounded(run, limit);
 
-    // Then: replay fails closed with the exact stable error payload and diagnostic code.
     match result {
         Err(JournalError::TooManyEvents {
             run: observed_run,
@@ -125,7 +122,6 @@ fn given_explicit_replay_limit_when_more_events_exist_then_too_many_events_and_c
 #[test]
 fn given_first_tail_event_is_missing_when_replaying_run_then_sequence_gap_points_after_snapshot()
 -> Result<(), String> {
-    // Given: a durable snapshot claims seq=2, but the first retained tail event starts at seq=4.
     let (_temp, journal) = journal_at_temp_path()?;
     let run = RunId::new(73_002);
     journal
@@ -135,10 +131,8 @@ fn given_first_tail_event_is_missing_when_replaying_run_then_sequence_gap_points
         .append_journaled(&step_started(run, 4, 4))
         .map_err(|err| err.to_string())?;
 
-    // When: replay starts strictly after the latest durable snapshot boundary.
     let result = journal.events_for_run(run);
 
-    // Then: the missing first tail event is not laundered into a successful tail replay.
     match result {
         Err(JournalError::SequenceGap { expected, actual }) => {
             assert_eq!(expected, EventSeq::new(3));
@@ -161,7 +155,6 @@ fn given_first_tail_event_is_missing_when_replaying_run_then_sequence_gap_points
 #[test]
 fn given_close_after_unpersisted_append_when_reopened_then_event_is_observable()
 -> Result<(), String> {
-    // Given: an event is appended through the non-strict path.
     let temp = tempfile::tempdir().map_err(|err| err.to_string())?;
     let path = temp.path().to_path_buf();
     let run = RunId::new(73_003);
@@ -171,14 +164,11 @@ fn given_close_after_unpersisted_append_when_reopened_then_event_is_observable()
             .append_journaled(&step_started(run, 0, 0))
             .map_err(|err| err.to_string())?;
 
-        // When: the caller explicitly observes the durability barrier result.
         let close_result = journal.close();
 
-        // Then: a healthy store reports the exact success value instead of hiding the outcome.
         assert_eq!(close_result.map_err(|err| err.to_string())?, ());
     }
 
-    // Then: reopening the store observes the event flushed by close().
     let journal = FjallJournal::open(&path, None).map_err(|err| err.to_string())?;
     let replayed = journal.events_for_run(run).map_err(|err| err.to_string())?;
     assert_eq!(replayed, vec![step_started(run, 0, 0)]);
@@ -188,7 +178,6 @@ fn given_close_after_unpersisted_append_when_reopened_then_event_is_observable()
 #[test]
 fn given_zero_replay_limit_when_constructed_then_limit_is_rejected_before_replay()
 -> Result<(), String> {
-    // Given/When/Then: zero is not a valid fail-closed replay bound.
     assert_eq!(EventReplayLimit::new(0), None);
     let Some(limit) = EventReplayLimit::new(1) else {
         return Err("limit of one must be constructible".to_owned());
@@ -200,18 +189,15 @@ fn given_zero_replay_limit_when_constructed_then_limit_is_rejected_before_replay
 #[test]
 fn given_snapshot_index_read_fails_when_events_for_run_starts_then_error_is_not_erased()
 -> Result<(), String> {
-    // Given: latest durable snapshot lookup is recovery-critical state.
     let erases_trim_error = JOURNAL_REPLAY_SOURCE
         .contains(".latest_durable_snapshot_seq(run)\n            .ok()")
         || JOURNAL_REPLAY_SOURCE
             .contains(".ok()\n            .flatten()\n            .unwrap_or(EventSeq::new(0))");
     let defaults_after_lookup = JOURNAL_REPLAY_SOURCE.contains("unwrap_or(EventSeq::new(0))");
 
-    // When: events_for_run chooses its replay start sequence.
     let propagates_snapshot_lookup =
         JOURNAL_REPLAY_SOURCE.contains("latest_durable_snapshot_seq(run)?");
 
-    // Then: a storage/index error cannot be silently treated as no snapshot.
     assert_eq!(erases_trim_error, false);
     assert_eq!(defaults_after_lookup, false);
     assert_eq!(propagates_snapshot_lookup, true);
@@ -221,7 +207,6 @@ fn given_snapshot_index_read_fails_when_events_for_run_starts_then_error_is_not_
 #[test]
 fn given_public_hydration_tail_slot_cannot_be_dimensioned_when_recovery_runs_then_clean_taint_is_not_defaulted()
 -> Result<(), String> {
-    // Given: public snapshot+tail hydration receives a tail slot write at the largest slot index.
     let run = RunId::new(73_008);
     let snapshot = empty_snapshot(run, 0);
     let tail = vec![slot_written(
@@ -231,10 +216,8 @@ fn given_public_hydration_tail_slot_cannot_be_dimensioned_when_recovery_runs_the
         SlotValue::I64(7),
     )?];
 
-    // When: hydration derives dimensions before applying the slot write.
     let result = hydrate_run_frame(&snapshot, &tail, run);
 
-    // Then: the public recovery path fails closed instead of creating an implicit Clean slot.
     match result {
         Err(RecoveryError::FrameDimensionOverflow { run: observed }) => {
             assert_eq!(observed, run);
@@ -246,7 +229,6 @@ fn given_public_hydration_tail_slot_cannot_be_dimensioned_when_recovery_runs_the
         }
     }
 
-    // And: the lower-level tail write helper keeps the fail-closed taint lattice wired.
     let defaults_failed_read_to_clean =
         HYDRATE_SUPPORT_SOURCE.contains("frame.read_taint(*slot).unwrap_or(vb_core::Taint::Clean)");
     let reads_slot_taint = HYDRATE_SUPPORT_SOURCE.contains("frame.read_taint(*slot)")
@@ -264,8 +246,6 @@ fn given_public_hydration_tail_slot_cannot_be_dimensioned_when_recovery_runs_the
 #[test]
 fn given_full_journal_slot_taint_metadata_is_corrupt_when_hydrating_then_recovery_fails_closed()
 -> Result<(), String> {
-    // Given: a full-journal slot write has a valid value that legacy fallback would call Clean,
-    // but its persisted taint sidecar bytes are corrupt.
     let run = RunId::new(73_009);
     let slot = SlotIdx::new(0);
     let value = postcard::to_allocvec(&SlotValue::Bool(false)).map_err(|err| err.to_string())?;
@@ -286,10 +266,8 @@ fn given_full_journal_slot_taint_metadata_is_corrupt_when_hydrating_then_recover
         },
     ];
 
-    // When: full-journal hydration decodes the runtime frame seed.
     let result = hydrate_run_frame_from_events(&events, run);
 
-    // Then: corrupt taint metadata is not erased into legacy Clean/default taint.
     match result {
         Err(RecoveryError::CorruptSlotTaint { slot: observed }) => assert_eq!(observed, slot),
         other => return Err(format!("expected CorruptSlotTaint, got {other:?}")),
@@ -300,7 +278,6 @@ fn given_full_journal_slot_taint_metadata_is_corrupt_when_hydrating_then_recover
 #[test]
 fn given_legacy_collect_frame_extra_when_hydrating_full_journal_then_extra_is_not_corrupt_and_taint_fails_closed()
 -> Result<(), String> {
-    // Given: legacy runtime records used SlotWrittenEvent.extra for collect pagination state.
     let run = RunId::new(73_010);
     let slot = SlotIdx::new(0);
     let value = postcard::to_allocvec(&SlotValue::Bool(false)).map_err(|err| err.to_string())?;
@@ -321,18 +298,8 @@ fn given_legacy_collect_frame_extra_when_hydrating_full_journal_then_extra_is_no
         },
     ];
 
-    // When: full-journal hydration sees legacy frame extra bytes.
-    // The storage layer now fails closed at the frame-seed boundary:
-    // a frame seed alone never carries the full RunState, so the
-    // hydration returns `UnsupportedFrameSeed`. The legacy frame
-    // extra is no longer misclassified as corrupt taint, but the
-    // frame cannot be built without the missing full-state
-    // components (workflow, store, action attempts, admission,
-    // collect states, action contracts, action ABI digests).
     let result = hydrate_run_frame_from_events(&events, run);
 
-    // Then: the storage boundary rejects the hydration with the
-    // typed `UnsupportedFrameSeed` error, not corrupt taint.
     match result {
         Err(RecoveryError::UnsupportedFrameSeed { run: found, .. }) => {
             assert_eq!(found, run, "rejected run must match input run");
@@ -345,7 +312,6 @@ fn given_legacy_collect_frame_extra_when_hydrating_full_journal_then_extra_is_no
 #[test]
 fn given_run_event_replay_api_when_public_contract_is_scanned_then_unbounded_vec_api_is_not_the_only_path()
 -> Result<(), String> {
-    // Given: run replay can be large and must have an explicit bound or streaming contract.
     let default_replay_delegates_to_bound = JOURNAL_REPLAY_SOURCE
         .contains("self.events_for_run_bounded(run, EventReplayLimit::DEFAULT)");
     let exposes_explicit_bound_or_stream = JOURNAL_REPLAY_SOURCE.contains("events_for_run_bounded")
@@ -353,8 +319,6 @@ fn given_run_event_replay_api_when_public_contract_is_scanned_then_unbounded_vec
         || JOURNAL_REPLAY_SOURCE.contains("ReplayLimit")
         || JOURNAL_REPLAY_SOURCE.contains("EventReplayLimit");
 
-    // When: callers ask for a run's events.
-    // Then: the API surface must make memory bounds explicit instead of forcing all events into Vec.
     assert_eq!(default_replay_delegates_to_bound, true);
     assert_eq!(exposes_explicit_bound_or_stream, true);
     Ok(())
@@ -363,18 +327,15 @@ fn given_run_event_replay_api_when_public_contract_is_scanned_then_unbounded_vec
 #[test]
 fn given_journal_shutdown_when_durability_barrier_fails_then_drop_does_not_discard_result()
 -> Result<(), String> {
-    // Given: an explicit persist API already exists for callers that can observe durability errors.
     let explicit_persist_result_api = JOURNAL_APPEND_SOURCE
         .contains("pub fn persist_strict(&self) -> Result<(), JournalError>")
         && JOURNAL_APPEND_SOURCE.contains("self.database.persist(fjall::PersistMode::SyncAll)?;")
         && JOURNAL_APPEND_SOURCE.contains("Ok(())");
 
-    // When: implicit shutdown/drop behavior is scanned.
     let drop_discards_persist_error = JOURNAL_CORE_SOURCE.contains("impl Drop for FjallJournal")
         && (JOURNAL_CORE_SOURCE.contains("let _ = e;")
             || JOURNAL_CORE_SOURCE.contains("let _ = self.database.persist"));
 
-    // Then: any implicit durability boundary must not hide a SyncAll failure.
     assert_eq!(explicit_persist_result_api, true);
     assert_eq!(drop_discards_persist_error, false);
     Ok(())
@@ -383,7 +344,6 @@ fn given_journal_shutdown_when_durability_barrier_fails_then_drop_does_not_disca
 #[test]
 fn given_snapshot_after_many_old_events_when_replaying_then_pre_snapshot_work_does_not_exhaust_limit()
 -> Result<(), String> {
-    // Given: many old events exist before the durable snapshot boundary.
     let (_temp, journal) = journal_at_temp_path()?;
     let run = RunId::new(73_004);
     for seq in 0..101_u64 {
@@ -398,24 +358,17 @@ fn given_snapshot_after_many_old_events_when_replaying_then_pre_snapshot_work_do
         return Err("limit of one must be constructible".to_owned());
     };
 
-    // When: replay starts after the snapshot boundary with a one-event collection limit.
     let replayed = journal
         .events_for_run_bounded(run, limit)
         .map_err(|err| err.to_string())?;
 
-    // Then: pre-snapshot entries do not consume scan/collection budget; only seq 100 is returned.
     assert_eq!(replayed, vec![step_started(run, 100, 0)]);
     Ok(())
 }
 
-// ============================================================================
-// vb-esf73: corrupt latest snapshot fallback / fail-closed contract tests
-// ============================================================================
-
 #[test]
 fn given_corrupt_latest_snapshot_when_hydrating_then_exact_corrupt_snapshot_error()
 -> Result<(), String> {
-    // Given: a snapshot whose slot bytes are not valid postcard encoding.
     let run = RunId::new(73_011);
     let corrupt_snapshot = RunSnapshot {
         run,
@@ -426,10 +379,8 @@ fn given_corrupt_latest_snapshot_when_hydrating_then_exact_corrupt_snapshot_erro
     };
     let tail = vec![step_started(run, 2, 0)];
 
-    // When: hydrate_run_frame attempts to decode the corrupt snapshot slots.
     let result = hydrate_run_frame(&corrupt_snapshot, &tail, run);
 
-    // Then: the exact CorruptSnapshot error is returned with the snapshot's run and seq.
     match result {
         Err(RecoveryError::CorruptSnapshot {
             run: found,
@@ -450,7 +401,6 @@ fn given_corrupt_latest_snapshot_when_hydrating_then_exact_corrupt_snapshot_erro
 #[test]
 fn given_corrupt_snapshot_taint_bytes_when_hydrating_then_exact_corrupt_snapshot_error()
 -> Result<(), String> {
-    // Given: a snapshot whose taint bytes are corrupt while slots are valid.
     let run = RunId::new(73_012);
     let value = postcard::to_allocvec(&SlotValue::I64(42)).map_err(|err| err.to_string())?;
     let encoded_slots = postcard::to_allocvec(&vec![(
@@ -470,10 +420,8 @@ fn given_corrupt_snapshot_taint_bytes_when_hydrating_then_exact_corrupt_snapshot
         taint: vec![first_byte, 99, 99],
     };
 
-    // When: hydrate_run_frame attempts to decode the corrupt taint bytes.
     let result = hydrate_run_frame(&corrupt_snapshot, &[], run);
 
-    // Then: the exact CorruptSnapshot error is returned, not a silent fallback.
     match result {
         Err(RecoveryError::CorruptSnapshot {
             run: found,
@@ -494,7 +442,6 @@ fn given_corrupt_snapshot_taint_bytes_when_hydrating_then_exact_corrupt_snapshot
 #[test]
 fn given_corrupt_latest_snapshot_when_replaying_then_tail_events_not_used_as_fallback()
 -> Result<(), String> {
-    // Given: a run with a corrupt latest snapshot and some valid tail events.
     let (_temp, journal) = journal_at_temp_path()?;
     let run = RunId::new(73_013);
     journal
@@ -510,20 +457,14 @@ fn given_corrupt_latest_snapshot_when_replaying_then_tail_events_not_used_as_fal
         .append_journaled(&step_started(run, 2, 0))
         .map_err(|err| err.to_string())?;
 
-    // The corrupt snapshot envelope still has valid magic, so events_for_run
-    // replays tail events normally. Corruption is detected at hydration time,
-    // not during tail event replay. Test the exact fail-closed behavior by
-    // attempting to hydrate the corrupt snapshot directly.
     let snapshot = journal
         .snapshot(run, EventSeq::new(1))
         .map_err(|err| err.to_string())?
         .ok_or("corrupt snapshot must be retrievable")?;
     let tail_events = vec![step_started(run, 2, 0)];
 
-    // When: hydrate_run_frame attempts to decode the corrupt snapshot.
     let result = hydrate_run_frame(&snapshot, &tail_events, run);
 
-    // Then: the exact CorruptSnapshot error is surfaced before any tail processing.
     match result {
         Err(RecoveryError::CorruptSnapshot {
             run: found,
@@ -543,16 +484,12 @@ fn given_corrupt_latest_snapshot_when_replaying_then_tail_events_not_used_as_fal
 
 #[test]
 fn given_missing_snapshot_and_corrupt_snapshot_are_distinct_error_variants() {
-    // Missing snapshot means no record exists; corrupt means a record exists but is unreadable.
     let run = RunId::new(1);
     let seq = EventSeq::new(0);
     let missing = RecoveryError::MissingSnapshot { run, seq };
     let corrupt = RecoveryError::CorruptSnapshot { run, seq };
 
-    // Then: the variants are not equal (distinct fail-closed semantics).
     assert_ne!(missing, corrupt);
-    // And: both are error variants, distinct from success (Ok variant).
-    // RecoveryError has no is_resumable method; check variant names instead.
     assert!(
         matches!(missing, RecoveryError::MissingSnapshot { .. }),
         "missing must be MissingSnapshot variant"
@@ -566,27 +503,17 @@ fn given_missing_snapshot_and_corrupt_snapshot_are_distinct_error_variants() {
 #[test]
 fn given_corrupt_snapshot_payload_digest_mismatch_when_replaying_then_payload_digest_error()
 -> Result<(), String> {
-    // Given: a snapshot record whose envelope digest does not match the payload.
-    // Since FjallJournal keyspaces are pub(crate), we test the fail-closed
-    // semantics through the events_for_run path: the stored record must be
-    // verified against its envelope digest before returning to callers.
     let (_temp, journal) = journal_at_temp_path()?;
     let run = RunId::new(73_014);
     let snapshot = empty_snapshot(run, 1);
 
-    // Write the snapshot normally.
     journal
         .put_snapshot(&snapshot)
         .map_err(|err| err.to_string())?;
 
-    // Replay succeeds with valid snapshot.
     let replayed = journal.events_for_run(run).map_err(|err| err.to_string())?;
     assert_eq!(replayed, Vec::<JournalEvent>::new());
 
-    // Then: verify the journal's source-verification path validates payload digests.
-    // A PayloadDigestMismatch error is the exact fail-closed variant the
-    // storage layer returns when the record's content digest disagrees
-    // with its envelope (e.g., during workflow_source or compiled_ir reads).
     let has_payload_digest_check = JOURNAL_SOURCE.contains("verify_content_digest")
         || JOURNAL_SOURCE.contains("PayloadDigestMismatch");
     assert_eq!(
@@ -599,7 +526,6 @@ fn given_corrupt_snapshot_payload_digest_mismatch_when_replaying_then_payload_di
 #[test]
 fn given_corrupt_snapshot_when_constructing_frame_seed_then_seed_not_produced() -> Result<(), String>
 {
-    // Given: a corrupt snapshot that would produce a frame seed on hydration.
     let run = RunId::new(73_015);
     let snapshot = RunSnapshot {
         run,
@@ -609,10 +535,8 @@ fn given_corrupt_snapshot_when_constructing_frame_seed_then_seed_not_produced() 
         taint: Vec::new(),
     };
 
-    // When: hydration is attempted.
     let result = hydrate_run_frame(&snapshot, &[], run);
 
-    // Then: a frame seed is never produced for corrupt snapshot input.
     match result {
         Err(RecoveryError::CorruptSnapshot { run: found, seq }) => {
             assert_eq!(found, run);

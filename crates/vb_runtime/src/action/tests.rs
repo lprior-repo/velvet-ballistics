@@ -165,7 +165,6 @@ fn len_increases_after_register() {
     assert_eq!(registry.len(), 0);
     assert_eq!(registry.register(contract_fixture(1)), Ok(()));
     assert_eq!(registry.register(contract_fixture(5)), Ok(()));
-    // RP-018: len() counts registered actions, not slot capacity.
     assert_eq!(registry.len(), 2);
 }
 
@@ -204,13 +203,10 @@ fn validate_input_bytes_rejects_when_max_input_bytes_is_zero() -> ActionResult<(
 
 #[test]
 fn action_registry_resolve_returns_correct_contract() -> ActionResult<()> {
-    // Given a registry with one contract
     let mut registry = ActionRegistry::new();
     let contract = contract_fixture(5);
     assert_eq!(registry.register(contract), Ok(()));
-    // When resolving the action
     let result = registry.resolve_compile_time(ActionId::new(5))?;
-    // Then it returns the correct contract with matching id
     assert_eq!(result.id, ActionId::new(5));
     assert_eq!(result.input_slot_count, 1);
     assert_eq!(result.output_slot_count, 1);
@@ -221,22 +217,17 @@ fn action_registry_resolve_returns_correct_contract() -> ActionResult<()> {
 
 #[test]
 fn action_registry_register_fills_gaps() {
-    // Given a registry where action 10 is registered first
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract_fixture(10)), Ok(()));
-    // Then len counts registered actions (RP-018), not slot capacity.
     assert_eq!(registry.len(), 1);
-    // And action 10 resolves correctly
     let resolved = registry.resolve_compile_time(ActionId::new(10));
     assert_eq!(resolved.map(|c| c.id), Ok(ActionId::new(10)));
 }
 
 #[test]
 fn action_registry_dispatch_rejects_mismatched_contract() -> ActionResult<()> {
-    // Given a registry with action 5
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract_fixture(5)), Ok(()));
-    // When dispatching with input for action 5 but a different contract
     let input = input_fixture(5)?;
     let wrong_contract = ActionContract {
         id: ActionId::new(3),
@@ -252,7 +243,6 @@ fn action_registry_dispatch_rejects_mismatched_contract() -> ActionResult<()> {
         required_capabilities: Box::new([]),
     };
     let result = registry.dispatch(&input, &wrong_contract);
-    // Then it returns an UnknownAction error
     assert_eq!(
         result,
         Err(ActionError::UnknownAction {
@@ -264,21 +254,15 @@ fn action_registry_dispatch_rejects_mismatched_contract() -> ActionResult<()> {
 
 #[test]
 fn action_registry_is_not_empty_after_register() {
-    // Given a registry with one action
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract_fixture(1)), Ok(()));
-    // When checking is_empty
-    // Then it is not empty
     assert_eq!(registry.is_empty(), false);
 }
 
 #[test]
 fn action_registry_new_default_matches_new() {
-    // Given a default registry
     let default = ActionRegistry::default();
     let new = ActionRegistry::new();
-    // When comparing
-    // Then both are empty with same len
     assert_eq!(default.is_empty(), true);
     assert_eq!(new.is_empty(), true);
     assert_eq!(default.len(), 0);
@@ -287,13 +271,10 @@ fn action_registry_new_default_matches_new() {
 
 #[test]
 fn action_registry_register_multiple_actions() {
-    // Given a registry
     let mut registry = ActionRegistry::new();
-    // When registering actions 0, 1, 2
     assert_eq!(registry.register(contract_fixture(0)), Ok(()));
     assert_eq!(registry.register(contract_fixture(1)), Ok(()));
     assert_eq!(registry.register(contract_fixture(2)), Ok(()));
-    // Then all resolve correctly
     assert_eq!(
         registry
             .resolve_compile_time(ActionId::new(0))
@@ -317,12 +298,9 @@ fn action_registry_register_multiple_actions() {
 
 #[test]
 fn action_registry_resolve_unregistered_action_fails() {
-    // Given a registry with action 0
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract_fixture(0)), Ok(()));
-    // When resolving unregistered action 5
     let result = registry.resolve_compile_time(ActionId::new(5));
-    // Then it returns UnknownAction
     assert_eq!(
         result,
         Err(ActionError::UnknownAction {
@@ -333,14 +311,11 @@ fn action_registry_resolve_unregistered_action_fails() {
 
 #[test]
 fn action_registry_dispatch_with_correct_contract_succeeds() -> ActionResult<()> {
-    // Given a registry with action 0
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract_fixture(0)), Ok(()));
     let input = input_fixture(0)?;
     let contract = contract_fixture(0);
-    // When dispatching with matching contract
     let result = registry.dispatch(&input, &contract);
-    // Then it succeeds with Suspended outcome
     match result {
         Ok(ActionOutcome::Suspended(ticket)) => {
             assert_eq!(ticket.action, ActionId::new(0));
@@ -367,7 +342,6 @@ fn action_registry_dispatch_with_correct_contract_succeeds() -> ActionResult<()>
 
 #[test]
 fn action_contract_fields_are_preserved() -> ActionResult<()> {
-    // Given a contract with specific fields
     let contract = ActionContract {
         id: ActionId::new(42),
         name: ActionName::new("test-action").unwrap(),
@@ -381,11 +355,9 @@ fn action_contract_fields_are_preserved() -> ActionResult<()> {
         retry_safety: RetrySafety::KeyRequired,
         required_capabilities: Box::new([]),
     };
-    // When registering and resolving
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract), Ok(()));
     let resolved = registry.resolve_compile_time(ActionId::new(42))?;
-    // Then all fields are preserved
     assert_eq!(resolved.id, ActionId::new(42));
     assert_eq!(resolved.input_slot_count, 3);
     assert_eq!(resolved.output_slot_count, 2);
@@ -398,21 +370,16 @@ fn action_contract_fields_are_preserved() -> ActionResult<()> {
 
 #[test]
 fn action_registry_len_increases_with_gap() {
-    // Given a registry with action 5
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract_fixture(5)), Ok(()));
-    // Then len counts registered actions (RP-018), not slot capacity.
     assert_eq!(registry.len(), 1);
 }
 
 #[test]
 fn action_registry_gap_slot_rejects_default_placeholder_id() {
-    // Given a registry with action 5
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract_fixture(5)), Ok(()));
-    // When resolving action 0 (gap slot filled with an internal placeholder)
     let result = registry.resolve_compile_time(ActionId::new(0));
-    // Then the placeholder is not exposed as a registered action.
     assert_eq!(
         result,
         Err(ActionError::UnknownAction {
@@ -423,12 +390,9 @@ fn action_registry_gap_slot_rejects_default_placeholder_id() {
 
 #[test]
 fn action_registry_gap_slot_nondefault_id_fails() {
-    // Given a registry with action 5
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract_fixture(5)), Ok(()));
-    // When resolving action 3 (gap slot with default id, not matching 3)
     let result = registry.resolve_compile_time(ActionId::new(3));
-    // Then it returns UnknownAction
     assert_eq!(
         result,
         Err(ActionError::UnknownAction {
@@ -437,19 +401,12 @@ fn action_registry_gap_slot_nondefault_id_fails() {
     );
 }
 
-// =======================================================================
-// Adversarial BDD tests - action registry attack vectors
-// =======================================================================
-
 #[test]
 fn action_registry_dispatch_unknown_action_returns_exact_error_variant() -> ActionResult<()> {
-    // Given an empty registry
     let registry = ActionRegistry::new();
     let input = input_fixture(99)?;
     let contract = contract_fixture(99);
-    // When dispatching an unknown action
     let result = registry.dispatch(&input, &contract);
-    // Then it returns UnknownAction with the exact action id
     assert_eq!(
         result,
         Err(ActionError::UnknownAction {
@@ -461,20 +418,15 @@ fn action_registry_dispatch_unknown_action_returns_exact_error_variant() -> Acti
 
 #[test]
 fn action_registry_register_then_reregister_same_id_returns_dispatch_failed() {
-    // Given a registry with action 1
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract_fixture(1)), Ok(()));
-    // When registering the same action id again
     let result = registry.register(contract_fixture(1));
-    // Then it returns DispatchFailed (duplicate rejection)
     assert_eq!(result, Err(ActionError::DispatchFailed));
 }
 
 #[test]
 fn action_registry_register_max_action_id_does_not_overflow() {
-    // Given an empty registry
     let mut registry = ActionRegistry::new();
-    // When registering action at max valid index (65534)
     let contract = ActionContract {
         id: ActionId::new(65534),
         name: ActionName::new("test-action").unwrap(),
@@ -489,15 +441,12 @@ fn action_registry_register_max_action_id_does_not_overflow() {
         required_capabilities: Box::new([]),
     };
     let result = registry.register(contract);
-    // Then it succeeds (65534 < 65535 = MAX_REGISTERED_ACTIONS)
     assert_eq!(result, Ok(()));
-    // RP-018: len() counts registered actions, not slot capacity.
     assert_eq!(registry.len(), 1);
 }
 
 #[test]
 fn action_registry_validate_input_bytes_rejects_zero_with_slots() -> ActionResult<()> {
-    // Given a contract with max_input_bytes=0 and input_slot_count=1
     let mut registry = ActionRegistry::new();
     let contract = ActionContract {
         id: ActionId::new(1),
@@ -517,9 +466,7 @@ fn action_registry_validate_input_bytes_rejects_zero_with_slots() -> ActionResul
     let resolved = registry.resolve_compile_time(ActionId::new(1));
     assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(1)));
     let contract = resolved?;
-    // When dispatching
     let result = registry.dispatch(&input, contract);
-    // Then it returns PayloadTooLarge (zero bytes with slots)
     assert_eq!(
         result,
         Err(ActionError::PayloadTooLarge {
@@ -532,7 +479,6 @@ fn action_registry_validate_input_bytes_rejects_zero_with_slots() -> ActionResul
 
 #[test]
 fn action_registry_dispatch_with_contract_zero_bytes_and_zero_slots_succeeds() -> ActionResult<()> {
-    // Given a contract with max_input_bytes=0 and input_slot_count=0
     let mut registry = ActionRegistry::new();
     let contract = ActionContract {
         id: ActionId::new(2),
@@ -552,9 +498,7 @@ fn action_registry_dispatch_with_contract_zero_bytes_and_zero_slots_succeeds() -
     let resolved = registry.resolve_compile_time(ActionId::new(2));
     assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(2)));
     let contract = resolved?;
-    // When dispatching with zero bytes and zero slots
     let result = registry.dispatch(&input, contract);
-    // Then it succeeds (no payload to validate)
     match result {
         Ok(ActionOutcome::Suspended(_)) => {}
         other => {
@@ -579,15 +523,12 @@ fn action_registry_dispatch_with_contract_zero_bytes_and_zero_slots_succeeds() -
 
 #[test]
 fn action_registry_resolve_after_many_registrations_finds_correct_action() -> ActionResult<()> {
-    // Given a registry with actions 0, 5, 10, 20
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract_fixture(0)), Ok(()));
     assert_eq!(registry.register(contract_fixture(5)), Ok(()));
     assert_eq!(registry.register(contract_fixture(10)), Ok(()));
     assert_eq!(registry.register(contract_fixture(20)), Ok(()));
-    // When resolving action 10
     let result = registry.resolve_compile_time(ActionId::new(10))?;
-    // Then it returns the correct contract
     assert_eq!(result.id, ActionId::new(10));
     assert_eq!(result.input_slot_count, 1);
     Ok(())
@@ -610,13 +551,11 @@ fn registered_contracts_returns_only_real_contracts_sorted_by_action_id() {
         listed,
         vec![ActionId::new(2), ActionId::new(5), ActionId::new(10)]
     );
-    // RP-018: len() counts registered actions, not slot capacity.
     assert_eq!(registry.len(), 3);
 }
 
 #[test]
 fn action_registry_dispatch_returns_ticket_with_correct_action_from_input() -> ActionResult<()> {
-    // Given a registry with action 3
     let mut registry = ActionRegistry::new();
     assert_eq!(registry.register(contract_fixture(3)), Ok(()));
     let ticket = ActionTicket {
@@ -634,9 +573,7 @@ fn action_registry_dispatch_returns_ticket_with_correct_action_from_input() -> A
     let resolved = registry.resolve_compile_time(ActionId::new(3));
     assert_eq!(resolved.as_ref().map(|c| c.id), Ok(ActionId::new(3)));
     let contract = resolved?;
-    // When dispatching
     let result = registry.dispatch(&input, contract);
-    // Then the returned ticket carries the input ticket's fields
     match result {
         Ok(ActionOutcome::Suspended(ticket)) => {
             assert_eq!(ticket.action, ActionId::new(3));
@@ -665,10 +602,6 @@ fn action_registry_dispatch_returns_ticket_with_correct_action_from_input() -> A
     }
     Ok(())
 }
-
-// ========================================================================
-// IdempotencyTracker tests
-// ========================================================================
 
 #[test]
 fn idempotency_tracker_new_is_empty() {
@@ -846,9 +779,6 @@ fn validate_input_bytes_rejects_positive_limit_overflow() -> ActionResult<()> {
 
 #[test]
 fn len_counts_registered_actions_not_sparse_slots_vb_atmh2() {
-    // RP-018: ActionRegistry::len must report the number of registered
-    // actions, not the backing slot vector length. Registering a single
-    // high-id action must NOT make len() report (id + 1) slots.
     let mut registry = ActionRegistry::new();
     let high_id: u16 = 1000;
     assert_eq!(registry.register(contract_fixture(high_id)), Ok(()));

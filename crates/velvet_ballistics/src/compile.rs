@@ -1,5 +1,3 @@
-//! Module: compile
-
 use crate::app_impl::prelude::*;
 
 pub(crate) fn cmd_compile(
@@ -16,17 +14,12 @@ pub(crate) fn cmd_compile(
     let compiled = match vb_compile::compile_workflow(&bytes) {
         Ok(c) => c,
         Err(errors) => {
-            if output != OutputFormat::Text {
-                write_failure_message(
-                    &compile_errors_message(&errors.0),
-                    output,
-                    CliExitCode::CompileFailed,
-                );
-            } else {
-                for err in &errors.0 {
-                    errln!("compile error: {err}");
-                }
-            }
+            crate::source_diagnostic::report_compile_errors(
+                &bytes,
+                &errors.0,
+                output,
+                CliExitCode::CompileFailed,
+            );
             return CliExitCode::CompileFailed.into();
         }
     };
@@ -36,8 +29,6 @@ pub(crate) fn cmd_compile(
 
     match emit {
         EmitTarget::Ir => {
-            // Serialize the compiled workflow parts using postcard.
-            // WorkflowParts is Serialize+Deserialize; CompiledWorkflow itself is not.
             let parts = compiled.to_parts();
             let encoded = match postcard::to_allocvec(&parts) {
                 Ok(data) => data,

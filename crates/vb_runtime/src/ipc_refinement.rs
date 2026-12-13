@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Production API bindings for IPC synchronization proof obligations.
-//!
-//! These helpers expose small, side-effect-free summaries of production types so
-//! proof evidence can refer to real constructors and state APIs instead of a
-//! detached witness-only model.
 
 use std::time::Instant;
 
@@ -18,42 +13,30 @@ use crate::shard::types::{
     MAX_COMMAND_QUEUE_CAPACITY, RuntimeEvent, RuntimeState, ShardCommandQueue,
 };
 
-/// REFINE-IPC-001: production admission record mapped to strict admission facts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StrictAdmissionRefinement {
-    /// The production admission record carries the expected artifact digest.
     pub artifact_digest_matches: bool,
-    /// The production admission record carries the expected run id.
     pub run_id_matches: bool,
-    /// The production admission record carries the expected policy.
     pub policy_matches: bool,
 }
 
 impl StrictAdmissionRefinement {
-    /// Returns true when all strict-admission production facts agree.
     #[must_use]
     pub const fn is_refined(self) -> bool {
         self.artifact_digest_matches && self.run_id_matches && self.policy_matches
     }
 }
 
-/// REFINE-IPC-002: production bounded queue mapped to capacity proof facts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QueueCapacityRefinement {
-    /// Current queue depth.
     pub len: usize,
-    /// Configured queue capacity.
     pub capacity: usize,
-    /// Remaining queue slots reported by the production API.
     pub remaining_capacity: usize,
-    /// Whether the production queue reports full.
     pub is_full: bool,
-    /// Maximum accepted command queue capacity.
     pub bounded_capacity: usize,
 }
 
 impl QueueCapacityRefinement {
-    /// Returns true when production queue observations satisfy capacity facts.
     #[must_use]
     pub const fn is_refined(self) -> bool {
         self.len <= self.capacity
@@ -63,31 +46,21 @@ impl QueueCapacityRefinement {
     }
 }
 
-/// REFINE-IPC-003: production runtime event/state mapped to terminal facts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TerminalTransitionRefinement {
-    /// Whether this production event is terminal.
     pub event_is_terminal: bool,
-    /// Whether this production state is resumable.
     pub state_is_resumable: bool,
 }
 
-/// REFINE-IPC-004: production timer wheel mapped to timer proof facts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TimerRefinement {
-    /// Pending timer count before a production timer operation.
     pub before_len: usize,
-    /// Pending timer count after a production timer operation.
     pub after_len: usize,
-    /// Number of timers fired by the production operation.
     pub fired_count: usize,
-    /// Whether the queried run still has a pending timer after the operation.
     pub run_still_pending: bool,
 }
 
 impl TimerRefinement {
-    /// Returns true when a fire operation does not increase pending timers and
-    /// fired entries account for the observed decrease.
     #[must_use]
     pub const fn fire_is_refined(self) -> bool {
         self.after_len <= self.before_len
@@ -95,31 +68,25 @@ impl TimerRefinement {
             && self.before_len.saturating_sub(self.after_len) == self.fired_count
     }
 
-    /// Returns true when a cancel operation leaves no timer for the cancelled run.
     #[must_use]
     pub const fn cancel_is_refined(self) -> bool {
         self.after_len <= self.before_len && !self.run_still_pending
     }
 }
 
-/// REFINE-IPC-005: production shard status mapped to shutdown facts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShutdownRefinement {
-    /// Production status reports shutdown has started.
     pub shutting_down: bool,
-    /// Production status reports the shard is still running.
     pub running: bool,
 }
 
 impl ShutdownRefinement {
-    /// Returns true when shutdown implies admission is closed for new work.
     #[must_use]
     pub const fn admission_closed(self) -> bool {
         self.shutting_down
     }
 }
 
-/// Binds `RunAdmission` accessors to REFINE-IPC-001 facts.
 #[must_use]
 pub fn strict_admission_refinement(
     admission: &RunAdmission,
@@ -134,7 +101,6 @@ pub fn strict_admission_refinement(
     }
 }
 
-/// Binds `ShardCommandQueue` accessors to REFINE-IPC-002 facts.
 #[must_use]
 pub fn queue_capacity_refinement(queue: &ShardCommandQueue) -> QueueCapacityRefinement {
     QueueCapacityRefinement {
@@ -146,7 +112,6 @@ pub fn queue_capacity_refinement(queue: &ShardCommandQueue) -> QueueCapacityRefi
     }
 }
 
-/// Binds `RuntimeEvent`/`RuntimeState` predicates to REFINE-IPC-003 facts.
 #[must_use]
 pub fn terminal_transition_refinement(
     event: RuntimeEvent,
@@ -158,7 +123,6 @@ pub fn terminal_transition_refinement(
     }
 }
 
-/// Fires expired timers and returns REFINE-IPC-004 facts from the production wheel.
 pub fn timer_fire_refinement(wheel: &mut TimerWheel, now: Instant, run: RunId) -> TimerRefinement {
     let before_len = wheel.len();
     let fired_count = wheel.fire_expired(now).len();
@@ -171,7 +135,6 @@ pub fn timer_fire_refinement(wheel: &mut TimerWheel, now: Instant, run: RunId) -
     }
 }
 
-/// Cancels a timer and returns REFINE-IPC-004 facts from the production wheel.
 pub fn timer_cancel_refinement(wheel: &mut TimerWheel, run: RunId) -> TimerRefinement {
     let before_len = wheel.len();
     let _cancelled = wheel.cancel(run);
@@ -184,7 +147,6 @@ pub fn timer_cancel_refinement(wheel: &mut TimerWheel, run: RunId) -> TimerRefin
     }
 }
 
-/// Binds `ShardStatus` to REFINE-IPC-005 shutdown facts.
 #[must_use]
 pub const fn shutdown_refinement(status: ShardStatus) -> ShutdownRefinement {
     ShutdownRefinement {

@@ -1,51 +1,15 @@
 #![forbid(unsafe_code)]
-//! Postcard newtype compatibility tests for `vb-dybj`.
-//!
-//! Freezes golden Postcard byte fixtures for `RunId`, `WorkflowDigest`, and
-//! `RecordKind` surfaces so that accidental wire-format changes are caught
-//! before they land.  Also asserts that malformed inputs (trailing bytes,
-//! missing bytes) are rejected with typed errors.
-//!
-//! # Migration
-//!
-//! If a golden-byte constant must change, the commit message **must** include
-//! the tag `vb-dybj-golden-fixture-migration` and the changelog must document
-//! (a) which surface changed, (b) the before/after bytes, and (c) the
-//! forward-compatibility plan.  Editing any fixture constant without that
-//! documentation is a breaking change that will cause these tests to fail.
 
-// ---------------------------------------------------------------------------
-// Frozen golden-byte fixtures
-// ---------------------------------------------------------------------------
-
-/// RunId ZERO golden Postcard bytes.
-///
-/// Postcard encodes `u64` (and therefore `RunId`) as a varint.
-/// `0_u64` → 1 byte: `0x00`.
-///
-/// Migration required name: `vb-dybj-run-id-zero-2026`
 #[rustfmt::skip]
 const RUN_ID_ZERO_POSTCARD_BYTES: &[u8] = &[
     0x00,
 ];
 
-/// RunId MAX (u64::MAX) golden Postcard bytes.
-///
-/// Postcard varint for `u64::MAX` (0xFFFF_FFFF_FFFF_FFFF):
-/// 9 × 0xFF continuation bytes + 1 × 0x01 terminator = 10 bytes.
-///
-/// Migration required name: `vb-dybj-run-id-max-2026`
 #[rustfmt::skip]
 const RUN_ID_MAX_POSTCARD_BYTES: &[u8] = &[
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01,
 ];
 
-/// WorkflowDigest all-zero golden Postcard bytes.
-///
-/// Postcard serialises `[u8; 32]` as 32 raw bytes (no length prefix in the
-/// default serde-via-slice path for fixed-size arrays).
-///
-/// Migration required name: `vb-dybj-workflow-digest-zero-2026`
 #[rustfmt::skip]
 const WORKFLOW_DIGEST_ZERO_POSTCARD_BYTES: &[u8] = &[
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -54,11 +18,6 @@ const WORKFLOW_DIGEST_ZERO_POSTCARD_BYTES: &[u8] = &[
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 ];
 
-/// WorkflowDigest nontrivial-pattern golden Postcard bytes.
-///
-/// Uses bytes `[0x00, 0x01, 0x02, ..., 0x1F]` (ascending 0..32).
-///
-/// Migration required name: `vb-dybj-workflow-digest-pattern-2026`
 #[rustfmt::skip]
 const WORKFLOW_DIGEST_PATTERN_POSTCARD_BYTES: &[u8] = &[
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
@@ -67,44 +26,21 @@ const WORKFLOW_DIGEST_PATTERN_POSTCARD_BYTES: &[u8] = &[
     0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
 ];
 
-/// RecordKind::RunHeader Postcard-enum golden bytes.
-///
-/// Serde's default enum derive serialises variants by declaration-order
-/// index (zero-based), not by the explicit `#[repr(u16)]` discriminant.
-/// RunHeader is the **3rd** declared variant → index 2.
-/// Postcard varint for 2 is `[0x02]`.
-///
-/// **This surface differs from `RecordKind::id()` (envelope u16 LE).**
-///
-/// Migration required name: `vb-dybj-record-kind-run-header-2026`
 #[rustfmt::skip]
 const RECORD_KIND_RUN_HEADER_POSTCARD_BYTES: &[u8] = &[
     0x02,
 ];
 
-/// RecordKind::RunAccepted Postcard-enum golden bytes.
-///
-/// RunAccepted is the **4th** declared variant → index 3.
-/// Postcard varint for 3 is `[0x03]`.
-///
-/// **This surface differs from `RecordKind::id()` (envelope u16 LE).**
-///
-/// Migration required name: `vb-dybj-record-kind-run-accepted-2026`
 #[rustfmt::skip]
 const RECORD_KIND_RUN_ACCEPTED_POSTCARD_BYTES: &[u8] = &[
     0x03,
 ];
 
-/// Canonical migration tag referenced by every golden-fixture constant.
 pub const MIGRATION_REQUIRED_TAG: &str = "vb-dybj-golden-fixture-migration";
 
-// =========================================================================
-// Sub-module: run_id
-// =========================================================================
 mod run_id {
     use vb_core::RunId;
 
-    /// Serialise `T` with postcard.  The test fails on serialisation errors.
     fn serialise<T: serde::Serialize>(value: &T) -> Vec<u8> {
         postcard::to_allocvec(value)
             .ok()
@@ -207,9 +143,6 @@ mod run_id {
     }
 }
 
-// =========================================================================
-// Sub-module: workflow_digest
-// =========================================================================
 mod workflow_digest {
     use vb_core::WorkflowDigest;
 
@@ -300,9 +233,6 @@ mod workflow_digest {
     }
 }
 
-// =========================================================================
-// Sub-module: record_kind
-// =========================================================================
 mod record_kind {
     use vb_storage::records::RecordKind;
 
@@ -373,14 +303,9 @@ mod record_kind {
     }
 }
 
-// =========================================================================
-// Sub-module: trailing_bytes
-// =========================================================================
 mod trailing_bytes {
     use vb_core::{RunId, WorkflowDigest};
 
-    /// Exact-value decode: deserialise `T` and reject any unconsumed trailing bytes.
-    /// Returns `Ok(value)` on success, `Err(message)` if trailing data exists.
     fn exact_decode_rejecting_trailing<T: serde::de::DeserializeOwned>(
         bytes: &[u8],
     ) -> Result<T, String> {
@@ -488,9 +413,6 @@ mod trailing_bytes {
     }
 }
 
-// =========================================================================
-// Sub-module: missing_bytes
-// =========================================================================
 mod missing_bytes {
     use vb_storage::codec::decode_record_header;
     use vb_storage::constants::{
@@ -550,8 +472,6 @@ mod missing_bytes {
 
     #[test]
     fn decode_record_returns_postcard_decode_failed_for_corrupted_payload() {
-        // Strategy: build a syntactically valid header that declares a payload,
-        // then attach random bytes so that Postcard decode fails on the payload.
         use vb_storage::codec::encode_record_header;
         use vb_storage::records::RecordKind;
 
@@ -605,9 +525,6 @@ mod missing_bytes {
     }
 }
 
-// =========================================================================
-// Sub-module: migration_required
-// =========================================================================
 mod migration_required {
     use vb_core::RunId;
 

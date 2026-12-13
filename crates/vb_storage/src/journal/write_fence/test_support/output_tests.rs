@@ -1,4 +1,3 @@
-//! Staged output-budget controls; no OS-process result is inferred from these models.
 use super::output::{CaptureSignals, STREAM_BYTES, capture, finish};
 use super::{CHILD_ROOT, ChildControl, OwnedChild, TestResult, WaitLimits, run_watchdog_child};
 use std::cell::Cell;
@@ -7,7 +6,6 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
-// Shared watchdog contract: fixed retained and probe byte budgets.
 const CONTRACT_RETAINED_BYTES: usize = 4_096;
 const CONTRACT_PROBE_BYTES: usize = 4_097;
 

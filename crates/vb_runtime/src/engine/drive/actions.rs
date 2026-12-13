@@ -1,9 +1,5 @@
 #![forbid(unsafe_code)]
 
-//! Action-related drive helpers: emit slot evidence, locate the
-//! collected/next/finished slot for a node, and compute the maximum
-//! parallel-in-flight branch count for the workflow.
-
 use vb_core::frame::RunFrame;
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow};
@@ -34,10 +30,6 @@ pub(super) fn emit_error_slot_evidence(
     Ok(())
 }
 
-/// Emits a `SlotWritten` evidence event for the just-finished step when
-/// the node has a collect-style output slot or a plain `output` slot.
-/// `read_slot` errors are recorded on the drive state (RE-004) and the
-/// function returns Ok — push_* capacity errors still propagate via `?`.
 pub(crate) fn emit_slot_evidence(
     run: &RunFrame,
     evidence: &mut EvidenceCollector,
@@ -106,10 +98,6 @@ fn emit_plain_slot_evidence(
         .map_err(RuntimeEngineError::Core)
 }
 
-/// Returns the slot whose `SlotWritten` evidence should carry the
-/// extra pagination state (collect family). For `CollectStart` nodes,
-/// the source slot is preferred over the (possibly missing) output slot
-/// so the first page still emits a collect-bearing event.
 fn collect_written_slot(node: &CompiledNode) -> Option<SlotIdx> {
     match &node.kind {
         CompiledNodeKind::CollectStart { source, .. } => match node.output.slot() {
@@ -121,8 +109,6 @@ fn collect_written_slot(node: &CompiledNode) -> Option<SlotIdx> {
     }
 }
 
-/// Uses the constructor's shared active-branch bound. Representation overflow
-/// retains the runtime BranchLimitExceeded defense for unchecked artifacts.
 pub(crate) fn compute_max_parallel_in_flight(plan: &CompiledWorkflow) -> RuntimeEngineResult<u16> {
     vb_core::budget::compute_max_parallel_in_flight(
         (0..plan.node_count()).filter_map(|index| plan.node(StepIdx::new(index))),

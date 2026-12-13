@@ -1,5 +1,3 @@
-//! Retains actual failure-issued checkpoint payloads, including their action registry.
-
 use super::*;
 use vb_core::action::{ActionFailure, ActionFailureCode, RetryPolicy};
 use vb_core::value::Taint;
@@ -88,7 +86,6 @@ fn issue(root: &Path, registered: bool) -> TestResult {
         .lookup_pending_action_ticket(run, 0)
         .ok_or("missing first ticket")?;
     if registered {
-        // Preserve the provider-committed/runtime-uncompleted crash window.
         let grant = catalog.issue_register_grant(&artifact, ticket, scope())?;
         let mut register = FjallRegister::open(&root.join("register"), 8)?;
         let receipt = register.execute(&grant, ticket, 42)?;

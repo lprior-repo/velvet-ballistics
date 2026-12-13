@@ -1,9 +1,6 @@
 #[test]
 fn largest_attempt_is_a_valid_binding_for_deny_and_approve()
 -> Result<(), Box<dyn std::error::Error>> {
-    // `attempt` is a u16 with no overflow error; the boundary is u16::MAX.
-    // It is accepted: a denial there mints no receipt, and an approval there
-    // mints a receipt whose binding and replayed digest carry u16::MAX.
     let mut gate = bound_gate();
     gate.binding.attempt = u16::MAX;
     let denied = evaluate_bound_decision(
@@ -57,8 +54,6 @@ fn largest_attempt_is_a_valid_binding_for_deny_and_approve()
 #[test]
 fn overflowing_deadline_opening_is_rejected_at_admission_recovery_and_replay()
 -> Result<(), Box<dyn std::error::Error>> {
-    // An opening whose opened_at + timeout_ms overflows has no decision window.
-    // It must fail closed when journal state is rebuilt, never recover as open.
     let gate = bound_gate();
     let opened_at = u64::MAX
         .checked_sub(100)
@@ -99,8 +94,6 @@ fn overflowing_deadline_opening_is_rejected_at_admission_recovery_and_replay()
 #[test]
 fn deadline_exact_fit_recovers_and_one_past_fails_closed() -> Result<(), Box<dyn std::error::Error>>
 {
-    // deadline = opened_at + timeout_ms; the latest opening with a representable
-    // deadline is u64::MAX - timeout_ms, and one millisecond later must fail closed.
     let gate = bound_gate();
     let timeout = gate.gate.timeout_ms;
     let exact = u64::MAX
@@ -110,7 +103,6 @@ fn deadline_exact_fit_recovers_and_one_past_fails_closed() -> Result<(), Box<dyn
         .checked_add(1)
         .ok_or("exact opening already u64::MAX")?;
 
-    // The decision lands at the inclusive deadline, the latest instant the window admits.
     let mut decision = input(GateDecision::Approve);
     decision.decided_at_ms = u64::MAX;
     let approved = evaluate_bound_decision(
@@ -172,8 +164,6 @@ fn deadline_exact_fit_recovers_and_one_past_fails_closed() -> Result<(), Box<dyn
 #[test]
 fn empty_requester_identity_is_rejected_before_any_decision_is_minted()
 -> Result<(), Box<dyn std::error::Error>> {
-    // `ApproverId::new` refuses empty identities, but the field is public and
-    // serde can produce one; the decision path must refuse it, not journal it.
     let gate = bound_gate();
     let empty_requester = ApproverId {
         value: String::new(),

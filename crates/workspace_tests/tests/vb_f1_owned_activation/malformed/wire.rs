@@ -4,8 +4,6 @@ use vb_storage::constants::{
     KEYSPACE_RUN_EVENT, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
 };
 
-// Adversarial persisted fixtures only: mutate after canonical commit and close.
-// Positive activation always uses the untouched actual atomic submission.
 pub(super) fn replace(
     case: &Case,
     keyspace: &str,

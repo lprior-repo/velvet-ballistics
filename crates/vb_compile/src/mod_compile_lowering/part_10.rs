@@ -192,7 +192,6 @@ pub(super) fn compile_aggregate(
         done,
         &mut SlotCompiler::new(),
     )?;
-    // ReduceFinish (index 2) chains to the next step.
     if let Some(finish) = nodes.get_mut(2) {
         finish.routing.next = next.into();
     }

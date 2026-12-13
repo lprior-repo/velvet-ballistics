@@ -1,4 +1,3 @@
-    // --- Envelope validation (tests 45-47) ---
 
     #[test]
     fn decode_valid_envelope_produces_exact_record() {
@@ -55,7 +54,6 @@
         assert_eq!(header.len(), 60, "encoded header must be exactly 60 bytes");
     }
 
-    // --- Cross-keyspace atomicity (tests 48-60) ---
 
     #[test]
     fn batch_atomic_all_or_nothing_workflow_source_and_ir() {
@@ -459,8 +457,6 @@
         let result = journal2
             .events_for_run(run)
             .expect("events_for_run succeeds");
-        // Journaled durability does not guarantee persistence without flush
-        // Either the event is present (Fjall flushed on drop) or absent (acceptable)
         assert!(result.len() <= 1, "at most one event expected");
     }
 
@@ -958,8 +954,6 @@
         for run_id in [RunId::new(10), RunId::new(20), RunId::new(30)] {
             journal.put_status_index(state, ts, run_id).expect("put");
         }
-        // All three runs should be indexable under the same state
-        // (verification via no-error roundtrip)
     }
 
     #[test]
@@ -970,7 +964,6 @@
         for run_id in [RunId::new(1), RunId::new(2), RunId::new(3)] {
             journal.put_workflow_index(wf, run_id).expect("put");
         }
-        // All three runs indexed under same workflow
     }
 
     #[test]
@@ -989,7 +982,6 @@
         let temp_dir = tempfile::tempdir().expect("setup: tempdir");
         let journal = FjallJournal::open(temp_dir.path(), None).expect("setup: journal open");
         let run = RunId::new(9060);
-        // Write contiguous events 0..2, then verify seq 0 and 1 are present
         let digest = WorkflowDigest::from_bytes([1; 32]);
         journal
             .append_strict(&JournalEvent::RunAccepted {
@@ -1033,15 +1025,11 @@
             })
             .expect("rh");
         batch.commit().expect("commit");
-        // All three must be present — batch is atomic
         assert!(journal.workflow_source(digest).expect("g1").is_some());
         assert!(journal.compiled_ir(ir_record.digest).expect("g2").is_some());
         assert!(journal.run_header(run).expect("g3").is_some());
     }
 
-    // =====================================================================
-    // vb-apn5: Single-server database lock enforcement tests
-    // =====================================================================
 
     #[test]
     fn test_first_open_succeeds_and_creates_lock_file() {
@@ -1061,7 +1049,7 @@
         {
             let _journal =
                 FjallJournal::open(temp.path(), None).expect("first open should succeed");
-        } // journal dropped here, lock released
+        }
         let result = FjallJournal::open(temp.path(), None);
         assert!(result.is_ok(), "re-open after drop must succeed");
     }
@@ -1071,8 +1059,6 @@
         let temp = tempfile::tempdir().expect("tempdir creation should succeed");
         let _journal = FjallJournal::open(temp.path(), None).expect("first open should succeed");
         let result = FjallJournal::open(temp.path(), None);
-        // Same-process: flock allows it, but Fjall detects the open database.
-        // Cross-process: ProcessLockHeld would be returned first.
         assert!(
             result.is_err(),
             "second open in same process must fail (Fjall detects open DB)"
@@ -1114,7 +1100,6 @@
         );
     }
 
-    // ══ vb-hbav B19: JournalError exhaustiveness compile-time check ════════
     #[test]
     fn journal_error_match_covers_all_variants() {
         fn _exhaustive_match(e: &JournalError) -> &'static str {

@@ -1,12 +1,3 @@
-//! VB-CONC-002: Action completion vs cancel race
-//!
-//! Model: ActionTicket and Action completion arriving while cancel is pending.
-//! Invariant: exactly one of (completed, cancelled, pending) is true at any time.
-//!
-//! Obligation: VB-CONC-002
-//! Verifier: loom
-//! Command: RUSTFLAGS="--cfg loom" cargo test -p vb_runtime action_completion_cancel
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
