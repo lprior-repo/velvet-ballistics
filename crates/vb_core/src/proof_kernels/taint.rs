@@ -1,8 +1,3 @@
-//! Taint lattice proof kernel.
-//!
-//! This is a tiny, pure, sequential Rust kernel for taint lattice verification.
-//! Suitable for Verus/Aeneas extraction to Lean.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Taint {

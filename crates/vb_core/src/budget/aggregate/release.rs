@@ -1,16 +1,7 @@
-//! Tenant cost release on a shard usage snapshot.
-
 use super::{AggregateBudgetError, ShardUsageSnapshot};
 use crate::ids::TenantId;
 
 impl ShardUsageSnapshot {
-    /// Releases admitted cost for a tenant after a terminal, cancelled,
-    /// failed, shut-down, or reconciled run.
-    ///
-    /// Releasing more than the recorded total, or releasing a tenant that
-    /// has no entry, is a typed underflow and leaves the snapshot unchanged.
-    /// Releasing the exact total removes the entry; other tenants are not
-    /// touched. A zero total entry is removed rather than retained.
     pub fn release_tenant_cost(
         &mut self,
         tenant: TenantId,

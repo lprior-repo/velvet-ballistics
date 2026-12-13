@@ -1,4 +1,3 @@
-    // --- Reinitialize fully resets step states ---
 
     #[test]
     fn frame_reinitialize_resets_all_step_states_to_pending() -> CoreResult<()> {
@@ -20,7 +19,6 @@
         Ok(())
     }
 
-    // --- All step state transitions are reachable via mark_ methods ---
 
     #[test]
     fn frame_all_step_state_variants_are_reachable() -> CoreResult<()> {
@@ -56,17 +54,12 @@
         Ok(())
     }
 
-    // =========================================================================
-    // Slot lifecycle security regression tests
-    // =========================================================================
 
-    // --- Bug 1 fix: write_taint rejects uninitialized slot (prevents taint/value desync) ---
 
     #[test]
     fn security_write_taint_on_uninitialized_slot_returns_slot_uninitialized() -> CoreResult<()> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
 
-        // Slot 0 has never been written -- taint write must be rejected
         let result = frame.write_taint(SlotIdx::ZERO, Taint::Secret);
         assert_eq!(
             result,
@@ -75,16 +68,12 @@
             })
         );
 
-        // Taint must remain Clean (the default), not Secret
-        // Note: read_taint also now requires the slot to be initialized,
-        // so we verify by writing a value first, then checking taint.
         frame.write_slot(SlotIdx::ZERO, SlotValue::I64(1))?;
         assert_eq!(frame.read_taint(SlotIdx::ZERO)?, Taint::Clean);
 
         Ok(())
     }
 
-    // --- Bug 1 fix: read_taint rejects uninitialized slot ---
 
     #[test]
     fn security_read_taint_on_uninitialized_slot_returns_slot_uninitialized() -> CoreResult<()> {
@@ -101,7 +90,6 @@
         Ok(())
     }
 
-    // --- Bug 1 fix: write_taint succeeds on initialized slot ---
 
     #[test]
     fn security_write_taint_on_initialized_slot_succeeds() -> CoreResult<()> {
@@ -114,13 +102,11 @@
         Ok(())
     }
 
-    // --- Bug 2 fix: read_slot distinguishes uninitialized from out-of-bounds ---
 
     #[test]
     fn security_read_slot_distinguishes_uninitialized_from_out_of_bounds() -> CoreResult<()> {
         let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
 
-        // Slot 0 exists but is uninitialized -- returns SlotUninitialized
         assert_eq!(
             frame.read_slot(SlotIdx::ZERO),
             Err(CoreError::SlotUninitialized {
@@ -128,7 +114,6 @@
             })
         );
 
-        // Slot 99 does not exist -- returns SlotOutOfBounds
         assert_eq!(
             frame.read_slot(SlotIdx::new(99)),
             Err(CoreError::SlotOutOfBounds {
@@ -139,7 +124,6 @@
         Ok(())
     }
 
-    // --- Regression: overwrite of initialized slot is allowed (write-in-place semantics) ---
 
     #[test]
     fn security_overwrite_initialized_slot_succeeds() -> CoreResult<()> {
@@ -148,14 +132,12 @@
         frame.write_slot(SlotIdx::ZERO, SlotValue::I64(10))?;
         assert_eq!(frame.read_slot(SlotIdx::ZERO)?, &SlotValue::I64(10));
 
-        // Overwrite is allowed (no write-once enforcement)
         frame.write_slot(SlotIdx::ZERO, SlotValue::Bool(false))?;
         assert_eq!(frame.read_slot(SlotIdx::ZERO)?, &SlotValue::Bool(false));
 
         Ok(())
     }
 
-    // --- Regression: read_taint on out-of-bounds slot returns SlotOutOfBounds ---
 
     #[test]
     fn security_read_taint_out_of_bounds_returns_slot_out_of_bounds() -> CoreResult<()> {
@@ -171,7 +153,6 @@
         Ok(())
     }
 
-    // --- Regression: write_taint on out-of-bounds slot returns SlotOutOfBounds ---
 
     #[test]
     fn security_write_taint_out_of_bounds_returns_slot_out_of_bounds() -> CoreResult<()> {
@@ -187,22 +168,16 @@
         Ok(())
     }
 
-    // --- Regression: write_taint after slot cleared by overwrite to None ---
 
     #[test]
     fn security_write_taint_after_slot_cleared_returns_uninitialized() -> CoreResult<()> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 1)?;
 
-        // Initialize and verify
         frame.write_slot_with_taint(SlotIdx::ZERO, SlotValue::I64(1), Taint::Secret)?;
         assert_eq!(frame.read_taint(SlotIdx::ZERO)?, Taint::Secret);
 
-        // Overwrite with None-equivalent (clear via write_slot_with_taint not possible,
-        // but write_slot sets the value directly)
-        // After reinitialize, the slot should be cleared
         frame.reinitialize(RunId::new(2), StepIdx::ZERO, 2, 1)?;
 
-        // Now write_taint should fail because slot is uninitialized again
         assert_eq!(
             frame.write_taint(SlotIdx::ZERO, Taint::Secret),
             Err(CoreError::SlotUninitialized {
@@ -213,9 +188,6 @@
         Ok(())
     }
 
-    // =========================================================================
-    // Parallel in-flight tracking tests
-    // =========================================================================
 
     #[test]
     fn parallel_in_flight_tracks_peak_when_spawning_branches() -> CoreResult<()> {
@@ -326,31 +298,21 @@
         Ok(())
     }
 
-    // =========================================================================
-    // Step state machine: terminal-state isolation tests
-    // =========================================================================
 
-    /// VB-CORE-STATE-001: Terminal states (Succeeded, Failed, Cancelled, Skipped)
-    /// block ALL transitions out, but allow idempotent re-mark (same→same).
-    /// Modeled in TLA+ by StepState.tla.
     #[test]
     fn ut_terminal_state_blocks_transitions() -> CoreResult<()> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 1)?;
 
-        // Transition each step to a different terminal state.
         frame.mark_succeeded(StepIdx::ZERO)?;
         frame.mark_failed(StepIdx::new(1))?;
         frame.mark_cancelled(StepIdx::new(2))?;
         frame.mark_skipped(StepIdx::new(3))?;
 
-        // Idempotent re-mark: same state → same state is always valid.
         assert_eq!(frame.mark_succeeded(StepIdx::ZERO), Ok(()));
         assert_eq!(frame.mark_failed(StepIdx::new(1)), Ok(()));
         assert_eq!(frame.mark_cancelled(StepIdx::new(2)), Ok(()));
         assert_eq!(frame.mark_skipped(StepIdx::new(3)), Ok(()));
 
-        // Terminal states cannot transition to any other state.
-        // Succeeded cannot go to anything else.
         assert_eq!(
             frame.mark_running(StepIdx::ZERO),
             Err(CoreError::InternalInvariantViolation {
@@ -370,7 +332,6 @@
             })
         );
 
-        // Failed cannot go to anything else.
         assert_eq!(
             frame.mark_running(StepIdx::new(1)),
             Err(CoreError::InternalInvariantViolation {
@@ -390,7 +351,6 @@
             })
         );
 
-        // Cancelled cannot go to anything else.
         assert_eq!(
             frame.mark_running(StepIdx::new(2)),
             Err(CoreError::InternalInvariantViolation {
@@ -404,7 +364,6 @@
             })
         );
 
-        // Skipped cannot go to anything else.
         assert_eq!(
             frame.mark_running(StepIdx::new(3)),
             Err(CoreError::InternalInvariantViolation {

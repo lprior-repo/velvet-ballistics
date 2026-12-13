@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! VB-CORE-RESOURCE-004: Resource budget boundedness verification
-//!
-//! Property: Resource budget operations with bounded values never exceed
-//! u64::MAX and return proper errors for overflow conditions.
-//!
-//! This harness verifies resource budget boundedness.
 
 use crate::budget::{AggregateResourceBudget, AggregateResourceUsage};
 
@@ -41,7 +35,6 @@ fn zero_budget() -> AggregateResourceBudget {
     }
 }
 
-/// VB-CORE-RESOURCE-004 H1: try_add_budget with small values succeeds
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_resource_add_small_values() {
@@ -107,7 +100,6 @@ fn kani_resource_add_small_values() {
     kani::assert(result.is_ok(), "small budget addition succeeds");
 }
 
-/// VB-CORE-RESOURCE-004 H2: try_add_budget with overflow returns error
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_resource_add_overflow() {
@@ -125,7 +117,6 @@ fn kani_resource_add_overflow() {
     kani::assert(result.is_err(), "MAX+1 overflow returns error");
 }
 
-/// VB-CORE-RESOURCE-004 H3: try_subtract_budget with underflow returns error
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_resource_sub_underflow() {
@@ -146,7 +137,6 @@ fn kani_resource_sub_underflow() {
     );
 }
 
-/// VB-CORE-RESOURCE-004 H4: try_subtract_budget with exact match succeeds
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_resource_sub_exact_match() {
@@ -165,7 +155,6 @@ fn kani_resource_sub_exact_match() {
     kani::assert(result.is_ok(), "exact match subtraction succeeds");
 }
 
-/// VB-CORE-RESOURCE-004 H5: try_add_budget with MAX values
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_resource_add_max_values() {

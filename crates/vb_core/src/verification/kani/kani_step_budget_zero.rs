@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! VB-CORE-BUDGET-001: Step budget zero bound verification
-//!
-//! Property: Budget operations with zero values behave correctly without panicking.
-//! Bound: Zero step counts and zero dimensions.
-//!
-//! This harness verifies panic-free budget operations at zero boundaries.
 
 use crate::budget::{AggregateResourceBudget, AggregateResourceUsage};
 
@@ -45,7 +39,6 @@ fn zero_budget() -> AggregateResourceBudget {
     }
 }
 
-/// VB-CORE-BUDGET-001 H1: add_dim(0, 0) returns Ok(0)
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_budget_add_dim_zero() {
@@ -56,7 +49,6 @@ fn kani_budget_add_dim_zero() {
     }
 }
 
-/// VB-CORE-BUDGET-001 H2: sub_dim(0, 0) returns Ok(0)
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_budget_sub_dim_zero() {
@@ -67,7 +59,6 @@ fn kani_budget_sub_dim_zero() {
     }
 }
 
-/// VB-CORE-BUDGET-001 H3: AggregateResourceUsage with zero dimensions
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_aggregate_usage_zero() {
@@ -79,7 +70,6 @@ fn kani_aggregate_usage_zero() {
     kani::assert(result.is_ok(), "adding zero budgets succeeds");
 }
 
-/// VB-CORE-BUDGET-001 H4: try_add_budget with zero current usage
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_try_add_budget_zero_current() {

@@ -1,7 +1,6 @@
 use super::group_types::*;
 use super::{GroupId, LanePool, LaneToken};
 
-/// Bounded pure group control; values remain handles into the caller-owned run store.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupControl {
     pub(super) mode: GroupMode,

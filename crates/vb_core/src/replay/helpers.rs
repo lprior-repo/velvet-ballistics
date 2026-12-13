@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! Store-aware helper operations for replay expression evaluation.
-//!
-//! Mirrors the engine's helper semantics (`engine::expr_eval`): replay
-//! re-executes engine behavior, so helper results here must agree with the
-//! forward path. All failures collapse to `ExpressionEvalFailed`, matching
-//! the replay arithmetic convention.
 
 use crate::ids::{ListId, ObjectId, StepIdx, SymbolId};
 use crate::value::{SlotValue, join_taint};
@@ -54,7 +48,6 @@ fn expect_i64(value: SlotValue) -> Result<i64, ReplayError> {
     }
 }
 
-/// Dispatches one helper expression operation.
 pub(super) fn eval_helper_op(
     op: ExprOp,
     stack: &mut ReplayExprStack,

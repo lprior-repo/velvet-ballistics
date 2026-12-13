@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Versioned checkpoint representation for the complete cold value store.
 
 use serde::{Deserialize, Serialize};
 
@@ -9,25 +8,17 @@ use crate::value::{SlotValue, Taint};
 
 use super::{ObjectField, ValueStore};
 
-/// Canonical v1 representation of every value arena and its configured bound.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ValueStoreCheckpointV1 {
-    /// Interned symbols in identifier order.
     pub symbols: Vec<Box<str>>,
-    /// Lists in identifier order.
     pub lists: Vec<Box<[SlotValue]>>,
-    /// Per-item list taint in the same order as `lists`.
     pub list_taints: Vec<Box<[Taint]>>,
-    /// Objects in identifier order and field insertion order.
     pub objects: Vec<Box<[ObjectField]>>,
-    /// Blob payloads in identifier order.
     pub blobs: Vec<bytes::Bytes>,
-    /// Arena entry bound; zero means unlimited.
     pub max_arena_entries: u64,
 }
 
 impl ValueStore {
-    /// Copies all canonical value arenas into the versioned checkpoint DTO.
     #[must_use]
     pub fn checkpoint_v1(&self) -> ValueStoreCheckpointV1 {
         ValueStoreCheckpointV1 {
@@ -40,7 +31,6 @@ impl ValueStore {
         }
     }
 
-    /// Rebuilds secondary indexes after validating arena bounds and references.
     pub fn from_checkpoint_v1(checkpoint: ValueStoreCheckpointV1) -> CoreResult<Self> {
         validate_checkpoint(&checkpoint)?;
         let mut object_field_index = Vec::new();

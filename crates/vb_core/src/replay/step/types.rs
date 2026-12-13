@@ -5,22 +5,16 @@ use crate::value::Taint;
 
 use super::super::ReplayError;
 
-/// Typed non-deterministic suspension kind observed during replay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SuspensionKind {
-    /// Action boundary waiting for an external action completion.
     ActionPending,
-    /// Ask node waiting for an external answer.
     AskPending,
-    /// Wait-until node waiting for a deadline.
     WaitUntil,
-    /// Wait-event node waiting for an event or timeout.
     WaitEvent,
 }
 
 impl SuspensionKind {
-    /// Stable diagnostic name for logs and compatibility assertions.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -38,14 +32,10 @@ impl core::fmt::Display for SuspensionKind {
     }
 }
 
-/// Internal action returned by `replay_step`.
 #[non_exhaustive]
 pub enum ReplayAction {
-    /// Continue to the next step.
     Continue(StepIdx),
-    /// The run finished.
     Finished,
-    /// The run is suspended on a non-deterministic node.
     Suspended { step: StepIdx, kind: SuspensionKind },
 }
 
@@ -60,22 +50,14 @@ pub(super) struct ReplayCollectState {
     pub(super) taint: Taint,
 }
 
-/// Non-persisted evidence for one deterministic Collect replay state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReplayCollectStateSnapshot {
-    /// Source list being paginated.
     pub source: ListId,
-    /// Current page list expected in the collector slot.
     pub current_page: ListId,
-    /// Next source item cursor.
     pub cursor: usize,
-    /// Maximum page size.
     pub page_size: usize,
-    /// Source item count captured at start.
     pub item_count: usize,
-    /// Maximum total item count.
     pub limit: usize,
-    /// Taint of the source and emitted pages.
     pub taint: Taint,
 }
 
@@ -121,7 +103,6 @@ impl ReplayCollectStates {
         self.entries.remove(&collector);
     }
 
-    /// Return deterministic replay state without exposing the mutable table.
     #[must_use]
     pub fn snapshot(&self, collector: SlotIdx) -> Option<ReplayCollectStateSnapshot> {
         self.entries

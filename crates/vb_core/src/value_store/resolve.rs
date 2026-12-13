@@ -10,7 +10,6 @@ use super::objects::{ObjectField, object_index};
 use super::symbols::symbol_index;
 
 impl ValueStore {
-    /// Resolves a symbol handle to its stored string payload.
     pub fn symbol(&self, id: SymbolId) -> CoreResult<&str> {
         self.symbols
             .get(symbol_index(id)?)
@@ -18,7 +17,6 @@ impl ValueStore {
             .ok_or(CoreError::SymbolOutOfBounds { symbol: id })
     }
 
-    /// Resolves a list handle to its stored slot-value slice.
     pub fn list(&self, id: ListId) -> CoreResult<&[SlotValue]> {
         self.lists
             .get(list_index(id)?)
@@ -26,7 +24,6 @@ impl ValueStore {
             .ok_or(CoreError::ListOutOfBounds { list: id })
     }
 
-    /// Resolves an object handle to its deterministic field slice.
     pub fn object(&self, id: ObjectId) -> CoreResult<&[ObjectField]> {
         self.objects
             .get(object_index(id)?)
@@ -34,7 +31,6 @@ impl ValueStore {
             .ok_or(CoreError::ObjectOutOfBounds { object: id })
     }
 
-    /// Resolves a blob handle to its stored byte payload.
     pub fn blob(&self, id: BlobId) -> CoreResult<&[u8]> {
         self.blobs
             .get(blob_index(id)?)
@@ -42,7 +38,6 @@ impl ValueStore {
             .ok_or(CoreError::BlobOutOfBounds { blob: id })
     }
 
-    /// Resolves one list element from a list arena handle.
     pub fn list_item(&self, id: ListId, index: u32) -> CoreResult<SlotValue> {
         let item_index =
             usize::try_from(index).map_err(|_| CoreError::ListIndexOutOfBounds { index })?;
@@ -52,7 +47,6 @@ impl ValueStore {
             .ok_or(CoreError::ListIndexOutOfBounds { index })
     }
 
-    /// Resolves one list element with its stored taint from a list arena handle.
     pub fn list_item_with_taint(&self, id: ListId, index: u32) -> CoreResult<(SlotValue, Taint)> {
         let item_index =
             usize::try_from(index).map_err(|_| CoreError::ListIndexOutOfBounds { index })?;
@@ -74,7 +68,6 @@ impl ValueStore {
         Ok((value, taint))
     }
 
-    /// Resolves one object field from an object arena handle.
     pub fn object_field(&self, id: ObjectId, key: SymbolId) -> CoreResult<SlotValue> {
         let idx = object_index(id)?;
         let index = self
@@ -87,7 +80,6 @@ impl ValueStore {
             .ok_or(CoreError::ObjectFieldNotFound { field: key })
     }
 
-    /// Resolves one object field with its stored taint from an object arena handle.
     pub fn object_field_with_taint(
         &self,
         id: ObjectId,

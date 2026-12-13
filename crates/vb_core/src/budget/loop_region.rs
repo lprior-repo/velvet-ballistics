@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Loop-body region step counting: worst-case node counts within a loop body
-//! region, with nested loop bodies multiplied by their iteration limits.
 
 use crate::ids::StepIdx;
 use crate::workflow::CompiledNodeKind;
@@ -8,9 +6,6 @@ use crate::workflow::CompiledNodeKind;
 use super::successors::push_successor_targets;
 use super::{BudgetError, BudgetTraversalError, find_node_position, node_at_position};
 
-/// Counts the worst-case total steps in a loop body region: all nodes reachable
-/// from `body` that are not at or past `done` (the loop exit). Nested loop
-/// headers within the body are recursively multiplied by their iteration limits.
 pub(super) fn count_body_region_nodes(
     nodes: &[crate::workflow::CompiledNode],
     body: StepIdx,
@@ -20,7 +15,6 @@ pub(super) fn count_body_region_nodes(
     super::region_counter::count(nodes, body, done, node_count)
 }
 
-/// Visits a single node in a body region during step counting.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn visit_body_region_node(
     nodes: &[crate::workflow::CompiledNode],
@@ -33,8 +27,6 @@ pub(super) fn visit_body_region_node(
     mut count: u64,
     cache: &std::collections::HashMap<(StepIdx, StepIdx), u64>,
 ) -> Result<u64, BudgetError> {
-    // Generic budget callers also support legacy bodies laid out after done;
-    // constructor-validated owned regions have an ordered lexical interval.
     if current == done || (body < done && current > done) {
         return Ok(count);
     }
@@ -133,7 +125,6 @@ pub(super) fn visit_body_region_node(
     Ok(count)
 }
 
-/// Counts a nested loop body within a region and adds multiplied iterations.
 #[inline]
 #[allow(clippy::too_many_arguments)]
 fn count_nested_for_region(
@@ -168,9 +159,6 @@ fn count_nested_for_region(
         })
 }
 
-/// Recovery continuations execute in the enclosing scope, outside the child's
-/// iteration multiplier. Scan declared edges so an exit skipped by the normal
-/// done continuation is still counted, including exits from deeper children.
 pub(super) fn push_body_error_exits(
     nodes: &[crate::workflow::CompiledNode],
     body: StepIdx,

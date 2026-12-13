@@ -74,7 +74,6 @@ fn check_cell(frame: &mut RunFrame, slot: SlotIdx, requested: Taint) -> CoreResu
     Ok(())
 }
 
-// Retain the independent malformed parallel-array domain at the projection boundary.
 fn check_legacy_projection(
     slots: u16,
     markers: u16,

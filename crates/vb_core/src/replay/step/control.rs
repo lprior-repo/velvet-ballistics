@@ -9,15 +9,6 @@ use super::iter::{preflight_writes, replay_next};
 use super::nodes::replay_jump;
 use super::types::ReplayAction;
 
-/// Replays `RetryCheck`: advances the attempt counter with checked write-back
-/// and routes to `body` while attempts remain, else to `exhausted`.
-/// Mirrors `vb_runtime::engine::execute::budget::handle_retry_check`.
-///
-/// The executor compares against an external runtime `RetryPolicy`; replay
-/// has no policy input, so the bound is the workflow's own resource contract
-/// (`max_retry_attempts`, default 3, matching the executor `DEFAULT`
-/// policy). An uninitialized policy slot is the first visit (attempt 0),
-/// mirroring the executor RE-003 rule.
 pub(super) fn replay_retry_check(
     run: &mut RunFrame,
     plan: &CompiledWorkflow,
@@ -56,10 +47,6 @@ pub(super) fn replay_retry_check(
     replay_jump(run, target)
 }
 
-/// Replays `ErrorHandler`: routes the program counter to the body step.
-/// Mirrors `handle_error_handler`; `error_slot` is ignored exactly like the
-/// executor (failure writes belong to error routing, and replay has no
-/// failure to route).
 pub(super) fn replay_error_handler(
     run: &mut RunFrame,
     body: StepIdx,
@@ -67,9 +54,6 @@ pub(super) fn replay_error_handler(
     replay_jump(run, body)
 }
 
-/// Replays `AskResume`: validates the answer slot, forwards it to the node
-/// output when declared, and continues. Mirrors
-/// `vb_runtime::primitives::wait_ask::ask_resume`.
 pub(super) fn replay_ask_resume(
     run: &mut RunFrame,
     node: &CompiledNode,

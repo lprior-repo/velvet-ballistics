@@ -1,6 +1,3 @@
-// =========================================================================
-// Additional coverage: count_and_push_loop_body overflow paths
-// =========================================================================
 
 #[test]
 fn count_total_steps_overflow_returns_step_count_overflow() {
@@ -101,9 +98,6 @@ fn count_and_push_loop_body_overflow_propagates_budget_error() {
     }
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: WholeWorkflowBudget fields
-// -------------------------------------------------------------------------
 
 #[test]
 fn whole_workflow_budget_max_parallel_in_flight_from_together() -> Result<(), String> {
@@ -221,9 +215,6 @@ fn whole_workflow_budget_max_gather_pages_and_items() -> Result<(), String> {
     ensure_equal(budget.max_gather_items, 50)
 }
 
-// -------------------------------------------------------------------------
-// WorkflowError variants from compute path
-// -------------------------------------------------------------------------
 
 #[test]
 fn whole_workflow_budget_jump_cycle_detected_in_compute() -> Result<(), String> {
@@ -272,9 +263,6 @@ fn whole_workflow_budget_step_out_of_bounds_in_visit() -> Result<(), String> {
     }
 }
 
-// -------------------------------------------------------------------------
-// AggregateResourceBudget and AggregateResourceUsage
-// -------------------------------------------------------------------------
 
 #[test]
 fn aggregate_resource_budget_from_whole_workflow_budget() -> Result<(), String> {

@@ -2,7 +2,6 @@ use super::LaneToken;
 use super::group::GroupControl;
 use super::group_types::*;
 
-/// Exclusive prepared event; dropping it leaves the entire group unchanged.
 pub struct PreparedGroupEvent<'a> {
     pub(super) group: &'a mut GroupControl,
     pub(super) event: GroupEvent,
@@ -73,8 +72,6 @@ impl GroupControl {
         )
     }
 
-    /// Prepare acknowledgment that owned frames, queues, timers, asks and authority are drained.
-    /// The caller supplies that guarantee; external physical effects cannot be undone here.
     pub fn prepare_drain(
         &mut self,
         winner_token: LaneToken,

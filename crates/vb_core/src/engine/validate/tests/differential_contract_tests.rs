@@ -1,18 +1,3 @@
-// Differential proof for vb-x46ae: workflow admission and the public engine
-// validator must agree on the resource-contract `TooLarge` corpus.
-//
-// Strategy under test:
-// - engine side: `engine::validate::validate_resource_contract(&parts)`
-//   (re-exported as `vb_core::validate_resource_contract`).
-// - workflow side: `CompiledWorkflow::try_from_parts(parts)` (runs the private
-//   `workflow::validate_resource_contract` among its admission checks).
-//
-// Agreement corpus: DEFAULT contract, every dimension pinned at exactly its
-// hard limit, and every type-reachable dimension pushed to limit + 1.
-// Documented intentional divergence (out of scope for unification):
-// zero `max_transitions_per_tick` is `Exceeded` under admission but accepted
-// by the bounds-only engine pre-check.
-
 #![forbid(unsafe_code)]
 
 use crate::engine::validate::validate_resource_contract;
@@ -84,7 +69,6 @@ fn assert_agree(parts: &WorkflowParts) {
     );
 }
 
-/// Baseline: the default contract is accepted by both validators.
 #[test]
 fn differential_default_contract_is_accepted_by_both() {
     let parts = valid_parts();
@@ -92,13 +76,6 @@ fn differential_default_contract_is_accepted_by_both() {
     assert_agree(&parts);
 }
 
-/// One dimension pinned at exactly its hard limit (every other dimension at
-/// its default) is accepted by both validators. Single-dimension variation
-/// keeps the downstream budget-policy check out of the picture: pinning every
-/// dimension at its limit at once trips `BudgetPolicyExceeded`, which belongs
-/// to a different validation layer. `u16`-capped dimensions whose type
-/// maximum equals the hard limit (steps, slots, constants) use `u16::MAX`,
-/// which is the limit itself.
 fn assert_at_limit_agrees(mutate: fn(&mut ResourceContract)) {
     let mut parts = valid_parts();
     mutate(&mut parts.resource_contract);
@@ -108,8 +85,6 @@ fn assert_at_limit_agrees(mutate: fn(&mut ResourceContract)) {
 
 #[test]
 fn differential_at_limit_contracts_agree() {
-    // Sanity: u16-capped dimensions really sit exactly on their hard limits,
-    // so the at-limit corpus cannot pass vacuously on a mistyped conversion.
     assert_eq!(usize::from(u16::MAX), MAX_STEPS_PER_WORKFLOW);
     assert_eq!(usize::from(u16::MAX), MAX_SLOTS_PER_WORKFLOW);
     assert_eq!(usize::from(u16::MAX), MAX_CONSTANTS);
@@ -159,13 +134,6 @@ fn differential_at_limit_contracts_agree() {
     });
 }
 
-/// Layering boundary: the budget policy caps six payload dimensions strictly
-/// below their contract hard limits, so a declaration exactly at the hard
-/// limit passes the contract layer (engine: `Ok`) but is refused downstream
-/// by admission (`BudgetPolicyExceeded`). These dimensions are therefore
-/// outside the `TooLarge` agreement corpus by construction; the over-limit
-/// tests above still prove the contract layer agrees on them, because the
-/// unified check runs before the budget check in `validate_parts`.
 #[test]
 fn differential_at_limit_budget_governed_dims_documented() {
     use crate::budget::BudgetDimension;
@@ -219,9 +187,6 @@ fn differential_at_limit_budget_governed_dims_documented() {
     }
 }
 
-/// One dimension over its hard limit: both validators must report the
-/// identical `TooLarge` error. `mutate` pushes exactly one dimension to
-/// limit + 1 while every other dimension stays at its default.
 fn assert_over_limit_agrees(resource: ContractResource, mutate: fn(&mut ResourceContract)) {
     let mut parts = valid_parts();
     mutate(&mut parts.resource_contract);
@@ -332,10 +297,6 @@ fn differential_journal_batch_bytes_over_limit_agrees() {
     });
 }
 
-/// Documented intentional divergence: admission requires a non-zero
-/// `max_transitions_per_tick` (`Exceeded` on 0) while the bounds-only engine
-/// pre-check accepts 0. This semantic is out of scope for the `TooLarge`
-/// unification and must keep holding after the merge.
 #[test]
 fn differential_zero_transitions_divergence_is_pinned() {
     let mut parts = valid_parts();

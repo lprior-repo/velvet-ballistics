@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Rejects foreign writes while a paired loop cursor is active.
 
 use super::{
     CompiledLoopRegion, CompiledNode, CompiledNodeKind as K, WorkflowError, WorkflowParts,

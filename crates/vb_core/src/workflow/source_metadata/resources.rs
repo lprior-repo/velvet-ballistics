@@ -1,4 +1,3 @@
-//! Cold capacity checking for the immutable source symbol prefix.
 use crate::workflow::{ContractResource, WorkflowError, WorkflowParts};
 
 pub(crate) fn validate(parts: &WorkflowParts) -> Result<(), WorkflowError> {

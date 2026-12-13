@@ -84,17 +84,11 @@ impl Frame {
         Ok(())
     }
 }
-// vb-8eocj.7.2.1: bead-linked cold analysis uses explicit suspend/complete
-// cases to preserve per-invocation visited state. This is outside runtime
-// execution.
 pub(super) fn count(
     nodes: &[CompiledNode],
     entry: StepIdx,
     node_count: usize,
 ) -> Result<u64, BudgetTraversalError> {
-    // Active entries are distinct; each fresh entry is computed once.
-    // Visited state belongs to each frame, keeping state bounded by input graph keys.
-
     let mut frames = Vec::new();
     frames.push(Frame::new(entry, node_count));
     let mut cache = HashMap::new();
@@ -107,7 +101,6 @@ pub(super) fn count(
         if let Some(current) = frame.stack.pop() {
             let target = frame.pending_target(nodes, current, &cache)?;
             if let Some(target) = target {
-                // Cycle check: is target an entry of any frame in the call chain?
                 let cycle = target == frame.entry || frames.iter().any(|f| f.entry == target);
                 if cycle {
                     return Err(BudgetTraversalError::JumpCycle {
@@ -115,18 +108,14 @@ pub(super) fn count(
                         target,
                     });
                 }
-                // Push current back onto parent frame's stack
                 frame.stack.push(current);
-                // Suspend parent, push child
                 frames.push(frame);
                 frames.push(Frame::new(target, node_count));
             } else {
-                // No child needed, visit current (already popped)
                 frame.visit(nodes, current, &cache)?;
                 frames.push(frame);
             }
         } else {
-            // Frame's stack is empty - this frame is done
             if frames.is_empty() {
                 return Ok(frame.total);
             }

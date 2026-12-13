@@ -1,5 +1,3 @@
-//! Tests for expression evaluation.
-
 use crate::errors::EngineError;
 use crate::ids::{ConstIdx, ExprIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use crate::limits::MAX_EXPRESSION_STACK;
@@ -85,8 +83,6 @@ fn eval_expr_ops_with_store(
 
 mod string_list_ops;
 
-// ===== Security regression tests =====
-
 #[test]
 fn div_i64_min_div_neg_one_returns_overflow_not_division_by_zero() -> Result<(), EngineError> {
     let mut store = ValueStore::new();
@@ -149,10 +145,6 @@ fn sum_overflow_on_individual_element_is_detected() -> Result<(), EngineError> {
     );
     Ok(())
 }
-
-// =====================================================================
-// Arithmetic operator tests
-// =====================================================================
 
 #[test]
 fn add_produces_exact_sum() -> Result<(), EngineError> {
@@ -453,10 +445,6 @@ fn div_zero_numerator_produces_zero() -> Result<(), EngineError> {
     Ok(())
 }
 
-// =====================================================================
-// Comparison operator tests
-// =====================================================================
-
 #[test]
 fn eq_equal_i64_values_returns_true() -> Result<(), EngineError> {
     let mut store = ValueStore::new();
@@ -755,10 +743,6 @@ fn lte_greater_returns_false() -> Result<(), EngineError> {
     Ok(())
 }
 
-// =====================================================================
-// Boolean operator tests - full truth tables
-// =====================================================================
-
 #[test]
 fn and_true_true_returns_true() -> Result<(), EngineError> {
     let mut store = ValueStore::new();
@@ -913,10 +897,6 @@ fn not_false_returns_true() -> Result<(), EngineError> {
     Ok(())
 }
 
-// =====================================================================
-// Type mismatch error tests
-// =====================================================================
-
 #[test]
 fn add_type_mismatch_left_not_number_returns_type_error() -> Result<(), EngineError> {
     let mut store = ValueStore::new();
@@ -1021,10 +1001,6 @@ fn not_type_mismatch_operand_not_bool_returns_type_error() -> Result<(), EngineE
     Ok(())
 }
 
-// =====================================================================
-// Stack overflow / underflow boundary tests
-// =====================================================================
-
 #[test]
 fn stack_underflow_single_operand_for_add_rejected_at_construction() {
     let mut store = ValueStore::new();
@@ -1050,10 +1026,6 @@ fn stack_underflow_single_operand_for_sub_rejected_at_construction() {
         })
     );
 }
-
-// =====================================================================
-// Empty expression, single value, null handling
-// =====================================================================
 
 #[test]
 fn single_load_const_returns_pushed_value() -> Result<(), EngineError> {
@@ -1113,10 +1085,6 @@ fn load_slot_uninitialized_returns_error() -> Result<(), EngineError> {
     );
     Ok(())
 }
-
-// =====================================================================
-// Operator precedence tests
-// =====================================================================
 
 #[test]
 fn mul_before_add_in_rpn_produces_correct_precedence() -> Result<(), EngineError> {
@@ -1194,10 +1162,6 @@ fn arithmetic_chained_with_eq_produces_correct_result() -> Result<(), EngineErro
     Ok(())
 }
 
-// =====================================================================
-// Deep nesting near max stack depth
-// =====================================================================
-
 #[test]
 fn deep_nesting_32_loads_then_31_adds_produces_sum() -> Result<(), EngineError> {
     let mut store = ValueStore::new();
@@ -1227,10 +1191,6 @@ fn deep_nesting_alternating_loads_and_ops_near_max_stack() -> Result<(), EngineE
     assert_eq!(result, SlotValue::I64(40));
     Ok(())
 }
-
-// =====================================================================
-// proptest: property-based correctness
-// =====================================================================
 
 #[cfg(test)]
 mod proptests {

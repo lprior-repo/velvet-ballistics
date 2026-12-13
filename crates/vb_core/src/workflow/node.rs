@@ -1,40 +1,25 @@
 #![forbid(unsafe_code)]
-//! Compiled state-machine node routing planes.
 
 use super::CompiledNodeKind;
 use crate::ids::{SlotIdx, StepIdx};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// One compiled state-machine node.
-///
-/// Data routing (`output`) and control routing (`routing`) are separate
-/// planes. Field order is frozen: it defines the canonical postcard
-/// artifact bytes, so fields are never reordered.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledNode {
-    /// Step index of this node.
     pub id: StepIdx,
-    /// Where this node writes its result.
     pub output: NodeOutput,
-    /// Control and error routing for this node.
     pub routing: NodeRouting,
-    /// Node behavior.
     pub kind: CompiledNodeKind,
-    /// Fixed, inclusive action attempt limit and delay; never source text.
     pub retry: Option<super::CompiledRetryPolicy>,
 }
 
-/// Where a node writes its result, when it writes one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NodeOutput {
-    /// The node writes nothing.
     Discard,
-    /// The node writes its result into this slot.
     Slot(SlotIdx),
 }
 
 impl NodeOutput {
-    /// Output slot, when this node writes one.
     #[must_use]
     pub const fn slot(self) -> Option<SlotIdx> {
         match self {
@@ -44,26 +29,19 @@ impl NodeOutput {
     }
 }
 
-/// Control-flow routing for a node: fallthrough plus failure handling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeRouting {
-    /// Fallthrough step after this node completes.
     pub next: NodeContinuation,
-    /// Where failures of this node are routed.
     pub error: ErrorRouting,
 }
 
-/// Fallthrough continuation after a node completes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NodeContinuation {
-    /// No fallthrough step; stepping off raises `MissingNextStep`.
     End,
-    /// Fall through to this step.
     Step(StepIdx),
 }
 
 impl NodeContinuation {
-    /// Fallthrough target, or `None` when this node ends the path.
     #[must_use]
     pub const fn step(self) -> Option<StepIdx> {
         match self {
@@ -91,24 +69,11 @@ impl From<Option<SlotIdx>> for NodeOutput {
     }
 }
 
-/// Failure routing for a node.
-///
-/// The serialized form is the legacy `(on_error, error_slot)` option pair,
-/// not the enum discriminant: `None` encodes as two absent options and
-/// `Handler` as two present values. This keeps postcard bytes identical to
-/// the pre-enum layout so existing artifacts and digests keep verifying.
-/// Reads are lenient in exactly one case: a legacy present-slot-without-handler
-/// pair decodes to `None`, matching the old runtime, which failed the run
-/// without touching the slot when no handler was configured.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorRouting {
-    /// No error handler; failures fail the run.
     None,
-    /// Route failures to a handler step, optionally recording into a slot.
     Handler {
-        /// Handler step receiving control on failure.
         handler: StepIdx,
-        /// Slot receiving failure information before routing.
         error_slot: Option<SlotIdx>,
     },
 }
@@ -140,7 +105,6 @@ impl<'de> Deserialize<'de> for ErrorRouting {
 }
 
 impl ErrorRouting {
-    /// Handler step, when routing is configured.
     #[must_use]
     pub const fn handler(self) -> Option<StepIdx> {
         match self {
@@ -149,7 +113,6 @@ impl ErrorRouting {
         }
     }
 
-    /// Failure-information slot, when configured.
     #[must_use]
     pub const fn error_slot(self) -> Option<SlotIdx> {
         match self {

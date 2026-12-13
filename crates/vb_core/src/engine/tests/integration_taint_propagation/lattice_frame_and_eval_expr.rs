@@ -1,8 +1,4 @@
-// =============================================================================
-// B-001 to B-007: join_taint Lattice Algebra
-// =============================================================================
 
-// B-001: join_taint returns Secret when either input is Secret
 #[test]
 fn join_taint_returns_secret_when_either_input_is_secret() {
     let result = join_taint(Taint::Clean, Taint::Secret);
@@ -18,7 +14,6 @@ fn join_taint_returns_secret_when_either_input_is_secret() {
     assert_eq!(result, Taint::Secret);
 }
 
-// B-002: join_taint returns DerivedFromSecret when neither is Secret
 #[test]
 fn join_taint_returns_derived_from_secret_when_neither_is_secret() {
     let result = join_taint(Taint::DerivedFromSecret, Taint::Clean);
@@ -31,14 +26,12 @@ fn join_taint_returns_derived_from_secret_when_neither_is_secret() {
     assert_eq!(result, Taint::DerivedFromSecret);
 }
 
-// B-003: join_taint returns Clean when both inputs are Clean
 #[test]
 fn join_taint_returns_clean_when_both_inputs_are_clean() {
     let result = join_taint(Taint::Clean, Taint::Clean);
     assert_eq!(result, Taint::Clean);
 }
 
-// B-004: join_taint is commutative
 #[test]
 fn join_taint_is_commutative_for_all_taint_pairs() {
     let pairs = [
@@ -60,7 +53,6 @@ fn join_taint_is_commutative_for_all_taint_pairs() {
     }
 }
 
-// B-005: join_taint is associative
 #[test]
 fn join_taint_is_associative_for_all_taint_triples() {
     let triples = [
@@ -80,7 +72,6 @@ fn join_taint_is_associative_for_all_taint_triples() {
     }
 }
 
-// B-006: join_taint has Secret as lattice top
 #[test]
 fn join_taint_returns_secret_for_all_inputs_when_first_is_secret() {
     for b in [Taint::Clean, Taint::DerivedFromSecret, Taint::Secret] {
@@ -89,7 +80,6 @@ fn join_taint_returns_secret_for_all_inputs_when_first_is_secret() {
     }
 }
 
-// B-007: join_taint has Clean as lattice bottom
 #[test]
 fn join_taint_returns_second_arg_when_first_is_clean() {
     for b in [Taint::Clean, Taint::DerivedFromSecret, Taint::Secret] {
@@ -98,16 +88,11 @@ fn join_taint_returns_second_arg_when_first_is_clean() {
     }
 }
 
-// =============================================================================
-// B-010 to B-020: Frame Slot Operations
-// =============================================================================
 
-// B-010: RunFrame::new creates frame with all slots uninitialized and taint Clean
 #[test]
 fn runframe_new_creates_uninitialized_slots_with_clean_taint() -> Result<(), String> {
     let run = RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 4).map_err(|e| e.to_string())?;
 
-    // All slots should be uninitialized
     for i in 0..4 {
         let slot = SlotIdx::new(i);
         match run.read_slot(slot) {
@@ -122,7 +107,6 @@ fn runframe_new_creates_uninitialized_slots_with_clean_taint() -> Result<(), Str
     Ok(())
 }
 
-// B-011: write_slot_with_taint atomically writes both arrays
 #[test]
 fn write_slot_with_taint_atomically_updates_both_slots_and_taint_arrays() -> Result<(), String> {
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2).map_err(|e| e.to_string())?;
@@ -130,16 +114,13 @@ fn write_slot_with_taint_atomically_updates_both_slots_and_taint_arrays() -> Res
     run.write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(42), Taint::Secret)
         .map_err(|e| e.to_string())?;
 
-    // Verify value
     let value = run.read_slot(SlotIdx::new(1)).map_err(|e| e.to_string())?;
     ensure_equal(*value, SlotValue::I64(42))?;
 
-    // Verify taint
     let taint = run.read_taint(SlotIdx::new(1)).map_err(|e| e.to_string())?;
     ensure_equal(taint, Taint::Secret)
 }
 
-// B-018: After write_slot_with_taint, read_taint returns exactly taint
 #[test]
 fn write_slot_with_taint_then_read_taint_returns_exact_taint() -> Result<(), String> {
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 1, 1).map_err(|e| e.to_string())?;
@@ -151,7 +132,6 @@ fn write_slot_with_taint_then_read_taint_returns_exact_taint() -> Result<(), Str
     ensure_equal(taint, Taint::DerivedFromSecret)
 }
 
-// B-019: After write_slot_with_taint, read_slot returns exactly value
 #[test]
 fn write_slot_with_taint_then_read_slot_returns_exact_value() -> Result<(), String> {
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 1, 1).map_err(|e| e.to_string())?;
@@ -163,7 +143,6 @@ fn write_slot_with_taint_then_read_slot_returns_exact_value() -> Result<(), Stri
     ensure_equal(*value, SlotValue::Bool(true))
 }
 
-// B-020: reinitialize resets all slots to uninitialized and taint to Clean
 #[test]
 fn reinitialize_resets_all_slots_and_taint_to_clean() -> Result<(), String> {
     let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2).map_err(|e| e.to_string())?;
@@ -180,7 +159,6 @@ fn reinitialize_resets_all_slots_and_taint_to_clean() -> Result<(), String> {
     run.reinitialize(RunId::new(2), StepIdx::new(0), 2, 2)
         .map_err(|e| e.to_string())?;
 
-    // All slots should be uninitialized after reinitialize
     for i in 0..2 {
         let slot = SlotIdx::new(i);
         match run.read_slot(slot) {
@@ -203,9 +181,6 @@ fn reinitialize_resets_all_slots_and_taint_to_clean() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// B-030 to B-038: EvalExpr Taint Propagation (POST-001)
-// =============================================================================
 
 fn eval_workflow_with_slots(
     ops: Box<[ExprOp]>,
@@ -258,7 +233,6 @@ fn eval_workflow_with_slots(
     eval_expr_with_store(&workflow, &run, &mut store, ExprIdx::new(0))
 }
 
-// B-030: eval_expr_with_store returns Clean when all loaded slots are Clean
 #[test]
 fn eval_expr_returns_clean_taint_when_all_slots_clean() -> Result<(), String> {
     let ops = vec![
@@ -278,7 +252,6 @@ fn eval_expr_returns_clean_taint_when_all_slots_clean() -> Result<(), String> {
     ensure_equal(taint, Taint::Clean)
 }
 
-// B-031: eval_expr_with_store returns DerivedFromSecret when any slot is DerivedFromSecret
 #[test]
 fn eval_expr_returns_derived_from_secret_when_any_slot_has_that_taint() -> Result<(), String> {
     let ops = vec![
@@ -298,7 +271,6 @@ fn eval_expr_returns_derived_from_secret_when_any_slot_has_that_taint() -> Resul
     ensure_equal(taint, Taint::DerivedFromSecret)
 }
 
-// B-032: eval_expr_with_store returns Secret when any loaded slot is Secret
 #[test]
 fn eval_expr_returns_secret_when_any_loaded_slot_is_secret() -> Result<(), String> {
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0))].into_boxed_slice();
@@ -310,7 +282,6 @@ fn eval_expr_returns_secret_when_any_loaded_slot_is_secret() -> Result<(), Strin
     ensure_equal(taint, Taint::Secret)
 }
 
-// B-033: taint_accum never decreases during expression evaluation
 #[test]
 fn eval_expr_taint_accum_never_decreases() -> Result<(), String> {
     let ops = vec![
@@ -320,7 +291,6 @@ fn eval_expr_taint_accum_never_decreases() -> Result<(), String> {
     ]
     .into_boxed_slice();
 
-    // First slot DerivedFromSecret, second Clean
     let slots = vec![
         (SlotValue::I64(10), Taint::DerivedFromSecret),
         (SlotValue::I64(20), Taint::Clean),
@@ -331,12 +301,10 @@ fn eval_expr_taint_accum_never_decreases() -> Result<(), String> {
     ensure_equal(taint, Taint::DerivedFromSecret)
 }
 
-// B-037: eval_expr_inner rejects SlotUninitialized when loading from uninitialized slot
 #[test]
 fn eval_expr_load_slot_rejects_uninitialized_slot() -> Result<(), String> {
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0))].into_boxed_slice();
 
-    // Slot 0 is not written, so it's uninitialized
     let slots: Vec<(SlotValue, Taint)> = vec![];
 
     let result = eval_workflow_with_slots(ops, slots, vec![]);

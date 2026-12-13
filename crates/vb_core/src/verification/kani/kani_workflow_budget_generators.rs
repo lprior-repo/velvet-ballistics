@@ -1,8 +1,6 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! Focused, bounded Kani generators for workflow budget harnesses.
-
 use crate::ids::{ActionId, SlotIdx, StepIdx};
 use crate::workflow::{
     CompiledNode, CompiledNodeKind, ErrorRouting, NodeContinuation, NodeOutput, NodeRouting,

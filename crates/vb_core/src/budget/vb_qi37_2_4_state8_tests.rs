@@ -1,16 +1,3 @@
-//! vb-qi37.2.4 State 8: Failing-first tests for proof obligations
-//!
-//! KANI-BUD-001: Checked nested arithmetic rejects overflow
-//! PROP-BUD-001: Nested accepted budgets fit policy
-//! PROP-DIAG-001: Diagnostic parity for rejected nested growth
-//!
-//! These tests are written in failing-first style: they express the desired
-//! behavior and will fail until the production code implements the required
-//! contracts.
-//!
-//! RED PHASE: These tests COMPILE but FAIL because the implementation contains
-//! intentional gaps documented in the test plan's Open Questions.
-
 #![forbid(unsafe_code)]
 
 use crate::budget::{
@@ -22,66 +9,26 @@ use crate::workflow::WorkflowError;
 use crate::workflow::{CompiledNode, CompiledNodeKind, ResourceContract, node};
 use proptest::prelude::*;
 
-// ============================================================================
-// KANI-BUD-001: Checked nested arithmetic rejects overflow
-// ============================================================================
-//
-// KANI-BUD-001 proof obligation:
-//
-// Property: For bounded node/body/factor dimensions, sum/product budget
-// arithmetic either equals mathematical expected value or returns typed
-// overflow/rejection before admission.
-//
-// Bound: small node graphs up to 6 nodes, loop factors in {0,1,2,u16::MAX},
-// and u32/u64 dimensions around overflow boundaries.
-//
-// These Kani harnesses test the `count_and_push_loop_body` and
-// `count_nested_for_region` functions that perform checked_mul and
-// checked_add for loop iteration multiplication.
-//
-// NOTE: These tests use concrete values designed to trigger overflow paths.
-// They fail because production code currently has gaps in overflow detection
-// for nested loop multiplication.
-
-// ---------------------------------------------------------------------------
-// Kani Harness: overflow detection in nested loop body multiplication
-// ---------------------------------------------------------------------------
-
 #[cfg(kani)]
 mod kani_overflow_harnesses {
     use super::*;
 
-    /// KANI-BUD-001 K1: body_count * iter_count overflow at u64::MAX boundary
-    ///
-    /// When body_count * iter_count > u64::MAX, the function must return
-    /// an error, not silently saturate or wrap.
-    ///
-    /// Bound: body_count = u64::MAX / 2 + 1, iter_count = 2
-    /// Expected: Err(BudgetError::TotalStepsExceeded { actual: u64::MAX, limit: u64::MAX })
     #[kani::proof]
     fn kani_nested_mul_overflow_u64_max() {
-        // This test explores the overflow path in count_and_push_loop_body
-        // where body_count.checked_mul(iter_count) returns None
-        let body_count: u64 = (u64::MAX / 2) + 2; // Will overflow when multiplied by 2
+        let body_count: u64 = (u64::MAX / 2) + 2;
         let iter_count: u64 = 2;
 
-        // The expected behavior: checked_mul returns None for overflow
         let product = body_count.checked_mul(iter_count);
         match product {
             Some(_) => {
-                // FAIL: overflow should have been detected
                 kani::cover!(false, "overflow not detected");
             }
             None => {
-                // PASS: overflow correctly detected
                 kani::cover!(true, "overflow correctly detected");
             }
         }
     }
 
-    /// KANI-BUD-001 K2: body_count * iter_count where body_count = u64::MAX and iter_count = 2
-    ///
-    /// Edge case: multiplying u64::MAX by any value > 1 must reject.
     #[kani::proof]
     fn kani_nested_mul_max_times_two_overflow() {
         let body_count: u64 = u64::MAX;
@@ -98,10 +45,6 @@ mod kani_overflow_harnesses {
         }
     }
 
-    /// KANI-BUD-001 K3: total.checked_add(product) overflow at u64::MAX
-    ///
-    /// After multiplication, the result is added to the running total.
-    /// If total + product > u64::MAX, the addition must also fail.
     #[kani::proof]
     fn kani_total_plus_product_overflow() {
         let total: u64 = u64::MAX - 1;
@@ -118,9 +61,6 @@ mod kani_overflow_harnesses {
         }
     }
 
-    /// KANI-BUD-001 K4: near-boundary multiplication that should NOT overflow
-    ///
-    /// 1000 * 100 = 100000, well within u64::MAX
     #[kani::proof]
     fn kani_nested_mul_no_overflow_small_values() {
         let body_count: u64 = 1000;
@@ -137,26 +77,18 @@ mod kani_overflow_harnesses {
         }
     }
 
-    /// KANI-BUD-001 K5: CollectStart with limit=0 should use minimum of 1 iteration
-    ///
-    /// The budget computation uses iter_count.max(1) to handle the degenerate case.
     #[kani::proof]
     fn kani_collect_zero_limit_uses_min_one() {
         let body_count: u64 = 5;
         let iter_count: u64 = 0;
 
-        // Code does: let iter_count = iter_count.max(1);
         let effective_iter = iter_count.max(1);
-        let product = body_count * effective_iter; // 5 * 1 = 5
+        let product = body_count * effective_iter;
 
         kani::cover!(effective_iter == 1, "zero limit becomes 1");
         kani::cover!(product == 5, "5 * 1 = 5");
     }
 
-    /// KANI-BUD-001 K6: Aggregate add_dim overflow detection
-    ///
-    /// AggregateResourceUsage::try_add_budget uses checked_add for each dimension.
-    /// Overflow must return AggregateBudgetError::Overflow.
     #[kani::proof]
     fn kani_aggregate_add_budget_overflow() {
         let usage = AggregateResourceUsage {
@@ -235,9 +167,6 @@ mod kani_overflow_harnesses {
         }
     }
 
-    /// KANI-BUD-001 K7: Aggregate sub_dim underflow detection
-    ///
-    /// Subtracting more than available must return Underflow error.
     #[kani::proof]
     fn kani_aggregate_sub_budget_underflow() {
         let usage = AggregateResourceUsage {
@@ -270,7 +199,7 @@ mod kani_overflow_harnesses {
         };
 
         let budget = AggregateResourceBudget {
-            max_steps_executable: 10, // Trying to subtract more than available
+            max_steps_executable: 10,
             max_action_tickets: 0,
             max_parallel_in_flight: 0,
             max_retries_per_action: 0,
@@ -314,52 +243,23 @@ mod kani_overflow_harnesses {
     }
 }
 
-// ============================================================================
-// PROP-BUD-001: Nested accepted budgets fit policy
-// ============================================================================
-//
-// PROP-BUD-001 proof obligation:
-//
-// Invariant: For any generated structurally valid nested workflow with finite
-// declared limits under policy, WholeWorkflowBudget::compute returns dimensions
-// <= ResourceContract and <= BoundednessPolicy, and
-// AggregateResourceBudget::from_workflow preserves those dimensions.
-//
-// Anti-invariant: Any generated workflow with a dimension over policy must
-// return the exact budget error variant and actual/limit pair.
-
-// ---------------------------------------------------------------------------
-// Proptest: CollectStart body multiplication with finite limit
-// ---------------------------------------------------------------------------
-
 proptest! {
-    /// PROP-BUD-001 P1: CollectStart with finite limit multiplies body cost correctly.
-    ///
-    /// When a CollectStart with limit=N is in the workflow, the total steps
-    /// should include N * body_steps + overhead.
-    ///
-    /// This test FAILS in red phase because the implementation does not
-    /// properly account for CollectStart multiplication in all cases.
     #[test]
     fn prop_collect_body_multiplies_with_finite_limit(
         limit in 1u32..=10u32,
         body_node_count in 1u16..=5u16,
     ) {
-        // Build a workflow: CollectStart -> [body nodes] -> CollectFinish -> Finish
         let body_end = 1 + body_node_count as u16;
         let collect_done = body_end + 1;
 
         let mut nodes: Vec<CompiledNode> = vec![
-            // CollectStart at node 0
             node(StepIdx::new(0), CompiledNodeKind::CollectStart { source: SlotIdx::new(0), limit: limit.into(), page_size: 1, body: StepIdx::new(1), done: StepIdx::new(collect_done), }, None, None),
         ];
 
-        // Body nodes: Nop chain
         for i in 1..=body_node_count as usize {
             nodes.push(node(StepIdx::new(i as u16), CompiledNodeKind::Nop, None, if i < body_node_count as usize { Some(StepIdx::new((i + 1) as u16)) } else { None }));
         }
 
-        // CollectFinish and Finish
         let finish_idx = collect_done + 1;
         nodes.push(node(StepIdx::new(collect_done), CompiledNodeKind::CollectFinish { collector_slot: SlotIdx::new(1), }, None, None));
         nodes.push(node(StepIdx::new(finish_idx), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None));
@@ -371,7 +271,6 @@ proptest! {
 
         let budget = budget.unwrap();
 
-        // Expected: 1 (CollectStart) + limit * body_node_count + 1 (CollectFinish) + 1 (Finish)
         let expected_steps: u64 = 1 + (limit as u64) * (body_node_count as u64) + 1 + 1;
 
         prop_assert_eq!(
@@ -386,10 +285,6 @@ proptest! {
         );
     }
 
-    /// PROP-BUD-001 P2: RepeatStart with max_attempts multiplies body cost correctly.
-    ///
-    /// When a RepeatStart with max_attempts=N is in the workflow, the total steps
-    /// should include N * body_steps + overhead.
     #[test]
     fn prop_repeat_body_multiplies_with_max_attempts(
         max_attempts in 1u16..=10u16,
@@ -417,7 +312,6 @@ proptest! {
 
         let budget = budget.unwrap();
 
-        // Expected: 1 (RepeatStart) + max_attempts * body_node_count + 1 (RepeatFinish) + 1 (Finish)
         let expected_steps: u64 = 1 + (max_attempts as u64) * (body_node_count as u64) + 1 + 1;
 
         prop_assert_eq!(
@@ -432,29 +326,21 @@ proptest! {
         );
     }
 
-    /// PROP-BUD-001 P3: Nested loops multiply correctly through multiple levels.
-    ///
-    /// A workflow with nested ForEachStart nodes should multiply body costs
-    /// at each level.
     #[test]
     fn prop_nested_loops_multiply_correctly(
         outer_limit in 2u32..=5u32,
         inner_limit in 2u32..=5u32,
         inner_body_count in 1u16..=3u16,
     ) {
-        // Build: ForEachStart(outer) -> ForEachStart(inner) -> [body] -> ForEachJoin -> ForEachJoin -> Finish
         let inner_body_end = 2 + inner_body_count as u16;
         let inner_done = inner_body_end + 1;
         let outer_done = inner_done + 1;
 
         let mut nodes: Vec<CompiledNode> = vec![
-            // Node 0: Outer ForEachStart
             node(StepIdx::new(0), CompiledNodeKind::ForEachStart { input: SlotIdx::new(0), item_slot: SlotIdx::new(1), limit: outer_limit.into(), body: StepIdx::new(1), done: StepIdx::new(outer_done), }, None, None),
-            // Node 1: Inner ForEachStart
             node(StepIdx::new(1), CompiledNodeKind::ForEachStart { input: SlotIdx::new(2), item_slot: SlotIdx::new(3), limit: inner_limit.into(), body: StepIdx::new(2), done: StepIdx::new(inner_done), }, None, None),
         ];
 
-        // Inner body: Nop chain
         for i in 2..=inner_body_count as usize {
             nodes.push(node(StepIdx::new(i as u16), CompiledNodeKind::Nop, None, if i < inner_body_count as usize { Some(StepIdx::new((i + 1) as u16)) } else { None }));
         }
@@ -471,7 +357,6 @@ proptest! {
 
         let budget = budget.unwrap();
 
-        // Expected: 1 (outer) + 1 (inner) + inner_limit * inner_body_count + 1 (inner join) + 1 (outer join) + 1 (finish)
         let inner_body_steps: u64 = inner_body_count as u64;
         let inner_loop_steps: u64 = 1 + (inner_limit as u64) * inner_body_steps + 1;
         let expected_steps: u64 = 1 + (outer_limit as u64) * inner_loop_steps + 1 + 1;
@@ -488,10 +373,6 @@ proptest! {
         );
     }
 
-    /// PROP-BUD-001 P4: TogetherStart fanout is counted correctly.
-    ///
-    /// When a TogetherStart with N branches is in the workflow, max_fanout
-    /// should be N and max_together_branches should be N.
     #[test]
     fn prop_together_start_counts_fanout(branch_count in 2u16..=6u16) {
         let branch_count_usize = branch_count as usize;
@@ -501,15 +382,12 @@ proptest! {
             node(StepIdx::new(0), CompiledNodeKind::TogetherStart { branches: (1u16..=branch_count).map(|i| StepIdx::new(i)).collect::<Vec<_>>().into_boxed_slice(), join: StepIdx::new(join_idx), }, None, None),
         ];
 
-        // Branch nodes
         for i in 1..=branch_count_usize {
             nodes.push(node(StepIdx::new(i as u16), CompiledNodeKind::Nop, None, None));
         }
 
-        // Join node
         nodes.push(node(StepIdx::new(join_idx), CompiledNodeKind::TogetherJoin { branch_count: branch_count.into(), accumulator: SlotIdx::new(0), }, None, None));
 
-        // Finish
         let finish_idx = join_idx + 1;
         nodes.push(node(StepIdx::new(finish_idx), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None));
 
@@ -537,11 +415,6 @@ proptest! {
         );
     }
 
-    /// PROP-BUD-001 P5: AggregateResourceBudget::from_workflow preserves verified dimensions.
-    ///
-    /// When a workflow passes WholeWorkflowBudget::compute and is converted
-    /// to AggregateResourceBudget, the aggregate dimensions should match
-    /// the computed whole-workflow dimensions.
     #[test]
     fn prop_aggregate_preserves_whole_workflow_dimensions(
         limit in 1u32..=5u32,
@@ -564,14 +437,12 @@ proptest! {
 
         let contract = test_contract(nodes.len() as u16 + 10, 4);
 
-        // Compute whole workflow budget
         let whole_budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
 
         prop_assert!(whole_budget.is_ok(), "WholeWorkflowBudget should compute successfully");
 
         let whole_budget = whole_budget.unwrap();
 
-        // Create aggregate from whole workflow budget
         let aggregate = AggregateResourceBudget::from_whole_workflow_budget(whole_budget, contract);
 
         prop_assert!(aggregate.is_ok(), "AggregateResourceBudget should create successfully from whole budget");
@@ -589,34 +460,10 @@ proptest! {
     }
 }
 
-// ============================================================================
-// PROP-DIAG-001: Diagnostic parity for rejected nested growth
-// ============================================================================
-//
-// PROP-DIAG-001 proof obligation:
-//
-// Invariant: Every rejected generated collect/reduce/repeat/together case
-// exposes primitive, node or path, resource, actual/computed value when
-// known, and limit.
-//
-// Anti-invariant: A rejection without structural provenance fails the
-// property even if the error variant is otherwise correct.
-//
-// NOTE: These tests fail because BudgetError variants currently lack
-// primitive/node/structural-path fields. The test plan documents this gap:
-// "Existing BudgetError lacks primitive/node/structural-path fields in
-// crates/vb_core/src/budget.rs"
-
-// ---------------------------------------------------------------------------
-// Proptest: Diagnostic fields are present in rejected workflows
-// ---------------------------------------------------------------------------
-
 proptest! {
     fn prop_collect_overflow_includes_diagnostic_fields(
-        // Using large limits that will cause overflow in multiplication
         limit in 2_000_000_000u32..=u32::MAX,
     ) {
-        // Build a simple workflow: CollectStart -> Nop -> CollectFinish -> Finish
         let nodes = vec![
             node(StepIdx::new(0), CompiledNodeKind::CollectStart { source: SlotIdx::new(0), limit: limit.into(), page_size: 1, body: StepIdx::new(1), done: StepIdx::new(3), }, None, None),
             node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
@@ -627,28 +474,20 @@ proptest! {
         let contract = test_contract(4, 4);
         let result = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
 
-        // Either the computation succeeds (if policy is loose enough) or it fails
-        // with overflow. If it fails, we require diagnostic fields.
         match result {
             Err(WorkflowError::StepCountOverflow { actual }) => {
-                // REJECTED due to overflow - diagnostic fields required
-                // FAIL: BudgetError currently doesn't expose primitive/node/path fields
                 prop_assert!(
                     actual > 0,
                     "StepCountOverflow should have actual value for diagnostic"
                 );
-                // This assertion FAILS because BudgetError::TotalStepsExceeded
-                // does not carry the primitive kind (CollectStart) or node index
             }
             Ok(budget) => {
-                // Accepted - verify gather items dimension
                 prop_assert!(
                     budget.max_gather_items >= limit,
                     "Accepted workflow should track gather items correctly"
                 );
             }
             Err(other) => {
-                // Other errors - fail closed
                 prop_assert!(
                     false,
                     "Expected StepCountOverflow or Ok, got {:?}",
@@ -658,16 +497,11 @@ proptest! {
         }
     }
 
-    /// PROP-DIAG-001 D2: Policy rejection includes all diagnostic fields.
-    ///
-    /// When BoundednessPolicy::validate rejects a budget, the error should
-    /// include: resource name, actual value, and limit.
     #[test]
     fn prop_policy_rejection_includes_resource_and_values(
         total_steps in 1_000_001u64..=2_000_000u64,
         policy_limit in 500_000u64..=1_000_000u64,
     ) {
-        // Create a budget that exceeds the policy
         let budget = test_budget(
             total_steps,
             10,
@@ -692,12 +526,9 @@ proptest! {
 
         match result {
             Err(BudgetError::TotalStepsExceeded { actual, limit }) => {
-                // These fields ARE present in the current implementation
                 prop_assert_eq!(actual, total_steps);
                 prop_assert_eq!(limit, policy_limit);
 
-                // FAIL: The error does not include the primitive kind or node index
-                // PROP-DIAG-001 requires: primitive, node/step index, structural path
             }
             other => {
                 prop_assert!(
@@ -709,11 +540,6 @@ proptest! {
         }
     }
 
-    /// PROP-DIAG-001 D3: TogetherStart fanout exceeded includes diagnostic fields.
-    ///
-    /// When TogetherStart has more branches than policy allows, the error
-    /// should identify the TogetherStart primitive, its node index, the
-    /// actual branch count, and the policy limit.
     #[test]
     fn prop_together_fanout_exceeded_includes_diagnostics(
         branch_count in 65u16..=128u16,
@@ -747,7 +573,6 @@ proptest! {
 
         let budget = budget_result.unwrap();
 
-        // Now validate against tight policy
         let policy = test_policy(
             1_000_000,
             65_535,
@@ -761,8 +586,6 @@ proptest! {
             Err(BudgetError::FanoutExceeded { actual, limit }) => {
                 prop_assert_eq!(actual, branch_count);
                 prop_assert_eq!(limit, policy_fanout);
-                // FAIL: Missing primitive kind (TogetherStart) and node index (0)
-                // PROP-DIAG-001 requires structural provenance
             }
             other => {
                 prop_assert!(
@@ -774,10 +597,6 @@ proptest! {
         }
     }
 
-    /// PROP-DIAG-001 D4: ReduceStart with MAX_LIST_ITEMS_PER_VALUE includes diagnostic context.
-    ///
-    /// When a ReduceStart uses the maximum list items bound, the error
-    /// (if any) should include the ReduceStart primitive identification.
     #[test]
     fn prop_reduce_max_list_items_has_diagnostic_context(
         _dummy in 0u8..1u8,
@@ -793,13 +612,10 @@ proptest! {
         let contract = test_contract(3, 3);
         let result = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
 
-        // ReduceStart with MAX_LIST_ITEMS_PER_VALUE should be handled
-        // FAILS: The error (if overflow occurs) doesn't include ReduceStart as primitive
         match result {
             Ok(budget) => {
-                // If accepted, verify the iteration count
                 let expected_iters = u64::try_from(MAX_LIST_ITEMS_PER_VALUE).unwrap_or(u64::MAX);
-                let expected_steps = 1 + expected_iters + 1; // header + iterations + finish
+                let expected_steps = 1 + expected_iters + 1;
                 prop_assert_eq!(
                     budget.max_total_steps, expected_steps,
                     "ReduceStart should compute {} steps for MAX_LIST_ITEMS",
@@ -807,8 +623,6 @@ proptest! {
                 );
             }
             Err(WorkflowError::StepCountOverflow { actual }) => {
-                // Overflow rejection - should identify ReduceStart primitive
-                // FAIL: BudgetError doesn't carry primitive kind
                 prop_assert!(
                     false,
                     "ReduceStart overflow should identify the primitive, got actual={}",
@@ -825,16 +639,11 @@ proptest! {
         }
     }
 
-    /// PROP-DIAG-001 D5: Nested rejection traces the full structural path.
-    ///
-    /// When a deeply nested construct causes rejection, the error should
-    /// trace the full path: outer -> middle -> inner primitives.
     #[test]
     fn prop_nested_rejection_traces_full_path(
         outer_limit in 1000u32..=2000u32,
         inner_limit in 1000u32..=2000u32,
     ) {
-        // Build: ForEachStart(outer) -> ForEachStart(inner) -> [body] -> joins -> Finish
         let inner_body_count = 1u16;
         let inner_body_end = 2 + inner_body_count as u16;
         let inner_done = inner_body_end + 1;
@@ -851,14 +660,11 @@ proptest! {
         let finish_idx = outer_done + 1;
         nodes.push(node(StepIdx::new(finish_idx), CompiledNodeKind::Finish { result: SlotIdx::new(4), }, None, None));
 
-        // Use a very tight contract to force rejection
         let contract = test_contract(nodes.len() as u16 + 10, 4);
         let result = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract);
 
         match result {
             Err(WorkflowError::StepCountOverflow { actual }) => {
-                // FAILS: The error doesn't trace that the overflow originated
-                // from the nested ForEachStart at node 1 (inner) vs node 0 (outer)
                 prop_assert!(
                     false,
                     "Nested overflow should identify which ForEachStart caused it, actual={}",
@@ -866,7 +672,6 @@ proptest! {
                 );
             }
             Ok(budget) => {
-                // If accepted, the nesting depth should be 2
                 prop_assert_eq!(
                     budget.max_nesting_depth, 2,
                     "Should have nesting depth 2"
@@ -882,18 +687,6 @@ proptest! {
         }
     }
 }
-
-// ============================================================================
-// PROP-USG-001: AggregateResourceUsage arithmetic properties
-// ============================================================================
-//
-// PROP-USG-001 proof obligation:
-//
-// For any AggregateResourceUsage and AggregateResourceBudget:
-// - add then subtract same amount = original (roundtrip)
-// - add never overflows silently
-// - subtract never goes below zero
-// - all dimensions are independent
 
 proptest! {
     #[test]
@@ -1206,11 +999,6 @@ proptest! {
     }
 }
 
-// ============================================================================
-// Helper functions and test fixtures
-// ============================================================================
-
-/// Creates a test ResourceContract with sufficient limits for normal tests.
 fn test_contract(max_steps: u16, max_slots: u16) -> ResourceContract {
     ResourceContract {
         max_steps,
@@ -1234,7 +1022,6 @@ fn test_contract(max_steps: u16, max_slots: u16) -> ResourceContract {
     }
 }
 
-/// Creates a test WholeWorkflowBudget with the given dimensions.
 fn test_budget(
     max_total_steps: u64,
     max_total_slots: u64,
@@ -1275,7 +1062,6 @@ fn test_budget(
     }
 }
 
-/// Creates a test BoundednessPolicy with the given limits.
 fn test_policy(
     max_total_steps: u64,
     max_total_slots: u64,

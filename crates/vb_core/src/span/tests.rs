@@ -32,10 +32,6 @@ mod tests {
         assert_eq!(map, SourceMap::default());
     }
 
-    // =========================================================================
-    // Additional edge-case tests — Span construction, equality, located values
-    // =========================================================================
-
     #[test]
     fn span_default_is_zero() {
         assert_eq!(Span::default(), Span::ZERO);
@@ -152,10 +148,6 @@ mod tests {
         assert!(!span.is_empty());
     }
 
-    // =========================================================================
-    // Span::try_new (CV-106) — checked constructor + SpanError behaviour
-    // =========================================================================
-
     #[test]
     fn try_new_accepts_start_less_than_end() {
         let span = Span::try_new(2, 5).expect("start < end must be Ok");
@@ -201,14 +193,12 @@ mod tests {
 
     #[test]
     fn try_new_rejects_one_above_boundary() {
-        // The smallest possible inversion: end = start - 1.
         let err = Span::try_new(10, 9).expect_err("start - 1 must be Err");
         assert_eq!(err, SpanError::StartGreaterThanEnd { start: 10, end: 9 });
     }
 
     #[test]
     fn try_new_rejects_max_zero_pair() {
-        // The largest possible inversion: start = MAX, end = 0.
         let err = Span::try_new(u32::MAX, 0).expect_err("MAX,0 must be Err");
         assert_eq!(
             err,
@@ -221,7 +211,6 @@ mod tests {
 
     #[test]
     fn try_new_error_carries_offending_operands() {
-        // The error must preserve the exact operands for diagnostics.
         let err = Span::try_new(42, 17).expect_err("must be Err");
         match err {
             SpanError::StartGreaterThanEnd { start, end } => {
@@ -233,13 +222,10 @@ mod tests {
 
     #[test]
     fn try_new_preserves_existing_new_semantics() {
-        // `new` must remain unchecked and accept the same inputs as
-        // before; `try_new` is strictly additive.
         let inverted = Span::new(7, 3);
         assert_eq!(inverted.start, 7);
         assert_eq!(inverted.end, 3);
 
-        // The same input via `try_new` is rejected.
         assert!(Span::try_new(7, 3).is_err());
     }
 

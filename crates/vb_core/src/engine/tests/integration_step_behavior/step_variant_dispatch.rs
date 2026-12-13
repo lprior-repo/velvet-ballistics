@@ -1,11 +1,6 @@
 #![forbid(unsafe_code)]
-//! Step variant dispatch tests: every `CompiledNodeKind` exercised through `step_once`.
 
 use super::*;
-
-// ============================================================
-// Section 1: Step variant dispatch — every CompiledNodeKind
-// ============================================================
 
 #[test]
 fn nop_advances_pc_to_next_step_with_continue_signal() -> Result<(), String> {

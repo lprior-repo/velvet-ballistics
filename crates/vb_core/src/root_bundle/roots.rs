@@ -1,5 +1,3 @@
-//! Owned root bundle validation.
-
 use crate::errors::CoreError;
 use crate::ids::SlotIdx;
 use crate::value::{SlotValue, Taint};
@@ -10,7 +8,6 @@ use super::errors::{OwnedRootBundleError as Error, ValueKind};
 
 type Roots = Box<[(SlotIdx, SlotValue, Taint)]>;
 
-/// Slot tracking state for root validation.
 struct Slots<'a> {
     seen: Vec<bool>,
     kinds: Vec<Option<&'a CompiledInputSlot>>,
