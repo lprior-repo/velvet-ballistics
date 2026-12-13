@@ -53,18 +53,16 @@ impl<'a> CollectSnapshotScan<'a> {
         if expected_collect_slot(node) != Some(slot) {
             return Ok(());
         }
-        let finalized_collector = match node.kind {
-            K::CollectFinish { collector_slot } => Some(collector_slot),
-            _ => None,
-        };
         let snapshot = self
             .snapshots
             .next()
             .ok_or_else(|| collect_snapshot_error("replay snapshot missing"))?;
         validate_collect_snapshot_identity(snapshot, run, seq, step, slot)?;
-        match finalized_collector {
-            Some(collector) => validate_collect_finalization_extra(run, slot, collector, extra),
-            None => validate_collect_snapshot_extra(run, slot, extra, snapshot.state),
+        match node.kind {
+            K::CollectFinish { collector_slot } => {
+                validate_collect_finalization_extra(run, slot, collector_slot, extra)
+            }
+            _ => validate_collect_snapshot_extra(run, slot, extra, snapshot.state),
         }
     }
 
@@ -107,16 +105,7 @@ fn validate_collect_finalization_extra(
     collector: vb_core::SlotIdx,
     extra: Option<&[u8]>,
 ) -> RuntimeResult<()> {
-    let missing = || collect_snapshot_error("Collect finish lacks finalization marker");
-    let bytes = extra.ok_or_else(missing)?;
-    let decoded = vb_storage::decode_slot_written_extra(bytes)
-        .map_err(|_| collect_snapshot_error("Collect frame extra envelope invalid"))?;
-    let vb_storage::DecodedSlotWrittenExtra::Envelope(envelope) = decoded else {
-        return Err(collect_snapshot_error(
-            "Collect frame extra envelope invalid",
-        ));
-    };
-    let frame_extra = envelope.frame_extra.ok_or_else(missing)?;
+    let frame_extra = finish_frame_extra(extra)?;
     match crate::primitives::collect::decode_finalization_extra(run, slot, None, &frame_extra) {
         Some(Ok(named)) if named == collector => Ok(()),
         Some(Ok(_)) => Err(collect_snapshot_error(
@@ -129,6 +118,18 @@ fn validate_collect_finalization_extra(
             "Collect finish carries pagination extra instead of finalization marker",
         )),
     }
+}
+
+fn finish_frame_extra(extra: Option<&[u8]>) -> RuntimeResult<Vec<u8>> {
+    let missing = || collect_snapshot_error("Collect finish lacks finalization marker");
+    let decoded = vb_storage::decode_slot_written_extra(extra.ok_or_else(missing)?)
+        .map_err(|_| collect_snapshot_error("Collect frame extra envelope invalid"))?;
+    let vb_storage::DecodedSlotWrittenExtra::Envelope(envelope) = decoded else {
+        return Err(collect_snapshot_error(
+            "Collect frame extra envelope invalid",
+        ));
+    };
+    envelope.frame_extra.ok_or_else(missing)
 }
 
 fn validate_collect_snapshot_identity(

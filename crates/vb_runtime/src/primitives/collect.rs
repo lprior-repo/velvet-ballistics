@@ -88,6 +88,8 @@ struct CollectPageLineage {
 
 include!("collect/states.rs");
 
+include!("collect/finalization.rs");
+
 include!("collect/hydration.rs");
 
 include!("collect/execute.rs");

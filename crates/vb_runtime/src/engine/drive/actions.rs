@@ -5,7 +5,7 @@
 //! parallel-in-flight branch count for the workflow.
 
 use vb_core::frame::RunFrame;
-use vb_core::ids::{SlotIdx, StepIdx};
+use vb_core::ids::{RunId, SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow};
 
 use crate::engine::drive::recovery::DriveState;
@@ -73,10 +73,7 @@ fn emit_collect_slot_evidence(
     target: CollectEvidenceTarget,
     drive_state: &mut DriveState,
 ) -> RuntimeEngineResult<()> {
-    let slot = match target {
-        CollectEvidenceTarget::Pagination { slot } => slot,
-        CollectEvidenceTarget::Finalization { slot, .. } => slot,
-    };
+    let slot = target.slot();
     let value = match run.read_slot(slot) {
         Ok(value) => value,
         Err(_) => {
@@ -84,17 +81,7 @@ fn emit_collect_slot_evidence(
             return Ok(());
         }
     };
-    let extra = match target {
-        CollectEvidenceTarget::Pagination { slot } => collect_states
-            .capture_state(run.run_id(), slot)
-            .map(CollectFrameExtra::Pagination),
-        CollectEvidenceTarget::Finalization { collector_slot, .. } => {
-            Some(CollectFrameExtra::Finalization {
-                run_id: run.run_id(),
-                collector_slot,
-            })
-        }
-    };
+    let extra = target.frame_extra(run.run_id(), collect_states);
     let taint = run.read_taint(slot).map_err(RuntimeEngineError::Core)?;
     evidence
         .push_slot_written_with_extra(slot, *value, taint, extra)
@@ -131,6 +118,30 @@ enum CollectEvidenceTarget {
         slot: SlotIdx,
         collector_slot: SlotIdx,
     },
+}
+
+impl CollectEvidenceTarget {
+    fn slot(self) -> SlotIdx {
+        match self {
+            Self::Pagination { slot } | Self::Finalization { slot, .. } => slot,
+        }
+    }
+
+    fn frame_extra(
+        self,
+        run_id: RunId,
+        collect_states: &CollectStates,
+    ) -> Option<CollectFrameExtra> {
+        match self {
+            Self::Pagination { slot } => collect_states
+                .capture_state(run_id, slot)
+                .map(CollectFrameExtra::Pagination),
+            Self::Finalization { collector_slot, .. } => Some(CollectFrameExtra::Finalization {
+                run_id,
+                collector_slot,
+            }),
+        }
+    }
 }
 
 /// The collect slot evidence this node produces, or `None` for any other
