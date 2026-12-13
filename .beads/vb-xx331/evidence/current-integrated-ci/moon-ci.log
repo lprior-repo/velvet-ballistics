@@ -2624,7 +2624,7 @@ Internal error: unexpected error opening temp file: open /home/lewis/.cache/baze
 Internal error: unexpected error opening temp file: open /home/lewis/.cache/bazel-remote/ac.v2/ee/eed5afe93c2ccd5790d61eb5650698dd9e366722dbc6861eae0c3e62f7343838-982733086: no such file or directory  hash="eed5afe93c2ccd5790d61eb5650698dd9e366722dbc6861eae0c3e62f7343838"
 ▮▮▮▮ velvet-ballistics:test-integrity (163ms, eed5afe9)
 ▮▮▮▮ velvet-ballistics:beads-server-mode (14893838)
-              velvet-ballistics:beads-server-mode | beads server-mode check failed: do not pin dolt_server_port in metadata; bd manages .beads/dolt-server.port
+              velvet-ballistics:beads-server-mode | beads server-mode check failed: do not pin [REDACTED]_server_port in metadata; bd manages .beads/[REDACTED]-server.port
 [ WARN 13:30:18.195] moon_task_hasher::task_hasher  Attempted to hash input crates/velvet_ballistics/tests/fixtures/fixtures but it does not exist, skipping 
 ▮▮▮▮ velvet-ballistics:beads-server-mode (5ms, 14893838)
 ▮▮▮▮ velvet-ballistics:fuzz-regress (0b29decd)

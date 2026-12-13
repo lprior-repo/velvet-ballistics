@@ -43,9 +43,9 @@ STATUS: LANDED
 
 ## Bead Evidence
 
-- Close command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt close vb-m5gp --reason "Completed: split vb_compile facade landed on main at 2e76d618 and remote origin/main."`
+- Close command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] close vb-m5gp --reason "Completed: split vb_compile facade landed on main at 2e76d618 and remote origin/main."`
 - Close result: bead `vb-m5gp` reports `CLOSED`
-- Sync command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt dolt push`
+- Sync command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] [REDACTED] push`
 - Sync result: `Push complete.`
 
 ## State Handoff

@@ -15,9 +15,9 @@ STATUS: LANDED
 - Integrated commit: `d709b4b995f978508411d3f80130b2f36c2c4502` (`feat(vb-5m8w): add step budget suspension proof`).
 - Main/remote evidence after fetch: `refs/heads/main = 834ff624ce14aaf6cdc994509c498c08ae46abc9`.
 - Remote ancestry evidence: `834ff624ce14` contains `9836433e4640` and `d709b4b995f9`; `d709b4b995f9` is the `vb-5m8w` integrated commit.
-- Bead close evidence: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt close vb-5m8w --reason ...` completed successfully.
-- Bead sync evidence: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt dolt push` completed successfully.
-- Bead status evidence: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-5m8w --json` reported `status=closed`, `closed_at=2026-05-18T21:51:42Z`.
+- Bead close evidence: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] close vb-5m8w --reason ...` completed successfully.
+- Bead sync evidence: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] [REDACTED] push` completed successfully.
+- Bead status evidence: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-5m8w --json` reported `status=closed`, `closed_at=2026-05-18T21:51:42Z`.
 
 ## Verification Evidence
 

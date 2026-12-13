@@ -27,7 +27,7 @@
       "ref": "refs/heads/bead-batch/cheap25-25-states-12-14",
       "commit": "1cbaa44c1eaae689d52ecce0b42dc68a8c940df3",
       "date": "2026-07-02T01:17:28-05:00",
-      "subject": "cheap25-25-batch-states-15-16: landing + cleanup \u2014 25 beads closed + Dolt pushed",
+      "subject": "cheap25-25-batch-states-15-16: landing + cleanup \u2014 25 beads closed + [REDACTED] pushed",
       "ancestor_of_main": false,
       "preserved_as_ref": true
     },
@@ -4947,7 +4947,7 @@
       "ref": "refs/remotes/origin/bead-batch/cheap25-25-states-12-14",
       "commit": "1cbaa44c1eaae689d52ecce0b42dc68a8c940df3",
       "date": "2026-07-02T01:17:28-05:00",
-      "subject": "cheap25-25-batch-states-15-16: landing + cleanup \u2014 25 beads closed + Dolt pushed",
+      "subject": "cheap25-25-batch-states-15-16: landing + cleanup \u2014 25 beads closed + [REDACTED] pushed",
       "ancestor_of_main": false,
       "preserved_as_ref": true
     },

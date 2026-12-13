@@ -1,4 +1,4 @@
-{"kind":"meta","bead_id":"vb-scxh","state":2,"workspace":"/home/lewis/src/vb-scxh","bd_db":"/home/lewis/src/.beads/dolt","status_observed":"in_progress","critical":true,"release_blocking":true,"blocks":["vb-engine-yaml"],"scope_type":"truth-serum-recovery-evidence-integrity"}
+{"kind":"meta","bead_id":"vb-scxh","state":2,"workspace":"/home/lewis/src/vb-scxh","bd_db":"/home/lewis/src/.beads/[REDACTED]","status_observed":"in_progress","critical":true,"release_blocking":true,"blocks":["vb-engine-yaml"],"scope_type":"truth-serum-recovery-evidence-integrity"}
 {"kind":"artifact_dir","path":"/home/lewis/src/vb-scxh/.beads/vb-scxh","role":"canonical artifacts for recovery bead"}
 {"kind":"evidence_artifact","path":"/home/lewis/src/vb-scxh/.beads/vb-gvmt/parity-test-report.md","claim":"generated parity test evidence"}
 {"kind":"evidence_artifact","path":"/home/lewis/src/vb-scxh/.beads/vb-gvmt/moon-ci-or-static-scan-report.md","claim":"green moon ci evidence: PASS, 19 tasks, 8276 tests passed"}

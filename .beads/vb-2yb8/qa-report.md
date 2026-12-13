@@ -10,7 +10,7 @@
 | Check | Result | Notes |
 |-------|--------|-------|
 | `bd show vb-2yb8 --json` | FAIL | "no issue found matching vb-2yb8" - bead not in active database |
-| Bead workspace files | EXISTS | Files present in `.beads/vb-2yb8/` but not synced to Dolt |
+| Bead workspace files | EXISTS | Files present in `.beads/vb-2yb8/` but not synced to [REDACTED] |
 | Test plan | EXISTS | `.beads/vb-2yb8/test-plan.md` (202 lines) |
 
 ---
@@ -75,7 +75,7 @@ The bead vb-2yb8 **CANNOT proceed to State 10** until:
 
 1. **CRITICAL**: Fix the non-exhaustive match in `velvet_ballistics/src/main.rs:3215` by adding the 5 missing `ValidationError` arms
 2. **CRITICAL**: Push the fix so `moon run :check` passes
-3. **NOTE**: The bead record needs to be synced to Dolt (`bd show vb-2yb8` returns no match)
+3. **NOTE**: The bead record needs to be synced to [REDACTED] (`bd show vb-2yb8` returns no match)
 
 ### Auto-fix Available
 
@@ -106,7 +106,7 @@ ValidationError::CapabilityNameEmpty { action_id, capability_index } => {
 | Risk | Severity | Mitigation |
 |------|----------|------------|
 | Build blocked | CRITICAL | Fix match arms immediately |
-| Bead not in Dolt | MAJOR | Sync after fix |
+| Bead not in [REDACTED] | MAJOR | Sync after fix |
 | User confused about failure type | MINOR | Clarify trimming tests pass |
 
 ---
@@ -115,7 +115,7 @@ ValidationError::CapabilityNameEmpty { action_id, capability_index } => {
 
 1. **Fix**: Add 5 missing `ValidationError` match arms to `velvet_ballistics/src/main.rs`
 2. **Verify**: `moon run :check` passes
-3. **Sync**: Push bead data to Dolt
+3. **Sync**: Push bead data to [REDACTED]
 4. **Re-QA**: Re-run State 9 after fix
 
 ---

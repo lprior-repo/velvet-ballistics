@@ -26,17 +26,17 @@ status: READY_FOR_CLEANUP
 ## State 1 Evidence
 
 - Startup governance read: `/home/lewis/.claude/skills/go-skill/SKILL.md`, `/home/lewis/.agents/skills/go-skill/SKILL.md`, `state-machine.md`, `checklist.md`, `artifacts.md`.
-- `bd dolt pull` in source checkout: Pull complete.
+- `bd [REDACTED] pull` in source checkout: Pull complete.
 - `bd update vb-5m8w --claim`: Updated issue.
 - `jj workspace add --name go-skill-vb-5m8w -m "go-skill vb-5m8w state workspace" /home/lewis/src/go-skill-vb-5m8w`: created workspace at parent `ysnxntql cc80fac3 main`.
 - Isolation command from isolated workspace: `pwd -P` returned `/home/lewis/src/go-skill-vb-5m8w`; guard rejected any path equal/nested under `/home/lewis/src/velvet-ballistics`.
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-5m8w --json`: issue exists, status `in_progress`, assignee `Lewis`.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-5m8w --json`: issue exists, status `in_progress`, assignee `Lewis`.
 - `jj status`: working copy has no changes; working copy `wrxxtnnw b20a6ef4`, parent `ysnxntql cc80fac3`.
 - Baseline command: `moon ci` in `/home/lewis/src/go-skill-vb-5m8w`, exit 0, `Tasks: 23 completed`, `Time: 2m 22s 143ms`.
 
 ## State 2 Evidence
 
-- Bead command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-5m8w --json` from `/home/lewis/src/go-skill-vb-5m8w` returned bead `vb-5m8w`, `status=in_progress`, `assignee=Lewis`.
+- Bead command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-5m8w --json` from `/home/lewis/src/go-skill-vb-5m8w` returned bead `vb-5m8w`, `status=in_progress`, `assignee=Lewis`.
 - Read State 1 artifacts: `/home/lewis/src/go-skill-vb-5m8w/.beads/vb-5m8w/STATE.md` and `/home/lewis/src/go-skill-vb-5m8w/.beads/vb-5m8w/baseline-report.md`.
 - Search evidence: globbed `**/*.{tla,cfg,md,rs,toml,sh,json,jsonl,yml,yaml}` and specifically `**/*.{tla,cfg}`, `**/verification/**`, `**/proof*`, and `scripts/*` under `/home/lewis/src/go-skill-vb-5m8w`.
 - Search evidence: grepped isolated workspace for `StepBudgetExhausted`, `CONTRACT_MAX_STEP_BUDGET_PER_TICK`, `step_budget_remaining`, `run_until_blocked`, `EngineSignal`, `try_take`, `AwaitingAction`, `AwaitingWait`, `AwaitingAsk`, `TLA+`, `PlusCal`, `tlc`, `tla2tools`, `model`, and `verification`.
@@ -61,7 +61,7 @@ status: READY_FOR_CLEANUP
 
 ## Routing
 
-Proceed to State 3 (`contract`) in isolated workspace only. Use `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt` for bead commands because jj workspaces are not Git worktrees and plain `bd` cannot infer repo context.
+Proceed to State 3 (`contract`) in isolated workspace only. Use `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED]` for bead commands because jj workspaces are not Git worktrees and plain `bd` cannot infer repo context.
 
 ## State 3 Evidence
 

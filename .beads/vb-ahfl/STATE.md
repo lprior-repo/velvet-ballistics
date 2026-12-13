@@ -87,7 +87,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## Attempts
 
 - State 1 attempt 1: PASS. Claimed bead, created isolated workspace, initialized STATE.md and baseline-report.md.
-- State 2 attempt 2: PASS. Repaired `codebase-map.md` and `delivery-scope.jsonl` using only isolated workspace reads plus `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-ahfl --json` for bead reality.
+- State 2 attempt 2: PASS. Repaired `codebase-map.md` and `delivery-scope.jsonl` using only isolated workspace reads plus `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-ahfl --json` for bead reality.
 
 ## State 2 attempt 2 artifact repair
 
@@ -105,7 +105,7 @@ validation_required:
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-ahfl --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-ahfl --json`; exit=0.
 
 ---
 bead_id: vb-ahfl
@@ -154,7 +154,7 @@ input_artifacts_read:
 - `.beads/vb-ahfl/codebase-map.md`
 - `.beads/vb-ahfl/delivery-scope.jsonl`
 - `.beads/vb-ahfl/STATE.md`
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-ahfl --json`
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-ahfl --json`
 written_artifacts:
 - `.beads/vb-ahfl/contract.md`
 - `.beads/vb-ahfl/domain-model-review.md`
@@ -451,7 +451,7 @@ next_gate: State 6 proof-review and contract-verification-review must consume re
 updated_at=2026-05-15T21:36:31Z
 status: REPAIRED_WITH_BLOCKERS
 scope: verification artifacts and `.beads/vb-ahfl` evidence only; no production source, tests, dependency files, CI config, source checkout files, or Red Queen artifacts edited.
-source_checkout_write_policy: `/home/lewis/src/velvet-ballistics` was not written; it was referenced only by read-only `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-ahfl --json` for `MANUAL-SCOPE-001` evidence.
+source_checkout_write_policy: `/home/lewis/src/velvet-ballistics` was not written; it was referenced only by read-only `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-ahfl --json` for `MANUAL-SCOPE-001` evidence.
 skill_followed: proof-writer v1.0.1.
 input_artifacts_read:
 - `.beads/vb-ahfl/proof-obligations.planned.jsonl`
@@ -473,7 +473,7 @@ commands_run:
 - `test -s .beads/vb-ahfl/proof-strategy.md && test -s .beads/vb-ahfl/proof-plan-review-input.md && test -s .beads/vb-ahfl/proof-obligations.planned.jsonl && test -s .beads/vb-ahfl/contract.md && test -s .beads/vb-ahfl/traceability-matrix.jsonl` exit=0
 - `jq -c . .beads/vb-ahfl/proof-obligations.planned.jsonl >/tmp/vb-ahfl-proof-obligations-planned-state5-attempt2.valid` exit=0
 - `jq -c . .beads/vb-ahfl/proof-obligations.jsonl >/tmp/vb-ahfl-proof-obligations-state5-attempt2.valid` exit=0
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-ahfl --json` exit=0; large raw output captured at `/home/lewis/.local/share/opencode/tool-output/tool_e2d9181760019dSRvynSHdCOru`; unchanged scope conflict remains cited at `.beads/vb-ahfl/contract.md`.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-ahfl --json` exit=0; large raw output captured at `/home/lewis/.local/share/opencode/tool-output/tool_e2d9181760019dSRvynSHdCOru`; unchanged scope conflict remains cited at `.beads/vb-ahfl/contract.md`.
 - `which verus` exit=0, output=`/home/lewis/.local/bin/verus`
 - `verus --version` exit=0, output includes `Version: 0.2026.05.05.d03e906`
 - `cargo kani --version` exit=0, output=`cargo-kani 0.67.0`

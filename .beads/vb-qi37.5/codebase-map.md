@@ -15,7 +15,7 @@ The bead asks to replace the master-doc stub idempotency gate with real static/r
 - Generated certificates include idempotency results.
 - Tests cover retry, duplicate completion, stale completion, and non-idempotent action rejection.
 
-Command evidence: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.5 --json` succeeded from the isolated workspace and reports dependencies vb-qi37.5.1/vb-qi37.5.2 closed, vb-qi37.5.3/vb-qi37.5.4 in progress.
+Command evidence: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.5 --json` succeeded from the isolated workspace and reports dependencies vb-qi37.5.1/vb-qi37.5.2 closed, vb-qi37.5.3/vb-qi37.5.4 in progress.
 
 ## Relevant production crates and files
 

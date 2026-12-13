@@ -46,7 +46,7 @@ Commit message: "feat(vb-c1s0): add orchestration runtime BDD acceptance scenari
 
 - ✅ States 10-13 fully executed and approved
 - ✅ Test file committed and pushed to origin/main
-- ✅ All bead artifacts created and synced to dolt
+- ✅ All bead artifacts created and synced to [REDACTED]
 - ✅ Black-hat review APPROVED
 - ✅ Truth-serum CLEAN
 - ✅ Evidence packaging APPROVED

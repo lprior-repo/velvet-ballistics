@@ -85,7 +85,7 @@
 - `TMPDIR=target/tmp verus verification/verus/recovery_hydration_contracts.rs`: exit 0, `verification results:: 10 verified, 0 errors`, 11 deprecation warnings.
 - `TMPDIR=target/tmp JAVA_TOOL_OPTIONS='-Djava.io.tmpdir=target/tmp' java -jar tla2tools.jar verification/tla/RecoveryCrashRestart.tla -config verification/tla/RecoveryCrashRestart.cfg`: exit 1, `Error: Unable to access jarfile tla2tools.jar`.
 - `TMPDIR=target/tmp moon run :verify-proof`: exit 2, `scripts/rust-verification-gauntlet.sh` fails on `//!` shell parse before proof artifacts.
-- `TMPDIR=target/tmp bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1.6 --json`: exit 0, bead is `in_progress` and assigned to `Lewis`.
+- `TMPDIR=target/tmp bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1.6 --json`: exit 0, bead is `in_progress` and assigned to `Lewis`.
 
 ### State 5 Attempt 3 Status
 

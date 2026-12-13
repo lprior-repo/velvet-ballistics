@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.12.4 --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.12.4 --json`; exit=0.
 
 ---
 bead_id: vb-qi37.12.4
@@ -121,7 +121,7 @@ next_gate: rust-contract must consume codebase-map.md and delivery-scope.jsonl.
 ## State 2 evidence
 
 - Read `.beads/vb-qi37.12.4/STATE.md` and `.beads/vb-qi37.12.4/baseline-report.md` from isolated workspace.
-- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.12.4 --json` from isolated workspace; exit=0, bead status `in_progress`.
+- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.12.4 --json` from isolated workspace; exit=0, bead status `in_progress`.
 - Verified isolation with `pwd -P` from workdir `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-12-4` and `jj workspace list`; isolated workspace `go-skill-p0-vb-qi37-12-4` is distinct from source checkout `/home/lewis/src/velvet-ballistics`.
 - Explored Rust, scripts, Moon tasks, Cargo lint config, xtask gate wrappers, and master lint contract with glob/grep/read.
 - Wrote non-empty `.beads/vb-qi37.12.4/codebase-map.md`.
@@ -166,7 +166,7 @@ next_gate: independent contract-verification-review.md must approve or reject th
   - `.beads/vb-qi37.12.4/delivery-scope.jsonl`
   - `.beads/vb-qi37.12.4/baseline-report.md`
   - `.beads/vb-qi37.12.4/STATE.md`
-- Read bead JSON with `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.12.4 --json`; exit=0; status `in_progress`.
+- Read bead JSON with `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.12.4 --json`; exit=0; status `in_progress`.
 - Wrote State 3 artifacts under `.beads/vb-qi37.12.4/` only:
   - `contract.md`
   - `domain-model-review.md`

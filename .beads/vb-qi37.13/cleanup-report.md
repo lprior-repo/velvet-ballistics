@@ -17,7 +17,7 @@ STATUS: APPROVED
 ## Final state
 
 - Highest state: 15.
-- Bead status: closed by `bd close` and synced with `bd dolt push`.
+- Bead status: closed by `bd close` and synced with `bd [REDACTED] push`.
 - Remote status: evidence artifacts pushed to `origin/main`.
 
 ## Follow-up

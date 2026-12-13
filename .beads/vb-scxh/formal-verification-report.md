@@ -14,8 +14,8 @@ STATUS: REJECTED
 
 - `pwd -P`: PASS, `/home/lewis/src/vb-scxh`.
 - Mandatory input gate: PASS.
-- `bd --db /home/lewis/src/.beads/dolt show vb-scxh --json`: PASS; exact 12 dependency IDs captured.
-- `bd --db /home/lewis/src/.beads/dolt list --json`: command executed; raw output too large for terminal and saved by tool.
+- `bd --db /home/lewis/src/.beads/[REDACTED] show vb-scxh --json`: PASS; exact 12 dependency IDs captured.
+- `bd --db /home/lewis/src/.beads/[REDACTED] list --json`: command executed; raw output too large for terminal and saved by tool.
 - Per-ID `bd show <id> --json`: PASS for all 12 extracted false-closure IDs.
 - `git bundle verify /home/lewis/src/Velvet-ballistics-rescue-20260513T022011Z.bundle && git show-ref rescue-vb-scxh-ci-green-20260513T030158Z`: FAIL_LOCAL, `could not open` bundle.
 - `git show-ref rescue-vb-scxh-ci-green-20260513T030158Z`: no stdout in `/home/lewis/src/vb-scxh` or read-only `/home/lewis/src/Velvet-ballistics`; no valid ref-resolution evidence captured.

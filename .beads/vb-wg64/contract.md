@@ -104,4 +104,4 @@ The repair is acceptable only when all are true:
 - Any new module or helper exists only to preserve existing test contracts or lint-safe output behavior.
 - Diff review confirms no production behavior changes outside the allowed categories.
 - `bd close vb-wg64 --force` succeeds after implementation and verification states.
-- `bd dolt push` succeeds after bead closure.
+- `bd [REDACTED] push` succeeds after bead closure.

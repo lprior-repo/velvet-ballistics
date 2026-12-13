@@ -25,5 +25,5 @@ updated_at: 2026-05-15T19:48:24Z
 
 ## Command Evidence
 
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.4 --json` exited 0 and showed `vb-qi37.4` depends on child admission/durability beads, including open `vb-qi37.4.2` and closed `vb-qi37.4.1/.3/.4/.5`.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.4 --json` exited 0 and showed `vb-qi37.4` depends on child admission/durability beads, including open `vb-qi37.4.2` and closed `vb-qi37.4.1/.3/.4/.5`.
 - `grep`/`read` in the isolated workspace found `REQUIRED_GATE_COUNT`, `AcceptedArtifactStore`, `StorageArtifactStore`, `admit_artifact_run`, `RunAdmission`, `RuntimeError::AdmissionArtifact*`, `JournalEvent::RunAdmission`, and strict `PersistMode::SyncAll` durability boundaries in the files listed above.

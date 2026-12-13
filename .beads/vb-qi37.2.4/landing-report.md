@@ -76,14 +76,14 @@ Commands executed from source checkout `/home/lewis/src/velvet-ballistics`:
 
 ```text
 bd close vb-qi37.2.4 --reason "Completed: bounded nested workflow budget implementation, evidence gates pass"
-bd dolt push
+bd [REDACTED] push
 ```
 
 Result:
 
 ```text
 ✓ Closed vb-qi37.2.4 — verifier: Bound nested workflow composition: Completed: bounded nested workflow budget implementation, evidence gates pass
-Pushing to Dolt remote...
+Pushing to [REDACTED] remote...
 Push complete.
 ```
 

@@ -8,7 +8,7 @@ Repository:
   role:         maintainer
 
 Backend:
-  type:         dolt
+  type:         [REDACTED]
   mode:         server
   database:     velvet-ballistics
   server:       127.0.0.1:44101

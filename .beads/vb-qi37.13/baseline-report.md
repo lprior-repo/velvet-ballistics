@@ -11,7 +11,7 @@ attempt: 1-of-7
 - source_checkout: `/home/lewis/src/Velvet-ballistics`
 - isolated_workspace: `/home/lewis/src/vb-qi37-13-r2`
 - forbidden_partial_workspace: `/home/lewis/src/vb-qi37-13`
-- bead db: `/home/lewis/src/.beads/dolt`
+- bead db: `/home/lewis/src/.beads/[REDACTED]`
 
 ## Commands captured
 
@@ -20,7 +20,7 @@ attempt: 1-of-7
 Command:
 
 ```bash
-bd --db "/home/lewis/src/.beads/dolt" show vb-qi37.13 --json
+bd --db "/home/lewis/src/.beads/[REDACTED]" show vb-qi37.13 --json
 ```
 
 Evidence summary: bead `vb-qi37.13` exists, title `cli: Reconcile structured output contract`, status `open` before state update, assignee `Lewis`, acceptance criteria require stable structured output and exit codes matching master-doc table.
@@ -30,7 +30,7 @@ Evidence summary: bead `vb-qi37.13` exists, title `cli: Reconcile structured out
 Command:
 
 ```bash
-bd --db "/home/lewis/src/.beads/dolt" update vb-qi37.13 --status in_progress --json
+bd --db "/home/lewis/src/.beads/[REDACTED]" update vb-qi37.13 --status in_progress --json
 ```
 
 Evidence summary: command returned bead with status `in_progress` and updated_at `2026-05-14T22:14:14Z`.

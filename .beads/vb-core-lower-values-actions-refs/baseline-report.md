@@ -33,7 +33,7 @@ Touched crates/files summary (most relevant):
 3. **No YAML/JSON/HTTP in runtime core** — YAML is parsing/input only; core is data-model only
 4. **Holzman Rust governance**: pinned nightly, feature whitelist enforced via `scripts/check-nightly-features.sh`
 5. **Source lint is zero tolerance**; tests must compile and run
-6. **`bd` / Dolt workflow**: commits must not include `.beads/dolt`, `.beads/backup`, `.beads/embeddeddolt`, locks, or runtime database state
+6. **`bd` / [REDACTED] workflow**: commits must not include `.beads/[REDACTED]`, `.beads/backup`, `.beads/embedded[REDACTED]`, locks, or runtime database state
 7. The bead targets `crates/vb_compile/src/lower.rs` (and related lowering infrastructure in `vb_compile`)
 
 ## Isolated Workspace

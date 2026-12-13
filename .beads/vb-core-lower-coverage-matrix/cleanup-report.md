@@ -19,4 +19,4 @@
 ## Bead Sync
 - Remote main proof existed before close: `27494fe13cd8e61b27e6d34b8b017b1304de58d8`.
 - `bd close vb-core-lower-coverage-matrix --force`: SUCCESS.
-- `bd dolt push`: SUCCESS.
+- `bd [REDACTED] push`: SUCCESS.

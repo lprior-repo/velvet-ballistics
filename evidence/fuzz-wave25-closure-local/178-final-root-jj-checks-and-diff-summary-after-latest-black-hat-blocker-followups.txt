@@ -48,5 +48,5 @@ Log                                                                             
   parent commit_id:    c190b285f341 fix: align runtime recovery and shutdown tests
   files touched by round (per jj diff --stat):
 
-=== No commit/push/dolt/close-bead per task contract ===
-  jj status: dirty working copy as expected (no commit, no push, no bd dolt push, no bd close)
+=== No commit/push/[REDACTED]/close-bead per task contract ===
+  jj status: dirty working copy as expected (no commit, no push, no bd [REDACTED] push, no bd close)

@@ -9,6 +9,6 @@ Landing evidence:
 - git pull --rebase origin main: succeeded.
 - git push origin HEAD:main: succeeded.
 - bd close vb-hxm0: succeeded with reason "Implemented acceptance catalog with executable BDD tests; scoped checks pass; global moon debt deferred".
-- bd dolt push: Push complete.
+- bd [REDACTED] push: Push complete.
 
 Remote/main reachability: commit was pushed directly to origin main by non-force push.

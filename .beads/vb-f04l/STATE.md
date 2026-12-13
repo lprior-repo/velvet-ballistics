@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-f04l --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-f04l --json`; exit=0.
 
 ---
 bead_id: vb-f04l
@@ -130,7 +130,7 @@ source_checkout_write_policy: `/home/lewis/src/velvet-ballistics` was used only 
 
 ## State 2 attempt 2 evidence
 
-- bead_reality_command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-f04l --json`
+- bead_reality_command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-f04l --json`
 - bead_reality_exit: 0
 - isolated_workspace: `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-f04l`
 - codebase_map: `.beads/vb-f04l/codebase-map.md`
@@ -166,7 +166,7 @@ source_checkout_write_policy: `/home/lewis/src/velvet-ballistics` used only for 
 ## State 3 attempt 1 evidence
 
 - startup_skill_read: `/home/lewis/.claude/skills/rust-contract/SKILL.md` and `/home/lewis/.agents/skills/rust-contract/SKILL.md`; both version 2.6.0 and no conflicts observed.
-- bead_reality_command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-f04l --json`
+- bead_reality_command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-f04l --json`
 - bead_reality_exit: 0
 - state2_artifacts_read: `STATE.md`, `baseline-report.md`, `codebase-map.md`, `delivery-scope.jsonl`
 - artifacts_written: `contract.md`, `domain-model-review.md`, `tla-spec.md`, `lean-contract.md`, `verification-layers.md`, `proof-obligations.jsonl`, `traceability-matrix.jsonl`
@@ -1657,7 +1657,7 @@ source_checkout_write_policy: no writes to `/home/lewis/src/velvet-ballistics`
 
 ### BD close evidence
 
-- Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt close vb-f04l --force`
+- Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] close vb-f04l --force`
 - Result: Closed vb-f04l (blocked by open dependencies, closed with --force)
 
 ### State 14 artifacts written

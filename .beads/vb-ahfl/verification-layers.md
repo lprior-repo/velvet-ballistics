@@ -47,7 +47,7 @@
 
 ## Exact Evidence Commands Known At Contract Time
 
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-ahfl --json` for bead reality.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-ahfl --json` for bead reality.
 - `moon ci` for repository canonical CI gate after implementation.
 - `cargo clippy --workspace --lib --bins --examples --all-features -- -D warnings` for production/source lint if State 4 confirms this command is compatible with current workspace tooling.
 - `bash -lc 'cargo metadata --format-version 1 --no-deps >/tmp/vb-ahfl-cargo-metadata.json && ! rg -n "^(\\s*(makepad|tokio|async-std|reqwest|hyper|serde_yaml|yaml-rust)\\s*=|\\s*use\\s+(makepad|tokio|async_std|reqwest|hyper|serde_yaml|yaml_rust)\\b|\\s*extern\\s+crate\\s+(makepad|tokio|async_std|reqwest|hyper|serde_yaml|yaml_rust)\\b)" crates/vb_ui_model/Cargo.toml crates/vb_ui_model/src'` for cold-path dependency/import boundary scanning after implementation; this intentionally ignores documentation/comment text.

@@ -63,6 +63,6 @@ The bead asks for proof and evidence that workflow admission and runtime executi
 
 ## State 2 Verification Inputs
 
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.2 --json` succeeded from the isolated workspace.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.2 --json` succeeded from the isolated workspace.
 - `grep` evidence found the core symbols in `crates/vb_core/src/budget.rs`, `crates/vb_core/src/workflow/mod.rs`, `crates/vb_core/src/value_store.rs`, `crates/vb_core/src/engine/signals.rs`, `crates/vb_core/src/engine/run_loop.rs`, and runtime budget admission in `crates/vb_runtime/src/admission.rs`.
 - Artifact repair writes are limited to `.beads/vb-qi37.2/codebase-map.md`, `.beads/vb-qi37.2/delivery-scope.jsonl`, and appending `.beads/vb-qi37.2/STATE.md`.

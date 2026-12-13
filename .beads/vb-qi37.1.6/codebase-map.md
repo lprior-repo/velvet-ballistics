@@ -4,7 +4,7 @@ State 2 explore artifact for `runtime/recovery: Crash restart integration eviden
 
 ## Inputs read
 
-- Bead DB command from isolated workspace: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1.6 --json` returned the in-progress task and dependencies.
+- Bead DB command from isolated workspace: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1.6 --json` returned the in-progress task and dependencies.
 - State/baseline: `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-1-6/.beads/vb-qi37.1.6/STATE.md`, `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-1-6/.beads/vb-qi37.1.6/baseline-report.md`.
 - Acceptance target: end-to-end crash/restart recovery evidence across persisted headers, journal events, snapshots, live-frame hydration, waits/asks/actions, and collect pagination; failures must be typed.
 

@@ -7,6 +7,6 @@ attempt: 1-of-7
 source_checkout: /home/lewis/src/velvet-ballistics
 isolated_workspace: /home/lewis/src/go-skill-vb-cd6t
 current_state: 15
-landing_status: repair commit pushed to remote main; bead closed and bd dolt pushed.
+landing_status: repair commit pushed to remote main; bead closed and bd [REDACTED] pushed.
 cleanup_status: pending final evidence commit/push, then workspace can be removed.
 blockers: verify-standard DEFERRED_GLOBAL vb-ybi5 only; supply-chain blocker cleared.

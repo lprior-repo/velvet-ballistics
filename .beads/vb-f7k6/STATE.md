@@ -25,11 +25,11 @@ status: READY_FOR_CLEANUP
 ## State 1 Evidence
 
 - Startup governance read: `/home/lewis/.claude/skills/go-skill/SKILL.md`, `/home/lewis/.agents/skills/go-skill/SKILL.md`, `state-machine.md`, `checklist.md`, `artifacts.md`.
-- `bd dolt pull` in source checkout: Pull complete.
+- `bd [REDACTED] pull` in source checkout: Pull complete.
 - `bd update vb-f7k6 --claim`: Updated issue.
 - `jj workspace add --name go-skill-vb-f7k6 -m "go-skill vb-f7k6 state workspace" /home/lewis/src/go-skill-vb-f7k6`: created workspace at parent `ysnxntql cc80fac3 main`.
 - Isolation command from isolated workspace: `pwd -P` returned `/home/lewis/src/go-skill-vb-f7k6`; guard rejected any path equal/nested under `/home/lewis/src/velvet-ballistics`.
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-f7k6 --json`: issue exists, status `in_progress`, assignee `Lewis`.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-f7k6 --json`: issue exists, status `in_progress`, assignee `Lewis`.
 - `jj status`: working copy has no changes; working copy `ortxzmux 91f4bd1d`, parent `ysnxntql cc80fac3`.
 - Baseline command reused from identical parent in sibling isolated workspace `/home/lewis/src/go-skill-vb-5m8w`: `moon ci`, exit 0, `Tasks: 23 completed`, `Time: 2m 22s 143ms`.
 
@@ -40,7 +40,7 @@ State 2 attempt 1 child `ses_1c3d8f5beffenKLh205bf3E609` explored the timer whee
 - `.beads/vb-f7k6/codebase-map.md`
 - `.beads/vb-f7k6/delivery-scope.jsonl`
 
-Proceed to State 3 (`rust-contract`) in isolated workspace only. Use `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt` for bead commands because jj workspaces are not Git worktrees and plain `bd` cannot infer repo context.
+Proceed to State 3 (`rust-contract`) in isolated workspace only. Use `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED]` for bead commands because jj workspaces are not Git worktrees and plain `bd` cannot infer repo context.
 
 
 ## State 3 Evidence
@@ -294,7 +294,7 @@ Proceed to State 3 (`rust-contract`) in isolated workspace only. Use `bd --db /h
 - Rebased isolated workspace onto current `main`; resolved timer authority conflicts in `timer_wheel.rs` and `types.rs`.
 - Quality gates passed after rebase: `/usr/bin/env cargo fmt --check`, `/usr/bin/env cargo test -p vb_runtime timer`, `/usr/bin/env cargo check --workspace --all-targets --all-features`, and `/usr/bin/env moon ci`.
 - Pushed remote main to `b438be57118c7e739b8b4d7c14ec40be0f7fd9c4` with `jj git push --bookmark main`; remote verification via source checkout returned the same hash for `refs/heads/main`.
-- Closed bead with `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt close vb-f7k6 --reason "Completed: landed timer wheel TLA model and runtime authority validation to remote main b438be57118c"`.
-- Synced bead remote with `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt dolt push`; command reported `Push complete`.
+- Closed bead with `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] close vb-f7k6 --reason "Completed: landed timer wheel TLA model and runtime authority validation to remote main b438be57118c"`.
+- Synced bead remote with `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] [REDACTED] push`; command reported `Push complete`.
 - Produced required landing report: `.beads/vb-f7k6/landing-report.md`.
 - State advanced to `current_state=14`, `next_state=15`, `status=READY_FOR_CLEANUP`.

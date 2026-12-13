@@ -45,7 +45,7 @@ All 20 P0 go-skill workspaces were created from `trunk()` before bead-local edit
 
 ## Corrected bd show vb-ahfl --json using source server-mode DB
 updated_at=2026-05-15T19:37:45.053546+00:00
-command=`bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-ahfl --json`
+command=`bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-ahfl --json`
 exit=0
 ```json
 [

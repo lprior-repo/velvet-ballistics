@@ -23,7 +23,7 @@
 
 - PRE-SCXH-001: Verification and packaging commands must execute from `/home/lewis/src/vb-scxh`; State 3 writes must be under `.beads/vb-scxh/` only.
 - PRE-SCXH-002: Recovery inputs must include State 1/2 artifacts plus referenced `vb-gvmt` evidence artifacts before close/unblock decisions.
-- PRE-SCXH-003: Any bead-state, false-closure, reopened, or linked-status claim must come from `bd --db /home/lewis/src/.beads/dolt ...` raw output, never stale prose.
+- PRE-SCXH-003: Any bead-state, false-closure, reopened, or linked-status claim must come from `bd --db /home/lewis/src/.beads/[REDACTED] ...` raw output, never stale prose.
 
 ## Postconditions
 

@@ -3,7 +3,7 @@
 ## Context
 
 - Feature: engine-only durable acceptance root for strict YAML authoring through validation, compile/lowering, accepted artifact admission, bounded runtime execution, Fjall/Postcard persistence, recovery/replay, direct API, IPC, CLI/operator diagnostics, and engine-scoped quality evidence.
-- Source artifacts: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-engine-yaml --json`, `.beads/vb-engine-yaml/codebase-map.md`, `.beads/vb-engine-yaml/delivery-scope.jsonl`, `/velvet-ballistics-MASTER.md` copy in this isolated workspace.
+- Source artifacts: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-engine-yaml --json`, `.beads/vb-engine-yaml/codebase-map.md`, `.beads/vb-engine-yaml/delivery-scope.jsonl`, `/velvet-ballistics-MASTER.md` copy in this isolated workspace.
 - Explicit exclusions: UI, generated Rust/codegen parity, full maxperf generated-mode completion.
 - Assumptions: existing child/dependency beads own implementation; this State 3 artifact defines the acceptance contract and verification obligations only.
 - Open questions: exact Moon subtask names for formal-only lanes are not established in State 2; obligations use known file-level commands or `moon ci` where repository orchestration owns evidence.

@@ -12,7 +12,7 @@ This State 2 scout maps the isolated workspace snapshot for safe v1 primitive so
 
 ## Bead Evidence
 
-- Command used as requested: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-f04l --json`.
+- Command used as requested: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-f04l --json`.
 - Result: bead exists, status `in_progress`, title `compiler: Safe v1 primitive source lowering`.
 - Key contract: compile all v1 primitives from AST to numeric IR and emit mathematically equivalent `CompiledNodeKind` IR.
 - Key invariants: numeric IR indices are dense and valid; no untested primitives are reachable.

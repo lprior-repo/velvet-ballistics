@@ -1937,7 +1937,7 @@ Resolved targets: 44
        velvet-ballistics:blocker-closure-evidence | - vb-jpq7.audit.1: closed child lacks manifest row
        velvet-ballistics:blocker-closure-evidence | - vb-jpq7.audit.2: closed child lacks manifest row
 ▮▮▮▮ velvet-ballistics:blocker-closure-evidence (265ms, 38dd84a5)
-              velvet-ballistics:beads-server-mode | beads server-mode check failed: do not pin dolt_server_port in metadata; bd manages .beads/dolt-server.port
+              velvet-ballistics:beads-server-mode | beads server-mode check failed: do not pin [REDACTED]_server_port in metadata; bd manages .beads/[REDACTED]-server.port
 ▮▮▮▮ velvet-ballistics:beads-server-mode (141ms, 14893838)
          velvet-ballistics:check-stepstate-matrix | Found 8 enum variants: Asking Cancelled Failed Pending Running Skipped Succeeded Waiting 
          velvet-ballistics:check-stepstate-matrix | Found 8 unique states in VALID_TRANSITIONS: Asking Cancelled Failed Pending Running Skipped Succeeded Waiting 

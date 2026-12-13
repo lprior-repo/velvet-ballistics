@@ -2,7 +2,7 @@
 
 ## Context
 - Bead: `vb-qi37.6` - verifier/runtime capability model enforcement.
-- Source of truth read for State 3: State 2 `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, `STATE.md`, and `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.6 --json`.
+- Source of truth read for State 3: State 2 `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, `STATE.md`, and `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.6 --json`.
 - Feature contract from bead: action contracts declare required capabilities; verifier rejects missing or excessive grants; accepted artifacts carry capability certificates; runtime dispatch checks typed capabilities; UI consumes the same typed capability data.
 - Release stance: Strict/Journaled accepted-artifact paths are release-critical. Relaxed policy may remain a compatibility mode, but it must not be used as release evidence for capability-protected actions.
 

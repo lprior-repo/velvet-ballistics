@@ -18,7 +18,7 @@ Executor: OpenCode remediation/landing subagent in `/home/lewis/src/velvet-balli
    - `evidence/OBL-TEST-INTEGRITY-FALLBACK-001.log`
    - `evidence/current-source-rerun-wave1-freshness.log`
 2. The prior dirty deletion of `fuzz/REDO_PLAN.md` was resolved. Current HEAD already intentionally omits that file, so the transient untracked restoration was removed and no dirty deletion remains.
-3. No `.beads/dolt`, backup, embedded Dolt, lock, socket, pid, or runtime database state was copied.
+3. No `.beads/[REDACTED]`, backup, embedded [REDACTED], lock, socket, pid, or runtime database state was copied.
 
 ## Required command evidence
 

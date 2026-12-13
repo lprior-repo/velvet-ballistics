@@ -53,7 +53,7 @@ missing_or_empty=[]
 
 - Status: NOT_RUN_STATE11_REQUIRED
 - Proof obligations: BD-SCXH-001, BD-SCXH-002, ERR-SCXH-005
-- Command/check: `bd --db /home/lewis/src/.beads/dolt show vb-scxh --json && bd --db /home/lewis/src/.beads/dolt list --json && per-ID bd show commands`
+- Command/check: `bd --db /home/lewis/src/.beads/[REDACTED] show vb-scxh --json && bd --db /home/lewis/src/.beads/[REDACTED] list --json && per-ID bd show commands`
 - Expected: exact 12 false-closure IDs and per-ID raw reopened/linked/follow-up evidence
 - Error mapping: Error::FalseClosureUnverified or Error::MissingRawEvidence
 - Actual/raw/prelim:
@@ -108,7 +108,7 @@ forbidden=[]
 
 - Status: NOT_RUN_STATE11_REQUIRED
 - Proof obligations: SCOPE-SCXH-001, TLA-SCXH-004, ERR-SCXH-008
-- Command/check: `bd --db /home/lewis/src/.beads/dolt show vb-gvmt --json && bd --db /home/lewis/src/.beads/dolt show vb-qi37.10 --json`
+- Command/check: `bd --db /home/lewis/src/.beads/[REDACTED] show vb-gvmt --json && bd --db /home/lewis/src/.beads/[REDACTED] show vb-qi37.10 --json`
 - Expected: generated parity remains deferred/owned by vb-gvmt or vb-qi37.10
 - Error mapping: Error::ScopeConflation
 - Actual/raw/prelim:

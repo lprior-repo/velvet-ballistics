@@ -45,7 +45,7 @@ STATUS: PASS
 - Kept evidence explicitly fixture-backed and `core_runtime_parity_claim: unsupported`; no live Makepad/core parity claim was added.
 
 ## Commands run
-- `bd prime` — PASS, workflow context loaded; Dolt auto-push warning reported non-fast-forward remote.
+- `bd prime` — PASS, workflow context loaded; [REDACTED] auto-push warning reported non-fast-forward remote.
 - `cargo nextest run -p velvet-ballistics-workspace --test vb_nf2u_ui_release_acceptance` — initially FAIL (4/8), then PASS: 8 passed, 0 skipped.
 - `cargo nextest run -p vb_ui_snapshot -p vb_ui_makepad -p xtask` — initially FAIL during repair, final PASS: 82 passed, 0 skipped.
 - `rtk cargo fmt --all --check` — initially FAIL formatting drift in edited file, final PASS.

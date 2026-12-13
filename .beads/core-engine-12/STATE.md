@@ -21,6 +21,6 @@
   - Red Queen: passed focused ratchet.
 - Landing status:
   - Completion evidence appended to all 12 selected beads in the original repo bead DB.
-  - `bd dolt push` completed.
+  - `bd [REDACTED] push` completed.
   - `bd close` rejected all selected beads because upstream dependency issues remain open; no `--force` close was used.
   - Beads were marked `blocked` with notes explaining implementation completion and close blocker.

@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Bead | vb-3zui |
-| Dolt Status | Closed |
+| [REDACTED] Status | Closed |
 | Artifacts | Created in `.beads/vb-3zui/` |
 | Truth-Serum | APPROVED |
 | Git Commit | Pending push |

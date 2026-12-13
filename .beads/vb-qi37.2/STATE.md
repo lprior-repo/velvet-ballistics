@@ -103,7 +103,7 @@ write_scope: `.beads/vb-qi37.2/codebase-map.md`, `.beads/vb-qi37.2/delivery-scop
 
 ## State 2 retry 2 actions
 
-- Read bead reality with `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.2 --json` from isolated workspace; exit=0.
+- Read bead reality with `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.2 --json` from isolated workspace; exit=0.
 - Inspected isolated workspace files only for codebase map evidence.
 - Wrote non-production scout artifact `.beads/vb-qi37.2/codebase-map.md`.
 - Wrote valid JSONL scope artifact `.beads/vb-qi37.2/delivery-scope.jsonl`.
@@ -141,7 +141,7 @@ exit=0
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.2 --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.2 --json`; exit=0.
 
 ---
 bead_id: vb-qi37.2
@@ -192,7 +192,7 @@ agent: rust-contract
 ## Inputs read
 
 - `/home/lewis/.claude/skills/rust-contract/SKILL.md` and `/home/lewis/.agents/skills/rust-contract/SKILL.md`; files match on loaded content and require contract-first, TLA+ temporal default, Verus-first Rust core obligations, JSONL proof obligations, no implementation/test/proof code.
-- Bead reality via `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.2 --json`; exit=0.
+- Bead reality via `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.2 --json`; exit=0.
 - State 2 artifacts: `.beads/vb-qi37.2/codebase-map.md`, `.beads/vb-qi37.2/delivery-scope.jsonl`, `.beads/vb-qi37.2/baseline-report.md`, and prior `.beads/vb-qi37.2/STATE.md`.
 
 ## Artifacts written

@@ -4,7 +4,7 @@ Truth-serum after P0 landing proved:
 
 - `bd list --priority 0` returned no issues before this repair bead was opened.
 - `origin/main` was at `796ca1be docs: finalize vb-qi37.5.3 landing state` after fetch.
-- `bd dolt push` succeeded.
+- `bd [REDACTED] push` succeeded.
 - A clean clone forced gate `moon ci --base HEAD --head HEAD --force` failed with exit 1.
 
 Known failing lanes from direct evidence:
@@ -19,4 +19,4 @@ Acceptance:
 - Clean current-main workspace runs `moon ci --base HEAD --head HEAD --force` with exit 0.
 - Repair lands on `origin/main`.
 - `bd close vb-wg64 --force` succeeds.
-- `bd dolt push` succeeds.
+- `bd [REDACTED] push` succeeds.

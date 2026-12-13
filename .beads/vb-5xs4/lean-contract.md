@@ -3,7 +3,7 @@
 ## Boundary
 - Lean-owned kernel: pure classification and disposition algebra over already-discovered findings.
 - Rust/runtime shell: filesystem discovery, Rust source parsing, macro/source mapping, bead/report writing, CLI output, process execution, and Moon/CI orchestration.
-- External systems excluded from Lean proof: filesystem, bd/beads database, Dolt, git, Moon, mutation tools, terminal output, wall-clock time, and OS errors.
+- External systems excluded from Lean proof: filesystem, bd/beads database, [REDACTED], git, Moon, mutation tools, terminal output, wall-clock time, and OS errors.
 
 ## Abstract Model
 - `PatternKind`: loop/table/helper/macro-derived test repetition categories.

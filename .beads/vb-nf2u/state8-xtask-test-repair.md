@@ -28,7 +28,7 @@ Repair summary:
 - Preserved `cargo xtask ai-release --bead vb-nf2u` UI evidence generation shape.
 
 Commands run:
-- `bd prime` — PASS, with Dolt auto-push warning unrelated to code repair.
+- `bd prime` — PASS, with [REDACTED] auto-push warning unrelated to code repair.
 - `rtk cargo test -p xtask evidence::tests::test_explain_failure_populates_hint_and_repair_command` — PASS.
 - `rtk cargo test -p xtask --test integration_gates test_ai_deep_profile_emits_yaml_evidence` — PASS after workspace-root test repair.
 - `rtk cargo test -p xtask --test integration_gates test_ai_release_profile_emits_yaml_evidence` — PASS after workspace-root test repair.
@@ -51,5 +51,5 @@ Second-ring evidence:
 - Not required; no assembly/IR/API/provenance claim made.
 
 Residual risks:
-- `bd prime` reported Dolt remote non-fast-forward during auto-push; not part of the targeted xtask repair.
+- `bd prime` reported [REDACTED] remote non-fast-forward during auto-push; not part of the targeted xtask repair.
 - Full CI still emits pre-existing warnings about duplicate bin target paths and duplicate Makepad bitflags package, but Moon CI passed.

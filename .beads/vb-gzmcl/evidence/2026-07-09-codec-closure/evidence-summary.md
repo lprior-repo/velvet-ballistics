@@ -108,7 +108,7 @@ No zero-cost abstraction, vectorization, bounds-check-removal, public API compat
 - Repaired repeat digest public-name fixtures: `repeat_digest_integration`, `repeat_proptest`, `repeat_proptest_alt`; also normalized together digest fixture-generated public names exposed by the full `vb_compile` rerun.
 - Passing repeat evidence: `cargo-test-vb-compile-repeat-digest-integration-final-repeat-fixture-repair.*` (10 passed) and `cargo-test-vb-compile-repeat-digest-proptest-final-repeat-fixture-repair.*` (5 passed).
 - `cargo test -p vb_compile --all-features` now fails after repeat digest, in `together_digest_sensitivity` with the canonical `together.branches` versus legacy integer branch-target shape mismatch; raw `cargo-test-vb-compile-all-features-final-repeat-fixture-repair.*`.
-- Workspace compile/validate behavior and validate-yaml behavior tests passed; `integration_validate_yaml_parsing` still has the two existing version-rejection assertion failures. Moon fmt/check/lint-src/source-length passed. Root/JJ check passed. No push/close/Dolt sync.
+- Workspace compile/validate behavior and validate-yaml behavior tests passed; `integration_validate_yaml_parsing` still has the two existing version-rejection assertion failures. Moon fmt/check/lint-src/source-length passed. Root/JJ check passed. No push/close/[REDACTED] sync.
 
 ## Addendum — weakened assertion and source-length closure
 
@@ -116,7 +116,7 @@ No zero-cost abstraction, vectorization, bounds-check-removal, public API compat
 - Fixed `test-integrity` honestly by adding exact per-kind/magic-family assertions in `crates/vb_storage/src/tests.rs` and exact typed-error assertions in `fuzz/fuzz_targets/kind_validation.rs`.
 - Split `crates/vb_runtime/src/shard/lifecycle_tests/chunk_004.rs` helper after the now-unblocked source-length gate exposed a 29-line hot function; test behavior unchanged.
 - Passing reruns: `moon run :test-integrity`, targeted vb_storage tests, `cargo fuzz build kind_validation`, codec/schema/trailing/adversarial tests, lifecycle targeted test, `moon run :source-length`, `moon run :fmt`, `moon run :check`, `moon run :lint-src`, and final root/JJ checks.
-- No push/close/Dolt sync.
+- No push/close/[REDACTED] sync.
 
 ## Addendum — codec black-hat blocker closure
 
@@ -124,7 +124,7 @@ No zero-cost abstraction, vectorization, bounds-check-removal, public API compat
 - Postcard envelope tests now assert exact `JournalError` variants/fields for wrong magic, payload digest mismatch, payload-too-large, truncation, and header checksum mismatch, including a dedicated proof that header checksum mismatch wins over payload digest mismatch when both are corrupt.
 - RecordKind coverage now includes journal IDs 31..35, and compile tests now use exact typed error/message matches instead of string `.contains(...)` checks where feasible.
 - Passing reruns: targeted/full postcard file, vb_storage codec/schema_one/trailing/adversarial, v1 primitive lowering, digest repeat unit, full `vb_compile --all-features`, and Moon fmt/check/lint-src/source-length.
-- No push/close/Dolt sync.
+- No push/close/[REDACTED] sync.
 
 ## Addendum — current-source repackage 2026-07-09 (bead: vb-gzmcl)
 
@@ -142,7 +142,7 @@ No zero-cost abstraction, vectorization, bounds-check-removal, public API compat
   - `moon run :source-length` → exit 0; `test-integrity` PASS; source-length gate summary shows `over_limit=0` for every category (`current-source-20260709-repackage-moon-run-source-length.*`).
 - Manifest: `current-source-20260709-repackage-manifest.jsonl` records command, cwd, stdout path, stderr path, and exit code for each of the ten commands.
 - `Cargo.lock` checksum is unchanged after the batch; `fuzz/Cargo.lock` is a new artifact already present in the working copy (`A fuzz/Cargo.lock` in `git status`), so the new manifest does not depend on lock churn.
-- No code, JJ, or bead changes; no `bd dolt push`, `bd close`, subagent, or go-skill lifecycle was triggered.
+- No code, JJ, or bead changes; no `bd [REDACTED] push`, `bd close`, subagent, or go-skill lifecycle was triggered.
 
 ## Cross-reference — Bundled behavior changes in the events file split
 

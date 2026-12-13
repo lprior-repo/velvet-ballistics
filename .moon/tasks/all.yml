@@ -131,7 +131,7 @@ tasks:
     deps:
       - 'nightly-feature-gate'
       - 'agent-cli-contract'
-      - 'beads-server-mode'
+      - 'remote-tracker'
       - 'hot-cold-forbidden-apis'
     toolchains:
       - rust
@@ -194,16 +194,20 @@ tasks:
     options:
       runInCI: true
 
-  beads-server-mode:
-    command: 'bash scripts/check-beads-server-mode.sh'
+  remote-tracker:
+    script: |
+      bash scripts/check-remote-tracker.sh
+      bash crates/workspace_tests/tests/tooling/remote_tracker.sh
     inputs:
-      - 'scripts/check-beads-server-mode.sh'
+      - 'scripts/check-remote-tracker.sh'
+      - 'crates/workspace_tests/tests/tooling/remote_tracker.sh'
       - '.beads/metadata.json'
       - '.beads/config.yaml'
-      - '.gitignore'
-      - 'AGENTS.md'
+      - '.beads/redirect'
+      - 'config.yaml'
       - '.moon/tasks/all.yml'
     options:
+      cache: false
       runInCI: true
 
   blocker-closure-evidence:

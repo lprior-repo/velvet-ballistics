@@ -1178,7 +1178,7 @@ Resolved targets: 44
 	velvet-ballistics:benchmark-proof
 ▮▮▮▮ Executing action pipeline
 ▮▮▮▮ velvet-ballistics:beads-server-mode (14893838)
-              velvet-ballistics:beads-server-mode | beads server-mode check failed: do not pin dolt_server_port in metadata; bd manages .beads/dolt-server.port
+              velvet-ballistics:beads-server-mode | beads server-mode check failed: do not pin [REDACTED]_server_port in metadata; bd manages .beads/[REDACTED]-server.port
 [ WARN 2026-10-21 14:48:25.932] moon_task_hasher::task_hasher  Attempted to hash input crates/velvet_ballistics/tests/fixtures/fixtures but it does not exist, skipping 
 [ WARN 14:48:25.937] moon_task_hasher::task_hasher  Attempted to hash input crates/velvet_ballistics/tests/fixtures/fixtures but it does not exist, skipping 
 ▮▮▮▮ velvet-ballistics:beads-server-mode (4ms, 14893838)

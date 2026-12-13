@@ -47,7 +47,7 @@ rtk git fetch origin main && rtk git rebase origin/main && rtk git checkout main
 rtk git status --short --branch
 rtk git rev-parse --short HEAD && rtk git rev-parse --short origin/main && rtk git merge-base --is-ancestor HEAD origin/main && rtk git merge-base --is-ancestor origin/main HEAD
 bd show vb-kyyf --json
-bd close vb-kyyf --reason "Landed vb-kyyf to main at 644db87a after State 13 approval, approved global repair, and green moon ci" && bd show vb-kyyf --json && bd dolt push
+bd close vb-kyyf --reason "Landed vb-kyyf to main at 644db87a after State 13 approval, approved global repair, and green moon ci" && bd show vb-kyyf --json && bd [REDACTED] push
 bd show vb-kyyf --json | jq -r 'if type == "array" then .[0] else . end | "status=" + .status, "closed_at=" + (.closed_at // ""), "close_reason=" + (.close_reason // ""), "updated_at=" + .updated_at'
 ```
 
@@ -121,7 +121,7 @@ The only remaining local file at that point was this landing report artifact, wr
 Close/sync command:
 
 ```text
-bd close vb-kyyf --reason "Landed vb-kyyf to main at 644db87a after State 13 approval, approved global repair, and green moon ci" && bd show vb-kyyf --json && bd dolt push
+bd close vb-kyyf --reason "Landed vb-kyyf to main at 644db87a after State 13 approval, approved global repair, and green moon ci" && bd show vb-kyyf --json && bd [REDACTED] push
 ```
 
 Observed close fields:
@@ -133,10 +133,10 @@ Observed close fields:
 "close_reason": "Landed vb-kyyf to main at 644db87a after State 13 approval, approved global repair, and green moon ci"
 ```
 
-Observed Dolt sync result:
+Observed [REDACTED] sync result:
 
 ```text
-Pushing to Dolt remote...
+Pushing to [REDACTED] remote...
 Push complete.
 ```
 

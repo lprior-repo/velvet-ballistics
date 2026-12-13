@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-atomic-admission --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-atomic-admission --json`; exit=0.
 
 ---
 bead_id: vb-core-atomic-admission
@@ -125,7 +125,7 @@ artifacts_written:
 - `.beads/vb-core-atomic-admission/codebase-map.md`
 - `.beads/vb-core-atomic-admission/delivery-scope.jsonl`
 scope_evidence: mapped isolated workspace crates/files/APIs/current behavior/risks from `vb_storage`, `vb_runtime`, and `velvet_ballistics` without production code, test, proof, or source-checkout writes.
-bd_reality_check: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-atomic-admission --json` exit=0 from isolated workspace.
+bd_reality_check: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-atomic-admission --json` exit=0 from isolated workspace.
 next_gate: State 3 contract artifacts may consume non-empty codebase-map.md and valid delivery-scope.jsonl after verification.
 
 ---
@@ -1583,13 +1583,13 @@ landing_evidence:
 - jj git push --bookmark go-skill-p0-vb-core-atomic-admission: SUCCESS
 - Changes pushed to origin: bookmark go-skill-p0-vb-core-atomic-admission added to 8356236e1b02
 - bd close: SUCCESS (forced due to pre-existing global blockers)
-- bd dolt push: SUCCESS
+- bd [REDACTED] push: SUCCESS
 
 command_evidence:
 - `jj bookmark create go-skill-p0-vb-core-atomic-admission`: Created 1 bookmarks pointing to kqmwuzxr 8356236e
 - `jj git push --bookmark go-skill-p0-vb-core-atomic-admission`: Changes pushed to origin
 - `bd close vb-core-atomic-admission --force`: ✓ Closed vb-core-atomic-admission
-- `bd dolt push`: Push complete
+- `bd [REDACTED] push`: Push complete
 
 artifacts_written:
 - `.beads/vb-core-atomic-admission/landing-report.md` (COMPLETE)
@@ -1626,7 +1626,7 @@ final_state_summary:
 - final-evidence-decision: APPROVED
 - jj push: SUCCESS
 - bd close: SUCCESS (forced)
-- bd dolt push: SUCCESS
+- bd [REDACTED] push: SUCCESS
 - 15 PASS obligations, 3 WAIVED, 5 DEFERRED_GLOBAL (pre-existing global debt)
 - Workspace preserved for potential follow-up on pre-existing global items
 

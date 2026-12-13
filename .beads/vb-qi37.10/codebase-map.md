@@ -26,7 +26,7 @@ Source checkout reference: `/home/lewis/src/velvet-ballistics`
 - `/tmp/opencode/go-skill-vb-qi37-10/.beads/vb-qi37.10/baseline-report.md`
 - `/tmp/opencode/go-skill-vb-qi37-10/.beads/vb-scxh/scope-control-audit.md`
 - `/tmp/opencode/go-skill-vb-qi37-10/.beads/vb-gvmt/parity-test-report.md`
-- `bd --db "/home/lewis/src/velvet-ballistics/.beads/dolt" show vb-qi37.10 --json` from isolated workspace.
+- `bd --db "/home/lewis/src/velvet-ballistics/.beads/[REDACTED]" show vb-qi37.10 --json` from isolated workspace.
 
 ## Master/Bead Reality
 

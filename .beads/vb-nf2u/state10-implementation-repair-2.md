@@ -26,7 +26,7 @@ STATUS: PASS
 - Serialized nextest execution with `.config/nextest.toml` because the acceptance harness uses a shared negative-fixture directory across test processes.
 
 ## Commands run
-- `bd prime` — PASS for workflow context; Dolt auto-push warning reported non-fast-forward remote.
+- `bd prime` — PASS for workflow context; [REDACTED] auto-push warning reported non-fast-forward remote.
 - `cargo nextest run -p vb_ui_snapshot -p vb_ui_makepad -p xtask` — initially FAIL, then PASS: 128 run, 128 passed, 0 skipped.
 - `cargo nextest run -p velvet-ballistics-workspace --test vb_nf2u_ui_release_acceptance` — initially FAIL from shared fixture races before serialization, then PASS: 8 run, 8 passed, 0 skipped.
 - `rtk cargo fmt --all` — PASS.

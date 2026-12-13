@@ -11,7 +11,7 @@ isolated_workspace: /tmp/opencode/go-skill-vb-tw3b-close
 
 Terminal status:
 - State 13 truth-serum: STATUS: APPROVED.
-- State 14 landing: evidence commit reached origin/main ancestry; bead close succeeded; bd dolt push succeeded after pull.
+- State 14 landing: evidence commit reached origin/main ancestry; bead close succeeded; bd [REDACTED] push succeeded after pull.
 - State 15 cleanup: workspace preserved for audit; no source checkout bead work.
 - Red Queen: not invoked.
 

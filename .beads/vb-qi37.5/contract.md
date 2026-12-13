@@ -4,7 +4,7 @@
 
 - Bead: `vb-qi37.5` - verifier idempotency verification gate.
 - Feature: replace stub idempotency gate with static/runtime verification for retry-safe actions and replay-safe workflow behavior.
-- State 2 inputs: `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, and `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.5 --json`.
+- State 2 inputs: `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, and `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.5 --json`.
 - In-scope crates: `vb_core`, `vb_validate`, `vb_compile`, `vb_storage`, `vb_runtime`.
 
 ## Domain Terms

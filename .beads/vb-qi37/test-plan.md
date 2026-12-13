@@ -88,7 +88,7 @@ Assert: Sequence respects `Foundation → Evidence → Gate` ordering.
 | Test ID | Description | Method |
 |---------|-------------|--------|
 | `T-e2e-001` | All 7 children reach State 8 sequentially per dependency order | `bd seq --epic vb-qi37` → manually verify each child reaches Landed |
-| `T-e2e-002` | `bd dolt push` syncs complete EPIC state to remote | Run `bd dolt push`, then `bd dolt clone` to fresh dir, compare state |
+| `T-e2e-002` | `bd [REDACTED] push` syncs complete EPIC state to remote | Run `bd [REDACTED] push`, then `bd [REDACTED] clone` to fresh dir, compare state |
 
 ### 3.2 MASTER.md Round 2 DoD Alignment
 
@@ -152,7 +152,7 @@ cargo test -p vb_runtime -- timer_determinism
 | After vb-fb52 State ≥4 | Band 2 opens | `T-ord-001`, `T-int-001`–`T-int-003` |
 | After Band 2 State ≥4 | Band 3 opens | `T-ord-002`, `T-ord-003`, `T-int-004`–`T-int-020` |
 | After Band 3 State ≥4 | EPIC close gate | `T-ord-004`, `T-e2e-001`–`T-e2e-008` |
-| On `bd dolt push` | Remote sync | `T-e2e-002` |
+| On `bd [REDACTED] push` | Remote sync | `T-e2e-002` |
 
 ---
 
@@ -160,7 +160,7 @@ cargo test -p vb_runtime -- timer_determinism
 
 - All `T-*` tests pass
 - No ordering constraint violations in `bd seq` output
-- `bd dolt push` succeeds without conflict
+- `bd [REDACTED] push` succeeds without conflict
 - MASTER.md Round 2 status table updated to reflect closed evidence
 
 ---

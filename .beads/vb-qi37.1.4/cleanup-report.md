@@ -13,7 +13,7 @@
 | 11 | Formal Verifier (cargo test, clippy, machine-gate-report) | COMPLETE |
 | 12 | Black-Hat Reviewer | APPROVED |
 | 13 | Evidence Packaging + Truth Serum | COMPLETE |
-| 14 | Landing (bd close, dolt push) | PARTIAL |
+| 14 | Landing (bd close, [REDACTED] push) | PARTIAL |
 
 ---
 
@@ -24,7 +24,7 @@
 - Bead vb-qi37.1.4 is now CLOSED
 - Close reason recorded
 
-### bd dolt push
+### bd [REDACTED] push
 **Result**: FAILED
 
 **Error**:
@@ -32,11 +32,11 @@
 Error 1105 (HY000): fatal: remote 'origin' not found.
 ```
 
-**Root Cause**: The dolt repository in this workspace was freshly initialized (`dolt init`) and has no shared history with the remote at `https://doltremoteapi.dolthub.com/priorlewis43/velvet-ballistics`.
+**Root Cause**: The [REDACTED] repository in this workspace was freshly initialized (`[REDACTED] init`) and has no shared history with the remote at `https://[REDACTED]remoteapi.[REDACTED]hub.com/priorlewis43/velvet-ballistics`.
 
 **Resolution Required**:
-1. Clone the remote dolt repo first: `dolt clone https://doltremoteapi.dolthub.com/priorlewis43/velvet-ballistics`
-2. Or set up the workspace with an existing dolt clone before running agent sessions
+1. Clone the remote [REDACTED] repo first: `[REDACTED] clone https://[REDACTED]remoteapi.[REDACTED]hub.com/priorlewis43/velvet-ballistics`
+2. Or set up the workspace with an existing [REDACTED] clone before running agent sessions
 
 ---
 
@@ -78,7 +78,7 @@ Error 1105 (HY000): fatal: remote 'origin' not found.
 
 Bead vb-qi37.1.4 is CLOSED with documented GAPs. The main delivery scope (runtime fail-closed recovery) is complete and verified.
 
-**Dolt push requires workspace setup fix** — the .beads directory was initialized fresh without remote history. This is a one-time workspace configuration issue, not a bead issue.
+**[REDACTED] push requires workspace setup fix** — the .beads directory was initialized fresh without remote history. This is a one-time workspace configuration issue, not a bead issue.
 
 ---
 

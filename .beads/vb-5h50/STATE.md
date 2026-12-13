@@ -25,7 +25,7 @@ updated_at: 2026-05-09T00:00:00Z
 
 ## Bead Status
 - Closed: ✅ `bd close vb-5h50`
-- Pushed: ✅ `bd dolt push`
+- Pushed: ✅ `bd [REDACTED] push`
 
 ## Code Status
 - Commit: `2168cac0` (HEAD)

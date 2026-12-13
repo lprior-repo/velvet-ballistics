@@ -4,7 +4,7 @@
 
 - Feature: safe v1 primitive source lowering in `vb_compile`.
 - Bead: `vb-f04l`, `compiler: Safe v1 primitive source lowering`.
-- Source of truth read: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-f04l --json`.
+- Source of truth read: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-f04l --json`.
 - State2 artifacts read: `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, `STATE.md`.
 - Primary target: `crates/vb_compile/src/lib.rs::compile_source(&vb_yaml::ast::WorkflowSource) -> Result<CompiledWorkflow, CompileErrors>`.
 - Current gap: canonical `compile_source` lowers only `Set` and terminal `Finish`; canonical `ForEach`, `Together`, `Collect`, `Reduce`, `Repeat`, `Wait`, and `Ask` return `CompileError::UnsupportedStepPrimitive`.

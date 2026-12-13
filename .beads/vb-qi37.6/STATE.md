@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.6 --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.6 --json`; exit=0.
 
 ---
 bead_id: vb-qi37.6
@@ -134,7 +134,7 @@ next_state: 4
 
 - Read rust-contract skill files before acting: `/home/lewis/.claude/skills/rust-contract/SKILL.md` and `/home/lewis/.agents/skills/rust-contract/SKILL.md`; both are version 2.6.0 and require contract-first artifacts, TLA+ for temporal behavior, Verus-first for Rust-local pure behavior, JSONL obligations, and no implementation/test/proof code.
 - Conflict rule observed: `/home/lewis/.agents/skills/rust-contract/SKILL.md` wins if skill files conflict; no conflict found in read content.
-- Read bead JSON using: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.6 --json`; exit 0.
+- Read bead JSON using: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.6 --json`; exit 0.
 - Read State 2 artifacts: `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, and prior `STATE.md`.
 - Wrote State 3 artifacts only under `.beads/vb-qi37.6/`: `contract.md`, `domain-model-review.md`, `tla-spec.md`, `lean-contract.md`, `verification-layers.md`, `proof-obligations.jsonl`, and `traceability-matrix.jsonl`.
 - No production code, tests, or proof code were written.

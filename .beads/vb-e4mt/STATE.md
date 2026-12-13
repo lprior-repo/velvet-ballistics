@@ -29,7 +29,7 @@
 Key findings:
 1. **landing-report.md**: NOT FOUND — bead was never landed
 2. **jj workspace**: UNCOMMITTED — staged changes at pspzvtwz 71918eb0, no git commits
-3. **git remotes**: NOT CONFIGURED — no origin or dolt remote
+3. **git remotes**: NOT CONFIGURED — no origin or [REDACTED] remote
 4. **large files**: 5 TLA+ state dumps (~30MB each) refused by jj snapshot
 
 ## Artifact Summary
@@ -68,7 +68,7 @@ Key findings:
 
 ## Next Steps (if resumed)
 1. jj commit all staged changes in workspace
-2. Configure git remotes (origin + dolt)
+2. Configure git remotes (origin + [REDACTED])
 3. Push to remote
 4. Generate landing-report.md
 5. Resume from State 2 with proof execution

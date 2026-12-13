@@ -3,7 +3,7 @@
 ## Context
 
 - Bead: `vb-core-cli-accepted-path` / `cli/runtime: Route YAML run and submit through accepted artifacts`.
-- Source of truth read: State 2 artifacts `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, `STATE.md`; bead JSON from `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-cli-accepted-path --json`; master contract `velvet-ballistics-MASTER.md`.
+- Source of truth read: State 2 artifacts `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, `STATE.md`; bead JSON from `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-cli-accepted-path --json`; master contract `velvet-ballistics-MASTER.md`.
 - Feature: strict CLI and runtime paths must route YAML-origin runs and submits through persisted accepted artifacts before admission or acknowledgement.
 - Release critical: yes.
 

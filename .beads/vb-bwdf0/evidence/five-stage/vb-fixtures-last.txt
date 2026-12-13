@@ -28,4 +28,4 @@ All received `input_slots: Box::new([])` since none of these test workflows decl
 ### Evidence
 All compile and test logs saved to `.beads/vb-bwdf0/evidence/`. Implementation report at `.beads/vb-bwdf0/implementation-report.md`.
 
-JJ change described, bead closed, and beads data pushed to Dolt remote.
+JJ change described, bead closed, and beads data pushed to [REDACTED] remote.

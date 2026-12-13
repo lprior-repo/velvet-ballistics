@@ -92,7 +92,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-yaml-e2e-chain --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-yaml-e2e-chain --json`; exit=0.
 
 ---
 bead_id: vb-core-yaml-e2e-chain
@@ -111,7 +111,7 @@ next_gate: require non-empty codebase-map.md and valid delivery-scope.jsonl.
 updated_at: 2026-05-15T19:41:46Z
 
 - workspace_check: `pwd -P` returned `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-core-yaml-e2e-chain`.
-- bead_reality: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-yaml-e2e-chain --json` exit=0; bead title `engine: Prove YAML-origin Fjall runtime inspect events recovery chain`.
+- bead_reality: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-yaml-e2e-chain --json` exit=0; bead title `engine: Prove YAML-origin Fjall runtime inspect events recovery chain`.
 - inputs_read: `.beads/vb-core-yaml-e2e-chain/STATE.md`, `.beads/vb-core-yaml-e2e-chain/baseline-report.md`.
 - code_searches: focused Glob/Grep/Read under isolated workspace for YAML compile, accepted artifact admission, Fjall journal, events, inspect, replay/recovery, digest mismatch, and strict runtime paths.
 - artifacts_written:
@@ -136,7 +136,7 @@ next_gate: require contract.md, domain-model-review.md, tla-spec.md, lean-contra
 updated_at: 2026-05-15T20:11:00Z
 
 - startup_skill_read: `/home/lewis/.claude/skills/rust-contract/SKILL.md` and `/home/lewis/.agents/skills/rust-contract/SKILL.md`; contents match, `.agents` would win on conflict.
-- bead_reality: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-yaml-e2e-chain --json` exit=0; title `engine: Prove YAML-origin Fjall runtime inspect events recovery chain`.
+- bead_reality: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-yaml-e2e-chain --json` exit=0; title `engine: Prove YAML-origin Fjall runtime inspect events recovery chain`.
 - state2_inputs_read: `.beads/vb-core-yaml-e2e-chain/STATE.md`, `baseline-report.md`, `codebase-map.md`, `delivery-scope.jsonl`.
 - scope: no source checkout writes; no production code/tests/proofs written; artifacts written only under isolated `.beads/vb-core-yaml-e2e-chain/`.
 - artifacts_written:

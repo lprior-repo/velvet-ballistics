@@ -74,7 +74,7 @@
 
 ## Planned State 11 Repairs
 
-- Produce `.beads/vb-scxh/bd-closure-audit.md` with `EXACT_FALSE_CLOSURE_COUNT=12`, all 12 bead IDs, and per-ID raw reopened/linked/follow-up evidence from `bd --db /home/lewis/src/.beads/dolt ...`; missing or truncated BD evidence remains blocked.
+- Produce `.beads/vb-scxh/bd-closure-audit.md` with `EXACT_FALSE_CLOSURE_COUNT=12`, all 12 bead IDs, and per-ID raw reopened/linked/follow-up evidence from `bd --db /home/lewis/src/.beads/[REDACTED] ...`; missing or truncated BD evidence remains blocked.
 - Produce `.beads/vb-scxh/safety-anchor-report.md` from raw `git bundle verify /home/lewis/src/Velvet-ballistics-rescue-20260513T022011Z.bundle` and `git show-ref rescue-vb-scxh-ci-green-20260513T030158Z`; any bundle-open/ref failure remains downstream `BLOCK_LOCAL` until repaired.
 - Produce `.beads/vb-scxh/moon-ci-evidence-audit.md` with `moon ci`, PASS, 19 completed tasks, 8276/8276 tests passed, runtime marker, and artifact path or a fresh rerun.
 - Produce `.beads/vb-scxh/mutation-classification-audit.md` preserving `FAIL_UNVIABLE` / `DEFERRED`, never adequacy PASS.

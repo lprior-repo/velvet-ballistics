@@ -22,11 +22,7 @@ fuzz/target/
 !.env.example
 !.env.sample
 
-# Beads / Dolt local state
-.dolt/
-.beads/dolt/
-.beads/backup/
-.beads/embeddeddolt/
+# Local tracker credentials
 .beads-credential-key
 
 # Runtime lock/log/socket state (root-anchored: unanchored names also

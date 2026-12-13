@@ -143,7 +143,7 @@ raw/vb-storage-recovery-tests.log        EXIT_STATUS: 0
 
 ## Not claimed here
 
-- No `moon ci` status is claimed here. Bead closure, Dolt sync, and
+- No `moon ci` status is claimed here. Bead closure, [REDACTED] sync, and
   Git/JJ push were not performed in this scoped continuation.
 - Verus / Flux / Kani harness success is **not** claimed for this slice
   (the recovery source slice is unchanged in spirit and the existing

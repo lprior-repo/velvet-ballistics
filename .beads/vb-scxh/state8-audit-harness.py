@@ -242,7 +242,7 @@ def all_lanes() -> list[LaneResult]:
         planned_only_lane(
             "bd_command_plan",
             ("BD-SCXH-001", "BD-SCXH-002", "ERR-SCXH-005"),
-            "bd --db /home/lewis/src/.beads/dolt show vb-scxh --json && bd --db /home/lewis/src/.beads/dolt list --json && per-ID bd show commands",
+            "bd show vb-scxh --json && bd list --json && per-ID bd show commands",
             "exact 12 false-closure IDs and per-ID raw reopened/linked/follow-up evidence",
             "Error::FalseClosureUnverified or Error::MissingRawEvidence",
         ),
@@ -252,7 +252,7 @@ def all_lanes() -> list[LaneResult]:
         planned_only_lane(
             "scope_command_plan",
             ("SCOPE-SCXH-001", "TLA-SCXH-004", "ERR-SCXH-008"),
-            "bd --db /home/lewis/src/.beads/dolt show vb-gvmt --json && bd --db /home/lewis/src/.beads/dolt show vb-qi37.10 --json",
+            "bd show vb-gvmt --json && bd show vb-qi37.10 --json",
             "generated parity remains deferred/owned by vb-gvmt or vb-qi37.10",
             "Error::ScopeConflation",
         ),

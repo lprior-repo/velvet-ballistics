@@ -38,7 +38,7 @@ STATUS: PASS
 6. Optional text-state workflow: PASS. Negative fixture reads use explicit read-state enum and false-pass result states.
 
 ## Command evidence
-- PASS: `bd prime` loaded bead workflow context; Dolt auto-push warning was unrelated to this workspace repair.
+- PASS: `bd prime` loaded bead workflow context; [REDACTED] auto-push warning was unrelated to this workspace repair.
 - PASS: `cargo kani -p vb_ui_snapshot --harness inventory`; output path `/home/lewis/.local/share/opencode/tool-output/tool_e10b3de3e001h3qsqpx8tIXbv3`; summary: `Complete - 1 successfully verified harnesses, 0 failures, 1 total`.
 - PASS: `cargo kani -p vb_ui_snapshot --harness layout_`; output path `/home/lewis/.local/share/opencode/tool-output/tool_e10b3f06e002uWP0en2asd2wEy`; summary: `Complete - 5 successfully verified harnesses, 0 failures, 5 total`.
 - PASS: `cargo nextest run -p vb_ui_snapshot -p xtask`; summary `130 tests run: 130 passed, 0 skipped`.

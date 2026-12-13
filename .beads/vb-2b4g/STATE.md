@@ -8,11 +8,11 @@ Isolated workspace: `/tmp/opencode/go-skill-vb-2b4g`
 
 Parent workspace/change: `/tmp/opencode/go-skill-vb-qi37-10` at `xxoyykps ab1117de`, so this work builds on the verified fail-closed `vb-qi37.10` state.
 
-Current state: State 15 complete; scoped landing artifacts written, bead closed, Dolt pushed, and jj bookmark pushed to origin.
+Current state: State 15 complete; scoped landing artifacts written, bead closed, [REDACTED] pushed, and jj bookmark pushed to origin.
 
 Retry attempt: 0
 
-Claim status: `bd --db "/home/lewis/src/velvet-ballistics/.beads/dolt" update vb-2b4g --claim --json` succeeded.
+Claim status: `bd --db "/home/lewis/src/velvet-ballistics/.beads/[REDACTED]" update vb-2b4g --claim --json` succeeded.
 
 Path isolation evidence:
 
@@ -48,7 +48,7 @@ Next gate:
 Landing evidence:
 
 - Landing report: `.beads/vb-2b4g/landing-report.md`.
-- `bd --db "/home/lewis/src/velvet-ballistics/.beads/dolt" close vb-2b4g --reason ...` succeeded.
-- `bd --db "/home/lewis/src/velvet-ballistics/.beads/dolt" dolt push` succeeded.
+- `bd --db "/home/lewis/src/velvet-ballistics/.beads/[REDACTED]" close vb-2b4g --reason ...` succeeded.
+- `bd --db "/home/lewis/src/velvet-ballistics/.beads/[REDACTED]" [REDACTED] push` succeeded.
 - `jj git push --bookmark go-skill-vb-2b4g` succeeded.
 - Remote bookmark verification: `go-skill-vb-2b4g @ origin -> yxnyornz 398a52c2`.

@@ -76,6 +76,6 @@ Persist strict accepted-run creation as one durable Fjall boundary before acknow
 ## Evidence Collected
 
 - Read `.beads/vb-core-atomic-admission/STATE.md` and `.beads/vb-core-atomic-admission/baseline-report.md` in isolated workspace.
-- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-atomic-admission --json` from isolated workspace; bead status is `in_progress` and scope/acceptance matches this map.
+- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-atomic-admission --json` from isolated workspace; bead status is `in_progress` and scope/acceptance matches this map.
 - Searched isolated workspace for `AcceptedArtifact`, `RunAccepted`, `run_header`, `workflow_source`, `accepted_at_seq`, `Fjall`, `WriteBatch`, `submit_artifact`, `RunHeader`, and admission APIs.
 - Read mapped files listed above from `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-core-atomic-admission` only.

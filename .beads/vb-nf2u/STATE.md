@@ -22,9 +22,9 @@
 
 ## Evidence log
 - `jj workspace add --name vb-nf2u-go --revision main --message "vb-nf2u supervised implementation" "/home/lewis/src/Velvet-ballistics-vb-nf2u-go"` created isolated workspace at revision `utvyxvul 4ea1af90` with parent `main`.
-- Initial `bd show vb-nf2u --json` failed because the isolated workspace Dolt data dir lacked database `vb` on port `42043`.
-- Diagnostics showed `.beads/metadata.json` requested Dolt server mode database `vb`; `bd dolt status` showed data dir `/home/lewis/src/Velvet-ballistics-vb-nf2u-go/.beads/dolt`; `bd bootstrap --dry-run` would create a fresh database, so it was not used.
-- Repaired isolated Dolt DB by stopping workspace Dolt server, setting `.beads` permissions to `0700`, cloning remote `https://doltremoteapi.dolthub.com/priorlewis43/velvet-ballistics` into `.beads/dolt/vb`, restarting the Dolt server, and verifying `bd dolt test` passed.
+- Initial `bd show vb-nf2u --json` failed because the isolated workspace [REDACTED] data dir lacked database `vb` on port `42043`.
+- Diagnostics showed `.beads/metadata.json` requested [REDACTED] server mode database `vb`; `bd [REDACTED] status` showed data dir `/home/lewis/src/Velvet-ballistics-vb-nf2u-go/.beads/[REDACTED]`; `bd bootstrap --dry-run` would create a fresh database, so it was not used.
+- Repaired isolated [REDACTED] DB by stopping workspace [REDACTED] server, setting `.beads` permissions to `0700`, cloning remote `https://[REDACTED]remoteapi.[REDACTED]hub.com/priorlewis43/velvet-ballistics` into `.beads/[REDACTED]/vb`, restarting the [REDACTED] server, and verifying `bd [REDACTED] test` passed.
 - Verified `bd show vb-nf2u --json` in this workspace resolves to `vb-nf2u in_progress 3 ui: Add overlap and redaction release gates`, assignee `Lewis`, labels `blocked-by-core,master-gap,planner-shred,release-plan,ui,ui-paused`.
 - Ran `bd update vb-nf2u --claim`; output: `✓ Updated issue: vb-nf2u — ui: Add overlap and redaction release gates`.
 - State 1 gate verified with `test -s .beads/vb-nf2u/STATE.md`, `bd show vb-nf2u --json`, and `jj workspace list` showing `vb-nf2u-go: utvyxvul bbb04a09 vb-nf2u supervised implementation`.

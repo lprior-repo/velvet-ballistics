@@ -1,5 +1,6 @@
-# Dolt database (managed by Dolt, not git)
-dolt/
+# Connection settings belong to the external tracker workspace.
+metadata.json
+config.yaml
 
 # Runtime files
 bd.sock
@@ -42,12 +43,8 @@ ephemeral.sqlite3-journal
 ephemeral.sqlite3-wal
 ephemeral.sqlite3-shm
 
-# Dolt server management (auto-started by bd)
-dolt-server.pid
-dolt-server.log
-dolt-server.lock
-dolt-server.port
-dolt-server.activity
+# Local server management
+*-server.*
 
 # Corrupt backup directories (created by bd doctor --fix recovery)
 *.corrupt.backup/
@@ -55,10 +52,10 @@ dolt-server.activity
 # Backup data (auto-exported JSONL, local-only)
 backup/
 
-# Per-project environment file (Dolt connection config, GH#2520)
+# Per-project environment file
 .env
 
-# Legacy files (from pre-Dolt versions)
+# Legacy files
 *.db
 *.db?*
 *.db-journal
@@ -68,5 +65,3 @@ db.sqlite
 bd.db
 # NOTE: Do NOT add negation patterns here.
 # They would override fork protection in .git/info/exclude.
-# Config files (metadata.json, config.yaml) are tracked by git by default
-# since no pattern above ignores them.

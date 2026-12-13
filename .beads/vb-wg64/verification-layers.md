@@ -52,5 +52,5 @@ Expected result: exit 0 in the isolated clean workspace.
 
 - Close `vb-wg64` only after canonical forced CI passes.
 - Run `bd close vb-wg64 --force`.
-- Run `bd dolt push`.
+- Run `bd [REDACTED] push`.
 - Record final command evidence in later state artifacts.

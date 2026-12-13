@@ -18,7 +18,7 @@ Repository: `/home/lewis/src/velvet-ballistics`
 - `bash scripts/check-test-integrity.sh`: `test integrity: PASS base=HEAD`; exit 0.
 - `moon ci`: exit 0, captured in `/tmp/opencode/moon-ci-vb-jpq7-remediation-final.log`.
 - `bash scripts/check-beads-server-mode.sh`: pass.
-- `bd dolt push`: exit 0 with `Push complete`; retained pre-existing auto-backup dangling-ref warning.
+- `bd [REDACTED] push`: exit 0 with `Push complete`; retained pre-existing auto-backup dangling-ref warning.
 - `git pull --rebase`: pass.
 - `git push`: pass.
 
@@ -26,4 +26,4 @@ Repository: `/home/lewis/src/velvet-ballistics`
 
 - Repository-wide `*.log` ignore means the two required `.log` evidence files are local evidence artifacts, not committed Git objects.
 - `moon ci` emits existing task hasher warnings for absent optional fixture input directories.
-- `bd dolt push` still reports a non-fatal backup dangling-ref warning after a successful Dolt remote push.
+- `bd [REDACTED] push` still reports a non-fatal backup dangling-ref warning after a successful [REDACTED] remote push.

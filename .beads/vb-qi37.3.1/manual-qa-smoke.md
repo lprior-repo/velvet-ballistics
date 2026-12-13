@@ -18,7 +18,7 @@ Replace any global or ambiguous collect state with explicit per-run, per-node co
 
 | File | Path | Status |
 |------|------|--------|
-| contract.md | `.beads/vb-qi37.3.1/contract.md` | NOT MATERIALIZED (bead is Dolt-tracked, not on disk) |
+| contract.md | `.beads/vb-qi37.3.1/contract.md` | NOT MATERIALIZED (bead is [REDACTED]-tracked, not on disk) |
 | test-plan.md | `.beads/vb-qi37.3.1/test-plan.md` | NOT MATERIALIZED |
 | implementation.md | `.beads/vb-qi37.3.1/implementation.md` | NOT MATERIALIZED |
 
@@ -104,7 +104,7 @@ No secret/token/password leaks detected.
 
 ### OBSERVATION (non-blocking)
 
-- Bead files (contract.md, test-plan.md, implementation.md) are not materialized on disk at `.beads/vb-qi37.3.1/`. The bead exists in Dolt but has no local working-set files. This is expected for Dolt-native beads but may impede offline review.
+- Bead files (contract.md, test-plan.md, implementation.md) are not materialized on disk at `.beads/vb-qi37.3.1/`. The bead exists in [REDACTED] but has no local working-set files. This is expected for [REDACTED]-native beads but may impede offline review.
 
 ### No CRITICAL / MAJOR / MINOR issues
 

@@ -3,7 +3,7 @@
 ## Context
 
 - Feature: prove the durable core-engine chain from strict YAML source through compile, accepted artifact persistence, Fjall-backed strict runtime execution, events/inspect, replay, and recovery.
-- Source facts read: State 2 `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, `STATE.md`, and bead JSON from `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-yaml-e2e-chain --json`.
+- Source facts read: State 2 `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, `STATE.md`, and bead JSON from `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-yaml-e2e-chain --json`.
 - Domain terms:
   - YAML source digest: digest of exact source bytes accepted at the cold boundary.
   - Compiled artifact digest: digest binding accepted serialized IR/artifact bytes to runtime admission.

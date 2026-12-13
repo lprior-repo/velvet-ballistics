@@ -18,7 +18,7 @@ $ bd show vb-fb52 --json
 
 **CRITICAL:** Bead `vb-fb52` does NOT exist in the beads database. Local STATE.md
 indicates "Status: OPEN, Claimed: true" but the issue was never persisted to the
-beads Dolt database.
+beads [REDACTED] database.
 
 ### 1.2 Local Bead Directory
 ```
@@ -115,7 +115,7 @@ $ cargo test -p vb_storage --lib
 ## 5. Findings
 
 ### CRITICAL (Block Merge)
-1. **Bead Not in Database:** `vb-fb52` does not exist in the beads Dolt database.
+1. **Bead Not in Database:** `vb-fb52` does not exist in the beads [REDACTED] database.
    - Local `.beads/vb-fb52/` exists with contract and test plan
    - `bd show vb-fb52` returns "no issue found matching vb-fb52"
    - **Cannot proceed to State 10 without bead registration**
@@ -155,7 +155,7 @@ None — this is a QA review session, not an implementation session.
 
 | ID | Title | Severity |
 |----|-------|----------|
-| (pending) | Bead vb-fb52 not registered in Dolt database | CRITICAL |
+| (pending) | Bead vb-fb52 not registered in [REDACTED] database | CRITICAL |
 | (pending) | Moon :test compilation errors in xtask and recovery | MAJOR |
 
 ---
@@ -182,7 +182,7 @@ None — this is a QA review session, not an implementation session.
 ```
 
 **Next Steps:**
-1. Register bead `vb-fb52` in the beads Dolt database via `bd create` or sync
+1. Register bead `vb-fb52` in the beads [REDACTED] database via `bd create` or sync
 2. Fix pre-existing compilation errors in `xtask` and `recovery` modules
 3. Re-run State 9 QA after bead is properly registered
 

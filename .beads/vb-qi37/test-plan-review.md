@@ -29,7 +29,7 @@ All 6 integration points from contract §89 are covered:
 
 ### 3. End-to-End Pipeline Tests ✓
 
-**Section 3.1**: Full EPIC pipeline run (`T-e2e-001`) verifies all 7 children reach State 8 per dependency order; `T-e2e-002` validates `bd dolt push` sync.
+**Section 3.1**: Full EPIC pipeline run (`T-e2e-001`) verifies all 7 children reach State 8 per dependency order; `T-e2e-002` validates `bd [REDACTED] push` sync.
 
 **Section 3.2**: MASTER.md Round 2 DoD alignment tests (`T-e2e-003`–`T-e2e-007`) cover Phase 40, 33, 18, 36, 16 gaps — directly mapping to contract §102 table.
 

@@ -36,7 +36,7 @@ attempt: 1-of-7
 - Cargo.lock (updated)
 
 ## Bead Close Status
-- bd close vb-8cw4: BLOCKED by dolt backend configuration issue
+- bd close vb-8cw4: BLOCKED by [REDACTED] backend configuration issue
 - The beads database is in embedded mode but requires server mode per AGENTS.md
 - This is a DEFERRED_GLOBAL infrastructure issue, not a code issue
 - All code evidence is committed and pushed to polecat/vb-8cw4

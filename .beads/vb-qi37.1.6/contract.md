@@ -2,7 +2,7 @@
 
 ## Context
 - Bead: `vb-qi37.1.6` - runtime/recovery crash restart integration evidence.
-- Source of truth read: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1.6 --json`, plus State2 `codebase-map.md` and `delivery-scope.jsonl`.
+- Source of truth read: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1.6 --json`, plus State2 `codebase-map.md` and `delivery-scope.jsonl`.
 - Feature: prove that durable runtime recovery can restart from mid-run crash cuts using persisted run headers, journal events, snapshots, live-frame hydration, waits, asks, actions, retries, and collect pagination state.
 - Domain terms: run header, journal event sequence, snapshot base, tail events, latest attempt, RunFrame, slot value, taint, wait, ask, action ticket, collect pagination extra, terminal event, typed recovery error.
 

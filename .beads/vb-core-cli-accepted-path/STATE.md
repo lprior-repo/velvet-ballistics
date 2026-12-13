@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-cli-accepted-path --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-cli-accepted-path --json`; exit=0.
 
 ---
 bead_id: vb-core-cli-accepted-path
@@ -123,7 +123,7 @@ artifacts:
 
 Evidence captured:
 - Read STATE.md and baseline-report.md from isolated workspace.
-- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-cli-accepted-path --json` from isolated workspace.
+- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-cli-accepted-path --json` from isolated workspace.
 - Searched and read CLI, runtime admission, storage accepted-artifact, and relevant integration test files.
 - Verified delivery-scope.jsonl parses with jq and artifacts are non-empty.
 
@@ -164,7 +164,7 @@ artifacts:
 Evidence captured:
 - Mandatory rust-contract startup files read: /home/lewis/.claude/skills/rust-contract/SKILL.md and /home/lewis/.agents/skills/rust-contract/SKILL.md. Both are version 2.6.0; no conflict observed.
 - Read State 2 artifacts: STATE.md, baseline-report.md, codebase-map.md, delivery-scope.jsonl.
-- Read bead JSON with `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-cli-accepted-path --json` from isolated workspace; exit=0.
+- Read bead JSON with `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-cli-accepted-path --json` from isolated workspace; exit=0.
 - Wrote only under isolated workspace path /home/lewis/src/vb-go-skill/p0-wave-20260515/vb-core-cli-accepted-path.
 - No production source, tests, or proof/model code written.
 

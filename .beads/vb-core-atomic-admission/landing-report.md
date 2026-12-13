@@ -35,7 +35,7 @@ All mandatory verification gates passed:
 ## State 15: Bead Close
 
 - bd close: SUCCESS (forced due to pre-existing global blockers)
-- bd dolt push: SUCCESS
+- bd [REDACTED] push: SUCCESS
 
 ## Push Evidence
 
@@ -47,8 +47,8 @@ Changes to push to origin:
 $ bd close vb-core-atomic-admission --force
 ✓ Closed vb-core-atomic-admission — runtime/storage: Persist accepted run as atomic Fjall batch
 
-$ bd dolt push
-Pushing to Dolt remote...
+$ bd [REDACTED] push
+Pushing to [REDACTED] remote...
 Push complete.
 ```
 

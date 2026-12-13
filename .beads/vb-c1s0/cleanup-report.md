@@ -53,7 +53,7 @@ To complete landing:
 
 - Test file committed to git: DONE
 - Git push to origin/main: DONE
-- Bead data synced to dolt: DONE (`bd dolt push`)
+- Bead data synced to [REDACTED]: DONE (`bd [REDACTED] push`)
 - Bead artifacts preserved in jj workspace: DONE
 - jj workspace NOT cleaned up (blocked bead): DONE
 

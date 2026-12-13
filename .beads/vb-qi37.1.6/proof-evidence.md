@@ -177,7 +177,7 @@ Timestamp: `2026-05-15T22:54:57Z`.
 - The isolated workspace is neither equal to nor nested under the source checkout.
 - `bd show vb-qi37.1.6 --json` against the local workspace `.beads` database failed because the local `.beads` store lacks the `issues` table; source-checkout server-mode database lookup was used for bead reality.
 
-### `TMPDIR=target/tmp bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1.6 --json`
+### `TMPDIR=target/tmp bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1.6 --json`
 
 exit=0
 

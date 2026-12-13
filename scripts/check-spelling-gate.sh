@@ -16,7 +16,7 @@
 #   - velvet-ballistics-MASTER.md     — reference to the master contract file
 #   - /home/.*/velvet-ballistics/   — source checkout path (external migration artifact)
 #   - FORBIDDEN_FEATURE_NAMES        — the check script uses wrong spelling as a forbid-tag
-#   - '"velvet-ballistics" is invalid' — rule statement in AGENTS.md
+#   - '"velvet-ballistics" is invalid' — spelling rule statement
 #
 # Usage: bash scripts/check-spelling-gate.sh
 # Exit 0: gate passes (no violations)
@@ -93,15 +93,11 @@ for file in "${files[@]}"; do
         if [[ "$linecontent" == *'FORBIDDEN_FEATURE_NAMES'* ]]; then
             continue
         fi
-        # 4. Rule text that states "velvet-ballistics is invalid" (AGENTS.md rule statement)
+        # 4. Rule text that states "velvet-ballistics is invalid"
         if [[ "$linecontent" == *'velvet-ballistics` is invalid'* ]]; then
             continue
         fi
-        # 5. Dolt remote URL (external system, can't be changed)
-        if [[ "$linecontent" == *'dolthub.com/'*'velvet-ballistics'* ]]; then
-            continue
-        fi
-        # 6. Test data in schema.rs/schema_tests.rs: wrong spelling as version string in test assertions
+        # 5. Test data in schema.rs/schema_tests.rs: wrong spelling as version string in test assertions
         if [[ "$linecontent" == *'velvet-ballistics/v2'* ]]; then
             continue
         fi

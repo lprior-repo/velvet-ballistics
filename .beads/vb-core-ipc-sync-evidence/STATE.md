@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-ipc-sync-evidence --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-ipc-sync-evidence --json`; exit=0.
 
 ---
 bead_id: vb-core-ipc-sync-evidence
@@ -112,7 +112,7 @@ state: 2
 result: PASS
 
 - Read `.beads/vb-core-ipc-sync-evidence/STATE.md` and `.beads/vb-core-ipc-sync-evidence/baseline-report.md`.
-- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-ipc-sync-evidence --json` from isolated workspace; exit=0.
+- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-ipc-sync-evidence --json` from isolated workspace; exit=0.
 - Mapped IPC/runtime/core/storage scope using isolated-workspace globs, greps, and targeted reads.
 - Wrote non-empty codebase map: `.beads/vb-core-ipc-sync-evidence/codebase-map.md`.
 - Wrote valid JSONL delivery scope: `.beads/vb-core-ipc-sync-evidence/delivery-scope.jsonl`.
@@ -145,7 +145,7 @@ result: PASS
   - `.beads/vb-core-ipc-sync-evidence/baseline-report.md`
   - `.beads/vb-core-ipc-sync-evidence/codebase-map.md`
   - `.beads/vb-core-ipc-sync-evidence/delivery-scope.jsonl`
-- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-ipc-sync-evidence --json` from isolated workspace; exit=0.
+- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-ipc-sync-evidence --json` from isolated workspace; exit=0.
 - Wrote State 3 artifacts under `.beads/vb-core-ipc-sync-evidence/`:
   - `contract.md`
   - `domain-model-review.md`

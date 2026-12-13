@@ -26,11 +26,11 @@ STATUS: COMPLETE
 
 - Command: `bd close vb-core-trigger-contract --force`
 - Result: `✓ Closed vb-core-trigger-contract — yaml: Align manual schedule event webhook triggers: Closed`
-- Command: `bd dolt push`
+- Command: `bd [REDACTED] push`
 - Initial result: rejected as non-fast-forward.
-- Command: `bd dolt pull`
+- Command: `bd [REDACTED] pull`
 - Result: `Pull complete.`
-- Command: `bd dolt push`
+- Command: `bd [REDACTED] push`
 - Final result: `Push complete.`
 - Verification command: `bd show vb-core-trigger-contract --json`
 - Verified bead status: `closed`; `closed_at`: `2026-05-17T09:48:46Z`.

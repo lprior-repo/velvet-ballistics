@@ -21,7 +21,7 @@ state_12_results:
 
 landing_requirements:
   git_push: "Push to remote"
-  bd_dolt_push: "Sync beads data to dolt remote"
+  bd_[REDACTED]_push: "Sync beads data to [REDACTED] remote"
   quality_gates: "All proof/test/review/formal gates passed"
 
 retry_counters:

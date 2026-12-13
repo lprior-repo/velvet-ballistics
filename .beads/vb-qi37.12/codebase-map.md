@@ -5,14 +5,14 @@ title: runtime/storage: Eliminate silent discard paths
 state: 2
 updated_at: 2026-05-15T19:48:05Z
 isolated_workspace: /home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-12
-source_checkout_db_only: /home/lewis/src/velvet-ballistics/.beads/dolt
+source_checkout_db_only: /home/lewis/src/velvet-ballistics/.beads/[REDACTED]
 
 ## Bead Reality
 
 Command used exactly as requested from the isolated workspace:
 
 ```text
-bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.12 --json
+bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.12 --json
 ```
 
 Observed bead status is `in_progress`. Acceptance requires no first-party runtime, storage, or compiler path to silently drop fallible outcomes. Ignored results must be forbidden or moved behind explicit typed discard APIs. Tests must inject journal, storage, action, and recovery failures and prove typed errors reach callers and the evidence chain.

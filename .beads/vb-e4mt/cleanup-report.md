@@ -29,7 +29,7 @@
 | landing-report.md exists | true | false | ❌ |
 | main/remote reachable | true | false (no remote) | ❌ |
 | jj workspace clean | committed + pushed | uncommitted changes | ❌ |
-| Git remote configured | origin + dolt remote | none | ❌ |
+| Git remote configured | origin + [REDACTED] remote | none | ❌ |
 
 ## Files in jj Working Copy (Uncommitted)
 

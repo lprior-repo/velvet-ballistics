@@ -22,7 +22,7 @@ State 10 wired the `ui_redaction_artifact` cargo-fuzz target in `fuzz/Cargo.toml
 
 1. `bd prime`
    - PASS for workflow context load.
-   - Note: automatic Dolt push warning remained unrelated to this repair (`non-fast-forward`).
+   - Note: automatic [REDACTED] push warning remained unrelated to this repair (`non-fast-forward`).
 
 2. `moon run velvet-ballistics:supply-chain`
    - FAIL before repair.

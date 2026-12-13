@@ -259,7 +259,7 @@ State 15 landing evidence so far:
 Next exact State 15 actions:
 - Set JJ description on `@` to `feat(vb-qi37.3): prove collect pagination durability`.
 - Push `@` to a safe remote bookmark/branch such as `vb-qi37-3-landing` without moving local conflicted `main`.
-- After remote push succeeds, close `vb-qi37.3`, run `bd dolt push`, forget workspace `vb-qi37-3-go`, and prove the isolated directory is gone.
+- After remote push succeeds, close `vb-qi37.3`, run `bd [REDACTED] push`, forget workspace `vb-qi37-3-go`, and prove the isolated directory is gone.
 
 State 15 push evidence:
 - Set JJ description on `@`: `feat(vb-qi37.3): prove collect pagination durability`.
@@ -274,7 +274,7 @@ Final State 15 evidence:
 - Refreshed remote bookmark after landing-evidence update: `jj bookmark move vb-qi37-3-landing --to @ && jj git push --remote origin --bookmark vb-qi37-3-landing` moved the remote bookmark to commit `7c12b98ad846`.
 - Closed `vb-qi37.3` from canonical workspace with reason: completed Go-skill States 1-15 through final QA; code/artifacts pushed to `vb-qi37-3-landing`; unrelated global FORMAT/CLIPPY/`vb_ui_model` debts deferred under `vb-bkgo`.
 - `bd close vb-qi37.3 --json` returned `status: closed`, `closed_at: 2026-05-11T12:54:42Z`.
-- `bd dolt push` completed: `Push complete.`
+- `bd [REDACTED] push` completed: `Push complete.`
 - Original isolated JJ workspace `vb-qi37-3-go` was forgotten; `jj workspace list` no longer contains `vb-qi37-3-go`.
 - Original isolated directory `/home/lewis/src/Velvet-ballistics-vb-qi37-3-go` was removed; `test ! -e /home/lewis/src/Velvet-ballistics-vb-qi37-3-go` succeeded.
 - A temporary finalization workspace `vb-qi37-3-finalize` was created only to persist this final State 15 evidence on the pushed bookmark. It is scheduled for immediate forget/removal after this artifact is pushed.

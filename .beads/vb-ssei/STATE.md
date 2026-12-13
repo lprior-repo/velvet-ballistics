@@ -24,4 +24,4 @@ attempt: 1-of-7
 - `rtk cargo test -p velvet-ballistics-workspace-tests --test vb_ssei_verification_admission_acceptance --test vb_hxm0_acceptance_catalog -- --nocapture` -> PASS, `cargo test: 10 passed (2 suites, 0.02s)`.
 - `moon ci` -> FAIL_GLOBAL: fmt/check failures in unrelated `vb_codegen`/`vb_storage`; classified `DEFERRED_GLOBAL` in `regression-diff.md`.
 - `rtk git push origin HEAD:main` -> PASS after fetch/rebase retry; remote main contains commit `8ddea9e9d4ff1fd372f6a7c2ec544207dd27d300`.
-- `bd close vb-ssei --reason "Completed: added executable verification/admission BDD scenarios and catalog evidence; targeted workspace-tests gates pass" && bd dolt push` -> PASS; bead status closed and Dolt push complete.
+- `bd close vb-ssei --reason "Completed: added executable verification/admission BDD scenarios and catalog evidence; targeted workspace-tests gates pass" && bd [REDACTED] push` -> PASS; bead status closed and [REDACTED] push complete.

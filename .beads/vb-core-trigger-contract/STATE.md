@@ -27,5 +27,5 @@ STATUS: COMPLETE
 - STATUS: COMPLETE
 - Cleanup report: `.beads/vb-core-trigger-contract/cleanup-report.md`
 - Bead close result: `✓ Closed vb-core-trigger-contract — yaml: Align manual schedule event webhook triggers: Closed`
-- Dolt sync result: first `bd dolt push` rejected as non-fast-forward; after `bd dolt pull`, final `bd dolt push` reported `Push complete.`
+- [REDACTED] sync result: first `bd [REDACTED] push` rejected as non-fast-forward; after `bd [REDACTED] pull`, final `bd [REDACTED] push` reported `Push complete.`
 - Bead verification: `bd show vb-core-trigger-contract --json` reports `"status": "closed"` and `"closed_at": "2026-05-17T09:48:46Z"`.

@@ -42,7 +42,7 @@ jj git push
 ### bd Close Output
 
 ```
-bd --db /home/lewis/src/velvet-ballistics/.beads/dolt close vb-qi37.2.5
+bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] close vb-qi37.2.5
 ✓ Closed vb-qi37.2.5 — quality: Boundedness adversarial tests: Closed
 ```
 

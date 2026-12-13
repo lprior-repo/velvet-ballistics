@@ -4,7 +4,7 @@ Generated 2026-05-24. Maps each defect from the master doc audit (`vb-3tew`) to 
 
 ## Truth Serum Update 2026-05-31
 
-Live bead DB was repaired back to the authoritative DoltHub remote before this update. The 2026-05-24 tables below are preserved as historical tracker output, but the following rows are now corrected by bead evidence:
+Live bead DB was repaired back to the authoritative [REDACTED]Hub remote before this update. The 2026-05-24 tables below are preserved as historical tracker output, but the following rows are now corrected by bead evidence:
 
 | Tracker/doc gap | Current bead disposition |
 |---|---|

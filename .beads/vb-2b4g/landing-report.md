@@ -30,8 +30,8 @@ STATUS: LANDED_TO_REMOTE_BOOKMARK_WITH_RESIDUAL_RISKS
 
 ## Remote Sync
 
-- `bd --db "/home/lewis/src/velvet-ballistics/.beads/dolt" dolt push`: PASS.
-- `bd --db "/home/lewis/src/velvet-ballistics/.beads/dolt" close vb-2b4g --reason ...`: PASS.
+- `bd --db "/home/lewis/src/velvet-ballistics/.beads/[REDACTED]" [REDACTED] push`: PASS.
+- `bd --db "/home/lewis/src/velvet-ballistics/.beads/[REDACTED]" close vb-2b4g --reason ...`: PASS.
 - `jj git push --bookmark go-skill-vb-2b4g`: PASS.
 - Remote bookmark: `go-skill-vb-2b4g @ origin` -> `yxnyornz 398a52c2`.
 - Pull request URL offered by remote: `https://github.com/lprior-repo/velvet-ballistics/pull/new/go-skill-vb-2b4g`.

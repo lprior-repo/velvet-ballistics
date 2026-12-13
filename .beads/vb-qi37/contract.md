@@ -119,7 +119,7 @@ This EPIC closes gaps mapped in MASTER.md Section 35 Round 2 DoD table and the b
 2. vb-fb52 closes before vb-2yb8 and vb-2bok enter State 5.
 3. Band 2 (vb-2yb8, vb-78f9, vb-6azo) closes before Band 3 (vb-7gs9, vb-2bok, vb-99n6) enters State 5.
 4. vb-2bok requires vb-2yb8 evidence present in the bead database.
-5. `bd dolt push` syncs this EPIC and all children to remote.
+5. `bd [REDACTED] push` syncs this EPIC and all children to remote.
 6. MASTER.md Round 2 status table entries are updated to reflect closed evidence for all gaps above.
 
 ---

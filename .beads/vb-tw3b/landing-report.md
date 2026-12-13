@@ -11,7 +11,7 @@ Bead close evidence:
 ```text
 bd close vb-tw3b --reason "Completed: dependency closure evidence recorded in .beads/vb-tw3b; focused vb_codegen parity gates passed; truth-serum approved."
 => Closed vb-tw3b
-bd dolt pull && bd dolt push
+bd [REDACTED] pull && bd [REDACTED] push
 => Pull complete. Push complete.
 bd show vb-tw3b --json | jq ...
 => vb-tw3b closed Completed: dependency closure evidence recorded in .beads/vb-tw3b; focused vb_codegen parity gates passed; truth-serum approved.

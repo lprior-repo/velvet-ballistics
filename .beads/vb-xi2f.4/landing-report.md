@@ -12,4 +12,4 @@ STATUS: LANDED
 
 ## Remote
 - git push: PENDING
-- bd dolt push: PENDING
+- bd [REDACTED] push: PENDING

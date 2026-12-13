@@ -15,7 +15,7 @@ Acceptance requires crash recovery to reconstruct:
 - digest mismatch and corrupt/incomplete journal detection;
 - test evidence for crash-before-ack, crash-after-ack, corrupt journal, and snapshot+journal replay.
 
-Important dependency context from `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1 --json`:
+Important dependency context from `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1 --json`:
 
 - Closed child work already covers deterministic step lifecycle (`vb-qi37.1.1`), slot writes with taint (`vb-qi37.1.2`), frame hydration (`vb-qi37.1.3`), incomplete recovery fail-closed paths (`vb-qi37.1.4`), and digest mismatch proof (`vb-qi37.1.5`).
 - Still-open blockers shape final scope: crash restart integration evidence (`vb-qi37.1.6`) and silent discard elimination (`vb-qi37.12`).

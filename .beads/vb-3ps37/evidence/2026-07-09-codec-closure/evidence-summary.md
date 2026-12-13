@@ -149,7 +149,7 @@ No zero-cost abstraction, vectorization, bounds-check-removal, public API compat
   - `cargo test -p velvet-ballistics-workspace-tests --test integration_validate_yaml_parsing -- --nocapture` → exit 101; existing version-rejection assertions still fail (`compile_rejects_invalid_version_string`, `compile_rejects_wrong_version_prefix`). Raw: `cargo-test-workspace-integration-validate-yaml-parsing-final-repeat-fixture-repair.*`.
 - Moon gates after this repair all passed: `moon run :fmt`, `moon run :check`, `moon run :lint-src`, `moon run :source-length`; raw `moon-run-*-final-repeat-fixture-repair.*`.
 - Root/JJ check passed in `/home/lewis/src/isoloated/velvet-ballistics-w25-codec`; raw `root-jj-check-final-repeat-fixture-repair.*`.
-- No push, bead close, bead Dolt sync, subagent dispatch, or go-skill lifecycle was performed.
+- No push, bead close, bead [REDACTED] sync, subagent dispatch, or go-skill lifecycle was performed.
 
 ## Addendum — weakened assertion and source-length closure
 
@@ -159,7 +159,7 @@ No zero-cost abstraction, vectorization, bounds-check-removal, public API compat
   - `fuzz/fuzz_targets/kind_validation.rs` uses exact `assert_eq!` oracles for known-kind agreement, production magic-family acceptance, `UnknownRecordKind.kind`, and `RecordKindFamilyMismatch.{magic,kind}`.
 - `moon run :test-integrity` now passes; `moon run :source-length` then exposed and, after a helper split in `crates/vb_runtime/src/shard/lifecycle_tests/chunk_004.rs`, passed.
 - Passing reruns: targeted vb_storage journal/magic tests, `cargo fuzz build kind_validation`, vb_storage codec/schema/trailing/adversarial tests, lifecycle targeted test, `moon run :source-length`, `moon run :fmt`, `moon run :check`, `moon run :lint-src`, and final root/JJ checks.
-- No push, bead close, bead Dolt sync, subagent dispatch, or go-skill lifecycle was performed.
+- No push, bead close, bead [REDACTED] sync, subagent dispatch, or go-skill lifecycle was performed.
 
 ## Addendum — codec black-hat blocker closure
 
@@ -168,7 +168,7 @@ No zero-cost abstraction, vectorization, bounds-check-removal, public API compat
 - RecordKind proptest coverage now includes journal IDs 31..35 (`WaitResolved`, `ActionAbandoned`, `StepSucceeded`, `ActionScheduledTicket`, `ActionCompletedEnvelope`).
 - Compile test assertions in `v1_primitive_lowering.rs` and `digest_repeat_unit.rs` now match exact typed compile errors/messages instead of string `.contains(...)` probes where feasible.
 - Passing reruns: targeted postcard filter, full workspace postcard file, vb_storage codec/schema_one/trailing/adversarial, v1 primitive lowering, digest repeat unit, full `vb_compile --all-features`, `moon run :fmt`, `moon run :check`, `moon run :lint-src`, and `moon run :source-length`.
-- No push, bead close, bead Dolt sync, subagent dispatch, or go-skill lifecycle was performed.
+- No push, bead close, bead [REDACTED] sync, subagent dispatch, or go-skill lifecycle was performed.
 
 ## Addendum — current-source repackage 2026-07-09 (bead: vb-3ps37)
 
@@ -186,7 +186,7 @@ No zero-cost abstraction, vectorization, bounds-check-removal, public API compat
   - `moon run :source-length` → exit 0; `test-integrity` PASS; source-length gate summary shows `over_limit=0` for every category (`current-source-20260709-repackage-moon-run-source-length.*`).
 - Manifest: `current-source-20260709-repackage-manifest.jsonl` records command, cwd, stdout path, stderr path, and exit code for each of the ten commands.
 - `Cargo.lock` checksum is unchanged after the batch; `fuzz/Cargo.lock` is a new artifact already present in the working copy (`A fuzz/Cargo.lock` in `git status`), so the new manifest does not depend on lock churn.
-- No code, JJ, or bead changes; no `bd dolt push`, `bd close`, subagent, or go-skill lifecycle was triggered.
+- No code, JJ, or bead changes; no `bd [REDACTED] push`, `bd close`, subagent, or go-skill lifecycle was triggered.
 
 ## Addendum — Bundled behavior changes in the events file split
 

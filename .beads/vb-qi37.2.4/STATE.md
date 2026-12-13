@@ -185,7 +185,7 @@ evidence:
 - jj git fetch => Nothing changed
 - moon ci => Tasks: 20 completed; 8414 tests run: 8414 passed, 6 skipped
 - bd close vb-qi37.2.4 => closed with completed reason
-- bd dolt push => Push complete
+- bd [REDACTED] push => Push complete
 artifact: .beads/vb-qi37.2.4/landing-report.md
 next_state: 15
 

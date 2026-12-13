@@ -21,12 +21,12 @@ STATUS: LANDED
 
 ## Bead Evidence
 
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt close vb-f7k6 --reason "Completed: landed timer wheel TLA model and runtime authority validation to remote main b438be57118c"`: succeeded.
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-f7k6 --json`: status `closed`, closed_at `2026-05-18T22:00:21Z`.
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt dolt push`: succeeded; `Push complete`.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] close vb-f7k6 --reason "Completed: landed timer wheel TLA model and runtime authority validation to remote main b438be57118c"`: succeeded.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-f7k6 --json`: status `closed`, closed_at `2026-05-18T22:00:21Z`.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] [REDACTED] push`: succeeded; `Push complete`.
 
 ## Landing Outcome
 
 - Main branch contains accepted `vb-f7k6` implementation, TLA artifacts, evidence bundle, and runtime timer authority validation.
-- Bead is closed and synced to Dolt remote.
+- Bead is closed and synced to [REDACTED] remote.
 - Next state is cleanup.

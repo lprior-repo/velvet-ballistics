@@ -15,7 +15,7 @@ Remote push evidence:
 Bead tracking evidence:
 - Command: `bd close vb-ib8i --reason "Completed in pushed branch go-skill-vb-ib8i-sub9; moon ci --force --summary normal PASS (22 actions, 8964 tests)."`
 - Result: bead status `closed`.
-- Command: `bd dolt push`
+- Command: `bd [REDACTED] push`
 - Result: `Push complete.`
 
 Main integration completion:

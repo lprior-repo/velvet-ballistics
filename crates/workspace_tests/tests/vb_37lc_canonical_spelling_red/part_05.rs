@@ -134,9 +134,9 @@ fn excluded_fixture_paths() -> [&'static str; 7] {
     [
         ".git/config",
         "target/generated.rs",
-        ".beads/dolt/state.md",
+        ".beads/export-state/state.md",
         ".beads/backup/state.md",
-        ".beads/embeddeddolt/state.md",
+        ".beads/backup/nested/state.yaml",
         "excluded/exact.md",
         "excluded/tree/hidden.md",
     ]

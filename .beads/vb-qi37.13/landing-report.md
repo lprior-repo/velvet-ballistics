@@ -17,8 +17,8 @@ STATUS: APPROVED
 
 ## Bead close / sync evidence
 
-- Command: `bd close vb-qi37.13 --reason "Completed: structured CLI output closure evidence approved; child blockers closed; focused structured diagnostics, envelope, postcard, clippy, and fmt gates pass." && bd dolt push`.
-- Observed output: `✓ Closed vb-qi37.13 — cli: Reconcile structured output contract...`; `Pushing to Dolt remote...`; `Push complete.`
+- Command: `bd close vb-qi37.13 --reason "Completed: structured CLI output closure evidence approved; child blockers closed; focused structured diagnostics, envelope, postcard, clippy, and fmt gates pass." && bd [REDACTED] push`.
+- Observed output: `✓ Closed vb-qi37.13 — cli: Reconcile structured output contract...`; `Pushing to [REDACTED] remote...`; `Push complete.`
 
 ## Gate evidence referenced
 

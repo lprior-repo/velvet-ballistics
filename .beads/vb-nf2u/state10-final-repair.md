@@ -17,8 +17,8 @@ STATUS: PASS
 - Cleaned strict clippy failures surfaced by the required scoped command in adjacent test/evidence code: no unchecked indexing in redaction/layout tests, no unwrap/expect/panic in scoped xtask tests, no ignored cleanup/file-write results, and no UTF-8 string slicing.
 
 ## Commands run
-- `bd prime` — PASS; Dolt auto-push warned non-fast-forward remote.
-- `bd update vb-nf2u --claim` — PASS; Dolt auto-push warned non-fast-forward remote.
+- `bd prime` — PASS; [REDACTED] auto-push warned non-fast-forward remote.
+- `bd update vb-nf2u --claim` — PASS; [REDACTED] auto-push warned non-fast-forward remote.
 - `rtk cargo fmt --all` — PASS.
 - `rtk cargo clippy -p vb_ui_snapshot -p vb_ui_makepad -p xtask --tests --all-features -- -D warnings` — PASS: 0 errors, 2 warnings.
 - `cargo nextest run -p velvet-ballistics-workspace --test vb_nf2u_ui_release_acceptance` — PASS: 8 run, 8 passed, 0 skipped.

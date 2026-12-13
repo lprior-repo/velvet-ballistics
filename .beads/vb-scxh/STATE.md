@@ -12,7 +12,7 @@ attempt: 1-of-7
 - isolated_workspace: /home/lewis/src/vb-scxh
 - isolation_status: PASS — workspace is not equal to source checkout and is not nested under `/home/lewis/src/Velvet-ballistics`.
 - workspace_backend: git worktree fallback because `jj workspace list` failed (`Cannot access /home/lewis/.jj/repo/store/type`).
-- bd_db: /home/lewis/src/.beads/dolt.
+- bd_db: /home/lewis/src/.beads/[REDACTED].
 
 ## Current State
 - state: 11 — Raw evidence/audit execution after no-production State 10
@@ -40,7 +40,7 @@ attempt: 1-of-7
 - `git worktree add --detach /home/lewis/src/vb-scxh HEAD`: succeeded; worktree HEAD reported `ffbe7f5cd`.
 - `pwd -P` in isolated workspace: `/home/lewis/src/vb-scxh`.
 - path guard: PASS against `/home/lewis/src/Velvet-ballistics`.
-- `bd --db /home/lewis/src/.beads/dolt show vb-scxh --json`: succeeded, with output truncated by tool due size but including status `in_progress` and truth-serum recovery notes.
+- `bd --db /home/lewis/src/.beads/[REDACTED] show vb-scxh --json`: succeeded, with output truncated by tool due size but including status `in_progress` and truth-serum recovery notes.
 
 ## Routing
 - Rerun from State 3. This bead is about Truth Serum recovery/evidence integrity, not new codegen work.

@@ -25,17 +25,17 @@ status: READY_FOR_CLEANUP
 ## State 1 Evidence
 
 - Startup governance read: `/home/lewis/.claude/skills/go-skill/SKILL.md`, `/home/lewis/.agents/skills/go-skill/SKILL.md`, `state-machine.md`, `checklist.md`, `artifacts.md`.
-- `bd dolt pull` in source checkout: Pull complete.
+- `bd [REDACTED] pull` in source checkout: Pull complete.
 - `bd update vb-m5gp --claim`: Updated issue.
 - `jj workspace add --name go-skill-vb-m5gp -m "go-skill vb-m5gp state workspace" /home/lewis/src/go-skill-vb-m5gp`: created workspace at parent `ysnxntql cc80fac3 main`.
 - Isolation command from isolated workspace: `pwd -P` returned `/home/lewis/src/go-skill-vb-m5gp`; guard rejected any path equal/nested under `/home/lewis/src/velvet-ballistics`.
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-m5gp --json`: issue exists, status `in_progress`, assignee `Lewis`.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-m5gp --json`: issue exists, status `in_progress`, assignee `Lewis`.
 - `jj status`: working copy has no changes; working copy `lwuzwvry 53f098c3`, parent `ysnxntql cc80fac3`.
 - Baseline command reused from identical parent in sibling isolated workspace `/home/lewis/src/go-skill-vb-5m8w`: `moon ci`, exit 0, `Tasks: 23 completed`, `Time: 2m 22s 143ms`.
 
 ## Routing
 
-Proceed to State 2 (`explore`) in isolated workspace only. Use `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt` for bead commands because jj workspaces are not Git worktrees and plain `bd` cannot infer repo context.
+Proceed to State 2 (`explore`) in isolated workspace only. Use `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED]` for bead commands because jj workspaces are not Git worktrees and plain `bd` cannot infer repo context.
 
 ## State 2 Evidence
 
@@ -490,9 +490,9 @@ Proceed to State 2 (`explore`) in isolated workspace only. Use `bd --db /home/le
 - Canonical landing gate `moon ci` passed after rebase: `Tasks: 23 completed`, `Time: 1m 11s 347ms`, nextest summary `11007 tests run: 11007 passed, 0 skipped`.
 - Moved `main` to accepted commit `2e76d618dbbea065f71df3913898ada5746d5d19` (`fix(vb-m5gp): split vb_compile facade`).
 - Pushed `main` to remote with `jj git push --bookmark main`; remote verification `git ls-remote origin refs/heads/main` returned `2e76d618dbbea065f71df3913898ada5746d5d19`.
-- Closed bead with `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt close vb-m5gp --reason "Completed: split vb_compile facade landed on main at 2e76d618 and remote origin/main."`.
-- Synced bead database with `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt dolt push`; command reported `Push complete.`
-- Bead close verification: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-m5gp` reports `CLOSED` with the landing close reason.
+- Closed bead with `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] close vb-m5gp --reason "Completed: split vb_compile facade landed on main at 2e76d618 and remote origin/main."`.
+- Synced bead database with `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] [REDACTED] push`; command reported `Push complete.`
+- Bead close verification: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-m5gp` reports `CLOSED` with the landing close reason.
 - Wrote `.beads/vb-m5gp/landing-report.md` with main, remote, and bead evidence.
 
 ## State 14 Routing — Landed

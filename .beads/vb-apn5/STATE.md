@@ -56,7 +56,7 @@ updated_at: 2026-05-09T00:00:00Z
 - Commit: ec2d7735 "bead(vb-apn5): single-server database lock enforcement tests and verification"
 - Pushed to origin/main: ✓
 - Workspace forgotten: ✓
-- Dolt push: ✓
+- [REDACTED] push: ✓
 
 ## Evidence
 - Commit SHA: ec2d773593f2

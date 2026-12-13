@@ -14,7 +14,7 @@ Baseline command evidence:
 - `jj status`: working copy has no changes.
 - `jj diff --stat`: `0 files changed, 0 insertions(+), 0 deletions(-)`.
 - `bash scripts/check-beads-server-mode.sh`: `beads server-mode check passed`.
-- `bd --db "/home/lewis/src/velvet-ballistics/.beads/dolt" show vb-qi37.10 --json`: succeeded from the isolated workspace; output was large and captured by OpenCode tool log.
+- `bd --db "/home/lewis/src/velvet-ballistics/.beads/[REDACTED]" show vb-qi37.10 --json`: succeeded from the isolated workspace; output was large and captured by OpenCode tool log.
 
 Master-doc baseline:
 

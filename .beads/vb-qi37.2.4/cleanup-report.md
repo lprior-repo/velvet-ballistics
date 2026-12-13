@@ -12,7 +12,7 @@ STATUS: COMPLETE_WITH_WORKSPACE_PRESERVED
 - `jj git push --bookmark main` returned `Bookmark main@origin already matches main` and `Nothing changed`.
 - Final canonical gate passed: `moon ci` returned `Tasks: 20 completed`.
 - `bd show vb-qi37.2.4 --json` shows `status: closed`.
-- `bd dolt push` returned `Push complete`.
+- `bd [REDACTED] push` returned `Push complete`.
 
 ## Workspace cleanup decision
 
@@ -36,7 +36,7 @@ Parent commit (@-): pxulmlsp 3a355d5a main* | fix: bound nested workflow budgets
 
 - Source checkout remained `/home/lewis/src/velvet-ballistics`.
 - Bead implementation, tests, proof artifacts, and go-skill artifacts were performed in isolated workspace `/home/lewis/src/vb-femdation/vb-qi37-2-4`.
-- Source checkout was used only for `bd show`, `bd close`, and `bd dolt push` because the bead database is reliable there.
+- Source checkout was used only for `bd show`, `bd close`, and `bd [REDACTED] push` because the bead database is reliable there.
 
 ## Terminal state
 

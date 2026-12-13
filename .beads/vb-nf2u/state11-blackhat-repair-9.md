@@ -28,7 +28,7 @@ STATUS: PASS
 6. Improved core/shell separation: release domain evidence is built from already-read source fixture inputs, then the shell persists fixture/report artifacts and validates readback.
 
 ## Commands run
-- `bd prime` — PASS; Dolt auto-push warning unrelated.
+- `bd prime` — PASS; [REDACTED] auto-push warning unrelated.
 - `rtk cargo fmt --all --check` — PASS after formatting.
 - `rtk cargo clippy -p vb_ui_snapshot -p xtask --tests --all-features -- -D warnings` — PASS.
 - `if cargo xtask ai-release --bead vb-nf2u-missing; then exit 64; else true; fi` — PASS; unknown bead fails closed.

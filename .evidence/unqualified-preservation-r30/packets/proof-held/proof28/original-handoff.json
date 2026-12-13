@@ -196,5 +196,5 @@
     ],
     "policy": "Every workspace, reference, source snapshot and raw report preserved. No main edits/push, history rewriting, cleanup/deletion, new dependency, schema/API change, GPU, Python or benchmark."
   },
-  "beadSync": "Pending final root bd dolt push; separate sync receipt will record actual exit"
+  "beadSync": "Pending final root bd [REDACTED] push; separate sync receipt will record actual exit"
 }

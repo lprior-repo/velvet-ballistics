@@ -22,7 +22,7 @@ Path isolation evidence:
 Beads context note:
 
 - Plain `bd show` in this jj workspace cannot resolve a Git repo root because jj workspaces here are not colocated with `.git`.
-- Bead reality checks are run from the isolated workspace with `bd --db "/home/lewis/src/velvet-ballistics/.beads/dolt" ...` against the source server-mode Dolt database.
+- Bead reality checks are run from the isolated workspace with `bd --db "/home/lewis/src/velvet-ballistics/.beads/[REDACTED]" ...` against the source server-mode [REDACTED] database.
 - `bash scripts/check-beads-server-mode.sh` passed in the isolated workspace.
 
 Master-doc scope summary:

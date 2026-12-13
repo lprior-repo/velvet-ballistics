@@ -16,7 +16,7 @@ updated_at: 2026-05-17
 - Created missing jj workspace under the approved P0 wave path only.
 - Workspace create command: `jj workspace add --name go-skill-p0-vb-qi37-5-3 -r 'trunk()' /home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-5-3`.
 - Path isolation verified with `pwd -P`: `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-5-3`.
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.5.3 --json` exited 0 and showed status `in_progress`.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.5.3 --json` exited 0 and showed status `in_progress`.
 - No production code, tests, proof artifacts, or source checkout files were edited for this bead.
 
 ## Current Result
@@ -107,4 +107,4 @@ updated_at: 2026-05-17
 - Post-merge gates: `rustfmt --edition 2021 --check crates/vb_runtime/src/admission.rs crates/vb_storage/src/admission.rs` PASS; `rtk cargo test -p vb_runtime -p vb_storage --lib admission::tests` PASS, 52 passed; `rtk cargo clippy -p vb_runtime -p vb_storage --lib -- -D warnings -D clippy::unwrap_used -D clippy::panic -D clippy::expect_used` PASS.
 - Repository-wide `rtk cargo fmt --check` remains blocked by pre-existing unrelated formatting drift in workspace tests/xtask files; touched admission files are rustfmt-clean.
 - `bd close vb-qi37.5.3 --force`: closed.
-- `bd dolt push`: complete.
+- `bd [REDACTED] push`: complete.

@@ -27,12 +27,12 @@ Observed output:
 }
 ```
 
-Command: `bd dolt push`
+Command: `bd [REDACTED] push`
 
 Observed output:
 
 ```text
-Pushing to Dolt remote...
+Pushing to [REDACTED] remote...
 Push complete.
 ```
 

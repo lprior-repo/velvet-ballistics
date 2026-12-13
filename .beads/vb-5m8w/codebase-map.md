@@ -10,7 +10,7 @@ source_checkout_forbidden: /home/lewis/src/velvet-ballistics
 
 Commands/read targets used in the isolated workspace:
 
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-5m8w --json` from `/home/lewis/src/go-skill-vb-5m8w`: bead exists, `status=in_progress`, `assignee=Lewis`.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-5m8w --json` from `/home/lewis/src/go-skill-vb-5m8w`: bead exists, `status=in_progress`, `assignee=Lewis`.
 - Read existing State 1 artifacts:
   - `/home/lewis/src/go-skill-vb-5m8w/.beads/vb-5m8w/STATE.md`
   - `/home/lewis/src/go-skill-vb-5m8w/.beads/vb-5m8w/baseline-report.md`

@@ -3,7 +3,7 @@
 ## Context
 
 - Feature: reproducible quality gate for ignored fallible production results and silent-discard patterns.
-- Source of truth consumed: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.12.4 --json`, `.beads/vb-qi37.12.4/codebase-map.md`, `.beads/vb-qi37.12.4/delivery-scope.jsonl`.
+- Source of truth consumed: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.12.4 --json`, `.beads/vb-qi37.12.4/codebase-map.md`, `.beads/vb-qi37.12.4/delivery-scope.jsonl`.
 - Scope: first-party production Rust and gate wiring in the isolated workspace only.
 - Non-production exclusions: tests, benches, fuzz, Kani/proof artifacts, reference artifacts, bead evidence, and fixtures unless a production-like negative fixture is explicitly used to prove the gate.
 

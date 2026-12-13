@@ -2,7 +2,7 @@
 
 ## Scope Reviewed
 
-- Input artifacts: `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, and bead JSON from `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-ahfl --json`.
+- Input artifacts: `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, and bead JSON from `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-ahfl --json`.
 - State 2 domain: UI artifact schema bounds and CLI/UI parity.
 - Conflict: bead JSON title/description points to engine YAML-to-IR semantic evidence. State 3 records this as `UiArtifactError::ScopeConflict` and OQ-001.
 

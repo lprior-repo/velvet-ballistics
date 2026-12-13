@@ -63,7 +63,7 @@ command-line forbid), not in the recovery source slice. Source clippy passed.
 
 ## Not claimed here
 
-- No `moon ci` status is claimed here; bead closure, Dolt sync, and Git/JJ push
+- No `moon ci` status is claimed here; bead closure, [REDACTED] sync, and Git/JJ push
   were not performed in this scoped continuation.
 - Durable wait and timed-ask live resume remain intentionally fail-closed until
   follow-up `vb-ytbn1` journals enough deadline/timer authority to reconstruct

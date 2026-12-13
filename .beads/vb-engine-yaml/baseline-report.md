@@ -45,7 +45,7 @@ All 20 P0 go-skill workspaces were created from `trunk()` before bead-local edit
 
 ## Corrected bd show vb-engine-yaml --json using source server-mode DB
 updated_at=2026-05-15T19:37:45.053546+00:00
-command=`bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-engine-yaml --json`
+command=`bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-engine-yaml --json`
 exit=0
 ```json
 [
@@ -148,9 +148,9 @@ exit=0
       },
       {
         "id": "vb-core-bd-reliability",
-        "title": "ops: Prove bd Dolt graph reliability",
-        "description": "Planner session core-engine-p0-audit PASS 97/100. Prove bd/Dolt reliability for the P0 graph: reproducible readonly graph queries, no cycles, clean lock behavior, successful bd dolt push path, and no runtime database state committed to git.",
-        "acceptance_criteria": "P0 graph can be queried reproducibly; bd dep cycles is empty; bd dolt push path has command evidence; lock/corruption failure modes have recovery steps; no .beads runtime state is tracked by git.",
+        "title": "ops: Prove bd [REDACTED] graph reliability",
+        "description": "Planner session core-engine-p0-audit PASS 97/100. Prove bd/[REDACTED] reliability for the P0 graph: reproducible readonly graph queries, no cycles, clean lock behavior, successful bd [REDACTED] push path, and no runtime database state committed to git.",
+        "acceptance_criteria": "P0 graph can be queried reproducibly; bd dep cycles is empty; bd [REDACTED] push path has command evidence; lock/corruption failure modes have recovery steps; no .beads runtime state is tracked by git.",
         "status": "in_progress",
         "priority": 0,
         "issue_type": "task",
@@ -162,7 +162,7 @@ exit=0
         "labels": [
           "beads",
           "core-priority",
-          "dolt",
+          "[REDACTED]",
           "engine",
           "reliability"
         ],

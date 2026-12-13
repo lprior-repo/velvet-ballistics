@@ -280,7 +280,7 @@ Then: it returns a path list containing exactly those eligible paths, normalized
 ### Behavior 16: Deterministic discovery excludes non-source surfaces
 Test function: `fn discover_scan_inputs_excludes_vcs_build_binary_embedded_database_and_runtime_artifacts_when_present()`
 
-Given: a temp repository contains `.git/`, `target/`, binary blobs, `.beads/dolt`, `.beads/backup`, `.beads/embeddeddolt`, locks, runtime database state, and generated artifacts matching documented exclusions.
+Given: a temp repository contains `.git/`, `target/`, binary blobs, `.beads/[REDACTED]`, `.beads/backup`, `.beads/embedded[REDACTED]`, locks, runtime database state, and generated artifacts matching documented exclusions.
 When: `discover_scan_inputs` runs.
 Then: none of those excluded paths appear in the returned `Vec<ScanInput>`.
 And: eligible sibling source files still appear.
@@ -688,10 +688,10 @@ Critical mutants that must be killed:
 - Exclude manifests but include source; caught by `discover_scan_inputs_returns_source_docs_manifests_scripts_and_configured_beads_when_present` because expected path set includes manifests separately.
 - Exclude scripts but include docs; caught by `discover_scan_inputs_returns_source_docs_manifests_scripts_and_configured_beads_when_present` because expected path set includes scripts separately.
 - Exclude configured bead references; caught by `discover_scan_inputs_returns_source_docs_manifests_scripts_and_configured_beads_when_present` because expected path set includes configured bead references separately.
-- Include `.beads/dolt`, build output, or binary blob; caught by `discover_scan_inputs_excludes_vcs_build_binary_embedded_database_and_runtime_artifacts_when_present`.
+- Include `.beads/[REDACTED]`, build output, or binary blob; caught by `discover_scan_inputs_excludes_vcs_build_binary_embedded_database_and_runtime_artifacts_when_present`.
 - Include `.git`; caught by excluded-surface discovery test with exact excluded path set.
 - Include `target`; caught by excluded-surface discovery test with exact excluded path set.
-- Include `.beads/backup` or `.beads/embeddeddolt`; caught by excluded-surface discovery test with exact excluded path set.
+- Include `.beads/backup` or `.beads/embedded[REDACTED]`; caught by excluded-surface discovery test with exact excluded path set.
 - Remove Moon fast-gate wiring; caught by `moon_verify_fast_fails_when_invalid_naming_fixture_is_present`.
 - Add forbidden dependency or forbidden construct; caught by static governance tests and `moon run :verify-fast`.
 
@@ -760,7 +760,7 @@ Critical mutants that must be killed:
 | one eligible file | minimum repo | exact one `ScanInput` and successful scan result count `1` | integration |
 | maximum bounded tree | max generated repo fixture | deterministic exact sorted input list | integration/proptest |
 | eligible source surfaces | source/docs/manifests/scripts/beads | exact included `ScanInput` set | integration/proptest |
-| excluded surfaces | `.git`, `target`, binary, `.beads/dolt`, locks | exact excluded path set | integration/proptest |
+| excluded surfaces | `.git`, `target`, binary, `.beads/[REDACTED]`, locks | exact excluded path set | integration/proptest |
 | symlink loop | cyclic path | `Err(NamingScanError::FileDiscoveryFailed { path, source })` or documented skip if loop is explicitly excluded | integration/manual |
 | discovery failure | traversal error | `Err(NamingScanError::FileDiscoveryFailed { path, source })` | integration/manual |
 | canonical repo | valid contents | `Ok(ScanReport { root, config_fingerprint, selected_input_count, scanned_text_input_count, findings: [] })` | integration/proptest |
@@ -793,7 +793,7 @@ Critical mutants that must be killed:
 - `invalid_legacy_repo_fixture`: temp repo with one invalid legacy project spelling outside migration context in an eligible file; expected exact path/line/column is fixed in fixture notes.
 - `wrong_crate_repo_fixture`: temp repo with wrong crate/module spelling in Rust source or manifest; expected remediation is `velvet_ballistics`.
 - `exception_near_miss_fixture`: texts where exception strings appear as substrings, child paths, generated names, and unlabeled migration-like prose; all must fail closed.
-- `discovery_surface_fixture`: temp tree with eligible files and excluded surfaces `.git/`, `target/`, binary blobs, `.beads/dolt`, `.beads/backup`, `.beads/embeddeddolt`, locks, and runtime DB state.
+- `discovery_surface_fixture`: temp tree with eligible files and excluded surfaces `.git/`, `target/`, binary blobs, `.beads/[REDACTED]`, `.beads/backup`, `.beads/embedded[REDACTED]`, locks, and runtime DB state.
 - `unreadable_input_fixture`: permission-denied or otherwise unreadable selected file for platforms that support permissions; if platform cannot model permission denial, use a documented broken selected input fake at the filesystem boundary.
 - `unwritable_report_destination_fixture`: unwritable directory or destination path used only by the shell/report layer.
 
@@ -827,4 +827,4 @@ Every error variant must have at least one exact scenario and exact assertion:
 ## Open Questions
 
 1. The final command surface is still open in the contract (`moon ci`, dedicated Moon task, `just`, or script invoked by Moon). This plan assumes `moon run :verify-fast`, `moon run :verify-standard`, `moon run :verify-deep`, `moon run :verify-proof`, and `moon run :verify-all` per `verification-layers.md`; update only command names if downstream implementation chooses aliases.
-2. Bead historical records scanning scope is open. This plan requires configured bead references to be included and `.beads/dolt`/runtime database state to be excluded. If historical bead records are excluded by default, add a fixture proving the documented scope boundary.
+2. Bead historical records scanning scope is open. This plan requires configured bead references to be included and `.beads/[REDACTED]`/runtime database state to be excluded. If historical bead records are excluded by default, add a fixture proving the documented scope boundary.

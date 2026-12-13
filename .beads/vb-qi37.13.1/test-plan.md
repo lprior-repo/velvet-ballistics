@@ -343,7 +343,7 @@ Command scope: `cargo mutants --package velvet-ballistics --file crates/velvet_b
 5. Allocation sentinel tests for oversized payload must use a public test allocator counter or decode-state hook; setup resets the counter before decode and cleanup restores the default state after each test.
 6. Filesystem fixtures live only under `target/test-fixtures/vb-qi37-13-1/`; every integration test removes its fixture directory on success and on failure via test tempdir drop.
 7. Coverage gate: `cargo llvm-cov --package velvet-ballistics --tests --fail-under-lines 90` must include every `CliEnvelopeError` variant path.
-8. No test writes bead state, Dolt state, or `.beads` runtime databases.
+8. No test writes bead state, [REDACTED] state, or `.beads` runtime databases.
 
 ## 11. Combinatorial Coverage Matrix
 

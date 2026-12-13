@@ -32,10 +32,10 @@ Result: Closed vb-core-storage-artifact-store — runtime/storage: Use StorageAr
 Exit: 0
 ```
 
-### Dolt Push
+### [REDACTED] Push
 
 ```
-Command: bd dolt push
+Command: bd [REDACTED] push
 Result: Push complete.
 Exit: 0
 ```

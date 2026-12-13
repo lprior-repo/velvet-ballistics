@@ -4,8 +4,8 @@ STATUS: PASS
 
 ## Commands
 
-- `bd --db /home/lewis/src/.beads/dolt show vb-gvmt --json`
-- `bd --db /home/lewis/src/.beads/dolt show vb-qi37.10 --json`
+- `bd --db /home/lewis/src/.beads/[REDACTED] show vb-gvmt --json`
+- `bd --db /home/lewis/src/.beads/[REDACTED] show vb-qi37.10 --json`
 
 ## Raw BD Markers
 

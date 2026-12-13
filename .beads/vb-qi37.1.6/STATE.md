@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1.6 --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1.6 --json`; exit=0.
 
 ---
 bead_id: vb-qi37.1.6
@@ -125,7 +125,7 @@ Artifacts written:
 Evidence:
 
 - Read STATE.md and baseline-report.md from isolated workspace.
-- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1.6 --json` from isolated workspace.
+- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1.6 --json` from isolated workspace.
 - Focused grep/read over `crates/vb_storage`, `crates/vb_runtime`, `crates/vb_core`, and existing integration tests.
 - Verified JSONL parse and non-empty artifacts after write.
 
@@ -175,7 +175,7 @@ Evidence:
 
 - Read mandatory rust-contract skill files from `/home/lewis/.claude/skills/rust-contract/SKILL.md` and `/home/lewis/.agents/skills/rust-contract/SKILL.md`; both report version 2.6.0 and no conflict, with `.agents` authority preserved.
 - Read State2 artifacts `codebase-map.md`, `delivery-scope.jsonl`, `baseline-report.md`, and existing `STATE.md`.
-- Read bead JSON with `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1.6 --json` from the isolated workspace.
+- Read bead JSON with `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1.6 --json` from the isolated workspace.
 - Read workspace and crate manifests plus Moon task file to avoid inventing package names and gate commands.
 - Wrote contract-only artifacts; no production code, tests, or proof/model code were modified.
 - JSONL validation passed: `proof-obligations.jsonl` has 8 valid records; `traceability-matrix.jsonl` has 22 valid records.
@@ -633,7 +633,7 @@ Artifacts written or repaired:
 Evidence:
 
 - Verified isolated workspace path remains `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-1-6`, distinct from source checkout `/home/lewis/src/velvet-ballistics`.
-- Local `bd show vb-qi37.1.6 --json` failed because the isolated workspace `.beads` store lacks table `issues`; source-checkout server-mode database command `TMPDIR=target/tmp bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1.6 --json` succeeded and showed bead `in_progress`, assigned to `Lewis`.
+- Local `bd show vb-qi37.1.6 --json` failed because the isolated workspace `.beads` store lacks table `issues`; source-checkout server-mode database command `TMPDIR=target/tmp bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1.6 --json` succeeded and showed bead `in_progress`, assigned to `Lewis`.
 - Repaired `PO-003` in `proof-obligations.planned.jsonl` from required/planned/unwaived to explicit `status: waived`, `mode: waiver`, with owner `State5 proof-writer repair`, expiry, rationale, compensating `PO-002` Verus evidence, and follow-up trigger.
 - Ran artifact and JSONL gate: `TMPDIR=target/tmp test -s ... && jq -c ...`; exit 0.
 - Ran `TMPDIR=target/tmp jq -r 'select(.id=="PO-003") | .id + ":" + .status + ":" + .mode + ":" + (.waiver.owner // "null")' .beads/vb-qi37.1.6/proof-obligations.planned.jsonl`; exit 0, `PO-003:waived:waiver:State5 proof-writer repair`.
@@ -1829,10 +1829,10 @@ $ bd close vb-qi37.1.6 --force
 ✓ Closed vb-qi37.1.6 — runtime/recovery: Crash restart integration evidence: Closed
 ```
 
-### bd dolt push
+### bd [REDACTED] push
 ```
-$ bd dolt push
-Pushing to Dolt remote...
+$ bd [REDACTED] push
+Pushing to [REDACTED] remote...
 Push complete.
 ```
 
@@ -1842,7 +1842,7 @@ Push complete.
 |-------|--------|-----------|
 | State 13 | PASS | Truth-serum audit complete |
 | State 14 | PASS | Evidence-packaging approved |
-| State 15 | PASS | jj push, bd close, dolt push complete |
+| State 15 | PASS | jj push, bd close, [REDACTED] push complete |
 
 ## Final State
 

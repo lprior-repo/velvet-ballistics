@@ -21,7 +21,7 @@ STATUS: APPROVED
 - Bead closed from source checkout because isolated git worktree `bd` server context could not query issues (`table not found: issues`).
 - Close command: `bd close vb-ssei --reason "Completed: added executable verification/admission BDD scenarios and catalog evidence; targeted workspace-tests gates pass"`.
 - Close evidence: `✓ Closed vb-ssei — bdd: Verification and admission acceptance scenarios: Completed: added executable verification/admission BDD scenarios and catalog evidence; targeted workspace-tests gates pass`.
-- Sync command: `bd dolt push`.
+- Sync command: `bd [REDACTED] push`.
 - Sync evidence: `Push complete.`
 
 ## Gate caveat

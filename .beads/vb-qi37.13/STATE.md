@@ -9,7 +9,7 @@ attempt: 5-of-7
 source_checkout: /home/lewis/src/Velvet-ballistics
 isolated_workspace: /home/lewis/src/vb-qi37-13-r2
 forbidden_partial_workspace: /home/lewis/src/vb-qi37-13
-bd_database: /home/lewis/src/.beads/dolt
+bd_database: /home/lewis/src/.beads/[REDACTED]
 current_state: 15
 highest_approved_state: 15
 next_state: complete
@@ -23,9 +23,9 @@ next_state: complete
 
 ## Bead claim evidence
 
-- Command: `bd --db "/home/lewis/src/.beads/dolt" show vb-qi37.13 --json`
+- Command: `bd --db "/home/lewis/src/.beads/[REDACTED]" show vb-qi37.13 --json`
 - Result: bead exists; title `cli: Reconcile structured output contract`; status was `open`; assignee `Lewis`.
-- Command: `bd --db "/home/lewis/src/.beads/dolt" update vb-qi37.13 --status in_progress --json`
+- Command: `bd --db "/home/lewis/src/.beads/[REDACTED]" update vb-qi37.13 --status in_progress --json`
 - Result: status `in_progress`; assignee `Lewis`; updated_at `2026-05-14T22:14:14Z`.
 
 ## VCS evidence
@@ -129,4 +129,4 @@ Current gate: COMPLETE. Current main/worktree code contains black-box coverage f
 - `black-hat-review.md`: `STATUS: APPROVED`.
 - `truth-serum-report.md`: `STATUS: APPROVED`.
 - `final-evidence-decision.md`: `STATUS: APPROVED`.
-- Landing: evidence commit `9b5f7bb0` and final landing artifact commit `9836433e` reached `origin/main`; `bd close vb-qi37.13` succeeded; `bd dolt push` completed.
+- Landing: evidence commit `9b5f7bb0` and final landing artifact commit `9836433e` reached `origin/main`; `bd close vb-qi37.13` succeeded; `bd [REDACTED] push` completed.

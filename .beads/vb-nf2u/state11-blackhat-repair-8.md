@@ -33,7 +33,7 @@ STATUS: PASS
 8. Functional core/shell: split release model construction from filesystem persistence/readback verification.
 
 ## Commands run
-- `bd prime` — PASS; Dolt auto-push warning was unrelated to local repair.
+- `bd prime` — PASS; [REDACTED] auto-push warning was unrelated to local repair.
 - `rtk cargo fmt --all --check` — PASS after formatting.
 - `rtk cargo clippy -p vb_ui_snapshot -p xtask --tests --all-features -- -D warnings` — PASS; tool reported 0 errors, 2 warnings.
 - `if cargo xtask ai-release --bead vb-nf2u-missing; then exit 64; else true; fi` — PASS; unknown bead fails closed.

@@ -40,7 +40,7 @@
 ## Remote Sync
 - **git pull --rebase**: success (fast-forwarded)
 - **git push**: success
-- **bd dolt push**: success
+- **bd [REDACTED] push**: success
 
 ## Unrelated Changes
 - 27 modified files and 34 untracked files from other beads/sessions remain in the working tree (not staged/committed for vb-zioy).

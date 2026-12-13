@@ -17,7 +17,7 @@ date: 2026-05-17
 | Update final `STATE.md` to State 15 | COMPLETE |
 | Confirm no runtime source files modified by State 14/15 repair | COMPLETE |
 | Close bead with `bd close vb-core-lower-control-primitives --force` | PENDING until artifact commit lands |
-| Sync beads with `bd dolt push` | PENDING until bead close completes |
+| Sync beads with `bd [REDACTED] push` | PENDING until bead close completes |
 
 ## Final Artifact Set
 
@@ -34,5 +34,5 @@ After this artifact repair commit is pushed to `origin/main`, close the bead wit
 
 ```bash
 bd close vb-core-lower-control-primitives --force
-bd dolt push
+bd [REDACTED] push
 ```

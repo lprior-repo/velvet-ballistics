@@ -8,7 +8,7 @@ Landing evidence:
 - Merge to main: completed with `git merge --no-ff go-skill-vb-zrop`.
 - Bead close: `bd close vb-zrop --reason ...` succeeded.
 - Parent update: `bd update vb-qi37.23 --notes ...` succeeded.
-- Beads sync: `bd dolt push` succeeded.
+- Beads sync: `bd [REDACTED] push` succeeded.
 - Remote push: `git push` succeeded.
 - Main status after push: `## main...origin/main` with no file changes reported in command output before this landing-report artifact update.
 

@@ -39,7 +39,7 @@ cleanup_at: 2026-05-16T21:35:00Z
 
 - jj git push: SUCCESS (bookmark go-skill-p0-vb-core-atomic-admission pushed to origin)
 - bd close: SUCCESS (forced due to pre-existing global blockers)
-- bd dolt push: SUCCESS
+- bd [REDACTED] push: SUCCESS
 
 ## Workspace Status
 

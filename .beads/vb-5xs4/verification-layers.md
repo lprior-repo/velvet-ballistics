@@ -4,7 +4,7 @@
 - Verified kernel: discovery normalization, loop-pattern classification, disposition validation, and report validation contracts.
 - Lean contract projection: pure classification and disposition algebra only.
 - Runtime shell: filesystem, parser integration, report writing, bead creation/update commands, Moon lanes, and manual workflow.
-- External systems excluded from formal proof: bd/Dolt/git/Moon process behavior, filesystem permissions, OS scheduling, and mutation engine internals.
+- External systems excluded from formal proof: bd/[REDACTED]/git/Moon process behavior, filesystem permissions, OS scheduling, and mutation engine internals.
 
 ## Layer Assignment
 - PRE-001 -> manual-qa + static-scan: workspace/root unreadable paths return `WorkspaceUnreadable`.

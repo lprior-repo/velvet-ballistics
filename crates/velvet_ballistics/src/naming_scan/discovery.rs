@@ -147,9 +147,8 @@ fn discovery_error(path: &Path, source: std::io::Error) -> NamingScanError {
 fn excluded(path: &str, config: &ScanConfig) -> bool {
     path.starts_with(".git/")
         || path.starts_with("target/")
-        || path.starts_with(".beads/dolt/")
         || path.starts_with(".beads/backup/")
-        || path.starts_with(".beads/embeddeddolt/")
+        || path.starts_with(".beads/export-state/")
         || config
             .excluded_path_rules
             .iter()

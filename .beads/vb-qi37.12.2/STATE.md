@@ -14,8 +14,8 @@ updated_at: 2026-05-14T23:40:00Z
 - `jj workspace list` failed because this replacement worktree is not a valid jj workspace (`Cannot access /home/lewis/.jj/repo/store/type`). Workspace is an approved external recovery worktree per user context.
 
 ## Bead claim
-- `bd --db /home/lewis/src/.beads/dolt show vb-qi37.12.2 --json` resolved the bead.
-- `bd --db /home/lewis/src/.beads/dolt update vb-qi37.12.2 --status in_progress --json` set status `in_progress`, assignee `Lewis`.
+- `bd --db /home/lewis/src/.beads/[REDACTED] show vb-qi37.12.2 --json` resolved the bead.
+- `bd --db /home/lewis/src/.beads/[REDACTED] update vb-qi37.12.2 --status in_progress --json` set status `in_progress`, assignee `Lewis`.
 
 ## State progress
 - States 1-10 were rebuilt as recovery artifacts in this isolated workspace from current code, bead metadata, and executed gates.

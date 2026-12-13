@@ -32,7 +32,7 @@ All states: attempt 1
 
 ## DEFERRED_GLOBAL
 
-- bd close vb-8cw4 blocked by dolt embedded-mode vs server-mode mismatch
+- bd close vb-8cw4 blocked by [REDACTED] embedded-mode vs server-mode mismatch
 - Fix: run scripts/check-beads-server-mode.sh remediation per AGENTS.md
 - This is a pre-existing infrastructure issue, not caused by this bead
 

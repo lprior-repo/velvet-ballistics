@@ -1879,7 +1879,7 @@ bd update <bead-id> --claim
 bd close <bead-id> --reason="Completed with tests, benchmarks, and CI evidence"
 ```
 
-No phase is complete until all beads for that phase are closed with test/benchmark evidence and `bd dolt push` has synced the bead database.
+No phase is complete until all beads for that phase are closed with test/benchmark evidence and the remote issue tracker confirms the updates.
 
 ---
 

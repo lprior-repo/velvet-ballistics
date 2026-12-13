@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.5 --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.5 --json`; exit=0.
 
 ---
 bead_id: vb-qi37.5
@@ -123,7 +123,7 @@ artifacts:
 ## Evidence
 
 - Read .beads/vb-qi37.5/STATE.md and baseline-report.md.
-- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.5 --json` from isolated workspace; exit=0.
+- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.5 --json` from isolated workspace; exit=0.
 - Searched idempotency/retry/replay/certificate symbols with Glob/Grep.
 - Read relevant files in vb_core, vb_validate, vb_compile, vb_storage, vb_runtime and tests.
 - Wrote codebase-map.md and delivery-scope.jsonl under isolated workspace only.
@@ -177,7 +177,7 @@ artifacts:
   - /home/lewis/.agents/skills/rust-contract/SKILL.md
 - Conflict check: both skill files are identical at version 2.6.0; .agents precedence would apply if different.
 - Read State 2 artifacts: baseline-report.md, codebase-map.md, delivery-scope.jsonl, STATE.md.
-- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.5 --json` from isolated workspace; exit=0.
+- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.5 --json` from isolated workspace; exit=0.
 - Read repository command/task context: Cargo.toml, .moon.yml, moon-rust-verification.yml.
 - Wrote State 3 contract-only artifacts under isolated workspace `.beads/vb-qi37.5/`; no production code, tests, or proof code written.
 - Validated JSONL line-by-line with Python: proof-obligations.jsonl 17 valid lines; traceability-matrix.jsonl 18 valid lines; delivery-scope.jsonl 7 valid lines.

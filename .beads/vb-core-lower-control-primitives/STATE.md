@@ -28,7 +28,7 @@ state_15_results:
   cleanup_report: .beads/vb-core-lower-control-primitives/cleanup-report.md
   final_state: .beads/vb-core-lower-control-primitives/STATE.md
   bead_close_required: bd close vb-core-lower-control-primitives --force
-  bead_sync_required: bd dolt push
+  bead_sync_required: bd [REDACTED] push
 
 artifacts_present:
   - assurance-bundle.md

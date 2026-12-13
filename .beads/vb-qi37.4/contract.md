@@ -4,7 +4,7 @@
 - Feature: accepted-artifact admission and run-header persistence for strict/journaled runtime run creation.
 - Source bead: `vb-qi37.4`, `runtime/storage: Prove accepted-artifact admission and run-header persistence`.
 - State 2 artifacts read: `baseline-report.md`, `codebase-map.md`, `delivery-scope.jsonl`, `STATE.md`.
-- Authoritative bead JSON read with: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.4 --json`.
+- Authoritative bead JSON read with: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.4 --json`.
 
 ## Domain Terms
 - Accepted artifact: postcard-encoded `vb_storage::admission::AcceptedArtifact` stored by digest in `CompiledIrRecord`.

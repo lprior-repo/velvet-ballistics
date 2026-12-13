@@ -5,9 +5,9 @@ STATUS: PASS_WITH_SCOPE_NOTES
 ## Commands
 
 - Workdir: `/home/lewis/src/vb-scxh`
-- Primary command: `bd --db /home/lewis/src/.beads/dolt show vb-scxh --json`
-- List command: `bd --db /home/lewis/src/.beads/dolt list --json`
-- Per-ID command form: `bd --db /home/lewis/src/.beads/dolt show <id> --json`
+- Primary command: `bd --db /home/lewis/src/.beads/[REDACTED] show vb-scxh --json`
+- List command: `bd --db /home/lewis/src/.beads/[REDACTED] list --json`
+- Per-ID command form: `bd --db /home/lewis/src/.beads/[REDACTED] show <id> --json`
 
 ## Raw Extraction
 
@@ -35,7 +35,7 @@ STATUS: PASS_WITH_SCOPE_NOTES
 
 ## Per-ID Query Evidence
 
-The per-ID loop executed `bd --db /home/lewis/src/.beads/dolt show <id> --json` for all 12 IDs and exited without command failure. The command emitted only repeated permissions warnings for `/home/lewis/src/vb-scxh/.beads` being `0755`; no per-ID lookup failed.
+The per-ID loop executed `bd --db /home/lewis/src/.beads/[REDACTED] show <id> --json` for all 12 IDs and exited without command failure. The command emitted only repeated permissions warnings for `/home/lewis/src/vb-scxh/.beads` being `0755`; no per-ID lookup failed.
 
 ## Classification
 

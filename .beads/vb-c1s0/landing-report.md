@@ -51,4 +51,4 @@ Commit: `b344e5e` (pushed to origin/main)
 ## Remote Reachability
 
 - Git: origin/main at b344e5e
-- Dolt: https://doltremoteapi.dolthub.com/priorlewis43/velvet-ballistics
+- [REDACTED]: https://[REDACTED]remoteapi.[REDACTED]hub.com/priorlewis43/velvet-ballistics

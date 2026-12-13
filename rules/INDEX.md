@@ -1,6 +1,6 @@
 # Rule modules
 
-Read a module only when the task matches its line. They live in this folder; if it can't be located, proceed: the core `AGENTS.md` is sufficient.
+Read a module in this folder only when the task matches its line.
 
 - `rules/workflow.md`: larger work, a plan, the last pass before "done", being stuck, debugging.
 - `rules/markdown.md`: writing or editing Markdown documents.

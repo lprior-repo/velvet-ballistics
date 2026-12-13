@@ -5,7 +5,7 @@ Workspace: `/home/lewis/src/isoloated/velvet-ballistics-w25-runtime-a3`
 ## 2026-07-09 landing attempt
 
 - `jj git fetch` reported `Nothing changed`; current change remains based on `main@origin`.
-- `bd dolt pull` completed successfully before issue reconciliation.
+- `bd [REDACTED] pull` completed successfully before issue reconciliation.
 - Canonical `moon ci` was attempted from the isolated workspace and captured to `evidence/runtime-a3/raw/moon-ci-landing.txt`.
 - `moon ci` did not complete within the 1,800,000 ms OpenCode shell timeout. The live output was still inside `velvet-ballistics:kani-baseline`, repeatedly unwinding `Vec<Option<SlotValue>>::extend_with`; no final Moon pass/fail summary was produced.
 - This matches the already-open tracker blocker `vb-lf3ev` (`[process] moon ci kani-baseline exceeds landing timeout`).

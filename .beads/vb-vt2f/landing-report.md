@@ -183,7 +183,7 @@ Decision: accepted work commit `411f20bad9038e867da22d7ff92ccbbc45ff23a6` is rea
 Command:
 
 ```text
-bd close vb-vt2f --reason "State 14 landing approved: moon ci passed after rebase and main pushed" && bd show vb-vt2f && bd dolt push
+bd close vb-vt2f --reason "State 14 landing approved: moon ci passed after rebase and main pushed" && bd show vb-vt2f && bd [REDACTED] push
 ```
 
 Observed output:
@@ -192,7 +192,7 @@ Observed output:
 ✓ Closed vb-vt2f — bdd: Direct Rust API acceptance scenarios: State 14 landing approved: moon ci passed after rebase and main pushed
 ✓ vb-vt2f · bdd: Direct Rust API acceptance scenarios   [● P0 · CLOSED]
 Close reason: State 14 landing approved: moon ci passed after rebase and main pushed
-Pushing to Dolt remote...
+Pushing to [REDACTED] remote...
 Push complete.
 ```
 

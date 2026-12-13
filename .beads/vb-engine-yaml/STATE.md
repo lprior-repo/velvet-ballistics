@@ -164,7 +164,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-engine-yaml --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-engine-yaml --json`; exit=0.
 
 ---
 bead_id: vb-engine-yaml
@@ -203,7 +203,7 @@ updated_at=2026-05-15T19:52:33Z
 gate: artifact_gating
 result: PASS
 repair_delta: canonical artifacts created at `.beads/vb-engine-yaml/codebase-map.md` and `.beads/vb-engine-yaml/delivery-scope.jsonl`; completion appended to `.beads/vb-engine-yaml/STATE.md`.
-source_command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-engine-yaml --json`
+source_command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-engine-yaml --json`
 verification_commands:
 - `test -s .beads/vb-engine-yaml/codebase-map.md`
 - `test -s .beads/vb-engine-yaml/delivery-scope.jsonl`
@@ -241,7 +241,7 @@ source_inputs:
 - `/home/lewis/.agents/skills/rust-contract/SKILL.md`
 - `.beads/vb-engine-yaml/codebase-map.md`
 - `.beads/vb-engine-yaml/delivery-scope.jsonl`
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-engine-yaml --json`
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-engine-yaml --json`
 notes: no production code, tests, or proof code were modified.
 
 ## State 3 validation completed

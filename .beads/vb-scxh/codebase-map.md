@@ -10,7 +10,7 @@ attempt: 1-of-7
 
 ## Scope
 
-- Bead status observed by `bd --db /home/lewis/src/.beads/dolt show vb-scxh --json`: `in_progress`.
+- Bead status observed by `bd --db /home/lewis/src/.beads/[REDACTED] show vb-scxh --json`: `in_progress`.
 - Purpose: Truth Serum recovery of false 12-bead closure and restoration of green CI.
 - Blocks: `vb-engine-yaml`.
 - Nature: evidence-integrity/recovery bead, not new UI/codegen implementation for the user's no-UI/no-codegen engine goal.

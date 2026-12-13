@@ -8,7 +8,7 @@ mapped_at: `2026-05-15T19:41:41Z`
 ## Commands and evidence used
 
 - Read `.beads/vb-core-ipc-sync-evidence/STATE.md` and `.beads/vb-core-ipc-sync-evidence/baseline-report.md`.
-- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-core-ipc-sync-evidence --json` from the isolated workspace; exit 0; bead is in progress and scoped to local binary IPC ingress plus runtime orchestration semantics.
+- Ran `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-core-ipc-sync-evidence --json` from the isolated workspace; exit 0; bead is in progress and scoped to local binary IPC ingress plus runtime orchestration semantics.
 - Globbed `crates/vb_ipc/src/**/*.rs`, `crates/vb_runtime/src/**/*.rs`, `crates/vb_core/src/**/*.rs`, and `crates/*/Cargo.toml` in the isolated workspace.
 - Grepped for IPC/sync/evidence/backpressure/timer/shutdown/cancel/queue terms in Rust and Markdown files.
 

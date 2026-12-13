@@ -8,7 +8,7 @@
 
 ## Bead Reality
 
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.5.3 --json` exited 0.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.5.3 --json` exited 0.
 - Bead status: `in_progress`.
 - Title: `runtime: Carry idempotency evidence into admission`.
 - Acceptance focus: accepted artifacts expose idempotency gate status; admission rejects missing/failed idempotency evidence; runtime action dispatch can inspect required idempotency metadata.

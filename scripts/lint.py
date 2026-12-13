@@ -19,13 +19,6 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-CORE = "AGENTS.md"
-CORE_LINE_LIMIT = 200
-CORE_BYTE_LIMIT = 32 * 1024
-INDEX_HEADING = "## On-demand rule modules"
-# The module index lives in its own file, read when a task leaves the core:
-# kept out of the always-loaded core, it costs nothing on a turn that needs
-# no module.
 INDEX_FILE = "rules/INDEX.md"
 
 
@@ -48,32 +41,6 @@ def strip_comments(line: str) -> str:
     return re.sub(r"<!--.*-->", "", line)
 
 
-def core_under_line_limit() -> list[str]:
-    # The cap is an instruction budget: models follow roughly 150-200
-    # instructions reliably, and the module index below the heading is a lookup
-    # table, one clause per module, not an instruction. A core that lost the
-    # heading has no index, so the whole file counts.
-    sections = read(CORE).split(f"\n{INDEX_HEADING}", 1)
-    lines = sections[0].rstrip("\n").count("\n") + 1
-    if lines <= CORE_LINE_LIMIT:
-        return []
-    return [f"{CORE}: {lines} instruction lines above the module index, "
-            f"{lines - CORE_LINE_LIMIT} over the {CORE_LINE_LIMIT}-line cap"]
-
-
-def core_under_byte_limit() -> list[str]:
-    # Codex reads project instructions up to its default project_doc_max_bytes
-    # and truncates the rest without a warning, index included. A Windows
-    # checkout with CRLF line endings is the largest form the file takes, so
-    # that is the size counted, whatever this checkout uses.
-    text = (ROOT / CORE).read_bytes().replace(b"\r\n", b"\n")
-    size = len(text) + text.count(b"\n")
-    if size <= CORE_BYTE_LIMIT:
-        return []
-    return [f"{CORE}: {size} bytes, {size - CORE_BYTE_LIMIT} over the "
-            f"{CORE_BYTE_LIMIT}-byte cap"]
-
-
 def markdown_has_no_ellipsis_glyph() -> list[str]:
     return [f"{source}:{number}: ellipsis glyph, write three plain dots"
             for source in tracked_markdown()
@@ -81,28 +48,7 @@ def markdown_has_no_ellipsis_glyph() -> list[str]:
             if "…" in line]
 
 
-# Everything from the module index down is trigger text - that is where tool
-# names belong. gitleaks and commitlint are absent from the list on purpose:
-# both appear inside an explicit presence check, which CONTRIBUTING allows.
-CORE_TOOLS = (r"ripgrep|rg --no-ignore|npm|pnpm|yarn|npx|vitest|jest|playwright|prisma|"
-              r"drizzle|zod|eslint|prettier|biome|webpack|django|rails|pytest|ponytail")
-
-
-def core_names_no_tool() -> list[str]:
-    core = re.split(rf"^{re.escape(INDEX_HEADING)}", read(CORE), flags=re.M)[0]
-    found = []
-    for number, line in enumerate(core.splitlines(), 1):
-        for hit in re.findall(rf"\b({CORE_TOOLS})\b", strip_comments(line), re.I):
-            found.append(f"{CORE}:{number}: {hit} is named outside a presence check")
-    return found
-
-
-# CONTRIBUTING's stack-agnostic tests, mechanized over every module, trigger
-# lines included: no module is gated on a stack. A blocklisted name passes only
-# on a line marked as an example (e.g. / or equivalent), or on a line that
-# names two or more ecosystems side by side, which gives the advice across
-# ecosystems. Curated like the core blocklist: a name that belongs elsewhere
-# joins the exception filters here, never waved through.
+# Stack names are permitted in examples and cross-ecosystem guidance.
 ECOSYSTEMS = {
     "js": r"TypeScript|Node\.js|npm|pnpm|yarn|npx",
     "python": r"Python|pip|PyPI|uvx|pipx",
@@ -127,16 +73,8 @@ def names_several_ecosystems(line: str) -> bool:
 
 
 def module_descriptions() -> list[tuple[str, int, str]]:
-    # Every place a module is described: its own file, its entry in the index
-    # file and in the core's pointer to it, and its entry in llms.txt. The core
-    # above the index heading has its own gate, so it is not scanned here.
     lines = [(path, number, raw) for path in modules()
              for number, raw in enumerate(read(path).splitlines(), 1)]
-    core = read(CORE).splitlines()
-    index_start = next((i for i, line in enumerate(core) if line.startswith(INDEX_HEADING)),
-                       len(core))
-    lines += [(CORE, number, raw)
-              for number, raw in enumerate(core[index_start:], index_start + 1)]
     lines += [(INDEX_FILE, number, raw)
               for number, raw in enumerate(read(INDEX_FILE).splitlines(), 1)]
     lines += [("llms.txt", number, raw)
@@ -157,15 +95,9 @@ def modules_name_no_stack() -> list[str]:
 
 
 def modules_listed_in_index() -> list[str]:
-    # A module missing from the index is never opened, since the agent picks
-    # modules from it; a core that no longer points at the index hides all of
-    # them at once.
-    sections = read(CORE).split(INDEX_HEADING, 1)
-    found = [] if len(sections) == 2 and INDEX_FILE in sections[1] else [
-        f"{CORE} has no {INDEX_HEADING!r} section pointing at {INDEX_FILE}"]
     index = read(INDEX_FILE)
-    return found + [f"orphan: {path} is not in {INDEX_FILE}" for path in modules()
-                    if path not in index]
+    return [f"orphan: {path} is not in {INDEX_FILE}" for path in modules()
+            if path not in index]
 
 
 # A module is paid for in full each time a task opens it, so its budget counts
@@ -332,8 +264,8 @@ def plugin_manifests_resolve() -> list[str]:
     if (ROOT / "hooks" / "hooks.json").exists():
         found.append("hooks/hooks.json exists - Gemini CLI would run it as extension hooks")
     for source, manifest in (("gemini-extension.json", gemini), ("qwen-extension.json", qwen)):
-        if manifest.get("contextFileName") != CORE:
-            found.append(f"{source} loads {manifest.get('contextFileName')!r}, not {CORE}")
+        if manifest.get("contextFileName"):
+            found.append(f"{source} must not load a repository instruction file")
     # A root plugin.json makes Antigravity, Cursor and Copilot CLI read the repo
     # as an Agent Plugin; Antigravity would then load every rules/ module as an
     # always-on rule, the cost the on-demand index exists to avoid.
@@ -341,8 +273,8 @@ def plugin_manifests_resolve() -> list[str]:
         found.append("plugin.json exists - Antigravity would load every rules/ module as an always-on rule")
 
     hooks = plugin_hooks()
-    if not any("load-core.sh" in hook.get("command", "") for hook in hooks):
-        found.append(f"no hook runs load-core.sh - an installed plugin would load no {CORE}")
+    if any(hook["event"] in {"SessionStart", "SubagentStart"} for hook in hooks):
+        found.append("plugin must not inject repository instructions at startup")
     for hook in hooks:
         # Codex runs commandWindows through PowerShell, where `bash` may resolve
         # to WSL, so every hook carries a PowerShell twin of its script.
@@ -400,7 +332,6 @@ def plugin_copy(scratch: str) -> pathlib.Path:
     # path with a space in it is common on Windows.
     root = pathlib.Path(scratch) / "plugin root with spaces"
     shutil.copytree(ROOT / "hooks", root / "hooks")
-    shutil.copy2(ROOT / CORE, root / CORE)
     return root
 
 
@@ -548,101 +479,11 @@ def plugin_guard_blocks_what_it_names() -> list[str]:
     return found
 
 
-# Claude Code keeps a hook's output inline only below a size limit and shows a
-# longer one as a short preview plus a file path, so the core goes out in parts.
-HOOK_OUTPUT_LIMIT = 9500
-
-
-def plugin_loads_whole_core() -> list[str]:
-    # Every part must fit under the limit, the parts in order must rebuild the
-    # core (blank lines at the cuts aside), every part needs its hook, and the
-    # PowerShell twin must print the same parts, or the tail of the core
-    # silently never reaches a session.
-    runtimes, found = hook_runtimes()
-    wired = {int(m) for hook in plugin_hooks() if hook["event"] == "SessionStart"
-             for m in re.findall(r"load-core\.sh\"?\s+(\d+)", hook.get("command", ""))}
-    wired_windows = {int(m) for hook in plugin_hooks() if hook["event"] == "SessionStart"
-                     for m in re.findall(r"load-core\.ps1\"?\s+(\d+)", hook.get("commandWindows", ""))}
-    if wired != wired_windows:
-        found.append(f"SessionStart parts wired for bash {sorted(wired)} and PowerShell "
-                     f"{sorted(wired_windows)} differ")
-
-    def root_neutral(text: str) -> str:
-        return re.sub(r"ruleset is .+?/rules/", "ruleset is <root>/rules/",
-                      text.replace("\r\n", "\n"))
-
-    with tempfile.TemporaryDirectory() as scratch:
-        root = plugin_copy(scratch)
-        reference: list[str] = []
-        for runtime in runtimes:
-            parts = []
-            while True:
-                run = run_hook(runtime, root, "load-core", [str(len(parts) + 1)])
-                if run.returncode:
-                    found.append(f"{runtime[0]} load-core part {len(parts) + 1} exited "
-                                 f"{run.returncode}: {run.stderr.strip()}")
-                    break
-                if not run.stdout:
-                    break
-                parts.append(root_neutral(run.stdout))
-            if not reference:
-                reference = parts
-            elif parts != reference:
-                found.append(f"{runtime[0]} load-core prints different parts than {runtimes[0][0]}")
-        for part, out in enumerate(reference, 1):
-            if len(out) > HOOK_OUTPUT_LIMIT:
-                found.append(f"SessionStart part {part} is {len(out)} characters, over {HOOK_OUTPUT_LIMIT}")
-            if part not in wired:
-                found.append(f"SessionStart part {part} exists but no hook in {HOOKS_FILE} prints it")
-        bodies = [re.sub(r"\n\nThe rules/ folder named in this ruleset is .*\n$", "",
-                         out.split("\n\n", 1)[1]).strip("\n") for out in reference]
-        if reference and "\n\n".join(bodies) != read(CORE).replace("\r\n", "\n").strip("\n"):
-            found.append(f"the SessionStart parts do not rebuild {CORE}")
-    return found
-
-
-SUBAGENT_SECTIONS = ("## Boundaries", "## Security", "## Verification")
-
-
-def plugin_subagent_hook_carries_the_hard_rules() -> list[str]:
-    # A subagent gets the sections it cannot learn from the parent's prompt,
-    # exactly as the core states them, and nothing else, the same from every
-    # shell and under the inline output limit.
-    runtimes, found = hook_runtimes()
-    core = read(CORE).replace("\r\n", "\n")
-    expected = "".join(section for section in re.split(r"(?m)^(?=## )", core)
-                       if section.startswith(SUBAGENT_SECTIONS))
-    with tempfile.TemporaryDirectory() as scratch:
-        root = plugin_copy(scratch)
-        notes = set()
-        for runtime in runtimes:
-            run = run_hook(runtime, root, "subagent", [], json.dumps({"agent_type": "Explore"}))
-            try:
-                output = json.loads(run.stdout)["hookSpecificOutput"]
-                note = output["additionalContext"]
-            except (ValueError, KeyError):
-                found.append(f"{runtime[0]} subagent hook printed no valid JSON: {run.stdout.strip()[:80]!r}")
-                continue
-            if run.returncode or output.get("hookEventName") != "SubagentStart":
-                found.append(f"{runtime[0]} subagent hook exited {run.returncode} for {output.get('hookEventName')!r}")
-            if not note.endswith(expected):
-                found.append(f"{runtime[0]} subagent hook does not carry {', '.join(SUBAGENT_SECTIONS)} as the core has them")
-            if len(note) > HOOK_OUTPUT_LIMIT:
-                found.append(f"subagent context is {len(note)} characters, over {HOOK_OUTPUT_LIMIT}")
-            notes.add(note)
-        if len(notes) > 1:
-            found.append("the subagent hooks say different things")
-    return found
-
-
 GATES = [
-    (f"core {CORE} stays under {CORE_LINE_LIMIT} instruction lines", core_under_line_limit),
-    (f"core {CORE} stays under {CORE_BYTE_LIMIT} bytes", core_under_byte_limit),
     ("Markdown carries no ellipsis glyph", markdown_has_no_ellipsis_glyph),
-    (f"core {CORE} names no framework, library, or non-baseline CLI", core_names_no_tool),
     ("modules name stacks only as marked examples or across ecosystems",
      modules_name_no_stack),
-    (f"every rules module is listed in {INDEX_FILE}, and {CORE} points at it", modules_listed_in_index),
+    (f"every rules module is listed in {INDEX_FILE}", modules_listed_in_index),
     ("every rules module opens with its trigger line", modules_open_with_trigger),
     (f"every rules module stays under {MODULE_WORD_LIMIT} words", modules_under_word_limit),
     ("llms.txt stays in sync with rules/", llms_in_sync),
@@ -652,11 +493,7 @@ GATES = [
     ("code fences are balanced", code_fences_balanced),
     ("the repo's own prose obeys rules/markdown.md", prose_obeys_markdown_rules),
     ("plugin and extension manifests and every hook path still resolve", plugin_manifests_resolve),
-    ("the plugin SessionStart hooks deliver the whole core under the output limit",
-     plugin_loads_whole_core),
     ("the plugin guard blocks what it names and nothing next to it", plugin_guard_blocks_what_it_names),
-    ("the plugin SubagentStart hook carries Boundaries, Security and Verification",
-     plugin_subagent_hook_carries_the_hard_rules),
 ]
 
 

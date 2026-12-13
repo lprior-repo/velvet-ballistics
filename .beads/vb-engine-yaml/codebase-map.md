@@ -4,7 +4,7 @@ State 2 canonical artifact repair for bead `vb-engine-yaml` in isolated workspac
 
 ## Bead Source
 
-- Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-engine-yaml --json`
+- Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-engine-yaml --json`
 - Title: `engine: Durable YAML runtime acceptance without UI or generated Rust`
 - Status: `in_progress`
 - Type: `feature`

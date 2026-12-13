@@ -32,7 +32,7 @@ state_11_exit: PASS - focused scanner, verify-standard attempt 2, and moon ci pa
 state_12_exit: PASS - black-hat-review STATUS: APPROVED.
 state_13_exit: PASS - assurance bundle, truth-serum report, final-evidence-decision STATUS: APPROVED.
 
-state_14_exit: PASS - branch merged to main, bd close and bd dolt push succeeded, git push succeeded.
+state_14_exit: PASS - branch merged to main, bd close and bd [REDACTED] push succeeded, git push succeeded.
 
 state_15_exit: PASS - isolated workspaces cleaned; cleanup-report written.
 terminal_state: COMPLETE

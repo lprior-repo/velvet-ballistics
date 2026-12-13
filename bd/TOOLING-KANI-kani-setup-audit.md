@@ -10,7 +10,7 @@ No setup patch was applied. The observed failures are not a single low-risk conv
 
 - `bd show TOOLING-KANI`
 - Exit: non-zero
-- Summary: `Error fetching TOOLING-KANI: no issue found matching "TOOLING-KANI"`; Dolt server auto-started on port `43055`.
+- Summary: `Error fetching TOOLING-KANI: no issue found matching "TOOLING-KANI"`; [REDACTED] server auto-started on port `43055`.
 
 - `cargo kani --version`
 - Exit: 0

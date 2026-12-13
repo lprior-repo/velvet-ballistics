@@ -19,7 +19,7 @@ The domain is evidence provenance and closure safety. Illegal acceptance states 
 
 - WorkspacePath = `/home/lewis/src/vb-scxh`.
 - ArtifactWritePath = `/home/lewis/src/vb-scxh/.beads/vb-scxh/*`.
-- BdDbPath = `/home/lewis/src/.beads/dolt`.
+- BdDbPath = `/home/lewis/src/.beads/[REDACTED]`.
 - EvidenceClassification = `RAW_COMMAND | ARTIFACT_DERIVED | SUBAGENT_CLAIM | DEFERRED | BLOCKED`.
 - MutationClassification = `PASS | FAIL | FAIL_UNVIABLE | DEFERRED`; current permitted classification is `FAIL_UNVIABLE` plus `DEFERRED`.
 - TlaArtifactPath = `.beads/vb-scxh/tla/ScxhRecovery.{tla,cfg}`.

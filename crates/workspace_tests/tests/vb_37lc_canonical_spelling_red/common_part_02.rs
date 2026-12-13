@@ -117,9 +117,9 @@ pub(crate) fn maximum_bounded_valid_raw_config() -> RawScanConfig {
         excluded_path_rules: vec![
             ".git/**".to_string(),
             "target/**".to_string(),
-            ".beads/dolt/**".to_string(),
+            ".beads/export-state/**".to_string(),
             ".beads/backup/**".to_string(),
-            ".beads/embeddeddolt/**".to_string(),
+            "generated/**".to_string(),
         ],
         workspace_root: PathBuf::from("."),
         report_destination: Some(PathBuf::from("target/naming-scan.txt")),
@@ -171,8 +171,8 @@ pub(crate) fn maximum_excluded_path_rules() -> Vec<String> {
     vec![
         ".git/**".to_string(),
         "target/**".to_string(),
-        ".beads/dolt/**".to_string(),
+        ".beads/export-state/**".to_string(),
         ".beads/backup/**".to_string(),
-        ".beads/embeddeddolt/**".to_string(),
+        "generated/**".to_string(),
     ]
 }

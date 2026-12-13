@@ -10,4 +10,4 @@ Landing evidence:
 - command: git push origin HEAD:main => ok main
 - remote main after push: e2851ed46af1733494639e3c59e5816ddab262d8 refs/heads/main
 - bead close: bd close vb-cd6t succeeded with supply-chain pass reason.
-- bead sync: bd dolt push => Push complete.
+- bead sync: bd [REDACTED] push => Push complete.

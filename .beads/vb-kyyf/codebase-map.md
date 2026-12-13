@@ -2,7 +2,7 @@
 
 ## Isolation and bead evidence
 - Isolated workspace verified by `pwd -P`: `/home/lewis/src/femdation-vb-kyyf-bdd`; this is not the forbidden source checkout `/home/lewis/src/velvet-ballistics`.
-- `bd show vb-kyyf --json` fails in this isolated workspace because `.beads` points at a Dolt server missing table `issues`; State 1 captured the source-checkout bead JSON in `.beads/vb-kyyf/STATE.md` lines 23-109.
+- `bd show vb-kyyf --json` fails in this isolated workspace because `.beads` points at a [REDACTED] server missing table `issues`; State 1 captured the source-checkout bead JSON in `.beads/vb-kyyf/STATE.md` lines 23-109.
 - Bead title: `bdd: Cross-run determinism and reproducibility acceptance scenarios`.
 - State 2 only maps scope; no code or tests implemented.
 

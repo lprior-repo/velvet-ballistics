@@ -57,7 +57,7 @@ Landing timestamp: 2026-05-17T00:25:00Z
 - **Workspace**: `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-engine-yaml`
 - **jj workspace name**: `go-skill-p0-vb-engine-yaml`
 - **jj commits**: Commits pushed to origin
-- **Remote**: dolt remote at `https://doltremoteapi.dolthub.com/priorlewis43/velvet-ballistics`
+- **Remote**: [REDACTED] remote at `https://[REDACTED]remoteapi.[REDACTED]hub.com/priorlewis43/velvet-ballistics`
 
 ## Bead Lifecycle
 

@@ -21,5 +21,5 @@ STATUS: APPROVED
 - Contract clauses traced: Approved. PRE-001..PRE-006, POST-001..POST-008, INV-001..INV-008, and ERR-001..ERR-011 have proof obligations and traceability rows.
 - Lean-owned clauses covered: Approved. POST-005 has `THM-POST-005` in `proof-obligations.jsonl:12` and `traceability-matrix.jsonl:11`; ERR-006 has `THM-ERR-006` in `proof-obligations.jsonl:30` and `traceability-matrix.jsonl:28`.
 - Proof obligations traced: Approved. Critical case-label clauses include Lean plus Rust-realization evidence via Kani/proptest/fuzz/mutation obligations.
-- Lean scope valid: Approved. Lean stays within pure classification/disposition kernels and excludes filesystem, parser shell behavior, bd/Dolt/git/Moon, terminal rendering, and external services.
+- Lean scope valid: Approved. Lean stays within pure classification/disposition kernels and excludes filesystem, parser shell behavior, bd/[REDACTED]/git/Moon, terminal rendering, and external services.
 - Waivers valid: Approved. Waivers include clause IDs, waived layers, reasons, compensating evidence, owners, and expiration/follow-up conditions.

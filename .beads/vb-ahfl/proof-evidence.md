@@ -28,7 +28,7 @@
 
 ## Manual Scope Evidence
 
-- Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-ahfl --json`
+- Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-ahfl --json`
 - Exit: 0
 - Output: large JSON output captured by opencode at `/home/lewis/.local/share/opencode/tool-output/tool_e2d9181760019dSRvynSHdCOru`.
 - Interpretation: read-only command confirms the bead DB is reachable, but State 5 does not resolve owner/orchestrator acceptance. The unchanged prior raw scope fact is named at `.beads/vb-ahfl/contract.md`, lines 5-8.

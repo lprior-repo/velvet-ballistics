@@ -4,7 +4,7 @@
 - Bead: `vb-qi37.2.5`.
 - Title: `quality: Boundedness adversarial tests`.
 - Acceptance: adversarial tests cover runaway loops, fanout, value growth, nested composition, step ceilings, typed bounded failures, no panic, no OOM.
-- State 2 scope sources: `codebase-map.md`, `delivery-scope.jsonl`, and `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.2.5 --json`.
+- State 2 scope sources: `codebase-map.md`, `delivery-scope.jsonl`, and `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.2.5 --json`.
 
 ## Domain Terms
 - Whole-workflow budget: `WholeWorkflowBudget` from `crates/vb_core/src/budget.rs`, computed from compiled IR and `ResourceContract`.

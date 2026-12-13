@@ -3,7 +3,7 @@
 ## Context
 - Feature: runtime whole-workflow boundedness and resource caps.
 - Bead: `vb-qi37.2` - `runtime: Prove whole-workflow boundedness and resource caps`.
-- Source of truth read for State 3: State 2 artifacts in `.beads/vb-qi37.2/` and bead JSON from `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.2 --json`.
+- Source of truth read for State 3: State 2 artifacts in `.beads/vb-qi37.2/` and bead JSON from `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.2 --json`.
 - Scope: contract only. No production source, tests, or proof code are written by this artifact.
 
 ## Domain Terms

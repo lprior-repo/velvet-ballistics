@@ -103,7 +103,7 @@ repair_for: State 2 attempt 1 artifact_gating failure
 
 ## State 2 retry 2 evidence
 
-- scope_command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1 --json`
+- scope_command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1 --json`
 - scope_command_exit: 0
 - source_checkout_write_policy: forbidden; used only as `bd --db` source for bead metadata.
 - isolated_workspace: `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-1`
@@ -120,7 +120,7 @@ repair_for: State 2 attempt 1 artifact_gating failure
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1 --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1 --json`; exit=0.
 
 ---
 bead_id: vb-qi37.1
@@ -160,7 +160,7 @@ next_state: 3
 
 - `codebase-map.md`: written and non-empty.
 - `delivery-scope.jsonl`: written, non-empty, valid JSONL via `jq -c .`.
-- source checkout `/home/lewis/src/velvet-ballistics`: not written; only used for `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1 --json`.
+- source checkout `/home/lewis/src/velvet-ballistics`: not written; only used for `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1 --json`.
 - production code/tests/proofs: not modified.
 
 ---
@@ -194,7 +194,7 @@ next_state: 4
   - `/home/lewis/.agents/skills/rust-contract/SKILL.md`
 - Conflict policy: both files match at version `2.6.0`; `/home/lewis/.agents/skills/rust-contract/SKILL.md` would win if they conflicted.
 - Read State 2 artifacts: `baseline-report.md`, `codebase-map.md`, `delivery-scope.jsonl`, and this `STATE.md`.
-- Read bead JSON with: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.1 --json`; exit=0.
+- Read bead JSON with: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.1 --json`; exit=0.
 - Wrote State 3 artifacts only under `.beads/vb-qi37.1/` in isolated workspace.
 - Production source checkout writes: none.
 - Production code/tests/proofs/model files changed: none.

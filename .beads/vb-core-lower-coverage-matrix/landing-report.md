@@ -28,4 +28,4 @@
 
 ## Bead Close Rule
 - `bd close vb-core-lower-coverage-matrix --force` ran after remote main contained the evidence artifacts.
-- `bd dolt push` completed successfully.
+- `bd [REDACTED] push` completed successfully.

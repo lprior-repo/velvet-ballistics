@@ -143,7 +143,7 @@ Status: COMPLETE
 - Bead closed: `bd close vb-zo9d` — status=closed
 - Code committed: `jj describe` + `jj bookmark create vb-zo9d-landing`
 - PR merged: https://github.com/lprior-repo/velvet-ballistics/pull/1
-- Beads synced: `bd dolt push` — Push complete
+- Beads synced: `bd [REDACTED] push` — Push complete
 - Workspace forgotten: `jj workspace forget vb-zo9d-ws` — FORGOTTEN
 - Directory removed: `rm -rf vb-zo9d-ws` — REMOVED
 

@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.2.5 --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.2.5 --json`; exit=0.
 
 ---
 bead_id: vb-qi37.2.5
@@ -135,7 +135,7 @@ agent: rust-contract
   - `/home/lewis/.claude/skills/rust-contract/SKILL.md`
   - `/home/lewis/.agents/skills/rust-contract/SKILL.md`
 - Conflict check: both files report rust-contract version 2.6.0 and identical operating rules in the read sections; `/home/lewis/.agents/skills/rust-contract/SKILL.md` would win on conflict.
-- Bead reality command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.2.5 --json`; exit=0; status=`in_progress`; title=`quality: Boundedness adversarial tests`.
+- Bead reality command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.2.5 --json`; exit=0; status=`in_progress`; title=`quality: Boundedness adversarial tests`.
 - State 2 inputs read: `codebase-map.md`, `delivery-scope.jsonl`, and bead JSON.
 - Source checkout writes: none. Artifact writes restricted to `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-2-5/.beads/vb-qi37.2.5/`.
 
@@ -1953,7 +1953,7 @@ jj git push
 
 ## bd close
 ```
-bd --db /home/lewis/src/velvet-ballistics/.beads/dolt close vb-qi37.2.5
+bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] close vb-qi37.2.5
 # ✓ Closed vb-qi37.2.5 — quality: Boundedness adversarial tests: Closed
 ```
 

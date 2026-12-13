@@ -101,7 +101,7 @@ Output: none.
 Command:
 
 ```bash
-bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-ahfl --json
+bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-ahfl --json
 ```
 
 Exit status: 0.

@@ -26,7 +26,7 @@ Isolated workspace: /home/lewis/src/go-skill-vb-qi37-25
 ## Bead close/sync evidence
 - Command: `bd close vb-qi37.25 --reason "Completed: exact workspace/package/binary/feature/dependency assertions and canonical spelling evidence landed after conflict repair; moon ci passed."`
   - Result: closed vb-qi37.25.
-- Command: `bd dolt push`
+- Command: `bd [REDACTED] push`
   - Result: Push complete.
 - Command: `bd show vb-qi37.25 --json`
   - Result: status `closed`, close_reason recorded, closed_at 2026-05-18T19:50:25Z.

@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.4.2 --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.4.2 --json`; exit=0.
 
 ---
 bead_id: vb-qi37.4.2
@@ -108,7 +108,7 @@ next_gate: require non-empty codebase-map.md and valid delivery-scope.jsonl.
 ## State 2 evidence
 
 - workspace_verified: `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-4-2`
-- bd_reality: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.4.2 --json` exit=0.
+- bd_reality: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.4.2 --json` exit=0.
 - wrote: `.beads/vb-qi37.4.2/codebase-map.md`
 - wrote: `.beads/vb-qi37.4.2/delivery-scope.jsonl`
 - key risks: runtime/storage accepted-artifact gate-count mismatch; strict runtime constructors default to `AlwaysPresentArtifactStore`; IPC resolver decodes raw `WorkflowParts` while storage persists `AcceptedArtifact`; decode error can lose rejected digest.
@@ -135,7 +135,7 @@ next_gate: require contract.md, domain-model-review.md, tla-spec.md, lean-contra
 - role: rust-contract agent; no production code, tests, or proof code written.
 - cited startup skills: `/home/lewis/.claude/skills/rust-contract/SKILL.md` and `/home/lewis/.agents/skills/rust-contract/SKILL.md`; both version 2.6.0 and identical, so no conflict.
 - read State2 artifacts: `baseline-report.md`, `codebase-map.md`, `delivery-scope.jsonl`, `STATE.md`.
-- read bead JSON with: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.4.2 --json` exit=0.
+- read bead JSON with: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.4.2 --json` exit=0.
 - wrote State3 artifacts under `.beads/vb-qi37.4.2/`: `contract.md`, `domain-model-review.md`, `tla-spec.md`, `lean-contract.md`, `verification-layers.md`, `proof-obligations.jsonl`, `traceability-matrix.jsonl`, `martin-fowler-tests.md`.
 - contract focus: accepted-artifact envelope admission before run creation, typed denial diagnostics, fail-closed gate-count/digest/staleness/capability checks, and no runtime state allocation on denial.
 - open proof planning blockers: exact accepted-envelope Verus target, digest Kani harness, fuzz target, and bounded mutation target must be selected in later states; these are recorded as planned BLOCKED obligations rather than invented proof targets.

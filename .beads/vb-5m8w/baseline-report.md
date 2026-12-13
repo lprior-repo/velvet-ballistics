@@ -15,7 +15,7 @@ attempt: 1-of-7
 
 ## Commands
 
-1. `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-5m8w --json`
+1. `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-5m8w --json`
    - exit: 0
    - result: bead found, `status=in_progress`, `assignee=Lewis`.
 2. `pwd -P`

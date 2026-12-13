@@ -2,11 +2,11 @@ Adversarial TESTreview of boundedconfigfix. Return STATUS: APPROVED if no openfi
 
 .beads/metadata.json
 {
-  "database": "dolt",
-  "backend": "dolt",
-  "dolt_mode": "server",
-  "dolt_server_host": "127.0.0.1",
-  "dolt_database": "velvet-ballistics",
+  "database": "[REDACTED]",
+  "backend": "[REDACTED]",
+  "[REDACTED]_mode": "server",
+  "[REDACTED]_server_host": "127.0.0.1",
+  "[REDACTED]_database": "velvet-ballistics",
   "project_id": "3265bb22-ec7c-4f87-b1a5-6001b941b612"
 }
 
@@ -23,22 +23,22 @@ fail() {
 
 [[ -f "$metadata" ]] || fail "$metadata is missing"
 
-grep -Eq '"backend"[[:space:]]*:[[:space:]]*"dolt"' "$metadata" \
-  || fail "$metadata must keep backend set to dolt"
+grep -Eq '"backend"[[:space:]]*:[[:space:]]*"[REDACTED]"' "$metadata" \
+  || fail "$metadata must keep backend set to [REDACTED]"
 
-grep -Eq '"dolt_mode"[[:space:]]*:[[:space:]]*"server"' "$metadata" \
-  || fail "$metadata must keep dolt_mode set to server"
+grep -Eq '"[REDACTED]_mode"[[:space:]]*:[[:space:]]*"server"' "$metadata" \
+  || fail "$metadata must keep [REDACTED]_mode set to server"
 
-if grep -Eq '"dolt_mode"[[:space:]]*:[[:space:]]*"embedded"' "$metadata"; then
-  fail "embedded Dolt mode is forbidden; use server mode only"
+if grep -Eq '"[REDACTED]_mode"[[:space:]]*:[[:space:]]*"embedded"' "$metadata"; then
+  fail "embedded [REDACTED] mode is forbidden; use server mode only"
 fi
 
-if grep -Eq '"dolt_server_port"' "$metadata"; then
-  fail "do not pin dolt_server_port in metadata; bd manages .beads/dolt-server.port"
+if grep -Eq '"[REDACTED]_server_port"' "$metadata"; then
+  fail "do not pin [REDACTED]_server_port in metadata; bd manages .beads/[REDACTED]-server.port"
 fi
 
-if [[ -e ".beads/embeddeddolt" ]]; then
-  fail ".beads/embeddeddolt exists; remove it before running bd"
+if [[ -e ".beads/embedded[REDACTED]" ]]; then
+  fail ".beads/embedded[REDACTED] exists; remove it before running bd"
 fi
 
 printf 'beads server-mode check passed\n'
@@ -57,7 +57,7 @@ cp -f .beads/metadata.json "$fixture_dir/valid/.beads/metadata.json"
 test "$(cat "$fixture_dir/pass.out")" = "beads server-mode check passed"
 test -s "$fixture_dir/pass.err" && { cat "$fixture_dir/pass.err" >&2; exit 1; }
 
-jq '. + {"dolt_server_port": 1}' .beads/metadata.json > "$fixture_dir/negative/.beads/metadata.json"
+jq '. + {"[REDACTED]_server_port": 1}' .beads/metadata.json > "$fixture_dir/negative/.beads/metadata.json"
 if (cd "$fixture_dir/negative" && bash "$checker") >"$fixture_dir/fail.out" 2>"$fixture_dir/fail.err"; then
   echo "unexpected success" >&2
   exit 1
@@ -66,7 +66,7 @@ else
   test "$status" -eq 1
 fi
 test -s "$fixture_dir/fail.out" && { cat "$fixture_dir/fail.out" >&2; exit 1; }
-test "$(cat "$fixture_dir/fail.err")" = "beads server-mode check failed: do not pin dolt_server_port in metadata; bd manages .beads/dolt-server.port"
+test "$(cat "$fixture_dir/fail.err")" = "beads server-mode check failed: do not pin [REDACTED]_server_port in metadata; bd manages .beads/[REDACTED]-server.port"
 
 echo "2 regression cases passed"
 
@@ -76,14 +76,14 @@ echo "2 regression cases passed"
 .beads/vb-fqv81/evidence/metadata-postcondition.json
 {
   "removed": [
-    "dolt_server_port"
+    "[REDACTED]_server_port"
   ],
   "preserved": {
-    "database": "dolt",
-    "backend": "dolt",
-    "dolt_mode": "server",
-    "dolt_server_host": "127.0.0.1",
-    "dolt_database": "velvet-ballistics",
+    "database": "[REDACTED]",
+    "backend": "[REDACTED]",
+    "[REDACTED]_mode": "server",
+    "[REDACTED]_server_host": "127.0.0.1",
+    "[REDACTED]_database": "velvet-ballistics",
     "project_id": "3265bb22-ec7c-4f87-b1a5-6001b941b612"
   },
   "all_other_fields_equal": true
@@ -100,7 +100,7 @@ Repository:
   role:         maintainer
 
 Backend:
-  type:         dolt
+  type:         [REDACTED]
   mode:         server
   database:     velvet-ballistics
   server:       127.0.0.1:44101

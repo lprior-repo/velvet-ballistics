@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.12 --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.12 --json`; exit=0.
 
 ---
 bead_id: vb-qi37.12
@@ -132,11 +132,11 @@ result: PASS_PENDING_MACHINE_VERIFICATION
 - Wrote only `.beads/vb-qi37.12/codebase-map.md` and `.beads/vb-qi37.12/delivery-scope.jsonl`.
 - Appended only this State 2 repair block to `.beads/vb-qi37.12/STATE.md`.
 - No production code, tests, proofs, or source-checkout artifacts edited.
-- Source checkout usage limited to requested server-mode bd database path: `/home/lewis/src/velvet-ballistics/.beads/dolt`.
+- Source checkout usage limited to requested server-mode bd database path: `/home/lewis/src/velvet-ballistics/.beads/[REDACTED]`.
 
 ## Evidence Captured
 
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.12 --json` exited 0 and showed bead `vb-qi37.12` in progress with silent-discard elimination acceptance.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.12 --json` exited 0 and showed bead `vb-qi37.12` in progress with silent-discard elimination acceptance.
 - `codebase-map.md` records runtime/storage/compiler surfaces and initial silent-discard inventory seeds.
 - `delivery-scope.jsonl` contains five JSONL records with go-skill fields: `bead_id`, `crates`, `files`, `apis`, `dependencies_changed`, `risk_tags`, `required_verifier_modes`, and `release_critical`.
 
@@ -174,7 +174,7 @@ result: PASS_PENDING_MACHINE_VERIFICATION
 
 - Wrote only State 3 artifacts under `.beads/vb-qi37.12/` in isolated workspace `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-12`.
 - No source checkout writes, production code edits, test edits, or proof code edits.
-- Read bead JSON only through requested source server-mode database path: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.12 --json`.
+- Read bead JSON only through requested source server-mode database path: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.12 --json`.
 
 ## Artifacts Written
 

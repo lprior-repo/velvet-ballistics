@@ -2,7 +2,7 @@
 ▮▮▮▮ velvet-ballistics:agent-cli-contract (3a1794fe)
 ▮▮▮▮ velvet-ballistics:beads-server-mode (7ms, 2bce9be6)
 ▮▮▮▮ velvet-ballistics:agent-cli-contract (1ms, 3a1794fe)
-velvet-ballistics:beads-server-mode | beads server-mode check failed: do not pin dolt_server_port in metadata; bd manages .beads/dolt-server.port
+velvet-ballistics:beads-server-mode | beads server-mode check failed: do not pin [REDACTED]_server_port in metadata; bd manages .beads/[REDACTED]-server.port
 [ WARN 2026-10-21 16:53:44.637] moon_task_hasher::task_hasher  Attempted to hash input crates/velvet_ballistics/tests/fixtures/fixtures but it does not exist, skipping 
 ▮▮▮▮ velvet-ballistics:hot-cold-forbidden-apis (6caada20)
 ▮▮▮▮ velvet-ballistics:nightly-feature-gate (b9fc5632)

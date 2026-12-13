@@ -325,9 +325,9 @@
 - Wrote `.beads/vb-core-lower-coverage-matrix/cleanup-report.md`.
 - Preserved unrelated source checkout files.
 - Ran `bd close vb-core-lower-coverage-matrix --force` after remote main proof existed.
-- Ran `bd dolt push` successfully.
+- Ran `bd [REDACTED] push` successfully.
 
-**Result**: Remote proof exists, bead closed, and bead Dolt sync complete.
+**Result**: Remote proof exists, bead closed, and bead [REDACTED] sync complete.
 
 ---
 

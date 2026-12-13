@@ -2,7 +2,7 @@
 
 ## Context
 - Feature: eliminate silent discard paths in first-party runtime, storage, and compiler surfaces.
-- Bead source: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.12 --json`.
+- Bead source: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.12 --json`.
 - State 2 inputs: `.beads/vb-qi37.12/codebase-map.md` and `.beads/vb-qi37.12/delivery-scope.jsonl`.
 - Acceptance: no first-party runtime/storage/compiler path silently drops fallible outcomes; ignored results are forbidden or justified by explicit typed discard APIs; injected journal/storage/action/recovery failures surface typed errors to callers and evidence.
 

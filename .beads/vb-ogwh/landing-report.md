@@ -18,4 +18,4 @@ Gate evidence before push:
 Bead evidence:
 - `bd close vb-ogwh --reason ...` succeeded.
 - `bd show vb-ogwh --json` reports `status: closed`, `closed_at: 2026-05-17T22:31:09Z`.
-- `bd dolt push` -> `Push complete.`
+- `bd [REDACTED] push` -> `Push complete.`

@@ -14,7 +14,7 @@ Source checkout is `/home/lewis/src/velvet-ballistics`; isolated workspace is `/
 
 ## Bead facts
 
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.12.4 --json` returned status `in_progress`, priority `0`, title `quality: Gate ignored fallible results`.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.12.4 --json` returned status `in_progress`, priority `0`, title `quality: Gate ignored fallible results`.
 - Direct dependencies observed from bead JSON:
   - `vb-qi37.12.1` closed: audit silent discard sites.
   - `vb-qi37.12.2` blocked: propagate journal/storage failures.

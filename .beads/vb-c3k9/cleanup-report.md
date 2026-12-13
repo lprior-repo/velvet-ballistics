@@ -7,4 +7,4 @@ STATUS: APPROVED
 
 Owner workspace preserved until final evidence commit/push verification completes: `/home/lewis/src/go-skill-vb-c3k9-owner`.
 Duplicate workspaces intentionally not merged: `/home/lewis/src/go-skill-vb-c3k9-sub1`, `/home/lewis/src/go-skill-vb-c3k9-sub3`, `/home/lewis/src/go-skill-vb-c3k9-sub4`.
-Source checkout `/home/lewis/src/velvet-ballistics` was used only for bd close/dolt operations, not implementation edits.
+Source checkout `/home/lewis/src/velvet-ballistics` was used only for bd close/[REDACTED] operations, not implementation edits.

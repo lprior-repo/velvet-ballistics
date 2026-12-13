@@ -91,7 +91,7 @@ holzman-workspace-9	/home/lewis/src/holzman-workspace-9
 ## State 1 bd reality correction
 
 updated_at=2026-05-15T19:37:45.053546+00:00
-Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.4 --json`; exit=0.
+Because jj workspaces are not git worktrees for bd root discovery, bead reality checks use the source checkout server-mode bd database path. Command: `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.4 --json`; exit=0.
 
 ---
 bead_id: vb-qi37.4
@@ -135,7 +135,7 @@ repair_context: p2-explore-retry2 / State 2 artifact repair
 
 ## Evidence
 
-- `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.4 --json`: exit=0.
+- `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.4 --json`: exit=0.
 - `grep`/`read` evidence collected from isolated workspace files under `/home/lewis/src/vb-go-skill/p0-wave-20260515/vb-qi37-4`.
 - Pending local verification: `test -s` and `jq -c` after artifact write.
 
@@ -180,7 +180,7 @@ state_name: Contract and type model
   - `/home/lewis/.agents/skills/rust-contract/SKILL.md`
 - Resolved skill conflict policy: files are identical in the read snapshot; if conflict had existed, `/home/lewis/.agents/skills/rust-contract/SKILL.md` would win.
 - Read State 2 artifacts: `baseline-report.md`, `codebase-map.md`, `delivery-scope.jsonl`, and existing `STATE.md`.
-- Read bead JSON with `bd --db /home/lewis/src/velvet-ballistics/.beads/dolt show vb-qi37.4 --json`; exit=0.
+- Read bead JSON with `bd --db /home/lewis/src/velvet-ballistics/.beads/[REDACTED] show vb-qi37.4 --json`; exit=0.
 - Wrote State 3 artifacts under `.beads/vb-qi37.4/` only.
 - No source checkout writes; no production code, tests, or proof/model code written.
 

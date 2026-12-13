@@ -15,5 +15,5 @@ State evidence:
 - State 12: black-hat local review approved: the scanner violation is removed without an allow/waiver and proof assertions are stronger than before.
 - State 13: evidence approved for bead-local acceptance. Moon CI was attempted and failed on unrelated pre-existing global fmt/check debt outside touched file; acceptance gate remains verify-standard per bead criteria.
 
-State 14: landed to remote main at `b14d0de7`; bead closed; `bd dolt push` succeeded.
+State 14: landed to remote main at `b14d0de7`; bead closed; `bd [REDACTED] push` succeeded.
 State 15: cleanup report written; workspace preserved for audit.

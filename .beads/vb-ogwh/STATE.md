@@ -23,4 +23,4 @@ Evidence:
 - `moon ci --force --summary normal` passed after rebase: 23 actions completed.
 - `rtk git push origin HEAD:main` pushed repair commit `840e36c85db313f0e9263ea22b551bb6f3513e6f` to main.
 - `bd close vb-ogwh --reason ...` closed the bead.
-- `bd dolt push` completed.
+- `bd [REDACTED] push` completed.
