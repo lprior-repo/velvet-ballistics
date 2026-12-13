@@ -5,18 +5,6 @@ use crate::value::SlotValue;
 use super::ValueStore;
 
 impl ValueStore {
-    /// Deep byte size of a value: payload bytes of every scalar and
-    /// every arena entry reachable from it, traversing list and object
-    /// handles instead of measuring the handles themselves. Scalars
-    /// count as Null 0, Bool 1, I64 8, F64 8; a symbol counts its
-    /// string bytes, a blob its payload bytes, and an object field its
-    /// key bytes plus its value. Each handle is counted once, so a
-    /// handle shared by several parents contributes once and a handle
-    /// cycle terminates; traversal work is therefore bounded by the
-    /// reachable arena contents rather than by the expanded tree,
-    /// which sharing could blow up exponentially. An unresolvable
-    /// handle or an overflowing sum is an error, never a silent
-    /// undercount.
     pub fn deep_size(&self, value: &SlotValue) -> CoreResult<u64> {
         let mut total: u64 = 0;
         let mut visited_symbols: std::collections::HashSet<SymbolId> =

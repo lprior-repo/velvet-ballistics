@@ -144,9 +144,6 @@ fn retry_safety_is_copy() {
     assert_eq!(a, b);
 }
 
-// =========================================================================
-// Phase 38 adversarial tests -- idempotency verification rejection paths
-// =========================================================================
 
 #[test]
 fn verify_idempotency_writes_with_safe_passes() {
@@ -188,7 +185,6 @@ fn verify_idempotency_destroys_with_unsafe_rejected_even_with_keys() {
     let frame = RunFrame::new(RunId::new(51), StepIdx::new(0), 2, 2);
     assert!(frame.is_ok());
     let frame = frame.ok().expect("test setup");
-    // Even though we supply key slots, Unsafe is always rejected.
     let key_slots = [SlotIdx::new(0), SlotIdx::new(1)];
     let result = verify_idempotency(&action, &key_slots, &frame);
     assert_eq!(
@@ -240,15 +236,12 @@ fn verify_idempotency_key_required_rejects_secret_tainted_key_slot() {
     let frame = RunFrame::new(RunId::new(53), StepIdx::new(0), 4, 4);
     assert!(frame.is_ok());
     let mut frame = frame.ok().expect("test setup");
-    // Slot 0 has a clean value.
     let write_clean =
         frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(10), Taint::Clean);
     assert!(write_clean.is_ok());
-    // Slot 1 has a secret-tainted value.
     let write_secret =
         frame.write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(20), Taint::Secret);
     assert!(write_secret.is_ok());
-    // Slot 2 has a derived-from-secret value.
     let write_derived = frame.write_slot_with_taint(
         SlotIdx::new(2),
         SlotValue::I64(30),
@@ -256,15 +249,12 @@ fn verify_idempotency_key_required_rejects_secret_tainted_key_slot() {
     );
     assert!(write_derived.is_ok());
 
-    // Clean key passes.
     let result_clean = verify_idempotency(&action, &[SlotIdx::new(0)], &frame);
     assert_eq!(result_clean, Ok(()));
 
-    // Secret key is rejected.
     let result_secret = verify_idempotency(&action, &[SlotIdx::new(1)], &frame);
     assert_eq!(result_secret, Err(IdempotencyViolation::SecretInKey(1)));
 
-    // DerivedFromSecret key is also rejected.
     let result_derived = verify_idempotency(&action, &[SlotIdx::new(2)], &frame);
     assert_eq!(result_derived, Err(IdempotencyViolation::SecretInKey(2)));
 }
@@ -293,14 +283,12 @@ fn verify_idempotency_key_required_rejects_when_first_slot_clean_but_second_secr
     let write_secret =
         frame.write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(20), Taint::Secret);
     assert!(write_secret.is_ok());
-    // Key slots: [clean, secret]. Should reject on the second slot.
     let result = verify_idempotency(&action, &[SlotIdx::new(0), SlotIdx::new(1)], &frame);
     assert_eq!(result, Err(IdempotencyViolation::SecretInKey(1)));
 }
 
 #[test]
 fn verify_idempotency_none_side_effect_always_passes_even_unsafe() {
-    // Actions with SideEffect::None always pass, regardless of retry_safety.
     let action = ActionContract {
         id: ActionId::new(105),
         name: ActionName::new("test-action").unwrap(),

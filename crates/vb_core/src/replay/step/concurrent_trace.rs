@@ -1,4 +1,3 @@
-//! Chronological concurrent replay: one recorded transition per invocation.
 use super::super::{ReplayError, engine_to_replay_err};
 use super::concurrent_validation::check_for_each_capacity;
 use super::types::ReplayAction;
@@ -168,8 +167,6 @@ fn append_result(
         .map_err(engine_to_replay_err)
 }
 
-/// Reconstructs one journaled concurrent transition, preserving arena allocation order.
-/// Non-concurrent nodes return `None` for the ordinary replay dispatcher.
 pub fn replay_concurrent_trace_step(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,
@@ -197,7 +194,6 @@ pub fn replay_concurrent_trace_step(
     Ok(Some(action))
 }
 
-/// Rearms only a previously completed ForEach body at its next recorded start.
 pub fn prepare_concurrent_trace_start(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,
@@ -218,7 +214,6 @@ pub fn prepare_concurrent_trace_start(
     Ok(())
 }
 
-/// Mirrors the live lane-end boundary, leaving the entry succeeded until activation.
 pub fn finish_concurrent_trace_step(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,

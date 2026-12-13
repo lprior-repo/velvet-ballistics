@@ -1,11 +1,4 @@
 #![forbid(unsafe_code)]
-//! PO-013: Kani harness for symbolic_code determinism and panic-freedom.
-//!
-//! Proves: For any production DiagnosticCode, calling symbolic_code() twice
-//! returns the same SymbolicCode; never panics; no I/O side effects.
-//!
-//! Bound: DiagnosticCode — arbitrary instance (kani::any);
-//! For DiagnosticCode::symbolic_code(): production registry scan (unwind=300).
 
 use crate::diagnostic::{CODE_REGISTRY, DiagnosticCode};
 
@@ -13,19 +6,14 @@ use crate::diagnostic::{CODE_REGISTRY, DiagnosticCode};
 mod harnesses {
     use super::*;
 
-    /// PO-013 H1: For arbitrary DiagnosticCode values (kani::any), calling
-    /// symbolic_code() twice returns the same result; never panics.
     #[kani::proof]
     #[kani::unwind(300)]
     fn kani_symbolic_code_determinism() {
-        // Generate arbitrary u16 value (any possible DiagnosticCode)
         let raw: u16 = kani::any();
         let dc = DiagnosticCode::new(raw);
 
-        // First call — must not panic (implicit: if we reach here, it didn't panic)
         let result1 = dc.symbolic_code();
 
-        // Second call — must produce identical result
         let result2 = dc.symbolic_code();
 
         assert_eq!(
@@ -33,16 +21,13 @@ mod harnesses {
             "symbolic_code() must be deterministic: two calls must return same result"
         );
 
-        // If the code IS in the registry (result is Some), verify it matches the registry
         if let Some(sym) = result1 {
-            // The symbolic string must actually be in the registry
             let found_in_registry = CODE_REGISTRY.iter().any(|e| e.symbolic == sym.as_str());
             assert!(
                 found_in_registry,
                 "Returned SymbolicCode must be in the registry"
             );
 
-            // And the registry entry's numeric code must match
             let entry_numeric = CODE_REGISTRY
                 .iter()
                 .find(|e| e.symbolic == sym.as_str())
@@ -55,7 +40,6 @@ mod harnesses {
         }
     }
 
-    /// Verify that symbolic_code() is consistent across all registry entries.
     #[kani::proof]
     #[kani::unwind(300)]
     fn kani_symbolic_code_consistency() {

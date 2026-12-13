@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for step budget handling.
 
 use crate::frame::StepState;
 use crate::ids::{RunId, SlotIdx, StepIdx, WorkflowDigest};

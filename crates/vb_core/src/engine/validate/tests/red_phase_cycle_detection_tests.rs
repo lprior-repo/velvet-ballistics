@@ -1,6 +1,3 @@
-// vb_core engine validate red-phase cycle detection tests
-// Backward-edge and self-loop rejection coverage for the validator.
-
 #![forbid(unsafe_code)]
 
 use super::red_phase_behavior_tests::{nop_node_with_next, valid_parts_with_nodes};

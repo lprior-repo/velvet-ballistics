@@ -1,5 +1,3 @@
-//! Applies field defaults to owned scratch payloads without renumbering handles.
-
 use super::{MAX_INPUT_SCHEMA_DEPTH, materialize::intern, materialize_input_default};
 use crate::limits::MAX_VALUES_PER_RUN;
 use crate::value_store::{ValueStoreCheckpointV1, validate_object_len};
@@ -25,9 +23,6 @@ enum Work<'a> {
     Leave(SlotValue, Taint, Target),
 }
 
-/// Fills nested defaults and returns the resulting root taint.
-///
-/// The checkpoint is caller-owned scratch and must be discarded on failure.
 pub fn apply_input_schema_defaults(
     kind: InputSlotKind,
     constraint: &CompiledInputConstraint,
@@ -79,8 +74,6 @@ fn converge(
     checkpoint: &mut ValueStoreCheckpointV1,
     mut pass: impl FnMut(&mut ValueStoreCheckpointV1, &mut usize) -> CoreResult<bool>,
 ) -> CoreResult<()> {
-    // Shared aliases may propagate taint into an earlier root. Only monotone
-    // joins are allowed, and all passes share the schema traversal work cap.
     let mut remaining = MAX_VALUES_PER_RUN;
     while remaining > 0 {
         if !pass(checkpoint, &mut remaining)? {
@@ -193,7 +186,6 @@ fn apply_pass(
     Ok((root_taint, changed))
 }
 
-/// Selects scalar defaults or materializes portable payload defaults.
 pub fn default_value(
     schema: &CompiledInputConstraint,
     checkpoint: &mut ValueStoreCheckpointV1,

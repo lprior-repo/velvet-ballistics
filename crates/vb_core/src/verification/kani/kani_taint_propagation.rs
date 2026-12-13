@@ -1,11 +1,4 @@
 #![forbid(unsafe_code)]
-//! VB-CORE-TAINT-006-KANI: Taint propagation verification
-//!
-//! Property: Taint tracking via `join_taint` is monotonic (join >= both args),
-//! idempotent, commutative, and never panics on valid slot indices.
-//!
-//! This harness verifies taint propagation invariants in `crate::value::join_taint`
-//! and frame taint read/write operations.
 
 use crate::frame::RunFrame;
 use crate::ids::{RunId, SlotIdx, StepIdx};
@@ -35,7 +28,6 @@ fn taint_lte(a: Taint, b: Taint) -> bool {
     taint_discriminant(a) <= taint_discriminant(b)
 }
 
-/// VB-CORE-TAINT-006-KANI H1: join_taint(a, b) >= a (monotonic, first arg)
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_join_taint_ge_first_arg() {
@@ -47,7 +39,6 @@ fn kani_join_taint_ge_first_arg() {
     kani::assert(taint_lte(a, result), "join_taint(a, b) >= a");
 }
 
-/// VB-CORE-TAINT-006-KANI H2: join_taint(a, b) >= b (monotonic, second arg)
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_join_taint_ge_second_arg() {
@@ -59,7 +50,6 @@ fn kani_join_taint_ge_second_arg() {
     kani::assert(taint_lte(b, result), "join_taint(a, b) >= b");
 }
 
-/// VB-CORE-TAINT-006-KANI H3: join_taint is idempotent
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_join_taint_idempotent() {
@@ -69,7 +59,6 @@ fn kani_join_taint_idempotent() {
     kani::assert(result == a, "join_taint(a, a) == a");
 }
 
-/// VB-CORE-TAINT-006-KANI H4: join_taint is commutative
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_join_taint_commutative() {
@@ -85,12 +74,10 @@ fn kani_join_taint_commutative() {
     );
 }
 
-/// VB-CORE-TAINT-006-KANI H5: read_taint with valid slot returns Ok
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_read_taint_no_panic() {
     let slot_count: u16 = kani::any();
-    // Bound: frame must have at least one slot
     kani::assume(slot_count > 0);
     let slot_raw: u16 = kani::any();
     kani::assume(slot_raw < slot_count);
@@ -107,12 +94,10 @@ fn kani_read_taint_no_panic() {
     kani::assert(result.is_ok(), "read_taint with valid idx returns Ok");
 }
 
-/// VB-CORE-TAINT-006-KANI H6: write_taint with valid slot returns Ok
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_write_taint_no_panic() {
     let slot_count: u16 = kani::any();
-    // Bound: frame must have at least one slot
     kani::assume(slot_count > 0);
     let slot_raw: u16 = kani::any();
     kani::assume(slot_raw < slot_count);
@@ -131,7 +116,6 @@ fn kani_write_taint_no_panic() {
     kani::assert(result.is_ok(), "write_taint with valid idx returns Ok");
 }
 
-/// VB-CORE-TAINT-006-KANI H7: join_taint is associative
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_join_taint_associative() {
@@ -149,7 +133,6 @@ fn kani_join_taint_associative() {
     );
 }
 
-/// VB-CORE-TAINT-006-KANI H8: taint lattice order is transitive
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_taint_lattice_transitive() {
@@ -161,8 +144,6 @@ fn kani_taint_lattice_transitive() {
     let c = taint_from_u8(c_raw);
     let ab = join_taint(a, b);
     let bc = join_taint(b, c);
-    // If a <= b (i.e., join(a,b) == b) and b <= c (i.e., join(b,c) == c),
-    // then a <= c (i.e., join(a,c) == c)
     let a_lte_b = ab == b;
     let b_lte_c = bc == c;
     kani::assume(a_lte_b && b_lte_c);
@@ -173,7 +154,6 @@ fn kani_taint_lattice_transitive() {
     );
 }
 
-/// VB-CORE-TAINT-006-KANI H9: join_taint never returns a result lower than either input
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_join_taint_monotonic() {
@@ -182,8 +162,6 @@ fn kani_join_taint_monotonic() {
     let a = taint_from_u8(a_raw);
     let b = taint_from_u8(b_raw);
     let result = join_taint(a, b);
-    // Because join_taint returns the taint with the higher discriminant,
-    // result must be >= a and >= b in the lattice ordering.
     let disc_a = taint_discriminant(a);
     let disc_b = taint_discriminant(b);
     let disc_r = taint_discriminant(result);
@@ -191,7 +169,6 @@ fn kani_join_taint_monotonic() {
     kani::assert(disc_r >= disc_b, "join(a,b).disc >= b.disc");
 }
 
-/// VB-CORE-TAINT-006-KANI H10: join_taint lattice top absorption
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_time_dependent_is_lattice_top() {
@@ -204,7 +181,6 @@ fn kani_time_dependent_is_lattice_top() {
     );
 }
 
-/// VB-CORE-TAINT-006-KANI H11: join_taint lattice bottom identity
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_clean_is_lattice_bottom() {
@@ -214,16 +190,12 @@ fn kani_clean_is_lattice_bottom() {
     kani::assert(result == a, "Clean is identity for join_taint");
 }
 
-/// VB-CORE-TAINT-006-KANI H12: join_taint result ranks Random below TimeDependent
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_random_below_time_dependent() {
     let a_raw = kani::any::<u8>();
     let a = taint_from_u8(a_raw);
     let result = join_taint(Taint::Random, a);
-    // If a is TimeDependent, result is TimeDependent
-    // In all other cases, Random >= a means result is Random
-    // So result is either Random or TimeDependent, never lower
     kani::assert(
         result == Taint::Random || result == Taint::TimeDependent,
         "join(Random, a) is Random or TimeDependent",

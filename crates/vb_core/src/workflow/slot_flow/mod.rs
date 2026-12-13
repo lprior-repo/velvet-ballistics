@@ -1,8 +1,3 @@
-//! Cold, edge-sensitive assignment and operand analysis of compiled execution.
-//!
-//! Dynamic values retain runtime type checks. Input presence is a precondition
-//! supplied by admission, never inferred from reads or missing producers.
-
 use super::{CompiledNode, WorkflowParts};
 use crate::ids::{SlotIdx, StepIdx};
 use thiserror::Error;
@@ -19,32 +14,21 @@ mod transfer;
 
 use facts::{Fact, Facts};
 
-/// One reason compiled slot flow cannot be accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlotFlowFailure {
-    /// A reachable read can observe an absent slot.
     UninitializedRead,
-    /// A known possible operand kind is incompatible with the operation.
     IncompatibleType,
-    /// Existing Gate 14 constant writers disagree on a slot's kind.
     ConflictingConstantWrites,
-    /// A numeric reference or required output is invalid.
     InvalidReference,
-    /// An execution variant has no modeled transfer.
     UnsupportedSemantics,
-    /// Scratch allocation or the finite convergence bound was exceeded.
     AnalysisCapacity,
 }
 
-/// A cold compiled-IR dataflow failure, retaining the failing step and slot.
 #[derive(Debug, Clone, Error, PartialEq, Eq)]
 #[error("slot flow at {step:?}, slot {slot:?}: {reason:?}")]
 pub struct SlotFlowError {
-    /// Node at which the failure was found.
     pub step: StepIdx,
-    /// Operand or destination, when the failure identifies a slot.
     pub slot: Option<SlotIdx>,
-    /// Failure classification.
     pub reason: SlotFlowFailure,
 }
 
@@ -58,10 +42,6 @@ fn capacity() -> SlotFlowError {
     failure(StepIdx::new(0), None, SlotFlowFailure::AnalysisCapacity)
 }
 
-/// Validates all executable slot reads and known operand kinds.
-///
-/// Structural bounds/topology gates remain required independently. Dynamic
-/// action outputs and accessor leaves keep their existing runtime checks.
 pub fn validate_slot_flow(parts: &WorkflowParts) -> FlowResult<()> {
     if parts
         .nodes

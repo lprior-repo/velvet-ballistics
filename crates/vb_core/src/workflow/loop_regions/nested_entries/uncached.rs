@@ -41,7 +41,6 @@ fn forward_only_nested_controls_do_not_expand_start_only_flags() -> TestResult {
         start.output = NodeOutput::Slot(slot(2));
         start.routing.next = NodeContinuation::End;
         let control = edit(&mut parts, 3)?;
-        // A forward-only control is not the Start's validated counter latch.
         control.kind = control_kind(family, 5, 4, 7);
         control.output =
             NodeOutput::from(matches!(family, Family::ForEach | Family::Reduce).then_some(slot(3)));

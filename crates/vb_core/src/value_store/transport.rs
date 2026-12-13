@@ -1,4 +1,3 @@
-//! Allocation-free checkpoint inspection and serialization for cold transport.
 mod budget;
 mod cursor;
 mod scan;

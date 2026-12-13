@@ -257,9 +257,6 @@ fn compiled_node_kind_jump_and_eval_expr_field_access() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// vb-hbav B25-B27: blake3 digest coherence tests.
-// =========================================================================
 
 fn make_minimal_workflow_parts(name: &str, entry: StepIdx, slot_count: u16) -> WorkflowParts {
     let digest = WorkflowDigest::from_bytes([0u8; 32]);

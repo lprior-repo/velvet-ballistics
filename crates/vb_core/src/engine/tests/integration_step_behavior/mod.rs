@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration behavior tests for step execution lifecycle: variant dispatch,
-//! state transitions, idempotency, budget tracking, invalid transitions,
-//! action retry, edge cases, and Kani boundedness harnesses.
 
 use super::{ensure_equal, external_input, test_frame, test_store};
 use crate::action::{
@@ -60,10 +57,6 @@ fn tiny_workflow_parts(name: &'static str, value: ConstValue) -> WorkflowParts {
 }
 
 mod step_variant_dispatch;
-
-// ============================================================
-// Section 2: Step lifecycle — creation through execution
-// ============================================================
 
 #[test]
 fn run_frame_created_with_all_step_states_pending() -> Result<(), String> {
@@ -160,10 +153,6 @@ fn all_steps_in_chain_transition_correctly_through_completion() -> Result<(), St
     Ok(())
 }
 
-// ============================================================
-// Section 3: Signal to state mapping
-// ============================================================
-
 #[test]
 fn signal_continue_maps_step_state_to_succeeded() -> Result<(), String> {
     let parts = tiny_workflow_parts("signal_continue", ConstValue::I64(5));
@@ -193,10 +182,6 @@ fn signal_finished_maps_step_state_to_succeeded() -> Result<(), String> {
     ensure_equal(run.step_state(StepIdx::new(1)), Ok(StepState::Succeeded))?;
     Ok(())
 }
-
-// ============================================================
-// Section 4: Action retry — resume_action_completion and resume_action_failure
-// ============================================================
 
 fn do_then_finish_workflow() -> Result<CompiledWorkflow, String> {
     CompiledWorkflow::try_from_parts(WorkflowParts {
@@ -596,10 +581,6 @@ fn resume_action_failure_with_retry_policy_preserves_policy_in_journal() -> Resu
     }
 }
 
-// ============================================================
-// Section 5: Step idempotency
-// ============================================================
-
 #[test]
 fn mark_running_twice_is_idempotent() -> Result<(), String> {
     let parts = tiny_workflow_parts("idem_run", ConstValue::I64(1));
@@ -652,10 +633,6 @@ fn mark_failed_twice_is_idempotent() -> Result<(), String> {
     Ok(())
 }
 
-// ============================================================
-// Section 6: Invalid state transitions
-// ============================================================
-
 #[test]
 fn pending_to_waiting_is_invalid_transition() {
     assert!(!is_valid_step_state_transition(
@@ -690,7 +667,6 @@ fn succeeded_to_running_is_invalid_transition() {
 
 #[test]
 fn succeeded_to_pending_is_invalid_transition() {
-    // Succeeded -> Pending is valid (for loop re-entry). This should be valid.
     assert!(is_valid_step_state_transition(
         StepState::Succeeded,
         StepState::Pending
@@ -843,10 +819,6 @@ fn succeeded_to_running_rejected_in_run_frame() -> Result<(), String> {
         )),
     }
 }
-
-// ============================================================
-// Section 7: Edge cases
-// ============================================================
 
 #[test]
 fn empty_workflow_parts_rejected_at_try_from_parts() -> Result<(), String> {
@@ -1051,10 +1023,6 @@ fn resume_action_completion_missing_next_returns_error() -> Result<(), String> {
     }
 }
 
-// ============================================================
-// Section 8: Budget tracking per step
-// ============================================================
-
 #[test]
 fn step_budget_remaining_decrements_by_one_after_single_take() -> Result<(), String> {
     let mut budget = StepBudget::new(5);
@@ -1088,10 +1056,6 @@ fn step_budget_run_until_blocked_exhausts_at_limit() -> Result<(), String> {
     Ok(())
 }
 
-// ============================================================
-// Section 9: Kani harnesses for boundedness
-// ============================================================
-
 #[cfg(kani)]
 mod kani_boundedness {
     use crate::EngineSignal;
@@ -1107,8 +1071,6 @@ mod kani_boundedness {
     use crate::value_store::ValueStore;
     use crate::workflow::{CompiledNodeKind, CompiledWorkflow, WorkflowParts, node};
 
-    /// Kani H1: step_once is panic-free for bounded single-step execution.
-    /// Uses a minimal 2-node Nop→Finish workflow with bounded PC.
     #[kani::proof]
     #[kani::unwind(4)]
     fn step_once_panic_freedom_bounded() {
@@ -1157,11 +1119,9 @@ mod kani_boundedness {
         let mut store = ValueStore::new();
 
         let result = step_once(&plan, &mut run, &mut store);
-        // step_once must not panic — the function always returns a Result.
         let _ = result;
     }
 
-    /// Kani H2: resume_action_completion is panic-free for bounded inputs.
     #[kani::proof]
     #[kani::unwind(4)]
     fn resume_action_completion_panic_freedom_bounded() {
@@ -1248,17 +1208,12 @@ mod kani_boundedness {
         let _ = result;
     }
 
-    /// Kani H3: step_state transitions are valid for any two StepState values.
-    /// The predicate must never panic and must return a deterministic bool.
     #[kani::proof]
     fn step_state_transition_predicate_never_panics() {
         let current: StepState = kani::any();
         let next: StepState = kani::any();
 
-        // The predicate must evaluate without panicking for any input pair.
         let result = crate::frame::is_valid_step_state_transition(current, next);
-        // kani::assert is used to force the solver to explore all paths;
-        // the property we want is that execution reaches this point (no panic).
         assert!(result || !result);
     }
 }

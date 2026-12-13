@@ -51,14 +51,10 @@ fn test_validate_before_alloc_accepts_valid() {
     assert!(matches!(result, ValidationResult::Ok));
 }
 
-// ── HEADER_LEN constant ─────────────────────────────────────────────────
-
 #[test]
 fn test_header_len_is_60() {
     assert_eq!(HEADER_LEN, 60);
 }
-
-// ── Default / new ───────────────────────────────────────────────────────
 
 #[test]
 fn test_default_equals_new() {
@@ -103,8 +99,6 @@ fn test_new_zeros_all_fields() {
     assert!(header.blake3_digest.iter().all(|&b| b == 0));
 }
 
-// ── validate_header_len ─────────────────────────────────────────────────
-
 #[test]
 fn test_validate_header_len_always_true() {
     let header = EnvelopeHeader::new();
@@ -113,8 +107,6 @@ fn test_validate_header_len_always_true() {
     header.magic = 0;
     assert!(header.validate_header_len());
 }
-
-// ── payload_len edge cases ──────────────────────────────────────────────
 
 #[test]
 fn test_payload_len_zero() {
@@ -135,8 +127,6 @@ fn test_payload_len_u32_only() {
     header.payload_len_u32 = 42;
     assert_eq!(header.payload_len(), 42);
 }
-
-// ── validate_payload_len ────────────────────────────────────────────────
 
 #[test]
 fn test_validate_payload_len_zero_max() {
@@ -178,21 +168,16 @@ fn test_validate_payload_len_max_u64() {
     let mut header = EnvelopeHeader::new();
     header.payload_len_u32 = u32::MAX;
     header.payload_len_hi = u32::MAX;
-    // payload_len == u64::MAX, max == u64::MAX, so it's exactly at boundary -> true
     assert!(header.validate_payload_len(u64::MAX));
 }
 
 #[test]
 fn test_validate_payload_len_just_over_u64_max() {
     let mut header = EnvelopeHeader::new();
-    // This can't actually exceed u64::MAX since payload_len is u64
-    // But we can test with a header where the combined value exceeds a smaller max
     header.payload_len_u32 = 2;
-    header.payload_len_hi = 1; // 0x1_00000002
-    assert!(!header.validate_payload_len(1)); // 1 < 0x1_00000002
+    header.payload_len_hi = 1;
+    assert!(!header.validate_payload_len(1));
 }
-
-// ── validate_header_before_alloc public wrapper ──────────────────────────
 
 #[test]
 fn test_validate_header_before_alloc_accepts_valid_header() {
@@ -224,8 +209,6 @@ fn test_validate_header_before_alloc_rejects_oversize() {
     ));
 }
 
-// ── compute_header_crc ─────────────────────────────────────────────────
-
 #[test]
 fn test_compute_header_crc_returns_zero() {
     let header = EnvelopeHeader::new();
@@ -240,8 +223,6 @@ fn test_compute_header_crc_nonzero_header_returns_zero() {
     assert_eq!(compute_header_crc(&header), 0);
 }
 
-// ── validate_header_crc ─────────────────────────────────────────────────
-
 #[test]
 fn test_validate_header_crc_always_true() {
     let header = EnvelopeHeader::new();
@@ -250,8 +231,6 @@ fn test_validate_header_crc_always_true() {
     header.header_crc32 = 0xFFFFFFFF;
     assert!(validate_header_crc(&header));
 }
-
-// ── ValidationError variants ────────────────────────────────────────────
 
 #[test]
 fn test_validation_error_debug() {
@@ -291,8 +270,6 @@ fn test_validation_error_clone() {
     assert_eq!(err, cloned);
 }
 
-// ── ValidationResult variants ───────────────────────────────────────────
-
 #[test]
 fn test_validation_result_ok_debug() {
     let result: ValidationResult = ValidationResult::Ok;
@@ -326,8 +303,6 @@ fn test_validation_result_clone() {
     assert_eq!(err.clone(), err);
 }
 
-// ── Full header populate ────────────────────────────────────────────────
-
 #[test]
 fn test_full_header_populate() {
     let mut header = EnvelopeHeader::new();
@@ -350,8 +325,6 @@ fn test_full_header_populate() {
     assert_eq!(header.schema, 0x12345678);
     assert_eq!(header.payload_len(), 0xEEFF0011_AABBCCDD_u64);
 }
-
-// ── Derived traits ──────────────────────────────────────────────────────
 
 #[test]
 fn test_envelope_header_debug() {

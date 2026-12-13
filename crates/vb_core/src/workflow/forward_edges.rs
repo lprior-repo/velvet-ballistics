@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Forward-edge and loop-span validation.
 
 use super::repeat_check_validate;
 use super::{
@@ -8,8 +7,6 @@ use super::{
 };
 use crate::ids::StepIdx;
 
-/// Check B: all edges must point forward except recognized loop back-edges.
-/// Check D: loop spans must be properly nested (no overlapping loops).
 pub(super) fn validate_forward_edges(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     let mut loop_spans: Vec<(usize, usize)> = Vec::new();
 
@@ -40,7 +37,6 @@ pub(super) fn validate_forward_edges(parts: &WorkflowParts) -> Result<(), Workfl
     Ok(())
 }
 
-/// Validates that kind-specific edges respect the forward-only rule.
 fn validate_kind_edges(
     kind: &CompiledNodeKind,
     ci: usize,
@@ -145,10 +141,6 @@ fn validate_loop_done_only(done: StepIdx, ci: usize, cid: StepIdx) -> Result<(),
     validate_forward_target(done, ci, cid)
 }
 
-/// Validates that both `body` and `done` edges of a `*Start` loop node point
-/// strictly forward from the current node. `body` here is the entry into the
-/// loop body (a forward edge); only `*Next` carries the back-edge in its
-/// `body` slot, so `*Start` must require `body` to be forward.
 fn validate_loop_start_edges(
     body: StepIdx,
     done: StepIdx,
@@ -181,7 +173,6 @@ fn validate_together_branch_edges(
     validate_forward_target(join, ci, cid)
 }
 
-/// Validates a target step is strictly forward from the current node.
 fn validate_forward_target(target: StepIdx, ci: usize, cid: StepIdx) -> Result<(), WorkflowError> {
     if target.as_usize() > ci {
         Ok(())
@@ -193,7 +184,6 @@ fn validate_forward_target(target: StepIdx, ci: usize, cid: StepIdx) -> Result<(
     }
 }
 
-/// Tracks loop spans for nesting validation (Check D).
 fn push_loop_span(
     kind: &CompiledNodeKind,
     ci: usize,
@@ -212,8 +202,6 @@ fn push_loop_span(
         return Ok(());
     };
 
-    // Retire finished spans BEFORE the nesting comparison so that
-    // sequential loops are not rejected as improperly nested.
     while spans
         .last()
         .is_some_and(|&(_, done): &(usize, usize)| done <= ci)

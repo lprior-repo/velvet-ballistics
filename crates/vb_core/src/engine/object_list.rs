@@ -1,12 +1,10 @@
 #![forbid(unsafe_code)]
-//! Object and list construction helpers.
 
 use crate::errors::EngineError;
 use crate::ids::{ListId, ObjectId, SlotIdx, SymbolId};
 use crate::value::{SlotValue, Taint, join_taint};
 use crate::value_store::{ObjectField, ValueStore};
 
-/// Reads object fields from frame slots into a pre-allocated vector.
 fn read_object_fields(
     run: &crate::RunFrame,
     fields: &[(SymbolId, SlotIdx)],
@@ -49,7 +47,6 @@ fn next_object_field_index(index: usize) -> Result<usize, EngineError> {
         })
 }
 
-/// Constructs an object handle from field pairs read from frame slots.
 pub fn build_object(
     store: &mut ValueStore,
     run: &crate::RunFrame,
@@ -59,7 +56,6 @@ pub fn build_object(
     store.insert_object(entries.into_boxed_slice())
 }
 
-/// Constructs an object handle and joins taint from all field source slots.
 pub(crate) fn build_object_with_taint(
     store: &mut ValueStore,
     run: &crate::RunFrame,
@@ -110,7 +106,6 @@ fn read_object_field_with_taint(
     ))
 }
 
-/// Reads list items from frame slots into a pre-allocated vector.
 fn read_list_items(
     run: &crate::RunFrame,
     items: &[SlotIdx],
@@ -136,7 +131,6 @@ fn read_list_items(
     Ok(values)
 }
 
-/// Constructs a list handle from slot values read from the frame.
 pub fn build_list(
     store: &mut ValueStore,
     run: &crate::RunFrame,
@@ -146,7 +140,6 @@ pub fn build_list(
     store.insert_list(values.into_boxed_slice())
 }
 
-/// Constructs a list handle and joins taint from all item source slots.
 pub(crate) fn build_list_with_taint(
     store: &mut ValueStore,
     run: &crate::RunFrame,

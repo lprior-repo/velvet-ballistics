@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Runtime slot value model.
 
 mod display;
 mod finite;

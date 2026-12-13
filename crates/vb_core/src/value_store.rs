@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Cold arenas backing handle-only runtime slot values.
 
 use crate::errors::{CoreError, CoreResult};
 use crate::ids::SymbolId;
@@ -40,25 +39,19 @@ pub(crate) use symbols::validate_symbol_len;
 #[cfg(test)]
 pub(crate) use symbols::{next_symbol_id, symbol_index};
 
-/// Cold value arenas for strings, lists, objects, and blobs.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ValueStore {
     symbols: Vec<Box<str>>,
     lists: Vec<Box<[SlotValue]>>,
-    /// Per-item taint parallel to `lists`, same indexing.
     list_taints: Vec<Box<[Taint]>>,
     objects: Vec<Box<[ObjectField]>>,
-    /// Secondary index for O(1) object field lookup, mirroring `objects`.
     object_field_index: Vec<IndexMap<SymbolId, SlotValue>>,
-    /// Per-field taint parallel to `object_field_index`, keyed the same way.
     object_taint_index: Vec<IndexMap<SymbolId, Taint>>,
     blobs: Vec<Bytes>,
-    /// Hard cap on total arena entries (sum of all arena lengths).
     max_arena_entries: u64,
 }
 
 impl ValueStore {
-    /// Creates an empty cold value store with no arena cap.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -73,7 +66,6 @@ impl ValueStore {
         }
     }
 
-    /// Creates a cold value store with a hard cap on total arena entries.
     #[must_use]
     pub fn with_max_slots(max_slots: u16) -> Self {
         Self {
@@ -88,31 +80,26 @@ impl ValueStore {
         }
     }
 
-    /// Number of stored symbols.
     #[must_use]
     pub fn symbol_count(&self) -> usize {
         self.symbols.len()
     }
 
-    /// Number of stored lists.
     #[must_use]
     pub fn list_count(&self) -> usize {
         self.lists.len()
     }
 
-    /// Number of stored objects.
     #[must_use]
     pub fn object_count(&self) -> usize {
         self.objects.len()
     }
 
-    /// Number of stored blobs.
     #[must_use]
     pub fn blob_count(&self) -> usize {
         self.blobs.len()
     }
 
-    /// Total number of entries across all arenas.
     #[must_use]
     pub fn total_arena_count(&self) -> u64 {
         let mut total = 0u64;
@@ -123,13 +110,11 @@ impl ValueStore {
         total
     }
 
-    /// Returns the configured max arena entries (0 means uncapped).
     #[must_use]
     pub const fn max_arena_entries(&self) -> u64 {
         self.max_arena_entries
     }
 
-    /// Checks whether a new arena entry would exceed the cap.
     fn check_arena_cap(&self) -> CoreResult<()> {
         if self.max_arena_entries == 0 {
             return Ok(());
@@ -155,7 +140,6 @@ mod kani_harnesses {
         left.len() == right.len() && core::ptr::eq(left.as_ptr(), right.as_ptr())
     }
 
-    /// PO-012: capped ValueStore rejects inserts with exact BudgetExceeded parity.
     #[kani::proof]
     fn value_store_cap_rejects_insert_with_budget_exceeded_max_slots() {
         let mut store = super::ValueStore::with_max_slots(1);

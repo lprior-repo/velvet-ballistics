@@ -1,6 +1,3 @@
-// -------------------------------------------------------------------------
-// validate_aggregate_budget tests
-// -------------------------------------------------------------------------
 
 #[test]
 fn validate_aggregate_budget_accepts_valid_budget() -> Result<(), String> {
@@ -476,9 +473,6 @@ fn validate_aggregate_budget_rejects_exceeded_together_branches() -> Result<(), 
     }
 }
 
-// -------------------------------------------------------------------------
-// validate_step_ceilings tests
-// -------------------------------------------------------------------------
 
 #[test]
 fn validate_step_ceilings_accepts_valid() -> Result<(), String> {
@@ -676,9 +670,6 @@ fn validate_step_ceilings_rejects_transitions_over_hard_limit() -> Result<(), St
     }
 }
 
-// -------------------------------------------------------------------------
-// AggregateCapacity and AggregateReservation
-// -------------------------------------------------------------------------
 
 #[test]
 fn aggregate_resource_capacity_is_copy() -> Result<(), String> {
@@ -760,9 +751,6 @@ fn aggregate_reservation_debug_format() -> Result<(), String> {
     ensure_equal(debug.contains("AggregateReservation"), true)
 }
 
-// -------------------------------------------------------------------------
-// AggregateBudgetError Debug
-// -------------------------------------------------------------------------
 
 #[test]
 fn aggregate_budget_error_workflow_debug() -> Result<(), String> {

@@ -1,4 +1,3 @@
-// ---- Arithmetic ops ----
 
 #[test]
 fn eval_add_succeeds() -> Result<(), CoreError> {
@@ -260,7 +259,6 @@ fn eval_div_negative() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- Comparison ops ----
 
 #[test]
 fn eval_gt_true() -> Result<(), CoreError> {
@@ -438,7 +436,6 @@ fn eval_lte_false_when_greater() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- Boolean ops ----
 
 #[test]
 fn eval_eq_same_i64() -> Result<(), CoreError> {

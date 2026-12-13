@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Expression operator evaluation.
 
 use crate::errors::EngineError;
 use crate::numeric::{self, NumericError};
@@ -73,8 +72,6 @@ fn eval_numeric_cmp(
     push_value(stack, SlotValue::Bool(accept(ordering)))
 }
 
-// ===== Object operations =====
-
 fn eval_exists(stack: &mut ExprStack, _store: &ValueStore) -> Result<(), EngineError> {
     let value = super::stack::pop_value(stack)?;
     push_value(stack, SlotValue::Bool(!matches!(value, SlotValue::Null)))
@@ -147,8 +144,6 @@ fn eval_merge(stack: &mut ExprStack, store: &mut ValueStore) -> Result<(), Engin
     let merged = eval_merge_combine_fields(left_fields, right_fields)?;
     eval_merge_insert_and_push(stack, store, merged)
 }
-
-// ===== Main operator dispatcher =====
 
 pub(super) fn eval_expr_operator(
     op: ExprOp,

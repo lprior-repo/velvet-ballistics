@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Text and list operations for expression evaluation.
 
 use crate::errors::EngineError;
 use crate::value::{SlotValue, join_taint};
@@ -8,8 +7,6 @@ use crate::value_store::ValueStore;
 use super::stack::{
     ExprStack, expect_i64, expect_list, expect_object, expect_symbol, pop_pair, push_value,
 };
-
-// ===== Text operations =====
 
 pub(super) fn eval_contains(stack: &mut ExprStack, store: &ValueStore) -> Result<(), EngineError> {
     let (haystack, needle) = pop_pair(stack)?;
@@ -61,8 +58,6 @@ pub(super) fn eval_ends_with(stack: &mut ExprStack, store: &ValueStore) -> Resul
         .map_err(|_| EngineError::SymbolOutOfBounds { symbol: suffix_id })?;
     push_value(stack, SlotValue::Bool(text_str.ends_with(suffix_str)))
 }
-
-// ===== List operations =====
 
 pub(super) fn eval_has(stack: &mut ExprStack, store: &ValueStore) -> Result<(), EngineError> {
     let (object, key) = pop_pair(stack)?;

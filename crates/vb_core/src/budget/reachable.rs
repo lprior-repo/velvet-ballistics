@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Reachable-metrics computation over the workflow graph.
 
 use crate::ids::StepIdx;
 use crate::workflow::CompiledNodeKind;
@@ -16,7 +15,6 @@ enum ReachableVisit {
     Exit(u16),
 }
 
-/// Computes once-only resource metrics and reachability via a DFS walk.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn compute_reachable_metrics(
     nodes: &[crate::workflow::CompiledNode],
@@ -35,9 +33,6 @@ pub(super) fn compute_reachable_metrics(
     max_open_gates: &mut u32,
     max_signal_subscriptions: &mut u32,
 ) -> Result<(), BudgetTraversalError> {
-    // vb-8eocj.7.2.1 Explicit DFS event stack preserves the original recursive
-    // in-path set semantics so jump cycle detection and backtracking remain
-    // identical while the stack grows linearly with node count.
     let mut stack: Vec<ReachableVisit> = Vec::new();
     stack.push(ReachableVisit::Enter(current));
 

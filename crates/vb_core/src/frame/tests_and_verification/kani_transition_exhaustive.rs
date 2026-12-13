@@ -1,4 +1,3 @@
-    /// K-F1: All 64 (8×8) state-transition pairs validated correctly.
     #[kani::proof]
     fn validate_transition_exhaustive_64() {
         let mut errors = 0usize;

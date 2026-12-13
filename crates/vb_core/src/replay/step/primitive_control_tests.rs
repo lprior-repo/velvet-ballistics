@@ -92,8 +92,6 @@ fn finish_node(step: u16) -> CompiledNode {
     )
 }
 
-// ---- RepeatStart ----
-
 #[test]
 fn replay_repeat_start_writes_packed_state() -> Result<(), CoreError> {
     let plan = make_plan(
@@ -132,8 +130,6 @@ fn replay_repeat_start_writes_packed_state() -> Result<(), CoreError> {
         }),
     }
 }
-
-// ---- RepeatAttempt / RepeatCheck / RepeatFinish ----
 
 #[test]
 fn replay_repeat_attempt_validates_packed_state() -> Result<(), CoreError> {
@@ -315,8 +311,6 @@ fn replay_repeat_finish_writes_result() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- RetryCheck ----
-
 #[test]
 fn replay_retry_check_first_visit_routes_body_and_counts() -> Result<(), CoreError> {
     let plan = make_plan(
@@ -449,8 +443,6 @@ fn replay_retry_check_overflow_errors() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- ErrorHandler ----
-
 #[test]
 fn replay_error_handler_routes_body() -> Result<(), CoreError> {
     let plan = make_plan_with_inputs(
@@ -488,8 +480,6 @@ fn replay_error_handler_routes_body() -> Result<(), CoreError> {
         }),
     }
 }
-
-// ---- AskResume ----
 
 #[test]
 fn replay_ask_resume_forwards_answer() -> Result<(), CoreError> {
@@ -632,8 +622,6 @@ fn replay_ask_resume_without_output_continues() -> Result<(), CoreError> {
     }
 }
 
-// ---- End-to-end: retry chain terminates via counter write-back ----
-
 #[test]
 fn replay_engine_retry_chain_terminates_at_exhausted() -> Result<(), CoreError> {
     let nop = |step: u16, next: u16| {
@@ -690,8 +678,6 @@ fn replay_engine_retry_chain_terminates_at_exhausted() -> Result<(), CoreError> 
     Ok(())
 }
 
-// ---- End-to-end: repeat loop terminates at done ----
-
 #[test]
 fn replay_engine_repeat_loop_terminates_at_done() -> Result<(), CoreError> {
     let plan = make_plan(
@@ -746,8 +732,6 @@ fn replay_engine_repeat_loop_terminates_at_done() -> Result<(), CoreError> {
     }
     Ok(())
 }
-
-// ---- End-to-end: for_each loop replays to join ----
 
 #[test]
 fn replay_engine_for_each_loop_replays_to_join() -> Result<(), CoreError> {
@@ -849,8 +833,6 @@ fn replay_engine_for_each_loop_replays_to_join() -> Result<(), CoreError> {
     }
 }
 
-// ---- End-to-end: together branches merge through the engine ----
-
 #[test]
 fn replay_engine_together_branches_merge() -> Result<(), CoreError> {
     let plan = make_plan(
@@ -941,8 +923,6 @@ fn replay_engine_together_branches_merge() -> Result<(), CoreError> {
         }),
     }
 }
-
-// ---- End-to-end: error-handler and ask-resume chains ----
 
 #[test]
 fn replay_engine_error_handler_chain_replays() -> Result<(), CoreError> {

@@ -1,8 +1,6 @@
 use super::{FlowResult, capacity};
 use crate::workflow::{CompiledNode, CompiledNodeKind as K, WorkflowParts};
 
-// Cold analysis limits bound dense states and repeated transfer work separately
-// from runtime admission. Exhaustion rejects the IR without bypassing analysis.
 const MAX_FACT_CELLS: usize = 16_777_216;
 const MAX_WORK: usize = 67_108_864;
 
@@ -87,10 +85,7 @@ impl Budget {
             _ => 4,
         };
         let edges = edges(node)?;
-        // Retained inputs plus live transition results, input, and context copies.
         self.scratch(edges.checked_add(4).ok_or_else(capacity)?)?;
-        // Each edge copies two context states, joins partial writes, and may
-        // merge into its destination. Terminals still construct one context.
         let scans = edges
             .checked_mul(4)
             .and_then(|n| n.checked_add(1))

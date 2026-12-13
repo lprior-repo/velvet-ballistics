@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
-//! Budget computation over one- and two-node simple control-flow graphs.
 
-use crate::budget::BoundednessPolicy;
+use crate::budget::finalize;
 use crate::ids::StepIdx;
 use crate::workflow::{CompiledNodeKind, ResourceContract};
 
@@ -30,9 +29,10 @@ impl<'a> SmallLinearGraph<'a> {
     ) -> Result<WholeWorkflowBudget, BudgetTraversalError> {
         let metrics = small_linear_metrics(self.nodes, entry)?;
         let derived = derive_budget_dimensions(metrics.steps, metrics.actions, contract)?;
+        let (max_total_slots, max_run_time_seconds) = finalize::limits(contract.max_slots);
         Ok(WholeWorkflowBudget {
             max_total_steps: metrics.steps,
-            max_total_slots: u64::from(contract.max_slots),
+            max_total_slots,
             max_fanout: 0,
             max_nesting_depth: 0,
             max_steps_executable: WholeWorkflowBudget::MAX_STEPS_EXECUTABLE,
@@ -44,7 +44,7 @@ impl<'a> SmallLinearGraph<'a> {
             max_for_each_iterations: 0,
             max_together_branches: 0,
             max_repeat_attempts: 0,
-            max_run_time_seconds: BoundednessPolicy::DEFAULT.absolute_max_run_time_seconds,
+            max_run_time_seconds,
             max_result_bytes: contract.max_output_bytes,
             max_total_slots_written: u32::from(contract.max_slots),
             max_timer_entries: metrics.timers,
@@ -98,7 +98,6 @@ fn small_linear_metrics(
     nodes: &[crate::workflow::CompiledNode],
     entry: StepIdx,
 ) -> Result<SmallLinearMetrics, BudgetTraversalError> {
-    // Two first visits push at most two routes each, plus the initial entry.
     let mut pending = [Some(entry), None, None, None, None];
     let mut pending_len = 1_usize;
     let mut visited = [false; 2];

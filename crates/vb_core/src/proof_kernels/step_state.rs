@@ -1,8 +1,3 @@
-//! Step state machine proof kernel.
-//!
-//! This is a tiny, pure, sequential Rust kernel for step state verification.
-//! Suitable for Verus/Aeneas extraction to Lean.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StepState {
@@ -26,24 +21,19 @@ impl StepState {
 }
 
 const VALID_TRANSITIONS: &[(StepState, StepState)] = &[
-    // Pending transitions
     (StepState::Pending, StepState::Running),
     (StepState::Pending, StepState::Succeeded),
     (StepState::Pending, StepState::Failed),
     (StepState::Pending, StepState::Cancelled),
     (StepState::Pending, StepState::Skipped),
-    // Running transitions
     (StepState::Running, StepState::Succeeded),
     (StepState::Running, StepState::Failed),
     (StepState::Running, StepState::Waiting),
     (StepState::Running, StepState::Asking),
     (StepState::Running, StepState::Cancelled),
     (StepState::Running, StepState::Skipped),
-    // Waiting transitions
     (StepState::Waiting, StepState::Running),
-    // Asking transitions
     (StepState::Asking, StepState::Running),
-    // Terminal transitions (idempotent re-mark)
     (StepState::Succeeded, StepState::Succeeded),
     (StepState::Succeeded, StepState::Pending),
     (StepState::Failed, StepState::Failed),
@@ -102,7 +92,6 @@ pub fn non_terminal_states() -> Vec<StepState> {
 pub fn terminal_cannot_transition_to_non_terminal() -> bool {
     for terminal in terminal_states() {
         let next = next_states(terminal);
-        // Succeeded is special: it can transition to Pending for loop body re-entry
         if terminal == StepState::Succeeded {
             let valid = matches!(
                 next.as_slice(),

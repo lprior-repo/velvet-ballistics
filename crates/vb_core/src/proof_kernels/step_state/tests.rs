@@ -98,8 +98,6 @@ fn test_non_terminal_states() {
     }
 }
 
-// ── StepState::is_terminal exhaustive ─────────────────────────────────
-
 #[test]
 fn test_is_terminal_pending() {
     assert!(!StepState::Pending.is_terminal());
@@ -139,8 +137,6 @@ fn test_is_terminal_cancelled() {
 fn test_is_terminal_skipped() {
     assert!(StepState::Skipped.is_terminal());
 }
-
-// ── validate_transition ───────────────────────────────────────────────
 
 #[test]
 fn test_validate_transition_pending_to_running_ok() {
@@ -244,14 +240,10 @@ fn test_validate_transition_invalid_asking_to_failed() {
     assert_eq!(err, "invalid_state_transition");
 }
 
-// ── all_transitions_exhaustive ───────────────────────────────────────
-
 #[test]
 fn test_all_transitions_exhaustive_returns_true() {
     assert!(all_transitions_exhaustive());
 }
-
-// ── StepState derived traits ───────────────────────────────────────────
 
 #[test]
 fn test_step_state_debug() {
@@ -323,8 +315,6 @@ fn test_step_state_eq() {
     assert!(StepState::Failed == StepState::Failed);
 }
 
-// ── is_valid_transition exhaustive idempotent ───────────────────────────
-
 #[test]
 fn test_is_valid_transition_all_idempotent() {
     assert!(is_valid_transition(StepState::Pending, StepState::Pending));
@@ -338,8 +328,6 @@ fn test_is_valid_transition_waiting_asking_self() {
     assert!(is_valid_transition(StepState::Waiting, StepState::Waiting));
     assert!(is_valid_transition(StepState::Asking, StepState::Asking));
 }
-
-// ── next_states coverage ────────────────────────────────────────────────
 
 #[test]
 fn test_next_states_waiting() {
@@ -361,7 +349,6 @@ fn test_next_states_asking() {
 fn test_next_states_terminal_unique() {
     for terminal in terminal_states() {
         let next = next_states(terminal);
-        // Succeeded can transition to Pending for loop body re-entry
         if terminal == StepState::Succeeded {
             assert!(next.contains(&StepState::Succeeded));
             assert!(next.contains(&StepState::Pending));

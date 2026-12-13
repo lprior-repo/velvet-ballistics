@@ -1,6 +1,3 @@
-// Tests and formal verification harnesses for value_store.
-// 
-// This module is conditionally compiled and does not contribute to the production build.
 
 
 #[cfg(test)]

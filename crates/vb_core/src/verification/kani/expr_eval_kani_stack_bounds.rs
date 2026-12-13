@@ -1,19 +1,9 @@
 #![forbid(unsafe_code)]
-//! Bounded Kani harnesses for `ExprStack` capacity bounds.
-//!
-//! Every input is symbolic: the capacity comes from `kani::any` with assume
-//! bounds, and the push/pop operation script comes from
-//! `kani::bounded_any::<Vec<u8>, 4>()`. No hardcoded stack instances except
-//! the capacity-1 edge (GOD RULE 1). After every operation the harness asserts
-//! `len <= capacity`, so any overflow path must surface as an `Err`.
 
 use crate::engine::expr_eval::stack::{ExprStack, pop_value, push_value};
 use crate::limits::MAX_EXPRESSION_STACK_USIZE;
 use crate::value::SlotValue;
 
-/// S1: Symbolic push/pop script never drives the stack past capacity and never
-/// panics; popping an empty stack underflows as an error. The script length is
-/// bounded to `<= 4` (scalar form keeps CBMC tractable without heap modeling).
 #[kani::proof]
 #[kani::unwind(16)]
 fn expr_stack_respects_capacity_under_symbolic_ops() {
@@ -47,7 +37,6 @@ fn expr_stack_respects_capacity_under_symbolic_ops() {
     kani::cover!(stack.len() == capacity, "filled to capacity");
 }
 
-/// S2: Capacity above the compile-time maximum is rejected at construction.
 #[kani::proof]
 #[kani::unwind(4)]
 fn expr_stack_rejects_oversized_capacity() {
@@ -59,7 +48,6 @@ fn expr_stack_rejects_oversized_capacity() {
     kani::cover!(true, "oversized branch");
 }
 
-/// S3: Push until full, then one more push overflows exactly at the bound.
 #[kani::proof]
 #[kani::unwind(16)]
 fn expr_stack_overflows_exactly_at_capacity() {

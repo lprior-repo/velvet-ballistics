@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Reachability traversal validation.
 
 use super::{
     BranchContinuation, CompiledNodeKind, ContractResource, ExprBranch, SlotBranch, WorkflowError,
@@ -7,8 +6,6 @@ use super::{
 };
 use crate::ids::StepIdx;
 
-/// Check A: every node must be reachable from the entry step via a forward walk
-/// following `next` edges and kind-specific targets.
 pub(super) fn validate_reachability(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     let node_count = parts.nodes.len();
     if node_count == 0 {
@@ -80,8 +77,6 @@ pub(super) fn validate_reachability(parts: &WorkflowParts) -> Result<(), Workflo
     Ok(())
 }
 
-/// Collects all StepIdx targets referenced by a node kind (branch targets,
-/// loop body/done, jump target, etc.) but NOT the `next` field.
 pub(super) fn collect_node_targets(kind: &CompiledNodeKind, targets: &mut Vec<StepIdx>) {
     match kind {
         CompiledNodeKind::ForEachConcurrentStart { body, join, .. } => {
@@ -93,9 +88,7 @@ pub(super) fn collect_node_targets(kind: &CompiledNodeKind, targets: &mut Vec<St
             collect_together_start_targets(branches, *join, targets);
         }
         CompiledNodeKind::ConcurrentLaneEnd { .. }
-        | CompiledNodeKind::ConcurrentGroupJoin { .. } => {
-            // Owner backlink is metadata; no execution/structural jump.
-        }
+        | CompiledNodeKind::ConcurrentGroupJoin { .. } => {}
         CompiledNodeKind::Nop
         | CompiledNodeKind::SetConst { .. }
         | CompiledNodeKind::Copy { .. }

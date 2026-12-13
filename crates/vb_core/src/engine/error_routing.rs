@@ -1,13 +1,4 @@
 #![forbid(unsafe_code)]
-//! On-error/then handler routing for step failures.
-//!
-//! When a step fails, the engine checks if the compiled node declares an
-//! `on_error` handler. If present, the PC is routed to the handler step and
-//! the failed step index is written to the designated error slot as an `I64`.
-//! The `ErrorSlotData` struct captures full diagnostic details (code, message,
-//! step) for logging and auditing, but only the step index is written to the
-//! slot because the `SlotValue` type system does not support arbitrary strings.
-//! If no handler exists, the run fails.
 
 use crate::HasSymbolicCode;
 use crate::errors::EngineError;
@@ -19,17 +10,13 @@ use crate::workflow::CompiledWorkflow;
 #[cfg(test)]
 use crate::workflow::CompiledNode;
 
-/// Outcome of an error handler routing decision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ErrorHandlerOutcome {
-    /// The error was routed to a handler step. PC has been updated.
     Routed,
-    /// No handler was configured; the run must fail.
     NoHandler,
 }
 
-/// Diagnostic error information captured when routing to an error handler.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ErrorSlotData {
     pub code: Box<str>,
@@ -39,6 +26,7 @@ pub struct ErrorSlotData {
 
 impl ErrorSlotData {
     #[must_use]
+    #[cold]
     pub fn from_engine_error(error: &EngineError, failed_step: StepIdx) -> Self {
         let code = error_code_string(error);
         let message = format!("{error}");
@@ -50,7 +38,6 @@ impl ErrorSlotData {
     }
 }
 
-/// Returns the symbolic code stored in an engine error slot.
 fn engine_error_static_code(error: &EngineError) -> &'static str {
     match error {
         EngineError::LifecycleStorageUnavailable { .. } => "LIFECYCLE_STORAGE_UNAVAILABLE",
@@ -95,7 +82,6 @@ pub fn route_error_handler(
     Ok(ErrorHandlerOutcome::Routed)
 }
 
-/// Retires reservations belonging to Together scopes exited by an error route.
 pub fn abandon_together_scopes(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,
@@ -106,7 +92,6 @@ pub fn abandon_together_scopes(
     run.sub_parallel_in_flight(count)
 }
 
-/// Read-only preflight for the durable action-failure path.
 pub fn abandoned_together_count(
     plan: &CompiledWorkflow,
     run: &RunFrame,
