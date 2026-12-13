@@ -1,0 +1,110 @@
+# Journal event schema (MASTER §76.21). Authority: crates/vb_storage/src/records/kind.rs (ids)
+# and crates/vb_storage/src/events/{event.rs,identity.rs} (payload fields and kind mapping).
+# RecordKind is #[repr(u16)] with explicit `= N` discriminants. `is_journal_event` (kind.rs:236)
+# returns true for the 41 kinds in `journal_events` and false for the 8 in `non_journal_kinds`.
+# Payload field lists are Rust field names and types from `JournalEvent` (event.rs:38-515).
+# Every JournalEvent variant carries `run: RunId` and `seq: EventSeq` unless listed otherwise.
+
+source: crates/vb_storage/src/records/kind.rs
+predicate: RecordKind::is_journal_event
+repr: u16
+journal_events:
+  - {kind: RunAccepted, id: 10}
+  - {kind: StepStarted, id: 11}
+  - {kind: SlotWritten, id: 12}
+  - {kind: ActionScheduled, id: 13}
+  - {kind: ActionCompleted, id: 14}
+  - {kind: ActionFailed, id: 15}
+  - {kind: WaitScheduled, id: 16}
+  - {kind: AskScheduled, id: 17}
+  - {kind: AskAnswered, id: 18}
+  - {kind: RetryScheduled, id: 19}
+  - {kind: StepFailed, id: 20}
+  - {kind: RunCancelled, id: 21}
+  - {kind: RunFinished, id: 22}
+  - {kind: RunFailed, id: 23}
+  - {kind: RunAdmission, id: 24}
+  - {kind: RunResumed, id: 25}
+  - {kind: RunRetried, id: 26}
+  - {kind: RunAnswered, id: 27}
+  - {kind: RunKilled, id: 28}
+  - {kind: AskTimedOut, id: 29}
+  - {kind: WaitResolved, id: 31}
+  - {kind: ActionAbandoned, id: 32}
+  - {kind: StepSucceeded, id: 33}
+  - {kind: ActionScheduledTicket, id: 34}
+  - {kind: ActionCompletedEnvelope, id: 35}
+  - {kind: RunAdmissionBound, id: 36}
+  - {kind: RetryCheckpoint, id: 37}
+  - {kind: PolicyDecision, id: 38}
+  - {kind: RunAdmissionPinned, id: 39}
+  - {kind: RunAdmissionBoundPinned, id: 41}
+  - {kind: RunContinuation, id: 43}
+  - {kind: GateDecision, id: 44}
+  - {kind: CompatibilityDecision, id: 45}
+  - {kind: CapabilityGrant, id: 46}
+  - {kind: RunAdmissionBudget, id: 47}
+  - {kind: GateOpened, id: 48}
+  - {kind: TenantAdmission, id: 49}
+  - {kind: RetryTimerScheduled, id: 51}
+  - {kind: GateOpenedBound, id: 54}
+  - {kind: GateDecisionBound, id: 55}
+  - {kind: RunBudgetOrigin, id: 56}
+non_journal_kinds:
+  - {kind: WorkflowSource, id: 1}
+  - {kind: CompiledIr, id: 2}
+  - {kind: RunHeader, id: 3}
+  - {kind: RunInputs, id: 4}
+  - {kind: Snapshot, id: 30}
+  - {kind: Blob, id: 40}
+  - {kind: RunOwnedInputs, id: 42}
+  - {kind: IndexUpdate, id: 50}
+
+# Payload schema per JournalEvent variant (event.rs). `kinds` lists the RecordKind(s) the variant
+# maps to (identity.rs:101-156). Fields are listed after run/seq.
+payloads:
+  - {variant: RetryTimerScheduled, kinds: [RetryTimerScheduled], fields: "step: StepIdx, attempt: u16, timer: RetryTimerV1"}
+  - {variant: RunAccepted, kinds: [RunAccepted], fields: "workflow: WorkflowDigest"}
+  - variant: RunAdmission
+    kinds: [RunAdmission, RunAdmissionBound, RunAdmissionPinned, RunAdmissionBoundPinned]
+    fields: "artifact_digest: WorkflowDigest, input_digest: RunInputBinding, policy_pin: RunPolicyPin, granted_capabilities: CapabilitySet, policy: RuntimePolicy"
+    kind_selection: "input_digest LegacyUnbound|Digest(_) x policy_pin Unverified|Pinned(_) (identity.rs:104-124)"
+  - {variant: RetryCheckpoint, kinds: [RetryCheckpoint], fields: "attempt: u16, step: StepIdx, payload_digest: [u8; 32], payload: Vec<u8>"}
+  - {variant: StepStarted, kinds: [StepStarted], fields: "step: StepIdx, attempt: u16"}
+  - {variant: StepSucceeded, kinds: [StepSucceeded], fields: "step: StepIdx, output: SlotIdx"}
+  - {variant: StepFailed, kinds: [StepFailed], fields: "step: StepIdx, attempt: u16"}
+  - {variant: ActionScheduled, kinds: [ActionScheduled], fields: "step: StepIdx, action: ActionId, attempt: u16"}
+  - {variant: ActionCompletedEvent, kinds: [ActionCompleted], fields: "step: StepIdx, action: ActionId, attempt: u16"}
+  - {variant: ActionScheduledTicket, kinds: [ActionScheduledTicket], fields: "ticket: ActionTicket, input: SlotIdx, output: SlotIdx, action_abi_digest: WorkflowDigest"}
+  - {variant: ActionCompletedEnvelope, kinds: [ActionCompletedEnvelope], fields: "ticket: ActionTicket, output: SlotIdx, outcome: DurableActionOutcome, value: Vec<u8>, encoded_len: u32, taint: Taint, value_digest: [u8; 32], action_abi_digest: WorkflowDigest"}
+  - {variant: ActionFailedEvent, kinds: [ActionFailed], fields: "step: StepIdx, action: ActionId, attempt: u16"}
+  - {variant: ActionAbandoned, kinds: [ActionAbandoned], fields: "ticket: ActionTicket"}
+  - {variant: SlotWrittenEvent, kinds: [SlotWritten], fields: "slot: SlotIdx, value: Option<Vec<u8>>, extra: Option<Vec<u8>>, attempt: u16"}
+  - {variant: WaitScheduledEvent, kinds: [WaitScheduled], fields: "step: StepIdx, attempt: u16"}
+  - {variant: AskScheduledEvent, kinds: [AskScheduled], fields: "step: StepIdx, attempt: u16"}
+  - {variant: AskAnsweredEvent, kinds: [AskAnswered], fields: "step: StepIdx, attempt: u16"}
+  - {variant: WaitResolvedEvent, kinds: [WaitResolved], fields: "step: StepIdx, attempt: u16"}
+  - {variant: RetryScheduledEvent, kinds: [RetryScheduled], fields: "step: StepIdx, attempt: u16"}
+  - {variant: RunCancelled, kinds: [RunCancelled], fields: "attempt: u16, reason: Option<String>"}
+  - {variant: RunKilled, kinds: [RunKilled], fields: "attempt: u16"}
+  - {variant: RunFinished, kinds: [RunFinished], fields: "result: SlotIdx, attempt: u16"}
+  - {variant: PolicyDecisionEvent, kinds: [PolicyDecision], fields: "decision: vb_core::policy::DecisionRecord"}
+  - {variant: RunFailedEvent, kinds: [RunFailed], fields: "attempt: u16"}
+  - {variant: RunResumed, kinds: [RunResumed], fields: "timestamp: DateTime<Utc>"}
+  - {variant: RunRetried, kinds: [RunRetried], fields: "timestamp: DateTime<Utc>"}
+  - {variant: RunAnswered, kinds: [RunAnswered], fields: "slot_idx: SlotIdx, answer: ConstValue, timestamp: DateTime<Utc>"}
+  - {variant: AskTimedOutEvent, kinds: [AskTimedOut], fields: "step: StepIdx, attempt: u16"}
+  - {variant: RunContinuation, kinds: [RunContinuation], fields: "carrier: OwnedContinuationCarrier", run_seq: false}
+  - {variant: GateDecisionEvent, kinds: [GateDecision], fields: "record: Box<vb_core::manual_gate::GateOutcomeRecord>"}
+  - {variant: CompatibilityDecisionEvent, kinds: [CompatibilityDecision], fields: "decision: CompatDecision"}
+  - {variant: RunAdmissionBudget, kinds: [RunAdmissionBudget], fields: "artifact_digest: WorkflowDigest, input_digest: RunInputBinding, policy_pin: RunPolicyPin, granted_capabilities: CapabilitySet, policy: RuntimePolicy, budget: AggregateResourceBudget"}
+  - {variant: GateOpenedEvent, kinds: [GateOpened], fields: "gate: ManualGate, opened_at_ms: u64, requester: ApproverId"}
+  - {variant: TenantAdmissionEvent, kinds: [TenantAdmission], fields: "tenant: TenantId, cost_units: u64"}
+  - {variant: GateOpenedBoundEvent, kinds: [GateOpenedBound], fields: "gate: BoundManualGate, opened_at_ms: u64, requester: ApproverId"}
+  - {variant: GateDecisionBoundEvent, kinds: [GateDecisionBound], fields: "record: Box<BoundGateOutcomeRecord>"}
+  - {variant: RunBudgetOriginEvent, kinds: [RunBudgetOrigin], fields: "started_millis: u64"}
+
+# CapabilityGrant (id 46) is listed as a journal kind but has no JournalEvent variant. Its wire
+# deserializer returns an error (wire_deserialize_policy.rs:20), so it has no payload schema.
+not_transcribed:
+  - CapabilityGrant: no JournalEvent variant; wire deserialization is rejected.

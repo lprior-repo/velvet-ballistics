@@ -1,0 +1,160 @@
+# MASTER §76.7 test metadata + §36 coverage map.
+# Source of requirements: velvet-ballistics-MASTER.md §36 "Mandatory Test Coverage" (lines 1536-1616), verbatim in coverage_areas.
+# Every `tests` entry was located by grep in this worktree: the fn exists, carries a test attribute, and sits in the file named by `module`.
+# `crate` is the Cargo package name. `module` is the Rust module path under the crate (for `tests/*.rs` integration files, the file stem).
+# `phase` is the MASTER §35 phase number. `invariant` is an id from contracts/invariants.yaml or null.
+# `evidence_target` is `binary` for in-crate unit tests and `suite` for integration test files.
+# Nothing is mapped to a test that is not listed under `tests`. Unmapped requirements are listed under `gaps`.
+
+source: velvet-ballistics-MASTER.md
+section: "36. Mandatory Test Coverage"
+test_naming: "Exact test names are not mandated. Tests must exist that verify the following behaviors. The authoritative test list is the codebase; this section states required coverage areas."
+
+tests:
+  # ---- core value and id (phase 1, 13) ----
+  - {name: finite_f64_addition_via_expr_yields_finite_result, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: null, evidence_target: suite}
+  - {name: finite_f64_overflow_addition_returns_error, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: null, evidence_target: suite}
+  - {name: finite_f64_division_by_zero_returns_division_by_zero_error, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: null, evidence_target: suite}
+  - {name: slot_value_type_name_null_is_stable, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: null, evidence_target: suite}
+  - {name: slot_value_type_name_blob_is_stable, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: null, evidence_target: suite}
+  - {name: slot_value_text_uses_handles_not_inline_strings, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: null, evidence_target: suite}
+  - {name: const_value_to_slot_value_no_silent_null_fallback, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: null, evidence_target: suite}
+  - {name: step_budget_exhaustion_returns_false_without_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: budget_try_take_never_underflows, evidence_target: suite}
+  - {name: step_budget_remaining_reaches_zero_cleanly, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: budget_remaining_non_negative, evidence_target: suite}
+  - {name: step_budget_exhausted_returns_false, crate: vb_core, module: budget::tests::comprehensive_a, phase: 13, invariant: budget_try_take_never_underflows, evidence_target: binary}
+  - {name: step_budget_exhaustion_stays_at_zero, crate: vb_core, module: budget::tests::comprehensive_a, phase: 13, invariant: budget_remaining_non_negative, evidence_target: binary}
+  - {name: step_budget_zero_never_allows_consumption, crate: vb_core, module: budget::tests::comprehensive_a, phase: 13, invariant: budget_zero_executes_zero_transitions, evidence_target: binary}
+  - {name: run_frame_out_of_bounds_slot_access_returns_typed_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: slot_count_bounded, evidence_target: suite}
+  - {name: run_frame_mark_running_on_invalid_step_returns_step_state_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: step_state_valid_transitions, evidence_target: suite}
+  - {name: run_frame_mark_succeeded_on_invalid_step_returns_step_state_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: step_state_valid_transitions, evidence_target: suite}
+  - {name: run_frame_mark_failed_on_invalid_step_returns_step_state_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: step_state_valid_transitions, evidence_target: suite}
+  - {name: try_from_parts_rejects_invalid_entry_pc, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: null, evidence_target: suite}
+  - {name: try_from_parts_rejects_backward_edge, crate: vb_core, module: section36_mandatory_coverage, phase: 7, invariant: null, evidence_target: suite}
+  - {name: try_from_parts_rejects_const_out_of_bounds, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: null, evidence_target: suite}
+  - {name: engine_signal_finished_carries_value_and_taint, crate: vb_core, module: engine::signals::tests, phase: 13, invariant: secret_never_downgrades, evidence_target: binary}
+  - {name: budget_exhaustion_is_stable_after_zero, crate: vb_core, module: engine::signals::tests, phase: 13, invariant: budget_remaining_non_negative, evidence_target: binary}
+  - {name: step_once_finish_returns_finished_with_value_and_taint, crate: vb_core, module: engine::step::tests_basic, phase: 13, invariant: secret_never_downgrades, evidence_target: binary}
+  - {name: eval_load_slot_rejects_out_of_bounds_slot, crate: vb_core, module: engine::expr_eval::core::tests, phase: 13, invariant: slot_count_bounded, evidence_target: binary}
+  - {name: set_const_rejects_out_of_bounds_constant, crate: vb_core, module: engine::node_helpers::tests, phase: 13, invariant: null, evidence_target: binary}
+  - {name: terminal_succeeded_state_never_transitions_back_to_running, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: terminal_state_immutable, evidence_target: suite}
+  - {name: terminal_failed_state_never_transitions_to_succeeded, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: terminal_state_immutable, evidence_target: suite}
+  - {name: terminal_cancelled_state_never_transitions_to_running, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: terminal_state_immutable, evidence_target: suite}
+  - {name: failed_step_does_not_become_succeeded_without_error_handler, crate: vb_core, module: section36_mandatory_coverage, phase: 21, invariant: step_state_valid_transitions, evidence_target: suite}
+  - {name: budget_exhaustion_does_not_advance_pc, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: budget_zero_executes_zero_transitions, evidence_target: suite}
+  - {name: missing_set_const_output_slot_returns_typed_constructor_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: null, evidence_target: suite}
+  - {name: expression_stack_underflow_detected_on_binary_op_with_one_value, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: expression_stack_bounded, evidence_target: suite}
+  - {name: expression_stack_overflow_detected, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: expression_stack_bounded, evidence_target: suite}
+  - {name: budget_rejects_workflow_exceeding_max_steps, crate: vb_core, module: section36_mandatory_coverage, phase: 7, invariant: step_count_bounded, evidence_target: suite}
+  # ---- parser and validator (phase 3, 5, 7) ----
+  - {name: rejects_merge_key_in_mapping, crate: vb_compile, module: strict_yaml::tests, phase: 3, invariant: null, evidence_target: binary}
+  - {name: parse_ast_rejects_unknown_step_fields, crate: vb_compile, module: ast::tests, phase: 5, invariant: null, evidence_target: binary}
+  - {name: parse_ast_reports_multiple_primitive_step_index, crate: vb_compile, module: ast::tests, phase: 5, invariant: null, evidence_target: binary}
+  - {name: parse_ast_rejects_self_cycles, crate: vb_compile, module: control_flow::tests, phase: 7, invariant: null, evidence_target: binary}
+  - {name: adversarial_future_reference_to_existing_step_is_rejected, crate: vb_validate, module: forward_ref::tests, phase: 7, invariant: null, evidence_target: binary}
+  - {name: rejects_http_trigger, crate: vb_validate, module: schema_support::schema_tests, phase: 5, invariant: null, evidence_target: binary}
+  - {name: adversarial_http_trigger_is_rejected_as_out_of_core, crate: vb_validate, module: schema_support::schema_tests, phase: 5, invariant: null, evidence_target: binary}
+  # ---- recovery and storage (phase 16, 17, 32) ----
+  - {name: storage_journal_replays_events_for_run_in_sequence_order, crate: vb_runtime, module: journal::tests::chunk_004, phase: 16, invariant: null, evidence_target: binary}
+  - {name: submit_handler_persists_before_ack, crate: vb_runtime, module: durability_matrix_integration, phase: 16, invariant: journal_before_dispatch, evidence_target: suite}
+  - {name: cancel_persists_before_ack, crate: vb_runtime, module: durability_matrix_integration, phase: 16, invariant: journal_before_dispatch, evidence_target: suite}
+  - {name: decode_record_returns_header_checksum_mismatch_on_corrupt_crc, crate: vb_storage, module: tests::error_variants_and_bdd, phase: 16, invariant: record_crc_before_trust, evidence_target: binary}
+  - {name: decode_record_returns_payload_digest_mismatch_on_corrupt_payload, crate: vb_storage, module: tests::error_variants_and_bdd, phase: 16, invariant: record_crc_before_trust, evidence_target: binary}
+  - {name: events_for_run_starts_after_snapshot_when_pre_snapshot_trimmed, crate: vb_storage, module: journal::tests::snapshot_tail_replay_and_boundaries, phase: 17, invariant: null, evidence_target: binary}
+  - {name: events_for_run_rejects_corrupt_latest_snapshot_before_skipping_events, crate: vb_storage, module: journal::tests::snapshot_tail_replay_and_boundaries, phase: 17, invariant: null, evidence_target: binary}
+  - {name: events_for_run_rejects_latest_snapshot_payload_digest_mismatch_before_tail_replay, crate: vb_storage, module: journal::tests::snapshot_tail_replay_and_boundaries, phase: 17, invariant: null, evidence_target: binary}
+  - {name: bdd_corrupt_snapshot_digest_fails_closed_no_fallback, crate: vb_storage, module: journal::tests::snapshot_corrupt_bdd_tests, phase: 17, invariant: null, evidence_target: binary}
+  - {name: persist_corrupt_snapshot_survives_reopen_and_fails_closed, crate: vb_storage, module: journal::tests::snapshot_corrupt_persist_reopen_tests, phase: 17, invariant: null, evidence_target: binary}
+  - {name: ppi_010_snapshot_corruption_always_fails_closed, crate: vb_storage, module: journal::tests::snapshot_corruption_property_tests, phase: 17, invariant: null, evidence_target: binary}
+  - {name: corrupt_snapshot_returns_corrupt_snapshot_error, crate: vb_runtime, module: recovery_bdd_tests::part_b, phase: 17, invariant: null, evidence_target: suite}
+  - {name: corrupt_snapshot_missing_taint_for_non_empty_slots_fails_closed, crate: vb_runtime, module: recovery_hydration_tests, phase: 17, invariant: null, evidence_target: suite}
+  - {name: recovery_error_replay_divergence, crate: vb_storage, module: recovery::recovery_unit_tests, phase: 17, invariant: null, evidence_target: binary}
+  - {name: recovery_error_non_idempotent_action_blocked, crate: vb_storage, module: recovery::recovery_unit_tests, phase: 32, invariant: no_duplicate_non_idempotent_effect, evidence_target: binary}
+  - {name: non_idempotent_action_rescheduled_after_completion_is_blocked, crate: vb_runtime, module: recovery_hydration_tests, phase: 32, invariant: no_duplicate_non_idempotent_effect, evidence_target: suite}
+  - {name: recovery_error_non_idempotent_action_blocked_includes_ids, crate: velvet-ballistics-workspace-tests, module: integration_runtime_storage_fault_tolerance, phase: 32, invariant: no_duplicate_non_idempotent_effect, evidence_target: suite}
+  - {name: clean_shutdown_recovery_is_deterministic_across_reopens, crate: vb_runtime, module: recovery_hydration_tests, phase: 32, invariant: null, evidence_target: suite}
+  # ---- ipc (phase 30) ----
+  - {name: fuzz_decode_frame_rejects_bad_magic, crate: vb_ipc, module: frame::tests, phase: 30, invariant: ipc_reject_before_alloc, evidence_target: binary}
+  - {name: fuzz_decode_frame_rejects_oversized_payload, crate: vb_ipc, module: frame::tests, phase: 30, invariant: ipc_reject_before_alloc, evidence_target: binary}
+  - {name: validate_frame_bounds_rejects_oversized_length, crate: vb_ipc, module: frame::tests, phase: 30, invariant: ipc_reject_before_alloc, evidence_target: binary}
+  - {name: decode_frame_roundtrip_preserves_submit_run_command, crate: vb_ipc, module: frame::tests, phase: 30, invariant: null, evidence_target: binary}
+  - {name: decode_frame_roundtrip_preserves_cancel_run_command, crate: vb_ipc, module: frame::tests, phase: 30, invariant: null, evidence_target: binary}
+  - {name: decode_frame_roundtrip_preserves_inspect_run_command, crate: vb_ipc, module: frame::tests, phase: 30, invariant: null, evidence_target: binary}
+  - {name: decode_frame_roundtrip_preserves_list_events_command, crate: vb_ipc, module: frame::tests, phase: 30, invariant: null, evidence_target: binary}
+  - {name: decode_payload_roundtrips_valid_payload, crate: vb_ipc, module: codec::tests, phase: 30, invariant: null, evidence_target: binary}
+  - {name: memory_ingress_try_submit_returns_full_when_queue_is_at_capacity, crate: vb_ipc, module: array_queue_tests, phase: 30, invariant: null, evidence_target: binary}
+  - {name: bounded_queue_applies_backpressure, crate: vb_ipc, module: tests::tests_ipc_basic, phase: 30, invariant: null, evidence_target: binary}
+  # ---- scheduler (phase 28) ----
+  - {name: bounded_action_queue_returns_queue_full_error_when_enqueue_at_capacity, crate: vb_runtime, module: action_queue::bounded_queue_tests, phase: 28, invariant: null, evidence_target: binary}
+  - {name: scheduler_cancel_pending_run_before_execution, crate: vb_runtime, module: runtime_tests::counters_scheduler_and_queues, phase: 28, invariant: null, evidence_target: binary}
+  - {name: scheduler_cancel_run_waiting_on_timer, crate: vb_runtime, module: runtime_tests::counters_scheduler_and_queues, phase: 28, invariant: null, evidence_target: binary}
+  - {name: fire_expired_returns_timers_in_deadline_order, crate: vb_runtime, module: timer_wheel_behavior_tests, phase: 28, invariant: null, evidence_target: suite}
+  - {name: scheduler_no_task_per_step_processes_within_budget, crate: vb_runtime, module: runtime_tests::scheduler_timers_and_snapshots, phase: 28, invariant: null, evidence_target: binary}
+  - {name: journaled_queue_shutdown_drains_all_events, crate: vb_runtime, module: recovery_integration, phase: 28, invariant: null, evidence_target: suite}
+
+# §36 coverage. Each requirement lists the verified tests that cover it (crate::module::name). "partial" means the listed tests cover only part of the requirement.
+coverage_map:
+  "FiniteF64 accepts finite values, rejects NaN, rejects positive infinity, rejects negative infinity.": "partial: vb_core::section36_mandatory_coverage::finite_f64_overflow_addition_returns_error, finite_f64_division_by_zero_returns_division_by_zero_error, finite_f64_addition_via_expr_yields_finite_result. No test found for literal NaN or infinity rejection."
+  "SlotValue type names are stable and correct for every variant.": "partial: vb_core::section36_mandatory_coverage::slot_value_type_name_null_is_stable, slot_value_type_name_blob_is_stable. Other variants not listed."
+  "SlotValue text uses symbol or blob handles (no inline strings).": "vb_core::section36_mandatory_coverage::slot_value_text_uses_handles_not_inline_strings"
+  "ConstValue::to_slot_value maps every variant; no silent Null fallback.": "partial: vb_core::section36_mandatory_coverage::const_value_to_slot_value_no_silent_null_fallback. Every-variant mapping not verified."
+  "StepBudget exhaustion returns false without error; remaining reaches zero cleanly.": "vb_core::section36_mandatory_coverage::step_budget_exhaustion_returns_false_without_error, step_budget_remaining_reaches_zero_cleanly; vb_core::budget::tests::comprehensive_a::step_budget_exhausted_returns_false, step_budget_exhaustion_stays_at_zero"
+  "RunFrame bounds-checked for slots and step states; out-of-bounds returns typed errors.": "vb_core::section36_mandatory_coverage::run_frame_out_of_bounds_slot_access_returns_typed_error; vb_core::engine::expr_eval::core::tests::eval_load_slot_rejects_out_of_bounds_slot"
+  "Step-state mark methods return errors on invalid step indices.": "vb_core::section36_mandatory_coverage::run_frame_mark_running_on_invalid_step_returns_step_state_error, run_frame_mark_succeeded_on_invalid_step_returns_step_state_error, run_frame_mark_failed_on_invalid_step_returns_step_state_error"
+  "`CompiledWorkflow::try_from_parts` rejects invalid PC, invalid edges, invalid tables.": "partial: vb_core::section36_mandatory_coverage::try_from_parts_rejects_invalid_entry_pc, try_from_parts_rejects_backward_edge, try_from_parts_rejects_const_out_of_bounds. Invalid tables partially covered by const_out_of_bounds."
+  "Minimal valid manual and IPC workflows parse successfully.": "gap"
+  "HTTP trigger rejected as out-of-core.": "vb_validate::schema_support::schema_tests::rejects_http_trigger, adversarial_http_trigger_is_rejected_as_out_of_core"
+  "Duplicate keys, anchors, aliases, merge keys, YAML 1.1 ambiguous booleans all rejected.": "partial: vb_compile::strict_yaml::tests::rejects_merge_key_in_mapping (merge keys only)"
+  "Unknown top-level fields and unknown step fields rejected.": "partial: vb_compile::ast::tests::parse_ast_rejects_unknown_step_fields (step fields only)"
+  "Multiple primitives per step rejected; missing primitive rejected.": "partial: vb_compile::ast::tests::parse_ast_reports_multiple_primitive_step_index (multiple only)"
+  "Forward references rejected.": "vb_validate::forward_ref::tests::adversarial_future_reference_to_existing_step_is_rejected"
+  "Control-flow cycles detected and rejected.": "partial: vb_compile::control_flow::tests::parse_ast_rejects_self_cycles (self-cycles only)"
+  "Secret-tainted finish results preserved in `Finished(SlotValue, Taint)`.": "vb_core::engine::signals::tests::engine_signal_finished_carries_value_and_taint; vb_core::engine::step::tests_basic::step_once_finish_returns_finished_with_value_and_taint"
+  "All diagnostics have code, path, span, and message.": "gap"
+  "Terminal states never transition back to running.": "vb_core::section36_mandatory_coverage::terminal_succeeded_state_never_transitions_back_to_running, terminal_cancelled_state_never_transitions_to_running"
+  "Failed steps do not become succeeded without error handler.": "vb_core::section36_mandatory_coverage::failed_step_does_not_become_succeeded_without_error_handler"
+  "Budget exhaustion does not advance PC.": "vb_core::section36_mandatory_coverage::budget_exhaustion_does_not_advance_pc"
+  "Missing output slot, const out of bounds, expression stack overflow/underflow, unsupported primitive — all return typed errors.": "partial: vb_core::section36_mandatory_coverage::missing_set_const_output_slot_returns_typed_constructor_error, expression_stack_overflow_detected, expression_stack_underflow_detected_on_binary_op_with_one_value; vb_core::engine::node_helpers::tests::set_const_rejects_out_of_bounds_constant. Unsupported primitive not verified in vb_core."
+  "`SetConst` never reads unrelated slot zero.": "gap"
+  "`Choose` and `ChooseSlot` produce identical results when conditions are pre-materialized.": "gap"
+  "Full journal replay reconstructs run state.": "partial: vb_runtime::journal::tests::chunk_004::storage_journal_replays_events_for_run_in_sequence_order (order only; state reconstruction not verified)"
+  "Snapshot plus tail replay reconstructs run state.": "partial: vb_storage::journal::tests::snapshot_tail_replay_and_boundaries::events_for_run_starts_after_snapshot_when_pre_snapshot_trimmed (start offset only)"
+  "Replay detects divergence with typed error.": "vb_storage::recovery::recovery_unit_tests::recovery_error_replay_divergence"
+  "Non-idempotent actions blocked during replay.": "vb_storage::recovery::recovery_unit_tests::recovery_error_non_idempotent_action_blocked; vb_runtime::recovery_hydration_tests::non_idempotent_action_rescheduled_after_completion_is_blocked; velvet-ballistics-workspace-tests::integration_runtime_storage_fault_tolerance::recovery_error_non_idempotent_action_blocked_includes_ids"
+  "Strict profile persists before ack.": "vb_runtime::durability_matrix_integration::submit_handler_persists_before_ack, cancel_persists_before_ack"
+  "Journaled profile group commit recovers.": "gap"
+  "Corrupt journal record returns typed error.": "vb_storage::tests::error_variants_and_bdd::decode_record_returns_header_checksum_mismatch_on_corrupt_crc, decode_record_returns_payload_digest_mismatch_on_corrupt_payload"
+  "Corrupt latest snapshot fails closed with typed error (no fallback to prior snapshot).": "vb_storage::journal::tests::snapshot_tail_replay_and_boundaries::events_for_run_rejects_corrupt_latest_snapshot_before_skipping_events, events_for_run_rejects_latest_snapshot_payload_digest_mismatch_before_tail_replay; vb_runtime::recovery_bdd_tests::part_b::corrupt_snapshot_returns_corrupt_snapshot_error"
+  "Snapshot slot taint metadata is preserved across persist/reopen cycles.": "partial: vb_runtime::recovery_hydration_tests::corrupt_snapshot_missing_taint_for_non_empty_slots_fails_closed (fail-closed on missing taint only; preservation not verified)"
+  "Corrupt snapshot fail-closed behavior survives Fjall persist/reopen (crash simulation).": "vb_storage::journal::tests::snapshot_corrupt_persist_reopen_tests::persist_corrupt_snapshot_survives_reopen_and_fails_closed"
+  "Bad magic rejected before payload allocation.": "vb_ipc::frame::tests::fuzz_decode_frame_rejects_bad_magic"
+  "Oversized payload rejected.": "vb_ipc::frame::tests::fuzz_decode_frame_rejects_oversized_payload, validate_frame_bounds_rejects_oversized_length"
+  "Command roundtrips (submit, cancel, inspect, events).": "vb_ipc::frame::tests::decode_frame_roundtrip_preserves_submit_run_command, decode_frame_roundtrip_preserves_cancel_run_command, decode_frame_roundtrip_preserves_inspect_run_command, decode_frame_roundtrip_preserves_list_events_command"
+  "Backpressure respected.": "vb_ipc::tests::tests_ipc_basic::bounded_queue_applies_backpressure; vb_ipc::array_queue_tests::memory_ingress_try_submit_returns_full_when_queue_is_at_capacity"
+  "Malformed frames return typed errors.": "partial: vb_ipc::frame::tests::fuzz_decode_frame_rejects_bad_magic, fuzz_decode_frame_rejects_oversized_payload"
+  "Queue-full returns typed error.": "vb_runtime::action_queue::bounded_queue_tests::bounded_action_queue_returns_queue_full_error_when_enqueue_at_capacity"
+  "Run stays on one shard.": "gap"
+  "Cancel pending and waiting runs.": "vb_runtime::runtime_tests::counters_scheduler_and_queues::scheduler_cancel_pending_run_before_execution, scheduler_cancel_run_waiting_on_timer"
+  "Shutdown drains gracefully or reports remaining.": "partial: vb_runtime::recovery_integration::journaled_queue_shutdown_drains_all_events (drain only; remaining-work report not verified)"
+  "Timer resume order deterministic.": "partial: vb_runtime::timer_wheel_behavior_tests::fire_expired_returns_timers_in_deadline_order (deadline order only)"
+  "Action completion resumes correct run.": "gap"
+  "No task-per-step behavior under load.": "vb_runtime::runtime_tests::scheduler_timers_and_snapshots::scheduler_no_task_per_step_processes_within_budget"
+  "Active public macro/schema contracts reject invalid usage at compile time when such contracts exist.": "gap (no trybuild/compile-fail fixture found in this inventory)"
+  "Generated Rust compile-fail tests are removed with `vb_codegen`.": "gap (not verified in this inventory)"
+
+# Requirements with no verified test in this inventory. Not mapped to any test.
+gaps:
+  - "Minimal valid manual and IPC workflows parse successfully."
+  - "All diagnostics have code, path, span, and message."
+  - "SetConst never reads unrelated slot zero."
+  - "Choose and ChooseSlot produce identical results when conditions are pre-materialized."
+  - "Journaled profile group commit recovers."
+  - "Run stays on one shard."
+  - "Action completion resumes correct run."
+  - "Duplicate keys, anchors, aliases, YAML 1.1 ambiguous booleans rejected (only merge keys mapped)."
+  - "Unknown top-level fields rejected (only step fields mapped)."
+  - "Unsupported primitive returns typed error in vb_core (vb_compile::mod_compile_lowering::canonical_reduce_tests::reduce_unsupported_primitive_rejected is a compile-time candidate, not mapped)."
+  - "Literal NaN/positive-infinity/negative-infinity rejection for FiniteF64."
+  - "Full journal replay reconstructs run state (state, not order)."
+  - "Snapshot slot taint preserved across persist/reopen (only fail-closed on missing taint mapped)."
+  - "Shutdown reports remaining work."
+  - "Compile-fail tests for public macro/schema contracts."

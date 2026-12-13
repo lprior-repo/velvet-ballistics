@@ -1,0 +1,45 @@
+# Hot path annotations (MASTER §76.21). Authority: contracts/invariants.yaml (hot-path rules, lines 57-149),
+# scripts/check-hot-cold-forbidden-apis.rs (classes, lines 71-86), scripts/hotpath-scan.allow (exceptions).
+
+rules:
+  - id: no_hot_path_formatting
+    source: contracts/invariants.yaml
+    applies_to:
+      - crates/vb_core/src/engine.rs
+      - crates/vb_core/src/frame.rs
+      - crates/vb_runtime/src/shard/**
+      - crates/vb_runtime/src/engine/**
+      - generated/**
+    forbidden_macros: [format, "format!", println, eprintln, dbg, "dbg!"]
+  - id: no_hot_path_allocation
+    source: contracts/invariants.yaml
+    applies_to:
+      - crates/vb_core/src/engine.rs
+      - crates/vb_core/src/frame.rs
+      - crates/vb_runtime/src/shard/**
+      - crates/vb_runtime/src/engine/**
+    forbidden_patterns: ['Vec::new\(\)', 'String::new\(\)', 'Box::new', 'vec!\[\]']
+    exceptions: [frame_pool initialization (pre-allocated), trace ring initialization (pre-allocated)]
+  - id: no_unwrap_in_hot_path
+    source: contracts/invariants.yaml
+    applies_to:
+      - crates/vb_core/src/engine.rs
+      - crates/vb_core/src/frame.rs
+      - crates/vb_runtime/src/shard/**
+    forbidden_patterns: ['unwrap\(\)', 'expect\(']
+
+forbidden_api_classes:
+  source: scripts/check-hot-cold-forbidden-apis.rs
+  classes:
+    FORMAT-PRINT-001: "contains println!( or eprintln!("
+    FORMAT-DBG-001: "contains dbg!("
+    FORMAT-JSON-001: "contains serde_json"
+    FORMAT-YAML-001: "contains serde_saphyr, saphyr::, or ' saphyr'"
+    MAP-STRING-001: "line_has_string_map(line) (HashMap/BTreeMap/IndexMap keyed by String or &str)"
+    CHANNEL-UNBOUNDED-001: "contains std::sync::mpsc::channel(, mpsc::channel(, unbounded_channel(, or crossbeam_channel::unbounded("
+  cold_path_markers_source: scripts/check-hot-cold-forbidden-apis.rs (COLD_MARKERS, line 7; includes diagnostic, diagnostics, fixture, fixtures, harness, kani, loom, proof)
+
+exceptions:
+  source: scripts/hotpath-scan.allow
+  format: "crates/<crate>/src/<file>.rs|TOKEN|owner=<name>|reviewed_by=<name>|test=<evidence>|reason=<why>"
+  count: 19   # non-comment rows, verified by grep -v '^\s*(#|$)'; header lines 1-2 excluded
