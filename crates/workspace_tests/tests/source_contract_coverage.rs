@@ -1,0 +1,112 @@
+#![forbid(unsafe_code)]
+
+//! Source-contract coverage for MASTER §36 "Parser and validator tests":
+//! minimal manual workflow compiles, YAML 1.1 ambiguous booleans rejected,
+//! missing step primitive rejected, and every rejection carries a registered
+//! symbolic code and a message.
+
+use vb_compile::{CompileError, CompileErrors, compile_workflow};
+use vb_core::{StepIdx, diagnostic::is_registered_symbolic, diagnostic::symbolic_to_numeric};
+
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+fn manual_workflow(steps: &str) -> String {
+    format!(
+        "version: velvet-ballistics/v1\nname: coverage\nwhen:\n  manual: {{}}\nsteps:\n{steps}"
+    )
+}
+
+fn compile_errors(source: &str) -> TestResult<Vec<CompileError>> {
+    match compile_workflow(source.as_bytes()) {
+        Ok(_) => Err(format!("expected rejection for:\n{source}").into()),
+        Err(CompileErrors(errors)) => Ok(errors),
+    }
+}
+
+#[test]
+fn minimal_manual_workflow_compiles_to_single_named_step() -> TestResult {
+    let source = manual_workflow("  - id: done\n    finish:\n      result: 0\n");
+    let compiled = compile_workflow(source.as_bytes())
+        .map_err(|errors| format!("minimal manual workflow rejected: {errors:?}"))?;
+    assert_eq!(compiled.node_count(), 1);
+    assert_eq!(compiled.step_name(StepIdx::new(0)), Some("done"));
+    Ok(())
+}
+
+#[test]
+fn ipc_is_not_a_yaml_trigger_and_is_rejected_at_compile() -> TestResult {
+    let source = "version: velvet-ballistics/v1\nname: coverage\nwhen:\n  ipc: {}\nsteps:\n  - id: done\n    finish:\n      result: 0\n";
+    let errors = compile_errors(source)?;
+    match errors.as_slice() {
+        [CompileError::UnknownTriggerKind { trigger }] => assert_eq!(&**trigger, "ipc"),
+        other => return Err(format!("expected UnknownTriggerKind(ipc), got {other:?}").into()),
+    }
+    Ok(())
+}
+
+#[test]
+fn yaml_1_1_ambiguous_plain_booleans_rejected_at_compile() -> TestResult {
+    for scalar in ["yes", "No", "on", "OFF", "y", "n"] {
+        let source = manual_workflow(&format!(
+            "  - id: seed\n    set: {{output: x, value: {scalar}}}\n  - id: done\n    finish:\n      result: 0\n"
+        ));
+        let errors = compile_errors(&source)?;
+        match errors.as_slice() {
+            [CompileError::CanonicalYaml { category, message }] => {
+                assert_eq!(*category, "forbidden_feature", "scalar {scalar}");
+                assert!(
+                    message.contains(scalar),
+                    "message for {scalar} must name the scalar: {message}"
+                );
+            }
+            other => {
+                return Err(format!("scalar {scalar}: expected CanonicalYaml, got {other:?}").into());
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn quoted_ambiguous_boolean_is_accepted_as_string_at_compile() -> TestResult {
+    let source = manual_workflow(
+        "  - id: seed\n    set: {output: x, value: 'yes'}\n  - id: done\n    finish:\n      result: 0\n",
+    );
+    compile_workflow(source.as_bytes())
+        .map_err(|errors| format!("quoted 'yes' rejected: {errors:?}"))?;
+    Ok(())
+}
+
+#[test]
+fn missing_step_primitive_rejected_with_exact_index_and_message() -> TestResult {
+    let source = manual_workflow(
+        "  - id: seed\n    set: {output: x, value: '1'}\n  - id: orphan\n  - id: done\n    finish:\n      result: 0\n",
+    );
+    let errors = compile_errors(&source)?;
+    match errors.as_slice() {
+        [error @ CompileError::MissingStepPrimitive { step: 1 }] => {
+            assert_eq!(error.to_string(), "step 1 is missing a primitive field");
+            assert_eq!(error.code().to_string(), "MISSING_STEP_PRIMITIVE");
+        }
+        other => return Err(format!("expected MissingStepPrimitive(1), got {other:?}").into()),
+    }
+    Ok(())
+}
+
+#[test]
+fn every_rejection_carries_registered_code_and_nonempty_message() -> TestResult {
+    let sources = [
+        manual_workflow("  - id: seed\n    set: {output: x, value: yes}\n  - id: done\n    finish:\n      result: 0\n"),
+        manual_workflow("  - id: orphan\n"),
+        "version: velvet-ballistics/v1\nname: coverage\nwhen:\n  ipc: {}\nsteps:\n  - id: done\n    finish:\n      result: 0\n".to_owned(),
+    ];
+    for source in &sources {
+        for error in compile_errors(source)? {
+            let code = error.code().to_string();
+            assert!(is_registered_symbolic(&code), "unregistered code {code}");
+            assert!(symbolic_to_numeric(&code).is_some(), "no numeric code for {code}");
+            assert!(!error.to_string().is_empty(), "empty message for {code}");
+        }
+    }
+    Ok(())
+}
