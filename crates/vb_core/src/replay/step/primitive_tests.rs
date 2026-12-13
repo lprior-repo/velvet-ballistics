@@ -95,8 +95,6 @@ fn finish_node(step: u16) -> CompiledNode {
     )
 }
 
-// ---- ForEachStart ----
-
 #[test]
 fn replay_for_each_start_binds_first_and_routes_body() -> Result<(), CoreError> {
     let plan = make_plan_with_inputs(
@@ -398,8 +396,6 @@ fn replay_for_each_join_materializes_results() -> Result<(), CoreError> {
     }
 }
 
-// ---- TogetherStart ----
-
 #[test]
 fn replay_together_start_creates_accumulator_and_forks() -> Result<(), CoreError> {
     let plan = make_plan_with_inputs(
@@ -507,8 +503,6 @@ fn replay_together_start_empty_branches_errors() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- TogetherBranch ----
-
 #[test]
 fn replay_together_branch_first_jumps_without_append() -> Result<(), CoreError> {
     let plan = make_plan_with_inputs(
@@ -592,8 +586,6 @@ fn replay_together_branch_appends_previous_result() -> Result<(), CoreError> {
         }),
     }
 }
-
-// ---- TogetherJoin ----
 
 #[test]
 fn replay_together_join_merges_last_result_and_releases() -> Result<(), CoreError> {
@@ -685,8 +677,6 @@ fn replay_together_join_list_result_keeps_accumulator() -> Result<(), CoreError>
     }
 }
 
-// ---- ReduceStart ----
-
 fn reduce_head_plan() -> Result<CompiledWorkflow, CoreError> {
     make_plan_with_inputs(
         &[0],
@@ -775,8 +765,6 @@ fn replay_reduce_start_empty_routes_done() -> Result<(), CoreError> {
     }
     Ok(())
 }
-
-// ---- ReduceNext / ReduceFinish ----
 
 #[test]
 fn replay_reduce_next_advances_then_exits() -> Result<(), CoreError> {

@@ -1,9 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration behavior tests for error routing.
-//!
-//! Covers every error variant, routing outcomes, retry tracking,
-//! escalation, suppression, chaining, display, lifecycle errors,
-//! partial state, double-fault, and proptest-based context preservation.
 
 use crate::errors::EngineError;
 use crate::frame::RunFrame;
@@ -16,10 +11,6 @@ use crate::workflow::{
 
 use super::ensure_equal;
 use crate::engine::{ErrorHandlerOutcome, ErrorSlotData, new_run_frame, route_error_handler};
-
-// ---------------------------------------------------------------------------
-// Test fixture builders
-// ---------------------------------------------------------------------------
 
 fn make_workflow<F>(name: &str, f: F) -> Result<CompiledWorkflow, String>
 where
@@ -200,10 +191,6 @@ fn assert_error_code(
         ))
     }
 }
-
-// =========================================================================
-// 1. Every error variant propagation through routing
-// =========================================================================
 
 macro_rules! test_error_variant_propagation {
     ($test_name:ident, $error:expr, $expected_code:literal) => {
@@ -523,8 +510,6 @@ test_error_variant_propagation!(
     "INVALID_COMPILED_WORKFLOW"
 );
 
-// -- SlotUninitialized variant --
-
 test_error_variant_propagation!(
     slot_uninitialized_propagates,
     EngineError::SlotUninitialized {
@@ -532,10 +517,6 @@ test_error_variant_propagation!(
     },
     "SLOT_UNINITIALIZED"
 );
-
-// =========================================================================
-// 2. Error type routing: TypeMismatch specifically
-// =========================================================================
 
 #[test]
 fn type_mismatch_routing_contains_expected_and_found_in_message() -> Result<(), String> {
@@ -579,10 +560,6 @@ fn resource_limit_exceeded_routing_contains_resource() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// 3. Retry counter tracking
-// =========================================================================
-
 #[test]
 fn route_error_handler_increments_executed_counter() -> Result<(), String> {
     let workflow = make_simple_handler_workflow()?;
@@ -596,10 +573,6 @@ fn route_error_handler_increments_executed_counter() -> Result<(), String> {
     ensure_equal(run.executed(), before + 1)?;
     Ok(())
 }
-
-// =========================================================================
-// 4. Error escalation: failed step index written
-// =========================================================================
 
 #[test]
 fn failed_step_index_written_to_error_slot() -> Result<(), String> {
@@ -632,10 +605,6 @@ fn failed_step_index_written_for_large_step() -> Result<(), String> {
     ensure_equal(*slot_value, SlotValue::I64(0))?;
     Ok(())
 }
-
-// =========================================================================
-// 5. Error suppression: NoHandler preserves PC
-// =========================================================================
 
 #[test]
 fn no_handler_preserves_pc_unchanged() -> Result<(), String> {
@@ -682,23 +651,17 @@ fn no_handler_does_not_write_error_slot() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// 6. Custom handler mapping: different steps → different handlers
-// =========================================================================
-
 #[test]
 fn different_steps_route_to_different_handlers() -> Result<(), String> {
     let workflow = make_multihandler_workflow()?;
     let error = EngineError::DivisionByZero;
 
-    // Step 0 has on_error → Step 3
     let mut run0 = make_frame(500, &workflow)?;
     let outcome0 = route_error_handler(&workflow, &mut run0, StepIdx::new(0), &error)
         .map_err(|e| e.to_string())?;
     ensure_equal(outcome0, ErrorHandlerOutcome::Routed)?;
     ensure_equal(run0.pc(), StepIdx::new(3))?;
 
-    // Step 2 has on_error → Step 4
     let mut run2 = make_frame(501, &workflow)?;
     let outcome2 = route_error_handler(&workflow, &mut run2, StepIdx::new(2), &error)
         .map_err(|e| e.to_string())?;
@@ -727,10 +690,6 @@ fn different_steps_write_to_different_error_slots() -> Result<(), String> {
 
     Ok(())
 }
-
-// =========================================================================
-// 7. Default handler: NoHandler enum, all unchanged for many error types
-// =========================================================================
 
 #[test]
 fn no_handler_returns_no_handler_for_division_by_zero() -> Result<(), String> {
@@ -815,10 +774,6 @@ fn no_handler_returns_no_handler_for_slot_out_of_bounds() -> Result<(), String> 
     Ok(())
 }
 
-// =========================================================================
-// 8. Error chaining: std::error::Error trait
-// =========================================================================
-
 #[test]
 fn engine_error_implements_std_error() {
     fn takes_error(_: &dyn std::error::Error) {}
@@ -845,10 +800,6 @@ fn engine_error_source_returns_none_for_compound_variant() {
     }
 }
 
-// =========================================================================
-// 9. Layer conversion: EngineError alias
-// =========================================================================
-
 #[test]
 fn engine_error_is_core_error_alias_in_routing_context() {
     let _error: EngineError = crate::errors::CoreError::DivisionByZero;
@@ -865,10 +816,6 @@ fn route_error_handler_accepts_engine_error() -> Result<(), String> {
     ensure_equal(outcome, ErrorHandlerOutcome::Routed)?;
     Ok(())
 }
-
-// =========================================================================
-// 10. Display/Debug: all variant messages
-// =========================================================================
 
 #[test]
 fn error_display_division_by_zero() {
@@ -1096,10 +1043,6 @@ fn error_debug_all_variants_produce_non_empty_string() {
     }
 }
 
-// =========================================================================
-// 11. External source: all lifecycle errors
-// =========================================================================
-
 #[test]
 fn lifecycle_storage_unavailable_routing() -> Result<(), String> {
     let workflow = make_simple_handler_workflow()?;
@@ -1230,15 +1173,8 @@ fn replay_corruption_routing() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// 12. Partial state: error slot before PC advance
-// =========================================================================
-
 #[test]
 fn error_slot_written_before_pc_advance_observed_order() -> Result<(), String> {
-    // Test that the error slot WAS written (must exist after routing)
-    // and PC WAS advanced (already verified in prior tests).
-    // The ordering is an internal guarantee; we validate the outcome.
     let workflow = make_simple_handler_workflow()?;
     let mut run = make_frame(900, &workflow)?;
     let error = EngineError::DivisionByZero;
@@ -1252,13 +1188,8 @@ fn error_slot_written_before_pc_advance_observed_order() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// 13. Double-fault: NoHandler on handler step failure
-// =========================================================================
-
 #[test]
 fn double_fault_when_handler_step_not_in_workflow() -> Result<(), String> {
-    // Error on a step with on_error pointing to an invalid step
     let result = invalid_handler_step_workflow_result();
     ensure_equal(
         result,
@@ -1322,10 +1253,6 @@ fn finish_node_for_invalid_handler() -> CompiledNode {
 
 #[test]
 fn double_fault_handler_step_has_no_handler() -> Result<(), String> {
-    // The handler step (step 2) itself has no on_error handler
-    // When routing to it normally works, but if that step were to fail, there's no fallback.
-    // Here we just verify that routing to step 2 still succeeds (the double-fault would
-    // occur on a subsequent step failure at step 2).
     let workflow = make_simple_handler_workflow()?;
     let mut run = make_frame(1010, &workflow)?;
     let error = EngineError::DivisionByZero;

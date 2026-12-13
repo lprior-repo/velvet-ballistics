@@ -1,62 +1,35 @@
 #![forbid(unsafe_code)]
-//! Boundedness policy validation: policy limits, the default policy,
-//! and the per-dimension checks a computed budget must satisfy.
 
 use super::{BudgetError, WholeWorkflowBudget};
 
-/// Policy limits that a computed budget must satisfy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BoundednessPolicy {
-    /// Maximum allowed total steps.
     pub max_total_steps: u64,
-    /// Maximum allowed total slots.
     pub max_total_slots: u64,
-    /// Maximum allowed fanout.
     pub max_fanout: u16,
-    /// Maximum allowed nesting depth.
     pub max_nesting_depth: u16,
-    /// Absolute maximum action tickets.
     pub absolute_max_action_tickets: u32,
-    /// Absolute maximum parallel in-flight.
     pub absolute_max_parallel: u16,
-    /// Absolute maximum run time in seconds.
     pub absolute_max_run_time_seconds: u64,
-    /// Absolute maximum result bytes.
     pub absolute_max_result_bytes: u32,
-    /// Absolute maximum steps executable.
     pub absolute_max_steps_executable: u32,
-    /// Absolute maximum timer entries.
     pub absolute_max_timer_entries: u32,
-    /// Absolute maximum trace events.
     pub absolute_max_trace_events: u64,
-    /// Absolute maximum journal batch bytes.
     pub absolute_max_journal_batch_bytes: u32,
-    /// Absolute maximum queue depth.
     pub absolute_max_queue_depth: u32,
-    /// Absolute maximum IPC payload bytes.
     pub absolute_max_ipc_payload_bytes: u32,
-    /// Absolute maximum blob bytes.
     pub absolute_max_blob_bytes: u64,
-    /// Absolute maximum input bytes.
     pub absolute_max_input_bytes: u32,
-    /// Absolute maximum open gates.
     pub absolute_max_open_gates: u32,
-    /// Absolute maximum signal subscriptions.
     pub absolute_max_signal_subscriptions: u32,
-    /// Absolute maximum incident emissions.
     pub absolute_max_incident_emissions: u64,
-    /// Absolute maximum total transitions over the run.
     pub absolute_max_transitions: u64,
-    /// Absolute maximum cumulative journal bytes over the run.
     pub absolute_max_journal_bytes_total: u64,
-    /// Absolute maximum value-store entries over the run.
     pub absolute_max_value_store_entries: u64,
-    /// Absolute maximum cost units over the run.
     pub absolute_max_cost_units: u64,
 }
 
 impl BoundednessPolicy {
-    /// Conservative default policy.
     pub const DEFAULT: Self = Self {
         max_total_steps: 1_000_000,
         max_total_slots: 65_535,
@@ -64,7 +37,7 @@ impl BoundednessPolicy {
         max_nesting_depth: 8,
         absolute_max_action_tickets: 100_000,
         absolute_max_parallel: 256,
-        absolute_max_run_time_seconds: 2_592_000,
+        absolute_max_run_time_seconds: super::finalize::default_lifetime_seconds(),
         absolute_max_result_bytes: 262_144,
         absolute_max_steps_executable: 1_000_000,
         absolute_max_timer_entries: 1_000_000,
@@ -83,8 +56,6 @@ impl BoundednessPolicy {
         absolute_max_cost_units: 100_000,
     };
 
-    /// Validates the computed budget against this policy. Returns the first
-    /// violation encountered.
     pub fn validate(&self, budget: &WholeWorkflowBudget) -> Result<(), BudgetError> {
         if budget.max_total_steps > self.max_total_steps {
             return Err(BudgetError::TotalStepsExceeded {

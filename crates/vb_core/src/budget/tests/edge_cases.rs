@@ -1,6 +1,3 @@
-// =========================================================================
-// Additional edge-case tests — Budget construction, checked operations
-// =========================================================================
 
 #[test]
 fn whole_workflow_budget_zero_fields_is_valid() -> Result<(), String> {

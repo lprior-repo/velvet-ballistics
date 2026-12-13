@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Deterministic run loop and step budget execution.
 
 use crate::EngineSignal;
 use crate::StepBudget;
@@ -8,7 +7,6 @@ use crate::frame::RunFrame;
 use crate::value_store::ValueStore;
 use crate::workflow::CompiledWorkflow;
 
-/// Executes deterministic nodes until finish or budget exhaustion.
 pub fn run_until_blocked(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,
@@ -18,7 +16,6 @@ pub fn run_until_blocked(
     drive_deterministic(plan, run, &mut budget, store)
 }
 
-/// Executes deterministic nodes until finish, suspension, or budget exhaustion.
 pub fn drive_deterministic(
     plan: &CompiledWorkflow,
     run: &mut RunFrame,

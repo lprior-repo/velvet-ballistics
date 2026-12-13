@@ -26,7 +26,6 @@ fn compiled_workflow_node_returns_none_for_out_of_bounds() -> Result<(), String>
     Ok(())
 }
 
-// --- to_parts roundtrip preserves identity ---
 
 #[test]
 fn compiled_workflow_to_parts_roundtrip_preserves_fields() -> Result<(), String> {
@@ -54,7 +53,6 @@ fn compiled_workflow_to_parts_roundtrip_preserves_fields() -> Result<(), String>
     Ok(())
 }
 
-// --- Phase 46: IR structural validation tests ---
 
 fn phase46_parts_with_nodes(nodes: Vec<CompiledNode>, slot_count: u16) -> WorkflowParts {
     let max_steps = u16::try_from(nodes.len()).unwrap_or(u16::MAX);
@@ -215,10 +213,6 @@ fn phase46_rejects_jump_backward() -> Result<(), String> {
 
 #[test]
 fn loop_start_body_must_be_forward_edge() -> Result<(), String> {
-    // Node 0 is a ForEachStart whose `body` points back at itself (StepIdx(0)).
-    // Before the split, `validate_loop_done_only` ignored `body`, so this
-    // configuration passed. After the split, `validate_loop_start_edges`
-    // rejects the backward `body` edge with WorkflowError::BackwardEdge.
     let parts = phase46_parts_with_nodes(
         vec![
             crate::workflow::node(
@@ -573,9 +567,6 @@ fn phase46_accepts_accessor_index() -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-// =========================================================================
-// Phase 46 adversarial tests -- IR structural validation edge cases
-// =========================================================================
 
 #[test]
 fn phase46_rejects_cycle_via_backward_next_edge() -> Result<(), String> {
@@ -626,7 +617,6 @@ fn phase46_rejects_cycle_via_backward_next_edge() -> Result<(), String> {
 
 #[test]
 fn phase46_rejects_duplicate_step_idx_via_node_id_mismatch() -> Result<(), String> {
-    // Two nodes with the same StepIdx (both claim to be step 0).
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -642,7 +632,6 @@ fn phase46_rejects_duplicate_step_idx_via_node_id_mismatch() -> Result<(), Strin
                 Some(SlotIdx::new(0)),
                 Some(StepIdx::new(1)),
             ),
-            // Second node at index 1 but claims to be step 0 (duplicate id).
             crate::workflow::node(
                 StepIdx::new(0),
                 CompiledNodeKind::Finish {
@@ -675,7 +664,6 @@ fn phase46_rejects_duplicate_step_idx_via_node_id_mismatch() -> Result<(), Strin
 
 #[test]
 fn phase46_rejects_slot_idx_out_of_bounds_in_finish() -> Result<(), String> {
-    // Finish node references slot 99 but slot_count is only 1.
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,

@@ -1,6 +1,5 @@
 #[test]
 fn phase46_rejects_unreachable_node_from_entry() -> Result<(), String> {
-    // Node 0 finishes immediately; node 1 is never reached.
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -42,11 +41,7 @@ fn phase46_rejects_unreachable_node_from_entry() -> Result<(), String> {
     }
 }
 
-// =========================================================================
-// Phase 46: SymbolId, accessor path depth, and untrusted input tests
-// =========================================================================
 
-// --- SymbolId range validation in accessor path Field segments ---
 
 #[test]
 fn phase46_rejects_accessor_field_symbol_out_of_bounds() -> Result<(), String> {
@@ -75,7 +70,7 @@ fn phase46_rejects_accessor_field_symbol_out_of_bounds() -> Result<(), String> {
         accessors: vec![accessor].into_boxed_slice(),
         constants: vec![ConstValue::Null].into_boxed_slice(),
         slot_count: 1,
-        symbols_count: 3, // Only symbols 0, 1, 2 exist; SymbolId(5) is out of bounds
+        symbols_count: 3,
         entry: StepIdx::new(0),
         resource_contract: contract,
         step_names: Box::new([]),
@@ -89,7 +84,6 @@ fn phase46_rejects_accessor_field_symbol_out_of_bounds() -> Result<(), String> {
 
 #[test]
 fn phase46_accepts_accessor_field_symbol_at_boundary() -> Result<(), String> {
-    // SymbolId(2) should be valid when symbols_count=3 (symbols 0, 1, 2)
     let accessor = AccessorProgram {
         root: SlotIdx::new(0),
         path: vec![PathSegment::Field(SymbolId::new(2))].into_boxed_slice(),
@@ -165,7 +159,6 @@ fn phase46_rejects_accessor_field_symbol_zero_when_no_symbols() -> Result<(), St
     }
 }
 
-// --- Accessor path depth validation ---
 
 #[test]
 fn phase46_rejects_accessor_path_too_deep() -> Result<(), String> {
@@ -294,7 +287,6 @@ fn phase46_accepts_accessor_empty_path() -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-// --- SymbolId range validation in constant pool ---
 
 #[test]
 fn phase46_rejects_constant_symbol_out_of_bounds() -> Result<(), String> {
@@ -394,7 +386,6 @@ fn phase46_rejects_constant_symbol_when_zero_symbols() -> Result<(), String> {
     }
 }
 
-// --- SymbolId range validation in BuildObject fields ---
 
 #[test]
 fn phase46_rejects_build_object_symbol_out_of_bounds() -> Result<(), String> {
@@ -408,7 +399,7 @@ fn phase46_rejects_build_object_symbol_out_of_bounds() -> Result<(), String> {
         },
         1,
         1,
-        5, // only symbols 0..4 exist
+        5,
     );
 
     match CompiledWorkflow::try_from_parts(parts) {
@@ -437,7 +428,6 @@ fn phase46_accepts_build_object_symbols_within_range() -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-// --- Accessor path index u32::MAX rejection (existing check, new test) ---
 
 #[test]
 fn phase46_rejects_accessor_index_u32_max() -> Result<(), String> {
@@ -484,7 +474,6 @@ fn phase46_rejects_accessor_index_u32_max() -> Result<(), String> {
     }
 }
 
-// --- Mixed accessor path with both Field and Index ---
 
 #[test]
 fn phase46_accepts_accessor_mixed_path() -> Result<(), String> {
@@ -536,7 +525,7 @@ fn phase46_rejects_mixed_path_with_bad_symbol() -> Result<(), String> {
         path: vec![
             PathSegment::Field(SymbolId::new(0)),
             PathSegment::Index(3),
-            PathSegment::Field(SymbolId::new(5)), // out of bounds
+            PathSegment::Field(SymbolId::new(5)),
         ]
         .into_boxed_slice(),
     };
@@ -573,7 +562,6 @@ fn phase46_rejects_mixed_path_with_bad_symbol() -> Result<(), String> {
     }
 }
 
-// --- symbols_count roundtrip through to_parts ---
 
 #[test]
 fn phase46_symbols_count_roundtrip() -> Result<(), String> {
@@ -618,7 +606,6 @@ fn phase46_symbols_count_roundtrip() -> Result<(), String> {
     Ok(())
 }
 
-// --- Multiple constants with mixed SymbolId validity ---
 
 #[test]
 fn phase46_rejects_second_constant_symbol_out_of_bounds() -> Result<(), String> {
@@ -650,8 +637,8 @@ fn phase46_rejects_second_constant_symbol_out_of_bounds() -> Result<(), String> 
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: vec![
-            ConstValue::Symbol(SymbolId::new(0)),  // valid
-            ConstValue::Symbol(SymbolId::new(50)), // out of bounds
+            ConstValue::Symbol(SymbolId::new(0)),
+            ConstValue::Symbol(SymbolId::new(50)),
         ]
         .into_boxed_slice(),
         slot_count: 1,
@@ -667,7 +654,6 @@ fn phase46_rejects_second_constant_symbol_out_of_bounds() -> Result<(), String> 
     }
 }
 
-// --- Accessor root slot validation (existing check, confirmed by test) ---
 
 #[test]
 fn phase46_rejects_accessor_root_slot_out_of_bounds() -> Result<(), String> {
@@ -708,9 +694,6 @@ fn phase46_rejects_accessor_root_slot_out_of_bounds() -> Result<(), String> {
     }
 }
 
-// =========================================================================
-// CompiledNodeKind variant construction tests — all 34 variants
-// =========================================================================
 
 #[test]
 fn compiled_node_kind_nop_constructs() {

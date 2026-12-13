@@ -12,9 +12,6 @@ use super::iter::{
 use super::nodes::{advance_to_next, replay_jump};
 use super::types::ReplayAction;
 
-/// Replays `ForEachStart`: validates the input list against the fanout limit,
-/// binds the first item, and writes cursor-based iterator state.
-/// Mirrors `vb_runtime::primitives::for_each::for_each_start`.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn replay_for_each_start(
     run: &mut RunFrame,
@@ -76,9 +73,6 @@ pub(super) fn replay_for_each_start(
     replay_jump(run, body)
 }
 
-/// Replays `ForEachNext`: advances the cursor, binds the next item, or exits.
-/// Mirrors `for_each_next_with_policy`; the legacy body-entry re-arm is a
-/// no-op in replay because replay never marks step states.
 pub(super) fn replay_for_each_next(
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -135,8 +129,6 @@ pub(super) fn replay_for_each_next(
     replay_jump(run, body)
 }
 
-/// Replays `ForEachJoin`: materializes ordered loop results to the output.
-/// Mirrors `vb_runtime::primitives::for_each::for_each_join`.
 pub(super) fn replay_for_each_join(
     run: &mut RunFrame,
     node: &CompiledNode,

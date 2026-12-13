@@ -1,31 +1,9 @@
-//! Canonical encoding of `ResourceContract` for digest computation.
-//!
-//! This is the SINGLE authoritative encoding used by `canonical_digest()`
-//! and by ALL verification harnesses. This module is blake3-free; the caller
-//! feeds the returned bytes into their hasher.
-//!
-//! Proof obligations served: PO-K01, K02, K03, K04, K07, K08, K10, K12, K13, K14
-//! (all Kani digest-level proofs), plus proptest and Verus models.
-
 #![forbid(unsafe_code)]
 
 use crate::workflow::ResourceContract;
 
-/// Produces the canonical, deterministic byte encoding of a `ResourceContract`
-/// suitable for feeding into `blake3::Hasher::update`.
-///
-/// Each of the 17 fields is encoded as `[field_tag_bytes][value_bytes]` in a
-/// fixed canonical order. Field tags are unique static ASCII strings that
-/// provide domain separation. Multi-byte values use little-endian encoding.
-///
-/// # Determinism guarantee
-///
-/// This function has no internal state, no I/O, and no non-deterministic
-/// operations. Calling it twice with the same contract always produces the
-/// same byte sequence.
 #[must_use]
 pub fn encode_contract_bytes(contract: &ResourceContract) -> Vec<u8> {
-    // 17 fields * (max tag len 24 + value len 8) + header ~= 512 bytes
     let mut buf = Vec::with_capacity(512);
     buf.extend_from_slice(b"resource_contract");
 

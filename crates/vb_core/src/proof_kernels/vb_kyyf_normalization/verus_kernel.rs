@@ -283,4 +283,4 @@ fn taint_statuses_equal(left: TaintStatus, right: TaintStatus) -> (equal: bool)
     taint_statuses_equal_body!(left, right)
 }
 
-} // verus!
+}

@@ -3,8 +3,6 @@ use crate::ids::{BlobId, ListId, ObjectId, SymbolId};
 use crate::value::{ConstValue, FiniteF64, SlotValue, Taint, join_taint};
 use crate::value_store::ValueStore;
 
-// -- FiniteF64 rejection tests --
-
 #[test]
 fn finite_f64_rejects_nan_returns_non_finite_number() {
     let result = FiniteF64::new(f64::NAN);
@@ -57,8 +55,6 @@ fn finite_f64_get_returns_inner_value() -> Result<(), String> {
     Ok(())
 }
 
-// -- SlotValue type_name tests --
-
 #[test]
 fn slot_value_type_name_returns_correct_names() -> Result<(), String> {
     if SlotValue::Null.type_name() != "null" {
@@ -92,8 +88,6 @@ fn slot_value_type_name_returns_correct_names() -> Result<(), String> {
     Ok(())
 }
 
-// -- SlotValue is_true tests --
-
 #[test]
 fn slot_value_is_true_only_for_bool_true() {
     assert!(SlotValue::Bool(true).is_true());
@@ -108,8 +102,6 @@ fn slot_value_is_true_returns_false_for_bool_false() {
 fn slot_value_is_true_returns_false_for_null() {
     assert!(!SlotValue::Null.is_true());
 }
-
-// -- ConstValue to_slot_value mapping tests --
 
 #[test]
 fn const_value_to_slot_value_maps_null_correctly() {
@@ -150,16 +142,10 @@ fn const_value_to_slot_value_maps_symbol_correctly() {
     assert_eq!(result, Ok(SlotValue::Symbol(SymbolId::new(7))));
 }
 
-// =========================================================================
-// Adversarial BDD tests — FiniteF64 edge cases
-// =========================================================================
-
 #[test]
 fn finite_f64_negative_zero_is_accepted_and_preserves_sign_bit() {
-    // -0.0 is finite and must be accepted; the sign bit must survive.
     let result = FiniteF64::new(-0.0_f64);
     assert_eq!(result.as_ref().map(|f| f.get()), Ok(-0.0_f64));
-    // Confirm it is distinct from +0.0 at the bit-pattern level.
     assert_eq!(result.map(|f| f.get().to_bits()), Ok((-0.0_f64).to_bits()));
 }
 
@@ -177,7 +163,6 @@ fn finite_f64_rejects_canonical_nan_quiet() {
 
 #[test]
 fn finite_f64_rejects_signaling_nan() {
-    // Signaling NaN: exponent all-ones, MSB of mantissa clear, non-zero mantissa.
     let signaling_nan = f64::from_bits(0x7FF0_0000_0000_0001_u64);
     assert!(signaling_nan.is_nan(), "must be NaN");
     assert_eq!(
@@ -198,7 +183,6 @@ fn finite_f64_rejects_negative_signaling_nan() {
 
 #[test]
 fn finite_f64_rejects_nan_payload_variants() {
-    // Try several NaN bit patterns to ensure no bypass.
     let payloads: [u64; 4] = [
         0x7FF8_0000_0000_0000,
         0x7FFC_0000_0000_0000,
@@ -218,7 +202,7 @@ fn finite_f64_rejects_nan_payload_variants() {
 
 #[test]
 fn finite_f64_accepts_smallest_positive_subnormal() {
-    let subnormal = f64::from_bits(1_u64); // smallest positive subnormal
+    let subnormal = f64::from_bits(1_u64);
     assert!(subnormal.is_subnormal(), "must be subnormal");
     let result = FiniteF64::new(subnormal);
     assert_eq!(result.map(|f| f.get()), Ok(subnormal));
@@ -244,7 +228,7 @@ fn finite_f64_accepts_smallest_negative_subnormal() {
 
 #[test]
 fn finite_f64_accepts_min_positive_normal() {
-    let min_normal = f64::MIN_POSITIVE; // 2.2250738585072014e-308
+    let min_normal = f64::MIN_POSITIVE;
     assert!(!min_normal.is_subnormal());
     assert!(min_normal.is_finite());
     let result = FiniteF64::new(min_normal);
@@ -253,7 +237,6 @@ fn finite_f64_accepts_min_positive_normal() {
 
 #[test]
 fn finite_f64_accepts_f64_min() {
-    // f64::MIN is the most negative finite value
     let result = FiniteF64::new(f64::MIN);
     assert_eq!(result.map(|f| f.get()), Ok(f64::MIN));
 }
@@ -279,10 +262,6 @@ fn finite_f64_rejects_negative_infinity() {
         Err(CoreError::NonFiniteNumber)
     );
 }
-
-// =========================================================================
-// Adversarial BDD tests — SlotValue type confusion and edge cases
-// =========================================================================
 
 #[test]
 fn slot_value_i64_max_roundtrips() {
@@ -363,10 +342,6 @@ fn slot_value_f64_with_negative_zero_is_valid() {
     assert!(!val.is_true());
 }
 
-// =========================================================================
-// Adversarial BDD tests — Taint propagation and ordering
-// =========================================================================
-
 #[test]
 fn taint_clean_is_zero_discriminant() {
     assert_eq!(taint_discriminant(Taint::Clean), 0);
@@ -409,7 +384,7 @@ fn taint_variants_are_distinct() {
 #[test]
 fn taint_copy_semantics_preserve_equality() {
     let a = Taint::Secret;
-    let b = a; // copy
+    let b = a;
     assert_eq!(a, b, "copy must preserve equality");
 }
 
@@ -487,10 +462,6 @@ fn taint_lattice_clean_is_bottom_element() {
     }
 }
 
-// =========================================================================
-// Adversarial BDD tests — ConstValue edge cases
-// =========================================================================
-
 #[test]
 fn const_value_to_slot_value_i64_max() {
     let result = ConstValue::I64(i64::MAX).to_slot_value();
@@ -533,7 +504,6 @@ fn slot_value_equality_distinguishes_null_from_bool_false() {
 
 #[test]
 fn slot_value_equality_distinguishes_i64_zero_from_f64_zero() {
-    // SlotValue::I64(0) and SlotValue::F64(FiniteF64(0.0)) are different variants.
     let result = FiniteF64::new(0.0);
     assert_eq!(result.as_ref().map(|f| f.get()), Ok(0.0));
     let finite = result.expect("setup: zero must be finite");
@@ -547,10 +517,6 @@ fn slot_value_equality_distinguishes_symbol_from_list() {
         SlotValue::List(ListId::new(0))
     );
 }
-
-// =========================================================================
-// Additional edge-case tests — construction, equality, Debug, Display
-// =========================================================================
 
 #[test]
 fn slot_value_null_debug_format() {
@@ -765,7 +731,6 @@ fn const_value_debug_format() {
 
 #[test]
 fn slot_value_all_variants_distinct_type_names() {
-    // Ensure each handle variant has a distinct type name
     assert_ne!(
         SlotValue::Symbol(SymbolId::new(0)).type_name(),
         SlotValue::List(ListId::new(0)).type_name()
@@ -779,8 +744,6 @@ fn slot_value_all_variants_distinct_type_names() {
         SlotValue::Blob(BlobId::new(0)).type_name()
     );
 }
-
-// -- SlotValueDisplay / display_with_store tests --
 
 #[test]
 fn display_with_store_null_returns_null() {
@@ -840,7 +803,6 @@ fn display_with_store_list_out_of_bounds_falls_back() {
 #[test]
 fn display_with_store_object_resolves() {
     let mut store = ValueStore::new();
-    // Insert the field key as a symbol so it resolves during display.
     let _sym_id = store.insert_symbol("field_key").expect("insert");
     let id = store
         .insert_object(

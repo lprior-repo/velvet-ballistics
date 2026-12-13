@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Bounded ChooseSlot views; complete workflow fixtures exist only in native tests.
 use super::ReplayError;
 use crate::frame::{CheckpointStepState, RunFrameCheckpointV1};
 use crate::ids::{RunId, SlotIdx, StepIdx};

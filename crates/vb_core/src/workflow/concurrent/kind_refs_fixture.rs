@@ -1,5 +1,3 @@
-//! Test fixtures for kind_refs numeric reference validation.
-
 use crate::ids::{BranchCount, FanoutLimit, SlotIdx, StepIdx, WorkflowDigest};
 use crate::workflow::{CompiledNodeKind, ResourceContract, WorkflowParts, node};
 

@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Aggregate resource usage arithmetic: capacity fit and
-//! boundedness-policy check.
 
 use super::{
     AggregateBudgetError, AggregateResourceCapacity, AggregateResourceUsage, BoundednessPolicy,
@@ -139,9 +137,6 @@ impl AggregateResourceUsage {
         )
     }
 
-    /// Checks if this usage satisfies a boundedness policy.
-    /// Returns `Ok(())` if all usage dimensions are within policy limits,
-    /// or `Err(AggregateBudgetError::PolicyExceeded)` if any dimension exceeds.
     pub fn check_policy(&self, policy: &BoundednessPolicy) -> Result<(), AggregateBudgetError> {
         check_policy(
             "max_steps_executable",

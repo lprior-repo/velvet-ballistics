@@ -1,12 +1,3 @@
-// Kani harness for KANI-INV-001: exact capability matching algorithm
-// vb_core::capability::CapabilitySet::grants panic-free and deterministic
-//
-// Covers 4 matching cases:
-// 1. exact match: required_name == grant_name
-// 2. prefix+dot rejected: required_name = grant_name + '.' + suffix
-// 3. partial segment rejected: grant_name is lexical prefix
-// 4. non-prefix: grant_name does not match required_name at all
-
 #![forbid(unsafe_code)]
 
 use crate::capability::{Capability, CapabilitySet};

@@ -1,24 +1,11 @@
 #![forbid(unsafe_code)]
 
-//! Deterministic time source for runtime scheduling.
-//!
-//! Replaces direct use of `std::time::SystemTime::now()` in runtime primitives
-//! so that scheduled operations (e.g., collect primitive elapsed-time
-//! computation) can be tested with deterministic, injected time.
-
 use std::time::SystemTime;
 
-/// Returns the current time in milliseconds since the UNIX epoch.
-///
-/// Production code uses the real wall clock; tests inject
-/// `DeterministicTimeSource` (see `vb_runtime::primitives::collect::tests`)
-/// for reproducible scheduling.
 pub trait TimeSource: Send + Sync {
-    /// Returns the current time in milliseconds since the UNIX epoch.
     fn now_millis(&self) -> Result<u64, TimeError>;
 }
 
-/// Real wall-clock time source.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RealTimeSource;
 
@@ -32,8 +19,6 @@ impl TimeSource for RealTimeSource {
     }
 }
 
-/// Deterministic time source for tests. Holds a single u64 value that
-/// `now_millis` returns regardless of clock time.
 #[derive(Debug, Clone, Copy)]
 pub struct DeterministicTimeSource {
     millis: u64,
@@ -52,12 +37,9 @@ impl TimeSource for DeterministicTimeSource {
     }
 }
 
-/// Time source errors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeError {
-    /// System time is before UNIX epoch.
     BeforeEpoch,
-    /// Milliseconds overflowed u64.
     Overflow,
 }
 

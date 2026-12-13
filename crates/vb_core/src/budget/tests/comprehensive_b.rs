@@ -1,6 +1,3 @@
-// -------------------------------------------------------------------------
-// 10. Budget arithmetic overflow protection
-// -------------------------------------------------------------------------
 
 #[test]
 fn whole_workflow_budget_max_total_slots_derives_from_contract() -> Result<(), String> {
@@ -116,9 +113,6 @@ fn policy_rejects_steps_executable_exceeded() -> Result<(), String> {
     }
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: Do node action ticket counting
-// -------------------------------------------------------------------------
 
 #[test]
 fn do_node_increments_action_tickets() -> Result<(), String> {
@@ -157,9 +151,6 @@ fn do_node_increments_action_tickets() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 3)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: ForEach iteration accumulation
-// -------------------------------------------------------------------------
 
 #[test]
 fn multiple_for_each_accumulates_iterations() -> Result<(), String> {
@@ -217,9 +208,6 @@ fn multiple_for_each_accumulates_iterations() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 19)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: Jump node handling
-// -------------------------------------------------------------------------
 
 #[test]
 fn jump_chain_counts_all_nodes() -> Result<(), String> {
@@ -276,9 +264,6 @@ fn jump_self_cycle_detected() -> Result<(), String> {
     }
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: BoundednessPolicy::DEFAULT sanity checks
-// -------------------------------------------------------------------------
 
 #[test]
 fn default_policy_total_steps_is_one_million() -> Result<(), String> {
@@ -295,9 +280,6 @@ fn default_policy_nesting_depth_is_8() -> Result<(), String> {
     ensure_equal(BoundednessPolicy::DEFAULT.max_nesting_depth, 8)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: BudgetError Display and Error trait
-// -------------------------------------------------------------------------
 
 #[test]
 fn budget_error_implements_std_error() -> Result<(), String> {
@@ -366,9 +348,6 @@ fn budget_error_result_bytes_display() -> Result<(), String> {
     )
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: WholeWorkflowBudget Copy and Clone
-// -------------------------------------------------------------------------
 
 #[test]
 fn whole_workflow_budget_is_copy() -> Result<(), String> {
@@ -384,9 +363,6 @@ fn boundedness_policy_is_copy() -> Result<(), String> {
     ensure_equal(policy, copy)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: ForEachStart limit=1 does not overcount
-// -------------------------------------------------------------------------
 
 #[test]
 fn foreach_limit_one_exact_step_count() -> Result<(), String> {
@@ -419,9 +395,6 @@ fn foreach_limit_one_exact_step_count() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 3)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: RepeatStart max_attempts=0 handled by max(1)
-// -------------------------------------------------------------------------
 
 #[test]
 fn repeat_start_zero_attempts_counts_as_one() -> Result<(), String> {
@@ -452,9 +425,6 @@ fn repeat_start_zero_attempts_counts_as_one() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 3)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: Linear chain with varied node types
-// -------------------------------------------------------------------------
 
 #[test]
 fn linear_chain_set_const_copy_eval() -> Result<(), String> {
@@ -500,9 +470,6 @@ fn linear_chain_set_const_copy_eval() -> Result<(), String> {
     ensure_equal(budget.max_nesting_depth, 0)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: CollectStart limit=0 handled by max(1)
-// -------------------------------------------------------------------------
 
 #[test]
 fn collect_start_zero_limit_counts_as_one() -> Result<(), String> {
@@ -535,9 +502,6 @@ fn collect_start_zero_limit_counts_as_one() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 3)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: Multi-body ForEach (body with 3 steps)
-// -------------------------------------------------------------------------
 
 #[test]
 fn foreach_multi_step_body() -> Result<(), String> {
@@ -582,9 +546,6 @@ fn foreach_multi_step_body() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 11)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: RepeatStart with max_attempts=1
-// -------------------------------------------------------------------------
 
 #[test]
 fn repeat_start_one_attempt() -> Result<(), String> {
@@ -616,9 +577,6 @@ fn repeat_start_one_attempt() -> Result<(), String> {
     ensure_equal(budget.max_repeat_attempts, 1)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: Policy validates first violation only
-// -------------------------------------------------------------------------
 
 #[test]
 fn policy_reports_first_violation_steps_over_slots_over() -> Result<(), String> {
@@ -645,9 +603,6 @@ fn policy_reports_first_violation_steps_over_slots_over() -> Result<(), String> 
     }
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: WholeWorkflowBudget max_steps_executable derivation
-// -------------------------------------------------------------------------
 
 #[test]
 fn max_steps_executable_is_fixed_ceiling_independent_of_total_steps() -> Result<(), String> {
@@ -678,9 +633,6 @@ fn max_steps_executable_is_fixed_ceiling_independent_of_total_steps() -> Result<
     ensure_equal(budget.max_steps_executable, 32_768)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: max_total_slots_written equals contract max_slots
-// -------------------------------------------------------------------------
 
 #[test]
 fn max_total_slots_written_equals_contract_max_slots() -> Result<(), String> {
@@ -691,9 +643,6 @@ fn max_total_slots_written_equals_contract_max_slots() -> Result<(), String> {
     ensure_equal(budget.max_total_slots_written, 42)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: ErrorHandler node step counting
-// -------------------------------------------------------------------------
 
 #[test]
 fn error_handler_counts_body_and_handler() -> Result<(), String> {
@@ -731,9 +680,6 @@ fn error_handler_counts_body_and_handler() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 3)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: BoundednessPolicy validate returns checks in order
-// -------------------------------------------------------------------------
 
 #[test]
 fn policy_check_order_total_steps_before_slots() -> Result<(), String> {
@@ -759,9 +705,6 @@ fn policy_check_order_slots_before_fanout() -> Result<(), String> {
     }
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: RepeatStart max_attempts tracking uses max not add
-// -------------------------------------------------------------------------
 
 #[test]
 fn repeat_start_max_attempts_tracks_maximum_not_sum() -> Result<(), String> {
@@ -804,9 +747,6 @@ fn repeat_start_max_attempts_tracks_maximum_not_sum() -> Result<(), String> {
     ensure_equal(budget.max_repeat_attempts, 10)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: StepBudget::MAX is const
-// -------------------------------------------------------------------------
 
 #[test]
 fn step_budget_max_is_const_compatible() -> Result<(), String> {
@@ -814,9 +754,6 @@ fn step_budget_max_is_const_compatible() -> Result<(), String> {
     ensure_equal(_MAX.remaining(), crate::limits::MAX_STEP_BUDGET)
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: WholeWorkflowBudget debug format
-// -------------------------------------------------------------------------
 
 #[test]
 fn whole_workflow_budget_debug_format() -> Result<(), String> {

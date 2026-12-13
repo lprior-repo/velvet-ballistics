@@ -1,4 +1,3 @@
-/// Result of a terminal step evaluation.
 #[derive(Clone, Copy)]
 pub enum TerminalResult {
     Ok,
@@ -7,7 +6,6 @@ pub enum TerminalResult {
     None,
 }
 
-/// Taint classification for a value.
 #[derive(Clone, Copy)]
 pub enum TaintStatus {
     Clean,
@@ -15,7 +13,6 @@ pub enum TaintStatus {
     Unknown,
 }
 
-/// Errors that can occur during determinism verification.
 #[derive(Clone, Copy)]
 pub enum DeterminismError {
     NondeterministicObservation,
@@ -26,7 +23,6 @@ pub enum DeterminismError {
     UnsupportedGeneratedSubset,
 }
 
-/// Status of a workflow digest comparison.
 #[derive(Clone, Copy)]
 pub struct DigestStatus {
     pub workflow_source_matches: bool,
@@ -42,7 +38,6 @@ impl DigestStatus {
     }
 }
 
-/// Observable properties of a workflow execution.
 #[derive(Clone, Copy)]
 pub struct PublicObservation {
     pub result: TerminalResult,
@@ -62,7 +57,6 @@ pub struct PublicObservation {
     pub generated_run_signature: u64,
 }
 
-/// Normalized form of an observation for comparison.
 #[derive(Clone, Copy)]
 pub struct NormalizedObservation {
     pub result: TerminalResult,
@@ -78,13 +72,11 @@ pub struct NormalizedObservation {
     pub semantic_taint_signature: u64,
 }
 
-/// Normalizes a public observation by extracting comparison-relevant fields.
 #[must_use]
 pub const fn normalize_observation(raw: PublicObservation) -> NormalizedObservation {
     normalize_observation_body!(raw)
 }
 
-/// Compares observations across two different workflow runs for determinism.
 pub fn compare_cross_run(
     left: PublicObservation,
     right: PublicObservation,
@@ -92,7 +84,6 @@ pub fn compare_cross_run(
     compare_normalized_observations(normalize_observation(left), normalize_observation(right))
 }
 
-/// Compares observations from two replays of the same run for determinism.
 pub fn compare_replay(
     first: PublicObservation,
     second: PublicObservation,
@@ -100,7 +91,6 @@ pub fn compare_replay(
     compare_replay_body!(first, second)
 }
 
-/// Compares IR-generated observations against reference for consistency.
 pub fn compare_generated_ir(
     ir: PublicObservation,
     generated: PublicObservation,

@@ -12,7 +12,6 @@ pub(super) fn apply(ctx: &mut Context<'_>, kind: &K, route: Route) -> FlowResult
             if route == Route::Body {
                 ctx.write(item_slot, Fact::assigned(Fact::DYNAMIC), false)?;
             }
-            // Start preflights frame/PC/counter and allocates before any writes.
             ctx.success_output(Fact::assigned(Fact::LIST))
         }
         K::ForEachNext { iterator_slot, .. } | K::ReduceNext { iterator_slot, .. } => {
@@ -105,7 +104,6 @@ pub(super) fn apply(ctx: &mut Context<'_>, kind: &K, route: Route) -> FlowResult
         }
         K::TogetherJoin { accumulator, .. } => {
             let fact = ctx.read(accumulator)?;
-            // Runtime joins the output's prior taint even for scalar fallback.
             let out = ctx.node.output.slot().ok_or_else(|| invalid(ctx.node.id))?;
             ctx.read(out)?;
             if fact.kinds & (Fact::LIST | Fact::DYNAMIC) != 0 {

@@ -1,4 +1,3 @@
-// ---- EvalExpr step ----
 
 #[test]
 fn replay_eval_expr_computes_result() -> Result<(), CoreError> {
@@ -81,7 +80,6 @@ fn replay_eval_expr_computes_result() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- BuildObject step ----
 
 #[test]
 fn replay_build_object_creates_handle() -> Result<(), CoreError> {
@@ -322,7 +320,6 @@ fn replay_build_object_propagates_taint() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- BuildList step ----
 
 #[test]
 fn replay_build_list_creates_handle() -> Result<(), CoreError> {

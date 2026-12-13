@@ -1,10 +1,4 @@
 #![forbid(unsafe_code)]
-//! VB-CORE-BUDGET-002: Step budget one bound verification
-//!
-//! Property: Budget operations with value 1 behave correctly without panicking.
-//! Bound: Single step counts and single dimensions.
-//!
-//! This harness verifies panic-free budget operations at the unit boundary.
 
 use crate::budget::{AggregateResourceBudget, AggregateResourceUsage};
 
@@ -41,7 +35,6 @@ fn zero_budget() -> AggregateResourceBudget {
     }
 }
 
-/// VB-CORE-BUDGET-002 H1: add_dim(1, 0) returns Ok(1)
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_budget_add_one_plus_zero() {
@@ -52,7 +45,6 @@ fn kani_budget_add_one_plus_zero() {
     }
 }
 
-/// VB-CORE-BUDGET-002 H2: add_dim(0, 1) returns Ok(1)
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_budget_add_zero_plus_one() {
@@ -63,7 +55,6 @@ fn kani_budget_add_zero_plus_one() {
     }
 }
 
-/// VB-CORE-BUDGET-002 H3: sub_dim(1, 1) returns Ok(0)
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_budget_sub_one_minus_one() {
@@ -74,7 +65,6 @@ fn kani_budget_sub_one_minus_one() {
     }
 }
 
-/// VB-CORE-BUDGET-002 H4: sub_dim(1, 0) returns Ok(1)
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_budget_sub_one_minus_zero() {
@@ -85,7 +75,6 @@ fn kani_budget_sub_one_minus_zero() {
     }
 }
 
-/// VB-CORE-BUDGET-002 H5: add_dim(1, 1) returns Ok(2)
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_budget_add_one_plus_one() {
@@ -96,7 +85,6 @@ fn kani_budget_add_one_plus_one() {
     }
 }
 
-/// VB-CORE-BUDGET-002 H6: add_dim(1, MAX) overflows
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_budget_add_one_plus_max_overflow() {
@@ -107,7 +95,6 @@ fn kani_budget_add_one_plus_max_overflow() {
     }
 }
 
-/// VB-CORE-BUDGET-002 H7: sub_dim(1, 2) underflows
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_budget_sub_one_minus_two_underflow() {
@@ -118,7 +105,6 @@ fn kani_budget_sub_one_minus_two_underflow() {
     }
 }
 
-/// VB-CORE-BUDGET-002 H8: AggregateResourceUsage with single step
 #[kani::proof]
 #[kani::unwind(4)]
 fn kani_aggregate_usage_one_step() {

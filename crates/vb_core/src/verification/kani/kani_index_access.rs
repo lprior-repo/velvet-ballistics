@@ -1,16 +1,9 @@
 #![forbid(unsafe_code)]
-//! VB-CORE-IDX-001: Index access bounds verification
-//!
-//! Property: Slot/Step index access with u16 values is always bounds-checked
-//! and never panics on valid indices.
-//!
-//! This harness verifies safe index access patterns.
 
 use crate::frame::RunFrame;
 use crate::ids::{RunId, SlotIdx, StepIdx};
 use crate::value::SlotValue;
 
-/// VB-CORE-IDX-001 H1: write_slot with in-bounds index succeeds
 #[kani::proof]
 fn kani_write_slot_in_bounds() {
     let slot_count: u16 = kani::any();
@@ -28,7 +21,6 @@ fn kani_write_slot_in_bounds() {
     kani::assert(result.is_ok(), "write_slot with valid idx returns Ok");
 }
 
-/// VB-CORE-IDX-001 H2: read_slot with in-bounds index succeeds after write
 #[kani::proof]
 fn kani_read_slot_in_bounds() {
     let slot_count: u16 = kani::any();
@@ -55,7 +47,6 @@ fn kani_read_slot_in_bounds() {
     }
 }
 
-/// VB-CORE-IDX-001 H3: write_slot with out-of-bounds index returns error
 #[kani::proof]
 fn kani_write_slot_out_of_bounds() {
     let slot_count: u16 = kani::any();
@@ -74,7 +65,6 @@ fn kani_write_slot_out_of_bounds() {
     kani::assert(result.is_err(), "write_slot with OOB idx returns Err");
 }
 
-/// VB-CORE-IDX-001 H4: read_slot with out-of-bounds index returns error
 #[kani::proof]
 fn kani_read_slot_out_of_bounds() {
     let slot_count: u16 = kani::any();
@@ -93,7 +83,6 @@ fn kani_read_slot_out_of_bounds() {
     kani::assert(result.is_err(), "read_slot with OOB idx returns Err");
 }
 
-/// VB-CORE-IDX-001 H5: multiple slots written and read sequentially
 #[kani::proof]
 #[kani::unwind(17)]
 fn kani_multiple_slots_sequential() {
@@ -119,7 +108,6 @@ fn kani_multiple_slots_sequential() {
     }
 }
 
-/// VB-CORE-IDX-001 H6: StepIdx::new with valid value
 #[kani::proof]
 fn kani_step_idx_valid() {
     let raw: u16 = kani::any();
@@ -127,7 +115,6 @@ fn kani_step_idx_valid() {
     kani::assert(idx.get() == raw, "StepIdx::new preserves value");
 }
 
-/// VB-CORE-IDX-001 H7: SlotIdx::new with valid value
 #[kani::proof]
 fn kani_slot_idx_valid() {
     let raw: u16 = kani::any();

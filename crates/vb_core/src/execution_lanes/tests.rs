@@ -19,14 +19,11 @@ fn admit_releases_cycle() {
     let t1 = pool.admit().unwrap();
     assert_eq!(t1.item_ordinal(), 1);
 
-    // Pool full.
     assert_eq!(pool.admit(), Err(LaneError::Full));
 
-    // Release t0.
     pool.release(t0).unwrap();
     assert_eq!(pool.live_count(), 1);
 
-    // Next admit reuses t0's slot with new generation.
     let t2 = pool.admit().unwrap();
     assert_eq!(t2.item_ordinal(), 2);
     assert_eq!(t2.physical_slot(), t0.physical_slot());
@@ -43,13 +40,10 @@ fn stale_token_rejected() {
     let t0 = pool.admit().unwrap();
     pool.release(t0).unwrap();
 
-    // Reuse slot.
     let t1 = pool.admit().unwrap();
 
-    // Old token is stale (different generation).
     assert_eq!(pool.release(t0), Err(LaneError::Stale));
 
-    // Current token works.
     pool.release(t1).unwrap();
 }
 
@@ -107,7 +101,6 @@ fn generation_overflow() {
     let t = pool.admit().unwrap();
     pool.release(t).unwrap();
 
-    // Force generation to max via private field access (child module).
     pool.slots.first_mut().unwrap().generation = u64::MAX;
 
     let before = pool.clone();
@@ -130,14 +123,12 @@ fn round_robin_cursor() {
     let t1 = pool.admit().unwrap();
     let t2 = pool.admit().unwrap();
 
-    // All slots taken.
     assert_eq!(pool.admit(), Err(LaneError::Full));
 
     pool.release(t0).unwrap();
     pool.release(t1).unwrap();
     pool.release(t2).unwrap();
 
-    // After releasing all, cursor is at 0, so next admit uses slot 0.
     let t3 = pool.admit().unwrap();
     assert_eq!(t3.physical_slot(), 0);
 }

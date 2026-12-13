@@ -1,5 +1,3 @@
-//! Tests for the replay module.
-
 use crate::errors::CoreError;
 use crate::frame::RunFrame;
 use crate::ids::{ConstIdx, ExprIdx, ListId, RunId, SlotIdx, StepIdx, SymbolId, WorkflowDigest};

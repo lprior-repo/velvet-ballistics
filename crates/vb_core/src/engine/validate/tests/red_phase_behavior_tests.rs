@@ -1,6 +1,3 @@
-// vb_core engine validate red-phase behavior tests
-// Comprehensive validation behavior coverage across all validator functions.
-
 #![forbid(unsafe_code)]
 
 use crate::ids::{ConstIdx, ExprIdx, SlotIdx, StepIdx, SymbolId, WorkflowDigest};
@@ -16,10 +13,6 @@ use crate::engine::validate::{
     validate_compiled_workflow, validate_node_bounds, validate_resource_contract,
     validate_transition_target,
 };
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 fn finish_node(id: u16, result_slot: u16) -> CompiledNode {
     node(
@@ -76,10 +69,6 @@ pub(super) fn valid_parts_with_nodes(nodes: Vec<CompiledNode>) -> WorkflowParts 
         ..valid_parts()
     }
 }
-
-// ---------------------------------------------------------------------------
-// 1. Valid workflow graph acceptance
-// ---------------------------------------------------------------------------
 
 mod valid_workflow_graph_acceptance {
     use super::*;
@@ -174,10 +163,6 @@ mod valid_workflow_graph_acceptance {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 2. Disconnected/unreachable nodes
-// ---------------------------------------------------------------------------
-
 mod disconnected_unreachable_nodes {
     use super::*;
 
@@ -232,10 +217,6 @@ mod disconnected_unreachable_nodes {
         assert_eq!(validate_compiled_workflow(&parts), Ok(()));
     }
 }
-
-// ---------------------------------------------------------------------------
-// 3. Duplicate node IDs detection
-// ---------------------------------------------------------------------------
 
 mod duplicate_node_ids_detection {
     use super::*;
@@ -324,10 +305,6 @@ mod duplicate_node_ids_detection {
         );
     }
 }
-
-// ---------------------------------------------------------------------------
-// 4. Per-node-kind invalid configurations (10+ variants)
-// ---------------------------------------------------------------------------
 
 mod per_node_kind_invalid_configurations {
     use super::*;
@@ -727,10 +704,6 @@ mod per_node_kind_invalid_configurations {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 5. Resource contract exceeded
-// ---------------------------------------------------------------------------
-
 mod resource_contract_exceeded {
     use super::*;
 
@@ -835,10 +808,6 @@ mod resource_contract_exceeded {
         );
     }
 }
-
-// ---------------------------------------------------------------------------
-// 6. Target out-of-bounds
-// ---------------------------------------------------------------------------
 
 mod target_out_of_bounds {
     use super::*;
@@ -968,10 +937,6 @@ mod target_out_of_bounds {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 7. Taint/secret validation (on_error / error_slot paths)
-// ---------------------------------------------------------------------------
-
 mod taint_secret_validation {
     use super::*;
     use crate::workflow::node_with_handler;
@@ -1027,10 +992,6 @@ mod taint_secret_validation {
         );
     }
 }
-
-// ---------------------------------------------------------------------------
-// 8. Error message exactness verification
-// ---------------------------------------------------------------------------
 
 mod error_message_exactness_verification {
     use super::*;
@@ -1142,10 +1103,6 @@ mod error_message_exactness_verification {
         );
     }
 }
-
-// ---------------------------------------------------------------------------
-// 9. Complex nested workflow validation
-// ---------------------------------------------------------------------------
 
 mod complex_nested_workflow_validation {
     use super::*;
@@ -1331,10 +1288,6 @@ mod complex_nested_workflow_validation {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 10. Determinism/idempotency of validation
-// ---------------------------------------------------------------------------
-
 mod determinism_idempotency_of_validation {
     use super::*;
     use crate::workflow::node;
@@ -1417,17 +1370,10 @@ mod determinism_idempotency_of_validation {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 11. Kani harnesses
-// ---------------------------------------------------------------------------
-
 #[cfg(kani)]
 mod kani_harnesses {
     use super::*;
 
-    /// Proves that `validate_compiled_workflow` is deterministic at the
-    /// observable-result level: calling the function twice on the same
-    /// well-formed parts produces the same Ok/Err variant.
     #[kani::proof]
     fn validation_compiled_workflow_is_deterministic() {
         let parts = valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]);
@@ -1436,40 +1382,30 @@ mod kani_harnesses {
         assert!(r1 == r2);
     }
 
-    /// Proves that `validate_compiled_workflow` never panics on a
-    /// representative valid single-node workflow.
     #[kani::proof]
     fn validate_compiled_workflow_never_panics_on_valid_input() {
         let parts = valid_parts();
         let _ = validate_compiled_workflow(&parts);
     }
 
-    /// Proves that `validate_node_bounds` never panics on a valid
-    /// two-node chain.
     #[kani::proof]
     fn validate_node_bounds_never_panics_valid_chain() {
         let parts = valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]);
         let _ = validate_node_bounds(&parts);
     }
 
-    /// Proves that `validate_transition_target` never panics on a valid
-    /// forward-edge chain.
     #[kani::proof]
     fn validate_transition_target_never_panics_valid_chain() {
         let parts = valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]);
         let _ = validate_transition_target(&parts);
     }
 
-    /// Proves that `validate_resource_contract` never panics on a
-    /// default contract.
     #[kani::proof]
     fn validate_resource_contract_never_panics_default() {
         let parts = valid_parts();
         let _ = validate_resource_contract(&parts);
     }
 
-    /// Proves determinism of `validate_node_bounds` when called twice
-    /// on the same valid input.
     #[kani::proof]
     fn validate_node_bounds_is_deterministic() {
         let parts = valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]);
@@ -1478,8 +1414,6 @@ mod kani_harnesses {
         assert!(r1 == r2);
     }
 
-    /// Proves determinism of `validate_transition_target` when called
-    /// twice on the same valid input.
     #[kani::proof]
     fn validate_transition_target_is_deterministic() {
         let parts = valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]);
@@ -1488,8 +1422,6 @@ mod kani_harnesses {
         assert!(r1 == r2);
     }
 
-    /// Proves determinism of `validate_resource_contract` when called
-    /// twice on the same valid input.
     #[kani::proof]
     fn validate_resource_contract_is_deterministic() {
         let parts = valid_parts();

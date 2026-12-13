@@ -1,8 +1,4 @@
-// =========================================================================
-// BLACKHAT adversarial tests -- budget overflow, bypass, and edge cases
-// =========================================================================
 
-// --- FINDING BH-BUD-01: max_steps_executable silent saturation bypass ---
 
 #[test]
 fn blackhat_steps_executable_saturates_on_large_total() {
@@ -51,7 +47,6 @@ fn blackhat_steps_executable_saturates_on_large_total() {
     );
 }
 
-// --- FINDING BH-BUD-02: max_run_time_seconds hardcoded to 0 ---
 
 #[test]
 fn blackhat_run_time_seconds_always_zero_in_computed_budget() {
@@ -74,7 +69,6 @@ fn blackhat_run_time_seconds_always_zero_in_computed_budget() {
     );
 }
 
-// --- FINDING BH-BUD-03: From<WorkflowError> for BudgetError loses information ---
 
 #[test]
 fn blackhat_workflow_error_to_budget_error_produces_equal_actual_and_limit() {
@@ -92,7 +86,6 @@ fn blackhat_workflow_error_to_budget_error_produces_equal_actual_and_limit() {
     }
 }
 
-// --- FINDING BH-BUD-04: ForEachStart limit=0 counts as 1 iteration ---
 
 #[test]
 fn blackhat_foreach_limit_zero_still_counts_as_one_iteration() {
@@ -130,7 +123,6 @@ fn blackhat_foreach_limit_zero_still_counts_as_one_iteration() {
     );
 }
 
-// --- FINDING BH-BUD-05: Step count overflow uses misleading error variant ---
 
 #[test]
 fn blackhat_step_count_overflow_uses_misleading_error_variant() {
@@ -147,7 +139,6 @@ fn blackhat_step_count_overflow_uses_misleading_error_variant() {
     }
 }
 
-// --- FINDING BH-BUD-06: action_tickets saturating_add hides overflow ---
 
 #[test]
 fn blackhat_action_tickets_saturating_add_under_reports() {
@@ -160,7 +151,6 @@ fn blackhat_action_tickets_saturating_add_under_reports() {
     );
 }
 
-// --- FINDING BH-BUD-07: gather_items saturating_add accumulation ---
 
 #[test]
 fn blackhat_gather_items_accumulation_saturates() {
@@ -173,7 +163,6 @@ fn blackhat_gather_items_accumulation_saturates() {
     );
 }
 
-// --- FINDING BH-BUD-08: retries_per_action copied from contract not computed ---
 
 #[test]
 fn blackhat_retries_per_action_copied_from_contract_not_computed() {
@@ -199,7 +188,6 @@ fn blackhat_retries_per_action_copied_from_contract_not_computed() {
     );
 }
 
-// --- FINDING BH-BUD-09: forward jump does not trigger cycle detection ---
 
 #[test]
 fn blackhat_jump_cycle_detection_relies_on_forward_edge_validation() {
@@ -237,7 +225,6 @@ fn blackhat_jump_cycle_detection_relies_on_forward_edge_validation() {
     }
 }
 
-// --- FINDING BH-BUD-10: policy boundary exact vs over ---
 
 #[test]
 fn blackhat_policy_allows_exact_limit() {
@@ -260,7 +247,6 @@ fn blackhat_policy_rejects_one_over_limit() {
     );
 }
 
-// --- FINDING BH-BUD-11: StepBudget clamping is silent ---
 
 #[test]
 fn blackhat_step_budget_clamping_is_silent() {
@@ -272,7 +258,6 @@ fn blackhat_step_budget_clamping_is_silent() {
     );
 }
 
-// --- FINDING BH-BUD-12: self-referencing loop body graceful handling ---
 
 #[test]
 fn blackhat_self_referencing_loop_body_gracefully_handled() {
@@ -306,7 +291,6 @@ fn blackhat_self_referencing_loop_body_gracefully_handled() {
     );
 }
 
-// --- FINDING BH-BUD-13: ReduceStart uses MAX_LIST_ITEMS_PER_VALUE iterations ---
 
 #[test]
 fn blackhat_reduce_start_uses_max_list_items_as_iteration_count() {

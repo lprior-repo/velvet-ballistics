@@ -1,6 +1,5 @@
 use crate::{CoreResult, EngineError, RunFrame, SlotIdx, SlotValue};
 
-/// Checks suspension operands without advancing or modifying the frame.
 pub fn validate_ask_inputs(
     frame: &RunFrame,
     prompt: SlotIdx,
@@ -13,7 +12,6 @@ pub fn validate_ask_inputs(
     Ok(())
 }
 
-/// Checks the numeric operand domain shared by Wait and Ask.
 pub fn validate_numeric(value: SlotValue, expected: &'static str) -> CoreResult<()> {
     match value {
         SlotValue::I64(_) | SlotValue::F64(_) => Ok(()),

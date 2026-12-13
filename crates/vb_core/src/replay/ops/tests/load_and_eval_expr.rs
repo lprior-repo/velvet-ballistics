@@ -1,4 +1,3 @@
-// ---- LoadSlot / LoadConst ----
 
 #[test]
 fn eval_load_slot_succeeds() -> Result<(), CoreError> {
@@ -182,7 +181,6 @@ fn eval_load_const_out_of_bounds_returns_error() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- LoadAccessor ----
 
 #[test]
 fn eval_load_accessor_object_field() -> Result<(), CoreError> {
@@ -373,7 +371,6 @@ fn eval_load_accessor_out_of_bounds_returns_error() -> Result<(), CoreError> {
     Ok(())
 }
 
-// ---- Helper ops with wrong operand types ----
 
 #[test]
 fn eval_helper_op_with_wrong_types_returns_eval_failed() -> Result<(), CoreError> {
@@ -400,7 +397,6 @@ fn eval_helper_op_with_wrong_types_returns_eval_failed() -> Result<(), CoreError
     Ok(())
 }
 
-// ---- eval_expr_for_replay integration ----
 
 #[test]
 fn eval_expr_for_replay_addition() -> Result<(), CoreError> {
@@ -503,7 +499,6 @@ fn eval_expr_for_replay_comparison_chain() -> Result<(), CoreError> {
 
 #[test]
 fn eval_expr_for_replay_with_uninitialized_slot() -> Result<(), CoreError> {
-    // Expression loads from a slot that was never written
     let expr = make_expr_program(vec![ExprOp::LoadSlot(SlotIdx::new(0))])?;
 
     let plan = make_plan(
@@ -528,7 +523,6 @@ fn eval_expr_for_replay_with_uninitialized_slot() -> Result<(), CoreError> {
         vec![],
     )?;
 
-    // Slot 0 is never written -- read should fail
     let run = make_frame(2)?;
     let mut store = ValueStore::new();
 

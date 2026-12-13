@@ -1,6 +1,3 @@
-// =========================================================================
-// §77.18 bounded run lifetime (vb-8vknz)
-// =========================================================================
 
 #[test]
 fn lifetime_allows_exact_limit_and_rejects_limit_plus_one() {
@@ -141,4 +138,92 @@ fn lifetime_wire_decode_rejects_deadline_overflow() {
             limit_millis: 1_000,
         })
     );
+}
+
+#[test]
+fn concurrent_budget_lifetime_is_the_default_profile_cap_not_the_step_count() -> Result<(), String> {
+    let nodes = vec![
+        node(
+            StepIdx::new(0),
+            CompiledNodeKind::TogetherConcurrentStart {
+                branches: Box::new([StepIdx::new(1)]),
+                join: StepIdx::new(3),
+            },
+            None,
+            None,
+        ),
+        node(
+            StepIdx::new(1),
+            CompiledNodeKind::Do {
+                action: ActionId::new(0),
+                input: SlotIdx::new(0),
+            },
+            None,
+            Some(StepIdx::new(2)),
+        ),
+        node(
+            StepIdx::new(2),
+            CompiledNodeKind::ConcurrentLaneEnd {
+                owner: StepIdx::new(0),
+                result: None,
+            },
+            None,
+            Some(StepIdx::new(3)),
+        ),
+        node(
+            StepIdx::new(3),
+            CompiledNodeKind::ConcurrentGroupJoin {
+                owner: StepIdx::new(0),
+            },
+            None,
+            Some(StepIdx::new(4)),
+        ),
+        node(
+            StepIdx::new(4),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(0),
+            },
+            None,
+            None,
+        ),
+    ];
+    let contract = ResourceContract::DEFAULT;
+    let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &contract)
+        .map_err(|error| error.to_string())?;
+    assert_eq!(budget.max_total_steps, 5, "concurrent fixture shape");
+    assert_eq!(budget.max_action_tickets, 1);
+    assert_eq!(budget.max_parallel_in_flight, 1);
+    assert_eq!(budget.max_together_branches, 1);
+
+    let profile_cap = BoundednessPolicy::DEFAULT.absolute_max_run_time_seconds;
+    assert_eq!(
+        budget.max_run_time_seconds, profile_cap,
+        "concurrent workflow budget receives the explicit default lifetime profile"
+    );
+    assert_ne!(
+        budget.max_run_time_seconds, budget.max_total_steps,
+        "concurrent lifetime must never degrade to the traversed step count"
+    );
+
+    let aggregate = AggregateResourceBudget::from_whole_workflow_budget(budget, contract)
+        .map_err(|error| format!("aggregate projection failed: {error}"))?;
+    assert_eq!(aggregate.max_run_time_seconds, profile_cap);
+    let lifetime = RunLifetimeBudget::from_budget(0, &aggregate)
+        .map_err(|error| format!("lifetime construction failed: {error}"))?;
+    let exact_deadline = profile_cap
+        .checked_mul(1_000)
+        .ok_or_else(|| String::from("profile lifetime milliseconds overflow"))?;
+    let after_deadline = exact_deadline
+        .checked_add(1)
+        .ok_or_else(|| String::from("after-deadline instant overflow"))?;
+    assert_eq!(lifetime.check(exact_deadline), Ok(()));
+    assert_eq!(
+        lifetime.check(after_deadline),
+        Err(LifetimeBudgetError::Expired {
+            now_millis: after_deadline,
+            deadline_millis: exact_deadline,
+        }),
+        "the concurrent lifetime cap is enforced independently of the step count"
+    );
+    Ok(())
 }

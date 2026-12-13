@@ -55,8 +55,6 @@ fn collect_kind_targets(
     targets
         .try_reserve_exact(capacity)
         .map_err(|_| resource_error())?;
-    // Reuse the constructor's exhaustive successor inventory, including all
-    // branch/fallback, loop body/done/exhausted and handler/async routes.
     super::super::traversal::collect_node_targets(&node.kind, targets);
     Ok(())
 }

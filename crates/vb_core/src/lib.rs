@@ -1,15 +1,7 @@
 #![forbid(unsafe_code)]
-// Pedantic allows: these lints are documentation-only or would require pervasive
-// changes with no functional impact on correctness or safety.
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::must_use_candidate)]
 #![allow(clippy::doc_markdown)]
-
-//! Hot in-memory execution core for Velvet Ballastics.
-//!
-//! This crate owns the compiled workflow IR, numeric identifiers, runtime slot
-//! model, and synchronous state-machine loop. It intentionally has no async,
-//! no storage, no HTTP, and no YAML dependencies.
 
 pub mod action;
 pub mod action_pack;
@@ -122,7 +114,6 @@ pub mod kani_reduce_repeat_invariants;
 #[path = "verification/kani/diagnostic/mod.rs"]
 pub mod kani;
 
-// Verification harnesses (gated internally via cfg).
 mod verification;
 
 pub use action::{
@@ -176,7 +167,6 @@ pub use workflow::{
     check_expr_stack_bound, node, node_with_handler,
 };
 
-/// Local source slices hashed into `vb_storage`'s verifier digest without cross-crate paths.
 pub const VERIFIER_SOURCE_FINGERPRINT_PARTS: &[&[u8]] = &[
     include_bytes!("workflow/mod.rs"),
     include_bytes!("budget.rs"),

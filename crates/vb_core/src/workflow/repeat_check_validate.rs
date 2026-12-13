@@ -1,13 +1,8 @@
 #![forbid(unsafe_code)]
-//!// Validates RepeatCheck backward next-edges against RepeatStart loop owners.
-//!// RepeatCheck.next must target the owning RepeatStart's body step, and the
-//!// check must match the owner's attempt slot and done target.
 
 use super::{CompiledNode, CompiledNodeKind, WorkflowError, WorkflowParts};
 use crate::ids::StepIdx;
 
-/// Finds the nearest active enclosing structured start.
-/// Active means the structured start's done/join target extends beyond check_index.
 fn nearest_active_owner(
     parts: &WorkflowParts,
     check_index: usize,

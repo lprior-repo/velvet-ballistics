@@ -1,5 +1,3 @@
-/// Cold aggregation over validated concurrent-group region cache.
-/// Live whole-IR integration remains a prerequisite for actual execution.
 use super::concurrent_group_frame_bound::{FrameBoundError, group_frame_peak};
 use super::concurrent_regions::{ConcurrentGroupRegion, ConcurrentLaneRegion};
 use crate::execution_lanes::GroupMode;

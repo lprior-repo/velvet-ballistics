@@ -1,5 +1,3 @@
-//! Budget module integration tests.
-
 use crate::budget::{
     AggregateBudgetError, AggregateResourceBudget, AggregateResourceCapacity,
     AggregateResourceUsage, BoundednessPolicy, BudgetError, BudgetExhaustionOutcome,

@@ -1,6 +1,3 @@
-// =========================================================================
-// Comprehensive test coverage for budget.rs
-// =========================================================================
 
 const fn test_contract(max_steps: u16, max_slots: u16) -> ResourceContract {
     ResourceContract {
@@ -290,9 +287,6 @@ fn conditional_max_nodes() -> Vec<CompiledNode> {
     ]
 }
 
-// -------------------------------------------------------------------------
-// 1. Step budget creation and validation
-// -------------------------------------------------------------------------
 
 #[test]
 fn step_budget_creation_at_one() -> Result<(), String> {
@@ -318,9 +312,6 @@ fn step_budget_creation_clamps_large_value() -> Result<(), String> {
     ensure_equal(b.remaining(), crate::limits::MAX_STEP_BUDGET)
 }
 
-// -------------------------------------------------------------------------
-// 2. Budget consumption tracking (single step, multi-step)
-// -------------------------------------------------------------------------
 
 #[test]
 fn step_budget_single_consumption_decrements() -> Result<(), String> {
@@ -353,9 +344,6 @@ fn step_budget_consumption_returns_true_each_time_until_exhausted() -> Result<()
     ensure_equal(final_take, false)
 }
 
-// -------------------------------------------------------------------------
-// 3. Budget exhaustion detection
-// -------------------------------------------------------------------------
 
 #[test]
 fn step_budget_exhausted_returns_false() -> Result<(), String> {
@@ -378,11 +366,7 @@ fn step_budget_exhaustion_stays_at_zero() -> Result<(), String> {
     Ok(())
 }
 
-// -------------------------------------------------------------------------
-// 4. Sub-graph budget accounting
-// -------------------------------------------------------------------------
 
-// 4a. ForEach body cost multiplication with limit=1 (single iteration)
 #[test]
 fn foreach_limit_one_counts_body_once() -> Result<(), String> {
     let nodes = vec![
@@ -414,7 +398,6 @@ fn foreach_limit_one_counts_body_once() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 3)
 }
 
-// 4b. Together branch budget counts all branches
 #[test]
 fn together_start_counts_parallel_branches() -> Result<(), String> {
     let nodes = vec![
@@ -455,7 +438,6 @@ fn together_start_counts_parallel_branches() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 6)
 }
 
-// 4c. Collect loop body cost
 #[test]
 fn collect_start_body_accounting() -> Result<(), String> {
     let nodes = vec![
@@ -489,7 +471,6 @@ fn collect_start_body_accounting() -> Result<(), String> {
     ensure_equal(budget.max_gather_items, 3)
 }
 
-// 4d. Reduce body cost
 #[test]
 fn reduce_start_body_accounting() -> Result<(), String> {
     let nodes = vec![
@@ -523,7 +504,6 @@ fn reduce_start_body_accounting() -> Result<(), String> {
     ensure_equal(budget.max_total_steps, 1 + expected_iters + 1)
 }
 
-// 4e. Repeat body cost
 #[test]
 fn repeat_start_body_accounting() -> Result<(), String> {
     let nodes = vec![
@@ -554,9 +534,6 @@ fn repeat_start_body_accounting() -> Result<(), String> {
     ensure_equal(budget.max_repeat_attempts, 7)
 }
 
-// -------------------------------------------------------------------------
-// 5. Max step budget boundary (exactly at limit, one step over)
-// -------------------------------------------------------------------------
 
 #[test]
 fn policy_allows_budget_at_exact_total_steps_limit() -> Result<(), String> {
@@ -636,9 +613,6 @@ fn policy_boundary_nesting_depth_one_over() -> Result<(), String> {
     }
 }
 
-// -------------------------------------------------------------------------
-// 6. Budget reset/reinitialization
-// -------------------------------------------------------------------------
 
 #[test]
 fn step_budget_recreated_after_exhaustion() -> Result<(), String> {
@@ -666,9 +640,6 @@ fn whole_workflow_budget_recompute_produces_same_result() -> Result<(), String> 
     ensure_equal(budget1, budget2)
 }
 
-// -------------------------------------------------------------------------
-// 7. Nested loop budget computation
-// -------------------------------------------------------------------------
 
 #[test]
 fn nested_for_each_triple_depth() -> Result<(), String> {
@@ -743,9 +714,6 @@ fn nested_for_each_triple_depth() -> Result<(), String> {
     ensure_equal(budget.max_total_steps > 0, true)
 }
 
-// -------------------------------------------------------------------------
-// 8. Parallel branch budget splitting (TogetherStart)
-// -------------------------------------------------------------------------
 
 #[test]
 fn together_start_tracks_max_parallel_in_flight() -> Result<(), String> {
@@ -833,9 +801,6 @@ fn larger_together_start_dominates_fanout() -> Result<(), String> {
     ensure_equal(budget.max_together_branches, 5)
 }
 
-// -------------------------------------------------------------------------
-// 9. Zero-budget edge cases
-// -------------------------------------------------------------------------
 
 #[test]
 fn step_budget_zero_never_allows_consumption() -> Result<(), String> {

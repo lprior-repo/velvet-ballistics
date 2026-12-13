@@ -13,8 +13,6 @@ where
     }
 }
 
-// ===== StepBudget tests =====
-
 #[test]
 fn budget_new_clamps_to_max_step_budget() -> Result<(), String> {
     let over = StepBudget::new(MAX_STEP_BUDGET + 100);
@@ -59,8 +57,6 @@ fn budget_new_accepts_exact_max() -> Result<(), String> {
     let b = StepBudget::new(MAX_STEP_BUDGET);
     ensure_equal(b.remaining(), MAX_STEP_BUDGET)
 }
-
-// ===== EngineSignal variant tests =====
 
 #[test]
 fn engine_signal_continue_is_not_terminal() -> Result<(), String> {
@@ -119,8 +115,6 @@ fn engine_signal_debug_format_contains_variant_name() -> Result<(), String> {
     ensure_equal(debug_str.contains("StepBudgetExhausted"), true)
 }
 
-// ===== Additional StepBudget coverage =====
-
 #[test]
 fn budget_new_one_consumes_single_transition() -> Result<(), String> {
     let mut b = StepBudget::new(1);
@@ -139,7 +133,6 @@ fn budget_zero_never_returns_true() -> Result<(), String> {
     ensure_equal(b.remaining(), 0)?;
     let taken = b.try_take().map_err(|e| e.to_string())?;
     ensure_equal(taken, false)?;
-    // Second take on zero budget is still false, not an error
     let taken2 = b.try_take().map_err(|e| e.to_string())?;
     ensure_equal(taken2, false)?;
     ensure_equal(b.remaining(), 0)
@@ -181,7 +174,6 @@ fn budget_exhaustion_is_stable_after_zero() -> Result<(), String> {
     b.try_take().map_err(|e| e.to_string())?;
     b.try_take().map_err(|e| e.to_string())?;
     ensure_equal(b.remaining(), 0)?;
-    // Repeated takes on exhausted budget remain false
     for _ in 0..10 {
         let taken = b.try_take().map_err(|e| e.to_string())?;
         ensure_equal(taken, false)?;
@@ -189,8 +181,6 @@ fn budget_exhaustion_is_stable_after_zero() -> Result<(), String> {
     }
     Ok(())
 }
-
-// ===== Additional EngineSignal coverage =====
 
 #[test]
 fn engine_signal_finished_with_null_value() -> Result<(), String> {
@@ -271,16 +261,10 @@ fn engine_signal_debug_format_all_variants() -> Result<(), String> {
 #[test]
 fn budget_try_take_on_exactly_max_step_budget_succeeds() -> Result<(), String> {
     let mut b = StepBudget::new(MAX_STEP_BUDGET);
-    // First take from a full budget must succeed
     let taken = b.try_take().map_err(|e| e.to_string())?;
     ensure_equal(taken, true)?;
     ensure_equal(b.remaining(), MAX_STEP_BUDGET.saturating_sub(1))
 }
-
-// -------------------------------------------------------------------------
-// Proptest property: PROPTEST-PRE-001
-// StepBudget::new(v).remaining == min(v, MAX_STEP_BUDGET) for all u64 v
-// -------------------------------------------------------------------------
 
 proptest::proptest! {
     #[test]
@@ -291,11 +275,6 @@ proptest::proptest! {
         prop_assert_eq!(budget.remaining(), expected, "new({}) should clamp to {}", v, expected);
     }
 }
-
-// -------------------------------------------------------------------------
-// Proptest property: PROPTEST-POST-001
-// try_take returns Ok(true) exactly min(n, initial) times when called n times
-// -------------------------------------------------------------------------
 
 proptest::proptest! {
     #[test]
@@ -311,16 +290,10 @@ proptest::proptest! {
                 Err(e) => panic!("try_take should not error: {:?}", e),
             }
         }
-        // try_take returns true exactly min(n, clamped_initial) times
         prop_assert_eq!(true_count, n.min(clamped_initial));
-        // After all successful takes, remaining = clamped_initial - true_count
         prop_assert_eq!(budget.remaining(), clamped_initial.saturating_sub(true_count));
     }
 }
-
-// -------------------------------------------------------------------------
-// Additional coverage: EngineError::BudgetParse display
-// -------------------------------------------------------------------------
 
 #[test]
 fn engine_error_budget_parse_display() {
@@ -341,10 +314,6 @@ fn engine_error_budget_parse_reason_only() {
     assert!(display.contains("custom reason"));
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: StepBudget debug format
-// -------------------------------------------------------------------------
-
 #[test]
 fn step_budget_debug_format() {
     let b = StepBudget::new(100);
@@ -352,10 +321,6 @@ fn step_budget_debug_format() {
     assert!(debug.contains("StepBudget"));
     assert!(debug.contains("remaining"));
 }
-
-// -------------------------------------------------------------------------
-// Additional coverage: EngineSignal all variant debug formats
-// -------------------------------------------------------------------------
 
 #[test]
 fn engine_signal_debug_format_all_variants_exhaustive() {
@@ -387,24 +352,15 @@ fn engine_signal_debug_format_all_variants_exhaustive() {
     );
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: StepBudget saturating_sub behavior
-// -------------------------------------------------------------------------
-
 #[test]
 fn step_budget_try_take_saturating_sub() {
     let mut b = StepBudget::new(1);
     let result = b.try_take();
     assert_eq!(result, Ok(true));
-    // Second take should return false, not error
     let result2 = b.try_take();
     assert_eq!(result2, Ok(false));
     assert_eq!(b.remaining(), 0);
 }
-
-// -------------------------------------------------------------------------
-// Additional coverage: EngineSignal equality
-// -------------------------------------------------------------------------
 
 #[test]
 fn engine_signal_equality() {
@@ -420,16 +376,9 @@ fn engine_signal_equality() {
     assert_ne!(f1, f3);
 }
 
-// -------------------------------------------------------------------------
-// Additional coverage: try_take overflow guard (defense-in-depth)
-// -------------------------------------------------------------------------
-
 #[test]
 fn try_take_defense_in_depth_overflow_check() {
     let mut b = StepBudget::new(MAX_STEP_BUDGET);
-    // This should never happen through normal API usage, but verify it doesn't panic
-    // We can't easily trigger the overflow condition, but we can verify the
-    // guard path exists by checking the condition is checked
     let result = b.try_take();
     assert_eq!(result, Ok(true));
 }

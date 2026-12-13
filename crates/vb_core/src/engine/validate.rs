@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Workflow validation functions.
 #[path = "validate/targets.rs"]
 mod targets;
 use targets::{validate_branch_targets, validate_slot_branch_targets, validate_two_step_targets};
@@ -9,23 +8,15 @@ pub use nested_together::validate_no_nested_together;
 
 use crate::workflow::{CompiledNodeKind, CompiledWorkflow, WorkflowError, WorkflowParts};
 
-/// Validates compiled workflow IR integrity.
 pub fn validate_compiled_workflow(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     CompiledWorkflow::try_from_parts(parts.clone())?;
     Ok(())
 }
 
-/// Validates resource contract bounds against hard limits.
-///
-/// Bounds-only pre-check: delegates to the canonical
-/// `check_resource_contract_limits` implementation shared
-/// with admission (`CompiledWorkflow::try_from_parts`). Actual-usage
-/// (`Exceeded`) checks are admission-only and intentionally absent here.
 pub fn validate_resource_contract(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     crate::workflow::check_resource_contract_limits(&parts.resource_contract)
 }
 
-/// Validates that all node indices are within the node array bounds.
 pub fn validate_node_bounds(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     let node_count = parts.nodes.len();
     for node in &parts.nodes {
@@ -41,7 +32,6 @@ pub fn validate_node_bounds(parts: &WorkflowParts) -> Result<(), WorkflowError> 
     Ok(())
 }
 
-/// Validates that all step transition targets reference valid node indices.
 pub fn validate_transition_target(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     let node_count = parts.nodes.len();
     for node in &parts.nodes {

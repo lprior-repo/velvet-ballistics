@@ -1,4 +1,3 @@
-// ---- BuildObject multiple fields ----
 
 #[test]
 fn replay_build_object_multiple_fields_preserves_order() -> Result<(), CoreError> {
