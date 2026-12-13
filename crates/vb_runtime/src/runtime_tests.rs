@@ -62,4 +62,6 @@ pub(crate) mod tests {
     include!("runtime_tests/scheduler_timers_and_snapshots.rs");
 
     include!("runtime_tests/recovery_verifier_contract_tests.rs");
+
+    include!("runtime_tests/action_completion_before_frame_mutation.rs");
 }
