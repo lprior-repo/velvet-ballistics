@@ -1,12 +1,12 @@
-//      serde::Deserialize ...)]` at budget/validate_error.rs:3 / budget/aggregate.rs:3 are NOT re-included.
+//      serde derives for `AggregateResourceBudget` at `crates/vb_core/src/budget/aggregate.rs:10` are NOT re-included.
 // DRIFT POLICY: This file MUST be regenerated from
 //                                               crates/vb_core/src/workflow/resource_contract.rs:6-25)
 //                                               crates/vb_core/src/workflow/node.rs:8-14,
 //                                               crates/vb_core/src/workflow/node_kind.rs:12-153)
 //                                               crates/vb_core/src/workflow/error.rs:11-103)
 //                                               crates/vb_core/src/budget/traversal_error.rs:9-16)
-//                                               crates/vb_core/src/budget/compute.rs:15-47)
-// Production `crates/vb_core/src/budget/compute.rs:15-47`
+//                                               crates/vb_core/src/budget/compute.rs:17-49)
+// Production `crates/vb_core/src/budget/compute.rs:17-49`
 //                                               crates/vb_core/src/budget/compute.rs:52-56)
 #![forbid(unsafe_code)]
 #![allow(dead_code)]

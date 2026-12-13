@@ -1,5 +1,5 @@
-//      (production at signals.rs:15). Verus's `external_type_specification`
-//      signals.rs:84) is rejected by Verus 0.2026.05.05 (Rust 1.95.0)
+//      (production at `crates/vb_core/src/engine/signals.rs:9`). Verus's `external_type_specification`
+//      `crates/vb_core/src/limits.rs:43`) is rejected by Verus 0.2026.05.05 (Rust 1.95.0)
 // DRIFT POLICY: This file MUST be regenerated from
 // `crates/vb_core/src/engine/signals.rs:1-130` whenever production changes.
 #![forbid(unsafe_code)]
@@ -41,10 +41,10 @@ pub struct StepBudget {
 }
 
 impl StepBudget {
-    // Mirror of `StepBudget::MAX` at signals.rs:19-22.
+    // Mirror of `StepBudget::MAX` at `crates/vb_core/src/engine/signals.rs:13-15`.
     pub const MAX: Self = Self { remaining: MAX_STEP_BUDGET };
 
-    // signals.rs:26-35. Verbatim body; the spec contract is attached
+    // `crates/vb_core/src/engine/signals.rs:17-26`. Verbatim body; the spec contract is attached
     #[verifier::external]
     pub const fn new(value: u64) -> Self {
         Self {
@@ -56,7 +56,7 @@ impl StepBudget {
         }
     }
 
-    // at signals.rs:50-60. Verbatim body; spec contract attached via
+    // at `crates/vb_core/src/engine/signals.rs:28-38`. Verbatim body; spec contract attached via
     #[verifier::external]
     pub fn try_take(&mut self) -> Result<bool, EngineError> {
         if self.remaining > MAX_STEP_BUDGET {
@@ -70,19 +70,19 @@ impl StepBudget {
         }
     }
 
-    // signals.rs:62-65. Verbatim body; marked external for the
+    // `crates/vb_core/src/engine/signals.rs:40-43`. Verbatim body; marked external for the
     #[verifier::external]
     pub const fn remaining(&self) -> u64 {
         self.remaining
     }
 
-    // Mirror of `StepBudget::BENCH_LATENCY_BUDGET_US` at signals.rs:69.
+    // Mirror of `StepBudget::BENCH_LATENCY_BUDGET_US` at `crates/vb_core/src/engine/signals.rs:45`.
     const BENCH_LATENCY_BUDGET_US: &'static str = "VB_BENCH_LATENCY_BUDGET_US";
 
-    // Mirror of `StepBudget::DEFAULT_BUDGET` at signals.rs:72.
+    // Mirror of `StepBudget::DEFAULT_BUDGET` at `crates/vb_core/src/engine/signals.rs:47`.
     const DEFAULT_BUDGET: u64 = MAX_STEP_BUDGET;
 
-    // at signals.rs:80-94. Body marked `#[verifier::external_body]`
+    // at `crates/vb_core/src/engine/signals.rs:49-62`. Body marked `#[verifier::external_body]`
     #[verifier::external_body]
     pub fn from_env() -> Result<Self, EngineError> {
         match std::env::var(Self::BENCH_LATENCY_BUDGET_US) {
@@ -98,7 +98,7 @@ impl StepBudget {
     }
 }
 
-// Mirror of `EngineSignal` at `crates/vb_core/src/engine/signals.rs:66-75`.
+// Mirror of `EngineSignal` at `crates/vb_core/src/engine/signals.rs:67-75`.
 #[derive(Clone)]
 pub enum EngineSignal {
     Continue,

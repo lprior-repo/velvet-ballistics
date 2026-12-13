@@ -4,7 +4,7 @@
 //     (crates/vb_storage/src/admission/payload_tag.rs:7-26)
 // (crates/vb_storage/src/admission/proof.rs:63-78), which forces
 // (crates/vb_storage/src/admission/verification.rs:25-52), which sets
-// (crates/vb_storage/src/admission/verification.rs:56-84) enforces the
+// (crates/vb_storage/src/admission/verification.rs:61-108) enforces the
 // (crates/vb_runtime/src/admission/registered_verification.rs:15-22).
 // crates/vb_runtime/src/admission/registered_verification.rs:24-49
 // (crates/vb_runtime/src/admission/parts/chunk_003_stores.rs:59-76),

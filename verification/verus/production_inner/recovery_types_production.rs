@@ -1,13 +1,13 @@
 // DRIFT POLICY: `crates/vb_storage/src/recovery/types/mod.rs:1-36`
 //      Failed)                                  <- types/runtime.rs:8-13
 //      suspensions, slots_written, terminal)    <- types/runtime.rs:16-28
-//      FrameSeed)                                <- types/hydration.rs:5-8
-//      Succeeded, Failed, Waiting, Asking)      <- types/recovered.rs:5-11
-//      action_payloads, pending_actions)       <- types/unsupported.rs:3-9
+//      FrameSeed)                                <- types/hydration.rs:5-10
+//      Succeeded, Failed, Waiting, Asking)      <- types/recovered.rs:5-13
+//      action_payloads, pending_actions)       <- types/unsupported.rs:3-13
 //                                                <- types/unsupported.rs:12-16
 //                                                <- types/unsupported.rs:43-49
 //                                                <- types/unsupported.rs:53-55
-// `crates/vb_storage/src/recovery/types/runtime.rs:8-28, crates/vb_storage/src/recovery/types/hydration.rs:5-8, crates/vb_storage/src/recovery/types/recovered.rs:5-11, crates/vb_storage/src/recovery/types/unsupported.rs:3-9` for the
+// `crates/vb_storage/src/recovery/types/runtime.rs:8-28, crates/vb_storage/src/recovery/types/hydration.rs:5-10, crates/vb_storage/src/recovery/types/recovered.rs:5-13, crates/vb_storage/src/recovery/types/unsupported.rs:3-13` for the
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
 #![allow(non_snake_case)]
@@ -28,7 +28,7 @@ pub struct StubSlotIdx(pub u16);
 #[derive(Clone, Copy)]
 pub struct StubStepIdx(pub u16);
 
-// Mirror of `EventSeq(u64)` at `crates/vb_core/src/ids/mod.rs:49`.
+// Mirror of `EventSeq(u64)` at `crates/vb_core/src/ids/mod.rs:60`.
 #[derive(Clone, Copy)]
 pub struct StubEventSeq(pub u64);
 
@@ -46,8 +46,8 @@ pub enum RecoveryTerminalStateStub {
     Failed,
 }
 
-// RecoveredStepState stub — types/recovered.rs:5-11
-// `crates/vb_storage/src/recovery/types/recovered.rs:5-11`. The closed
+// RecoveredStepState stub — types/recovered.rs:5-13
+// `crates/vb_storage/src/recovery/types/recovered.rs:5-13`. The closed
 #[derive(Clone, Copy)]
 pub enum RecoveredStepStateStub {
     Running,
@@ -93,7 +93,7 @@ pub enum RecoveryHydrationStub {
 }
 
 impl RecoveryHydrationStub {
-    // `crates/vb_storage/src/recovery/types/hydration.rs:23`. Production
+    // `crates/vb_storage/src/recovery/types/hydration.rs:23-29`. Production
     #[verifier::external]
     pub fn summary(&self) -> RecoveryRuntimeSummaryStub {
         match *self {
@@ -103,17 +103,17 @@ impl RecoveryHydrationStub {
     }
 }
 
-// UnsupportedRecoveryState stub — types/unsupported.rs:3-9
-// `crates/vb_storage/src/recovery/types/unsupported.rs:3-9`. All four fields
+// UnsupportedRecoveryState stub — types/unsupported.rs:3-13
+// `crates/vb_storage/src/recovery/types/unsupported.rs:3-13`. All four fields
 #[derive(Clone, Copy)]
 pub struct UnsupportedRecoveryStateStub {
-    // Mirror of `slot_values: bool` at types/unsupported.rs:6.
+    // Mirror of `slot_values: bool` at types/unsupported.rs:9.
     pub slot_values: bool,
-    // Mirror of `slot_taint: bool` at types/unsupported.rs:8.
+    // Mirror of `slot_taint: bool` at types/unsupported.rs:10.
     pub slot_taint: bool,
-    // Mirror of `action_payloads: bool` at types/unsupported.rs:9.
+    // Mirror of `action_payloads: bool` at types/unsupported.rs:11.
     pub action_payloads: bool,
-    // Mirror of `pending_actions: bool` at types/unsupported.rs:10.
+    // Mirror of `pending_actions: bool` at types/unsupported.rs:12.
     pub pending_actions: bool,
 }
 

@@ -1,5 +1,5 @@
-//   - `vb_core::ids::WorkflowDigest`             (crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:182-194)
-// Production `crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:182-194`
+//   - `vb_core::ids::WorkflowDigest`             (crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:191-193)
+// Production `crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:191-193`
 //   - `vb_core::ids::ActionId`                   (crates/vb_core/src/ids/mod.rs:52)
 //                                                 (crates/vb_storage/src/admission/proof.rs:4-8)
 //   - `vb_storage::admission::VerificationProof` (crates/vb_storage/src/admission/proof.rs:36-49)
@@ -19,11 +19,11 @@
 #![allow(dead_code)]
 #![allow(non_snake_case)]
 
-// `crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:182-194`. Production is
+// `crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:191-193`. Production is
 #[derive(Clone, Copy)]
 pub struct WorkflowDigest(pub u64);
 
-// `crates/vb_core/src/ids/mod.rs:52` (macro at mod.rs:24-55). Production is
+// `crates/vb_core/src/ids/mod.rs:52` (`numeric_id!` invocation; macro at `crates/vb_core/src/ids/mod.rs:7-35`). Production is
 #[derive(Clone, Copy)]
 pub struct ActionId(pub u16);
 
@@ -165,8 +165,8 @@ pub struct AcceptedArtifact {
 // `crates/vb_storage/src/admission/proof.rs:63-78` forces gate_count 0,
 // admission/proof.rs:82-98, which also leaves the idempotency slices and
 // `crates/vb_storage/src/admission/verification.rs:33-45` then sets
-// `submit_artifact_with_contracts` (admission.rs:96-105) performs no
-// `submit_prepared_artifact` (admission.rs:114-136) which owns the Strict
+// `submit_artifact_with_contracts` (`crates/vb_storage/src/admission.rs:51-59`) performs no
+// `submit_prepared_artifact` (`crates/vb_storage/src/admission.rs:61-78`) which owns the Strict
 // `crates/vb_storage/src/admission/verification.rs:56-84`, which
 // at `crates/vb_runtime/src/admission/artifact_envelope_tests.rs:183-229`),
 // after `checked_evidence_schema` at verification.rs:98-110 has
@@ -195,7 +195,8 @@ fn evidence_is_verified_at_current_schema(evidence: &ArtifactEvidence) -> bool {
     }
 }
 
-// at `crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:180`.
+// Model equality wrapper for derived `PartialEq` on production `WorkflowDigest`
+// at `crates/vb_core/src/ids/parts/chunk_001_custom_types.rs:191-193`; production has no `digest_eq` function.
 #[verifier::external]
 pub fn digest_eq(a: &WorkflowDigest, b: &WorkflowDigest) -> bool {
     a.0 == b.0

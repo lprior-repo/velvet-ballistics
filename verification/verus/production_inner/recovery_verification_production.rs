@@ -43,13 +43,13 @@ verus! {
 // `crates/vb_storage/src/recovery/types/unsupported.rs:8-13`. The stub is a
 #[derive(Clone, Copy)]
 pub struct UnsupportedRecoveryStateStub {
-    // Mirror of production `slot_values: bool` at types/unsupported.rs:6.
+    // Mirror of production `slot_values: bool` at types/unsupported.rs:9.
     pub slot_values: bool,
-    // Mirror of production `slot_taint: bool` at types/unsupported.rs:8.
+    // Mirror of production `slot_taint: bool` at types/unsupported.rs:10.
     pub slot_taint: bool,
-    // Mirror of production `action_payloads: bool` at types/unsupported.rs:9.
+    // Mirror of production `action_payloads: bool` at types/unsupported.rs:11.
     pub action_payloads: bool,
-    // Mirror of production `pending_actions: bool` at types/unsupported.rs:10.
+    // Mirror of production `pending_actions: bool` at types/unsupported.rs:12.
     pub pending_actions: bool,
 }
 

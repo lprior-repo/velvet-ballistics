@@ -7,8 +7,8 @@
 //   - `MirrorQueueCapacity::new`                     <- crates/vb_ipc/src/bounded.rs:13-15
 //   - `MirrorMaxPayloadBytes` (struct)               <- crates/vb_ipc/src/bounded.rs:24
 //   - `MirrorMaxPayloadBytes::new`                   <- crates/vb_ipc/src/bounded.rs:32-34
-//   - `MirrorBoundedPayload` (struct)                <- crates/vb_ipc/src/bounded.rs:41
-//   - `MirrorBoundedPayload::new`                    <- crates/vb_ipc/src/bounded.rs:45-53
+//   - `MirrorBoundedPayload` (struct)                <- crates/vb_ipc/src/bounded.rs:41-43
+//   - `MirrorBoundedPayload::new`                    <- crates/vb_ipc/src/bounded.rs:45-54
 //   - `MirrorMemoryIngress` (struct)                 <- crates/vb_ipc/src/ingress.rs:59-62
 //   - `MirrorMemoryIngress::bounded`                 <- crates/vb_ipc/src/ingress.rs:66-69
 //   - `MirrorMemoryIngress::try_submit`              <- crates/vb_ipc/src/ingress.rs:78-80, 107-112
@@ -21,11 +21,11 @@
 // Mirror of `crates/vb_ipc/src/error.rs:8-36` `IpcError` enum,
 #[derive(Clone, Copy)]
 pub enum MirrorIpcError {
-    // Mirror of production `IpcError::Full` at error.rs:13.
+    // Mirror of production `IpcError::Full` at `crates/vb_ipc/src/error.rs:12`.
     Full,
-    // Mirror of production `IpcError::Disconnected` at error.rs:16.
+    // Mirror of production `IpcError::Disconnected` at `crates/vb_ipc/src/error.rs:14`.
     Disconnected,
-    // at error.rs:19-24.
+    // at `crates/vb_ipc/src/error.rs:15-16`.
     PayloadTooLarge {
         actual: usize,
         limit: usize,
@@ -60,14 +60,14 @@ impl MirrorMaxPayloadBytes {
     }
 }
 
-// `crates/vb_ipc/src/bounded.rs:41`. The mirror tracks the byte
+// `crates/vb_ipc/src/bounded.rs:41-43`. The mirror tracks the byte
 #[derive(Clone, Copy)]
 pub struct MirrorBoundedPayload {
     pub bytes_len: usize,
 }
 
 impl MirrorBoundedPayload {
-    // `crates/vb_ipc/src/bounded.rs:45-53`.
+    // `crates/vb_ipc/src/bounded.rs:45-54`.
     #[verifier::external]
     pub fn new(payload_len: usize, max: MirrorMaxPayloadBytes) -> Result<Self, MirrorIpcError> {
         if payload_len > max.value {
