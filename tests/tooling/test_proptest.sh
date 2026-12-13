@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Proptest invariants (P01-P06)
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 PASSED=0; FAILED=0
@@ -19,7 +18,6 @@ run_test() {
 test_p01() {
   local s="$ROOT/scripts/kani-list.sh"
   [ -f "$s" ] || { printf 'SKIP: no kani-list.sh\n'; return 0; }
-  # Anti-invariant: random non-package name must exit non-zero
   local out; out="$("$s" "zzz_not_a_real_pkg_$(date +%s)" 2>&1)"; local rc=$?
   [ "$rc" -ne 0 ] || { printf 'accepted non-existent package (exit 0)\n'; return 1; }
 }
@@ -32,7 +30,6 @@ test_p02() {
     [ "$rc" -eq 2 ] || { printf '%s should exit 2, got %d\n' "$sel" "$rc"; return 1; }
     echo "$out" | grep -qi 'unsupported' || { printf '%s missing unsupported\n' "$sel"; return 1; }
   done
-  # Anti-invariant: valid flag must NOT trigger "unsupported" rejection
   local out; out="$("$s" vb_core --message-format human 2>&1)" || true
   if echo "$out" | grep -qi 'unsupported'; then
     printf '--message-format incorrectly rejected\n'; return 1
@@ -42,7 +39,6 @@ test_p02() {
 test_p03() {
   local s="$ROOT/scripts/guard-zero-tests.sh"
   [ -f "$s" ] || { printf 'SKIP: no guard-zero-tests.sh\n'; return 0; }
-  # N=0 patterns must exit 1
   for pat in \
     'printf "running 0 tests\n"; exit 0' \
     'printf "running 0 tests\n"; printf "test result: ok. 0 passed; 0 failed\n"; exit 0'; do
@@ -50,7 +46,6 @@ test_p03() {
     local out; out="$("$s" -- "$fake" 2>&1)"; local rc=$?; rm -f "$fake"
     [ "$rc" -eq 1 ] || { printf 'N=0 pattern exited %d, expected 1\n' "$rc"; return 1; }
   done
-  # N>0 patterns must exit 0
   for pat in \
     'printf "running 5 tests\n"; exit 0' \
     'printf "running 1 tests\n"; printf "test result: ok. 1 passed; 0 failed\n"; exit 0'; do
@@ -68,7 +63,6 @@ test_p04() {
   source "$ROOT/scripts/kani-json-helper.sh"
   local helper_bin; helper_bin="$(kani_json_helper_build)"
 
-  # Behavioral property: ∀ packages with real cargo kani → output JSON is valid
   local tmp; tmp="$(mktemp -d "$SCRATCH_ROOT/case.XXXXXXXX")"; trap 'rm -rf "$tmp"' RETURN
   local failures=0
   for pkg in vb_core vb_runtime; do
@@ -93,7 +87,6 @@ test_p04() {
 test_p05() {
   local s="$ROOT/scripts/flux-check-package.sh"
   [ -f "$s" ] || { printf 'SKIP: no flux-check-package.sh\n'; return 0; }
-  # Determinism: same input must produce same exit code
   local r1 r2
   "$s" vb_core --lib >/dev/null 2>&1; r1=$?
   "$s" vb_core --lib >/dev/null 2>&1; r2=$?

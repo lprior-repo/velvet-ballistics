@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# **PO-vb-hbav-033**: CI error exhaustiveness check script.
-#
-# Compares fuzz oracle function bodies against production error enum definitions.
-# Exits 0 when every checked oracle body mentions every current production
-# variant. Exits non-zero when variants are missing or inputs cannot be parsed.
-#
-# Usage: bash scripts/check-error-exhaustiveness.sh
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

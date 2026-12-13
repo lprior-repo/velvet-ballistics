@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Integration tests for guard-zero-tests.sh (I21-I29)
-# NOTE: guard-zero-tests.sh has pipefragility (FIND-SHVXY-001)
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 SCRIPT="$ROOT/scripts/guard-zero-tests.sh"
@@ -69,16 +67,10 @@ test_i27() {
 }
 
 test_i28() {
-  # Behavioral test: feed intentionally unparseable output to guard-zero-tests.sh
-  # Create a fake test command that produces output matching none of the known patterns
-  # NOTE: guard-zero-tests.sh has pipefragility (FIND-SHVXY-001) — it exits via
-  # `set -e` on a failed grep|head pipeline before reaching the "could not parse" printf.
-  # The exit 1 behavior is still correct (fail-closed on unparseable output).
   local fake; fake="$(mktemp)"
   printf '#!/usr/bin/env bash\nprintf "garbled output: something unrecognizable\\n"; printf "no known patterns here\\n"; exit 0\n' > "$fake"; chmod +x "$fake"
   local out; out="$("$SCRIPT" -- "$fake" 2>&1)"; local rc=$?; rm -f "$fake"
   [ "$rc" -eq 1 ] || { printf 'expected exit 1 for unparseable output, got %d\n' "$rc"; return 1; }
-  # Exit 1 proves fail-closed; exit 0 would mean vacuous pass
 }
 
 test_i29() {

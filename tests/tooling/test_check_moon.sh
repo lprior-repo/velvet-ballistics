@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Behavioral tests for scripts/check-moon.sh (vb-rdpft).
-# Uses fake `moon` doubles on controlled PATHs plus live checks against the
-# real system impostor (~/.cargo/bin/moon) and validated moon
-# (~/.moon/bin/moon); live checks skip when the binary is absent.
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 SCRIPT="$ROOT/scripts/check-moon.sh"
@@ -17,8 +13,6 @@ run_test() {
   else printf 'FAIL\n'; [ -n "$out" ] && printf '%s\n' "$out" | sed 's/^/    /'; FAILED=$((FAILED+1)); fi
 }
 
-# make_fake DIR KIND: installs DIR/moon printing hello-world (impostor) or a
-# version line (real), ignoring argv and exiting 0 like the observed binaries.
 make_fake() {
   local dir="$1" kind="$2"
   mkdir -p "$dir"
@@ -56,8 +50,6 @@ test_rejects_impostor() {
 }
 
 test_no_silent_substitution() {
-  # Impostor first on PATH, real moon later: must still fail closed rather
-  # than quietly switching to the later binary.
   local bad good; bad="$(mktemp -d)"; good="$(mktemp -d)"
   make_fake "$bad" impostor; make_fake "$good" real
   local out rc
@@ -104,7 +96,6 @@ test_moon_bin_override_impostor() {
 }
 
 test_live_system_impostor() {
-  # Ties the guard to the real-world evidence: the actual ~/.cargo/bin/moon.
   [ -x "$HOME/.cargo/bin/moon" ] || { printf 'SKIP (no ~/.cargo/bin/moon)\n'; return 0; }
   local out rc
   set +e; out="$(MOON_BIN="$HOME/.cargo/bin/moon" bash "$SCRIPT" 2>&1)"; rc=$?; set -e

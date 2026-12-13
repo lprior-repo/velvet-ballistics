@@ -66,9 +66,6 @@ for target in "${targets[@]}"; do
 
   evidence_file="$EVIDENCE_DIR/$(basename "${target%.rs}").txt"
   declare -A VERUS_FILE_FLAGS=(
-    # Verus currently hits an internal lifetime-erasure error on this
-    # production-bound mirror; --no-lifetime is the tool-suggested workaround
-    # and does not change the spec contracts checked by this target.
     [budget_bounded]="--no-lifetime"
   )
   stem="$(basename "${target%.rs}")"
