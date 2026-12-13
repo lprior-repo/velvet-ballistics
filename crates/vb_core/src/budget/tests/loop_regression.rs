@@ -1,10 +1,4 @@
-// =========================================================================
-// Security regression tests: loop-aware step counting
-// =========================================================================
 
-/// Verifies that a ForEachStart loop multiplies body steps by the limit.
-/// Workflow: ForEachStart(limit=5, body=1, done=2) -> Nop -> Finish
-/// Expected: 1 (header) + 5 * 1 (body * iterations) + 1 (Finish) = 7
 #[test]
 fn budget_foreach_loop_multiplies_body_steps() {
     let nodes = vec![
@@ -41,9 +35,6 @@ fn budget_foreach_loop_multiplies_body_steps() {
     );
 }
 
-/// Verifies that a RepeatStart loop multiplies body steps by max_attempts.
-/// Workflow: RepeatStart(max=3, body=1, done=2) -> Nop -> Finish
-/// Expected: 1 (header) + 3 * 1 (body * attempts) + 1 (Finish) = 5
 #[test]
 fn budget_repeat_loop_multiplies_body_steps() {
     let nodes = vec![
@@ -78,18 +69,6 @@ fn budget_repeat_loop_multiplies_body_steps() {
     );
 }
 
-/// Verifies nested loop step counting multiplies correctly.
-/// Outer ForEachStart(limit=10, body=1, done=4)
-///   Inner ForEachStart(limit=10, body=2, done=3)
-///     Nop (node 2)
-///   ForEachJoin (node 3)
-/// ForEachJoin (node 4)
-///
-/// Inner: body_count=1, product = 1*10=10, inner total = 1+10+1 = 12.
-/// Outer body region: node1=12, node2=1, node3=1 = 14.
-/// Wait — body_count counts distinct nodes in the region, inner ForEachStart(1) itself
-/// is counted as 1, then its body is 1*10=10, then ForEachJoin(3) is 1. So region for
-/// outer body = 1 + 10 + 1 = 12. Outer: product = 12*10 = 120, total = 1+120+1 = 122.
 #[test]
 fn budget_nested_loop_multiplies_correctly() {
     let nodes = vec![
@@ -146,13 +125,6 @@ fn budget_nested_loop_multiplies_correctly() {
     );
 }
 
-/// Security regression: a workflow with loops that previously appeared as a
-/// small step count (unique nodes only) now correctly reports the worst-case
-/// multiplied count, which should exceed the default policy.
-///
-/// ForEachStart(limit=1000, body=1, done=2) -> Nop -> Finish
-/// Old: 3 steps (passed policy).
-/// New: 1 + 1000*1 + 1 = 1002 steps (still under 1M policy, but realistic).
 #[test]
 fn budget_large_loop_counted_realistically() {
     let nodes = vec![
@@ -185,7 +157,6 @@ fn budget_large_loop_counted_realistically() {
 
     assert!(budget.is_some(), "large loop should count 1002 steps not 3");
 
-    // The default policy (1M steps) should accept this
     let budget_val = budget.as_ref().unwrap();
     assert!(
         BoundednessPolicy::DEFAULT.validate(budget_val).is_ok(),
@@ -193,7 +164,6 @@ fn budget_large_loop_counted_realistically() {
     );
 }
 
-/// Verifies that a CollectStart loop multiplies body steps by the limit.
 #[test]
 fn budget_collect_loop_multiplies_body_steps() {
     let nodes = vec![
@@ -230,7 +200,6 @@ fn budget_collect_loop_multiplies_body_steps() {
     );
 }
 
-/// Verifies that StepBudget clamps values above MAX_STEP_BUDGET.
 #[test]
 fn step_budget_clamps_above_max() {
     let budget = StepBudget::new(crate::limits::MAX_STEP_BUDGET + 100);
@@ -241,7 +210,6 @@ fn step_budget_clamps_above_max() {
     );
 }
 
-/// Verifies that StepBudget::MAX equals MAX_STEP_BUDGET.
 #[test]
 fn step_budget_max_equals_limit() {
     assert_eq!(
@@ -251,7 +219,6 @@ fn step_budget_max_equals_limit() {
     );
 }
 
-/// Verifies that StepBudget zero budget exhausts immediately.
 #[test]
 fn step_budget_zero_exhausts_immediately() {
     let mut budget = StepBudget::new(0);

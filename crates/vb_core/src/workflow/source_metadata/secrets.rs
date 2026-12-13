@@ -1,11 +1,9 @@
-//! Immutable, name-only secret input bindings and restored-root checks.
 use crate::workflow::{CompiledNodeKind as K, CompiledWorkflow, WorkflowError, WorkflowParts};
 use crate::{
     CompiledInputConstraint, CoreError, CoreResult, InputSlotKind, SlotIdx, SlotValue, Taint,
 };
 
 impl super::CompiledSecretRequirement {
-    /// Creates a table-relative presence-only requirement without an input root.
     #[must_use]
     pub const fn new(alias: crate::SymbolId, requirement: crate::SymbolId) -> Self {
         Self {
@@ -15,7 +13,6 @@ impl super::CompiledSecretRequirement {
         }
     }
 
-    /// Binds a presence-only requirement to an immutable secret input root.
     #[must_use]
     pub const fn with_slot(
         alias: crate::SymbolId,
@@ -29,14 +26,12 @@ impl super::CompiledSecretRequirement {
         }
     }
 
-    /// Input root carrying the opaque requirement reference, when executable.
     #[must_use]
     pub const fn slot(self) -> Option<SlotIdx> {
         self.slot
     }
 }
 
-/// Checks secret roots against their compiler-retained declaration and writers.
 pub fn validate(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     let Some(metadata) = &parts.source_metadata else {
         return Ok(());
@@ -75,7 +70,6 @@ pub fn validate(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     Ok(())
 }
 
-/// Validates canonical supplied or recovered roots without granting host presence.
 pub fn validate_roots(
     workflow: &CompiledWorkflow,
     roots: &[(SlotIdx, SlotValue, Taint)],
@@ -98,7 +92,6 @@ pub fn validate_roots(
     Ok(())
 }
 
-/// Restored frames must retain every immutable secret root initialized at admission.
 pub fn validate_runtime_roots(
     workflow: &CompiledWorkflow,
     roots: &[(SlotIdx, SlotValue, Taint)],

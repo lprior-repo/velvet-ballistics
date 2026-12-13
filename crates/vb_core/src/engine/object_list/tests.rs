@@ -18,8 +18,6 @@ fn test_frame(slot_count: u16) -> Result<crate::frame::RunFrame, String> {
         .map_err(|e| e.to_string())
 }
 
-// ===== build_object tests =====
-
 #[test]
 fn build_object_empty_fields_creates_empty_object() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -55,8 +53,6 @@ fn build_object_rejects_out_of_bounds_slot() -> Result<(), String> {
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
-// ===== build_object_with_taint tests =====
 
 #[test]
 fn build_object_with_taint_all_clean_produces_clean() -> Result<(), String> {
@@ -120,8 +116,6 @@ fn build_object_with_taint_joins_derived_from_secret() -> Result<(), String> {
     ensure_equal(taint, Taint::DerivedFromSecret)
 }
 
-// ===== build_list tests =====
-
 #[test]
 fn build_list_empty_items_creates_empty_list() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -177,8 +171,6 @@ fn build_list_rejects_out_of_bounds_slot_without_inserting() -> Result<(), Strin
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
-
-// ===== build_list_with_taint tests =====
 
 #[test]
 fn build_list_with_taint_all_clean_produces_clean() -> Result<(), String> {
@@ -254,7 +246,6 @@ fn build_list_with_taint_rejects_out_of_bounds_slot() {
 fn build_object_with_taint_rejects_uninitialized_slot() {
     let mut store = ValueStore::new();
     let run = test_frame(2).expect("frame");
-    // Slot 0 is uninitialized
     let result = build_object_with_taint(&mut store, &run, &[(SymbolId::new(0), SlotIdx::new(0))]);
     assert_eq!(
         result,
@@ -268,7 +259,6 @@ fn build_object_with_taint_rejects_uninitialized_slot() {
 fn build_list_with_taint_rejects_uninitialized_slot() {
     let mut store = ValueStore::new();
     let run = test_frame(2).expect("frame");
-    // Slot 0 is uninitialized
     let result = build_list_with_taint(&mut store, &run, &[SlotIdx::new(0)]);
     assert_eq!(
         result,

@@ -1,24 +1,20 @@
 use super::CheckpointTransportError as Error;
 
-/// No-allocation postcard cursor for checkpoint structural preflight.
 pub struct CheckpointWireCursor<'a> {
     remaining: &'a [u8],
 }
 
 impl<'a> CheckpointWireCursor<'a> {
-    /// Borrows bytes; no untrusted containers are deserialized.
     #[must_use]
     pub const fn new(bytes: &'a [u8]) -> Self {
         Self { remaining: bytes }
     }
 
-    /// Remaining input, also used to bind complete private runtime witnesses.
     #[must_use]
     pub const fn remaining(&self) -> &'a [u8] {
         self.remaining
     }
 
-    /// Takes an exact checked byte range.
     pub fn take(&mut self, count: usize) -> Result<&'a [u8], Error> {
         let value = self
             .remaining
@@ -31,7 +27,6 @@ impl<'a> CheckpointWireCursor<'a> {
         Ok(value)
     }
 
-    /// Reads a canonical unsigned postcard integer with its exact bit width.
     pub fn unsigned(&mut self, bits: u32) -> Result<u64, Error> {
         if bits == 0 || bits > 64 {
             return Err(Error::InvalidLimit);
@@ -59,7 +54,6 @@ impl<'a> CheckpointWireCursor<'a> {
         Err(Error::Malformed("integer_overflow"))
     }
 
-    /// Reads a bounded sequence length before any reservation.
     pub fn length(&mut self, limit: usize, field: &'static str) -> Result<usize, Error> {
         let count = usize::try_from(self.unsigned(64)?).map_err(|_| Error::Overflow)?;
         if count > limit {
@@ -68,7 +62,6 @@ impl<'a> CheckpointWireCursor<'a> {
         Ok(count)
     }
 
-    /// Checks an exact known canonical sequence, without decoding its fields.
     pub fn matching(&mut self, bytes: &[u8]) -> Result<(), Error> {
         if self.take(bytes.len())? != bytes {
             return Err(Error::Malformed("authority_bytes"));
@@ -76,7 +69,6 @@ impl<'a> CheckpointWireCursor<'a> {
         Ok(())
     }
 
-    /// Checks a taint discriminant without allocating an error string.
     pub fn taint(&mut self) -> Result<(), Error> {
         if self.unsigned(32)? > 4 {
             return Err(Error::Malformed("taint"));
@@ -84,7 +76,6 @@ impl<'a> CheckpointWireCursor<'a> {
         Ok(())
     }
 
-    /// Checks the complete scalar/handle schema; values never own nested data.
     pub fn value(&mut self) -> Result<(), Error> {
         match self.unsigned(32)? {
             0 => Ok(()),

@@ -9,10 +9,6 @@ use crate::limits::{
 use crate::value::{ConstValue, FiniteF64, SlotValue, Taint};
 use bytes::Bytes;
 
-// =============================================================================
-// 1. Symbol Interning
-// =============================================================================
-
 #[test]
 fn symbol_intern_stores_and_retrieves_string() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -100,10 +96,6 @@ fn symbol_intern_rejects_over_max_length() -> Result<(), String> {
         other => Err(format!("expected symbol_bytes limit, got {other:?}")),
     }
 }
-
-// =============================================================================
-// 2. List Operations
-// =============================================================================
 
 #[test]
 fn list_create_and_iterate_all_elements() -> Result<(), String> {
@@ -200,10 +192,6 @@ fn list_rejects_payload_over_hard_bound() -> Result<(), String> {
         other => Err(format!("expected list_items limit, got {other:?}")),
     }
 }
-
-// =============================================================================
-// 3. Object Operations
-// =============================================================================
 
 #[test]
 fn object_field_lookup_by_key_resolves_value() -> Result<(), String> {
@@ -341,10 +329,6 @@ fn object_missing_field_returns_object_field_not_found() -> Result<(), String> {
     }
 }
 
-// =============================================================================
-// 4. Blob Storage
-// =============================================================================
-
 #[test]
 fn blob_stores_and_retrieves_binary_data() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -423,10 +407,6 @@ fn blob_rejects_over_max_size() -> Result<(), String> {
         other => Err(format!("expected blob_bytes limit, got {other:?}")),
     }
 }
-
-// =============================================================================
-// 5. Handle-Based Access
-// =============================================================================
 
 #[test]
 fn handle_valid_after_insert_symbol() -> Result<(), String> {
@@ -563,10 +543,6 @@ fn handle_object_field_on_forged_object_id_returns_error() {
     );
 }
 
-// =============================================================================
-// 6. Value Type Correctness (Store-Integrated)
-// =============================================================================
-
 #[test]
 fn value_store_accepts_all_primitive_slot_values_in_list() -> Result<(), String> {
     let mut store = ValueStore::new();
@@ -676,10 +652,6 @@ fn value_const_to_slot_all_variants_roundtrip_in_store() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// 7. Value Equality / Comparison
-// =============================================================================
-
 #[test]
 fn slot_value_equality_null_distinct_from_bool_false() {
     assert_ne!(SlotValue::Null, SlotValue::Bool(false));
@@ -725,10 +697,6 @@ fn slot_value_clone_preserves_equality_when_stored_in_list() -> Result<(), Strin
     }
     Ok(())
 }
-
-// =============================================================================
-// 8. Store Integrity: Clone, Counts, Capacities
-// =============================================================================
 
 #[test]
 fn store_clone_produces_equal_store() -> Result<(), String> {
@@ -897,10 +865,6 @@ fn store_capacity_rejected_insert_does_not_mutate() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// 9. Serialization Roundtrip (Postcard)
-// =============================================================================
-
 #[test]
 fn postcard_roundtrip_slot_value_null() -> Result<(), String> {
     let val = SlotValue::Null;
@@ -990,10 +954,6 @@ fn postcard_roundtrip_taint_all_variants() -> Result<(), String> {
     }
     Ok(())
 }
-
-// =============================================================================
-// 10. Taint Propagation Through Stores
-// =============================================================================
 
 #[test]
 fn taint_list_insert_clean_default_taint_is_clean() -> Result<(), String> {
@@ -1102,10 +1062,6 @@ fn taint_object_duplicate_key_first_wins_for_taint() -> Result<(), String> {
     Ok(())
 }
 
-// =============================================================================
-// 11. Kani Verification Harnesses
-// =============================================================================
-
 #[cfg(kani)]
 mod kani {
     use super::*;
@@ -1169,10 +1125,6 @@ mod kani {
         }
     }
 }
-
-// =============================================================================
-// 12. Proptest Properties
-// =============================================================================
 
 proptest::proptest! {
     #[test]

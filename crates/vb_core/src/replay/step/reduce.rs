@@ -12,9 +12,6 @@ use super::iter::{
 use super::nodes::{advance_to_next, replay_jump};
 use super::types::ReplayAction;
 
-/// Replays `ReduceStart`: initializes the accumulator from the constant pool,
-/// binds the first item, and writes the remaining tail as iterator state.
-/// Mirrors `vb_runtime::primitives::reduce::reduce_start`.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn replay_reduce_start(
     plan: &CompiledWorkflow,
@@ -85,9 +82,6 @@ pub(super) fn replay_reduce_start(
     replay_jump(run, body)
 }
 
-/// Replays `ReduceNext`: advances the iterator, binds the next item, or
-/// exits. Mirrors `reduce_next_with_policy`; the legacy body-entry re-arm is
-/// a no-op in replay because replay never marks step states.
 pub(super) fn replay_reduce_next(
     run: &mut RunFrame,
     store: &mut ValueStore,
@@ -103,8 +97,6 @@ pub(super) fn replay_reduce_next(
     let state_items = store.list(state_id).map_err(|_| ReplayError::Internal {
         reason: "reduce iterator state missing during replay",
     })?;
-    // The compact cursor state is always a 2-element list; an empty list is a
-    // corrupted handle, not exhaustion. decode_iterator_state owns that refusal.
     let (source_id, cursor) = decode_iterator_state(state_items)?;
     let source = store.list(source_id).map_err(|_| ReplayError::Internal {
         reason: "reduce source list missing during replay",
@@ -143,8 +135,6 @@ pub(super) fn replay_reduce_next(
     replay_jump(run, body)
 }
 
-/// Replays `ReduceFinish`: writes the final accumulator to the output.
-/// Mirrors `vb_runtime::primitives::reduce::reduce_finish`.
 pub(super) fn replay_reduce_finish(
     run: &mut RunFrame,
     node: &CompiledNode,

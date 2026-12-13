@@ -30,9 +30,6 @@ pub(super) fn preflight_writes(
     Ok(())
 }
 
-/// Shared deterministic helpers for loop-primitive replay (`for_each`,
-/// `reduce`). Mirrors `vb_runtime::primitives::helpers` without depending on
-/// the runtime crate.
 pub(super) fn expect_list_value(value: SlotValue) -> Result<ListId, ReplayError> {
     match value {
         SlotValue::List(id) => Ok(id),
@@ -42,7 +39,6 @@ pub(super) fn expect_list_value(value: SlotValue) -> Result<ListId, ReplayError>
     }
 }
 
-/// Requires the node's declared output slot.
 pub(super) fn replay_output(
     node: &CompiledNode,
     reason: &'static str,
@@ -50,7 +46,6 @@ pub(super) fn replay_output(
     node.output.slot().ok_or(ReplayError::Internal { reason })
 }
 
-/// Requires the node's routing continuation step.
 pub(super) fn replay_next(
     node: &CompiledNode,
     reason: &'static str,
@@ -61,8 +56,6 @@ pub(super) fn replay_next(
         .ok_or(ReplayError::Internal { reason })
 }
 
-/// Builds the 2-element iterator state list encoding `(source_id, cursor)`,
-/// mirroring the executor's cursor-based iterator state.
 pub(super) fn build_iterator_state(
     source: ListId,
     cursor: usize,
@@ -77,7 +70,6 @@ pub(super) fn build_iterator_state(
     ]))
 }
 
-/// Decodes a 2-element iterator state list into `(source_id, cursor)`.
 pub(super) fn decode_iterator_state(items: &[SlotValue]) -> Result<(ListId, usize), ReplayError> {
     if items.len() != 2 {
         return Err(ReplayError::Internal {
@@ -109,7 +101,6 @@ pub(super) fn decode_iterator_state(items: &[SlotValue]) -> Result<(ListId, usiz
     Ok((ListId::new(source_id), cursor))
 }
 
-/// Advances an iterator cursor, mirroring the executor overflow guard.
 pub(super) fn advance_cursor(cursor: usize) -> Result<usize, ReplayError> {
     cursor.checked_add(1).ok_or(ReplayError::Internal {
         reason: "iterator cursor overflow during replay",

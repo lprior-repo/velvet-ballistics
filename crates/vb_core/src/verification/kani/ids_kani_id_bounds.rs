@@ -1,10 +1,3 @@
-//! Kani harnesses proving ID newtype `as_usize` never panics.
-//!
-//! All `checked_index!` types wrap `u16` and use `usize::from(self.0)`.
-//! Since `usize` is at least 16 bits on all platforms, this conversion is
-//! infallible. `FanoutLimit::as_usize` uses `try_from` with a saturating
-//! fallback to `usize::MAX`, so it also never panics.
-
 #![forbid(unsafe_code)]
 
 use super::*;

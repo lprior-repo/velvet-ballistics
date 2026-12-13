@@ -1,21 +1,9 @@
-//! vb-jpq7.33 GOD RULE 2 FIX: Proofs that call actual production functions.
-//!
-//! Each `#[kani::proof]` function below directly calls production code from
-//! this crate, not local models. This file is included via `pub mod` in mod.rs.
-//!
-//! Obligations covered: PO-010, PO-012 (StepBudget), PO-001, PO-003 (Taint lattice)
-
 #![forbid(unsafe_code)]
 
 use crate::engine::signals::StepBudget;
 use crate::limits::MAX_STEP_BUDGET;
 use crate::value::{Taint, join_taint};
 
-// ───────────────────────────────────────────────────────────
-// PO-010: StepBudget::try_take — calls PRODUCTION StepBudget::try_take
-// ───────────────────────────────────────────────────────────
-
-/// PO-010 H1: try_take never panics, remaining always bounded
 #[kani::proof]
 #[kani::unwind(12)]
 fn vbjpq733_step_budget_try_take_no_panic() {
@@ -28,7 +16,6 @@ fn vbjpq733_step_budget_try_take_no_panic() {
     );
 }
 
-/// PO-010 H2: production StepBudget::new ensures remaining <= MAX_STEP_BUDGET
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_step_budget_remaining_bounded() {
@@ -40,7 +27,6 @@ fn vbjpq733_step_budget_remaining_bounded() {
     );
 }
 
-/// PO-010 H3: zero budget returns Ok(false)
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_step_budget_zero_returns_false() {
@@ -53,7 +39,6 @@ fn vbjpq733_step_budget_zero_returns_false() {
     }
 }
 
-/// PO-010 H4: positive budget decrements by 1
 #[kani::proof]
 #[kani::unwind(12)]
 fn vbjpq733_step_budget_positive_decrements() {
@@ -69,11 +54,6 @@ fn vbjpq733_step_budget_positive_decrements() {
     }
 }
 
-// ───────────────────────────────────────────────────────────
-// PO-012: StepBudget::new clamp — calls PRODUCTION StepBudget::new
-// ───────────────────────────────────────────────────────────
-
-/// PO-012 H1: production StepBudget::new clamps value > MAX_STEP_BUDGET
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_step_budget_new_clamp_above_max() {
@@ -86,7 +66,6 @@ fn vbjpq733_step_budget_new_clamp_above_max() {
     );
 }
 
-/// PO-012 H2: production StepBudget::new passes through value <= MAX
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_step_budget_new_pass_through() {
@@ -99,7 +78,6 @@ fn vbjpq733_step_budget_new_pass_through() {
     );
 }
 
-/// PO-012 H3: clamp is idempotent
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_step_budget_new_clamp_idempotent() {
@@ -112,7 +90,6 @@ fn vbjpq733_step_budget_new_clamp_idempotent() {
     );
 }
 
-/// PO-012 H4: MAX constant equals MAX_STEP_BUDGET
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_step_budget_max_equals_constant() {
@@ -121,10 +98,6 @@ fn vbjpq733_step_budget_max_equals_constant() {
         "MAX.remaining() == MAX_STEP_BUDGET",
     );
 }
-
-// ───────────────────────────────────────────────────────────
-// PO-001: join_taint lattice laws — calls PRODUCTION join_taint
-// ───────────────────────────────────────────────────────────
 
 fn taint_discriminant(t: Taint) -> u8 {
     match t {
@@ -136,7 +109,6 @@ fn taint_discriminant(t: Taint) -> u8 {
     }
 }
 
-/// PO-001 H1: production join_taint is commutative
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_join_taint_commutative() {
@@ -148,7 +120,6 @@ fn vbjpq733_join_taint_commutative() {
     );
 }
 
-/// PO-001 H2: production join_taint is associative
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_join_taint_associative() {
@@ -161,7 +132,6 @@ fn vbjpq733_join_taint_associative() {
     );
 }
 
-/// PO-001 H3: production join_taint is idempotent
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_join_taint_idempotent() {
@@ -169,7 +139,6 @@ fn vbjpq733_join_taint_idempotent() {
     kani::assert(join_taint(a, a) == a, "join_taint must be idempotent");
 }
 
-/// PO-001 H4: Clean is identity element
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_join_taint_clean_identity() {
@@ -184,7 +153,6 @@ fn vbjpq733_join_taint_clean_identity() {
     );
 }
 
-/// PO-001 H5: monotonicity — discriminant never decreases
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_join_taint_monotonic() {
@@ -200,7 +168,6 @@ fn vbjpq733_join_taint_monotonic() {
     kani::assert(discs[2] >= discs[1], "result disc >= b disc");
 }
 
-/// PO-003 H1: Random > Secret in lattice
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_join_taint_random_secret() {
@@ -210,7 +177,6 @@ fn vbjpq733_join_taint_random_secret() {
     );
 }
 
-/// PO-003 H2: TimeDependent is top
 #[kani::proof]
 #[kani::unwind(4)]
 fn vbjpq733_join_taint_time_top() {

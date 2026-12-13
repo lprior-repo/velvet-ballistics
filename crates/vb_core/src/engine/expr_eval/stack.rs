@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Expression evaluation stack.
 
 use super::taints::OperandTaints;
 use crate::errors::EngineError;

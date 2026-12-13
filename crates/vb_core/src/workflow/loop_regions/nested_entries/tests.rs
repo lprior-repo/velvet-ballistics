@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! These tests exercise the cold leaf through constructor-validated topology.
-//! They do not prove the separate runtime entry gate or activation preflight.
 
 #[path = "builders.rs"]
 mod builders;

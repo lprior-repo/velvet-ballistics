@@ -58,12 +58,11 @@ fn apply_metrics(b: &mut WholeWorkflowBudget, m: &Metrics) -> Result<(), BudgetT
     b.max_nesting_depth = m.depth;
     b.max_parallel_in_flight = m.parallel;
     b.max_trace_events = m.steps;
-    b.max_run_time_seconds = m.steps;
     Ok(())
 }
 
 fn apply_contract(b: &mut WholeWorkflowBudget, c: &ResourceContract) {
-    b.max_total_slots = u64::from(c.max_slots);
+    (b.max_total_slots, b.max_run_time_seconds) = crate::budget::finalize::limits(c.max_slots);
     b.max_retries_per_action = c.max_retry_attempts;
     b.max_result_bytes = c.max_output_bytes;
     b.max_total_slots_written = u32::from(c.max_slots);

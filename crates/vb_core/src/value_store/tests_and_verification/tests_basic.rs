@@ -155,9 +155,6 @@
         Ok(())
     }
 
-    // =========================================================================
-    // Adversarial BDD tests — ValueStore handle corruption and boundary attacks
-    // =========================================================================
 
     #[test]
     fn value_store_empty_store_rejects_symbol_id_zero() {
@@ -353,7 +350,6 @@
 
     #[test]
     fn value_store_object_field_returns_first_duplicate_key() -> Result<(), String> {
-        // If the same key appears twice, linear scan finds the FIRST one.
         let mut store = ValueStore::new();
         let dup_key = SymbolId::new(1);
         let obj_id = store
@@ -651,8 +647,6 @@
 
     #[test]
     fn value_store_object_field_linear_scan_respects_insertion_order() -> Result<(), String> {
-        // Object with three fields; the second has the same key as the first.
-        // Linear scan must find the first occurrence.
         let mut store = ValueStore::new();
         let shared_key = SymbolId::new(5);
         let unique_key = SymbolId::new(10);

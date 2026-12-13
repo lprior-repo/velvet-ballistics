@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Kani harnesses proving `ExprStack` never panics.
 
 use crate::engine::expr_eval::stack::{ExprStack, pop_value, push_value};
 use crate::errors::EngineError;

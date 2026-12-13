@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for expression evaluation.
 
 use crate::errors::EngineError;
 use crate::frame::StepState;

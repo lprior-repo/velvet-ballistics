@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-//! Integration tests for run_loop behavior: run_until_blocked, drive_deterministic,
-//! signal propagation, state transitions, edge cases, and proptest invariants.
 
 use crate::frame::StepState;
 use crate::ids::{ActionId, ConstIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
@@ -10,10 +8,6 @@ use crate::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow, Workflow
 
 use super::{ensure_equal, test_frame, test_store};
 use crate::engine::{EngineSignal, StepBudget, drive_deterministic, run_until_blocked, step_once};
-
-// =============================================================================
-// Workflow helpers
-// =============================================================================
 
 fn two_step_workflow(value: ConstValue) -> Result<CompiledWorkflow, String> {
     CompiledWorkflow::try_from_parts(WorkflowParts {
@@ -259,10 +253,6 @@ fn nop_then_finish_workflow() -> Result<CompiledWorkflow, String> {
     .map_err(|e| e.to_string())
 }
 
-// =============================================================================
-// A. run_until_blocked happy paths with exact value assertions
-// =============================================================================
-
 #[test]
 fn run_until_blocked_completes_two_step_workflow_with_i64_value() -> Result<(), String> {
     let workflow = two_step_workflow(ConstValue::I64(42))?;
@@ -362,10 +352,6 @@ fn run_until_blocked_completes_single_step_finish_with_secret_taint() -> Result<
     )
 }
 
-// =============================================================================
-// B. drive_deterministic happy paths and budget exhaustion
-// =============================================================================
-
 #[test]
 fn drive_deterministic_exact_budget_two_completes_two_step_workflow() -> Result<(), String> {
     let workflow = two_step_workflow(ConstValue::I64(33))?;
@@ -461,10 +447,6 @@ fn drive_deterministic_budget_mid_exhaustion_keeps_leftover_remaining() -> Resul
     )?;
     ensure_equal(budget.remaining(), 6)
 }
-
-// =============================================================================
-// C. Signal propagation: AwaitingAction, AwaitingWait, AwaitingAsk, Finished
-// =============================================================================
 
 #[test]
 fn drive_deterministic_stops_on_do_node_with_awaiting_action_signal() -> Result<(), String> {
@@ -566,10 +548,6 @@ fn drive_deterministic_do_then_finish_only_executes_do_not_advance_past_suspensi
     ensure_equal(run.pc(), StepIdx::new(0))
 }
 
-// =============================================================================
-// D. State transitions during execution
-// =============================================================================
-
 #[test]
 fn run_until_blocked_marks_all_non_suspension_steps_as_succeeded() -> Result<(), String> {
     let workflow = two_step_workflow(ConstValue::I64(10))?;
@@ -648,10 +626,6 @@ fn drive_deterministic_nop_then_finish_transitions_through_pending_to_succeeded(
     ensure_equal(run.step_state(StepIdx::new(0)), Ok(StepState::Succeeded))?;
     ensure_equal(run.step_state(StepIdx::new(1)), Ok(StepState::Succeeded))
 }
-
-// =============================================================================
-// E. Edge cases: single-step, max budget, zero budget, empty workflow
-// =============================================================================
 
 #[test]
 fn run_until_blocked_single_step_changes_state_from_pending_to_succeeded() -> Result<(), String> {
@@ -747,10 +721,6 @@ fn run_until_blocked_budget_just_above_max_clamps_to_max() -> Result<(), String>
     ensure_equal(just_above.remaining(), MAX_STEP_BUDGET)
 }
 
-// =============================================================================
-// F. step_once driven tests
-// =============================================================================
-
 #[test]
 fn step_once_do_node_returns_awaiting_action_and_preserves_pc() -> Result<(), String> {
     let workflow = do_then_finish_workflow()?;
@@ -823,13 +793,7 @@ fn step_once_set_const_then_step_once_finish_produces_continue_then_finished() -
     ensure_equal(run.step_state(StepIdx::new(1)), Ok(StepState::Succeeded))
 }
 
-// =============================================================================
-// G. Proptest: step-by-step = bulk execution, no_panic for any budget
-// =============================================================================
-
 proptest::proptest! {
-    /// Step-by-step execution yields the same final signal and executed count
-    /// as running with unlimited budget.
     #[test]
     fn prop_step_by_step_equals_bulk_execution(
         value in proptest::prelude::any::<i64>(),
@@ -875,7 +839,6 @@ proptest::proptest! {
         proptest::prop_assert_eq!(run_step.executed(), bulk_executed);
     }
 
-    /// drive_deterministic never panics for any budget value on a two-step workflow.
     #[test]
     fn prop_drive_deterministic_no_panic_for_any_budget(
         budget_value in 0u64..(MAX_STEP_BUDGET + 100),
@@ -894,7 +857,6 @@ proptest::proptest! {
         let _ = drive_deterministic(&workflow, &mut run, &mut budget, &mut store);
     }
 
-    /// run_until_blocked never panics for any budget value on a two-step workflow.
     #[test]
     fn prop_run_until_blocked_no_panic_for_any_budget(
         budget_value in 0u64..(MAX_STEP_BUDGET + 100),
@@ -912,7 +874,6 @@ proptest::proptest! {
         let _ = run_until_blocked(&workflow, &mut run, StepBudget::new(budget_value), &mut store);
     }
 
-    /// Sequential step_once on a larger workflow matches bulk execution.
     #[test]
     fn prop_step_by_step_matches_bulk_on_four_step_chain(
         v0 in proptest::prelude::any::<i64>(),
@@ -958,7 +919,6 @@ proptest::proptest! {
             };
             match sig {
                 EngineSignal::Continue => {
-                    // no-op: continue stepping
                 }
                 terminal => {
                     proptest::prop_assert_eq!(terminal, bulk_result);

@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Aggregate resource usage arithmetic: checked add and subtract.
 
 use super::{
     AggregateBudgetError, AggregateResourceBudget, AggregateResourceUsage, add_dim, sub_dim,

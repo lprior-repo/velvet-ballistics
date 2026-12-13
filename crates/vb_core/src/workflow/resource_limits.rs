@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-//! Resource contract limit validation (declared versus hard limit).
 
 use super::{ContractResource, ExprProgram, ResourceContract, WorkflowError, WorkflowParts};
 
@@ -21,15 +20,6 @@ use crate::limits::{
     MAX_STEPS_PER_WORKFLOW,
 };
 
-/// Validates every declared resource-contract limit against its hard limit.
-///
-/// This is the single canonical implementation of the declared-vs-hard-limit
-/// (`TooLarge`) rule shared by admission (`validate_resource_contract`, below)
-/// and the public engine pre-check
-/// (`engine::validate::validate_resource_contract`). Checks run in
-/// `ResourceContract` field order and report the first over-limit dimension.
-/// Actual-usage (`Exceeded`) checks stay with the callers: admission applies
-/// them after this gate, while the engine pre-check is bounds-only by design.
 pub(crate) fn check_resource_contract_limits(
     contract: &ResourceContract,
 ) -> Result<(), WorkflowError> {
@@ -134,11 +124,6 @@ pub(super) fn validate_resource_contract(parts: &WorkflowParts) -> Result<(), Wo
     validate_transitions_nonzero(contract.max_transitions_per_tick)
 }
 
-/// Rejects a zero `max_transitions_per_tick` declaration.
-///
-/// The over-limit half of the old transitions check now lives in the
-/// canonical [`check_resource_contract_limits`] gate above; only the
-/// admission-only non-zero rule remains here.
 fn validate_transitions_nonzero(max_transitions_per_tick: u64) -> Result<(), WorkflowError> {
     if max_transitions_per_tick == 0 {
         return Err(WorkflowError::ResourceContractExceeded {
@@ -148,11 +133,6 @@ fn validate_transitions_nonzero(max_transitions_per_tick: u64) -> Result<(), Wor
     Ok(())
 }
 
-/// Validates actual resource usage against the declared contract.
-///
-/// Runs after the canonical [`check_resource_contract_limits`] gate, so every
-/// `declared` value handled here is already known to sit within its hard
-/// limit; only the actual-vs-declared (`Exceeded`) direction remains.
 fn validate_resource_usage(
     parts: &WorkflowParts,
     contract: ResourceContract,

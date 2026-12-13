@@ -1,12 +1,6 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-//! Bounded arbitrary generators for compiled workflow structures used by Kani.
-//!
-//! These generators vary every field of WorkflowParts structurally so Kani
-//! harnesses exercise arbitrary shapes — nodes, expressions, constants,
-//! step_names, and resource_contract — not just accessor variations.
-
 use crate::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use crate::capability::Capability;
 use crate::frame::RunFrame;
@@ -24,7 +18,6 @@ use crate::workflow::{
 #[path = "kani_input_schema_arbitrary.rs"]
 mod input_schema;
 
-/// Ordered optional i64 bounds with `min <= max` whenever both are present.
 fn ordered_optional_bounds() -> (Option<i64>, Option<i64>) {
     let (first, second): (i64, i64) = (kani::any(), kani::any());
     let (present_first, present_second): (bool, bool) = (kani::any(), kani::any());
@@ -36,7 +29,6 @@ fn ordered_optional_bounds() -> (Option<i64>, Option<i64>) {
     (present_first.then_some(low), present_second.then_some(high))
 }
 
-/// Ordered optional non-negative i64 bounds for length constraints.
 fn ordered_optional_length_bounds() -> (Option<i64>, Option<i64>) {
     let (first, second): (u32, u32) = (kani::any(), kani::any());
     let (present_first, present_second): (bool, bool) = (kani::any(), kani::any());
@@ -434,8 +426,6 @@ impl kani::Arbitrary for RunFrame {
         kani::assume(first_step < step_count);
         let run_id = crate::ids::RunId::new(kani::any::<u64>());
         let first_step_idx = StepIdx::new(first_step);
-        // With valid assumes, RunFrame::new always succeeds (step_count > 0, first_step < step_count).
-        // The Ok variant is guaranteed; Err is unreachable under these assumes.
         RunFrame::new(run_id, first_step_idx, step_count, slot_count)
             .unwrap_or_else(|_| unreachable!("RunFrame::new failed with valid assumes"))
     }
@@ -515,10 +505,6 @@ fn bounded_len_2() -> u8 {
     len
 }
 
-// -------------------------------------------------------------------------
-// kani::Arbitrary for Taint and SlotValue (needed by EngineSignal harness)
-// -------------------------------------------------------------------------
-
 impl kani::Arbitrary for Taint {
     fn any() -> Self {
         match kani::any::<u8>() % 5 {
@@ -545,10 +531,6 @@ impl kani::Arbitrary for SlotValue {
         }
     }
 }
-
-// -------------------------------------------------------------------------
-// kani::Arbitrary for action system types
-// -------------------------------------------------------------------------
 
 impl kani::Arbitrary for Idempotency {
     fn any() -> Self {
@@ -585,7 +567,6 @@ impl kani::Arbitrary for RetrySafety {
 impl kani::Arbitrary for Capability {
     fn any() -> Self {
         Capability::new(
-            // Bounded name to avoid unbounded symbolic strings
             format!("cap_{}", kani::any::<u8>().wrapping_rem(16)).into_boxed_str(),
             kani::any(),
         )
@@ -594,7 +575,6 @@ impl kani::Arbitrary for Capability {
 
 impl kani::Arbitrary for ActionContract {
     fn any() -> Self {
-        // Bounded capability count (0..4) to keep symbolic state space manageable
         let cap_count = kani::any::<u8>() % 4;
         let mut caps = Vec::with_capacity(usize::from(cap_count));
         let mut i = 0u8;

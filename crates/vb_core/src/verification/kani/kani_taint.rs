@@ -69,7 +69,6 @@ fn join_taint_commutative() {
     );
 }
 
-// These claims concern selected-cell access, not frame allocation or destruction.
 #[kani::proof]
 fn read_taint_no_panic() {
     let slot_count: u16 = kani::any();
@@ -194,7 +193,6 @@ fn cover_written_taints(success: bool, requested: Taint) {
     kani::cover(success && requested == Taint::TimeDependent, "write time");
 }
 
-// CoreError also has owned variants; their destruction is outside this claim.
 fn assert_read_result(
     result: CoreResult<Taint>,
     slot: SlotIdx,

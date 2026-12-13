@@ -1,8 +1,4 @@
-// =========================================================================
-// Phase 2 adversarial BDD tests — value store overflow & security
-// =========================================================================
 
-// --- Blob at one byte over the limit is rejected ---
 
 #[test]
 fn value_store_blob_one_byte_over_limit_is_rejected() -> Result<(), String> {
@@ -17,7 +13,6 @@ fn value_store_blob_one_byte_over_limit_is_rejected() -> Result<(), String> {
     }
 }
 
-// --- Blob reference after store drop is impossible (handle is Copy, resolved at access) ---
 
 #[test]
 fn value_store_blob_id_that_was_never_inserted_returns_out_of_bounds() -> Result<(), String> {
@@ -29,7 +24,6 @@ fn value_store_blob_id_that_was_never_inserted_returns_out_of_bounds() -> Result
     }
 }
 
-// --- List index exactly at list length is rejected ---
 
 #[test]
 fn value_store_list_index_at_exact_length_is_rejected() -> Result<(), String> {
@@ -39,7 +33,6 @@ fn value_store_list_index_at_exact_length_is_rejected() -> Result<(), String> {
             vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)].into_boxed_slice(),
         )
         .map_err(|e| e.to_string())?;
-    // Index 3 is exactly the length (0, 1, 2 are valid)
     let result = store.list_item(list_id, 3);
     match result {
         Err(CoreError::ListIndexOutOfBounds { index: 3 }) => Ok(()),
@@ -49,7 +42,6 @@ fn value_store_list_index_at_exact_length_is_rejected() -> Result<(), String> {
     }
 }
 
-// --- Object field on a different object does not leak ---
 
 #[test]
 fn value_store_object_field_on_wrong_object_returns_not_found() -> Result<(), String> {
@@ -68,7 +60,6 @@ fn value_store_object_field_on_wrong_object_returns_not_found() -> Result<(), St
     let obj2 = store
         .insert_object(vec![].into_boxed_slice())
         .map_err(|e| e.to_string())?;
-    // Key 42 is in obj1 but not in obj2
     let result = store.object_field(obj2, key_only_in_first);
     match result {
         Err(CoreError::ObjectFieldNotFound { field }) if field == key_only_in_first => Ok(()),
@@ -256,9 +247,6 @@ fn value_store_exact_max_object_preserves_duplicate_first_wins_index() -> Result
     Ok(())
 }
 
-// =========================================================================
-// Phase 45 tests — ValueStore arena cap enforcement
-// =========================================================================
 
 #[test]
 fn value_store_with_max_slots_allows_inserts_up_to_cap() -> Result<(), String> {
@@ -266,7 +254,6 @@ fn value_store_with_max_slots_allows_inserts_up_to_cap() -> Result<(), String> {
     assert_eq!(store.max_arena_entries(), 3);
     assert_eq!(store.total_arena_count(), 0);
 
-    // Insert 3 entries total (1 symbol + 1 list + 1 blob) -- should succeed
     store
         .insert_symbol(Box::<str>::from("a"))
         .map_err(|e| e.to_string())?;
@@ -282,7 +269,6 @@ fn value_store_with_max_slots_allows_inserts_up_to_cap() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     assert_eq!(store.total_arena_count(), 3);
 
-    // 4th insert should fail
     match store.insert_symbol(Box::<str>::from("b")) {
         Err(CoreError::BudgetExceeded {
             budget: "max_slots",
@@ -295,12 +281,10 @@ fn value_store_with_max_slots_allows_inserts_up_to_cap() -> Result<(), String> {
 #[test]
 fn value_store_with_max_slots_one_rejects_second_insert() -> Result<(), String> {
     let mut store = ValueStore::with_max_slots(1);
-    // First insert succeeds
     store
         .insert_symbol(Box::<str>::from("a"))
         .map_err(|e| e.to_string())?;
     assert_eq!(store.total_arena_count(), 1);
-    // Second insert fails because cap is reached
     match store.insert_symbol(Box::<str>::from("b")) {
         Err(CoreError::BudgetExceeded {
             budget: "max_slots",

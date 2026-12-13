@@ -47,7 +47,6 @@ pub(super) fn apply(ctx: &mut Context<'_>, route: Route) -> FlowResult<()> {
         }
         K::Do { input, .. } => {
             ctx.read(*input)?;
-            // Failure completion does not write a success result.
             if let Some(out) = ctx.node.output.slot() {
                 ctx.write(out, Fact::assigned(Fact::DYNAMIC), false)?;
             }
@@ -68,7 +67,6 @@ pub(super) fn apply(ctx: &mut Context<'_>, route: Route) -> FlowResult<()> {
             prompt,
             timeout_slot,
         } => {
-            // Current wait_ask::validate_prompt accepts every non-Bool shape.
             ctx.typed_read(
                 *prompt,
                 Fact::NULL
@@ -80,8 +78,6 @@ pub(super) fn apply(ctx: &mut Context<'_>, route: Route) -> FlowResult<()> {
                     | Fact::BLOB,
             )?;
             timeout(ctx, timeout_slot.slot())?;
-            // Host authority comes from the immediate AskResume, even without Ask.output.
-            // Failure edges retain the pre-answer state.
             if let Some(K::AskResume { answer }) = ctx
                 .node
                 .routing
@@ -95,7 +91,6 @@ pub(super) fn apply(ctx: &mut Context<'_>, route: Route) -> FlowResult<()> {
             Ok(())
         }
         K::RetryCheck { policy_slot, .. } => {
-            // Runtime's first visit interprets absence as attempt zero.
             ctx.require(ctx.peek(*policy_slot)?, Fact::I64)?;
             ctx.write(*policy_slot, Fact::assigned(Fact::I64), true)
         }

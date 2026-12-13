@@ -26,10 +26,6 @@ fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-// ---------------------------------------------------------------------------
-// I1: Encoding determinism
-// ---------------------------------------------------------------------------
-
 #[test]
 fn encode_contract_bytes_is_deterministic() {
     let contract = ResourceContract::DEFAULT;
@@ -55,15 +51,10 @@ fn encode_contract_bytes_is_deterministic_for_random_contract() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// I2: All 17 field tags present in canonical order
-// ---------------------------------------------------------------------------
-
 #[test]
 fn encode_contract_bytes_contains_all_17_field_tags_in_order() {
     let contract = ResourceContract::DEFAULT;
     let bytes = encode_contract_bytes(&contract);
-    // The first tag is the header "resource_contract"
     assert!(
         bytes
             .windows(b"resource_contract".len())
@@ -92,13 +83,11 @@ fn encode_contract_bytes_contains_all_17_field_tags_in_order() {
         b"allows_secret_results",
     ];
 
-    // Each tag must appear in order
     let mut prev_pos = 0usize;
     for (i, tag) in expected_tags.iter().enumerate() {
         if let Some(pos) = bytes[prev_pos..].windows(tag.len()).position(|w| w == *tag) {
             let _actual_pos = prev_pos + pos;
             prev_pos = prev_pos + pos + tag.len();
-            // Verify the tag is found
             assert!(
                 pos < bytes.len(),
                 "Tag {} ({}) must be present in encoding output",
@@ -116,23 +105,17 @@ fn encode_contract_bytes_contains_all_17_field_tags_in_order() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// I3: Little-endian encoding for multi-byte values
-// ---------------------------------------------------------------------------
-
 #[test]
 fn encode_contract_bytes_uses_little_endian_for_max_steps_u16() {
     let mut contract = ResourceContract::DEFAULT;
     contract.max_steps = 0x0102u16;
     let bytes = encode_contract_bytes(&contract);
-    // Find the value bytes after "max_steps" tag
     let tag = b"max_steps";
     let tag_pos = bytes
         .windows(tag.len())
         .position(|w| w == tag)
         .expect("max_steps tag must be present");
     let val_start = tag_pos + tag.len();
-    // The u16 value should be two bytes: 0x02, 0x01 (little-endian)
     assert_eq!(bytes[val_start], 0x02, "u16 LSB should be first byte");
     assert_eq!(bytes[val_start + 1], 0x01, "u16 MSB should be second byte");
 }
@@ -148,7 +131,6 @@ fn encode_contract_bytes_uses_little_endian_for_max_transitions_per_tick_u64() {
         .position(|w| w == tag)
         .expect("max_transitions_per_tick tag must be present");
     let val_start = tag_pos + tag.len();
-    // u64 LE: lowest byte first
     assert_eq!(bytes[val_start], 0x08, "u64 LSB should be first byte");
     assert_eq!(bytes[val_start + 7], 0x01, "u64 MSB should be last byte");
 }
@@ -164,16 +146,11 @@ fn encode_contract_bytes_uses_little_endian_for_max_blob_bytes_u64() {
         .position(|w| w == tag)
         .expect("max_blob_bytes tag must be present");
     let val_start = tag_pos + tag.len();
-    // 0xDEADBEEF in LE: EF BE AD DE 00 00 00 00
     assert_eq!(bytes[val_start], 0xEF, "u64 LSB should be first byte");
     assert_eq!(bytes[val_start + 1], 0xBE);
     assert_eq!(bytes[val_start + 2], 0xAD);
     assert_eq!(bytes[val_start + 3], 0xDE);
 }
-
-// ---------------------------------------------------------------------------
-// I4: Unique domain tags
-// ---------------------------------------------------------------------------
 
 #[test]
 fn encode_contract_bytes_field_tags_are_unique() {
@@ -198,7 +175,6 @@ fn encode_contract_bytes_field_tags_are_unique() {
         b"allows_secret_results",
     ];
 
-    // All 17 field tags (plus header "resource_contract") must be unique
     let all_tags: &[&[u8]] = &[
         b"resource_contract",
         b"max_steps",
@@ -233,10 +209,6 @@ fn encode_contract_bytes_field_tags_are_unique() {
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// I5: Encoding injectivity
-// ---------------------------------------------------------------------------
 
 #[test]
 fn encode_contract_bytes_is_injective_for_distinct_contracts() {
@@ -303,13 +275,8 @@ fn encode_contract_bytes_differs_when_two_fields_change() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// I6: No panic on extreme values
-// ---------------------------------------------------------------------------
-
 #[test]
 fn encode_contract_bytes_does_not_panic_for_extreme_contract_values() {
-    // All zeros
     let mut all_zero = ResourceContract::DEFAULT;
     all_zero.max_steps = 0;
     all_zero.max_slots = 0;
@@ -331,7 +298,6 @@ fn encode_contract_bytes_does_not_panic_for_extreme_contract_values() {
     all_zero.allows_secret_results = SecretResultPolicy::Deny;
     let _bytes_all_zero = encode_contract_bytes(&all_zero);
 
-    // All max values
     let mut all_max = ResourceContract::DEFAULT;
     all_max.max_steps = u16::MAX;
     all_max.max_slots = u16::MAX;
@@ -353,7 +319,6 @@ fn encode_contract_bytes_does_not_panic_for_extreme_contract_values() {
     all_max.allows_secret_results = SecretResultPolicy::Allow;
     let _bytes_all_max = encode_contract_bytes(&all_max);
 
-    // DEFAULT contract must always work
     let _bytes_default = encode_contract_bytes(&ResourceContract::DEFAULT);
 }
 
@@ -365,7 +330,6 @@ fn encode_contract_bytes_output_is_not_empty() {
         !bytes.is_empty(),
         "encoded contract bytes must not be empty"
     );
-    // The encoding must be at least the header + all tags
     assert!(
         bytes.len() > 50,
         "encoded contract must contain meaningful data, got {} bytes",
@@ -373,13 +337,8 @@ fn encode_contract_bytes_output_is_not_empty() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Additional: encoding stability and prefix uniqueness
-// ---------------------------------------------------------------------------
-
 #[test]
 fn encode_contract_bytes_no_tag_is_prefix_of_another_tag() {
-    // Domain tags: "max_steps" must not be a prefix of "max_step_budget_per_tick" etc.
     let tags: &[&str] = &[
         "max_steps",
         "max_slots",

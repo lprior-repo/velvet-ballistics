@@ -1,5 +1,3 @@
-//! Tests for the errors module.
-
 use crate::errors::{
     CollectExtraHydrationFailureKind, CollectPageOrderViolationKind, CoreError, DiagnosticCode,
     EngineError,
@@ -8,8 +6,6 @@ use crate::ids::{
     ActionId, BlobId, ConstIdx, ExprIdx, ListId, ObjectId, RunId, SlotIdx, StepIdx, SymbolId,
 };
 use chrono::Utc;
-
-// -- diagnostic_code is correct for every variant --
 
 #[test]
 fn core_error_diagnostic_code_invalid_program_counter() {
@@ -448,8 +444,6 @@ fn core_error_runtime_code_is_absent_without_section_17_equivalent() {
     assert_eq!(error.runtime_code(), None);
 }
 
-// -- exact variant field assertions for variants with fields --
-
 #[test]
 fn core_error_invalid_program_counter_exact_variant() -> Result<(), String> {
     let error = CoreError::InvalidProgramCounter {
@@ -798,14 +792,8 @@ fn core_error_budget_exceeded_exact_variant() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// Edge-case tests -- EngineError display, runtime_code mappings,
-// equality, and boundary variants
-// =========================================================================
-
 #[test]
 fn engine_error_is_core_error_alias() {
-    // EngineError is documented as a backward-compatible alias for CoreError.
     let error: EngineError = CoreError::DivisionByZero;
     assert_eq!(error, CoreError::DivisionByZero);
     assert_eq!(error.diagnostic_code(), DiagnosticCode::new(0x1103));
@@ -867,14 +855,12 @@ fn engine_error_runtime_code_capability_denied() {
 #[test]
 fn engine_error_runtime_code_parallel_limit_exceeded() {
     let error = CoreError::ParallelLimitExceeded { limit: 10 };
-    // ParallelLimitExceeded does not have a direct runtime_code mapping.
     assert_eq!(error.runtime_code(), None);
 }
 
 #[test]
 fn engine_error_runtime_code_together_branch_limit_exceeded() {
     let error = CoreError::TogetherBranchLimitExceeded { max: 8 };
-    // TogetherBranchLimitExceeded does not have a direct runtime_code mapping.
     assert_eq!(error.runtime_code(), None);
 }
 
@@ -970,8 +956,6 @@ fn engine_error_diagnostic_code_slot_uninitialized() {
     };
     assert_eq!(error.diagnostic_code(), DiagnosticCode::new(0x1012));
 }
-
-// -- Missing exact variant tests from review --
 
 #[test]
 fn core_error_budget_parse_exact_variant() {

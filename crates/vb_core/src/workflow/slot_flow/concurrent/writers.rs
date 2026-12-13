@@ -1,4 +1,3 @@
-// C1 physical frames isolate parent captures and sibling constant writers.
 use super::super::{budget::Budget, facts};
 use super::layout::Layout;
 use super::store::Store;

@@ -1,6 +1,3 @@
-// =========================================================================
-// Additional coverage: Taint propagation paths
-// =========================================================================
 
 #[test]
 fn value_store_list_with_explicit_taint_clean() -> Result<(), String> {
@@ -66,9 +63,6 @@ fn value_store_object_with_explicit_taint() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// Additional coverage: list_taints and object_taint_index access paths
-// =========================================================================
 
 #[test]
 fn value_store_list_item_with_taint_on_clean_list() -> Result<(), String> {
@@ -132,9 +126,6 @@ fn value_store_object_field_with_taint_field_not_found() -> Result<(), String> {
     }
 }
 
-// =========================================================================
-// Additional coverage: Blob operations
-// =========================================================================
 
 #[test]
 fn value_store_blob_non_empty_data() -> Result<(), String> {
@@ -179,9 +170,6 @@ fn value_store_blob_zero_byte_insert() -> Result<(), String> {
     Ok(())
 }
 
-// =========================================================================
-// Additional coverage: total_arena_count and max_arena_entries
-// =========================================================================
 
 #[test]
 fn value_store_total_arena_count_empty() -> Result<(), String> {

@@ -1,5 +1,3 @@
-//! String and list expression-operation tests.
-
 #![forbid(unsafe_code)]
 
 use super::{eval_expr_ops_with_constants, eval_expr_ops_with_store};

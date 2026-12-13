@@ -1,35 +1,12 @@
-//! Shard Partition Math — Verification Model Types
-//!
-//! **TRUST BOUNDARY**: These types are verification models. They are NOT production
-//! types. The production implementation (to be created in State 6/7) must match the
-//! mathematical contracts validated by the proof harnesses against this model.
-//!
-//! # Model Commitments
-//! - All arithmetic uses checked operations; no panics
-//! - KeyRange invariant: start <= end (enforced by constructor)
-//! - ShardCount invariant: 1 <= inner <= MAX_SHARD_COUNT
-//! - PartitionPlan invariants: contiguous, disjoint, exhaustive ranges
-//! - No unsafe, no unwrap, no expect, no panic
-
 #![forbid(unsafe_code)]
 
-// ============================================================================
-// Constants
-// ============================================================================
-
-/// Maximum number of shards for a single-server deployment.
 pub const MAX_SHARD_COUNT: usize = 65_536;
 
-/// Maximum shard count for Kani bounded verification (TB-005).
 pub const KANI_MAX_SHARD_COUNT: usize = 32;
 
 fn usize_to_u64(value: usize) -> u64 {
     u64::try_from(value).map_or(u64::MAX, core::convert::identity)
 }
-
-// ============================================================================
-// PartitionError
-// ============================================================================
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PartitionError {
@@ -55,10 +32,6 @@ impl core::fmt::Display for PartitionError {
         }
     }
 }
-
-// ============================================================================
-// KeyRange
-// ============================================================================
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct KeyRange {
@@ -102,7 +75,7 @@ impl KeyRange {
     }
     #[must_use]
     pub const fn size(self) -> u64 {
-        self.end.wrapping_sub(self.start)
+        self.end.abs_diff(self.start)
     }
     #[must_use]
     pub fn count(self) -> Option<u64> {
@@ -153,10 +126,6 @@ impl KeyRange {
     }
 }
 
-// ============================================================================
-// ShardCount
-// ============================================================================
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ShardCount(pub usize);
 
@@ -198,10 +167,6 @@ mod plan;
 
 pub use plan::{PartitionConfig, PartitionPlan};
 
-// ============================================================================
-// Kani Arbitrary (GOD RULE #1)
-// ============================================================================
-
 #[cfg(kani)]
 mod kani_arbitrary {
     use super::*;
@@ -235,10 +200,6 @@ mod kani_arbitrary {
     }
 }
 
-// ============================================================================
-// Proptest strategies
-// ============================================================================
-
 #[cfg(test)]
 #[allow(unused_imports)]
 pub mod proptest_strategies {
@@ -269,10 +230,6 @@ pub mod proptest_strategies {
             .prop_map(|(sc, kr)| PartitionConfig::new(sc, kr))
     }
 }
-
-// ============================================================================
-// Kani harnesses
-// ============================================================================
 
 #[cfg(kani)]
 #[path = "../../verification/kani/partition_kani_key_range_properties.rs"]
