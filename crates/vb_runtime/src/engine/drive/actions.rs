@@ -10,7 +10,7 @@ use vb_core::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow};
 
 use crate::engine::drive::recovery::DriveState;
 use crate::engine::types::{EvidenceCollector, RuntimeEngineError, RuntimeEngineResult};
-use crate::primitives::collect::CollectStates;
+use crate::primitives::collect::{CollectFrameExtra, CollectStates};
 
 #[path = "reduce_evidence.rs"]
 mod reduce_evidence;
@@ -51,8 +51,8 @@ pub(crate) fn emit_slot_evidence(
     {
         return Ok(());
     }
-    if let Some(slot) = collect_written_slot(node) {
-        emit_collect_slot_evidence(run, evidence, collect_states, slot, drive_state)?;
+    if let Some(target) = collect_evidence_target(node) {
+        emit_collect_slot_evidence(run, evidence, collect_states, target, drive_state)?;
     } else if let Some(slot) = node.output.slot() {
         emit_plain_slot_evidence(run, evidence, slot, drive_state)?;
     }
@@ -70,9 +70,13 @@ fn emit_collect_slot_evidence(
     run: &RunFrame,
     evidence: &mut EvidenceCollector,
     collect_states: &CollectStates,
-    slot: SlotIdx,
+    target: CollectEvidenceTarget,
     drive_state: &mut DriveState,
 ) -> RuntimeEngineResult<()> {
+    let slot = match target {
+        CollectEvidenceTarget::Pagination { slot } => slot,
+        CollectEvidenceTarget::Finalization { slot, .. } => slot,
+    };
     let value = match run.read_slot(slot) {
         Ok(value) => value,
         Err(_) => {
@@ -80,7 +84,17 @@ fn emit_collect_slot_evidence(
             return Ok(());
         }
     };
-    let extra = collect_states.capture_state(run.run_id(), slot);
+    let extra = match target {
+        CollectEvidenceTarget::Pagination { slot } => collect_states
+            .capture_state(run.run_id(), slot)
+            .map(CollectFrameExtra::Pagination),
+        CollectEvidenceTarget::Finalization { collector_slot, .. } => {
+            Some(CollectFrameExtra::Finalization {
+                run_id: run.run_id(),
+                collector_slot,
+            })
+        }
+    };
     let taint = run.read_taint(slot).map_err(RuntimeEngineError::Core)?;
     evidence
         .push_slot_written_with_extra(slot, *value, taint, extra)
@@ -106,17 +120,47 @@ fn emit_plain_slot_evidence(
         .map_err(RuntimeEngineError::Core)
 }
 
-/// Returns the slot whose `SlotWritten` evidence should carry the
-/// extra pagination state (collect family). For `CollectStart` nodes,
-/// the source slot is preferred over the (possibly missing) output slot
-/// so the first page still emits a collect-bearing event.
-fn collect_written_slot(node: &CompiledNode) -> Option<SlotIdx> {
+/// The slot evidence a collect node's drive step must journal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CollectEvidenceTarget {
+    /// Journal the collected page state captured for `slot`.
+    Pagination { slot: SlotIdx },
+    /// Journal the terminal collect write for `slot`, naming the
+    /// `collector_slot` whose durable pagination state the finish consumed.
+    Finalization {
+        slot: SlotIdx,
+        collector_slot: SlotIdx,
+    },
+}
+
+/// The collect slot evidence this node produces, or `None` for any other
+/// kind. For `CollectStart` nodes, the source slot is preferred over the
+/// (possibly missing) output slot so the first page still emits a
+/// collect-bearing event. The terminal `CollectFinish` write lands on the
+/// node output, not the collector slot; it journals the finalization marker
+/// naming the collector slot so journal replay cleans up the pagination state.
+fn collect_evidence_target(node: &CompiledNode) -> Option<CollectEvidenceTarget> {
     match &node.kind {
-        CompiledNodeKind::CollectStart { source, .. } => match node.output.slot() {
-            Some(output) => Some(output),
-            None => Some(*source),
-        },
-        CompiledNodeKind::CollectNext { collector_slot, .. } => Some(*collector_slot),
+        CompiledNodeKind::CollectStart { source, .. } => Some(CollectEvidenceTarget::Pagination {
+            slot: match node.output.slot() {
+                Some(output) => output,
+                None => *source,
+            },
+        }),
+        CompiledNodeKind::CollectNext { collector_slot, .. } => {
+            Some(CollectEvidenceTarget::Pagination {
+                slot: *collector_slot,
+            })
+        }
+        CompiledNodeKind::CollectFinish { collector_slot, .. } => {
+            Some(CollectEvidenceTarget::Finalization {
+                slot: match node.output.slot() {
+                    Some(output) => output,
+                    None => *collector_slot,
+                },
+                collector_slot: *collector_slot,
+            })
+        }
         _ => None,
     }
 }

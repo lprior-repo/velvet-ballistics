@@ -33,7 +33,7 @@ pub enum EvidenceEvent {
         /// Taint written to the slot.
         taint: Taint,
         /// Optional frame extra data captured with the slot write.
-        extra: Option<CollectPaginationState>,
+        extra: Option<CollectFrameExtra>,
     },
 }
 
@@ -181,7 +181,7 @@ impl EvidenceCollector {
         slot: SlotIdx,
         value: SlotValue,
         taint: Taint,
-        extra: Option<CollectPaginationState>,
+        extra: Option<CollectFrameExtra>,
     ) -> Result<(), EngineError> {
         if self.events.len() >= self.capacity {
             return Err(self.slot_written_capacity_error(slot, extra));
@@ -198,16 +198,19 @@ impl EvidenceCollector {
     fn slot_written_capacity_error(
         &self,
         slot: SlotIdx,
-        extra: Option<CollectPaginationState>,
+        extra: Option<CollectFrameExtra>,
     ) -> EngineError {
         match extra {
-            Some(state) => EngineError::CollectEvidenceCapacityExceeded {
-                run_id: state.run_id,
-                slot,
-                capacity: self.capacity,
-                len: self.events.len(),
-                required: REQUIRED_COLLECT_SLOT_EXTRA,
-            },
+            Some(CollectFrameExtra::Finalization { run_id, .. })
+            | Some(CollectFrameExtra::Pagination(CollectPaginationState { run_id, .. })) => {
+                EngineError::CollectEvidenceCapacityExceeded {
+                    run_id,
+                    slot,
+                    capacity: self.capacity,
+                    len: self.events.len(),
+                    required: REQUIRED_COLLECT_SLOT_EXTRA,
+                }
+            }
             None => EngineError::EvidenceCapacityExceeded {
                 step: StepIdx::ZERO,
                 slot,

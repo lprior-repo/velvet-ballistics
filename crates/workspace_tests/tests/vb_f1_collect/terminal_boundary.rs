@@ -4,6 +4,7 @@ use super::SOURCE;
 use super::support::SourceRun;
 use vb_core::{CompiledNodeKind, CoreError, ListId, SlotIdx, SlotValue, StepIdx, StepState, Taint};
 use vb_runtime::engine::{EvidenceEvent, RuntimeSignal};
+use vb_runtime::primitives::collect::CollectFrameExtra;
 const VALUES: [SlotValue; 5] = [
     SlotValue::I64(7),
     SlotValue::I64(1),
@@ -54,6 +55,7 @@ fn assert_boundary_events(
     step: StepIdx,
     slot: SlotIdx,
     output: Option<SlotIdx>,
+    extra: Option<CollectFrameExtra>,
 ) {
     assert_eq!(
         events,
@@ -63,7 +65,7 @@ fn assert_boundary_events(
                 slot,
                 value: SlotValue::List(run.input_list),
                 taint: AGGREGATE,
-                extra: None,
+                extra,
             },
             EvidenceEvent::StepSucceeded { step, output },
         ]
@@ -107,7 +109,12 @@ fn assert_page_events(
     {
         assert_eq!(run.store.list(id).map_err(|e| format!("{e:?}"))?, page);
         assert_eq!(taint, AGGREGATE);
-        let state = extra.ok_or("missing live page evidence")?;
+        let state = match extra.ok_or("missing live page evidence")? {
+            CollectFrameExtra::Pagination(state) => state,
+            CollectFrameExtra::Finalization { .. } => {
+                return Err("unexpected finalization extra on page evidence".into());
+            }
+        };
         assert_eq!(state.run_id, run.frame.run_id());
         assert_eq!(state.collector_slot, collector);
         assert_eq!(state.source, run.input_list);
@@ -200,7 +207,7 @@ fn promote(run: &mut SourceRun, slots: (SlotIdx, SlotIdx), all: &mut Events) -> 
         None
     );
     let events = run.evidence.drain();
-    assert_boundary_events(&events, &run, NEXT, collector, None);
+    assert_boundary_events(&events, &run, NEXT, collector, None, None);
     all.extend(events);
     assert_eq!(run.store.list_count(), 5);
     Ok(())
@@ -223,7 +230,17 @@ fn finish(run: &mut SourceRun, slots: (SlotIdx, SlotIdx), all: &mut Events) -> R
         None
     );
     let events = run.evidence.drain();
-    assert_boundary_events(&events, &run, FINISH, output, Some(output));
+    assert_boundary_events(
+        &events,
+        &run,
+        FINISH,
+        output,
+        Some(output),
+        Some(CollectFrameExtra::Finalization {
+            run_id: run.frame.run_id(),
+            collector_slot: collector,
+        }),
+    );
     all.extend(events);
     assert_eq!(run.store.list_count(), 5);
     Ok(())

@@ -855,7 +855,9 @@ fn collect_slot_extra_capacity_full_returns_capacity_error_not_silent_drop() {
         collector,
         SlotValue::List(page),
         Taint::Clean,
-        Some(expected_state),
+        Some(crate::primitives::collect::CollectFrameExtra::Pagination(
+            expected_state,
+        )),
     );
 
     assert_eq!(
@@ -905,7 +907,9 @@ fn collect_slot_extra_capacity_zero_returns_capacity_error_before_success() {
         collector,
         SlotValue::List(page),
         Taint::Clean,
-        Some(expected_state),
+        Some(crate::primitives::collect::CollectFrameExtra::Pagination(
+            expected_state,
+        )),
     );
 
     assert_eq!(
@@ -947,7 +951,9 @@ fn collect_slot_extra_capacity_one_returns_capacity_error_and_preserves_existing
         collector,
         SlotValue::List(page),
         Taint::Clean,
-        Some(expected_state),
+        Some(crate::primitives::collect::CollectFrameExtra::Pagination(
+            expected_state,
+        )),
     );
 
     assert_eq!(

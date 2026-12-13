@@ -3,7 +3,7 @@
 
 use super::{checked, fixture::Family};
 use crate::engine::types::EvidenceEvent;
-use crate::primitives::collect::{CollectPaginationState, CollectStates};
+use crate::primitives::collect::{CollectFrameExtra, CollectPaginationState, CollectStates};
 use vb_core::frame::RunFrame;
 use vb_core::ids::{ListId, SlotIdx, StepIdx};
 use vb_core::value::{SlotValue, Taint};
@@ -157,7 +157,7 @@ fn collect_writes(
         slot: SlotIdx::new(1),
         value: SlotValue::List(page),
         taint: Taint::Secret,
-        extra: state,
+        extra: state.map(CollectFrameExtra::Pagination),
     }])
 }
 

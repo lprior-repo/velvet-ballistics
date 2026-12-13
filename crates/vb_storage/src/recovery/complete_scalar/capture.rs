@@ -14,6 +14,9 @@ fn collect_frame_extra_slot(
     match kind {
         vb_core::CompiledNodeKind::CollectStart { source, .. } => Some(output.unwrap_or(*source)),
         vb_core::CompiledNodeKind::CollectNext { collector_slot, .. } => Some(*collector_slot),
+        vb_core::CompiledNodeKind::CollectFinish { collector_slot } => {
+            Some(output.unwrap_or(*collector_slot))
+        }
         _ => None,
     }
 }
@@ -67,7 +70,11 @@ impl Driver<'_> {
                 run,
                 step,
                 slot,
-                state: self.collect.snapshot(slot),
+                state: if matches!(node.kind, vb_core::CompiledNodeKind::CollectFinish { .. }) {
+                    None
+                } else {
+                    self.collect.snapshot(slot)
+                },
             });
         }
         if let Some((_, _, answer)) = self.ask {

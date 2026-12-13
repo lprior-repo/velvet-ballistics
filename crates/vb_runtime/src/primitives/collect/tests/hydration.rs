@@ -585,3 +585,141 @@ fn collect_total_pages_delivered_ignores_duplicate_upsert() -> Result<(), String
     assert_eq!(scenario.states.total_pages_delivered(), 1);
     Ok(())
 }
+
+fn collect_page_event(
+    run_id: RunId,
+    seq: u64,
+    collector: SlotIdx,
+    page: ListId,
+    extra: Vec<u8>,
+) -> Result<JournalEvent, String> {
+    let value = postcard::to_allocvec(&SlotValue::List(page))
+        .map_err(|e| format!("encode slot value: {e:?}"))?;
+    Ok(JournalEvent::SlotWrittenEvent {
+        run: run_id,
+        seq: EventSeq::new(seq),
+        slot: collector,
+        value: Some(value),
+        extra: Some(extra),
+        attempt: 1,
+    })
+}
+
+#[test]
+fn collect_hydration_finalization_marker_removes_state_and_keeps_totals() -> Result<(), String> {
+    let run_id = RunId::new(3810);
+    let collector = SlotIdx::new(1);
+    let output = SlotIdx::new(2);
+    let page = ListId::new(20);
+    let state = qi37_3_valid_state(run_id, collector, ListId::new(10), page);
+    let pagination = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
+    let marker = super::encode_finalization_extra(collector)
+        .map_err(|e| format!("encode marker: {e:?}"))?;
+    let mut states = CollectStates::new();
+
+    states
+        .hydrate_journal_events(&[collect_page_event(run_id, 1, collector, page, pagination)?])
+        .map_err(|e| format!("hydrate page: {e:?}"))?;
+    assert_eq!(states.capture_state(run_id, collector), Some(state));
+    let consumed = states.total_items_consumed();
+    let delivered = states.total_pages_delivered();
+    assert!(consumed > 0 && delivered > 0);
+
+    states
+        .hydrate_journal_events(&[collect_page_event(
+            run_id,
+            2,
+            output,
+            ListId::new(30),
+            marker,
+        )?])
+        .map_err(|e| format!("hydrate finalization: {e:?}"))?;
+
+    assert_eq!(states.capture_state(run_id, collector), None);
+    assert_eq!(states.total_items_consumed(), consumed);
+    assert_eq!(states.total_pages_delivered(), delivered);
+    Ok(())
+}
+
+#[test]
+fn collect_hydration_finalization_marker_only_removes_named_collector() -> Result<(), String> {
+    let run_id = RunId::new(3811);
+    let kept = SlotIdx::new(1);
+    let finalized = SlotIdx::new(3);
+    let other_run = RunId::new(3812);
+    let page = ListId::new(20);
+    let mut states = CollectStates::new();
+    for (run, slot) in [(run_id, kept), (run_id, finalized), (other_run, finalized)] {
+        let state = qi37_3_valid_state(run, slot, ListId::new(10), page);
+        let extra = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
+        states
+            .hydrate_journal_events(&[collect_page_event(run, 1, slot, page, extra)?])
+            .map_err(|e| format!("hydrate page: {e:?}"))?;
+    }
+    let marker = super::encode_finalization_extra(finalized)
+        .map_err(|e| format!("encode marker: {e:?}"))?;
+
+    states
+        .hydrate_journal_events(&[collect_page_event(
+            run_id,
+            2,
+            SlotIdx::new(4),
+            ListId::new(30),
+            marker,
+        )?])
+        .map_err(|e| format!("hydrate finalization: {e:?}"))?;
+
+    assert!(states.capture_state(run_id, kept).is_some());
+    assert_eq!(states.capture_state(run_id, finalized), None);
+    assert!(states.capture_state(other_run, finalized).is_some());
+    Ok(())
+}
+
+#[test]
+fn collect_hydration_malformed_finalization_marker_fails_closed_and_keeps_state() -> Result<(), String>
+{
+    let run_id = RunId::new(3813);
+    let collector = SlotIdx::new(1);
+    let page = ListId::new(20);
+    let state = qi37_3_valid_state(run_id, collector, ListId::new(10), page);
+    let pagination = postcard::to_allocvec(&state).map_err(|e| format!("encode state: {e:?}"))?;
+    let valid = super::encode_finalization_extra(collector)
+        .map_err(|e| format!("encode marker: {e:?}"))?;
+    let truncated = valid[..5].to_vec();
+    let mut trailing = valid.clone();
+    trailing.push(0x00);
+
+    for (label, extra) in [("truncated", truncated), ("trailing", trailing)] {
+        let mut states = CollectStates::new();
+        states
+            .hydrate_journal_events(&[collect_page_event(
+                run_id,
+                1,
+                collector,
+                page,
+                pagination.clone(),
+            )?])
+            .map_err(|e| format!("hydrate page: {e:?}"))?;
+
+        let result = states.hydrate_journal_events(&[collect_page_event(
+            run_id,
+            2,
+            SlotIdx::new(2),
+            ListId::new(30),
+            extra,
+        )?]);
+
+        assert!(
+            matches!(
+                result,
+                Err(EngineError::CollectExtraHydrationFailed {
+                    kind: CollectExtraHydrationFailureKind::DecodeFailed,
+                    ..
+                })
+            ),
+            "{label}: {result:?}"
+        );
+        assert_eq!(states.capture_state(run_id, collector), Some(state), "{label}");
+    }
+    Ok(())
+}
