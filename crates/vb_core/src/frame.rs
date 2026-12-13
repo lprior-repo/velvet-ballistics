@@ -81,6 +81,10 @@ mod tests_and_verification;
 #[path = "frame/taint_projection_tests.rs"]
 mod taint_projection_tests;
 
+#[cfg(test)]
+#[path = "frame/handled_failure_rearm_tests.rs"]
+mod handled_failure_rearm_tests;
+
 #[cfg(kani)]
 include!("verification/kani/frame_parts_kani_helpers.rs");
 
