@@ -1,0 +1,235 @@
+# MASTER §76.7 test metadata + §36 coverage map.
+# Source of requirements: velvet-ballistics-MASTER.md §36 "Mandatory Test Coverage" (lines 1536-1616). Clause texts under `clauses` are verbatim §36 bullets, one INV-NNN per bullet.
+# Every `tests` entry was located by grep in this worktree: the fn exists, carries a test attribute, and sits in the file named by `module`.
+# `crate` is the Cargo package name. `module` is the Rust module path under the crate (for `tests/*.rs` integration files, the file stem).
+# `phase` is the MASTER §35 phase number. `invariant` is an id from contracts/invariants.yaml or an INV-NNN id from `clauses`.
+# `evidence_target` is `binary` for in-crate unit tests and `suite` for integration test files.
+# Nothing is mapped to a test that is not listed under `tests`. Unmapped requirements are listed under `gaps`.
+
+source: velvet-ballistics-MASTER.md
+section: "36. Mandatory Test Coverage"
+test_naming: "Exact test names are not mandated. Tests must exist that verify the following behaviors. The authoritative test list is the codebase; this section states required coverage areas."
+
+clauses:
+  # ---- Core value and ID tests ----
+  INV-001: "`FiniteF64` accepts finite values, rejects NaN, rejects positive infinity, rejects negative infinity."
+  INV-002: "`SlotValue` type names are stable and correct for every variant."
+  INV-003: "`SlotValue` text uses symbol or blob handles (no inline strings)."
+  INV-004: "`ConstValue::to_slot_value` maps every variant; no silent Null fallback."
+  INV-005: "`StepBudget` exhaustion returns false without error; remaining reaches zero cleanly."
+  INV-006: "`RunFrame` bounds-checked for slots and step states; out-of-bounds returns typed errors."
+  INV-007: "Step-state mark methods return errors on invalid step indices."
+  INV-008: "`CompiledWorkflow::try_from_parts` rejects invalid PC, invalid edges, invalid tables."
+  # ---- Parser and validator tests ----
+  INV-009: "Minimal valid manual and IPC workflows parse successfully."
+  INV-010: "HTTP trigger rejected as out-of-core."
+  INV-011: "Duplicate keys, anchors, aliases, merge keys, YAML 1.1 ambiguous booleans all rejected."
+  INV-012: "Unknown top-level fields and unknown step fields rejected."
+  INV-013: "Multiple primitives per step rejected; missing primitive rejected."
+  INV-014: "Forward references rejected."
+  INV-015: "Control-flow cycles detected and rejected."
+  INV-016: "Secret-tainted finish results preserved in `Finished(SlotValue, Taint)`."
+  INV-017: "All diagnostics have code, path, span, and message."
+  # ---- Engine invariant tests ----
+  INV-018: "Terminal states never transition back to running."
+  INV-019: "Failed steps do not become succeeded without error handler."
+  INV-020: "Budget exhaustion does not advance PC."
+  INV-021: "Missing output slot, const out of bounds, expression stack overflow/underflow, unsupported primitive — all return typed errors."
+  INV-022: "`SetConst` never reads unrelated slot zero."
+  INV-023: "`Choose` and `ChooseSlot` produce identical results when conditions are pre-materialized."
+  # ---- Recovery tests ----
+  INV-024: "Full journal replay reconstructs run state."
+  INV-025: "Snapshot plus tail replay reconstructs run state."
+  INV-026: "Replay detects divergence with typed error."
+  INV-027: "Non-idempotent actions blocked during replay."
+  INV-028: "Strict profile persists before ack."
+  INV-029: "Journaled profile group commit recovers."
+  INV-030: "Corrupt journal record returns typed error."
+  INV-031: "Corrupt latest snapshot fails closed with typed error (no fallback to prior snapshot)."
+  INV-032: "Snapshot slot taint metadata is preserved across persist/reopen cycles."
+  INV-033: "Corrupt snapshot fail-closed behavior survives Fjall persist/reopen (crash simulation)."
+  # ---- IPC tests ----
+  INV-034: "Bad magic rejected before payload allocation."
+  INV-035: "Oversized payload rejected."
+  INV-036: "Command roundtrips (submit, cancel, inspect, events)."
+  INV-037: "Backpressure respected."
+  INV-038: "Malformed frames return typed errors."
+  # ---- Scheduler tests ----
+  INV-039: "Queue-full returns typed error."
+  INV-040: "Run stays on one shard."
+  INV-041: "Cancel pending and waiting runs."
+  INV-042: "Shutdown drains gracefully or reports remaining."
+  INV-043: "Timer resume order deterministic."
+  INV-044: "Action completion resumes correct run."
+  INV-045: "No task-per-step behavior under load."
+  # ---- Compile-fail tests ----
+  INV-046: "Active public macro/schema contracts reject invalid usage at compile time when such contracts exist."
+  INV-047: "Generated Rust compile-fail tests are removed with `vb_codegen`."
+
+tests:
+  # ---- INV-001..008 core value and id ----
+  - {name: finite_f64_addition_via_expr_yields_finite_result, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: INV-001, evidence_target: suite}
+  - {name: finite_f64_overflow_addition_returns_error, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: INV-001, evidence_target: suite}
+  - {name: finite_f64_division_by_zero_returns_division_by_zero_error, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: INV-001, evidence_target: suite}
+  - {name: finite_f64_rejects_nan_returns_non_finite_number, crate: vb_core, module: value::tests, phase: 1, invariant: INV-001, evidence_target: binary}
+  - {name: finite_f64_rejects_positive_infinity_returns_non_finite_number, crate: vb_core, module: value::tests, phase: 1, invariant: INV-001, evidence_target: binary}
+  - {name: finite_f64_rejects_negative_infinity_returns_non_finite_number, crate: vb_core, module: value::tests, phase: 1, invariant: INV-001, evidence_target: binary}
+  - {name: slot_value_type_name_null_is_stable, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: INV-002, evidence_target: suite}
+  - {name: slot_value_type_name_blob_is_stable, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: INV-002, evidence_target: suite}
+  - {name: slot_value_text_uses_handles_not_inline_strings, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: INV-003, evidence_target: suite}
+  - {name: const_value_to_slot_value_no_silent_null_fallback, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: INV-004, evidence_target: suite}
+  - {name: step_budget_exhaustion_returns_false_without_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-005, evidence_target: suite}
+  - {name: step_budget_remaining_reaches_zero_cleanly, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-005, evidence_target: suite}
+  - {name: step_budget_exhausted_returns_false, crate: vb_core, module: budget::tests::comprehensive_a, phase: 13, invariant: INV-005, evidence_target: binary}
+  - {name: step_budget_exhaustion_stays_at_zero, crate: vb_core, module: budget::tests::comprehensive_a, phase: 13, invariant: INV-005, evidence_target: binary}
+  - {name: step_budget_zero_never_allows_consumption, crate: vb_core, module: budget::tests::comprehensive_a, phase: 13, invariant: budget_zero_executes_zero_transitions, evidence_target: binary}
+  - {name: run_frame_out_of_bounds_slot_access_returns_typed_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-006, evidence_target: suite}
+  - {name: eval_load_slot_rejects_out_of_bounds_slot, crate: vb_core, module: engine::expr_eval::core::tests, phase: 13, invariant: INV-006, evidence_target: binary}
+  - {name: run_frame_mark_running_on_invalid_step_returns_step_state_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-007, evidence_target: suite}
+  - {name: run_frame_mark_succeeded_on_invalid_step_returns_step_state_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-007, evidence_target: suite}
+  - {name: run_frame_mark_failed_on_invalid_step_returns_step_state_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-007, evidence_target: suite}
+  - {name: try_from_parts_rejects_invalid_entry_pc, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: INV-008, evidence_target: suite}
+  - {name: try_from_parts_rejects_backward_edge, crate: vb_core, module: section36_mandatory_coverage, phase: 7, invariant: INV-008, evidence_target: suite}
+  - {name: try_from_parts_rejects_const_out_of_bounds, crate: vb_core, module: section36_mandatory_coverage, phase: 1, invariant: INV-008, evidence_target: suite}
+  - {name: engine_signal_finished_carries_value_and_taint, crate: vb_core, module: engine::signals::tests, phase: 13, invariant: INV-016, evidence_target: binary}
+  - {name: budget_exhaustion_is_stable_after_zero, crate: vb_core, module: engine::signals::tests, phase: 13, invariant: INV-005, evidence_target: binary}
+  - {name: step_once_finish_returns_finished_with_value_and_taint, crate: vb_core, module: engine::step::tests_basic, phase: 13, invariant: INV-016, evidence_target: binary}
+  - {name: set_const_rejects_out_of_bounds_constant, crate: vb_core, module: engine::node_helpers::tests, phase: 13, invariant: INV-021, evidence_target: binary}
+  - {name: missing_set_const_output_slot_returns_typed_constructor_error, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-021, evidence_target: suite}
+  - {name: expression_stack_underflow_detected_on_binary_op_with_one_value, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-021, evidence_target: suite}
+  - {name: expression_stack_overflow_detected, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-021, evidence_target: suite}
+  - {name: terminal_succeeded_state_never_transitions_back_to_running, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-018, evidence_target: suite}
+  - {name: terminal_failed_state_never_transitions_to_succeeded, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-018, evidence_target: suite}
+  - {name: terminal_cancelled_state_never_transitions_to_running, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-018, evidence_target: suite}
+  - {name: failed_step_does_not_become_succeeded_without_error_handler, crate: vb_core, module: section36_mandatory_coverage, phase: 21, invariant: INV-019, evidence_target: suite}
+  - {name: budget_exhaustion_does_not_advance_pc, crate: vb_core, module: section36_mandatory_coverage, phase: 13, invariant: INV-020, evidence_target: suite}
+  - {name: budget_rejects_workflow_exceeding_max_steps, crate: vb_core, module: section36_mandatory_coverage, phase: 7, invariant: step_count_bounded, evidence_target: suite}
+
+  # ---- INV-009..017 parser and validator ----
+  - {name: validate_and_compile_yaml_returns_artifact_when_minimal_yaml_is_valid, crate: vb_compile, module: vb_core_yaml_e2e_chain_strict_yaml, phase: 3, invariant: INV-009, evidence_target: suite}
+  - {name: rejects_http_trigger, crate: vb_validate, module: schema_support::schema_tests, phase: 5, invariant: INV-010, evidence_target: binary}
+  - {name: adversarial_http_trigger_is_rejected_as_out_of_core, crate: vb_validate, module: schema_support::schema_tests, phase: 5, invariant: INV-010, evidence_target: binary}
+  - {name: rejects_merge_key_in_mapping, crate: vb_compile, module: strict_yaml::tests, phase: 3, invariant: INV-011, evidence_target: binary}
+  - {name: classifies_alias_events_as_alias_diagnostics, crate: vb_compile, module: strict_yaml::tests, phase: 3, invariant: INV-011, evidence_target: binary}
+  - {name: classifies_anchored_nodes_as_anchor_diagnostics, crate: vb_compile, module: strict_yaml::tests, phase: 3, invariant: INV-011, evidence_target: binary}
+  - {name: validate_and_compile_yaml_rejects_duplicate_keys_with_strict_yaml_rejected, crate: vb_compile, module: vb_core_yaml_e2e_chain_strict_yaml, phase: 3, invariant: INV-011, evidence_target: suite}
+  - {name: validate_and_compile_yaml_rejects_aliases_and_anchors_with_strict_yaml_rejected, crate: vb_compile, module: vb_core_yaml_e2e_chain_strict_yaml, phase: 3, invariant: INV-011, evidence_target: suite}
+  - {name: parse_ast_rejects_unknown_step_fields, crate: vb_compile, module: ast::tests, phase: 5, invariant: INV-012, evidence_target: binary}
+  - {name: unknown_top_level_field_rejected_with_unknown_top_level_field, crate: vb_compile, module: tests::error_variant_tests, phase: 5, invariant: INV-012, evidence_target: binary}
+  - {name: rejects_unknown_top_level_field, crate: vb_validate, module: schema_support::schema_fields::fields_tests::core, phase: 5, invariant: INV-012, evidence_target: binary}
+  - {name: parse_ast_reports_multiple_primitive_step_index, crate: vb_compile, module: ast::tests, phase: 5, invariant: INV-013, evidence_target: binary}
+  - {name: adversarial_future_reference_to_existing_step_is_rejected, crate: vb_validate, module: forward_ref::tests, phase: 7, invariant: INV-014, evidence_target: binary}
+  - {name: parse_ast_rejects_self_cycles, crate: vb_compile, module: control_flow::tests, phase: 7, invariant: INV-015, evidence_target: binary}
+
+  # ---- INV-024..033 recovery and storage ----
+  - {name: storage_journal_replays_events_for_run_in_sequence_order, crate: vb_runtime, module: journal::tests::chunk_004, phase: 16, invariant: INV-024, evidence_target: binary}
+  - {name: submit_handler_persists_before_ack, crate: vb_runtime, module: durability_matrix_integration, phase: 16, invariant: INV-028, evidence_target: suite}
+  - {name: cancel_persists_before_ack, crate: vb_runtime, module: durability_matrix_integration, phase: 16, invariant: INV-028, evidence_target: suite}
+  - {name: decode_record_returns_header_checksum_mismatch_on_corrupt_crc, crate: vb_storage, module: tests::error_variants_and_bdd, phase: 16, invariant: INV-030, evidence_target: binary}
+  - {name: decode_record_returns_payload_digest_mismatch_on_corrupt_payload, crate: vb_storage, module: tests::error_variants_and_bdd, phase: 16, invariant: INV-030, evidence_target: binary}
+  - {name: events_for_run_starts_after_snapshot_when_pre_snapshot_trimmed, crate: vb_storage, module: journal::tests::snapshot_tail_replay_and_boundaries, phase: 17, invariant: INV-025, evidence_target: binary}
+  - {name: events_for_run_rejects_corrupt_latest_snapshot_before_skipping_events, crate: vb_storage, module: journal::tests::snapshot_tail_replay_and_boundaries, phase: 17, invariant: INV-031, evidence_target: binary}
+  - {name: events_for_run_rejects_latest_snapshot_payload_digest_mismatch_before_tail_replay, crate: vb_storage, module: journal::tests::snapshot_tail_replay_and_boundaries, phase: 17, invariant: INV-031, evidence_target: binary}
+  - {name: bdd_corrupt_snapshot_digest_fails_closed_no_fallback, crate: vb_storage, module: journal::tests::snapshot_corrupt_bdd_tests, phase: 17, invariant: INV-031, evidence_target: binary}
+  - {name: persist_corrupt_snapshot_survives_reopen_and_fails_closed, crate: vb_storage, module: journal::tests::snapshot_corrupt_persist_reopen_tests, phase: 17, invariant: INV-033, evidence_target: binary}
+  - {name: ppi_010_snapshot_corruption_always_fails_closed, crate: vb_storage, module: journal::tests::snapshot_corruption_property_tests, phase: 17, invariant: INV-031, evidence_target: binary}
+  - {name: corrupt_snapshot_returns_corrupt_snapshot_error, crate: vb_runtime, module: recovery_bdd_tests::part_b, phase: 17, invariant: INV-031, evidence_target: suite}
+  - {name: corrupt_snapshot_missing_taint_for_non_empty_slots_fails_closed, crate: vb_runtime, module: recovery_hydration_tests, phase: 17, invariant: INV-032, evidence_target: suite}
+  - {name: recovery_error_replay_divergence, crate: vb_storage, module: recovery::recovery_unit_tests, phase: 17, invariant: INV-026, evidence_target: binary}
+  - {name: recovery_error_non_idempotent_action_blocked, crate: vb_storage, module: recovery::recovery_unit_tests, phase: 32, invariant: INV-027, evidence_target: binary}
+  - {name: non_idempotent_action_rescheduled_after_completion_is_blocked, crate: vb_runtime, module: recovery_hydration_tests, phase: 32, invariant: INV-027, evidence_target: suite}
+  - {name: recovery_error_non_idempotent_action_blocked_includes_ids, crate: velvet-ballistics-workspace-tests, module: integration_runtime_storage_fault_tolerance, phase: 32, invariant: INV-027, evidence_target: suite}
+  # Stretch: asserts deterministic state across clean reopens; not an explicit full-replay state reconstruction.
+  - {name: clean_shutdown_recovery_is_deterministic_across_reopens, crate: vb_runtime, module: recovery_hydration_tests, phase: 32, invariant: INV-024, evidence_target: suite}
+
+  # ---- INV-034..038 IPC ----
+  - {name: fuzz_decode_frame_rejects_bad_magic, crate: vb_ipc, module: frame::tests, phase: 30, invariant: INV-034, evidence_target: binary}
+  - {name: fuzz_decode_frame_rejects_oversized_payload, crate: vb_ipc, module: frame::tests, phase: 30, invariant: INV-035, evidence_target: binary}
+  - {name: validate_frame_bounds_rejects_oversized_length, crate: vb_ipc, module: frame::tests, phase: 30, invariant: INV-035, evidence_target: binary}
+  - {name: decode_frame_roundtrip_preserves_submit_run_command, crate: vb_ipc, module: frame::tests, phase: 30, invariant: INV-036, evidence_target: binary}
+  - {name: decode_frame_roundtrip_preserves_cancel_run_command, crate: vb_ipc, module: frame::tests, phase: 30, invariant: INV-036, evidence_target: binary}
+  - {name: decode_frame_roundtrip_preserves_inspect_run_command, crate: vb_ipc, module: frame::tests, phase: 30, invariant: INV-036, evidence_target: binary}
+  - {name: decode_frame_roundtrip_preserves_list_events_command, crate: vb_ipc, module: frame::tests, phase: 30, invariant: INV-036, evidence_target: binary}
+  - {name: decode_payload_roundtrips_valid_payload, crate: vb_ipc, module: codec::tests, phase: 30, invariant: INV-036, evidence_target: binary}
+  - {name: memory_ingress_try_submit_returns_full_when_queue_is_at_capacity, crate: vb_ipc, module: array_queue_tests, phase: 30, invariant: INV-037, evidence_target: binary}
+  - {name: bounded_queue_applies_backpressure, crate: vb_ipc, module: tests::tests_ipc_basic, phase: 30, invariant: INV-037, evidence_target: binary}
+
+  # ---- INV-039..045 scheduler ----
+  - {name: bounded_action_queue_returns_queue_full_error_when_enqueue_at_capacity, crate: vb_runtime, module: action_queue::bounded_queue_tests, phase: 28, invariant: INV-039, evidence_target: binary}
+  - {name: scheduler_cancel_pending_run_before_execution, crate: vb_runtime, module: runtime_tests::counters_scheduler_and_queues, phase: 28, invariant: INV-041, evidence_target: binary}
+  - {name: scheduler_cancel_run_waiting_on_timer, crate: vb_runtime, module: runtime_tests::counters_scheduler_and_queues, phase: 28, invariant: INV-041, evidence_target: binary}
+  - {name: scheduler_run_stays_on_one_shard_across_all_operations, crate: vb_runtime, module: runtime_tests::counters_scheduler_and_queues, phase: 28, invariant: INV-040, evidence_target: binary}
+  - {name: fire_expired_returns_timers_in_deadline_order, crate: vb_runtime, module: timer_wheel_behavior_tests, phase: 28, invariant: INV-043, evidence_target: suite}
+  - {name: scheduler_action_completion_resumes_correct_run_among_many, crate: vb_runtime, module: runtime_tests::scheduler_timers_and_snapshots, phase: 28, invariant: INV-044, evidence_target: binary}
+  - {name: scheduler_no_task_per_step_processes_within_budget, crate: vb_runtime, module: runtime_tests::scheduler_timers_and_snapshots, phase: 28, invariant: INV-045, evidence_target: binary}
+  - {name: journaled_queue_shutdown_drains_all_events, crate: vb_runtime, module: recovery_integration, phase: 28, invariant: INV-042, evidence_target: suite}
+  - {name: successful_shutdown_reports_suspended_authority_without_cancelling_run, crate: vb_runtime, module: runtime::shutdown_tests, phase: 28, invariant: INV-042, evidence_target: binary}
+  - {name: explicit_shutdown_sentinel_reports_commands_it_did_not_process, crate: vb_runtime, module: runtime::shutdown_tests, phase: 28, invariant: INV-042, evidence_target: binary}
+
+# §36 coverage, keyed by clause. Each entry lists verified tests as crate::module::name. "partial" means the listed tests cover only part of the clause.
+coverage_map:
+  INV-001: "partial: vb_core::value::tests::finite_f64_rejects_nan_returns_non_finite_number, finite_f64_rejects_positive_infinity_returns_non_finite_number, finite_f64_rejects_negative_infinity_returns_non_finite_number; vb_core::section36_mandatory_coverage::finite_f64_addition_via_expr_yields_finite_result, finite_f64_overflow_addition_returns_error, finite_f64_division_by_zero_returns_division_by_zero_error. Direct acceptance of finite values is covered only through expression arithmetic."
+  INV-002: "partial: vb_core::section36_mandatory_coverage::slot_value_type_name_null_is_stable, slot_value_type_name_blob_is_stable. Other variants not listed."
+  INV-003: "vb_core::section36_mandatory_coverage::slot_value_text_uses_handles_not_inline_strings"
+  INV-004: "partial: vb_core::section36_mandatory_coverage::const_value_to_slot_value_no_silent_null_fallback. Every-variant mapping not verified."
+  INV-005: "vb_core::section36_mandatory_coverage::step_budget_exhaustion_returns_false_without_error, step_budget_remaining_reaches_zero_cleanly; vb_core::budget::tests::comprehensive_a::step_budget_exhausted_returns_false, step_budget_exhaustion_stays_at_zero"
+  INV-006: "vb_core::section36_mandatory_coverage::run_frame_out_of_bounds_slot_access_returns_typed_error; vb_core::engine::expr_eval::core::tests::eval_load_slot_rejects_out_of_bounds_slot"
+  INV-007: "vb_core::section36_mandatory_coverage::run_frame_mark_running_on_invalid_step_returns_step_state_error, run_frame_mark_succeeded_on_invalid_step_returns_step_state_error, run_frame_mark_failed_on_invalid_step_returns_step_state_error"
+  INV-008: "partial: vb_core::section36_mandatory_coverage::try_from_parts_rejects_invalid_entry_pc, try_from_parts_rejects_backward_edge, try_from_parts_rejects_const_out_of_bounds. Invalid tables partially covered by const_out_of_bounds."
+  INV-009: "partial: vb_compile::vb_core_yaml_e2e_chain_strict_yaml::validate_and_compile_yaml_returns_artifact_when_minimal_yaml_is_valid (manual only). No IPC minimal-workflow test found."
+  INV-010: "vb_validate::schema_support::schema_tests::rejects_http_trigger, adversarial_http_trigger_is_rejected_as_out_of_core"
+  INV-011: "partial: vb_compile::strict_yaml::tests::rejects_merge_key_in_mapping, classifies_alias_events_as_alias_diagnostics, classifies_anchored_nodes_as_anchor_diagnostics; vb_compile::vb_core_yaml_e2e_chain_strict_yaml::validate_and_compile_yaml_rejects_duplicate_keys_with_strict_yaml_rejected, validate_and_compile_yaml_rejects_aliases_and_anchors_with_strict_yaml_rejected. No test found for YAML 1.1 ambiguous booleans."
+  INV-012: "vb_compile::ast::tests::parse_ast_rejects_unknown_step_fields; vb_compile::tests::error_variant_tests::unknown_top_level_field_rejected_with_unknown_top_level_field; vb_validate::schema_support::schema_fields::fields_tests::core::rejects_unknown_top_level_field"
+  INV-013: "partial: vb_compile::ast::tests::parse_ast_reports_multiple_primitive_step_index (multiple only; missing primitive not verified)"
+  INV-014: "vb_validate::forward_ref::tests::adversarial_future_reference_to_existing_step_is_rejected"
+  INV-015: "partial: vb_compile::control_flow::tests::parse_ast_rejects_self_cycles (self-cycles only)"
+  INV-016: "vb_core::engine::signals::tests::engine_signal_finished_carries_value_and_taint; vb_core::engine::step::tests_basic::step_once_finish_returns_finished_with_value_and_taint"
+  INV-017: "gap"
+  INV-018: "vb_core::section36_mandatory_coverage::terminal_succeeded_state_never_transitions_back_to_running, terminal_failed_state_never_transitions_to_succeeded, terminal_cancelled_state_never_transitions_to_running"
+  INV-019: "vb_core::section36_mandatory_coverage::failed_step_does_not_become_succeeded_without_error_handler"
+  INV-020: "vb_core::section36_mandatory_coverage::budget_exhaustion_does_not_advance_pc"
+  INV-021: "partial: vb_core::section36_mandatory_coverage::missing_set_const_output_slot_returns_typed_constructor_error, expression_stack_overflow_detected, expression_stack_underflow_detected_on_binary_op_with_one_value; vb_core::engine::node_helpers::tests::set_const_rejects_out_of_bounds_constant. Unsupported primitive not verified in vb_core."
+  INV-022: "gap"
+  INV-023: "gap"
+  INV-024: "partial: vb_runtime::journal::tests::chunk_004::storage_journal_replays_events_for_run_in_sequence_order (order only; state reconstruction not verified); vb_runtime::recovery_hydration_tests::clean_shutdown_recovery_is_deterministic_across_reopens (stretch: deterministic reopen, not explicit replay reconstruction)"
+  INV-025: "partial: vb_storage::journal::tests::snapshot_tail_replay_and_boundaries::events_for_run_starts_after_snapshot_when_pre_snapshot_trimmed (start offset only)"
+  INV-026: "vb_storage::recovery::recovery_unit_tests::recovery_error_replay_divergence"
+  INV-027: "vb_storage::recovery::recovery_unit_tests::recovery_error_non_idempotent_action_blocked; vb_runtime::recovery_hydration_tests::non_idempotent_action_rescheduled_after_completion_is_blocked; velvet-ballistics-workspace-tests::integration_runtime_storage_fault_tolerance::recovery_error_non_idempotent_action_blocked_includes_ids"
+  INV-028: "vb_runtime::durability_matrix_integration::submit_handler_persists_before_ack, cancel_persists_before_ack"
+  INV-029: "gap"
+  INV-030: "vb_storage::tests::error_variants_and_bdd::decode_record_returns_header_checksum_mismatch_on_corrupt_crc, decode_record_returns_payload_digest_mismatch_on_corrupt_payload"
+  INV-031: "vb_storage::journal::tests::snapshot_tail_replay_and_boundaries::events_for_run_rejects_corrupt_latest_snapshot_before_skipping_events, events_for_run_rejects_latest_snapshot_payload_digest_mismatch_before_tail_replay; vb_runtime::recovery_bdd_tests::part_b::corrupt_snapshot_returns_corrupt_snapshot_error"
+  INV-032: "partial: vb_runtime::recovery_hydration_tests::corrupt_snapshot_missing_taint_for_non_empty_slots_fails_closed (fail-closed on missing taint only; preservation not verified)"
+  INV-033: "vb_storage::journal::tests::snapshot_corrupt_persist_reopen_tests::persist_corrupt_snapshot_survives_reopen_and_fails_closed"
+  INV-034: "vb_ipc::frame::tests::fuzz_decode_frame_rejects_bad_magic"
+  INV-035: "vb_ipc::frame::tests::fuzz_decode_frame_rejects_oversized_payload, validate_frame_bounds_rejects_oversized_length"
+  INV-036: "vb_ipc::frame::tests::decode_frame_roundtrip_preserves_submit_run_command, decode_frame_roundtrip_preserves_cancel_run_command, decode_frame_roundtrip_preserves_inspect_run_command, decode_frame_roundtrip_preserves_list_events_command; vb_ipc::codec::tests::decode_payload_roundtrips_valid_payload"
+  INV-037: "vb_ipc::tests::tests_ipc_basic::bounded_queue_applies_backpressure; vb_ipc::array_queue_tests::memory_ingress_try_submit_returns_full_when_queue_is_at_capacity"
+  INV-038: "partial: vb_ipc::frame::tests::fuzz_decode_frame_rejects_bad_magic, fuzz_decode_frame_rejects_oversized_payload"
+  INV-039: "vb_runtime::action_queue::bounded_queue_tests::bounded_action_queue_returns_queue_full_error_when_enqueue_at_capacity"
+  INV-040: "vb_runtime::runtime_tests::counters_scheduler_and_queues::scheduler_run_stays_on_one_shard_across_all_operations"
+  INV-041: "vb_runtime::runtime_tests::counters_scheduler_and_queues::scheduler_cancel_pending_run_before_execution, scheduler_cancel_run_waiting_on_timer"
+  INV-042: "partial: vb_runtime::recovery_integration::journaled_queue_shutdown_drains_all_events (drain); vb_runtime::runtime::shutdown_tests::successful_shutdown_reports_suspended_authority_without_cancelling_run, explicit_shutdown_sentinel_reports_commands_it_did_not_process (remaining work)"
+  INV-043: "partial: vb_runtime::timer_wheel_behavior_tests::fire_expired_returns_timers_in_deadline_order (deadline order only)"
+  INV-044: "vb_runtime::runtime_tests::scheduler_timers_and_snapshots::scheduler_action_completion_resumes_correct_run_among_many"
+  INV-045: "vb_runtime::runtime_tests::scheduler_timers_and_snapshots::scheduler_no_task_per_step_processes_within_budget"
+  INV-046: "gap (no trybuild/compile-fail fixture found in this inventory)"
+  INV-047: "gap (not verified in this inventory)"
+
+# Requirements with no verified test in this inventory. Not mapped to any test.
+gaps:
+  - INV-017  # All diagnostics have code, path, span, and message.
+  - INV-022  # SetConst never reads unrelated slot zero.
+  - INV-023  # Choose and ChooseSlot produce identical results when conditions are pre-materialized.
+  - INV-029  # Journaled profile group commit recovers.
+  - INV-046  # Compile-fail tests for active public macro/schema contracts.
+  - INV-047  # Generated Rust compile-fail tests removed with vb_codegen.
+  - "INV-009: IPC minimal workflow parse (manual is mapped)."
+  - "INV-011: YAML 1.1 ambiguous booleans (duplicate keys, anchors, aliases, merge keys are mapped)."
+  - "INV-013: missing primitive rejected (multiple primitives mapped)."
+  - "INV-021: unsupported primitive typed error in vb_core."
+  - "INV-024: full journal state reconstruction (order only mapped)."
+  - "INV-025: snapshot plus tail state reconstruction (start offset only mapped)."
+  - "INV-032: snapshot slot taint preserved across persist/reopen (only fail-closed on missing taint mapped)."
+  - "INV-038: malformed frames beyond bad magic and oversized (partial)."
+  - "INV-043: timer resume order beyond deadline order (partial)."
