@@ -1,17 +1,17 @@
-(* StepState.tla
- *
- * Per-step execution state machine from crates/vb_core/src/frame.rs:72
- * (is_valid_step_state_transition; Succeeded -> Pending at :91).
- *
- * Valid transitions (matching Rust validate_transition()):
- *   Pending -> Running, Succeeded, Failed, Cancelled, Skipped
- *   Running  -> Succeeded, Failed, Waiting, Asking, Cancelled, Skipped
- *   Waiting | Asking -> Running
- *   Succeeded -> Pending (bounded loop body re-entry only), Succeeded
- *   state == next  (idempotent re-mark, always valid)
- *   Terminal states (Succeeded, Failed, Cancelled, Skipped) block outward
- *   transitions, except Succeeded -> Pending (MASTER.md §45).
- *)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ---- MODULE StepState ----
 
@@ -48,9 +48,9 @@ TerminalStateBlocksOutwardTransitions ==
             => \A next \in StateNames :
                 IsValidTransition(step_state[step], next) <=> (next = step_state[step] \/ (step_state[step] = "Succeeded" /\ next = "Pending"))
 
-\* Mirrors Verus proof_succeeded_reentry_only_to_pending
-\* (verification/verus/step_state_machine.rs:473): from Succeeded, the
-\* only outward transition is back to Pending.
+
+
+
 SucceededReentryOnlyToPending ==
     \A step \in StepId :
         step_state[step] = "Succeeded"

@@ -1,10 +1,10 @@
 ---- MODULE WorkflowBoundedAdmission ----
 EXTENDS Naturals
 
-\* Obligations: PO-001, PO-002, PO-003 / TLA-ADM-001,
-\* TLA-ADM-002, TLA-RUN-001. Finite model of bounded workflow
-\* certificate creation, capacity reservation, acknowledgment, capped
-\* run-state creation, step-budget exhaustion, and fail-closed rejection.
+
+
+
+
 
 BudgetValues == 0..3
 StepBudgets == 0..3

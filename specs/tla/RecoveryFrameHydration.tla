@@ -1,22 +1,22 @@
-(* RecoveryFrameHydration.tla
- *
- * Frame reconstruction from RecoveryFrameSeed, matching crates/vb_runtime/src/recovery.rs.
- *
- * Hydration pipeline (crates/vb_runtime/src/recovery/frame.rs:27-45):
- *   1. unsupported flags classified by classify_full_recovery_resume (crates/vb_runtime/src/recovery/full.rs:134-144), enforced by the gate at full.rs:244-256
- *   2. empty_recovered_frame (crates/vb_runtime/src/recovery/frame.rs:127-135)
- *   3. apply_recovered_steps (crates/vb_runtime/src/recovery/frame.rs:137-141)  -- two-phase for Waiting/Asking in apply_recovered_step (frame.rs:160-174)
- *   4. apply_recovered_slots (crates/vb_runtime/src/recovery/frame.rs:143-149)
- *   5. apply_recovered_pc (crates/vb_runtime/src/recovery/frame.rs:151-158)
- *
- * Audit fix (May 2026):
- *   - Increased bounds: MaxStepCount=3, MaxSlotCount=2, MaxPendingActionCount=2
- *   - Replaced integer slot values with opaque model values (MaxSlotValue=1)
- *   - Added DuplicateFreeSteps / DuplicateFreeSlots invariants
- *   - Added combined TypeInvariant
- *
- * Proof obligation: PO-TLA-006
- *)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ---- MODULE RecoveryFrameHydration ----
 
@@ -24,10 +24,10 @@ EXTENDS Integers, FiniteSets, Sequences, TLC
 
 CONSTANTS MaxStepCount, MaxSlotCount, MaxPendingActionCount, MaxSlotValue
 
-(* Opaque model values for slot payloads, taint, and action identifiers.
-   These abstract the Rust SlotValue enum, Taint enum, and ActionId.
-   MaxSlotValue = 1 in the model config; we use a single opaque payload
-   to keep the state space bounded while preserving the abstraction. *)
+
+
+
+
 SV_A == "SV_A"
 TaintClean == "TaintClean"
 Action1 == "Action1"
@@ -52,14 +52,14 @@ VARIABLES seed, frame, hydration, pc, step_apply_method
 
 vars == <<seed, frame, hydration, pc, step_apply_method>>
 
-(* --- Helper sets derived from seed sequences --- *)
+
 StepEntrySet == {seed.steps[i] : i \in DOMAIN seed.steps}
 
 SlotEntrySet == {seed.slots[i] : i \in DOMAIN seed.slots}
 
 PendingActionSet == {seed.pending_actions[i] : i \in DOMAIN seed.pending_actions}
 
-(* Type invariant: seed fields must stay within model bounds *)
+
 SeedTypeInvariant ==
     /\ seed.step_count \in 1..MaxStepCount
     /\ seed.slot_count \in 0..MaxSlotCount
@@ -80,7 +80,7 @@ SeedTypeInvariant ==
         /\ seed.pending_actions[i].action \in ActionIds
     /\ seed.unsupported \in UnsupportedFlags
 
-(* Type invariant: frame fields after hydration *)
+
 FrameTypeInvariant ==
     /\ frame.step_count = seed.step_count
     /\ frame.slot_count = seed.slot_count
@@ -97,20 +97,20 @@ FrameTypeInvariant ==
     /\ \A i \in DOMAIN step_apply_method :
         step_apply_method[i] \in {"None", "Direct", "TwoPhase"}
 
-(* Combined type invariant *)
+
 TypeInvariant == SeedTypeInvariant /\ FrameTypeInvariant
 
-(* No two step entries in seed.steps share the same step index *)
+
 DuplicateFreeSteps ==
     \A i, j \in DOMAIN seed.steps :
         i # j => seed.steps[i].step # seed.steps[j].step
 
-(* No two slot entries in seed.slots share the same slot index *)
+
 DuplicateFreeSlots ==
     \A i, j \in DOMAIN seed.slots :
         i # j => seed.slots[i].slot # seed.slots[j].slot
 
-(* ALL unsupported flags must reject hydration (contract; crates/vb_runtime/src/recovery/full.rs:134-144, gate at full.rs:244-256) *)
+
 UnsupportedStateRejected ==
     hydration \in {"Ok", "Err"} =>
         ((seed.unsupported.slot_values = TRUE
@@ -119,55 +119,55 @@ UnsupportedStateRejected ==
           \/ seed.unsupported.pending_actions = TRUE)
          => hydration = "Err")
 
-(* action_payloads=true => hydration is never Ok *)
+
 ActionPayloadsRejected ==
     seed.unsupported.action_payloads = TRUE => hydration # "Ok"
 
-(* PC must be within bounds when hydration succeeds (crates/vb_runtime/src/recovery/frame.rs:151-158) *)
+
 PcValidAfterHydration ==
     hydration = "Ok" => pc < seed.step_count
 
-(* Out-of-bounds PC is only permitted when hydration failed *)
+
 PcOutOfBoundsMeansErr ==
     pc >= seed.step_count => hydration = "Err"
 
-(* PC must point to a resumable step (crates/vb_runtime/src/recovery/full.rs:134-144) *)
+
 PcResumable ==
     hydration = "Ok" => frame.step_states[pc] \in ResumableStates
 
-(* All recovered step states must be from the valid recovery set (crates/vb_runtime/src/recovery/frame.rs:160-174) *)
+
 StepStateValid ==
     \A entry \in StepEntrySet : entry.state \in RecoveredStepStates
 
-(* If a slot was restored, its value/taint are in valid ranges *)
+
 SlotValueValid ==
     \A entry \in SlotEntrySet :
         /\ entry.value \in SlotValues
         /\ entry.taint \in TaintValues
         /\ entry.slot \in 0..(seed.slot_count - 1)
 
-(* If hydration succeeds, the frame has exactly the recovered step states *)
+
 StepStateMatch ==
     hydration = "Ok" =>
         \A entry \in StepEntrySet :
             frame.step_states[entry.step] = entry.state
 
-(* Steps not mentioned in seed.steps remain Pending *)
+
 UnmentionedStepsPending ==
     hydration = "Ok" =>
         \A i \in 0..(seed.step_count - 1) :
             (~\E entry \in StepEntrySet : entry.step = i)
             => frame.step_states[i] = "Pending"
 
-(* Two-phase application: Waiting/Asking require mark_running THEN mark_waiting/asking.
-   This is modeled by recording the application method for each step. *)
+
+
 TwoPhaseApplication ==
     hydration = "Ok" =>
         \A entry \in StepEntrySet :
             (entry.state \in {"Waiting", "Asking"}) =>
                 step_apply_method[entry.step] = "TwoPhase"
 
-(* --- Initialization: all possible recovery seeds are explored directly --- *)
+
 Init ==
     \E new_step_count \in 1..MaxStepCount :
     \E new_slot_count \in 0..MaxSlotCount :
@@ -212,7 +212,7 @@ Init ==
     /\ pc = new_pc
     /\ step_apply_method = [i \in 0..(new_step_count - 1) |-> "None"]
 
-(* FullHydration: atomic pipeline matching crates/vb_runtime/src/recovery/frame.rs:27-45 *)
+
 FullHydration ==
     /\ hydration = "Pending"
     /\ (LET rejected ==
@@ -276,7 +276,7 @@ FullHydration ==
       /\ step_apply_method' = new_step_apply_method
       /\ seed' = seed)
 
-(* Terminal stutter: allow hydration result to be the final state *)
+
 TerminalStutter ==
     hydration \in {"Ok", "Err"} /\ UNCHANGED vars
 

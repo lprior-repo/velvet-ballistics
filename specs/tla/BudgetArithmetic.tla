@@ -1,13 +1,13 @@
-(* BudgetArithmetic.tla
- *
- * Bounded model of AggregateResourceUsage::{try_add_budget,try_subtract_budget}
- * from crates/vb_core/src/budget.rs.
- *
- * TLC's integer implementation cannot fingerprint u32::MAX/u64::MAX directly.
- * This model represents every Rust u64 as four exact 16-bit limbs and performs
- * checked add/subtract with explicit carry/borrow. MAX_U16 is numeric; MAX_U32
- * is [MAX_U16, MAX_U16, 0, 0]; MAX_U64 is all MAX_U16 limbs.
- *)
+
+
+
+
+
+
+
+
+
+
 
 ---- MODULE BudgetArithmetic ----
 

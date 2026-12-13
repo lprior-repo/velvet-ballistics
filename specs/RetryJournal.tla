@@ -1,13 +1,13 @@
-(* RetryJournal.tla
- *
- * Rust-aligned storage idempotency model for ActionFailed events.
- *
- * Rust refinement target:
- * - vb_storage::journal::internal::append_unpersisted keys events by (run, seq)
- *   and rejects any existing key.
- * - append_queued_unpersisted accepts an exact duplicate as an idempotent no-op,
- *   but rejects same-key/different-payload writes.
- *)
+
+
+
+
+
+
+
+
+
+
 
 ---- MODULE RetryJournal ----
 
