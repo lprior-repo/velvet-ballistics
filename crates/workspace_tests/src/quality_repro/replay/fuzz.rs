@@ -1,5 +1,5 @@
 use super::{
-    BUILD_SUBDIR, FUZZ_DIR, WORK_DIR, log_path,
+    BUILD_SUBDIR, FUZZ_DIR, WORK_DIR, declared, log_path,
     process::{Attempt, Captured, run_bounded, run_bounded_with_env, tail},
 };
 use std::{
@@ -32,14 +32,15 @@ pub(super) fn replay_fuzz_binary(
     let mut prefix = OsString::from("-artifact_prefix=");
     prefix.push(root.join(WORK_DIR).as_os_str());
     prefix.push(std::path::MAIN_SEPARATOR_STR);
+    let log = log_path(root, "replay-fuzz")?;
     let captured = run_bounded_with_env(
         program,
         [input.as_os_str(), prefix.as_os_str()],
         &root.join(FUZZ_DIR),
-        &log_path(root, "replay-fuzz")?,
+        &log,
         &sanitizer_environment(),
     )?;
-    Ok(Attempt::from(captured, signature))
+    Attempt::from(captured, &log, signature)
 }
 
 pub(super) fn build_fuzz(root: &Path, target: &str) -> Result<std::path::PathBuf, String> {
@@ -122,7 +123,7 @@ pub(super) fn ensure_target(root: &Path, target: &str) -> Result<(), String> {
     let manifest = root.join(FUZZ_DIR).join("Cargo.toml");
     let text =
         fs::read_to_string(&manifest).map_err(|err| format!("{}: {err}", manifest.display()))?;
-    if declared_bins(&text).any(|name| name == target) {
+    if declared(&text, "[[bin]]").any(|name| name == target) {
         Ok(())
     } else {
         Err(format!(
@@ -131,18 +132,3 @@ pub(super) fn ensure_target(root: &Path, target: &str) -> Result<(), String> {
     }
 }
 
-fn declared_bins(manifest: &str) -> impl Iterator<Item = &str> {
-    let mut in_bin = false;
-    manifest.lines().map(str::trim).filter_map(move |line| {
-        if line.starts_with('[') {
-            in_bin = line == "[[bin]]";
-            return None;
-        }
-        if !in_bin {
-            return None;
-        }
-        line.strip_prefix("name")
-            .and_then(|rest| rest.trim_start().strip_prefix('='))
-            .and_then(|value| value.trim().strip_prefix('"')?.strip_suffix('"'))
-    })
-}

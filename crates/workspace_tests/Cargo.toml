@@ -298,6 +298,14 @@ path = "tests/shipping_nested_gather_budget.rs"
 name = "benchmark_policy_cli"
 path = "tests/benchmark_policy_cli.rs"
 
+[[test]]
+name = "quality_repro_property_cli"
+path = "tests/quality_repro_property_cli.rs"
+
+[[test]]
+name = "quality_repro_property_fixture"
+path = "tests/quality_repro_property_fixture.rs"
+
 [[bench]]
 name = "rtrb"
 harness = false

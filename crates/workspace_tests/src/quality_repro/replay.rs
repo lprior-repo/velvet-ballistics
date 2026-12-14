@@ -1,19 +1,22 @@
 use super::{
-    DocKind, Document, REPRO_DIR, SCHEMA_VERSION, Source, Subject, Verdict, confined, status,
-    valid_name,
+    DocKind, Document, MAX_NAME_BYTES, REPRO_DIR, SCHEMA_VERSION, Source, Subject, TargetKind,
+    Verdict, confined, status, valid_name,
 };
 use serde_json::{Value, json};
 use std::{fs, io::Write, path::Path};
 mod fuzz;
 mod process;
+mod property;
 mod shrink;
 mod workflow;
 use fuzz::{ensure_target, replay_fuzz};
+use property::{run as run_property, shrink as shrink_property};
 use shrink::shrink_fuzz;
 const WORK_DIR: &str = "target/quality-repro";
 const FUZZ_DIR: &str = "fuzz";
 const ARTIFACT_DIR: &str = "fuzz/artifacts";
 const BUILD_SUBDIR: &str = "fuzz-build";
+const PROPERTY_BUILD_SUBDIR: &str = "property-build";
 pub(crate) fn run(root: &Path, signature: &str, subject: &Subject) -> Result<Verdict, String> {
     match subject {
         Subject::Fuzz { target, path } => {
@@ -35,6 +38,16 @@ pub(crate) fn run(root: &Path, signature: &str, subject: &Subject) -> Result<Ver
         Subject::Workflow { run_id, journal } => {
             workflow::run(root, signature, run_id, journal, false)
         }
+        Subject::PropertyTest {
+            package,
+            target,
+            kind,
+            test,
+            seed,
+            case,
+        } => run_property(
+            root, signature, package, target, *kind, test, *seed, case.as_deref(),
+        ),
     }
 }
 
@@ -44,7 +57,33 @@ pub(crate) fn shrink(root: &Path, signature: &str, subject: &Subject) -> Result<
         Subject::Workflow { run_id, journal } => {
             workflow::run(root, signature, run_id, journal, true)
         }
+        Subject::PropertyTest {
+            package,
+            target,
+            kind,
+            test,
+            seed,
+            ..
+        } => {
+            shrink_property(root, signature, package, target, *kind, test, *seed)
+        }
     }
+}
+
+pub(super) fn declared<'a>(manifest: &'a str, header: &str) -> impl Iterator<Item = &'a str> {
+    let mut in_section = false;
+    manifest.lines().map(str::trim).filter_map(move |line| {
+        if line.starts_with('[') {
+            in_section = line == header;
+            return None;
+        }
+        if !in_section {
+            return None;
+        }
+        line.strip_prefix("name")
+            .and_then(|rest| rest.trim_start().strip_prefix('='))
+            .and_then(|value| value.trim().strip_prefix('"')?.strip_suffix('"'))
+    })
 }
 
 fn log_path(root: &Path, stage: &str) -> Result<std::path::PathBuf, String> {

@@ -15,6 +15,10 @@ pub mod yaml_kani;
 #[path = "yaml_proptest.rs"]
 mod yaml_proptest;
 
+#[cfg(test)]
+#[path = "quality_repro_lib_fixture.rs"]
+mod quality_repro_lib_fixture;
+
 pub use yaml_error::{YamlError, YamlResult};
 pub use yaml_events::{EventSpan, ScalarStyle, YamlEvent, collect_events, convert_event};
 pub use yaml_profile::{
