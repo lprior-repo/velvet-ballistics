@@ -55,7 +55,11 @@ impl JournalWriterQueue {
             durability,
             self.max_event_payload_bytes,
         )?;
+        #[cfg(test)]
+        super::crash_dst::before_commit();
         commit_prepared(prepared, journal)?;
+        #[cfg(test)]
+        super::crash_dst::after_commit();
         Ok(retire_committed(&mut state, length, pending_bytes))
     }
 }

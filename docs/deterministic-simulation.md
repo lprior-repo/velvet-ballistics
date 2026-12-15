@@ -17,7 +17,7 @@ loop when replaying the queue because the capacities share a stream.
 For parallel workers, assign disjoint seed intervals. For example, four workers can each
 set `VB_DST_CASES=1024` and start at 0, 1024, 2048 and 3072. Both settings take decimal
 integers. Seeds wrap modulo 2^64. A campaign accepts 1 through 1,000,000 seeds.
-The two storage tests run their full fixed domains on every invocation.
+The storage tests run their fixed domains on every invocation of the script.
 
 ## What each test checks
 
@@ -28,14 +28,41 @@ The two storage tests run their full fixed domains on every invocation.
 | Retry authority | Enumerate 512 masks over nine schedule fields. Require rejection of modified requests, retention of authority, one valid retry with a fresh fence, rejection of stale completion and idempotent duplicates. |
 | Journal | Compare eight stored payloads against eight candidates at two sequence numbers through direct append and queued flush. Inject commit and persistence failures, check retained queue entries, then reopen Fjall and read both rows for each run. |
 
-The schedules run serially. Fjall uses real storage and the test injects selected failures
-at existing hooks. A clean reopen exercises persistence after successful retry. It does
-not simulate a power loss or schedule every OS thread.
+## Process crash recovery
+
+The writer receives one row, an atomic pair and a final row. Its flush limit is
+one. The pair must stay together even though it exceeds that limit. For each group
+a child exits before commit, after commit before retirement, or after acknowledgement.
+The parent checks the exit code and exact visible rows after reopening. It resubmits
+all groups, checks each retry prefix, then reopens again.
+
+The storage unit suite checks nine single crashes. The DST script also runs all 81
+ordered pairs, including a second crash while replaying a committed group. Between
+crashes the parent opens and closes the recovered journal. Run the pairs alone with
+
+```sh
+cargo test --locked -p vb_storage --lib queue::writer::crash_dst::replay_survives_second_crash -- --ignored --exact
+```
+
+The QueueCrash model represents four keys as rows 1 through 4, corresponding to
+Rust sequence numbers 0 through 3. The model runner traverses TLC's DOT graph and
+compares its output to `crates/vb_storage/src/queue/writer/crash_prefixes.txt`.
+Rows use the group and boundary order above. Each first digit gives the recovered
+row count for that cut. The remaining nine digits give the counts for each second
+cut. Rust compares these values against an independent prefix calculation and
+the full records returned by Fjall.
+
+These tests simulate process death at fixed boundaries with a single writer.
+The model assumes atomic, durable commits. Power loss, termination inside Fjall,
+a crash during the initial reopen and arbitrary thread schedules remain outside
+this coverage. The Verus registry does not prove the durable flush path.
 
 ## Mutation and model checks
 
 ```sh
 scripts/check-queue-mutants.sh
+scripts/check-crash-mutants.sh
+TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-crash-model.sh
 VB_DST_CASES=4 cargo mutants --package vb_runtime \
     -f crates/vb_runtime/src/shard/timer_wheel.rs \
     --timeout 30 --cargo-arg=--test=timer_wheel_dst

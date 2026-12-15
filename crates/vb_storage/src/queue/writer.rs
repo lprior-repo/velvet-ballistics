@@ -258,3 +258,6 @@ mod queue_failure_tests;
 
 #[cfg(test)]
 mod retry_journal_dst;
+
+#[cfg(test)]
+mod crash_dst;

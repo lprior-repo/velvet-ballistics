@@ -12,6 +12,15 @@ Use this checklist before cutting any release of `velvet-ballistics`.
 
 ## 2. Tests & Canonical Gate
 
+- [ ] Run the [deterministic simulations](docs/deterministic-simulation.md), including the two-crash matrix. Record the Git revision, seed interval and mutation outcomes. Set `TLA2TOOLS_JAR` to the local TLA+ tools 1.8.0 jar.
+  ```bash
+  scripts/check-crash-model.sh
+  scripts/check-retry-models.sh
+  VB_DST_CASES=4096 scripts/check-dst.sh
+  scripts/check-crash-mutants.sh
+  scripts/check-queue-mutants.sh
+  ```
+
 - [ ] Run the canonical project gate (if `moon` is installed):
   ```bash
   moon ci
