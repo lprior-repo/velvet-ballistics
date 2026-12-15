@@ -371,7 +371,7 @@ mod vb_3l40a_contract_validation_tests {
 
         match result {
             Err(RuntimeError::AdmissionCapabilityDenied { required, .. }) => {
-                proptest::prop_assert_eq!(required, cap);
+                proptest::prop_assert_eq!(&required, &cap);
                 proptest::prop_assert_eq!(required.name(), "storage");
             }
             other => {

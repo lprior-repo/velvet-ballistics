@@ -224,7 +224,7 @@ fn bound_deny_fails_run_without_receipt() -> proptest::test_runner::TestCaseResu
         .first()
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("decision record missing"))?;
     proptest::prop_assert_eq!(record.record.outcome, GateOutcome::Denied);
-    proptest::prop_assert_eq!(record.bound_receipt, None);
+    proptest::prop_assert_eq!(record.bound_receipt.as_ref(), None);
     proptest::prop_assert!(!shard.run_state_contains(run));
     proptest::prop_assert!(shard.terminal_runs_contains(run));
     proptest::prop_assert!(!shard.bound_open_gates.contains_key(&GateId::new(7)));

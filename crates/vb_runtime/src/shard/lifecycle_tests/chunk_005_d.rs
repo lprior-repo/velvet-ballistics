@@ -347,7 +347,8 @@ fn empty_evidence_fail_over_budget_returns_state_unjournaled()
     proptest::prop_assert_eq!(
         events.len(),
         0,
-        "nothing must be journaled over budget: {events:?}"
+        "nothing must be journaled over budget: {:?}",
+        events
     );
     Ok(())
 }
@@ -387,7 +388,8 @@ fn empty_evidence_await_timer_over_budget_returns_state_unjournaled()
     proptest::prop_assert_eq!(
         events.len(),
         0,
-        "nothing must be journaled over budget: {events:?}"
+        "nothing must be journaled over budget: {:?}",
+        events
     );
     Ok(())
 }

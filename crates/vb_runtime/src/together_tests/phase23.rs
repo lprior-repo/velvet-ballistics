@@ -559,15 +559,6 @@ fn phase23_partial_failure_first_branch_succeeds_second_corrupt_accumulator()
             found: "boolean"
         })
     );
-    match result2 {
-        Err(EngineError::TypeMismatch { expected, found }) => {
-            proptest::prop_assert_eq!(expected, "list");
-            proptest::prop_assert_eq!(found, "boolean");
-        }
-        other => {
-            proptest::prop_assert_eq!(other, Ok(vb_core::EngineSignal::Continue));
-        }
-    }
     Ok(())
 }
 

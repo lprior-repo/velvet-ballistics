@@ -120,7 +120,7 @@ fn finish_output(fixture: &Fixture, events: &[EvidenceEvent]) -> TestResult {
 
 #[cfg(test)]
 mod sequence_guard_probes {
-    use velvet_ballistics_workspace_tests::try_assert_eq;
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
     use super::super::support::{TestResult, drive, fixture};
     use super::sequence;
@@ -135,24 +135,35 @@ mod sequence_guard_probes {
     }
 
     #[test]
-    #[should_panic(expected = "complete triples")]
-    fn truncated_remainder_is_rejected() {
-        if let Ok(mut f) = fixture()
-            && let Ok((_, mut events)) = drive(&mut f.state, 10)
-        {
-            events.truncate(28);
-            assert!(sequence(&f, &events, false).is_ok());
-        }
+    fn truncated_remainder_is_rejected() -> TestResult {
+        let mut f = fixture()?;
+        let (_, mut events) = drive(&mut f.state, 10)?;
+        try_assert_eq!(events.len(), 30)?;
+        events.truncate(28);
+        let err = sequence(&f, &events, false)
+            .err()
+            .ok_or("accepted incomplete triple")?;
+        ensure!(err.to_string().ends_with(&format!(
+            "evidence events must form complete triples, got remainder: {:?}",
+            events.chunks_exact(3).remainder()
+        )))?;
+        Ok(())
     }
 
     #[test]
-    #[should_panic(expected = "triple count")]
-    fn extra_triple_count_mismatch_is_rejected() {
-        if let Ok(mut f) = fixture()
-            && let Ok((_, mut events)) = drive(&mut f.state, 10)
-        {
-            events.extend_from_within(27..30);
-            assert!(sequence(&f, &events, false).is_ok());
-        }
+    fn extra_triple_count_mismatch_is_rejected() -> TestResult {
+        let mut f = fixture()?;
+        let (_, mut events) = drive(&mut f.state, 10)?;
+        try_assert_eq!(events.len(), 30)?;
+        events.extend_from_within(27..30);
+        let err = sequence(&f, &events, false)
+            .err()
+            .ok_or("accepted extra triple")?;
+        ensure!(
+            err.to_string().ends_with(
+                "evidence triple count must match expected steps\n  left: 11\n right: 10"
+            )
+        )?;
+        Ok(())
     }
 }

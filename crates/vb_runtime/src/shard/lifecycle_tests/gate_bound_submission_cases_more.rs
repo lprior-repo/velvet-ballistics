@@ -166,7 +166,7 @@ fn bound_timeout_escalation_fails_run_without_trust_or_receipt()
     })?;
     proptest::prop_assert_eq!(record.record.outcome, GateOutcome::Escalated);
     proptest::prop_assert_eq!(record.operator_trust, None);
-    proptest::prop_assert_eq!(record.bound_receipt, None);
+    proptest::prop_assert_eq!(record.bound_receipt.as_ref(), None);
     proptest::prop_assert!(!shard.run_state_contains(run));
     proptest::prop_assert!(shard.terminal_runs_contains(run));
     proptest::prop_assert!(!shard.bound_open_gates.contains_key(&GateId::new(7)));
