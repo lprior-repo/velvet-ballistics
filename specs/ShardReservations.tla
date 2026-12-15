@@ -83,6 +83,8 @@ Refuse ==
     /\ refused' = TRUE
     /\ UNCHANGED ledger
 
+\* Restart ends after the Rust caller reapplies the old limit to the fresh
+\* shard, before the first recovery. The journal does not store this limit.
 Restart ==
     /\ Idle
     /\ owners # {}
@@ -119,4 +121,9 @@ Total(amount) == Charge(1, amount) + Charge(2, amount) + Charge(3, amount)
 ExactUsage == cost = Total(Cost) /\ steps = Total(Steps)
 WithinCapacity == Fits(count, cost, steps, capacity)
 RefusalPreservesLedger == [][refused' => UNCHANGED ledger]_vars
+\* Detect the transition by its observable effect, independently of Restart's
+\* own capacity assignment, so a reset to a wider limit violates the property.
+RestartPreservesCapacity ==
+    [][(\E r \in Runs : phase[r] = "active" /\ phase'[r] = "recoverable")
+       => UNCHANGED capacity]_vars
 ====

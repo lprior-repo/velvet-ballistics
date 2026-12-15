@@ -23,11 +23,12 @@ TypeOK
 WithinCapacity
 PROPERTY
 RefusalPreservesLedger
+RestartPreservesCapacity
 CFG
 
 check_model() {
     local name=$1 property=$2 status=0 expected=12 kind=Invariant
-    if [[ $property == RefusalPreservesLedger ]]; then
+    if [[ $property == RefusalPreservesLedger || $property == RestartPreservesCapacity ]]; then
         expected=13
         kind='Action property'
     fi
@@ -83,6 +84,11 @@ for name, before, after in [
     ("lost-admission", 'THEN "recoverable" ELSE', 'THEN "new" ELSE'),
     ("missing-count", "count' = count + 1", "count' = count"),
     ("overcommit", r"/\ FitsRun(r)", r"/\ TRUE"),
+    ("reset-on-restart", r"""steps' = 0
+    /\ UNCHANGED <<capacity, durable>>""",
+     r"""steps' = 0
+    /\ capacity' = Wide
+    /\ UNCHANGED durable"""),
     ("reset-on-refusal", r"/\ UNCHANGED ledger",
      r"""/\ capacity' = Wide /\ UNCHANGED <<phase, owners, durable, count, cost, steps>>"""),
 ]:
@@ -97,3 +103,4 @@ check_model lost-admission DurableAdmissions
 check_model missing-count ExactCount
 check_model overcommit WithinCapacity
 check_model reset-on-refusal RefusalPreservesLedger
+check_model reset-on-restart RestartPreservesCapacity
