@@ -149,7 +149,7 @@ The queue runner requires Python 3 and copies the source into a temporary direct
 as detected only when the test catches it. Report unviable mutations separately.
 
 The model runners use Java and TLA+ tools 1.8.0. The crash model runner also
-uses Python 3 to regenerate the prefix table and checks five mutations covering
+uses Python 3.9+ to regenerate the prefix table and checks five mutations covering
 split groups, duplicates, lost rows, premature acknowledgement and stalled restart.
 
 `scripts/check-retry-models.sh` runs both configurations of

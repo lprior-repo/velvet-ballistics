@@ -12,7 +12,7 @@ Use this checklist before cutting any release of `velvet-ballistics`.
 
 ## 2. Tests & Canonical Gate
 
-- [ ] Run the [deterministic simulations](docs/deterministic-simulation.md), including the two-crash matrix. Record the Git revision, seed interval and mutation outcomes. Set `TLA2TOOLS_JAR` to the local TLA+ tools 1.8.0 jar. Ensure Java, Python 3 and Verus are on `PATH`.
+- [ ] Run the [deterministic simulations](docs/deterministic-simulation.md), including the two-crash matrix. Record the Git revision, seed interval and mutation outcomes. Set `TLA2TOOLS_JAR` to the local TLA+ tools 1.8.0 jar. Ensure Java, Python 3.9+ and Verus are on `PATH`.
   ```bash
   scripts/check-crash-model.sh
   scripts/check-retry-models.sh

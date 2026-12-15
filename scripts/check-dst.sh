@@ -4,9 +4,15 @@ set -euo pipefail
 cd "$(dirname -- "$0")/.."
 log=$(mktemp)
 trap 'rm -f -- "$log"' EXIT
+cargo test --locked -p vb_core --test aggregate_usage_dimensions -- --format pretty --color never --test-threads=2 | tee "$log"
+# The dimension matrix has 23 budget fields, run count and global quota.
+# Also reject an ignored case outside the individually named sentinels.
+if ! grep -Fq 'test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;' "$log"; then
+    echo 'Expected all 25 aggregate usage cases to run' >&2
+    exit 1
+fi
 cargo test --locked -p vb_runtime --test action_queue_dst --test timer_wheel_dst --test aggregate_admission_dst \
-    -- --format pretty --color never --test-threads=2 | tee "$log"
-cargo test --locked -p vb_core --test aggregate_usage_dimensions -- --format pretty --color never --test-threads=2 | tee -a "$log"
+    -- --format pretty --color never --test-threads=2 | tee -a "$log"
 cargo test --locked -p vb_storage --lib _dst -- --format pretty --color never --test-threads=2 | tee -a "$log"
 cargo test --locked -p vb_storage --lib queue::writer::crash_dst::replay_survives_second_crash \
     -- --ignored --exact --format pretty --color never --test-threads=2 | tee -a "$log"

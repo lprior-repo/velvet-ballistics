@@ -64,6 +64,7 @@ pub mod kani_step_budget_one;
 
 #[cfg(kani)]
 #[path = "verification/kani/kani_step_budget.rs"]
+#[path = "verification/kani/kani_step_budget/dimension.rs"]
 pub mod kani_step_budget;
 
 #[cfg(kani)]
