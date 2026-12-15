@@ -399,6 +399,8 @@ fn slot_and_transition_benches(c: &mut Criterion) {
         "bench_engine_run_save_chain_10_steps",
         &save_chain_10,
         11,
+        None,
+        SlotValue::I64(1),
         "fixture=ir_save_chain_10;surface=engine_run",
     );
     bench_run_workflow(
@@ -406,6 +408,8 @@ fn slot_and_transition_benches(c: &mut Criterion) {
         "bench_engine_run_save_chain_1000_steps",
         &save_chain_1000,
         1001,
+        None,
+        SlotValue::I64(1),
         "fixture=ir_save_chain_1000;surface=engine_run",
     );
     bench_run_workflow(
@@ -413,6 +417,8 @@ fn slot_and_transition_benches(c: &mut Criterion) {
         "bench_engine_choose_true_branch",
         &choose_true,
         5,
+        None,
+        SlotValue::Bool(true),
         "fixture=ir_choose_slot_true;surface=engine_choose",
     );
     bench_run_workflow(
@@ -420,6 +426,8 @@ fn slot_and_transition_benches(c: &mut Criterion) {
         "bench_engine_choose_false_branch",
         &choose_false,
         5,
+        None,
+        SlotValue::Bool(false),
         "fixture=ir_choose_slot_false;surface=engine_choose",
     );
     bench_run_workflow(
@@ -427,6 +435,8 @@ fn slot_and_transition_benches(c: &mut Criterion) {
         "bench_engine_finish_no_observability",
         &finish_only,
         1,
+        Some(SlotValue::I64(42)),
+        SlotValue::I64(42),
         "fixture=ir_finish_only;surface=engine_finish",
     );
     group.finish();
@@ -662,32 +672,58 @@ fn storage_and_ipc_benches(c: &mut Criterion) {
     group.finish();
 }
 
+fn require_ir<T, E: std::fmt::Debug>(result: Result<T, E>) -> T {
+    match result {
+        Ok(value) => value,
+        Err(error) => {
+            eprintln!("IR benchmark failed: {error:?}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn run_ir_case(
+    plan: Option<&CompiledWorkflow>,
+    run_id: RunId,
+    budget: StepBudget,
+    input: Option<SlotValue>,
+    expected: SlotValue,
+) -> bool {
+    let Some(plan) = plan else {
+        return false;
+    };
+    let mut run = require_ir(vb_core::new_run_frame(run_id, plan));
+    if let Some(value) = input {
+        require_ir(run.write_slot(SlotIdx::ZERO, value));
+    }
+    let mut store = vb_core::ValueStore::new();
+    let signal = require_ir(vb_core::run_until_blocked(
+        black_box(plan),
+        &mut run,
+        budget,
+        &mut store,
+    ));
+    signal == vb_core::EngineSignal::Finished(expected, Taint::Clean)
+}
+
 fn bench_run_workflow(
     group: &mut criterion::BenchmarkGroup<'_, criterion::measurement::WallTime>,
     name: &str,
     workflow: &Option<CompiledWorkflow>,
     budget: u64,
+    input: Option<SlotValue>,
+    expected: SlotValue,
     extra: &str,
 ) {
     group.bench_function(metadata(name, name.as_bytes(), extra), |b| {
-        checked_iter(b, name, || {
-            if let Some(plan) = workflow.as_ref() {
-                let mut frame = vb_core::new_run_frame(RunId::new(6), plan);
-                let mut store = vb_core::ValueStore::new();
-                if let Ok(run) = frame.as_mut() {
-                    let signal = vb_core::run_until_blocked(
-                        black_box(plan),
-                        run,
-                        StepBudget::new(budget),
-                        &mut store,
-                    );
-                    black_box(signal.is_ok())
-                } else {
-                    black_box(false)
-                }
-            } else {
-                black_box(false)
-            }
+        checked_success_iter(b, name, || {
+            run_ir_case(
+                workflow.as_ref(),
+                RunId::new(6),
+                StepBudget::new(budget),
+                input,
+                expected,
+            )
         })
     });
 }
@@ -788,57 +824,85 @@ fn finish_workflow() -> Option<CompiledWorkflow> {
         None,
         None,
     )];
-    compiled_from_nodes("bench_finish_only", nodes, Box::from([]))
+    let mut parts = ir_parts("bench_finish_only", nodes, Box::from([]));
+    parts.input_slots = i64_inputs(1);
+    CompiledWorkflow::try_from_parts(parts).ok()
+}
+
+fn i64_inputs(count: u16) -> Box<[vb_core::CompiledInputSlot]> {
+    (0..count)
+        .map(|i| vb_core::CompiledInputSlot {
+            slot: SlotIdx::new(i),
+            kind: vb_core::InputSlotKind::I64,
+            constraint: vb_core::CompiledInputConstraint::required(),
+        })
+        .collect()
 }
 
 fn choose_100_workflow() -> Option<CompiledWorkflow> {
-    let mut nodes = Vec::with_capacity(103);
-    nodes.push(node(
-        StepIdx::new(0),
-        CompiledNodeKind::SetConst {
-            value: ConstIdx::new(0),
-        },
-        Some(SlotIdx::new(0)),
-        Some(StepIdx::new(1)),
-    ));
-    let mut branches = Vec::with_capacity(100);
-    for i in 0..100 {
-        let target = if i == 0 { 101 } else { 102 };
-        branches.push(SlotBranch {
-            condition: SlotIdx::new(0),
-            target: StepIdx::new(target),
-        });
-    }
-    nodes.push(node(
-        StepIdx::new(1),
-        CompiledNodeKind::ChooseSlot {
-            branches: branches.into_boxed_slice(),
-            otherwise: Some(StepIdx::new(102)).into(),
-        },
-        None,
-        None,
-    ));
-    nodes.push(node(
-        StepIdx::new(102),
-        CompiledNodeKind::SetConst {
-            value: ConstIdx::new(1),
-        },
-        Some(SlotIdx::new(1)),
-        Some(StepIdx::new(103)),
-    ));
-    nodes.push(node(
-        StepIdx::new(103),
-        CompiledNodeKind::Finish {
-            result: SlotIdx::new(1),
-        },
-        None,
-        None,
-    ));
-    let constants = vec![
-        vb_core::ConstValue::Bool(true),
-        vb_core::ConstValue::I64(42),
+    // Only the last branch matches. A premature match or fallthrough returns false.
+    let mut branches = vec![
+        SlotBranch {
+            condition: SlotIdx::ZERO,
+            target: StepIdx::new(3),
+        };
+        99
     ];
-    compiled_from_nodes("bench_choose_100", nodes, constants.into_boxed_slice())
+    branches.push(SlotBranch {
+        condition: SlotIdx::new(1),
+        target: StepIdx::new(4),
+    });
+    let nodes = vec![
+        node(
+            StepIdx::ZERO,
+            CompiledNodeKind::SetConst {
+                value: ConstIdx::new(0),
+            },
+            Some(SlotIdx::ZERO),
+            Some(StepIdx::new(1)),
+        ),
+        node(
+            StepIdx::new(1),
+            CompiledNodeKind::SetConst {
+                value: ConstIdx::new(1),
+            },
+            Some(SlotIdx::new(1)),
+            Some(StepIdx::new(2)),
+        ),
+        node(
+            StepIdx::new(2),
+            CompiledNodeKind::ChooseSlot {
+                branches: branches.into_boxed_slice(),
+                otherwise: Some(StepIdx::new(3)).into(),
+            },
+            None,
+            None,
+        ),
+        node(
+            StepIdx::new(3),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::ZERO,
+            },
+            None,
+            None,
+        ),
+        node(
+            StepIdx::new(4),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(1),
+            },
+            None,
+            None,
+        ),
+    ];
+    compiled_from_nodes(
+        "bench_choose_100",
+        nodes,
+        Box::new([
+            vb_core::ConstValue::Bool(false),
+            vb_core::ConstValue::Bool(true),
+        ]),
+    )
 }
 
 fn expression_workflow() -> Option<CompiledWorkflow> {
@@ -873,7 +937,16 @@ fn expression_workflow() -> Option<CompiledWorkflow> {
         vb_core::ConstValue::I64(3),
         vb_core::ConstValue::I64(7),
     ];
-    compiled_from_nodes("bench_expr", nodes, constants.into_boxed_slice())
+    let mut parts = ir_parts("bench_expr", nodes, constants.into_boxed_slice());
+    let ops = Box::new([
+        ExprOp::LoadSlot(SlotIdx::ZERO),
+        ExprOp::LoadConst(ConstIdx::new(1)),
+        ExprOp::Add,
+        ExprOp::LoadConst(ConstIdx::new(2)),
+        ExprOp::Mul,
+    ]);
+    parts.expressions = Box::new([require_ir(ExprProgram::try_from_parts(ops, 2))]);
+    CompiledWorkflow::try_from_parts(parts).ok()
 }
 
 #[allow(dead_code)]
@@ -958,7 +1031,15 @@ fn compiled_from_nodes(
     nodes: Vec<CompiledNode>,
     constants: Box<[vb_core::ConstValue]>,
 ) -> Option<CompiledWorkflow> {
-    CompiledWorkflow::try_from_parts(WorkflowParts {
+    CompiledWorkflow::try_from_parts(ir_parts(name, nodes, constants)).ok()
+}
+
+fn ir_parts(
+    name: &str,
+    nodes: Vec<CompiledNode>,
+    constants: Box<[vb_core::ConstValue]>,
+) -> WorkflowParts {
+    WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: Box::new([]),
@@ -973,8 +1054,7 @@ fn compiled_from_nodes(
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::default(),
         symbols_count: 0,
-    })
-    .ok()
+    }
 }
 
 fn queue_capacity(value: usize) -> vb_ipc::QueueCapacity {
@@ -1012,20 +1092,14 @@ fn ir_execution_benches(c: &mut Criterion) {
             "fixture=finish_1;surface=ir_exec",
         ),
         |b| {
-            checked_iter(b, "ir_execution_1_step", || {
-                if let Some(plan) = finish_1_workflow.as_ref() {
-                    let mut frame = vb_core::new_run_frame(RunId::new(100), plan);
-                    let mut store = vb_core::ValueStore::new();
-                    black_box(if let Ok(run) = frame.as_mut() {
-                        let signal =
-                            vb_core::run_until_blocked(plan, run, StepBudget::MAX, &mut store);
-                        black_box(matches!(signal, Ok(vb_core::EngineSignal::Finished(_, _))))
-                    } else {
-                        false
-                    })
-                } else {
-                    false
-                }
+            checked_success_iter(b, "ir_execution_1_step", || {
+                run_ir_case(
+                    finish_1_workflow.as_ref(),
+                    RunId::new(100),
+                    StepBudget::MAX,
+                    Some(SlotValue::I64(42)),
+                    SlotValue::I64(42),
+                )
             })
         },
     );
@@ -1037,20 +1111,14 @@ fn ir_execution_benches(c: &mut Criterion) {
             "fixture=save_chain_1000;surface=ir_exec",
         ),
         |b| {
-            checked_iter(b, "ir_execution_1000_steps", || {
-                if let Some(plan) = save_chain_1000.as_ref() {
-                    let mut frame = vb_core::new_run_frame(RunId::new(101), plan);
-                    let mut store = vb_core::ValueStore::new();
-                    black_box(if let Ok(run) = frame.as_mut() {
-                        let signal =
-                            vb_core::run_until_blocked(plan, run, StepBudget::MAX, &mut store);
-                        black_box(matches!(signal, Ok(vb_core::EngineSignal::Finished(_, _))))
-                    } else {
-                        false
-                    })
-                } else {
-                    false
-                }
+            checked_success_iter(b, "ir_execution_1000_steps", || {
+                run_ir_case(
+                    save_chain_1000.as_ref(),
+                    RunId::new(101),
+                    StepBudget::MAX,
+                    None,
+                    SlotValue::I64(1),
+                )
             })
         },
     );
@@ -1062,20 +1130,14 @@ fn ir_execution_benches(c: &mut Criterion) {
             "fixture=choose_100;surface=ir_exec",
         ),
         |b| {
-            checked_iter(b, "ir_execution_choose_100", || {
-                if let Some(plan) = choose_100_workflow.as_ref() {
-                    let mut frame = vb_core::new_run_frame(RunId::new(102), plan);
-                    let mut store = vb_core::ValueStore::new();
-                    black_box(if let Ok(run) = frame.as_mut() {
-                        let signal =
-                            vb_core::run_until_blocked(plan, run, StepBudget::MAX, &mut store);
-                        black_box(signal.is_ok())
-                    } else {
-                        false
-                    })
-                } else {
-                    false
-                }
+            checked_success_iter(b, "ir_execution_choose_100", || {
+                run_ir_case(
+                    choose_100_workflow.as_ref(),
+                    RunId::new(102),
+                    StepBudget::MAX,
+                    None,
+                    SlotValue::Bool(true),
+                )
             })
         },
     );
@@ -1087,20 +1149,14 @@ fn ir_execution_benches(c: &mut Criterion) {
             "fixture=expression_workflow;surface=ir_exec",
         ),
         |b| {
-            checked_iter(b, "ir_execution_expr", || {
-                if let Some(plan) = expr_workflow.as_ref() {
-                    let mut frame = vb_core::new_run_frame(RunId::new(103), plan);
-                    let mut store = vb_core::ValueStore::new();
-                    black_box(if let Ok(run) = frame.as_mut() {
-                        let signal =
-                            vb_core::run_until_blocked(plan, run, StepBudget::MAX, &mut store);
-                        black_box(signal.is_ok())
-                    } else {
-                        false
-                    })
-                } else {
-                    false
-                }
+            checked_success_iter(b, "ir_execution_expr", || {
+                run_ir_case(
+                    expr_workflow.as_ref(),
+                    RunId::new(103),
+                    StepBudget::MAX,
+                    None,
+                    SlotValue::I64(91),
+                )
             })
         },
     );
@@ -1216,35 +1272,32 @@ fn taint_expr_workflow(
     name: &str,
     ops: Box<[ExprOp]>,
     constants: Box<[vb_core::ConstValue]>,
-    slot_count: u16,
-) -> Option<CompiledWorkflow> {
-    let max_stack = vb_core::check_expr_stack_bound(&ops, 64).ok()?;
-    let program = ExprProgram::try_from_parts(ops, max_stack).ok()?;
-    let nodes = vec![node(
-        StepIdx::new(0),
-        CompiledNodeKind::Finish {
-            result: SlotIdx::new(0),
-        },
-        None,
-        None,
-    )];
-    CompiledWorkflow::try_from_parts(WorkflowParts {
-        semantic_source_identity: None,
-        source_metadata: None,
-        input_slots: Box::new([]),
-        name: Box::from(name),
-        digest: WorkflowDigest::from_bytes([0x55; 32]),
-        nodes: nodes.into_boxed_slice(),
-        expressions: vec![program].into_boxed_slice(),
-        accessors: Box::from([]),
-        constants,
-        slot_count,
-        entry: StepIdx::new(0),
-        resource_contract: ResourceContract::DEFAULT,
-        step_names: Box::default(),
-        symbols_count: 0,
-    })
-    .ok()
+    input_count: u16,
+) -> CompiledWorkflow {
+    let max_stack = require_ir(vb_core::check_expr_stack_bound(&ops, 64));
+    let program = require_ir(ExprProgram::try_from_parts(ops, max_stack));
+    let output = SlotIdx::new(input_count);
+    let nodes = vec![
+        node(
+            StepIdx::ZERO,
+            CompiledNodeKind::EvalExpr {
+                expr: ExprIdx::new(0),
+            },
+            Some(output),
+            Some(StepIdx::new(1)),
+        ),
+        node(
+            StepIdx::new(1),
+            CompiledNodeKind::Finish { result: output },
+            None,
+            None,
+        ),
+    ];
+    let mut parts = ir_parts(name, nodes, constants);
+    parts.input_slots = i64_inputs(input_count);
+    parts.slot_count = input_count.saturating_add(1);
+    parts.expressions = Box::new([program]);
+    require_ir(CompiledWorkflow::try_from_parts(parts))
 }
 
 fn taint_scalar_expr_bench(c: &mut Criterion) {
@@ -1263,7 +1316,7 @@ fn taint_scalar_expr_bench(c: &mut Criterion) {
             vb_core::ConstValue::I64(3),
             vb_core::ConstValue::I64(7),
         ]),
-        2,
+        0,
     );
 
     group.bench_function(
@@ -1273,22 +1326,23 @@ fn taint_scalar_expr_bench(c: &mut Criterion) {
             "fixture=scalar_expr;surface=eval_expr_taint",
         ),
         |b| {
-            checked_iter(b, "eval_expr_scalar_arithmetic_taint", || {
-                if let Some(ref workflow) = plan {
-                    let frame = vb_core::new_run_frame(RunId::new(300), workflow);
-                    if let Ok(ref run) = frame {
-                        let result = vb_core::eval_expr(black_box(workflow), run, ExprIdx::new(0));
-                        black_box(result.is_ok())
-                    } else {
-                        black_box(false)
-                    }
-                } else {
-                    black_box(false)
-                }
+            checked_success_iter(b, "eval_expr_scalar_arithmetic_taint", || {
+                let run = require_ir(vb_core::new_run_frame(RunId::new(300), &plan));
+                require_ir(vb_core::eval_expr(black_box(&plan), &run, ExprIdx::new(0)))
+                    == (SlotValue::I64(91), Taint::Clean)
             })
         },
     );
     group.finish();
+}
+
+fn eval_slot_case(plan: &CompiledWorkflow, run_id: RunId, taint: Taint) -> bool {
+    let mut run = require_ir(vb_core::new_run_frame(run_id, plan));
+    require_ir(run.write_slot(SlotIdx::ZERO, SlotValue::I64(10)));
+    require_ir(run.write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(3), taint));
+    require_ir(run.write_slot(SlotIdx::new(2), SlotValue::I64(7)));
+    require_ir(vb_core::eval_expr(black_box(plan), &run, ExprIdx::new(0)))
+        == (SlotValue::I64(91), taint)
 }
 
 fn taint_slot_loading_bench(c: &mut Criterion) {
@@ -1303,7 +1357,7 @@ fn taint_slot_loading_bench(c: &mut Criterion) {
             ExprOp::Mul,
         ]),
         Box::from([]),
-        4,
+        3,
     );
 
     group.bench_function(
@@ -1313,33 +1367,8 @@ fn taint_slot_loading_bench(c: &mut Criterion) {
             "fixture=slot_load_clean;surface=eval_expr_taint",
         ),
         |b| {
-            checked_iter(b, "eval_expr_slot_load_all_clean", || {
-                if let Some(ref workflow) = plan {
-                    let mut frame = vb_core::new_run_frame(RunId::new(301), workflow);
-                    if let Ok(ref mut run) = frame {
-                        drop(run.write_slot_with_taint(
-                            SlotIdx::new(0),
-                            SlotValue::I64(10),
-                            Taint::Clean,
-                        ));
-                        drop(run.write_slot_with_taint(
-                            SlotIdx::new(1),
-                            SlotValue::I64(3),
-                            Taint::Clean,
-                        ));
-                        drop(run.write_slot_with_taint(
-                            SlotIdx::new(2),
-                            SlotValue::I64(7),
-                            Taint::Clean,
-                        ));
-                        let result = vb_core::eval_expr(black_box(workflow), run, ExprIdx::new(0));
-                        black_box(result.is_ok())
-                    } else {
-                        black_box(false)
-                    }
-                } else {
-                    black_box(false)
-                }
+            checked_success_iter(b, "eval_expr_slot_load_all_clean", || {
+                eval_slot_case(&plan, RunId::new(301), Taint::Clean)
             })
         },
     );
@@ -1351,40 +1380,15 @@ fn taint_slot_loading_bench(c: &mut Criterion) {
             "fixture=slot_load_mixed;surface=eval_expr_taint",
         ),
         |b| {
-            checked_iter(b, "eval_expr_slot_load_mixed_taint", || {
-                if let Some(ref workflow) = plan {
-                    let mut frame = vb_core::new_run_frame(RunId::new(302), workflow);
-                    if let Ok(ref mut run) = frame {
-                        drop(run.write_slot_with_taint(
-                            SlotIdx::new(0),
-                            SlotValue::I64(10),
-                            Taint::Clean,
-                        ));
-                        drop(run.write_slot_with_taint(
-                            SlotIdx::new(1),
-                            SlotValue::I64(3),
-                            Taint::Secret,
-                        ));
-                        drop(run.write_slot_with_taint(
-                            SlotIdx::new(2),
-                            SlotValue::I64(7),
-                            Taint::Clean,
-                        ));
-                        let result = vb_core::eval_expr(black_box(workflow), run, ExprIdx::new(0));
-                        black_box(result.is_ok())
-                    } else {
-                        black_box(false)
-                    }
-                } else {
-                    black_box(false)
-                }
+            checked_success_iter(b, "eval_expr_slot_load_mixed_taint", || {
+                eval_slot_case(&plan, RunId::new(302), Taint::Secret)
             })
         },
     );
     group.finish();
 }
 
-fn taint_build_object_workflow(field_count: u16) -> Option<CompiledWorkflow> {
+fn taint_build_object_workflow(field_count: u16) -> CompiledWorkflow {
     let set_const_count = field_count;
     let build_idx = set_const_count;
     let finish_idx = build_idx.saturating_add(1);
@@ -1432,7 +1436,7 @@ fn taint_build_object_workflow(field_count: u16) -> Option<CompiledWorkflow> {
         None,
     ));
 
-    CompiledWorkflow::try_from_parts(WorkflowParts {
+    require_ir(CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: Box::new([]),
@@ -1446,16 +1450,54 @@ fn taint_build_object_workflow(field_count: u16) -> Option<CompiledWorkflow> {
         entry: StepIdx::new(0),
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::default(),
-        symbols_count: 0,
-    })
-    .ok()
+        symbols_count: u32::from(field_count),
+    }))
+}
+
+// Execute the constants first. Writing taint to empty slots fails, and a later
+// SetConst would replace any previously written value and its taint.
+fn initialized_case(
+    plan: &CompiledWorkflow,
+    run_id: RunId,
+    count: u16,
+) -> Option<(vb_core::RunFrame, vb_core::ValueStore)> {
+    let mut run = require_ir(vb_core::new_run_frame(run_id, plan));
+    let mut store = vb_core::ValueStore::new();
+    let signal = require_ir(vb_core::run_until_blocked(
+        black_box(plan),
+        &mut run,
+        StepBudget::new(u64::from(count)),
+        &mut store,
+    ));
+    (signal == vb_core::EngineSignal::StepBudgetExhausted && run.pc() == StepIdx::new(count))
+        .then_some((run, store))
+}
+
+fn mixed_collection(
+    plan: &CompiledWorkflow,
+    run_id: RunId,
+    count: u16,
+) -> Option<(SlotValue, vb_core::ValueStore)> {
+    let (mut run, mut store) = initialized_case(plan, run_id, count)?;
+    for idx in 0..count.saturating_div(2) {
+        require_ir(run.write_taint(SlotIdx::new(idx), Taint::Secret));
+    }
+    let signal = require_ir(vb_core::run_until_blocked(
+        black_box(plan),
+        &mut run,
+        StepBudget::new(2),
+        &mut store,
+    ));
+    let vb_core::EngineSignal::Finished(value, Taint::Secret) = signal else {
+        return None;
+    };
+    Some((value, store))
 }
 
 fn taint_build_object_bench(c: &mut Criterion) {
     let mut group = c.benchmark_group("taint_build_object");
     for field_count in [2_u16, 8, 16] {
         let workflow = taint_build_object_workflow(field_count);
-        let budget = u64::from(field_count).saturating_add(2);
         group.bench_function(
             metadata(
                 &format!("build_object_{field_count}_fields_taint"),
@@ -1463,33 +1505,16 @@ fn taint_build_object_bench(c: &mut Criterion) {
                 &format!("fixture=build_object_{field_count};surface=build_object_taint"),
             ),
             |b| {
-                checked_iter(
+                checked_success_iter(
                     b,
                     &format!("build_object_{field_count}_fields_taint"),
                     || {
-                        if let Some(ref plan) = workflow {
-                            let mut frame = vb_core::new_run_frame(RunId::new(310), plan);
-                            let mut store = vb_core::ValueStore::new();
-                            if let Ok(ref mut run) = frame {
-                                let override_count = field_count.saturating_div(2);
-                                let mut s = 0_u16;
-                                while s < override_count {
-                                    drop(run.write_taint(SlotIdx::new(s), Taint::Secret));
-                                    s = s.saturating_add(1);
-                                }
-                                let signal = vb_core::run_until_blocked(
-                                    black_box(plan),
-                                    run,
-                                    StepBudget::new(budget),
-                                    &mut store,
-                                );
-                                black_box(signal.is_ok())
-                            } else {
-                                black_box(false)
-                            }
-                        } else {
-                            black_box(false)
-                        }
+                        let Some((SlotValue::Object(id), store)) =
+                            mixed_collection(&workflow, RunId::new(310), field_count)
+                        else {
+                            return false;
+                        };
+                        require_ir(store.object(id)).len() == usize::from(field_count)
                     },
                 )
             },
@@ -1498,7 +1523,7 @@ fn taint_build_object_bench(c: &mut Criterion) {
     group.finish();
 }
 
-fn taint_build_list_workflow(item_count: u16) -> Option<CompiledWorkflow> {
+fn taint_build_list_workflow(item_count: u16) -> CompiledWorkflow {
     let set_const_count = item_count;
     let build_idx = set_const_count;
     let finish_idx = build_idx.saturating_add(1);
@@ -1539,7 +1564,7 @@ fn taint_build_list_workflow(item_count: u16) -> Option<CompiledWorkflow> {
         None,
     ));
 
-    CompiledWorkflow::try_from_parts(WorkflowParts {
+    require_ir(CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: Box::new([]),
@@ -1554,15 +1579,13 @@ fn taint_build_list_workflow(item_count: u16) -> Option<CompiledWorkflow> {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::default(),
         symbols_count: 0,
-    })
-    .ok()
+    }))
 }
 
 fn taint_build_list_bench(c: &mut Criterion) {
     let mut group = c.benchmark_group("taint_build_list");
     for item_count in [2_u16, 8, 16] {
         let workflow = taint_build_list_workflow(item_count);
-        let budget = u64::from(item_count).saturating_add(2);
         group.bench_function(
             metadata(
                 &format!("build_list_{item_count}_items_taint"),
@@ -1570,30 +1593,13 @@ fn taint_build_list_bench(c: &mut Criterion) {
                 &format!("fixture=build_list_{item_count};surface=build_list_taint"),
             ),
             |b| {
-                checked_iter(b, &format!("build_list_{item_count}_items_taint"), || {
-                    if let Some(ref plan) = workflow {
-                        let mut frame = vb_core::new_run_frame(RunId::new(320), plan);
-                        let mut store = vb_core::ValueStore::new();
-                        if let Ok(ref mut run) = frame {
-                            let override_count = item_count.saturating_div(2);
-                            let mut s = 0_u16;
-                            while s < override_count {
-                                drop(run.write_taint(SlotIdx::new(s), Taint::Secret));
-                                s = s.saturating_add(1);
-                            }
-                            let signal = vb_core::run_until_blocked(
-                                black_box(plan),
-                                run,
-                                StepBudget::new(budget),
-                                &mut store,
-                            );
-                            black_box(signal.is_ok())
-                        } else {
-                            black_box(false)
-                        }
-                    } else {
-                        black_box(false)
-                    }
+                checked_success_iter(b, &format!("build_list_{item_count}_items_taint"), || {
+                    let Some((SlotValue::List(id), store)) =
+                        mixed_collection(&workflow, RunId::new(320), item_count)
+                    else {
+                        return false;
+                    };
+                    require_ir(store.list(id)).len() == usize::from(item_count)
                 })
             },
         );
@@ -1601,14 +1607,14 @@ fn taint_build_list_bench(c: &mut Criterion) {
     group.finish();
 }
 
-fn taint_full_workflow() -> Option<CompiledWorkflow> {
+fn taint_full_workflow() -> CompiledWorkflow {
     let ops: Box<[ExprOp]> = Box::from([
         ExprOp::LoadSlot(SlotIdx::new(0)),
         ExprOp::LoadSlot(SlotIdx::new(1)),
         ExprOp::Add,
     ]);
     let max_stack = 2_u8;
-    let program = ExprProgram::try_from_parts(ops, max_stack).ok()?;
+    let program = require_ir(ExprProgram::try_from_parts(ops, max_stack));
 
     let nodes = vec![
         node(
@@ -1664,7 +1670,7 @@ fn taint_full_workflow() -> Option<CompiledWorkflow> {
         ),
     ];
 
-    CompiledWorkflow::try_from_parts(WorkflowParts {
+    require_ir(CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: Box::new([]),
@@ -1678,9 +1684,24 @@ fn taint_full_workflow() -> Option<CompiledWorkflow> {
         entry: StepIdx::new(0),
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::default(),
-        symbols_count: 0,
-    })
-    .ok()
+        symbols_count: 2,
+    }))
+}
+
+fn full_taint_case(plan: &CompiledWorkflow, run_id: RunId, taint: Taint) -> bool {
+    let Some((mut run, mut store)) = initialized_case(plan, run_id, 2) else {
+        return false;
+    };
+    require_ir(run.write_taint(SlotIdx::new(1), taint));
+    let signal = require_ir(vb_core::run_until_blocked(
+        black_box(plan),
+        &mut run,
+        StepBudget::new(8),
+        &mut store,
+    ));
+    signal == vb_core::EngineSignal::Finished(SlotValue::I64(13), taint)
+        && require_ir(run.read_taint(SlotIdx::new(3))) == taint
+        && require_ir(run.read_taint(SlotIdx::new(4))) == taint
 }
 
 fn taint_full_workflow_bench(c: &mut Criterion) {
@@ -1694,24 +1715,8 @@ fn taint_full_workflow_bench(c: &mut Criterion) {
             "fixture=full_workflow_clean;surface=run_until_blocked_taint",
         ),
         |b| {
-            checked_iter(b, "full_workflow_all_clean", || {
-                if let Some(ref plan) = workflow {
-                    let mut frame = vb_core::new_run_frame(RunId::new(330), plan);
-                    let mut store = vb_core::ValueStore::new();
-                    if let Ok(ref mut run) = frame {
-                        let signal = vb_core::run_until_blocked(
-                            black_box(plan),
-                            run,
-                            StepBudget::new(10),
-                            &mut store,
-                        );
-                        black_box(signal.is_ok())
-                    } else {
-                        black_box(false)
-                    }
-                } else {
-                    black_box(false)
-                }
+            checked_success_iter(b, "full_workflow_all_clean", || {
+                full_taint_case(&workflow, RunId::new(330), Taint::Clean)
             })
         },
     );
@@ -1723,24 +1728,8 @@ fn taint_full_workflow_bench(c: &mut Criterion) {
             "fixture=full_workflow_mixed;surface=run_until_blocked_taint",
         ),
         |b| {
-            checked_iter(b, "full_workflow_mixed_taint", || {
-                if let Some(ref plan) = workflow {
-                    let mut frame = vb_core::new_run_frame(RunId::new(331), plan);
-                    let mut store = vb_core::ValueStore::new();
-                    if let Ok(ref mut run) = frame {
-                        let signal = vb_core::run_until_blocked(
-                            black_box(plan),
-                            run,
-                            StepBudget::new(10),
-                            &mut store,
-                        );
-                        black_box(signal.is_ok())
-                    } else {
-                        black_box(false)
-                    }
-                } else {
-                    black_box(false)
-                }
+            checked_success_iter(b, "full_workflow_mixed_taint", || {
+                full_taint_case(&workflow, RunId::new(331), Taint::Secret)
             })
         },
     );
@@ -1749,102 +1738,47 @@ fn taint_full_workflow_bench(c: &mut Criterion) {
 }
 
 fn submit_artifact_benches(c: &mut Criterion) {
-    let workflow = vb_compile::compile_workflow(SMALL_WORKFLOW).ok();
+    use vb_core::RuntimePolicy;
+
+    let workflow = vb_compile::compile_workflow(SMALL_WORKFLOW);
     let mut group = c.benchmark_group("submit_artifact");
-
-    group.bench_function(
-        metadata(
-            "submit_artifact_relaxed",
-            SMALL_WORKFLOW,
-            "fixture=small_workflow;surface=submit_artifact;policy=relaxed",
-        ),
-        |b| {
-            checked_iter(b, "submit_artifact_relaxed", || {
-                if let Some(ref wf) = workflow {
-                    let dir = tempfile::tempdir();
-                    if let Ok(dir) = dir.as_ref() {
-                        if let Ok(journal) = vb_storage::FjallJournal::open(dir.path(), None) {
-                            let result = vb_storage::submit_artifact(
-                                black_box(&journal),
-                                wf,
-                                vb_core::RuntimePolicy::Relaxed,
-                            );
-                            black_box(result.is_ok())
-                        } else {
-                            black_box(false)
-                        }
-                    } else {
-                        black_box(false)
-                    }
-                } else {
-                    black_box(false)
-                }
-            })
-        },
-    );
-
-    group.bench_function(
-        metadata(
+    for (name, policy, label) in [
+        ("submit_artifact_relaxed", RuntimePolicy::Relaxed, "relaxed"),
+        (
             "submit_artifact_journaled",
-            SMALL_WORKFLOW,
-            "fixture=small_workflow;surface=submit_artifact;policy=journaled",
+            RuntimePolicy::Journaled,
+            "journaled",
         ),
-        |b| {
-            checked_iter(b, "submit_artifact_journaled", || {
-                if let Some(ref wf) = workflow {
-                    let dir = tempfile::tempdir();
-                    if let Ok(dir) = dir.as_ref() {
-                        if let Ok(journal) = vb_storage::FjallJournal::open(dir.path(), None) {
-                            let result = vb_storage::submit_artifact(
-                                black_box(&journal),
-                                wf,
-                                vb_core::RuntimePolicy::Journaled,
-                            );
-                            black_box(result.is_ok())
-                        } else {
-                            black_box(false)
-                        }
-                    } else {
-                        black_box(false)
-                    }
-                } else {
-                    black_box(false)
-                }
-            })
-        },
-    );
-
-    group.bench_function(
-        metadata(
-            "submit_artifact_strict",
-            SMALL_WORKFLOW,
-            "fixture=small_workflow;surface=submit_artifact;policy=strict",
-        ),
-        |b| {
-            checked_iter(b, "submit_artifact_strict", || {
-                if let Some(ref wf) = workflow {
-                    let dir = tempfile::tempdir();
-                    if let Ok(dir) = dir.as_ref() {
-                        if let Ok(journal) = vb_storage::FjallJournal::open(dir.path(), None) {
-                            let result = vb_storage::submit_artifact(
-                                black_box(&journal),
-                                wf,
-                                vb_core::RuntimePolicy::Strict,
-                            );
-                            black_box(result.is_ok())
-                        } else {
-                            black_box(false)
-                        }
-                    } else {
-                        black_box(false)
-                    }
-                } else {
-                    black_box(false)
-                }
-            })
-        },
-    );
-
+        ("submit_artifact_strict", RuntimePolicy::Strict, "strict"),
+    ] {
+        group.bench_function(
+            metadata(
+                name,
+                SMALL_WORKFLOW,
+                &format!("fixture=small_workflow;surface=submit_artifact;policy={label}"),
+            ),
+            |b| {
+                // Preserve the full cold lifecycle, including open and shutdown.
+                checked_success_iter(b, name, || {
+                    let Ok(plan) = &workflow else {
+                        return false;
+                    };
+                    let Ok(dir) = tempfile::tempdir() else {
+                        return false;
+                    };
+                    let Ok(journal) = vb_storage::FjallJournal::open(dir.path(), None) else {
+                        return false;
+                    };
+                    black_box(vb_storage::submit_artifact(
+                        black_box(&journal),
+                        plan,
+                        policy,
+                    ))
+                    .is_ok()
+                })
+            },
+        );
+    }
     group.finish();
 }
 
