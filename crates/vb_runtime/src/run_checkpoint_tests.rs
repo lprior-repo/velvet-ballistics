@@ -96,8 +96,8 @@ fn capture_resets_only_retry_step_and_preserves_action_attempts()
 
     proptest::prop_assert_eq!(checkpoint.journal_bytes_written, 1234);
     proptest::prop_assert_eq!(
-        checkpoint.frame.states,
-        [vb_core::frame::CheckpointStepState::Pending]
+        &checkpoint.frame.states,
+        &[vb_core::frame::CheckpointStepState::Pending]
     );
     proptest::prop_assert_eq!(checkpoint.frame.pc, StepIdx::ZERO);
     proptest::prop_assert_eq!(checkpoint.action_attempts.as_ref(), [0]);

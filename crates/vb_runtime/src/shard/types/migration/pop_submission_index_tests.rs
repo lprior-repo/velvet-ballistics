@@ -206,7 +206,7 @@ mod pop_submission_index_tests {
         let second = queue.pop_queued().ok_or_else(|| {
             proptest::test_runner::TestCaseError::fail("missing second submission")
         })?;
-        proptest::prop_assert_eq!(second.command, command);
+        proptest::prop_assert_eq!(&second.command, &command);
         proptest::prop_assert_eq!(second.quota, Some(quota));
         assert_submission_count(&queue, run, None);
         proptest::prop_assert_eq!(queue.pending_for(run), 0);

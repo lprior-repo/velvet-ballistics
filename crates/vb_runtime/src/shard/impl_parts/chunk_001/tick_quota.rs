@@ -218,7 +218,7 @@ mod recover_duplicate_guard_tests {
                 proptest::prop_assert_eq!(shard.ledger.pending_quota_reservation, None);
                 proptest::prop_assert_eq!(shard.global_cost_usage(), 7);
                 proptest::prop_assert_eq!(shard.usage_snapshot(), usage);
-                proptest::prop_assert_eq!(shard.charged_quotas, charges);
+                proptest::prop_assert_eq!(&shard.charged_quotas, &charges);
                 proptest::prop_assert_eq!(shard.journal_seq_get(run), Some(EventSeq::new(100)));
                 proptest::prop_assert_eq!(shard.run_state_get(run), live.as_ref());
                 proptest::prop_assert_eq!(shard.runtime_state_get(run), states);

@@ -126,7 +126,7 @@ fn timer_preflight_restoration_diagnostic(
     proptest::prop_assert!(!shard.checked_out_run_contains(run));
     proptest::prop_assert_eq!(shard.runtime_state_get(run), status);
     proptest::prop_assert_eq!(shard.pending_timer_clone(), timers);
-    proptest::prop_assert_eq!(shard.pending_ask_authorities, authorities);
+    proptest::prop_assert_eq!(&shard.pending_ask_authorities, &authorities);
     proptest::prop_assert_eq!(shard.journal_seq_get(run), sequence);
     proptest::prop_assert_eq!(shard.counters().snapshot(), counters);
     proptest::prop_assert_eq!(journal.snapshot()?, events);
@@ -201,7 +201,7 @@ fn timer_preflight_rollback_collision_retains_both_errors_diagnostic()
     proptest::prop_assert!(!shard.checked_out_run_contains(run));
     proptest::prop_assert_eq!(shard.runtime_state_get(run), status);
     proptest::prop_assert_eq!(shard.pending_timer_clone(), timers);
-    proptest::prop_assert_eq!(shard.pending_ask_authorities, authorities);
+    proptest::prop_assert_eq!(&shard.pending_ask_authorities, &authorities);
     proptest::prop_assert_eq!(shard.journal_seq_get(run), sequence);
     proptest::prop_assert_eq!(shard.counters().snapshot(), counters);
     proptest::prop_assert_eq!(journal.snapshot()?, events);

@@ -88,7 +88,7 @@ fn lifetime_terminal_capacity_refusal_preserves_live_state() -> proptest::test_r
     proptest::prop_assert_eq!(shard.pending_action_clone(), pending);
     proptest::prop_assert_eq!(shard.runtime_state_get(run), runtime);
     proptest::prop_assert_eq!(shard.journal_seq_get(run), seq);
-    proptest::prop_assert_eq!(shard.charged_quotas, quota);
+    proptest::prop_assert_eq!(&shard.charged_quotas, &quota);
     proptest::prop_assert_eq!(shard.usage_snapshot(), usage);
     proptest::prop_assert_eq!(shard.global_cost_usage(), global);
     proptest::prop_assert_eq!(shard.counters().snapshot(), counters);

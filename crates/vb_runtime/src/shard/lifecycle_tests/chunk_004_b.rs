@@ -811,7 +811,7 @@ fn terminal_action_failure_refusal_preserves_ticket_and_retained_identity()
         proptest::prop_assert_eq!(shard.pending_action_clone(), pending);
         proptest::prop_assert_eq!(shard.require_pending_action_ownership(ticket), Ok(()));
         proptest::prop_assert_eq!(shard.journal_seq_get(run), Some(seq));
-        proptest::prop_assert_eq!(shard.charged_quotas, quota);
+        proptest::prop_assert_eq!(&shard.charged_quotas, &quota);
         proptest::prop_assert_eq!(shard.usage_snapshot(), usage);
         proptest::prop_assert_eq!(shard.global_cost_usage(), global);
         proptest::prop_assert_eq!(shard.counters().snapshot(), counters);

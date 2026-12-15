@@ -766,7 +766,7 @@ fn terminal_batch_refusal_preserves_retention_and_restores_owned_state()
             shard.runtime_state_get(run),
             Some(super::super::RuntimeState::Resumable)
         );
-        proptest::prop_assert_eq!(shard.charged_quotas, quota);
+        proptest::prop_assert_eq!(&shard.charged_quotas, &quota);
         proptest::prop_assert_eq!(shard.global_cost_usage(), 7);
         proptest::prop_assert_eq!(
             shard.journal_seq_get(run),
