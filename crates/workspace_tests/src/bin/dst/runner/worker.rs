@@ -54,6 +54,7 @@ pub(crate) fn controls() -> Result<(), String> {
         "retry-models",
         "reservation-model",
         "timer-model",
+        "strict-timer-model",
         "queue-verus-mutants",
         "queue-mutants",
         "crash-mutants",

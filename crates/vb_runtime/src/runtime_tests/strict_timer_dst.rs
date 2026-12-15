@@ -4,11 +4,16 @@ use crate::journal::SharedRuntimeJournal;
 use proptest::{prop_assert, prop_assert_ne};
 use vb_storage::EventSeq;
 
-// Keep the first resolution durable and refuse the batch for the second wait
-// before Fjall sees it. The fresh runtime always uses an ordinary strict port.
-struct RefuseSecond(StorageRuntimeJournal);
+// Reject only the follow-up batch. The triggering resolution is already durable.
+#[derive(Clone, Copy)]
+enum Refusal {
+    Schedule,
+    Finish,
+}
 
-impl RuntimeJournal for RefuseSecond {
+struct RefuseBatch(StorageRuntimeJournal, Refusal);
+
+impl RuntimeJournal for RefuseBatch {
     fn durability_profile(&self) -> Option<vb_storage::DurabilityProfile> {
         self.0.durability_profile()
     }
@@ -47,13 +52,21 @@ impl RuntimeJournal for RefuseSecond {
         events: &[RuntimeJournalEvent],
         seq: EventSeq,
     ) -> RuntimeResult<()> {
-        if events.iter().any(|event| {
-            matches!(event, RuntimeJournalEvent::WaitScheduled { run, step }
-                if *run == TRACE_RUN && step.get() == 2)
-        }) {
-            return Err(RuntimeError::UnsupportedOperation {
-                operation: "refused_second_schedule",
-            });
+        for event in events {
+            let operation = match (self.1, event) {
+                (Refusal::Schedule, RuntimeJournalEvent::WaitScheduled { run, step })
+                    if *run == TRACE_RUN && step.get() == 2 =>
+                {
+                    "refused_second_schedule"
+                }
+                (Refusal::Finish, RuntimeJournalEvent::RunFinished { run, .. })
+                    if *run == TRACE_RUN =>
+                {
+                    "refused_finish"
+                }
+                _ => continue,
+            };
+            return Err(RuntimeError::UnsupportedOperation { operation });
         }
         self.0.append_sequenced_batch(events, seq)
     }
@@ -99,7 +112,10 @@ fn check_progress(runtime: &Runtime, pc: u16, executed: u64) -> TestCaseResult {
 fn capture_prefix(path: &std::path::Path, cut: Cut) -> TraceResult<Prefix> {
     let db = Arc::new(FjallJournal::open(path, None)?);
     let port: SharedRuntimeJournal = match cut {
-        Cut::Refused => Arc::new(RefuseSecond(StorageRuntimeJournal::strict(db.clone()))),
+        Cut::Refused => Arc::new(RefuseBatch(
+            StorageRuntimeJournal::strict(db.clone()),
+            Refusal::Schedule,
+        )),
         _ => StorageRuntimeJournal::shared_strict(db.clone()),
     };
     let mut runtime = strict_runtime(port)?;
@@ -455,4 +471,8 @@ fn strict_timer_dst_rejects_nonnumeric_ask_deadline() -> TestCaseResult {
         detail
     );
     Ok(())
+}
+
+mod strict_timer_recovery {
+    include!("strict_timer_recovery.rs");
 }

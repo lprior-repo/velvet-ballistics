@@ -392,6 +392,8 @@ tasks:
       - 'verification/verus/extern_idempotency_replay_tracker.rs'
       - 'verification/verus/production_inner/action_replay_tracker_production.rs'
       - 'crates/vb_runtime/tests/fixtures/shard_reservations.txt'
+      - 'crates/vb_runtime/tests/fixtures/timer_authority.txt'
+      - 'crates/vb_runtime/tests/fixtures/strict_timer_recovery.txt'
       - 'crates/vb_storage/src/queue/writer/crash_prefixes.txt'
       - 'velvet-ballistics-MASTER.md'
     options:
@@ -440,7 +442,7 @@ tasks:
       fi
       mkdir -p target/moon-locks target/tlc-tmp
       export TMPDIR="$PWD/target/tlc-tmp"
-      for runner in check-crash-model check-retry-models check-reservation-model check-timer-model; do
+      for runner in check-crash-model check-retry-models check-reservation-model check-timer-model check-strict-timer-model; do
         echo "Running $runner"
         flock --exclusive target/moon-locks/tlc-runner.lock timeout 15m bash "scripts/$runner.sh"
       done
@@ -460,6 +462,10 @@ tasks:
       - 'scripts/check-reservation-model.sh'
       - 'scripts/check-timer-model.sh'
       - 'scripts/timer-oracle.rs'
+      - 'scripts/timer-graph.rs'
+      - 'scripts/check-strict-timer-model.sh'
+      - 'scripts/strict-timer-oracle.rs'
+      - 'crates/vb_runtime/tests/fixtures/strict_timer_recovery.txt'
       - 'crates/vb_runtime/tests/fixtures/timer_authority.txt'
       - 'scripts/queue-crash-oracle.rs'
       - 'scripts/reservation-oracle.rs'

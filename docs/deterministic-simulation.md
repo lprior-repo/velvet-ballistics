@@ -189,6 +189,44 @@ The TLC model assumes successful journal writes and makes no progress claim.
 The negative controls cover generation reuse, stale enqueue and dispatch,
 automatic expiry bypassing queued work, early retry and late idle eviction.
 
+### Cold timer recovery
+
+`scripts/check-strict-timer-model.sh` runs TLC on
+[`StrictTimerRecovery`](../specs/StrictTimerRecovery.tla). The model
+starts after the first schedule commits. The live frame follows timer
+commands. Recovery derives the frame from journal rows alone. TLC checks
+that these agree at every legal boundary and that history stays append-only.
+
+The run can reopen twice. At most one follow-up batch can be refused
+after a successful resolution. That refusal leaves the resolution durable.
+The next operation must reopen. Under weak fairness for servicing due
+timers and recovering a paused run, the model eventually stays finished.
+This claim assumes finite faults and a fixed clock. The model excludes
+concurrent commands, manual resume, cancellation and torn storage writes.
+
+| Trace suffix | Committed rows | Program counter | Executed steps | Timer generation |
+|---|---:|---:|---:|---:|
+| 1 | 9 | 1 | 2 | 9 |
+| G | 10 | 2 | 2 | None |
+| 2 | 12 | 2 | 3 | 12 |
+| H | 13 | 3 | 3 | None |
+| 0 | 16 | 3 | 4 | None |
+
+The [fixture](../crates/vb_runtime/tests/fixtures/strict_timer_recovery.txt)
+uses two-character commands. The first character selects a fire (`F`),
+a fire followed by batch refusal (`X`), a cold reopen (`R`) or a stale
+delivery (`S`). The second character names the expected boundary above.
+For example, `F2 XH R0` fires the first wait, refuses the finish batch
+after resolving the second wait, then reopens and finishes.
+
+The Rust projector checks each state's successor set and emits a shortest
+prefix plus one transition for every edge. The 33 states produce 69 traces
+with 247 operations including 90 reopens. The strict runtime test compares
+journal rows, replayed frame, live step charges, timer token and completion
+counts. Each reopen drops the owner and starts a new one on the same Fjall
+directory. These traces exercise the bounded safety properties. The
+liveness result comes from TLC.
+
 ### Two-run queue replay
 
 The mixed-run trace keeps the three atomic groups from `specs/QueueCrash.tla`. The following table maps its one-based rows to journal keys and shows the only legal durable prefixes. Each pair is a run ID and an event sequence number.
@@ -379,6 +417,7 @@ VB_DST_CASES=4 cargo mutants --package vb_runtime \
 TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-retry-models.sh
 TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-reservation-model.sh
 TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-timer-model.sh
+TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-strict-timer-model.sh
 bash scripts/verify-verus.sh
 bash scripts/check-verus-production-binding.sh "$PWD"
 scripts/check-queue-verus-mutants.sh

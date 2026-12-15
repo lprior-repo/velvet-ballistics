@@ -3,8 +3,10 @@
 //! a self-loop. Include that edge even though BFS already visited its target.
 #![forbid(unsafe_code)]
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::{env, fs};
+#[path = "timer-graph.rs"]
+mod graph;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -138,89 +140,14 @@ fn traces(dot: &str) -> Result<BTreeSet<String>> {
         generation: 1,
         inbox: vec![],
     };
-    let mut states = BTreeMap::new();
-    let mut edges = Vec::new();
-    for line in dot.lines() {
-        if matches!(
-            line,
-            "strict digraph DiskGraph {"
-                | "node [shape=box,style=rounded]"
-                | "nodesep=0.35;"
-                | "subgraph cluster_graph {"
-                | "color=\"white\";"
-                | "}"
-        ) || line.starts_with("{rank = same; ")
-        {
-            continue;
-        }
-        let (id, rest) = line.split_once(' ').ok_or("malformed graph record")?;
-        let id = id.parse::<i64>()?;
-        if let Some(edge) = rest.strip_prefix("-> ") {
-            let to = edge
-                .strip_suffix(r#" [label="",color="black",fontcolor="black"];"#)
-                .ok_or("bad edge")?
-                .parse::<i64>()?;
-            edges.push((id, to));
-            continue;
-        }
-        let record = rest.strip_prefix("[label=\"").ok_or("bad node")?;
-        let (label, style) = record.split_once("\",").ok_or("missing node style")?;
-        let state = parse_state(label)?;
-        let expected = if state == init {
-            "style = filled]".to_owned()
-        } else {
-            format!("tooltip=\"{label}\"];")
-        };
-        if style != expected || states.insert(id, state).is_some() {
-            return Err("inconsistent node or duplicate ID".into());
-        }
-    }
-    let mut graph: BTreeMap<_, BTreeSet<State>> = states
-        .values()
-        .cloned()
-        .map(|s| (s, BTreeSet::new()))
-        .collect();
-    if states.len() != 22 || graph.len() != 22 || edges.len() != 53 {
-        return Err("expected 22 distinct states and 53 transitions".into());
-    }
-    for (from, to) in edges {
-        let origin = states.get(&from).ok_or("unknown source")?;
-        let target = states.get(&to).ok_or("unknown target")?;
-        if !graph
-            .get_mut(origin)
-            .ok_or("missing origin")?
-            .insert(target.clone())
-        {
-            return Err("duplicate transition".into());
-        }
-    }
-
-    // Use semantic state ordering for shortest path ties. DOT IDs and ordering
-    // are implementation details and cannot affect the generated fixture.
-    let mut seen = BTreeSet::from([init.clone()]);
-    let mut pending = VecDeque::from([(init, String::new())]);
-    let mut output = BTreeSet::new();
-    while let Some((source, path)) = pending.pop_front() {
-        let targets = graph.get(&source).ok_or("missing initial state")?;
-        if *targets != source.successors() {
-            return Err(format!("incorrect timer successors for {source:?}").into());
-        }
-        for target in targets {
-            let trace = if path.is_empty() {
-                target.token()
-            } else {
-                format!("{path} {}", target.token())
-            };
-            if seen.insert(target.clone()) {
-                pending.push_back((target.clone(), trace.clone()));
-            }
-            output.insert(trace);
-        }
-    }
-    if seen.len() != 22 || output.len() != 53 {
-        return Err("incomplete graph traversal".into());
-    }
-    Ok(output)
+    graph::traces(
+        dot,
+        init,
+        (22, 53),
+        parse_state,
+        State::successors,
+        State::token,
+    )
 }
 
 fn main() -> Result<()> {

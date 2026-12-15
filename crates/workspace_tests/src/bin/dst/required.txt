@@ -64,6 +64,7 @@ runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_ds
 runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_rejects_invalid_resolution
 runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_preserves_terminal_summaries
 runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_dst_rejects_nonnumeric_ask_deadline
+runtime::tests::scenarios::repeated_timer_dst::strict_timer_dst::strict_timer_recovery::strict_timer_dst_replays_recovery_edges
 runtime::tests::scenarios::retry_dst::retry_dst_resubmission_retains_wire_identity
 runtime::tests::scenarios::migrated_timer_dst_rejects_prior_owner
 runtime::tests::scenarios::timer_dst_manual_exhaustion_is_local
