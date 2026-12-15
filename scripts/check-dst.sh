@@ -6,6 +6,7 @@ log=$(mktemp)
 trap 'rm -f -- "$log"' EXIT
 cargo test --locked -p vb_runtime --test action_queue_dst --test timer_wheel_dst --test aggregate_admission_dst \
     -- --format pretty --color never --test-threads=2 | tee "$log"
+cargo test --locked -p vb_core --test aggregate_usage_dimensions -- --format pretty --color never --test-threads=2 | tee -a "$log"
 cargo test --locked -p vb_storage --lib _dst -- --format pretty --color never --test-threads=2 | tee -a "$log"
 cargo test --locked -p vb_storage --lib queue::writer::crash_dst::replay_survives_second_crash \
     -- --ignored --exact --format pretty --color never --test-threads=2 | tee -a "$log"
@@ -34,6 +35,10 @@ for test_name in \
     scripted_resume_refusals_preserve_retry_authority \
     seeded_strict_workflow_replay_matches_uninterrupted \
     shard_reservations::replay_projected_reservation_matrix \
+    incident_limit_refuses_overcommit_and_shrink_until_release \
+    max_incident_emissions \
+    max_active_runs \
+    global_quota_cost_units \
     seeded_aggregate_admission_history \
     refused_admission_header_never_publishes_submission \
     rejected_submission_releases_only_its_own_charge \

@@ -452,3 +452,69 @@ fn refused_admission_header_never_publishes_submission() -> TestResult {
     compare(shard.counters().snapshot().runs_submitted, 0)?;
     check_ledger(&shard, budget, &[])
 }
+
+#[test]
+fn incident_limit_refuses_overcommit_and_shrink_until_release() -> TestResult {
+    let workflow = workflow()?;
+    let budget = AggregateResourceBudget::from_workflow(&workflow)?;
+    // One action can emit one incident but allows four transitions with retries.
+    compare(budget.max_incident_emissions, 1)?;
+    compare(budget.max_transitions, 4)?;
+    let cap = AggregateResourceCapacity {
+        max_incident_emissions: 1,
+        ..capacity(u64::MAX)
+    };
+    let mut shard = Shard::new(ShardConfig {
+        max_active_runs: 2,
+        trace_capacity: 16,
+        policy: RuntimePolicy::Relaxed,
+        ..ShardConfig::default()
+    })?;
+    shard.set_aggregate_capacity(cap)?;
+    let first = RunId::new(1);
+    let second = RunId::new(2);
+    submit(&shard, first, &workflow)?;
+    compare(shard.tick(), Ok(true))?;
+    check_submission_trace(&mut shard, Some(first))?;
+    check_ledger(&shard, budget, &[first])?;
+
+    submit(&shard, second, &workflow)?;
+    compare(
+        shard.tick(),
+        Err(RuntimeError::ResourceQuotaExceeded {
+            resource: "max_incident_emissions",
+            requested: 2,
+            available: 1,
+        }),
+    )?;
+    check_submission_trace(&mut shard, None)?;
+    check_ledger(&shard, budget, &[first])?;
+    compare(
+        shard.set_aggregate_capacity(AggregateResourceCapacity {
+            max_incident_emissions: 0,
+            ..cap
+        }),
+        Err(RuntimeError::ResourceQuotaExceeded {
+            resource: "max_incident_emissions",
+            requested: 1,
+            available: 0,
+        }),
+    )?;
+    compare(shard.status().aggregate_capacity, Some(cap))?;
+    check_ledger(&shard, budget, &[first])?;
+
+    cancel(&mut shard, first)?;
+    check_ledger(&shard, budget, &[])?;
+    submit(&shard, second, &workflow)?;
+    compare(shard.tick(), Ok(true))?;
+    check_submission_trace(&mut shard, Some(second))?;
+    check_ledger(&shard, budget, &[second])?;
+    cancel(&mut shard, second)?;
+    let closed = AggregateResourceCapacity {
+        max_incident_emissions: 0,
+        ..cap
+    };
+    shard.set_aggregate_capacity(closed)?;
+    compare(shard.status().aggregate_capacity, Some(closed))?;
+    check_ledger(&shard, budget, &[])
+}
