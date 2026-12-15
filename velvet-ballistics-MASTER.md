@@ -1387,7 +1387,7 @@ indexmap = "2"
 logos = "0.15"
 libfuzzer-sys = "0.4"
 mio = "1"
-postcard = { version = "1", features = ["alloc"] }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
 proptest = "1"
 rand = "0.9"
 rtrb = "0.3"

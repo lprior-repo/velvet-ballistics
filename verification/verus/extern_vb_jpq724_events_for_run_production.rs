@@ -11,7 +11,7 @@
 //   1. `crates/vb_storage/src/journal/replay.rs:1-10` has `use crate::{codec::decode_journal_event,
 //   2. `codec/mod.rs:126-134` is reachable via `#[path]` only after
 //   3. `trimming/logic.rs:1-9` references `fjall::Readable` and the
-//   4. `crates/vb_storage/src/events/event.rs:2-8` imports `chrono`, `vb_core::ActionId`,
+//   4. `crates/vb_storage/src/events/event.rs:2-8` imports `vb_core::UtcTimestamp` and `vb_core::ActionId`.
 //   - `RunId`                            <- crates/vb_core/src/ids/mod.rs
 //   - `EventSeq`                         <- crates/vb_storage/src/types.rs:56
 //   - `EventReplayLimit`                 <- crates/vb_storage/src/journal/core.rs:15-17

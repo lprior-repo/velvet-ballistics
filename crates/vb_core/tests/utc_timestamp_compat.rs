@@ -231,3 +231,22 @@ fn chrono_core_error_diagnostics() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn zone_adjustment_must_stay_in_the_legacy_utc_range() {
+    for (local, expected) in [
+        ("-262143-01-01T00:00:00+00:01", None),
+        ("+262142-12-31T23:59:59-00:01", None),
+        ("-262143-01-01T00:00:00-00:01", Some(-8_334_601_228_740)),
+        ("+262142-12-31T23:59:59+00:01", Some(8_210_266_876_739)),
+    ] {
+        assert_eq!(
+            local
+                .parse::<UtcTimestamp>()
+                .ok()
+                .map(UtcTimestamp::timestamp),
+            expected,
+            "{local}"
+        );
+    }
+}
