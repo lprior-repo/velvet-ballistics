@@ -104,7 +104,7 @@ impl crate::shard::Shard {
     #[must_use]
     pub fn usage_snapshot(&self) -> ShardUsageSnapshot {
         let mut snapshot = self.quota.usage().tenants().clone();
-        snapshot.aggregate = self.active_usage;
+        snapshot.aggregate = self.ledger.active_usage;
         snapshot
     }
 
@@ -124,16 +124,42 @@ impl crate::shard::Shard {
     ) -> RuntimeResult<()> {
         let active = self.runs.keys().chain(self.checked_out_run_iter());
         for run in active {
-            if !self.reservations.contains_key(run) {
+            if !self.ledger.reservations.contains_key(run) {
                 return Err(RuntimeError::UnsupportedOperation {
                     operation: "aggregate_budget_required",
                 });
             }
         }
-        self.active_usage
+        self.ledger
+            .active_usage
             .fits_within(&capacity)
             .map_err(aggregate_accounting_error)?;
-        self.aggregate_capacity = Some(capacity);
+        self.ledger.aggregate_capacity = Some(capacity);
+        Ok(())
+    }
+
+    fn checked_usage_after(
+        &self,
+        requested: &vb_core::AggregateResourceBudget,
+    ) -> RuntimeResult<vb_core::AggregateResourceUsage> {
+        let next = self
+            .ledger
+            .active_usage
+            .try_add_budget(requested)
+            .map_err(aggregate_accounting_error)?;
+        if let Some(capacity) = &self.ledger.aggregate_capacity {
+            next.fits_within(capacity)
+                .map_err(aggregate_accounting_error)?;
+        }
+        Ok(next)
+    }
+
+    fn handle_missing_budget(&self) -> RuntimeResult<()> {
+        if self.ledger.aggregate_capacity.is_some() {
+            return Err(RuntimeError::UnsupportedOperation {
+                operation: "aggregate_budget_required",
+            });
+        }
         Ok(())
     }
 
@@ -145,33 +171,21 @@ impl crate::shard::Shard {
         let Some((tenant, requested)) =
             admission.and_then(|record| record.budget().map(|budget| (record.tenant(), budget)))
         else {
-            return if self.aggregate_capacity.is_some() {
-                Err(RuntimeError::UnsupportedOperation {
-                    operation: "aggregate_budget_required",
-                })
-            } else {
-                Ok(())
-            };
+            return self.handle_missing_budget();
         };
-        if self.reservations.contains_key(&run) || self.charged_quotas.contains_key(&run) {
+        if self.ledger.reservations.contains_key(&run) || self.charged_quotas.contains_key(&run) {
             return Err(RuntimeError::RunAlreadyExists);
         }
-        let next = self
-            .active_usage
-            .try_add_budget(&requested)
-            .map_err(aggregate_accounting_error)?;
-        if let Some(capacity) = &self.aggregate_capacity {
-            next.fits_within(capacity)
-                .map_err(aggregate_accounting_error)?;
-        }
+        let next = self.checked_usage_after(&requested)?;
         // Finish all fallible preparation before claiming an already queued charge
         // or reserving a new one. The caller rolls back unclaimed queued charges.
-        Self::reserve_index_map_slot(&mut self.reservations, run, self.max_active_runs)?;
+        Self::reserve_index_map_slot(&mut self.ledger.reservations, run, self.max_active_runs)?;
         Self::reserve_index_map_slot(&mut self.charged_quotas, run, self.max_active_runs)?;
         self.reserve_admission_quota(run, tenant, requested.max_cost_units)?;
-        self.reservations
+        self.ledger
+            .reservations
             .insert(run, AggregateReservation { run, requested });
-        self.active_usage = next;
+        self.ledger.active_usage = next;
         Ok(())
     }
 
@@ -181,7 +195,7 @@ impl crate::shard::Shard {
         tenant: Option<TenantId>,
         cost_units: u64,
     ) -> RuntimeResult<()> {
-        if let Some((reserved_run, reservation)) = self.pending_quota_reservation
+        if let Some((reserved_run, reservation)) = self.ledger.pending_quota_reservation
             && reserved_run == run
         {
             if reservation.tenant != tenant || reservation.cost_units != cost_units {
@@ -189,7 +203,7 @@ impl crate::shard::Shard {
                     resource: "pending_quota_reservation_mismatch",
                 });
             }
-            self.pending_quota_reservation = None;
+            self.ledger.pending_quota_reservation = None;
             self.charged_quotas.insert(run, (tenant, cost_units));
             return Ok(());
         }
@@ -213,24 +227,25 @@ impl crate::shard::Shard {
 
     pub(crate) fn release_admission_quota(&mut self, run: vb_core::RunId) -> RuntimeResult<()> {
         let Some(&(tenant, cost_units)) = self.charged_quotas.get(&run) else {
-            if self.reservations.contains_key(&run) {
+            if self.ledger.reservations.contains_key(&run) {
                 return Err(RuntimeError::ResourceAccountingUnderflow {
                     resource: "missing_cost_charge",
                 });
             }
             return Ok(());
         };
-        let next = match self.reservations.get(&run) {
+        let next = match self.ledger.reservations.get(&run) {
             Some(reservation) => self
+                .ledger
                 .active_usage
                 .try_subtract_budget(&reservation.requested)
                 .map_err(aggregate_accounting_error)?,
-            None => self.active_usage,
+            None => self.ledger.active_usage,
         };
         self.quota.release(tenant, cost_units)?;
         let _removed = self.charged_quotas.swap_remove(&run);
-        let _reservation = self.reservations.swap_remove(&run);
-        self.active_usage = next;
+        let _reservation = self.ledger.reservations.swap_remove(&run);
+        self.ledger.active_usage = next;
         Ok(())
     }
 

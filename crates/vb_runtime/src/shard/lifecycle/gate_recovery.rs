@@ -31,6 +31,10 @@ impl RecoveredGates {
             });
         }
         self.validate_entries(shard, run, state)?;
+        self.reserve_slots(shard)
+    }
+
+    fn reserve_slots(&self, shard: &mut Shard) -> RuntimeResult<()> {
         let capacity = shard.max_open_gates;
         shard
             .open_gates

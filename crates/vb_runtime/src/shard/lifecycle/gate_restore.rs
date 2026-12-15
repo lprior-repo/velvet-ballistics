@@ -6,47 +6,69 @@ impl RecoveredGates {
         run: RunId,
         state: Option<&RunState>,
     ) -> RuntimeResult<()> {
+        let count = self.legacy.len().saturating_add(self.bound.len());
+        let mut checks = GatePreflight::new(shard, run, count)?;
+        for entry in &self.legacy {
+            checks.validate(&entry.gate, "open")?;
+        }
+        for entry in &self.bound {
+            checks.validate(&entry.gate.gate, "bound")?;
+            let owner = state
+                .or_else(|| shard.run_state_get(run))
+                .ok_or(RuntimeError::RunNotFound)?;
+            Shard::check_bound_binding(owner, &entry.gate)?;
+        }
+        Ok(())
+    }
+}
+
+struct GatePreflight<'a> {
+    shard: &'a Shard,
+    run: RunId,
+    remaining: usize,
+    ids: indexmap::IndexSet<GateId>,
+}
+
+impl<'a> GatePreflight<'a> {
+    fn new(shard: &'a Shard, run: RunId, count: usize) -> RuntimeResult<Self> {
         let capacity = shard.max_open_gates;
         let occupied = shard
             .open_gates
             .len()
             .saturating_add(shard.bound_open_gates.len());
         let remaining = capacity.saturating_sub(occupied);
-        let count = self.legacy.len().saturating_add(self.bound.len());
         let mut ids = indexmap::IndexSet::new();
         ids.try_reserve(count.min(remaining))
             .map_err(|_| RuntimeError::OpenGateCapacityExceeded { capacity })?;
-        let mut check = |gate: &ManualGate, kind: &str| {
-            if gate.run != run {
-                return Err(RuntimeError::Recovery {
-                    error: format!(
-                        "recovered {kind} gate {} belongs to a different run",
-                        gate.id.get()
-                    ),
-                });
-            }
-            if shard.open_gates.contains_key(&gate.id)
-                || shard.bound_open_gates.contains_key(&gate.id)
-                || ids.contains(&gate.id)
-            {
-                return Err(RuntimeError::GateAlreadyOpen { gate: gate.id });
-            }
-            if ids.len() >= remaining {
-                return Err(RuntimeError::OpenGateCapacityExceeded { capacity });
-            }
-            ids.insert(gate.id);
-            Ok(())
-        };
-        for entry in &self.legacy {
-            check(&entry.gate, "open")?;
+        Ok(Self {
+            shard,
+            run,
+            remaining,
+            ids,
+        })
+    }
+
+    fn validate(&mut self, gate: &ManualGate, kind: &str) -> RuntimeResult<()> {
+        if gate.run != self.run {
+            return Err(RuntimeError::Recovery {
+                error: format!(
+                    "recovered {kind} gate {} belongs to a different run",
+                    gate.id.get()
+                ),
+            });
         }
-        for entry in &self.bound {
-            check(&entry.gate.gate, "bound")?;
-            let owner = state
-                .or_else(|| shard.run_state_get(run))
-                .ok_or(RuntimeError::RunNotFound)?;
-            Shard::check_bound_binding(owner, &entry.gate)?;
+        if self.shard.open_gates.contains_key(&gate.id)
+            || self.shard.bound_open_gates.contains_key(&gate.id)
+            || self.ids.contains(&gate.id)
+        {
+            return Err(RuntimeError::GateAlreadyOpen { gate: gate.id });
         }
+        if self.ids.len() >= self.remaining {
+            return Err(RuntimeError::OpenGateCapacityExceeded {
+                capacity: self.shard.max_open_gates,
+            });
+        }
+        self.ids.insert(gate.id);
         Ok(())
     }
 }

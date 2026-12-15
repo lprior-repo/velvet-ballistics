@@ -119,6 +119,19 @@ mod recover_phases {
             let continuation = Continuation::take(&mut command, timer);
             let tenant = command.recovered_tenant;
             let state = verified.restore(self, command, origin, store)?;
+            self.admit_recovered_continuation(&continuation, state, tenant)?;
+            // Both restore paths reserve the sequence slot via prepare_run_slots.
+            // Publish only after admission so failures preserve any prior cursor.
+            let _previous = self.journal_sequences.insert(continuation.run, next_seq);
+            continuation.resume(self)
+        }
+
+        fn admit_recovered_continuation(
+            &mut self,
+            continuation: &Continuation,
+            state: RunState,
+            tenant: Option<vb_core::ids::TenantId>,
+        ) -> RuntimeResult<()> {
             if let Err(error) = continuation.gates.prepare(
                 self,
                 continuation.run,
@@ -133,11 +146,7 @@ mod recover_phases {
             } else {
                 RuntimeState::Resumable
             };
-            self.admit_recovered_state(continuation.run, state, tenant, initial)?;
-            // Both restore paths reserve the sequence slot via prepare_run_slots.
-            // Publish only after admission so failures preserve any prior cursor.
-            let _previous = self.journal_sequences.insert(continuation.run, next_seq);
-            continuation.resume(self)
+            self.admit_recovered_state(continuation.run, state, tenant, initial)
         }
 
         fn admit_recovered_state(

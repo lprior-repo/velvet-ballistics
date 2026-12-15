@@ -4,7 +4,7 @@ impl Shard {
         submit_run: Option<RunId>,
         result: RuntimeResult<bool>,
     ) -> RuntimeResult<bool> {
-        let pending = self.pending_quota_reservation.take();
+        let pending = self.ledger.pending_quota_reservation.take();
         match result {
             Ok(alive) if pending.is_none() => Ok(alive),
             Ok(_) => {
@@ -191,7 +191,7 @@ mod recover_duplicate_guard_tests {
                 let checked_out = shard.checked_out_run_contains(run);
                 if pending {
                     shard.quota.reserve(tenant, 3)?;
-                    shard.pending_quota_reservation = Some((
+                    shard.ledger.pending_quota_reservation = Some((
                         run,
                         PendingQuotaReservation {
                             tenant,
@@ -208,7 +208,7 @@ mod recover_duplicate_guard_tests {
                     shard.finish_queued_quota(Some(run), result.map(|()| true)),
                     Err(RuntimeError::RunAlreadyExists)
                 );
-                assert_eq!(shard.pending_quota_reservation, None);
+                assert_eq!(shard.ledger.pending_quota_reservation, None);
                 assert_eq!(shard.global_cost_usage(), 7);
                 assert_eq!(shard.usage_snapshot(), usage);
                 assert_eq!(shard.charged_quotas, charges);

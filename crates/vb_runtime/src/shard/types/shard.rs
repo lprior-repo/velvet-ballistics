@@ -1,13 +1,19 @@
 use vb_core::{AggregateReservation, AggregateResourceCapacity, AggregateResourceUsage};
 
+#[derive(Default)]
+pub(crate) struct AdmissionLedger {
+    pub(crate) active_usage: AggregateResourceUsage,
+    pub(crate) aggregate_capacity: Option<AggregateResourceCapacity>,
+    pub(crate) reservations: IndexMap<RunId, AggregateReservation>,
+    pub(crate) pending_quota_reservation: Option<(RunId, PendingQuotaReservation)>,
+}
+
 pub struct Shard {
+    pub(crate) ledger: AdmissionLedger,
     pub(crate) secret_availability: std::sync::Arc<[Box<str>]>,
     pub(crate) command_queue: ShardCommandQueue,
     pub(super) runs: IndexMap<RunId, RunState>,
     pub(super) run_aggregate: RunAggregate,
-    pub(crate) active_usage: AggregateResourceUsage,
-    pub(crate) aggregate_capacity: Option<AggregateResourceCapacity>,
-    pub(crate) reservations: IndexMap<RunId, AggregateReservation>,
     pub(crate) journal_sequences: IndexMap<RunId, EventSeq>,
     pub(crate) pending_ask_authorities: IndexMap<RunId, PendingAskAuthority>,
     pub(crate) open_gates: IndexMap<GateId, OpenGate>,
@@ -17,7 +23,6 @@ pub struct Shard {
     pub(crate) trace_ring: TraceRing,
     pub(crate) counters: ShardCounters,
     pub(crate) quota: crate::quota::SharedQuotaLedger,
-    pub(crate) pending_quota_reservation: Option<(RunId, PendingQuotaReservation)>,
     pub(crate) charged_quotas: IndexMap<RunId, (Option<vb_core::ids::TenantId>, u64)>,
     pub(crate) step_budget_per_tick: u64,
     pub(crate) max_active_runs: usize,

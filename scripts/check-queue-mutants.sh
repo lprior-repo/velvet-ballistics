@@ -74,8 +74,8 @@ target=aggregate_admission_dst
 test_name=seeded_aggregate_admission_history
 signature='seed=0 Err("step='
 baseline
-check_mutant overcommit 'next.fits_within(capacity)' 'self.active_usage.fits_within(capacity)' '4 Toggle' 'expected Err(ResourceQuotaExceeded'
-check_mutant lost_charge 'self.active_usage = next;
+check_mutant overcommit 'next.fits_within(capacity)' 'self.ledger.active_usage.fits_within(capacity)' '4 Toggle' 'expected Err(ResourceQuotaExceeded'
+check_mutant lost_charge 'self.ledger.active_usage = next;
         Ok(())
     }
 
@@ -84,4 +84,4 @@ check_mutant lost_charge 'self.active_usage = next;
     }
 
     pub(crate) fn reserve_admission_quota' '1 Toggle' 'expected AggregateResourceUsage'
-check_mutant stale_owner 'self.reservations.swap_remove(&run)' 'self.reservations.get(&run)' '5 Toggle' 'expected None, got Some(AggregateReservation'
+check_mutant stale_owner 'self.ledger.reservations.swap_remove(&run)' 'self.ledger.reservations.get(&run)' '5 Toggle' 'expected None, got Some(AggregateReservation'

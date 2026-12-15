@@ -69,7 +69,7 @@ impl Shard {
             return Ok(true);
         };
         let pending_run = queued.command.run_id();
-        self.pending_quota_reservation = queued
+        self.ledger.pending_quota_reservation = queued
             .quota
             .zip(pending_run)
             .map(|(reservation, run)| (run, reservation));
