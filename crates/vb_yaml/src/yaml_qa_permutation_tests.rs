@@ -79,18 +79,18 @@ fn qa_duplicate_identity_typed() {
 }
 
 #[test]
-fn qa_duplicate_span_far_apart() -> Result<(), &'static str> {
+fn qa_duplicate_span_far_apart() {
     let mut yaml = String::from("name: first\n");
     for i in 0..100 {
         yaml.push_str(&format!("k{i}: {i}\n"));
     }
     yaml.push_str("name: second\n");
-    let Err(YamlError::DuplicateKeyAt { key, line, .. }) = validate_yaml_profile(&yaml) else {
-        return Err("expected spanned duplicate");
-    };
-    assert_eq!(key.as_ref(), "name");
-    assert_eq!(line, 102);
-    Ok(())
+    let result = validate_yaml_profile(&yaml);
+    assert!(
+        matches!(&result, Err(YamlError::DuplicateKeyAt { key, line: 102, .. })
+            if key.as_ref() == "name"),
+        "expected duplicate name at line 102, got {result:?}"
+    );
 }
 
 #[test]
@@ -192,21 +192,18 @@ fn qa_wrong_type_optionals_error_not_absent() {
 }
 
 #[test]
-fn qa_foreach_legacy_alias_rejected_with_hint() -> Result<(), &'static str> {
+fn qa_foreach_legacy_alias_rejected_with_hint() {
     let yaml = valid_workflow().replace(
         "  - id: only\n    finish:",
         "  - id: only\n    foreach:\n      variable: entry\n      input: '$input.entries'\n      steps:\n        - id: inner\n          finish:\n            result: '0'\n  - id: done\n    finish:",
     );
-    let Err(YamlError::LegacyPrimitive {
-        primitive,
-        canonical,
-    }) = parse_workflow_source(&yaml)
-    else {
-        return Err("expected legacy foreach rejection");
-    };
-    assert_eq!(primitive, "foreach");
-    assert_eq!(canonical, "for_each");
-    Ok(())
+    assert_eq!(
+        parse_workflow_source(&yaml),
+        Err(YamlError::LegacyPrimitive {
+            primitive: "foreach",
+            canonical: "for_each",
+        })
+    );
 }
 
 #[test]
@@ -242,8 +239,13 @@ fn mapping_with_container_values(entries: usize) -> String {
 #[test]
 fn qa_mapping_limit_counts_completed_container_values() -> Result<(), YamlError> {
     let at = mapping_with_container_values(1024);
-    assert_eq!(validate_yaml_profile(&at), Ok(()));
     let events = crate::parse_yaml_events(&at)?;
+    assert_mapping_limit(&at, &events);
+    Ok(())
+}
+
+fn assert_mapping_limit(at: &str, events: &[crate::YamlEvent]) {
+    assert_eq!(validate_yaml_profile(at), Ok(()));
     assert_eq!(
         events
             .iter()
@@ -258,7 +260,6 @@ fn qa_mapping_limit_counts_completed_container_values() -> Result<(), YamlError>
     };
     assert_eq!(validate_yaml_profile(&over), Err(expected.clone()));
     assert_eq!(crate::parse_yaml_events(&over).map(|_| ()), Err(expected));
-    Ok(())
 }
 
 #[test]

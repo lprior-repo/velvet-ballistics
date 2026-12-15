@@ -122,7 +122,7 @@ fn source_map_span_for_node_returns_correct_range() {
     assert!(s.end_offset >= s.start_offset);
 }
 
-fn span_text<'a>(yaml: &'a str, span: SourceSpan) -> &'a str {
+fn span_text(yaml: &str, span: SourceSpan) -> &str {
     yaml.get(span.start_offset..span.end_offset).unwrap_or("")
 }
 
