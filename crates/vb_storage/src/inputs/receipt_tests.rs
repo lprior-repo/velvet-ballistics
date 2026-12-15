@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_checks::{compare, require};
+use crate::test_checks::require;
 use crate::{EventSeq, JournalEvent};
 use vb_core::{CapabilitySet, RuntimePolicy};
 
@@ -51,26 +51,52 @@ fn unbudgeted_receipt(
     })
 }
 
+fn assert_canonical_digest(
+    original: WorkflowDigest,
+    reordered: WorkflowDigest,
+    empty: WorkflowDigest,
+) {
+    assert_eq!(reordered, original, "slot ordering changed the digest");
+    assert_ne!(empty, original, "empty mapping matched nonempty inputs");
+}
+
+fn assert_digest_changed(
+    original: WorkflowDigest,
+    modified: WorkflowDigest,
+    inputs: &[(SlotIdx, SlotValue)],
+) {
+    assert_ne!(modified, original, "unchanged digest for {inputs:?}");
+}
+
+fn assert_receipt_binding(
+    recovered: &crate::recovery::RecoveredRunAdmission,
+    record: &RunInputsRecord,
+) {
+    assert_eq!(
+        recovered.input_digest,
+        RunInputBinding::Digest(record.input_digest())
+    );
+    assert_eq!(recovered.run_id, record.run());
+    assert_eq!(recovered.artifact_digest, record.artifact_digest());
+}
+
 #[test]
 fn canonical_input_digest_binds_slots_values_and_types_without_order_dependency() -> TestResult {
     let first = (SlotIdx::new(0), SlotValue::I64(9));
     let second = (SlotIdx::new(1), SlotValue::Bool(true));
     let digest = compute_input_digest(&[first, second])?;
-    compare(digest, compute_input_digest(&[second, first])?)?;
+    assert_canonical_digest(
+        digest,
+        compute_input_digest(&[second, first])?,
+        compute_input_digest(&[])?,
+    );
     for changed in [
         [(SlotIdx::new(2), SlotValue::I64(9)), second],
         [(SlotIdx::new(0), SlotValue::I64(10)), second],
         [(SlotIdx::new(0), SlotValue::Bool(true)), second],
     ] {
-        require(
-            digest != compute_input_digest(&changed)?,
-            "input change did not change digest",
-        )?;
+        assert_digest_changed(digest, compute_input_digest(&changed)?, &changed);
     }
-    require(
-        digest != compute_input_digest(&[])?,
-        "input change did not change digest",
-    )?;
     require(
         matches!(
             compute_input_digest(&[first, first]),
@@ -89,10 +115,7 @@ fn retained_input_receipt_rejects_legacy_digest_artifact_and_run_mismatch() -> T
     let recovered =
         crate::recovery::replay::recover_run_admission_from_events(std::slice::from_ref(&current))
             .ok_or("missing admission summary")?;
-    compare(
-        recovered.input_digest,
-        RunInputBinding::Digest(record.input_digest()),
-    )?;
+    assert_receipt_binding(&recovered, &record);
     let mut bad_digest = current.clone();
     if let JournalEvent::RunAdmissionBudget { input_digest, .. } = &mut bad_digest {
         *input_digest = RunInputBinding::Digest(WorkflowDigest::from_bytes([9; 32]));

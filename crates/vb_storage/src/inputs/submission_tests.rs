@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_checks::{compare, require};
+use crate::test_checks::require;
 use crate::{EventSeq, JournalEvent, RunHeaderRecord, WorkflowSourceRecord};
 use vb_core::RuntimePolicy;
 
@@ -59,6 +59,44 @@ pub(super) fn assert_empty(journal: &FjallJournal) -> TestResult {
     Ok(())
 }
 
+fn assert_submission(retained: &RunInputsRecord, events: &[JournalEvent], policy: RuntimePolicy) {
+    assert_eq!(retained.run(), RunId::new(7), "{policy:?}");
+    assert_eq!(
+        retained.inputs(),
+        &[(SlotIdx::new(0), SlotValue::I64(73))],
+        "{policy:?}"
+    );
+    if policy == RuntimePolicy::Relaxed {
+        assert_eq!(events, &[], "relaxed submission wrote events");
+    } else {
+        assert_eq!(events.len(), 4, "{policy:?}");
+        assert_eq!(
+            events.get(3),
+            Some(&JournalEvent::RunBudgetOriginEvent {
+                run: RunId::new(7),
+                seq: EventSeq::new(3),
+                started_millis: 123,
+            }),
+            "{policy:?}"
+        );
+    }
+}
+
+#[track_caller]
+fn assert_submission_rows(
+    events: &[JournalEvent],
+    inputs: Option<&RunInputsRecord>,
+    expected_events: &[JournalEvent],
+    expected_inputs: Option<&RunInputsRecord>,
+) {
+    assert_eq!(events, expected_events);
+    assert_eq!(inputs, expected_inputs);
+}
+
+fn assert_relaxed_history(events: &[JournalEvent]) {
+    assert_eq!(events, &[], "relaxed submission persisted journal history");
+}
+
 #[test]
 fn injected_atomic_commit_failure_exposes_no_record_or_index_and_retry_succeeds() -> TestResult {
     for policy in [
@@ -80,7 +118,6 @@ fn injected_atomic_commit_failure_exposes_no_record_or_index_and_retry_succeeds(
         assert_empty(&journal)?;
         journal.commit_run_submission(&submission, policy)?;
         let retained = journal.run_inputs(RunId::new(7))?.ok_or("missing inputs")?;
-        compare(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(73))])?;
         require(
             journal.compiled_ir(retained.artifact_digest())?.is_some(),
             "missing compiled artifact",
@@ -93,13 +130,8 @@ fn injected_atomic_commit_failure_exposes_no_record_or_index_and_retry_succeeds(
             journal.run_header(retained.run())?.is_some(),
             "missing run header",
         )?;
-        let expected_event_count = if policy == RuntimePolicy::Relaxed {
-            0
-        } else {
-            4
-        };
         let events = journal.events_for_run(retained.run())?;
-        compare(events.len(), expected_event_count)?;
+        assert_submission(&retained, &events, policy);
         if policy != RuntimePolicy::Relaxed {
             let decision_event = events
                 .get(2)
@@ -112,19 +144,6 @@ fn injected_atomic_commit_failure_exposes_no_record_or_index_and_retry_succeeds(
                             && decision.boundary == crate::compat::CompatBoundary::IrVersion
                 ),
                 "expected identical IR compatibility decision",
-            )?;
-            require(
-                matches!(
-                    events.get(3),
-                    Some(JournalEvent::RunBudgetOriginEvent {
-                        run,
-                        seq,
-                        started_millis
-                    }) if *run == RunId::new(7)
-                        && *seq == EventSeq::new(3)
-                        && *started_millis == 123
-                ),
-                "unexpected budget origin",
             )?;
         }
         require(
@@ -191,22 +210,24 @@ fn failed_runtime_admission_batch_publishes_neither_event_nor_inputs() -> TestRe
         ),
         "expected JournalError::Fjall",
     )?;
-    require(
-        journal.events_for_run(run)?.is_empty(),
-        "unexpected persisted events",
-    )?;
-    require(
-        journal.run_inputs(run)?.is_none(),
-        "unexpected retained inputs",
-    )?;
+    assert_submission_rows(
+        &journal.events_for_run(run)?,
+        journal.run_inputs(run)?.as_ref(),
+        &[],
+        None,
+    );
 
     journal.append_runtime_admission_batch(
         &events,
         &inputs,
         crate::types::DurabilityProfile::Strict,
     )?;
-    compare(journal.events_for_run(run)?.as_slice(), events.as_slice())?;
-    compare(journal.run_inputs(run)?, Some(inputs))?;
+    assert_submission_rows(
+        &journal.events_for_run(run)?,
+        journal.run_inputs(run)?.as_ref(),
+        &events,
+        Some(&inputs),
+    );
     Ok(())
 }
 
@@ -234,7 +255,7 @@ fn future_major_ir_version_is_rejected_before_any_write() -> TestResult {
         crate::compat::SchemaVersion::new(3, 0, 0),
     )?;
     journal.commit_run_submission(&submission, RuntimePolicy::Relaxed)?;
-    compare(journal.events_for_run(RunId::new(7))?.len(), 0)?;
+    assert_relaxed_history(&journal.events_for_run(RunId::new(7))?);
     Ok(())
 }
 
@@ -257,8 +278,12 @@ fn colliding_run_cannot_replace_retained_input_or_existing_admission() -> TestRe
             ),
             "expected JournalError::RunAlreadyExists",
         )?;
-        compare(journal.run_inputs(RunId::new(7))?, before)?;
-        compare(journal.events_for_run(RunId::new(7))?, events_before)?;
+        assert_submission_rows(
+            &journal.events_for_run(RunId::new(7))?,
+            journal.run_inputs(RunId::new(7))?.as_ref(),
+            &events_before,
+            before.as_ref(),
+        );
     }
     Ok(())
 }

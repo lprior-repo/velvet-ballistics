@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_checks::{compare, require};
+use crate::test_checks::require;
 use vb_core::workflow::node;
 use vb_core::{
     CompiledInputConstraint, CompiledInputSlot, CompiledNodeKind, InputSlotKind, StepIdx,
@@ -53,6 +53,35 @@ fn record(
     )
 }
 
+#[track_caller]
+fn assert_slot_zero(record: &RunInputsRecord, value: SlotValue) {
+    assert_eq!(record.inputs(), &[(SlotIdx::new(0), value)]);
+}
+
+fn assert_mapping(
+    record: &RunInputsRecord,
+    expected: &[(SlotIdx, SlotValue)],
+    digest: WorkflowDigest,
+) {
+    assert_eq!(record.inputs(), expected);
+    assert_eq!(record.input_digest(), digest);
+}
+
+fn assert_input_envelope(
+    envelope: crate::types::RecordEnvelope,
+    decoded: &RunInputsRecord,
+    retained: &RunInputsRecord,
+) {
+    assert_eq!(envelope.magic, MAGIC_INDEX_RECORD);
+    assert_eq!(envelope.record_kind, 4);
+    assert_eq!(envelope.sequence, retained.run().get());
+    assert_eq!(decoded, retained);
+}
+
+fn assert_legacy_absence(row: Option<&RunInputsRecord>) {
+    assert_eq!(row, None, "legacy run must have no retained inputs");
+}
+
 #[test]
 fn retained_mapping_rejects_duplicate_undeclared_out_of_range_and_wrong_kind() -> TestResult {
     let workflow = workflow()?;
@@ -85,12 +114,13 @@ fn retained_mapping_preserves_extreme_values_and_empty_mapping() -> TestResult {
             Box::from([(SlotIdx::new(0), SlotValue::I64(value))]);
         let retained = record(&workflow, expected.clone())?;
         retained.validate_workflow(&workflow)?;
-        compare(retained.inputs(), expected.as_ref())?;
+        assert_mapping(&retained, &expected, compute_input_digest(&expected)?);
     }
-    require(
-        record(&workflow, Box::new([]))?.inputs().is_empty(),
-        "empty mapping produced values",
-    )?;
+    assert_mapping(
+        &record(&workflow, Box::new([]))?,
+        &[],
+        compute_input_digest(&[])?,
+    );
     Ok(())
 }
 
@@ -111,9 +141,9 @@ fn retained_record_envelope_rejects_kind_sequence_trailing_bytes_and_checksum_co
         )
     };
     let valid = encode(RecordKind::RunInputs, 7)?;
-    let (_, decoded): (_, RunInputsRecord) =
+    let (envelope, decoded): (_, RunInputsRecord) =
         crate::decode_record(&valid, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES)?;
-    compare(&decoded, &retained)?;
+    assert_input_envelope(envelope, &decoded, &retained);
     require(
         matches!(
             crate::decode_record::<RunInputsRecord>(
@@ -233,7 +263,7 @@ proptest::proptest! {
 fn journal_input_read_rejects_wrong_run_and_legacy_absence_is_explicit() -> TestResult {
     let directory = tempfile::tempdir()?;
     let journal = FjallJournal::open(directory.path(), None)?;
-    compare(journal.run_inputs(RunId::new(7))?, None)?;
+    assert_legacy_absence(journal.run_inputs(RunId::new(7))?.as_ref());
     let retained = record(
         &workflow()?,
         Box::from([(SlotIdx::new(0), SlotValue::I64(8))]),
@@ -303,7 +333,7 @@ fn required_input_missing_is_rejected_before_acceptance() -> TestResult {
         "expected JournalError::InputSchemaMismatch",
     )?;
     let retained = record(&workflow, Box::from([(SlotIdx::new(0), SlotValue::I64(3))]))?;
-    compare(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(3))])?;
+    assert_slot_zero(&retained, SlotValue::I64(3));
     Ok(())
 }
 
@@ -325,9 +355,9 @@ fn scalar_default_is_filled_and_bound_to_identity() -> TestResult {
     };
     let workflow = constrained_workflow(InputSlotKind::I64, constraint)?;
     let retained = record(&workflow, Box::new([]))?;
-    compare(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(7))])?;
+    assert_slot_zero(&retained, SlotValue::I64(7));
     let retained = record(&workflow, Box::from([(SlotIdx::new(0), SlotValue::I64(9))]))?;
-    compare(retained.inputs(), &[(SlotIdx::new(0), SlotValue::I64(9))])?;
+    assert_slot_zero(&retained, SlotValue::I64(9));
     Ok(())
 }
 
@@ -350,7 +380,7 @@ fn null_accepted_only_when_nullable() -> TestResult {
         },
     )?;
     let retained = record(&nullable, Box::from([(SlotIdx::new(0), SlotValue::Null)]))?;
-    compare(retained.inputs(), &[(SlotIdx::new(0), SlotValue::Null)])?;
+    assert_slot_zero(&retained, SlotValue::Null);
     Ok(())
 }
 
@@ -382,10 +412,7 @@ fn integer_range_bounds_are_enforced() -> TestResult {
             &bounded,
             Box::from([(SlotIdx::new(0), SlotValue::I64(value))]),
         )?;
-        compare(
-            retained.inputs(),
-            &[(SlotIdx::new(0), SlotValue::I64(value))],
-        )?;
+        assert_slot_zero(&retained, SlotValue::I64(value));
     }
     Ok(())
 }
