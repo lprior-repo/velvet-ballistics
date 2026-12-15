@@ -1,3 +1,6 @@
+mod selection;
+
+use self::selection::{Selection, select_group};
 use std::num::NonZeroUsize;
 
 use crate::{
@@ -176,16 +179,12 @@ pub(super) fn selected_flush_len(
             break;
         };
         let span = queued_event_span(item)?;
-        let candidate = selected
-            .checked_add(span)
-            .ok_or(JournalError::QueueCapacity)?;
-        if candidate > state.pending.len() {
-            return Err(JournalError::WriteLockPoisoned);
+        match select_group(selected, span, state.pending.len(), batch_size) {
+            Selection::Overflow => return Err(JournalError::QueueCapacity),
+            Selection::Invalid => return Err(JournalError::WriteLockPoisoned),
+            Selection::Stop => break,
+            Selection::Advance(candidate) => selected = candidate,
         }
-        if selected > 0 && candidate > batch_size {
-            break;
-        }
-        selected = candidate;
     }
     Ok(selected)
 }

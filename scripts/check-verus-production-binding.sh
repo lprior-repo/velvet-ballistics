@@ -24,8 +24,94 @@ path_target_is_proof_kernels() {
     [[ "${target}" == *proof_kernels/* ]]
 }
 
+# A verified production body needs no assumed specification. Require both
+# the production function and its caller in a complete verification run.
+verify_queue_selection() {
+    local proof="$1" writer="$REPO_ROOT/crates/vb_storage/src/queue/writer/group"
+    local body="$writer/selection.rs" result
+    # Pin the small, unverified caller as a drift check. Normalize indentation and line breaks.
+    # Only selection.rs and the proof itself are checked by Verus.
+    python3 - "$writer.rs" "$proof" "$body" <<'PYTHON' || return 1
+from pathlib import Path
+import re, sys
+
+writer, proof, body = map(Path, sys.argv[1:])
+for source in (writer, proof, body):
+    if not source.is_file():
+        sys.exit(f"ERROR: missing queue source {source}")
+
+def normalized(text):
+    return " ".join(text.split())
+
+production = normalized(writer.read_text())
+wrapper = normalized(proof.read_text())
+if re.search(r"\bpath\s*=", production):
+    sys.exit("ERROR: queue writer path override")
+if not production.startswith("mod selection; use self::selection::{Selection, select_group};"):
+    sys.exit("ERROR: queue selection import mismatch")
+expected = normalized("""
+pub(super) fn selected_flush_len(
+    state: &JournalWriterQueueState,
+    batch_size: usize,
+) -> Result<usize, JournalError> {
+    let mut selected = 0usize;
+    while selected < batch_size {
+        let Some(item) = state.pending.get(selected) else {
+            break;
+        };
+        let span = queued_event_span(item)?;
+        match select_group(selected, span, state.pending.len(), batch_size) {
+            Selection::Overflow => return Err(JournalError::QueueCapacity),
+            Selection::Invalid => return Err(JournalError::WriteLockPoisoned),
+            Selection::Stop => break,
+            Selection::Advance(candidate) => selected = candidate,
+        }
+    }
+    Ok(selected)
+}
+""")
+if production.count("fn selected_flush_len(") != 1 or expected not in production:
+    sys.exit("ERROR: queue selection wiring mismatch")
+target = '#[path = "../../crates/vb_storage/src/queue/writer/group/selection.rs"] mod selection;'
+if target not in wrapper or len(re.findall(r"\bpath\s*=", wrapper)) != 1:
+    sys.exit("ERROR: queue proof path mismatch")
+if "let result = selection::select_group(0, span, pending, 1);" not in wrapper:
+    sys.exit("ERROR: queue proof call mismatch")
+PYTHON
+    if grep -Eq 'assume_specification|external_body|verifier::external|assume[[:space:]]*[(]|axiom' "$proof" "$body"; then
+        echo "ERROR: unsupported queue proof assumption" >&2
+        return 1
+    fi
+    # Check the entire proof, including dependencies of the executable wrapper.
+    result=$(verus --no-cheating --crate-type=lib --output-json "$proof") || {
+        echo "ERROR: queue Verus invocation failed" >&2
+        return 1
+    }
+    python3 -c '
+import json, sys
+report = json.load(sys.stdin)
+status = report["verification-results"]
+required = {"queue_crash::" + f for f in (
+    "initial", "commit", "retire", "restart", "selection::select_group", "select_and_commit"
+)}
+if not (status["success"] and status["is-verifying-entire-crate"]
+        and status["errors"] == 0 and status["verified"] >= len(required)
+        and required.issubset(report["func-details"])):
+    sys.exit("Incomplete queue production verification")
+' <<<"$result"
+}
+
+if ! verify_queue_selection "$VERIFICATION_DIR/queue_crash.rs"; then
+    exit 1
+fi
+strong_files+=("verification/verus/queue_crash.rs")
+
 while IFS= read -r -d '' file; do
     rel="${file#${REPO_ROOT}/}"
+
+    if [[ "$rel" == verification/verus/queue_crash.rs ]]; then
+        continue # Checked unconditionally above, including when the file is missing.
+    fi
 
     case "${rel}" in
         */extern_*.rs)
@@ -96,7 +182,7 @@ if (( ${#vacuum_files[@]} > 0 )); then
     echo "  Options:"
     echo "    1. Bind via #[path = \".../crates/.../src/...rs\"] + assume_specification"
     echo "    2. Bind via #[path = \"production_inner/...rs\"] + assume_specification"
-    echo "    3. DELETE the file"
+    echo "    3. Verify the production function and its proof directly with Verus"
     echo
     echo "  There is no fourth option. There is no override. There is no allowlist."
     echo "  Hand-written shadow types are NOT proof. They prove nothing."

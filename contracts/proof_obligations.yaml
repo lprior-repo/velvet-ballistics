@@ -1050,9 +1050,9 @@ verus_registry:
     production: crates/vb_storage/src/journal/append.rs
 
   - id: PO-VERUS-032
-    description: "QueueCrash safety model for a single writer with immutable distinct rows. Assuming atomic durable commit of the missing rows of one whole group and persistence across restart, prove exact prefix membership for durable row keys, replay idempotence and acknowledgement coverage. Ordering and multiplicity are outside the set model. No implementation refinement or liveness claim."
+    description: "Verify production select_group for overflow, queue bounds and whole-group batch limits. Connect a first group with target one to the QueueCrash durable prefix proof. Assuming correct spans, a single writer, immutable distinct rows, atomic durable commit of missing rows and persistence across restart, prove durable key membership, replay idempotence and acknowledgement coverage. No proof of order, multiplicity, full flush refinement or liveness."
     verus: verification/verus/queue_crash.rs
-    production: crates/vb_storage/src/queue/writer/flush.rs
+    production: crates/vb_storage/src/queue/writer/group/selection.rs
 
 evidence_schema:
   kind: ProofEvidence

@@ -779,6 +779,8 @@ tasks:
       - 'verification/verus/**/*.rs'
       - 'verification/verus/**/*.vr'
       - 'scripts/check-verus-production-binding.sh'
+      - 'crates/vb_storage/src/queue/writer/group.rs'
+      - 'crates/vb_storage/src/queue/writer/group/selection.rs'
 
   sanitizer-address-check:
     script: 'RUSTFLAGS="-Zsanitizer=address" rustup run nightly-2026-04-28 cargo test -Zbuild-std --target x86_64-unknown-linux-gnu --workspace --all-features --no-run'

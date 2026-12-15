@@ -1,12 +1,16 @@
 // Safety model of specs/QueueCrash.tla and queue/writer/flush.rs.
 // Row offsets name distinct immutable events in submission order. The concrete
 // workload has boundaries [0, 1, 3, 4]. A cursor counts retired groups.
-// We assume a single writer, exact-key replay, selection of one whole group,
+// We assume a single writer, exact-key replay, correct span decoding,
 // atomic durable union on successful commit, and persistence across restart.
 // Layout stays fixed across restarts. Rows and cursors are zero-based here
 // and one-based in TLA+. Sets represent key membership, leaving ordering
 // and multiplicity to QueueCrash.tla. Commit-before-retire is a protocol
 // assumption. The model does not verify Fjall, control flow, or liveness.
+#[path = "../../crates/vb_storage/src/queue/writer/group/selection.rs"]
+mod selection;
+
+use selection::Selection;
 use vstd::prelude::*;
 
 verus! {
@@ -71,6 +75,47 @@ pub proof fn commit(b: Seq<int>, durable: ISet<int>, groups: int, cursor: int, a
         assert(after =~= rows(0, b[cursor + 1]));
         assert(after.difference(durable) =~= rows(b[cursor], b[cursor + 1]));
     }
+}
+
+// Bind the first decision at flush limit one to the abstract commit.
+// The caller supplies the actual group span and the durable commit effect.
+// The returned length reaches the next boundary and exhausts the limit.
+exec fn select_and_commit(
+    span: usize,
+    pending: usize,
+    Ghost(b): Ghost<Seq<int>>,
+    Ghost(durable): Ghost<ISet<int>>,
+    Ghost(groups): Ghost<int>,
+    Ghost(cursor): Ghost<int>,
+    Ghost(after): Ghost<ISet<int>>,
+) -> (result: Selection)
+    requires
+        valid(b, durable, groups, cursor),
+        cursor + 1 < b.len(),
+        span == b[cursor + 1] - b[cursor],
+        span <= pending,
+        after == durable.union(rows(b[cursor], b[cursor] + span).difference(durable)),
+    ensures
+        result == Selection::Advance(span),
+        span >= 1,
+        valid(
+            b,
+            after,
+            if cursor < groups {
+                groups
+            } else {
+                cursor + 1
+            },
+            cursor,
+        ),
+        rows(0, b[cursor + 1]).subset_of(after),
+{
+    let result = selection::select_group(0, span, pending, 1);
+    proof {
+        assert(b[cursor] < b[cursor + 1]);
+        commit(b, durable, groups, cursor, after);
+    }
+    result
 }
 
 // Retirement requires durable coverage. The last precondition is
