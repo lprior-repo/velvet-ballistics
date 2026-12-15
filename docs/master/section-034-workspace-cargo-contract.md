@@ -7,6 +7,11 @@ parent: velvet-ballistics-MASTER.md
 ## 34. Workspace Cargo Contract
 
 
+Public error and journal timestamps use `vb_core::UtcTimestamp`. The
+`time` dependency uses `large-dates` to cover the legacy year range.
+The Serde representation retains the existing UTC strings in JSON and
+Postcard. This dependency does not grant workflows access to a wall clock.
+
 ```toml
 [workspace]
 members = [
@@ -35,7 +40,6 @@ arrayvec = "0.7"
 blake3 = "1"
 byteorder = "1.5"
 bytes = { version = "1", features = ["serde"] }
-chrono = { version = "0.4", features = ["serde"] }
 crc32c = "0.6"
 crc32fast = "1"
 crossbeam-channel = "0.5"
@@ -61,6 +65,7 @@ serde_json = { version = "1", default-features = false, features = ["std", "allo
 serde_yaml = "0.9"
 thiserror = "2"
 tempfile = "3"
+time = { version = "0.3.47", features = ["large-dates"] }
 toml = "0.9"
 
 [workspace.lints.rust]

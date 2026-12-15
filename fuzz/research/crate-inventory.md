@@ -1,6 +1,9 @@
 # Velvet Ballistics — Full Crate Inventory for Fuzzing Research
 
 Generated: 2026-05-24
+
+**Timestamp migration (2026-12-15).** The dependency lists below describe the original snapshot. For current fuzz targets, use `vb_core::UtcTimestamp` in error and journal fixtures. Only `vb_core` among the three crates previously using Chrono now depends directly on `time` with `large-dates`. Legacy UTC strings remain valid fixture inputs.
+
 Scope: Every crate under `crates/`, fuzz targets in `fuzz/`, and verification artifacts.
 Focus: **PUBLIC API SURFACES** — the attack surface for fuzzing.
 
