@@ -64,7 +64,6 @@ pub mod kani_step_budget_one;
 
 #[cfg(kani)]
 #[path = "verification/kani/kani_step_budget.rs"]
-#[path = "verification/kani/kani_step_budget/dimension.rs"]
 pub mod kani_step_budget;
 
 #[cfg(kani)]
@@ -171,5 +170,6 @@ pub use workflow::{
 pub const VERIFIER_SOURCE_FINGERPRINT_PARTS: &[&[u8]] = &[
     include_bytes!("workflow/mod.rs"),
     include_bytes!("budget.rs"),
+    include_bytes!("budget/dimension.rs"),
     include_bytes!("action/registry.rs"),
 ];
