@@ -9,7 +9,12 @@ trap 'rm -rf -- "$work"' EXIT
 audit="$PWD/scripts/check-verus-production-binding.sh"
 group=crates/vb_storage/src/queue/writer/group
 proof=verification/verus/queue_crash.rs
-mkdir -p "$work/$group" "$work/verification/verus"
+budget=crates/vb_core/src/budget
+reservations=verification/verus/shard_reservations.rs
+mkdir -p "$work/$group" "$work/verification/verus" "$work/$budget"
+cp "$budget.rs" "$work/$budget.rs"
+cp "$budget/dimension.rs" "$work/$budget/dimension.rs"
+cp "$reservations" "$work/$reservations"
 cp "$group.rs" "$work/$group.rs"
 cp "$group/selection.rs" "$work/$group/selection.rs"
 cp "$proof" "$work/$proof"
@@ -31,30 +36,44 @@ PYTHON
 bash "$audit" "$PWD"
 echo 'Baseline passed'
 
-# Stop even when the very first atomic group exceeds the requested batch size.
-cp "$group/selection.rs" original.rs
-replace_once "$group/selection.rs" 'selected > 0 && candidate > limit' 'candidate > limit'
-if verus --no-cheating --crate-type=lib --output-json "$proof" > report.json 2> failure.log; then
-    echo 'Survived: oversized first group rejected' >&2
-    exit 1
-fi
-# A parse error, tool failure or unrelated failing lemma cannot kill this mutant.
-if ! grep -Fq 'postcondition not satisfied' failure.log ||
-    ! grep -Fq '/group/selection.rs:' failure.log; then
-    cat failure.log >&2
-    exit 1
-fi
-python3 - <<'PYTHON'
-import json
+# A parse error, tool failure or unrelated failing lemma cannot kill a mutant.
+postcondition_mutant() {
+    local module=$1 body=$2 before=$3 after=$4 name=$5
+    cp "$body" original.rs
+    replace_once "$body" "$before" "$after"
+    if verus --no-cheating --crate-type=lib --output-json "$module" > report.json 2> failure.log; then
+        echo "Survived: $name" >&2
+        exit 1
+    fi
+    python3 - "$body" <<'PYTHON'
+import json, sys
 from pathlib import Path
 
+body = sys.argv[1]
+diagnostic = Path("failure.log").read_text()
+lines = diagnostic.splitlines()
+if not any(msg == "error: postcondition not satisfied" and
+           loc.strip().startswith("--> ") and f"/{body}:" in loc
+           for msg, loc in zip(lines, lines[1:])):
+    raise SystemExit(diagnostic)
 status = json.loads(Path("report.json").read_text())["verification-results"]
+expected = 4 if body.endswith("/dimension.rs") else 5
 if (status["success"] or status["encountered-vir-error"] or status["errors"] != 1
-        or not status["is-verifying-entire-crate"]):
+        or not status["is-verifying-entire-crate"] or status["verified"] != expected):
     raise SystemExit(f"Unexpected Verus diagnostic: {status}")
 PYTHON
-echo 'Killed: oversized first group rejected'
-mv original.rs "$group/selection.rs"
+    echo "Killed: $name"
+    mv original.rs "$body"
+}
+
+postcondition_mutant "$proof" "$group/selection.rs" \
+    'selected > 0 && candidate > limit' 'candidate > limit' 'oversized first group rejected'
+postcondition_mutant "$reservations" "$budget/dimension.rs" \
+    'current.checked_add(requested)' 'current.checked_sub(requested)' 'reservation subtracts'
+postcondition_mutant "$reservations" "$budget/dimension.rs" \
+    'current.checked_sub(requested)' 'current.checked_add(requested)' 'release adds'
+postcondition_mutant "$reservations" "$budget/dimension.rs" \
+    '    requested <= available' '    requested < available' 'exact capacity refused'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" > audit.log 2>&1; then
@@ -87,6 +106,19 @@ writer_mutant 'mod selection;' '#[path = "shadow.rs"] mod selection;' \
     'writer uses a private copy' 'queue writer path override'
 writer_mutant 'use self::selection::{Selection, select_group};' \
     'use self::selection::Selection;' 'missing selector import' 'queue selection import mismatch'
+
+# Production can bypass a verified helper without changing its proof.
+cp "$budget.rs" original.rs
+replace_once "$budget.rs" '!dimension::fits(requested, available)' 'requested >= available'
+expect_rejected_binding 'budget bypasses comparison' 'reservation wiring mismatch'
+mv original.rs "$budget.rs"
+
+cp "$reservations" original.rs
+cp "$budget/dimension.rs" verification/verus/shadow.rs
+replace_once "$reservations" "../../$budget/dimension.rs" 'shadow.rs'
+verus --no-cheating --crate-type=lib "$reservations"
+expect_rejected_binding 'budget proof uses a private copy' 'reservation proof path mismatch'
+mv original.rs "$reservations"
 
 # A copied module still verifies, but it no longer proves the production body.
 cp "$group/selection.rs" verification/verus/shadow.rs

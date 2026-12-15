@@ -1,6 +1,8 @@
 const BUDGET_RS: &str = concat!(
     include_str!("../../vb_core/src/budget.rs"),
     "\n",
+    include_str!("../../vb_core/src/budget/dimension.rs"),
+    "\n",
     include_str!("../../vb_core/src/budget/loop_body.rs"),
     "\n",
     include_str!("../../vb_core/src/budget/loop_region.rs"),
@@ -41,7 +43,7 @@ const ADMISSION_RS: &str = concat!(
     "\n",
     include_str!("../../vb_runtime/src/admission/parts/chunk_006_admit_budget.rs"),
 );
-const SHARD_TYPES_RS: &str = include_str!("../../vb_runtime/src/shard/types.rs");
+const SHARD_TYPES_RS: &str = include_str!("../../vb_runtime/src/shard/types/shard.rs");
 
 fn repository_source() -> String {
     [BUDGET_RS, CORE_LIB_RS, ADMISSION_RS, SHARD_TYPES_RS].join("\n")
@@ -529,4 +531,55 @@ fn static_budget_model_has_no_forbidden_constructs_in_new_aggregate_surface() {
         has_aggregate_surface, true,
         "aggregate surface is absent, so forbidden-construct review cannot be meaningful yet"
     );
+}
+
+// Exercise the public contract in addition to the source inventory. No
+// reservation may be implied by configuring a capacity or inspecting a run.
+#[test]
+fn configured_shard_starts_with_empty_aggregate_ledger() -> Result<(), Box<dyn std::error::Error>> {
+    use vb_core::budget::{
+        AggregateReservation, AggregateResourceCapacity, AggregateResourceUsage,
+    };
+    use vb_runtime::shard::ShardConfig;
+
+    let capacity = AggregateResourceCapacity {
+        max_steps_executable: 10,
+        max_action_tickets: 5,
+        max_parallel_in_flight: 2,
+        max_gather_pages: 1,
+        max_gather_items: 100,
+        max_result_bytes: 1024,
+        max_total_slots_written: 256,
+        max_timer_entries: 100,
+        max_trace_events: 1000,
+        max_active_runs: 4,
+        max_queue_depth: 32,
+        max_journal_batch_bytes: 4096,
+        max_ipc_payload_bytes: 8192,
+        max_blob_bytes: 16384,
+        max_input_bytes: 1024,
+        max_step_budget_per_tick: 4,
+        max_transitions_per_tick: 4,
+        max_open_gates: u64::MAX,
+        max_signal_subscriptions: u64::MAX,
+        max_incident_emissions: u64::MAX,
+        max_transitions: u64::MAX,
+        max_journal_bytes_total: u64::MAX,
+        max_value_store_entries: u64::MAX,
+        max_cost_units: u64::MAX,
+        tenant_quota_cost_units: u64::MAX,
+        global_quota_cost_units: u64::MAX,
+    };
+    let shard = ShardConfig::default().build_with_aggregate_capacity(capacity)?;
+    let status = shard.status();
+    let reservation: Option<AggregateReservation> =
+        shard.aggregate_reservation(vb_core::RunId::new(1));
+    if status.aggregate_capacity != Some(capacity)
+        || status.active_usage != AggregateResourceUsage::default()
+        || status.active_usage != shard.usage_snapshot().aggregate
+        || reservation.is_some()
+    {
+        return Err(format!("unexpected initial ledger: {status:?}, {reservation:?}").into());
+    }
+    Ok(())
 }

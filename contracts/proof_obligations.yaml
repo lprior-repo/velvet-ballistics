@@ -1054,6 +1054,11 @@ verus_registry:
     verus: verification/verus/queue_crash.rs
     production: crates/vb_storage/src/queue/writer/group/selection.rs
 
+  - id: PO-VERUS-033
+    description: "Verify production budget addition, subtraction and capacity comparison for one u64 dimension, including exact caller-supplied errors. Prove that a projected reservation refuses overflow or excess demand without changing usage and a successful reservation followed by the corresponding debit restores the prior total. Field selection, ownership, publication and persistence are outside this projection."
+    verus: verification/verus/shard_reservations.rs
+    production: crates/vb_core/src/budget/dimension.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

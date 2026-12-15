@@ -28,7 +28,7 @@ path_target_is_proof_kernels() {
 # the production function and its caller in a complete verification run.
 verify_queue_selection() {
     local proof="$1" writer="$REPO_ROOT/crates/vb_storage/src/queue/writer/group"
-    local body="$writer/selection.rs" result
+    local body="$writer/selection.rs"
     # Pin the small, unverified caller as a drift check. Normalize indentation and line breaks.
     # Only selection.rs and the proof itself are checked by Verus.
     python3 - "$writer.rs" "$proof" "$body" <<'PYTHON' || return 1
@@ -78,38 +78,121 @@ if target not in wrapper or len(re.findall(r"\bpath\s*=", wrapper)) != 1:
 if "let result = selection::select_group(0, span, pending, 1);" not in wrapper:
     sys.exit("ERROR: queue proof call mismatch")
 PYTHON
+    verify_production_body queue "$proof" "$body" \
+        initial commit retire restart selection::select_group select_and_commit
+}
+
+verify_shard_reservations() {
+    local proof="$1" budget="$REPO_ROOT/crates/vb_core/src/budget"
+    local body="$budget/dimension.rs"
+    # The conversion to named resource errors is in Rust outside the proof.
+    # Check that those wrappers still call the verified helpers unchanged.
+    python3 - "$budget.rs" "$proof" "$body" <<'PYTHON' || return 1
+from pathlib import Path
+import re, sys
+
+budget, proof, body = map(Path, sys.argv[1:])
+for source in (budget, proof, body):
+    if not source.is_file():
+        sys.exit(f"ERROR: missing reservation source {source}")
+
+def normalized(text):
+    return " ".join(text.split())
+
+production = normalized(budget.read_text())
+wrapper = normalized(proof.read_text())
+# budget.rs also contains a path attribute for its unit tests.
+if (production.count("mod dimension;") != 1
+        or re.search(r"\bpath\s*=", production.replace('#[path = "budget/tests.rs"] mod tests;', ""))):
+    sys.exit("ERROR: reservation production path mismatch")
+
+def require_wrapper(name, expected):
+    if production.count(f"fn {name}(") != 1 or normalized(expected) not in production:
+        sys.exit("ERROR: reservation wiring mismatch")
+
+for name, error in [("add_dim", "Overflow"), ("sub_dim", "Underflow")]:
+    require_wrapper(name, f"""
+        pub(super) fn {name}(
+            current: u64,
+            requested: u64,
+            resource: &'static str,
+        ) -> Result<u64, AggregateBudgetError> {{
+            dimension::{name}(
+                current,
+                requested,
+                AggregateBudgetError::{error} {{ resource }},
+            )
+        }}
+    """)
+require_wrapper("check_capacity", """
+    pub(super) fn check_capacity(
+        resource: &'static str,
+        requested: u64,
+        available: u64,
+    ) -> Result<(), AggregateBudgetError> {
+        if !dimension::fits(requested, available) {
+            Err(AggregateBudgetError::CapacityExceeded {
+                resource,
+                requested,
+                available,
+            })
+        } else {
+            Ok(())
+        }
+    }
+""")
+target = '#[path = "../../crates/vb_core/src/budget/dimension.rs"] mod dimension;'
+if target not in wrapper or len(re.findall(r"\bpath\s*=", wrapper)) != 1:
+    sys.exit("ERROR: reservation proof path mismatch")
+calls = [
+    "match dimension::add_dim(current, requested, ())",
+    "Ok(total) if dimension::fits(total, limit) => (true, total)",
+    "let (accepted, total) = reserve(current, requested, limit);",
+    "dimension::sub_dim(total, requested, ())",
+]
+if any(wrapper.count(call) != 1 for call in calls):
+    sys.exit("ERROR: reservation proof call mismatch")
+PYTHON
+    verify_production_body reservation "$proof" "$body" \
+        dimension::add_dim dimension::sub_dim dimension::fits reserve reserve_and_release
+}
+
+verify_production_body() {
+    local label="$1" proof="$2" body="$3" result
+    shift 3
     if grep -Eq 'assume_specification|external_body|verifier::external|assume[[:space:]]*[(]|axiom' "$proof" "$body"; then
-        echo "ERROR: unsupported queue proof assumption" >&2
+        echo "ERROR: unsupported $label proof assumption" >&2
         return 1
     fi
-    # Check the entire proof, including dependencies of the executable wrapper.
     result=$(verus --no-cheating --crate-type=lib --output-json "$proof") || {
-        echo "ERROR: queue Verus invocation failed" >&2
+        echo "ERROR: $label Verus invocation failed" >&2
         return 1
     }
     python3 -c '
+from pathlib import Path
 import json, sys
+
+label, proof, *functions = sys.argv[1:]
 report = json.load(sys.stdin)
 status = report["verification-results"]
-required = {"queue_crash::" + f for f in (
-    "initial", "commit", "retire", "restart", "selection::select_group", "select_and_commit"
-)}
+required = {Path(proof).stem + "::" + f for f in functions}
 if not (status["success"] and status["is-verifying-entire-crate"]
+        and not status["encountered-error"] and not status["encountered-vir-error"]
         and status["errors"] == 0 and status["verified"] >= len(required)
         and required.issubset(report["func-details"])):
-    sys.exit("Incomplete queue production verification")
-' <<<"$result"
+    sys.exit(f"Incomplete {label} production verification")
+' "$label" "$proof" "$@" <<<"$result"
 }
 
-if ! verify_queue_selection "$VERIFICATION_DIR/queue_crash.rs"; then
-    exit 1
-fi
+verify_queue_selection "$VERIFICATION_DIR/queue_crash.rs"
 strong_files+=("verification/verus/queue_crash.rs")
+verify_shard_reservations "$VERIFICATION_DIR/shard_reservations.rs"
+strong_files+=("verification/verus/shard_reservations.rs")
 
 while IFS= read -r -d '' file; do
     rel="${file#${REPO_ROOT}/}"
 
-    if [[ "$rel" == verification/verus/queue_crash.rs ]]; then
+    if [[ "$rel" == verification/verus/queue_crash.rs || "$rel" == verification/verus/shard_reservations.rs ]]; then
         continue # Checked unconditionally above, including when the file is missing.
     fi
 

@@ -67,9 +67,11 @@ pub(super) fn add_dim(
     requested: u64,
     resource: &'static str,
 ) -> Result<u64, AggregateBudgetError> {
-    current
-        .checked_add(requested)
-        .ok_or(AggregateBudgetError::Overflow { resource })
+    dimension::add_dim(
+        current,
+        requested,
+        AggregateBudgetError::Overflow { resource },
+    )
 }
 
 pub(super) fn sub_dim(
@@ -77,9 +79,11 @@ pub(super) fn sub_dim(
     requested: u64,
     resource: &'static str,
 ) -> Result<u64, AggregateBudgetError> {
-    current
-        .checked_sub(requested)
-        .ok_or(AggregateBudgetError::Underflow { resource })
+    dimension::sub_dim(
+        current,
+        requested,
+        AggregateBudgetError::Underflow { resource },
+    )
 }
 
 pub(super) fn check_capacity(
@@ -87,7 +91,7 @@ pub(super) fn check_capacity(
     requested: u64,
     available: u64,
 ) -> Result<(), AggregateBudgetError> {
-    if requested > available {
+    if !dimension::fits(requested, available) {
         Err(AggregateBudgetError::CapacityExceeded {
             resource,
             requested,
@@ -127,6 +131,7 @@ mod aggregate;
 mod aggregate_validate;
 mod compute;
 mod conditional_counter;
+mod dimension;
 mod finalize;
 mod lifetime;
 mod parallel;
