@@ -5,12 +5,14 @@ use std::thread;
 use std::time::{Duration, Instant};
 use std::{
     fs::File,
-    io::{Read, Seek, SeekFrom},
+    io::{BufRead, BufReader, Read, Seek, SeekFrom},
     path::Path,
 };
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(900);
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
 const OUTPUT_TAIL_BYTES: usize = 8_192;
+const MARKER: &str = "minimal failing input: ";
+const MAX_CASE_BYTES: usize = 4_096;
 pub(super) struct Captured {
     pub(super) exit_code: Option<i32>,
     signal: Option<i32>,
@@ -35,13 +37,23 @@ pub(super) struct Attempt {
 }
 
 impl Attempt {
-    pub(super) fn from(captured: Captured, signature: &str) -> Self {
-        Self {
-            reproduced: !captured.timed_out
-                && (captured.signal.is_some() || captured.exit_code.is_some_and(|code| code != 0))
-                && captured.output.contains(signature),
-            captured,
-        }
+    pub(super) fn from(captured: Captured, log: &Path, signature: &str) -> Result<Self, String> {
+        let reproduced = !captured.timed_out
+            && (captured.signal.is_some() || captured.exit_code.is_some_and(|code| code != 0))
+            && log_contains(log, signature)?;
+        Ok(Self { reproduced, captured })
+    }
+
+    pub(super) fn from_diagnostic(
+        captured: Captured,
+        log: &Path,
+        test: &str,
+        signature: &str,
+    ) -> Result<Self, String> {
+        let reproduced = !captured.timed_out
+            && (captured.signal.is_some() || captured.exit_code.is_some_and(|code| code != 0))
+            && diagnostic_contains(log, test, signature)?;
+        Ok(Self { reproduced, captured })
     }
 
     pub(super) fn json(&self) -> Value {
@@ -185,4 +197,109 @@ fn read_output_tail(log: &Path) -> Result<String, String> {
 pub(super) fn tail(text: &str) -> String {
     let start = text.ceil_char_boundary(text.len().saturating_sub(OUTPUT_TAIL_BYTES));
     text.get(start..).map_or_else(String::new, str::to_owned)
+}
+
+pub(super) fn log_contains(log: &Path, needle: &str) -> Result<bool, String> {
+    let shown = log.display().to_string();
+    let file = File::open(log).map_err(|err| format!("{shown}: {err}"))?;
+    let mut lines = BufReader::new(file).lines();
+    while let Some(line) = lines.next() {
+        let line = line.map_err(|err| format!("{shown}: {err}"))?;
+        if line.contains(needle) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+pub(super) fn diagnostic_contains(
+    log: &Path,
+    test: &str,
+    needle: &str,
+) -> Result<bool, String> {
+    let shown = log.display().to_string();
+    let file = File::open(log).map_err(|err| format!("{shown}: {err}"))?;
+    let mut lines = BufReader::new(file).lines();
+    let mut in_diagnostic = false;
+    while let Some(line) = lines.next() {
+        let line = line.map_err(|err| format!("{shown}: {err}"))?;
+        if !in_diagnostic {
+            if panicking_test_name(&line).is_some_and(|name| name == test) {
+                in_diagnostic = true;
+            }
+            continue;
+        }
+        if line.starts_with(MARKER)
+            || line.starts_with("failures:")
+            || line.starts_with("test result:")
+        {
+            return Ok(false);
+        }
+        if line.contains(needle) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+pub(super) fn minimal_case(log: &Path, test: &str) -> Result<String, String> {
+    let shown = log.display().to_string();
+    let file = File::open(log).map_err(|err| format!("{shown}: {err}"))?;
+    let mut lines = BufReader::new(file).lines();
+    let mut panicking: Option<String> = None;
+    let mut case: Option<String> = None;
+    while let Some(line) = lines.next() {
+        let line = line.map_err(|err| format!("{shown}: {err}"))?;
+        if let Some(current) = case.as_mut() {
+            if line.starts_with('\t') {
+                break;
+            }
+            if current.len().saturating_add(1).saturating_add(line.len()) > MAX_CASE_BYTES {
+                return Err(format!(
+                    "minimal failing input in {shown} exceeds {MAX_CASE_BYTES} bytes"
+                ));
+            }
+            current.push('\n');
+            current.push_str(&line);
+            continue;
+        }
+        if let Some(name) = panicking_test_name(&line) {
+            panicking = Some(name);
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix(MARKER) {
+            match panicking.as_deref() {
+                Some(name) if name == test => {}
+                Some(name) => {
+                    return Err(format!(
+                        "minimal failing input in {shown} belongs to test `{name}`, expected `{test}`"
+                    ));
+                }
+                None => {
+                    return Err(format!(
+                        "minimal failing input in {shown} has no preceding panic line"
+                    ));
+                }
+            }
+            if rest.is_empty() {
+                return Err(format!("minimal failing input in {shown} is empty"));
+            }
+            if rest.len() > MAX_CASE_BYTES {
+                return Err(format!(
+                    "minimal failing input in {shown} exceeds {MAX_CASE_BYTES} bytes"
+                ));
+            }
+            case = Some(rest.to_owned());
+        }
+    }
+    case.ok_or_else(|| format!("no `{MARKER}` marker in replay output {shown}"))
+}
+
+fn panicking_test_name(line: &str) -> Option<String> {
+    let rest = line.strip_prefix("thread '")?;
+    let end = rest.find('\'')?;
+    let name = rest.get(..end)?;
+    rest.get(end..)?
+        .contains("panicked at")
+        .then(|| name.to_owned())
 }

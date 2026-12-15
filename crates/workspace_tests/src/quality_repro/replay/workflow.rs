@@ -51,12 +51,16 @@ pub(super) fn run(
             schema_version: SCHEMA_VERSION,
             source: Source::WorkflowReplay,
             signature: expected.to_owned(),
+            package: None,
             target: None,
             input: None,
             artifact: None,
             run_id: Some(run.to_string()),
             db: None,
             events: Some(records),
+            seed: None,
+            test: None,
+            case: None,
         };
         let repro = write_repro(root, &format!("workflow-{run}"), &doc)?;
         if let Some(fields) = result.as_object_mut() {

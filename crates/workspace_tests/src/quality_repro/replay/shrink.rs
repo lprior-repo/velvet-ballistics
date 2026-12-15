@@ -178,12 +178,16 @@ fn install_minimized(
         schema_version: SCHEMA_VERSION,
         source: Source::Fuzz,
         signature: signature.to_owned(),
+        package: None,
         target: Some(target.to_owned()),
+        test: None,
         artifact: None,
         input: Some(format!("{REPRO_DIR}/{min_name}")),
         run_id: None,
         db: None,
         events: None,
+        seed: None,
+        case: None,
     };
     match write_repro(root, name, &doc) {
         Ok(repro) => Ok(repro),

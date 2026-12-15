@@ -12,6 +12,7 @@ const MAX_DOCUMENT_BYTES: u64 = 1_048_576;
 const MAX_SIGNATURE_BYTES: usize = 4_096;
 const MAX_NAME_BYTES: usize = 255;
 const REPRO_DIR: &str = "repros";
+const WORKSPACE_TESTS_PACKAGE: &str = "velvet-ballistics-workspace-tests";
 const USAGE: &str = "usage: quality-repro repro shrink --failure <log> | repro run <repro-file> | prop-test new <name> | fuzz-target new <name>";
 
 const EXIT_PASS: u8 = 0;
@@ -30,6 +31,13 @@ enum DocKind {
 enum Source {
     Fuzz,
     WorkflowReplay,
+    PropertyTest,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TargetKind {
+    Lib,
+    Test,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -40,7 +48,11 @@ struct Document {
     source: Source,
     signature: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    package: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     target: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    test: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     artifact: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -51,6 +63,10 @@ struct Document {
     db: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     events: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    seed: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    case: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +85,14 @@ enum Subject {
         run_id: String,
         journal: JournalSource,
     },
+    PropertyTest {
+        package: String,
+        target: String,
+        kind: TargetKind,
+        test: String,
+        seed: u64,
+        case: Option<String>,
+    },
 }
 
 struct Verdict {
@@ -83,7 +107,7 @@ impl Verdict {
 }
 
 impl Document {
-    fn subject(&self) -> Result<Subject, String> {
+    fn subject(&self, root: &Path) -> Result<Subject, String> {
         if self.schema_version != SCHEMA_VERSION {
             return Err(format!(
                 "unsupported schema_version {}",
@@ -97,6 +121,15 @@ impl Document {
             Source::Fuzz => {
                 if self.run_id.is_some() || self.db.is_some() || self.events.is_some() {
                     return Err("fuzz documents must not set run_id or db".to_owned());
+                }
+                if self.seed.is_some() {
+                    return Err("fuzz documents must not set seed".to_owned());
+                }
+                if self.test.is_some() {
+                    return Err("fuzz documents must not set test".to_owned());
+                }
+                if self.case.is_some() {
+                    return Err("fuzz documents must not set case".to_owned());
                 }
                 let target = required(&self.target, "target")?;
                 if !valid_name(&target) {
@@ -119,11 +152,21 @@ impl Document {
                 Ok(Subject::Fuzz { target, path })
             }
             Source::WorkflowReplay => {
-                if self.target.is_some() || self.artifact.is_some() || self.input.is_some() {
+                if self.target.is_some()
+                    || self.test.is_some()
+                    || self.artifact.is_some()
+                    || self.input.is_some()
+                {
                     return Err(
-                        "workflow-replay documents must not set target, artifact or input"
+                        "workflow-replay documents must not set target, test, artifact or input"
                             .to_owned(),
                     );
+                }
+                if self.seed.is_some() {
+                    return Err("workflow-replay documents must not set seed".to_owned());
+                }
+                if self.case.is_some() {
+                    return Err("workflow-replay documents must not set case".to_owned());
                 }
                 let journal = match (&self.db, &self.events) {
                     (Some(db), None) if self.kind == DocKind::FailureRecord && !db.is_empty() => {
@@ -139,8 +182,122 @@ impl Document {
                     journal,
                 })
             }
+            Source::PropertyTest => {
+                if self.run_id.is_some() || self.db.is_some() || self.events.is_some() {
+                    return Err(
+                        "property-test documents must not set run_id, db or events".to_owned()
+                    );
+                }
+                if self.artifact.is_some() || self.input.is_some() {
+                    return Err(
+                        "property-test documents must not set artifact or input".to_owned()
+                    );
+                }
+                let package = self
+                    .package
+                    .as_deref()
+                    .filter(|value| !value.is_empty())
+                    .map_or_else(|| WORKSPACE_TESTS_PACKAGE.to_owned(), str::to_owned);
+                let packages = workspace_targets(root)?;
+                if !packages.contains_key(&package) {
+                    return Err(format!(
+                        "property-test package `{package}` is not a workspace member"
+                    ));
+                }
+                let target = required(&self.target, "target")?;
+                if !valid_name(&target) {
+                    return Err(format!("invalid property-test target `{target}`"));
+                }
+                let kind = packages
+                    .get(&package)
+                    .and_then(|targets| {
+                        targets
+                            .iter()
+                            .find(|(name, _)| name.as_str() == target.as_str())
+                    })
+                    .map(|(_, kind)| *kind)
+                    .ok_or_else(|| {
+                        format!(
+                            "property-test target `{target}` is not a lib or test target of package `{package}`"
+                        )
+                    })?;
+                let test = required(&self.test, "test")?;
+                if !valid_test_name(&test) {
+                    return Err(format!("invalid property-test test `{test}`"));
+                }
+                let seed = self.seed.ok_or("missing field `seed`")?;
+                let case = match self.kind {
+                    DocKind::FailureRecord => {
+                        if self.case.is_some() {
+                            return Err(
+                                "property-test failure records must not set case".to_owned()
+                            );
+                        }
+                        None
+                    }
+                    DocKind::Repro => Some(required(&self.case, "case")?),
+                };
+                Ok(Subject::PropertyTest {
+                    package,
+                    target,
+                    kind,
+                    test,
+                    seed,
+                    case,
+                })
+            }
         }
     }
+}
+
+fn workspace_targets(
+    root: &Path,
+) -> Result<std::collections::BTreeMap<String, Vec<(String, TargetKind)>>, String> {
+    let output = std::process::Command::new("cargo")
+        .args(["metadata", "--no-deps", "--format-version", "1"])
+        .current_dir(root)
+        .output()
+        .map_err(|err| format!("cargo metadata: {err}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "cargo metadata: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let meta: serde_json::Value =
+        serde_json::from_slice(&output.stdout).map_err(|err| format!("cargo metadata: {err}"))?;
+    let mut packages = std::collections::BTreeMap::new();
+    let Some(list) = meta.get("packages").and_then(serde_json::Value::as_array) else {
+        return Err("cargo metadata: missing packages array".to_owned());
+    };
+    for package in list {
+        let Some(name) = package.get("name").and_then(serde_json::Value::as_str) else {
+            continue;
+        };
+        let mut targets = Vec::new();
+        if let Some(entries) = package.get("targets").and_then(serde_json::Value::as_array) {
+            for entry in entries {
+                let Some(target_name) =
+                    entry.get("name").and_then(serde_json::Value::as_str)
+                else {
+                    continue;
+                };
+                let Some(kinds) = entry.get("kind").and_then(serde_json::Value::as_array) else {
+                    continue;
+                };
+                let kind = if kinds.iter().any(|kind| kind.as_str() == Some("test")) {
+                    TargetKind::Test
+                } else if kinds.iter().any(|kind| kind.as_str() == Some("lib")) {
+                    TargetKind::Lib
+                } else {
+                    continue;
+                };
+                targets.push((target_name.to_owned(), kind));
+            }
+        }
+        packages.insert(name.to_owned(), targets);
+    }
+    Ok(packages)
 }
 
 pub(crate) fn run(args: &[&str]) -> ExitCode {
@@ -164,7 +321,7 @@ fn shrink(root: &Path, failure: &Path) -> ExitCode {
         Ok(doc) => doc,
         Err(err) => return error(&err),
     };
-    let subject = match doc.subject() {
+    let subject = match doc.subject(root) {
         Ok(subject) => subject,
         Err(err) => return error(&err),
     };
@@ -179,7 +336,7 @@ fn run_repro(root: &Path, repro: &Path) -> ExitCode {
         Ok(doc) => doc,
         Err(err) => return error(&err),
     };
-    let subject = match doc.subject() {
+    let subject = match doc.subject(root) {
         Ok(subject) => subject,
         Err(err) => return error(&err),
     };
@@ -259,6 +416,15 @@ fn valid_name(name: &str) -> bool {
         && name
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
+}
+
+fn valid_test_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MAX_NAME_BYTES
+        && !name.starts_with(['.', '-'])
+        && name.bytes().all(
+            |byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b':'),
+        )
 }
 
 fn status(pass: bool) -> &'static str {
