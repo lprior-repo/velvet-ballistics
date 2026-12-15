@@ -141,7 +141,9 @@ fn cold_recovery_refusals_preserve_ticket_and_release_budget() -> TestResult {
         journal.events_for_run_full(RUN)?.as_slice(),
         before.as_slice(),
     )?;
-    compare(runtime.shard_status(OWNER)?.aggregate_capacity, None)?;
+    let other = runtime.shard_status(0)?;
+    let empty = runtime.shard_status(OWNER)?;
+    compare(empty.aggregate_capacity, None)?;
     compare(
         runtime.shard_status(2),
         Err(RuntimeError::ShardNotFound { shard: 2 }),
@@ -150,7 +152,8 @@ fn cold_recovery_refusals_preserve_ticket_and_release_budget() -> TestResult {
         runtime.set_shard_aggregate_capacity(2, exact),
         Err(RuntimeError::ShardNotFound { shard: 2 }),
     )?;
-    let other = runtime.shard_status(0)?;
+    compare(runtime.shard_status(0)?, other)?;
+    compare(runtime.shard_status(OWNER)?, empty)?;
     for (resource, requested, available, limit) in [
         (
             "max_cost_units",
@@ -178,6 +181,8 @@ fn cold_recovery_refusals_preserve_ticket_and_release_budget() -> TestResult {
         let pending = runtime.shard_status(OWNER)?;
         compare(pending.command_queue_depth, 1)?;
         compare(pending.active_usage, charges(budget, 0)?)?;
+        compare(pending.active_runs, 0)?;
+        compare(runtime.lookup_pending_action_ticket(RUN, 0), None)?;
         compare(
             runtime.tick_all(),
             Err(RuntimeError::ResourceQuotaExceeded {
