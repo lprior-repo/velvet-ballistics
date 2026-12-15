@@ -550,7 +550,7 @@ fn assert_raw_checkpoint_wrong_pin_rejected(
     let strict_admission = action_recovery_current_admission(
         run_id,
         &original.workflow,
-        &accepted_artifact,
+        accepted_artifact,
         vb_core::policy::RuntimePolicy::Strict,
     )
     .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
@@ -790,17 +790,15 @@ fn recovery_gate_digest(byte: u8) -> vb_core::manual_gate::GateDigest {
 
 fn recovery_gate_role()
 -> Result<vb_core::manual_gate::ApproverRole, proptest::test_runner::TestCaseError> {
-    Ok(
-        vb_core::manual_gate::ApproverRole::new("deploy-approver".to_string())
-            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?,
-    )
+    vb_core::manual_gate::ApproverRole::new("deploy-approver".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))
 }
 
 fn recovery_gate_person(
     value: &str,
 ) -> Result<vb_core::manual_gate::ApproverId, proptest::test_runner::TestCaseError> {
-    Ok(vb_core::manual_gate::ApproverId::new(value.to_string())
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
+    vb_core::manual_gate::ApproverId::new(value.to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))
 }
 
 fn recovery_test_gate(

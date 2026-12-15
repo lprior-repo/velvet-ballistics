@@ -37,12 +37,7 @@ fn make_workflow(
     slot_count: u16,
     inputs: &[u16],
 ) -> Result<CompiledWorkflow, proptest::test_runner::TestCaseError> {
-    Ok(make_workflow_with_constants(
-        nodes,
-        slot_count,
-        Box::from([]),
-        inputs,
-    )?)
+    make_workflow_with_constants(nodes, slot_count, Box::from([]), inputs)
 }
 
 fn make_workflow_with_constants(

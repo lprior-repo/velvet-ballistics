@@ -121,7 +121,7 @@ fn private_timer_registration_append_refusal_preserves_old_and_peer_then_retries
         proptest::prop_assert_eq!(
             &authority_snapshot(&shard, *run, &journal)
                 .map_err(proptest::test_runner::TestCaseError::fail)?,
-            &*snapshot
+            snapshot
         );
         proptest::prop_assert_eq!(shard.timer_entry(*run), *token);
         proptest::prop_assert_eq!(shard.runtime_state_get(*run), *status);

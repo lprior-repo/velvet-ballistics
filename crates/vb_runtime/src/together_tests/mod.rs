@@ -5,14 +5,14 @@ use vb_core::value::Taint;
 use vb_core::value_store::ValueStore;
 
 fn fresh_frame() -> Result<RunFrame, proptest::test_runner::TestCaseError> {
-    Ok(crate::test_harness::fresh_frame(8, 8)?)
+    crate::test_harness::fresh_frame(8, 8)
 }
 
 fn fresh_frame_with(
     step_count: u16,
     slot_count: u16,
 ) -> Result<RunFrame, proptest::test_runner::TestCaseError> {
-    Ok(crate::test_harness::fresh_frame(step_count, slot_count)?)
+    crate::test_harness::fresh_frame(step_count, slot_count)
 }
 
 mod phase23;

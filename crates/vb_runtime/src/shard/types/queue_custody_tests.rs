@@ -3,8 +3,6 @@ use crate::RuntimeError;
 use crate::quota::SharedQuotaLedger;
 use vb_core::ids::{RunId, TenantId};
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
-
 fn reservation() -> PendingQuotaReservation {
     PendingQuotaReservation {
         tenant: Some(TenantId::new(97)),

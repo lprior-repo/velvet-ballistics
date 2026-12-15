@@ -4,7 +4,6 @@ mod pop_submission_index_tests {
         CompiledInputConstraint, CompiledInputSlot, CompiledNodeKind, InputSlotKind,
         ResourceContract, WorkflowParts,
     };
-    type TestResult = Result<(), Box<dyn std::error::Error>>;
 
     fn submission()
     -> Result<(ShardCommand, PendingQuotaReservation), proptest::test_runner::TestCaseError> {
@@ -82,16 +81,18 @@ mod pop_submission_index_tests {
         assert_submission_count(&queue, run, Some(2));
         proptest::prop_assert_eq!(queue.pending_for(run), 2);
         proptest::prop_assert_eq!(ledger.global_usage(), quota.cost_units);
+        let mut submissions_locked = false;
         let first = queue
             .pop_unfenced_queued_observed(|| {
-                assert!(matches!(
+                submissions_locked = matches!(
                     queue.pending_submissions.try_lock(),
                     Err(std::sync::TryLockError::WouldBlock)
-                ));
+                );
             })
             .ok_or_else(|| {
                 proptest::test_runner::TestCaseError::fail("missing first submission")
             })?;
+        proptest::prop_assert!(submissions_locked);
         proptest::prop_assert_eq!(&first.command, &command);
         proptest::prop_assert_eq!(first.quota, Some(quota));
         assert_submission_count(&queue, run, Some(1));

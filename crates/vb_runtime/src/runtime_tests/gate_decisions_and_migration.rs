@@ -221,13 +221,13 @@ fn gate_digest(byte: u8) -> GateDigest {
 }
 
 fn gate_role() -> Result<ApproverRole, proptest::test_runner::TestCaseError> {
-    Ok(ApproverRole::new("deploy-approver".to_string())
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
+    ApproverRole::new("deploy-approver".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))
 }
 
 fn gate_person(value: &str) -> Result<ApproverId, proptest::test_runner::TestCaseError> {
-    Ok(ApproverId::new(value.to_string())
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
+    ApproverId::new(value.to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))
 }
 
 fn gate_fixture(run: RunId, id: u64) -> Result<ManualGate, proptest::test_runner::TestCaseError> {
@@ -608,7 +608,7 @@ fn runtime_list_events_finds_run_on_migrated_shard() -> proptest::test_runner::T
         Ok(())
     );
     let result = runtime.list_events(run);
-    proptest::prop_assert!(matches!(result, Ok(_)));
+    proptest::prop_assert!(result.is_ok());
     Ok(())
 }
 

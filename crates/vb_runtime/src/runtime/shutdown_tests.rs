@@ -5,8 +5,6 @@ use fixtures::*;
 use vb_core::RunId;
 use vb_storage::{EventSeq, JournalEvent};
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
-
 #[test]
 fn failed_shutdown_preserves_actual_pending_timer_authority()
 -> proptest::test_runner::TestCaseResult {

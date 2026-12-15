@@ -23,7 +23,7 @@ fn assert_idle_tick_keeps_journal(
         &journal
             .snapshot()
             .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?,
-        &*before
+        before
     );
     Ok(())
 }

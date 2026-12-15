@@ -1,5 +1,3 @@
-type TestResult = Result<(), Box<dyn std::error::Error>>;
-
 fn assert_open_rejected_as_deadline_overflow(
     run: RunId,
     opening_ms: impl Fn(u64) -> Option<u64>,

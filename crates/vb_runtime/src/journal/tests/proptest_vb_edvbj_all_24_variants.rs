@@ -176,7 +176,7 @@ fn assert_variant_maps_without_fabrication(tag: u8) -> proptest::test_runner::Te
 proptest! {
     #[test]
     fn no_variant_fabricates_run_failed(tag in 0u8..VARIANT_COUNT) {
-        assert_variant_maps_without_fabrication(tag);
+        assert_variant_maps_without_fabrication(tag)?;
     }
 }
 

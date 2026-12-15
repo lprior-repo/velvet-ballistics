@@ -10,8 +10,6 @@ use std::sync::{
 use vb_core::RunId;
 use vb_storage::{EventSeq, JournalEvent, JournalWriterFlushReport};
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
-
 struct FailShutdownPortOnce {
     inner: QueuedStorageRuntimeJournal,
     fail: AtomicBool,
@@ -215,10 +213,7 @@ fn shard_failure_reports_completed_prefix_and_keeps_other_timer_authorities()
     proptest::prop_assert_eq!(failure.remaining().active_run_count(), 1);
     proptest::prop_assert_eq!(failure.remaining().pending_timer_count(), 1);
     proptest::prop_assert_eq!(failure.remaining().command_queue_depth(), 0);
-    proptest::prop_assert_eq!(
-        &runtime.pending_boundary_snapshot(64),
-        &*failure.remaining()
-    );
+    proptest::prop_assert_eq!(&runtime.pending_boundary_snapshot(64), failure.remaining());
     proptest::prop_assert!(queue.pending_profile_counts()?.journaled > 0);
     Ok(())
 }

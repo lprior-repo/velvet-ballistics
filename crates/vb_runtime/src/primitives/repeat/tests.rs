@@ -1,7 +1,7 @@
 use super::*;
 
 fn fresh_frame() -> Result<RunFrame, proptest::test_runner::TestCaseError> {
-    Ok(crate::test_harness::fresh_frame(8, 8)?)
+    crate::test_harness::fresh_frame(8, 8)
 }
 
 fn encoded(

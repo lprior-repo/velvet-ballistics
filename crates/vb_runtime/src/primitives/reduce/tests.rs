@@ -7,7 +7,7 @@ use vb_core::workflow::{
 };
 
 fn fresh_frame() -> Result<RunFrame, proptest::test_runner::TestCaseError> {
-    Ok(crate::test_harness::fresh_frame(4, 8)?)
+    crate::test_harness::fresh_frame(4, 8)
 }
 
 fn minimal_workflow_with_constant(

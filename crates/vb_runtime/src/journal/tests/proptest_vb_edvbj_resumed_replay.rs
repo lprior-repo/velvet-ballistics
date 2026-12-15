@@ -41,14 +41,14 @@ fn assert_resumed_rejects_out_of_range(timestamp: u64) -> proptest::test_runner:
 proptest! {
     #[test]
     fn resumed_replay_is_invariant(timestamp in 0u64..=MAX_VALID_TIMESTAMP) {
-        assert_resumed_maps_to_run_resumed(timestamp);
+        assert_resumed_maps_to_run_resumed(timestamp)?;
     }
 
     #[test]
     fn resumed_replay_rejects_out_of_range_timestamps(
         timestamp in (i64::MAX as u64)..=u64::MAX,
     ) {
-        assert_resumed_rejects_out_of_range(timestamp);
+        assert_resumed_rejects_out_of_range(timestamp)?;
     }
 }
 

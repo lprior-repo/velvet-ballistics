@@ -2,7 +2,6 @@ mod enqueue_index_update_tests {
     use super::*;
     use std::sync::Mutex;
 
-    type TestResult = Result<(), Box<dyn std::error::Error>>;
     type Entries = IndexMap<RunId, u32>;
 
     struct Fixture {

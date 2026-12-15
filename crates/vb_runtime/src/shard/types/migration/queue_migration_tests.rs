@@ -1,8 +1,6 @@
 use super::*;
 use crate::RuntimeError;
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
-
 fn inspect(run: u64, correlation: u64) -> ShardCommand {
     ShardCommand::Inspect {
         run: RunId::new(run),

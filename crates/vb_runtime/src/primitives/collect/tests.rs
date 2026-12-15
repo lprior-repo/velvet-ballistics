@@ -12,7 +12,7 @@ use vb_storage::recovery::{ActionReplayTracker, recover_full_journal};
 use vb_storage::{EventSeq, JournalEvent};
 
 fn fresh_frame() -> Result<RunFrame, proptest::test_runner::TestCaseError> {
-    Ok(crate::test_harness::fresh_frame(8, 8)?)
+    crate::test_harness::fresh_frame(8, 8)
 }
 
 fn fresh_states() -> CollectStates {

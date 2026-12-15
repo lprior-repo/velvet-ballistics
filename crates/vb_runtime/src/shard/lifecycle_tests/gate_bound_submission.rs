@@ -24,13 +24,13 @@ fn digest(byte: u8) -> GateDigest {
 }
 
 fn role() -> Result<ApproverRole, proptest::test_runner::TestCaseError> {
-    Ok(ApproverRole::new("deploy-approver".to_string())
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("role"))?)
+    ApproverRole::new("deploy-approver".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("role"))
 }
 
 fn person(value: &str) -> Result<ApproverId, proptest::test_runner::TestCaseError> {
-    Ok(ApproverId::new(value.to_string())
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("person"))?)
+    ApproverId::new(value.to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("person"))
 }
 
 fn bound_gate(run: RunId) -> Result<BoundManualGate, proptest::test_runner::TestCaseError> {

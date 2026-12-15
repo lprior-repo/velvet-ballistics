@@ -3,7 +3,7 @@ use vb_core::action::{ActionFailureCode, RetryPolicy as VbRetryPolicy};
 use vb_core::value::Taint;
 
 fn fresh_frame() -> Result<RunFrame, proptest::test_runner::TestCaseError> {
-    Ok(crate::test_harness::fresh_frame(8, 8)?)
+    crate::test_harness::fresh_frame(8, 8)
 }
 
 #[test]

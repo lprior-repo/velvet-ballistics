@@ -15,7 +15,7 @@ mod proptest_reentry {
     use crate::test_harness::list_in_slot;
 
     fn fresh_frame() -> Result<RunFrame, proptest::test_runner::TestCaseError> {
-        Ok(crate::test_harness::fresh_frame(8, 12)?)
+        crate::test_harness::fresh_frame(8, 12)
     }
 
     fn minimal_workflow_with_const(

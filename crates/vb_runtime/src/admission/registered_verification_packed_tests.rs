@@ -83,7 +83,7 @@ fn present_catalog_with_tampered_pack_fails_with_concrete_executor_error()
         })?,
         Some(RuntimePolicy::Strict),
     );
-    proptest::prop_assert!(matches!(result, Ok(_)));
+    proptest::prop_assert!(result.is_ok());
 
     let other_action = ActionId::new(99);
     let other_cap = Capability::new("velvet.register.write".into(), other_action);

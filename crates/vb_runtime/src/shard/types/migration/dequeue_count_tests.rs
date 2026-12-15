@@ -2,8 +2,6 @@ mod dequeue_count_replacement_tests {
     use super::*;
     use std::sync::Mutex;
 
-    type TestResult = Result<(), Box<dyn std::error::Error>>;
-
     struct Fixture {
         pending: Mutex<IndexMap<RunId, u32>>,
         admitted: Mutex<IndexMap<RunId, u32>>,

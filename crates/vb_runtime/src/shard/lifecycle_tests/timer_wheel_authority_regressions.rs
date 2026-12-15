@@ -35,7 +35,7 @@ fn assert_authority_unchanged(
     proptest::prop_assert_eq!(
         &authority_snapshot(shard, run, journal)
             .map_err(proptest::test_runner::TestCaseError::fail)?,
-        &*before
+        before
     );
     Ok(())
 }

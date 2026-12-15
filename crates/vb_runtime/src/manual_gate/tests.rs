@@ -10,13 +10,13 @@ fn digest(byte: u8) -> GateDigest {
 }
 
 fn role() -> Result<ApproverRole, proptest::test_runner::TestCaseError> {
-    Ok(ApproverRole::new("deploy-approver".to_string())
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
+    ApproverRole::new("deploy-approver".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))
 }
 
 fn person(value: &str) -> Result<ApproverId, proptest::test_runner::TestCaseError> {
-    Ok(ApproverId::new(value.to_string())
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
+    ApproverId::new(value.to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))
 }
 
 const OPENED_AT_MS: u64 = 0;

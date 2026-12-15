@@ -105,7 +105,7 @@ fn runtime_migrated_run_round_trips_each_method() -> proptest::test_runner::Test
         encoded_len: 1u32,
     };
     proptest::prop_assert_eq!(runtime.answer_ask(answer), Ok(()));
-    proptest::prop_assert!(matches!(runtime.list_events(run), Ok(_)));
+    proptest::prop_assert!(runtime.list_events(run).is_ok());
     proptest::prop_assert!(matches!(runtime.take_inspect_response(run), Ok(None)));
     proptest::prop_assert!(matches!(runtime.capture_timer_entry(run), Err(_) | Ok(_)));
     Ok(())

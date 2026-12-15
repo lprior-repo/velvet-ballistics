@@ -64,7 +64,7 @@ fn assert_cold_idle_unchanged(
     proptest::prop_assert_eq!(fixture.runtime.tick_all(), Ok(true));
     proptest::prop_assert_eq!(fixture.runtime.counters_snapshot(), counters);
     proptest::prop_assert_eq!(fixture.runtime.pending_boundary_snapshot(8), boundary);
-    proptest::prop_assert_eq!(&cold_timer_events(&fixture.journal, run)?, &*expected);
+    proptest::prop_assert_eq!(&cold_timer_events(&fixture.journal, run)?, expected);
     Ok(())
 }
 

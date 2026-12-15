@@ -17,24 +17,26 @@ mod pop_critical_section_tests {
         let pending_capacity = ShardCommandQueue::lock_or_recover(&queue.pending).capacity();
         let admitted_capacity =
             ShardCommandQueue::lock_or_recover(&queue.admitted_depth).capacity();
-        let mut observed = false;
+        let mut raw_len = None;
+        let mut pending_locked = false;
+        let mut depth_locked = false;
+        let mut submissions_locked = false;
         let dequeued = queue.pop_unfenced_queued_observed(|| {
-            observed = true;
-            assert_eq!(queue.inner.len(), 0);
-            assert!(matches!(
-                queue.pending.try_lock(),
-                Err(TryLockError::WouldBlock)
-            ));
-            assert!(matches!(
+            raw_len = Some(queue.inner.len());
+            pending_locked = matches!(queue.pending.try_lock(), Err(TryLockError::WouldBlock));
+            depth_locked = matches!(
                 queue.admitted_depth.try_lock(),
                 Err(TryLockError::WouldBlock)
-            ));
-            assert!(matches!(
+            );
+            submissions_locked = matches!(
                 queue.pending_submissions.try_lock(),
                 Err(TryLockError::WouldBlock)
-            ));
+            );
         });
-        proptest::prop_assert!(observed);
+        proptest::prop_assert_eq!(raw_len, Some(0));
+        proptest::prop_assert!(pending_locked);
+        proptest::prop_assert!(depth_locked);
+        proptest::prop_assert!(submissions_locked);
         proptest::prop_assert!(
             matches!(dequeued, Some(QueuedShardCommand { command, quota: None }) if command == inspect(1)),
             "assertion failed: {}",

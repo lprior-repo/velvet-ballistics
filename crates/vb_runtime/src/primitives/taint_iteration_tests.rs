@@ -2,7 +2,6 @@ use vb_core::{
     CompiledNodeKind, CompiledWorkflow, ConstIdx, ConstValue, ResourceContract, RunFrame, RunId,
     SlotIdx, SlotValue, StepIdx, Taint, ValueStore, WorkflowDigest, WorkflowParts,
 };
-type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn constants() -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
     Ok(CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,

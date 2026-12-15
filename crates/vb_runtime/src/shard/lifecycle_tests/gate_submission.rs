@@ -140,13 +140,13 @@ fn digest(byte: u8) -> GateDigest {
 }
 
 fn role() -> Result<ApproverRole, proptest::test_runner::TestCaseError> {
-    Ok(ApproverRole::new("deploy-approver".to_string())
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
+    ApproverRole::new("deploy-approver".to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))
 }
 
 fn person(value: &str) -> Result<ApproverId, proptest::test_runner::TestCaseError> {
-    Ok(ApproverId::new(value.to_string())
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?)
+    ApproverId::new(value.to_string())
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))
 }
 
 fn test_gate(run: RunId, id: u64) -> Result<ManualGate, proptest::test_runner::TestCaseError> {
