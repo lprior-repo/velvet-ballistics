@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - [Deterministic simulations](docs/deterministic-simulation.md) for queues, timers, shard admission, retries, journal recovery and interrupted workflows. The release campaign includes process crashes, torn writes and replay of bounded TLA+ model transitions.
-- Optional shard resource limits through `Shard::set_aggregate_capacity` and `ShardConfig::build_with_aggregate_capacity`. `ShardStatus` now reports reserved usage and configured capacity. Code constructing this public struct directly must supply both new fields.
+- Optional per-shard limits and usage snapshots through `Runtime::set_shard_aggregate_capacity` and `Runtime::shard_status`. Standalone shards support `Shard::set_aggregate_capacity` and `ShardConfig::build_with_aggregate_capacity`. `ShardStatus` now reports reserved usage and configured capacity. Code constructing this public struct directly must supply both new fields.
 
 - Open-source governance and legal documentation (`LICENSE-MIT`, `LICENSE-APACHE`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `RELEASE_CHECKLIST.md`).
 - Public example workflows and CLI quickstart guide (`examples/minimal.yaml`, `examples/branching.yaml`, `examples/webhook_approval.yaml`, `examples/README.md`).

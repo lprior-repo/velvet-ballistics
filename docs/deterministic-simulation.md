@@ -41,6 +41,13 @@ VB_DST_SEED=73 VB_DST_WORKFLOW_CASES=1 cargo test --locked -p velvet-ballistics-
 
 ## Shard capacity and recovery
 
+For a multi-shard runtime call `Runtime::set_shard_aggregate_capacity` for
+each zero-based shard ID before accepting work. `Runtime::shard_status`
+reports the ceiling and active reservations. Queued submissions and recovery
+requests are checked against the destination shard at dispatch, including
+after migration. A refusal consumes that command and rolls back its queued
+cost charge. Resubmit explicitly after making room.
+
 Use `ShardConfig::build_with_aggregate_capacity` for a new shard or
 `Shard::set_aggregate_capacity` for one with a custom journal. Set the
 capacity again before recovering into a fresh shard. New shards default to
