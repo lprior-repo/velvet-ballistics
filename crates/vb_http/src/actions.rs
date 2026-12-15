@@ -158,7 +158,8 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn constructs_exact_public_read_without_injectable_path() -> Result<(), RequestRejection> {
+    fn constructs_exact_public_read_without_injectable_path()
+    -> proptest::test_runner::TestCaseResult {
         for (owner, repo) in [
             ("", "repo"),
             ("owner", ".."),
@@ -168,22 +169,32 @@ mod tests {
             ("ow\r\nner", "repo"),
             ("é", "repo"),
         ] {
-            assert!(RepositoryRef::new(owner, repo).is_err());
+            proptest::prop_assert_eq!(
+                RepositoryRef::new(owner, repo),
+                Err(crate::RequestRejection::Endpoint)
+            );
         }
-        assert!(RepositoryRef::new(&"a".repeat(101), "repo").is_err());
-        let repository = RepositoryRef::new("lprior-repo", "velvet-ballistics")?;
+        proptest::prop_assert_eq!(
+            RepositoryRef::new(&"a".repeat(101), "repo"),
+            Err(crate::RequestRejection::Endpoint)
+        );
+        let repository =
+            RepositoryRef::new("lprior-repo", "velvet-ballistics").map_err(crate::fixture_error)?;
         let action = WorkflowCountAction::new(
             &repository,
             SocketAddr::from(([1, 1, 1, 1], 443)),
-            HttpLimits::new(1024, 1024, Duration::from_secs(1))?,
-            DecodeLimits::new(1024, 8, 128, 128).map_err(|_| RequestRejection::Limits)?,
-        )?;
-        assert_eq!(
+            HttpLimits::new(1024, 1024, Duration::from_secs(1)).map_err(crate::fixture_error)?,
+            DecodeLimits::new(1024, 8, 128, 128)
+                .map_err(|_| RequestRejection::Limits)
+                .map_err(crate::fixture_error)?,
+        )
+        .map_err(crate::fixture_error)?;
+        proptest::prop_assert_eq!(
             action.endpoint.uri.to_string(),
             "https://api.github.com/repos/lprior-repo/velvet-ballistics/actions/workflows?per_page=1"
         );
-        assert!(matches!(action.endpoint.media, JsonMediaType::GitHub));
-        let original = action.request_digest()?;
+        proptest::prop_assert!(matches!(action.endpoint.media, JsonMediaType::GitHub));
+        let original = action.request_digest().map_err(crate::fixture_error)?;
         let changed_api = crate::request_profile::RequestProfile {
             api_version: Some("2099-01-01"),
             ..crate::request_profile::GITHUB
@@ -192,11 +203,23 @@ mod tests {
             projection_schema: "github-workflow-count-i64-v2",
             ..crate::request_profile::GITHUB
         };
-        assert_ne!(original, action.digest_with_profile(changed_api)?);
-        assert_ne!(original, action.digest_with_profile(changed_schema)?);
-        assert_eq!(
+        proptest::prop_assert_ne!(
             original,
-            action.digest_with_profile(crate::request_profile::GITHUB)?
+            action
+                .digest_with_profile(changed_api)
+                .map_err(crate::fixture_error)?
+        );
+        proptest::prop_assert_ne!(
+            original,
+            action
+                .digest_with_profile(changed_schema)
+                .map_err(crate::fixture_error)?
+        );
+        proptest::prop_assert_eq!(
+            original,
+            action
+                .digest_with_profile(crate::request_profile::GITHUB)
+                .map_err(crate::fixture_error)?
         );
         Ok(())
     }

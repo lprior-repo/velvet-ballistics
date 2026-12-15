@@ -73,22 +73,25 @@ mod tests {
     }
 
     #[test]
-    fn class_for_text_returns_legacy_crate_module_spelling() {
+    fn class_for_text_returns_legacy_crate_module_spelling()
+    -> Result<(), Box<dyn std::error::Error>> {
         let result = class_for_text(concat!("velvet_", "ballastics", " is wrong"));
         match result {
             OccurrenceClass::InvalidLegacy {
                 spelling_class,
                 remediation,
             } => {
-                assert_eq!(spelling_class, SpellingClass::LegacyCrateModuleSpelling);
-                assert_eq!(remediation, CANONICAL_UNDERSCORE);
+                check_assert_eq!(spelling_class, SpellingClass::LegacyCrateModuleSpelling);
+                check_assert_eq!(remediation, CANONICAL_UNDERSCORE);
             }
-            _ => panic!("wrong occurrence class"),
+            _ => return Err("wrong occurrence class".into()),
         }
+        Ok(())
     }
 
     #[test]
-    fn class_for_text_returns_legacy_language_version_spelling() {
+    fn class_for_text_returns_legacy_language_version_spelling()
+    -> Result<(), Box<dyn std::error::Error>> {
         let text = format!("use {LEGACY_LANGUAGE_VERSION} here");
         let result = class_for_text(&text);
         match result {
@@ -96,25 +99,27 @@ mod tests {
                 spelling_class,
                 remediation,
             } => {
-                assert_eq!(spelling_class, SpellingClass::LegacyLanguageVersionSpelling);
-                assert_eq!(remediation, CANONICAL_LANGUAGE_VERSION);
+                check_assert_eq!(spelling_class, SpellingClass::LegacyLanguageVersionSpelling);
+                check_assert_eq!(remediation, CANONICAL_LANGUAGE_VERSION);
             }
-            _ => panic!("wrong occurrence class"),
+            _ => return Err("wrong occurrence class".into()),
         }
+        Ok(())
     }
 
     #[test]
-    fn class_for_text_returns_legacy_project_spelling() {
+    fn class_for_text_returns_legacy_project_spelling() -> Result<(), Box<dyn std::error::Error>> {
         let result = class_for_text(LEGACY_PROJECT);
         match result {
             OccurrenceClass::InvalidLegacy {
                 spelling_class,
                 remediation,
             } => {
-                assert_eq!(spelling_class, SpellingClass::LegacyProjectSpelling);
-                assert_eq!(remediation, CANONICAL_HYPHEN);
+                check_assert_eq!(spelling_class, SpellingClass::LegacyProjectSpelling);
+                check_assert_eq!(remediation, CANONICAL_HYPHEN);
             }
-            _ => panic!("wrong occurrence class"),
+            _ => return Err("wrong occurrence class".into()),
         }
+        Ok(())
     }
 }

@@ -46,7 +46,7 @@ fn deliver_sink_rejects_missing_parent() -> Result<(), String> {
     let dir = deliver_test_tempdir()?;
     let path = dir.path().join("missing-parent").join("out.jsonl");
 
-    assert_eq!(
+    check_assert_eq!(
         parse_deliver_target(format!("file:{}", path_text(&path)?).as_str()),
         Err(DeliverSinkError::MissingParent)
     );
@@ -57,7 +57,7 @@ fn deliver_sink_rejects_missing_parent() -> Result<(), String> {
 fn deliver_sink_rejects_directory_target() -> Result<(), String> {
     let dir = deliver_test_tempdir()?;
 
-    assert_eq!(
+    check_assert_eq!(
         parse_deliver_target(format!("file:{}", path_text(dir.path())?).as_str()),
         Err(DeliverSinkError::Directory)
     );
@@ -86,7 +86,7 @@ fn deliver_sink_rejects_existing_file() -> Result<(), String> {
     let path = dir.path().join("out.jsonl");
     fs::write(&path, b"already here").map_err(|error| error.to_string())?;
 
-    assert_eq!(
+    check_assert_eq!(
         parse_deliver_target(format!("file:{}", path_text(&path)?).as_str()),
         Err(DeliverSinkError::ExistingFile)
     );
@@ -109,7 +109,7 @@ fn deliver_sink_parses_absolute_new_file_path() -> Result<(), String> {
     let dir = deliver_test_tempdir()?;
     let path = dir.path().join("out.jsonl");
 
-    assert_eq!(
+    check_assert_eq!(
         parse_deliver_target(format!("file:{}", path_text(&path)?).as_str()),
         Ok(DeliverTarget::NewFile(path))
     );
@@ -122,10 +122,7 @@ fn deliver_sink_writes_value_unchanged_as_one_json_line_to_writer() {
     let mut out = Vec::new();
 
     assert_eq!(write_json_line_to_writer(&mut out, &value), Ok(()));
-    assert_eq!(
-        out,
-        br#"{"a":"text","b":[true,null,3]}"#.iter().copied().chain([b'\n']).collect::<Vec<u8>>()
-    );
+    assert_eq!(out, b"{\"a\":\"text\",\"b\":[true,null,3]}\n");
 }
 
 #[test]
@@ -138,9 +135,9 @@ fn deliver_sink_writes_value_unchanged_as_one_json_line_to_new_file() -> Result<
     let write_result = write_json_line(&target, &value);
     let bytes = fs::read(&path).map_err(|error| error.to_string())?;
 
-    assert_eq!(write_result, Ok(()));
-    assert_eq!(bytes, b"[{\"z\":1},\"raw\"]\n".to_vec());
-    assert!(
+    check_assert_eq!(write_result, Ok(()));
+    check_assert_eq!(bytes, b"[{\"z\":1},\"raw\"]\n".to_vec());
+    check_condition!(
         !temporary_path(&path)
             .map_err(|error| error.to_string())?
             .exists()
@@ -158,9 +155,9 @@ fn deliver_sink_cleans_temp_file_when_final_path_appears_before_persist() -> Res
 
     let result = persist_temp_file(&temp_path, &path);
 
-    assert_eq!(result, Err(DeliverSinkError::ExistingFile));
-    assert!(!temp_path.exists());
-    assert_eq!(
+    check_assert_eq!(result, Err(DeliverSinkError::ExistingFile));
+    check_condition!(!temp_path.exists());
+    check_assert_eq!(
         fs::read(&path).map_err(|error| error.to_string())?,
         b"existing".to_vec()
     );

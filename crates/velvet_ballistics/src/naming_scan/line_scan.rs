@@ -280,8 +280,8 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("sample.txt");
         std::fs::write(&path, "hello")?;
-        assert_eq!(read_bounded_utf8(&path, 5)?, "hello");
-        assert!(read_bounded_utf8(&path, 4).is_err());
+        check_assert_eq!(read_bounded_utf8(&path, 5)?, "hello");
+        check_condition!(read_bounded_utf8(&path, 4).is_err());
         Ok(())
     }
 
@@ -290,7 +290,7 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("bad.bin");
         std::fs::write(&path, [0xff, 0xfe])?;
-        assert!(read_bounded_utf8(&path, 16).is_err());
+        check_condition!(read_bounded_utf8(&path, 16).is_err());
         Ok(())
     }
 }

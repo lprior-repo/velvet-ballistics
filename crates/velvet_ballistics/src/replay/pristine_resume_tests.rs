@@ -73,7 +73,12 @@ fn prefix(run: RunId, policy: RuntimePolicy) -> Vec<JournalEvent> {
 
 #[test]
 fn rejected_pristine_routes_keep_the_exact_original_error() -> Result<(), String> {
-    let run = RunId::new(73);
+    check_rejected_pristine_routes_keep_the_exact_original_error(RunId::new(73))
+}
+
+pub(super) fn check_rejected_pristine_routes_keep_the_exact_original_error(
+    run: RunId,
+) -> Result<(), String> {
     let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     let originals = [
         CoreError::LifecycleDuplicateRequest {
@@ -97,15 +102,15 @@ fn rejected_pristine_routes_keep_the_exact_original_error() -> Result<(), String
             limit: 65_536,
             observed: 65_537,
         });
-        assert_eq!(
+        check_assert_eq!(
             select_pristine_resume(run, original.clone(), read_failure),
             Err(original.clone())
         );
-        assert_eq!(
+        check_assert_eq!(
             select_pristine_resume(run, original.clone(), Ok(Vec::new())),
             Err(original.clone())
         );
-        assert_eq!(
+        check_assert_eq!(
             select_pristine_resume(
                 run,
                 original.clone(),
@@ -119,11 +124,11 @@ fn rejected_pristine_routes_keep_the_exact_original_error() -> Result<(), String
             seq: EventSeq::new(4),
             timestamp,
         });
-        assert_eq!(
+        check_assert_eq!(
             select_pristine_resume(run, original.clone(), Ok(trailing)),
             Err(original.clone())
         );
-        assert_eq!(
+        check_assert_eq!(
             select_pristine_resume(run, original, Ok(prefix(run, RuntimePolicy::Strict))),
             Ok(())
         );
@@ -133,7 +138,12 @@ fn rejected_pristine_routes_keep_the_exact_original_error() -> Result<(), String
 
 #[test]
 fn pristine_selector_rejects_each_run_and_sequence_mismatch() -> Result<(), String> {
-    let run = RunId::new(73);
+    check_pristine_selector_rejects_each_run_and_sequence_mismatch(RunId::new(73))
+}
+
+pub(super) fn check_pristine_selector_rejects_each_run_and_sequence_mismatch(
+    run: RunId,
+) -> Result<(), String> {
     let other = RunId::new(74);
     let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     let original = CoreError::LifecycleDuplicateRequest {
@@ -143,7 +153,7 @@ fn pristine_selector_rejects_each_run_and_sequence_mismatch() -> Result<(), Stri
         bead_id: Some(run),
         command: Some("resume"),
     };
-    assert_eq!(
+    check_assert_eq!(
         select_pristine_resume(
             run,
             original.clone(),
@@ -176,7 +186,7 @@ fn pristine_selector_rejects_each_run_and_sequence_mismatch() -> Result<(), Stri
             3 => *second = EventSeq::ZERO,
             _ => return Err("unexpected bounded case".into()),
         }
-        assert_eq!(
+        check_assert_eq!(
             select_pristine_resume(run, original.clone(), Ok(events)),
             Err(original.clone()),
             "isolated pristine field mismatch {field}"
@@ -187,7 +197,12 @@ fn pristine_selector_rejects_each_run_and_sequence_mismatch() -> Result<(), Stri
 
 #[test]
 fn pristine_selector_requires_resume_command_for_both_candidate_errors() -> Result<(), String> {
-    let run = RunId::new(73);
+    check_pristine_selector_requires_resume_command_for_both_candidate_errors(RunId::new(73))
+}
+
+pub(super) fn check_pristine_selector_requires_resume_command_for_both_candidate_errors(
+    run: RunId,
+) -> Result<(), String> {
     let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     for command in [None, Some("start"), Some("Resume")] {
         let originals = [
@@ -207,7 +222,7 @@ fn pristine_selector_requires_resume_command_for_both_candidate_errors() -> Resu
             },
         ];
         for original in originals {
-            assert_eq!(
+            check_assert_eq!(
                 select_pristine_resume(
                     run,
                     original.clone(),
@@ -223,7 +238,12 @@ fn pristine_selector_requires_resume_command_for_both_candidate_errors() -> Resu
 
 #[test]
 fn pristine_selector_rejects_reordered_and_single_headers() -> Result<(), String> {
-    let run = RunId::new(73);
+    check_pristine_selector_rejects_reordered_and_single_headers(RunId::new(73))
+}
+
+pub(super) fn check_pristine_selector_rejects_reordered_and_single_headers(
+    run: RunId,
+) -> Result<(), String> {
     let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     let original = CoreError::LifecycleInvalidTransition {
         code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
@@ -240,7 +260,7 @@ fn pristine_selector_rejects_reordered_and_single_headers() -> Result<(), String
             2 => events = events.into_iter().skip(1).collect(),
             _ => return Err("unexpected bounded header case".into()),
         }
-        assert_eq!(
+        check_assert_eq!(
             select_pristine_resume(run, original.clone(), Ok(events)),
             Err(original.clone()),
             "invalid pristine header shape {shape}"
@@ -251,7 +271,12 @@ fn pristine_selector_rejects_reordered_and_single_headers() -> Result<(), String
 
 #[test]
 fn pristine_selector_rejects_missing_zero_and_duplicate_origins() -> Result<(), String> {
-    let run = RunId::new(73);
+    check_pristine_selector_rejects_missing_zero_and_duplicate_origins(RunId::new(73))
+}
+
+pub(super) fn check_pristine_selector_rejects_missing_zero_and_duplicate_origins(
+    run: RunId,
+) -> Result<(), String> {
     let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     let original = CoreError::LifecycleInvalidTransition {
         code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
@@ -262,7 +287,7 @@ fn pristine_selector_rejects_missing_zero_and_duplicate_origins() -> Result<(), 
     };
     let mut missing = prefix(run, RuntimePolicy::Strict);
     let _ = missing.pop();
-    assert_eq!(
+    check_assert_eq!(
         select_pristine_resume(run, original.clone(), Ok(missing)),
         Err(original.clone())
     );
@@ -272,7 +297,7 @@ fn pristine_selector_rejects_missing_zero_and_duplicate_origins() -> Result<(), 
         return Err("current origin fixture missing".into());
     };
     *started_millis = 0;
-    assert_eq!(
+    check_assert_eq!(
         select_pristine_resume(run, original.clone(), Ok(zero)),
         Err(original.clone())
     );
@@ -283,7 +308,7 @@ fn pristine_selector_rejects_missing_zero_and_duplicate_origins() -> Result<(), 
         seq: EventSeq::new(4),
         started_millis: 456,
     });
-    assert_eq!(
+    check_assert_eq!(
         select_pristine_resume(run, original.clone(), Ok(duplicate)),
         Err(original)
     );
@@ -292,7 +317,12 @@ fn pristine_selector_rejects_missing_zero_and_duplicate_origins() -> Result<(), 
 
 #[test]
 fn pristine_selector_rejects_unbound_input_and_unverified_policy() -> Result<(), String> {
-    let run = RunId::new(73);
+    check_pristine_selector_rejects_unbound_input_and_unverified_policy(RunId::new(73))
+}
+
+pub(super) fn check_pristine_selector_rejects_unbound_input_and_unverified_policy(
+    run: RunId,
+) -> Result<(), String> {
     let timestamp = UtcTimestamp::from_timestamp(123, 456).ok_or("invalid timestamp")?;
     let original = CoreError::LifecycleInvalidTransition {
         code: CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
@@ -301,7 +331,7 @@ fn pristine_selector_rejects_unbound_input_and_unverified_policy() -> Result<(),
         bead_id: Some(run),
         command: Some("resume"),
     };
-    assert_eq!(
+    check_assert_eq!(
         select_pristine_resume(
             run,
             original.clone(),
@@ -328,7 +358,7 @@ fn pristine_selector_rejects_unbound_input_and_unverified_policy() -> Result<(),
         } else {
             *policy_pin = RunPolicyPin::Unverified;
         }
-        assert_eq!(
+        check_assert_eq!(
             select_pristine_resume(run, original.clone(), Ok(events)),
             Err(original.clone()),
             "isolated admission binding mismatch: unbound_input={unbound_input}"
@@ -350,7 +380,7 @@ fn pristine_selector_rejects_unbound_input_and_unverified_policy() -> Result<(),
             policy: RuntimePolicy::Strict,
         },
     ];
-    assert_eq!(
+    check_assert_eq!(
         select_pristine_resume(run, original.clone(), Ok(obsolete)),
         Err(original)
     );

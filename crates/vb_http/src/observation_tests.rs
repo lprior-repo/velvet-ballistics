@@ -38,21 +38,22 @@ fn response_views_preserve_status_opaque_bytes_and_media_flag() {
 }
 
 #[test]
-fn empty_capture_retains_the_response_without_fabricated_headers() -> crate::Result<()> {
-    let observation = observed(&HeaderMap::new())?;
-    assert_eq!(observation.header_count(), 0);
-    assert_eq!(observation.headers().len(), 0);
-    assert!(observation.headers().next().is_none());
-    assert_eq!(observation.response().body(), &[0xff, 0, 0x80]);
+fn empty_capture_retains_the_response_without_fabricated_headers()
+-> proptest::test_runner::TestCaseResult {
+    let observation = observed(&HeaderMap::new()).map_err(crate::fixture_error)?;
+    proptest::prop_assert_eq!(observation.header_count(), 0);
+    proptest::prop_assert_eq!(observation.headers().len(), 0);
+    proptest::prop_assert_eq!(observation.headers().next(), None);
+    proptest::prop_assert_eq!(observation.response().body(), &[0xff, 0, 0x80]);
     Ok(())
 }
 
 #[test]
-fn captured_fields_own_empty_duplicate_and_comma_values() -> crate::Result<()> {
+fn captured_fields_own_empty_duplicate_and_comma_values() -> proptest::test_runner::TestCaseResult {
     let (captured, expected) = {
         let mut headers = HeaderMap::new();
         for value in [b"a".as_slice(), b"", b"b", b"a", b"a,b"] {
-            append(&mut headers, "X-CaSe", value)?;
+            append(&mut headers, "X-CaSe", value).map_err(crate::fixture_error)?;
         }
         let expected = headers
             .iter()
@@ -60,12 +61,16 @@ fn captured_fields_own_empty_duplicate_and_comma_values() -> crate::Result<()> {
                 std::str::from_utf8(value.as_bytes())
                     .map(|text| (name.as_str().to_owned(), text.to_owned()))
             })
-            .collect::<Result<Vec<_>, _>>()?;
-        (ObservedResponseHeaders::capture(&headers)?, expected)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(crate::fixture_error)?;
+        (
+            ObservedResponseHeaders::capture(&headers).map_err(crate::fixture_error)?,
+            expected,
+        )
     };
     let observation = HttpObservationWithHeaders::new(response(200, b"opaque", false), captured);
-    assert_eq!(observation.header_count(), 5);
-    assert_eq!(observation.headers().len(), 5);
+    proptest::prop_assert_eq!(observation.header_count(), 5);
+    proptest::prop_assert_eq!(observation.headers().len(), 5);
     for _ in 0..2 {
         let fields = observation
             .headers()
@@ -75,69 +80,71 @@ fn captured_fields_own_empty_duplicate_and_comma_values() -> crate::Result<()> {
             .iter()
             .map(|(name, value)| (name.as_str(), value.as_str()))
             .collect::<Vec<_>>();
-        assert_eq!(fields, expected_fields);
-        assert!(observation.headers().all(|field| field.name == "x-case"));
+        proptest::prop_assert_eq!(fields, expected_fields);
+        proptest::prop_assert!(observation.headers().all(|field| field.name == "x-case"));
         let mut values = observation
             .headers()
             .map(|field| field.value)
             .collect::<Vec<_>>();
         values.sort_unstable();
-        assert_eq!(values, ["", "a", "a", "a,b", "b"]);
+        proptest::prop_assert_eq!(values, ["", "a", "a", "a,b", "b"]);
     }
-    assert_eq!(observation.response().body(), b"opaque");
+    proptest::prop_assert_eq!(observation.response().body(), b"opaque");
     Ok(())
 }
 
 #[test]
-fn occurrence_limit_counts_duplicate_values_at_64_and_65() -> crate::Result<()> {
+fn occurrence_limit_counts_duplicate_values_at_64_and_65() -> proptest::test_runner::TestCaseResult
+{
     for count in [64_usize, 65] {
         let mut headers = HeaderMap::new();
         for _ in 0..count {
-            append(&mut headers, "x", b"a")?;
+            append(&mut headers, "x", b"a").map_err(crate::fixture_error)?;
         }
         let result = observed(&headers);
         if count == 64 {
-            let observation = result?;
-            assert_eq!(observation.header_count(), 64);
-            assert!(observation.headers().all(|field| field.value == "a"));
+            let observation = result.map_err(crate::fixture_error)?;
+            proptest::prop_assert_eq!(observation.header_count(), 64);
+            proptest::prop_assert!(observation.headers().all(|field| field.value == "a"));
         } else {
-            assert!(matches!(result, Err(AttemptFailure::HeaderLimit)));
+            proptest::prop_assert!(matches!(result, Err(AttemptFailure::HeaderLimit)));
         }
     }
     Ok(())
 }
 
 #[test]
-fn single_field_budget_includes_its_name_at_65536_bytes() -> crate::Result<()> {
+fn single_field_budget_includes_its_name_at_65536_bytes() -> proptest::test_runner::TestCaseResult {
     for (length, accepted) in [(65_535_usize, true), (65_536, false)] {
         let mut headers = HeaderMap::new();
-        append(&mut headers, "x", &vec![b'a'; length])?;
+        append(&mut headers, "x", &vec![b'a'; length]).map_err(crate::fixture_error)?;
         let result = observed(&headers);
         if accepted {
-            let observation = result?;
-            assert_eq!(observation.header_count(), 1);
-            assert_eq!(
+            let observation = result.map_err(crate::fixture_error)?;
+            proptest::prop_assert_eq!(observation.header_count(), 1);
+            proptest::prop_assert_eq!(
                 observation.headers().next().map(|field| field.value.len()),
                 Some(length)
             );
         } else {
-            assert!(matches!(result, Err(AttemptFailure::HeaderLimit)));
+            proptest::prop_assert!(matches!(result, Err(AttemptFailure::HeaderLimit)));
         }
     }
     Ok(())
 }
 
 #[test]
-fn aggregate_budget_includes_names_and_every_duplicate_value() -> crate::Result<()> {
+fn aggregate_budget_includes_names_and_every_duplicate_value()
+-> proptest::test_runner::TestCaseResult {
     for (second_length, accepted) in [(32_767_usize, true), (32_768, false)] {
         let mut headers = HeaderMap::new();
-        append(&mut headers, "x", &vec![b'a'; 32_767])?;
-        append(&mut headers, "x", &vec![b'b'; second_length])?;
+        append(&mut headers, "x", &vec![b'a'; 32_767]).map_err(crate::fixture_error)?;
+        append(&mut headers, "x", &vec![b'b'; second_length]).map_err(crate::fixture_error)?;
         let result = observed(&headers);
         if accepted {
-            let observation = result?;
-            assert_eq!(observation.header_count(), 2);
-            assert_eq!(
+            let observation = result.map_err(crate::fixture_error)?;
+            proptest::prop_assert_eq!(observation.header_count(), 2);
+            proptest::prop_assert_eq!(
                 observation
                     .headers()
                     .map(|field| field.value.len())
@@ -145,72 +152,79 @@ fn aggregate_budget_includes_names_and_every_duplicate_value() -> crate::Result<
                 65_534
             );
         } else {
-            assert!(matches!(result, Err(AttemptFailure::HeaderLimit)));
+            proptest::prop_assert!(matches!(result, Err(AttemptFailure::HeaderLimit)));
         }
     }
     Ok(())
 }
 
 #[test]
-fn supported_whitespace_is_preserved_and_invalid_text_rejects_whole_capture() -> crate::Result<()> {
+fn supported_whitespace_is_preserved_and_invalid_text_rejects_whole_capture()
+-> proptest::test_runner::TestCaseResult {
     let mut headers = HeaderMap::new();
-    append(&mut headers, "x", b"\t a,b \t")?;
-    let observation = observed(&headers)?;
-    assert_eq!(
+    append(&mut headers, "x", b"\t a,b \t").map_err(crate::fixture_error)?;
+    let observation = observed(&headers).map_err(crate::fixture_error)?;
+    proptest::prop_assert_eq!(
         observation.headers().next().map(|field| field.value),
         Some("\t a,b \t")
     );
-    append(&mut headers, "x", &[0x80])?;
-    assert!(matches!(observed(&headers), Err(AttemptFailure::Transport)));
+    append(&mut headers, "x", &[0x80]).map_err(crate::fixture_error)?;
+    proptest::prop_assert!(matches!(observed(&headers), Err(AttemptFailure::Transport)));
     Ok(())
 }
 
 #[test]
-fn sensitive_response_headers_are_stripped_during_capture() -> crate::Result<()> {
+fn sensitive_response_headers_are_stripped_during_capture() -> proptest::test_runner::TestCaseResult
+{
     let mut headers = HeaderMap::new();
-    append(&mut headers, "Set-Cookie", b"session=secret; HttpOnly")?;
-    append(&mut headers, "WWW-Authenticate", b"Bearer realm=\"api\"")?;
-    append(&mut headers, "Proxy-Authenticate", b"Basic realm=\"proxy\"")?;
-    append(&mut headers, "Authorization", b"Bearer leaked")?;
-    append(&mut headers, "X-Safe", b"ok")?;
-    append(&mut headers, "Content-Type", b"application/json")?;
+    append(&mut headers, "Set-Cookie", b"session=secret; HttpOnly")
+        .map_err(crate::fixture_error)?;
+    append(&mut headers, "WWW-Authenticate", b"Bearer realm=\"api\"")
+        .map_err(crate::fixture_error)?;
+    append(&mut headers, "Proxy-Authenticate", b"Basic realm=\"proxy\"")
+        .map_err(crate::fixture_error)?;
+    append(&mut headers, "Authorization", b"Bearer leaked").map_err(crate::fixture_error)?;
+    append(&mut headers, "X-Safe", b"ok").map_err(crate::fixture_error)?;
+    append(&mut headers, "Content-Type", b"application/json").map_err(crate::fixture_error)?;
 
-    let observation = observed(&headers)?;
-    assert_eq!(observation.header_count(), 2);
+    let observation = observed(&headers).map_err(crate::fixture_error)?;
+    proptest::prop_assert_eq!(observation.header_count(), 2);
     let mut fields = observation
         .headers()
         .map(|field| (field.name, field.value))
         .collect::<Vec<_>>();
     fields.sort_unstable();
-    assert_eq!(
+    proptest::prop_assert_eq!(
         fields,
         [("content-type", "application/json"), ("x-safe", "ok")]
     );
 
     let mut invalid = HeaderMap::new();
-    append(&mut invalid, "Set-Cookie", &[0x80])?;
-    assert!(matches!(observed(&invalid), Err(AttemptFailure::Transport)));
+    append(&mut invalid, "Set-Cookie", &[0x80]).map_err(crate::fixture_error)?;
+    proptest::prop_assert!(matches!(observed(&invalid), Err(AttemptFailure::Transport)));
     Ok(())
 }
 
 #[test]
-fn workflow_projection_uses_observed_status_media_and_body_in_order() -> crate::Result<()> {
+fn workflow_projection_uses_observed_status_media_and_body_in_order()
+-> proptest::test_runner::TestCaseResult {
     use crate::actions::project_workflow_count;
     use crate::{DecodeLimits, WorkflowObservationFailure};
-    let limits = DecodeLimits::new(1024, 8, 128, 128)?;
-    assert!(matches!(
+    let limits = DecodeLimits::new(1024, 8, 128, 128).map_err(crate::fixture_error)?;
+    proptest::prop_assert!(matches!(
         project_workflow_count(&response(201, b"not-json", false), limits),
         Err(WorkflowObservationFailure::Status(ResponseStatus(201)))
     ));
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         project_workflow_count(&response(200, b"not-json", false), limits),
         Err(WorkflowObservationFailure::MediaType)
     ));
-    assert_eq!(
+    proptest::prop_assert_eq!(
         project_workflow_count(
             &response(200, br#"{"total_count":3,"workflows":[]}"#, true),
             limits,
-        )?
+        )
+        .map_err(crate::fixture_error)?
         .get(),
         3
     );
@@ -218,22 +232,25 @@ fn workflow_projection_uses_observed_status_media_and_body_in_order() -> crate::
 }
 
 #[test]
-fn extended_sensitive_auth_and_cookie_headers_are_stripped_and_validated() -> crate::Result<()> {
+fn extended_sensitive_auth_and_cookie_headers_are_stripped_and_validated()
+-> proptest::test_runner::TestCaseResult {
     let mut headers = HeaderMap::new();
-    append(&mut headers, "Proxy-Authorization", b"Basic c2VjcmV0")?;
-    append(&mut headers, "Cookie", b"sid=leaked")?;
-    append(&mut headers, "Set-Cookie2", b"sid=legacy; Version=1")?;
-    append(&mut headers, "Authentication-Info", b"nextnonce=\"abc\"")?;
+    append(&mut headers, "Proxy-Authorization", b"Basic c2VjcmV0").map_err(crate::fixture_error)?;
+    append(&mut headers, "Cookie", b"sid=leaked").map_err(crate::fixture_error)?;
+    append(&mut headers, "Set-Cookie2", b"sid=legacy; Version=1").map_err(crate::fixture_error)?;
+    append(&mut headers, "Authentication-Info", b"nextnonce=\"abc\"")
+        .map_err(crate::fixture_error)?;
     append(
         &mut headers,
         "Proxy-Authentication-Info",
         b"nextnonce=\"def\"",
-    )?;
-    append(&mut headers, "X-Retained", b"visible")?;
+    )
+    .map_err(crate::fixture_error)?;
+    append(&mut headers, "X-Retained", b"visible").map_err(crate::fixture_error)?;
 
-    let observation = observed(&headers)?;
-    assert_eq!(observation.header_count(), 1);
-    assert_eq!(
+    let observation = observed(&headers).map_err(crate::fixture_error)?;
+    proptest::prop_assert_eq!(observation.header_count(), 1);
+    proptest::prop_assert_eq!(
         observation
             .headers()
             .map(|field| (field.name, field.value))
@@ -242,7 +259,7 @@ fn extended_sensitive_auth_and_cookie_headers_are_stripped_and_validated() -> cr
     );
 
     let mut invalid = HeaderMap::new();
-    append(&mut invalid, "Proxy-Authorization", &[0x80])?;
-    assert!(matches!(observed(&invalid), Err(AttemptFailure::Transport)));
+    append(&mut invalid, "Proxy-Authorization", &[0x80]).map_err(crate::fixture_error)?;
+    proptest::prop_assert!(matches!(observed(&invalid), Err(AttemptFailure::Transport)));
     Ok(())
 }

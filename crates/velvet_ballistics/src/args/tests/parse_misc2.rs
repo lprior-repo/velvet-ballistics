@@ -54,12 +54,12 @@ fn unknown_command_error_enumerates_valid_commands() -> Result<(), Box<dyn std::
         Err(error) => error,
         Ok(_) => return Err("unknown command unexpectedly parsed".into()),
     };
-    assert_eq!(err, ParseError::UnknownCommand(String::from("foobar")));
+    check_assert_eq!(err, ParseError::UnknownCommand(String::from("foobar")));
     let rendered = err.to_string();
 
-    assert!(rendered.contains("expected one of"));
-    assert!(rendered.contains("agent-context"));
-    assert_eq!(
+    check_condition!(rendered.contains("expected one of"));
+    check_condition!(rendered.contains("agent-context"));
+    check_assert_eq!(
         rendered,
         format!(
             "unknown command: foobar (expected one of: {})",

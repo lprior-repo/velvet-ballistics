@@ -1,4 +1,3 @@
-
 fn stdout_contains_no_panic_text(stdout: &str) {
     assert!(
         !stdout.contains("thread 'main' panicked"),
@@ -37,27 +36,27 @@ fn assert_postcard_stdout(
     required_fields: &[&str],
 ) -> Result<(), String> {
     assert_cli_success(output, command);
-    assert_eq!(output_stderr(output), "", "{command} must not write stderr");
+    check_assert_eq!(output_stderr(output), "", "{command} must not write stderr");
     let (header, packet) = cli_postcard::decode_postcard_json(&output.stdout)
         .map_err(|error| format!("{command} postcard payload must decode: {error}"))?;
-    assert_eq!(header.magic, cli_postcard::CLI_MAGIC);
-    assert_eq!(header.schema_version, cli_postcard::CLI_SCHEMA_VERSION);
-    assert_eq!(header.kind, cli_postcard::CLI_POSTCARD_KIND);
-    assert_eq!(header.header_len, 52);
-    assert_eq!(
+    check_assert_eq!(header.magic, cli_postcard::CLI_MAGIC);
+    check_assert_eq!(header.schema_version, cli_postcard::CLI_SCHEMA_VERSION);
+    check_assert_eq!(header.kind, cli_postcard::CLI_POSTCARD_KIND);
+    check_assert_eq!(header.header_len, 52);
+    check_assert_eq!(
         packet.get("schema_version"),
         Some(&serde_json::json!("velvet-ballistics/cli-output/v1")),
         "{command} payload schema_version mismatch: {packet}"
     );
     if let Some(expected_kind) = expected_payload_kind {
-        assert_eq!(
+        check_assert_eq!(
             packet.get("kind"),
             Some(&serde_json::json!(expected_kind)),
             "{command} payload kind mismatch: {packet}"
         );
     }
     for field in required_fields {
-        assert!(
+        check_condition!(
             packet.get(field).is_some(),
             "{command} payload missing field {field}: {packet}"
         );
@@ -95,7 +94,8 @@ fn cli_help_is_bounded_and_non_interactive() {
 }
 
 #[test]
-fn cli_validate_help_short_circuits_missing_workflow_io() -> Result<(), Box<dyn std::error::Error>> {
+fn cli_validate_help_short_circuits_missing_workflow_io() -> Result<(), Box<dyn std::error::Error>>
+{
     let output = run_cli(&[
         std::ffi::OsStr::new("validate"),
         std::ffi::OsStr::new("--help"),
@@ -103,8 +103,8 @@ fn cli_validate_help_short_circuits_missing_workflow_io() -> Result<(), Box<dyn 
     .ok_or("validate --help command must execute")?;
 
     assert_cli_success(&output, "validate --help");
-    assert_eq!(output_stderr(&output), "");
-    assert!(
+    check_assert_eq!(output_stderr(&output), "");
+    check_condition!(
         output_stdout(&output).contains("validate   <workflow.yaml>"),
         "stdout={}",
         output_stdout(&output)
@@ -121,9 +121,9 @@ fn cli_validate_unknown_flag_fails_before_workflow_io() -> Result<(), Box<dyn st
     ])
     .ok_or("validate unknown flag command must execute")?;
 
-    assert_eq!(output.status.code(), Some(2));
-    assert_eq!(output_stdout(&output), "");
-    assert!(
+    check_assert_eq!(output.status.code(), Some(2));
+    check_assert_eq!(output_stdout(&output), "");
+    check_condition!(
         output_stderr(&output).starts_with("unknown flag for validate: --bogus"),
         "stderr was {}",
         output_stderr(&output)
@@ -132,7 +132,8 @@ fn cli_validate_unknown_flag_fails_before_workflow_io() -> Result<(), Box<dyn st
 }
 
 #[test]
-fn cli_events_unknown_flag_fails_without_creating_storage_path() -> Result<(), Box<dyn std::error::Error>> {
+fn cli_events_unknown_flag_fails_without_creating_storage_path()
+-> Result<(), Box<dyn std::error::Error>> {
     let temp = cli_tempdir()?;
     let db = temp.path().join("missing-db");
     let output = run_cli(&[
@@ -144,25 +145,26 @@ fn cli_events_unknown_flag_fails_without_creating_storage_path() -> Result<(), B
     ])
     .ok_or("events unknown flag command must execute")?;
 
-    assert_eq!(output.status.code(), Some(2));
-    assert_eq!(output_stdout(&output), "");
-    assert!(
+    check_assert_eq!(output.status.code(), Some(2));
+    check_assert_eq!(output_stdout(&output), "");
+    check_condition!(
         output_stderr(&output).starts_with("unknown flag for events: --garbage"),
         "stderr was {}",
         output_stderr(&output)
     );
-    assert!(!db.exists(), "parse failure must not create storage path");
+    check_condition!(!db.exists(), "parse failure must not create storage path");
     Ok(())
 }
 
 #[test]
-fn cli_canonical_emit_yaml_covers_required_output_contract_commands() -> Result<(), Box<dyn std::error::Error>> {
+fn cli_canonical_emit_yaml_covers_required_output_contract_commands()
+-> Result<(), Box<dyn std::error::Error>> {
     let dir = cli_tempdir()?;
     let workflow_path = dir.path().join("emit-contract.yaml");
     let input_path = dir.path().join("emit-input.bin");
     let db_path = dir.path().join("emit-db");
-    assert!(write_test_file(&workflow_path, CLI_WORKFLOW.as_bytes()));
-    assert!(write_test_file(&input_path, &[]));
+    check_condition!(write_test_file(&workflow_path, CLI_WORKFLOW.as_bytes()));
+    check_condition!(write_test_file(&input_path, &[]));
 
     let validate_output = run_cli(&[
         std::ffi::OsStr::new("validate"),
@@ -172,13 +174,13 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() -> Result<
     ])
     .ok_or("validate --emit yaml must run")?;
     assert_cli_success(&validate_output, "validate --emit yaml");
-    assert_eq!(output_stderr(&validate_output), "");
+    check_assert_eq!(output_stderr(&validate_output), "");
     let validate = parse_yaml_stdout(&validate_output, "validate --emit yaml")?;
-    assert_eq!(
+    check_assert_eq!(
         validate.get("kind"),
         Some(&serde_json::json!("validate_report"))
     );
-    assert_eq!(validate.get("status"), Some(&serde_json::json!("valid")));
+    check_assert_eq!(validate.get("status"), Some(&serde_json::json!("valid")));
 
     let verify_output = run_cli(&[
         std::ffi::OsStr::new("verify"),
@@ -190,17 +192,17 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() -> Result<
     ])
     .ok_or("verify --emit yaml must run")?;
     assert_cli_success(&verify_output, "verify --emit yaml");
-    assert_eq!(output_stderr(&verify_output), "");
+    check_assert_eq!(output_stderr(&verify_output), "");
     let verify = parse_yaml_stdout(&verify_output, "verify --emit yaml")?;
-    assert_eq!(
+    check_assert_eq!(
         verify.get("kind"),
         Some(&serde_json::json!("verify_report"))
     );
-    assert!(
+    check_condition!(
         verify.get("artifact").is_some(),
         "verify artifact missing: {verify}"
     );
-    assert!(
+    check_condition!(
         verify.get("replay").is_some(),
         "verify replay missing: {verify}"
     );
@@ -213,13 +215,13 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() -> Result<
     ])
     .ok_or("explain --emit yaml must run")?;
     assert_cli_success(&explain_output, "explain --emit yaml");
-    assert_eq!(output_stderr(&explain_output), "");
+    check_assert_eq!(output_stderr(&explain_output), "");
     let explain = parse_yaml_stdout(&explain_output, "explain --emit yaml")?;
-    assert_eq!(
+    check_assert_eq!(
         explain.get("kind"),
         Some(&serde_json::json!("explain_report"))
     );
-    assert_eq!(explain.get("status"), Some(&serde_json::json!("valid")));
+    check_assert_eq!(explain.get("status"), Some(&serde_json::json!("valid")));
 
     let run_output = run_cli(&[
         std::ffi::OsStr::new("run"),
@@ -244,17 +246,17 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() -> Result<
     ])
     .ok_or("events --emit yaml must run")?;
     assert_cli_success(&events_output, "events --emit yaml");
-    assert_eq!(output_stderr(&events_output), "");
+    check_assert_eq!(output_stderr(&events_output), "");
     let events = parse_yaml_stdout(&events_output, "events --emit yaml")?;
-    assert_eq!(
+    check_assert_eq!(
         events.get("kind"),
         Some(&serde_json::json!("events_report"))
     );
-    assert!(
+    check_condition!(
         events.get("events").is_some(),
         "events list missing: {events}"
     );
-    assert!(
+    check_condition!(
         events.get("total").is_some(),
         "events total missing: {events}"
     );
@@ -269,10 +271,10 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() -> Result<
     ])
     .ok_or("trace --emit yaml must run")?;
     assert_cli_success(&trace_output, "trace --emit yaml");
-    assert_eq!(output_stderr(&trace_output), "");
+    check_assert_eq!(output_stderr(&trace_output), "");
     let trace = parse_yaml_stdout(&trace_output, "trace --emit yaml")?;
-    assert_eq!(trace.get("kind"), Some(&serde_json::json!("trace_report")));
-    assert!(trace.get("trace").is_some(), "trace list missing: {trace}");
+    check_assert_eq!(trace.get("kind"), Some(&serde_json::json!("trace_report")));
+    check_condition!(trace.get("trace").is_some(), "trace list missing: {trace}");
 
     let replay_output = run_cli(&[
         std::ffi::OsStr::new("replay"),
@@ -284,13 +286,13 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() -> Result<
     ])
     .ok_or("replay --emit yaml must run")?;
     assert_cli_success(&replay_output, "replay --emit yaml");
-    assert_eq!(output_stderr(&replay_output), "");
+    check_assert_eq!(output_stderr(&replay_output), "");
     let replay = parse_yaml_stdout(&replay_output, "replay --emit yaml")?;
-    assert_eq!(
+    check_assert_eq!(
         replay.get("kind"),
         Some(&serde_json::json!("replay_report"))
     );
-    assert!(
+    check_condition!(
         replay.get("recovered").is_some(),
         "replay recovered missing: {replay}"
     );
@@ -306,10 +308,10 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() -> Result<
     ])
     .ok_or("diff --emit yaml must run")?;
     assert_cli_success(&diff_output, "diff --emit yaml");
-    assert_eq!(output_stderr(&diff_output), "");
+    check_assert_eq!(output_stderr(&diff_output), "");
     let diff = parse_yaml_stdout(&diff_output, "diff --emit yaml")?;
-    assert_eq!(diff.get("kind"), Some(&serde_json::json!("diff_report")));
-    assert!(
+    check_assert_eq!(diff.get("kind"), Some(&serde_json::json!("diff_report")));
+    check_condition!(
         diff.get("total_differences").is_some(),
         "diff total missing: {diff}"
     );
@@ -317,13 +319,14 @@ fn cli_canonical_emit_yaml_covers_required_output_contract_commands() -> Result<
 }
 
 #[test]
-fn cli_canonical_emit_postcard_frames_required_output_contract_commands() -> Result<(), Box<dyn std::error::Error>> {
+fn cli_canonical_emit_postcard_frames_required_output_contract_commands()
+-> Result<(), Box<dyn std::error::Error>> {
     let dir = cli_tempdir()?;
     let workflow_path = dir.path().join("emit-postcard.yaml");
     let input_path = dir.path().join("emit-postcard-input.bin");
     let db_path = dir.path().join("emit-postcard-db");
-    assert!(write_test_file(&workflow_path, CLI_WORKFLOW.as_bytes()));
-    assert!(write_test_file(&input_path, &[]));
+    check_condition!(write_test_file(&workflow_path, CLI_WORKFLOW.as_bytes()));
+    check_condition!(write_test_file(&input_path, &[]));
 
     let validate_output = run_cli(&[
         std::ffi::OsStr::new("validate"),
@@ -549,7 +552,6 @@ fn cli_emit_yaml_contract_is_not_silent_when_master_emit_mode_is_requested() {
     );
 }
 
-
 #[test]
 fn cli_simulate_valid_workflow_reports_dry_run_summary() {
     let dir = match cli_tempdir() {
@@ -695,7 +697,6 @@ fn cli_simulate_does_not_create_db_side_effects() {
         "simulate must not create a durable DB path"
     );
 }
-
 
 fn parse_submit_run_id(stdout: &str) -> Option<String> {
     stdout
@@ -902,7 +903,6 @@ fn cli_submit_rejects_unknown_durability() {
         "stderr should name bad mode: {stderr}"
     );
 }
-
 
 #[test]
 fn cli_replay_journaled_run_produces_deterministic_output() {

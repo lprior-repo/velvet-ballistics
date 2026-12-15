@@ -1,178 +1,146 @@
-
 #[test]
-fn server_accepts_multiple_clients() {
+fn server_accepts_multiple_clients() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("multi_client");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
-    let client1 = make_client(&path);
-    let client2 = make_client(&path);
-    let client3 = make_client(&path);
+    let client1 = make_client(&path)?;
+    let client2 = make_client(&path)?;
+    let client3 = make_client(&path)?;
 
     for _ in 0..3 {
-        server
-            .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-            .expect("poll should succeed");
+        server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
     }
 
     let result = server.poll_once(&mut runtime, Some(Duration::ZERO));
     let Ok(_) = result else {
-        panic!("poll after multiple accepts should succeed")
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "poll after multiple accepts should succeed",
+        ));
     };
 
     drop(client1);
     drop(client2);
     drop(client3);
+    Ok(())
 }
 
-
 #[test]
-fn server_waits_for_complete_frame_when_partial_sent() {
+fn server_waits_for_complete_frame_when_partial_sent() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("partial_frame");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
-    let mut client = make_client(&path);
+    let mut client = make_client(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let partial = &[0x56, 0x42, 0x4C];
-    client
-        .write_all(partial)
-        .expect("client should write partial frame");
-    client.flush().expect("client should flush");
+    client.write_all(partial)?;
+    client.flush()?;
 
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
-    assert!(
-        matches!(result, Ok(_)),
-        "poll with partial frame should not error"
-    );
+    result?;
+    Ok(())
 }
 
-
 #[test]
-fn server_responds_with_error_for_garbage_payload() {
+fn server_responds_with_error_for_garbage_payload() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("garbage_payload");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
-    let mut client = make_client(&path);
+    let mut client = make_client(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let garbage = vec![0xFF_u8; 10];
     let frame = build_frame(IpcCommand::Health, 42, &garbage);
-    client
-        .write_all(&frame)
-        .expect("client should write garbage frame");
-    client.flush().expect("client should flush");
+    client.write_all(&frame)?;
+    client.flush()?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("process poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
 
-    let response_header = response_header_bytes.expect("should read response header");
+    let response_header = response_header_bytes?;
     let payload_len = u32::from_le_bytes(
         response_header
             .get(20..24)
-            .map(|s| <[u8; 4]>::try_from(s).ok())
-            .flatten()
+            .and_then(|s| <[u8; 4]>::try_from(s).ok())
             .unwrap_or([0; 4]),
     );
-    let payload_len_usize = match usize::try_from(payload_len) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
+    let payload_len_usize = usize::try_from(payload_len)?;
     if payload_len_usize > 0 {
         let response_payload = read_exact_timeout(&mut client, payload_len_usize);
-        assert!(
-            matches!(response_payload, Ok(_)),
-            "should read response payload"
-        );
+        proptest::prop_assert_eq!(response_payload?.len(), payload_len_usize);
     }
+    Ok(())
 }
 
-
 #[test]
-fn server_processes_multiple_commands_from_same_client() {
+fn server_processes_multiple_commands_from_same_client() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("pipelined");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
-    let mut client = make_client(&path);
+    let mut client = make_client(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let frame1 = build_frame(IpcCommand::Health, 1, &[]);
     let frame2 = build_frame(IpcCommand::Health, 2, &[]);
     let mut pipeline = Vec::new();
     pipeline.extend_from_slice(&frame1);
     pipeline.extend_from_slice(&frame2);
-    client
-        .write_all(&pipeline)
-        .expect("client should write pipelined frames");
-    client.flush().expect("client should flush");
+    client.write_all(&pipeline)?;
+    client.flush()?;
 
     for i in 1..=2 {
-        server
-            .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-            .expect("process poll should succeed");
+        server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
         let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
-        assert!(
+        proptest::prop_assert!(
             response_header_bytes.is_ok(),
             "should read response header {i}"
         );
-        let response_header = response_header_bytes.expect("header");
-        let header_bytes: [u8; IPC_HEADER_LEN] =
-            response_header.as_slice().try_into().expect("fixed header");
-        let decoded =
-            IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT).expect("valid header");
-        assert_eq!(decoded.correlation, i);
+        let response_header = response_header_bytes?;
+        let header_bytes: [u8; IPC_HEADER_LEN] = response_header.as_slice().try_into()?;
+        let decoded = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT)?;
+        proptest::prop_assert_eq!(decoded.correlation, i);
         let payload_len = u32::from_le_bytes(
             response_header
                 .get(20..24)
-                .map(|s| <[u8; 4]>::try_from(s).ok())
-                .flatten()
+                .and_then(|s| <[u8; 4]>::try_from(s).ok())
                 .unwrap_or([0; 4]),
         );
-        let payload_len_usize = match usize::try_from(payload_len) {
-            Ok(v) => v,
-            Err(_) => return,
-        };
+        let payload_len_usize = usize::try_from(payload_len)?;
         if payload_len_usize > 0 {
             let response_payload = read_exact_timeout(&mut client, payload_len_usize);
             let Ok(_) = response_payload else {
-                panic!("should read response payload {i}");
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "should read response payload {i}"
+                )));
             };
         }
     }
+    Ok(())
 }
 
-
 #[test]
-fn server_responds_with_error_for_nonzero_reserved_field() {
+fn server_responds_with_error_for_nonzero_reserved_field() -> proptest::test_runner::TestCaseResult
+{
     let path = temp_socket_path("nonzero_reserved");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
-    let mut client = make_client(&path);
+    let mut client = make_client(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let mut header_bytes = [0u8; IPC_HEADER_LEN];
     header_bytes[..4].copy_from_slice(&IPC_MAGIC.to_le_bytes());
@@ -182,52 +150,50 @@ fn server_responds_with_error_for_nonzero_reserved_field() {
     header_bytes[10..12].copy_from_slice(&1u16.to_le_bytes());
     header_bytes[12..20].copy_from_slice(&1u64.to_le_bytes());
     header_bytes[20..24].copy_from_slice(&0u32.to_le_bytes());
-    client
-        .write_all(&header_bytes)
-        .expect("client should write nonzero reserved");
-    client.flush().expect("client should flush");
+    client.write_all(&header_bytes)?;
+    client.flush()?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("process poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
 
-    let response_header = response_header_bytes.expect("should read response header");
+    let response_header = response_header_bytes?;
     let payload_len = u32::from_le_bytes(
         response_header
             .get(20..24)
-            .map(|s| <[u8; 4]>::try_from(s).ok())
-            .flatten()
+            .and_then(|s| <[u8; 4]>::try_from(s).ok())
             .unwrap_or([0; 4]),
     );
-    let payload_len_usize = match usize::try_from(payload_len) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
+    let payload_len_usize = usize::try_from(payload_len)?;
     if payload_len_usize > 0 {
         let response_payload = read_exact_timeout(&mut client, payload_len_usize);
         let Ok(payload) = response_payload else {
-            panic!("should read response payload")
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "should read response payload",
+            ));
         };
         let decoded: Result<IpcResponse, _> = postcard::from_bytes(&payload);
         match decoded {
             Ok(IpcResponse::FrameError { message }) => {
-                assert!(
+                proptest::prop_assert!(
                     message.contains("reserved") || message.contains("non-zero"),
                     "frame error should mention reserved, got '{message}'"
                 );
             }
             Ok(other) => {
-                assert!(false, "expected FrameError, got {other:?}");
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected FrameError, got {other:?}"
+                )));
             }
             Err(e) => {
-                assert!(false, "error response decode failed: {e}");
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "error response decode failed: {e}"
+                )));
             }
         }
     }
+    Ok(())
 }
-
 
 #[test]
 fn ipc_server_error_bind_failed_display() {
@@ -262,5 +228,3 @@ fn ipc_server_error_too_many_clients_display() {
         "expected 'too many clients' in '{msg}'"
     );
 }
-
-

@@ -27,7 +27,7 @@ fn startup_runtime(service: &IpcJournalService) -> TestResult<vb_runtime::runtim
         vb_runtime::shard::ShardConfig::default(),
         journal,
     )
-    .expect("valid test configuration"))
+    .map_err(|error| format!("valid test configuration: {error:?}"))?)
 }
 
 fn startup_header(run: RunId, digest: WorkflowDigest) -> vb_storage::RunHeaderRecord {
@@ -134,7 +134,7 @@ fn seed_startup_run(
         vb_runtime::shard::ShardConfig::default(),
         journal,
     )
-    .expect("valid test configuration");
+    .map_err(|error| format!("valid test configuration: {error:?}"))?;
     producer.submit_direct_with_inputs_grants_and_contracts(
         run,
         workflow,
@@ -146,9 +146,9 @@ fn seed_startup_run(
         CapabilitySet::empty(),
         contracts,
     )?;
-    assert!(producer.tick_all()?);
+    check_condition!(producer.tick_all()?);
     let ticket = producer.lookup_pending_action_ticket(run, 0);
-    assert_eq!(ticket.is_some(), pending);
+    check_assert_eq!(ticket.is_some(), pending);
     service
         .journal
         .put_run_header(&startup_header(run, digest))?;
@@ -177,7 +177,7 @@ fn startup_header_overflow_preflights_before_recovery_or_journal_changes() -> Te
     let before = service.journal.events_for_run_full(RunId::new(1))?;
     let mut runtime = startup_runtime(&service)?;
     let result = recover_startup(&service, &mut runtime, 2);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(
             vb_storage::journal::startup_discovery::StartupDiscoveryError::RowLimitExceeded {
@@ -185,9 +185,9 @@ fn startup_header_overflow_preflights_before_recovery_or_journal_changes() -> Te
             }
         )
     ));
-    assert_eq!(service.journal.events_for_run_full(RunId::new(1))?, before);
-    assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
-    assert_eq!(STARTUP_HEADER_SCAN_LIMIT, 65_536);
+    check_assert_eq!(service.journal.events_for_run_full(RunId::new(1))?, before);
+    check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
+    check_assert_eq!(STARTUP_HEADER_SCAN_LIMIT, 65_536);
     Ok(())
 }
 
@@ -196,12 +196,12 @@ fn startup_skips_current_terminal_history_without_using_stale_header_status() ->
     let dir = tempfile::tempdir()?;
     let service = startup_service(dir.path())?;
     let run = RunId::new(41);
-    assert!(seed_startup_run(&service, run, false)?.is_none());
+    check_condition!(seed_startup_run(&service, run, false)?.is_none());
     let before = service.journal.events_for_run_full(run)?;
     let mut runtime = startup_runtime(&service)?;
     recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)?;
-    assert_eq!(service.journal.events_for_run_full(run)?, before);
-    assert!(!matches!(
+    check_assert_eq!(service.journal.events_for_run_full(run)?, before);
+    check_condition!(!matches!(
         runtime.snapshot_run(run, 1)?,
         vb_runtime::shard::InspectResponse::Found(_)
     ));
@@ -216,11 +216,11 @@ fn startup_processes_enqueued_recover_before_returning_pending_ticket() -> TestR
     let ticket = seed_startup_run(&service, run, true)?.ok_or("pending ticket required")?;
     let before = service.journal.events_for_run_full(run)?;
     let mut runtime = startup_runtime(&service)?;
-    assert!(runtime.lookup_pending_action_ticket(run, 0).is_none());
+    check_condition!(runtime.lookup_pending_action_ticket(run, 0).is_none());
     recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)?;
-    assert_eq!(runtime.lookup_pending_action_ticket(run, 0), Some(ticket));
-    assert_eq!(service.journal.events_for_run_full(run)?, before);
-    assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
+    check_assert_eq!(runtime.lookup_pending_action_ticket(run, 0), Some(ticket));
+    check_assert_eq!(service.journal.events_for_run_full(run)?, before);
+    check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
     Ok(())
 }
 
@@ -243,13 +243,13 @@ fn startup_preserves_admission_refusal_and_leaves_history_unchanged() -> TestRes
     let before = service.journal.events_for_run_full(run)?;
     let mut runtime = startup_runtime(&service)?;
     let result = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT);
-    assert!(matches!(result,
+    check_condition!(matches!(result,
         Err(vb_storage::journal::startup_discovery::StartupDiscoveryError::Visitor(
             vb_runtime::RuntimeError::RecoveryCannotResume { reason }
         )) if reason == "admission_missing"
     ));
-    assert_eq!(service.journal.events_for_run_full(run)?, before);
-    assert!(!matches!(
+    check_assert_eq!(service.journal.events_for_run_full(run)?, before);
+    check_condition!(!matches!(
         runtime.snapshot_run(run, 1)?,
         vb_runtime::shard::InspectResponse::Found(_)
     ));
@@ -268,18 +268,18 @@ fn startup_discovers_acceptance_only_without_header_and_preserves_refusal() -> T
             seq: vb_storage::EventSeq::ZERO,
             workflow: WorkflowDigest::from_bytes([8; 32]),
         })?;
-    assert!(service.journal.run_header(run)?.is_none());
+    check_condition!(service.journal.run_header(run)?.is_none());
     let before = service.journal.events_for_run_full(run)?;
     let mut runtime = startup_runtime(&service)?;
     let result = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT);
-    assert!(matches!(result,
+    check_condition!(matches!(result,
         Err(vb_storage::journal::startup_discovery::StartupDiscoveryError::Visitor(
             vb_runtime::RuntimeError::RecoveryCannotResume { reason }
         )) if reason == "admission_missing"
     ));
-    assert_eq!(service.journal.events_for_run_full(run)?, before);
-    assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
-    assert!(!matches!(
+    check_assert_eq!(service.journal.events_for_run_full(run)?, before);
+    check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
+    check_condition!(!matches!(
         runtime.snapshot_run(run, 1)?,
         vb_runtime::shard::InspectResponse::Found(_)
     ));

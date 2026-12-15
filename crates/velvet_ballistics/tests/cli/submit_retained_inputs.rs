@@ -1,3 +1,8 @@
+#[cfg(test)]
+#[macro_use]
+#[path = "../support/test_assertions.rs"]
+mod test_assertions;
+
 use std::{fs, path::Path, process::Command};
 use vb_core::{RunId, SlotValue, Taint};
 use vb_storage::{AcceptedArtifact, EventSeq, FjallJournal, JournalEvent};
@@ -21,15 +26,15 @@ fn submit(
         .arg(db)
         .args(["--durability", mode, "--emit", "yaml"])
         .output()?;
-    assert_eq!(
+    check_assert_eq!(
         result.status.code(),
         Some(0),
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    assert!(result.stderr.is_empty());
+    check_condition!(result.stderr.is_empty());
     let receipt: serde_json::Value = serde_saphyr::from_str(&String::from_utf8(result.stdout)?)?;
-    assert_eq!(
+    check_assert_eq!(
         receipt.get("status").and_then(serde_json::Value::as_str),
         Some("submitted")
     );
@@ -50,7 +55,7 @@ fn execute_retained(
         .compiled_ir(retained.artifact_digest())?
         .ok_or("missing artifact")?;
     let artifact: AcceptedArtifact = postcard::from_bytes(&artifact_record.ir)?;
-    assert_eq!(
+    check_assert_eq!(
         vb_storage::admission::accepted_artifact_digest(&artifact)?,
         retained.artifact_digest()
     );
@@ -84,7 +89,7 @@ fn submitted_values_survive_process_exit_and_reopen_and_drive_numeric_ir() -> Te
                 let retained = journal
                     .run_inputs(run)?
                     .ok_or("missing inputs after reopen")?;
-                assert_eq!(
+                check_assert_eq!(
                     retained
                         .inputs()
                         .iter()
@@ -94,7 +99,7 @@ fn submitted_values_survive_process_exit_and_reopen_and_drive_numeric_ir() -> Te
                 );
                 let events = journal.events_for_run(run)?;
                 if mode == "none" {
-                    assert!(events.is_empty());
+                    check_condition!(events.is_empty());
                 } else {
                     let header = journal.run_header(run)?.ok_or("missing run header")?;
                     let artifact_record = journal
@@ -107,7 +112,7 @@ fn submitted_values_survive_process_exit_and_reopen_and_drive_numeric_ir() -> Te
                     } else {
                         vb_core::RuntimePolicy::Journaled
                     };
-                    assert_eq!(
+                    check_assert_eq!(
                         events,
                         vec![
                             JournalEvent::RunAccepted {
@@ -154,7 +159,7 @@ fn submitted_values_survive_process_exit_and_reopen_and_drive_numeric_ir() -> Te
                     let admission = events.get(1).ok_or("missing admission")?;
                     retained.validate_admission(admission)?;
                 }
-                assert_eq!(
+                check_assert_eq!(
                     execute_retained(&journal, run)?,
                     vb_core::engine::EngineSignal::Finished(SlotValue::I64(value), Taint::Clean)
                 );
@@ -186,13 +191,13 @@ fn dangling_arena_input_is_rejected_before_creating_database() -> TestResult {
             .arg(&db)
             .args(["--durability", mode])
             .output()?;
-        assert_eq!(result.status.code(), Some(2));
-        assert!(result.stdout.is_empty());
-        assert_eq!(
+        check_assert_eq!(result.status.code(), Some(2));
+        check_condition!(result.stdout.is_empty());
+        check_assert_eq!(
             String::from_utf8_lossy(&result.stderr),
             "runtime input schema mismatch\n"
         );
-        assert!(!db.try_exists()?);
+        check_condition!(!db.try_exists()?);
     }
     Ok(())
 }

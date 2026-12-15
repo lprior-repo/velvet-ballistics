@@ -6,7 +6,7 @@ fn real_budget_error() -> Result<vb_core::WorkflowError, String> {
     let contract = vb_core::ResourceContract::DEFAULT;
     match vb_core::budget::WholeWorkflowBudget::compute(&nodes, entry, &contract) {
         Err(e) => {
-            assert_eq!(
+            check_assert_eq!(
                 e,
                 vb_core::WorkflowError::EntryOutOfBounds {
                     entry: vb_core::StepIdx::new(0)
@@ -24,7 +24,7 @@ fn budget_error_fatal_in_full_profile() -> Result<(), String> {
     let mut checks = vec!["yaml_parse", "compilation", "ir_validation"];
     let mut warnings: Vec<String> = vec![];
     let result = record_budget_result(VerifyProfile::Full, Err(error), &mut checks, &mut warnings);
-    assert_eq!(checks, vec!["yaml_parse", "compilation", "ir_validation"]);
+    check_assert_eq!(checks, vec!["yaml_parse", "compilation", "ir_validation"]);
     match result {
         Err(VerifyError::BudgetPolicy(message)) => {
             let expected = format!(
@@ -60,7 +60,7 @@ fn budget_error_warning_in_standard_profile() -> Result<(), String> {
         &mut checks,
         &mut warnings,
     );
-    assert_eq!(checks, vec!["yaml_parse", "compilation", "ir_validation"]);
+    check_assert_eq!(checks, vec!["yaml_parse", "compilation", "ir_validation"]);
     match result {
         Ok(()) => {
             if warnings.len() != 1 {

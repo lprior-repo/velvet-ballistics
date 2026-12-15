@@ -72,53 +72,57 @@ mod tests {
     }
 
     #[test]
-    fn exact_exception_matches_repository_path() {
+    fn exact_exception_matches_repository_path() -> Result<(), Box<dyn std::error::Error>> {
         let cfg = config_with_rules(vec![LegacyAllowRule::RepositoryPath {
             path: "src/old.rs".into(),
         }]);
-        let ex = exact_exception("src/old.rs", &cfg).unwrap();
-        assert_eq!(
+        let ex = exact_exception("src/old.rs", &cfg).ok_or("missing allowlist exception")?;
+        check_assert_eq!(
             ex,
             LegacyException::RepositoryPath {
                 path: "src/old.rs".into()
             }
         );
+        Ok(())
     }
 
     #[test]
-    fn exact_exception_matches_master_filename() {
+    fn exact_exception_matches_master_filename() -> Result<(), Box<dyn std::error::Error>> {
         let cfg = config_with_rules(vec![LegacyAllowRule::MasterFilename {
             filename: "legacy.md".into(),
         }]);
-        let ex = exact_exception("legacy.md", &cfg).unwrap();
-        assert_eq!(
+        let ex = exact_exception("legacy.md", &cfg).ok_or("missing allowlist exception")?;
+        check_assert_eq!(
             ex,
             LegacyException::MasterFilename {
                 filename: "legacy.md".into()
             }
         );
+        Ok(())
     }
 
     #[test]
-    fn exact_exception_matches_migration_reference() {
+    fn exact_exception_matches_migration_reference() -> Result<(), Box<dyn std::error::Error>> {
         let cfg = config_with_rules(vec![LegacyAllowRule::MigrationReference {
             label: "mig1".into(),
             artifact: "file.toml".into(),
             legacy_text: "old-name".into(),
         }]);
-        let ex = exact_exception("mig1 file.toml old-name", &cfg).unwrap();
+        let ex = exact_exception("mig1 file.toml old-name", &cfg)
+            .ok_or("missing allowlist exception")?;
         match ex {
             LegacyException::MigrationReference {
                 label,
                 artifact,
                 legacy_text,
             } => {
-                assert_eq!(label, "mig1");
-                assert_eq!(artifact, "file.toml");
-                assert_eq!(legacy_text, "old-name");
+                check_assert_eq!(label, "mig1");
+                check_assert_eq!(artifact, "file.toml");
+                check_assert_eq!(legacy_text, "old-name");
             }
-            _ => panic!("wrong exception variant"),
+            _ => return Err("wrong exception variant".into()),
         }
+        Ok(())
     }
 
     #[test]

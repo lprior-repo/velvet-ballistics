@@ -11,15 +11,20 @@ use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::ShardConfig;
 
 #[test]
-fn connect_ipc_rejects_nonexistent_socket() -> Result<(), &'static str> {
+fn connect_ipc_rejects_nonexistent_socket() -> proptest::test_runner::TestCaseResult {
     let error = IpcClient::connect(&temp_socket_path("absent"))
         .err()
-        .ok_or("connecting to a nonexistent socket must fail")?;
-    assert!(
-        matches!(&error, IpcClientError::ConnectFailed { source } if source.kind() == std::io::ErrorKind::NotFound)
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(
+                "connecting to a nonexistent socket must fail",
+            )
+        })?;
+    proptest::prop_assert!(
+        matches!(&error, IpcClientError::ConnectFailed { source } if source.kind() == std::io::ErrorKind::NotFound),
+        "expected ConnectFailed"
     );
     let message = error.to_string();
-    assert!(
+    proptest::prop_assert!(
         message.contains("connect failed"),
         "error message should mention connect failed, got: {message}"
     );
@@ -203,294 +208,270 @@ impl Drop for CleanupPath<'_> {
     }
 }
 
-fn make_runtime() -> Runtime {
-    let mut config = ShardConfig::default();
-    config.policy = vb_core::policy::RuntimePolicy::Relaxed;
+fn make_runtime() -> Result<Runtime, vb_runtime::RuntimeError> {
+    let config = ShardConfig {
+        policy: vb_core::policy::RuntimePolicy::Relaxed,
+        ..ShardConfig::default()
+    };
     Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)
-        .expect("valid test configuration")
 }
 
 #[test]
-fn send_command_with_valid_payload_succeeds() {
+fn send_command_with_valid_payload_succeeds() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).unwrap();
-    let mut runtime = make_runtime();
-    let mut client = IpcClient::connect(&path).unwrap();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
+    let mut client = IpcClient::connect(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .unwrap();
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
     let payload = crate::IpcPayload::Health;
-    client
-        .send_command(crate::IpcCommand::Health, 1, &payload)
-        .unwrap();
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .unwrap();
+    client.send_command(crate::IpcCommand::Health, 1, &payload)?;
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
-    let (header, response) = client
-        .recv_response(crate::MaxPayloadBytes::DEFAULT)
-        .unwrap();
-    assert_eq!(header.command, crate::IpcCommand::Health);
-    assert_eq!(header.correlation, 1);
-    assert_eq!(response, IpcResponse::Healthy);
+    let (header, response) = client.recv_response(crate::MaxPayloadBytes::DEFAULT)?;
+    proptest::prop_assert_eq!(header.command, crate::IpcCommand::Health);
+    proptest::prop_assert_eq!(header.correlation, 1);
+    proptest::prop_assert_eq!(response, IpcResponse::Healthy);
+    Ok(())
 }
 
 #[test]
-fn send_raw_sends_bytes_correctly() {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
-    server_stream
-        .set_read_timeout(Some(std::time::Duration::from_millis(100)))
-        .unwrap();
+fn send_raw_sends_bytes_correctly() -> proptest::test_runner::TestCaseResult {
+    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
+    server_stream.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
     let mut client = IpcClient {
         stream: client_stream,
     };
     let payload = b"hello raw";
-    client
-        .send_raw(crate::IpcCommand::Health, 42, payload)
-        .unwrap();
+    client.send_raw(crate::IpcCommand::Health, 42, payload)?;
 
     let mut buf = vec![0u8; crate::IPC_HEADER_LEN + payload.len()];
-    server_stream
-        .read_exact(&mut buf)
-        .expect("send_raw should write bytes to the stream");
+    server_stream.read_exact(&mut buf)?;
 
     let header = crate::IpcFrameHeader::decode(
-        &buf[..crate::IPC_HEADER_LEN].try_into().unwrap(),
+        buf.get(..crate::IPC_HEADER_LEN)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("short header"))?
+            .try_into()?,
         crate::MaxPayloadBytes::DEFAULT,
-    )
-    .unwrap();
-    assert_eq!(header.command, crate::IpcCommand::Health);
-    assert_eq!(header.correlation, 42);
-    assert_eq!(header.payload_len, payload.len() as u32);
-    assert_eq!(&buf[crate::IPC_HEADER_LEN..], payload.as_slice());
+    )?;
+    proptest::prop_assert_eq!(header.command, crate::IpcCommand::Health);
+    proptest::prop_assert_eq!(header.correlation, 42);
+    proptest::prop_assert_eq!(header.payload_len, u32::try_from(payload.len())?);
+    proptest::prop_assert_eq!(buf.get(crate::IPC_HEADER_LEN..), Some(payload.as_slice()));
+    Ok(())
 }
 
 #[test]
-fn recv_response_header_reads_valid_header() {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
+fn recv_response_header_reads_valid_header() -> proptest::test_runner::TestCaseResult {
+    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
     let mut client = IpcClient {
         stream: client_stream,
     };
 
     let header = crate::IpcFrameHeader::new(crate::IpcCommand::Health, 0, 7, 0);
-    let encoded = header.encode().unwrap();
-    server_stream.write_all(&encoded).unwrap();
-    server_stream.flush().unwrap();
+    let encoded = header.encode()?;
+    server_stream.write_all(&encoded)?;
+    server_stream.flush()?;
 
-    let received = client.recv_response_header().unwrap();
-    assert_eq!(received.command, crate::IpcCommand::Health);
-    assert_eq!(received.correlation, 7);
-    assert_eq!(received.payload_len, 0);
+    let received = client.recv_response_header()?;
+    proptest::prop_assert_eq!(received.command, crate::IpcCommand::Health);
+    proptest::prop_assert_eq!(received.correlation, 7);
+    proptest::prop_assert_eq!(received.payload_len, 0);
+    Ok(())
 }
 
 #[test]
-fn recv_response_payload_reads_matching_payload() {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
+fn recv_response_payload_reads_matching_payload() -> proptest::test_runner::TestCaseResult {
+    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
     let mut client = IpcClient {
         stream: client_stream,
     };
 
     let payload = b"payload data";
-    let header = crate::IpcFrameHeader::new(crate::IpcCommand::Health, 0, 1, payload.len() as u32);
-    let encoded = header.encode().unwrap();
-    server_stream.write_all(&encoded).unwrap();
-    server_stream.write_all(payload).unwrap();
-    server_stream.flush().unwrap();
+    let header = crate::IpcFrameHeader::new(
+        crate::IpcCommand::Health,
+        0,
+        1,
+        u32::try_from(payload.len())?,
+    );
+    let encoded = header.encode()?;
+    server_stream.write_all(&encoded)?;
+    server_stream.write_all(payload)?;
+    server_stream.flush()?;
 
-    let received_header = client.recv_response_header().unwrap();
-    let received_payload = client.recv_response_payload(&received_header).unwrap();
-    assert_eq!(received_payload, payload);
+    let received_header = client.recv_response_header()?;
+    let received_payload = client.recv_response_payload(&received_header)?;
+    proptest::prop_assert_eq!(received_payload, payload);
+    Ok(())
 }
 
 #[test]
-fn recv_response_returns_full_frame() {
+fn recv_response_returns_full_frame() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).unwrap();
-    let mut runtime = make_runtime();
-    let mut client = IpcClient::connect(&path).unwrap();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
+    let mut client = IpcClient::connect(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .unwrap();
-    client.health(99).unwrap();
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .unwrap();
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
+    client.health(99)?;
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
-    let (header, response) = client
-        .recv_response(crate::MaxPayloadBytes::DEFAULT)
-        .unwrap();
-    assert_eq!(header.command, crate::IpcCommand::Health);
-    assert_eq!(header.correlation, 99);
-    assert_eq!(response, IpcResponse::Healthy);
+    let (header, response) = client.recv_response(crate::MaxPayloadBytes::DEFAULT)?;
+    proptest::prop_assert_eq!(header.command, crate::IpcCommand::Health);
+    proptest::prop_assert_eq!(header.correlation, 99);
+    proptest::prop_assert_eq!(response, IpcResponse::Healthy);
+    Ok(())
 }
 
 #[test]
-fn health_sends_command_and_receives_healthy() {
+fn health_sends_command_and_receives_healthy() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).unwrap();
-    let mut runtime = make_runtime();
-    let mut client = IpcClient::connect(&path).unwrap();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
+    let mut client = IpcClient::connect(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .unwrap();
-    client.health(101).unwrap();
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .unwrap();
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
+    client.health(101)?;
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
-    let (header, response) = client
-        .recv_response(crate::MaxPayloadBytes::DEFAULT)
-        .unwrap();
-    assert_eq!(header.command, crate::IpcCommand::Health);
-    assert_eq!(header.correlation, 101);
-    assert_eq!(response, IpcResponse::Healthy);
+    let (header, response) = client.recv_response(crate::MaxPayloadBytes::DEFAULT)?;
+    proptest::prop_assert_eq!(header.command, crate::IpcCommand::Health);
+    proptest::prop_assert_eq!(header.correlation, 101);
+    proptest::prop_assert_eq!(response, IpcResponse::Healthy);
+    Ok(())
 }
 
 #[test]
-fn shutdown_sends_shutdown_command() {
+fn shutdown_sends_shutdown_command() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).unwrap();
-    let mut runtime = make_runtime();
-    let mut client = IpcClient::connect(&path).unwrap();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
+    let mut client = IpcClient::connect(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .unwrap();
-    client.shutdown(202).unwrap();
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .unwrap();
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
+    client.shutdown(202)?;
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
-    let (header, response) = client
-        .recv_response(crate::MaxPayloadBytes::DEFAULT)
-        .unwrap();
-    assert_eq!(header.command, crate::IpcCommand::Shutdown);
-    assert_eq!(header.correlation, 202);
-    assert_eq!(response, IpcResponse::ShuttingDown);
+    let (header, response) = client.recv_response(crate::MaxPayloadBytes::DEFAULT)?;
+    proptest::prop_assert_eq!(header.command, crate::IpcCommand::Shutdown);
+    proptest::prop_assert_eq!(header.correlation, 202);
+    proptest::prop_assert_eq!(response, IpcResponse::ShuttingDown);
+    Ok(())
 }
 
 #[test]
-fn send_command_writes_bytes_to_stream() {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
-    server_stream
-        .set_read_timeout(Some(std::time::Duration::from_millis(100)))
-        .unwrap();
+fn send_command_writes_bytes_to_stream() -> proptest::test_runner::TestCaseResult {
+    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
+    server_stream.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
     let mut client = IpcClient {
         stream: client_stream,
     };
     let payload = crate::IpcPayload::Health;
-    client
-        .send_command(crate::IpcCommand::Health, 77, &payload)
-        .unwrap();
+    client.send_command(crate::IpcCommand::Health, 77, &payload)?;
 
     let mut buf = vec![0u8; crate::IPC_HEADER_LEN];
-    server_stream
-        .read_exact(&mut buf)
-        .expect("send_command should write header bytes");
+    server_stream.read_exact(&mut buf)?;
     let header =
-        crate::IpcFrameHeader::decode(&buf.try_into().unwrap(), crate::MaxPayloadBytes::DEFAULT)
-            .unwrap();
-    assert_eq!(header.command, crate::IpcCommand::Health);
-    assert_eq!(header.correlation, 77);
+        crate::IpcFrameHeader::decode(buf.as_slice().try_into()?, crate::MaxPayloadBytes::DEFAULT)?;
+    proptest::prop_assert_eq!(header.command, crate::IpcCommand::Health);
+    proptest::prop_assert_eq!(header.correlation, 77);
+    Ok(())
 }
 
 #[test]
-fn health_writes_bytes_to_stream() {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
-    server_stream
-        .set_read_timeout(Some(std::time::Duration::from_millis(100)))
-        .unwrap();
+fn health_writes_bytes_to_stream() -> proptest::test_runner::TestCaseResult {
+    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
+    server_stream.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
     let mut client = IpcClient {
         stream: client_stream,
     };
-    client.health(88).unwrap();
+    client.health(88)?;
 
     let mut buf = vec![0u8; crate::IPC_HEADER_LEN];
-    server_stream
-        .read_exact(&mut buf)
-        .expect("health should write header bytes");
+    server_stream.read_exact(&mut buf)?;
     let header =
-        crate::IpcFrameHeader::decode(&buf.try_into().unwrap(), crate::MaxPayloadBytes::DEFAULT)
-            .unwrap();
-    assert_eq!(header.command, crate::IpcCommand::Health);
-    assert_eq!(header.correlation, 88);
+        crate::IpcFrameHeader::decode(buf.as_slice().try_into()?, crate::MaxPayloadBytes::DEFAULT)?;
+    proptest::prop_assert_eq!(header.command, crate::IpcCommand::Health);
+    proptest::prop_assert_eq!(header.correlation, 88);
+    Ok(())
 }
 
 #[test]
-fn shutdown_writes_bytes_to_stream() {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
-    server_stream
-        .set_read_timeout(Some(std::time::Duration::from_millis(100)))
-        .unwrap();
+fn shutdown_writes_bytes_to_stream() -> proptest::test_runner::TestCaseResult {
+    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
+    server_stream.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
     let mut client = IpcClient {
         stream: client_stream,
     };
-    client.shutdown(99).unwrap();
+    client.shutdown(99)?;
 
     let mut buf = vec![0u8; crate::IPC_HEADER_LEN];
-    server_stream
-        .read_exact(&mut buf)
-        .expect("shutdown should write header bytes");
+    server_stream.read_exact(&mut buf)?;
     let header =
-        crate::IpcFrameHeader::decode(&buf.try_into().unwrap(), crate::MaxPayloadBytes::DEFAULT)
-            .unwrap();
-    assert_eq!(header.command, crate::IpcCommand::Shutdown);
-    assert_eq!(header.correlation, 99);
+        crate::IpcFrameHeader::decode(buf.as_slice().try_into()?, crate::MaxPayloadBytes::DEFAULT)?;
+    proptest::prop_assert_eq!(header.command, crate::IpcCommand::Shutdown);
+    proptest::prop_assert_eq!(header.correlation, 99);
+    Ok(())
 }
 
 #[test]
-fn recv_response_header_fails_with_frame_error_on_bad_magic() {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
+fn recv_response_header_fails_with_frame_error_on_bad_magic()
+-> proptest::test_runner::TestCaseResult {
+    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
     let mut client = IpcClient {
         stream: client_stream,
     };
 
     let mut bad_header = [0u8; crate::IPC_HEADER_LEN];
     bad_header[..4].copy_from_slice(&0xDEAD_BEEF_u32.to_le_bytes());
-    server_stream.write_all(&bad_header).unwrap();
-    server_stream.flush().unwrap();
+    server_stream.write_all(&bad_header)?;
+    server_stream.flush()?;
 
     let result = client.recv_response_header();
-    let err = result.unwrap_err();
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("expected invalid header to be rejected")
+    })?;
     let msg = err.to_string();
-    assert!(
+    proptest::prop_assert!(
         msg.contains("frame error"),
         "expected frame error, got {msg}"
     );
+    Ok(())
 }
 
 #[test]
-fn recv_response_payload_fails_on_short_read() {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
+fn recv_response_payload_fails_on_short_read() -> proptest::test_runner::TestCaseResult {
+    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
     let mut client = IpcClient {
         stream: client_stream,
     };
 
     let header = crate::IpcFrameHeader::new(crate::IpcCommand::Health, 0, 1, 10);
-    let encoded = header.encode().unwrap();
-    server_stream.write_all(&encoded).unwrap();
-    server_stream.write_all(b"abc").unwrap();
-    server_stream.flush().unwrap();
+    let encoded = header.encode()?;
+    server_stream.write_all(&encoded)?;
+    server_stream.write_all(b"abc")?;
+    server_stream.flush()?;
     drop(server_stream);
 
-    let received_header = client.recv_response_header().unwrap();
+    let received_header = client.recv_response_header()?;
     let result = client.recv_response_payload(&received_header);
     let Err(IpcClientError::FrameError { source }) = result else {
-        panic!("expected FrameError, got {:?}", result);
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected FrameError, got {:?}",
+            result
+        )));
     };
-    assert_eq!(source, crate::IpcError::PayloadDecodeFailed);
+    proptest::prop_assert_eq!(source, crate::IpcError::PayloadDecodeFailed);
+    Ok(())
 }
 
 #[test]
-fn send_command_fails_with_io_error_on_broken_pipe() {
-    let (client_stream, server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
+fn send_command_fails_with_io_error_on_broken_pipe() -> proptest::test_runner::TestCaseResult {
+    let (client_stream, server_stream) = std::os::unix::net::UnixStream::pair()?;
     let mut client = IpcClient {
         stream: client_stream,
     };
@@ -499,100 +480,114 @@ fn send_command_fails_with_io_error_on_broken_pipe() {
     let payload = crate::IpcPayload::Health;
     let result = client.send_command(crate::IpcCommand::Health, 1, &payload);
     let Err(IpcClientError::IoError { source }) = result else {
-        panic!("expected IoError, got {:?}", result);
+        return Err(proptest::test_runner::TestCaseError::fail(format!(
+            "expected IoError, got {:?}",
+            result
+        )));
     };
-    assert_eq!(source.kind(), std::io::ErrorKind::BrokenPipe);
+    proptest::prop_assert_eq!(source.kind(), std::io::ErrorKind::BrokenPipe);
+    Ok(())
 }
 
 #[test]
-fn recv_response_fails_when_header_decode_fails() {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
+fn recv_response_fails_when_header_decode_fails() -> proptest::test_runner::TestCaseResult {
+    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
     let mut client = IpcClient {
         stream: client_stream,
     };
 
     let mut bad_header = [0u8; crate::IPC_HEADER_LEN];
     bad_header[..4].copy_from_slice(&0xDEAD_BEEF_u32.to_le_bytes());
-    server_stream.write_all(&bad_header).unwrap();
-    server_stream.flush().unwrap();
+    server_stream.write_all(&bad_header)?;
+    server_stream.flush()?;
 
     let result = client.recv_response(crate::MaxPayloadBytes::DEFAULT);
-    let err = result.unwrap_err();
+    let err = result.err().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("expected invalid header to be rejected")
+    })?;
     let msg = err.to_string();
-    assert!(
+    proptest::prop_assert!(
         msg.contains("frame error"),
         "expected frame error, got {msg}"
     );
+    Ok(())
 }
 
 #[test]
-fn top_level_send_command_delegates_and_writes_bytes() {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
-    server_stream
-        .set_read_timeout(Some(std::time::Duration::from_millis(100)))
-        .unwrap();
+fn top_level_send_command_delegates_and_writes_bytes() -> proptest::test_runner::TestCaseResult {
+    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
+    server_stream.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;
     let mut client = IpcClient {
         stream: client_stream,
     };
     let payload = crate::IpcPayload::Health;
-    send_command(&mut client, crate::IpcCommand::Health, 55, &payload).unwrap();
+    send_command(&mut client, crate::IpcCommand::Health, 55, &payload)?;
 
     let mut buf = vec![0u8; crate::IPC_HEADER_LEN];
-    server_stream
-        .read_exact(&mut buf)
-        .expect("top-level send_command should write bytes");
+    server_stream.read_exact(&mut buf)?;
     let header =
-        crate::IpcFrameHeader::decode(&buf.try_into().unwrap(), crate::MaxPayloadBytes::DEFAULT)
-            .unwrap();
-    assert_eq!(header.command, crate::IpcCommand::Health);
-    assert_eq!(header.correlation, 55);
+        crate::IpcFrameHeader::decode(buf.as_slice().try_into()?, crate::MaxPayloadBytes::DEFAULT)?;
+    proptest::prop_assert_eq!(header.command, crate::IpcCommand::Health);
+    proptest::prop_assert_eq!(header.correlation, 55);
+    Ok(())
 }
 
 #[test]
-fn top_level_recv_response_delegates_and_decodes() {
-    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair().unwrap();
+fn top_level_recv_response_delegates_and_decodes() -> proptest::test_runner::TestCaseResult {
+    let (client_stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
     let mut client = IpcClient {
         stream: client_stream,
     };
 
     let response = crate::server::IpcResponse::Healthy;
-    let payload = postcard::to_allocvec(&response).unwrap();
-    let header = crate::IpcFrameHeader::new(crate::IpcCommand::Health, 0, 1, payload.len() as u32);
-    server_stream.write_all(&header.encode().unwrap()).unwrap();
-    server_stream.write_all(&payload).unwrap();
-    server_stream.flush().unwrap();
+    let payload = postcard::to_allocvec(&response)?;
+    let header = crate::IpcFrameHeader::new(
+        crate::IpcCommand::Health,
+        0,
+        1,
+        u32::try_from(payload.len())?,
+    );
+    server_stream.write_all(&header.encode()?)?;
+    server_stream.write_all(&payload)?;
+    server_stream.flush()?;
 
     let (received_header, received_response) =
-        recv_response(&mut client, crate::MaxPayloadBytes::DEFAULT).unwrap();
-    assert_eq!(received_header.command, crate::IpcCommand::Health);
-    assert_eq!(received_response, crate::server::IpcResponse::Healthy);
+        recv_response(&mut client, crate::MaxPayloadBytes::DEFAULT)?;
+    proptest::prop_assert_eq!(received_header.command, crate::IpcCommand::Health);
+    proptest::prop_assert_eq!(received_response, crate::server::IpcResponse::Healthy);
+    Ok(())
 }
 
 #[test]
-fn send_command_writes_bytes_to_server_accepted_stream() {
+fn send_command_writes_bytes_to_server_accepted_stream() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).unwrap();
-    let mut runtime = make_runtime();
-    let mut client = IpcClient::connect(&path).unwrap();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
+    let mut client = IpcClient::connect(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .unwrap();
-    assert_eq!(server.client_count(), 1);
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
+    proptest::prop_assert_eq!(server.client_count(), 1);
 
     let payload = crate::IpcPayload::Health;
-    let encoded_payload = postcard::to_allocvec(&payload).unwrap();
-    client
-        .send_command(crate::IpcCommand::Health, 1, &payload)
-        .unwrap();
+    let encoded_payload = postcard::to_allocvec(&payload)?;
+    client.send_command(crate::IpcCommand::Health, 1, &payload)?;
 
-    let server_stream = server.client_stream_mut(1).unwrap();
+    let server_stream = server
+        .client_stream_mut(1)
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing accepted client"))?;
     let mut buf = vec![0u8; crate::IPC_HEADER_LEN];
     let mut total_read = 0usize;
     for _ in 0..100_000 {
-        match server_stream.read(&mut buf[total_read..]) {
-            Ok(0) => panic!("unexpected EOF reading from server stream"),
+        match server_stream.read(
+            buf.get_mut(total_read..)
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("read overflow"))?,
+        ) {
+            Ok(0) => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "unexpected EOF reading from server stream",
+                ));
+            }
             Ok(n) => {
                 total_read += n;
                 if total_read >= crate::IPC_HEADER_LEN {
@@ -604,23 +599,34 @@ fn send_command_writes_bytes_to_server_accepted_stream() {
                 std::hint::spin_loop();
                 continue;
             }
-            Err(e) => panic!("read error from server stream: {e}"),
+            Err(e) => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "read error from server stream: {e}"
+                )));
+            }
         }
     }
-    assert_eq!(total_read, crate::IPC_HEADER_LEN);
+    proptest::prop_assert_eq!(total_read, crate::IPC_HEADER_LEN);
 
     let header =
-        crate::IpcFrameHeader::decode(&buf.try_into().unwrap(), crate::MaxPayloadBytes::DEFAULT)
-            .unwrap();
-    assert_eq!(header.command, crate::IpcCommand::Health);
-    assert_eq!(header.correlation, 1);
-    assert_eq!(header.payload_len, encoded_payload.len() as u32);
+        crate::IpcFrameHeader::decode(buf.as_slice().try_into()?, crate::MaxPayloadBytes::DEFAULT)?;
+    proptest::prop_assert_eq!(header.command, crate::IpcCommand::Health);
+    proptest::prop_assert_eq!(header.correlation, 1);
+    proptest::prop_assert_eq!(header.payload_len, u32::try_from(encoded_payload.len())?);
 
     let mut payload_buf = vec![0u8; encoded_payload.len()];
     total_read = 0;
     for _ in 0..100_000 {
-        match server_stream.read(&mut payload_buf[total_read..]) {
-            Ok(0) => panic!("unexpected EOF reading payload from server stream"),
+        match server_stream.read(
+            payload_buf
+                .get_mut(total_read..)
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("read overflow"))?,
+        ) {
+            Ok(0) => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "unexpected EOF reading payload from server stream",
+                ));
+            }
             Ok(n) => {
                 total_read += n;
                 if total_read >= encoded_payload.len() {
@@ -632,14 +638,19 @@ fn send_command_writes_bytes_to_server_accepted_stream() {
                 std::hint::spin_loop();
                 continue;
             }
-            Err(e) => panic!("read error from server stream payload: {e}"),
+            Err(e) => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "read error from server stream payload: {e}"
+                )));
+            }
         }
     }
-    assert_eq!(payload_buf, encoded_payload);
+    proptest::prop_assert_eq!(payload_buf, encoded_payload);
+    Ok(())
 }
 
 #[test]
-fn send_raw_rejects_payload_exceeding_default_max() -> std::io::Result<()> {
+fn send_raw_rejects_payload_exceeding_default_max() -> proptest::test_runner::TestCaseResult {
     let (client_stream, _server_stream) = std::os::unix::net::UnixStream::pair()?;
     let mut client = IpcClient {
         stream: client_stream,
@@ -648,7 +659,7 @@ fn send_raw_rejects_payload_exceeding_default_max() -> std::io::Result<()> {
     let limit = crate::MaxPayloadBytes::DEFAULT.get();
     let oversized = vec![0u8; limit.saturating_add(1)];
     let result = client.send_raw(crate::IpcCommand::Health, 1, &oversized);
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(IpcClientError::FrameError {
@@ -662,7 +673,7 @@ fn send_raw_rejects_payload_exceeding_default_max() -> std::io::Result<()> {
 
 #[test]
 fn recv_response_rejects_trailing_bytes_after_valid_response()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     let (stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
     let mut client = IpcClient { stream };
     let mut payload = postcard::to_allocvec(&IpcResponse::Healthy)?;
@@ -674,7 +685,7 @@ fn recv_response_rejects_trailing_bytes_after_valid_response()
     server_stream.flush()?;
 
     let result = client.recv_response(crate::MaxPayloadBytes::DEFAULT);
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(IpcClientError::FrameError {
@@ -687,8 +698,7 @@ fn recv_response_rejects_trailing_bytes_after_valid_response()
 }
 
 #[test]
-fn recv_response_header_bounded_enforces_explicit_limit() -> Result<(), Box<dyn std::error::Error>>
-{
+fn recv_response_header_bounded_enforces_explicit_limit() -> proptest::test_runner::TestCaseResult {
     let (stream, mut server_stream) = std::os::unix::net::UnixStream::pair()?;
     let mut client = IpcClient { stream };
     let header = crate::IpcFrameHeader::new(crate::IpcCommand::Health, 0, 12, 64);
@@ -697,7 +707,7 @@ fn recv_response_header_bounded_enforces_explicit_limit() -> Result<(), Box<dyn 
 
     let limit = crate::MaxPayloadBytes::new(NonZeroUsize::MIN);
     let result = client.recv_response_header_bounded(limit);
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(IpcClientError::FrameError {
@@ -714,23 +724,23 @@ fn recv_response_header_bounded_enforces_explicit_limit() -> Result<(), Box<dyn 
 
 #[test]
 fn connect_sets_default_io_timeouts_and_recv_times_out_on_stalled_peer()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("client");
     let _cleanup = CleanupPath(&path);
     let _server = IpcServer::bind(&path)?;
     let mut client = IpcClient::connect(&path)?;
-    assert_eq!(
+    proptest::prop_assert_eq!(
         client.stream.read_timeout()?,
         Some(IpcClient::DEFAULT_IO_TIMEOUT)
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         client.stream.write_timeout()?,
         Some(IpcClient::DEFAULT_IO_TIMEOUT)
     );
     client.set_read_timeout(Some(Duration::from_millis(25)))?;
     client.set_write_timeout(Some(Duration::from_millis(25)))?;
     let result = client.recv_response(crate::MaxPayloadBytes::DEFAULT);
-    assert!(
+    proptest::prop_assert!(
         matches!(
             result,
             Err(IpcClientError::FrameError {

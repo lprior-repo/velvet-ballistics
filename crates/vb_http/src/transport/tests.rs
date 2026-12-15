@@ -3,7 +3,8 @@ use crate::test_support::with_response;
 use std::time::Duration;
 
 #[test]
-fn exchange_preserves_opaque_bytes_status_and_explicit_media_rules() -> crate::Result<()> {
+fn exchange_preserves_opaque_bytes_status_and_explicit_media_rules()
+-> proptest::test_runner::TestCaseResult {
     for (status, fields, json) in [
         (201, "", false),
         (201, "Content-Type: application/json\r\n", true),
@@ -37,14 +38,16 @@ fn exchange_preserves_opaque_bytes_status_and_explicit_media_rules() -> crate::R
         let mut wire =
             format!("HTTP/1.1 {status} Status\r\n{fields}Content-Length: 3\r\n\r\n",).into_bytes();
         wire.extend_from_slice(&[0xff, 0, 0x80]);
-        let limits = HttpLimits::new(3, 4096, Duration::from_secs(1))?;
-        let (result, capture) = with_response(wire, false, |endpoint| get_once(&endpoint, limits))?;
-        let observed = result?;
-        assert_eq!(observed.status(), status);
-        assert_eq!(observed.body(), &[0xff, 0, 0x80]);
-        assert_eq!(observed.has_json_media_type(), json, "{fields}");
-        assert_eq!(capture.accepted, 1);
-        assert_eq!(
+        let limits =
+            HttpLimits::new(3, 4096, Duration::from_secs(1)).map_err(crate::fixture_error)?;
+        let (result, capture) = with_response(wire, false, |endpoint| get_once(&endpoint, limits))
+            .map_err(crate::fixture_error)?;
+        let observed = result.map_err(crate::fixture_error)?;
+        proptest::prop_assert_eq!(observed.status(), status);
+        proptest::prop_assert_eq!(observed.body(), &[0xff, 0, 0x80]);
+        proptest::prop_assert_eq!(observed.has_json_media_type(), json, "{}", fields);
+        proptest::prop_assert_eq!(capture.accepted, 1);
+        proptest::prop_assert_eq!(
             capture.request.lines().next(),
             Some("GET /observed HTTP/1.1")
         );
@@ -53,7 +56,7 @@ fn exchange_preserves_opaque_bytes_status_and_explicit_media_rules() -> crate::R
 }
 
 #[test]
-fn body_framing_and_encoding_failures_remain_typed() -> crate::Result<()> {
+fn body_framing_and_encoding_failures_remain_typed() -> proptest::test_runner::TestCaseResult {
     let cases: &[(&[u8], Option<AttemptFailure>)] = &[
         (b"HTTP/1.1 200 OK\r\n\r\nabcd", None),
         (b"HTTP/1.1 200 OK\r\nContent-Encoding: IDENTITY\r\n\r\nabcd", None),
@@ -67,14 +70,21 @@ fn body_framing_and_encoding_failures_remain_typed() -> crate::Result<()> {
         (b"HTTP/1.1 200 OK\r\nContent-Encoding: identity, identity\r\n\r\n", Some(AttemptFailure::Encoding)),
     ];
     for &(wire, expected) in cases {
-        let limits = HttpLimits::new(4, 4096, Duration::from_secs(1))?;
+        let limits =
+            HttpLimits::new(4, 4096, Duration::from_secs(1)).map_err(crate::fixture_error)?;
         let (result, capture) =
-            with_response(wire.to_vec(), false, |endpoint| get_once(&endpoint, limits))?;
+            with_response(wire.to_vec(), false, |endpoint| get_once(&endpoint, limits))
+                .map_err(crate::fixture_error)?;
         match expected {
-            Some(error) => assert!(matches!(result, Err(actual) if actual == error), "{wire:?}"),
-            None => assert_eq!(result?.body(), b"abcd"),
+            Some(error) => {
+                proptest::prop_assert!(matches!(result, Err(actual) if actual == error), "{wire:?}")
+            }
+            None => {
+                let observed = result.map_err(crate::fixture_error)?;
+                proptest::prop_assert_eq!(observed.body(), b"abcd")
+            }
         }
-        assert_eq!(capture.accepted, 1);
+        proptest::prop_assert_eq!(capture.accepted, 1);
     }
     Ok(())
 }

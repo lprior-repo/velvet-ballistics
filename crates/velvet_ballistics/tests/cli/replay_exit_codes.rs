@@ -1,3 +1,8 @@
+#[cfg(test)]
+#[macro_use]
+#[path = "../support/test_assertions.rs"]
+mod test_assertions;
+
 #[path = "replay_exit_codes/support.rs"]
 mod support;
 #[path = "replay_exit_codes/wire.rs"]
@@ -23,19 +28,19 @@ fn assert_failure(fixture: &Fixture, code: i32, message: &str) -> TestResult {
     let before = fixture.records()?;
     for emit in ["text", "yaml", "postcard"] {
         let output = replay(fixture, emit)?;
-        assert_eq!(output.status.code(), Some(code));
-        assert!(output.stdout.is_empty());
+        check_assert_eq!(output.status.code(), Some(code));
+        check_condition!(output.stdout.is_empty());
         if emit == "text" {
-            assert_eq!(String::from_utf8(output.stderr)?, format!("{message}\n"));
+            check_assert_eq!(String::from_utf8(output.stderr)?, format!("{message}\n"));
         } else {
-            assert_eq!(
+            check_assert_eq!(
                 wire::decode(&output.stderr, emit)?,
                 serde_json::json!({
                     "success": false, "error": message
                 })
             );
         }
-        assert_eq!(fixture.records()?, before);
+        check_assert_eq!(fixture.records()?, before);
     }
     Ok(())
 }
@@ -46,15 +51,15 @@ fn current_issued_clean_replay_preserves_success_and_records() -> TestResult {
     let before = fixture.records()?;
     for emit in ["text", "yaml", "postcard"] {
         let output = replay(&fixture, emit)?;
-        assert_eq!(output.status.code(), Some(0));
-        assert!(output.stderr.is_empty());
+        check_assert_eq!(output.status.code(), Some(0));
+        check_condition!(output.stderr.is_empty());
         if emit == "text" {
-            assert_eq!(String::from_utf8(output.stdout)?, CLEAN_TEXT);
+            check_assert_eq!(String::from_utf8(output.stdout)?, CLEAN_TEXT);
         } else {
             let report = wire::decode(&output.stdout, emit)?;
             support::assert_success_report(&fixture, &report)?;
         }
-        assert_eq!(fixture.records()?, before);
+        check_assert_eq!(fixture.records()?, before);
     }
     Ok(())
 }
@@ -65,7 +70,7 @@ fn current_issued_replay_returns_eight_for_exact_typed_divergence() -> TestResul
     let journal = FjallJournal::open(&fixture.path, None)?;
     journal.append_strict(&fixture.started(4, 1))?;
     journal.append_strict(&fixture.started(5, 0))?;
-    assert!(matches!(recover_full_journal(&journal, fixture.run,
+    check_condition!(matches!(recover_full_journal(&journal, fixture.run,
         &mut ActionReplayTracker::new(), &[], &[]),
         Err(RecoveryError::ReplayDivergence { step, detail })
         if step == StepIdx::ZERO && detail == "step 0 executed before previous step 1"));
@@ -91,7 +96,7 @@ fn current_issued_sequence_gap_keeps_storage_exit_five() -> TestResult {
     )
     .err()
     .ok_or("gap accepted")?;
-    assert!(
+    check_condition!(
         matches!(&error, RecoveryError::Journal(JournalError::SequenceGap { expected, actual })
         if *expected == EventSeq::new(4) && *actual == EventSeq::new(5))
     );
@@ -108,7 +113,7 @@ fn real_storage_open_failure_keeps_exit_five_and_file_bytes() -> TestResult {
     let error = FjallJournal::open(&path, None)
         .err()
         .ok_or("file opened as database")?;
-    assert!(matches!(&error, JournalError::ProcessLockIo { .. }));
+    check_condition!(matches!(&error, JournalError::ProcessLockIo { .. }));
     let fixture = Fixture::at_path(path);
     let message = format!(
         "error opening journal at {}: {error}",
@@ -117,7 +122,7 @@ fn real_storage_open_failure_keeps_exit_five_and_file_bytes() -> TestResult {
     for emit in ["text", "yaml", "postcard"] {
         let output = replay(&fixture, emit)?;
         wire::assert_open_error(output, emit, &message)?;
-        assert_eq!(
+        check_assert_eq!(
             std::fs::read(&fixture.path)?,
             b"retained storage failure sentinel"
         );

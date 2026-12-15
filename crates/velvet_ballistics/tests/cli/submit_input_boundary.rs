@@ -1,3 +1,8 @@
+#[cfg(test)]
+#[macro_use]
+#[path = "../support/test_assertions.rs"]
+mod test_assertions;
+
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -47,13 +52,13 @@ fn malformed_decode_fails_all_durabilities() -> Result<(), Box<dyn std::error::E
         let inp = write_file(&dir, "in.bin", &[255])?;
         let db = db_path(&dir);
         let out = subprocess(&wf, &inp, &db, mode)?;
-        assert_eq!(out.status.code(), Some(2));
-        assert_eq!(out.stdout, b"");
-        assert_eq!(
+        check_assert_eq!(out.status.code(), Some(2));
+        check_assert_eq!(out.stdout, b"");
+        check_assert_eq!(
             out.stderr,
             b"INPUT_MAPPING_FAILED: input-bin decode failed\n"
         );
-        assert!(!Path::new(&db).try_exists()?);
+        check_condition!(!Path::new(&db).try_exists()?);
     }
     Ok(())
 }
@@ -66,13 +71,13 @@ fn encoded_empty_plus_garbage_fails_all_durabilities() -> Result<(), Box<dyn std
         let inp = write_file(&dir, "in.bin", &[0, 255])?;
         let db = db_path(&dir);
         let out = subprocess(&wf, &inp, &db, mode)?;
-        assert_eq!(out.status.code(), Some(2));
-        assert_eq!(out.stdout, b"");
-        assert_eq!(
+        check_assert_eq!(out.status.code(), Some(2));
+        check_assert_eq!(out.stdout, b"");
+        check_assert_eq!(
             out.stderr,
             b"INPUT_MAPPING_FAILED: input-bin decode failed\n"
         );
-        assert!(!Path::new(&db).try_exists()?);
+        check_condition!(!Path::new(&db).try_exists()?);
     }
     Ok(())
 }
@@ -86,13 +91,13 @@ fn excess_slots_fails_all_durabilities() -> Result<(), Box<dyn std::error::Error
         let inp = write_file(&dir, "in.bin", &encoded)?;
         let db = db_path(&dir);
         let out = subprocess(&wf, &inp, &db, mode)?;
-        assert_eq!(out.status.code(), Some(2));
-        assert_eq!(out.stdout, b"");
-        assert_eq!(
+        check_assert_eq!(out.status.code(), Some(2));
+        check_assert_eq!(out.stdout, b"");
+        check_assert_eq!(
             out.stderr,
             b"INPUT_MAPPING_FAILED: input slot count exceeds workflow slot count\n"
         );
-        assert!(!Path::new(&db).try_exists()?);
+        check_condition!(!Path::new(&db).try_exists()?);
     }
     Ok(())
 }
@@ -108,14 +113,14 @@ fn bool_kind_mismatch_fails_all_durabilities() -> Result<(), Box<dyn std::error:
         let inp = write_file(&dir, "in.bin", &encoded)?;
         let db = db_path(&dir);
         let out = subprocess(&wf, &inp, &db, mode)?;
-        assert_eq!(out.status.code(), Some(2));
-        assert_eq!(out.stdout, b"");
+        check_assert_eq!(out.status.code(), Some(2));
+        check_assert_eq!(out.stdout, b"");
         let expected = format!(
             "INPUT_MAPPING_FAILED: slot {:?} value kind mismatch, expected I64\n",
             slot.slot
         );
-        assert_eq!(out.stderr, expected.as_bytes());
-        assert!(!Path::new(&db).try_exists()?);
+        check_assert_eq!(out.stderr, expected.as_bytes());
+        check_condition!(!Path::new(&db).try_exists()?);
     }
     Ok(())
 }
@@ -146,16 +151,16 @@ fn test_submit_controls() -> Result<(), Box<dyn std::error::Error>> {
             let db = db_path(&dir);
 
             let out = subprocess(&wf_path, &inp_path, &db, mode)?;
-            assert_eq!(out.status.code(), Some(0));
-            assert!(out.stderr.is_empty());
+            check_assert_eq!(out.status.code(), Some(0));
+            check_condition!(out.stderr.is_empty());
 
             let compiled = compile_workflow(yaml.as_bytes())?;
             let journal = FjallJournal::open(&db, None)?;
             let headers = journal.run_headers()?;
-            assert_eq!(headers.len(), 1);
+            check_assert_eq!(headers.len(), 1);
             let header = headers.first().ok_or("missing header")?;
-            assert_eq!(header.compiled_digest, compiled.digest());
-            assert_eq!(header.status, 0);
+            check_assert_eq!(header.compiled_digest, compiled.digest());
+            check_assert_eq!(header.status, 0);
 
             let digest_hex = compiled
                 .digest()
@@ -170,12 +175,12 @@ fn test_submit_controls() -> Result<(), Box<dyn std::error::Error>> {
                 compiled.node_count(),
                 mode
             );
-            assert_eq!(String::from_utf8_lossy(&out.stdout), expected);
+            check_assert_eq!(String::from_utf8_lossy(&out.stdout), expected);
 
             let retained = journal
                 .run_inputs(header.run)?
                 .ok_or("missing retained inputs")?;
-            assert_eq!(retained.workflow_digest(), compiled.digest());
+            check_assert_eq!(retained.workflow_digest(), compiled.digest());
             let expected_values: Box<[SlotValue]> = if input.is_empty() {
                 Box::new([])
             } else {
@@ -187,18 +192,18 @@ fn test_submit_controls() -> Result<(), Box<dyn std::error::Error>> {
                 .zip(expected_values.iter())
                 .map(|(slot, value)| (slot.slot, *value))
                 .collect::<Vec<_>>();
-            assert_eq!(retained.inputs(), expected_slots);
+            check_assert_eq!(retained.inputs(), expected_slots);
             let record = journal
                 .compiled_ir(retained.artifact_digest())?
                 .ok_or("missing artifact")?;
             let artifact: vb_storage::AcceptedArtifact = postcard::from_bytes(&record.ir)?;
-            assert_eq!(artifact.digest, retained.artifact_digest());
-            assert_eq!(artifact.source_digest, compiled.digest());
-            assert_eq!(
+            check_assert_eq!(artifact.digest, retained.artifact_digest());
+            check_assert_eq!(artifact.source_digest, compiled.digest());
+            check_assert_eq!(
                 retained.source_digest(),
                 vb_core::WorkflowDigest::from_bytes(blake3::hash(yaml.as_bytes()).into())
             );
-            assert_eq!(
+            check_assert_eq!(
                 journal
                     .workflow_source(retained.source_digest())?
                     .ok_or("missing source")?
@@ -207,9 +212,9 @@ fn test_submit_controls() -> Result<(), Box<dyn std::error::Error>> {
             );
             let events = journal.events_for_run(header.run)?;
             if *mode == "none" {
-                assert!(events.is_empty());
+                check_condition!(events.is_empty());
             } else {
-                assert_eq!(
+                check_assert_eq!(
                     events,
                     vec![
                         vb_storage::JournalEvent::RunAccepted {
@@ -265,21 +270,21 @@ fn test_submit_controls() -> Result<(), Box<dyn std::error::Error>> {
 fn missing_required_input_fails_all_durabilities() -> Result<(), Box<dyn std::error::Error>> {
     let compiled = vb_compile::compile_workflow(RANGED_PORT_YAML.as_bytes())?;
     let slot = compiled.input_slots().first().ok_or("no input slot")?;
-    assert!(slot.constraint.requires_value());
+    check_condition!(slot.constraint.requires_value());
     for mode in ["none", "journaled", "strict"] {
         let dir = tempdir()?;
         let wf = write_file(&dir, "wf.yaml", RANGED_PORT_YAML.as_bytes())?;
         let inp = write_file(&dir, "in.bin", &[])?;
         let db = db_path(&dir);
         let out = subprocess(&wf, &inp, &db, mode)?;
-        assert_eq!(out.status.code(), Some(2));
-        assert_eq!(out.stdout, b"");
+        check_assert_eq!(out.status.code(), Some(2));
+        check_assert_eq!(out.stdout, b"");
         let expected = format!(
             "INPUT_MAPPING_FAILED: missing required input for slot {:?}\n",
             slot.slot
         );
-        assert_eq!(out.stderr, expected.as_bytes());
-        assert!(!Path::new(&db).try_exists()?);
+        check_assert_eq!(out.stderr, expected.as_bytes());
+        check_condition!(!Path::new(&db).try_exists()?);
     }
     Ok(())
 }
@@ -293,10 +298,10 @@ fn out_of_range_input_fails_all_durabilities() -> Result<(), Box<dyn std::error:
         let inp = write_file(&dir, "in.bin", &encoded)?;
         let db = db_path(&dir);
         let out = subprocess(&wf, &inp, &db, mode)?;
-        assert_eq!(out.status.code(), Some(2));
-        assert_eq!(out.stdout, b"");
-        assert_eq!(out.stderr, b"runtime input schema mismatch\n");
-        assert!(!Path::new(&db).try_exists()?);
+        check_assert_eq!(out.status.code(), Some(2));
+        check_assert_eq!(out.stdout, b"");
+        check_assert_eq!(out.stderr, b"runtime input schema mismatch\n");
+        check_condition!(!Path::new(&db).try_exists()?);
     }
     Ok(())
 }
@@ -312,19 +317,19 @@ fn default_fills_missing_input_all_durabilities() -> Result<(), Box<dyn std::err
         let inp = write_file(&dir, "inp.bin", &[])?;
         let db = db_path(&dir);
         let out = subprocess(&wf, &inp, &db, mode)?;
-        assert_eq!(out.status.code(), Some(0));
-        assert!(out.stderr.is_empty());
+        check_assert_eq!(out.status.code(), Some(0));
+        check_condition!(out.stderr.is_empty());
         let journal = FjallJournal::open(&db, None)?;
         let headers = journal.run_headers()?;
-        assert_eq!(headers.len(), 1);
+        check_assert_eq!(headers.len(), 1);
         let header = headers.first().ok_or("missing header")?;
         let retained = journal
             .run_inputs(header.run)?
             .ok_or("missing retained inputs")?;
-        assert_eq!(retained.inputs(), &[(slot, SlotValue::I64(5))]);
+        check_assert_eq!(retained.inputs(), &[(slot, SlotValue::I64(5))]);
         if mode != "none" {
             let events = journal.events_for_run(header.run)?;
-            assert!(
+            check_condition!(
                 events
                     .iter()
                     .any(|event| matches!(event, vb_storage::JournalEvent::RunAccepted { .. }))
@@ -360,16 +365,16 @@ fn validation_precedes_journal_open() -> Result<(), Box<dyn std::error::Error>> 
         let before_headers = journal.run_headers()?;
         let before_events = journal.events_for_run(run)?;
         let result = subprocess(&wf, &inp, &db, mode)?;
-        assert_eq!(result.status.code(), Some(2));
-        assert_eq!(result.stdout, b"");
-        assert_eq!(
+        check_assert_eq!(result.status.code(), Some(2));
+        check_assert_eq!(result.stdout, b"");
+        check_assert_eq!(
             result.stderr,
             b"INPUT_MAPPING_FAILED: input-bin decode failed\n"
         );
         let after_headers = journal.run_headers()?;
         let after_events = journal.events_for_run(run)?;
-        assert_eq!(before_headers, after_headers);
-        assert_eq!(before_events, after_events);
+        check_assert_eq!(before_headers, after_headers);
+        check_assert_eq!(before_events, after_events);
         drop(journal);
     }
     Ok(())

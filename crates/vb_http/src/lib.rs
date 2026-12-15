@@ -68,3 +68,8 @@ pub use local_conformance::{
     ExecutedLocalHttpConformance, LocalCleanupState, LocalConformanceFailure,
     poll_local_conformance_cleanup, run_local_conformance,
 };
+
+#[cfg(test)]
+fn fixture_error(error: impl std::fmt::Debug) -> proptest::test_runner::TestCaseError {
+    proptest::test_runner::TestCaseError::fail(format!("{error:?}"))
+}

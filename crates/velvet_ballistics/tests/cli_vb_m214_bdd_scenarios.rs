@@ -1,6 +1,11 @@
 #![forbid(unsafe_code)]
 #![cfg(not(miri))]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use std::process::{Command, Output};
 
 const MINIMAL_WORKFLOW: &str = r#"version: velvet-ballistics/v1
@@ -54,13 +59,13 @@ mod parse_error_tests {
     #[test]
     fn parse_unknown_command_returns_error() -> TestResult {
         let output = run_cli_failing(&["nonexistent-command"])?;
-        assert_eq!(output.status.code(), Some(2));
+        check_assert_eq!(output.status.code(), Some(2));
         let combined = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(
+        check_condition!(
             combined.to_lowercase().contains("unknown"),
             "expected 'unknown' in error output, got: {}",
             combined
@@ -71,13 +76,13 @@ mod parse_error_tests {
     #[test]
     fn parse_unknown_emit_target_returns_error() -> TestResult {
         let output = run_cli_failing(&["compile", "--emit", "invalid-format", "/tmp/w.yaml"])?;
-        assert_eq!(output.status.code(), Some(2));
+        check_assert_eq!(output.status.code(), Some(2));
         let combined = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(
+        check_condition!(
             !combined.is_empty(),
             "expected error output for invalid emit target"
         );
@@ -87,13 +92,13 @@ mod parse_error_tests {
     #[test]
     fn parse_unknown_durability_returns_error() -> TestResult {
         let output = run_cli_failing(&["run", "--durability", "invalid-mode", "/tmp/w.yaml"])?;
-        assert_eq!(output.status.code(), Some(2));
+        check_assert_eq!(output.status.code(), Some(2));
         let combined = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(
+        check_condition!(
             !combined.is_empty(),
             "expected error output for invalid durability"
         );
@@ -103,13 +108,13 @@ mod parse_error_tests {
     #[test]
     fn parse_unknown_profile_returns_error() -> TestResult {
         let output = run_cli_failing(&["verify", "--profile", "invalid-profile", "/tmp/w.yaml"])?;
-        assert_eq!(output.status.code(), Some(2));
+        check_assert_eq!(output.status.code(), Some(2));
         let combined = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(
+        check_condition!(
             !combined.is_empty(),
             "expected error output for invalid profile"
         );
@@ -119,13 +124,13 @@ mod parse_error_tests {
     #[test]
     fn parse_unknown_action_registry_returns_error() -> TestResult {
         let output = run_cli_failing(&["action", "list", "--registry", "invalid-registry"])?;
-        assert_eq!(output.status.code(), Some(2));
+        check_assert_eq!(output.status.code(), Some(2));
         let combined = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(
+        check_condition!(
             !combined.is_empty(),
             "expected error output for invalid registry"
         );
@@ -136,14 +141,14 @@ mod parse_error_tests {
     fn parse_reason_too_long_returns_error() -> TestResult {
         let long_reason = "x".repeat(300);
         let output = run_cli_failing(&["cancel", "test-run-id", "--reason", &long_reason])?;
-        assert_eq!(output.status.code(), Some(2));
+        check_assert_eq!(output.status.code(), Some(2));
         Ok(())
     }
 
     #[test]
     fn parse_valid_command_returns_ok() -> TestResult {
         let output = run_cli(&["status"])?;
-        assert!(
+        check_condition!(
             output.status.success() || output.status.code() == Some(5),
             "expected success or storage error, got: {:?}",
             output.status.code()
@@ -154,7 +159,7 @@ mod parse_error_tests {
     #[test]
     fn parse_validate_requires_workflow_path() -> TestResult {
         let output = run_cli_failing(&["validate"])?;
-        assert_eq!(output.status.code(), Some(2));
+        check_assert_eq!(output.status.code(), Some(2));
         Ok(())
     }
 }
@@ -166,7 +171,7 @@ mod exit_code_tests {
     fn exit_code_zero_on_success() -> TestResult {
         let (_tmp_dir, tmp) = write_bdd_file("vb-test-validate.yaml", MINIMAL_WORKFLOW)?;
         let output = run_cli(&["validate", tmp.to_str().ok_or("non-utf8 path")?])?;
-        assert_eq!(
+        check_assert_eq!(
             output.status.code(),
             Some(0),
             "expected exit 0 on valid workflow"
@@ -178,7 +183,7 @@ mod exit_code_tests {
     fn exit_code_two_on_validation_failure() -> TestResult {
         let (_tmp_dir, tmp) = write_bdd_file("vb-test-invalid.yaml", "invalid: yaml: content: [")?;
         let output = run_cli_failing(&["validate", tmp.to_str().ok_or("non-utf8 path")?])?;
-        assert_eq!(
+        check_assert_eq!(
             output.status.code(),
             Some(2),
             "expected exit 2 on validation failure per contract POST-008"
@@ -190,7 +195,7 @@ mod exit_code_tests {
     fn exit_code_two_on_verification_failure() -> TestResult {
         let (_tmp_dir, tmp) = write_bdd_file("vb-test-verify.yaml", MINIMAL_WORKFLOW)?;
         let output = run_cli(&["verify", tmp.to_str().ok_or("non-utf8 path")?])?;
-        assert!(
+        check_condition!(
             output.status.code() == Some(0) || output.status.code() == Some(2),
             "expected exit 0 (verify passed) or 2 (verification failure), got: {:?}",
             output.status.code()
@@ -223,7 +228,7 @@ steps:
             "--out",
             out.to_str().ok_or("non-utf8 path")?,
         ])?;
-        assert!(
+        check_condition!(
             output.status.code() == Some(3) || output.status.code() == Some(1),
             "expected exit 1 (validation failure) or 3 (compile failed), got: {:?}",
             output.status.code()
@@ -235,7 +240,7 @@ steps:
     fn exit_code_four_on_runtime_failure() -> TestResult {
         let (_tmp_dir, tmp) = write_bdd_file("vb-test-runtime.yaml", MINIMAL_WORKFLOW)?;
         let output = run_cli(&["run", tmp.to_str().ok_or("non-utf8 path")?])?;
-        assert!(
+        check_condition!(
             !output.status.success(),
             "run without required args should fail, got: {:?}",
             output.status.code()
@@ -254,7 +259,7 @@ steps:
             "--input-bin",
             "/dev/null",
         ])?;
-        assert!(
+        check_condition!(
             !output.status.success(),
             "run with invalid db should fail, got: {:?}",
             output.status.code()
@@ -274,7 +279,7 @@ steps:
             "--db",
             db.to_str().ok_or("non-utf8 path")?,
         ])?;
-        assert_eq!(
+        check_assert_eq!(
             output.status.code(),
             Some(6),
             "ipc-serve with an unbindable socket should exit 6, got: {:?}",
@@ -298,7 +303,7 @@ steps:
             "none",
         ])?;
         let code = output.status.code();
-        assert!(
+        check_condition!(
             code == Some(0) || code == Some(1) || code == Some(2) || code == Some(7),
             "expected exit 0, 1, 2, or 7, got: {:?}",
             code
@@ -316,7 +321,7 @@ steps:
             "--db",
             db.to_str().ok_or("non-utf8 path")?,
         ])?;
-        assert!(
+        check_condition!(
             !output.status.success(),
             "replay of nonexistent run should fail gracefully"
         );
@@ -331,7 +336,7 @@ mod bdd_scenarios {
     fn cli_explain_valid_workflow_emits_diagnostic_details() -> TestResult {
         let (_tmp_dir, tmp) = write_bdd_file("vb-test-explain-valid.yaml", MINIMAL_WORKFLOW)?;
         let output = run_cli(&["explain", tmp.to_str().ok_or("non-utf8 path")?])?;
-        assert!(
+        check_condition!(
             output.status.success() || output.status.code() == Some(1),
             "explain should not panic"
         );
@@ -345,13 +350,13 @@ mod bdd_scenarios {
             "version: velvet-ballistics/v1\nsteps: not-valid",
         )?;
         let output = run_cli_failing(&["explain", tmp.to_str().ok_or("non-utf8 path")?])?;
-        assert!(output.status.code() == Some(2));
+        check_condition!(output.status.code() == Some(2));
         let combined = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(!combined.is_empty(), "explain should produce error output");
+        check_condition!(!combined.is_empty(), "explain should produce error output");
         Ok(())
     }
 
@@ -359,12 +364,12 @@ mod bdd_scenarios {
     fn cli_graph_valid_workflow_emits_dot_format() -> TestResult {
         let (_tmp_dir, tmp) = write_bdd_file("vb-test-graph.yaml", MINIMAL_WORKFLOW)?;
         let output = run_cli(&["graph", tmp.to_str().ok_or("non-utf8 path")?])?;
-        assert!(
+        check_condition!(
             output.status.success(),
             "graph should succeed on valid workflow"
         );
         let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(
+        check_condition!(
             stdout.contains("digraph") || stdout.contains("graph"),
             "expected DOT format output, got: {}",
             stdout.chars().take(100).collect::<String>()
@@ -377,7 +382,7 @@ mod bdd_scenarios {
         let (_tmp_dir, tmp) =
             write_bdd_file("vb-test-graph-bad.yaml", "invalid: yaml: content: [")?;
         let output = run_cli(&["graph", tmp.to_str().ok_or("non-utf8 path")?])?;
-        assert!(
+        check_condition!(
             !output.status.success() || !String::from_utf8_lossy(&output.stderr).is_empty(),
             "graph with invalid yaml should produce error"
         );
@@ -387,14 +392,14 @@ mod bdd_scenarios {
     #[test]
     fn cli_cancel_requires_run_id() -> TestResult {
         let output = run_cli_failing(&["cancel"])?;
-        assert!(output.status.code() == Some(2));
+        check_condition!(output.status.code() == Some(2));
         Ok(())
     }
 
     #[test]
     fn cli_cancel_with_reason_flag_accepted() -> TestResult {
         let output = run_cli(&["cancel", "test-run-id", "--reason", "test cancellation"])?;
-        assert!(output.status.code().is_some());
+        check_condition!(output.status.code().is_some());
         Ok(())
     }
 
@@ -402,14 +407,14 @@ mod bdd_scenarios {
     fn cli_cancel_rejects_reason_exceeding_256_chars() -> TestResult {
         let long_reason = "x".repeat(300);
         let output = run_cli_failing(&["cancel", "test-run-id", "--reason", &long_reason])?;
-        assert!(output.status.code() == Some(2));
+        check_condition!(output.status.code() == Some(2));
         Ok(())
     }
 
     #[test]
     fn cli_trace_requires_db_and_run_id() -> TestResult {
         let output = run_cli_failing(&["trace", "test-run-id"])?;
-        assert!(
+        check_condition!(
             !output.status.success(),
             "trace without db should fail gracefully, got: {:?}",
             output.status.code()
@@ -420,7 +425,7 @@ mod bdd_scenarios {
     #[test]
     fn cli_retry_requires_db_and_run_id() -> TestResult {
         let output = run_cli_failing(&["retry", "test-run-id"])?;
-        assert!(
+        check_condition!(
             !output.status.success(),
             "retry without db should fail gracefully"
         );
@@ -430,7 +435,7 @@ mod bdd_scenarios {
     #[test]
     fn cli_resume_requires_db_and_run_id() -> TestResult {
         let output = run_cli_failing(&["resume", "test-run-id"])?;
-        assert!(
+        check_condition!(
             !output.status.success(),
             "resume without db should fail gracefully"
         );
@@ -440,11 +445,11 @@ mod bdd_scenarios {
     #[test]
     fn cli_answer_without_slot_selector_fails() -> TestResult {
         let output = run_cli_failing(&["answer", "test-run-id"])?;
-        assert!(
+        check_condition!(
             output.status.code() == Some(2),
             "expected exit 2 for missing required args"
         );
-        assert!(
+        check_condition!(
             String::from_utf8_lossy(&output.stderr).contains("missing argument: --slot"),
             "expected the canonical missing-slot error"
         );
@@ -455,7 +460,7 @@ mod bdd_scenarios {
     fn cli_bench_run_valid_workflow_produces_output() -> TestResult {
         let (_tmp_dir, tmp) = write_bdd_file("vb-test-bench.yaml", MINIMAL_WORKFLOW)?;
         let output = run_cli(&["bench-run", tmp.to_str().ok_or("non-utf8 path")?])?;
-        assert!(output.status.code().is_some());
+        check_condition!(output.status.code().is_some());
         Ok(())
     }
 
@@ -464,7 +469,7 @@ mod bdd_scenarios {
         let (_tmp_dir, tmp) =
             write_bdd_file("vb-test-bench-bad.yaml", "invalid: yaml: content: [")?;
         let output = run_cli_failing(&["bench-run", tmp.to_str().ok_or("non-utf8 path")?])?;
-        assert!(
+        check_condition!(
             output.status.code() == Some(3),
             "expected exit 3 (CompileFailed)"
         );
@@ -481,7 +486,7 @@ mod bdd_scenarios {
             "--db",
             db.to_str().ok_or("non-utf8 path")?,
         ])?;
-        assert!(
+        check_condition!(
             !output.status.success(),
             "incident for nonexistent run should fail gracefully"
         );
@@ -491,9 +496,9 @@ mod bdd_scenarios {
     #[test]
     fn cli_agent_context_emits_machine_readable_output() -> TestResult {
         let output = run_cli(&["agent-context"])?;
-        assert!(output.status.success(), "agent-context should succeed");
+        check_condition!(output.status.success(), "agent-context should succeed");
         let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(
+        check_condition!(
             stdout.starts_with('{') || stdout.starts_with('[') || stdout.is_empty(),
             "expected JSON output, got: {}",
             stdout.chars().take(80).collect::<String>()
@@ -504,13 +509,13 @@ mod bdd_scenarios {
     #[test]
     fn cli_ipc_serve_requires_socket_and_db() -> TestResult {
         let missing_socket = run_cli_failing(&["ipc-serve"])?;
-        assert_eq!(missing_socket.status.code(), Some(2));
+        check_assert_eq!(missing_socket.status.code(), Some(2));
         let socket_output = format!(
             "{}{}",
             String::from_utf8_lossy(&missing_socket.stdout),
             String::from_utf8_lossy(&missing_socket.stderr)
         );
-        assert!(
+        check_condition!(
             socket_output.contains("--socket"),
             "expected missing socket error, got: {socket_output}"
         );
@@ -520,13 +525,13 @@ mod bdd_scenarios {
             "--socket",
             "target/velvet-ballistics-ipc-test.sock",
         ])?;
-        assert_eq!(missing_db.status.code(), Some(2));
+        check_assert_eq!(missing_db.status.code(), Some(2));
         let db_output = format!(
             "{}{}",
             String::from_utf8_lossy(&missing_db.stdout),
             String::from_utf8_lossy(&missing_db.stderr)
         );
-        assert!(
+        check_condition!(
             db_output.contains("--db"),
             "expected missing db error, got: {db_output}"
         );
@@ -538,7 +543,7 @@ mod bdd_scenarios {
         let tmp_dir = bdd_tempdir()?;
         let db = tmp_dir.path().join("db");
         let output = run_cli_failing(&["diff", "--db", db.to_str().ok_or("non-utf8 path")?])?;
-        assert!(
+        check_condition!(
             output.status.code() == Some(2),
             "expected exit 2 for missing run args"
         );
@@ -548,14 +553,14 @@ mod bdd_scenarios {
     #[test]
     fn cli_status_shows_queue_info() -> TestResult {
         let output = run_cli(&["status"])?;
-        assert!(output.status.success(), "status should not fail");
+        check_condition!(output.status.success(), "status should not fail");
         Ok(())
     }
 
     #[test]
     fn cli_action_list_shows_registered_actions() -> TestResult {
         let output = run_cli(&["action", "list"])?;
-        assert!(
+        check_condition!(
             output.status.success() || output.status.code() == Some(7),
             "action list should work or return policy error"
         );
@@ -565,7 +570,7 @@ mod bdd_scenarios {
     #[test]
     fn cli_action_inspect_requires_action_id() -> TestResult {
         let output = run_cli_failing(&["action", "inspect"])?;
-        assert!(
+        check_condition!(
             output.status.code() == Some(2),
             "expected exit 2 for missing action id"
         );
@@ -575,14 +580,14 @@ mod bdd_scenarios {
     #[test]
     fn cli_help_shows_usage() -> TestResult {
         let output = run_cli(&["help"])?;
-        assert!(output.status.success(), "help should succeed");
+        check_condition!(output.status.success(), "help should succeed");
         Ok(())
     }
 
     #[test]
     fn cli_unknown_command_returns_error() -> TestResult {
         let output = run_cli_failing(&["completely-unknown-cmd"])?;
-        assert!(output.status.code() == Some(2));
+        check_condition!(output.status.code() == Some(2));
         Ok(())
     }
 
@@ -595,7 +600,7 @@ mod bdd_scenarios {
             "--durability",
             "strict",
         ])?;
-        assert!(
+        check_condition!(
             output.status.code() == Some(2),
             "expected exit 2 for missing --db with --durability strict, got: {:?}",
             output.status.code()
@@ -612,7 +617,7 @@ mod bdd_scenarios {
             "--durability",
             "journaled",
         ])?;
-        assert!(
+        check_condition!(
             output.status.code() == Some(2),
             "expected exit 2 for missing --db with --durability journaled, got: {:?}",
             output.status.code()
@@ -628,16 +633,16 @@ mod invariant_tests {
     fn cli_has_28_commands() -> TestResult {
         let output = run_cli(&["help"])?;
         let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(stdout.len() > 100, "help output should be substantial");
+        check_condition!(stdout.len() > 100, "help output should be substantial");
         Ok(())
     }
 
     #[test]
     fn cli_output_format_has_text_json_jsonl() -> TestResult {
         let output = run_cli(&["status", "--json"])?;
-        assert!(output.status.success(), "--json flag should be accepted");
+        check_condition!(output.status.success(), "--json flag should be accepted");
         let output2 = run_cli(&["status", "--jsonl"])?;
-        assert!(output2.status.success(), "--jsonl flag should be accepted");
+        check_condition!(output2.status.success(), "--jsonl flag should be accepted");
         Ok(())
     }
 
@@ -651,7 +656,7 @@ mod invariant_tests {
                 "--profile",
                 profile,
             ])?;
-            assert!(
+            check_condition!(
                 output.status.code() == Some(0) || output.status.code() == Some(2),
                 "profile {} should be recognized",
                 profile

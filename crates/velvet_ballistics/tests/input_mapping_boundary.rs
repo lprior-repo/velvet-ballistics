@@ -1,3 +1,8 @@
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use std::fs;
 use std::process::Command;
 
@@ -18,7 +23,7 @@ fn cli_zero_port_input_boundary() -> Result<(), Box<dyn std::error::Error>> {
         .args(["--emit", "postcard", "--out"])
         .arg(&ir_path)
         .output()?;
-    assert_eq!(
+    check_assert_eq!(
         compiled.status.code(),
         Some(0),
         "{}",
@@ -60,24 +65,24 @@ fn cli_zero_port_input_boundary() -> Result<(), Box<dyn std::error::Error>> {
                 .output()?;
 
             if let Some(expected_msg) = expected {
-                assert_eq!(
+                check_assert_eq!(
                     output.status.code(),
                     Some(failure_code),
                     "{command}: {}",
                     String::from_utf8_lossy(&output.stderr)
                 );
-                assert_eq!(String::from_utf8_lossy(&output.stderr).trim(), expected_msg);
+                check_assert_eq!(String::from_utf8_lossy(&output.stderr).trim(), expected_msg);
             } else {
-                assert_eq!(output.status.code(), Some(0));
+                check_assert_eq!(output.status.code(), Some(0));
                 let stdout = String::from_utf8_lossy(&output.stdout);
-                assert!(
+                check_condition!(
                     stdout
                         .lines()
                         .any(|line| line == "run 1: submitted=1 completed=1 failed=0 steps=2"),
                     "{stdout}"
                 );
-                assert!(stdout.ends_with("run completed\n"), "{stdout}");
-                assert!(output.stderr.is_empty());
+                check_condition!(stdout.ends_with("run completed\n"), "{stdout}");
+                check_condition!(output.stderr.is_empty());
             }
         }
     }

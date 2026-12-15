@@ -107,66 +107,45 @@ mod tests {
     }
 
     #[test]
-    fn postcard_roundtrip_with_null_value() {
+    fn postcard_roundtrip_with_null_value() -> proptest::test_runner::TestCaseResult {
         let payload = IpcActionOutputPayload {
             output_slot: SlotIdx::ZERO,
             value: SlotValue::Null,
             taint: Taint::Clean,
         };
-        let encoded = postcard::to_allocvec(&payload);
-        let Ok(encoded) = encoded else {
-            assert!(false, "postcard encoding should succeed");
-            return;
-        };
-        let decoded: Result<IpcActionOutputPayload, _> = postcard::from_bytes(&encoded);
-        let Ok(decoded) = decoded else {
-            assert!(false, "postcard decoding should succeed");
-            return;
-        };
-        assert_eq!(decoded.output_slot, payload.output_slot);
-        assert_eq!(decoded.value, payload.value);
-        assert_eq!(decoded.taint, payload.taint);
+        let encoded = postcard::to_allocvec(&payload)?;
+        let decoded: IpcActionOutputPayload = postcard::from_bytes(&encoded)?;
+        proptest::prop_assert_eq!(decoded.output_slot, payload.output_slot);
+        proptest::prop_assert_eq!(decoded.value, payload.value);
+        proptest::prop_assert_eq!(decoded.taint, payload.taint);
+        Ok(())
     }
 
     #[test]
-    fn postcard_roundtrip_with_bool_value() {
+    fn postcard_roundtrip_with_bool_value() -> proptest::test_runner::TestCaseResult {
         let payload = IpcActionOutputPayload {
             output_slot: SlotIdx::new(5),
             value: SlotValue::Bool(false),
             taint: Taint::Clean,
         };
-        let Ok(encoded) = postcard::to_allocvec(&payload) else {
-            return;
-        };
-        let decoded: IpcActionOutputPayload = match postcard::from_bytes(&encoded) {
-            Ok(d) => d,
-            Err(_) => {
-                assert!(false, "decoding should succeed");
-                return;
-            }
-        };
-        assert_eq!(decoded.value, SlotValue::Bool(false));
+        let encoded = postcard::to_allocvec(&payload)?;
+        let decoded: IpcActionOutputPayload = postcard::from_bytes(&encoded)?;
+        proptest::prop_assert_eq!(decoded.value, SlotValue::Bool(false));
+        Ok(())
     }
 
     #[test]
-    fn postcard_roundtrip_with_i64_value() {
+    fn postcard_roundtrip_with_i64_value() -> proptest::test_runner::TestCaseResult {
         let payload = IpcActionOutputPayload {
             output_slot: SlotIdx::new(2),
             value: SlotValue::I64(-100),
             taint: Taint::DerivedFromSecret,
         };
-        let Ok(encoded) = postcard::to_allocvec(&payload) else {
-            return;
-        };
-        let decoded: IpcActionOutputPayload = match postcard::from_bytes(&encoded) {
-            Ok(d) => d,
-            Err(_) => {
-                assert!(false, "decoding should succeed");
-                return;
-            }
-        };
-        assert_eq!(decoded.value, SlotValue::I64(-100));
-        assert_eq!(decoded.taint, Taint::DerivedFromSecret);
+        let encoded = postcard::to_allocvec(&payload)?;
+        let decoded: IpcActionOutputPayload = postcard::from_bytes(&encoded)?;
+        proptest::prop_assert_eq!(decoded.value, SlotValue::I64(-100));
+        proptest::prop_assert_eq!(decoded.taint, Taint::DerivedFromSecret);
+        Ok(())
     }
 
     #[test]

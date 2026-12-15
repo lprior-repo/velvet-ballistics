@@ -18,21 +18,25 @@ fn raw(endpoint: &PinnedGet, request: &[u8]) -> Result<Vec<u8>, FixtureError> {
 }
 
 #[test]
-fn real_loopback_captures_request_and_reaps_before_return() -> Result<(), FixtureError> {
+fn real_loopback_captures_request_and_reaps_before_return() -> proptest::test_runner::TestCaseResult
+{
     let (response, capture) =
-        with_response(RESPONSE.to_vec(), false, |endpoint| raw(&endpoint, REQUEST))?;
-    assert_eq!(response?, RESPONSE);
-    assert_eq!(capture.accepted, 1);
-    assert_eq!(capture.request.as_bytes(), REQUEST);
+        with_response(RESPONSE.to_vec(), false, |endpoint| raw(&endpoint, REQUEST))
+            .map_err(crate::fixture_error)?;
+    proptest::prop_assert_eq!(response.map_err(crate::fixture_error)?, RESPONSE);
+    proptest::prop_assert_eq!(capture.accepted, 1);
+    proptest::prop_assert_eq!(capture.request.as_bytes(), REQUEST);
     Ok(())
 }
 
 #[test]
-fn operation_without_connection_returns_zero_actual_accepts() -> Result<(), FixtureError> {
-    let (value, capture) = with_response(RESPONSE.to_vec(), false, |_| 42)?;
-    assert_eq!(value, 42);
-    assert_eq!(capture.accepted, 0);
-    assert!(capture.request.is_empty());
+fn operation_without_connection_returns_zero_actual_accepts()
+-> proptest::test_runner::TestCaseResult {
+    let (value, capture) =
+        with_response(RESPONSE.to_vec(), false, |_| 42).map_err(crate::fixture_error)?;
+    proptest::prop_assert_eq!(value, 42);
+    proptest::prop_assert_eq!(capture.accepted, 0);
+    proptest::prop_assert_eq!(capture.request.len(), 0);
     Ok(())
 }
 
@@ -45,15 +49,16 @@ fn oversized_response_rejects_without_invoking_operation() {
 }
 
 #[test]
-fn exact_request_and_response_byte_caps_are_inclusive() -> Result<(), FixtureError> {
+fn exact_request_and_response_byte_caps_are_inclusive() -> proptest::test_runner::TestCaseResult {
     let mut request = vec![b'a'; 8188];
     request.extend_from_slice(b"\r\n\r\n");
     let response = vec![b'x'; RESPONSE_BYTES];
     let (observed, capture) =
-        with_response(response.clone(), false, |endpoint| raw(&endpoint, &request))?;
-    assert_eq!(observed?, response);
-    assert_eq!(capture.accepted, 1);
-    assert_eq!(capture.request.as_bytes(), request.as_slice());
+        with_response(response.clone(), false, |endpoint| raw(&endpoint, &request))
+            .map_err(crate::fixture_error)?;
+    proptest::prop_assert_eq!(observed.map_err(crate::fixture_error)?, response);
+    proptest::prop_assert_eq!(capture.accepted, 1);
+    proptest::prop_assert_eq!(capture.request.as_bytes(), request.as_slice());
     Ok(())
 }
 
@@ -70,7 +75,8 @@ fn incomplete_or_overlimit_requests_cannot_produce_capture() {
 }
 
 #[test]
-fn withhold_mode_sends_zero_response_bytes_before_operation_returns() -> Result<(), FixtureError> {
+fn withhold_mode_sends_zero_response_bytes_before_operation_returns()
+-> proptest::test_runner::TestCaseResult {
     let (observed, capture) = with_response(RESPONSE.to_vec(), true, |endpoint| {
         let mut stream = TcpStream::connect_timeout(&endpoint.address, IO_BUDGET)?;
         stream.set_write_timeout(Some(IO_BUDGET))?;
@@ -78,13 +84,14 @@ fn withhold_mode_sends_zero_response_bytes_before_operation_returns() -> Result<
         stream.write_all(REQUEST)?;
         let mut byte = [0_u8; 1];
         Ok::<_, FixtureError>(stream.read(&mut byte).err().map(|error| error.kind()))
-    })?;
-    assert!(matches!(
-        observed?,
+    })
+    .map_err(crate::fixture_error)?;
+    proptest::prop_assert!(matches!(
+        observed.map_err(crate::fixture_error)?,
         Some(std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut),
     ));
-    assert_eq!(capture.accepted, 1);
-    assert_eq!(capture.request.as_bytes(), REQUEST);
+    proptest::prop_assert_eq!(capture.accepted, 1);
+    proptest::prop_assert_eq!(capture.request.as_bytes(), REQUEST);
     Ok(())
 }
 
@@ -100,35 +107,40 @@ fn queued_extra_connection_rejects_capture() {
 }
 
 #[test]
-fn isolated_pending_owner_keeps_handle_and_blocks_replacement() -> Result<(), FixtureError> {
+fn isolated_pending_owner_keeps_handle_and_blocks_replacement()
+-> proptest::test_runner::TestCaseResult {
     let (release, wait) = mpsc::channel::<()>();
     static TEST_CUSTODY: Mutex<Owner> = Mutex::new(Owner { worker: None });
     let mut owner = match TEST_CUSTODY.lock() {
         Ok(owner) => owner,
         Err(poison) => poison.into_inner(),
     };
-    owner.ensure_clear()?;
-    owner.worker = Some(thread::Builder::new().spawn(move || {
-        wait.recv_timeout(IO_BUDGET)
-            .map_err(|_| FixtureError::Deadline)?;
-        Ok(Capture {
-            accepted: 0,
-            request: String::new(),
-        })
-    })?);
+    owner.ensure_clear().map_err(crate::fixture_error)?;
+    owner.worker = Some(
+        thread::Builder::new()
+            .spawn(move || {
+                wait.recv_timeout(IO_BUDGET)
+                    .map_err(|_| FixtureError::Deadline)?;
+                Ok(Capture {
+                    accepted: 0,
+                    request: String::new(),
+                })
+            })
+            .map_err(crate::fixture_error)?,
+    );
     let pending = owner.wait_reap(0);
     let retained = owner.worker.is_some();
     let mut called = false;
     let blocked = with_owned_response(&mut owner, Vec::new(), false, |_| called = true);
     let signalled = release.send(()).is_ok();
     let reaped = owner.wait_reap(POLLS);
-    assert!(matches!(pending, Err(FixtureError::CleanupPending)));
-    assert!(retained);
-    assert!(matches!(blocked, Err(FixtureError::CleanupPending)));
-    assert!(!called);
-    assert!(signalled);
-    assert_eq!(reaped?.accepted, 0);
-    assert!(owner.worker.is_none());
+    proptest::prop_assert!(matches!(pending, Err(FixtureError::CleanupPending)));
+    proptest::prop_assert!(retained);
+    proptest::prop_assert!(matches!(blocked, Err(FixtureError::CleanupPending)));
+    proptest::prop_assert!(!called);
+    proptest::prop_assert!(signalled);
+    proptest::prop_assert_eq!(reaped.map_err(crate::fixture_error)?.accepted, 0);
+    proptest::prop_assert_eq!(owner.worker.as_ref().map(|_| ()), None);
     Ok(())
 }
 
@@ -141,19 +153,23 @@ fn operation_unwind_is_reported_after_actual_worker_reap() {
 }
 
 #[test]
-fn actual_worker_unwind_is_joined_and_reported() -> Result<(), FixtureError> {
+fn actual_worker_unwind_is_joined_and_reported() -> proptest::test_runner::TestCaseResult {
     static TEST_CUSTODY: Mutex<Owner> = Mutex::new(Owner { worker: None });
     let mut owner = match TEST_CUSTODY.lock() {
         Ok(owner) => owner,
         Err(poison) => poison.into_inner(),
     };
-    owner.ensure_clear()?;
-    owner.worker = Some(thread::Builder::new().spawn(|| {
-        std::panic::resume_unwind(Box::new("controlled worker unwind"));
-    })?);
+    owner.ensure_clear().map_err(crate::fixture_error)?;
+    owner.worker = Some(
+        thread::Builder::new()
+            .spawn(|| {
+                std::panic::resume_unwind(Box::new("controlled worker unwind"));
+            })
+            .map_err(crate::fixture_error)?,
+    );
     let result = owner.wait_reap(POLLS);
-    assert_eq!(result.err(), Some(FixtureError::WorkerPanic));
-    assert!(owner.worker.is_none());
+    proptest::prop_assert_eq!(result.err(), Some(FixtureError::WorkerPanic));
+    proptest::prop_assert_eq!(owner.worker.as_ref().map(|_| ()), None);
     Ok(())
 }
 

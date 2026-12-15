@@ -104,12 +104,9 @@ fn decoder_rejects_bad_magic_before_payload_use() {
 }
 
 #[test]
-fn decoder_rejects_payload_above_bound() {
+fn decoder_rejects_payload_above_bound() -> proptest::test_runner::TestCaseResult {
     let payload_len_val: u32 = 8;
-    let payload_len_usize = match usize::try_from(payload_len_val) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
+    let payload_len_usize = usize::try_from(payload_len_val)?;
     let max = MaxPayloadBytes::new(std::num::NonZeroUsize::MIN);
     let encoded = header_bytes(
         IPC_MAGIC,
@@ -120,17 +117,17 @@ fn decoder_rejects_payload_above_bound() {
         1,
         payload_len_val,
     );
-    assert_ok!(encoded, "test header should encode");
-    let Ok(encoded) = encoded else { return };
+    let encoded = encoded?;
     let decoded = IpcFrameHeader::decode(&encoded, max);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         decoded,
         Err(IpcError::PayloadTooLarge {
             actual: payload_len_usize,
             limit: max.get(),
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -243,7 +240,6 @@ fn ingress_frame_accessors_return_correct_values() {
     assert_eq!(frame.workflow(), workflow);
     assert_eq!(frame.payload().bytes().as_ref(), b"payload");
 }
-
 
 #[test]
 fn decode_returns_disconnected_when_buffer_empty() {
@@ -800,27 +796,28 @@ fn ipc_frame_header_new_stores_all_fields() {
 }
 
 #[test]
-fn ut_header_encoding_roundtrips() {
+fn ut_header_encoding_roundtrips() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::SubmitRunInline, 0x0034, 0xDEAD_BEEF, 512);
-    let encoded = header.encode().expect("header must encode");
-    let decoded =
-        IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT).expect("header must decode");
-    assert_eq!(decoded.command, header.command);
-    assert_eq!(decoded.flags, header.flags);
-    assert_eq!(decoded.correlation, header.correlation);
-    assert_eq!(decoded.payload_len, header.payload_len);
+    let encoded = header.encode()?;
+    let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT)?;
+    proptest::prop_assert_eq!(decoded.command, header.command);
+    proptest::prop_assert_eq!(decoded.flags, header.flags);
+    proptest::prop_assert_eq!(decoded.correlation, header.correlation);
+    proptest::prop_assert_eq!(decoded.payload_len, header.payload_len);
+    Ok(())
 }
 
 #[test]
-fn ut_header_reserved_field_is_zero() {
+fn ut_header_reserved_field_is_zero() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 0);
-    let encoded = header.encode().expect("header must encode");
+    let encoded = header.encode()?;
     let reserved_bytes: [u8; 2] = [encoded[10], encoded[11]];
-    assert_eq!(
+    proptest::prop_assert_eq!(
         reserved_bytes,
         [0x00, 0x00],
         "reserved bytes at offset 10-11 must be zero"
     );
+    Ok(())
 }
 
 #[test]

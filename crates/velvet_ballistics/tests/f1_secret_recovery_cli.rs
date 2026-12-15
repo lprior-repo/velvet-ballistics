@@ -1,4 +1,9 @@
 #![forbid(unsafe_code)]
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use std::{
     num::NonZeroUsize, path::Path, process::Command, sync::Arc, time::SystemTime, time::UNIX_EPOCH,
 };
@@ -113,8 +118,8 @@ fn failed_run(db: &Path) -> TestResult<vb_core::StepIdx> {
         },
     )?;
     runtime.tick_all()?;
-    assert_eq!(runtime.counters_snapshot().runs_failed, 1);
-    assert_eq!(
+    check_assert_eq!(runtime.counters_snapshot().runs_failed, 1);
+    check_assert_eq!(
         journal
             .events_for_run_full(RUN)?
             .iter()
@@ -159,7 +164,7 @@ fn admitted_run(db: &Path) -> TestResult<vb_core::SlotIdx> {
         vb_storage::compat::schema_version_digest(artifact.artifact_version),
         vb_storage::compat::schema_version_digest(vb_storage::compat::CURRENT_IR_VERSION),
     );
-    assert_eq!(artifact.accepted_at_seq, EventSeq::ZERO);
+    check_assert_eq!(artifact.accepted_at_seq, EventSeq::ZERO);
     let mut expected_issued = artifact.clone();
     expected_issued.accepted_at_seq = EventSeq::new(1);
     let artifact_digest = vb_storage::admission::accepted_artifact_digest(&expected_issued)?;
@@ -179,7 +184,7 @@ fn admitted_run(db: &Path) -> TestResult<vb_core::SlotIdx> {
     )?;
     let journal = FjallJournal::open(db, None)?;
     journal.commit_run_submission(&submission, RuntimePolicy::Strict)?;
-    assert_eq!(
+    check_assert_eq!(
         journal.events_for_run_full(RUN)?,
         vec![
             JournalEvent::RunAccepted {
@@ -220,14 +225,14 @@ fn retry_uses_stored_declared_names_and_reexecutes_with_host_presence() -> TestR
     let output = command("retry", directory.path(), true)
         .args(["--step", &step.get().to_string()])
         .output()?;
-    assert_eq!(
+    check_assert_eq!(
         output.status.code(),
         Some(0),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(output.stderr, b"");
-    assert_eq!(
+    check_assert_eq!(output.stderr, b"");
+    check_assert_eq!(
         String::from_utf8_lossy(&output.stdout),
         format!(
             "run {}: retried step {} completed=0 failed=0\nrun accepted but not terminal after one runtime tick\n",
@@ -237,7 +242,7 @@ fn retry_uses_stored_declared_names_and_reexecutes_with_host_presence() -> TestR
     );
     no_raw_value(&output.stdout);
     let after = events(directory.path())?;
-    assert_eq!(after.get(..before.len()), Some(before.as_slice()));
+    check_assert_eq!(after.get(..before.len()), Some(before.as_slice()));
     let tickets = after
         .iter()
         .filter_map(|event| match event {
@@ -248,14 +253,14 @@ fn retry_uses_stored_declared_names_and_reexecutes_with_host_presence() -> TestR
     let [first, second] = tickets.as_slice() else {
         return Err(format!("expected original and retried tickets: {tickets:?}").into());
     };
-    assert_eq!(first.run, RUN);
-    assert_eq!(second.run, RUN);
-    assert_eq!(second.step, step);
-    assert_eq!(first.run_attempt, 1);
-    assert_eq!(first.attempt, 1);
-    assert_eq!(second.run_attempt, 2);
-    assert_eq!(second.attempt, 1);
-    assert_eq!(second.action, first.action);
+    check_assert_eq!(first.run, RUN);
+    check_assert_eq!(second.run, RUN);
+    check_assert_eq!(second.step, step);
+    check_assert_eq!(first.run_attempt, 1);
+    check_assert_eq!(first.attempt, 1);
+    check_assert_eq!(second.run_attempt, 2);
+    check_assert_eq!(second.attempt, 1);
+    check_assert_eq!(second.action, first.action);
     Ok(())
 }
 
@@ -267,13 +272,13 @@ fn retry_without_host_presence_is_typed_and_does_not_append() -> TestResult {
     let output = command("retry", directory.path(), false)
         .args(["--step", &step.get().to_string()])
         .output()?;
-    assert_eq!(output.status.code(), Some(1));
-    assert_eq!(output.stdout, b"");
-    assert_eq!(
+    check_assert_eq!(output.status.code(), Some(1));
+    check_assert_eq!(output.stdout, b"");
+    check_assert_eq!(
         String::from_utf8(output.stderr)?,
         "runtime tick error: SECRET_UNAVAILABLE: secret requirement unavailable\n"
     );
-    assert_eq!(events(directory.path())?, before);
+    check_assert_eq!(events(directory.path())?, before);
     Ok(())
 }
 
@@ -283,19 +288,19 @@ fn pristine_resume_uses_stored_declared_names_and_completes_with_host_presence()
     let result = admitted_run(directory.path())?;
     let before = events(directory.path())?;
     let output = command("resume", directory.path(), true).output()?;
-    assert_eq!(
+    check_assert_eq!(
         output.status.code(),
         Some(0),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(output.stderr, b"");
-    assert!(String::from_utf8_lossy(&output.stdout).ends_with("run completed\n"));
-    assert!(String::from_utf8_lossy(&output.stdout).contains("run result: restricted\n"));
+    check_assert_eq!(output.stderr, b"");
+    check_condition!(String::from_utf8_lossy(&output.stdout).ends_with("run completed\n"));
+    check_condition!(String::from_utf8_lossy(&output.stdout).contains("run result: restricted\n"));
     no_raw_value(&output.stdout);
     let after = events(directory.path())?;
-    assert_eq!(after.get(..before.len()), Some(before.as_slice()));
-    assert_eq!(
+    check_assert_eq!(after.get(..before.len()), Some(before.as_slice()));
+    check_assert_eq!(
         after
             .iter()
             .filter_map(|event| match event {
@@ -305,7 +310,7 @@ fn pristine_resume_uses_stored_declared_names_and_completes_with_host_presence()
             .collect::<Vec<_>>(),
         vec![result]
     );
-    assert_eq!(
+    check_assert_eq!(
         after
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunFailedEvent { .. }))
@@ -321,12 +326,12 @@ fn pristine_resume_without_host_presence_is_typed_and_does_not_append() -> TestR
     admitted_run(directory.path())?;
     let before = events(directory.path())?;
     let output = command("resume", directory.path(), false).output()?;
-    assert_eq!(output.status.code(), Some(1));
-    assert_eq!(output.stdout, b"");
-    assert_eq!(
+    check_assert_eq!(output.status.code(), Some(1));
+    check_assert_eq!(output.stdout, b"");
+    check_assert_eq!(
         String::from_utf8(output.stderr)?,
         "resume runtime: recovery: SECRET_UNAVAILABLE: secret requirement unavailable\n"
     );
-    assert_eq!(events(directory.path())?, before);
+    check_assert_eq!(events(directory.path())?, before);
     Ok(())
 }

@@ -1,43 +1,42 @@
-
 #[test]
-fn ipc_response_roundtrip_healthy() {
+fn ipc_response_roundtrip_healthy() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::Healthy;
-    let encoded = postcard::to_allocvec(&original).expect("encode Healthy");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode Healthy");
-    assert_eq!(decoded, original, "Healthy roundtrip should be equal");
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, original, "Healthy roundtrip should be equal");
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_bad_request() {
+fn ipc_response_roundtrip_bad_request() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::BadRequest;
-    let encoded = postcard::to_allocvec(&original).expect("encode BadRequest");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode BadRequest");
-    assert_eq!(decoded, original, "BadRequest roundtrip should be equal");
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, original, "BadRequest roundtrip should be equal");
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_runtime_error() {
+fn ipc_response_roundtrip_runtime_error() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::RuntimeError {
         message: String::from("test error message"),
     };
-    let encoded = postcard::to_allocvec(&original).expect("encode RuntimeError");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode RuntimeError");
-    assert_eq!(decoded, original, "RuntimeError roundtrip should be equal");
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, original, "RuntimeError roundtrip should be equal");
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_frame_error() {
+fn ipc_response_roundtrip_frame_error() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::FrameError {
         message: String::from("bad magic header"),
     };
-    let encoded = postcard::to_allocvec(&original).expect("encode FrameError");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode FrameError");
-    assert_eq!(decoded, original, "FrameError roundtrip should be equal");
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, original, "FrameError roundtrip should be equal");
+    Ok(())
 }
-
 
 #[test]
 fn workflow_resolution_error_required_display() {
@@ -56,42 +55,42 @@ fn workflow_resolution_error_invalid_artifact_display() {
     assert!(msg.contains("invalid"), "expected 'invalid' in '{msg}'");
 }
 
-
-
 #[test]
 fn drop_removes_socket_file_and_bind_does_not_clobber_active_socket()
--> Result<(), Box<dyn std::error::Error>> {
+-> proptest::test_runner::TestCaseResult {
     use std::os::unix::fs::{FileTypeExt, MetadataExt};
     let path = temp_socket_path("bind_rebind");
     let _cleanup = CleanupPath(&path);
     {
         let _server = IpcServer::bind(&path)?;
-        assert!(path.exists());
+        proptest::prop_assert!(path.exists());
         let before = std::fs::symlink_metadata(&path)?;
-        assert!(before.file_type().is_socket());
-        assert!(matches!(
-            IpcServer::bind(&path),
-            Err(IpcServerError::BindFailed { .. })
-        ));
+        proptest::prop_assert!(before.file_type().is_socket());
+        proptest::prop_assert!(
+            matches!(
+                IpcServer::bind(&path),
+                Err(IpcServerError::BindFailed { .. })
+            ),
+            "expected BindFailed"
+        );
         let after = std::fs::symlink_metadata(&path)?;
-        assert!(after.file_type().is_socket());
-        assert_eq!((after.dev(), after.ino()), (before.dev(), before.ino()));
+        proptest::prop_assert!(after.file_type().is_socket());
+        proptest::prop_assert_eq!((after.dev(), after.ino()), (before.dev(), before.ino()));
     }
-    assert!(!path.try_exists()?);
+    proptest::prop_assert!(!path.try_exists()?);
     let _rebound = IpcServer::bind(&path)?;
-    assert!(std::fs::symlink_metadata(&path)?.file_type().is_socket());
+    proptest::prop_assert!(std::fs::symlink_metadata(&path)?.file_type().is_socket());
     Ok(())
 }
 
-
 #[test]
-fn bind_fails_when_path_is_existing_directory() {
+fn bind_fails_when_path_is_existing_directory() -> proptest::test_runner::TestCaseResult {
     let dir = std::env::temp_dir().join(format!("vb_ipc_dir_test_{}", std::process::id()));
     let _dir_cleanup = CleanupDir(&dir);
-    std::fs::create_dir_all(&dir).expect("should create temp dir");
+    std::fs::create_dir_all(&dir)?;
 
     let result = IpcServer::bind(&dir);
-    assert!(
+    proptest::prop_assert!(
         matches!(result, Err(IpcServerError::BindFailed { .. })),
         "bind to a directory path should fail with BindFailed, got {}",
         match result {
@@ -99,185 +98,167 @@ fn bind_fails_when_path_is_existing_directory() {
             Err(ref e) => e.to_string(),
         }
     );
+    Ok(())
 }
 
-
 #[test]
-fn client_can_reconnect_after_disconnect_on_same_server() {
+fn client_can_reconnect_after_disconnect_on_same_server() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("reconnect");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
     {
-        let mut client = make_client(&path);
-        server
-            .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-            .expect("accept first client");
+        let mut client = make_client(&path)?;
+        server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
         let frame = build_frame(IpcCommand::Health, 1, &[]);
-        client.write_all(&frame).expect("write health frame");
-        client.flush().expect("flush");
+        client.write_all(&frame)?;
+        client.flush()?;
 
-        server
-            .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-            .expect("process health");
+        server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
         let response_header = read_exact_timeout(&mut client, IPC_HEADER_LEN);
-        assert!(
+        proptest::prop_assert!(
             response_header.is_ok(),
             "should read response header from first client"
         );
-
     }
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("detect disconnect");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
-    let mut client2 = make_client(&path);
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept second client");
+    let mut client2 = make_client(&path)?;
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let frame = build_frame(IpcCommand::Health, 2, &[]);
-    client2.write_all(&frame).expect("write health frame 2");
-    client2.flush().expect("flush");
+    client2.write_all(&frame)?;
+    client2.flush()?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("process health 2");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let response_header = read_exact_timeout(&mut client2, IPC_HEADER_LEN);
-    assert!(
+    proptest::prop_assert!(
         response_header.is_ok(),
         "should read response header from second client"
     );
+    Ok(())
 }
 
-
 #[test]
-fn server_survives_client_drop_mid_frame() {
+fn server_survives_client_drop_mid_frame() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("mid_frame_drop");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
-    let mut client = make_client(&path);
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept client");
+    let mut client = make_client(&path)?;
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let partial = &[0x56, 0x42, 0x4C, 0x54, 0x01];
-    client.write_all(partial).expect("write partial");
-    client.flush().expect("flush");
+    client.write_all(partial)?;
+    client.flush()?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("process partial frame");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     drop(client);
 
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "server should survive mid-frame client drop"
     );
 
-    let _new_client = make_client(&path);
+    let _new_client = make_client(&path)?;
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "server should accept new client after mid-frame drop"
     );
+    Ok(())
 }
 
-
 #[test]
-fn health_command_with_zero_correlation_round_trips() {
+fn health_command_with_zero_correlation_round_trips() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("zero_corr");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
-    let mut client = make_client(&path);
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept client");
+    let mut client = make_client(&path)?;
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let frame = build_frame(IpcCommand::Health, 0, &[]);
-    client.write_all(&frame).expect("write health frame");
-    client.flush().expect("flush");
+    client.write_all(&frame)?;
+    client.flush()?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("process health");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
 
-    let response_header = response_header_bytes.expect("should read response header");
+    let response_header = response_header_bytes?;
     let correlation = u64::from_le_bytes(
         response_header
             .get(12..20)
             .and_then(|s| <[u8; 8]>::try_from(s).ok())
             .unwrap_or([0; 8]),
     );
-    assert_eq!(correlation, 0, "correlation should be zero in response");
+    proptest::prop_assert_eq!(correlation, 0, "correlation should be zero in response");
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_command_payload_mismatch() {
+fn ipc_response_roundtrip_command_payload_mismatch() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::CommandPayloadMismatch;
-    let encoded = postcard::to_allocvec(&original).expect("encode CommandPayloadMismatch");
-    let decoded: IpcResponse =
-        postcard::from_bytes(&encoded).expect("decode CommandPayloadMismatch");
-    assert_eq!(
-        decoded, original,
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(
+        decoded,
+        original,
         "CommandPayloadMismatch roundtrip should be equal"
     );
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_workflow_resolution_required() {
+fn ipc_response_roundtrip_workflow_resolution_required() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::WorkflowResolutionRequired;
-    let encoded = postcard::to_allocvec(&original).expect("encode WorkflowResolutionRequired");
-    let decoded: IpcResponse =
-        postcard::from_bytes(&encoded).expect("decode WorkflowResolutionRequired");
-    assert_eq!(
-        decoded, original,
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(
+        decoded,
+        original,
         "WorkflowResolutionRequired roundtrip should be equal"
     );
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_count_out_of_range() {
+fn ipc_response_roundtrip_count_out_of_range() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::CountOutOfRange {
         actual: 65536,
         limit: 1000,
     };
-    let encoded = postcard::to_allocvec(&original).expect("encode CountOutOfRange");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode CountOutOfRange");
-    assert_eq!(
-        decoded, original,
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(
+        decoded,
+        original,
         "CountOutOfRange roundtrip should be equal"
     );
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_payload_error() {
+fn ipc_response_roundtrip_payload_error() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::PayloadError {
         diagnostic: 0x3004,
         message: String::from("invalid magic header detected"),
     };
-    let encoded = postcard::to_allocvec(&original).expect("encode PayloadError");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode PayloadError");
-    assert_eq!(decoded, original, "PayloadError roundtrip should be equal");
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, original, "PayloadError roundtrip should be equal");
+    Ok(())
 }
-
 
 #[test]
 fn ipc_server_error_read_buffer_too_large_display() {
@@ -288,7 +269,6 @@ fn ipc_server_error_read_buffer_too_large_display() {
         "expected 'read buffer exceeded' in '{msg}'"
     );
 }
-
 
 #[test]
 fn ipc_server_error_response_write_failed_display() {
@@ -302,36 +282,31 @@ fn ipc_server_error_response_write_failed_display() {
     );
 }
 
-
 #[test]
-fn sequential_clients_each_get_health_response() {
+fn sequential_clients_each_get_health_response() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("seq_clients_health");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
     for i in 0..3u64 {
-        let mut client = make_client(&path);
+        let mut client = make_client(&path)?;
 
-        server
-            .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-            .expect("accept poll should succeed");
+        server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
         let correlation = i.saturating_add(100);
         let frame = build_frame(IpcCommand::Health, correlation, &[]);
-        client.write_all(&frame).expect("write health frame");
-        client.flush().expect("flush");
+        client.write_all(&frame)?;
+        client.flush()?;
 
-        server
-            .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-            .expect("process poll should succeed");
+        server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
         let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
-        assert!(
+        proptest::prop_assert!(
             response_header_bytes.is_ok(),
             "should read response header for client {i}"
         );
-        let response_header = response_header_bytes.expect("header");
+        let response_header = response_header_bytes?;
 
         let magic = u32::from_le_bytes(
             response_header
@@ -339,9 +314,11 @@ fn sequential_clients_each_get_health_response() {
                 .and_then(|s| <[u8; 4]>::try_from(s).ok())
                 .unwrap_or([0; 4]),
         );
-        assert_eq!(
-            magic, IPC_MAGIC,
-            "response magic should be valid for client {i}"
+        proptest::prop_assert_eq!(
+            magic,
+            IPC_MAGIC,
+            "response magic should be valid for client {}",
+            i
         );
 
         let payload_len = u32::from_le_bytes(
@@ -353,88 +330,92 @@ fn sequential_clients_each_get_health_response() {
         let payload_len_usize = match usize::try_from(payload_len) {
             Ok(v) => v,
             Err(_) => {
-                assert!(false, "payload_len overflow for client {i}");
-                return;
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "payload_len overflow for client {i}"
+                )));
             }
         };
         if payload_len_usize > 0 {
             let response_payload = read_exact_timeout(&mut client, payload_len_usize);
-            assert!(
+            proptest::prop_assert!(
                 response_payload.is_ok(),
                 "should read response payload for client {i}"
             );
-            let payload = response_payload.expect("read payload");
+            let payload = response_payload?;
             let decoded: Result<IpcResponse, _> = postcard::from_bytes(&payload);
             match decoded {
                 Ok(IpcResponse::Healthy) => {}
                 Ok(other) => {
-                    assert!(false, "expected Healthy for client {i}, got {other:?}");
+                    return Err(proptest::test_runner::TestCaseError::fail(format!(
+                        "expected Healthy for client {i}, got {other:?}"
+                    )));
                 }
                 Err(e) => {
-                    assert!(false, "response decode failed for client {i}: {e}");
+                    return Err(proptest::test_runner::TestCaseError::fail(format!(
+                        "response decode failed for client {i}: {e}"
+                    )));
                 }
             }
         }
 
         drop(client);
 
-        server
-            .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-            .expect("disconnect poll should succeed");
+        server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
     }
+    Ok(())
 }
 
-
 #[test]
-fn ipc_payload_health_roundtrip_via_frame() {
+fn ipc_payload_health_roundtrip_via_frame() -> proptest::test_runner::TestCaseResult {
     let payload = IpcPayload::Health;
-    let encoded = postcard::to_allocvec(&payload).expect("encode Health payload");
-    let decoded: IpcPayload = postcard::from_bytes(&encoded).expect("decode Health payload");
-    assert_eq!(
+    let encoded = postcard::to_allocvec(&payload)?;
+    let decoded: IpcPayload = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(
         decoded,
         IpcPayload::Health,
         "Health payload should round-trip"
     );
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_accepted_run() {
+fn ipc_response_roundtrip_accepted_run() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::AcceptedRun { run_id: 42 };
-    let encoded = postcard::to_allocvec(&original).expect("encode AcceptedRun");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode AcceptedRun");
-    assert_eq!(decoded, original, "AcceptedRun roundtrip should be equal");
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, original, "AcceptedRun roundtrip should be equal");
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_shutting_down() {
+fn ipc_response_roundtrip_shutting_down() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::ShuttingDown;
-    let encoded = postcard::to_allocvec(&original).expect("encode ShuttingDown");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode ShuttingDown");
-    assert_eq!(decoded, original, "ShuttingDown roundtrip should be equal");
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, original, "ShuttingDown roundtrip should be equal");
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_trace_count() {
+fn ipc_response_roundtrip_trace_count() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::TraceCount { count: 12345 };
-    let encoded = postcard::to_allocvec(&original).expect("encode TraceCount");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode TraceCount");
-    assert_eq!(decoded, original, "TraceCount roundtrip should be equal");
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, original, "TraceCount roundtrip should be equal");
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_events_empty() {
+fn ipc_response_roundtrip_events_empty() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::Events { events: vec![] };
-    let encoded = postcard::to_allocvec(&original).expect("encode Events");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode Events");
-    assert_eq!(decoded, original, "Events roundtrip should be equal");
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, original, "Events roundtrip should be equal");
+    Ok(())
 }
 
 #[test]
-fn ipc_response_roundtrip_events_with_items() {
+fn ipc_response_roundtrip_events_with_items() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::Events {
         events: vec![
             crate::IpcTraceEvent {
@@ -451,44 +432,44 @@ fn ipc_response_roundtrip_events_with_items() {
             },
         ],
     };
-    let encoded = postcard::to_allocvec(&original).expect("encode Events");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode Events");
-    assert_eq!(decoded, original, "Events roundtrip should be equal");
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, original, "Events roundtrip should be equal");
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_inspected() {
+fn ipc_response_roundtrip_inspected() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::Inspected { run_id: 99 };
-    let encoded = postcard::to_allocvec(&original).expect("encode Inspected");
-    let decoded: IpcResponse = postcard::from_bytes(&encoded).expect("decode Inspected");
-    assert_eq!(decoded, original, "Inspected roundtrip should be equal");
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, original, "Inspected roundtrip should be equal");
+    Ok(())
 }
 
-
 #[test]
-fn ipc_response_roundtrip_workflow_resolution_unsupported() {
+fn ipc_response_roundtrip_workflow_resolution_unsupported() -> proptest::test_runner::TestCaseResult
+{
     let original = IpcResponse::WorkflowResolutionUnsupported;
-    let encoded = postcard::to_allocvec(&original).expect("encode WorkflowResolutionUnsupported");
-    let decoded: IpcResponse =
-        postcard::from_bytes(&encoded).expect("decode WorkflowResolutionUnsupported");
-    assert_eq!(
-        decoded, original,
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(
+        decoded,
+        original,
         "WorkflowResolutionUnsupported roundtrip should be equal"
     );
+    Ok(())
 }
-
 
 #[test]
-fn ipc_response_roundtrip_workflow_digest_mismatch() {
+fn ipc_response_roundtrip_workflow_digest_mismatch() -> proptest::test_runner::TestCaseResult {
     let original = IpcResponse::WorkflowDigestMismatch;
-    let encoded = postcard::to_allocvec(&original).expect("encode WorkflowDigestMismatch");
-    let decoded: IpcResponse =
-        postcard::from_bytes(&encoded).expect("decode WorkflowDigestMismatch");
-    assert_eq!(
-        decoded, original,
+    let encoded = postcard::to_allocvec(&original)?;
+    let decoded: IpcResponse = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(
+        decoded,
+        original,
         "WorkflowDigestMismatch roundtrip should be equal"
     );
+    Ok(())
 }
-
-

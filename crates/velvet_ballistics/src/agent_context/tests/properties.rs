@@ -29,7 +29,7 @@ proptest! {
         let exit_codes = result
             .get("exit_codes")
             .and_then(serde_json::Value::as_object)
-            .expect("exit_codes must be an object");
+            .ok_or_else(|| TestCaseError::fail("exit_codes must be an object"))?;
         for code in 0..=9 {
             let key = format!("{}", code);
             prop_assert!(
@@ -46,7 +46,7 @@ proptest! {
         let commands = result
             .get("commands")
             .and_then(serde_json::Value::as_object)
-            .expect("commands must be an object");
+            .ok_or_else(|| TestCaseError::fail("commands must be an object"))?;
         prop_assert!(commands.contains_key("agent-context"));
         prop_assert!(commands.contains_key("validate"));
         prop_assert!(commands.contains_key("compile"));
@@ -59,7 +59,7 @@ proptest! {
         let gates = result
             .get("active_gates")
             .and_then(serde_json::Value::as_object)
-            .expect("active_gates must be an object");
+            .ok_or_else(|| TestCaseError::fail("active_gates must be an object"))?;
         prop_assert!(gates.contains_key("validation"));
         prop_assert!(gates.contains_key("verification"));
         prop_assert!(gates.contains_key("compilation"));
@@ -71,7 +71,7 @@ proptest! {
         let blockers = result
             .get("known_blockers")
             .and_then(serde_json::Value::as_object)
-            .expect("known_blockers must be an object");
+            .ok_or_else(|| TestCaseError::fail("known_blockers must be an object"))?;
         prop_assert!(blockers.contains_key("policy"));
         prop_assert!(blockers.contains_key("resource"));
         prop_assert!(blockers.contains_key("capability"));
@@ -110,7 +110,7 @@ proptest! {
         let contract = result
             .get("agent_contract")
             .and_then(serde_json::Value::as_object)
-            .expect("agent_contract must be an object");
+            .ok_or_else(|| TestCaseError::fail("agent_contract must be an object"))?;
         let keys = [
             "ansi_when_non_tty", "bounded_output_required",
             "destructive_operations_require_explicit_flag",
@@ -134,7 +134,7 @@ proptest! {
         let policy = result
             .get("vocabulary_policy")
             .and_then(serde_json::Value::as_object)
-            .expect("vocabulary_policy must be an object");
+            .ok_or_else(|| TestCaseError::fail("vocabulary_policy must be an object"))?;
         let keys = [
             "banned_flags", "banned_verbs", "canonical_destructive_bypass_flag",
             "canonical_output_flag", "canonical_output_values", "canonical_resource_verbs",
@@ -154,7 +154,7 @@ proptest! {
         let enums = result
             .get("enums")
             .and_then(serde_json::Value::as_object)
-            .expect("enums must be an object");
+            .ok_or_else(|| TestCaseError::fail("enums must be an object"))?;
         prop_assert!(enums.contains_key("emit"));
         prop_assert!(enums.contains_key("durability"));
         prop_assert!(enums.contains_key("verify_profile"));
@@ -163,8 +163,8 @@ proptest! {
     #[test]
     fn prop_build_serializable_roundtrip(version in "\\PC*") {
         let result = build(&version);
-        let encoded = serde_json::to_string(&result).expect("must serialize to JSON string");
-        let decoded: serde_json::Value = serde_json::from_str(&encoded).expect("must deserialize from JSON string");
+        let encoded = serde_json::to_string(&result)?;
+        let decoded: serde_json::Value = serde_json::from_str(&encoded)?;
         prop_assert_eq!(decoded, result);
     }
 
@@ -174,7 +174,7 @@ proptest! {
         let policy = result
             .pointer("/known_blockers/policy")
             .and_then(serde_json::Value::as_array)
-            .expect("policy must be an array");
+            .ok_or_else(|| TestCaseError::fail("policy must be an array"))?;
         prop_assert_eq!(policy.len(), 9);
     }
 
@@ -184,7 +184,7 @@ proptest! {
         let resource = result
             .pointer("/known_blockers/resource")
             .and_then(serde_json::Value::as_array)
-            .expect("resource must be an array");
+            .ok_or_else(|| TestCaseError::fail("resource must be an array"))?;
         prop_assert_eq!(resource.len(), 3);
     }
 
@@ -194,7 +194,7 @@ proptest! {
         let capability = result
             .pointer("/known_blockers/capability")
             .and_then(serde_json::Value::as_array)
-            .expect("capability must be an array");
+            .ok_or_else(|| TestCaseError::fail("capability must be an array"))?;
         prop_assert_eq!(capability.len(), 3);
     }
 
@@ -210,7 +210,7 @@ proptest! {
         let commands = result
             .get("commands")
             .and_then(serde_json::Value::as_object)
-            .expect("commands must be an object");
+            .ok_or_else(|| TestCaseError::fail("commands must be an object"))?;
         prop_assert_eq!(commands.len(), 22);
     }
 

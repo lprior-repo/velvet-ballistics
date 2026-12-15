@@ -1,5 +1,10 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use std::num::NonZeroUsize;
 use std::process::Output;
 use std::sync::Arc;
@@ -179,7 +184,7 @@ fn produce_failed_run(path: &std::path::Path, run: RunId) -> Result<usize, Strin
         .map_err(|e| format!("tick failed: {e}"))?;
 
     let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
-    assert!(
+    check_condition!(
         events
             .iter()
             .any(|e| matches!(e, JournalEvent::RetryCheckpoint { .. })),
@@ -205,7 +210,7 @@ fn produce_completed_run(path: &std::path::Path, run: RunId) -> Result<usize, St
         .map_err(|e| format!("tick failed: {e}"))?;
 
     let events = journal.events_for_run(run).map_err(|e| e.to_string())?;
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    check_assert_eq!(runtime.counters_snapshot().runs_completed, 1);
     Ok(events.len())
 }
 
@@ -240,14 +245,14 @@ fn cli_retry_reexecutes_the_failed_step() -> Result<(), String> {
         std::ffi::OsStr::new("--db"),
         path.as_os_str(),
     ])?;
-    assert!(
+    check_condition!(
         output.status.success(),
         "retry must succeed; stderr={}",
         String::from_utf8_lossy(&output.stderr)
     );
 
     let after = events_count(&path, run)?;
-    assert!(
+    check_condition!(
         after > before,
         "retry must append re-execution evidence (before={before}, after={after})"
     );
@@ -270,13 +275,13 @@ fn cli_retry_rejects_wrong_step_without_mutation() -> Result<(), String> {
         std::ffi::OsStr::new("--db"),
         path.as_os_str(),
     ])?;
-    assert!(
+    check_condition!(
         !output.status.success(),
         "retry with a stale step must fail"
     );
 
     let after = events_count(&path, run)?;
-    assert_eq!(before, after, "rejection must not mutate the journal");
+    check_assert_eq!(before, after, "rejection must not mutate the journal");
     Ok(())
 }
 
@@ -296,12 +301,12 @@ fn cli_retry_rejects_non_failed_run_without_mutation() -> Result<(), String> {
         std::ffi::OsStr::new("--db"),
         path.as_os_str(),
     ])?;
-    assert!(
+    check_condition!(
         !output.status.success(),
         "retry on a completed run must fail"
     );
 
     let after = events_count(&path, run)?;
-    assert_eq!(before, after, "rejection must not mutate the journal");
+    check_assert_eq!(before, after, "rejection must not mutate the journal");
     Ok(())
 }

@@ -8,6 +8,7 @@ use vb_storage::{
 };
 
 pub(super) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+type Records = (Vec<Option<Vec<u8>>>, Vec<u8>);
 const SOURCE: &[u8] = b"version: velvet-ballistics/v1\nname: replay_exit_codes\nwhen: {manual: {}}\nsteps:\n  - id: first\n    set: {output: first_value, value: '1'}\n  - id: second\n    set: {output: second_value, value: '2'}\n  - id: done\n    finish: {result: first_value}\n";
 
 pub(super) struct Fixture {
@@ -54,7 +55,7 @@ impl Fixture {
         }
     }
 
-    pub(super) fn records(&self) -> TestResult<(Vec<Option<Vec<u8>>>, Vec<u8>)> {
+    pub(super) fn records(&self) -> TestResult<Records> {
         let journal = FjallJournal::open(&self.path, None)?;
         let events = (0..8)
             .map(|seq| journal.get_event_bytes(self.run, EventSeq::new(seq)))
@@ -77,7 +78,7 @@ fn assert_clean_prefix(journal: &FjallJournal, run: RunId) -> TestResult {
         &[],
         &[],
     )?;
-    assert_eq!(events.len(), 4);
+    check_assert_eq!(events.len(), 4);
     Ok(())
 }
 
@@ -116,15 +117,15 @@ fn assert_issued(journal: &FjallJournal, run: RunId, mut expected: AcceptedArtif
     expected.accepted_at_seq = EventSeq::new(1);
     expected.digest = vb_storage::admission::accepted_artifact_digest(&expected)?;
     expected.verification.digest = expected.digest;
-    assert_eq!(actual, expected);
-    assert_eq!(inputs.artifact_digest(), actual.digest);
+    check_assert_eq!(actual, expected);
+    check_assert_eq!(inputs.artifact_digest(), actual.digest);
     Ok(())
 }
 
 pub(super) fn assert_success_report(fixture: &Fixture, value: &serde_json::Value) -> TestResult {
     let journal = FjallJournal::open(&fixture.path, None)?;
     let header = journal.run_header(fixture.run)?.ok_or("header")?;
-    assert_eq!(
+    check_assert_eq!(
         value,
         &serde_json::json!({
             "schema_version": "velvet-ballistics/cli-output/v1",

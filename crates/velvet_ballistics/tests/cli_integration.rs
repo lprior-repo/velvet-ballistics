@@ -1,6 +1,11 @@
 #![forbid(unsafe_code)]
 #![cfg(not(miri))]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use vb_core::ids::{SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::value::SlotValue;
 use vb_core::workflow::{CompiledNode, CompiledNodeKind, ResourceContract, WorkflowParts};

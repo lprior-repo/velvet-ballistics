@@ -39,55 +39,59 @@ fn valid_config() -> RawScanConfig {
 }
 
 #[test]
-fn validate_scan_config_rejects_empty_entries() {
+fn validate_scan_config_rejects_empty_entries() -> Result<(), Box<dyn std::error::Error>> {
     let raw = RawScanConfig::empty();
     let result = validate_scan_config(raw);
-    assert!(result.is_err());
-    match result.unwrap_err() {
+    check_condition!(result.is_err());
+    match result.err().ok_or("expected configuration error")? {
         NamingScanError::InvalidConfiguration { reason } => {
-            assert_eq!(reason, "empty scan configuration");
+            check_assert_eq!(reason, "empty scan configuration");
         }
-        _ => panic!("wrong error variant"),
+        _ => return Err("wrong error variant".into()),
     }
+    Ok(())
 }
 
 #[test]
-fn validate_scan_config_rejects_wildcard_allowlist() {
+fn validate_scan_config_rejects_wildcard_allowlist() -> Result<(), Box<dyn std::error::Error>> {
     let mut raw = valid_config();
     raw.legacy_allowlist = vec![LegacyAllowRule::Wildcard {
         pattern: "*".into(),
     }];
     let result = validate_scan_config(raw);
-    assert!(matches!(
-        result.unwrap_err(),
+    check_condition!(matches!(
+        result.err().ok_or("expected configuration error")?,
         NamingScanError::InvalidConfiguration { .. }
     ));
+    Ok(())
 }
 
 #[test]
-fn validate_scan_config_rejects_prefix_only_allowlist() {
+fn validate_scan_config_rejects_prefix_only_allowlist() -> Result<(), Box<dyn std::error::Error>> {
     let mut raw = valid_config();
     raw.legacy_allowlist = vec![LegacyAllowRule::PrefixOnly {
         prefix: "old".into(),
     }];
     let result = validate_scan_config(raw);
-    assert!(matches!(
-        result.unwrap_err(),
+    check_condition!(matches!(
+        result.err().ok_or("expected configuration error")?,
         NamingScanError::InvalidConfiguration { .. }
     ));
+    Ok(())
 }
 
 #[test]
-fn validate_scan_config_rejects_substring_allowlist() {
+fn validate_scan_config_rejects_substring_allowlist() -> Result<(), Box<dyn std::error::Error>> {
     let mut raw = valid_config();
     raw.legacy_allowlist = vec![LegacyAllowRule::Substring {
         needle: "bad".into(),
     }];
     let result = validate_scan_config(raw);
-    assert!(matches!(
-        result.unwrap_err(),
+    check_condition!(matches!(
+        result.err().ok_or("expected configuration error")?,
         NamingScanError::InvalidConfiguration { .. }
     ));
+    Ok(())
 }
 
 #[test]
@@ -113,14 +117,16 @@ fn validate_scan_config_accepts_migration_reference_allowlist() {
 }
 
 #[test]
-fn validate_scan_config_rejects_unclosed_character_class() {
+fn validate_scan_config_rejects_unclosed_character_class() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut raw = valid_config();
     raw.scan_patterns = vec!["[abc".into()];
     let result = validate_scan_config(raw);
-    assert!(matches!(
-        result.unwrap_err(),
+    check_condition!(matches!(
+        result.err().ok_or("expected configuration error")?,
         NamingScanError::PatternCompilationFailed { .. }
     ));
+    Ok(())
 }
 
 #[test]
@@ -132,42 +138,48 @@ fn validate_scan_config_accepts_closed_character_class() {
 }
 
 #[test]
-fn validate_scan_config_rejects_contradictory_token() {
+fn validate_scan_config_rejects_contradictory_token() -> Result<(), Box<dyn std::error::Error>> {
     let mut raw = valid_config();
-    raw.canonical_entries[0] = CanonicalEntry::new(CanonicalNameKind::Product, "wrong-name");
+    *raw.canonical_entries
+        .first_mut()
+        .ok_or("missing canonical entry")? =
+        CanonicalEntry::new(CanonicalNameKind::Product, "wrong-name");
     let result = validate_scan_config(raw);
-    assert!(matches!(
-        result.unwrap_err(),
+    check_condition!(matches!(
+        result.err().ok_or("expected configuration error")?,
         NamingScanError::InvalidConfiguration { .. }
     ));
+    Ok(())
 }
 
 #[test]
-fn validate_scan_config_rejects_duplicate_kind() {
+fn validate_scan_config_rejects_duplicate_kind() -> Result<(), Box<dyn std::error::Error>> {
     let mut raw = valid_config();
     raw.canonical_entries = vec![
         CanonicalEntry::new(CanonicalNameKind::Product, CANONICAL_HYPHEN),
         CanonicalEntry::new(CanonicalNameKind::Product, CANONICAL_HYPHEN),
     ];
     let result = validate_scan_config(raw);
-    assert!(matches!(
-        result.unwrap_err(),
+    check_condition!(matches!(
+        result.err().ok_or("expected configuration error")?,
         NamingScanError::InvalidConfiguration { .. }
     ));
+    Ok(())
 }
 
 #[test]
-fn validate_scan_config_rejects_missing_kind() {
+fn validate_scan_config_rejects_missing_kind() -> Result<(), Box<dyn std::error::Error>> {
     let mut raw = valid_config();
     raw.canonical_entries = vec![CanonicalEntry::new(
         CanonicalNameKind::Product,
         CANONICAL_HYPHEN,
     )];
     let result = validate_scan_config(raw);
-    assert!(matches!(
-        result.unwrap_err(),
+    check_condition!(matches!(
+        result.err().ok_or("expected configuration error")?,
         NamingScanError::InvalidConfiguration { .. }
     ));
+    Ok(())
 }
 
 #[test]

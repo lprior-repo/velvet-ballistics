@@ -62,8 +62,10 @@ mod tests {
     use vb_runtime::shard::ShardConfig;
 
     fn make_runtime() -> Option<Runtime> {
-        let mut config = ShardConfig::default();
-        config.policy = vb_core::policy::RuntimePolicy::Relaxed;
+        let config = ShardConfig {
+            policy: vb_core::policy::RuntimePolicy::Relaxed,
+            ..ShardConfig::default()
+        };
         Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config).ok()
     }
 

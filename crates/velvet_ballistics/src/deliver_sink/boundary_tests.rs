@@ -29,16 +29,16 @@ fn target(path: &Path) -> TestResult<DeliverTarget> {
 }
 
 fn assert_blocked_without_writing(path: &Path) -> TestResult {
-    assert!(!path.try_exists()?);
-    assert_eq!(
+    check_condition!(!path.try_exists()?);
+    check_assert_eq!(
         parse_deliver_target(&format!("file:{}", path.to_str().ok_or("UTF-8 path")?)),
         Err(DeliverSinkError::BlockedPath)
     );
-    assert_eq!(
+    check_assert_eq!(
         validate_new_file_path(path),
         Err(DeliverSinkError::BlockedPath)
     );
-    assert!(!path.try_exists()?);
+    check_condition!(!path.try_exists()?);
     Ok(())
 }
 
@@ -66,11 +66,11 @@ fn deliver_boundary_non_directory_parent_returns_io_error() -> TestResult {
     let dir = directory()?;
     let blocker = dir.path().join("file");
     fs::write(&blocker, b"x")?;
-    assert_eq!(
+    check_assert_eq!(
         validate_new_file_path(&blocker.join("out.jsonl")),
         Err(DeliverSinkError::Io(std::io::ErrorKind::NotADirectory))
     );
-    assert_eq!(fs::read(blocker)?, b"x");
+    check_assert_eq!(fs::read(blocker)?, b"x");
     Ok(())
 }
 
@@ -113,19 +113,19 @@ fn deliver_boundary_symlink_parent_aliases_are_blocked_parse_only() -> TestResul
 fn publish_name(name: &str) -> TestResult {
     let dir = directory()?;
     let path = dir.path().join(name);
-    assert_eq!(target(&path)?, DeliverTarget::NewFile(path.clone()));
+    check_assert_eq!(target(&path)?, DeliverTarget::NewFile(path.clone()));
     let value = json!({"delivery": [1, true, "exact"]});
-    assert_eq!(write_json_line(&target(&path)?, &value), Ok(()));
-    assert_eq!(fs::read(&path)?, b"{\"delivery\":[1,true,\"exact\"]}\n");
+    check_assert_eq!(write_json_line(&target(&path)?, &value), Ok(()));
+    check_assert_eq!(fs::read(&path)?, b"{\"delivery\":[1,true,\"exact\"]}\n");
     let stage = temporary_path(&path).map_err(|error| error.to_string())?;
-    assert!(stage.file_name().ok_or("stage")?.as_encoded_bytes().len() <= 255);
-    assert!(!stage.try_exists()?);
-    assert_eq!(fs::read_dir(dir.path())?.count(), 1);
-    assert_eq!(
+    check_condition!(stage.file_name().ok_or("stage")?.as_encoded_bytes().len() <= 255);
+    check_condition!(!stage.try_exists()?);
+    check_assert_eq!(fs::read_dir(dir.path())?.count(), 1);
+    check_assert_eq!(
         write_json_line(&DeliverTarget::NewFile(path.clone()), &value),
         Err(DeliverSinkError::ExistingFile)
     );
-    assert_eq!(fs::read(&path)?, b"{\"delivery\":[1,true,\"exact\"]}\n");
+    check_assert_eq!(fs::read(&path)?, b"{\"delivery\":[1,true,\"exact\"]}\n");
     Ok(())
 }
 
@@ -134,7 +134,7 @@ fn deliver_boundary_250_byte_name_keeps_common_stage_spelling() -> TestResult {
     let dir = directory()?;
     let name = "a".repeat(250);
     let path = dir.path().join(&name);
-    assert_eq!(
+    check_assert_eq!(
         temporary_path(&path).map_err(|error| error.to_string())?,
         dir.path().join(format!(".{name}.tmp"))
     );
@@ -154,7 +154,7 @@ fn deliver_boundary_255_byte_name_publishes_exact_line() -> TestResult {
 #[test]
 fn deliver_boundary_unicode_255_bytes_publishes_exact_line() -> TestResult {
     let name = format!("{}x", "é".repeat(127));
-    assert_eq!(name.len(), 255);
+    check_assert_eq!(name.len(), 255);
     publish_name(&name)
 }
 
@@ -164,13 +164,13 @@ fn deliver_boundary_long_names_preserve_foreign_stage_ownership() -> TestResult 
     let path = dir.path().join("d".repeat(255));
     let stage = temporary_path(&path).map_err(|error| error.to_string())?;
     fs::write(&stage, b"foreign stage")?;
-    assert_eq!(
+    check_assert_eq!(
         write_json_line(&target(&path)?, &json!(1)),
         Err(DeliverSinkError::ExistingFile)
     );
-    assert!(!path.try_exists()?);
-    assert_eq!(fs::read(&stage)?, b"foreign stage");
-    assert_eq!(fs::read_dir(dir.path())?.count(), 1);
+    check_condition!(!path.try_exists()?);
+    check_assert_eq!(fs::read(&stage)?, b"foreign stage");
+    check_assert_eq!(fs::read_dir(dir.path())?.count(), 1);
     Ok(())
 }
 
@@ -181,12 +181,12 @@ fn deliver_boundary_long_owned_stage_is_cleaned_on_publication_conflict() -> Tes
     let stage = temporary_path(&path).map_err(|error| error.to_string())?;
     fs::write(&stage, b"owned stage")?;
     fs::write(&path, b"existing target")?;
-    assert_eq!(
+    check_assert_eq!(
         persist_temp_file(&stage, &path),
         Err(DeliverSinkError::ExistingFile)
     );
-    assert!(!stage.try_exists()?);
-    assert_eq!(fs::read(&path)?, b"existing target");
+    check_condition!(!stage.try_exists()?);
+    check_assert_eq!(fs::read(&path)?, b"existing target");
     Ok(())
 }
 
@@ -198,10 +198,10 @@ fn deliver_boundary_allowed_parent_alias_keeps_input_path_and_writes() -> TestRe
     let alias = dir.path().join("alias");
     std::os::unix::fs::symlink(&actual, &alias)?;
     let path = alias.join("out.jsonl");
-    assert_eq!(target(&path)?, DeliverTarget::NewFile(path.clone()));
-    assert_eq!(write_json_line(&target(&path)?, &json!("valid")), Ok(()));
-    assert_eq!(fs::read(actual.join("out.jsonl"))?, b"\"valid\"\n");
-    assert!(!actual.join(".out.jsonl.tmp").try_exists()?);
+    check_assert_eq!(target(&path)?, DeliverTarget::NewFile(path.clone()));
+    check_assert_eq!(write_json_line(&target(&path)?, &json!("valid")), Ok(()));
+    check_assert_eq!(fs::read(actual.join("out.jsonl"))?, b"\"valid\"\n");
+    check_condition!(!actual.join(".out.jsonl.tmp").try_exists()?);
     Ok(())
 }
 
@@ -211,14 +211,14 @@ fn deliver_boundary_dangling_symlink_target_is_rejected_parse_only() -> TestResu
     let missing_target = dir.path().join("does-not-exist.jsonl");
     let link = dir.path().join("dangling.jsonl");
     std::os::unix::fs::symlink(&missing_target, &link)?;
-    assert_eq!(
+    check_assert_eq!(
         parse_deliver_target(&format!("file:{}", link.to_str().ok_or("UTF-8 path")?)),
         Err(DeliverSinkError::ExistingFile)
     );
-    assert_eq!(
+    check_assert_eq!(
         validate_new_file_path(&link),
         Err(DeliverSinkError::ExistingFile)
     );
-    assert!(!missing_target.try_exists()?);
+    check_condition!(!missing_target.try_exists()?);
     Ok(())
 }

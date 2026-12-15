@@ -49,7 +49,7 @@ fn bool_port() -> CompiledInputSlot {
 fn zeroports_raw_empty() -> TestResult<()> {
     let wf = fixture(Box::from([]))?;
     let result = map_runtime_inputs(&wf, &[]);
-    assert_eq!(result, Ok(Box::from([])));
+    check_assert_eq!(result, Ok(Box::from([])));
     Ok(())
 }
 
@@ -58,7 +58,7 @@ fn zeroports_encoded_empty() -> TestResult<()> {
     let wf = fixture(Box::from([]))?;
     let buf = postcard::to_allocvec(&Box::<[SlotValue]>::from([]))?;
     let result = map_runtime_inputs(&wf, &buf);
-    assert_eq!(result, Ok(Box::from([])));
+    check_assert_eq!(result, Ok(Box::from([])));
     Ok(())
 }
 
@@ -67,7 +67,7 @@ fn zeroports_malformed_255() -> TestResult<()> {
     let wf = fixture(Box::from([]))?;
     let buf: Vec<u8> = vec![255];
     let result = map_runtime_inputs(&wf, &buf);
-    assert_eq!(result, Err(InputMappingError::DecodeFailed));
+    check_assert_eq!(result, Err(InputMappingError::DecodeFailed));
     Ok(())
 }
 
@@ -76,7 +76,7 @@ fn zeroports_one_i64() -> TestResult<()> {
     let wf = fixture(Box::from([]))?;
     let buf = postcard::to_allocvec(&Box::<[SlotValue]>::from([SlotValue::I64(99)]))?;
     let result = map_runtime_inputs(&wf, &buf);
-    assert_eq!(result, Err(InputMappingError::SlotCountExceeded));
+    check_assert_eq!(result, Err(InputMappingError::SlotCountExceeded));
     Ok(())
 }
 
@@ -86,7 +86,7 @@ fn zeroports_encoded_empty_plus_255() -> TestResult<()> {
     let mut buf = postcard::to_allocvec(&Box::<[SlotValue]>::from([]))?;
     buf.push(255);
     let result = map_runtime_inputs(&wf, &buf);
-    assert_eq!(result, Err(InputMappingError::DecodeFailed));
+    check_assert_eq!(result, Err(InputMappingError::DecodeFailed));
     Ok(())
 }
 
@@ -94,7 +94,7 @@ fn zeroports_encoded_empty_plus_255() -> TestResult<()> {
 fn with_i64_port_empty_raw() -> TestResult<()> {
     let wf = fixture(Box::from([i64_port()]))?;
     let result = map_runtime_inputs(&wf, &[]);
-    assert_eq!(result, Ok(Box::from([])));
+    check_assert_eq!(result, Ok(Box::from([])));
     Ok(())
 }
 
@@ -103,7 +103,7 @@ fn slot2_i64_mapping_i64_42() -> TestResult<()> {
     let wf = fixture(Box::from([i64_port()]))?;
     let buf = postcard::to_allocvec(&Box::<[SlotValue]>::from([SlotValue::I64(42)]))?;
     let result = map_runtime_inputs(&wf, &buf);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Ok(Box::from([(SlotIdx::new(2), SlotValue::I64(42))]))
     );
@@ -115,7 +115,7 @@ fn slots_2_i64_3_bool_partial_1_maps_2() -> TestResult<()> {
     let wf = fixture(Box::from([i64_port(), bool_port()]))?;
     let buf = postcard::to_allocvec(&Box::<[SlotValue]>::from([SlotValue::I64(11)]))?;
     let result = map_runtime_inputs(&wf, &buf);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Ok(Box::from([(SlotIdx::new(2), SlotValue::I64(11))]))
     );
@@ -130,7 +130,7 @@ fn full_2_correct_order() -> TestResult<()> {
         SlotValue::Bool(true),
     ]))?;
     let result = map_runtime_inputs(&wf, &buf);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Ok(Box::from([
             (SlotIdx::new(2), SlotValue::I64(1)),
@@ -145,7 +145,7 @@ fn i64_port_bool() -> TestResult<()> {
     let wf = fixture(Box::from([i64_port()]))?;
     let buf = postcard::to_allocvec(&Box::<[SlotValue]>::from([SlotValue::Bool(true)]))?;
     let result = map_runtime_inputs(&wf, &buf);
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(InputMappingError::KindMismatch {
             slot: SlotIdx::new(2),
@@ -163,7 +163,7 @@ fn two_values_for_one_port() -> TestResult<()> {
         SlotValue::I64(2),
     ]))?;
     let result = map_runtime_inputs(&wf, &buf);
-    assert_eq!(result, Err(InputMappingError::SlotCountExceeded));
+    check_assert_eq!(result, Err(InputMappingError::SlotCountExceeded));
     Ok(())
 }
 
@@ -172,7 +172,7 @@ fn ports_255() -> TestResult<()> {
     let wf = fixture(Box::from([i64_port()]))?;
     let buf: Vec<u8> = vec![255];
     let result = map_runtime_inputs(&wf, &buf);
-    assert_eq!(result, Err(InputMappingError::DecodeFailed));
+    check_assert_eq!(result, Err(InputMappingError::DecodeFailed));
     Ok(())
 }
 
@@ -182,7 +182,7 @@ fn valid_one_plus_255() -> TestResult<()> {
     let mut buf = postcard::to_allocvec(&Box::<[SlotValue]>::from([SlotValue::I64(1)]))?;
     buf.push(255);
     let result = map_runtime_inputs(&wf, &buf);
-    assert_eq!(result, Err(InputMappingError::DecodeFailed));
+    check_assert_eq!(result, Err(InputMappingError::DecodeFailed));
     Ok(())
 }
 
@@ -195,7 +195,7 @@ fn trailing_bytes_precede_excess_count() -> TestResult<()> {
     ]))?;
     let mut buf = buf;
     buf.push(255);
-    assert_eq!(
+    check_assert_eq!(
         map_runtime_inputs(&wf, &buf),
         Err(InputMappingError::DecodeFailed)
     );
@@ -208,7 +208,7 @@ fn trailing_bytes_precede_kind_mismatch() -> TestResult<()> {
     let buf = postcard::to_allocvec(&Box::<[SlotValue]>::from([SlotValue::Bool(true)]))?;
     let mut buf = buf;
     buf.push(255);
-    assert_eq!(
+    check_assert_eq!(
         map_runtime_inputs(&wf, &buf),
         Err(InputMappingError::DecodeFailed)
     );
@@ -261,7 +261,7 @@ fn optional_number_port() -> CompiledInputSlot {
 #[test]
 fn required_port_empty_raw_is_missing() -> TestResult<()> {
     let wf = fixture(Box::from([required_number_port()]))?;
-    assert_eq!(
+    check_assert_eq!(
         map_runtime_inputs(&wf, &[]),
         Err(InputMappingError::MissingRequiredInput {
             slot: SlotIdx::new(2)
@@ -274,7 +274,7 @@ fn required_port_empty_raw_is_missing() -> TestResult<()> {
 fn required_port_empty_encoded_is_missing() -> TestResult<()> {
     let wf = fixture(Box::from([required_number_port()]))?;
     let buf = postcard::to_allocvec(&Box::<[SlotValue]>::from([]))?;
-    assert_eq!(
+    check_assert_eq!(
         map_runtime_inputs(&wf, &buf),
         Err(InputMappingError::MissingRequiredInput {
             slot: SlotIdx::new(2)
@@ -287,7 +287,7 @@ fn required_port_empty_encoded_is_missing() -> TestResult<()> {
 fn required_trailing_port_short_list_is_missing() -> TestResult<()> {
     let wf = fixture(Box::from([i64_port(), required_trailing_port()]))?;
     let buf = postcard::to_allocvec(&Box::<[SlotValue]>::from([SlotValue::I64(1)]))?;
-    assert_eq!(
+    check_assert_eq!(
         map_runtime_inputs(&wf, &buf),
         Err(InputMappingError::MissingRequiredInput {
             slot: SlotIdx::new(3)
@@ -300,7 +300,7 @@ fn required_trailing_port_short_list_is_missing() -> TestResult<()> {
 fn optional_trailing_port_short_list_maps_prefix() -> TestResult<()> {
     let wf = fixture(Box::from([i64_port(), optional_number_port()]))?;
     let buf = postcard::to_allocvec(&Box::<[SlotValue]>::from([SlotValue::I64(11)]))?;
-    assert_eq!(
+    check_assert_eq!(
         map_runtime_inputs(&wf, &buf),
         Ok(Box::from([(SlotIdx::new(2), SlotValue::I64(11))]))
     );
@@ -312,7 +312,7 @@ fn missing_required_input_display() -> TestResult<()> {
     let error = InputMappingError::MissingRequiredInput {
         slot: SlotIdx::new(2),
     };
-    assert_eq!(
+    check_assert_eq!(
         error.to_string(),
         "INPUT_MAPPING_FAILED: missing required input for slot SlotIdx(2)"
     );
@@ -340,7 +340,7 @@ fn any_port_maps_primitives() -> TestResult<()> {
     ];
     for value in values {
         let bytes = postcard::to_allocvec(&Box::<[SlotValue]>::from([value]))?;
-        assert_eq!(
+        check_assert_eq!(
             map_runtime_inputs(&wf, &bytes),
             Ok(Box::from([(SlotIdx::new(2), value)]))
         );
@@ -378,16 +378,16 @@ fn nullable_null_mapping_matches_the_scalar_root_validator() -> TestResult<()> {
             );
             let bytes = postcard::to_allocvec(&vec![SlotValue::Null])?;
             let expected = if nullable || matches!(kind, InputSlotKind::Any | InputSlotKind::Null) {
-                assert_eq!(root, Ok(()));
+                check_assert_eq!(root, Ok(()));
                 Ok(Box::from([(SlotIdx::new(2), SlotValue::Null)]))
             } else {
-                assert_eq!(root, Err(vb_core::input_validation::InputValueIssue::Kind));
+                check_assert_eq!(root, Err(vb_core::input_validation::InputValueIssue::Kind));
                 Err(InputMappingError::KindMismatch {
                     slot: SlotIdx::new(2),
                     expected_kind: kind,
                 })
             };
-            assert_eq!(
+            check_assert_eq!(
                 map_runtime_inputs(&wf, &bytes),
                 expected,
                 "{kind:?}, nullable={nullable}"
@@ -409,7 +409,7 @@ fn nullable_null_mapping_matches_the_scalar_root_validator() -> TestResult<()> {
                     }
                     Err(other) => return Err(format!("unexpected scalar issue: {other:?}").into()),
                 };
-                assert_eq!(
+                check_assert_eq!(
                     map_runtime_inputs(&wf, &postcard::to_allocvec(&vec![value])?),
                     expected,
                     "{kind:?}, nullable={nullable}, value={value:?}"

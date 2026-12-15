@@ -86,7 +86,8 @@ mod tests {
     }
 
     #[test]
-    fn classify_occurrence_returns_no_occurrence_for_empty_text() {
+    fn classify_occurrence_returns_no_occurrence_for_empty_text()
+    -> Result<(), Box<dyn std::error::Error>> {
         let result = classify_occurrence(
             RepoPath::new("test"),
             LineNumber::new(1),
@@ -94,12 +95,14 @@ mod tests {
             "",
             &test_config(),
         )
-        .unwrap();
-        assert_eq!(result, OccurrenceClass::NoOccurrence);
+        .map_err(|error| format!("classification failed: {error:?}"))?;
+        check_assert_eq!(result, OccurrenceClass::NoOccurrence);
+        Ok(())
     }
 
     #[test]
-    fn classify_occurrence_returns_canonical_for_product_spelling() {
+    fn classify_occurrence_returns_canonical_for_product_spelling()
+    -> Result<(), Box<dyn std::error::Error>> {
         let result = classify_occurrence(
             RepoPath::new("test.rs"),
             LineNumber::new(1),
@@ -107,17 +110,19 @@ mod tests {
             CANONICAL_HYPHEN,
             &test_config(),
         )
-        .unwrap();
+        .map_err(|error| format!("classification failed: {error:?}"))?;
         match result {
             OccurrenceClass::CanonicalProduct { canonical, .. } => {
-                assert_eq!(canonical, CANONICAL_HYPHEN);
+                check_assert_eq!(canonical, CANONICAL_HYPHEN);
             }
-            _ => panic!("expected CanonicalProduct"),
+            _ => return Err("expected CanonicalProduct".into()),
         }
+        Ok(())
     }
 
     #[test]
-    fn classify_occurrence_returns_canonical_for_crate_module_spelling() {
+    fn classify_occurrence_returns_canonical_for_crate_module_spelling()
+    -> Result<(), Box<dyn std::error::Error>> {
         let result = classify_occurrence(
             RepoPath::new("test.rs"),
             LineNumber::new(1),
@@ -125,17 +130,19 @@ mod tests {
             CANONICAL_UNDERSCORE,
             &test_config(),
         )
-        .unwrap();
+        .map_err(|error| format!("classification failed: {error:?}"))?;
         match result {
             OccurrenceClass::CanonicalCrateModule { canonical, .. } => {
-                assert_eq!(canonical, CANONICAL_UNDERSCORE);
+                check_assert_eq!(canonical, CANONICAL_UNDERSCORE);
             }
-            _ => panic!("expected CanonicalCrateModule"),
+            _ => return Err("expected CanonicalCrateModule".into()),
         }
+        Ok(())
     }
 
     #[test]
-    fn classify_occurrence_returns_canonical_for_language_version_spelling() {
+    fn classify_occurrence_returns_canonical_for_language_version_spelling()
+    -> Result<(), Box<dyn std::error::Error>> {
         let result = classify_occurrence(
             RepoPath::new("test.rs"),
             LineNumber::new(1),
@@ -143,17 +150,19 @@ mod tests {
             CANONICAL_LANGUAGE_VERSION,
             &test_config(),
         )
-        .unwrap();
+        .map_err(|error| format!("classification failed: {error:?}"))?;
         match result {
             OccurrenceClass::CanonicalLanguageVersion { canonical, .. } => {
-                assert_eq!(canonical, CANONICAL_LANGUAGE_VERSION);
+                check_assert_eq!(canonical, CANONICAL_LANGUAGE_VERSION);
             }
-            _ => panic!("expected CanonicalLanguageVersion"),
+            _ => return Err("expected CanonicalLanguageVersion".into()),
         }
+        Ok(())
     }
 
     #[test]
-    fn classify_occurrence_returns_allowed_legacy_for_exact_exception() {
+    fn classify_occurrence_returns_allowed_legacy_for_exact_exception()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut cfg = test_config();
         let legacy_path = concat!("legacy/path/velvet_", "ballastics");
         cfg.allowlist_policy = AllowlistPolicy::Exact(vec![LegacyAllowRule::RepositoryPath {
@@ -166,15 +175,17 @@ mod tests {
             legacy_path,
             &cfg,
         )
-        .unwrap();
+        .map_err(|error| format!("classification failed: {error:?}"))?;
         match result {
             OccurrenceClass::AllowedLegacy { .. } => {}
-            _ => panic!("expected AllowedLegacy"),
+            _ => return Err("expected AllowedLegacy".into()),
         }
+        Ok(())
     }
 
     #[test]
-    fn classify_occurrence_returns_invalid_legacy_for_unrecognized_legacy_text() {
+    fn classify_occurrence_returns_invalid_legacy_for_unrecognized_legacy_text()
+    -> Result<(), Box<dyn std::error::Error>> {
         let cfg = test_config();
         let result = classify_occurrence(
             RepoPath::new("test.rs"),
@@ -183,15 +194,17 @@ mod tests {
             LEGACY_PROJECT,
             &cfg,
         )
-        .unwrap();
+        .map_err(|error| format!("classification failed: {error:?}"))?;
         match result {
             OccurrenceClass::InvalidLegacy { .. } => {}
-            _ => panic!("expected InvalidLegacy"),
+            _ => return Err("expected InvalidLegacy".into()),
         }
+        Ok(())
     }
 
     #[test]
-    fn classify_occurrence_returns_no_occurrence_for_unrelated_text() {
+    fn classify_occurrence_returns_no_occurrence_for_unrelated_text()
+    -> Result<(), Box<dyn std::error::Error>> {
         let cfg = test_config();
         let result = classify_occurrence(
             RepoPath::new("test.rs"),
@@ -200,7 +213,8 @@ mod tests {
             "completely unrelated text",
             &cfg,
         )
-        .unwrap();
-        assert_eq!(result, OccurrenceClass::NoOccurrence);
+        .map_err(|error| format!("classification failed: {error:?}"))?;
+        check_assert_eq!(result, OccurrenceClass::NoOccurrence);
+        Ok(())
     }
 }

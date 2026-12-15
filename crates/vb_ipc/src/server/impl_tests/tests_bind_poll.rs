@@ -1,89 +1,100 @@
-
 #[test]
-fn bind_creates_server_at_new_socket_path() {
+fn bind_creates_server_at_new_socket_path() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("bind_new");
     let _cleanup = CleanupPath(&path);
     let result = IpcServer::bind(&path);
 
     let Ok(_server) = result else {
-        panic!("bind to fresh path should succeed")
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "bind to fresh path should succeed",
+        ));
     };
-    assert!(path.exists(), "socket file should exist after bind");
-}
-
-#[test]
-fn bind_preserves_existing_regular_file() -> Result<(), Box<dyn std::error::Error>> {
-    let path = temp_socket_path("bind_preserves_file");
-    let _cleanup = CleanupPath(&path);
-    std::fs::write(&path, b"owned contents")?;
-    assert!(matches!(
-        IpcServer::bind(&path),
-        Err(IpcServerError::BindFailed { .. })
-    ));
-    assert_eq!(std::fs::read(&path)?, b"owned contents");
+    proptest::prop_assert!(path.exists(), "socket file should exist after bind");
     Ok(())
 }
 
 #[test]
-fn bind_to_nested_directory_fails() {
+fn bind_preserves_existing_regular_file() -> proptest::test_runner::TestCaseResult {
+    let path = temp_socket_path("bind_preserves_file");
+    let _cleanup = CleanupPath(&path);
+    std::fs::write(&path, b"owned contents")?;
+    proptest::prop_assert!(
+        matches!(
+            IpcServer::bind(&path),
+            Err(IpcServerError::BindFailed { .. })
+        ),
+        "expected BindFailed"
+    );
+    proptest::prop_assert_eq!(std::fs::read(&path)?, b"owned contents");
+    Ok(())
+}
+
+#[test]
+fn bind_to_nested_directory_fails() -> proptest::test_runner::TestCaseResult {
     let path = std::env::temp_dir()
         .join("vb_ipc_nonexistent_dir_test")
         .join("sock");
     let result = IpcServer::bind(&path);
 
     let Err(_) = result else {
-        panic!("bind to nonexistent directory should fail")
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "bind to nonexistent directory should fail",
+        ));
     };
+    Ok(())
 }
 
-
 #[test]
-fn poll_once_returns_ok_when_no_events() {
+fn poll_once_returns_ok_when_no_events() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("poll_no_events");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
     let result = server.poll_once(&mut runtime, Some(Duration::ZERO));
 
     let Ok(continuing) = result else {
-        panic!("poll_once with zero timeout should succeed")
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "poll_once with zero timeout should succeed",
+        ));
     };
-    assert!(continuing, "server should indicate continue (not shutdown)");
+    proptest::prop_assert!(continuing, "server should indicate continue (not shutdown)");
+    Ok(())
 }
 
 #[test]
-fn poll_once_accepts_client_connection() {
+fn poll_once_accepts_client_connection() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("poll_accept");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
-    let _client = make_client(&path);
+    let _client = make_client(&path)?;
 
     let result = server.poll_once(&mut runtime, Some(Duration::from_millis(100)));
 
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "poll_once should succeed after client connects"
     );
+    Ok(())
 }
 
 #[test]
-fn poll_once_with_resolver_returns_ok_without_resolver() {
+fn poll_once_with_resolver_returns_ok_without_resolver() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("poll_resolver_none");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
     let result = server.poll_once_with_resolver(&mut runtime, Some(Duration::ZERO), None);
 
-    assert!(
+    proptest::prop_assert!(
         result.is_ok(),
         "poll_once_with_resolver with None resolver should succeed"
     );
+    Ok(())
 }
-
 
 #[test]
 fn bind_sets_owner_only_socket_permissions() {

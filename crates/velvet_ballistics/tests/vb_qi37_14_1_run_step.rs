@@ -1,6 +1,11 @@
 #![forbid(unsafe_code)]
 #![cfg(not(miri))]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 const SETCONST_WORKFLOW: &str = r#"version: velvet-ballistics/v1
 name: setconst_test
 when:
@@ -589,23 +594,13 @@ fn run_step_executes_single_step_and_reports_correct_index() {
 }
 
 #[test]
-fn run_step_yaml_output_has_required_schema_fields() {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
-        }
-    };
+fn run_step_yaml_output_has_required_schema_fields() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = run_step_tempdir()?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
-    if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
-    }
-    if !write_test_file(&input_path, &[]) {
-        return;
-    }
+    std::fs::write(&workflow_path, SETCONST_WORKFLOW.as_bytes())?;
+    std::fs::write(&input_path, [])?;
 
     let output = match run_cli(&[
         std::ffi::OsStr::new("run"),
@@ -622,46 +617,48 @@ fn run_step_yaml_output_has_required_schema_fields() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("CLI failed to launch".into()),
     };
 
     assert_cli_success(&output, "run --step --emit yaml");
     let json = parse_yaml(&output);
 
-    assert!(
+    check_condition!(
         json.get("step").is_some(),
         "YAML must have 'step' field: {json}"
     );
-    assert!(
+    check_condition!(
         json.get("kind").is_some(),
         "YAML must have 'kind' field: {json}"
     );
-    assert!(
+    check_condition!(
         json.get("signal").is_some(),
         "YAML must have 'signal' field: {json}"
     );
-    assert!(
+    check_condition!(
         json.get("deltas").is_some(),
         "YAML must have 'deltas' field: {json}"
     );
 
-    let deltas = json.get("deltas").unwrap();
-    assert!(
+    let deltas = json.get("deltas").ok_or("missing or invalid deltas")?;
+    check_condition!(
         deltas.get("slot_deltas").is_some(),
         "deltas must have 'slot_deltas': {deltas}"
     );
-    assert!(
+    check_condition!(
         deltas.get("taint_deltas").is_some(),
         "deltas must have 'taint_deltas': {deltas}"
     );
-    assert!(
+    check_condition!(
         deltas.get("state_deltas").is_some(),
         "deltas must have 'state_deltas': {deltas}"
     );
-    assert!(
+    check_condition!(
         deltas.get("pc_delta").is_some(),
         "deltas must have 'pc_delta': {deltas}"
     );
+
+    Ok(())
 }
 
 #[test]
@@ -761,23 +758,13 @@ fn run_step_yaml_output_includes_step_kind_signal() {
 }
 
 #[test]
-fn run_step_delta_yaml_pc_delta_has_before_and_after() {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
-        }
-    };
+fn run_step_delta_yaml_pc_delta_has_before_and_after() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = run_step_tempdir()?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
-    if !write_test_file(&workflow_path, NOP_WORKFLOW.as_bytes()) {
-        return;
-    }
-    if !write_test_file(&input_path, &[]) {
-        return;
-    }
+    std::fs::write(&workflow_path, NOP_WORKFLOW.as_bytes())?;
+    std::fs::write(&input_path, [])?;
 
     let output = match run_cli(&[
         std::ffi::OsStr::new("run"),
@@ -794,50 +781,45 @@ fn run_step_delta_yaml_pc_delta_has_before_and_after() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("CLI failed to launch".into()),
     };
 
     assert_cli_success(&output, "run --step --emit yaml");
     let json = parse_yaml(&output);
 
-    let deltas = json.get("deltas").expect("YAML must have 'deltas' field");
-    let pc_delta = deltas.get("pc_delta").expect("deltas must have 'pc_delta'");
+    let deltas = json.get("deltas").ok_or("YAML must have 'deltas' field")?;
+    let pc_delta = deltas
+        .get("pc_delta")
+        .ok_or("deltas must have 'pc_delta'")?;
 
-    assert!(
+    check_condition!(
         pc_delta.get("before").is_some(),
         "pc_delta must have 'before'"
     );
-    assert!(
+    check_condition!(
         pc_delta.get("after").is_some(),
         "pc_delta must have 'after'"
     );
 
     let before = pc_delta.get("before").and_then(|v| v.as_u64());
     let after = pc_delta.get("after").and_then(|v| v.as_u64());
-    assert!(
+    check_condition!(
         before.is_some() && after.is_some(),
         "pc_delta before/after must be numbers"
     );
+
+    Ok(())
 }
 
 #[test]
-fn run_step_delta_yaml_slot_deltas_is_array_with_changes() {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
-        }
-    };
+fn run_step_delta_yaml_slot_deltas_is_array_with_changes() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = run_step_tempdir()?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
-    if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
-    }
-    if !write_test_file(&input_path, &[]) {
-        return;
-    }
+    std::fs::write(&workflow_path, SETCONST_WORKFLOW.as_bytes())?;
+    std::fs::write(&input_path, [])?;
 
     let output = match run_cli(&[
         std::ffi::OsStr::new("run"),
@@ -854,62 +836,54 @@ fn run_step_delta_yaml_slot_deltas_is_array_with_changes() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("CLI failed to launch".into()),
     };
 
     assert_cli_success(&output, "run --step --emit yaml");
     let json = parse_yaml(&output);
 
-    let deltas = json.get("deltas").expect("YAML must have 'deltas' field");
-    let slot_deltas = deltas
-        .get("slot_deltas")
-        .expect("deltas must have 'slot_deltas'");
+    let deltas = json.get("deltas").ok_or("YAML must have 'deltas' field")?;
+    let Some(slot_deltas) = deltas.get("slot_deltas") else {
+        return Err("deltas must have 'slot_deltas'".into());
+    };
 
-    assert!(
+    check_condition!(
         slot_deltas.is_array(),
         "slot_deltas should be an array: {slot_deltas}"
     );
 
-    let arr = slot_deltas.as_array().unwrap();
-    assert!(
+    let arr = slot_deltas.as_array().ok_or("missing or invalid arr")?;
+    check_condition!(
         !arr.is_empty(),
         "slot_deltas should not be empty after SetConst step"
     );
 
     for item in arr {
-        assert!(
+        check_condition!(
             item.get("slot").is_some(),
             "slot_delta item should have 'slot': {item}"
         );
-        assert!(
+        check_condition!(
             item.get("before").is_some(),
             "slot_delta item should have 'before': {item}"
         );
-        assert!(
+        check_condition!(
             item.get("after").is_some(),
             "slot_delta item should have 'after': {item}"
         );
     }
+
+    Ok(())
 }
 
 #[test]
-fn run_step_delta_yaml_state_deltas_has_before_after() {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
-        }
-    };
+fn run_step_delta_yaml_state_deltas_has_before_after() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = run_step_tempdir()?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
-    if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
-    }
-    if !write_test_file(&input_path, &[]) {
-        return;
-    }
+    std::fs::write(&workflow_path, SETCONST_WORKFLOW.as_bytes())?;
+    std::fs::write(&input_path, [])?;
 
     let output = match run_cli(&[
         std::ffi::OsStr::new("run"),
@@ -926,62 +900,54 @@ fn run_step_delta_yaml_state_deltas_has_before_after() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("CLI failed to launch".into()),
     };
 
     assert_cli_success(&output, "run --step --emit yaml");
     let json = parse_yaml(&output);
 
-    let deltas = json.get("deltas").expect("YAML must have 'deltas' field");
-    let state_deltas = deltas
-        .get("state_deltas")
-        .expect("deltas must have 'state_deltas'");
+    let deltas = json.get("deltas").ok_or("YAML must have 'deltas' field")?;
+    let Some(state_deltas) = deltas.get("state_deltas") else {
+        return Err("deltas must have 'state_deltas'".into());
+    };
 
-    assert!(
+    check_condition!(
         state_deltas.is_array(),
         "state_deltas should be an array: {state_deltas}"
     );
 
-    let arr = state_deltas.as_array().unwrap();
-    assert!(
+    let arr = state_deltas.as_array().ok_or("missing or invalid arr")?;
+    check_condition!(
         !arr.is_empty(),
         "state_deltas should not be empty after step execution"
     );
 
     for item in arr {
-        assert!(
+        check_condition!(
             item.get("step").is_some(),
             "state_delta item should have 'step': {item}"
         );
-        assert!(
+        check_condition!(
             item.get("before").is_some(),
             "state_delta item should have 'before': {item}"
         );
-        assert!(
+        check_condition!(
             item.get("after").is_some(),
             "state_delta item should have 'after': {item}"
         );
     }
+
+    Ok(())
 }
 
 #[test]
-fn run_step_delta_yaml_taint_deltas_is_array() {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
-        }
-    };
+fn run_step_delta_yaml_taint_deltas_is_array() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = run_step_tempdir()?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
-    if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
-    }
-    if !write_test_file(&input_path, &[]) {
-        return;
-    }
+    std::fs::write(&workflow_path, SETCONST_WORKFLOW.as_bytes())?;
+    std::fs::write(&input_path, [])?;
 
     let output = match run_cli(&[
         std::ffi::OsStr::new("run"),
@@ -998,21 +964,23 @@ fn run_step_delta_yaml_taint_deltas_is_array() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("CLI failed to launch".into()),
     };
 
     assert_cli_success(&output, "run --step --emit yaml");
     let json = parse_yaml(&output);
 
-    let deltas = json.get("deltas").expect("YAML must have 'deltas' field");
-    let taint_deltas = deltas
-        .get("taint_deltas")
-        .expect("deltas must have 'taint_deltas'");
+    let deltas = json.get("deltas").ok_or("YAML must have 'deltas' field")?;
+    let Some(taint_deltas) = deltas.get("taint_deltas") else {
+        return Err("deltas must have 'taint_deltas'".into());
+    };
 
-    assert!(
+    check_condition!(
         taint_deltas.is_array(),
         "taint_deltas should be an array: {taint_deltas}"
     );
+
+    Ok(())
 }
 
 #[test]
@@ -1063,7 +1031,10 @@ fn run_step_finished_includes_output_slot_value_and_taint() {
 
     let has_output = json.get("output_slot").is_some()
         || (json.get("deltas").is_some()
-            && json.get("deltas").unwrap().get("slot_deltas").is_some());
+            && json
+                .get("deltas")
+                .and_then(|deltas| deltas.get("slot_deltas"))
+                .is_some());
     assert!(
         has_output,
         "Step result should include output information (output_slot or slot_deltas)"

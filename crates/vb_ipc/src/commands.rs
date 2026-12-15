@@ -124,12 +124,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn command_flags_as_u16_returns_validated_bits() -> Result<(), IpcError> {
+    fn command_flags_as_u16_returns_validated_bits() -> proptest::test_runner::TestCaseResult {
         let zero = CommandFlags::validate(IpcCommand::SubmitRun, 0x0000)?;
-        assert_eq!(zero.as_u16(), 0x0000);
+        proptest::prop_assert_eq!(zero.as_u16(), 0x0000);
         let non_trivial = CommandFlags::validate(IpcCommand::SubmitRun, 0x00A5)?;
-        assert_eq!(non_trivial.as_u16(), 0x00A5);
-        assert_eq!(non_trivial.command(), IpcCommand::SubmitRun);
+        proptest::prop_assert_eq!(non_trivial.as_u16(), 0x00A5);
+        proptest::prop_assert_eq!(non_trivial.command(), IpcCommand::SubmitRun);
         Ok(())
     }
 }

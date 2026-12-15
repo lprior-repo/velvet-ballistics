@@ -1,5 +1,10 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "../tests/support/test_assertions.rs"]
+mod test_assertions;
+
 macro_rules! outln {
     ($($arg:tt)*) => {{
         $crate::output::write_stdout_line(format_args!($($arg)*));

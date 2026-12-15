@@ -1,5 +1,10 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use std::process::Command;
 
 #[test]
@@ -13,22 +18,22 @@ fn agent_context_deliver_file_writes_json_without_stdout() -> Result<(), String>
         .output()
         .map_err(|error| error.to_string())?;
 
-    assert!(
+    check_condition!(
         output.status.success(),
         "agent-context --deliver must succeed, stderr: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(output.stdout, Vec::<u8>::new());
+    check_assert_eq!(output.stdout, Vec::<u8>::new());
 
     let delivered = std::fs::read_to_string(&deliver_path).map_err(|error| error.to_string())?;
     let value: serde_json::Value =
         serde_json::from_str(delivered.trim_end()).map_err(|error| error.to_string())?;
-    assert_eq!(value.get("kind"), Some(&serde_json::json!("AgentContext")));
-    assert_eq!(
+    check_assert_eq!(value.get("kind"), Some(&serde_json::json!("AgentContext")));
+    check_assert_eq!(
         value.get("cli"),
         Some(&serde_json::json!("velvet-ballistics"))
     );
-    assert_eq!(delivered.lines().count(), 1);
+    check_assert_eq!(delivered.lines().count(), 1);
     Ok(())
 }
 
@@ -43,12 +48,12 @@ fn agent_context_deliver_rejects_unknown_flag_before_writing_file() -> Result<()
         .output()
         .map_err(|error| error.to_string())?;
 
-    assert!(!output.status.success());
-    assert!(
+    check_condition!(!output.status.success());
+    check_condition!(
         String::from_utf8_lossy(&output.stderr)
             .contains("invalid agent-context argument: unknown flag --bogus")
     );
-    assert!(!deliver_path.exists());
+    check_condition!(!deliver_path.exists());
     Ok(())
 }
 
@@ -59,8 +64,8 @@ fn agent_context_deliver_rejects_missing_target() -> Result<(), String> {
         .output()
         .map_err(|error| error.to_string())?;
 
-    assert!(!output.status.success());
-    assert!(
+    check_condition!(!output.status.success());
+    check_condition!(
         String::from_utf8_lossy(&output.stderr)
             .contains("--deliver requires stdout or file:<absolute-path>")
     );

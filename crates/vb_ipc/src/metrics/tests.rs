@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn runtime_metrics_postcard_roundtrip() {
+fn runtime_metrics_postcard_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = RuntimeMetrics {
         shards: vec![ShardMetrics {
             shard_id: 0,
@@ -31,13 +31,14 @@ fn runtime_metrics_postcard_roundtrip() {
             runs_finished_total: 200,
         },
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: RuntimeMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: RuntimeMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn shard_metrics_postcard_roundtrip() {
+fn shard_metrics_postcard_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = ShardMetrics {
         shard_id: 1,
         active_runs: 0,
@@ -50,13 +51,14 @@ fn shard_metrics_postcard_roundtrip() {
         steps_total: 0,
         actions_total: 0,
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: ShardMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: ShardMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn shard_metrics_with_max_values_roundtrip() {
+fn shard_metrics_with_max_values_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = ShardMetrics {
         shard_id: u32::MAX,
         active_runs: u32::MAX,
@@ -69,50 +71,53 @@ fn shard_metrics_with_max_values_roundtrip() {
         steps_total: u64::MAX,
         actions_total: u64::MAX,
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: ShardMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: ShardMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn journal_metrics_postcard_roundtrip() {
+fn journal_metrics_postcard_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = JournalMetrics {
         writer_queue_depth: 42,
         total_events: u64::MAX,
         total_runs: 0,
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: JournalMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: JournalMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn ipc_metrics_postcard_roundtrip() {
+fn ipc_metrics_postcard_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = IpcMetrics {
         connected_clients: 100,
         commands_processed: 999_999_999,
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: IpcMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: IpcMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn aggregate_metrics_postcard_roundtrip() {
+fn aggregate_metrics_postcard_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = AggregateMetrics {
         runs_active: 50,
         runs_waiting: 10,
         runs_failed_total: u64::MAX,
         runs_finished_total: u64::MAX,
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: AggregateMetrics =
-        postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: AggregateMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn runtime_metrics_empty_shards_roundtrip() {
+fn runtime_metrics_empty_shards_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = RuntimeMetrics {
         shards: Vec::new(),
         journal: JournalMetrics {
@@ -131,14 +136,15 @@ fn runtime_metrics_empty_shards_roundtrip() {
             runs_finished_total: 0,
         },
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: RuntimeMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert!(decoded.shards.is_empty());
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: RuntimeMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded.shards.len(), 0);
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn runtime_metrics_multiple_shards_roundtrip() {
+fn runtime_metrics_multiple_shards_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = RuntimeMetrics {
         shards: vec![
             ShardMetrics {
@@ -182,14 +188,15 @@ fn runtime_metrics_multiple_shards_roundtrip() {
             runs_finished_total: 100,
         },
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: RuntimeMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded.shards.len(), 2);
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: RuntimeMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded.shards.len(), 2);
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn runtime_metrics_one_shard_roundtrip() {
+fn runtime_metrics_one_shard_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = RuntimeMetrics {
         shards: vec![ShardMetrics {
             shard_id: 0,
@@ -219,14 +226,15 @@ fn runtime_metrics_one_shard_roundtrip() {
             runs_finished_total: 0,
         },
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: RuntimeMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded.shards.len(), 1);
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: RuntimeMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded.shards.len(), 1);
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn runtime_metrics_three_shards_roundtrip() {
+fn runtime_metrics_three_shards_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = RuntimeMetrics {
         shards: vec![
             ShardMetrics {
@@ -282,14 +290,15 @@ fn runtime_metrics_three_shards_roundtrip() {
             runs_finished_total: 0,
         },
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: RuntimeMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded.shards.len(), 3);
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: RuntimeMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded.shards.len(), 3);
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn shard_metrics_with_nan_trace_ring_fill_pct_roundtrip() {
+fn shard_metrics_with_nan_trace_ring_fill_pct_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = ShardMetrics {
         shard_id: 0,
         active_runs: 0,
@@ -302,13 +311,15 @@ fn shard_metrics_with_nan_trace_ring_fill_pct_roundtrip() {
         steps_total: 0,
         actions_total: 0,
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: ShardMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert!(decoded.trace_ring_fill_pct.is_nan());
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: ShardMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert!(decoded.trace_ring_fill_pct.is_nan());
+    Ok(())
 }
 
 #[test]
-fn shard_metrics_with_negative_trace_ring_fill_pct_roundtrip() {
+fn shard_metrics_with_negative_trace_ring_fill_pct_roundtrip()
+-> proptest::test_runner::TestCaseResult {
     let metrics = ShardMetrics {
         shard_id: 0,
         active_runs: 0,
@@ -321,46 +332,49 @@ fn shard_metrics_with_negative_trace_ring_fill_pct_roundtrip() {
         steps_total: 0,
         actions_total: 0,
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: ShardMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded.trace_ring_fill_pct, -1.0);
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: ShardMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded.trace_ring_fill_pct, -1.0);
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn ipc_metrics_with_max_connected_clients_roundtrip() {
+fn ipc_metrics_with_max_connected_clients_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = IpcMetrics {
         connected_clients: u32::MAX,
         commands_processed: 0,
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: IpcMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: IpcMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn ipc_metrics_with_max_commands_processed_roundtrip() {
+fn ipc_metrics_with_max_commands_processed_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = IpcMetrics {
         connected_clients: 0,
         commands_processed: u64::MAX,
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: IpcMetrics = postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: IpcMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
-fn aggregate_metrics_with_all_max_values_roundtrip() {
+fn aggregate_metrics_with_all_max_values_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = AggregateMetrics {
         runs_active: u32::MAX,
         runs_waiting: u32::MAX,
         runs_failed_total: u64::MAX,
         runs_finished_total: u64::MAX,
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: AggregateMetrics =
-        postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: AggregateMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }
 
 #[test]
@@ -738,7 +752,7 @@ fn runtime_metrics_equality() {
 }
 
 #[test]
-fn runtime_metrics_inequality_different_shards() {
+fn runtime_metrics_inequality_different_shards() -> proptest::test_runner::TestCaseResult {
     let a = RuntimeMetrics {
         shards: vec![ShardMetrics {
             shard_id: 0,
@@ -769,8 +783,12 @@ fn runtime_metrics_inequality_different_shards() {
         },
     };
     let mut b = a.clone();
-    b.shards[0].active_runs = 2;
-    assert_ne!(a, b);
+    b.shards
+        .first_mut()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing first shard"))?
+        .active_runs = 2;
+    proptest::prop_assert_ne!(a, b);
+    Ok(())
 }
 
 #[test]
@@ -882,15 +900,15 @@ fn runtime_metrics_inequality_different_totals() {
 }
 
 #[test]
-fn aggregate_metrics_zero_values_roundtrip() {
+fn aggregate_metrics_zero_values_roundtrip() -> proptest::test_runner::TestCaseResult {
     let metrics = AggregateMetrics {
         runs_active: 0,
         runs_waiting: 0,
         runs_failed_total: 0,
         runs_finished_total: 0,
     };
-    let encoded = postcard::to_allocvec(&metrics).expect("encoding should succeed");
-    let decoded: AggregateMetrics =
-        postcard::from_bytes(&encoded).expect("decoding should succeed");
-    assert_eq!(decoded, metrics);
+    let encoded = postcard::to_allocvec(&metrics)?;
+    let decoded: AggregateMetrics = postcard::from_bytes(&encoded)?;
+    proptest::prop_assert_eq!(decoded, metrics);
+    Ok(())
 }

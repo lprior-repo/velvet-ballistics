@@ -1,5 +1,10 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use std::str::FromStr;
 use vb_core::ids::{RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::value::{ConstValue, SlotValue, Taint};
@@ -1139,7 +1144,7 @@ fn validate_references_future_reference_contains_reference_name() {
 }
 
 #[test]
-fn runtime_submit_and_tick_simple_workflow() {
+fn runtime_submit_and_tick_simple_workflow() -> Result<(), Box<dyn std::error::Error>> {
     use std::num::NonZeroUsize;
     use vb_runtime::runtime::Runtime;
     use vb_runtime::shard::ShardConfig;
@@ -1179,8 +1184,7 @@ fn runtime_submit_and_tick_simple_workflow() {
     let workflow = match vb_core::workflow::CompiledWorkflow::try_from_parts(parts) {
         Ok(w) => w,
         Err(err) => {
-            fail_assert!("workflow construction failed: {err:?}");
-            return;
+            return Err(format!("workflow construction failed: {err:?}").into());
         }
     };
 
@@ -1193,43 +1197,42 @@ fn runtime_submit_and_tick_simple_workflow() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, config)
-        .expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, config)?;
     let run_id = RunId::new(100);
 
     match runtime.submit_direct(run_id, workflow) {
         Ok(()) => {}
         Err(err) => {
-            fail_assert!("submit failed: {err:?}");
-            return;
+            return Err(format!("submit failed: {err:?}").into());
         }
     }
     match runtime.tick_all() {
         Ok(_) => {}
         Err(err) => {
-            fail_assert!("tick failed: {err:?}");
-            return;
+            return Err(format!("tick failed: {err:?}").into());
         }
     }
 
     match runtime.snapshot_run(run_id, 1) {
         Ok(response) => match response {
             vb_runtime::shard::InspectResponse::Found(snapshot) => {
-                assert_eq!(snapshot.correlation, 1);
+                check_assert_eq!(snapshot.correlation, 1);
             }
             vb_runtime::shard::InspectResponse::NotFound { correlation, .. } => {
-                assert_eq!(correlation, 1);
+                check_assert_eq!(correlation, 1);
             }
-            other => fail_assert!("unexpected inspect response: {other:?}"),
+            other => return Err(format!("unexpected inspect response: {other:?}").into()),
         },
         Err(err) => {
-            assert!(!err.to_string().is_empty());
+            check_condition!(!err.to_string().is_empty());
         }
     }
+
+    Ok(())
 }
 
 #[test]
-fn runtime_rejects_duplicate_run_id_on_tick() {
+fn runtime_rejects_duplicate_run_id_on_tick() -> Result<(), Box<dyn std::error::Error>> {
     use std::num::NonZeroUsize;
     use vb_runtime::runtime::Runtime;
     use vb_runtime::shard::ShardConfig;
@@ -1239,8 +1242,7 @@ fn runtime_rejects_duplicate_run_id_on_tick() {
     let workflow = match vb_core::workflow::CompiledWorkflow::try_from_parts(parts) {
         Ok(w) => w,
         Err(err) => {
-            fail_assert!("workflow construction failed: {err:?}");
-            return;
+            return Err(format!("workflow construction failed: {err:?}").into());
         }
     };
 
@@ -1253,20 +1255,21 @@ fn runtime_rejects_duplicate_run_id_on_tick() {
         max_open_gates: 1024,
         policy: vb_core::policy::RuntimePolicy::Relaxed,
     };
-    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, config)
-        .expect("valid test configuration");
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, config)?;
     let run_id = RunId::new(200);
 
     let first = runtime.submit_direct(run_id, workflow.clone());
     let first_tick = runtime.tick_all();
-    assert!(first_tick.is_ok(), "first tick should succeed");
+    check_condition!(first_tick.is_ok(), "first tick should succeed");
     let second = runtime.submit_direct(run_id, workflow);
     let tick_result = runtime.tick_all();
 
-    assert!(first.is_ok(), "first submit should succeed");
-    assert!(second.is_ok(), "second submit enqueues to command queue");
-    assert!(
+    check_condition!(first.is_ok(), "first submit should succeed");
+    check_condition!(second.is_ok(), "second submit enqueues to command queue");
+    check_condition!(
         tick_result.is_ok(),
         "second submit overwrites the first run"
     );
+
+    Ok(())
 }

@@ -1,3 +1,8 @@
+#[cfg(test)]
+#[macro_use]
+#[path = "../support/test_assertions.rs"]
+mod test_assertions;
+
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -69,13 +74,13 @@ fn qa_matrix_malformed_times_commands_never_panic_or_pass() -> TestResult {
             "bench-run",
         ] {
             let (code, _out, err) = cli(&[command, f])?;
-            assert_ne!(code, 0, "{command} accepted malformed {name}: {err}");
-            assert_ne!(code, 101, "{command} panicked on {name}: {err}");
-            assert!(
+            check_assert_ne!(code, 0, "{command} accepted malformed {name}: {err}");
+            check_assert_ne!(code, 101, "{command} panicked on {name}: {err}");
+            check_condition!(
                 !err.contains("panicked"),
                 "{command} panic text on {name}: {err}"
             );
-            assert_ne!(err.len(), 0, "{command} silent on {name}");
+            check_assert_ne!(err.len(), 0, "{command} silent on {name}");
             cases = cases.saturating_add(1);
         }
         let out = dir.path().join("out.vbir");
@@ -87,11 +92,11 @@ fn qa_matrix_malformed_times_commands_never_panic_or_pass() -> TestResult {
             "--out",
             out.to_str().ok_or("utf8 path")?,
         ])?;
-        assert_ne!(code, 0, "compile accepted malformed {name}: {err}");
-        assert_ne!(code, 101, "compile panicked on {name}: {err}");
+        check_assert_ne!(code, 0, "compile accepted malformed {name}: {err}");
+        check_assert_ne!(code, 101, "compile panicked on {name}: {err}");
         cases = cases.saturating_add(1);
     }
-    assert!(cases >= 150, "matrix too small: {cases}");
+    check_condition!(cases >= 150, "matrix too small: {cases}");
     Ok(())
 }
 
@@ -111,16 +116,16 @@ fn qa_matrix_valid_times_emit_modes_pass() -> TestResult {
     ] {
         for emit in ["text", "yaml", "postcard"] {
             let (code, _out, err) = cli(&[command, f, "--emit", emit])?;
-            assert_eq!(code, 0, "{command} --emit {emit} failed: {err}");
+            check_assert_eq!(code, 0, "{command} --emit {emit} failed: {err}");
             cases = cases.saturating_add(1);
         }
     }
     for profile in ["quick", "standard", "full"] {
         let (code, _o, err) = cli(&["verify", f, "--profile", profile])?;
-        assert_eq!(code, 0, "verify {profile}: {err}");
+        check_assert_eq!(code, 0, "verify {profile}: {err}");
         cases = cases.saturating_add(1);
     }
-    assert!(cases >= 20, "valid matrix too small: {cases}");
+    check_condition!(cases >= 20, "valid matrix too small: {cases}");
     Ok(())
 }
 
@@ -138,26 +143,26 @@ fn qa_flag_permutations() -> TestResult {
         "bench-run",
     ] {
         let (code, _o, err) = cli(&[command, f, "extra.yaml"])?;
-        assert_eq!(code, 2, "{command} surplus positional: {err}");
-        assert!(err.contains("unexpected argument"), "{command}: {err}");
+        check_assert_eq!(code, 2, "{command} surplus positional: {err}");
+        check_condition!(err.contains("unexpected argument"), "{command}: {err}");
     }
     for args in [
         vec!["validate", f, "--emit", "text", "--emit", "yaml"],
         vec!["verify", f, "--profile", "quick", "--profile", "full"],
     ] {
         let (code, _o, err) = cli(&args)?;
-        assert_eq!(code, 2, "duplicate flag accepted: {args:?} {err}");
-        assert!(err.contains("duplicate flag"), "{err}");
+        check_assert_eq!(code, 2, "duplicate flag accepted: {args:?} {err}");
+        check_condition!(err.contains("duplicate flag"), "{err}");
     }
     let (code, _o, err) = cli(&["validate", f, "--emit=yaml"])?;
-    assert_eq!(code, 0, "equals form rejected: {err}");
+    check_assert_eq!(code, 0, "equals form rejected: {err}");
     for args in [
         vec!["doctor", "--db", ""],
         vec!["ipc-serve", "--socket", "/tmp/x.sock", "--db", ""],
         vec!["ipc-serve", "--socket", "", "--db", "/tmp/xdb"],
     ] {
         let (code, _o, err) = cli(&args)?;
-        assert_eq!(code, 2, "empty path accepted: {args:?} code={code} {err}");
+        check_assert_eq!(code, 2, "empty path accepted: {args:?} code={code} {err}");
     }
     Ok(())
 }
@@ -166,13 +171,13 @@ fn qa_flag_permutations() -> TestResult {
 fn qa_io_error_kinds_stable() -> TestResult {
     let dir = tempdir()?;
     let (code, _o, err) = cli(&["validate", "/nonexistent-qa/nope.yaml"])?;
-    assert_eq!(code, 2);
-    assert!(err.contains("file_not_found"), "{err}");
+    check_assert_eq!(code, 2);
+    check_condition!(err.contains("file_not_found"), "{err}");
     let adir = dir.path().join("adir");
     fs::create_dir(&adir)?;
     let (code, _o, err) = cli(&["validate", adir.to_str().ok_or("utf8 path")?])?;
-    assert_eq!(code, 2);
-    assert!(err.contains("is_directory"), "{err}");
+    check_assert_eq!(code, 2);
+    check_condition!(err.contains("is_directory"), "{err}");
     Ok(())
 }
 
@@ -183,14 +188,14 @@ fn qa_bom_and_numeric_action_inspect() -> TestResult {
     bom.extend_from_slice(VALID.as_bytes());
     let file = write(&dir, "bom.yaml", &bom)?;
     let (code, _o, err) = cli(&["validate", file.to_str().ok_or("utf8 path")?])?;
-    assert_eq!(code, 0, "BOM workflow rejected: {err}");
+    check_assert_eq!(code, 0, "BOM workflow rejected: {err}");
     for id in ["1", "2", "3"] {
         let (code, out, err) = cli(&["action", "inspect", id])?;
-        assert_eq!(code, 0, "action inspect {id}: {err}");
-        assert_ne!(out.len(), 0);
+        check_assert_eq!(code, 0, "action inspect {id}: {err}");
+        check_assert_ne!(out.len(), 0);
     }
     let (code, _o, _e) = cli(&["action", "inspect", "9999"])?;
-    assert_eq!(code, 2);
+    check_assert_eq!(code, 2);
     Ok(())
 }
 
@@ -209,14 +214,14 @@ fn qa_unknown_action_rejected_before_runtime() -> TestResult {
         "bench-run",
     ] {
         let (code, _o, err) = cli(&[command, f])?;
-        assert_ne!(code, 0, "{command} accepted unknown action: {err}");
-        assert!(err.contains("unknown action"), "{command}: {err}");
+        check_assert_ne!(code, 0, "{command} accepted unknown action: {err}");
+        check_condition!(err.contains("unknown action"), "{command}: {err}");
     }
     for id in ["1", "2", "3"] {
         let known = body.replace("'9999'", &format!("'{id}'"));
         let known_file = write(&dir, &format!("known_{id}.yaml"), known.as_bytes())?;
         let (code, _o, err) = cli(&["validate", known_file.to_str().ok_or("utf8 path")?])?;
-        assert_eq!(code, 0, "registered action {id} rejected: {err}");
+        check_assert_eq!(code, 0, "registered action {id} rejected: {err}");
     }
     Ok(())
 }
@@ -235,8 +240,8 @@ fn qa_repeat_nonterminal_run_fails() -> TestResult {
         "--durability",
         "none",
     ])?;
-    assert_ne!(code, 0, "non-terminal run reported success: {out}");
-    assert!(out.contains("not terminal"), "{out}");
+    check_assert_ne!(code, 0, "non-terminal run reported success: {out}");
+    check_condition!(out.contains("not terminal"), "{out}");
     Ok(())
 }
 
@@ -249,8 +254,8 @@ fn qa_error_echo_truncated_and_utf16_named() -> TestResult {
     );
     let file = write(&dir, "huge.yaml", huge.as_bytes())?;
     let (code, _o, err) = cli(&["validate", file.to_str().ok_or("utf8 path")?])?;
-    assert_ne!(code, 0);
-    assert!(
+    check_assert_ne!(code, 0);
+    check_condition!(
         err.len() < 2000,
         "error echo unbounded: {} bytes",
         err.len()
@@ -262,8 +267,8 @@ fn qa_error_echo_truncated_and_utf16_named() -> TestResult {
     }
     let file16 = write(&dir, "utf16.yaml", &utf16)?;
     let (code, _o, err) = cli(&["validate", file16.to_str().ok_or("utf8 path")?])?;
-    assert_eq!(code, 2);
-    assert!(err.contains("UTF-16"), "{err}");
+    check_assert_eq!(code, 2);
+    check_condition!(err.contains("UTF-16"), "{err}");
     Ok(())
 }
 
@@ -281,7 +286,7 @@ fn qa_failed_run_names_step() -> TestResult {
         "--durability",
         "none",
     ])?;
-    assert_eq!(code, 1, "choose fallthrough run: {err}");
-    assert!(err.contains("run failed at step"), "{err}");
+    check_assert_eq!(code, 1, "choose fallthrough run: {err}");
+    check_condition!(err.contains("run failed at step"), "{err}");
     Ok(())
 }

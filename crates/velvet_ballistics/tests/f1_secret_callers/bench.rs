@@ -16,16 +16,16 @@ fn bench_run_uses_declared_host_presence_and_completes() -> TestResult {
         .args(["--emit", "yaml"])
         .env(KEY_A, VALUE)
         .output()?;
-    assert_eq!(
+    check_assert_eq!(
         output.status.code(),
         Some(0),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(output.stderr, b"");
+    check_assert_eq!(output.stderr, b"");
     no_value(&output.stdout);
     let result: serde_json::Value = serde_saphyr::from_str(std::str::from_utf8(&output.stdout)?)?;
-    assert_eq!(
+    check_assert_eq!(
         result.get("success").and_then(serde_json::Value::as_bool),
         Some(true)
     );
@@ -36,7 +36,7 @@ fn bench_run_uses_declared_host_presence_and_completes() -> TestResult {
         ("failed", 0),
         ("steps", 1),
     ] {
-        assert_eq!(
+        check_assert_eq!(
             runtime.get(field).and_then(serde_json::Value::as_u64),
             Some(value),
             "{field}"
@@ -56,9 +56,9 @@ fn bench_run_rejects_missing_declared_host_presence() -> TestResult {
         ),
     )?;
     let output = command().arg("bench-run").arg(&yaml).output()?;
-    assert_eq!(output.status.code(), Some(1));
-    assert_eq!(output.stdout, b"");
-    assert_eq!(
+    check_assert_eq!(output.status.code(), Some(1));
+    check_assert_eq!(output.stdout, b"");
+    check_assert_eq!(
         String::from_utf8(output.stderr)?,
         "runtime submit error: SECRET_UNAVAILABLE: secret requirement unavailable\n"
     );

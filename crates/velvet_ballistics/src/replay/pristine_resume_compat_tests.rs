@@ -83,7 +83,7 @@ fn pristine_resume_accepts_compatibility_tail_and_preserves_exact_rejections() -
         seq: EventSeq::new(3),
         started_millis: 456,
     });
-    assert_eq!(
+    check_assert_eq!(
         select_pristine_resume(run, original.clone(), Ok(valid.clone())),
         Ok(())
     );
@@ -112,7 +112,7 @@ fn pristine_resume_accepts_compatibility_tail_and_preserves_exact_rejections() -
             seq: EventSeq::new(3),
             started_millis: 456,
         });
-        assert_eq!(
+        check_assert_eq!(
             select_pristine_resume(run, original.clone(), Ok(invalid)),
             Err(original.clone()),
             "field {field}"

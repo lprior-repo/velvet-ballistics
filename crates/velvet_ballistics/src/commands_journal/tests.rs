@@ -36,7 +36,8 @@ fn dummy_digest() -> WorkflowDigest {
 }
 
 #[test]
-fn build_trace_returns_identical_output_for_identical_events() {
+fn build_trace_returns_identical_output_for_identical_events()
+-> Result<(), Box<dyn std::error::Error>> {
     let events = [
         JournalEvent::RunAccepted {
             run: make_run_id(1),
@@ -57,13 +58,17 @@ fn build_trace_returns_identical_output_for_identical_events() {
         },
     ];
     let trace = build_trace(&events);
-    assert_eq!(trace.len(), 3);
-    assert_eq!(trace[0].event_type, "RunAccepted");
-    assert_eq!(trace[0].step, None);
-    assert_eq!(trace[1].event_type, "StepStarted");
-    assert_eq!(trace[1].step, Some(0));
-    assert_eq!(trace[2].event_type, "StepSucceeded");
-    assert_eq!(trace[2].step, Some(0));
+    check_assert_eq!(trace.len(), 3);
+    let first = trace.first().ok_or("missing trace entry")?;
+    check_assert_eq!(first.event_type, "RunAccepted");
+    check_assert_eq!(first.step, None);
+    let second = trace.get(1).ok_or("missing second trace entry")?;
+    check_assert_eq!(second.event_type, "StepStarted");
+    check_assert_eq!(second.step, Some(0));
+    let third = trace.get(2).ok_or("missing third trace entry")?;
+    check_assert_eq!(third.event_type, "StepSucceeded");
+    check_assert_eq!(third.step, Some(0));
+    Ok(())
 }
 
 #[test]
@@ -108,7 +113,7 @@ fn build_trace_empty_input_returns_empty_output() {
 }
 
 #[test]
-fn build_trace_step_events_have_step_value() {
+fn build_trace_step_events_have_step_value() -> Result<(), Box<dyn std::error::Error>> {
     let events = [
         JournalEvent::RunAccepted {
             run: make_run_id(1),
@@ -123,11 +128,12 @@ fn build_trace_step_events_have_step_value() {
         },
     ];
     let trace = build_trace(&events);
-    assert_eq!(trace[1].step, Some(5));
+    check_assert_eq!(trace.get(1).ok_or("missing trace entry")?.step, Some(5));
+    Ok(())
 }
 
 #[test]
-fn build_trace_run_level_events_have_no_step() {
+fn build_trace_run_level_events_have_no_step() -> Result<(), Box<dyn std::error::Error>> {
     let events = [
         JournalEvent::RunAccepted {
             run: make_run_id(1),
@@ -142,23 +148,25 @@ fn build_trace_run_level_events_have_no_step() {
         },
     ];
     let trace = build_trace(&events);
-    assert_eq!(trace[0].step, None);
-    assert_eq!(trace[1].step, None);
+    check_assert_eq!(trace.first().ok_or("missing trace entry")?.step, None);
+    check_assert_eq!(trace.get(1).ok_or("missing trace entry")?.step, None);
+    Ok(())
 }
 
 #[test]
-fn build_trace_maps_seq_field_correctly() {
+fn build_trace_maps_seq_field_correctly() -> Result<(), Box<dyn std::error::Error>> {
     let events = [JournalEvent::RunAccepted {
         run: make_run_id(1),
         seq: make_event_seq(42),
         workflow: dummy_digest(),
     }];
     let trace = build_trace(&events);
-    assert_eq!(trace[0].seq, 42);
+    check_assert_eq!(trace.first().ok_or("missing trace entry")?.seq, 42);
+    Ok(())
 }
 
 #[test]
-fn filter_trace_by_step_preserves_original_indices() {
+fn filter_trace_by_step_preserves_original_indices() -> Result<(), Box<dyn std::error::Error>> {
     let events = [
         JournalEvent::StepStarted {
             run: make_run_id(1),
@@ -181,13 +189,15 @@ fn filter_trace_by_step_preserves_original_indices() {
         },
     );
 
-    assert_eq!(filtered.len(), 1);
-    assert_eq!(filtered[0].index, 1);
-    assert_eq!(filtered[0].step, Some(7));
+    check_assert_eq!(filtered.len(), 1);
+    let first = filtered.first().ok_or("missing first filtered event")?;
+    check_assert_eq!(first.index, 1);
+    check_assert_eq!(first.step, Some(7));
+    Ok(())
 }
 
 #[test]
-fn filter_trace_by_action_matches_action_id_only() {
+fn filter_trace_by_action_matches_action_id_only() -> Result<(), Box<dyn std::error::Error>> {
     let events = [
         JournalEvent::ActionScheduled {
             run: make_run_id(1),
@@ -212,13 +222,15 @@ fn filter_trace_by_action_matches_action_id_only() {
         },
     );
 
-    assert_eq!(filtered.len(), 1);
-    assert_eq!(filtered[0].action, Some(9));
-    assert_eq!(filtered[0].event_type, "ActionFailed");
+    check_assert_eq!(filtered.len(), 1);
+    let first = filtered.first().ok_or("missing first filtered event")?;
+    check_assert_eq!(first.action, Some(9));
+    check_assert_eq!(first.event_type, "ActionFailed");
+    Ok(())
 }
 
 #[test]
-fn filter_trace_by_status_uses_event_status_categories() {
+fn filter_trace_by_status_uses_event_status_categories() -> Result<(), Box<dyn std::error::Error>> {
     let events = [
         JournalEvent::RunAccepted {
             run: make_run_id(1),
@@ -246,13 +258,15 @@ fn filter_trace_by_status_uses_event_status_categories() {
         },
     );
 
-    assert_eq!(filtered.len(), 1);
-    assert_eq!(filtered[0].event_type, "RunFinished");
-    assert_eq!(filtered[0].status, Some(TraceStatus::Completed));
+    check_assert_eq!(filtered.len(), 1);
+    let first = filtered.first().ok_or("missing first filtered event")?;
+    check_assert_eq!(first.event_type, "RunFinished");
+    check_assert_eq!(first.status, Some(TraceStatus::Completed));
+    Ok(())
 }
 
 #[test]
-fn filter_trace_limit_applies_after_filters() {
+fn filter_trace_limit_applies_after_filters() -> Result<(), Box<dyn std::error::Error>> {
     let events = [
         JournalEvent::StepStarted {
             run: make_run_id(1),
@@ -282,12 +296,16 @@ fn filter_trace_limit_applies_after_filters() {
         },
     );
 
-    assert_eq!(filtered.len(), 1);
-    assert_eq!(filtered[0].seq, 1);
+    check_assert_eq!(filtered.len(), 1);
+    check_assert_eq!(
+        filtered.first().ok_or("missing first filtered event")?.seq,
+        1
+    );
+    Ok(())
 }
 
 #[test]
-fn filter_trace_by_sequence_range_is_inclusive() {
+fn filter_trace_by_sequence_range_is_inclusive() -> Result<(), Box<dyn std::error::Error>> {
     let events = [
         JournalEvent::RunAccepted {
             run: make_run_id(1),
@@ -323,21 +341,30 @@ fn filter_trace_by_sequence_range_is_inclusive() {
         },
     );
 
-    assert_eq!(filtered.len(), 2);
-    assert_eq!(filtered[0].seq, 10);
-    assert_eq!(filtered[1].seq, 20);
+    check_assert_eq!(filtered.len(), 2);
+    check_assert_eq!(
+        filtered.first().ok_or("missing first filtered event")?.seq,
+        10
+    );
+    check_assert_eq!(
+        filtered.get(1).ok_or("missing second filtered event")?.seq,
+        20
+    );
+    Ok(())
 }
 
 #[test]
-fn build_trace_run_resumed_uses_event_seq() {
+fn build_trace_run_resumed_uses_event_seq() -> Result<(), Box<dyn std::error::Error>> {
     let events = [JournalEvent::RunResumed {
         run: make_run_id(1),
         seq: make_event_seq(20),
         timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     }];
     let trace = build_trace(&events);
-    assert_eq!(trace[0].seq, 20);
-    assert_eq!(trace[0].event_type, "RunResumed");
+    let first = trace.first().ok_or("missing trace entry")?;
+    check_assert_eq!(first.seq, 20);
+    check_assert_eq!(first.event_type, "RunResumed");
+    Ok(())
 }
 
 #[test]
@@ -674,27 +701,28 @@ fn make_run_continuation_event() -> Result<JournalEvent, Box<dyn std::error::Err
 fn trace_one_run_continuation_uses_carrier_header() -> Result<(), Box<dyn std::error::Error>> {
     let event = make_run_continuation_event()?;
     let entry = trace_one(18, &event);
-    assert_eq!(entry.event_type, "RunContinuation");
-    assert_eq!(entry.seq, 23);
-    assert_eq!(entry.step, None);
-    assert_eq!(entry.index, 18);
-    assert_eq!(entry.status, Some(TraceStatus::Active));
-    assert!(
+    check_assert_eq!(entry.event_type, "RunContinuation");
+    check_assert_eq!(entry.seq, 23);
+    check_assert_eq!(entry.step, None);
+    check_assert_eq!(entry.index, 18);
+    check_assert_eq!(entry.status, Some(TraceStatus::Active));
+    check_condition!(
         entry
             .extra_json
             .iter()
-            .any(|(key, value)| { *key == "run" && *value == serde_json::Value::from(1_u64) })
+            .any(|(key, value)| { *key == "run" && *value == 1_u64 })
     );
-    assert!(
+    check_condition!(
         entry
             .extra_json
             .iter()
-            .any(|(key, value)| { *key == "attempt" && *value == serde_json::Value::from(2_u16) })
+            .any(|(key, value)| { *key == "attempt" && *value == 2_u16 })
     );
-    assert!(
-        entry.extra_json.iter().any(|(key, value)| {
-            *key == "prior_seq" && *value == serde_json::Value::from(22_u64)
-        })
+    check_condition!(
+        entry
+            .extra_json
+            .iter()
+            .any(|(key, value)| { *key == "prior_seq" && *value == 22_u64 })
     );
     Ok(())
 }
@@ -937,7 +965,7 @@ proptest! {
     fn trace_entry_index_matches_position(idx in 0usize..1000_usize) {
         let event = JournalEvent::RunAccepted {
             run: make_run_id(1),
-            seq: make_event_seq(idx as u64),
+            seq: make_event_seq(u64::try_from(idx)?),
             workflow: dummy_digest(),
         };
         let entry = trace_one(idx, &event);
@@ -1058,7 +1086,7 @@ fn gate_record(
 }
 
 #[test]
-fn trace_one_gate_opened_maps_correct_fields() {
+fn trace_one_gate_opened_maps_correct_fields() -> Result<(), Box<dyn std::error::Error>> {
     let event = JournalEvent::GateOpenedEvent {
         run: make_run_id(1),
         seq: make_event_seq(9),
@@ -1069,7 +1097,7 @@ fn trace_one_gate_opened_maps_correct_fields() {
             risk: vb_core::manual_gate::RiskClass::High,
             compensatable: false,
             required_role: vb_core::manual_gate::ApproverRole::new("deploy-approver".to_string())
-                .unwrap(),
+                .ok_or("invalid approver role")?,
             separation_of_duties: vb_core::manual_gate::SeparationOfDuties::DistinctFromRequester,
             evidence_bundle_digest: vb_core::manual_gate::GateDigest::from_bytes([1u8; 32]),
             prompt_digest: vb_core::manual_gate::GateDigest::from_bytes([2u8; 32]),
@@ -1084,31 +1112,31 @@ fn trace_one_gate_opened_maps_correct_fields() {
         },
     };
     let entry = trace_one(4, &event);
-    assert_eq!(entry.event_type, "GateOpened");
-    assert_eq!(entry.seq, 9);
-    assert_eq!(entry.step, None);
-    assert_eq!(entry.action, Some(3));
-    assert_eq!(entry.status, Some(TraceStatus::WaitingAnswer));
-    assert_eq!(entry.index, 4);
-    assert!(
+    check_assert_eq!(entry.event_type, "GateOpened");
+    check_assert_eq!(entry.seq, 9);
+    check_assert_eq!(entry.step, None);
+    check_assert_eq!(entry.action, Some(3));
+    check_assert_eq!(entry.status, Some(TraceStatus::WaitingAnswer));
+    check_assert_eq!(entry.index, 4);
+    check_condition!(
         entry
             .extra_json
             .iter()
-            .any(|(key, value)| *key == "gate" && *value == serde_json::Value::from(7u64))
+            .any(|(key, value)| *key == "gate" && *value == 7u64)
     );
-    assert!(
+    check_condition!(
         entry
             .extra_json
             .iter()
-            .any(|(key, value)| *key == "opened_at_ms"
-                && *value == serde_json::Value::from(100u64))
+            .any(|(key, value)| *key == "opened_at_ms" && *value == 100u64)
     );
-    assert!(
+    check_condition!(
         entry
             .extra_json
             .iter()
-            .any(|(key, value)| *key == "requester" && *value == serde_json::Value::from("bob"))
+            .any(|(key, value)| *key == "requester" && *value == "bob")
     );
+    Ok(())
 }
 
 #[test]
@@ -1132,13 +1160,13 @@ fn trace_one_gate_decision_approved_maps_correct_fields() {
         entry
             .extra_json
             .iter()
-            .any(|(key, value)| *key == "gate" && *value == serde_json::Value::from(7u64))
+            .any(|(key, value)| *key == "gate" && *value == 7u64)
     );
     assert!(
         entry
             .extra_json
             .iter()
-            .any(|(key, value)| *key == "outcome" && *value == serde_json::Value::from("Approved"))
+            .any(|(key, value)| *key == "outcome" && *value == "Approved")
     );
 }
 
@@ -1189,6 +1217,6 @@ fn trace_one_compatibility_decision_maps_correct_fields() {
         entry
             .extra_json
             .iter()
-            .any(|(key, value)| *key == "class" && *value == serde_json::Value::from("Identical"))
+            .any(|(key, value)| *key == "class" && *value == "Identical")
     );
 }

@@ -12,7 +12,7 @@ fn actual_socket_submit_and_inline_require_host_presence_before_admission() -> T
             let server = Server::start(directory.path(), if present { &[KEY_A] } else { &[] })?;
             let run = RunId::new(81);
             let response = submit(&mut server.connect()?, &workflow, run, inline)?;
-            assert_eq!(
+            check_assert_eq!(
                 response,
                 if present {
                     IpcResponse::AcceptedRun { run_id: run.get() }
@@ -25,7 +25,7 @@ fn actual_socket_submit_and_inline_require_host_presence_before_admission() -> T
             server.stop()?;
             let events = journal_events(directory.path(), run)?;
             if present {
-                assert_eq!(
+                check_assert_eq!(
                     events
                         .iter()
                         .filter(|event| matches!(
@@ -35,7 +35,7 @@ fn actual_socket_submit_and_inline_require_host_presence_before_admission() -> T
                         .count(),
                     1
                 );
-                assert_eq!(
+                check_assert_eq!(
                     events
                         .iter()
                         .filter(|event| matches!(
@@ -46,8 +46,8 @@ fn actual_socket_submit_and_inline_require_host_presence_before_admission() -> T
                     0
                 );
             } else {
-                assert_eq!(events, vec![]);
-                assert_eq!(
+                check_assert_eq!(events, vec![]);
+                check_assert_eq!(
                     vb_storage::FjallJournal::open(directory.path(), None)?.run_header(run)?,
                     None
                 );
@@ -86,7 +86,7 @@ fn socket_inputs_cannot_replace_secret_bindings_or_omit_ordinary_cold_defaults()
                 vb_ipc::IpcPayload::SubmitRun(payload),
             )
         };
-        assert_eq!(
+        check_assert_eq!(
             request(&mut stream, command, payload)?,
             IpcResponse::PayloadError {
                 diagnostic: vb_ipc::IpcError::PayloadDecodeFailed
@@ -95,7 +95,7 @@ fn socket_inputs_cannot_replace_secret_bindings_or_omit_ordinary_cold_defaults()
                 message: "failed to decode IPC payload".into()
             }
         );
-        assert_eq!(
+        check_assert_eq!(
             submit(
                 &mut stream,
                 &cold,
@@ -112,7 +112,7 @@ fn socket_inputs_cannot_replace_secret_bindings_or_omit_ordinary_cold_defaults()
     }
     server.stop()?;
     for run in [88, 89, 90, 91] {
-        assert_eq!(journal_events(directory.path(), RunId::new(run))?, vec![]);
+        check_assert_eq!(journal_events(directory.path(), RunId::new(run))?, vec![]);
     }
     Ok(())
 }
@@ -122,20 +122,20 @@ fn two_available_workflows_retain_presence_while_both_are_pending() -> TestResul
     let directory = tempfile::tempdir()?;
     let first = workflow(KEY_A, true)?;
     let second = workflow(KEY_B, true)?;
-    assert_ne!(first.digest(), second.digest());
+    check_assert_ne!(first.digest(), second.digest());
     store(directory.path(), &[&first, &second])?;
     let server = Server::start(directory.path(), &[KEY_A, KEY_B])?;
     let mut left = server.connect()?;
     let mut right = server.connect()?;
-    assert_eq!(
+    check_assert_eq!(
         submit(&mut left, &first, RunId::new(82), false)?,
         IpcResponse::AcceptedRun { run_id: 82 }
     );
-    assert_eq!(
+    check_assert_eq!(
         submit(&mut right, &second, RunId::new(83), true)?,
         IpcResponse::AcceptedRun { run_id: 83 }
     );
-    assert_eq!(
+    check_assert_eq!(
         submit(&mut left, &first, RunId::new(84), true)?,
         IpcResponse::AcceptedRun { run_id: 84 }
     );
@@ -146,21 +146,21 @@ fn two_available_workflows_retain_presence_while_both_are_pending() -> TestResul
     for run in [82, 83, 84] {
         let events = journal_events(directory.path(), RunId::new(run))?;
         assert_answer_result(&events, i64::try_from(run)?)?;
-        assert_eq!(
+        check_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, vb_storage::JournalEvent::AskScheduledEvent { .. }))
                 .count(),
             1
         );
-        assert_eq!(
+        check_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, vb_storage::JournalEvent::RunFinished { .. }))
                 .count(),
             1
         );
-        assert_eq!(
+        check_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, vb_storage::JournalEvent::RunFailedEvent { .. }))

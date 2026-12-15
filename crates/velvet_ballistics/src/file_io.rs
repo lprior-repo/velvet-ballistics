@@ -231,7 +231,7 @@ mod tests {
         let path = dir.path().join("exact.bin");
         std::fs::write(&path, b"12345")?;
         let bytes = read_bounded_bytes(&path, 5).map_err(|e| format!("{e:?}"))?;
-        assert_eq!(bytes, b"12345");
+        check_assert_eq!(bytes, b"12345");
         Ok(())
     }
 
@@ -240,7 +240,7 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("too_big.bin");
         std::fs::write(&path, b"123456")?;
-        assert!(matches!(
+        check_condition!(matches!(
             read_bounded_bytes(&path, 5),
             Err(ReadFileError::TooLarge { max_bytes: 5 })
         ));
@@ -252,7 +252,7 @@ mod tests {
         let dir = tempfile::tempdir()?;
         match read_bounded_bytes(dir.path(), 64) {
             Err(ReadFileError::Io(err)) => {
-                assert_eq!(io_error_kind(&err), "is_directory");
+                check_assert_eq!(io_error_kind(&err), "is_directory");
                 Ok(())
             }
             other => Err(format!("expected IsADirectory IO error, got {other:?}").into()),
@@ -269,7 +269,7 @@ mod tests {
         std::os::unix::fs::symlink(&link_a, &link_b)?;
         match read_bounded_bytes(&link_a, 64) {
             Err(ReadFileError::Io(err)) => {
-                assert_eq!(io_error_kind(&err), "too_many_symlinks");
+                check_assert_eq!(io_error_kind(&err), "too_many_symlinks");
                 Ok(())
             }
             other => Err(format!("expected symlink loop IO error, got {other:?}").into()),

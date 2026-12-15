@@ -167,49 +167,49 @@ mod tests {
     use super::*;
 
     #[test]
-    fn build_status_reports_default_no_runtime_shard() -> vb_runtime::RuntimeResult<()> {
+    fn build_status_reports_default_no_runtime_shard() -> Result<(), Box<dyn std::error::Error>> {
         let status = build_status(StatusOptions::default())?;
-        assert_eq!(status.health, "running");
-        assert!(status.running);
-        assert!(!status.shutting_down);
-        assert_eq!(status.command_queue_depth, 0);
-        assert_eq!(status.command_queue_capacity, 1024);
-        assert_eq!(status.active_runs, 0);
-        assert_eq!(status.max_active_runs, 1024);
-        assert_eq!(status.trace_capacity, 4096);
-        assert_eq!(status.trace_dropped, 0);
-        assert_eq!(status.step_budget_per_tick, 1000);
-        assert_eq!(status.runtime_policy, "Strict");
+        check_assert_eq!(status.health, "running");
+        check_condition!(status.running);
+        check_condition!(!status.shutting_down);
+        check_assert_eq!(status.command_queue_depth, 0);
+        check_assert_eq!(status.command_queue_capacity, 1024);
+        check_assert_eq!(status.active_runs, 0);
+        check_assert_eq!(status.max_active_runs, 1024);
+        check_assert_eq!(status.trace_capacity, 4096);
+        check_assert_eq!(status.trace_dropped, 0);
+        check_assert_eq!(status.step_budget_per_tick, 1000);
+        check_assert_eq!(status.runtime_policy, "Strict");
         Ok(())
     }
 
     #[test]
-    fn build_status_applies_diagnostic_overlays_without_mutation() -> vb_runtime::RuntimeResult<()>
-    {
+    fn build_status_applies_diagnostic_overlays_without_mutation()
+    -> Result<(), Box<dyn std::error::Error>> {
         let status = build_status(StatusOptions {
             active_runs: Some(5),
             queue_depth: Some(3),
             trace_dropped: Some(0),
             emit_yaml: false,
         })?;
-        assert_eq!(status.active_runs, 5);
-        assert_eq!(status.command_queue_depth, 3);
-        assert_eq!(status.trace_dropped, 0);
+        check_assert_eq!(status.active_runs, 5);
+        check_assert_eq!(status.command_queue_depth, 3);
+        check_assert_eq!(status.trace_dropped, 0);
         Ok(())
     }
 
     #[test]
-    fn build_status_reports_overlay_values_without_silent_clamping() -> vb_runtime::RuntimeResult<()>
-    {
+    fn build_status_reports_overlay_values_without_silent_clamping()
+    -> Result<(), Box<dyn std::error::Error>> {
         let status = build_status(StatusOptions {
             active_runs: Some(2048),
             queue_depth: Some(2048),
             trace_dropped: Some(7),
             emit_yaml: false,
         })?;
-        assert_eq!(status.active_runs, 2048);
-        assert_eq!(status.command_queue_depth, 2048);
-        assert_eq!(status.trace_dropped, 7);
+        check_assert_eq!(status.active_runs, 2048);
+        check_assert_eq!(status.command_queue_depth, 2048);
+        check_assert_eq!(status.trace_dropped, 7);
         Ok(())
     }
 }

@@ -18,7 +18,7 @@ fn read_frame_payload_rejects_oversized_payload_before_allocating() {
 
 #[test]
 fn read_frame_payload_reads_multi_chunk_payload_without_overreading()
--> Result<(), std::num::TryFromIntError> {
+-> proptest::test_runner::TestCaseResult {
     let payload_len: usize = 9000;
     let mut stream_bytes = vec![0x5A_u8; payload_len];
     stream_bytes.extend_from_slice(b"NEXT");
@@ -27,8 +27,8 @@ fn read_frame_payload_reads_multi_chunk_payload_without_overreading()
     let mut cursor = std::io::Cursor::new(stream_bytes.as_slice());
 
     let result = read_frame_payload_bounded(&mut cursor, &header, MaxPayloadBytes::DEFAULT);
-    assert_eq!(result.as_deref(), Ok(vec![0x5A; payload_len].as_slice()));
-    assert_eq!(
+    proptest::prop_assert_eq!(result, Ok(vec![0x5A; payload_len]));
+    proptest::prop_assert_eq!(
         usize::try_from(cursor.position()),
         Ok(payload_len),
         "reader must not consume bytes past payload_len"
@@ -37,7 +37,7 @@ fn read_frame_payload_reads_multi_chunk_payload_without_overreading()
 }
 
 #[test]
-fn read_frame_payload_retries_on_interrupted_read() -> Result<(), std::num::TryFromIntError> {
+fn read_frame_payload_retries_on_interrupted_read() -> proptest::test_runner::TestCaseResult {
     struct InterruptedOnceReader<'a> {
         data: &'a [u8],
         pos: usize,
@@ -76,17 +76,17 @@ fn read_frame_payload_retries_on_interrupted_read() -> Result<(), std::num::TryF
     };
 
     let result = read_frame_payload_bounded(&mut reader, &header, MaxPayloadBytes::DEFAULT);
-    assert_eq!(result.as_deref(), Ok(expected.as_slice()));
+    proptest::prop_assert_eq!(result.as_deref(), Ok(expected.as_slice()));
     Ok(())
 }
 
 #[test]
 fn read_frame_payload_bounded_fails_cleanly_on_truncated_large_declaration()
--> Result<(), std::num::TryFromIntError> {
+-> proptest::test_runner::TestCaseResult {
     let declared_len = u32::try_from(MaxPayloadBytes::DEFAULT.get())?;
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 11, declared_len);
     let mut cursor = std::io::Cursor::new(&[][..]);
     let result = read_frame_payload_bounded(&mut cursor, &header, MaxPayloadBytes::DEFAULT);
-    assert_eq!(result, Err(IpcError::PayloadDecodeFailed));
+    proptest::prop_assert_eq!(result, Err(IpcError::PayloadDecodeFailed));
     Ok(())
 }

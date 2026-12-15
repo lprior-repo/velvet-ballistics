@@ -101,7 +101,7 @@ fn assert_answer_refusal_read_only(
     )?;
     assert_cli_refusal(&output, format)?;
     fixture.runtime.tick_all()?;
-    assert_eq!(observe_answer(fixture, ticket.ask_step())?, before);
+    check_assert_eq!(observe_answer(fixture, ticket.ask_step())?, before);
     Ok(())
 }
 
@@ -119,14 +119,15 @@ fn assert_legacy_answer_refusal_read_only(
         SlotValue::I64(5),
         format,
     )?;
-    assert_eq!(output.status.code(), Some(2));
-    assert_eq!(output_stdout(&output), "");
-    assert!(output_stderr(&output).starts_with("unknown flag for answer: --step\n\n"));
-    assert!(output_stderr(&output).contains(
-        "answer     <run_id> --slot <N> --value <file> --db <path>"
-    ));
+    check_assert_eq!(output.status.code(), Some(2));
+    check_assert_eq!(output_stdout(&output), "");
+    check_condition!(output_stderr(&output).starts_with("unknown flag for answer: --step\n\n"));
+    check_condition!(
+        output_stderr(&output)
+            .contains("answer     <run_id> --slot <N> --value <file> --db <path>")
+    );
     fixture.runtime.tick_all()?;
-    assert_eq!(observe_answer(fixture, ticket.ask_step())?, before);
+    check_assert_eq!(observe_answer(fixture, ticket.ask_step())?, before);
     Ok(())
 }
 
@@ -134,17 +135,17 @@ fn assert_cli_refusal(
     output: &std::process::Output,
     format: Option<&str>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    assert_eq!(output.status.code(), Some(1));
-    assert_eq!(output_stdout(output), "");
+    check_assert_eq!(output.status.code(), Some(1));
+    check_assert_eq!(output_stdout(output), "");
     let expected =
         serde_json::json!({"success": false, "error": "unexpected response: BadRequest"});
     match format {
-        None => assert_eq!(output_stderr(output), "unexpected response: BadRequest\n"),
-        Some("yaml") => assert_eq!(
+        None => check_assert_eq!(output_stderr(output), "unexpected response: BadRequest\n"),
+        Some("yaml") => check_assert_eq!(
             serde_saphyr::from_str::<serde_json::Value>(&output_stderr(output))?,
             expected
         ),
-        Some("postcard") => assert_eq!(
+        Some("postcard") => check_assert_eq!(
             cli_postcard::decode_postcard_json(&output.stderr)?.1,
             expected
         ),
@@ -158,18 +159,18 @@ fn assert_cli_answer(
     run: RunId,
     format: Option<&str>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    assert_eq!(output.status.code(), Some(0));
-    assert_eq!(output_stderr(output), "");
+    check_assert_eq!(output.status.code(), Some(0));
+    check_assert_eq!(output_stderr(output), "");
     match format {
-        None => assert_eq!(
+        None => check_assert_eq!(
             output_stdout(output),
             format!("answer accepted for run {}\n", run.get())
         ),
-        Some("yaml") => assert_eq!(
+        Some("yaml") => check_assert_eq!(
             serde_saphyr::from_str::<serde_json::Value>(&output_stdout(output))?,
             answer_success(run)
         ),
-        Some("postcard") => assert_eq!(
+        Some("postcard") => check_assert_eq!(
             cli_postcard::decode_postcard_json(&output.stdout)?.1,
             answer_success(run)
         ),
@@ -199,19 +200,19 @@ fn assert_answer_write(
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert!(
+    check_condition!(
         !writes.is_empty(),
         "slot {slot:?} has no retained answer write"
     );
     for (bytes, extra) in writes {
-        assert_eq!(postcard::from_bytes::<SlotValue>(bytes)?, value);
+        check_assert_eq!(postcard::from_bytes::<SlotValue>(bytes)?, value);
         let taint = match decode_slot_written_extra(extra).map_err(|error| format!("{error:?}"))? {
             DecodedSlotWrittenExtra::Envelope(envelope) => envelope.taint,
             DecodedSlotWrittenExtra::LegacyFrameExtra(_) => {
                 return Err("answer write lacks taint envelope".into());
             }
         };
-        assert_eq!(taint, Taint::Clean);
+        check_assert_eq!(taint, Taint::Clean);
     }
     Ok(())
 }
@@ -228,7 +229,7 @@ fn assert_answer_effects(fixture: &AnswerCliFixture) -> Result<(), Box<dyn std::
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(answered, fixture.asks);
+    check_assert_eq!(answered, fixture.asks);
     let trace = fixture.runtime.list_events(fixture.run)?;
     let answered_slots = trace
         .iter()
@@ -240,7 +241,7 @@ fn assert_answer_effects(fixture: &AnswerCliFixture) -> Result<(), Box<dyn std::
     let [first_ask, second_ask, third_ask] = fixture.asks.as_slice() else {
         return Err(format!("expected 3 ask steps, got {:?}", fixture.asks).into());
     };
-    assert_eq!(
+    check_assert_eq!(
         answered_slots,
         [
             (*first_ask, SlotIdx::new(1)),
@@ -280,7 +281,7 @@ fn public_answer_cli_rejects_step_and_answers_by_slot_in_all_formats()
     )?;
     assert_cli_answer(&output, fixture.run, None)?;
     let second = wait_for_ask(&mut fixture.runtime, fixture.run, second_ask)?;
-    assert_eq!(
+    check_assert_eq!(
         (second.ask_step(), second.answer_slot()),
         (StepIdx::new(3), SlotIdx::new(2))
     );
@@ -310,15 +311,15 @@ fn public_answer_cli_rejects_step_and_answers_by_slot_in_all_formats()
         fixture.runtime.tick_all()?;
     }
     assert_answer_effects(&fixture)?;
-    assert_eq!(
+    check_assert_eq!(
         fixture
             .runtime
             .pending_boundary_snapshot(64)
             .command_queue_depth(),
         0
     );
-    assert_eq!(fixture.runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(
+    check_assert_eq!(fixture.runtime.counters_snapshot().runs_completed, 1);
+    check_assert_eq!(
         fixture
             .runtime
             .lookup_pending_ask_ticket(fixture.run, third.ask_step()),

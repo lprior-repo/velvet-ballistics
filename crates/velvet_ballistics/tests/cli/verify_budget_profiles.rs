@@ -1,3 +1,8 @@
+#[cfg(test)]
+#[macro_use]
+#[path = "../support/test_assertions.rs"]
+mod test_assertions;
+
 use std::fs;
 use std::process::Command;
 
@@ -34,7 +39,7 @@ steps:
     let profiles = ["quick", "standard", "full"];
     for profile in profiles {
         let output = run_verify(path.to_str().ok_or("path")?, profile)?;
-        assert_eq!(
+        check_assert_eq!(
             output.status.code(),
             Some(0),
             "profile {} exit code",
@@ -43,14 +48,14 @@ steps:
 
         let doc: serde_json::Value = serde_saphyr::from_str(std::str::from_utf8(&output.stdout)?)?;
         let success = doc.get("success").and_then(serde_json::Value::as_bool);
-        assert_eq!(success, Some(true), "profile {} success", profile);
+        check_assert_eq!(success, Some(true), "profile {} success", profile);
 
         let actual_profile = doc.get("profile").and_then(serde_json::Value::as_str);
-        assert_eq!(actual_profile, Some(profile), "profile {} actual", profile);
+        check_assert_eq!(actual_profile, Some(profile), "profile {} actual", profile);
 
         let warnings = doc.get("warnings").ok_or("missing warnings")?;
-        assert!(warnings.is_array(), "profile {} warnings array", profile);
-        assert_eq!(
+        check_condition!(warnings.is_array(), "profile {} warnings array", profile);
+        check_assert_eq!(
             warnings.as_array().ok_or("warnings array")?.len(),
             0,
             "profile {} warnings empty",
@@ -61,9 +66,9 @@ steps:
         let checks: Vec<String> = serde_json::from_value(checks_value.clone())?;
 
         if profile == "quick" {
-            assert_eq!(checks, vec!["yaml_parse", "compilation", "ir_validation"]);
+            check_assert_eq!(checks, vec!["yaml_parse", "compilation", "ir_validation"]);
         } else {
-            assert_eq!(
+            check_assert_eq!(
                 checks,
                 vec![
                     "yaml_parse",
@@ -123,22 +128,22 @@ steps:
     let profiles = ["quick", "standard", "full"];
     for profile in profiles {
         let output = run_verify(path.to_str().ok_or("path")?, profile)?;
-        assert_eq!(
+        check_assert_eq!(
             output.status.code(),
             Some(2),
             "profile {} exit code",
             profile
         );
 
-        assert!(output.stdout.is_empty());
+        check_condition!(output.stdout.is_empty());
         let doc: serde_json::Value = serde_saphyr::from_str(std::str::from_utf8(&output.stderr)?)?;
         let success = doc.get("success").and_then(serde_json::Value::as_bool);
-        assert_eq!(success, Some(false), "profile {} success", profile);
+        check_assert_eq!(success, Some(false), "profile {} success", profile);
 
         let message = doc.get("message").and_then(serde_json::Value::as_str);
-        assert!(message.is_some(), "profile {} message", profile);
+        check_condition!(message.is_some(), "profile {} message", profile);
         let msg = message.ok_or("message")?;
-        assert!(
+        check_condition!(
             msg.contains("budget step count overflow: 12884901891 cannot be represented"),
             "profile {} message content",
             profile

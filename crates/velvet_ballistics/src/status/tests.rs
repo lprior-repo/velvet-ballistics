@@ -26,7 +26,7 @@ fn derive_status_run_accepted_is_active() {
 }
 
 #[test]
-fn derive_status_action_scheduled_is_waiting_action() {
+fn derive_status_action_scheduled_is_waiting_action() -> Result<(), Box<dyn std::error::Error>> {
     let events = vec![
         JournalEvent::RunAccepted {
             run: RunId::new(1),
@@ -47,11 +47,12 @@ fn derive_status_action_scheduled_is_waiting_action() {
             pending_action,
             pending_step,
         } => {
-            assert_eq!(pending_action, ActionId::new(5));
-            assert_eq!(pending_step, StepIdx::new(2));
+            check_assert_eq!(pending_action, ActionId::new(5));
+            check_assert_eq!(pending_step, StepIdx::new(2));
         }
-        other => panic!("expected WaitingAction, got {:?}", other),
+        other => return Err(format!("expected WaitingAction, got {:?}", other).into()),
     }
+    Ok(())
 }
 
 #[test]
@@ -74,7 +75,7 @@ fn derive_status_run_finished_is_completed() {
 }
 
 #[test]
-fn derive_status_run_failed_with_retry_is_backing_off() {
+fn derive_status_run_failed_with_retry_is_backing_off() -> Result<(), Box<dyn std::error::Error>> {
     let events = vec![
         JournalEvent::RunAccepted {
             run: RunId::new(1),
@@ -96,8 +97,9 @@ fn derive_status_run_failed_with_retry_is_backing_off() {
     let status = derive_status_from_events(&events);
     match status {
         DerivedStatus::BackingOff { retry_step } => {
-            assert_eq!(retry_step, StepIdx::new(1));
+            check_assert_eq!(retry_step, StepIdx::new(1));
         }
-        other => panic!("expected BackingOff, got {:?}", other),
+        other => return Err(format!("expected BackingOff, got {:?}", other).into()),
     }
+    Ok(())
 }

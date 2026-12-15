@@ -51,14 +51,14 @@ mod tests {
     #[test]
     fn wire_ticket_step_returns_step_for_max_u16() {
         assert_eq!(
-            wire_ticket_step(u16::MAX as u64),
+            wire_ticket_step(u64::from(u16::MAX)),
             Some(StepIdx::new(u16::MAX))
         );
     }
 
     #[test]
     fn wire_ticket_step_returns_none_for_u16_max_plus_one() {
-        assert_eq!(wire_ticket_step(u16::MAX as u64 + 1), None);
+        assert_eq!(wire_ticket_step(u64::from(u16::MAX) + 1), None);
     }
 
     #[test]
@@ -94,19 +94,23 @@ mod tests {
     }
 
     #[test]
-    fn payload_len_exact_u32_max() {
-        let val = u32::MAX as usize;
-        assert_eq!(payload_len(val), u32::MAX);
+    fn payload_len_exact_u32_max() -> proptest::test_runner::TestCaseResult {
+        let val = usize::try_from(u32::MAX)?;
+        proptest::prop_assert_eq!(payload_len(val), u32::MAX);
+        Ok(())
     }
 
     #[test]
-    fn payload_len_over_u32_max_saturates() {
-        let val = u32::MAX as usize + 1;
-        assert_eq!(
+    fn payload_len_over_u32_max_saturates() -> proptest::test_runner::TestCaseResult {
+        let val = usize::try_from(u32::MAX)?
+            .checked_add(1)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("usize too small"))?;
+        proptest::prop_assert_eq!(
             payload_len(val),
             u32::MAX,
             "overflow should saturate to u32::MAX"
         );
+        Ok(())
     }
 
     #[test]

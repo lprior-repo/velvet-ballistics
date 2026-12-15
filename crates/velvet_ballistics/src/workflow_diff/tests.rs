@@ -46,11 +46,11 @@ pub(super) fn messages<'a>(report: &'a DiffReport, category: &str) -> Vec<&'a st
 #[test]
 fn identical_workflows_have_no_semantic_changes() -> TestResult {
     let report = diff_texts(BASE, BASE)?;
-    assert!(!report.has_semantic_changes(), "{:?}", report.changes);
-    assert_eq!(report.old_digest, report.new_digest);
-    assert_eq!(report.old_steps, 3);
-    assert_eq!(report.new_steps, 3);
-    assert_eq!(report.text.as_ref().map(|d| d.changes.len()), Some(0));
+    check_condition!(!report.has_semantic_changes(), "{:?}", report.changes);
+    check_assert_eq!(report.old_digest, report.new_digest);
+    check_assert_eq!(report.old_steps, 3);
+    check_assert_eq!(report.new_steps, 3);
+    check_assert_eq!(report.text.as_ref().map(|d| d.changes.len()), Some(0));
     Ok(())
 }
 
@@ -58,9 +58,9 @@ fn identical_workflows_have_no_semantic_changes() -> TestResult {
 fn comment_only_edit_is_a_text_change_but_not_a_semantic_change() -> TestResult {
     let commented = format!("# reviewed\n{BASE}");
     let report = diff_texts(BASE, &commented)?;
-    assert!(!report.has_semantic_changes(), "{:?}", report.changes);
+    check_condition!(!report.has_semantic_changes(), "{:?}", report.changes);
     let text = report.text.ok_or("text diff expected")?;
-    assert_eq!(
+    check_assert_eq!(
         text.changes,
         vec![LineChange {
             added: true,
@@ -78,14 +78,14 @@ fn added_step_changes_step_count_steps_and_control_flow() -> TestResult {
         "  - id: extra\n    set: {output: more, value: '2'}\n  - id: done",
     );
     let report = diff_texts(BASE, &extended)?;
-    assert!(report.has_semantic_changes());
-    assert_eq!((report.old_steps, report.new_steps), (3, 4));
-    assert_eq!(
+    check_condition!(report.has_semantic_changes());
+    check_assert_eq!((report.old_steps, report.new_steps), (3, 4));
+    check_assert_eq!(
         messages(&report, "step_count"),
         ["step count changed: 3 -> 4"]
     );
-    assert_eq!(messages(&report, "steps"), ["step added: extra:set_const"]);
-    assert_eq!(
+    check_assert_eq!(messages(&report, "steps"), ["step added: extra:set_const"]);
+    check_assert_eq!(
         messages(&report, "control_flow"),
         [
             "edge removed: act:do -> done:finish [next]",
@@ -100,11 +100,11 @@ fn added_step_changes_step_count_steps_and_control_flow() -> TestResult {
 fn retry_policy_change_reports_old_and_new_policy() -> TestResult {
     let tuned = BASE.replace("max_attempts: 3, delay: 1s", "max_attempts: 2, delay: 2s");
     let report = diff_texts(BASE, &tuned)?;
-    assert_eq!(
+    check_assert_eq!(
         messages(&report, "retry_policy"),
         ["step act:do changed: max_attempts=3 delay_ms=1000 -> max_attempts=2 delay_ms=2000"]
     );
-    assert_eq!(report.changes.len(), 1, "{:?}", report.changes);
+    check_assert_eq!(report.changes.len(), 1, "{:?}", report.changes);
     Ok(())
 }
 
@@ -112,7 +112,7 @@ fn retry_policy_change_reports_old_and_new_policy() -> TestResult {
 fn removing_retry_policy_is_reported_as_removed() -> TestResult {
     let bare = BASE.replace("    try_again: {max_attempts: 3, delay: 1s}\n", "");
     let report = diff_texts(BASE, &bare)?;
-    assert_eq!(
+    check_assert_eq!(
         messages(&report, "retry_policy"),
         ["step act:do removed (was max_attempts=3 delay_ms=1000)"]
     );
@@ -126,28 +126,28 @@ fn secret_requirement_and_action_swap_are_separate_dimensions() -> TestResult {
         .replace("action: '1'", "action: '3'")
         .replace("    try_again: {max_attempts: 3, delay: 1s}\n", "");
     let report = diff_texts(BASE, &swapped)?;
-    assert_eq!(
+    check_assert_eq!(
         messages(&report, "secret_usage"),
         ["secret token changed: MY_TOKEN -> OTHER_TOKEN"]
     );
     let actions = messages(&report, "action_contract");
-    assert_eq!(actions.len(), 1, "{actions:?}");
+    check_assert_eq!(actions.len(), 1, "{actions:?}");
     let swap = actions.first().copied().ok_or("action change")?;
-    assert!(
+    check_condition!(
         swap.starts_with("step act:do changed: noop (id 1)"),
         "{swap}"
     );
-    assert!(swap.contains("-> send (id 3)"), "{swap}");
-    assert!(swap.contains("side_effect=sends"), "{swap}");
+    check_condition!(swap.contains("-> send (id 3)"), "{swap}");
+    check_condition!(swap.contains("side_effect=sends"), "{swap}");
     Ok(())
 }
 
 #[test]
 fn constant_only_change_is_caught_by_digest_comparison() -> TestResult {
     let report = diff_texts(BASE, &BASE.replace("value: '1'", "value: '7'"))?;
-    assert_ne!(report.old_digest, report.new_digest);
-    assert_eq!(report.changes.len(), 1, "{:?}", report.changes);
-    assert_eq!(
+    check_assert_ne!(report.old_digest, report.new_digest);
+    check_assert_eq!(report.changes.len(), 1, "{:?}", report.changes);
+    check_assert_eq!(
         report
             .changes
             .first()
@@ -161,15 +161,22 @@ fn constant_only_change_is_caught_by_digest_comparison() -> TestResult {
 fn spelling_only_edit_changes_the_digest_but_is_not_a_semantic_change() -> TestResult {
     let respelled = BASE.replace("delay: 1s", "delay: 1000ms");
     let report = diff_texts(BASE, &respelled)?;
-    assert_ne!(
-        report.old_digest, report.new_digest,
+    check_assert_ne!(
+        report.old_digest,
+        report.new_digest,
         "spelling reaches the digest"
     );
-    assert!(report.content_equal);
-    assert!(!report.has_semantic_changes(), "{:?}", report.changes);
+    check_condition!(report.content_equal);
+    check_condition!(!report.has_semantic_changes(), "{:?}", report.changes);
     let rendered = report.render_text().join("\n");
-    assert!(rendered.contains("source spelling only"), "{rendered}");
-    assert_eq!(report.to_value()["digest"]["content_equal"], true);
+    check_condition!(rendered.contains("source spelling only"), "{rendered}");
+    check_assert_eq!(
+        *report
+            .to_value()
+            .pointer("/digest/content_equal")
+            .ok_or("missing [digest][content_equal]")?,
+        true
+    );
     Ok(())
 }
 
@@ -181,8 +188,8 @@ fn missing_baseline_file_is_an_error_naming_the_path() -> TestResult {
     let error = execute(&new_path, Some(&missing), None)
         .err()
         .ok_or("missing baseline must fail")?;
-    assert!(error.contains("gone.yaml"), "{error}");
-    assert!(error.contains("error reading"), "{error}");
+    check_condition!(error.contains("gone.yaml"), "{error}");
+    check_condition!(error.contains("error reading"), "{error}");
     Ok(())
 }
 
@@ -194,7 +201,7 @@ fn uncompilable_baseline_is_an_error_naming_the_file() -> TestResult {
     let error = execute(&new_path, Some(&broken), None)
         .err()
         .ok_or("broken baseline must fail")?;
-    assert!(error.contains("broken.yaml"), "{error}");
+    check_condition!(error.contains("broken.yaml"), "{error}");
     Ok(())
 }
 
@@ -206,7 +213,7 @@ fn oversized_source_is_refused_before_compilation() -> TestResult {
     let error = execute(&new_path, Some(&huge), None)
         .err()
         .ok_or("oversized baseline must fail")?;
-    assert!(error.contains("source limit"), "{error}");
+    check_condition!(error.contains("source limit"), "{error}");
     Ok(())
 }
 
@@ -248,13 +255,21 @@ fn text_diff_of_oversized_middle_is_flagged_coarse_not_dropped() {
 fn report_value_is_an_envelope_with_machine_readable_changes() -> TestResult {
     let tuned = BASE.replace("max_attempts: 3", "max_attempts: 2");
     let value = diff_texts(BASE, &tuned)?.to_value();
-    assert_eq!(value["kind"], "WorkflowDiff");
-    assert_eq!(value["schema_version"], crate::cli_envelope::SCHEMA_VERSION);
-    assert_eq!(value["semantic_changes"], true);
-    assert_eq!(value["digest"]["equal"], false);
-    assert_eq!(value["semantic"]["changes"][0]["category"], "retry_policy");
-    assert_eq!(value["text"]["available"], true);
-    assert_eq!(value["text"]["removed"], 1);
+    let field = |pointer: &str| {
+        value
+            .pointer(pointer)
+            .ok_or_else(|| format!("missing field {pointer}"))
+    };
+    check_assert_eq!(*field("/kind")?, "WorkflowDiff");
+    check_assert_eq!(
+        *field("/schema_version")?,
+        crate::cli_envelope::SCHEMA_VERSION
+    );
+    check_assert_eq!(*field("/semantic_changes")?, true);
+    check_assert_eq!(*field("/digest/equal")?, false);
+    check_assert_eq!(*field("/semantic/changes/0/category")?, "retry_policy");
+    check_assert_eq!(*field("/text/available")?, true);
+    check_assert_eq!(*field("/text/removed")?, 1);
     Ok(())
 }
 
@@ -262,18 +277,18 @@ fn report_value_is_an_envelope_with_machine_readable_changes() -> TestResult {
 fn text_rendering_lists_each_semantic_change_with_its_category() -> TestResult {
     let tuned = BASE.replace("max_attempts: 3", "max_attempts: 2");
     let lines = diff_texts(BASE, &tuned)?.render_text();
-    assert!(
+    check_condition!(
         lines.iter().any(|l| l.starts_with("semantic changes: 1")),
         "{lines:?}"
     );
-    assert!(
+    check_condition!(
         lines
             .iter()
             .any(|l| l.starts_with("  [retry_policy] step act:do")),
         "{lines:?}"
     );
     let clean = diff_texts(BASE, BASE)?.render_text();
-    assert!(
+    check_condition!(
         clean.iter().any(|l| l.starts_with("no semantic changes")),
         "{clean:?}"
     );

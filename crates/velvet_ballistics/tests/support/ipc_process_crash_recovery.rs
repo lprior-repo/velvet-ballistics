@@ -559,7 +559,7 @@ fn copy_file(source: &Path, target: &Path, expected: &Metadata, deadline: Instan
         .write(true)
         .create_new(true)
         .open(target)?;
-    let mut buffer = [0u8; COPY_BUFFER];
+    let mut buffer = vec![0u8; COPY_BUFFER];
     let mut left = expected.len();
     for _ in 0..=MAX_COPY_BYTES {
         remaining(deadline)?;

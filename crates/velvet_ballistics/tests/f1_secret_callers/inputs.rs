@@ -32,7 +32,7 @@ fn socket_preserves_required_caller_input_beside_omitted_secret_root() -> TestRe
                 vb_ipc::IpcPayload::SubmitRun(payload),
             )
         };
-        assert_eq!(
+        check_assert_eq!(
             request(&mut stream, command, payload)?,
             vb_ipc::server::IpcResponse::AcceptedRun { run_id: run.get() }
         );
@@ -64,24 +64,24 @@ fn cold_submit_keeps_caller_value_and_rejects_missing_host_before_publication() 
         .arg(&db)
         .args(["--durability", "strict"]);
     let output = missing.output()?;
-    assert_eq!(output.status.code(), Some(1));
-    assert_eq!(output.stdout, b"");
-    assert_eq!(
+    check_assert_eq!(output.status.code(), Some(1));
+    check_assert_eq!(output.stdout, b"");
+    check_assert_eq!(
         String::from_utf8(output.stderr)?,
         "SECRET_UNAVAILABLE: secret requirement unavailable\n"
     );
-    assert!(!db.exists());
+    check_condition!(!db.exists());
     let output = missing
         .env(KEY_A, VALUE)
         .args(["--emit", "yaml"])
         .output()?;
-    assert_eq!(
+    check_assert_eq!(
         output.status.code(),
         Some(0),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(output.stderr, b"");
+    check_assert_eq!(output.stderr, b"");
     no_value(&output.stdout);
     let receipt: serde_json::Value = serde_saphyr::from_str(std::str::from_utf8(&output.stdout)?)?;
     let run = RunId::new(
@@ -99,7 +99,7 @@ fn cold_submit_keeps_caller_value_and_rejects_missing_host_before_publication() 
     let record = journal
         .owned_run_inputs(run, artifact.digest, source_digest, &compiled)?
         .ok_or("owned roots")?;
-    assert_eq!(record.roots().len(), 2);
+    check_assert_eq!(record.roots().len(), 2);
     let input = compiled
         .input_slots()
         .iter()
@@ -108,7 +108,7 @@ fn cold_submit_keeps_caller_value_and_rejects_missing_host_before_publication() 
         })
         .ok_or("count input")?
         .slot;
-    assert!(
+    check_condition!(
         record
             .roots()
             .contains(&(input, SlotValue::I64(41), Taint::Clean))
@@ -119,7 +119,7 @@ fn cold_submit_keeps_caller_value_and_rejects_missing_host_before_publication() 
         .secret_requirements()
         .first()
         .ok_or("binding")?;
-    assert!(record.roots().contains(&(
+    check_condition!(record.roots().contains(&(
         binding.slot().ok_or("slot")?,
         SlotValue::Symbol(binding.requirement()),
         Taint::Secret

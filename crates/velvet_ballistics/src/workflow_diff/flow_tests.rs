@@ -30,7 +30,7 @@ fn handler(target: &str) -> String {
 #[test]
 fn branch_target_swap_reports_exactly_the_moved_choose_edges() -> TestResult {
     let report = diff_texts(&choose("b"), &choose("c"))?;
-    assert_eq!(
+    check_assert_eq!(
         messages(&report, "control_flow"),
         [
             "edge removed: b:set_const -> done:finish [next]",
@@ -39,25 +39,25 @@ fn branch_target_swap_reports_exactly_the_moved_choose_edges() -> TestResult {
             "edge added: pick:choose -> c:set_const [goto]",
         ]
     );
-    assert_eq!(
+    check_assert_eq!(
         messages(&report, "steps"),
         ["step removed: b:set_const", "step added: c:set_const"]
     );
-    assert_eq!(report.old_steps, report.new_steps);
+    check_assert_eq!(report.old_steps, report.new_steps);
     Ok(())
 }
 
 #[test]
 fn error_handler_retarget_reports_the_on_error_edge_only() -> TestResult {
     let report = diff_texts(&handler("fix1"), &handler("fix2"))?;
-    assert_eq!(
+    check_assert_eq!(
         messages(&report, "control_flow"),
         [
             "edge removed: act:do -> fix1:set_const [on_error]",
             "edge added: act:do -> fix2:set_const [on_error]",
         ]
     );
-    assert_eq!(report.changes.len(), 2, "{:?}", report.changes);
+    check_assert_eq!(report.changes.len(), 2, "{:?}", report.changes);
     Ok(())
 }
 
@@ -65,7 +65,7 @@ fn error_handler_retarget_reports_the_on_error_edge_only() -> TestResult {
 fn removing_an_error_handler_removes_its_edge() -> TestResult {
     let without = handler("fix1").replace("    on_error: {handler: fix1}\n", "");
     let report = diff_texts(&handler("fix1"), &without)?;
-    assert_eq!(
+    check_assert_eq!(
         messages(&report, "control_flow"),
         ["edge removed: act:do -> fix1:set_const [on_error]"]
     );
@@ -75,35 +75,35 @@ fn removing_an_error_handler_removes_its_edge() -> TestResult {
 #[test]
 fn loop_bound_change_is_a_semantic_change_even_when_edges_are_equal() -> TestResult {
     let report = diff_texts(&repeat(2), &repeat(3))?;
-    assert!(report.has_semantic_changes());
-    assert!(
+    check_condition!(report.has_semantic_changes());
+    check_condition!(
         messages(&report, "control_flow").is_empty(),
         "{:?}",
         report.changes
     );
-    assert_eq!(report.changes.len(), 1, "{:?}", report.changes);
-    assert_eq!(report.changes.first().map(|c| c.category), Some("digest"));
-    assert!(!report.content_equal);
+    check_assert_eq!(report.changes.len(), 1, "{:?}", report.changes);
+    check_assert_eq!(report.changes.first().map(|c| c.category), Some("digest"));
+    check_condition!(!report.content_equal);
     Ok(())
 }
 
 #[test]
 fn concurrency_width_change_is_a_semantic_change() -> TestResult {
     let report = diff_texts(&for_each(4, Some(2)), &for_each(4, Some(3)))?;
-    assert!(report.has_semantic_changes());
-    assert!(!report.content_equal);
+    check_condition!(report.has_semantic_changes());
+    check_condition!(!report.content_equal);
     Ok(())
 }
 
 #[test]
 fn input_list_bound_moves_the_resource_contract_limit() -> TestResult {
     let report = diff_texts(&for_each(4, None), &for_each(9000, None))?;
-    assert_eq!(
+    check_assert_eq!(
         messages(&report, "resource_contract"),
         ["limit max_collect_items changed: 1024 -> 9000"]
     );
     let reverse = diff_texts(&for_each(9000, None), &for_each(4, None))?;
-    assert_eq!(
+    check_assert_eq!(
         messages(&reverse, "resource_contract"),
         ["limit max_collect_items changed: 9000 -> 1024"]
     );

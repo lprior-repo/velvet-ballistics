@@ -20,7 +20,7 @@ fn examples_execute_with_explicit_inputs_and_defaults() -> Result<(), String> {
     let result = verify("inputs:\n  number: {is: number, default: 40}",
         "  - input: {number: 3}\n    expected: {value: 5}\n  - input: {}\n    expected: {value: 42}")
         .map_err(|error| match error { VerifyError::Compile(errors) => errors.join("; "), VerifyError::YamlParse(error) | VerifyError::IrValidation(error) => error, _ => "verification failed".into() })?;
-    assert!(result.checks.contains(&"examples"));
+    check_condition!(result.checks.contains(&"examples"));
     Ok(())
 }
 
@@ -62,6 +62,6 @@ fn examples_resume_across_single_step_slices() -> Result<(), String> {
     let mut parts = compiled.to_parts();
     parts.resource_contract.max_step_budget_per_tick = 1;
     let compiled = vb_core::CompiledWorkflow::try_from_parts(parts).map_err(|e| e.to_string())?;
-    assert_eq!(super::verify(&source, &compiled), Ok(()));
+    check_assert_eq!(super::verify(&source, &compiled), Ok(()));
     Ok(())
 }

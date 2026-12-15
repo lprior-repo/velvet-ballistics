@@ -1,5 +1,12 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "../tests/support/test_assertions.rs"]
+mod test_assertions;
+#[cfg(test)]
+mod test_assertion_tests;
+
 pub(crate) mod agent_context;
 pub mod cli_postcard;
 pub mod commands_diff;

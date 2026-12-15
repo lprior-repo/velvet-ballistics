@@ -20,16 +20,16 @@ fn answer_metadata_matches_current_slot_route_and_rejects_legacy_flags() -> Test
     let answer = context
         .pointer("/commands/answer")
         .ok_or("answer command")?;
-    assert_eq!(
+    check_assert_eq!(
         answer.get("summary").and_then(Value::as_str),
         Some("Answer a suspended ask by its pending slot using --slot with --value.")
     );
     let flags = answer.get("flags").ok_or("answer flags")?;
     assert_answer_flags(flags)?;
-    assert_eq!(flags.get("--step"), None);
-    assert_eq!(flags.get("--value-file"), None);
-    assert_eq!(flags.pointer("/--db/required"), Some(&json!(true)));
-    assert_eq!(
+    check_assert_eq!(flags.get("--step"), None);
+    check_assert_eq!(flags.get("--value-file"), None);
+    check_assert_eq!(flags.pointer("/--db/required"), Some(&json!(true)));
+    check_assert_eq!(
         flags.get("--emit"),
         Some(&json!({
             "type": "enum",
@@ -44,8 +44,8 @@ fn answer_metadata_matches_current_slot_route_and_rejects_legacy_flags() -> Test
 
 fn assert_answer_flags(flags: &Value) -> TestResult {
     for (flag, kind) in [("--slot", "u16"), ("--value", "path")] {
-        assert_eq!(flags.pointer(&format!("/{flag}/type")), Some(&json!(kind)));
-        assert_eq!(
+        check_assert_eq!(flags.pointer(&format!("/{flag}/type")), Some(&json!(kind)));
+        check_assert_eq!(
             flags.pointer(&format!("/{flag}/required")),
             Some(&json!(true))
         );
@@ -54,7 +54,7 @@ fn assert_answer_flags(flags: &Value) -> TestResult {
 }
 
 fn assert_legacy_parser_flags_are_rejected() -> TestResult {
-    assert_eq!(
+    check_assert_eq!(
         parsed(&[
             "answer",
             "17",
@@ -70,7 +70,7 @@ fn assert_legacy_parser_flags_are_rejected() -> TestResult {
             flag: "--step".into(),
         })
     );
-    assert_eq!(
+    check_assert_eq!(
         parsed(&[
             "answer",
             "17",
@@ -90,7 +90,7 @@ fn assert_legacy_parser_flags_are_rejected() -> TestResult {
 }
 
 fn assert_slot_parser_route() -> TestResult {
-    assert_eq!(
+    check_assert_eq!(
         parsed(&[
             "answer",
             "17",
@@ -125,11 +125,11 @@ fn flag_names(context: &Value, command: &str) -> Result<Vec<String>, Box<dyn std
 #[test]
 fn query_command_metadata_lists_every_parser_accepted_flag() -> TestResult {
     let context = build("test");
-    assert_eq!(
+    check_assert_eq!(
         flag_names(&context, "events")?,
         ["--db", "--emit", "--limit", "--status"]
     );
-    assert_eq!(
+    check_assert_eq!(
         flag_names(&context, "trace")?,
         [
             "--action",
@@ -142,18 +142,18 @@ fn query_command_metadata_lists_every_parser_accepted_flag() -> TestResult {
             "--until-seq"
         ]
     );
-    assert_eq!(flag_names(&context, "retry")?, ["--db", "--emit", "--step"]);
-    assert_eq!(
+    check_assert_eq!(flag_names(&context, "retry")?, ["--db", "--emit", "--step"]);
+    check_assert_eq!(
         context.pointer("/commands/retry/flags/--step/required"),
         Some(&json!(true))
     );
-    assert!(
+    check_condition!(
         parsed(&[
             "events", "7", "--db", "s", "--status", "failed", "--limit", "5"
         ])
         .is_ok()
     );
-    assert!(
+    check_condition!(
         parsed(&[
             "trace",
             "7",
@@ -174,7 +174,7 @@ fn query_command_metadata_lists_every_parser_accepted_flag() -> TestResult {
         ])
         .is_ok()
     );
-    assert_eq!(
+    check_assert_eq!(
         parsed(&["retry", "7", "--db", "s"]),
         Err(ParseError::MissingArgument("--step"))
     );
@@ -225,7 +225,7 @@ fn query_command_metadata_types_and_status_enum_match_parser() -> TestResult {
         ("retry", "--step", "u16"),
     ];
     for (command, flag, kind) in expected_types {
-        assert_eq!(
+        check_assert_eq!(
             context.pointer(&format!("/commands/{command}/flags/{flag}/type")),
             Some(&json!(kind)),
             "{command} {flag}"
@@ -233,9 +233,9 @@ fn query_command_metadata_types_and_status_enum_match_parser() -> TestResult {
     }
     let advertised: Vec<&str> = EVENT_STATUSES.iter().map(EventStatus::as_str).collect();
     let advertised_trace: Vec<&str> = TRACE_STATUSES.iter().map(|s| s.as_str()).collect();
-    assert_eq!(advertised, advertised_trace);
+    check_assert_eq!(advertised, advertised_trace);
     for command in ["events", "trace"] {
-        assert_eq!(
+        check_assert_eq!(
             context.pointer(&format!("/commands/{command}/flags/--status/values")),
             Some(&json!(advertised)),
             "{command} --status"
@@ -251,18 +251,18 @@ fn status_flag_returns_the_matching_variant_and_refuses_unknown() -> TestResult 
         let Command::Events { status: got, .. } = command else {
             return Err("events parsed to a different command".into());
         };
-        assert_eq!(got, Some(status));
+        check_assert_eq!(got, Some(status));
     }
     for status in TRACE_STATUSES {
         let command = trace_cmd(&["--status", status.as_str()]).map_err(|e| format!("{e:?}"))?;
         let Command::Trace { filters, .. } = command else {
             return Err("trace parsed to a different command".into());
         };
-        assert_eq!(filters.status, Some(status));
+        check_assert_eq!(filters.status, Some(status));
     }
     let unknown = Err(ParseError::UnknownEventStatus("bogus".into()));
-    assert_eq!(events_cmd(&["--status", "bogus"]), unknown);
-    assert_eq!(trace_cmd(&["--status", "bogus"]), unknown);
+    check_assert_eq!(events_cmd(&["--status", "bogus"]), unknown);
+    check_assert_eq!(trace_cmd(&["--status", "bogus"]), unknown);
     Ok(())
 }
 
@@ -286,7 +286,7 @@ fn trace_parses_every_filter_into_its_field() -> TestResult {
     let Command::Trace { filters, .. } = command else {
         return Err("trace parsed to a different command".into());
     };
-    assert_eq!(
+    check_assert_eq!(
         filters,
         TraceFilters {
             step: Some(1),
@@ -307,9 +307,9 @@ fn events_limit_accepts_zero_and_i64_max_and_refuses_overflow() -> TestResult {
         let Command::Events { limit: got, .. } = command else {
             return Err("events parsed to a different command".into());
         };
-        assert_eq!(got, Some(limit));
+        check_assert_eq!(got, Some(limit));
     }
-    assert!(events_cmd(&["--limit", &format!("{}0", i64::MAX)]).is_err());
+    check_condition!(events_cmd(&["--limit", &format!("{}0", i64::MAX)]).is_err());
     Ok(())
 }
 
@@ -339,15 +339,15 @@ fn trace_and_retry_numeric_flags_accept_their_max_and_refuse_overflow() {
 #[test]
 fn diff_metadata_keeps_run_diff_and_describes_the_workflow_variant() -> TestResult {
     let context = build("test");
-    assert_eq!(flag_names(&context, "diff")?, ["--db", "--emit"]);
-    assert_eq!(
+    check_assert_eq!(flag_names(&context, "diff")?, ["--db", "--emit"]);
+    check_assert_eq!(
         context.pointer("/commands/diff/positionals"),
         Some(&json!(["run_a", "run_b"]))
     );
     let variant = context
         .pointer("/commands/diff/variants/workflow")
         .ok_or("workflow diff variant")?;
-    assert_eq!(
+    check_assert_eq!(
         variant.pointer("/positionals"),
         Some(&json!(["workflow.yaml"]))
     );
@@ -359,16 +359,16 @@ fn diff_metadata_keeps_run_diff_and_describes_the_workflow_variant() -> TestResu
         .map(String::as_str)
         .collect();
     flags.sort_unstable();
-    assert_eq!(flags, ["--against", "--db", "--emit"]);
-    assert_eq!(
+    check_assert_eq!(flags, ["--against", "--db", "--emit"]);
+    check_assert_eq!(
         variant.pointer("/mutually_exclusive"),
         Some(&json!([["--against", "--db"]]))
     );
-    assert_eq!(
+    check_assert_eq!(
         variant.pointer("/exit_codes"),
         Some(&json!({"0": "no semantic changes", "1": "semantic changes detected", "2": "error"}))
     );
-    assert!(matches!(
+    check_condition!(matches!(
         parsed(&["diff", "w.yaml", "--against", "o.yaml"]),
         Ok(Command::WorkflowDiff {
             against: Some(_),
@@ -376,7 +376,7 @@ fn diff_metadata_keeps_run_diff_and_describes_the_workflow_variant() -> TestResu
             ..
         })
     ));
-    assert!(matches!(
+    check_condition!(matches!(
         parsed(&["diff", "w.yaml", "--db", "j"]),
         Ok(Command::WorkflowDiff {
             against: None,
@@ -384,7 +384,7 @@ fn diff_metadata_keeps_run_diff_and_describes_the_workflow_variant() -> TestResu
             ..
         })
     ));
-    assert_eq!(
+    check_assert_eq!(
         parsed(&["diff", "w.yaml", "--against", "o.yaml", "--db", "j"])
             .err()
             .map(|e| e.to_string().contains("mutually exclusive")),

@@ -73,7 +73,7 @@ fn run_bound_oracle(
     read_exact_prefix(&mut peer, &mut received, prefix_len, deadline)?;
     verify_prefix_and_suffix(server, original, prefix_len, &received)?;
     drain_pending(server, &mut peer, &mut received, deadline)?;
-    compare_bytes(&received, &original, OracleFailure::FinalStreamMismatch)?;
+    compare_bytes(&received, original, OracleFailure::FinalStreamMismatch)?;
     verify_open_without_extra_data(&mut peer)
 }
 fn encoded_blocks() -> Result<Vec<u8>, OracleFailure> {

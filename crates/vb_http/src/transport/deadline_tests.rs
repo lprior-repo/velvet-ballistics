@@ -4,19 +4,22 @@ use std::io::{self, Read};
 use std::time::Duration;
 
 #[test]
-fn withheld_response_times_out_in_both_observation_profiles() -> crate::Result<()> {
+fn withheld_response_times_out_in_both_observation_profiles()
+-> proptest::test_runner::TestCaseResult {
     for capture_headers in [false, true] {
-        let limits = HttpLimits::new(8, 1024, Duration::from_millis(50))?;
+        let limits =
+            HttpLimits::new(8, 1024, Duration::from_millis(50)).map_err(crate::fixture_error)?;
         let (result, capture) = with_response(Vec::new(), true, |endpoint| {
             if capture_headers {
                 get_once_with_headers(&endpoint, limits).map(|_| ())
             } else {
                 get_once(&endpoint, limits).map(|_| ())
             }
-        })?;
-        assert_eq!(result, Err(AttemptFailure::Timeout));
-        assert_eq!(capture.accepted, 1);
-        assert_eq!(
+        })
+        .map_err(crate::fixture_error)?;
+        proptest::prop_assert_eq!(result, Err(AttemptFailure::Timeout));
+        proptest::prop_assert_eq!(capture.accepted, 1);
+        proptest::prop_assert_eq!(
             capture.request.lines().next(),
             Some("GET /observed HTTP/1.1")
         );

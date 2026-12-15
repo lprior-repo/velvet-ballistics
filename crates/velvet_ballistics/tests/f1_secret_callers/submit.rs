@@ -9,7 +9,7 @@ fn cold_submit_publishes_canonical_secret_and_recursive_defaults_without_host_va
         "version: velvet-ballistics/v1\nname: cold_secret\nwhen: {{manual: {{}}}}\nsecrets: {{token: {KEY_A}}}\ninputs:\n  config: {{is: object, default: {{}}, fields: {{label: {{is: text, default: guest}}, count: {{is: number, default: 3}}}}}}\nsteps:\n  - id: done\n    finish: {{result: '$secrets.token'}}\n"
     );
     let compiled = vb_compile::compile_workflow(source.as_bytes())?;
-    assert!(matches!(
+    check_condition!(matches!(
         vb_storage::RunInputsRecord::new(
             vb_core::RunId::new(92),
             compiled.digest(),
@@ -34,16 +34,16 @@ fn cold_submit_publishes_canonical_secret_and_recursive_defaults_without_host_va
         .args(["--durability", "strict", "--emit", "yaml"])
         .env(KEY_A, VALUE)
         .output()?;
-    assert_eq!(
+    check_assert_eq!(
         output.status.code(),
         Some(0),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(output.stderr, b"");
+    check_assert_eq!(output.stderr, b"");
     no_value(&output.stdout);
     let receipt: serde_json::Value = serde_saphyr::from_str(std::str::from_utf8(&output.stdout)?)?;
-    assert_eq!(
+    check_assert_eq!(
         receipt.get("status").and_then(serde_json::Value::as_str),
         Some("submitted")
     );
@@ -70,21 +70,21 @@ fn cold_submit_publishes_canonical_secret_and_recursive_defaults_without_host_va
             .checkpoint_v1(),
         &compiled,
     )?;
-    assert_eq!(record.roots(), canonical.roots());
-    assert_eq!(record.checkpoint(), canonical.checkpoint());
+    check_assert_eq!(record.roots(), canonical.roots());
+    check_assert_eq!(record.checkpoint(), canonical.checkpoint());
     let binding = compiled
         .source_metadata()
         .ok_or("metadata")?
         .secret_requirements()
         .first()
         .ok_or("binding")?;
-    assert!(record.roots().contains(&(
+    check_condition!(record.roots().contains(&(
         binding.slot().ok_or("slot")?,
         SlotValue::Symbol(binding.requirement()),
         Taint::Secret
     )));
     let store = vb_core::value_store::ValueStore::from_checkpoint_v1(record.checkpoint().clone())?;
-    assert_eq!(store.symbol(binding.requirement())?, KEY_A);
+    check_assert_eq!(store.symbol(binding.requirement())?, KEY_A);
     let object = record
         .roots()
         .iter()
@@ -101,7 +101,7 @@ fn cold_submit_publishes_canonical_secret_and_recursive_defaults_without_host_va
         .iter()
         .map(|field| Ok((store.symbol(field.key)?, field.value, field.taint)))
         .collect::<TestResult<Vec<_>>>()?;
-    assert!(fields.iter().any(|(key, value, taint)| *key == "count"
+    check_condition!(fields.iter().any(|(key, value, taint)| *key == "count"
         && *value == SlotValue::I64(3)
         && *taint == Taint::Clean));
     let label = fields
@@ -118,8 +118,8 @@ fn cold_submit_publishes_canonical_secret_and_recursive_defaults_without_host_va
             }
         })
         .ok_or("label")?;
-    assert_eq!(store.symbol(label)?, "guest");
-    assert_eq!(fields.len(), 2);
+    check_assert_eq!(store.symbol(label)?, "guest");
+    check_assert_eq!(fields.len(), 2);
     no_value(&postcard::to_allocvec(&record)?);
     no_value(&postcard::to_allocvec(&artifact)?);
     Ok(())
@@ -150,14 +150,14 @@ fn cold_secret_submit_then_resume_uses_only_persisted_artifacts_and_rechecks_pre
         .args(["--durability", "strict", "--emit", "yaml"])
         .env(KEY_A, VALUE)
         .output()?;
-    assert_eq!(
+    check_assert_eq!(
         output.status.code(),
         Some(0),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
     no_value(&output.stdout);
-    assert_eq!(output.stderr, b"");
+    check_assert_eq!(output.stderr, b"");
     let receipt: serde_json::Value = serde_saphyr::from_str(std::str::from_utf8(&output.stdout)?)?;
     let run = vb_core::RunId::new(
         receipt
@@ -184,44 +184,44 @@ fn cold_secret_submit_then_resume_uses_only_persisted_artifacts_and_rechecks_pre
         .args(["resume", &run.get().to_string(), "--db"])
         .arg(&db)
         .output()?;
-    assert_eq!(
+    check_assert_eq!(
         missing.status.code(),
         Some(1),
         "{}",
         String::from_utf8_lossy(&missing.stderr)
     );
-    assert_eq!(missing.stdout, b"");
-    assert_eq!(
+    check_assert_eq!(missing.stdout, b"");
+    check_assert_eq!(
         String::from_utf8(missing.stderr)?,
         "resume runtime: recovery: SECRET_UNAVAILABLE: secret requirement unavailable\n"
     );
-    assert_eq!(journal_events(&db, run)?, before);
+    check_assert_eq!(journal_events(&db, run)?, before);
     let available = command()
         .args(["resume", &run.get().to_string(), "--db"])
         .arg(&db)
         .env(KEY_A, VALUE)
         .output()?;
-    assert_eq!(
+    check_assert_eq!(
         available.status.code(),
         Some(0),
         "{}",
         String::from_utf8_lossy(&available.stderr)
     );
-    assert_eq!(available.stderr, b"");
+    check_assert_eq!(available.stderr, b"");
     no_value(&available.stdout);
     let stdout = String::from_utf8(available.stdout)?;
-    assert!(stdout.contains("run result: restricted\n"));
-    assert!(stdout.ends_with("run completed\n"));
+    check_condition!(stdout.contains("run result: restricted\n"));
+    check_condition!(stdout.ends_with("run completed\n"));
     let events = journal_events(&db, run)?;
-    assert_eq!(events.get(..before.len()), Some(before.as_slice()));
-    assert_eq!(
+    check_assert_eq!(events.get(..before.len()), Some(before.as_slice()));
+    check_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::RunFinished { .. }))
             .count(),
         1
     );
-    assert_eq!(
+    check_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::RunFailedEvent { .. }))
@@ -255,12 +255,12 @@ fn cold_submit_does_not_invent_required_caller_input() -> TestResult {
         .args(["--durability", "strict"])
         .env(KEY_A, VALUE)
         .output()?;
-    assert_eq!(output.status.code(), Some(2));
-    assert_eq!(output.stdout, b"");
-    assert_eq!(
+    check_assert_eq!(output.status.code(), Some(2));
+    check_assert_eq!(output.stdout, b"");
+    check_assert_eq!(
         String::from_utf8(output.stderr)?,
         "INPUT_MAPPING_FAILED: missing required input for slot SlotIdx(0)\n"
     );
-    assert!(!db.exists());
+    check_condition!(!db.exists());
     Ok(())
 }

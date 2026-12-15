@@ -33,7 +33,7 @@ fn parse_answer_rejects_legacy_step_and_accepts_canonical_slot_selector() {
     ]));
     assert!(
         matches!(slot, Ok(Command::Answer { selector: crate::args::AnswerSelector::Slot(slot), value_file, .. })
-        if slot.get() == 2 && value_file == PathBuf::from("slot.bin"))
+        if slot.get() == 2 && value_file == std::path::Path::new("slot.bin"))
     );
 }
 

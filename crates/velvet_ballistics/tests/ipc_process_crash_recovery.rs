@@ -1,3 +1,8 @@
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 #[path = "support/ipc_process_crash_recovery.rs"]
 mod support;
 
@@ -84,8 +89,8 @@ fn seed_artifact(path: &Path, run: RunId) -> TestResult<(WorkflowDigest, Compile
     let record = journal
         .compiled_ir(accepted.digest)?
         .ok_or("seeded artifact missing")?;
-    assert!(journal.events_for_run_full(run)?.is_empty());
-    assert!(journal.run_header(run)?.is_none());
+    check_condition!(journal.events_for_run_full(run)?.is_empty());
+    check_condition!(journal.run_header(run)?.is_none());
     Ok((workflow.digest(), record))
 }
 
@@ -95,7 +100,7 @@ fn readback(journal: &FjallJournal, run: RunId, digest: WorkflowDigest) -> TestR
     let artifact = journal
         .compiled_ir(digest)?
         .ok_or("retained artifact missing")?;
-    assert!(journal.run_header(run)?.is_none());
+    check_condition!(journal.run_header(run)?.is_none());
     let mut raw = Vec::new();
     raw.try_reserve(events.len())?;
     let mut captured = artifact.ir.len();
@@ -139,7 +144,7 @@ fn await_trace(
         let IpcResponse::Events { events } = response else {
             return Err("ListEvents did not return events".into());
         };
-        assert!(events.len() <= MAX_EVENTS);
+        check_condition!(events.len() <= MAX_EVENTS);
         if events.iter().any(|event| matches(&event.kind)) {
             return Ok(events);
         }
@@ -148,7 +153,7 @@ fn await_trace(
 }
 
 fn scheduled_ask(events: &[JournalEvent], run: RunId) -> TestResult<(EventSeq, StepIdx, u16)> {
-    assert_eq!(
+    check_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::AskScheduledEvent { .. }))
@@ -167,9 +172,9 @@ fn scheduled_ask(events: &[JournalEvent], run: RunId) -> TestResult<(EventSeq, S
             _ => None,
         })
         .ok_or("durable Ask scheduling event missing")?;
-    assert_eq!(event_run, run);
-    assert_eq!(step, StepIdx::new(1));
-    assert_eq!(attempt, 1);
+    check_assert_eq!(event_run, run);
+    check_assert_eq!(step, StepIdx::new(1));
+    check_assert_eq!(attempt, 1);
     Ok((seq, step, attempt))
 }
 
@@ -236,8 +241,8 @@ fn assert_prompt_value(events: &[JournalEvent]) -> TestResult {
     let bytes = last_write
         .as_deref()
         .ok_or("prompt slot value was not captured")?;
-    assert_eq!(bytes, postcard::to_allocvec(&SlotValue::I64(7))?.as_slice());
-    assert_eq!(postcard::from_bytes::<SlotValue>(bytes)?, SlotValue::I64(7));
+    check_assert_eq!(bytes, postcard::to_allocvec(&SlotValue::I64(7))?.as_slice());
+    check_assert_eq!(postcard::from_bytes::<SlotValue>(bytes)?, SlotValue::I64(7));
     Ok(())
 }
 
@@ -246,20 +251,20 @@ fn assert_completed_result(
     run: RunId,
     schedule: (EventSeq, StepIdx, u16),
 ) -> TestResult {
-    assert_eq!(
+    check_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::AskAnsweredEvent { .. }))
             .count(),
         1
     );
-    assert!(events.iter().any(|event| matches!(
+    check_condition!(events.iter().any(|event| matches!(
         event,
         JournalEvent::AskAnsweredEvent { run: id, seq, step, attempt }
             if *id == run && *seq > schedule.0
                 && *step == schedule.1 && *attempt == schedule.2
     )));
-    assert_eq!(
+    check_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
@@ -279,7 +284,7 @@ fn assert_completed_result(
             _ => None,
         })
         .ok_or("matching terminal event missing")?;
-    assert_eq!(result, SlotIdx::new(1));
+    check_assert_eq!(result, SlotIdx::new(1));
     let last_write = events
         .get(..finish_index)
         .ok_or("terminal position missing")?
@@ -293,11 +298,11 @@ fn assert_completed_result(
     let bytes = last_write
         .as_deref()
         .ok_or("terminal result was not captured")?;
-    assert_eq!(
+    check_assert_eq!(
         bytes,
         postcard::to_allocvec(&SlotValue::I64(77))?.as_slice()
     );
-    assert_eq!(
+    check_assert_eq!(
         postcard::from_bytes::<SlotValue>(bytes)?,
         SlotValue::I64(77)
     );
@@ -315,7 +320,7 @@ fn real_ipc_process_recovers_untimed_ask_after_sigkill() -> TestResult {
         workflow,
         input: Vec::new(),
     }))?;
-    assert_eq!(
+    check_assert_eq!(
         fixture.request(IpcCommand::SubmitRun, 100, &payload)?,
         IpcResponse::AcceptedRun { run_id: run.get() }
     );
@@ -323,14 +328,14 @@ fn real_ipc_process_recovers_untimed_ask_after_sigkill() -> TestResult {
         matches!(kind, IpcTraceEventKind::StepStarted { run: id, step }
             if *id == run && *step == StepIdx::new(1))
     })?;
-    assert!(!trace.iter().any(|event| matches!(
+    check_condition!(!trace.iter().any(|event| matches!(
         &event.kind,
         IpcTraceEventKind::RunFinished { .. }
             | IpcTraceEventKind::RunFailed { .. }
             | IpcTraceEventKind::RunCancelled { .. }
     )));
     let killed = fixture.kill_and_reap()?;
-    assert_eq!(killed.signal(), Some(9));
+    check_assert_eq!(killed.signal(), Some(9));
     fixture.copy_after_exit()?;
 
     fixture.start_server("second.sock")?;
@@ -340,7 +345,7 @@ fn real_ipc_process_recovers_untimed_ask_after_sigkill() -> TestResult {
         answer: postcard::to_allocvec(&SlotValue::I64(77))?,
         taint: Some(vb_core::Taint::Clean),
     })?;
-    assert_eq!(
+    check_assert_eq!(
         fixture.request(IpcCommand::AnswerAsk, 300, &answer)?,
         IpcResponse::AcceptedRun { run_id: run.get() }
     );
@@ -350,19 +355,19 @@ fn real_ipc_process_recovers_untimed_ask_after_sigkill() -> TestResult {
         400,
         |kind| matches!(kind, IpcTraceEventKind::RunFinished { run: id } if *id == run),
     )?;
-    assert_eq!(
+    check_assert_eq!(
         fixture.request(IpcCommand::Shutdown, 500, &[])?,
         IpcResponse::ShuttingDown
     );
-    assert!(fixture.wait_for_exit()?.success());
+    check_condition!(fixture.wait_for_exit()?.success());
 
     let crashed =
         fixture.inspect_copy(|journal| readback(journal, run, original_artifact.digest))?;
-    assert_eq!(crashed.artifact, original_artifact);
+    check_assert_eq!(crashed.artifact, original_artifact);
     assert_single_submission_and_prefix_steps(&crashed.events);
     assert_no_failed_outcomes(&crashed.events);
     assert_prompt_value(&crashed.events)?;
-    assert_eq!(
+    check_assert_eq!(
         crashed
             .events
             .iter()
@@ -370,19 +375,19 @@ fn real_ipc_process_recovers_untimed_ask_after_sigkill() -> TestResult {
             .count(),
         2
     );
-    assert!(matches!(
+    check_condition!(matches!(
         crashed.events.first(),
         Some(JournalEvent::RunAccepted { run: id, workflow: digest, .. })
             if *id == run && *digest == workflow
     ));
-    assert!(crashed.events.iter().any(|event| matches!(
+    check_condition!(crashed.events.iter().any(|event| matches!(
         event,
         JournalEvent::RunAdmissionBudget { artifact_digest, policy, .. }
             if *artifact_digest == original_artifact.digest
                 && *policy == vb_core::RuntimePolicy::Strict
     )));
     let schedule = scheduled_ask(&crashed.events, run)?;
-    assert!(!crashed.events.iter().any(|event| matches!(
+    check_condition!(!crashed.events.iter().any(|event| matches!(
         event,
         JournalEvent::AskAnsweredEvent { .. }
             | JournalEvent::AskTimedOutEvent { .. }
@@ -395,13 +400,13 @@ fn real_ipc_process_recovers_untimed_ask_after_sigkill() -> TestResult {
     fixture.copy_after_exit()?;
     let completed =
         fixture.inspect_copy(|journal| readback(journal, run, original_artifact.digest))?;
-    assert_eq!(completed.artifact, original_artifact);
+    check_assert_eq!(completed.artifact, original_artifact);
     assert_single_submission_and_prefix_steps(&completed.events);
     assert_no_failed_outcomes(&completed.events);
     assert_prompt_value(&completed.events)?;
-    assert!(completed.events.starts_with(&crashed.events));
-    assert!(completed.raw.starts_with(&crashed.raw));
-    assert_eq!(scheduled_ask(&completed.events, run)?, schedule);
+    check_condition!(completed.events.starts_with(&crashed.events));
+    check_condition!(completed.raw.starts_with(&crashed.raw));
+    check_assert_eq!(scheduled_ask(&completed.events, run)?, schedule);
     assert_completed_result(&completed.events, run, schedule)?;
     fixture.delete_copy()?;
     fixture.finish()

@@ -1,6 +1,11 @@
 #![forbid(unsafe_code)]
 #![cfg(not(miri))]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use std::ffi::OsStr;
 use vb_core::ids::{ActionId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_storage::{EventSeq, FjallJournal, JournalEvent};
@@ -125,35 +130,35 @@ fn cmd_trace_with_events_returns_all_entries_in_order() -> TestResult {
     assert_cli_success(&output, "trace");
 
     let stdout = output_stdout(&output);
-    assert!(
+    check_condition!(
         stdout.contains("[0]"),
         "stdout should contain index 0: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("[1]"),
         "stdout should contain index 1: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("[2]"),
         "stdout should contain index 2: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("RunAccepted"),
         "stdout should contain RunAccepted: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("StepStarted"),
         "stdout should contain StepStarted: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("StepSucceeded"),
         "stdout should contain StepSucceeded: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("RunFinished"),
         "stdout should contain RunFinished: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("4 event(s) total"),
         "stdout should report 4 events: {stdout}"
     );
@@ -174,15 +179,15 @@ fn cmd_trace_text_format_structure() -> TestResult {
     assert_cli_success(&output, "trace");
 
     let stdout = output_stdout(&output);
-    assert!(
+    check_condition!(
         stdout.contains("execution trace for run"),
         "text output should have header: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("[0]"),
         "text output should have indexed entries: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("event(s) total"),
         "text output should have total: {stdout}"
     );
@@ -205,19 +210,19 @@ fn cmd_trace_json_format_structure() -> TestResult {
     assert_cli_success(&output, "trace --emit yaml");
 
     let stdout = output_stdout(&output);
-    assert!(
+    check_condition!(
         stdout.contains("run_id:"),
         "YAML should contain run_id: ; got: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("trace:"),
         "YAML should contain trace: ; got: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("total:"),
         "YAML should contain total: ; got: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("total: 4"),
         "YAML should contain total: 4; got: {stdout}"
     );
@@ -240,15 +245,15 @@ fn cmd_trace_jsonl_format_structure() -> TestResult {
     assert_cli_success(&output, "trace --emit yaml");
 
     let stdout = output_stdout(&output);
-    assert!(
+    check_condition!(
         stdout.contains("run_id:"),
         "YAML should contain run_id: ; got: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("trace:"),
         "YAML should contain trace: ; got: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("total: 4"),
         "YAML should contain total: 4; got: {stdout}"
     );
@@ -272,11 +277,11 @@ fn cmd_trace_step_filter_returns_only_matching_step() -> TestResult {
     ])?;
     assert_cli_success(&output, "trace --step 0 --emit yaml");
     let stdout = output_stdout(&output);
-    assert!(
+    check_condition!(
         stdout.contains("step: 0"),
         "YAML should contain step: 0; got: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("trace:"),
         "YAML should contain trace: ; got: {stdout}"
     );
@@ -300,11 +305,11 @@ fn cmd_trace_action_filter_returns_only_matching_action() -> TestResult {
     ])?;
     assert_cli_success(&output, "trace --action 17 --emit yaml");
     let stdout = output_stdout(&output);
-    assert!(
+    check_condition!(
         stdout.contains("action: 17"),
         "YAML should contain action: 17; got: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("trace:"),
         "YAML should contain trace: ; got: {stdout}"
     );
@@ -328,11 +333,11 @@ fn cmd_trace_status_filter_returns_only_active_events() -> TestResult {
     ])?;
     assert_cli_success(&output, "trace --status active --emit yaml");
     let stdout = output_stdout(&output);
-    assert!(
+    check_condition!(
         stdout.contains("status: active"),
         "YAML should contain status: active; got: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("StepStarted"),
         "YAML should contain StepStarted; got: {stdout}"
     );
@@ -358,11 +363,11 @@ fn cmd_trace_sequence_range_filter_is_inclusive() -> TestResult {
     ])?;
     assert_cli_success(&output, "trace --since-seq 1 --until-seq 2 --emit yaml");
     let stdout = output_stdout(&output);
-    assert!(
+    check_condition!(
         stdout.contains("seq: 1"),
         "YAML should contain seq: 1; got: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("seq: 2"),
         "YAML should contain seq: 2; got: {stdout}"
     );
@@ -388,11 +393,11 @@ fn cmd_trace_limit_bounds_filtered_output() -> TestResult {
     ])?;
     assert_cli_success(&output, "trace --status active --limit 1 --emit yaml");
     let stdout = output_stdout(&output);
-    assert!(
+    check_condition!(
         stdout.contains("total:"),
         "YAML should contain total: ; got: {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("trace:"),
         "YAML should contain trace: ; got: {stdout}"
     );

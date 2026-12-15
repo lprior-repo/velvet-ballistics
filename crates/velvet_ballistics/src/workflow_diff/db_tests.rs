@@ -54,7 +54,12 @@ fn variant(value: &str) -> String {
 }
 
 fn matched(report: &super::report::DiffReport, key: &str) -> String {
-    report.baseline[key].as_str().unwrap_or_default().to_owned()
+    report
+        .baseline
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
 }
 
 #[test]
@@ -64,10 +69,10 @@ fn stored_artifact_with_same_digest_means_no_change() -> TestResult {
     store(&db, PLAIN)?;
     let new_path = write(dir.path(), "new.yaml", PLAIN)?;
     let report = execute(&new_path, None, Some(&db))?;
-    assert!(!report.has_semantic_changes(), "{:?}", report.changes);
-    assert_eq!(report.old_digest, report.new_digest);
-    assert_eq!(matched(&report, "matched_by"), "workflow_digest");
-    assert!(report.text.is_none(), "DB artifacts carry no YAML source");
+    check_condition!(!report.has_semantic_changes(), "{:?}", report.changes);
+    check_assert_eq!(report.old_digest, report.new_digest);
+    check_assert_eq!(matched(&report, "matched_by"), "workflow_digest");
+    check_condition!(report.text.is_none(), "DB artifacts carry no YAML source");
     Ok(())
 }
 
@@ -82,14 +87,14 @@ fn stored_artifact_of_older_version_is_found_by_workflow_name() -> TestResult {
     );
     let new_path = write(dir.path(), "new.yaml", &grown)?;
     let report = execute(&new_path, None, Some(&db))?;
-    assert_eq!(matched(&report, "matched_by"), "workflow_name");
-    assert_eq!(matched(&report, "stored_artifact_digest"), stored);
-    assert_eq!((report.old_steps, report.new_steps), (2, 3));
-    assert_eq!(
+    check_assert_eq!(matched(&report, "matched_by"), "workflow_name");
+    check_assert_eq!(matched(&report, "stored_artifact_digest"), stored);
+    check_assert_eq!((report.old_steps, report.new_steps), (2, 3));
+    check_assert_eq!(
         messages(&report, "step_count"),
         ["step count changed: 2 -> 3"]
     );
-    assert_eq!(messages(&report, "steps"), ["step added: more:set_const"]);
+    check_assert_eq!(messages(&report, "steps"), ["step added: more:set_const"]);
     Ok(())
 }
 
@@ -102,7 +107,7 @@ fn empty_db_has_no_baseline_and_fails() -> TestResult {
     let error = execute(&new_path, None, Some(&db))
         .err()
         .ok_or("empty DB must fail")?;
-    assert!(
+    check_condition!(
         error.contains("no stored compiled artifact for workflow 'plain'"),
         "{error}"
     );
@@ -119,7 +124,7 @@ fn db_holding_only_unrelated_workflows_has_no_baseline() -> TestResult {
     let error = execute(&new_path, None, Some(&db))
         .err()
         .ok_or("no match must fail")?;
-    assert!(
+    check_condition!(
         error.contains("no stored compiled artifact for workflow 'plain'"),
         "{error}"
     );
@@ -135,9 +140,9 @@ fn unrelated_workflows_do_not_make_a_single_same_name_artifact_ambiguous() -> Te
     store(&db, &PLAIN.replace("name: plain", "name: other_b"))?;
     let new_path = write(dir.path(), "new.yaml", &variant("9"))?;
     let report = execute(&new_path, None, Some(&db))?;
-    assert_eq!(matched(&report, "matched_by"), "workflow_name");
-    assert_eq!(matched(&report, "stored_artifact_digest"), wanted);
-    assert_eq!(report.old_steps, 2);
+    check_assert_eq!(matched(&report, "matched_by"), "workflow_name");
+    check_assert_eq!(matched(&report, "stored_artifact_digest"), wanted);
+    check_assert_eq!(report.old_steps, 2);
     Ok(())
 }
 
@@ -149,9 +154,9 @@ fn exact_digest_match_wins_over_same_name_ambiguity() -> TestResult {
     let exact = store(&db, &variant("2"))?;
     let new_path = write(dir.path(), "new.yaml", &variant("2"))?;
     let report = execute(&new_path, None, Some(&db))?;
-    assert_eq!(matched(&report, "matched_by"), "workflow_digest");
-    assert_eq!(matched(&report, "stored_artifact_digest"), exact);
-    assert!(!report.has_semantic_changes(), "{:?}", report.changes);
+    check_assert_eq!(matched(&report, "matched_by"), "workflow_digest");
+    check_assert_eq!(matched(&report, "stored_artifact_digest"), exact);
+    check_condition!(!report.has_semantic_changes(), "{:?}", report.changes);
     Ok(())
 }
 
@@ -165,11 +170,11 @@ fn two_stored_versions_are_ambiguous_and_fail() -> TestResult {
     let error = execute(&new_path, None, Some(&db))
         .err()
         .ok_or("ambiguity must fail")?;
-    assert!(
+    check_condition!(
         error.contains("2 stored artifacts share workflow name 'plain'"),
         "{error}"
     );
-    assert!(error.contains(&first) && error.contains(&second), "{error}");
+    check_condition!(error.contains(&first) && error.contains(&second), "{error}");
     Ok(())
 }
 
@@ -184,17 +189,17 @@ fn ambiguity_diagnostic_stays_bounded_for_many_versions() -> TestResult {
     let error = execute(&new_path, None, Some(&db))
         .err()
         .ok_or("ambiguity must fail")?;
-    assert!(
+    check_condition!(
         error.contains("12 stored artifacts share workflow name 'plain'"),
         "{error}"
     );
-    assert_eq!(error.matches("share").count(), 1);
-    assert!(error.contains(", ..."), "{error}");
+    check_assert_eq!(error.matches("share").count(), 1);
+    check_condition!(error.contains(", ..."), "{error}");
     let listed = error
         .split(',')
         .filter(|part| part.trim_start().len() >= 64)
         .count();
-    assert!(listed <= 8, "listed {listed} digests: {error}");
+    check_condition!(listed <= 8, "listed {listed} digests: {error}");
     Ok(())
 }
 
@@ -205,7 +210,7 @@ fn missing_db_directory_is_an_error() -> TestResult {
     let error = execute(&new_path, None, Some(&dir.path().join("nope")))
         .err()
         .ok_or("missing DB must fail")?;
-    assert!(
+    check_condition!(
         error.contains("journal directory does not exist"),
         "{error}"
     );
@@ -219,13 +224,13 @@ fn stored_concurrent_workflow_diffs_against_itself_cleanly() -> TestResult {
     let stored = store(&db, CONCURRENT)?;
     let new_path = write(dir.path(), "new.yaml", CONCURRENT)?;
     let report = execute(&new_path, None, Some(&db))?;
-    assert_eq!(matched(&report, "stored_artifact_digest"), stored);
-    assert!(!report.has_semantic_changes(), "{:?}", report.changes);
+    check_assert_eq!(matched(&report, "stored_artifact_digest"), stored);
+    check_condition!(!report.has_semantic_changes(), "{:?}", report.changes);
     let wider = CONCURRENT.replace("at_once: 2", "at_once: 3");
     let wider_path = write(dir.path(), "wider.yaml", &wider)?;
     let changed = execute(&wider_path, None, Some(&db))?;
-    assert!(changed.has_semantic_changes());
-    assert_eq!(matched(&changed, "matched_by"), "workflow_name");
+    check_condition!(changed.has_semantic_changes());
+    check_assert_eq!(matched(&changed, "matched_by"), "workflow_name");
     Ok(())
 }
 
@@ -307,7 +312,7 @@ fn stored_action_contract_is_compared_against_the_current_one() -> TestResult {
     )?;
     drop(journal);
     let old = baseline::resolve(None, Some(&db), &workflow, &[])?;
-    assert_eq!(
+    check_assert_eq!(
         old.loaded.contracts,
         vec![contract(1_000)?],
         "persisted contracts are kept"
@@ -317,19 +322,19 @@ fn stored_action_contract_is_compared_against_the_current_one() -> TestResult {
         source: None,
         contracts: vec![contract(1_000)?],
     };
-    assert!(!super::diff_loaded("new", &old, &unchanged)?.has_semantic_changes());
+    check_condition!(!super::diff_loaded("new", &old, &unchanged)?.has_semantic_changes());
     let loosened = super::Loaded {
         contracts: vec![contract(2_000)?],
         ..unchanged
     };
     let report = super::diff_loaded("new", &old, &loosened)?;
     let changes = messages(&report, "action_contract");
-    assert_eq!(changes.len(), 1, "{:?}", report.changes);
+    check_assert_eq!(changes.len(), 1, "{:?}", report.changes);
     let change = changes.first().copied().ok_or("action contract change")?;
     let (before, after) = change.split_once(" -> ").ok_or("old -> new")?;
-    assert!(before.contains("timeout_ms=1000,"), "{change}");
-    assert!(after.contains("timeout_ms=2000,"), "{change}");
-    assert!(before.contains("stored-action (id 0)"), "{change}");
+    check_condition!(before.contains("timeout_ms=1000,"), "{change}");
+    check_condition!(after.contains("timeout_ms=2000,"), "{change}");
+    check_condition!(before.contains("stored-action (id 0)"), "{change}");
     Ok(())
 }
 
@@ -364,20 +369,20 @@ fn capability_only_contract_difference_is_one_action_contract_change() -> TestRe
         })
     };
     let same = super::diff_loaded("new", &old, &current(&["net.read"])?)?;
-    assert!(!same.has_semantic_changes(), "{:?}", same.changes);
+    check_condition!(!same.has_semantic_changes(), "{:?}", same.changes);
     let widened = super::diff_loaded("new", &old, &current(&["net.read", "fs.write"])?)?;
     let changes = messages(&widened, "action_contract");
-    assert_eq!(changes.len(), 1, "{:?}", widened.changes);
+    check_assert_eq!(changes.len(), 1, "{:?}", widened.changes);
     let change = changes.first().copied().ok_or("action contract change")?;
-    assert!(
+    check_condition!(
         change.contains(r#"required_capabilities={("net.read", 0)}"#),
         "{change}"
     );
-    assert!(
+    check_condition!(
         change.contains(r#"required_capabilities={("fs.write", 0), ("net.read", 0)}"#),
         "{change}"
     );
     let reordered = super::diff_loaded("new", &old, &current(&["fs.write", "net.read"])?)?;
-    assert_eq!(messages(&reordered, "action_contract"), changes);
+    check_assert_eq!(messages(&reordered, "action_contract"), changes);
     Ok(())
 }

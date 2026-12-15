@@ -34,12 +34,12 @@ fn service_turn_commits_accepted_journal_work_before_shutdown() -> TestResult {
         NonZeroUsize::MIN,
         vb_runtime::shard::ShardConfig::default(),
     )
-    .expect("valid test configuration");
+    .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let mut resolver = StorageWorkflowResolver {
         journal: Arc::clone(&service.journal),
         available_names: Default::default(),
     };
-    assert_eq!(
+    check_assert_eq!(
         service.turn(
             &mut server,
             &mut runtime,
@@ -48,8 +48,8 @@ fn service_turn_commits_accepted_journal_work_before_shutdown() -> TestResult {
         )?,
         true
     );
-    assert_eq!(service.journal.events_for_run(run)?, vec![accepted]);
-    assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
+    check_assert_eq!(service.journal.events_for_run(run)?, vec![accepted]);
+    check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
     std::fs::remove_file(socket)?;
     Ok(())
 }
@@ -67,7 +67,7 @@ fn service_turn_preserves_and_reports_failed_journal_staging() -> TestResult {
         NonZeroUsize::MIN,
         vb_runtime::shard::ShardConfig::default(),
     )
-    .expect("valid test configuration");
+    .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let mut resolver = StorageWorkflowResolver {
         journal: Arc::clone(&service.journal),
         available_names: Default::default(),
@@ -78,11 +78,11 @@ fn service_turn_preserves_and_reports_failed_journal_staging() -> TestResult {
         &mut resolver,
         Some(std::time::Duration::ZERO),
     );
-    assert!(
+    check_condition!(
         matches!(result, Err(IpcServiceError::Storage(vb_storage::JournalError::DuplicateEvent { run: found, seq })) if found == run && seq == vb_storage::EventSeq::new(0))
     );
-    assert_eq!(service.queue.pending_profile_counts()?.journaled, 1);
-    assert_eq!(service.journal.events_for_run(run)?, vec![event(run, 0, 1)]);
+    check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 1);
+    check_assert_eq!(service.journal.events_for_run(run)?, vec![event(run, 0, 1)]);
     std::fs::remove_file(socket)?;
     Ok(())
 }
@@ -104,12 +104,12 @@ fn shutdown_acknowledgement_follows_all_65_owned_queue_events_before_exit() -> T
         vb_runtime::shard::ShardConfig::default(),
         runtime_journal,
     )
-    .expect("valid test configuration");
+    .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let mut resolver = StorageWorkflowResolver {
         journal: Arc::clone(&service.journal),
         available_names: Default::default(),
     };
-    assert!(service.turn(
+    check_condition!(service.turn(
         &mut server,
         &mut runtime,
         &mut resolver,
@@ -133,14 +133,14 @@ fn shutdown_acknowledgement_follows_all_65_owned_queue_events_before_exit() -> T
     let response = vb_ipc::IpcFrameHeader::decode(&bytes, vb_ipc::MaxPayloadBytes::DEFAULT)?;
     let mut payload = vec![0; usize::try_from(response.payload_len)?];
     client.read_exact(&mut payload)?;
-    assert_eq!(response.correlation, 501);
-    assert_eq!(
+    check_assert_eq!(response.correlation, 501);
+    check_assert_eq!(
         postcard::from_bytes::<vb_ipc::server::IpcResponse>(&payload)?,
         vb_ipc::server::IpcResponse::ShuttingDown
     );
-    assert!(!alive);
-    assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
-    assert_eq!(service.journal.events_for_run(run)?, accepted);
+    check_condition!(!alive);
+    check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
+    check_assert_eq!(service.journal.events_for_run(run)?, accepted);
     std::fs::remove_file(socket)?;
     Ok(())
 }
@@ -162,12 +162,12 @@ fn failed_owned_shutdown_reports_wire_error_and_typed_storage_failure() -> TestR
         vb_runtime::shard::ShardConfig::default(),
         runtime_journal,
     )
-    .expect("valid test configuration");
+    .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let mut resolver = StorageWorkflowResolver {
         journal: Arc::clone(&service.journal),
         available_names: Default::default(),
     };
-    assert!(service.turn(
+    check_condition!(service.turn(
         &mut server,
         &mut runtime,
         &mut resolver,
@@ -187,7 +187,7 @@ fn failed_owned_shutdown_reports_wire_error_and_typed_storage_failure() -> TestR
         &mut resolver,
         Some(std::time::Duration::from_millis(10)),
     );
-    assert!(
+    check_condition!(
         matches!(result, Err(IpcServiceError::Storage(vb_storage::JournalError::DuplicateEvent { run: found, seq })) if found == run && seq == vb_storage::EventSeq::new(64))
     );
     let mut bytes = [0; vb_ipc::IPC_HEADER_LEN];
@@ -195,11 +195,11 @@ fn failed_owned_shutdown_reports_wire_error_and_typed_storage_failure() -> TestR
     let header = vb_ipc::IpcFrameHeader::decode(&bytes, vb_ipc::MaxPayloadBytes::DEFAULT)?;
     let mut payload = vec![0; usize::try_from(header.payload_len)?];
     client.read_exact(&mut payload)?;
-    assert_eq!(header.correlation, 502);
-    assert!(matches!(
+    check_assert_eq!(header.correlation, 502);
+    check_condition!(matches!(
         postcard::from_bytes::<vb_ipc::server::IpcResponse>(&payload)?,
         vb_ipc::server::IpcResponse::RuntimeError { .. }
     ));
-    assert_eq!(service.queue.pending_profile_counts()?.journaled, 1);
+    check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 1);
     Ok(())
 }

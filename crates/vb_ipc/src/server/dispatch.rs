@@ -79,151 +79,176 @@ mod tests {
         }
     }
 
-    fn make_runtime() -> Runtime {
-        let mut config = ShardConfig::default();
-        config.policy = vb_core::policy::RuntimePolicy::Relaxed;
+    fn make_runtime() -> Result<Runtime, vb_runtime::RuntimeError> {
+        let config = ShardConfig {
+            policy: vb_core::policy::RuntimePolicy::Relaxed,
+            ..ShardConfig::default()
+        };
         Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)
-            .expect("valid test configuration")
     }
 
     #[test]
-    fn serve_ipc_returns_true_when_server_should_continue() {
+    fn serve_ipc_returns_true_when_server_should_continue() -> proptest::test_runner::TestCaseResult
+    {
         let path = temp_socket_path("continue");
         let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path).expect("bind should succeed");
-        let mut runtime = make_runtime();
+        let mut server = IpcServer::bind(&path)?;
+        let mut runtime = make_runtime()?;
         server.set_test_poll_once_result(Ok(true));
         let result = serve_ipc(&mut server, &mut runtime, Some(Duration::ZERO));
-        assert_eq!(result, Ok(true));
+        proptest::prop_assert_eq!(result, Ok(true));
+        Ok(())
     }
 
     #[test]
-    fn serve_ipc_returns_false_on_shutdown() {
+    fn serve_ipc_returns_false_on_shutdown() -> proptest::test_runner::TestCaseResult {
         let path = temp_socket_path("shutdown");
         let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path).expect("bind should succeed");
-        let mut runtime = make_runtime();
+        let mut server = IpcServer::bind(&path)?;
+        let mut runtime = make_runtime()?;
         server.set_test_poll_once_result(Ok(false));
         let result = serve_ipc(&mut server, &mut runtime, Some(Duration::ZERO));
-        assert_eq!(result, Ok(false));
+        proptest::prop_assert_eq!(result, Ok(false));
+        Ok(())
     }
 
     #[test]
-    fn serve_ipc_propagates_poll_once_errors() {
+    fn serve_ipc_propagates_poll_once_errors() -> proptest::test_runner::TestCaseResult {
         let path = temp_socket_path("error");
         let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path).expect("bind should succeed");
-        let mut runtime = make_runtime();
+        let mut server = IpcServer::bind(&path)?;
+        let mut runtime = make_runtime()?;
         server.set_test_poll_once_result(Err(IpcServerError::TooManyClients));
         let result = serve_ipc(&mut server, &mut runtime, Some(Duration::ZERO));
-        assert!(matches!(result, Err(IpcServerError::TooManyClients)));
+        proptest::prop_assert!(matches!(result, Err(IpcServerError::TooManyClients)));
+        Ok(())
     }
 
     #[test]
-    fn serve_ipc_with_resolver_forwards_to_poll_once_with_resolver() {
+    fn serve_ipc_with_resolver_forwards_to_poll_once_with_resolver()
+    -> proptest::test_runner::TestCaseResult {
         let path = temp_socket_path("resolver");
         let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path).expect("bind should succeed");
-        let mut runtime = make_runtime();
+        let mut server = IpcServer::bind(&path)?;
+        let mut runtime = make_runtime()?;
         server.set_test_poll_once_result(Ok(true));
         let result = serve_ipc_with_resolver(&mut server, &mut runtime, Some(Duration::ZERO), None);
-        assert_eq!(result, Ok(true));
+        proptest::prop_assert_eq!(result, Ok(true));
+        Ok(())
     }
 
     #[test]
-    fn serve_ipc_with_resolver_returns_false_when_server_should_shutdown() {
+    fn serve_ipc_with_resolver_returns_false_when_server_should_shutdown()
+    -> proptest::test_runner::TestCaseResult {
         let path = temp_socket_path("resolver_shutdown");
         let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path).expect("bind should succeed");
-        let mut runtime = make_runtime();
+        let mut server = IpcServer::bind(&path)?;
+        let mut runtime = make_runtime()?;
         server.set_test_poll_once_result(Ok(false));
         let result = serve_ipc_with_resolver(&mut server, &mut runtime, Some(Duration::ZERO), None);
-        assert_eq!(result, Ok(false));
+        proptest::prop_assert_eq!(result, Ok(false));
+        Ok(())
     }
 
     #[test]
-    fn serve_ipc_with_resolver_propagates_poll_once_errors() {
+    fn serve_ipc_with_resolver_propagates_poll_once_errors() -> proptest::test_runner::TestCaseResult
+    {
         let path = temp_socket_path("resolver_error");
         let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path).expect("bind should succeed");
-        let mut runtime = make_runtime();
+        let mut server = IpcServer::bind(&path)?;
+        let mut runtime = make_runtime()?;
         server.set_test_poll_once_result(Err(IpcServerError::TooManyClients));
         let result = serve_ipc_with_resolver(&mut server, &mut runtime, Some(Duration::ZERO), None);
-        assert!(matches!(result, Err(IpcServerError::TooManyClients)));
+        proptest::prop_assert!(matches!(result, Err(IpcServerError::TooManyClients)));
+        Ok(())
     }
 
     #[test]
-    fn dispatch_command_wrapper_delegates_to_dispatch_command_with_resolver() {
-        let mut runtime = make_runtime();
+    fn dispatch_command_wrapper_delegates_to_dispatch_command_with_resolver()
+    -> proptest::test_runner::TestCaseResult {
+        let mut runtime = make_runtime()?;
         let header = crate::IpcFrameHeader::new(IpcCommand::Health, 0, 0, 0);
         let response = dispatch_command(&header, &[], &mut runtime);
-        assert_eq!(response, IpcResponse::Healthy);
+        proptest::prop_assert_eq!(response, IpcResponse::Healthy);
+        Ok(())
     }
 
     #[test]
-    fn dispatch_command_with_resolver_submit_run_inline() {
-        let mut runtime = make_runtime();
+    fn dispatch_command_with_resolver_submit_run_inline() -> proptest::test_runner::TestCaseResult {
+        let mut runtime = make_runtime()?;
         let header = crate::IpcFrameHeader::new(IpcCommand::SubmitRunInline, 0, 0, 0);
         let response = dispatch_command_with_resolver(&header, &[], &mut runtime, None);
         match response {
             IpcResponse::PayloadError { .. } | IpcResponse::BadRequest => {}
-            other => panic!("expected PayloadError or BadRequest, got {other:?}"),
+            other => {
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "expected PayloadError or BadRequest, got {other:?}"
+                )));
+            }
         }
+        Ok(())
     }
 
     #[test]
-    fn dispatch_command_with_resolver_cancel_run() {
-        let mut runtime = make_runtime();
+    fn dispatch_command_with_resolver_cancel_run() -> proptest::test_runner::TestCaseResult {
+        let mut runtime = make_runtime()?;
         let header = crate::IpcFrameHeader::new(IpcCommand::CancelRun, 0, 0, 0);
         let response = dispatch_command_with_resolver(&header, &[], &mut runtime, None);
-        assert_eq!(response, IpcResponse::BadRequest);
+        proptest::prop_assert_eq!(response, IpcResponse::BadRequest);
+        Ok(())
     }
 
     #[test]
-    fn dispatch_command_with_resolver_inspect_run() {
-        let mut runtime = make_runtime();
+    fn dispatch_command_with_resolver_inspect_run() -> proptest::test_runner::TestCaseResult {
+        let mut runtime = make_runtime()?;
         let header = crate::IpcFrameHeader::new(IpcCommand::InspectRun, 0, 0, 0);
         let response = dispatch_command_with_resolver(&header, &[], &mut runtime, None);
-        assert_eq!(response, IpcResponse::BadRequest);
+        proptest::prop_assert_eq!(response, IpcResponse::BadRequest);
+        Ok(())
     }
 
     #[test]
-    fn dispatch_command_with_resolver_list_events() {
-        let mut runtime = make_runtime();
+    fn dispatch_command_with_resolver_list_events() -> proptest::test_runner::TestCaseResult {
+        let mut runtime = make_runtime()?;
         let header = crate::IpcFrameHeader::new(IpcCommand::ListEvents, 0, 0, 0);
         let response = dispatch_command_with_resolver(&header, &[], &mut runtime, None);
-        assert_eq!(response, IpcResponse::BadRequest);
+        proptest::prop_assert_eq!(response, IpcResponse::BadRequest);
+        Ok(())
     }
 
     #[test]
-    fn dispatch_command_with_resolver_answer_ask() {
-        let mut runtime = make_runtime();
+    fn dispatch_command_with_resolver_answer_ask() -> proptest::test_runner::TestCaseResult {
+        let mut runtime = make_runtime()?;
         let header = crate::IpcFrameHeader::new(IpcCommand::AnswerAsk, 0, 0, 0);
         let response = dispatch_command_with_resolver(&header, &[], &mut runtime, None);
-        assert_eq!(response, IpcResponse::BadRequest);
+        proptest::prop_assert_eq!(response, IpcResponse::BadRequest);
+        Ok(())
     }
 
     #[test]
-    fn dispatch_command_with_resolver_complete_action() {
-        let mut runtime = make_runtime();
+    fn dispatch_command_with_resolver_complete_action() -> proptest::test_runner::TestCaseResult {
+        let mut runtime = make_runtime()?;
         let header = crate::IpcFrameHeader::new(IpcCommand::CompleteAction, 0, 0, 0);
         let response = dispatch_command_with_resolver(&header, &[], &mut runtime, None);
-        assert_eq!(response, IpcResponse::BadRequest);
+        proptest::prop_assert_eq!(response, IpcResponse::BadRequest);
+        Ok(())
     }
 
     #[test]
-    fn dispatch_command_with_resolver_fail_action() {
-        let mut runtime = make_runtime();
+    fn dispatch_command_with_resolver_fail_action() -> proptest::test_runner::TestCaseResult {
+        let mut runtime = make_runtime()?;
         let header = crate::IpcFrameHeader::new(IpcCommand::FailAction, 0, 0, 0);
         let response = dispatch_command_with_resolver(&header, &[], &mut runtime, None);
-        assert_eq!(response, IpcResponse::BadRequest);
+        proptest::prop_assert_eq!(response, IpcResponse::BadRequest);
+        Ok(())
     }
 
     #[test]
-    fn dispatch_command_with_resolver_drain_trace() {
-        let mut runtime = make_runtime();
+    fn dispatch_command_with_resolver_drain_trace() -> proptest::test_runner::TestCaseResult {
+        let mut runtime = make_runtime()?;
         let header = crate::IpcFrameHeader::new(IpcCommand::DrainTrace, 0, 0, 0);
         let response = dispatch_command_with_resolver(&header, &[], &mut runtime, None);
-        assert_eq!(response, IpcResponse::BadRequest);
+        proptest::prop_assert_eq!(response, IpcResponse::BadRequest);
+        Ok(())
     }
 }

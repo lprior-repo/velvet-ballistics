@@ -8,8 +8,9 @@ use vb_core::action::{
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, ConstIdx, ExprIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::value::{ConstValue, SlotValue, Taint};
-use vb_core::workflow::{ CompiledNodeKind, CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts};
-
+use vb_core::workflow::{
+    CompiledNodeKind, CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts,
+};
 
 fn fail_assert(_message: std::fmt::Arguments<'_>) -> bool {
     false
@@ -22,8 +23,22 @@ macro_rules! fail_assert {
 }
 
 fn set_const_finish_workflow(digest: WorkflowDigest) -> Option<CompiledWorkflow> {
-    let node0 = vb_core::workflow::node(StepIdx::new(0), CompiledNodeKind::SetConst { value: ConstIdx::new(0), }, Some(SlotIdx::new(0)), Some(StepIdx::new(1)));
-    let node1 = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Finish { result: SlotIdx::new(0), }, None, None);
+    let node0 = vb_core::workflow::node(
+        StepIdx::new(0),
+        CompiledNodeKind::SetConst {
+            value: ConstIdx::new(0),
+        },
+        Some(SlotIdx::new(0)),
+        Some(StepIdx::new(1)),
+    );
+    let node1 = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(0),
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -51,8 +66,23 @@ fn compile_set_const_finish(name: &str) -> Option<CompiledWorkflow> {
 }
 
 fn do_action_workflow(digest: WorkflowDigest) -> Option<CompiledWorkflow> {
-    let node0 = vb_core::workflow::node(StepIdx::new(0), CompiledNodeKind::Do { action: ActionId::new(7), input: SlotIdx::new(0), }, Some(SlotIdx::new(1)), Some(StepIdx::new(1)));
-    let node1 = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Finish { result: SlotIdx::new(1), }, None, None);
+    let node0 = vb_core::workflow::node(
+        StepIdx::new(0),
+        CompiledNodeKind::Do {
+            action: ActionId::new(7),
+            input: SlotIdx::new(0),
+        },
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
+    );
+    let node1 = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(1),
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -84,8 +114,22 @@ fn eval_expr_taint_workflow(digest: WorkflowDigest) -> Option<CompiledWorkflow> 
     ]))
     .ok()?;
 
-    let node0 = vb_core::workflow::node(StepIdx::new(0), CompiledNodeKind::EvalExpr { expr: ExprIdx::new(0), }, Some(SlotIdx::new(1)), Some(StepIdx::new(1)));
-    let node1 = vb_core::workflow::node(StepIdx::new(1), CompiledNodeKind::Finish { result: SlotIdx::new(1), }, None, None);
+    let node0 = vb_core::workflow::node(
+        StepIdx::new(0),
+        CompiledNodeKind::EvalExpr {
+            expr: ExprIdx::new(0),
+        },
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
+    );
+    let node1 = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(1),
+        },
+        None,
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -136,15 +180,15 @@ fn action_capability(action: ActionId) -> Capability {
     Capability::new("__contract_required__".into(), action)
 }
 
-fn action_contract(action: ActionId, required: bool) -> ActionContract {
+fn action_contract(action: ActionId, required: bool) -> Result<ActionContract, String> {
     let required_capabilities = if required {
         Box::from([action_capability(action)])
     } else {
         Box::from([])
     };
-    ActionContract {
+    Ok(ActionContract {
         id: action,
-        name: ActionName::new("test-action").unwrap(),
+        name: ActionName::new("test-action").map_err(|error| error.to_string())?,
         input_slot_count: 1,
         output_slot_count: 2,
         max_input_bytes: 1024,
@@ -154,37 +198,39 @@ fn action_contract(action: ActionId, required: bool) -> ActionContract {
         side_effect: SideEffect::None,
         retry_safety: RetrySafety::Safe,
         required_capabilities,
-    }
+    })
 }
 
-fn action_contracts_through(action: ActionId) -> Box<[ActionContract]> {
+fn action_contracts_through(action: ActionId) -> Result<Box<[ActionContract]>, String> {
     let target = action.get();
     let mut contracts = Vec::with_capacity(usize::from(target).saturating_add(1));
     let mut id = 0u16;
     loop {
         let current = ActionId::new(id);
-        contracts.push(action_contract(current, id == target));
+        contracts.push(action_contract(current, id == target)?);
         if id == target {
             break;
         }
         id = id.saturating_add(1);
     }
-    contracts.into_boxed_slice()
+    Ok(contracts.into_boxed_slice())
 }
 
 fn submit_do_action_run(
     runtime: &vb_runtime::runtime::Runtime,
     run_id: RunId,
     workflow: CompiledWorkflow,
-) -> vb_runtime::RuntimeResult<()> {
+) -> Result<(), String> {
     let action = ActionId::new(7);
-    runtime.submit_direct_with_inputs_grants_and_contracts(
-        run_id,
-        workflow,
-        Box::from([(SlotIdx::new(0), SlotValue::I64(0))]),
-        CapabilitySet::from_grants(Box::from([action_capability(action)])),
-        action_contracts_through(action),
-    )
+    runtime
+        .submit_direct_with_inputs_grants_and_contracts(
+            run_id,
+            workflow,
+            Box::from([(SlotIdx::new(0), SlotValue::I64(0))]),
+            CapabilitySet::from_grants(Box::from([action_capability(action)])),
+            action_contracts_through(action)?,
+        )
+        .map_err(|error| error.to_string())
 }
 
 struct FailingBeforeHeaderJournal;
@@ -202,26 +248,26 @@ impl vb_runtime::journal::RuntimeJournal for FailingBeforeHeaderJournal {
 }
 
 #[test]
-fn storage_failure_before_header_prevents_ack() {
+fn storage_failure_before_header_prevents_ack() -> Result<(), Box<dyn std::error::Error>> {
     let digest = WorkflowDigest::from_bytes([0x41u8; 32]);
     let Some(workflow) = set_const_finish_workflow(digest) else {
-        fail_assert!("workflow construction failed");
-        return;
+        return Err("workflow construction failed".into());
     };
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        fail_assert!("invalid shard count");
-        return;
+        return Err("invalid shard count".into());
     };
     let runtime = vb_runtime::runtime::Runtime::new(
         shard_count,
         test_config(),
         Arc::new(FailingBeforeHeaderJournal),
-    ).expect("valid test configuration");
+    )?;
 
-    assert_eq!(
+    check_assert_eq!(
         runtime.submit_direct(RunId::new(4505), workflow),
         Err(vb_runtime::RuntimeError::JournalPoisoned)
     );
+
+    Ok(())
 }
 
 #[test]
@@ -257,7 +303,6 @@ fn restart_lookup_finds_persisted_header() {
         }
         Err(err) => {
             fail_assert!("submit_artifact failed: {err}");
-            return;
         }
     }
 }
@@ -277,72 +322,67 @@ fn compiled_ir_query_returns_none_for_missing_digest() {
 }
 
 #[test]
-fn multiple_runs_concurrent_produce_correct_completion_counters() {
+fn multiple_runs_concurrent_produce_correct_completion_counters()
+-> Result<(), Box<dyn std::error::Error>> {
     let digest1 = WorkflowDigest::from_bytes([0x43u8; 32]);
     let Some(workflow1) = set_const_finish_workflow(digest1) else {
-        fail_assert!("workflow construction failed");
-        return;
+        return Err("workflow construction failed".into());
     };
     let digest2 = WorkflowDigest::from_bytes([0x48u8; 32]);
     let Some(workflow2) = set_const_finish_workflow(digest2) else {
-        fail_assert!("workflow2 construction failed");
-        return;
+        return Err("workflow2 construction failed".into());
     };
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        fail_assert!("invalid shard count");
-        return;
+        return Err("invalid shard count".into());
     };
     let mut runtime = vb_runtime::runtime::Runtime::new(
         shard_count,
         test_config(),
         vb_runtime::journal::NoopRuntimeJournal::shared(),
-    ).expect("valid test configuration");
+    )?;
 
     match runtime.submit_direct(RunId::new(1), workflow1) {
         Ok(()) => {}
         Err(err) => {
-            fail_assert!("submit_direct for run 1 failed: {err}");
-            return;
+            return Err(format!("submit_direct for run 1 failed: {err}").into());
         }
     }
     match runtime.submit_direct(RunId::new(2), workflow2) {
         Ok(()) => {}
         Err(err) => {
-            fail_assert!("submit_direct for run 2 failed: {err}");
-            return;
+            return Err(format!("submit_direct for run 2 failed: {err}").into());
         }
     }
 
     match runtime.tick_all() {
         Ok(true) => {}
         Ok(false) => {
-            fail_assert!("tick_all returned false unexpectedly");
-            return;
+            return Err("tick_all returned false unexpectedly".into());
         }
         Err(err) => {
-            fail_assert!("tick_all failed: {err}");
-            return;
+            return Err(format!("tick_all failed: {err}").into());
         }
     }
 
     let snap = runtime.counters_snapshot();
-    assert!(
+    check_condition!(
         snap.runs_submitted >= 1,
         "at least one run should have been submitted, got {}",
         snap.runs_submitted
     );
-    assert!(
+    check_condition!(
         snap.runs_completed >= 1,
         "at least one run should have completed, got {}",
         snap.runs_completed
     );
+
+    Ok(())
 }
 
 #[test]
-fn runtime_rejects_submission_when_capacity_exceeded() {
+fn runtime_rejects_submission_when_capacity_exceeded() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        fail_assert!("invalid shard count");
-        return;
+        return Err("invalid shard count".into());
     };
     let mut config = test_config();
     config.max_active_runs = 2;
@@ -350,22 +390,22 @@ fn runtime_rejects_submission_when_capacity_exceeded() {
         shard_count,
         config,
         vb_runtime::journal::NoopRuntimeJournal::shared(),
-    ).expect("valid test configuration");
+    )?;
 
     let mut submitted = 0u64;
     let mut hit_capacity = false;
-    for i in [1u64, 2, 3, 4, 5] {
-        let digest = WorkflowDigest::from_bytes([0x44u8 | (i as u8); 32]);
+    for byte in [1u8, 2, 3, 4, 5] {
+        let i = u64::from(byte);
+        let digest = WorkflowDigest::from_bytes([0x44u8 | byte; 32]);
         let Some(workflow) = do_action_workflow(digest) else {
-            fail_assert!("workflow construction failed for run {i}");
-            return;
+            return Err(format!("workflow construction failed for run {i}").into());
         };
         let result = runtime.submit_direct_with_inputs_grants_and_contracts(
             RunId::new(i),
             workflow,
             Box::from([(SlotIdx::new(0), SlotValue::I64(0))]),
             CapabilitySet::from_grants(Box::from([action_capability(ActionId::new(7))])),
-            action_contracts_through(ActionId::new(7)),
+            action_contracts_through(ActionId::new(7))?,
         );
         match result {
             Ok(()) => submitted = submitted.saturating_add(1),
@@ -374,15 +414,16 @@ fn runtime_rejects_submission_when_capacity_exceeded() {
                 break;
             }
             Err(other) => {
-                fail_assert!("unexpected error on run {i}: {other:?}");
-                return;
+                return Err(format!("unexpected error on run {i}: {other:?}").into());
             }
         }
     }
-    assert!(
+    check_condition!(
         hit_capacity || submitted >= 2,
         "should submit at least 2 action-in-progress runs or hit capacity, submitted {submitted}"
     );
+
+    Ok(())
 }
 
 #[test]
@@ -398,14 +439,6 @@ fn submit_artifact_under_strict_policy_requires_matching_digest() {
     };
 
     let result = vb_storage::submit_artifact(&journal, &workflow, vb_core::RuntimePolicy::Strict);
-    if let Err(err) = &result {
-        if format!("{err}").contains("checksum")
-            || format!("{err}").contains("digest")
-            || format!("{err}").contains("verify")
-        {
-            return;
-        }
-    }
     assert!(
         result.is_ok() || result.as_ref().is_err_and(|e| !e.to_string().is_empty()),
         "strict submit_artifact must validate digest: {result:?}"
@@ -413,19 +446,18 @@ fn submit_artifact_under_strict_policy_requires_matching_digest() {
 }
 
 #[test]
-fn submit_with_tainted_input_propagates_taint_through_runtime() {
+fn submit_with_tainted_input_propagates_taint_through_runtime()
+-> Result<(), Box<dyn std::error::Error>> {
     let digest = WorkflowDigest::from_bytes([0x46u8; 32]);
     let Some(workflow) = eval_expr_taint_workflow(digest) else {
-        fail_assert!("taint workflow construction failed");
-        return;
+        return Err("taint workflow construction failed".into());
     };
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        fail_assert!("invalid shard count");
-        return;
+        return Err("invalid shard count".into());
     };
     let journal = Arc::new(vb_runtime::journal::VolatileRuntimeJournal::new());
     let mut runtime =
-        vb_runtime::runtime::Runtime::new(shard_count, test_config(), journal.clone()).expect("valid test configuration");
+        vb_runtime::runtime::Runtime::new(shard_count, test_config(), journal.clone())?;
     let run_id = RunId::new(9);
 
     match runtime.submit_direct_with_inputs_grants_and_contracts(
@@ -437,37 +469,35 @@ fn submit_with_tainted_input_propagates_taint_through_runtime() {
     ) {
         Ok(()) => {}
         Err(err) => {
-            fail_assert!("tainted submit failed: {err}");
-            return;
+            return Err(format!("tainted submit failed: {err}").into());
         }
     }
 
     match runtime.tick_all() {
         Ok(true) => {}
         Ok(false) => {
-            fail_assert!("tick_all returned false unexpectedly");
-            return;
+            return Err("tick_all returned false unexpectedly".into());
         }
         Err(err) => {
-            fail_assert!("tick_all failed: {err}");
-            return;
+            return Err(format!("tick_all failed: {err}").into());
         }
     }
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_completed, 1, "tainted workflow should complete");
+    check_assert_eq!(snap.runs_completed, 1, "tainted workflow should complete");
 
     let trace = match runtime.list_events(run_id) {
         Ok(trace) => trace,
         Err(err) => {
-            fail_assert!("list_events failed: {err}");
-            return;
+            return Err(format!("list_events failed: {err}").into());
         }
     };
     let finished = trace.iter().any(
         |e| matches!(e, vb_runtime::trace::TraceEvent::RunFinished { run, .. } if *run == run_id),
     );
-    assert!(finished, "tainted run should finish: {trace:?}");
+    check_condition!(finished, "tainted run should finish: {trace:?}");
+
+    Ok(())
 }
 
 #[test]

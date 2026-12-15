@@ -1,5 +1,10 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::Command;
@@ -28,7 +33,7 @@ fn run_cli(args: Vec<OsString>) -> std::io::Result<std::process::Output> {
 }
 
 fn make_args(parts: &[&str]) -> Vec<OsString> {
-    parts.iter().map(|s| OsString::from(s)).collect()
+    parts.iter().map(OsString::from).collect()
 }
 
 fn setup_test_journal(events: &[JournalEvent]) -> TestResult<JournalGuard> {
@@ -104,17 +109,17 @@ fn t_014_failed_run_yaml_output() -> TestResult {
     let output = run_cli(args)?;
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
+    check_condition!(
         output.status.success(),
         "incident should succeed: status={:?} stderr={:?}",
         output.status,
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(
+    check_condition!(
         stdout.contains("run_id"),
         "YAML output should contain run_id field"
     );
-    assert!(
+    check_condition!(
         stdout.contains("failure_code"),
         "YAML output should contain failure_code field"
     );
@@ -137,21 +142,21 @@ fn t_015_nonexistent_run_structured_error() -> TestResult {
     let output = run_cli(args)?;
 
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
+    check_condition!(
         output.status.code().map(|c| c != 0).unwrap_or(true),
         "non-existent run should return non-zero exit"
     );
-    assert!(
+    check_condition!(
         stderr.contains("ValidationFailed")
             || stderr.contains("validation")
             || stderr.contains("error"),
         "stderr should contain error indication"
     );
-    assert!(
+    check_condition!(
         !stderr.to_lowercase().contains("backtrace"),
         "error output must not contain stack traces"
     );
-    assert!(
+    check_condition!(
         !stderr.contains("at crates/"),
         "error output must not contain source location traces"
     );
@@ -173,7 +178,7 @@ fn t_016_successful_run_not_incident() -> TestResult {
     ]);
     let output = run_cli(args)?;
 
-    assert_eq!(
+    check_assert_eq!(
         output.status.code(),
         Some(5),
         "non-failed run should return StorageError"
@@ -197,8 +202,8 @@ fn t_017_text_output_format() -> TestResult {
     let output = run_cli(args)?;
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("incident report for run"));
-    assert!(stdout.contains("RunFailed"));
+    check_condition!(stdout.contains("incident report for run"));
+    check_condition!(stdout.contains("RunFailed"));
     Ok(())
 }
 
@@ -218,7 +223,7 @@ fn t_018_yaml_output_format() -> TestResult {
     let output = run_cli(args)?;
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
+    check_condition!(
         stdout.contains("failure_code"),
         "YAML output should contain failure_code"
     );

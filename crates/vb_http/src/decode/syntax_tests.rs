@@ -281,17 +281,21 @@ fn malformed_ignored_tail_rejects_every_previously_selected_outcome() {
 }
 
 #[test]
-fn every_proper_prefix_of_a_complete_object_is_rejected() -> Result<(), DecodeError> {
+fn every_proper_prefix_of_a_complete_object_is_rejected() -> proptest::test_runner::TestCaseResult {
     let body = br#"{"total_count":42,"other":[true,{"s":"ok"}]}"#;
     for cut in 0..body.len() {
-        let prefix = body.get(..cut).ok_or(DecodeError::InvalidJson)?;
-        assert_eq!(
+        let prefix = body
+            .get(..cut)
+            .ok_or(DecodeError::InvalidJson)
+            .map_err(crate::fixture_error)?;
+        proptest::prop_assert_eq!(
             selected(prefix, "total_count"),
             Err(DecodeError::InvalidJson),
-            "cut {cut}"
+            "cut {}",
+            cut
         );
     }
-    assert_eq!(
+    proptest::prop_assert_eq!(
         selected(body, "total_count"),
         Ok(IntegerField::Integer {
             negative: false,

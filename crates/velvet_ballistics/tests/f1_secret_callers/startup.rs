@@ -38,7 +38,7 @@ fn pending(db: &Path, workflow: &CompiledWorkflow, run: RunId) -> TestResult {
             _ => None,
         })
         .ok_or("AskResume")?;
-    assert_eq!(
+    check_assert_eq!(
         (
             ticket.run(),
             ticket.ask_step(),
@@ -62,7 +62,7 @@ fn actual_startup_checks_present_names_and_retains_them_for_dynamic_workflow() -
     let directory = tempfile::tempdir()?;
     let first = workflow(KEY_A, true)?;
     let second = workflow(KEY_B, true)?;
-    assert_ne!(first.digest(), second.digest());
+    check_assert_ne!(first.digest(), second.digest());
     let run = RunId::new(85);
     pending(directory.path(), &first, run)?;
     pending(directory.path(), &second, RunId::new(86))?;
@@ -70,7 +70,7 @@ fn actual_startup_checks_present_names_and_retains_them_for_dynamic_workflow() -
     let before_second = journal_events(directory.path(), RunId::new(86))?;
     let server = Server::start(directory.path(), &[KEY_A, KEY_B])?;
     let mut stream = server.connect()?;
-    assert_eq!(
+    check_assert_eq!(
         submit(&mut stream, &first, RunId::new(95), true)?,
         vb_ipc::server::IpcResponse::AcceptedRun { run_id: 95 }
     );
@@ -79,23 +79,23 @@ fn actual_startup_checks_present_names_and_retains_them_for_dynamic_workflow() -
     answer(&mut stream, &first, RunId::new(95), 95)?;
     server.stop()?;
     let after = journal_events(directory.path(), run)?;
-    assert_eq!(after.get(..before.len()), Some(before.as_slice()));
+    check_assert_eq!(after.get(..before.len()), Some(before.as_slice()));
     let after_second = journal_events(directory.path(), RunId::new(86))?;
-    assert_eq!(
+    check_assert_eq!(
         after_second.get(..before_second.len()),
         Some(before_second.as_slice())
     );
     for run in [85, 86, 95] {
         let events = journal_events(directory.path(), RunId::new(run))?;
         assert_answer_result(&events, i64::try_from(run)?)?;
-        assert_eq!(
+        check_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, vb_storage::JournalEvent::RunFinished { .. }))
                 .count(),
             1
         );
-        assert_eq!(
+        check_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, vb_storage::JournalEvent::RunFailedEvent { .. }))
@@ -122,13 +122,13 @@ fn actual_startup_missing_name_rejects_without_new_journal_evidence() -> TestRes
         .arg("--socket")
         .arg(&socket)
         .output()?;
-    assert_eq!(output.status.code(), Some(6));
-    assert_eq!(output.stdout, b"");
-    assert_eq!(
+    check_assert_eq!(output.status.code(), Some(6));
+    check_assert_eq!(output.stdout, b"");
+    check_assert_eq!(
         String::from_utf8(output.stderr)?,
         "error recovering startup runs: startup discovery visitor failure: SECRET_UNAVAILABLE: secret requirement unavailable\n"
     );
-    assert!(!socket.exists());
-    assert_eq!(journal_events(directory.path(), run)?, before);
+    check_condition!(!socket.exists());
+    check_assert_eq!(journal_events(directory.path(), run)?, before);
     Ok(())
 }

@@ -14,7 +14,8 @@ fn header_values<'a>(request: &'a str, name: &str) -> Vec<&'a str> {
 }
 
 #[test]
-fn workflow_observation_sends_the_finite_wire_profile_once() -> crate::Result<()> {
+fn workflow_observation_sends_the_finite_wire_profile_once() -> proptest::test_runner::TestCaseResult
+{
     let body = br#"{"total_count":42}"#;
     let mut wire = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
@@ -22,14 +23,15 @@ fn workflow_observation_sends_the_finite_wire_profile_once() -> crate::Result<()
     )
     .into_bytes();
     wire.extend_from_slice(body);
-    let http = HttpLimits::new(128, 4096, Duration::from_secs(1))?;
-    let decode = DecodeLimits::new(128, 4, 16, 32)?;
+    let http = HttpLimits::new(128, 4096, Duration::from_secs(1)).map_err(crate::fixture_error)?;
+    let decode = DecodeLimits::new(128, 4, 16, 32).map_err(crate::fixture_error)?;
     let (result, capture) = with_response(wire, false, |endpoint| {
         WorkflowCountAction::fixture(endpoint, http, decode).observe()
-    })?;
-    assert_eq!(result?.get(), 42);
-    assert_eq!(capture.accepted, 1);
-    assert_eq!(
+    })
+    .map_err(crate::fixture_error)?;
+    proptest::prop_assert_eq!(result.map_err(crate::fixture_error)?.get(), 42);
+    proptest::prop_assert_eq!(capture.accepted, 1);
+    proptest::prop_assert_eq!(
         capture.request.lines().next(),
         Some("GET /observed HTTP/1.1")
     );
@@ -41,28 +43,36 @@ fn workflow_observation_sends_the_finite_wire_profile_once() -> crate::Result<()
         ("accept-encoding", "identity"),
         ("connection", "close"),
     ] {
-        assert_eq!(
+        proptest::prop_assert_eq!(
             header_values(&capture.request, name),
             vec![expected],
-            "{name}"
+            "{}",
+            name
         );
     }
-    assert!(header_values(&capture.request, "authorization").is_empty());
-    assert!(header_values(&capture.request, "cookie").is_empty());
+    proptest::prop_assert_eq!(header_values(&capture.request, "authorization").len(), 0);
+    proptest::prop_assert_eq!(header_values(&capture.request, "cookie").len(), 0);
     Ok(())
 }
 
 #[test]
-fn request_digest_binds_each_finite_wire_and_projection_profile_field() -> crate::Result<()> {
+fn request_digest_binds_each_finite_wire_and_projection_profile_field()
+-> proptest::test_runner::TestCaseResult {
     let action = WorkflowCountAction::new(
-        &RepositoryRef::new("owner", "repo")?,
+        &RepositoryRef::new("owner", "repo").map_err(crate::fixture_error)?,
         SocketAddr::from(([1, 1, 1, 1], 443)),
-        HttpLimits::new(128, 4096, Duration::from_secs(1))?,
-        DecodeLimits::new(128, 4, 16, 32)?,
-    )?;
+        HttpLimits::new(128, 4096, Duration::from_secs(1)).map_err(crate::fixture_error)?,
+        DecodeLimits::new(128, 4, 16, 32).map_err(crate::fixture_error)?,
+    )
+    .map_err(crate::fixture_error)?;
     let base = crate::request_profile::GITHUB;
-    let digest = action.request_digest()?;
-    assert_eq!(digest, action.digest_with_profile(base)?);
+    let digest = action.request_digest().map_err(crate::fixture_error)?;
+    proptest::prop_assert_eq!(
+        digest,
+        action
+            .digest_with_profile(base)
+            .map_err(crate::fixture_error)?
+    );
     for changed in [
         crate::request_profile::RequestProfile {
             accept: "application/json",
@@ -85,8 +95,16 @@ fn request_digest_binds_each_finite_wire_and_projection_profile_field() -> crate
             ..base
         },
     ] {
-        assert_ne!(digest, action.digest_with_profile(changed)?);
+        proptest::prop_assert_ne!(
+            digest,
+            action
+                .digest_with_profile(changed)
+                .map_err(crate::fixture_error)?
+        );
     }
-    assert_eq!(digest, action.request_digest()?);
+    proptest::prop_assert_eq!(
+        digest,
+        action.request_digest().map_err(crate::fixture_error)?
+    );
     Ok(())
 }

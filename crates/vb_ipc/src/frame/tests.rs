@@ -1,58 +1,34 @@
 use super::*;
 
-macro_rules! assert_ok {
-    ($result:expr $(, $($arg:tt)+)?) => {{
-        match &$result {
-            Ok(_) => (),
-            Err(_) => assert_eq!(Some("Err(..)"), None::<&str> $(, $($arg)+)?),
-        }
-    }};
-}
-
-fn assert_command_roundtrip(command: IpcCommand) {
-    let frame_result = encode_frame(command, 0, 7, b"");
-    assert_ok!(frame_result, "encode should succeed for {command:?}");
-    let frame_bytes =
-        frame_result.unwrap_or_else(|e| panic!("encode should succeed for {command:?}: {e:?}"));
-
-    let header_slice = frame_bytes
+fn test_header(frame: &[u8]) -> Result<IpcFrameHeader, proptest::test_runner::TestCaseError> {
+    let bytes = frame
         .get(..IPC_HEADER_LEN)
-        .unwrap_or_else(|| panic!("frame too short for {command:?}"));
-    let header_arr: [u8; IPC_HEADER_LEN] = header_slice
-        .try_into()
-        .unwrap_or_else(|_| panic!("header slice wrong size for {command:?}"));
-    let header = decode_frame_header(&header_arr);
-
-    assert_ok!(header, "header should decode for {command:?}");
-    let header = header.unwrap_or_else(|e| panic!("header should decode for {command:?}: {e:?}"));
-    assert_eq!(header.command, command, "command should roundtrip");
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("frame too short"))?;
+    Ok(decode_frame_header(bytes.try_into()?)?)
 }
 
-fn assert_payload_roundtrip(command: IpcCommand) {
+fn assert_command_roundtrip(command: IpcCommand) -> proptest::test_runner::TestCaseResult {
+    let frame_bytes = encode_frame(command, 0, 7, b"")?;
+    let header = test_header(&frame_bytes)?;
+    proptest::prop_assert_eq!(header.command, command, "command should roundtrip");
+    Ok(())
+}
+
+fn assert_payload_roundtrip(command: IpcCommand) -> proptest::test_runner::TestCaseResult {
     let payload = b"test";
-    let frame = encode_frame(command, 0, 42, payload);
-    assert_ok!(frame, "encode should succeed for {command:?}");
-    let frame_bytes =
-        frame.unwrap_or_else(|e| panic!("encode should succeed for {command:?}: {e:?}"));
-
-    let header_arr: [u8; IPC_HEADER_LEN] = frame_bytes
-        .get(..IPC_HEADER_LEN)
-        .unwrap_or_else(|| panic!("frame too short for {command:?}"))
-        .try_into()
-        .unwrap_or_else(|_| panic!("header slice wrong size for {command:?}"));
-    let decoded = decode_frame_header(&header_arr);
-
-    assert_ok!(decoded, "decode should succeed for {command:?}");
-    let header = decoded.unwrap_or_else(|e| panic!("decode should succeed for {command:?}: {e:?}"));
-    assert_eq!(
-        header.command, command,
-        "command should roundtrip for {command:?}"
+    let frame_bytes = encode_frame(command, 0, 42, payload)?;
+    let header = test_header(&frame_bytes)?;
+    proptest::prop_assert_eq!(
+        header.command,
+        command,
+        "command should roundtrip for {:?}",
+        command
     );
-    assert_eq!(header.correlation, 42);
-    let payload_len = usize::try_from(header.payload_len)
-        .unwrap_or_else(|_| panic!("payload_len should fit usize for {command:?}"));
-    assert_eq!(payload_len, 4);
-    assert_eq!(frame_bytes.get(IPC_HEADER_LEN..), Some(payload.as_slice()));
+    proptest::prop_assert_eq!(header.correlation, 42);
+    let payload_len = usize::try_from(header.payload_len)?;
+    proptest::prop_assert_eq!(payload_len, 4);
+    proptest::prop_assert_eq!(frame_bytes.get(IPC_HEADER_LEN..), Some(payload.as_slice()));
+    Ok(())
 }
 
 fn assert_bad_magic_rejected(bad_magic: u32) {
@@ -68,39 +44,46 @@ fn assert_bad_magic_rejected(bad_magic: u32) {
 }
 
 #[test]
-fn encode_frame_produces_valid_header_and_payload() {
+fn encode_frame_produces_valid_header_and_payload() -> proptest::test_runner::TestCaseResult {
     let payload = b"test-data";
     let result = encode_frame(IpcCommand::Health, 0, 99, payload);
-    assert_ok!(result, "encode_frame should succeed");
-    let Ok(frame) = result else {
-        return;
-    };
+    let frame = result?;
 
-    assert!(
+    proptest::prop_assert!(
         frame.len() > IPC_HEADER_LEN,
         "frame should contain header plus payload"
     );
     let header_slice = match frame.get(..IPC_HEADER_LEN) {
         Some(s) => s,
-        None => panic!("frame too short"),
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "frame too short",
+            ));
+        }
     };
     let header_bytes: [u8; IPC_HEADER_LEN] = match header_slice.try_into() {
         Ok(h) => h,
-        Err(_) => panic!("header slice wrong size"),
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "header slice wrong size",
+            ));
+        }
     };
     let header_result = decode_frame_header(&header_bytes);
-    assert_ok!(header_result, "header should decode");
-    let Ok(header) = header_result else {
-        panic!("header should decode")
-    };
-    assert_eq!(header.command, IpcCommand::Health);
-    assert_eq!(header.correlation, 99);
+    let header = header_result?;
+    proptest::prop_assert_eq!(header.command, IpcCommand::Health);
+    proptest::prop_assert_eq!(header.correlation, 99);
     let payload_len = match usize::try_from(header.payload_len) {
         Ok(v) => v,
-        Err(_) => panic!("payload_len should fit usize"),
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "payload_len should fit usize",
+            ));
+        }
     };
-    assert_eq!(payload_len, payload.len());
-    assert_eq!(frame.get(IPC_HEADER_LEN..), Some(payload.as_slice()));
+    proptest::prop_assert_eq!(payload_len, payload.len());
+    proptest::prop_assert_eq!(frame.get(IPC_HEADER_LEN..), Some(payload.as_slice()));
+    Ok(())
 }
 
 #[test]
@@ -121,23 +104,21 @@ fn fuzz_decode_frame_rejects_bad_magic() {
 }
 
 #[test]
-fn fuzz_decode_frame_rejects_oversized_payload() {
+fn fuzz_decode_frame_rejects_oversized_payload() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 9999);
     let encoded = header.encode();
-    assert_ok!(encoded, "header should encode");
-    let Ok(encoded) = encoded else {
-        return;
-    };
+    let encoded = encoded?;
     let tiny_max = MaxPayloadBytes::new(std::num::NonZeroUsize::MIN);
     let result = IpcFrameHeader::decode(&encoded, tiny_max);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(IpcError::PayloadTooLarge {
             actual: 9999,
             limit: tiny_max.get(),
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -170,118 +151,117 @@ fn validate_frame_bounds_rejects_at_boundary() {
 }
 
 #[test]
-fn encode_frame_produces_correct_magic_bytes() {
+fn encode_frame_produces_correct_magic_bytes() -> proptest::test_runner::TestCaseResult {
     let result = encode_frame(IpcCommand::Health, 0, 1, b"");
-    assert_ok!(result, "encode_frame should succeed");
-    let Ok(frame) = result else {
-        return;
-    };
+    let frame = result?;
 
     let magic_slice = frame.get(..4);
-    assert_eq!(magic_slice, Some(crate::IPC_MAGIC.to_le_bytes().as_slice()));
+    let expected_bytes = crate::IPC_MAGIC.to_le_bytes();
+    proptest::prop_assert_eq!(magic_slice, Some(expected_bytes.as_slice()));
+    Ok(())
 }
 
 #[test]
-fn encode_frame_produces_correct_version_byte() {
+fn encode_frame_produces_correct_version_byte() -> proptest::test_runner::TestCaseResult {
     let result = encode_frame(IpcCommand::Health, 0, 1, b"");
-    assert_ok!(result, "encode_frame should succeed");
-    let Ok(frame) = result else {
-        return;
-    };
+    let frame = result?;
 
     let version_slice = frame.get(4..6);
-    assert_eq!(
-        version_slice,
-        Some(crate::IPC_VERSION.to_le_bytes().as_slice())
-    );
+    let expected_bytes = crate::IPC_VERSION.to_le_bytes();
+    proptest::prop_assert_eq!(version_slice, Some(expected_bytes.as_slice()));
+    Ok(())
 }
 
 #[test]
-fn encode_frame_produces_correct_command_byte() {
+fn encode_frame_produces_correct_command_byte() -> proptest::test_runner::TestCaseResult {
     let result = encode_frame(IpcCommand::DrainTrace, 0, 1, b"");
-    assert_ok!(result, "encode_frame should succeed");
-    let Ok(frame) = result else {
-        return;
-    };
+    let frame = result?;
 
     let cmd_slice = frame.get(6..8);
-    assert_eq!(cmd_slice, Some(9u16.to_le_bytes().as_slice()));
+    let expected_bytes = 9u16.to_le_bytes();
+    proptest::prop_assert_eq!(cmd_slice, Some(expected_bytes.as_slice()));
+    Ok(())
 }
 
 #[test]
-fn encode_frame_produces_correct_payload_length() {
+fn encode_frame_produces_correct_payload_length() -> proptest::test_runner::TestCaseResult {
     let payload = b"hello";
 
     let result = encode_frame(IpcCommand::Health, 0, 1, payload);
-    assert_ok!(result, "encode_frame should succeed");
-    let Ok(frame) = result else {
-        return;
-    };
+    let frame = result?;
 
     let len_slice = frame.get(20..24);
-    assert_eq!(len_slice, Some(5u32.to_le_bytes().as_slice()));
+    let expected_bytes = 5u32.to_le_bytes();
+    proptest::prop_assert_eq!(len_slice, Some(expected_bytes.as_slice()));
+    Ok(())
 }
 
 #[test]
-fn encode_frame_roundtrip_with_empty_payload() {
+fn encode_frame_roundtrip_with_empty_payload() -> proptest::test_runner::TestCaseResult {
     let payload: &[u8] = b"";
 
     let frame_result = encode_frame(IpcCommand::Health, 0, 42, payload);
-    assert_ok!(frame_result, "encode should succeed");
-    let Ok(frame_bytes) = frame_result else {
-        panic!("encode should succeed")
-    };
+    let frame_bytes = frame_result?;
 
     let header_bytes_slice = match frame_bytes.get(..IPC_HEADER_LEN) {
         Some(s) => s,
-        None => panic!("frame too short"),
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "frame too short",
+            ));
+        }
     };
     let header_arr: [u8; IPC_HEADER_LEN] = match header_bytes_slice.try_into() {
         Ok(h) => h,
-        Err(_) => panic!("header slice wrong size"),
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "header slice wrong size",
+            ));
+        }
     };
     let header = decode_frame_header(&header_arr);
-    assert_ok!(header, "header should decode");
-    let Ok(header) = header else {
-        panic!("header should decode")
-    };
+    let header = header?;
 
-    assert_eq!(header.command, IpcCommand::Health);
-    assert_eq!(header.correlation, 42);
-    assert_eq!(header.payload_len, 0);
+    proptest::prop_assert_eq!(header.command, IpcCommand::Health);
+    proptest::prop_assert_eq!(header.correlation, 42);
+    proptest::prop_assert_eq!(header.payload_len, 0);
     let payload_section = frame_bytes.get(IPC_HEADER_LEN..);
-    assert_eq!(payload_section, Some(&[][..]));
+    proptest::prop_assert_eq!(payload_section, Some(&[][..]));
+    Ok(())
 }
 
 #[test]
-fn encode_frame_roundtrip_with_large_payload() {
+fn encode_frame_roundtrip_with_large_payload() -> proptest::test_runner::TestCaseResult {
     let payload = vec![0xAB_u8; 1024];
 
     let frame_result = encode_frame(IpcCommand::SubmitRun, 0, 99, &payload);
-    assert_ok!(frame_result, "encode should succeed");
-    let Ok(frame_bytes) = frame_result else {
-        panic!("encode should succeed")
-    };
+    let frame_bytes = frame_result?;
 
     let header_bytes_slice = match frame_bytes.get(..IPC_HEADER_LEN) {
         Some(s) => s,
-        None => panic!("frame too short"),
+        None => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "frame too short",
+            ));
+        }
     };
     let header_arr: [u8; IPC_HEADER_LEN] = match header_bytes_slice.try_into() {
         Ok(h) => h,
-        Err(_) => panic!("header slice wrong size"),
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "header slice wrong size",
+            ));
+        }
     };
     let header = decode_frame_header(&header_arr);
-    assert_ok!(header, "header should decode");
-    let Ok(header) = header else {
-        panic!("header should decode")
-    };
+    let header = header?;
 
-    assert_eq!(header.command, IpcCommand::SubmitRun);
-    assert_eq!(header.correlation, 99);
-    assert_eq!(header.payload_len, 1024);
+    proptest::prop_assert_eq!(header.command, IpcCommand::SubmitRun);
+    proptest::prop_assert_eq!(header.correlation, 99);
+    proptest::prop_assert_eq!(header.payload_len, 1024);
     let payload_section = frame_bytes.get(IPC_HEADER_LEN..);
-    assert_eq!(payload_section, Some(payload.as_slice()));
+    proptest::prop_assert_eq!(payload_section, Some(payload.as_slice()));
+    Ok(())
 }
 
 #[test]
@@ -329,23 +309,21 @@ fn validate_frame_bounds_rejects_zero_length_with_default_max() {
 }
 
 #[test]
-fn validate_frame_bounds_rejects_oversized_length() {
+fn validate_frame_bounds_rejects_oversized_length() -> proptest::test_runner::TestCaseResult {
     let max_default = MaxPayloadBytes::DEFAULT.get();
-    let oversized = match u32::try_from(max_default.saturating_add(1)) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
+    let oversized = u32::try_from(max_default.saturating_add(1))?;
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, oversized);
 
     let result = validate_frame_bounds(&header, MaxPayloadBytes::DEFAULT);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(IpcError::PayloadTooLarge {
             actual: max_default.saturating_add(1),
             limit: max_default,
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -360,58 +338,71 @@ fn validate_frame_magic_accepts_correct_magic() {
 }
 
 #[test]
-fn decode_frame_roundtrip_preserves_submit_run_command() {
-    assert_command_roundtrip(IpcCommand::SubmitRun);
+fn decode_frame_roundtrip_preserves_submit_run_command() -> proptest::test_runner::TestCaseResult {
+    assert_command_roundtrip(IpcCommand::SubmitRun)?;
+    Ok(())
 }
 
 #[test]
-fn decode_frame_roundtrip_preserves_submit_run_inline_command() {
-    assert_command_roundtrip(IpcCommand::SubmitRunInline);
+fn decode_frame_roundtrip_preserves_submit_run_inline_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_command_roundtrip(IpcCommand::SubmitRunInline)?;
+    Ok(())
 }
 
 #[test]
-fn decode_frame_roundtrip_preserves_cancel_run_command() {
-    assert_command_roundtrip(IpcCommand::CancelRun);
+fn decode_frame_roundtrip_preserves_cancel_run_command() -> proptest::test_runner::TestCaseResult {
+    assert_command_roundtrip(IpcCommand::CancelRun)?;
+    Ok(())
 }
 
 #[test]
-fn decode_frame_roundtrip_preserves_inspect_run_command() {
-    assert_command_roundtrip(IpcCommand::InspectRun);
+fn decode_frame_roundtrip_preserves_inspect_run_command() -> proptest::test_runner::TestCaseResult {
+    assert_command_roundtrip(IpcCommand::InspectRun)?;
+    Ok(())
 }
 
 #[test]
-fn decode_frame_roundtrip_preserves_list_events_command() {
-    assert_command_roundtrip(IpcCommand::ListEvents);
+fn decode_frame_roundtrip_preserves_list_events_command() -> proptest::test_runner::TestCaseResult {
+    assert_command_roundtrip(IpcCommand::ListEvents)?;
+    Ok(())
 }
 
 #[test]
-fn decode_frame_roundtrip_preserves_answer_ask_command() {
-    assert_command_roundtrip(IpcCommand::AnswerAsk);
+fn decode_frame_roundtrip_preserves_answer_ask_command() -> proptest::test_runner::TestCaseResult {
+    assert_command_roundtrip(IpcCommand::AnswerAsk)?;
+    Ok(())
 }
 
 #[test]
-fn decode_frame_roundtrip_preserves_complete_action_command() {
-    assert_command_roundtrip(IpcCommand::CompleteAction);
+fn decode_frame_roundtrip_preserves_complete_action_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_command_roundtrip(IpcCommand::CompleteAction)?;
+    Ok(())
 }
 
 #[test]
-fn decode_frame_roundtrip_preserves_fail_action_command() {
-    assert_command_roundtrip(IpcCommand::FailAction);
+fn decode_frame_roundtrip_preserves_fail_action_command() -> proptest::test_runner::TestCaseResult {
+    assert_command_roundtrip(IpcCommand::FailAction)?;
+    Ok(())
 }
 
 #[test]
-fn decode_frame_roundtrip_preserves_drain_trace_command() {
-    assert_command_roundtrip(IpcCommand::DrainTrace);
+fn decode_frame_roundtrip_preserves_drain_trace_command() -> proptest::test_runner::TestCaseResult {
+    assert_command_roundtrip(IpcCommand::DrainTrace)?;
+    Ok(())
 }
 
 #[test]
-fn decode_frame_roundtrip_preserves_health_command() {
-    assert_command_roundtrip(IpcCommand::Health);
+fn decode_frame_roundtrip_preserves_health_command() -> proptest::test_runner::TestCaseResult {
+    assert_command_roundtrip(IpcCommand::Health)?;
+    Ok(())
 }
 
 #[test]
-fn decode_frame_roundtrip_preserves_shutdown_command() {
-    assert_command_roundtrip(IpcCommand::Shutdown);
+fn decode_frame_roundtrip_preserves_shutdown_command() -> proptest::test_runner::TestCaseResult {
+    assert_command_roundtrip(IpcCommand::Shutdown)?;
+    Ok(())
 }
 
 #[test]
@@ -425,18 +416,17 @@ fn read_frame_header_rejects_short_read() {
 }
 
 #[test]
-fn read_frame_payload_returns_exact_bytes_when_available() {
+fn read_frame_payload_returns_exact_bytes_when_available() -> proptest::test_runner::TestCaseResult
+{
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 4);
     let payload_data = b"test";
     let mut cursor = std::io::Cursor::new(payload_data.as_slice());
 
     let result = read_frame_payload(&mut cursor, &header);
 
-    assert_ok!(result, "payload should read");
-    let Ok(payload) = result else {
-        return;
-    };
-    assert_eq!(payload.as_slice(), b"test");
+    let payload = result?;
+    proptest::prop_assert_eq!(payload.as_slice(), b"test");
+    Ok(())
 }
 
 #[test]
@@ -451,75 +441,71 @@ fn read_frame_payload_rejects_truncated_payload() {
 }
 
 #[test]
-fn write_frame_produces_valid_frame_on_writer() {
+fn write_frame_produces_valid_frame_on_writer() -> proptest::test_runner::TestCaseResult {
     let mut writer = Vec::new();
 
     let result = write_frame(&mut writer, IpcCommand::Shutdown, 0, 55, b"bye");
 
-    assert_ok!(result, "write_frame should succeed");
-    assert!(
+    result?;
+    proptest::prop_assert!(
         writer.len() > IPC_HEADER_LEN,
         "should contain header + payload"
     );
     let header_slice = match writer.get(..IPC_HEADER_LEN) {
         Some(s) => s,
-        None => return,
+        None => return Err(proptest::test_runner::TestCaseError::fail("overflow")),
     };
-    let header_arr: [u8; IPC_HEADER_LEN] = match header_slice.try_into() {
-        Ok(h) => h,
-        Err(_) => return,
-    };
+    let header_arr: [u8; IPC_HEADER_LEN] = header_slice.try_into()?;
     let header = decode_frame_header(&header_arr);
-    assert_ok!(header, "written header should decode");
-    let Ok(header) = header else {
-        return;
-    };
-    assert_eq!(header.command, IpcCommand::Shutdown);
-    assert_eq!(header.correlation, 55);
+    let header = header?;
+    proptest::prop_assert_eq!(header.command, IpcCommand::Shutdown);
+    proptest::prop_assert_eq!(header.correlation, 55);
+    Ok(())
 }
 
 #[test]
-fn decode_frame_payload_succeeds_for_matching_length() {
+fn decode_frame_payload_succeeds_for_matching_length() -> proptest::test_runner::TestCaseResult {
     let payload = crate::IpcPayload::Health;
-    let payload_bytes =
-        postcard::to_allocvec(&payload).unwrap_or_else(|e| panic!("payload should encode: {e:?}"));
+    let payload_bytes = postcard::to_allocvec(&payload)?;
     let payload_len = match u32::try_from(payload_bytes.len()) {
         Ok(v) => v,
-        Err(_) => panic!("payload_len should fit u32"),
+        Err(_) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "payload_len should fit u32",
+            ));
+        }
     };
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, payload_len);
 
-    let decoded = decode_frame_payload(&header, &payload_bytes)
-        .unwrap_or_else(|e| panic!("payload should decode: {e:?}"));
+    let decoded = decode_frame_payload(&header, &payload_bytes)?;
 
-    assert_eq!(decoded, crate::IpcPayload::Health);
+    proptest::prop_assert_eq!(decoded, crate::IpcPayload::Health);
+    Ok(())
 }
 
 #[test]
-fn encode_frame_with_nonzero_flags() {
+fn encode_frame_with_nonzero_flags() -> proptest::test_runner::TestCaseResult {
     let result = encode_frame(IpcCommand::Health, 0x1234, 1, b"");
 
-    assert_ok!(result, "encode should succeed");
-    let Ok(frame) = result else {
-        panic!("encode should succeed")
-    };
+    let frame = result?;
 
     let flags_slice = frame.get(8..10);
-    assert_eq!(flags_slice, Some(0x1234u16.to_le_bytes().as_slice()));
+    let expected_bytes = 0x1234u16.to_le_bytes();
+    proptest::prop_assert_eq!(flags_slice, Some(expected_bytes.as_slice()));
+    Ok(())
 }
 
 #[test]
-fn encode_frame_with_max_correlation() {
+fn encode_frame_with_max_correlation() -> proptest::test_runner::TestCaseResult {
     let corr = u64::MAX;
     let result = encode_frame(IpcCommand::Health, 0, corr, b"");
 
-    assert_ok!(result, "encode should succeed");
-    let Ok(frame) = result else {
-        panic!("encode should succeed")
-    };
+    let frame = result?;
 
     let corr_slice = frame.get(12..20);
-    assert_eq!(corr_slice, Some(corr.to_le_bytes().as_slice()));
+    let expected_bytes = corr.to_le_bytes();
+    proptest::prop_assert_eq!(corr_slice, Some(expected_bytes.as_slice()));
+    Ok(())
 }
 
 #[test]
@@ -672,23 +658,22 @@ fn adversarial_payload_len_4gb_rejected_as_too_large() {
 }
 
 #[test]
-fn adversarial_payload_len_one_over_default_max_rejected() {
+fn adversarial_payload_len_one_over_default_max_rejected() -> proptest::test_runner::TestCaseResult
+{
     let default_max = MaxPayloadBytes::DEFAULT.get();
-    let over_limit = match u32::try_from(default_max.saturating_add(1)) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
+    let over_limit = u32::try_from(default_max.saturating_add(1))?;
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, over_limit);
 
     let result = validate_frame_bounds(&header, MaxPayloadBytes::DEFAULT);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(IpcError::PayloadTooLarge {
             actual: default_max.saturating_add(1),
             limit: default_max,
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -702,16 +687,19 @@ fn adversarial_truncated_header_short_read_rejected() {
 }
 
 #[test]
-fn adversarial_truncated_header_23_bytes_rejected() {
+fn adversarial_truncated_header_23_bytes_rejected() -> proptest::test_runner::TestCaseResult {
     let Some(short_len) = IPC_HEADER_LEN.checked_sub(1) else {
-        panic!("IPC_HEADER_LEN should be > 0")
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "IPC_HEADER_LEN should be > 0",
+        ));
     };
     let data = vec![0u8; short_len];
     let mut cursor = std::io::Cursor::new(data);
 
     let result = read_frame_header(&mut cursor);
 
-    assert_eq!(result, Err(IpcError::HeaderDecodeFailed));
+    proptest::prop_assert_eq!(result, Err(IpcError::HeaderDecodeFailed));
+    Ok(())
 }
 
 #[test]
@@ -768,84 +756,106 @@ fn adversarial_garbage_postcard_payload_rejected() {
 }
 
 #[test]
-fn adversarial_encode_then_decode_roundtrip_submit_run_command() {
-    assert_payload_roundtrip(IpcCommand::SubmitRun);
+fn adversarial_encode_then_decode_roundtrip_submit_run_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_payload_roundtrip(IpcCommand::SubmitRun)?;
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_then_decode_roundtrip_submit_run_inline_command() {
-    assert_payload_roundtrip(IpcCommand::SubmitRunInline);
+fn adversarial_encode_then_decode_roundtrip_submit_run_inline_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_payload_roundtrip(IpcCommand::SubmitRunInline)?;
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_then_decode_roundtrip_cancel_run_command() {
-    assert_payload_roundtrip(IpcCommand::CancelRun);
+fn adversarial_encode_then_decode_roundtrip_cancel_run_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_payload_roundtrip(IpcCommand::CancelRun)?;
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_then_decode_roundtrip_inspect_run_command() {
-    assert_payload_roundtrip(IpcCommand::InspectRun);
+fn adversarial_encode_then_decode_roundtrip_inspect_run_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_payload_roundtrip(IpcCommand::InspectRun)?;
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_then_decode_roundtrip_list_events_command() {
-    assert_payload_roundtrip(IpcCommand::ListEvents);
+fn adversarial_encode_then_decode_roundtrip_list_events_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_payload_roundtrip(IpcCommand::ListEvents)?;
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_then_decode_roundtrip_answer_ask_command() {
-    assert_payload_roundtrip(IpcCommand::AnswerAsk);
+fn adversarial_encode_then_decode_roundtrip_answer_ask_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_payload_roundtrip(IpcCommand::AnswerAsk)?;
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_then_decode_roundtrip_complete_action_command() {
-    assert_payload_roundtrip(IpcCommand::CompleteAction);
+fn adversarial_encode_then_decode_roundtrip_complete_action_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_payload_roundtrip(IpcCommand::CompleteAction)?;
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_then_decode_roundtrip_fail_action_command() {
-    assert_payload_roundtrip(IpcCommand::FailAction);
+fn adversarial_encode_then_decode_roundtrip_fail_action_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_payload_roundtrip(IpcCommand::FailAction)?;
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_then_decode_roundtrip_drain_trace_command() {
-    assert_payload_roundtrip(IpcCommand::DrainTrace);
+fn adversarial_encode_then_decode_roundtrip_drain_trace_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_payload_roundtrip(IpcCommand::DrainTrace)?;
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_then_decode_roundtrip_health_command() {
-    assert_payload_roundtrip(IpcCommand::Health);
+fn adversarial_encode_then_decode_roundtrip_health_command() -> proptest::test_runner::TestCaseResult
+{
+    assert_payload_roundtrip(IpcCommand::Health)?;
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_then_decode_roundtrip_shutdown_command() {
-    assert_payload_roundtrip(IpcCommand::Shutdown);
+fn adversarial_encode_then_decode_roundtrip_shutdown_command()
+-> proptest::test_runner::TestCaseResult {
+    assert_payload_roundtrip(IpcCommand::Shutdown)?;
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_empty_payload_succeeds() {
+fn adversarial_encode_empty_payload_succeeds() -> proptest::test_runner::TestCaseResult {
     let payload: &[u8] = b"";
 
     let result = encode_frame(IpcCommand::Health, 0, 1, payload);
 
-    assert_ok!(result, "empty payload should encode");
-    let Ok(frame) = result else { return };
-    assert_eq!(frame.len(), IPC_HEADER_LEN);
+    let frame = result?;
+    proptest::prop_assert_eq!(frame.len(), IPC_HEADER_LEN);
+    Ok(())
 }
 
 #[test]
-fn adversarial_encode_payload_at_max_boundary_succeeds() {
+fn adversarial_encode_payload_at_max_boundary_succeeds() -> proptest::test_runner::TestCaseResult {
     let max = MaxPayloadBytes::DEFAULT.get();
     let payload = vec![0xAB_u8; max];
 
     let result = encode_frame(IpcCommand::SubmitRun, 0, 1, &payload);
 
-    assert_ok!(result, "max-size payload should encode");
-    let Ok(frame) = result else { return };
-    assert_eq!(
+    let frame = result?;
+    proptest::prop_assert_eq!(
         frame.len(),
         IPC_HEADER_LEN.checked_add(max).map_or(0, |v| v)
     );
+    Ok(())
 }
 
 #[test]
@@ -867,23 +877,23 @@ fn adversarial_read_frame_payload_bounded_enforces_limit() {
 }
 
 #[test]
-fn adversarial_read_frame_header_bounded_enforces_limit() {
+fn adversarial_read_frame_header_bounded_enforces_limit() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 50);
     let encoded = header.encode();
-    assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let encoded = encoded?;
     let mut cursor = std::io::Cursor::new(encoded.as_slice());
 
     let tiny_max = MaxPayloadBytes::new(std::num::NonZeroUsize::MIN);
     let result = read_frame_header_bounded(&mut cursor, tiny_max);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(IpcError::PayloadTooLarge {
             actual: 50,
             limit: 1,
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -905,26 +915,34 @@ fn adversarial_byte_order_swap_magic_rejected() {
 }
 
 #[test]
-fn encode_frame_produces_exact_byte_layout() {
+fn encode_frame_produces_exact_byte_layout() -> proptest::test_runner::TestCaseResult {
     let payload = b"hello";
-    let frame = encode_frame(IpcCommand::Health, 0x1234, 0xDEADBEEFCAFE, payload).unwrap();
+    let frame = encode_frame(IpcCommand::Health, 0x1234, 0xDEADBEEFCAFE, payload)?;
 
-    assert_eq!(frame.len(), IPC_HEADER_LEN + payload.len());
-    assert_eq!(&frame[0..4], &IPC_MAGIC.to_le_bytes());
-    assert_eq!(&frame[4..6], &crate::IPC_VERSION.to_le_bytes());
-    assert_eq!(&frame[6..8], &IpcCommand::Health.as_u16().to_le_bytes());
-    assert_eq!(&frame[20..24], &(payload.len() as u32).to_le_bytes());
-    assert_eq!(&frame[IPC_HEADER_LEN..], payload.as_slice());
+    proptest::prop_assert_eq!(frame.len(), IPC_HEADER_LEN + payload.len());
+    let expected_bytes = 0x1234u16.to_le_bytes();
+    proptest::prop_assert_eq!(frame.get(8..10), Some(expected_bytes.as_slice()));
+    let expected_bytes = IPC_MAGIC.to_le_bytes();
+    proptest::prop_assert_eq!(frame.get(0..4), Some(expected_bytes.as_slice()));
+    let expected_bytes = crate::IPC_VERSION.to_le_bytes();
+    proptest::prop_assert_eq!(frame.get(4..6), Some(expected_bytes.as_slice()));
+    let expected_bytes = IpcCommand::Health.as_u16().to_le_bytes();
+    proptest::prop_assert_eq!(frame.get(6..8), Some(expected_bytes.as_slice()));
+    let expected_bytes = (u32::try_from(payload.len())?).to_le_bytes();
+    proptest::prop_assert_eq!(frame.get(20..24), Some(expected_bytes.as_slice()));
+    proptest::prop_assert_eq!(frame.get(IPC_HEADER_LEN..), Some(payload.as_slice()));
+    Ok(())
 }
 
 #[test]
-fn encode_frame_with_large_u32_payload_length() {
+fn encode_frame_with_large_u32_payload_length() -> proptest::test_runner::TestCaseResult {
     let payload = vec![0xCC_u8; 70000];
     let result = encode_frame(IpcCommand::SubmitRun, 0, 1, &payload);
-    assert_ok!(result, "encode should succeed for large payload");
-    let Ok(frame) = result else { return };
+    let frame = result?;
     let len_slice = frame.get(20..24);
-    assert_eq!(len_slice, Some(70000u32.to_le_bytes().as_slice()));
+    let expected_bytes = 70000u32.to_le_bytes();
+    proptest::prop_assert_eq!(len_slice, Some(expected_bytes.as_slice()));
+    Ok(())
 }
 
 #[test]
@@ -948,52 +966,43 @@ fn validate_frame_magic_with_exactly_four_bytes_wrong_magic() {
 }
 
 #[test]
-fn validate_frame_bounds_with_exactly_max_payload() {
+fn validate_frame_bounds_with_exactly_max_payload() -> proptest::test_runner::TestCaseResult {
     let max = MaxPayloadBytes::DEFAULT.get();
-    let payload_len = match u32::try_from(max) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
+    let payload_len = u32::try_from(max)?;
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, payload_len);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         validate_frame_bounds(&header, MaxPayloadBytes::DEFAULT),
         Ok(())
     );
+    Ok(())
 }
 
 #[test]
-fn validate_frame_bounds_with_default_max_plus_one() {
+fn validate_frame_bounds_with_default_max_plus_one() -> proptest::test_runner::TestCaseResult {
     let default_max = MaxPayloadBytes::DEFAULT.get();
-    let over_limit = match u32::try_from(default_max.saturating_add(1)) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
+    let over_limit = u32::try_from(default_max.saturating_add(1))?;
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, over_limit);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         validate_frame_bounds(&header, MaxPayloadBytes::DEFAULT),
         Err(IpcError::PayloadTooLarge {
             actual: default_max.saturating_add(1),
             limit: default_max,
         })
     );
+    Ok(())
 }
 
 #[test]
-fn read_frame_header_with_exact_header_bytes() {
+fn read_frame_header_with_exact_header_bytes() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 42, 0);
     let encoded = header.encode();
-    assert_ok!(encoded);
-    let Ok(encoded) = encoded else {
-        panic!("header should encode")
-    };
+    let encoded = encoded?;
     let mut cursor = std::io::Cursor::new(encoded.as_slice());
     let result = read_frame_header(&mut cursor);
-    assert_ok!(result);
-    let Ok(decoded) = result else {
-        panic!("header should decode")
-    };
-    assert_eq!(decoded.command, IpcCommand::Health);
-    assert_eq!(decoded.correlation, 42);
+    let decoded = result?;
+    proptest::prop_assert_eq!(decoded.command, IpcCommand::Health);
+    proptest::prop_assert_eq!(decoded.correlation, 42);
+    Ok(())
 }
 
 #[test]
@@ -1005,115 +1014,105 @@ fn read_frame_header_with_zero_bytes() {
 }
 
 #[test]
-fn read_frame_header_bounded_with_payload_within_max() {
+fn read_frame_header_bounded_with_payload_within_max() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 100);
     let encoded = header.encode();
-    assert_ok!(encoded);
-    let Ok(encoded) = encoded else {
-        panic!("header should encode")
-    };
+    let encoded = encoded?;
     let mut cursor = std::io::Cursor::new(encoded.as_slice());
     let result = read_frame_header_bounded(&mut cursor, MaxPayloadBytes::DEFAULT);
-    assert_ok!(result);
-    let Ok(decoded) = result else {
-        panic!("header should decode")
-    };
-    assert_eq!(decoded.payload_len, 100);
+    let decoded = result?;
+    proptest::prop_assert_eq!(decoded.payload_len, 100);
+    Ok(())
 }
 
 #[test]
-fn read_frame_payload_bounded_with_payload_within_max() {
+fn read_frame_payload_bounded_with_payload_within_max() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 4);
     let payload_data = b"test";
     let mut cursor = std::io::Cursor::new(payload_data.as_slice());
     let result = read_frame_payload_bounded(&mut cursor, &header, MaxPayloadBytes::DEFAULT);
-    assert_ok!(result);
-    let Ok(payload) = result else { return };
-    assert_eq!(payload.as_slice(), b"test");
+    let payload = result?;
+    proptest::prop_assert_eq!(payload.as_slice(), b"test");
+    Ok(())
 }
 
 #[test]
-fn write_frame_produces_correct_frame_bytes() {
+fn write_frame_produces_correct_frame_bytes() -> proptest::test_runner::TestCaseResult {
     let mut writer = Vec::new();
     let payload = b"hello";
     let result = write_frame(&mut writer, IpcCommand::Health, 0x1234, 42, payload);
-    assert_ok!(result);
-    assert_eq!(writer.len(), IPC_HEADER_LEN + payload.len());
+    result?;
+    proptest::prop_assert_eq!(writer.len(), IPC_HEADER_LEN + payload.len());
     let magic_slice = writer.get(..4);
-    assert_eq!(magic_slice, Some(crate::IPC_MAGIC.to_le_bytes().as_slice()));
+    let expected_bytes = crate::IPC_MAGIC.to_le_bytes();
+    proptest::prop_assert_eq!(magic_slice, Some(expected_bytes.as_slice()));
     let flags_slice = writer.get(8..10);
-    assert_eq!(flags_slice, Some(0x1234u16.to_le_bytes().as_slice()));
+    let expected_bytes = 0x1234u16.to_le_bytes();
+    proptest::prop_assert_eq!(flags_slice, Some(expected_bytes.as_slice()));
     let corr_slice = writer.get(12..20);
-    assert_eq!(corr_slice, Some(42u64.to_le_bytes().as_slice()));
+    let expected_bytes = 42u64.to_le_bytes();
+    proptest::prop_assert_eq!(corr_slice, Some(expected_bytes.as_slice()));
     let len_slice = writer.get(20..24);
-    assert_eq!(len_slice, Some(5u32.to_le_bytes().as_slice()));
+    let expected_bytes = 5u32.to_le_bytes();
+    proptest::prop_assert_eq!(len_slice, Some(expected_bytes.as_slice()));
     let payload_slice = writer.get(IPC_HEADER_LEN..);
-    assert_eq!(payload_slice, Some(payload.as_slice()));
+    proptest::prop_assert_eq!(payload_slice, Some(payload.as_slice()));
+    Ok(())
 }
 
 #[test]
-fn write_frame_with_empty_payload_produces_header_only_frame() {
+fn write_frame_with_empty_payload_produces_header_only_frame()
+-> proptest::test_runner::TestCaseResult {
     let mut writer = Vec::new();
     let result = write_frame(&mut writer, IpcCommand::Shutdown, 0, 99, b"");
-    assert_ok!(result);
-    assert_eq!(writer.len(), IPC_HEADER_LEN);
+    result?;
+    proptest::prop_assert_eq!(writer.len(), IPC_HEADER_LEN);
     let header_slice = match writer.get(..IPC_HEADER_LEN) {
         Some(s) => s,
-        None => return,
+        None => return Err(proptest::test_runner::TestCaseError::fail("overflow")),
     };
-    let header_arr: [u8; IPC_HEADER_LEN] = match header_slice.try_into() {
-        Ok(h) => h,
-        Err(_) => return,
-    };
+    let header_arr: [u8; IPC_HEADER_LEN] = header_slice.try_into()?;
     let header = decode_frame_header(&header_arr);
-    assert_ok!(header);
-    let Ok(header) = header else { return };
-    assert_eq!(header.command, IpcCommand::Shutdown);
-    assert_eq!(header.correlation, 99);
-    assert_eq!(header.payload_len, 0);
+    let header = header?;
+    proptest::prop_assert_eq!(header.command, IpcCommand::Shutdown);
+    proptest::prop_assert_eq!(header.correlation, 99);
+    proptest::prop_assert_eq!(header.payload_len, 0);
+    Ok(())
 }
 
 #[test]
-fn read_frame_payload_with_zero_length_payload() {
+fn read_frame_payload_with_zero_length_payload() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 0);
     let empty_data: &[u8] = b"";
     let mut cursor = std::io::Cursor::new(empty_data);
     let result = read_frame_payload(&mut cursor, &header);
-    assert_ok!(result);
-    let Ok(payload) = result else {
-        panic!("payload should read")
-    };
-    assert_eq!(payload.len(), 0);
+    let payload = result?;
+    proptest::prop_assert_eq!(payload.len(), 0);
+    Ok(())
 }
 
 #[test]
-fn encode_frame_with_all_flags_set() {
+fn encode_frame_with_all_flags_set() -> proptest::test_runner::TestCaseResult {
     let result = encode_frame(IpcCommand::Health, u16::MAX, 1, b"");
-    assert_ok!(result);
-    let Ok(frame) = result else {
-        panic!("encode should succeed")
-    };
+    let frame = result?;
     let flags_slice = frame.get(8..10);
-    assert_eq!(flags_slice, Some(u16::MAX.to_le_bytes().as_slice()));
+    let expected_bytes = u16::MAX.to_le_bytes();
+    proptest::prop_assert_eq!(flags_slice, Some(expected_bytes.as_slice()));
+    Ok(())
 }
 
 #[test]
-fn decode_frame_header_preserves_all_fields() {
+fn decode_frame_header_preserves_all_fields() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::SubmitRun, 0x00CD, 0x1234_5678_9ABC_DEF0, 4096);
     let encoded = header.encode();
-    assert_ok!(encoded);
-    let Ok(encoded) = encoded else {
-        panic!("header should encode")
-    };
+    let encoded = encoded?;
     let decoded = decode_frame_header(&encoded);
-    assert_ok!(decoded);
-    let Ok(decoded) = decoded else {
-        panic!("header should decode")
-    };
-    assert_eq!(decoded.command, IpcCommand::SubmitRun);
-    assert_eq!(decoded.flags, 0x00CD);
-    assert_eq!(decoded.correlation, 0x1234_5678_9ABC_DEF0);
-    assert_eq!(decoded.payload_len, 4096);
+    let decoded = decoded?;
+    proptest::prop_assert_eq!(decoded.command, IpcCommand::SubmitRun);
+    proptest::prop_assert_eq!(decoded.flags, 0x00CD);
+    proptest::prop_assert_eq!(decoded.correlation, 0x1234_5678_9ABC_DEF0);
+    proptest::prop_assert_eq!(decoded.payload_len, 4096);
+    Ok(())
 }
 
 #[test]
@@ -1141,14 +1140,11 @@ fn read_frame_header_bounded_rejects_short_reader() {
 }
 
 #[test]
-fn write_frame_rejects_failing_writer() {
+fn write_frame_rejects_failing_writer() -> proptest::test_runner::TestCaseResult {
     struct FailingWriter;
     impl std::io::Write for FailingWriter {
         fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "write failed",
-            ))
+            Err(std::io::Error::other("write failed"))
         }
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
@@ -1156,10 +1152,13 @@ fn write_frame_rejects_failing_writer() {
     }
     let mut writer = FailingWriter;
     let result = write_frame(&mut writer, IpcCommand::Health, 0, 1, b"");
-    assert_eq!(result, Err(IpcError::HeaderEncodeFailed));
+    proptest::prop_assert_eq!(result, Err(IpcError::HeaderEncodeFailed));
     let Ok(()) = writer.flush() else {
-        panic!("FailingWriter flush should succeed after write_frame error");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "FailingWriter flush should succeed after write_frame error",
+        ));
     };
+    Ok(())
 }
 
 #[test]

@@ -43,20 +43,22 @@ fn ipc_error_payload_length_out_of_range_display() {
 }
 
 #[test]
-fn ut_u32_to_usize_conversion_succeeds_for_valid_values() {
+fn ut_u32_to_usize_conversion_succeeds_for_valid_values() -> proptest::test_runner::TestCaseResult {
     let values = [0u32, 1, 100, u32::MAX];
     for value in values {
         let result = crate::u32_to_usize(value);
-        assert!(
+        proptest::prop_assert!(
             result.is_ok(),
             "u32_to_usize({value}) should succeed on this platform"
         );
-        let converted = result.unwrap();
-        assert_eq!(
-            converted as u32, value,
+        let converted = result?;
+        proptest::prop_assert_eq!(
+            u32::try_from(converted)?,
+            value,
             "round-trip u32->usize->u32 should preserve value"
         );
     }
+    Ok(())
 }
 
 #[test]
@@ -284,7 +286,6 @@ fn ipc_error_diagnostic_code_response_decode_failed() {
     );
 }
 
-
 #[test]
 fn adversarial_cancel_run_with_run_id_zero_encoded_rejected_by_runtime() {
     let payload = IpcPayload::CancelRun {
@@ -487,25 +488,25 @@ fn adversarial_decode_frame_rejects_oversized_payload_bytes() {
 }
 
 #[test]
-fn adversarial_encode_health_at_exact_bound_succeeds() -> Result<(), IpcError> {
+fn adversarial_encode_health_at_exact_bound_succeeds() -> proptest::test_runner::TestCaseResult {
     let payload = IpcPayload::Health;
     let tiny_max = MaxPayloadBytes::new(std::num::NonZeroUsize::MIN);
 
     let encoded = encode_payload(&payload, tiny_max)?;
-    assert_eq!(encoded.bytes().len(), tiny_max.get());
-    assert_eq!(decode_payload(&encoded), Ok(payload));
+    proptest::prop_assert_eq!(encoded.bytes().len(), tiny_max.get());
+    proptest::prop_assert_eq!(decode_payload(&encoded), Ok(payload));
     Ok(())
 }
 
 #[test]
-fn adversarial_encode_payload_exceeding_bound_rejected() -> Result<(), IpcError> {
+fn adversarial_encode_payload_exceeding_bound_rejected() -> proptest::test_runner::TestCaseResult {
     let payload = IpcPayload::CancelRun {
         run_id: RunId::new(1),
     };
     let tiny_max = MaxPayloadBytes::new(std::num::NonZeroUsize::MIN);
     let raw = postcard::to_allocvec(&payload).map_err(|_| IpcError::PayloadEncodeFailed)?;
-    assert!(raw.len() > tiny_max.get());
-    assert_eq!(
+    proptest::prop_assert!(raw.len() > tiny_max.get());
+    proptest::prop_assert_eq!(
         encode_payload(&payload, tiny_max),
         Err(IpcError::PayloadTooLarge {
             actual: raw.len(),
@@ -632,28 +633,24 @@ fn adversarial_submit_run_payload_with_zero_workflow_roundtrips() {
     assert_eq!(decode_payload(&encoded), Ok(payload));
 }
 
-
 #[test]
-fn frame_validation_oversized_payload_exceeding_default_max_returns_error() {
+fn frame_validation_oversized_payload_exceeding_default_max_returns_error()
+-> proptest::test_runner::TestCaseResult {
     let default_max = MaxPayloadBytes::DEFAULT.get();
-    let over_limit = match u32::try_from(default_max.saturating_add(1)) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
+    let over_limit = u32::try_from(default_max.saturating_add(1))?;
     let header = IpcFrameHeader::new(IpcCommand::SubmitRun, 0, 1, over_limit);
 
-    let encoded = header.encode();
-    assert_ok!(encoded, "header should encode");
-    let Ok(encoded) = encoded else { return };
+    let encoded = header.encode()?;
     let result = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Err(IpcError::PayloadTooLarge {
             actual: default_max.saturating_add(1),
             limit: default_max,
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -848,24 +845,20 @@ fn frame_validation_roundtrip_all_commands_preserve_command_identity() {
 }
 
 #[test]
-fn frame_validation_payload_at_exact_max_boundary_succeeds() {
+fn frame_validation_payload_at_exact_max_boundary_succeeds() -> proptest::test_runner::TestCaseResult
+{
     let max = MaxPayloadBytes::DEFAULT.get();
-    let payload_len = match u32::try_from(max) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
+    let payload_len = u32::try_from(max)?;
     let header = IpcFrameHeader::new(IpcCommand::SubmitRun, 0, 1, payload_len);
-    let encoded = header.encode();
-    assert_ok!(encoded, "header should encode");
-    let Ok(encoded) = encoded else { return };
+    let encoded = header.encode()?;
     let payload = Bytes::from(vec![0u8; max]);
 
     let result = decode_frame(&encoded, payload, MaxPayloadBytes::DEFAULT);
 
-    assert_ok!(result, "frame at exact max boundary should decode");
-    let Ok(frame) = result else { return };
-    assert_eq!(frame.header().payload_len, payload_len);
-    assert_eq!(frame.payload().bytes().len(), max);
+    let frame = result?;
+    proptest::prop_assert_eq!(frame.header().payload_len, payload_len);
+    proptest::prop_assert_eq!(frame.payload().bytes().len(), max);
+    Ok(())
 }
 
 #[test]
@@ -889,4 +882,3 @@ fn frame_validation_read_frame_payload_bounded_rejects_truncated_data() {
 
     assert_eq!(result, Err(IpcError::PayloadDecodeFailed));
 }
-

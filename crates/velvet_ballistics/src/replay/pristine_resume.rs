@@ -265,8 +265,48 @@ pub(super) fn run_pristine_resume(
 }
 
 #[cfg(test)]
-#[path = "pristine_resume_tests.rs"]
-mod tests;
+mod tests {
+    use super::super::pristine_resume_tests as cases;
+    use vb_core::RunId;
+
+    // Exercise the same admission and error checks at the largest representable run ID.
+
+    #[test]
+    fn rejected_pristine_routes_keep_the_exact_original_error() -> Result<(), String> {
+        cases::check_rejected_pristine_routes_keep_the_exact_original_error(RunId::new(u64::MAX))
+    }
+
+    #[test]
+    fn pristine_selector_rejects_each_run_and_sequence_mismatch() -> Result<(), String> {
+        cases::check_pristine_selector_rejects_each_run_and_sequence_mismatch(RunId::new(u64::MAX))
+    }
+
+    #[test]
+    fn pristine_selector_requires_resume_command_for_both_candidate_errors() -> Result<(), String> {
+        cases::check_pristine_selector_requires_resume_command_for_both_candidate_errors(
+            RunId::new(u64::MAX),
+        )
+    }
+
+    #[test]
+    fn pristine_selector_rejects_reordered_and_single_headers() -> Result<(), String> {
+        cases::check_pristine_selector_rejects_reordered_and_single_headers(RunId::new(u64::MAX))
+    }
+
+    #[test]
+    fn pristine_selector_rejects_missing_zero_and_duplicate_origins() -> Result<(), String> {
+        cases::check_pristine_selector_rejects_missing_zero_and_duplicate_origins(RunId::new(
+            u64::MAX,
+        ))
+    }
+
+    #[test]
+    fn pristine_selector_rejects_unbound_input_and_unverified_policy() -> Result<(), String> {
+        cases::check_pristine_selector_rejects_unbound_input_and_unverified_policy(RunId::new(
+            u64::MAX,
+        ))
+    }
+}
 
 #[cfg(test)]
 #[path = "pristine_resume_compat_tests.rs"]

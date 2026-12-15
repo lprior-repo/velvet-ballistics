@@ -1,16 +1,21 @@
+#[cfg(test)]
+#[macro_use]
+#[path = "../support/test_assertions.rs"]
+mod test_assertions;
+
 use std::{fs, process::Command};
 use vb_core::{RunId, SlotValue, Taint};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn report(output: &std::process::Output) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    assert_eq!(
+    check_assert_eq!(
         output.status.code(),
         Some(0),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(output.stderr, b"");
+    check_assert_eq!(output.stderr, b"");
     Ok(serde_saphyr::from_str(std::str::from_utf8(
         &output.stdout,
     )?)?)
@@ -53,14 +58,17 @@ fn examples_bind_ordinary_inputs_before_one_or_more_secret_roots() -> TestResult
                 .env_remove("VB_CLI_EXAMPLE_SECRET_B")
                 .output()?;
             let doc = report(&output)?;
-            assert_eq!(doc.get("success"), Some(&serde_json::Value::Bool(true)));
-            assert_eq!(doc["profile"], profile);
+            check_assert_eq!(doc.get("success"), Some(&serde_json::Value::Bool(true)));
+            check_assert_eq!(*doc.get("profile").ok_or("missing profile")?, profile);
             let mut checks = vec!["yaml_parse", "compilation", "ir_validation"];
             if profile != "quick" {
                 checks.extend(["budget_computation", "boundedness_policy"]);
             }
             checks.push("examples");
-            assert_eq!(doc["checks"], serde_json::to_value(checks)?);
+            check_assert_eq!(
+                *doc.get("checks").ok_or("missing checks")?,
+                serde_json::to_value(checks)?
+            );
         }
     }
     Ok(())
@@ -89,9 +97,9 @@ fn explicit_nullable_null_executes_both_run_commands() -> TestResult {
                 .arg(&db)
                 .output()?;
             let doc = report(&output)?;
-            assert_eq!(doc["status"], "completed");
-            assert_eq!(
-                doc["runtime"],
+            check_assert_eq!(*doc.get("status").ok_or("missing status")?, "completed");
+            check_assert_eq!(
+                *doc.get("runtime").ok_or("missing runtime")?,
                 serde_json::json!({"submitted": 1, "completed": 1, "failed": 0, "steps": 2})
             );
             let events =
@@ -103,7 +111,7 @@ fn explicit_nullable_null_executes_both_run_commands() -> TestResult {
                     _ => None,
                 })
                 .collect::<Vec<_>>();
-            assert_eq!(results, vec![vb_core::SlotIdx::new(0)]);
+            check_assert_eq!(results, vec![vb_core::SlotIdx::new(0)]);
             let result_slot = results.first().ok_or("result")?;
             let payload = events
                 .iter()
@@ -117,7 +125,7 @@ fn explicit_nullable_null_executes_both_run_commands() -> TestResult {
                     _ => None,
                 })
                 .ok_or("missing result value evidence")?;
-            assert_eq!(postcard::from_bytes::<SlotValue>(payload)?, SlotValue::Null);
+            check_assert_eq!(postcard::from_bytes::<SlotValue>(payload)?, SlotValue::Null);
         }
     }
     Ok(())
@@ -145,16 +153,21 @@ fn explicit_nullable_null_survives_public_submit_admission() -> TestResult {
                 .args(["--durability", mode, "--emit", "yaml"])
                 .output()?;
             let doc = report(&output)?;
-            assert_eq!(doc["status"], "submitted");
-            let run = RunId::new(doc["run_id"].as_u64().ok_or("run id")?);
+            check_assert_eq!(*doc.get("status").ok_or("missing status")?, "submitted");
+            let run = RunId::new(
+                doc.get("run_id")
+                    .ok_or("missing run_id")?
+                    .as_u64()
+                    .ok_or("run id")?,
+            );
             let journal = vb_storage::FjallJournal::open(&db, None)?;
             let retained = journal.run_inputs(run)?.ok_or("retained inputs")?;
             let slot = workflow.input_slots().first().ok_or("input")?.slot;
-            assert_eq!(retained.inputs(), &[(slot, SlotValue::Null)]);
+            check_assert_eq!(retained.inputs(), &[(slot, SlotValue::Null)]);
             retained.validate_workflow(&workflow)?;
             let mut frame = vb_core::new_run_frame(run, &workflow)?;
             vb_runtime::shard::helpers::seed_input_slots(&mut frame, retained.inputs(), &workflow)?;
-            assert_eq!(
+            check_assert_eq!(
                 vb_core::engine::run_until_blocked(
                     &workflow,
                     &mut frame,
@@ -193,16 +206,16 @@ fn nonnullable_null_remains_rejected_by_every_cli_caller() -> TestResult {
             .args(["--durability", "strict", "--db"])
             .arg(&db)
             .output()?;
-        assert_eq!(output.status.code(), Some(code));
-        assert_eq!(output.stdout, b"");
-        assert_eq!(
+        check_assert_eq!(output.status.code(), Some(code));
+        check_assert_eq!(output.stdout, b"");
+        check_assert_eq!(
             String::from_utf8(output.stderr)?,
             format!(
                 "INPUT_MAPPING_FAILED: slot {:?} value kind mismatch, expected I64\n",
                 workflow.input_slots().first().ok_or("input")?.slot
             )
         );
-        assert!(!db.try_exists()?);
+        check_condition!(!db.try_exists()?);
     }
     Ok(())
 }

@@ -9,15 +9,17 @@ fn limits() -> Result<DecodeLimits, DecodeError> {
 }
 
 #[test]
-fn workflow_count_is_exact_and_accepts_zero() -> Result<(), DecodeError> {
+fn workflow_count_is_exact_and_accepts_zero() -> proptest::test_runner::TestCaseResult {
     for value in [0_i64, 42, 9_007_199_254_740_993, i64::MAX] {
         let body = format!("{{\"total_count\":{value},\"workflows\":[]}}");
-        assert_eq!(
-            decode_workflow_count_body(body.as_bytes(), limits()?)?.get(),
+        proptest::prop_assert_eq!(
+            decode_workflow_count_body(body.as_bytes(), limits().map_err(crate::fixture_error)?)
+                .map_err(crate::fixture_error)?
+                .get(),
             value
         );
     }
-    assert_eq!(
+    proptest::prop_assert_eq!(
         WorkflowCount::try_from(-1),
         Err(DecodeError::WorkflowCountOutOfRange)
     );
@@ -25,26 +27,30 @@ fn workflow_count_is_exact_and_accepts_zero() -> Result<(), DecodeError> {
 }
 
 #[test]
-fn workflow_count_rejects_duplicates_wrong_types_and_ranges() -> Result<(), DecodeError> {
-    assert_eq!(
-        decode_workflow_count_body(br#"{"total_count":0,"total_\u0063ount":1}"#, limits()?),
+fn workflow_count_rejects_duplicates_wrong_types_and_ranges()
+-> proptest::test_runner::TestCaseResult {
+    proptest::prop_assert_eq!(
+        decode_workflow_count_body(
+            br#"{"total_count":0,"total_\u0063ount":1}"#,
+            limits().map_err(crate::fixture_error)?
+        ),
         Err(DecodeError::DuplicateWorkflowCount)
     );
-    assert_eq!(
-        decode_workflow_count_body(br#"{"id":42}"#, limits()?),
+    proptest::prop_assert_eq!(
+        decode_workflow_count_body(br#"{"id":42}"#, limits().map_err(crate::fixture_error)?),
         Err(DecodeError::MissingWorkflowCount)
     );
     for token in ["-0", "-1", "9223372036854775808", "18446744073709551616"] {
         let body = format!("{{\"total_count\":{token}}}");
-        assert_eq!(
-            decode_workflow_count_body(body.as_bytes(), limits()?),
+        proptest::prop_assert_eq!(
+            decode_workflow_count_body(body.as_bytes(), limits().map_err(crate::fixture_error)?),
             Err(DecodeError::WorkflowCountOutOfRange)
         );
     }
     for token in ["null", "true", "1.0", "1e0", "\"1\""] {
         let body = format!("{{\"total_count\":{token}}}");
-        assert_eq!(
-            decode_workflow_count_body(body.as_bytes(), limits()?),
+        proptest::prop_assert_eq!(
+            decode_workflow_count_body(body.as_bytes(), limits().map_err(crate::fixture_error)?),
             Err(DecodeError::InvalidWorkflowCount)
         );
     }
@@ -52,80 +58,113 @@ fn workflow_count_rejects_duplicates_wrong_types_and_ranges() -> Result<(), Deco
 }
 
 #[test]
-fn workflow_count_requires_complete_bounded_body() -> Result<(), DecodeError> {
+fn workflow_count_requires_complete_bounded_body() -> proptest::test_runner::TestCaseResult {
     for body in [
         br#"{"total_count":42}{}"#.as_slice(),
         br#"{"total_count":42,"workflows":["#,
     ] {
-        assert_eq!(
-            decode_workflow_count_body(body, limits()?),
+        proptest::prop_assert_eq!(
+            decode_workflow_count_body(body, limits().map_err(crate::fixture_error)?),
             Err(DecodeError::InvalidJson)
         );
     }
-    assert_eq!(
-        decode_workflow_count_body(br#"{"total_count":42}"#, DecodeLimits::new(32, 2, 2, 16)?),
+    proptest::prop_assert_eq!(
+        decode_workflow_count_body(
+            br#"{"total_count":42}"#,
+            DecodeLimits::new(32, 2, 2, 16).map_err(crate::fixture_error)?
+        ),
         Err(DecodeError::NodeLimit)
     );
     Ok(())
 }
 
 #[test]
-fn workflow_count_digest_binds_destination_and_each_resource_limit() -> crate::Result<()> {
+fn workflow_count_digest_binds_destination_and_each_resource_limit()
+-> proptest::test_runner::TestCaseResult {
     let digest = |repository: &RepositoryRef, peer, http, decode| {
         WorkflowCountAction::new(repository, peer, http, decode)?.request_digest()
     };
-    let repository = RepositoryRef::new("owner", "repo")?;
+    let repository = RepositoryRef::new("owner", "repo").map_err(crate::fixture_error)?;
     let peer = SocketAddr::from(([1, 1, 1, 1], 443));
-    let http = HttpLimits::new(1024, 2048, Duration::from_secs(1))?;
-    let decode = DecodeLimits::new(1024, 8, 128, 128)?;
-    let original = digest(&repository, peer, http, decode)?;
-    assert_eq!(original, digest(&repository, peer, http, decode)?);
+    let http = HttpLimits::new(1024, 2048, Duration::from_secs(1)).map_err(crate::fixture_error)?;
+    let decode = DecodeLimits::new(1024, 8, 128, 128).map_err(crate::fixture_error)?;
+    let original = digest(&repository, peer, http, decode).map_err(crate::fixture_error)?;
+    proptest::prop_assert_eq!(
+        original,
+        digest(&repository, peer, http, decode).map_err(crate::fixture_error)?
+    );
     for (field, changed) in [
-        ("owner", RepositoryRef::new("other-owner", "repo")?),
-        ("repository", RepositoryRef::new("owner", "other-repo")?),
+        (
+            "owner",
+            RepositoryRef::new("other-owner", "repo").map_err(crate::fixture_error)?,
+        ),
+        (
+            "repository",
+            RepositoryRef::new("owner", "other-repo").map_err(crate::fixture_error)?,
+        ),
     ] {
-        assert_ne!(original, digest(&changed, peer, http, decode)?, "{field}");
+        proptest::prop_assert_ne!(
+            original,
+            digest(&changed, peer, http, decode).map_err(crate::fixture_error)?,
+            "{}",
+            field
+        );
     }
-    assert_ne!(
+    proptest::prop_assert_ne!(
         original,
         digest(
             &repository,
             SocketAddr::from(([1, 1, 1, 2], 443)),
             http,
             decode
-        )?,
+        )
+        .map_err(crate::fixture_error)?,
         "pinned peer"
     );
     for (field, changed) in [
         (
             "HTTP body bytes",
-            HttpLimits::new(1025, 2048, Duration::from_secs(1))?,
+            HttpLimits::new(1025, 2048, Duration::from_secs(1)).map_err(crate::fixture_error)?,
         ),
         (
             "HTTP header bytes",
-            HttpLimits::new(1024, 2049, Duration::from_secs(1))?,
+            HttpLimits::new(1024, 2049, Duration::from_secs(1)).map_err(crate::fixture_error)?,
         ),
         (
             "HTTP deadline",
-            HttpLimits::new(1024, 2048, Duration::from_secs(2))?,
+            HttpLimits::new(1024, 2048, Duration::from_secs(2)).map_err(crate::fixture_error)?,
         ),
     ] {
-        assert_ne!(
+        proptest::prop_assert_ne!(
             original,
-            digest(&repository, peer, changed, decode)?,
-            "{field}"
+            digest(&repository, peer, changed, decode).map_err(crate::fixture_error)?,
+            "{}",
+            field
         );
     }
     for (field, changed) in [
-        ("JSON body bytes", DecodeLimits::new(1025, 8, 128, 128)?),
-        ("JSON depth", DecodeLimits::new(1024, 9, 128, 128)?),
-        ("JSON nodes", DecodeLimits::new(1024, 8, 129, 128)?),
-        ("JSON string bytes", DecodeLimits::new(1024, 8, 128, 129)?),
+        (
+            "JSON body bytes",
+            DecodeLimits::new(1025, 8, 128, 128).map_err(crate::fixture_error)?,
+        ),
+        (
+            "JSON depth",
+            DecodeLimits::new(1024, 9, 128, 128).map_err(crate::fixture_error)?,
+        ),
+        (
+            "JSON nodes",
+            DecodeLimits::new(1024, 8, 129, 128).map_err(crate::fixture_error)?,
+        ),
+        (
+            "JSON string bytes",
+            DecodeLimits::new(1024, 8, 128, 129).map_err(crate::fixture_error)?,
+        ),
     ] {
-        assert_ne!(
+        proptest::prop_assert_ne!(
             original,
-            digest(&repository, peer, http, changed)?,
-            "{field}"
+            digest(&repository, peer, http, changed).map_err(crate::fixture_error)?,
+            "{}",
+            field
         );
     }
     Ok(())

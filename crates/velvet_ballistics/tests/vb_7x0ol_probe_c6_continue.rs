@@ -1,3 +1,8 @@
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use std::{fs, num::NonZeroUsize, path::Path, process::Command, sync::Arc};
 use vb_core::RuntimePolicy;
 use vb_core::{RunId, SlotIdx, SlotValue};
@@ -35,14 +40,14 @@ fn submit(yaml: &Path, input: &Path, db: &Path) -> Result<RunId, Box<dyn std::er
         .arg(db)
         .args(["--durability", "journaled", "--emit", "yaml"])
         .output()?;
-    assert_eq!(
+    check_assert_eq!(
         result.status.code(),
         Some(0),
         "submit failed: {}",
         String::from_utf8_lossy(&result.stderr)
     );
     let receipt: serde_json::Value = serde_saphyr::from_str(&String::from_utf8(result.stdout)?)?;
-    assert_eq!(
+    check_assert_eq!(
         receipt.get("status").and_then(serde_json::Value::as_str),
         Some("submitted")
     );
@@ -79,7 +84,7 @@ fn recovered_run_continues_to_exact_finish_result_slot() -> TestResult {
             .find(|(slot, _)| *slot == SlotIdx::ZERO)
             .map(|(_, v)| *v)
             .ok_or("missing input slot 0")?;
-        assert_eq!(input_slot, SlotValue::I64(value));
+        check_assert_eq!(input_slot, SlotValue::I64(value));
 
         let storage_journal = Arc::new(StorageRuntimeJournal::journaled(fjall_journal.clone()));
         let mut runtime = Runtime::new(shard_count(1)?, journaled_config(), storage_journal)?;
@@ -94,7 +99,7 @@ fn recovered_run_continues_to_exact_finish_result_slot() -> TestResult {
                 _ => None,
             })
             .ok_or("expected RunFinished after recover_and_resume + tick")?;
-        assert_eq!(
+        check_assert_eq!(
             finished,
             SlotIdx::ZERO,
             "finish result slot must reference the retained input slot"

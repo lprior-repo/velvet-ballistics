@@ -1,5 +1,10 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use serde_json::Value;
 use std::ffi::OsStr;
 use std::process::Output;
@@ -78,7 +83,7 @@ fn agent_context_has_required_top_level_fields() {
 }
 
 #[test]
-fn agent_context_has_agent_context_command() -> Result<(), &'static str> {
+fn agent_context_has_agent_context_command() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_cli(&[OsStr::new("agent-context")]);
     let actual = parse_json(&output.stdout, "stdout");
 
@@ -86,7 +91,7 @@ fn agent_context_has_agent_context_command() -> Result<(), &'static str> {
         .get("commands")
         .and_then(Value::as_object)
         .ok_or("commands must be an object")?;
-    assert!(
+    check_condition!(
         commands.contains_key("agent-context"),
         "commands must include agent-context"
     );

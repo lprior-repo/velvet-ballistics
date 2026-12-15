@@ -39,7 +39,7 @@ impl Write for ScriptedWriter {
 
 #[test]
 fn partial_write_characterization_preserves_suffix_order_and_readiness()
--> Result<(), IpcServerError> {
+-> proptest::test_runner::TestCaseResult {
     let mut writer = ScriptedWriter::new([
         Ok(2),
         Err(io::Error::from(ErrorKind::WouldBlock)),
@@ -50,50 +50,59 @@ fn partial_write_characterization_preserves_suffix_order_and_readiness()
     let mut pending = vec![0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98];
     let mut ready = true;
 
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         write_pending_bytes(&mut writer, &mut pending, &mut ready)?,
         WriteResult::Wrote
     ));
-    assert_eq!(writer.accepted, [0x10, 0x21]);
-    assert_eq!(pending, [0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98]);
-    assert!(ready);
+    proptest::prop_assert_eq!(writer.accepted.as_slice(), &[0x10, 0x21]);
+    proptest::prop_assert_eq!(
+        pending.as_slice(),
+        &[0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98]
+    );
+    proptest::prop_assert!(ready);
 
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         write_pending_bytes(&mut writer, &mut pending, &mut ready)?,
         WriteResult::WouldBlock
     ));
-    assert_eq!(writer.accepted, [0x10, 0x21]);
-    assert_eq!(pending, [0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98]);
-    assert!(!ready);
+    proptest::prop_assert_eq!(writer.accepted.as_slice(), &[0x10, 0x21]);
+    proptest::prop_assert_eq!(
+        pending.as_slice(),
+        &[0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98]
+    );
+    proptest::prop_assert!(!ready);
 
-    assert!(matches!(
+    proptest::prop_assert!(matches!(
         write_pending_bytes(&mut writer, &mut pending, &mut ready)?,
         WriteResult::Interrupted
     ));
-    assert_eq!(writer.accepted, [0x10, 0x21]);
-    assert_eq!(pending, [0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98]);
-    assert!(!ready);
-
-    assert!(matches!(
-        write_pending_bytes(&mut writer, &mut pending, &mut ready)?,
-        WriteResult::Wrote
-    ));
-    assert_eq!(writer.accepted, [0x10, 0x21, 0x32, 0x43, 0x54]);
-    assert_eq!(pending, [0x65, 0x76, 0x87, 0x98]);
-    assert!(!ready);
-
-    assert!(matches!(
-        write_pending_bytes(&mut writer, &mut pending, &mut ready)?,
-        WriteResult::Wrote
-    ));
-    assert_eq!(
-        writer.accepted,
-        [0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98]
+    proptest::prop_assert_eq!(writer.accepted.as_slice(), &[0x10, 0x21]);
+    proptest::prop_assert_eq!(
+        pending.as_slice(),
+        &[0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98]
     );
-    assert!(pending.is_empty());
-    assert!(!ready);
-    assert!(writer.steps.is_empty());
-    assert_eq!(
+    proptest::prop_assert!(!ready);
+
+    proptest::prop_assert!(matches!(
+        write_pending_bytes(&mut writer, &mut pending, &mut ready)?,
+        WriteResult::Wrote
+    ));
+    proptest::prop_assert_eq!(writer.accepted.as_slice(), &[0x10, 0x21, 0x32, 0x43, 0x54]);
+    proptest::prop_assert_eq!(pending.as_slice(), &[0x65, 0x76, 0x87, 0x98]);
+    proptest::prop_assert!(!ready);
+
+    proptest::prop_assert!(matches!(
+        write_pending_bytes(&mut writer, &mut pending, &mut ready)?,
+        WriteResult::Wrote
+    ));
+    proptest::prop_assert_eq!(
+        writer.accepted.as_slice(),
+        &[0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98]
+    );
+    proptest::prop_assert_eq!(pending.len(), 0);
+    proptest::prop_assert!(!ready);
+    proptest::prop_assert_eq!(writer.steps.len(), 0);
+    proptest::prop_assert_eq!(
         writer.offered,
         [
             vec![0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98],
@@ -107,7 +116,8 @@ fn partial_write_characterization_preserves_suffix_order_and_readiness()
 }
 
 #[test]
-fn no_progress_characterization_preserves_pending_and_readiness() -> Result<(), IpcServerError> {
+fn no_progress_characterization_preserves_pending_and_readiness()
+-> proptest::test_runner::TestCaseResult {
     for initial_ready in [false, true] {
         for interrupted in [false, true] {
             let result = if interrupted {
@@ -119,15 +129,15 @@ fn no_progress_characterization_preserves_pending_and_readiness() -> Result<(), 
             let mut pending = vec![0x12, 0x34];
             let mut ready = initial_ready;
             let outcome = write_pending_bytes(&mut writer, &mut pending, &mut ready)?;
-            assert!(matches!(
+            proptest::prop_assert!(matches!(
                 (interrupted, outcome),
                 (true, WriteResult::Interrupted) | (false, WriteResult::Closed)
             ));
-            assert_eq!(pending, [0x12, 0x34]);
-            assert_eq!(ready, initial_ready);
-            assert!(writer.accepted.is_empty());
-            assert!(writer.steps.is_empty());
-            assert_eq!(writer.offered, [vec![0x12, 0x34]]);
+            proptest::prop_assert_eq!(pending.as_slice(), &[0x12, 0x34]);
+            proptest::prop_assert_eq!(ready, initial_ready);
+            proptest::prop_assert_eq!(writer.accepted.len(), 0);
+            proptest::prop_assert_eq!(writer.steps.len(), 0);
+            proptest::prop_assert_eq!(writer.offered, [vec![0x12, 0x34]]);
         }
     }
     Ok(())

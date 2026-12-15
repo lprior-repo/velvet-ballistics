@@ -8,49 +8,49 @@ impl Drop for CleanupPath<'_> {
     }
 }
 
-
 use super::dispatch::serve_ipc_with_resolver;
 use super::{WorkflowResolutionError, WorkflowResolver};
 use crate::SubmitRunPayload;
 
-
 #[test]
-fn serve_ipc_with_none_timeout_returns_ok_when_client_connected() {
+fn serve_ipc_with_none_timeout_returns_ok_when_client_connected()
+-> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("serve_none_timeout");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
-    let _client = make_client(&path);
+    let _client = make_client(&path)?;
 
     let result = serve_ipc(&mut server, &mut runtime, None);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Ok(true),
         "serve_ipc with None timeout should succeed and return continue"
     );
+    Ok(())
 }
 
-
 #[test]
-fn serve_ipc_with_resolver_none_timeout_none_resolver_returns_ok_when_client_connected() {
+fn serve_ipc_with_resolver_none_timeout_none_resolver_returns_ok_when_client_connected()
+-> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("serve_ipc_resolver_none");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
-    let _client = make_client(&path);
+    let _client = make_client(&path)?;
 
     let result = serve_ipc_with_resolver(&mut server, &mut runtime, None, None);
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         result,
         Ok(true),
         "serve_ipc_with_resolver with None timeout and None resolver should return Ok(true)"
     );
+    Ok(())
 }
-
 
 #[test]
 fn ipc_server_error_accept_failed_display() {
@@ -64,7 +64,6 @@ fn ipc_server_error_accept_failed_display() {
     );
 }
 
-
 #[test]
 fn ipc_server_error_response_encode_failed_display() {
     let err = IpcServerError::ResponseEncodeFailed;
@@ -75,7 +74,6 @@ fn ipc_server_error_response_encode_failed_display() {
     );
 }
 
-
 #[test]
 fn ipc_server_error_incomplete_frame_display() {
     let err = IpcServerError::IncompleteFrame;
@@ -85,7 +83,6 @@ fn ipc_server_error_incomplete_frame_display() {
         "expected 'incomplete IPC frame' in '{msg}'"
     );
 }
-
 
 struct NotFoundResolver;
 
@@ -106,17 +103,15 @@ fn workflow_resolver_not_found_error_message() {
 }
 
 #[test]
-fn workflow_resolver_not_found_is_rejected_by_dispatch() {
+fn workflow_resolver_not_found_is_rejected_by_dispatch() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("resolver_not_found");
     let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path).expect("bind should succeed");
-    let mut runtime = make_runtime();
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_runtime()?;
 
-    let mut client = make_client(&path);
+    let mut client = make_client(&path)?;
 
-    server
-        .poll_once(&mut runtime, Some(Duration::from_millis(100)))
-        .expect("accept poll should succeed");
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let submit = SubmitRunPayload {
         run_id: vb_core::RunId::new(42u64),
@@ -124,12 +119,10 @@ fn workflow_resolver_not_found_is_rejected_by_dispatch() {
         input: vec![],
     };
     let ipc_payload = crate::IpcPayload::SubmitRun(submit);
-    let payload_bytes = postcard::to_allocvec(&ipc_payload).expect("encode payload");
+    let payload_bytes = postcard::to_allocvec(&ipc_payload)?;
     let frame = build_frame(IpcCommand::SubmitRun, 99, &payload_bytes);
-    client
-        .write_all(&frame)
-        .expect("client should write submit frame");
-    client.flush().expect("client should flush");
+    client.write_all(&frame)?;
+    client.flush()?;
 
     let mut resolver = NotFoundResolver;
     let result = server.poll_once_with_resolver(
@@ -137,14 +130,13 @@ fn workflow_resolver_not_found_is_rejected_by_dispatch() {
         Some(Duration::from_millis(100)),
         Some(&mut resolver),
     );
-    assert!(
-        matches!(result, Ok(_)),
-        "poll_once_with_resolver should succeed"
-    );
+    result?;
 
     let response_header_bytes = read_exact_timeout(&mut client, IPC_HEADER_LEN);
     let Ok(response_header) = response_header_bytes else {
-        panic!("should read response header")
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "should read response header",
+        ));
     };
 
     let payload_len = u32::from_le_bytes(
@@ -153,37 +145,36 @@ fn workflow_resolver_not_found_is_rejected_by_dispatch() {
             .and_then(|s| <[u8; 4]>::try_from(s).ok())
             .unwrap_or([0; 4]),
     );
-    let payload_len_usize = match usize::try_from(payload_len) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
+    let payload_len_usize = usize::try_from(payload_len)?;
     if payload_len_usize > 0 {
         let response_payload = read_exact_timeout(&mut client, payload_len_usize);
         let Ok(payload) = response_payload else {
-            panic!("should read response payload")
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "should read response payload",
+            ));
         };
         let decoded: Result<IpcResponse, _> = postcard::from_bytes(&payload);
         match decoded {
             Ok(IpcResponse::PayloadError { message, .. }) => {
-                assert!(
+                proptest::prop_assert!(
                     message.contains("not found") || message.contains("digest"),
                     "expected 'not found' or 'digest' in payload error message, got '{message}'"
                 );
             }
-            Ok(IpcResponse::WorkflowDigestMismatch) => {
-            }
-            Ok(IpcResponse::WorkflowResolutionUnsupported) => {
-            }
+            Ok(IpcResponse::WorkflowDigestMismatch) => {}
+            Ok(IpcResponse::WorkflowResolutionUnsupported) => {}
             Ok(other) => {
-                assert!(
+                proptest::prop_assert!(
                     !matches!(other, IpcResponse::Healthy),
                     "Unexpected Healthy response when resolver returned NotFound"
                 );
             }
             Err(e) => {
-                assert!(false, "response payload decode failed: {e}");
+                return Err(proptest::test_runner::TestCaseError::fail(format!(
+                    "response payload decode failed: {e}"
+                )));
             }
         }
     }
+    Ok(())
 }
-

@@ -1,3 +1,8 @@
+#[cfg(test)]
+#[macro_use]
+#[path = "../support/test_assertions.rs"]
+mod test_assertions;
+
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -46,27 +51,27 @@ fn run_twice_into_same_db_succeeds_with_distinct_ids() -> Result<(), Box<dyn std
     };
 
     let (first_ok, first_out, first_err) = run_once()?;
-    assert!(
+    check_condition!(
         first_ok,
         "first run failed: stdout={first_out} stderr={first_err}"
     );
     let first_line = first_stdout_line(&first_out).to_string();
-    assert!(
+    check_condition!(
         first_line.starts_with("run 1: submitted=1 completed=1 failed=0 steps=2"),
         "first run into a fresh db keeps run 1, got: {first_line}"
     );
 
     let (second_ok, second_out, second_err) = run_once()?;
-    assert!(
+    check_condition!(
         second_ok,
         "second run into the same db failed: stdout={second_out} stderr={second_err}"
     );
     let second_line = first_stdout_line(&second_out);
-    assert!(
+    check_condition!(
         second_line.starts_with("run ") && !second_line.starts_with("run 1: "),
         "second run must use a fresh id, got: {second_line}"
     );
-    assert!(
+    check_condition!(
         second_out.contains("run completed"),
         "second run must complete: {second_out}"
     );
@@ -78,13 +83,13 @@ fn read_commands_reject_missing_db_directory() -> Result<(), Box<dyn std::error:
     let base = tempdir()?;
     let missing = base.path().join("does-not-exist");
     let missing_str = missing.to_str().ok_or("non-utf8 temp path")?;
-    assert!(!Path::new(missing_str).exists());
+    check_condition!(!Path::new(missing_str).exists());
 
     for command in ["inspect", "events", "replay"] {
         let (ok, stdout, stderr) = cli(&[command, "1", "--db", missing_str])?;
-        assert!(!ok, "{command} unexpectedly succeeded against a missing db");
+        check_condition!(!ok, "{command} unexpectedly succeeded against a missing db");
         let combined = format!("{stdout}{stderr}");
-        assert!(
+        check_condition!(
             combined.contains("does not exist"),
             "{command} must report the missing directory, got: {combined}"
         );
@@ -95,22 +100,22 @@ fn read_commands_reject_missing_db_directory() -> Result<(), Box<dyn std::error:
 #[test]
 fn subcommand_help_is_scoped_to_command() -> Result<(), Box<dyn std::error::Error>> {
     let (ok, stdout, stderr) = cli(&["validate", "--help"])?;
-    assert!(
+    check_condition!(
         ok,
         "validate --help failed: stdout={stdout} stderr={stderr}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("validate   <workflow.yaml>"),
         "scoped help must show the validate usage line, got: {stdout}"
     );
-    assert!(
+    check_condition!(
         !stdout.contains("ipc-serve"),
         "scoped help must not dump the full command list, got: {stdout}"
     );
 
     let (full_ok, full_out, _) = cli(&["help"])?;
-    assert!(full_ok, "bare help failed");
-    assert!(
+    check_condition!(full_ok, "bare help failed");
+    check_condition!(
         full_out.contains("ipc-serve") && full_out.contains("validate"),
         "bare help must keep the full command list, got: {full_out}"
     );

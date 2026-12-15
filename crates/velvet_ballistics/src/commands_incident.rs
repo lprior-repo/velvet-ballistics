@@ -126,23 +126,37 @@ mod tests {
     }
 
     #[test]
-    fn t_004_action_completed_side_effects() {
+    fn t_004_action_completed_side_effects() -> Result<(), Box<dyn std::error::Error>> {
         let events = vec![action_completed(1, 100)];
         let report = build_incident_report("run-1", &events);
-        assert!(!report.failure_found);
-        assert_eq!(report.side_effects.len(), 1);
-        assert_eq!(report.side_effects[0]["step"], 1);
-        assert_eq!(report.side_effects[0]["action"], 100);
-        assert_eq!(report.side_effects[0]["certainty"], "confirmed");
+        check_condition!(!report.failure_found);
+        check_assert_eq!(report.side_effects.len(), 1);
+        let effect = report.side_effects.first().ok_or("missing side effect")?;
+        check_assert_eq!(*effect.get("step").ok_or("missing step")?, 1);
+        check_assert_eq!(*effect.get("action").ok_or("missing action")?, 100);
+        check_assert_eq!(
+            *effect.get("certainty").ok_or("missing certainty")?,
+            "confirmed"
+        );
+        Ok(())
     }
 
     #[test]
-    fn t_005_action_failed_side_effects() {
+    fn t_005_action_failed_side_effects() -> Result<(), Box<dyn std::error::Error>> {
         let events = vec![action_failed(2, 200)];
         let report = build_incident_report("run-1", &events);
-        assert!(!report.failure_found);
-        assert_eq!(report.side_effects.len(), 1);
-        assert_eq!(report.side_effects[0]["certainty"], "failed");
+        check_condition!(!report.failure_found);
+        check_assert_eq!(report.side_effects.len(), 1);
+        check_assert_eq!(
+            *report
+                .side_effects
+                .first()
+                .ok_or("missing side effect")?
+                .get("certainty")
+                .ok_or("missing certainty")?,
+            "failed"
+        );
+        Ok(())
     }
 
     #[test]

@@ -46,7 +46,7 @@ fn matching_success_renders_literal_integer() -> Result<(), String> {
     let candidate = completion_after_execution(successful_tick(Ok(())), slot)
         .map_err(|error| format!("{error:?}"))?;
     let selected = matching_completion(candidate, true, RunId::new(1), NonZeroU16::MIN);
-    assert_eq!(selected, Some(expected));
+    check_assert_eq!(selected, Some(expected));
     assert_rendered(
         selected,
         json!({
@@ -73,22 +73,22 @@ fn every_conflict_source_suppresses_present_receipt() -> Result<(), String> {
         clear_slot,
     )
     .map_err(|error| format!("{error:?}"))?;
-    assert_eq!(global, None);
-    assert_eq!(json!(completion_json(global)), Value::Null);
-    assert!(completion_text(global).is_none());
+    check_assert_eq!(global, None);
+    check_assert_eq!(json!(completion_json(global)), Value::Null);
+    check_condition!(completion_text(global).is_none());
     let local = completion_after_execution(successful_tick(Ok(())), conflicted_slot)
         .map_err(|error| format!("{error:?}"))?;
-    assert_eq!(local, None);
-    assert_eq!(completion_json(local), None);
-    assert!(completion_text(local).is_none());
+    check_assert_eq!(local, None);
+    check_assert_eq!(completion_json(local), None);
+    check_condition!(completion_text(local).is_none());
     let both = completion_after_execution(
         successful_tick(Err(ObservationConflict::MultipleCompletions)),
         conflicted_slot,
     )
     .map_err(|error| format!("{error:?}"))?;
-    assert_eq!(both, None);
-    assert_eq!(completion_json(both), None);
-    assert!(completion_text(both).is_none());
+    check_assert_eq!(both, None);
+    check_assert_eq!(completion_json(both), None);
+    check_condition!(completion_text(both).is_none());
     Ok(())
 }
 
@@ -96,27 +96,27 @@ fn every_conflict_source_suppresses_present_receipt() -> Result<(), String> {
 fn identity_completion_and_absence_filters_reject_each_mismatch() -> Result<(), String> {
     let expected = receipt(Available(I64(99)));
     let attempt_two = NonZeroU16::new(2).ok_or("literal attempt must be nonzero")?;
-    assert_eq!(
+    check_assert_eq!(
         matching_completion(Some(expected), true, RunId::new(1), NonZeroU16::MIN),
         Some(expected),
     );
     let mut wrong_run = expected;
     wrong_run.run = RunId::new(2);
-    assert_eq!(
+    check_assert_eq!(
         matching_completion(Some(wrong_run), true, RunId::new(1), NonZeroU16::MIN),
         None,
     );
     let mut wrong_attempt = expected;
     wrong_attempt.attempt = attempt_two;
-    assert_eq!(
+    check_assert_eq!(
         matching_completion(Some(wrong_attempt), true, RunId::new(1), NonZeroU16::MIN),
         None,
     );
-    assert_eq!(
+    check_assert_eq!(
         matching_completion(Some(expected), false, RunId::new(1), NonZeroU16::MIN),
         None,
     );
-    assert_eq!(
+    check_assert_eq!(
         matching_completion(None, true, RunId::new(1), NonZeroU16::MIN),
         None,
     );
@@ -126,9 +126,9 @@ fn identity_completion_and_absence_filters_reject_each_mismatch() -> Result<(), 
         CompletionObservationSlot::default(),
     )
     .map_err(|error| format!("{error:?}"))?;
-    assert_eq!(result, None);
-    assert_eq!(json!(completion_json(result)), Value::Null);
-    assert!(completion_text(result).is_none());
+    check_assert_eq!(result, None);
+    check_assert_eq!(json!(completion_json(result)), Value::Null);
+    check_condition!(completion_text(result).is_none());
     Ok(())
 }
 
@@ -173,8 +173,8 @@ fn clean_scalars_render_native_values_distinct_from_absence() -> Result<(), Stri
         }),
         "run result: null",
     );
-    assert_eq!(completion_json(None), None);
-    assert!(completion_text(None).is_none());
+    check_assert_eq!(completion_json(None), None);
+    check_condition!(completion_text(None).is_none());
 
     let value = Some(receipt(Available(Bool(true))));
     assert_rendered(

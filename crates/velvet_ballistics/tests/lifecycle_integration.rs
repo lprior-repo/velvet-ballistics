@@ -1,5 +1,10 @@
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use vb_core::ids::{RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::workflow::{
     CompiledNodeKind, CompiledWorkflow, LifecycleState, ResourceContract, WorkflowParts, node,
@@ -147,19 +152,19 @@ fn cancel_succeeds_when_bead_is_active() -> TestResult {
     write_run_accepted(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::cancel(run, &journal);
-    assert!(
+    check_condition!(
         result.is_ok(),
         "cancel from Active state must succeed: {result:?}"
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         2,
         "cancel must append exactly 1 event (setup + cancel)"
     );
     let event = events.get(1).ok_or("expected journal event at index 1")?;
-    assert!(
+    check_condition!(
         matches!(event, vb_storage::JournalEvent::RunCancelled { run: r, .. } if *r == run),
         "journal event must be RunCancelled: {:?}",
         event
@@ -170,7 +175,7 @@ fn cancel_succeeds_when_bead_is_active() -> TestResult {
         .iter()
         .find(|s| s.run_id == run)
         .ok_or_else(|| format!("replay must return state for run {run:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         run_state.lifecycle,
         LifecycleState::Cancelled,
         "state must transition to Cancelled after cancel"
@@ -187,19 +192,19 @@ fn cancel_succeeds_when_bead_is_waiting_answer() -> TestResult {
     write_waiting_answer(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::cancel(run, &journal);
-    assert!(
+    check_condition!(
         result.is_ok(),
         "cancel from WaitingAnswer state must succeed: {result:?}"
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         3,
         "cancel must append exactly 1 event (setup + AskScheduled + cancel)"
     );
     let event = events.get(2).ok_or("expected journal event at index 2")?;
-    assert!(
+    check_condition!(
         matches!(event, vb_storage::JournalEvent::RunCancelled { run: r, .. } if *r == run),
         "journal event must be RunCancelled: {:?}",
         event
@@ -210,7 +215,7 @@ fn cancel_succeeds_when_bead_is_waiting_answer() -> TestResult {
         .iter()
         .find(|s| s.run_id == run)
         .ok_or_else(|| format!("replay must return state for run {run:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         run_state.lifecycle,
         LifecycleState::Cancelled,
         "state must transition to Cancelled after cancel from WaitingAnswer"
@@ -227,19 +232,19 @@ fn resume_succeeds_when_bead_is_cancelled() -> TestResult {
     write_cancelled(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::resume(run, &journal);
-    assert!(
+    check_condition!(
         result.is_ok(),
         "resume from Cancelled state must succeed: {result:?}"
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         3,
         "resume must append exactly 1 event (setup + cancel + resume)"
     );
     let event = events.get(2).ok_or("expected journal event at index 2")?;
-    assert!(
+    check_condition!(
         matches!(event, vb_storage::JournalEvent::RunResumed { run: r, .. } if *r == run),
         "journal event must be RunResumed: {:?}",
         event
@@ -250,7 +255,7 @@ fn resume_succeeds_when_bead_is_cancelled() -> TestResult {
         .iter()
         .find(|s| s.run_id == run)
         .ok_or_else(|| format!("replay must return state for run {run:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         run_state.lifecycle,
         LifecycleState::Active,
         "state must transition to Active after resume"
@@ -267,19 +272,19 @@ fn retry_succeeds_when_bead_is_failed() -> TestResult {
     write_failed(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::retry(run, &journal);
-    assert!(
+    check_condition!(
         result.is_ok(),
         "retry from Failed state must succeed: {result:?}"
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         3,
         "retry must append exactly 1 event (setup + Failed + retry)"
     );
     let event = events.get(2).ok_or("expected journal event at index 2")?;
-    assert!(
+    check_condition!(
         matches!(event, vb_storage::JournalEvent::RunRetried { run: r, .. } if *r == run),
         "journal event must be RunRetried: {:?}",
         event
@@ -290,7 +295,7 @@ fn retry_succeeds_when_bead_is_failed() -> TestResult {
         .iter()
         .find(|s| s.run_id == run)
         .ok_or_else(|| format!("replay must return state for run {run:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         run_state.lifecycle,
         LifecycleState::Active,
         "state must transition to Active after retry"
@@ -308,19 +313,19 @@ fn answer_succeeds_when_bead_is_waiting_answer() -> TestResult {
     write_waiting_answer(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::answer(run, answer_content, &journal);
-    assert!(
+    check_condition!(
         result.is_ok(),
         "answer from WaitingAnswer state must succeed: {result:?}"
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         3,
         "answer must append exactly 1 event (setup + AskScheduled + answer)"
     );
     let event = events.get(2).ok_or("expected journal event at index 2")?;
-    assert!(
+    check_condition!(
         matches!(event, vb_storage::JournalEvent::RunAnswered { run: r, .. } if *r == run),
         "journal event must be RunAnswered: {:?}",
         event
@@ -331,7 +336,7 @@ fn answer_succeeds_when_bead_is_waiting_answer() -> TestResult {
         .iter()
         .find(|s| s.run_id == run)
         .ok_or_else(|| format!("replay must return state for run {run:?}"))?;
-    assert_eq!(
+    check_assert_eq!(
         run_state.lifecycle,
         LifecycleState::Completed,
         "state must transition to Completed after answer"
@@ -346,7 +351,7 @@ fn cancel_returns_invalid_transition_when_bead_is_pending() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::cancel(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -355,7 +360,7 @@ fn cancel_returns_invalid_transition_when_bead_is_pending() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -370,7 +375,7 @@ fn cancel_returns_invalid_transition_when_bead_is_completed() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::cancel(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -379,7 +384,7 @@ fn cancel_returns_invalid_transition_when_bead_is_completed() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -394,7 +399,7 @@ fn cancel_returns_invalid_transition_when_bead_is_failed() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::cancel(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -403,7 +408,7 @@ fn cancel_returns_invalid_transition_when_bead_is_failed() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -418,7 +423,7 @@ fn resume_returns_invalid_transition_when_bead_is_pending() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::resume(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -427,7 +432,7 @@ fn resume_returns_invalid_transition_when_bead_is_pending() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -442,7 +447,7 @@ fn resume_returns_invalid_transition_when_bead_is_active() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::resume(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -451,7 +456,7 @@ fn resume_returns_invalid_transition_when_bead_is_active() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -466,7 +471,7 @@ fn resume_returns_invalid_transition_when_bead_is_waiting_answer() -> TestResult
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::resume(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -475,7 +480,7 @@ fn resume_returns_invalid_transition_when_bead_is_waiting_answer() -> TestResult
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -490,7 +495,7 @@ fn resume_returns_invalid_transition_when_bead_is_completed() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::resume(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -499,7 +504,7 @@ fn resume_returns_invalid_transition_when_bead_is_completed() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -514,7 +519,7 @@ fn resume_returns_invalid_transition_when_bead_is_failed() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::resume(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -523,7 +528,7 @@ fn resume_returns_invalid_transition_when_bead_is_failed() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -538,7 +543,7 @@ fn retry_returns_invalid_transition_when_bead_is_pending() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::retry(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -547,7 +552,7 @@ fn retry_returns_invalid_transition_when_bead_is_pending() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -562,7 +567,7 @@ fn retry_returns_invalid_transition_when_bead_is_active() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::retry(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -571,7 +576,7 @@ fn retry_returns_invalid_transition_when_bead_is_active() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -586,7 +591,7 @@ fn retry_returns_invalid_transition_when_bead_is_cancelled() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::retry(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -595,7 +600,7 @@ fn retry_returns_invalid_transition_when_bead_is_cancelled() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -610,7 +615,7 @@ fn retry_returns_invalid_transition_when_bead_is_completed() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::retry(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -619,7 +624,7 @@ fn retry_returns_invalid_transition_when_bead_is_completed() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -634,7 +639,7 @@ fn retry_returns_invalid_transition_when_bead_is_waiting_answer() -> TestResult 
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::retry(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -643,7 +648,7 @@ fn retry_returns_invalid_transition_when_bead_is_waiting_answer() -> TestResult 
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -658,7 +663,7 @@ fn answer_returns_invalid_transition_when_bead_is_pending() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::answer(run, "answer".to_string(), &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -667,7 +672,7 @@ fn answer_returns_invalid_transition_when_bead_is_pending() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -682,7 +687,7 @@ fn answer_returns_invalid_transition_when_bead_is_active() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::answer(run, "answer".to_string(), &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -691,7 +696,7 @@ fn answer_returns_invalid_transition_when_bead_is_active() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -706,7 +711,7 @@ fn answer_returns_invalid_transition_when_bead_is_cancelled() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::answer(run, "answer".to_string(), &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -715,7 +720,7 @@ fn answer_returns_invalid_transition_when_bead_is_cancelled() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -730,7 +735,7 @@ fn answer_returns_invalid_transition_when_bead_is_completed() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::answer(run, "answer".to_string(), &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -739,7 +744,7 @@ fn answer_returns_invalid_transition_when_bead_is_completed() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -754,7 +759,7 @@ fn answer_returns_invalid_transition_when_bead_is_failed() -> TestResult {
     create_run_header(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::answer(run, "answer".to_string(), &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleInvalidTransition { .. })
@@ -763,7 +768,7 @@ fn answer_returns_invalid_transition_when_bead_is_failed() -> TestResult {
     );
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events.len(),
         0,
         "invalid transition must not append any event to journal"
@@ -780,10 +785,10 @@ fn cancel_returns_duplicate_request_when_called_twice() -> TestResult {
     write_run_accepted(&journal, run)?;
 
     let first = velvet_ballistics::lifecycle::cancel(run, &journal);
-    assert!(first.is_ok(), "first cancel must succeed: {first:?}");
+    check_condition!(first.is_ok(), "first cancel must succeed: {first:?}");
 
     let second = velvet_ballistics::lifecycle::cancel(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             second,
             Err(vb_core::errors::CoreError::LifecycleDuplicateRequest { .. })
@@ -796,8 +801,9 @@ fn cancel_returns_duplicate_request_when_called_twice() -> TestResult {
         .iter()
         .filter(|e| matches!(e, vb_storage::JournalEvent::RunCancelled { .. }))
         .count();
-    assert_eq!(
-        cancel_count, 1,
+    check_assert_eq!(
+        cancel_count,
+        1,
         "journal must have exactly 1 cancel event, not double-written"
     );
     Ok(())
@@ -812,17 +818,17 @@ fn resume_returns_duplicate_request_when_called_twice() -> TestResult {
     write_cancelled(&journal, run)?;
 
     let first = velvet_ballistics::lifecycle::resume(run, &journal);
-    assert!(first.is_ok(), "first resume must succeed: {first:?}");
+    check_condition!(first.is_ok(), "first resume must succeed: {first:?}");
 
     let events_after_first = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events_after_first.len(),
         3,
         "first resume must append exactly 1 event (setup + cancel + resume)"
     );
 
     let second = velvet_ballistics::lifecycle::resume(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             second,
             Err(vb_core::errors::CoreError::LifecycleDuplicateRequest { .. })
@@ -831,7 +837,7 @@ fn resume_returns_duplicate_request_when_called_twice() -> TestResult {
     );
 
     let events_after_second = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events_after_second.len(),
         3,
         "duplicate resume must not double-write journal"
@@ -848,17 +854,17 @@ fn retry_returns_duplicate_request_when_called_twice() -> TestResult {
     write_failed(&journal, run)?;
 
     let first = velvet_ballistics::lifecycle::retry(run, &journal);
-    assert!(first.is_ok(), "first retry must succeed: {first:?}");
+    check_condition!(first.is_ok(), "first retry must succeed: {first:?}");
 
     let events_after_first = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events_after_first.len(),
         3,
         "first retry must append exactly 1 event (setup + Failed + retry)"
     );
 
     let second = velvet_ballistics::lifecycle::retry(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             second,
             Err(vb_core::errors::CoreError::LifecycleDuplicateRequest { .. })
@@ -867,7 +873,7 @@ fn retry_returns_duplicate_request_when_called_twice() -> TestResult {
     );
 
     let events_after_second = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events_after_second.len(),
         3,
         "duplicate retry must not double-write journal"
@@ -884,17 +890,17 @@ fn answer_returns_duplicate_request_when_called_twice() -> TestResult {
     write_waiting_answer(&journal, run)?;
 
     let first = velvet_ballistics::lifecycle::answer(run, "answer1".to_string(), &journal);
-    assert!(first.is_ok(), "first answer must succeed: {first:?}");
+    check_condition!(first.is_ok(), "first answer must succeed: {first:?}");
 
     let events_after_first = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events_after_first.len(),
         3,
         "first answer must append exactly 1 event (setup + AskScheduled + answer)"
     );
 
     let second = velvet_ballistics::lifecycle::answer(run, "answer2".to_string(), &journal);
-    assert!(
+    check_condition!(
         matches!(
             second,
             Err(vb_core::errors::CoreError::LifecycleDuplicateRequest { .. })
@@ -903,7 +909,7 @@ fn answer_returns_duplicate_request_when_called_twice() -> TestResult {
     );
 
     let events_after_second = journal.events_for_run(run)?;
-    assert_eq!(
+    check_assert_eq!(
         events_after_second.len(),
         3,
         "duplicate answer must not double-write journal"
@@ -920,7 +926,7 @@ fn cancel_returns_stale_request_when_state_already_advanced() -> TestResult {
     write_completed(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::cancel(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleStaleRequest { .. })
@@ -939,7 +945,7 @@ fn resume_returns_stale_request_when_not_in_cancelled_state() -> TestResult {
     write_completed(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::resume(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleStaleRequest { .. })
@@ -958,7 +964,7 @@ fn retry_returns_stale_request_when_not_in_failed_state() -> TestResult {
     write_completed(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::retry(run, &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleStaleRequest { .. })
@@ -977,7 +983,7 @@ fn answer_returns_stale_request_when_not_in_waiting_answer_state() -> TestResult
     write_run_accepted(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::answer(run, "stale answer".to_string(), &journal);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::LifecycleStaleRequest { .. })
@@ -992,13 +998,13 @@ fn replay_from_empty_journal_produces_valid_initial_state() -> TestResult {
     let (_dir, journal) = temp_journal()?;
 
     let result = velvet_ballistics::lifecycle::replay(&journal);
-    assert!(
+    check_condition!(
         result.is_ok(),
         "replay from empty journal must succeed: {result:?}"
     );
 
     let states = result?;
-    assert!(
+    check_condition!(
         states
             .iter()
             .all(|s| s.lifecycle == vb_core::workflow::LifecycleState::Pending),
@@ -1022,7 +1028,7 @@ fn replay_full_journal_reconstructs_bit_identical_state() -> TestResult {
         .find(|s| s.run_id == run)
         .ok_or("run must exist in pre-crash state")?;
 
-    assert_eq!(
+    check_assert_eq!(
         pre_crash_run_state.lifecycle,
         LifecycleState::Cancelled,
         "pre-crash state must be Cancelled"
@@ -1034,11 +1040,12 @@ fn replay_full_journal_reconstructs_bit_identical_state() -> TestResult {
         .find(|s| s.run_id == run)
         .ok_or("run must exist in post-crash state")?;
 
-    assert_eq!(
-        post_crash_run_state.lifecycle, pre_crash_run_state.lifecycle,
+    check_assert_eq!(
+        post_crash_run_state.lifecycle,
+        pre_crash_run_state.lifecycle,
         "post-crash lifecycle state must match pre-crash state"
     );
-    assert_eq!(
+    check_assert_eq!(
         post_crash_run_state.is_terminal(),
         pre_crash_run_state.is_terminal(),
         "post-crash is_terminal must match pre-crash"
@@ -1066,7 +1073,7 @@ fn replay_with_malformed_event_returns_replay_corruption() -> TestResult {
 
     let result = velvet_ballistics::lifecycle::replay(&journal);
 
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::ReplayCorruption { .. })
@@ -1087,7 +1094,7 @@ fn replay_with_missing_event_returns_replay_corruption() -> TestResult {
 
     let result = velvet_ballistics::lifecycle::replay(&journal);
 
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_core::errors::CoreError::ReplayCorruption { .. })
@@ -1110,7 +1117,7 @@ fn lifecycle_command_returns_storage_unavailable_when_not_connected() -> TestRes
         write_run_accepted(&journal, run)?;
 
         let result = velvet_ballistics::lifecycle::cancel(run, &journal);
-        assert!(
+        check_condition!(
             result.is_ok(),
             "lifecycle command must succeed with connected journal: {result:?}"
         );
@@ -1128,7 +1135,7 @@ fn lifecycle_command_returns_journal_write_failure_on_io_error() -> TestResult {
     write_run_accepted(&journal, run)?;
 
     let result = velvet_ballistics::lifecycle::cancel(run, &journal);
-    assert!(
+    check_condition!(
         result.is_ok()
             || matches!(
                 result,
@@ -1158,10 +1165,10 @@ fn invalid_transition_error_includes_structured_diagnostics() -> TestResult {
         )
         .into());
     };
-    assert!(code.code() != 0, "code must be non-zero");
-    assert!(!context.is_empty(), "context must be non-empty");
-    assert_eq!(bead_id, Some(run), "bead_id must match target");
-    assert_eq!(command, Some("cancel"), "command must be Cancel");
+    check_condition!(code.code() != 0, "code must be non-zero");
+    check_condition!(!context.is_empty(), "context must be non-empty");
+    check_assert_eq!(bead_id, Some(run), "bead_id must match target");
+    check_assert_eq!(command, Some("cancel"), "command must be Cancel");
     Ok(())
 }
 
@@ -1189,10 +1196,10 @@ fn duplicate_request_error_includes_structured_diagnostics() -> TestResult {
         )
         .into());
     };
-    assert!(code.code() != 0, "code must be non-zero");
-    assert!(!context.is_empty(), "context must be non-empty");
-    assert_eq!(bead_id, Some(run), "bead_id must match target");
-    assert_eq!(command, Some("cancel"), "command must be Cancel");
+    check_condition!(code.code() != 0, "code must be non-zero");
+    check_condition!(!context.is_empty(), "context must be non-empty");
+    check_assert_eq!(bead_id, Some(run), "bead_id must match target");
+    check_assert_eq!(command, Some("cancel"), "command must be Cancel");
     Ok(())
 }
 
@@ -1218,10 +1225,10 @@ fn stale_request_error_includes_structured_diagnostics() -> TestResult {
         )
         .into());
     };
-    assert!(code.code() != 0, "code must be non-zero");
-    assert!(!context.is_empty(), "context must be non-empty");
-    assert_eq!(bead_id, Some(run), "bead_id must match target");
-    assert_eq!(command, Some("cancel"), "command must be Cancel");
+    check_condition!(code.code() != 0, "code must be non-zero");
+    check_condition!(!context.is_empty(), "context must be non-empty");
+    check_assert_eq!(bead_id, Some(run), "bead_id must match target");
+    check_assert_eq!(command, Some("cancel"), "command must be Cancel");
     Ok(())
 }
 
@@ -1232,7 +1239,7 @@ fn valid_transition_graph_contains_all_expected_edges() -> TestResult {
     let run = RunId::new(80);
 
     let result = velvet_ballistics::lifecycle::cancel(run, &journal);
-    assert!(
+    check_condition!(
         result.is_ok()
             || matches!(
                 result,
@@ -1249,7 +1256,7 @@ fn no_state_has_self_loop_transition() -> TestResult {
     let run = RunId::new(81);
 
     let result = velvet_ballistics::lifecycle::cancel(run, &journal);
-    assert!(
+    check_condition!(
         result.is_err(),
         "cancel from Pending must not succeed (no self-loop)"
     );
@@ -1268,7 +1275,7 @@ fn each_successful_command_appends_exactly_one_event() -> TestResult {
     if result.is_ok() {
         let final_events = journal.events_for_run(run)?;
         let final_count = final_events.len();
-        assert_eq!(
+        check_assert_eq!(
             final_count,
             initial_count.saturating_add(1),
             "successful cancel must add exactly 1 event"

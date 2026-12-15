@@ -1,3 +1,8 @@
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use std::{fs, num::NonZeroUsize, path::Path, process::Command, sync::Arc};
 use vb_core::RuntimePolicy;
 use vb_core::{RunId, SlotValue};
@@ -41,14 +46,14 @@ fn submit(
         .arg(db)
         .args(["--durability", mode, "--emit", "yaml"])
         .output()?;
-    assert_eq!(
+    check_assert_eq!(
         result.status.code(),
         Some(0),
         "submit failed: {}",
         String::from_utf8_lossy(&result.stderr)
     );
     let receipt: serde_json::Value = serde_saphyr::from_str(&String::from_utf8(result.stdout)?)?;
-    assert_eq!(
+    check_assert_eq!(
         receipt.get("status").and_then(serde_json::Value::as_str),
         Some("submitted")
     );
@@ -81,7 +86,7 @@ fn retained_inputs_recovered_from_cold_storage_with_runtime_api() -> TestResult 
         let retained = fjall_journal
             .run_inputs(run)?
             .ok_or("missing retained inputs")?;
-        assert_eq!(
+        check_assert_eq!(
             retained
                 .inputs()
                 .iter()
@@ -106,7 +111,7 @@ fn retained_inputs_recovered_from_cold_storage_with_runtime_api() -> TestResult 
             vb_storage::compat::schema_version_digest(artifact.artifact_version),
             vb_storage::compat::schema_version_digest(vb_storage::compat::CURRENT_IR_VERSION),
         );
-        assert_eq!(
+        check_assert_eq!(
             events,
             vec![
                 vb_storage::JournalEvent::RunAccepted {
@@ -144,7 +149,7 @@ fn retained_inputs_recovered_from_cold_storage_with_runtime_api() -> TestResult 
         let product = runtime.recover_product(run)?;
         match product {
             RuntimeRecoveryProduct::Resumable(resumable) => {
-                assert_eq!(resumable.run_id(), run);
+                check_assert_eq!(resumable.run_id(), run);
             }
             other => {
                 return Err(format!("Expected resumable recovery product, got: {other:?}").into());

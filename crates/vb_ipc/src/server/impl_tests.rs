@@ -21,15 +21,16 @@ use crate::IpcPayload;
 use crate::MaxPayloadBytes;
 use vb_core::{RunId, WorkflowDigest};
 
-fn make_runtime() -> Runtime {
-    let mut config = ShardConfig::default();
-    config.policy = vb_core::policy::RuntimePolicy::Relaxed;
+fn make_runtime() -> Result<Runtime, vb_runtime::RuntimeError> {
+    let config = ShardConfig {
+        policy: vb_core::policy::RuntimePolicy::Relaxed,
+        ..ShardConfig::default()
+    };
     Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)
-        .expect("valid test configuration")
 }
 
-fn make_client(server_path: &std::path::Path) -> UnixStream {
-    UnixStream::connect(server_path).expect("test client should connect to server socket")
+fn make_client(server_path: &std::path::Path) -> std::io::Result<UnixStream> {
+    UnixStream::connect(server_path)
 }
 
 fn build_frame(command: IpcCommand, correlation: u64, payload_bytes: &[u8]) -> Vec<u8> {
@@ -37,10 +38,7 @@ fn build_frame(command: IpcCommand, correlation: u64, payload_bytes: &[u8]) -> V
         command,
         0,
         correlation,
-        match u32::try_from(payload_bytes.len()) {
-            Ok(v) => v,
-            Err(_) => 0,
-        },
+        u32::try_from(payload_bytes.len()).unwrap_or_default(),
     );
     let Ok(encoded) = header.encode() else {
         return Vec::new();
@@ -53,15 +51,18 @@ fn build_frame(command: IpcCommand, correlation: u64, payload_bytes: &[u8]) -> V
 fn read_exact_timeout(stream: &mut dyn Read, n: usize) -> Result<Vec<u8>, std::io::Error> {
     let mut buf = vec![0u8; n];
     let mut read_total = 0usize;
-    let deadline = std::time::Instant::now() + Duration::from_secs(2);
+    let start = std::time::Instant::now();
     while read_total < n {
-        if std::time::Instant::now() >= deadline {
+        if start.elapsed() >= Duration::from_secs(2) {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::TimedOut,
                 "response deadline exceeded",
             ));
         }
-        match stream.read(&mut buf[read_total..]) {
+        match stream.read(
+            buf.get_mut(read_total..)
+                .ok_or_else(|| std::io::Error::other("read offset exceeds buffer"))?,
+        ) {
             Ok(0) => {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::UnexpectedEof,

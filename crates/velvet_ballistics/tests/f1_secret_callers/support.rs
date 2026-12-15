@@ -69,7 +69,7 @@ pub(super) fn assert_current_admission_prefix(
         vb_storage::compat::schema_version_digest(artifact.artifact_version),
         vb_storage::compat::schema_version_digest(vb_storage::compat::CURRENT_IR_VERSION),
     );
-    assert_eq!(
+    check_assert_eq!(
         events,
         vec![
             JournalEvent::RunAccepted {
@@ -136,11 +136,11 @@ pub(super) fn assert_answer_result(
             _ => None,
         })
         .ok_or("result evidence")?;
-    assert_eq!(
+    check_assert_eq!(
         postcard::from_bytes::<vb_core::SlotValue>(payload)?,
         vb_core::SlotValue::I64(expected)
     );
-    assert_eq!(
+    check_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::RunFailedEvent { .. }))
@@ -201,14 +201,14 @@ impl Server {
     }
     pub(super) fn stop(mut self) -> TestResult {
         let mut stream = self.connect()?;
-        assert_eq!(
+        check_assert_eq!(
             request(&mut stream, IpcCommand::Shutdown, IpcPayload::Shutdown)?,
             IpcResponse::ShuttingDown
         );
         let start = Instant::now();
         loop {
             if let Some(status) = self.child.try_wait()? {
-                assert_eq!(status.code(), Some(0));
+                check_assert_eq!(status.code(), Some(0));
                 break;
             }
             if start.elapsed() > Duration::from_secs(10) {
@@ -226,16 +226,16 @@ impl Server {
         }
         no_value(&stdout);
         no_value(&stderr);
-        assert_eq!(stderr, b"");
+        check_assert_eq!(stderr, b"");
         Ok(())
     }
 }
 impl Drop for Server {
     fn drop(&mut self) {
         if matches!(self.child.try_wait(), Ok(None)) {
-            let _ = self.child.kill();
+            drop(self.child.kill());
         }
-        let _ = self.child.wait();
+        drop(self.child.wait());
     }
 }
 
@@ -262,7 +262,7 @@ pub(super) fn receive(stream: &mut UnixStream) -> TestResult<IpcResponse> {
     let mut bytes = [0; vb_ipc::IPC_HEADER_LEN];
     stream.read_exact(&mut bytes)?;
     let header = IpcFrameHeader::decode(&bytes, vb_ipc::MaxPayloadBytes::DEFAULT)?;
-    assert_eq!(header.correlation, 99);
+    check_assert_eq!(header.correlation, 99);
     let mut payload = vec![0; usize::try_from(header.payload_len)?];
     stream.read_exact(&mut payload)?;
     no_value(&payload);
@@ -302,7 +302,7 @@ pub(super) fn answer(
         .find(|node| matches!(node.kind, vb_core::CompiledNodeKind::Ask { .. }))
         .ok_or("ask")?
         .id;
-    assert_eq!(
+    check_assert_eq!(
         request(
             stream,
             IpcCommand::AnswerAsk,

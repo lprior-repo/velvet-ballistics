@@ -34,8 +34,14 @@ fn diff_event_summary_returns_run_accepted_with_seq() {
         workflow: vb_core::WorkflowDigest::from_bytes([0xAB; 32]),
     };
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"].as_str().unwrap(), "RunAccepted");
-    assert_eq!(summary["seq"].as_u64().unwrap(), 5);
+    assert_eq!(
+        summary.get("type").and_then(serde_json::Value::as_str),
+        Some("RunAccepted")
+    );
+    assert_eq!(
+        summary.get("seq").and_then(serde_json::Value::as_u64),
+        Some(5)
+    );
 }
 
 #[test]
@@ -47,8 +53,14 @@ fn diff_event_summary_returns_step_started_with_index() {
         attempt: 1,
     };
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"].as_str().unwrap(), "StepStarted");
-    assert_eq!(summary["step"].as_u64().unwrap(), 3);
+    assert_eq!(
+        summary.get("type").and_then(serde_json::Value::as_str),
+        Some("StepStarted")
+    );
+    assert_eq!(
+        summary.get("step").and_then(serde_json::Value::as_u64),
+        Some(3)
+    );
 }
 
 #[test]
@@ -60,7 +72,10 @@ fn diff_event_summary_returns_step_succeeded_with_output() {
         output: mk_slot(0),
     };
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"].as_str().unwrap(), "StepSucceeded");
+    assert_eq!(
+        summary.get("type").and_then(serde_json::Value::as_str),
+        Some("StepSucceeded")
+    );
 }
 
 #[test]
@@ -73,8 +88,14 @@ fn diff_event_summary_returns_action_scheduled_with_action_id() {
         attempt: 1,
     };
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"].as_str().unwrap(), "ActionScheduled");
-    assert_eq!(summary["action"].as_u64().unwrap(), 42);
+    assert_eq!(
+        summary.get("type").and_then(serde_json::Value::as_str),
+        Some("ActionScheduled")
+    );
+    assert_eq!(
+        summary.get("action").and_then(serde_json::Value::as_u64),
+        Some(42)
+    );
 }
 
 #[test]
@@ -88,7 +109,12 @@ fn diff_event_summary_returns_slot_written_with_value() {
         attempt: 1,
     };
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["has_value"].as_bool().unwrap(), true);
+    assert_eq!(
+        summary
+            .get("has_value")
+            .and_then(serde_json::Value::as_bool),
+        Some(true)
+    );
 }
 
 #[test]
@@ -102,7 +128,12 @@ fn diff_event_summary_returns_slot_written_without_value() {
         attempt: 1,
     };
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["has_value"].as_bool().unwrap(), false);
+    assert_eq!(
+        summary
+            .get("has_value")
+            .and_then(serde_json::Value::as_bool),
+        Some(false)
+    );
 }
 
 #[test]
@@ -114,7 +145,10 @@ fn diff_event_summary_returns_run_cancelled() {
         reason: None,
     };
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"].as_str().unwrap(), "RunCancelled");
+    assert_eq!(
+        summary.get("type").and_then(serde_json::Value::as_str),
+        Some("RunCancelled")
+    );
 }
 
 #[test]
@@ -126,7 +160,10 @@ fn diff_event_summary_returns_run_finished_with_result() {
         attempt: 1,
     };
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"].as_str().unwrap(), "RunFinished");
+    assert_eq!(
+        summary.get("type").and_then(serde_json::Value::as_str),
+        Some("RunFinished")
+    );
 }
 
 #[test]
@@ -137,7 +174,10 @@ fn diff_event_summary_returns_run_resumed() {
         timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     };
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"].as_str().unwrap(), "RunResumed");
+    assert_eq!(
+        summary.get("type").and_then(serde_json::Value::as_str),
+        Some("RunResumed")
+    );
 }
 
 #[test]
@@ -150,8 +190,14 @@ fn diff_event_summary_returns_run_answered_with_slot_idx() {
         timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     };
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"].as_str().unwrap(), "RunAnswered");
-    assert_eq!(summary["slot_idx"].as_u64().unwrap(), 3);
+    assert_eq!(
+        summary.get("type").and_then(serde_json::Value::as_str),
+        Some("RunAnswered")
+    );
+    assert_eq!(
+        summary.get("slot_idx").and_then(serde_json::Value::as_u64),
+        Some(3)
+    );
 }
 
 #[test]
@@ -388,7 +434,10 @@ fn collect_step_outcomes_records_step_succeeded_with_output() {
         output: mk_slot(3),
     }];
     let outcomes = collect_step_outcomes(&events);
-    assert_eq!(outcomes.get(&5).unwrap(), "succeeded(output=3)");
+    assert_eq!(
+        outcomes.get(&5).map(String::as_str),
+        Some("succeeded(output=3)")
+    );
 }
 
 #[test]
@@ -401,7 +450,10 @@ fn collect_step_outcomes_records_action_failed_with_action() {
         attempt: 1,
     }];
     let outcomes = collect_step_outcomes(&events);
-    assert_eq!(outcomes.get(&2).unwrap(), "failed(action=7)");
+    assert_eq!(
+        outcomes.get(&2).map(String::as_str),
+        Some("failed(action=7)")
+    );
 }
 
 #[test]
@@ -422,13 +474,16 @@ fn collect_step_outcomes_last_occurrence_wins_for_same_step() {
         },
     ];
     let outcomes = collect_step_outcomes(&events);
-    assert_eq!(outcomes.get(&1).unwrap(), "failed(action=4)");
+    assert_eq!(
+        outcomes.get(&1).map(String::as_str),
+        Some("failed(action=4)")
+    );
 }
 
 #[test]
-fn collect_slot_values_records_decodable_slot_value() {
+fn collect_slot_values_records_decodable_slot_value() -> Result<(), Box<dyn std::error::Error>> {
     let val = mk_slot_value(42);
-    let bytes = postcard::to_allocvec(&val).unwrap();
+    let bytes = postcard::to_allocvec(&val)?;
     let events = vec![JournalEvent::SlotWrittenEvent {
         run: mk_run(1),
         seq: mk_seq(1),
@@ -438,7 +493,8 @@ fn collect_slot_values_records_decodable_slot_value() {
         attempt: 1,
     }];
     let slots = collect_slot_values(&events);
-    assert_eq!(slots.get(&2).unwrap(), "42");
+    check_assert_eq!(slots.get(&2).map(String::as_str), Some("42"));
+    Ok(())
 }
 
 #[test]
@@ -452,7 +508,7 @@ fn collect_slot_values_displays_none_for_absent_value() {
         attempt: 1,
     }];
     let slots = collect_slot_values(&events);
-    assert_eq!(slots.get(&3).unwrap(), "none");
+    assert_eq!(slots.get(&3).map(String::as_str), Some("none"));
 }
 
 #[test]
@@ -466,7 +522,7 @@ fn collect_slot_values_shows_byte_count_for_undecodable_bytes() {
         attempt: 1,
     }];
     let slots = collect_slot_values(&events);
-    assert_eq!(slots.get(&5).unwrap(), "[3 bytes]");
+    assert_eq!(slots.get(&5).map(String::as_str), Some("[3 bytes]"));
 }
 
 #[test]
@@ -487,7 +543,14 @@ fn compute_diff_reports_only_in_a_when_b_is_shorter() {
     let result = compute_diff(&a, &[]);
     assert_eq!(result.events_a, 1);
     assert_eq!(result.events_b, 0);
-    assert_eq!(result.diffs[0]["kind"].as_str().unwrap(), "only_in_a");
+    assert_eq!(
+        result
+            .diffs
+            .first()
+            .and_then(|diff| diff.get("kind"))
+            .and_then(serde_json::Value::as_str),
+        Some("only_in_a")
+    );
 }
 
 #[test]
@@ -498,7 +561,14 @@ fn compute_diff_reports_only_in_b_when_a_is_shorter() {
         workflow: vb_core::WorkflowDigest::from_bytes([0; 32]),
     }];
     let result = compute_diff(&[], &b);
-    assert_eq!(result.diffs[0]["kind"].as_str().unwrap(), "only_in_b");
+    assert_eq!(
+        result
+            .diffs
+            .first()
+            .and_then(|diff| diff.get("kind"))
+            .and_then(serde_json::Value::as_str),
+        Some("only_in_b")
+    );
 }
 
 #[test]
@@ -545,14 +615,14 @@ fn compute_diff_detects_step_missing_in_b() {
     let has_missing = result
         .diffs
         .iter()
-        .any(|d| d["kind"].as_str() == Some("step_missing_in_b"));
+        .any(|d| d.get("kind").and_then(serde_json::Value::as_str) == Some("step_missing_in_b"));
     assert!(has_missing);
 }
 
 #[test]
-fn compute_diff_detects_slot_value_differs() {
-    let val_a = postcard::to_allocvec(&mk_slot_value(10)).unwrap();
-    let val_b = postcard::to_allocvec(&mk_slot_value(20)).unwrap();
+fn compute_diff_detects_slot_value_differs() -> Result<(), Box<dyn std::error::Error>> {
+    let val_a = postcard::to_allocvec(&mk_slot_value(10))?;
+    let val_b = postcard::to_allocvec(&mk_slot_value(20))?;
     let a = vec![JournalEvent::SlotWrittenEvent {
         run: mk_run(1),
         seq: mk_seq(1),
@@ -573,8 +643,9 @@ fn compute_diff_detects_slot_value_differs() {
     let has_slot_diff = result
         .diffs
         .iter()
-        .any(|d| d["kind"].as_str() == Some("slot_value_differs"));
-    assert!(has_slot_diff);
+        .any(|d| d.get("kind").and_then(serde_json::Value::as_str) == Some("slot_value_differs"));
+    check_condition!(has_slot_diff);
+    Ok(())
 }
 
 #[test]

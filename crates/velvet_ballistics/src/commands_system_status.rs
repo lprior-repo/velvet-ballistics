@@ -132,19 +132,41 @@ mod tests {
     use crate::args::{DurabilityMode, VerifyProfile};
 
     #[test]
-    fn system_status_payload_reports_degraded_when_no_backend_is_attached() {
+    fn system_status_payload_reports_degraded_when_no_backend_is_attached()
+    -> Result<(), Box<dyn std::error::Error>> {
         let payload = system_status_payload(SystemStatusOptions::default(), "0.1.0");
-        let status = &payload["status"];
+        let status = payload.get("status").ok_or("missing status")?;
 
-        assert_eq!(payload["connected"], serde_json::json!(false));
-        assert_eq!(status["storage_health"], serde_json::json!("Degraded"));
-        assert_eq!(status["journal_batch_healthy"], serde_json::json!(false));
-        assert_eq!(status["blob_store_ok"], serde_json::json!(false));
-        assert_eq!(status["index_healthy"], serde_json::json!(false));
+        check_assert_eq!(
+            *payload.get("connected").ok_or("missing connected")?,
+            serde_json::json!(false)
+        );
+        check_assert_eq!(
+            *status
+                .get("storage_health")
+                .ok_or("missing storage_health")?,
+            serde_json::json!("Degraded")
+        );
+        check_assert_eq!(
+            *status
+                .get("journal_batch_healthy")
+                .ok_or("missing journal_batch_healthy")?,
+            serde_json::json!(false)
+        );
+        check_assert_eq!(
+            *status.get("blob_store_ok").ok_or("missing blob_store_ok")?,
+            serde_json::json!(false)
+        );
+        check_assert_eq!(
+            *status.get("index_healthy").ok_or("missing index_healthy")?,
+            serde_json::json!(false)
+        );
+        Ok(())
     }
 
     #[test]
-    fn system_status_payload_preserves_selected_profile_and_server() {
+    fn system_status_payload_preserves_selected_profile_and_server()
+    -> Result<(), Box<dyn std::error::Error>> {
         let payload = system_status_payload(
             SystemStatusOptions {
                 profile: VerifyProfile::Full,
@@ -154,7 +176,14 @@ mod tests {
             "0.1.0",
         );
 
-        assert_eq!(payload["profile"], serde_json::json!("full"));
-        assert_eq!(payload["server"], serde_json::json!("journaled"));
+        check_assert_eq!(
+            *payload.get("profile").ok_or("missing profile")?,
+            serde_json::json!("full")
+        );
+        check_assert_eq!(
+            *payload.get("server").ok_or("missing server")?,
+            serde_json::json!("journaled")
+        );
+        Ok(())
     }
 }

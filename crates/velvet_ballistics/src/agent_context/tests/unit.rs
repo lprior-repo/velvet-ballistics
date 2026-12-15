@@ -49,18 +49,19 @@ fn build_has_cli_name() {
 }
 
 #[test]
-fn build_has_binary_aliases() {
+fn build_has_binary_aliases() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let aliases = context
         .get("binary_aliases")
         .and_then(Value::as_array)
-        .expect("binary_aliases must be an array");
-    assert!(
+        .ok_or("binary_aliases must be an array")?;
+    check_condition!(
         aliases
             .iter()
             .any(|v| v.as_str() == Some("velvet-ballistics"))
     );
-    assert!(!aliases.iter().any(|v| v.as_str() == Some("vb")));
+    check_condition!(!aliases.iter().any(|v| v.as_str() == Some("vb")));
+    Ok(())
 }
 
 #[test]
@@ -82,192 +83,205 @@ fn build_version_matches_input() {
 }
 
 #[test]
-fn agent_contract_has_required_fields() {
+fn agent_contract_has_required_fields() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let contract = context
         .get("agent_contract")
         .and_then(Value::as_object)
-        .expect("agent_contract must be an object");
+        .ok_or("agent_contract must be an object")?;
 
-    assert!(contract.contains_key("non_interactive_by_default"));
-    assert!(contract.contains_key("prompt_bypass_flag"));
-    assert!(contract.contains_key("structured_output_flag"));
-    assert!(contract.contains_key("machine_output_flag"));
-    assert!(!contract.contains_key("streaming_output_flag"));
-    assert!(contract.contains_key("stdout"));
-    assert!(contract.contains_key("stderr"));
-    assert!(contract.contains_key("ansi_when_non_tty"));
-    assert!(contract.contains_key("bounded_output_required"));
-    assert!(contract.contains_key("destructive_operations_require_explicit_flag"));
-    assert!(contract.contains_key("mutation_responses_return_identifiers"));
+    check_condition!(contract.contains_key("non_interactive_by_default"));
+    check_condition!(contract.contains_key("prompt_bypass_flag"));
+    check_condition!(contract.contains_key("structured_output_flag"));
+    check_condition!(contract.contains_key("machine_output_flag"));
+    check_condition!(!contract.contains_key("streaming_output_flag"));
+    check_condition!(contract.contains_key("stdout"));
+    check_condition!(contract.contains_key("stderr"));
+    check_condition!(contract.contains_key("ansi_when_non_tty"));
+    check_condition!(contract.contains_key("bounded_output_required"));
+    check_condition!(contract.contains_key("destructive_operations_require_explicit_flag"));
+    check_condition!(contract.contains_key("mutation_responses_return_identifiers"));
+    Ok(())
 }
 
 #[test]
-fn vocabulary_policy_has_canonical_flags() {
+fn vocabulary_policy_has_canonical_flags() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let policy = context
         .get("vocabulary_policy")
         .and_then(Value::as_object)
-        .expect("vocabulary_policy must be an object");
+        .ok_or("vocabulary_policy must be an object")?;
 
-    assert!(policy.contains_key("canonical_output_flag"));
-    assert!(policy.contains_key("canonical_output_values"));
-    assert!(policy.contains_key("canonical_destructive_bypass_flag"));
-    assert!(policy.contains_key("canonical_resource_verbs"));
-    assert!(policy.contains_key("banned_verbs"));
-    assert!(policy.contains_key("banned_flags"));
+    check_condition!(policy.contains_key("canonical_output_flag"));
+    check_condition!(policy.contains_key("canonical_output_values"));
+    check_condition!(policy.contains_key("canonical_destructive_bypass_flag"));
+    check_condition!(policy.contains_key("canonical_resource_verbs"));
+    check_condition!(policy.contains_key("banned_verbs"));
+    check_condition!(policy.contains_key("banned_flags"));
+    Ok(())
 }
 
 #[test]
-fn exit_codes_covers_zero_through_nine() {
+fn exit_codes_covers_zero_through_nine() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let exit_codes = context
         .get("exit_codes")
         .and_then(Value::as_object)
-        .expect("exit_codes must be an object");
+        .ok_or("exit_codes must be an object")?;
 
     for code in 0..=9 {
         let key = format!("{}", code);
-        assert!(
+        check_condition!(
             exit_codes.contains_key(&key),
             "exit code {} must be defined",
             code
         );
     }
+    Ok(())
 }
 
 #[test]
-fn enums_has_emit_durability_verify_profile() {
+fn enums_has_emit_durability_verify_profile() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let enums = context
         .get("enums")
         .and_then(Value::as_object)
-        .expect("enums must be an object");
+        .ok_or("enums must be an object")?;
 
-    assert!(enums.contains_key("emit"));
-    assert!(enums.contains_key("durability"));
-    assert!(enums.contains_key("verify_profile"));
+    check_condition!(enums.contains_key("emit"));
+    check_condition!(enums.contains_key("durability"));
+    check_condition!(enums.contains_key("verify_profile"));
+    Ok(())
 }
 
 #[test]
-fn commands_has_validate() {
+fn commands_has_validate() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let commands = context
         .get("commands")
         .and_then(Value::as_object)
-        .expect("commands must be an object");
+        .ok_or("commands must be an object")?;
 
-    assert!(commands.contains_key("validate"));
+    check_condition!(commands.contains_key("validate"));
+    Ok(())
 }
 
 #[test]
-fn commands_has_compile() {
+fn commands_has_compile() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let commands = context
         .get("commands")
         .and_then(Value::as_object)
-        .expect("commands must be an object");
+        .ok_or("commands must be an object")?;
 
-    assert!(commands.contains_key("compile"));
+    check_condition!(commands.contains_key("compile"));
+    Ok(())
 }
 
 #[test]
-fn commands_has_run() {
+fn commands_has_run() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let commands = context
         .get("commands")
         .and_then(Value::as_object)
-        .expect("commands must be an object");
+        .ok_or("commands must be an object")?;
 
-    assert!(commands.contains_key("run"));
+    check_condition!(commands.contains_key("run"));
+    Ok(())
 }
 
 #[test]
-fn planned_agent_primitives_has_async_wait_flag() {
+fn planned_agent_primitives_has_async_wait_flag() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let primitives = context
         .get("planned_agent_primitives")
         .and_then(Value::as_object)
-        .expect("planned_agent_primitives must be an object");
+        .ok_or("planned_agent_primitives must be an object")?;
 
-    assert!(primitives.contains_key("async_wait_flag"));
-    assert!(primitives.contains_key("jobs_commands"));
-    assert!(primitives.contains_key("profile_commands"));
-    assert!(primitives.contains_key("delivery_flag"));
-    assert!(primitives.contains_key("feedback_command"));
+    check_condition!(primitives.contains_key("async_wait_flag"));
+    check_condition!(primitives.contains_key("jobs_commands"));
+    check_condition!(primitives.contains_key("profile_commands"));
+    check_condition!(primitives.contains_key("delivery_flag"));
+    check_condition!(primitives.contains_key("feedback_command"));
+    Ok(())
 }
 
 #[test]
-fn active_gates_has_validation() {
+fn active_gates_has_validation() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let gates = context
         .get("active_gates")
         .and_then(Value::as_object)
-        .expect("active_gates must be an object");
+        .ok_or("active_gates must be an object")?;
 
-    assert!(gates.contains_key("validation"));
-    assert!(gates.contains_key("verification"));
-    assert!(gates.contains_key("compilation"));
-    assert!(gates.contains_key("admission"));
-    assert!(gates.contains_key("durability"));
+    check_condition!(gates.contains_key("validation"));
+    check_condition!(gates.contains_key("verification"));
+    check_condition!(gates.contains_key("compilation"));
+    check_condition!(gates.contains_key("admission"));
+    check_condition!(gates.contains_key("durability"));
+    Ok(())
 }
 
 #[test]
-fn known_blockers_has_policy_category() {
+fn known_blockers_has_policy_category() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let blockers = context
         .get("known_blockers")
         .and_then(Value::as_object)
-        .expect("known_blockers must be an object");
+        .ok_or("known_blockers must be an object")?;
 
-    assert!(blockers.contains_key("policy"));
-    assert!(blockers.contains_key("resource"));
-    assert!(blockers.contains_key("capability"));
+    check_condition!(blockers.contains_key("policy"));
+    check_condition!(blockers.contains_key("resource"));
+    check_condition!(blockers.contains_key("capability"));
+    Ok(())
 }
 
 #[test]
-fn known_blockers_policy_covers_all_exit_codes() {
+fn known_blockers_policy_covers_all_exit_codes() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let blockers = context
         .get("known_blockers")
         .and_then(Value::as_object)
-        .expect("known_blockers must be an object");
+        .ok_or("known_blockers must be an object")?;
     let policy = blockers
         .get("policy")
         .and_then(Value::as_array)
-        .expect("policy must be an array");
+        .ok_or("policy must be an array")?;
 
-    assert_eq!(policy.len(), 9);
+    check_assert_eq!(policy.len(), 9);
+    Ok(())
 }
 
 #[test]
-fn known_blockers_resource_has_three_entries() {
+fn known_blockers_resource_has_three_entries() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let blockers = context
         .get("known_blockers")
         .and_then(Value::as_object)
-        .expect("known_blockers must be an object");
+        .ok_or("known_blockers must be an object")?;
     let resource = blockers
         .get("resource")
         .and_then(Value::as_array)
-        .expect("resource must be an array");
+        .ok_or("resource must be an array")?;
 
-    assert_eq!(resource.len(), 3);
+    check_assert_eq!(resource.len(), 3);
+    Ok(())
 }
 
 #[test]
-fn known_blockers_capability_has_three_entries() {
+fn known_blockers_capability_has_three_entries() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let blockers = context
         .get("known_blockers")
         .and_then(Value::as_object)
-        .expect("known_blockers must be an object");
+        .ok_or("known_blockers must be an object")?;
     let capability = blockers
         .get("capability")
         .and_then(Value::as_array)
-        .expect("capability must be an array");
+        .ok_or("capability must be an array")?;
 
-    assert_eq!(capability.len(), 3);
+    check_assert_eq!(capability.len(), 3);
+    Ok(())
 }
 
 #[test]
@@ -293,7 +307,7 @@ fn build_with_arbitrary_version() {
 }
 
 #[test]
-fn build_has_all_expected_top_level_keys() {
+fn build_has_all_expected_top_level_keys() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let expected = [
         "active_gates",
@@ -311,24 +325,25 @@ fn build_has_all_expected_top_level_keys() {
         "version",
         "vocabulary_policy",
     ];
-    let obj = context.as_object().expect("top-level must be an object");
+    let obj = context.as_object().ok_or("top-level must be an object")?;
     for key in &expected {
-        assert!(
+        check_condition!(
             obj.contains_key(*key),
             "top-level key '{}' must be present",
             key
         );
     }
-    assert_eq!(obj.len(), expected.len(), "no unexpected top-level keys");
+    check_assert_eq!(obj.len(), expected.len(), "no unexpected top-level keys");
+    Ok(())
 }
 
 #[test]
-fn build_serializes_to_valid_json() {
+fn build_serializes_to_valid_json() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
-    let encoded = serde_json::to_string(&context).expect("must serialize to JSON");
-    let parsed: Value =
-        serde_json::from_str(&encoded).expect("serialized output must be valid JSON");
-    assert_eq!(parsed, context);
+    let encoded = serde_json::to_string(&context)?;
+    let parsed: Value = serde_json::from_str(&encoded)?;
+    check_assert_eq!(parsed, context);
+    Ok(())
 }
 
 #[test]
@@ -356,75 +371,79 @@ fn build_with_unicode_version() {
 }
 
 #[test]
-fn active_gates_validation_is_required_and_has_gate() {
+fn active_gates_validation_is_required_and_has_gate() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let gates = context
         .get("active_gates")
         .and_then(Value::as_object)
-        .expect("active_gates must be an object");
+        .ok_or("active_gates must be an object")?;
 
     let validation = gates
         .get("validation")
         .and_then(Value::as_object)
-        .expect("validation must be an object");
-    assert_eq!(
+        .ok_or("validation must be an object")?;
+    check_assert_eq!(
         validation.get("required").and_then(Value::as_bool),
         Some(true)
     );
-    assert_eq!(
+    check_assert_eq!(
         validation.get("gate").and_then(Value::as_str),
         Some("vb_validate")
     );
+    Ok(())
 }
 
 #[test]
-fn active_gates_durability_is_not_required() {
+fn active_gates_durability_is_not_required() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let gates = context
         .get("active_gates")
         .and_then(Value::as_object)
-        .expect("active_gates must be an object");
+        .ok_or("active_gates must be an object")?;
 
     let durability = gates
         .get("durability")
         .and_then(Value::as_object)
-        .expect("durability must be an object");
-    assert_eq!(
+        .ok_or("durability must be an object")?;
+    check_assert_eq!(
         durability.get("required").and_then(Value::as_bool),
         Some(false)
     );
+    Ok(())
 }
 
 #[test]
-fn active_gates_all_required_gates_are_true() {
+fn active_gates_all_required_gates_are_true() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let gates = context
         .get("active_gates")
         .and_then(Value::as_object)
-        .expect("active_gates must be an object");
+        .ok_or("active_gates must be an object")?;
 
     let required_gates = ["validation", "verification", "compilation", "admission"];
     for gate_name in &required_gates {
         let gate = gates
             .get(*gate_name)
             .and_then(Value::as_object)
-            .unwrap_or_else(|| panic!("gate '{}' must be an object", gate_name));
-        assert_eq!(
+            .ok_or_else(|| format!("gate '{}' must be an object", gate_name))?;
+        check_assert_eq!(
             gate.get("required").and_then(Value::as_bool),
             Some(true),
             "gate '{}' must be required",
             gate_name
         );
     }
+    Ok(())
 }
 
 #[test]
-fn known_blockers_policy_entries_have_category_and_exit_code() {
+fn known_blockers_policy_entries_have_category_and_exit_code()
+-> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let policy = context
         .pointer("/known_blockers/policy")
         .and_then(Value::as_array)
-        .expect("policy must be an array");
+        .ok_or("policy must be an array")?;
 
     let expected: [(i64, &str); 9] = [
         (1, "runtime_failed"),
@@ -439,25 +458,26 @@ fn known_blockers_policy_entries_have_category_and_exit_code() {
     ];
 
     for (i, entry) in policy.iter().enumerate() {
-        let obj = entry.as_object().expect("policy entry must be an object");
-        assert_eq!(
+        let obj = entry.as_object().ok_or("policy entry must be an object")?;
+        check_assert_eq!(
             obj.get("category").and_then(Value::as_str),
-            Some(expected[i].1)
+            Some(expected.get(i).ok_or("extra policy entry")?.1)
         );
-        assert_eq!(
+        check_assert_eq!(
             obj.get("exit_code").and_then(Value::as_i64),
-            Some(expected[i].0)
+            Some(expected.get(i).ok_or("extra policy entry")?.0)
         );
     }
+    Ok(())
 }
 
 #[test]
-fn known_blockers_resource_entries_have_category() {
+fn known_blockers_resource_entries_have_category() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let resource = context
         .pointer("/known_blockers/resource")
         .and_then(Value::as_array)
-        .expect("resource must be an array");
+        .ok_or("resource must be an array")?;
 
     let expected = [
         "slot_count_exceeded",
@@ -465,20 +485,21 @@ fn known_blockers_resource_entries_have_category() {
         "journal_capacity",
     ];
     for (i, entry) in resource.iter().enumerate() {
-        assert_eq!(
+        check_assert_eq!(
             entry.get("category").and_then(Value::as_str),
-            Some(expected[i])
+            Some(*expected.get(i).ok_or("extra blocker entry")?)
         );
     }
+    Ok(())
 }
 
 #[test]
-fn known_blockers_capability_entries_have_category() {
+fn known_blockers_capability_entries_have_category() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let capability = context
         .pointer("/known_blockers/capability")
         .and_then(Value::as_array)
-        .expect("capability must be an array");
+        .ok_or("capability must be an array")?;
 
     let expected = [
         "unregistered_action",
@@ -486,20 +507,21 @@ fn known_blockers_capability_entries_have_category() {
         "capability_mismatch",
     ];
     for (i, entry) in capability.iter().enumerate() {
-        assert_eq!(
+        check_assert_eq!(
             entry.get("category").and_then(Value::as_str),
-            Some(expected[i])
+            Some(*expected.get(i).ok_or("extra blocker entry")?)
         );
     }
+    Ok(())
 }
 
 #[test]
-fn exit_codes_have_correct_description_mapping() {
+fn exit_codes_have_correct_description_mapping() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let exit_codes = context
         .get("exit_codes")
         .and_then(Value::as_object)
-        .expect("exit_codes must be an object");
+        .ok_or("exit_codes must be an object")?;
 
     let expected: [(i64, &str); 10] = [
         (0, "success"),
@@ -516,50 +538,54 @@ fn exit_codes_have_correct_description_mapping() {
 
     for (code, desc) in &expected {
         let key = code.to_string();
-        assert_eq!(exit_codes.get(&key).and_then(Value::as_str), Some(*desc));
+        check_assert_eq!(exit_codes.get(&key).and_then(Value::as_str), Some(*desc));
     }
+    Ok(())
 }
 
 #[test]
-fn enums_emit_has_correct_values() {
+fn enums_emit_has_correct_values() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let emit = context
         .pointer("/enums/emit")
         .and_then(Value::as_array)
-        .expect("emit must be an array");
+        .ok_or("emit must be an array")?;
     let values: Vec<&str> = emit.iter().filter_map(Value::as_str).collect();
-    assert_eq!(values, vec!["ir", "yaml", "postcard"]);
+    check_assert_eq!(values, vec!["ir", "yaml", "postcard"]);
+    Ok(())
 }
 
 #[test]
-fn enums_durability_has_correct_values() {
+fn enums_durability_has_correct_values() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let durability = context
         .pointer("/enums/durability")
         .and_then(Value::as_array)
-        .expect("durability must be an array");
+        .ok_or("durability must be an array")?;
     let values: Vec<&str> = durability.iter().filter_map(Value::as_str).collect();
-    assert_eq!(values, vec!["strict", "journaled", "none"]);
+    check_assert_eq!(values, vec!["strict", "journaled", "none"]);
+    Ok(())
 }
 
 #[test]
-fn enums_verify_profile_has_correct_values() {
+fn enums_verify_profile_has_correct_values() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let verify = context
         .pointer("/enums/verify_profile")
         .and_then(Value::as_array)
-        .expect("verify_profile must be an array");
+        .ok_or("verify_profile must be an array")?;
     let values: Vec<&str> = verify.iter().filter_map(Value::as_str).collect();
-    assert_eq!(values, vec!["quick", "standard", "full"]);
+    check_assert_eq!(values, vec!["quick", "standard", "full"]);
+    Ok(())
 }
 
 #[test]
-fn commands_includes_all_expected_names() {
+fn commands_includes_all_expected_names() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let commands = context
         .get("commands")
         .and_then(Value::as_object)
-        .expect("commands must be an object");
+        .ok_or("commands must be an object")?;
 
     let expected = [
         "agent-context",
@@ -586,12 +612,13 @@ fn commands_includes_all_expected_names() {
         "verify",
     ];
     for name in &expected {
-        assert!(
+        check_condition!(
             commands.contains_key(*name),
             "command '{}' must be present",
             name
         );
     }
+    Ok(())
 }
 
 #[test]
@@ -601,93 +628,98 @@ fn command_count_is_stable() -> Result<(), String> {
         .get("commands")
         .and_then(Value::as_object)
         .ok_or("commands must be an object")?;
-    assert_eq!(commands.len(), 22);
+    check_assert_eq!(commands.len(), 22);
     Ok(())
 }
 
 #[test]
-fn command_agent_context_has_summary_and_outputs() {
+fn command_agent_context_has_summary_and_outputs() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let cmd = context
         .pointer("/commands/agent-context")
         .and_then(Value::as_object)
-        .expect("agent-context command must be an object");
+        .ok_or("agent-context command must be an object")?;
 
-    assert_eq!(
+    check_assert_eq!(
         cmd.get("summary").and_then(Value::as_str),
         Some("Emit this versioned machine-readable CLI schema.")
     );
     let outputs = cmd
         .get("outputs")
         .and_then(Value::as_array)
-        .expect("outputs must be an array");
-    assert_eq!(
+        .ok_or("outputs must be an array")?;
+    check_assert_eq!(
         outputs.iter().filter_map(Value::as_str).collect::<Vec<_>>(),
         vec!["json"]
     );
+    Ok(())
 }
 
 #[test]
-fn command_compile_has_emit_flag_required() {
+fn command_compile_has_emit_flag_required() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let flags = context
         .pointer("/commands/compile/flags")
         .and_then(Value::as_object)
-        .expect("flags must be an object");
+        .ok_or("flags must be an object")?;
     let emit = flags
         .get("--emit")
         .and_then(Value::as_object)
-        .expect("--emit must be an object");
-    assert_eq!(emit.get("required").and_then(Value::as_bool), Some(true));
-    assert_eq!(emit.get("type").and_then(Value::as_str), Some("enum"));
+        .ok_or("--emit must be an object")?;
+    check_assert_eq!(emit.get("required").and_then(Value::as_bool), Some(true));
+    check_assert_eq!(emit.get("type").and_then(Value::as_str), Some("enum"));
+    Ok(())
 }
 
 #[test]
-fn command_run_has_input_bin_flag_required() {
+fn command_run_has_input_bin_flag_required() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let flags = context
         .pointer("/commands/run/flags")
         .and_then(Value::as_object)
-        .expect("flags must be an object");
+        .ok_or("flags must be an object")?;
     let input_bin = flags
         .get("--input-bin")
         .and_then(Value::as_object)
-        .expect("--input-bin must be an object");
-    assert_eq!(
+        .ok_or("--input-bin must be an object")?;
+    check_assert_eq!(
         input_bin.get("required").and_then(Value::as_bool),
         Some(true)
     );
-    assert_eq!(input_bin.get("type").and_then(Value::as_str), Some("path"));
+    check_assert_eq!(input_bin.get("type").and_then(Value::as_str), Some("path"));
+    Ok(())
 }
 
 #[test]
-fn command_ipc_serve_has_socket_and_db_flags_required() {
+fn command_ipc_serve_has_socket_and_db_flags_required() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let flags = context
         .pointer("/commands/ipc-serve/flags")
         .and_then(Value::as_object)
-        .expect("flags must be an object");
+        .ok_or("flags must be an object")?;
     for flag_name in &["--socket", "--db"] {
         let flag = flags
             .get(*flag_name)
             .and_then(Value::as_object)
-            .unwrap_or_else(|| panic!("{} must be an object", flag_name));
-        assert_eq!(flag.get("required").and_then(Value::as_bool), Some(true));
-        assert_eq!(flag.get("type").and_then(Value::as_str), Some("path"));
+            .ok_or_else(|| format!("{} must be an object", flag_name))?;
+        check_assert_eq!(flag.get("required").and_then(Value::as_bool), Some(true));
+        check_assert_eq!(flag.get("type").and_then(Value::as_str), Some("path"));
     }
+    Ok(())
 }
 
 #[test]
-fn command_replay_has_run_id_positional() {
+fn command_replay_has_run_id_positional() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let pos = context
         .pointer("/commands/replay/positionals")
         .and_then(Value::as_array)
-        .expect("positionals must be an array");
-    assert_eq!(
+        .ok_or("positionals must be an array")?;
+    check_assert_eq!(
         pos.iter().filter_map(Value::as_str).collect::<Vec<_>>(),
         vec!["run_id"]
     );
+    Ok(())
 }
 
 #[test]
@@ -702,17 +734,19 @@ fn vocabulary_policy_canonical_output_flag_is_dash_dash_emit() {
 }
 
 #[test]
-fn vocabulary_policy_canonical_output_values_are_text_yaml_postcard() {
+fn vocabulary_policy_canonical_output_values_are_text_yaml_postcard()
+-> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let values = context
         .pointer("/vocabulary_policy/canonical_output_values")
         .and_then(Value::as_array)
-        .expect("canonical_output_values must be an array")
+        .ok_or("canonical_output_values must be an array")?
         .iter()
         .filter_map(Value::as_str)
         .collect::<Vec<_>>();
 
-    assert_eq!(values, vec!["text", "yaml", "postcard"]);
+    check_assert_eq!(values, vec!["text", "yaml", "postcard"]);
+    Ok(())
 }
 
 #[test]
@@ -727,36 +761,39 @@ fn vocabulary_policy_canonical_destructive_bypass_flag_is_dash_dash_force() {
 }
 
 #[test]
-fn vocabulary_policy_canonical_resource_verbs_has_correct_values() {
+fn vocabulary_policy_canonical_resource_verbs_has_correct_values()
+-> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let verbs = context
         .pointer("/vocabulary_policy/canonical_resource_verbs")
         .and_then(Value::as_array)
-        .expect("canonical_resource_verbs must be an array");
+        .ok_or("canonical_resource_verbs must be an array")?;
     let values: Vec<&str> = verbs.iter().filter_map(Value::as_str).collect();
-    assert_eq!(values, vec!["get", "list", "create", "update", "delete"]);
+    check_assert_eq!(values, vec!["get", "list", "create", "update", "delete"]);
+    Ok(())
 }
 
 #[test]
-fn vocabulary_policy_banned_verbs_has_correct_values() {
+fn vocabulary_policy_banned_verbs_has_correct_values() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let verbs = context
         .pointer("/vocabulary_policy/banned_verbs")
         .and_then(Value::as_array)
-        .expect("banned_verbs must be an array");
+        .ok_or("banned_verbs must be an array")?;
     let values: Vec<&str> = verbs.iter().filter_map(Value::as_str).collect();
-    assert_eq!(values, vec!["info", "ls"]);
+    check_assert_eq!(values, vec!["info", "ls"]);
+    Ok(())
 }
 
 #[test]
-fn vocabulary_policy_banned_flags_has_correct_values() {
+fn vocabulary_policy_banned_flags_has_correct_values() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let flags = context
         .pointer("/vocabulary_policy/banned_flags")
         .and_then(Value::as_array)
-        .expect("banned_flags must be an array");
+        .ok_or("banned_flags must be an array")?;
     let values: Vec<&str> = flags.iter().filter_map(Value::as_str).collect();
-    assert_eq!(
+    check_assert_eq!(
         values,
         vec![
             "--json",
@@ -766,6 +803,7 @@ fn vocabulary_policy_banned_flags_has_correct_values() {
             "--skip-confirmations"
         ]
     );
+    Ok(())
 }
 
 #[test]
@@ -890,14 +928,16 @@ fn planned_agent_primitives_async_wait_flag_is_dash_dash_wait() {
 }
 
 #[test]
-fn planned_agent_primitives_jobs_commands_has_correct_values() {
+fn planned_agent_primitives_jobs_commands_has_correct_values()
+-> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let cmds = context
         .pointer("/planned_agent_primitives/jobs_commands")
         .and_then(Value::as_array)
-        .expect("jobs_commands must be an array");
+        .ok_or("jobs_commands must be an array")?;
     let values: Vec<&str> = cmds.iter().filter_map(Value::as_str).collect();
-    assert_eq!(values, vec!["jobs list", "jobs get", "jobs prune"]);
+    check_assert_eq!(values, vec!["jobs list", "jobs get", "jobs prune"]);
+    Ok(())
 }
 
 #[test]
@@ -923,14 +963,15 @@ fn planned_agent_primitives_feedback_command_is_feedback() {
 }
 
 #[test]
-fn planned_agent_primitives_profile_commands_has_correct_values() {
+fn planned_agent_primitives_profile_commands_has_correct_values()
+-> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let cmds = context
         .pointer("/planned_agent_primitives/profile_commands")
         .and_then(Value::as_array)
-        .expect("profile_commands must be an array");
+        .ok_or("profile_commands must be an array")?;
     let values: Vec<&str> = cmds.iter().filter_map(Value::as_str).collect();
-    assert_eq!(
+    check_assert_eq!(
         values,
         vec![
             "profile save",
@@ -939,6 +980,7 @@ fn planned_agent_primitives_profile_commands_has_correct_values() {
             "profile delete"
         ]
     );
+    Ok(())
 }
 
 #[test]
@@ -955,58 +997,62 @@ fn build_from_different_versions_produce_identical_structure() {
 }
 
 #[test]
-fn command_all_have_summary_field() {
+fn command_all_have_summary_field() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let commands = context
         .get("commands")
         .and_then(Value::as_object)
-        .expect("commands must be an object");
+        .ok_or("commands must be an object")?;
 
     for (name, cmd) in commands.iter() {
-        assert!(
+        check_condition!(
             cmd.get("summary").and_then(Value::as_str).is_some(),
             "command '{}' must have a summary",
             name
         );
     }
+    Ok(())
 }
 
 #[test]
-fn command_answer_describes_current_slot_selector_and_required_database() {
+fn command_answer_describes_current_slot_selector_and_required_database()
+-> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let flags = context
         .pointer("/commands/answer/flags")
         .and_then(Value::as_object)
-        .expect("flags must be an object");
+        .ok_or("flags must be an object")?;
 
     for (flag_name, kind) in [("--slot", "u16"), ("--value", "path")] {
         let expected = serde_json::json!({"type": kind, "required": true});
-        assert_eq!(flags.get(flag_name), Some(&expected), "{flag_name}");
+        check_assert_eq!(flags.get(flag_name), Some(&expected), "{flag_name}");
     }
-    assert_eq!(flags.get("--step"), None);
-    assert_eq!(flags.get("--value-file"), None);
-    assert_eq!(
+    check_assert_eq!(flags.get("--step"), None);
+    check_assert_eq!(flags.get("--value-file"), None);
+    check_assert_eq!(
         flags.get("--db").and_then(|flag| flag.get("required")),
         Some(&Value::Bool(true))
     );
+    Ok(())
 }
 
 #[test]
-fn command_submit_has_durability_flag_required() {
+fn command_submit_has_durability_flag_required() -> Result<(), Box<dyn std::error::Error>> {
     let context = build("0.1.0");
     let flags = context
         .pointer("/commands/submit/flags")
         .and_then(Value::as_object)
-        .expect("flags must be an object");
+        .ok_or("flags must be an object")?;
     let durability = flags
         .get("--durability")
         .and_then(Value::as_object)
-        .expect("--durability must be an object");
-    assert_eq!(
+        .ok_or("--durability must be an object")?;
+    check_assert_eq!(
         durability.get("required").and_then(Value::as_bool),
         Some(true)
     );
-    assert_eq!(durability.get("type").and_then(Value::as_str), Some("enum"));
+    check_assert_eq!(durability.get("type").and_then(Value::as_str), Some("enum"));
+    Ok(())
 }
 
 fn remove_key(value: &Value, key: &str) -> Value {

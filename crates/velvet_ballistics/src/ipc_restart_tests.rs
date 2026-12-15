@@ -36,7 +36,7 @@ impl RestartSession {
             vb_runtime::shard::ShardConfig::default(),
             sink,
         )
-        .expect("valid test configuration");
+        .map_err(|error| format!("valid test configuration: {error:?}"))?;
         let server = IpcServer::bind(socket)?;
         let client = UnixStream::connect(socket)?;
         client.set_write_timeout(Some(Duration::from_secs(1)))?;
@@ -94,7 +94,7 @@ impl RestartSession {
                     &header_bytes,
                     vb_ipc::MaxPayloadBytes::DEFAULT,
                 )?;
-                assert_eq!(response.correlation, correlation);
+                check_assert_eq!(response.correlation, correlation);
                 let end = vb_ipc::IPC_HEADER_LEN
                     .checked_add(usize::try_from(response.payload_len)?)
                     .ok_or("response length overflow")?;
@@ -102,7 +102,7 @@ impl RestartSession {
                     return Err("unexpectedly large response payload".into());
                 }
                 if received.len() >= end {
-                    assert_eq!(received.len(), end);
+                    check_assert_eq!(received.len(), end);
                     let payload = received
                         .get(vb_ipc::IPC_HEADER_LEN..end)
                         .ok_or("response payload missing")?;
@@ -115,11 +115,11 @@ impl RestartSession {
 
     fn shutdown(&mut self, correlation: u64) -> TestResult {
         let (response, alive) = self.request(vb_ipc::IpcCommand::Shutdown, correlation, &[])?;
-        assert_eq!(response, IpcResponse::ShuttingDown);
-        assert!(!alive);
+        check_assert_eq!(response, IpcResponse::ShuttingDown);
+        check_condition!(!alive);
         let pending = self.service.queue.pending_profile_counts()?;
-        assert_eq!(pending.journaled, 0);
-        assert_eq!(pending.strict, 0);
+        check_assert_eq!(pending.journaled, 0);
+        check_assert_eq!(pending.strict, 0);
         Ok(())
     }
 }
@@ -226,7 +226,7 @@ fn socket_submitted_scalar_ask_survives_graceful_close_and_fjall_reopen() -> Tes
             &workflow,
             vb_core::RuntimePolicy::Strict,
         )?;
-        assert!(session.service.journal.events_for_run(run)?.is_empty());
+        check_condition!(session.service.journal.events_for_run(run)?.is_empty());
         let payload =
             postcard::to_allocvec(&vb_ipc::IpcPayload::SubmitRun(vb_ipc::SubmitRunPayload {
                 run_id: run,
@@ -234,8 +234,8 @@ fn socket_submitted_scalar_ask_survives_graceful_close_and_fjall_reopen() -> Tes
                 input: Vec::new(),
             }))?;
         let (response, alive) = session.request(vb_ipc::IpcCommand::SubmitRun, 101, &payload)?;
-        assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() });
-        assert!(alive);
+        check_assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() });
+        check_condition!(alive);
         let ticket = session
             .runtime
             .lookup_pending_ask_ticket(run, ask_step)
@@ -243,21 +243,21 @@ fn socket_submitted_scalar_ask_survives_graceful_close_and_fjall_reopen() -> Tes
         let history = session.service.journal.events_for_run(run)?;
         assert_open_ask_history(&history);
         session.shutdown(102)?;
-        assert_eq!(
+        check_assert_eq!(
             session.runtime.lookup_pending_ask_ticket(run, ask_step),
             Some(ticket)
         );
-        assert_eq!(session.service.journal.events_for_run(run)?, history);
-        assert!(session.service.journal.run_header(run)?.is_none());
+        check_assert_eq!(session.service.journal.events_for_run(run)?, history);
+        check_condition!(session.service.journal.run_header(run)?.is_none());
         (ticket, history)
     };
     let mut session = RestartSession::open(&db, &second_socket)?;
-    assert!(session.service.journal.run_header(run)?.is_none());
-    assert_eq!(
+    check_condition!(session.service.journal.run_header(run)?.is_none());
+    check_assert_eq!(
         session.service.journal.events_for_run(run)?,
         original_history
     );
-    assert_eq!(
+    check_assert_eq!(
         session.runtime.lookup_pending_ask_ticket(run, ask_step),
         None
     );
@@ -266,17 +266,17 @@ fn socket_submitted_scalar_ask_survives_graceful_close_and_fjall_reopen() -> Tes
         &mut session.runtime,
         STARTUP_HEADER_SCAN_LIMIT,
     )?;
-    assert_eq!(
+    check_assert_eq!(
         session.runtime.lookup_pending_ask_ticket(run, ask_step),
         Some(original_ticket)
     );
-    assert_eq!(
+    check_assert_eq!(
         session.service.journal.events_for_run(run)?,
         original_history
     );
     let pending = session.service.queue.pending_profile_counts()?;
-    assert_eq!(pending.journaled, 0);
-    assert_eq!(pending.strict, 0);
+    check_assert_eq!(pending.journaled, 0);
+    check_assert_eq!(pending.strict, 0);
     let payload = postcard::to_allocvec(&vb_ipc::IpcPayload::AnswerAsk {
         run_id: run,
         ticket: u64::from(ask_step.get()),
@@ -284,30 +284,30 @@ fn socket_submitted_scalar_ask_survives_graceful_close_and_fjall_reopen() -> Tes
         taint: Some(vb_core::Taint::Clean),
     })?;
     let (response, alive) = session.request(vb_ipc::IpcCommand::AnswerAsk, 103, &payload)?;
-    assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() });
-    assert!(alive);
-    assert_eq!(
+    check_assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() });
+    check_condition!(alive);
+    check_assert_eq!(
         session.runtime.lookup_pending_ask_ticket(run, ask_step),
         None
     );
-    assert_eq!(session.runtime.counters_snapshot().runs_completed, 1);
+    check_assert_eq!(session.runtime.counters_snapshot().runs_completed, 1);
     let completed = session.service.journal.events_for_run(run)?;
-    assert!(completed.starts_with(&original_history));
-    assert_eq!(
+    check_condition!(completed.starts_with(&original_history));
+    check_assert_eq!(
         completed
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::AskScheduledEvent { .. }))
             .count(),
         1
     );
-    assert_eq!(
+    check_assert_eq!(
         completed
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::AskAnsweredEvent { .. }))
             .count(),
         1
     );
-    assert_eq!(
+    check_assert_eq!(
         completed
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::RunFinished { .. }))
@@ -315,7 +315,7 @@ fn socket_submitted_scalar_ask_survives_graceful_close_and_fjall_reopen() -> Tes
         1
     );
     let expected_answer = postcard::to_allocvec(&SlotValue::I64(77))?;
-    assert!(completed.iter().any(|event| matches!(event,
+    check_condition!(completed.iter().any(|event| matches!(event,
         vb_storage::JournalEvent::SlotWrittenEvent { slot, value, .. }
         if *slot == original_ticket.answer_slot()
             && value.as_deref() == Some(expected_answer.as_slice())
@@ -328,7 +328,7 @@ fn socket_submitted_scalar_ask_survives_graceful_close_and_fjall_reopen() -> Tes
             _ => None,
         })
         .ok_or("run completion missing")?;
-    assert_eq!(result_slot, SlotIdx::new(1));
+    check_assert_eq!(result_slot, SlotIdx::new(1));
     let final_result_write = completed
         .get(..finish_index)
         .ok_or("completion position missing")?
@@ -346,12 +346,12 @@ fn socket_submitted_scalar_ask_survives_graceful_close_and_fjall_reopen() -> Tes
     let final_result = final_result_write
         .as_deref()
         .ok_or("final result slot write did not capture a value")?;
-    assert_eq!(final_result, expected_answer.as_slice());
-    assert_eq!(
+    check_assert_eq!(final_result, expected_answer.as_slice());
+    check_assert_eq!(
         postcard::from_bytes::<SlotValue>(final_result)?,
         SlotValue::I64(77)
     );
     session.shutdown(104)?;
-    assert_eq!(session.service.journal.events_for_run(run)?, completed);
+    check_assert_eq!(session.service.journal.events_for_run(run)?, completed);
     Ok(())
 }

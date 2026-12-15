@@ -12,126 +12,163 @@ fn append_read_bytes_appends_data_to_empty_buffer() {
 }
 
 #[test]
-fn append_read_bytes_appends_to_existing_buffer() {
+fn append_read_bytes_appends_to_existing_buffer() -> proptest::test_runner::TestCaseResult {
     let mut read_buffer = vec![1, 2, 3];
     let temp_buf = [4u8; 4096];
     let result = append_read_bytes(&mut read_buffer, &temp_buf, 3);
     let Ok(()) = result else {
-        panic!("appending 3 bytes should succeed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "appending 3 bytes should succeed",
+        ));
     };
-    assert_eq!(read_buffer.len(), 6);
-    assert_eq!(read_buffer.as_slice(), &[1, 2, 3, 4, 4, 4]);
+    proptest::prop_assert_eq!(read_buffer.len(), 6);
+    proptest::prop_assert_eq!(read_buffer.as_slice(), &[1, 2, 3, 4, 4, 4]);
+    Ok(())
 }
 
 #[test]
-fn append_read_bytes_with_zero_bytes_read() {
+fn append_read_bytes_with_zero_bytes_read() -> proptest::test_runner::TestCaseResult {
     let mut read_buffer = Vec::new();
     let temp_buf = [0u8; 4096];
     let result = append_read_bytes(&mut read_buffer, &temp_buf, 0);
     let Ok(()) = result else {
-        panic!("zero bytes should succeed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "zero bytes should succeed",
+        ));
     };
-    assert!(read_buffer.is_empty());
+    proptest::prop_assert_eq!(read_buffer.len(), 0);
+    Ok(())
 }
 
 #[test]
-fn append_read_bytes_rejects_bytes_read_exceeding_temp_buf() {
+fn append_read_bytes_rejects_bytes_read_exceeding_temp_buf() -> proptest::test_runner::TestCaseResult
+{
     let mut read_buffer = Vec::new();
     let temp_buf = [0u8; 4096];
     let result = append_read_bytes(&mut read_buffer, &temp_buf, 5000);
     let Err(e) = result else {
-        panic!("bytes_read > temp_buf size should fail");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "bytes_read > temp_buf size should fail",
+        ));
     };
-    assert!(
+    proptest::prop_assert!(
         matches!(e, IpcServerError::FrameInvalid { .. }),
         "expected FrameInvalid, got {e:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn read_buffer_header_returns_incomplete_frame_for_short_buffer() {
+fn read_buffer_header_returns_incomplete_frame_for_short_buffer()
+-> proptest::test_runner::TestCaseResult {
     let short_buf = vec![0u8; 10];
     let result = read_buffer_header(&short_buf);
     let Err(err) = result else {
-        panic!("short buffer should fail");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "short buffer should fail",
+        ));
     };
     let msg = err.to_string();
-    assert!(
+    proptest::prop_assert!(
         msg.contains("incomplete"),
         "expected 'incomplete' in '{msg}'"
     );
+    Ok(())
 }
 
 #[test]
-fn read_buffer_header_returns_incomplete_frame_for_empty_buffer() {
+fn read_buffer_header_returns_incomplete_frame_for_empty_buffer()
+-> proptest::test_runner::TestCaseResult {
     let empty_buf: Vec<u8> = Vec::new();
     let result = read_buffer_header(&empty_buf);
     let Err(e) = result else {
-        panic!("expected IncompleteFrame for empty buffer");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected IncompleteFrame for empty buffer",
+        ));
     };
-    assert!(
+    proptest::prop_assert!(
         matches!(e, IpcServerError::IncompleteFrame),
         "expected IncompleteFrame, got {e:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn read_buffer_header_succeeds_with_exact_header_length() {
+fn read_buffer_header_succeeds_with_exact_header_length() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 0);
     let encoded = header.encode();
     let Ok(encoded) = encoded else {
-        panic!("header should encode");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "header should encode",
+        ));
     };
     let buf = encoded.to_vec();
     let result = read_buffer_header(&buf);
     let Ok(_) = result else {
-        panic!("exact header length should succeed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "exact header length should succeed",
+        ));
     };
+    Ok(())
 }
 
 #[test]
-fn read_buffer_header_succeeds_with_extra_bytes() {
+fn read_buffer_header_succeeds_with_extra_bytes() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 0);
     let encoded = header.encode();
     let Ok(encoded) = encoded else {
-        panic!("header should encode");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "header should encode",
+        ));
     };
     let mut buf = encoded.to_vec();
     buf.extend_from_slice(&[0xFF; 100]);
     let result = read_buffer_header(&buf);
     let Ok(_) = result else {
-        panic!("extra bytes after header should still succeed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "extra bytes after header should still succeed",
+        ));
     };
+    Ok(())
 }
 
 #[test]
-fn frame_total_len_header_only_zero_payload() {
+fn frame_total_len_header_only_zero_payload() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 0);
     let result = frame_total_len(&header);
     let Ok(val) = result else {
-        panic!("frame_total_len should succeed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "frame_total_len should succeed",
+        ));
     };
-    assert_eq!(val, IPC_HEADER_LEN);
+    proptest::prop_assert_eq!(val, IPC_HEADER_LEN);
+    Ok(())
 }
 
 #[test]
-fn frame_total_len_with_payload() {
+fn frame_total_len_with_payload() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 100);
     let result = frame_total_len(&header);
     let Ok(val) = result else {
-        panic!("frame_total_len should succeed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "frame_total_len should succeed",
+        ));
     };
-    assert_eq!(val, IPC_HEADER_LEN + 100);
+    proptest::prop_assert_eq!(val, IPC_HEADER_LEN + 100);
+    Ok(())
 }
 
 #[test]
-fn frame_total_len_with_max_reasonable_payload() {
+fn frame_total_len_with_max_reasonable_payload() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::SubmitRun, 0, 1, 1000);
     let result = frame_total_len(&header);
     let Ok(val) = result else {
-        panic!("frame_total_len should succeed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "frame_total_len should succeed",
+        ));
     };
-    assert_eq!(val, IPC_HEADER_LEN + 1000);
+    proptest::prop_assert_eq!(val, IPC_HEADER_LEN + 1000);
+    Ok(())
 }
 
 #[test]
@@ -149,24 +186,30 @@ fn extract_payload_rejects_short_frame_boundaries_without_mutation() {
 }
 
 #[test]
-fn extract_payload_returns_incomplete_when_buffer_too_short() {
+fn extract_payload_returns_incomplete_when_buffer_too_short()
+-> proptest::test_runner::TestCaseResult {
     let mut read_buffer = vec![0u8; 10];
     let result = extract_payload(&mut read_buffer, 50);
     let Err(e) = result else {
-        panic!("expected IncompleteFrame for short buffer");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected IncompleteFrame for short buffer",
+        ));
     };
-    assert!(
+    proptest::prop_assert!(
         matches!(e, IpcServerError::IncompleteFrame),
         "expected IncompleteFrame, got {e:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn extract_payload_extracts_header_plus_payload() {
+fn extract_payload_extracts_header_plus_payload() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 4);
     let encoded = header.encode();
     let Ok(encoded) = encoded else {
-        panic!("header should encode");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "header should encode",
+        ));
     };
     let mut read_buffer = encoded.to_vec();
     read_buffer.extend_from_slice(b"test");
@@ -174,17 +217,22 @@ fn extract_payload_extracts_header_plus_payload() {
 
     let result = extract_payload(&mut read_buffer, total_len);
     let Ok(payload) = result else {
-        panic!("extract should succeed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "extract should succeed",
+        ));
     };
-    assert_eq!(payload.as_slice(), b"test");
+    proptest::prop_assert_eq!(payload.as_slice(), b"test");
+    Ok(())
 }
 
 #[test]
-fn extract_payload_preserves_remaining_bytes_in_buffer() {
+fn extract_payload_preserves_remaining_bytes_in_buffer() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 4);
     let encoded = header.encode();
     let Ok(encoded) = encoded else {
-        panic!("header should encode");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "header should encode",
+        ));
     };
     let mut read_buffer = encoded.to_vec();
     read_buffer.extend_from_slice(b"test");
@@ -193,28 +241,36 @@ fn extract_payload_preserves_remaining_bytes_in_buffer() {
 
     let result = extract_payload(&mut read_buffer, total_len);
     let Ok(_) = result else {
-        panic!("extract should succeed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "extract should succeed",
+        ));
     };
-    assert_eq!(
+    proptest::prop_assert_eq!(
         read_buffer.as_slice(),
         b"extra",
         "remaining bytes should stay in buffer"
     );
+    Ok(())
 }
 
 #[test]
-fn extract_payload_returns_empty_for_zero_payload_len() {
+fn extract_payload_returns_empty_for_zero_payload_len() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 0);
     let encoded = header.encode();
     let Ok(encoded) = encoded else {
-        panic!("header should encode");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "header should encode",
+        ));
     };
     let mut read_buffer = encoded.to_vec();
     let result = extract_payload(&mut read_buffer, IPC_HEADER_LEN);
     let Ok(payload) = result else {
-        panic!("extract should succeed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "extract should succeed",
+        ));
     };
-    assert!(payload.is_empty());
+    proptest::prop_assert_eq!(payload.len(), 0);
+    Ok(())
 }
 
 #[test]
@@ -325,22 +381,25 @@ fn frame_total_len_checked_add_overflow_returns_too_large() {
 }
 
 #[test]
-fn extract_payload_exact_length_clears_buffer() {
+fn extract_payload_exact_length_clears_buffer() -> proptest::test_runner::TestCaseResult {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 4);
-    let encoded = header.encode().expect("encode");
+    let encoded = header.encode()?;
     let mut read_buffer = encoded.to_vec();
     read_buffer.extend_from_slice(b"test");
     let total_len = IPC_HEADER_LEN + 4;
 
     let result = extract_payload(&mut read_buffer, total_len);
     let Ok(payload) = result else {
-        panic!("extract should succeed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "extract should succeed",
+        ));
     };
-    assert_eq!(payload.as_slice(), b"test");
-    assert!(
+    proptest::prop_assert_eq!(payload.as_slice(), b"test");
+    proptest::prop_assert!(
         read_buffer.is_empty(),
         "read_buffer should be empty after exact extraction"
     );
+    Ok(())
 }
 
 use mio::Poll;
@@ -354,28 +413,29 @@ impl Drop for ResetOnDrop {
     }
 }
 
-fn setup_mio_stream_with_peer() -> (
+type StreamPair = (
     mio::net::UnixStream,
     std::os::unix::net::UnixStream,
     Poll,
     mio::Token,
-) {
-    let (std_a, std_b) = std::os::unix::net::UnixStream::pair().unwrap();
-    std_a.set_nonblocking(true).unwrap();
-    std_b.set_nonblocking(true).unwrap();
+);
+fn setup_mio_stream_with_peer() -> std::io::Result<StreamPair> {
+    let (std_a, std_b) = std::os::unix::net::UnixStream::pair()?;
+    std_a.set_nonblocking(true)?;
+    std_b.set_nonblocking(true)?;
     let mut stream = mio::net::UnixStream::from_std(std_a);
-    let poll = Poll::new().unwrap();
+    let poll = Poll::new()?;
     let token = mio::Token(1);
     poll.registry()
-        .register(&mut stream, token, mio::Interest::READABLE)
-        .unwrap();
-    (stream, std_b, poll, token)
+        .register(&mut stream, token, mio::Interest::READABLE)?;
+    Ok((stream, std_b, poll, token))
 }
 
 #[test]
-fn send_response_reregisters_when_written_zero_and_buffer_not_empty() {
-    let (mut stream, _peer, poll, token) = setup_mio_stream_with_peer();
-    let registry = poll.registry().try_clone().unwrap();
+fn send_response_reregisters_when_written_zero_and_buffer_not_empty()
+-> proptest::test_runner::TestCaseResult {
+    let (mut stream, _peer, poll, token) = setup_mio_stream_with_peer()?;
+    let registry = poll.registry().try_clone()?;
 
     let buf = [0u8; 4096];
     loop {
@@ -400,22 +460,19 @@ fn send_response_reregisters_when_written_zero_and_buffer_not_empty() {
         &response,
     );
 
-    let Ok(()) = result else {
-        panic!(
-            "send_response should succeed after reregister: {:?}",
-            result.err()
-        );
-    };
-    assert!(
+    result?;
+    proptest::prop_assert!(
         !write_buffer.is_empty(),
         "write_buffer should still contain data after WouldBlock"
     );
+    Ok(())
 }
 
 #[test]
-fn send_response_returns_error_when_postcard_encode_fails() {
-    let (mut stream, _peer, poll, token) = setup_mio_stream_with_peer();
-    let registry = poll.registry().try_clone().unwrap();
+fn send_response_returns_error_when_postcard_encode_fails() -> proptest::test_runner::TestCaseResult
+{
+    let (mut stream, _peer, poll, token) = setup_mio_stream_with_peer()?;
+    let registry = poll.registry().try_clone()?;
 
     test_hooks::FORCE_POSTCARD_FAIL.set(true);
     let _guard = ResetOnDrop;
@@ -434,18 +491,21 @@ fn send_response_returns_error_when_postcard_encode_fails() {
     );
 
     let Err(e) = result else {
-        panic!("expected ResponseEncodeFailed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected ResponseEncodeFailed",
+        ));
     };
-    assert!(
+    proptest::prop_assert!(
         matches!(e, IpcServerError::ResponseEncodeFailed),
         "expected ResponseEncodeFailed, got {e:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn send_response_returns_error_when_header_encode_fails() {
-    let (mut stream, _peer, poll, token) = setup_mio_stream_with_peer();
-    let registry = poll.registry().try_clone().unwrap();
+fn send_response_returns_error_when_header_encode_fails() -> proptest::test_runner::TestCaseResult {
+    let (mut stream, _peer, poll, token) = setup_mio_stream_with_peer()?;
+    let registry = poll.registry().try_clone()?;
 
     test_hooks::FORCE_HEADER_ENCODE_FAIL.set(true);
     let _guard = ResetOnDrop;
@@ -464,18 +524,22 @@ fn send_response_returns_error_when_header_encode_fails() {
     );
 
     let Err(e) = result else {
-        panic!("expected ResponseEncodeFailed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected ResponseEncodeFailed",
+        ));
     };
-    assert!(
+    proptest::prop_assert!(
         matches!(e, IpcServerError::ResponseEncodeFailed),
         "expected ResponseEncodeFailed, got {e:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn send_response_returns_error_when_flush_fails_non_wouldblock() {
-    let (mut stream, _peer, poll, token) = setup_mio_stream_with_peer();
-    let registry = poll.registry().try_clone().unwrap();
+fn send_response_returns_error_when_flush_fails_non_wouldblock()
+-> proptest::test_runner::TestCaseResult {
+    let (mut stream, _peer, poll, token) = setup_mio_stream_with_peer()?;
+    let registry = poll.registry().try_clone()?;
 
     test_hooks::FORCE_FLUSH_FAIL.set(true);
     let _guard = ResetOnDrop;
@@ -494,18 +558,22 @@ fn send_response_returns_error_when_flush_fails_non_wouldblock() {
     );
 
     let Err(e) = result else {
-        panic!("expected ResponseWriteFailed");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected ResponseWriteFailed",
+        ));
     };
-    assert!(
+    proptest::prop_assert!(
         matches!(e, IpcServerError::ResponseWriteFailed { .. }),
         "expected ResponseWriteFailed, got {e:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn send_response_returns_error_when_write_fails_broken_pipe() {
-    let (mut stream, peer, poll, token) = setup_mio_stream_with_peer();
-    let registry = poll.registry().try_clone().unwrap();
+fn send_response_returns_error_when_write_fails_broken_pipe()
+-> proptest::test_runner::TestCaseResult {
+    let (mut stream, peer, poll, token) = setup_mio_stream_with_peer()?;
+    let registry = poll.registry().try_clone()?;
     drop(peer);
 
     let mut write_buffer = Vec::new();
@@ -522,10 +590,13 @@ fn send_response_returns_error_when_write_fails_broken_pipe() {
     );
 
     let Err(e) = result else {
-        panic!("expected ResponseWriteFailed after dropping peer");
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected ResponseWriteFailed after dropping peer",
+        ));
     };
-    assert!(
+    proptest::prop_assert!(
         matches!(e, IpcServerError::ResponseWriteFailed { .. }),
         "expected ResponseWriteFailed, got {e:?}"
     );
+    Ok(())
 }
