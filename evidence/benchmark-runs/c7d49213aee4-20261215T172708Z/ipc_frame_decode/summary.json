@@ -1,0 +1,44 @@
+{
+  "full_id": "storage_ipc/ipc_frame_decode;profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p95-p99-by-criterion;measurement=criterion-timing;external-counters=separate-evidence;fixture=submit_run_payload;surface=ipc_decode;fixture_bytes=63;fixture_digest=d1c47e658c7b6305990fd0ba79ec63c24378db7a1b90427ca4fe733358c9dc53",
+  "heap_bytes": 94109210,
+  "heap_calls": 3848833,
+  "mean_ps": {
+    "A": 168169,
+    "B": 169944
+  },
+  "means_ns": {
+    "A": [
+      170.8463613518555,
+      176.35028741192542,
+      171.34874114200275,
+      160.16184373160456,
+      159.22237650788588,
+      171.08359688626012
+    ],
+    "B": [
+      186.0592590535358,
+      174.29718135952015,
+      162.87627459366288,
+      156.38741333691385,
+      172.31105143513668,
+      167.73332736907986
+    ]
+  },
+  "percentiles_ps": {
+    "A": {
+      "50": 166479,
+      "95": 198781,
+      "99": 268902
+    },
+    "B": {
+      "50": 169713,
+      "95": 209339,
+      "99": 251464
+    }
+  },
+  "process_instructions": {
+    "A": 566067675,
+    "B": 401348886
+  },
+  "trace_sha256": "85c71ca44379d5ed2b0619dea0e98c2d781d3406db5c03744f722698ffa80f3a"
+}

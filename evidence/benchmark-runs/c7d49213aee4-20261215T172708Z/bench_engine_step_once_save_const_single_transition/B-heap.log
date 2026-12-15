@@ -1,0 +1,49 @@
+heaptrack output will be written to "/tmp/v1-perf-dual/instrumentation/bench_engine_step_once_save_const_single_transition.data.zst"
+starting application, this might take some time...
+Gnuplot not found, using plotters backend
+Benchmarking runtime_core/bench_engine_step_once_save_const_single_transition;profile=bench;tool=criterion-0.8;du...
+Benchmarking runtime_core/bench_engine_step_once_save_const_single_transition;profile=bench;tool=criterion-0.8;du...: Warming up for 1.0000 s
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=11; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=0; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=0; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=0; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=0; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=1; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=1; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=1; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=1; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=434; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=941; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=55; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=260; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=1005; budget_us=100000; utilization_pct=1
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=922; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=890; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=2355; budget_us=100000; utilization_pct=2
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=696; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=4858; budget_us=100000; utilization_pct=4
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=3045; budget_us=100000; utilization_pct=3
+Benchmarking runtime_core/bench_engine_step_once_save_const_single_transition;profile=bench;tool=criterion-0.8;du...: Collecting 10 samples in estimated 1.0000 s (1.0M iterations)
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=503; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=328; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=958; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=911; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=1296; budget_us=100000; utilization_pct=1
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=3191; budget_us=100000; utilization_pct=3
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=9927; budget_us=100000; utilization_pct=9
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=4695; budget_us=100000; utilization_pct=4
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=2996; budget_us=100000; utilization_pct=2
+latency budget ok: benchmark=bench_engine_step_once_save_const_single_transition; max_iteration_us=6485; budget_us=100000; utilization_pct=6
+Benchmarking runtime_core/bench_engine_step_once_save_const_single_transition;profile=bench;tool=criterion-0.8;du...: Analyzing
+runtime_core/bench_engine_step_once_save_const_single_transition;profile=bench;tool=criterion-0.8;du...
+                        time:   [902.93 ns 1.0073 µs 1.1027 µs]
+Found 2 outliers among 10 measurements (20.00%)
+  2 (20.00%) high mild
+
+heaptrack stats:
+	allocations:          	4184793
+	leaked allocations:   	28
+	temporary allocations:	28158
+Heaptrack finished! Now run the following to investigate the data:
+
+  heaptrack --analyze "/tmp/v1-perf-dual/instrumentation/bench_engine_step_once_save_const_single_transition.data.zst"

@@ -1,0 +1,1007 @@
+reading file "/tmp/v1-perf-dual/instrumentation/bench_engine_step_once_save_const_single_transition.data.zst" - please wait, this might take some time...
+Debuggee command was: /tmp/v1bench-dual-B ^runtime_core/bench_engine_step_once_save_const_single_transition; --bench --noplot --sample-size 10 --warm-up-time 1 --measurement-time 1 --nresamples 1000
+finished reading file, now analyzing data:
+
+MOST CALLS TO ALLOCATION FUNCTIONS
+4184700 calls to allocation functions with 1.20M peak consumption from
+0x5615ba3b186b
+  in /tmp/v1bench-dual-B
+1048575 calls with 0B peak consumption from:
+    0x5615ba44ba8e
+      in /tmp/v1bench-dual-B
+    0x5615ba4642e8
+      in /tmp/v1bench-dual-B
+    0x5615ba6128d7
+      in /tmp/v1bench-dual-B
+    0x5615ba6b4984
+      in /tmp/v1bench-dual-B
+    0x5615ba6fadea
+      in /tmp/v1bench-dual-B
+    0x5615ba631d9e
+      in /tmp/v1bench-dual-B
+    0x5615ba66d7c8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1048575 calls with 0B peak consumption from:
+    0x5615ba464389
+      in /tmp/v1bench-dual-B
+    0x5615ba6128d7
+      in /tmp/v1bench-dual-B
+    0x5615ba6b4984
+      in /tmp/v1bench-dual-B
+    0x5615ba6fadea
+      in /tmp/v1bench-dual-B
+    0x5615ba631d9e
+      in /tmp/v1bench-dual-B
+    0x5615ba66d7c8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1013870 calls with 0B peak consumption from:
+    0x5615ba464389
+      in /tmp/v1bench-dual-B
+    0x5615ba6128d7
+      in /tmp/v1bench-dual-B
+    0x5615ba600577
+      in /tmp/v1bench-dual-B
+    0x5615ba72d6f9
+      in /tmp/v1bench-dual-B
+    0x5615ba6b47db
+      in /tmp/v1bench-dual-B
+    0x5615ba6fb65d
+      in /tmp/v1bench-dual-B
+    0x5615ba631d9e
+      in /tmp/v1bench-dual-B
+    0x5615ba66d7c8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1013870 calls with 0B peak consumption from:
+    0x5615ba44ba8e
+      in /tmp/v1bench-dual-B
+    0x5615ba4642e8
+      in /tmp/v1bench-dual-B
+    0x5615ba6128d7
+      in /tmp/v1bench-dual-B
+    0x5615ba600577
+      in /tmp/v1bench-dual-B
+    0x5615ba72d6f9
+      in /tmp/v1bench-dual-B
+    0x5615ba6b47db
+      in /tmp/v1bench-dual-B
+    0x5615ba6fb65d
+      in /tmp/v1bench-dual-B
+    0x5615ba631d9e
+      in /tmp/v1bench-dual-B
+    0x5615ba66d7c8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+3000 calls with 0B peak consumption from:
+    0x5615ba0e7f92
+      in /tmp/v1bench-dual-B
+    0x5615ba5669fe
+      in /tmp/v1bench-dual-B
+    0x5615ba55276e
+      in /tmp/v1bench-dual-B
+    0x5615ba59276a
+      in /tmp/v1bench-dual-B
+    0x5615ba6540ff
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6a8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 56810 from 11515 other places
+
+72 calls to allocation functions with 0B peak consumption from
+0x7fed8aca15ca
+  in /lib/x86_64-linux-gnu/libc.so.6
+18 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba3afe04
+      in /tmp/v1bench-dual-B
+    0x5615ba3aff9f
+      in /tmp/v1bench-dual-B
+    0x5615ba3aff9f
+      in /tmp/v1bench-dual-B
+    0x5615ba3aff9f
+      in /tmp/v1bench-dual-B
+    0x5615ba3aaa57
+      in /tmp/v1bench-dual-B
+    0x5615ba3be3bd
+      in /tmp/v1bench-dual-B
+    0x5615ba65a710
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6a8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+18 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba3afe04
+      in /tmp/v1bench-dual-B
+    0x5615ba3aff9f
+      in /tmp/v1bench-dual-B
+    0x5615ba3aff9f
+      in /tmp/v1bench-dual-B
+    0x5615ba3aff9f
+      in /tmp/v1bench-dual-B
+    0x5615ba3aaa57
+      in /tmp/v1bench-dual-B
+    0x5615ba3be3bd
+      in /tmp/v1bench-dual-B
+    0x5615ba65a768
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6a8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+13 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba3afe04
+      in /tmp/v1bench-dual-B
+    0x5615ba3aff9f
+      in /tmp/v1bench-dual-B
+    0x5615ba3aff9f
+      in /tmp/v1bench-dual-B
+    0x5615ba3aaa57
+      in /tmp/v1bench-dual-B
+    0x5615ba3be3bd
+      in /tmp/v1bench-dual-B
+    0x5615ba65a710
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6a8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+13 calls with 0B peak consumption from:
+    fdopendir
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba3afe04
+      in /tmp/v1bench-dual-B
+    0x5615ba3aff9f
+      in /tmp/v1bench-dual-B
+    0x5615ba3aff9f
+      in /tmp/v1bench-dual-B
+    0x5615ba3aaa57
+      in /tmp/v1bench-dual-B
+    0x5615ba3be3bd
+      in /tmp/v1bench-dual-B
+    0x5615ba65a768
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6a8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    pthread_attr_setaffinity_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba3b2cde
+      in /tmp/v1bench-dual-B
+    0x5615ba3b3439
+      in /tmp/v1bench-dual-B
+    0x7fed8acb58ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 7 from 7 other places
+
+6 calls to allocation functions with 0B peak consumption from
+__cxa_thread_atexit_impl
+  in /lib/x86_64-linux-gnu/libc.so.6
+2 calls with 0B peak consumption from:
+    0x5615ba39f657
+      in /tmp/v1bench-dual-B
+    0x5615ba207f0c
+      in /tmp/v1bench-dual-B
+    0x5615ba2126a3
+      in /tmp/v1bench-dual-B
+    0x5615ba3b3443
+      in /tmp/v1bench-dual-B
+    0x7fed8acb58ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5615ba3ade42
+      in /tmp/v1bench-dual-B
+    0x5615ba2e309e
+      in /tmp/v1bench-dual-B
+    0x5615ba2decb2
+      in /tmp/v1bench-dual-B
+    0x5615ba2e0dc6
+      in /tmp/v1bench-dual-B
+    0x5615ba3969e8
+      in /tmp/v1bench-dual-B
+    0x5615ba2e2ceb
+      in /tmp/v1bench-dual-B
+    0x5615ba1a93fb
+      in /tmp/v1bench-dual-B
+    0x5615ba632bbb
+      in /tmp/v1bench-dual-B
+    0x5615ba66d7c8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5615ba39f657
+      in /tmp/v1bench-dual-B
+    0x5615ba2e0bbc
+      in /tmp/v1bench-dual-B
+    0x5615ba2e115c
+      in /tmp/v1bench-dual-B
+    0x5615ba3b3443
+      in /tmp/v1bench-dual-B
+    0x7fed8acb58ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5615ba2de03f
+      in /tmp/v1bench-dual-B
+    0x5615ba2e204c
+      in /tmp/v1bench-dual-B
+    0x5615ba2e21fa
+      in /tmp/v1bench-dual-B
+    0x5615ba2e22c2
+      in /tmp/v1bench-dual-B
+    0x5615ba2e15b1
+      in /tmp/v1bench-dual-B
+    0x5615ba2e0bd6
+      in /tmp/v1bench-dual-B
+    0x5615ba2e116a
+      in /tmp/v1bench-dual-B
+    0x5615ba3b3443
+      in /tmp/v1bench-dual-B
+    0x7fed8acb58ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5615ba24de9f
+      in /tmp/v1bench-dual-B
+    0x5615ba252896
+      in /tmp/v1bench-dual-B
+    0x5615ba2688b5
+      in /tmp/v1bench-dual-B
+    0x5615ba2827e1
+      in /tmp/v1bench-dual-B
+    0x5615ba2ac400
+      in /tmp/v1bench-dual-B
+    0x5615ba59249f
+      in /tmp/v1bench-dual-B
+    0x5615ba6540ff
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6a8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+4 calls to allocation functions with 0B peak consumption from
+pthread_getattr_np
+  in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    0x5615ba3b2cde
+      in /tmp/v1bench-dual-B
+    0x5615ba3b3439
+      in /tmp/v1bench-dual-B
+    0x7fed8acb58ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    0x5615ba3a86fd
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+4 calls to allocation functions with 0B peak consumption from
+pthread_attr_setaffinity_np
+  in /lib/x86_64-linux-gnu/libc.so.6
+3 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba3b2cde
+      in /tmp/v1bench-dual-B
+    0x5615ba3b3439
+      in /tmp/v1bench-dual-B
+    0x7fed8acb58ba
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __clone
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba3a86fd
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+3 calls to allocation functions with 0B peak consumption from
+0x7fed8af7ff62
+  in /lib64/ld-linux-x86-64.so.2
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba396743
+      in /tmp/v1bench-dual-B
+    0x5615ba2e3228
+      in /tmp/v1bench-dual-B
+    0x5615ba2decb2
+      in /tmp/v1bench-dual-B
+    0x5615ba2e0dc6
+      in /tmp/v1bench-dual-B
+    0x5615ba3969e8
+      in /tmp/v1bench-dual-B
+    0x5615ba2e2ceb
+      in /tmp/v1bench-dual-B
+    0x5615ba1a93fb
+      in /tmp/v1bench-dual-B
+    0x5615ba632bbb
+      in /tmp/v1bench-dual-B
+    0x5615ba66d7c8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba396743
+      in /tmp/v1bench-dual-B
+    0x5615ba239f24
+      in /tmp/v1bench-dual-B
+    0x5615ba2262a2
+      in /tmp/v1bench-dual-B
+    0x5615ba21dac5
+      in /tmp/v1bench-dual-B
+    0x5615ba21e267
+      in /tmp/v1bench-dual-B
+    0x5615ba21e604
+      in /tmp/v1bench-dual-B
+    0x5615ba61d1ef
+      in /tmp/v1bench-dual-B
+    0x5615ba653dd1
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6a8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _dl_allocate_tls
+      in /lib64/ld-linux-x86-64.so.2
+    pthread_create
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba396743
+      in /tmp/v1bench-dual-B
+    0x5615ba239f24
+      in /tmp/v1bench-dual-B
+    0x5615ba2262a2
+      in /tmp/v1bench-dual-B
+    0x5615ba21dac5
+      in /tmp/v1bench-dual-B
+    0x5615ba21e267
+      in /tmp/v1bench-dual-B
+    0x5615ba21e604
+      in /tmp/v1bench-dual-B
+    0x5615ba61d1ef
+      in /tmp/v1bench-dual-B
+    0x5615ba653faa
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6a8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+2 calls to allocation functions with 0B peak consumption from
+__getdelim
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba3a86fd
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba3a86fd
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+1 calls to allocation functions with 0B peak consumption from
+_IO_file_doallocate
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 calls with 0B peak consumption from:
+    _IO_doallocbuf
+      in /lib/x86_64-linux-gnu/libc.so.6
+    _IO_file_underflow
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __getdelim
+      in /lib/x86_64-linux-gnu/libc.so.6
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba3a86fd
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+1 calls to allocation functions with 73.73K peak consumption from
+0x7fed8aa4db8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+1 calls with 73.73K peak consumption from:
+    0x7fed8af73dcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7fed8af73e9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7fed8af8b2ef
+      in /lib64/ld-linux-x86-64.so.2
+
+
+PEAK MEMORY CONSUMERS
+1.20M peak memory consumed over 4184700 calls from
+0x5615ba3b186b
+  in /tmp/v1bench-dual-B
+1.18M consumed over 14 calls from:
+    0x5615ba63c52c
+      in /tmp/v1bench-dual-B
+    0x5615ba64958a
+      in /tmp/v1bench-dual-B
+    0x5615ba6681ec
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+2.00K consumed over 1 calls from:
+    0x5615ba31020a
+      in /tmp/v1bench-dual-B
+    0x5615ba2e44ef
+      in /tmp/v1bench-dual-B
+    0x5615ba2e499a
+      in /tmp/v1bench-dual-B
+    0x5615ba68fb90
+      in /tmp/v1bench-dual-B
+    0x5615ba661281
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1.66K consumed over 1 calls from:
+    0x5615ba2e666a
+      in /tmp/v1bench-dual-B
+    0x5615ba313594
+      in /tmp/v1bench-dual-B
+    0x5615ba31020a
+      in /tmp/v1bench-dual-B
+    0x5615ba2e44ef
+      in /tmp/v1bench-dual-B
+    0x5615ba2e499a
+      in /tmp/v1bench-dual-B
+    0x5615ba68fb90
+      in /tmp/v1bench-dual-B
+    0x5615ba661281
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1.66K consumed over 1 calls from:
+    0x5615ba2e666a
+      in /tmp/v1bench-dual-B
+    0x5615ba31417c
+      in /tmp/v1bench-dual-B
+    0x5615ba31020a
+      in /tmp/v1bench-dual-B
+    0x5615ba2e44ef
+      in /tmp/v1bench-dual-B
+    0x5615ba2e499a
+      in /tmp/v1bench-dual-B
+    0x5615ba68fb90
+      in /tmp/v1bench-dual-B
+    0x5615ba661281
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1.45K consumed over 1 calls from:
+    0x5615ba2e44ef
+      in /tmp/v1bench-dual-B
+    0x5615ba2e499a
+      in /tmp/v1bench-dual-B
+    0x5615ba68fb90
+      in /tmp/v1bench-dual-B
+    0x5615ba661281
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 16.29K from 11515 other places
+
+73.73K peak memory consumed over 1 calls from
+0x7fed8aa4db8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+73.73K consumed over 1 calls from:
+    0x7fed8af73dcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7fed8af73e9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7fed8af8b2ef
+      in /lib64/ld-linux-x86-64.so.2
+
+
+MOST TEMPORARY ALLOCATIONS
+28158 temporary allocations of 4184700 allocations in total (0.67%) from
+0x5615ba3b186b
+  in /tmp/v1bench-dual-B
+2000 temporary allocations of 3000 allocations in total (66.67%) from:
+    0x5615ba0e7f92
+      in /tmp/v1bench-dual-B
+    0x5615ba5669fe
+      in /tmp/v1bench-dual-B
+    0x5615ba55276e
+      in /tmp/v1bench-dual-B
+    0x5615ba59276a
+      in /tmp/v1bench-dual-B
+    0x5615ba6540ff
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6a8
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5615ba487a9b
+      in /tmp/v1bench-dual-B
+    0x5615ba487ed4
+      in /tmp/v1bench-dual-B
+    0x5615ba47a11b
+      in /tmp/v1bench-dual-B
+    0x5615ba45e9f2
+      in /tmp/v1bench-dual-B
+    0x5615ba64e56c
+      in /tmp/v1bench-dual-B
+    0x5615ba64f4c2
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6b5
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5615ba487a9b
+      in /tmp/v1bench-dual-B
+    0x5615ba4794e0
+      in /tmp/v1bench-dual-B
+    0x5615ba45e9f2
+      in /tmp/v1bench-dual-B
+    0x5615ba64e56c
+      in /tmp/v1bench-dual-B
+    0x5615ba64f4c2
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6b5
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5615ba487a9b
+      in /tmp/v1bench-dual-B
+    0x5615ba4794e0
+      in /tmp/v1bench-dual-B
+    0x5615ba45e9f2
+      in /tmp/v1bench-dual-B
+    0x5615ba64e56c
+      in /tmp/v1bench-dual-B
+    0x5615ba675afd
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+1001 temporary allocations of 1001 allocations in total (100.00%) from:
+    0x5615ba487a9b
+      in /tmp/v1bench-dual-B
+    0x5615ba45fedf
+      in /tmp/v1bench-dual-B
+    0x5615ba488170
+      in /tmp/v1bench-dual-B
+    0x5615ba47a52c
+      in /tmp/v1bench-dual-B
+    0x5615ba45e9f2
+      in /tmp/v1bench-dual-B
+    0x5615ba64e56c
+      in /tmp/v1bench-dual-B
+    0x5615ba64f4c2
+      in /tmp/v1bench-dual-B
+    0x5615ba66e6b5
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 22.15K from 11515 other places
+
+1 temporary allocations of 1 allocations in total (100.00%) from
+0x7fed8aa4db8d
+  in /lib/x86_64-linux-gnu/libstdc++.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    0x7fed8af73dcd
+      in /lib64/ld-linux-x86-64.so.2
+    0x7fed8af73e9b
+      in /lib64/ld-linux-x86-64.so.2
+    0x7fed8af8b2ef
+      in /lib64/ld-linux-x86-64.so.2
+
+1 temporary allocations of 72 allocations in total (1.39%) from
+0x7fed8aca15ca
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    posix_spawn_file_actions_adddup2
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba39538b
+      in /tmp/v1bench-dual-B
+    0x5615ba3a7176
+      in /tmp/v1bench-dual-B
+    0x5615ba1f01e8
+      in /tmp/v1bench-dual-B
+    0x5615ba1872a1
+      in /tmp/v1bench-dual-B
+    0x5615ba3969e8
+      in /tmp/v1bench-dual-B
+    0x5615ba1310a3
+      in /tmp/v1bench-dual-B
+    0x5615ba187316
+      in /tmp/v1bench-dual-B
+    0x5615ba3969e8
+      in /tmp/v1bench-dual-B
+    0x5615ba1310f5
+      in /tmp/v1bench-dual-B
+    0x5615ba1d8777
+      in /tmp/v1bench-dual-B
+    0x5615ba66126e
+      in /tmp/v1bench-dual-B
+    0x5615ba661140
+      in /tmp/v1bench-dual-B
+    0x5615ba638052
+      in /tmp/v1bench-dual-B
+    0x5615ba642c08
+      in /tmp/v1bench-dual-B
+    0x5615ba3a88f6
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+  and 0B from 7 other places
+
+1 temporary allocations of 2 allocations in total (50.00%) from
+__getdelim
+  in /lib/x86_64-linux-gnu/libc.so.6
+1 temporary allocations of 1 allocations in total (100.00%) from:
+    pthread_getattr_np
+      in /lib/x86_64-linux-gnu/libc.so.6
+    0x5615ba3a86fd
+      in /tmp/v1bench-dual-B
+    0x5615ba71597b
+      in /tmp/v1bench-dual-B
+    0x7fed8ac4cca7
+      in /lib/x86_64-linux-gnu/libc.so.6
+    __libc_start_main
+      in /lib/x86_64-linux-gnu/libc.so.6
+
+
+total runtime: 2.54s.
+calls to allocation functions: 4184793 (1649504/s)
+temporary memory allocations: 28161 (11100/s)
+peak heap memory consumption: 1.28M
+peak RSS (including heaptrack overhead): 12.63M
+total memory leaked: 18.31K
