@@ -1,6 +1,6 @@
 use super::*;
 use crate::EventSeq;
-use crate::test_checks::{compare, require};
+use crate::test_checks::require;
 use vb_core::{RunId, StepIdx};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -32,8 +32,30 @@ fn pending_bytes(queue: &JournalWriterQueue) -> Result<u64, Box<dyn std::error::
     Ok(state.pending_bytes)
 }
 
+fn check_rejection(counts: JournalWriterQueueProfileCounts, bytes: u64) {
+    assert_eq!(counts.journaled, 0);
+    assert_eq!(counts.strict, 0);
+    assert_eq!(bytes, 0);
+}
+
 #[test]
 fn configured_payload_limit_rejects_before_queue_mutation() -> TestResult {
+    fn check_first_flush(report: JournalWriterFlushReport, bytes: u64) {
+        assert_eq!(report.written, 1);
+        assert_eq!(report.drained, 1);
+        assert_eq!(bytes, 0);
+    }
+    fn check_second_flush(
+        report: JournalWriterFlushReport,
+        bytes: u64,
+        rows: &[JournalEvent],
+        expected: &[JournalEvent],
+    ) {
+        assert_eq!(report.written, 1);
+        assert_eq!(report.drained, 1);
+        assert_eq!(bytes, 0);
+        assert_eq!(rows, expected);
+    }
     let accepted = checkpoint(0, 64);
     let measured = postcard::experimental::serialized_size(&accepted)?;
     let configured = u32::try_from(measured.checked_sub(1).ok_or("empty payload size")?)?;
@@ -52,31 +74,38 @@ fn configured_payload_limit_rejects_before_queue_mutation() -> TestResult {
         ),
         "expected PayloadTooLarge with matching error details",
     )?;
-    compare(queue.pending_profile_counts()?.journaled, 0)?;
-    compare(pending_bytes(&queue)?, 0)?;
+    check_rejection(queue.pending_profile_counts()?, pending_bytes(&queue)?);
 
     let dir = tempfile::tempdir()?;
     let journal = FjallJournal::open(dir.path(), None)?;
     let healthy = checkpoint(0, 0);
     queue.enqueue_journaled(healthy.clone())?;
     let first_report = queue.flush_batch_durable(&journal)?;
-    compare((first_report.written, first_report.drained), (1, 1))?;
-    compare(pending_bytes(&queue)?, 0)?;
+    check_first_flush(first_report, pending_bytes(&queue)?);
 
     let after_flush = checkpoint(1, 0);
     queue.enqueue_journaled(after_flush.clone())?;
     let second_report = queue.flush_batch_durable(&journal)?;
-    compare((second_report.written, second_report.drained), (1, 1))?;
-    compare(pending_bytes(&queue)?, 0)?;
-    compare(
-        journal.events_for_run(RunId::new(900))?,
-        vec![healthy, after_flush],
-    )?;
+    check_second_flush(
+        second_report,
+        pending_bytes(&queue)?,
+        &journal.events_for_run(RunId::new(900))?,
+        &[healthy, after_flush],
+    );
     Ok(())
 }
 
 #[test]
 fn configured_payload_limit_accepts_exact_serialized_boundary() -> TestResult {
+    fn check_boundary(
+        report: JournalWriterFlushReport,
+        rows: &[JournalEvent],
+        expected: &[JournalEvent],
+    ) {
+        assert_eq!(report.written, 1);
+        assert_eq!(report.drained, 1);
+        assert_eq!(rows, expected);
+    }
     let accepted = checkpoint(0, 64);
     let configured = u32::try_from(postcard::experimental::serialized_size(&accepted)?)?;
     let limits = StorageLimits {
@@ -89,8 +118,11 @@ fn configured_payload_limit_accepts_exact_serialized_boundary() -> TestResult {
     queue.enqueue_journaled(accepted.clone())?;
     let report = queue.flush_batch_durable(&journal)?;
 
-    compare((report.written, report.drained), (1, 1))?;
-    compare(journal.events_for_run(RunId::new(900))?, vec![accepted])?;
+    check_boundary(
+        report,
+        &journal.events_for_run(RunId::new(900))?,
+        &[accepted],
+    );
     Ok(())
 }
 
@@ -113,7 +145,7 @@ fn zero_payload_limit_rejects_nonempty_event() -> TestResult {
         ),
         "expected PayloadTooLarge with matching error details",
     )?;
-    compare(queue.pending_profile_counts()?.journaled, 0)?;
+    check_rejection(queue.pending_profile_counts()?, pending_bytes(&queue)?);
     Ok(())
 }
 
@@ -140,12 +172,38 @@ fn configured_payload_limit_above_global_cap_keeps_global_ceiling() -> TestResul
         ),
         "expected PayloadTooLarge with matching error details",
     )?;
-    compare(queue.pending_profile_counts()?.journaled, 0)?;
+    check_rejection(queue.pending_profile_counts()?, pending_bytes(&queue)?);
     Ok(())
 }
 
 #[test]
 fn late_oversized_batch_member_precedes_capacity_error_without_mutation() -> TestResult {
+    fn check_reservation(bytes: u64, expected_bytes: u64) {
+        assert_eq!(bytes, expected_bytes);
+    }
+    fn check_retained(
+        journaled: usize,
+        bytes: u64,
+        expected_bytes: u64,
+        run_900: Option<EventSeq>,
+    ) {
+        assert_eq!(journaled, 1);
+        assert_eq!(bytes, expected_bytes);
+        assert_eq!(run_900, Some(EventSeq::new(0)));
+    }
+    fn check_flush(
+        report: JournalWriterFlushReport,
+        journaled: usize,
+        bytes: u64,
+        rows: &[JournalEvent],
+        expected: &[JournalEvent],
+    ) {
+        assert_eq!(report.written, 1);
+        assert_eq!(report.drained, 1);
+        assert_eq!(journaled, 0);
+        assert_eq!(bytes, 0);
+        assert_eq!(rows, expected);
+    }
     let queued = checkpoint(0, 64);
     let first = checkpoint(2, 64);
     let oversized = checkpoint(3, 65);
@@ -156,7 +214,7 @@ fn late_oversized_batch_member_precedes_capacity_error_without_mutation() -> Tes
     let queue = JournalWriterQueue::new(1, 1, limits)?;
     queue.enqueue_journaled(queued.clone())?;
     let reserved_bytes = encoded_record_bytes(&queued)?;
-    compare(pending_bytes(&queue)?, reserved_bytes)?;
+    check_reservation(pending_bytes(&queue)?, reserved_bytes);
     let measured = postcard::experimental::serialized_size(&oversized)?;
 
     let result = queue.enqueue_journaled_batch(vec![first, oversized]);
@@ -169,20 +227,23 @@ fn late_oversized_batch_member_precedes_capacity_error_without_mutation() -> Tes
         ),
         "expected PayloadTooLarge with matching error details",
     )?;
-    compare(queue.pending_profile_counts()?.journaled, 1)?;
-    compare(pending_bytes(&queue)?, reserved_bytes)?;
-    compare(
+    check_retained(
+        queue.pending_profile_counts()?.journaled,
+        pending_bytes(&queue)?,
+        reserved_bytes,
         queue.pending_high_water_for_run(RunId::new(900))?,
-        Some(EventSeq::new(0)),
-    )?;
+    );
 
     let dir = tempfile::tempdir()?;
     let journal = FjallJournal::open(dir.path(), None)?;
     let report = queue.flush_batch_durable(&journal)?;
-    compare((report.written, report.drained), (1, 1))?;
-    compare(queue.pending_profile_counts()?.journaled, 0)?;
-    compare(pending_bytes(&queue)?, 0)?;
-    compare(journal.events_for_run(RunId::new(900))?, vec![queued])?;
+    check_flush(
+        report,
+        queue.pending_profile_counts()?.journaled,
+        pending_bytes(&queue)?,
+        &journal.events_for_run(RunId::new(900))?,
+        &[queued],
+    );
     Ok(())
 }
 
@@ -200,13 +261,31 @@ fn valid_batch_over_capacity_returns_queue_full_without_reservation() -> TestRes
         matches!(result, Err(JournalError::QueueFull)),
         "expected QueueFull with matching error details",
     )?;
-    compare(queue.pending_profile_counts()?.journaled, 0)?;
-    compare(pending_bytes(&queue)?, 0)?;
+    check_rejection(queue.pending_profile_counts()?, pending_bytes(&queue)?);
     Ok(())
+}
+
+fn check_pair_reserved(counts: JournalWriterQueueProfileCounts, bytes: u64, expected_bytes: u64) {
+    assert_eq!(counts.journaled, 2);
+    assert_eq!(counts.strict, 0);
+    assert_eq!(bytes, expected_bytes);
 }
 
 #[test]
 fn queue_byte_reservation_is_retained_on_failure_and_released_after_commit() -> TestResult {
+    fn check_retry(
+        report: JournalWriterFlushReport,
+        bytes: u64,
+        journaled: usize,
+        rows: &[JournalEvent],
+        expected: &[JournalEvent],
+    ) {
+        assert_eq!(report.written, 2);
+        assert_eq!(report.drained, 2);
+        assert_eq!(bytes, 0);
+        assert_eq!(journaled, 0);
+        assert_eq!(rows, expected);
+    }
     let first = checkpoint(0, 600_000);
     let second = checkpoint(1, 600_000);
     let queue = JournalWriterQueue::new(4, 4, StorageLimits::DEFAULT)?;
@@ -217,8 +296,11 @@ fn queue_byte_reservation_is_retained_on_failure_and_released_after_commit() -> 
         .ok_or_else(|| std::io::Error::other("queue size overflow"))?;
     queue.enqueue_journaled(first.clone())?;
     queue.enqueue_journaled(second.clone())?;
-    compare(queue.pending_profile_counts()?.journaled, 2)?;
-    compare(pending_bytes(&queue)?, expected_bytes)?;
+    check_pair_reserved(
+        queue.pending_profile_counts()?,
+        pending_bytes(&queue)?,
+        expected_bytes,
+    );
     journal.fail_next_batch_commit_for_test();
     require(
         matches!(
@@ -227,21 +309,36 @@ fn queue_byte_reservation_is_retained_on_failure_and_released_after_commit() -> 
         ),
         "expected Fjall with matching error details",
     )?;
-    compare(queue.pending_profile_counts()?.journaled, 2)?;
-    compare(pending_bytes(&queue)?, expected_bytes)?;
-    compare(queue.flush_batch_durable(&journal)?.drained, 2)?;
-
-    compare(pending_bytes(&queue)?, 0)?;
-    compare(queue.pending_profile_counts()?.journaled, 0)?;
-    compare(
-        journal.events_for_run(RunId::new(900))?,
-        vec![first, second],
-    )?;
+    check_pair_reserved(
+        queue.pending_profile_counts()?,
+        pending_bytes(&queue)?,
+        expected_bytes,
+    );
+    check_retry(
+        queue.flush_batch_durable(&journal)?,
+        pending_bytes(&queue)?,
+        queue.pending_profile_counts()?.journaled,
+        &journal.events_for_run(RunId::new(900))?,
+        &[first, second],
+    );
     Ok(())
 }
 
 #[test]
 fn atomic_batch_larger_than_flush_count_is_committed_whole() -> TestResult {
+    fn check_flush(
+        report: JournalWriterFlushReport,
+        journaled: usize,
+        bytes: u64,
+        rows: &[JournalEvent],
+        expected: &[JournalEvent],
+    ) {
+        assert_eq!(report.written, 2);
+        assert_eq!(report.drained, 2);
+        assert_eq!(journaled, 0);
+        assert_eq!(bytes, 0);
+        assert_eq!(rows, expected);
+    }
     let queue = JournalWriterQueue::new(4, 1, StorageLimits::DEFAULT)?;
     let first = checkpoint(0, 64);
     let second = checkpoint(1, 64);
@@ -252,17 +349,20 @@ fn atomic_batch_larger_than_flush_count_is_committed_whole() -> TestResult {
     let expected_bytes = encoded_record_bytes(&first)?
         .checked_add(encoded_record_bytes(&second)?)
         .ok_or_else(|| std::io::Error::other("batch size overflow"))?;
-    compare(queue.pending_profile_counts()?.journaled, 2)?;
-    compare(pending_bytes(&queue)?, expected_bytes)?;
+    check_pair_reserved(
+        queue.pending_profile_counts()?,
+        pending_bytes(&queue)?,
+        expected_bytes,
+    );
     let report = queue.flush_batch_durable(&journal)?;
 
-    compare((report.written, report.drained), (2, 2))?;
-    compare(queue.pending_profile_counts()?.journaled, 0)?;
-    compare(pending_bytes(&queue)?, 0)?;
-    compare(
-        journal.events_for_run(RunId::new(900))?,
-        vec![first, second],
-    )?;
+    check_flush(
+        report,
+        queue.pending_profile_counts()?.journaled,
+        pending_bytes(&queue)?,
+        &journal.events_for_run(RunId::new(900))?,
+        &[first, second],
+    );
     Ok(())
 }
 
