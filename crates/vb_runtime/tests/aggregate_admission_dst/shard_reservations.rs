@@ -7,6 +7,9 @@ use super::{
 };
 use std::collections::BTreeSet;
 
+#[path = "recovery_matrix.rs"]
+mod recovery_matrix;
+
 const MATRIX: &str = include_str!("../fixtures/shard_reservations.txt");
 const STEP_UNIT: u64 = 32_768;
 
@@ -199,6 +202,18 @@ impl Projection {
 
 #[test]
 fn replay_projected_reservation_matrix() -> TestResult {
+    visit_rows(Projection::replay)
+}
+
+fn actors() -> TestResult<[Actor; 3]> {
+    Ok([
+        Actor::new(1, 1, 0)?,
+        Actor::new(2, 2, 1)?,
+        Actor::new(4, 3, 2)?,
+    ])
+}
+
+fn visit_rows(mut check: impl FnMut(&Projection, u8, u8, u8) -> TestResult) -> TestResult {
     let mut seen = BTreeSet::new();
     for line in MATRIX.lines() {
         let fields = line
@@ -227,11 +242,7 @@ fn replay_projected_reservation_matrix() -> TestResult {
         )?;
         compare(seen.insert((owners, runs, cost, units)), true)?;
         let projection = Projection {
-            actors: [
-                Actor::new(1, 1, 0)?,
-                Actor::new(2, 2, 1)?,
-                Actor::new(4, 3, 2)?,
-            ],
+            actors: actors()?,
             owners,
             cap: limits(runs, cost, units)?,
         };
@@ -240,8 +251,7 @@ fn replay_projected_reservation_matrix() -> TestResult {
         let usage = initial.status().active_usage;
         compare(usage.max_cost_units, u64::from(used_cost))?;
         compare(usage.max_steps_executable, steps(used_steps)?)?;
-        projection
-            .replay(submit, release, adjust)
+        check(&projection, submit, release, adjust)
             .map_err(|err| format!("projection {line}: {err}"))?;
     }
     compare(seen.len(), 35)

@@ -90,7 +90,21 @@ and 280 capacity changes in total. It checks run ownership, usage, capacity
 and refusal details. The projection combines submission with successful
 persistence. A missing accepted edge implies rejection. TLC groups refusal
 causes together, so the Rust checks supply the specific error expectations.
-Crash recovery and failed persistence have separate tests.
+The exporter also checks that a direct `Recover` edge exists exactly when
+the corresponding admission mask allows the request. It checks all seven
+nonempty subsets of durable admissions, with other runs still new, and
+rechecks each reachable state after refusal. A negative control redirects
+one recovery edge while keeping the graph size fixed.
+
+The Rust recovery matrix persists a pending ticket for each durable run,
+closes Fjall, and reopens the journal for each probe. It restores the
+specified owners before trying the candidate. Across the 35 rows, 107
+recoveries must succeed and 75 must return an exact quota error. Each
+check compares the live owners, cost, count, steps, tickets, retained inputs
+and journal events. A further 66 cases close and reopen the journal during
+partial recovery and check for empty live ownership with the durable data
+intact. These are orderly closes, separate from the process crash matrix.
+The comparison excludes states with failed persistence or released runs.
 
 ## Process crash recovery
 
