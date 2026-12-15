@@ -124,6 +124,7 @@ moon ci
 
 ## Documentation
 
+- [Deterministic simulation tests](docs/deterministic-simulation.md) — run, shard and replay the runtime and storage checks
 - [velvet-ballistics-MASTER.md](velvet-ballistics-MASTER.md) — authoritative architecture contract, phase tracker, and implementation acceptance criteria (77+ normative sections covering runtime semantics, expression grammar, taint lattice, journal schemas, IPC transport, security threat model, and more)
 - [docs/compiled-ir.md](docs/compiled-ir.md) — YAML lowering, input admission, artifact compatibility, and supported recovery boundaries
 - [CHANGELOG.md](CHANGELOG.md) — release history and notable changes

@@ -15,6 +15,13 @@ EXTENDS Integers, Sequences, TLC, FiniteSets
 
 CONSTANT RunId, SeqId, StepId, AttemptId
 
+\* eventKeys tracks committed (run, seq) keys visible to the next append.
+\* Each queued append models one single-event batch through commit. Exact
+\* matches against committed rows succeed without an insert. Two staged
+\* keys in the same batch would hit DuplicateStagedKey in stage_queued_event
+\* and are outside this model, as are I/O errors, sync and crash durability.
+\* Only ActionFailed events vary. Other payload fields are held fixed.
+
 VARIABLES
     events,
     eventKeys,
@@ -29,6 +36,7 @@ Runs == RunId
 Seqs == SeqId
 Steps == StepId
 Attempts == AttemptId
+Actions == {0, 1}
 
 RunSeqKeys == Runs \X Seqs
 ResultKinds == {"None", "Inserted", "DuplicateExactAccepted", "DuplicateRejected"}
@@ -36,12 +44,14 @@ ResultKinds == {"None", "Inserted", "DuplicateExactAccepted", "DuplicateRejected
 NullEvent == [type |-> "Null",
               run |-> CHOOSE r \in Runs : TRUE,
               seq |-> CHOOSE s \in Seqs : TRUE,
+              action |-> CHOOSE id \in Actions : TRUE,
               step |-> CHOOSE st \in Steps : TRUE,
               attempt |-> CHOOSE a \in Attempts : TRUE]
 
 ActionFailedEvents ==
-    { [type |-> "ActionFailed", run |-> r, seq |-> s, step |-> st, attempt |-> a] :
-        r \in Runs, s \in Seqs, st \in Steps, a \in Attempts }
+    { [type |-> "ActionFailed", run |-> r, seq |-> s, action |-> id,
+       step |-> st, attempt |-> a] :
+        r \in Runs, s \in Seqs, id \in Actions, st \in Steps, a \in Attempts }
 
 EventDomain == ActionFailedEvents \cup {NullEvent}
 
@@ -129,6 +139,11 @@ InsertedCountEqualsStoredKeyCount ==
 AcceptedQueuedDuplicateDoesNotInsert ==
     lastResult = "DuplicateExactAccepted" => insertedCount = Cardinality(eventKeys)
 
+AcceptedDuplicateMatchesStoredEvent ==
+    lastResult = "DuplicateExactAccepted" =>
+        /\ EventKey(attemptedEvent) \in eventKeys
+        /\ events[EventKey(attemptedEvent)] = attemptedEvent
+
 HistoryMatchesStoredKeys ==
     /\ Len(appendHistory) = Cardinality(eventKeys)
     /\ \A i, j \in 1..Len(appendHistory) :
@@ -156,6 +171,7 @@ THEOREM Spec => []StoredEventsHaveTheirOwnKey
 THEOREM Spec => []AbsentKeysAreNull
 THEOREM Spec => []InsertedCountEqualsStoredKeyCount
 THEOREM Spec => []AcceptedQueuedDuplicateDoesNotInsert
+THEOREM Spec => []AcceptedDuplicateMatchesStoredEvent
 THEOREM Spec => []HistoryMatchesStoredKeys
 THEOREM Spec => []SameStepAttemptDifferentSeqCanCoexist
 

@@ -255,3 +255,6 @@ mod flush_tests;
 mod queue_bytes_tests;
 #[cfg(test)]
 mod queue_failure_tests;
+
+#[cfg(test)]
+mod retry_journal_dst;

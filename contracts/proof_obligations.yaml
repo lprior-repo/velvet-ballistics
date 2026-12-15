@@ -987,7 +987,7 @@ verus_registry:
 
 
   - id: PO-VERUS-020
-    description: "ActionReplayTracker monotonicity: tracker only records action attempts, never rewinds; matches production crates/vb_storage/src/recovery/types/replay.rs:25-245 verbatim (VERUS-REPLAY-004)."
+    description: "ActionReplayTracker resolution is monotone under mark_completed and mark_failed within an attempt, assuming their contracts. A separate set model of retry_authority.rs::consume_retry preserves other keys and reopens only an authorized failed key. Ticket matching is an abstract input (VERUS-REPLAY-004)."
     verus: verification/verus/idempotency_replay_tracker.rs
     production: crates/vb_storage/src/recovery/types/replay.rs
 

@@ -95,6 +95,68 @@ pub open spec fn spec_mark_failed(
     (completed, failed.insert((action, step)))
 }
 
+// Resolution projection of retry_authority.rs::consume_retry. Membership
+// denotes a pending next attempt. The schedule and ticket checks (including
+// the attempt number) are abstracted by evidence_matches. This models the
+// state effect only, including no change on rejection or absent authority.
+pub open spec fn spec_consume_retry(
+    completed: Set<(int, int)>,
+    failed: Set<(int, int)>,
+    pending: Set<(int, int)>,
+    key: (int, int),
+    evidence_matches: bool,
+) -> (Set<(int, int)>, Set<(int, int)>) {
+    if pending.contains(key) && failed.contains(key) && !completed.contains(key)
+        && evidence_matches {
+        (failed.remove(key), pending.remove(key))
+    } else {
+        (failed, pending)
+    }
+}
+
+pub proof fn proof_retry_resolution_boundary(
+    completed: Set<(int, int)>,
+    failed: Set<(int, int)>,
+    pending: Set<(int, int)>,
+    key: (int, int),
+    observed: (int, int),
+    evidence_matches: bool,
+)
+    ensures
+        ({
+            let (next_failed, next_pending) = spec_consume_retry(
+                completed,
+                failed,
+                pending,
+                key,
+                evidence_matches,
+            );
+            let consumed = failed.contains(key) && !completed.contains(key) && pending.contains(key)
+                && evidence_matches;
+            &&& (!consumed ==> (next_failed == failed && next_pending == pending))
+            &&& (consumed ==> !spec_is_resolved(completed, next_failed, key.0, key.1))
+            &&& (consumed ==> !next_pending.contains(key))
+            &&& (observed != key ==> (spec_is_resolved(
+                completed,
+                next_failed,
+                observed.0,
+                observed.1,
+            ) == spec_is_resolved(completed, failed, observed.0, observed.1)
+                && next_pending.contains(observed) == pending.contains(
+                observed,
+            )))
+            // A subsequent failure cannot reuse authority from this attempt.
+            &&& (consumed ==> spec_consume_retry(
+                completed,
+                next_failed.insert(key),
+                next_pending,
+                key,
+                true,
+            ) == (next_failed.insert(key), next_pending))
+        }),
+{
+}
+
 // `crates/vb_storage/src/recovery/replay/core.rs:217-226`.
 pub open spec fn spec_retry_allowed(
     completed: Set<(int, int)>,
@@ -211,7 +273,6 @@ pub assume_specification[ production::ActionReplayTracker::mark_completed ](
     requires
         spec_action_step_in_range(action.0 as int, step.0 as int),
     ensures
-
         spec_has_completed(*final(tracker), action.0 as int, step.0 as int),
         forall|a: int, s: int|
             spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
@@ -234,7 +295,6 @@ pub assume_specification[ production::ActionReplayTracker::mark_failed ](
     requires
         spec_action_step_in_range(action.0 as int, step.0 as int),
     ensures
-
         spec_has_failed(*final(tracker), action.0 as int, step.0 as int),
         forall|a: int, s: int|
             spec_action_step_in_range(a, s) && (a != action.0 as int || s != step.0 as int)
@@ -326,7 +386,6 @@ pub exec fn wrapper_resolution_monotone_under_completed(
         spec_action_step_in_range(new_a.0 as int, new_s.0 as int),
         spec_tracker_is_resolved(*old(tracker), old_a.0 as int, old_s.0 as int),
     ensures
-
         spec_tracker_is_resolved(*final(tracker), old_a.0 as int, old_s.0 as int),
         spec_tracker_is_resolved(*final(tracker), new_a.0 as int, new_s.0 as int),
         forall|a: int, s: int|
@@ -348,7 +407,6 @@ pub exec fn wrapper_resolution_monotone_under_failed(
         spec_action_step_in_range(new_a.0 as int, new_s.0 as int),
         spec_tracker_is_resolved(*old(tracker), old_a.0 as int, old_s.0 as int),
     ensures
-
         spec_tracker_is_resolved(*final(tracker), old_a.0 as int, old_s.0 as int),
         spec_tracker_is_resolved(*final(tracker), new_a.0 as int, new_s.0 as int),
         forall|a: int, s: int|
@@ -476,4 +534,4 @@ pub proof fn proof_replay_failed_marks_unresolved(
 fn main() {
 }
 
-}
+} // verus!

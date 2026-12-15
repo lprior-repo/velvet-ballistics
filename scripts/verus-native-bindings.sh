@@ -38,13 +38,21 @@ verus_native_build() {
       printf 'Native source changed during compilation; refusing stale binding evidence.\n' >&2
       return 1
     fi
-    if ! perl -MJSON::PP -e '
-      my ($root, $receipt) = @ARGV;
+    if ! perl -MJSON::PP -MFile::Basename=dirname -e '
+      my ($root, $receipt, $paths) = @ARGV;
       open my $file, "<", $receipt or die "$receipt: $!";
-      my %found;
+      my (%found, %directories);
       while (<$file>) {
         my $item = decode_json($_);
         next unless $item->{reason} eq "compiler-artifact";
+        # Cargo can place each transitive library in its own build directory.
+        for my $path (@{$item->{filenames}}) {
+          next unless $path =~ /\.(?:rlib|so|dylib|dll)\z/;
+          die "invalid dependency path" unless
+            index($path, "$root/target/verus-native-build/") == 0 &&
+            $path !~ m{/\.\./|[\r\n]} && -s $path;
+          $directories{dirname($path)} = 1;
+        }
         my $name = $item->{target}{name};
         next unless $name eq "vb_core" || $name eq "vb_storage";
         die "wrong native manifest" unless $item->{manifest_path} eq "$root/crates/$name/Cargo.toml";
@@ -56,7 +64,10 @@ verus_native_build() {
         die "missing artifact $name" unless defined $found{$name};
         print "$name\t$found{$name}\n";
       }
-    ' "$root" "$evidence/build.jsonl" > "$evidence/artifacts.tsv"; then
+      open my $out, ">", $paths or die "$paths: $!";
+      print $out "$_\n" for sort keys %directories;
+      close $out or die "$paths: $!";
+    ' "$root" "$evidence/build.jsonl" "$evidence/dependency-dirs.txt" > "$evidence/artifacts.tsv"; then
       return 1
     fi
     local name artifact core_artifact='' storage_artifact=''
@@ -75,11 +86,12 @@ verus_native_build() {
       return 1
     fi
     sha256sum "$core_artifact" "$storage_artifact" > "$evidence/artifacts.sha256" || return 1
-    local native_dep_dir
-    native_dep_dir="$(dirname -- "$core_artifact")"
-    if [ -d "$native_dep_dir/deps" ]; then native_dep_dir="$native_dep_dir/deps"; fi
     VERUS_NATIVE_ARGS=(--edition=2024 --extern "vb_core=$core_artifact"
-      --extern "vb_storage=$storage_artifact" -L "dependency=$native_dep_dir")
+      --extern "vb_storage=$storage_artifact")
+    local native_dep_dir
+    while IFS= read -r native_dep_dir; do
+      VERUS_NATIVE_ARGS+=(-L "dependency=$native_dep_dir")
+    done < "$evidence/dependency-dirs.txt"
     printf 'NATIVE_BINDING_BUILD_OK toolchain=%s receipt=%s\n' "$native_toolchain" "$evidence/build.jsonl"
   } 9> "$evidence/build.lock"
 }
