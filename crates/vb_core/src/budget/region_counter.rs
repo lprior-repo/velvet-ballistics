@@ -111,6 +111,7 @@ pub(super) fn count(
             if let Some((child_body, child_done)) = region {
                 if (child_body, child_done) == frame.key()
                     || frames.iter().any(|f| f.key() == (child_body, child_done))
+                    || cache.contains_key(&(child_body, child_done))
                 {
                     return Err(BudgetError::TotalStepsExceeded {
                         actual: u64::MAX,
