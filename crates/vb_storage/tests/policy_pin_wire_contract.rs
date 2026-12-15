@@ -9,6 +9,10 @@ use vb_storage::{
     inputs::RunInputBinding,
 };
 
+#[path = "common/comparison.rs"]
+mod comparison;
+use comparison::compare;
+
 fn test_run() -> RunId {
     RunId::new(777_001)
 }
@@ -82,7 +86,7 @@ fn roundtrip_event(event: &JournalEvent) -> Result<JournalEvent, String> {
     let payload = postcard::to_allocvec(event).map_err(|e| format!("encode failed: {e}"))?;
     let expected_tag: u8 =
         u8::try_from(event.record_kind().id()).map_err(|_| "record kind id out of u8 range")?;
-    assert_eq!(payload.first(), Some(&expected_tag));
+    compare(payload.first(), Some(&expected_tag))?;
     let bytes = encode_record(
         MAGIC_JOURNAL_EVENT,
         event.record_kind(),
@@ -113,30 +117,30 @@ fn roundtrip_event(event: &JournalEvent) -> Result<JournalEvent, String> {
 #[test]
 fn legacy_unbound_unverified_roundtrips_as_tag_24() -> Result<(), String> {
     let event = admission_event_unbound_unverified();
-    assert_eq!(event.record_kind(), RecordKind::RunAdmission);
-    assert_eq!(event.record_kind().id(), 24);
+    compare(event.record_kind(), RecordKind::RunAdmission)?;
+    compare(event.record_kind().id(), 24)?;
     let decoded = roundtrip_event(&event)?;
-    assert_eq!(decoded, event);
+    compare(&decoded, &event)?;
     Ok(())
 }
 
 #[test]
 fn digest_bound_unverified_roundtrips_as_tag_36() -> Result<(), String> {
     let event = admission_event_bound_unverified();
-    assert_eq!(event.record_kind(), RecordKind::RunAdmissionBound);
-    assert_eq!(event.record_kind().id(), 36);
+    compare(event.record_kind(), RecordKind::RunAdmissionBound)?;
+    compare(event.record_kind().id(), 36)?;
     let decoded = roundtrip_event(&event)?;
-    assert_eq!(decoded, event);
+    compare(&decoded, &event)?;
     Ok(())
 }
 
 #[test]
 fn unbound_pinned_roundtrips_as_tag_39() -> Result<(), String> {
     let event = admission_event_unbound_pinned();
-    assert_eq!(event.record_kind(), RecordKind::RunAdmissionPinned);
-    assert_eq!(event.record_kind().id(), 39);
+    compare(event.record_kind(), RecordKind::RunAdmissionPinned)?;
+    compare(event.record_kind().id(), 39)?;
     let decoded = roundtrip_event(&event)?;
-    assert_eq!(decoded, event);
+    compare(&decoded, &event)?;
     match &decoded {
         JournalEvent::RunAdmission {
             policy_pin: RunPolicyPin::Pinned(pin),
@@ -152,10 +156,10 @@ fn unbound_pinned_roundtrips_as_tag_39() -> Result<(), String> {
 #[test]
 fn bound_pinned_roundtrips_as_tag_41() -> Result<(), String> {
     let event = admission_event_bound_pinned();
-    assert_eq!(event.record_kind(), RecordKind::RunAdmissionBoundPinned);
-    assert_eq!(event.record_kind().id(), 41);
+    compare(event.record_kind(), RecordKind::RunAdmissionBoundPinned)?;
+    compare(event.record_kind().id(), 41)?;
     let decoded = roundtrip_event(&event)?;
-    assert_eq!(decoded, event);
+    compare(&decoded, &event)?;
     match &decoded {
         JournalEvent::RunAdmission {
             input_digest: RunInputBinding::Digest(input),
@@ -186,6 +190,6 @@ fn wire_envelope_kind_matches_event_record_kind() -> Result<(), String> {
     let payload = postcard::to_allocvec(&event).map_err(|e| format!("encode failed: {e}"))?;
     let expected_tag: u8 =
         u8::try_from(event.record_kind().id()).map_err(|_| "record kind id out of u8 range")?;
-    assert_eq!(payload.first(), Some(&expected_tag));
+    compare(payload.first(), Some(&expected_tag))?;
     Ok(())
 }

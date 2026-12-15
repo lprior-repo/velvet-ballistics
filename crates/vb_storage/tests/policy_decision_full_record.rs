@@ -18,6 +18,10 @@ use vb_storage::journal::FjallJournal;
 use vb_storage::records::RecordKind;
 use vb_storage::types::EventSeq;
 
+#[path = "common/comparison.rs"]
+mod comparison;
+use comparison::compare;
+
 #[test]
 fn policy_decision_event_round_trip() -> Result<(), Box<dyn std::error::Error>> {
     let decision = pd_helpers::make_decision(100, DecisionCode::Denied, PolicyLayer::Emergency);
@@ -27,10 +31,10 @@ fn policy_decision_event_round_trip() -> Result<(), Box<dyn std::error::Error>> 
         decision: decision.clone(),
     };
 
-    assert_eq!(event.record_kind(), RecordKind::PolicyDecision);
-    assert_eq!(event.record_kind().id(), 38);
-    assert_eq!(event.run_id(), RunId::new(100));
-    assert_eq!(event.seq(), EventSeq::new(42));
+    compare(event.record_kind(), RecordKind::PolicyDecision)?;
+    compare(event.record_kind().id(), 38)?;
+    compare(event.run_id(), RunId::new(100))?;
+    compare(event.seq(), EventSeq::new(42))?;
 
     let encoded = encode_record(
         MAGIC_JOURNAL_EVENT,
@@ -46,8 +50,8 @@ fn policy_decision_event_round_trip() -> Result<(), Box<dyn std::error::Error>> 
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
 
-    assert_eq!(envelope.record_kind, 38);
-    assert_eq!(decoded, event);
+    compare(envelope.record_kind, 38)?;
+    compare(&decoded, &event)?;
 
     match &decoded {
         JournalEvent::PolicyDecisionEvent {
@@ -55,30 +59,30 @@ fn policy_decision_event_round_trip() -> Result<(), Box<dyn std::error::Error>> 
             run: r,
             seq: s,
         } => {
-            assert_eq!(*r, RunId::new(100));
-            assert_eq!(*s, EventSeq::new(42));
-            assert_eq!(d.outcome, DecisionCode::Denied);
-            assert_eq!(d.layer, PolicyLayer::Emergency);
-            assert_eq!(d.taint, Taint::Secret);
-            assert_eq!(d.emergency_influence, InfluenceState::Active);
-            assert_eq!(d.compat_influence, InfluenceState::NotEvaluated);
-            assert_eq!(d.ticket.run, RunId::new(100));
-            assert_eq!(d.ticket.step, StepIdx::new(2));
-            assert_eq!(d.ticket.seq, SeqNo::new(7));
-            assert_eq!(d.ticket.action, ActionId::new(5));
-            assert_eq!(d.ticket.run_attempt, 2);
-            assert_eq!(d.ticket.attempt, 3);
+            compare(*r, RunId::new(100))?;
+            compare(*s, EventSeq::new(42))?;
+            compare(d.outcome, DecisionCode::Denied)?;
+            compare(d.layer, PolicyLayer::Emergency)?;
+            compare(d.taint, Taint::Secret)?;
+            compare(d.emergency_influence, InfluenceState::Active)?;
+            compare(d.compat_influence, InfluenceState::NotEvaluated)?;
+            compare(d.ticket.run, RunId::new(100))?;
+            compare(d.ticket.step, StepIdx::new(2))?;
+            compare(d.ticket.seq, SeqNo::new(7))?;
+            compare(d.ticket.action, ActionId::new(5))?;
+            compare(d.ticket.run_attempt, 2)?;
+            compare(d.ticket.attempt, 3)?;
             let expected_key = vb_core::action::compute_action_idempotency_key(
                 RunId::new(100),
                 2,
                 SeqNo::new(7),
                 ActionId::new(5),
             );
-            assert_eq!(d.ticket.idempotency_key, expected_key);
-            assert_eq!(d.ticket.capacity, 10);
-            assert_eq!(d.admission, decision.admission);
-            assert_eq!(d.current_live, decision.current_live);
-            assert_eq!(d.input_digest, decision.input_digest);
+            compare(d.ticket.idempotency_key, expected_key)?;
+            compare(d.ticket.capacity, 10)?;
+            compare(&d.admission, &decision.admission)?;
+            compare(&d.current_live, &decision.current_live)?;
+            compare(d.input_digest, decision.input_digest)?;
         }
         _ => {
             return Err("decoded event is not PolicyDecisionEvent".into());
@@ -155,7 +159,7 @@ fn all_decision_enum_variants_round_trip() -> Result<(), Box<dyn std::error::Err
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
 
-        assert_eq!(decoded, event);
+        compare(&decoded, &event)?;
     }
 
     Ok(())
@@ -182,7 +186,7 @@ fn fjall_persistence_survives_reopen() -> Result<(), Box<dyn std::error::Error>>
     let read_events = reopened.events_for_run(run)?;
     drop(reopened);
 
-    assert_eq!(read_events, vec![event]);
+    compare(read_events, vec![event])?;
 
     Ok(())
 }
@@ -225,7 +229,7 @@ fn multiple_ordered_policy_events() -> Result<(), Box<dyn std::error::Error>> {
     let read_events = reopened.events_for_run(run)?;
     drop(reopened);
 
-    assert_eq!(read_events, events);
+    compare(read_events, events)?;
 
     Ok(())
 }
@@ -280,7 +284,7 @@ fn truncated_payload_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let half = truncated
         .len()
         .checked_div(2)
-        .ok_or_else(|| "encoded length too small to halve")?;
+        .ok_or("encoded length too small to halve")?;
     truncated.truncate(half);
     let result = decode_journal_event(
         &truncated,
@@ -383,10 +387,8 @@ fn policy_decode_rejects_mismatched_run() -> Result<(), Box<dyn std::error::Erro
         seq: EventSeq::new(0),
         decision: decision.clone(),
     };
-    assert_eq!(
-        decoded, expected,
-        "full decoded event must equal expected full record"
-    );
+    compare(decoded, expected)
+        .map_err(|e| format!("full decoded event must equal expected full record: {e}"))?;
 
     let mismatch_tuple = (RunId::new(999), EventSeq::new(0), decision.clone());
     let mut mismatch_wire = Vec::new();
@@ -417,12 +419,14 @@ fn journal_seq_not_ticket_seq() -> Result<(), Box<dyn std::error::Error>> {
         decision: decision.clone(),
     };
 
-    assert_eq!(event.seq(), EventSeq::new(42));
+    compare(event.seq(), EventSeq::new(42))?;
 
     match &event {
         JournalEvent::PolicyDecisionEvent { decision: d, .. } => {
-            assert_eq!(d.ticket.seq, SeqNo::new(7));
-            assert_ne!(d.ticket.seq, SeqNo::new(42));
+            compare(d.ticket.seq, SeqNo::new(7))?;
+            if d.ticket.seq == SeqNo::new(42) {
+                return Err("ticket sequence was replaced by journal sequence".into());
+            }
         }
         _ => {
             return Err("event is not PolicyDecisionEvent".into());
@@ -445,8 +449,10 @@ fn journal_seq_not_ticket_seq() -> Result<(), Box<dyn std::error::Error>> {
 
     match &decoded {
         JournalEvent::PolicyDecisionEvent { decision: d, .. } => {
-            assert_eq!(d.ticket.seq, SeqNo::new(7));
-            assert_ne!(d.ticket.seq, SeqNo::new(42));
+            compare(d.ticket.seq, SeqNo::new(7))?;
+            if d.ticket.seq == SeqNo::new(42) {
+                return Err("ticket sequence was replaced by journal sequence".into());
+            }
         }
         _ => {
             return Err("decoded event is not PolicyDecisionEvent".into());
@@ -464,20 +470,20 @@ fn old_tag_10_fixture_unchanged() -> Result<(), Box<dyn std::error::Error>> {
         workflow: WorkflowDigest::from_bytes([15; 32]),
     };
 
-    assert_eq!(event.record_kind(), RecordKind::RunAccepted);
-    assert_eq!(event.record_kind().id(), 10);
+    compare(event.record_kind(), RecordKind::RunAccepted)?;
+    compare(event.record_kind().id(), 10)?;
 
     let wire = postcard::to_allocvec(&event)?;
-    assert_eq!(wire.first().copied(), Some(10));
+    compare(wire.first().copied(), Some(10))?;
 
     let decoded: JournalEvent = postcard::from_bytes(&wire)?;
-    assert_eq!(decoded, event);
+    compare(&decoded, &event)?;
 
     Ok(())
 }
 
 #[test]
-fn distinct_nonzero_digests() -> Result<(), Box<dyn std::error::Error>> {
+fn distinct_nonzero_digests() {
     let decision = pd_helpers::make_decision(100, DecisionCode::Denied, PolicyLayer::Emergency);
 
     let zero_digest = PolicyDigest::from_bytes([0u8; 32]);
@@ -485,17 +491,14 @@ fn distinct_nonzero_digests() -> Result<(), Box<dyn std::error::Error>> {
 
     let other_digest = PolicyDigest::from_bytes([1u8; 32]);
     assert_ne!(decision.input_digest, other_digest);
-
-    Ok(())
 }
 
 #[test]
-fn influence_state_values_distinct() -> Result<(), Box<dyn std::error::Error>> {
+fn influence_state_values_distinct() {
     assert_eq!(InfluenceState::NotEvaluated, InfluenceState::NotEvaluated);
     assert_ne!(InfluenceState::NotEvaluated, InfluenceState::Active);
     assert_ne!(InfluenceState::Inactive, InfluenceState::Active);
     assert_ne!(InfluenceState::NotEvaluated, InfluenceState::Inactive);
-    Ok(())
 }
 
 #[test]
@@ -573,13 +576,13 @@ fn all_outcome_layers_taints_round_trip() -> Result<(), Box<dyn std::error::Erro
     let read_events = reopened.events_for_run(run)?;
     drop(reopened);
 
-    assert_eq!(read_events, expected_events);
+    compare(read_events, expected_events)?;
 
     Ok(())
 }
 
 #[test]
-fn neutral_policy_fact_does_not_reset_lifecycle() -> Result<(), Box<dyn std::error::Error>> {
+fn neutral_policy_fact_does_not_reset_lifecycle() {
     let run = RunId::new(777);
     let decision = pd_helpers::make_decision(777, DecisionCode::Denied, PolicyLayer::Emergency);
 
@@ -659,6 +662,4 @@ fn neutral_policy_fact_does_not_reset_lifecycle() -> Result<(), Box<dyn std::err
         LifecycleState::Completed,
         "Policy decision after Completed should preserve Completed state"
     );
-
-    Ok(())
 }

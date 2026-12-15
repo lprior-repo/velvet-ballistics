@@ -10,6 +10,18 @@ use vb_storage::admission::{
     AcceptedArtifact, VerificationWarning, accepted_artifact_digest, submit_artifact,
 };
 
+#[path = "common/comparison.rs"]
+mod comparison;
+use comparison::compare;
+
+#[track_caller]
+fn require(condition: bool, message: &str) -> Result<(), String> {
+    if !condition {
+        return Err(format!("{}: {message}", std::panic::Location::caller()));
+    }
+    Ok(())
+}
+
 fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), String> {
     let dir = tempfile::tempdir().map_err(|error| format!("tempdir failed: {error}"))?;
     let journal = FjallJournal::open(dir.path(), None)
@@ -77,13 +89,13 @@ fn warning_at(gate: u8) -> VerificationWarning {
 #[test]
 fn accepted_artifact_validator_accepts_warning_gate_fifteen() {
     let warning = warning_at(15);
-    assert_eq!(warning.is_valid(), true);
+    assert!(warning.is_valid());
 }
 
 #[test]
 fn accepted_artifact_validator_rejects_warning_gate_sixteen() {
     let warning = warning_at(16);
-    assert_eq!(warning.is_valid(), false);
+    assert!(!warning.is_valid());
 }
 
 #[test]
@@ -99,15 +111,13 @@ fn accepted_artifact_validator_rejects_legacy_thirteen_gate_upper_bound() {
 #[test]
 fn accepted_artifact_encoder_records_gate_proof_when_policy_is_journaled() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Journaled)?;
-    assert_eq!(artifact.verification.gate_count, 0);
-    Ok(())
+    compare(artifact.verification.gate_count, 0)
 }
 
 #[test]
 fn accepted_artifact_encoder_records_gate_proof_when_policy_is_strict() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
-    assert_eq!(artifact.verification.gate_count, 0);
-    Ok(())
+    compare(artifact.verification.gate_count, 0)
 }
 
 #[test]
@@ -117,15 +127,14 @@ fn accepted_artifact_encoder_rejects_relaxed_raw_submit_when_accepted_artifacts_
     let workflow = minimal_workflow()?;
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Relaxed)
         .map_err(|error| format!("Relaxed policy must be accepted: {error}"))?;
-    assert_eq!(
-        artifact.verification.gate_count, 0,
-        "Relaxed must have 0 gates"
-    );
-    assert!(
+    require(
+        artifact.verification.gate_count == 0,
+        "Relaxed must have 0 gates",
+    )?;
+    require(
         !artifact.verification.durable,
-        "Relaxed must not be durable"
-    );
-    Ok(())
+        "Relaxed must not be durable",
+    )
 }
 
 #[test]
@@ -134,114 +143,115 @@ fn accepted_artifact_store_payload_is_raw_workflow_parts_not_nested_artifact() -
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
     let decoded_parts = postcard::from_bytes::<WorkflowParts>(&artifact.ir)
         .map_err(|error| format!("workflow parts decode failed: {error}"))?;
-    assert_eq!(&*decoded_parts.name, "scope.valid_workflow");
-    Ok(())
+    compare(decoded_parts.name.as_ref(), "scope.valid_workflow")
 }
 
 #[test]
 fn accepted_artifact_encoder_binds_ir_digest_to_ir_bytes_not_workflow_parts_digest()
 -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
-    assert_eq!(artifact.digest, artifact.verification.digest);
-    Ok(())
+    compare(artifact.digest, artifact.verification.digest)
 }
 
 #[test]
 fn accepted_artifact_validator_produces_typed_ledger_with_expected_flags() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
     let proof = &artifact.verification;
-    assert_eq!(proof.gate_count, 0);
-    assert!(proof.bounded_claimed, "bounded_claimed flag must be true");
-    assert!(
+    compare(proof.gate_count, 0)?;
+    require(proof.bounded_claimed, "bounded_claimed flag must be true")?;
+    require(
         proof.idempotency_verified_claimed,
-        "idempotency_verified_claimed flag must be true"
-    );
-    assert!(
+        "idempotency_verified_claimed flag must be true",
+    )?;
+    require(
         !proof.taint_safe_claimed,
-        "taint_safe_claimed flag must be false"
-    );
-    assert!(
+        "taint_safe_claimed flag must be false",
+    )?;
+    require(
         !proof.retry_safe_claimed,
-        "retry_safe_claimed flag must be false"
-    );
-    assert!(
+        "retry_safe_claimed flag must be false",
+    )?;
+    require(
         !proof.replayable_claimed,
-        "replayable_claimed flag must be false"
-    );
-    assert!(
+        "replayable_claimed flag must be false",
+    )?;
+    require(
         !proof.durable,
-        "durable flag must be false (producer does not persist)"
-    );
-    Ok(())
+        "durable flag must be false (producer does not persist)",
+    )
 }
 
 #[test]
 fn accepted_artifact_encoder_journaled_proof_has_durable_false() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Journaled)?;
-    assert!(
+    require(
         !artifact.verification.durable,
-        "Journaled policy must not be durable"
-    );
-    Ok(())
+        "Journaled policy must not be durable",
+    )
 }
 
 #[test]
 fn accepted_artifact_encoder_strict_proof_has_durable_false() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
-    assert!(
+    require(
         !artifact.verification.durable,
-        "Strict policy must not be durable (producer does not persist)"
-    );
-    Ok(())
+        "Strict policy must not be durable (producer does not persist)",
+    )
 }
 
 #[test]
 fn accepted_artifact_encoder_journaled_gate_count_equals_zero() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Journaled)?;
-    assert_eq!(
-        artifact.verification.gate_count, 0,
-        "Journaled must have 0 gates (display-only)"
-    );
-    Ok(())
+    require(
+        artifact.verification.gate_count == 0,
+        "Journaled must have 0 gates (display-only)",
+    )
 }
 
 #[test]
 fn accepted_artifact_encoder_strict_gate_count_equals_zero() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
-    assert_eq!(
-        artifact.verification.gate_count, 0,
-        "Strict must have 0 gates (display-only)"
-    );
-    Ok(())
+    require(
+        artifact.verification.gate_count == 0,
+        "Strict must have 0 gates (display-only)",
+    )
 }
 
 #[test]
 fn accepted_artifact_validator_accepts_empty_warnings_array() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
-    assert!(artifact.verification.warnings.is_empty());
-    Ok(())
+    require(
+        artifact.verification.warnings.is_empty(),
+        "artifact.verification.warnings.is_empty()",
+    )
 }
 
 #[test]
 fn accepted_artifact_validator_accepts_empty_idempotency_lists() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
-    assert!(artifact.verification.idempotency_keyed.is_empty());
-    assert!(artifact.verification.idempotency_attested.is_empty());
-    Ok(())
+    require(
+        artifact.verification.idempotency_keyed.is_empty(),
+        "artifact.verification.idempotency_keyed.is_empty()",
+    )?;
+    require(
+        artifact.verification.idempotency_attested.is_empty(),
+        "artifact.verification.idempotency_attested.is_empty()",
+    )
 }
 
 #[test]
 fn accepted_artifact_encoder_records_empty_required_capabilities() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
-    assert!(artifact.required_capabilities.is_empty());
-    Ok(())
+    require(
+        artifact.required_capabilities.is_empty(),
+        "artifact.required_capabilities.is_empty()",
+    )
 }
 
 #[test]
 fn accepted_artifact_submission_records_first_accepted_at_seq() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
-    assert_eq!(artifact.accepted_at_seq.get(), 1);
-    Ok(())
+    compare(artifact.accepted_at_seq.get(), 1)
 }
 
 #[test]
@@ -256,9 +266,8 @@ fn accepted_artifact_roundtrip_through_storage_persists_and_loads() -> Result<()
         .map_err(|e| format!("load failed: {e}"))?
         .ok_or_else(|| String::from("artifact not found after submit"))?;
 
-    assert_eq!(stored.digest, artifact.digest);
-    assert!(!stored.ir.is_empty());
-    Ok(())
+    compare(stored.digest, artifact.digest)?;
+    require(!stored.ir.is_empty(), "!stored.ir.is_empty()")
 }
 
 #[test]
@@ -271,8 +280,7 @@ fn accepted_artifact_stored_bytes_are_postcard_encoded() -> Result<(), String> {
     let decoded: WorkflowParts = postcard::from_bytes(&artifact.ir)
         .map_err(|e| format!("postcard decode of ir field failed: {e}"))?;
 
-    assert_eq!(&*decoded.name, "scope.valid_workflow");
-    Ok(())
+    compare(decoded.name.as_ref(), "scope.valid_workflow")
 }
 
 #[test]
@@ -281,13 +289,15 @@ fn runtime_admission_requires_artifact_digest_not_raw_workflow() -> Result<(), S
     let workflow = minimal_workflow()?;
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Relaxed)
         .map_err(|error| format!("Relaxed must be accepted: {error}"))?;
-    assert_ne!(artifact.digest, workflow.digest());
-    assert_eq!(artifact.source_digest, workflow.digest());
-    assert_eq!(
+    require(
+        artifact.digest != workflow.digest(),
+        "artifact digest equals raw workflow digest",
+    )?;
+    compare(artifact.source_digest, workflow.digest())?;
+    compare(
         accepted_artifact_digest(&artifact).map_err(|e| format!("artifact digest failed: {e}"))?,
-        artifact.digest
-    );
-    Ok(())
+        artifact.digest,
+    )
 }
 
 #[test]
@@ -312,11 +322,10 @@ fn submit_artifact_rejects_missing_workflow_digest() -> Result<(), String> {
     })
     .map_err(|e| format!("workflow with zero digest should fail: {e}"))?;
     let result = submit_artifact(&journal, &bad_workflow, RuntimePolicy::Strict);
-    assert!(
+    require(
         result.is_err(),
-        "workflow with zero digest should be rejected"
-    );
-    Ok(())
+        "workflow with zero digest should be rejected",
+    )
 }
 
 #[test]
@@ -324,8 +333,7 @@ fn submit_artifact_validates_workflow_structure() -> Result<(), String> {
     let (_dir, journal) = temp_journal()?;
     let workflow = minimal_workflow()?;
     let result = submit_artifact(&journal, &workflow, RuntimePolicy::Strict);
-    assert!(result.is_ok(), "valid workflow should be accepted");
-    Ok(())
+    require(result.is_ok(), "valid workflow should be accepted")
 }
 
 #[test]
@@ -334,12 +342,11 @@ fn submit_artifact_returns_artifact_with_correct_digest() -> Result<(), String> 
     let workflow = minimal_workflow()?;
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
         .map_err(|e| format!("submit failed: {e}"))?;
-    assert_eq!(artifact.source_digest, workflow.digest());
-    assert_eq!(
+    compare(artifact.source_digest, workflow.digest())?;
+    compare(
         accepted_artifact_digest(&artifact).map_err(|e| format!("artifact digest failed: {e}"))?,
-        artifact.digest
-    );
-    Ok(())
+        artifact.digest,
+    )
 }
 
 #[test]
@@ -352,8 +359,7 @@ fn submit_artifact_persists_artifact_to_journal() -> Result<(), String> {
     let loaded = journal
         .compiled_ir(artifact.digest)
         .map_err(|e| format!("load failed: {e}"))?;
-    assert!(loaded.is_some(), "artifact must be persisted");
-    Ok(())
+    require(loaded.is_some(), "artifact must be persisted")
 }
 
 #[test]
@@ -366,11 +372,10 @@ fn submit_artifact_journaled_does_not_persist_strictly() -> Result<(), String> {
     let loaded = journal
         .compiled_ir(artifact.digest)
         .map_err(|e| format!("load failed: {e}"))?;
-    assert!(
+    require(
         loaded.is_some(),
-        "Journaled artifact must still be persisted"
-    );
-    Ok(())
+        "Journaled artifact must still be persisted",
+    )
 }
 
 #[test]
@@ -379,33 +384,36 @@ fn accepted_artifact_proof_contains_artifact_digest() -> Result<(), String> {
     let workflow = minimal_workflow()?;
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
         .map_err(|e| format!("submit failed: {e}"))?;
-    assert_eq!(artifact.source_digest, workflow.digest());
-    assert_eq!(artifact.verification.digest, artifact.digest);
-    Ok(())
+    compare(artifact.source_digest, workflow.digest())?;
+    compare(artifact.verification.digest, artifact.digest)
 }
 
 #[test]
 fn accepted_artifact_validator_has_expected_flags_under_strict() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Strict)?;
     let p = &artifact.verification;
-    assert!(p.bounded_claimed);
-    assert!(p.idempotency_verified_claimed);
-    assert!(!p.taint_safe_claimed);
-    assert!(!p.retry_safe_claimed);
-    assert!(!p.replayable_claimed);
-    assert!(!p.durable);
-    Ok(())
+    require(p.bounded_claimed, "p.bounded_claimed")?;
+    require(
+        p.idempotency_verified_claimed,
+        "p.idempotency_verified_claimed",
+    )?;
+    require(!p.taint_safe_claimed, "!p.taint_safe_claimed")?;
+    require(!p.retry_safe_claimed, "!p.retry_safe_claimed")?;
+    require(!p.replayable_claimed, "!p.replayable_claimed")?;
+    require(!p.durable, "!p.durable")
 }
 
 #[test]
 fn accepted_artifact_validator_has_expected_flags_under_journaled() -> Result<(), String> {
     let artifact = submit_minimal(RuntimePolicy::Journaled)?;
     let p = &artifact.verification;
-    assert!(p.bounded_claimed);
-    assert!(p.idempotency_verified_claimed);
-    assert!(!p.taint_safe_claimed);
-    assert!(!p.retry_safe_claimed);
-    assert!(!p.replayable_claimed);
-    assert!(!p.durable);
-    Ok(())
+    require(p.bounded_claimed, "p.bounded_claimed")?;
+    require(
+        p.idempotency_verified_claimed,
+        "p.idempotency_verified_claimed",
+    )?;
+    require(!p.taint_safe_claimed, "!p.taint_safe_claimed")?;
+    require(!p.retry_safe_claimed, "!p.retry_safe_claimed")?;
+    require(!p.replayable_claimed, "!p.replayable_claimed")?;
+    require(!p.durable, "!p.durable")
 }

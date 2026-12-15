@@ -8,6 +8,10 @@ use vb_core::manual_gate::{
 };
 use vb_storage::{EventSeq, FjallJournal, JournalEvent, RecordKind};
 
+#[path = "common/comparison.rs"]
+mod comparison;
+use comparison::compare;
+
 fn gate(run: RunId) -> Result<BoundManualGate, Box<dyn std::error::Error>> {
     let digest = |byte| GateDigest::from_bytes([byte; 32]);
     Ok(BoundManualGate {
@@ -87,13 +91,10 @@ fn fjall_persists_and_reopens_bound_decision_kind_55() -> Result<(), Box<dyn std
             record: Box::new(denial(&bound_gate)?),
         },
     ];
-    assert_eq!(
-        events
-            .iter()
-            .map(JournalEvent::record_kind)
-            .collect::<Vec<_>>(),
-        [RecordKind::GateOpenedBound, RecordKind::GateDecisionBound]
-    );
+    compare(
+        events.each_ref().map(JournalEvent::record_kind),
+        [RecordKind::GateOpenedBound, RecordKind::GateDecisionBound],
+    )?;
     let journal = FjallJournal::open(temp.path(), None)?;
     for event in &events {
         journal.append_strict(event)?;
@@ -101,13 +102,13 @@ fn fjall_persists_and_reopens_bound_decision_kind_55() -> Result<(), Box<dyn std
     drop(journal);
     let reopened = FjallJournal::open(temp.path(), None)?;
     let persisted = reopened.events_for_run(run)?;
-    assert_eq!(persisted, events);
-    assert_eq!(
+    compare(persisted.as_slice(), events.as_slice())?;
+    compare(
         persisted
             .get(1)
             .ok_or("kind 55 event missing")?
             .record_kind(),
-        RecordKind::GateDecisionBound
-    );
+        RecordKind::GateDecisionBound,
+    )?;
     Ok(())
 }

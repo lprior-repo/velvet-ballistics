@@ -5,6 +5,10 @@ use vb_storage::constants::DIGEST_BYTES;
 use vb_storage::{EventSeq, JournalEvent, RunHeaderRecord, RunSnapshot};
 use vb_storage::{FjallJournal, TrimError, TrimPolicy, TrimStatus};
 
+#[path = "common/comparison.rs"]
+mod comparison;
+use comparison::compare;
+
 fn temp_journal() -> Result<(tempfile::TempDir, FjallJournal), Box<dyn std::error::Error>> {
     let temp = tempfile::tempdir()?;
     let journal = FjallJournal::open(temp.path(), None)?;
@@ -65,12 +69,12 @@ fn smoke_happy_path_trim() -> Result<(), Box<dyn std::error::Error>> {
 
     let result = journal.trim_events_for_run(run, TrimPolicy::default())?;
     println!("Happy path trim result: {:?}", result);
-    assert_eq!(result.status, TrimStatus::Trimmed);
-    assert_eq!(result.deleted_count, 3);
+    compare(result.status, TrimStatus::Trimmed)?;
+    compare(result.deleted_count, 3)?;
 
     let remaining = journal.events_for_run(run)?;
     println!("Remaining events after trim: {}", remaining.len());
-    assert_eq!(remaining.len(), 2);
+    compare(remaining.len(), 2)?;
     Ok(())
 }
 
@@ -112,10 +116,9 @@ fn smoke_retention_policy_blocks() -> Result<(), Box<dyn std::error::Error>> {
     };
     let result = journal.trim_events_for_run(run, policy);
     println!("Retention block result: {:?}", result);
-    assert!(matches!(
-        result,
-        Err(TrimError::RetentionPolicyBlocks { .. })
-    ));
+    if !matches!(result, Err(TrimError::RetentionPolicyBlocks { .. })) {
+        return Err(format!("expected retention policy block, got {result:?}").into());
+    }
     Ok(())
 }
 
@@ -129,7 +132,9 @@ fn smoke_no_snapshot_fails_closed() -> Result<(), Box<dyn std::error::Error>> {
 
     let result = journal.trim_events_for_run(run, TrimPolicy::default());
     println!("No snapshot result: {:?}", result);
-    assert!(matches!(result, Err(TrimError::NoDurableSnapshot { .. })));
+    if !matches!(result, Err(TrimError::NoDurableSnapshot { .. })) {
+        return Err(format!("expected missing durable snapshot, got {result:?}").into());
+    }
     Ok(())
 }
 
@@ -161,11 +166,11 @@ fn smoke_idempotency() -> Result<(), Box<dyn std::error::Error>> {
 
     let r1 = journal.trim_events_for_run(run, TrimPolicy::default())?;
     println!("First trim: {:?}", r1);
-    assert_eq!(r1.status, TrimStatus::Trimmed);
+    compare(r1.status, TrimStatus::Trimmed)?;
 
     let r2 = journal.trim_events_for_run(run, TrimPolicy::default())?;
     println!("Second trim: {:?}", r2);
-    assert_eq!(r2.status, TrimStatus::NoOp);
-    assert_eq!(r2.deleted_count, 0);
+    compare(r2.status, TrimStatus::NoOp)?;
+    compare(r2.deleted_count, 0)?;
     Ok(())
 }
