@@ -10,11 +10,7 @@ use vb_storage::codec::{decode_journal_event, encode_record};
 use vb_storage::constants::{MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES};
 use vb_storage::events::JournalEvent;
 use vb_storage::records::RecordKind;
-use vb_storage::types::EventSeq;
-
-#[path = "common/comparison.rs"]
-mod comparison;
-use comparison::compare;
+use vb_storage::types::{EventSeq, RecordEnvelope};
 
 fn digest(byte: u8) -> GateDigest {
     GateDigest::from_bytes([byte; 32])
@@ -127,6 +123,38 @@ fn bound_record_kinds_are_appended_without_moving_old_ids() {
     assert_eq!(RecordKind::from_id(53), None);
 }
 
+fn assert_round_trip(
+    envelope: RecordEnvelope,
+    decoded: &JournalEvent,
+    expected: &JournalEvent,
+    tag: u16,
+) {
+    assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
+    assert_eq!(envelope.schema_version, 1);
+    assert_eq!(envelope.record_kind, tag);
+    assert_eq!(envelope.sequence, expected.seq().get());
+    assert_eq!(decoded.record_kind().id(), tag);
+    assert_eq!(decoded.run_id(), expected.run_id());
+    assert_eq!(decoded.seq(), expected.seq());
+    assert_eq!(decoded, expected);
+}
+
+fn assert_frozen_record(
+    envelope: RecordEnvelope,
+    decoded: &JournalEvent,
+    tag: u16,
+    seq: u64,
+    reencoded: &[u8],
+    original: &[u8],
+) {
+    assert_eq!(envelope.record_kind, tag);
+    assert_eq!(envelope.sequence, seq);
+    assert_eq!(decoded.record_kind().id(), tag);
+    assert_eq!(decoded.run_id(), RunId::new(3));
+    assert_eq!(decoded.seq(), EventSeq::new(seq));
+    assert_eq!(reencoded, original);
+}
+
 #[test]
 fn old_gate_opened_payload_keeps_tag_48_and_layout() -> Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(3);
@@ -146,8 +174,7 @@ fn old_gate_opened_payload_keeps_tag_48_and_layout() -> Result<(), Box<dyn std::
     )?;
     let (envelope, decoded) =
         decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
-    compare(envelope.record_kind, 48)?;
-    compare(&decoded, &event)?;
+    assert_round_trip(envelope, &decoded, &event, 48);
     Ok(())
 }
 
@@ -171,7 +198,6 @@ fn frozen_base_gate_opened_bytes_still_decode_and_reencode()
     let bytes = decode_hex(BASE_OPENED_HEX)?;
     let (envelope, decoded) =
         decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
-    compare(envelope.record_kind, 48)?;
     let reencoded = encode_record(
         MAGIC_JOURNAL_EVENT,
         RecordKind::GateOpened,
@@ -179,7 +205,7 @@ fn frozen_base_gate_opened_bytes_still_decode_and_reencode()
         &decoded,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    compare(reencoded, bytes)?;
+    assert_frozen_record(envelope, &decoded, 48, 1, &reencoded, &bytes);
     Ok(())
 }
 
@@ -189,7 +215,6 @@ fn frozen_base_gate_decision_bytes_still_decode_and_reencode()
     let bytes = decode_hex(BASE_DECISION_HEX)?;
     let (envelope, decoded) =
         decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
-    compare(envelope.record_kind, 44)?;
     let reencoded = encode_record(
         MAGIC_JOURNAL_EVENT,
         RecordKind::GateDecision,
@@ -197,7 +222,7 @@ fn frozen_base_gate_decision_bytes_still_decode_and_reencode()
         &decoded,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    compare(reencoded, bytes)?;
+    assert_frozen_record(envelope, &decoded, 44, 2, &reencoded, &bytes);
     Ok(())
 }
 
@@ -218,8 +243,7 @@ fn old_gate_decision_payload_keeps_tag_44_and_layout() -> Result<(), Box<dyn std
     )?;
     let (envelope, decoded) =
         decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
-    compare(envelope.record_kind, 44)?;
-    compare(&decoded, &event)?;
+    assert_round_trip(envelope, &decoded, &event, 44);
     Ok(())
 }
 
@@ -245,8 +269,7 @@ fn bound_gate_events_round_trip_under_tags_54_and_55() -> Result<(), Box<dyn std
     )?;
     let (envelope, decoded) =
         decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
-    compare(envelope.record_kind, 54)?;
-    compare(decoded, opened)?;
+    assert_round_trip(envelope, &decoded, &opened, 54);
 
     let decision = JournalEvent::GateDecisionBoundEvent {
         run,
@@ -262,7 +285,6 @@ fn bound_gate_events_round_trip_under_tags_54_and_55() -> Result<(), Box<dyn std
     )?;
     let (envelope, decoded) =
         decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
-    compare(envelope.record_kind, 55)?;
-    compare(decoded, decision)?;
+    assert_round_trip(envelope, &decoded, &decision, 55);
     Ok(())
 }

@@ -13,10 +13,6 @@ use vb_storage::journal::FjallJournal;
 use vb_storage::records::RecordKind;
 use vb_storage::types::EventSeq;
 
-#[path = "common/comparison.rs"]
-mod comparison;
-use comparison::compare;
-
 fn digest(byte: u8) -> GateDigest {
     GateDigest::from_bytes([byte; 32])
 }
@@ -54,11 +50,6 @@ fn opened_event(run: RunId, seq: u64) -> Result<JournalEvent, Box<dyn std::error
 fn gate_opened_event_round_trip() -> Result<(), Box<dyn std::error::Error>> {
     let event = opened_event(RunId::new(100), 42)?;
 
-    compare(event.record_kind(), RecordKind::GateOpened)?;
-    compare(event.record_kind().id(), 48)?;
-    compare(event.run_id(), RunId::new(100))?;
-    compare(event.seq(), EventSeq::new(42))?;
-
     let encoded = encode_record(
         MAGIC_JOURNAL_EVENT,
         event.record_kind(),
@@ -73,29 +64,40 @@ fn gate_opened_event_round_trip() -> Result<(), Box<dyn std::error::Error>> {
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
 
-    compare(envelope.record_kind, 48)?;
-    compare(&decoded, &event)?;
-
-    match &decoded {
-        JournalEvent::GateOpenedEvent {
-            gate,
-            opened_at_ms,
-            requester,
-            run: r,
-            seq: s,
-        } => {
-            compare(*r, RunId::new(100))?;
-            compare(*s, EventSeq::new(42))?;
-            compare(gate, &fixture_gate(RunId::new(100))?)?;
-            compare(*opened_at_ms, 100)?;
-            compare(requester.value(), "bob")?;
-        }
-        _ => {
-            return Err("decoded event is not GateOpenedEvent".into());
-        }
-    }
-
+    let expected_gate = fixture_gate(RunId::new(100))?;
+    assert_opened_record(&event, envelope, &decoded, &expected_gate);
     Ok(())
+}
+
+fn assert_opened_record(
+    event: &JournalEvent,
+    envelope: vb_storage::RecordEnvelope,
+    decoded: &JournalEvent,
+    expected_gate: &ManualGate,
+) {
+    assert_eq!(event.record_kind(), RecordKind::GateOpened);
+    assert_eq!(event.record_kind().id(), 48);
+    assert_eq!(event.run_id(), RunId::new(100));
+    assert_eq!(event.seq(), EventSeq::new(42));
+    assert_eq!(envelope.record_kind, 48);
+    assert_eq!(envelope.sequence, 42);
+    assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
+    assert_eq!(decoded, event);
+    assert!(matches!(decoded, JournalEvent::GateOpenedEvent { .. }));
+    if let JournalEvent::GateOpenedEvent {
+        gate,
+        opened_at_ms,
+        requester,
+        run,
+        seq,
+    } = decoded
+    {
+        assert_eq!(*run, RunId::new(100));
+        assert_eq!(*seq, EventSeq::new(42));
+        assert_eq!(gate, expected_gate);
+        assert_eq!(*opened_at_ms, 100);
+        assert_eq!(requester.value(), "bob");
+    }
 }
 
 #[test]
@@ -111,7 +113,7 @@ fn gate_opened_event_rejects_run_mismatch() -> Result<(), Box<dyn std::error::Er
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     );
-    if encoded.is_ok() {
+    if !matches!(encoded, Err(vb_storage::JournalError::Encode(_))) {
         return Err("outer run must equal gate.run on the wire".into());
     }
     Ok(())
@@ -133,26 +135,34 @@ fn fjall_persistence_survives_reopen() -> Result<(), Box<dyn std::error::Error>>
     let read_events = reopened.events_for_run(run)?;
     drop(reopened);
 
-    compare(read_events, vec![event])?;
+    assert_reopened(&read_events, &event);
 
     Ok(())
+}
+
+fn assert_reopened(events: &[JournalEvent], event: &JournalEvent) {
+    assert_eq!(events, std::slice::from_ref(event));
 }
 
 #[test]
 fn gate_opened_event_is_lifecycle_neutral() -> Result<(), Box<dyn std::error::Error>> {
     let opened = opened_event(RunId::new(100), 0)?;
-    if derive_lifecycle_state_from_events(std::slice::from_ref(&opened)) != LifecycleState::Pending
-    {
-        return Err("an opened gate alone leaves lifecycle pending".into());
-    }
+    assert_lifecycle_neutral(opened);
+    Ok(())
+}
 
+fn assert_lifecycle_neutral(opened: JournalEvent) {
+    assert_eq!(
+        derive_lifecycle_state_from_events(std::slice::from_ref(&opened)),
+        LifecycleState::Pending
+    );
     let failed = JournalEvent::RunFailedEvent {
         run: RunId::new(100),
         seq: EventSeq::new(1),
         attempt: 1,
     };
-    if derive_lifecycle_state_from_events(&[failed, opened]) != LifecycleState::Failed {
-        return Err("a later opened gate must not overwrite a failed lifecycle".into());
-    }
-    Ok(())
+    assert_eq!(
+        derive_lifecycle_state_from_events(&[failed, opened]),
+        LifecycleState::Failed
+    );
 }
