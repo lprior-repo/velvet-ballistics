@@ -1,5 +1,6 @@
 
 [alias]
+dst = "run --locked --quiet -p velvet-ballistics-workspace-tests --bin dst --"
 check-all = "check --workspace --all-targets --all-features"
 fmt-check = "fmt --all -- --check"
 doc-all = "doc --workspace --all-features --no-deps"

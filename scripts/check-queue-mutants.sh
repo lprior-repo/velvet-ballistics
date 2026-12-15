@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d /tmp/vb-queue-mutants.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
+rustc --edition 2024 -Dwarnings scripts/dst-replace.rs -o "$work/replace-once"
 cp -RL crates fuzz Cargo.toml Cargo.lock rust-toolchain.toml "$work/"
 cd "$work"
 export CARGO_TARGET_DIR="$work/target" VB_DST_SEED=0 VB_DST_CASES=1
@@ -32,18 +33,7 @@ baseline
 check_mutant() {
     local name=$1 before=$2 after=$3 trace=$4 cause=${5:-}
     # Count exact strings, including repeats on the same line. Never stack mutations.
-    python3 - "$name" "$before" "$after" "$source_file" <<'PYTHON'
-from pathlib import Path
-import sys
-
-name, before, after, target = sys.argv[1:]
-original = Path("original.rs").read_bytes()
-needle = before.encode()
-count = original.count(needle)
-if count != 1:
-    raise SystemExit(f"Expected one mutation site for {name}, found {count}")
-Path(target).write_bytes(original.replace(needle, after.encode(), 1))
-PYTHON
+    ./replace-once original.rs "$source_file" "$before" "$after"
     if run_queue_test "$name"; then
         echo "Survived: $name" >&2
         exit 1

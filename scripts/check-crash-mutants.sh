@@ -9,9 +9,10 @@ fi
 cd "$(dirname "$0")/.."
 work=$(mktemp -d /tmp/vb-crash-mutants.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
+rustc --edition 2024 -Dwarnings scripts/dst-replace.rs -o "$work/replace-once"
 cp -RL crates fuzz Cargo.toml Cargo.lock rust-toolchain.toml "$work/"
 mkdir "$work/scripts"
-cp scripts/check-wal-sync.sh "$work/scripts/"
+cp scripts/check-wal-sync.sh scripts/dst-wal.rs "$work/scripts/"
 cd "$work"
 export CARGO_TARGET_DIR="$work/target"
 test_name=queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary
@@ -34,16 +35,7 @@ cp "$group" group.original
 
 check_group_mutant() {
     local mutant=$1 before=$2 after=$3 diagnostic=$4
-    python3 - "$group" "$before" "$after" <<'PYTHON'
-from pathlib import Path
-import sys
-
-source, before, after = sys.argv[1:]
-original = Path("group.original").read_bytes()
-if original.count(before.encode()) != 1:
-    raise SystemExit(f"Expected one queue mutation site for {before}")
-Path(source).write_bytes(original.replace(before.encode(), after.encode()))
-PYTHON
+    ./replace-once group.original "$group" "$before" "$after"
 
     if run_crash_test "$mutant"; then
         echo "Survived: $mutant" >&2
@@ -69,16 +61,8 @@ check_group_mutant overflush \
 if [[ ${1:-} == --wal-sync ]]; then
     cp group.original "$group"
     scripts/check-wal-sync.sh
-    python3 - <<'PYTHON'
-from pathlib import Path
-
-source = Path("crates/vb_storage/src/queue/writer/flush.rs")
-original = source.read_bytes()
-needle = b"Some(fjall::PersistMode::SyncAll)"
-if original.count(needle) != 1:
-    raise SystemExit("Expected one WAL sync mutation site")
-source.write_bytes(original.replace(needle, b"Some(fjall::PersistMode::Buffer)"))
-PYTHON
+    flush=crates/vb_storage/src/queue/writer/flush.rs
+    ./replace-once "$flush" "$flush" "Some(fjall::PersistMode::SyncAll)" "Some(fjall::PersistMode::Buffer)"
     status=0
     scripts/check-wal-sync.sh >buffer.log 2>&1 || status=$?
     if [[ $status != 1 ]] || ! grep -Eq '^Expected successful fsync at byte [1-9][0-9]* before the buffered batch, observed ([1-9][0-9]*)/\1 WAL bytes, synced=False$' buffer.log; then

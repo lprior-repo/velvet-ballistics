@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Run from any directory with Verus and Python 3 on PATH.
+# Run from any directory with Verus and Cargo on PATH.
 set -euo pipefail
 
 cd "$(dirname -- "$0")/.."
 work=$(mktemp -d "${TMPDIR:-/tmp}/vb-queue-verus.XXXXXXXX")
 work=$(cd "$work" && pwd)
 trap 'rm -rf -- "$work"' EXIT
+rustc --edition 2024 -Dwarnings scripts/dst-replace.rs -o "$work/replace-once"
 audit="$PWD/scripts/check-verus-production-binding.sh"
+manifest="$PWD/Cargo.toml"
 group=crates/vb_storage/src/queue/writer/group
 proof=verification/verus/queue_crash.rs
 budget=crates/vb_core/src/budget
@@ -21,16 +23,7 @@ cp "$proof" "$work/$proof"
 cd "$work"
 
 replace_once() {
-    python3 - "$@" <<'PYTHON'
-from pathlib import Path
-import sys
-
-path, before, after = sys.argv[1:]
-source = Path(path).read_bytes()
-if source.count(before.encode()) != 1:
-    raise SystemExit(f"Expected a single occurrence of {before!r} in {path}")
-Path(path).write_bytes(source.replace(before.encode(), after.encode(), 1))
-PYTHON
+    ./replace-once "$1" "$1" "$2" "$3"
 }
 
 bash "$audit" "$PWD"
@@ -45,23 +38,8 @@ postcondition_mutant() {
         echo "Survived: $name" >&2
         exit 1
     fi
-    python3 - "$body" <<'PYTHON'
-import json, sys
-from pathlib import Path
-
-body = sys.argv[1]
-diagnostic = Path("failure.log").read_text()
-lines = diagnostic.splitlines()
-if not any(msg == "error: postcondition not satisfied" and
-           loc.strip().startswith("--> ") and f"/{body}:" in loc
-           for msg, loc in zip(lines, lines[1:])):
-    raise SystemExit(diagnostic)
-status = json.loads(Path("report.json").read_text())["verification-results"]
-expected = 4 if body.endswith("/dimension.rs") else 5
-if (status["success"] or status["encountered-vir-error"] or status["errors"] != 1
-        or not status["is-verifying-entire-crate"] or status["verified"] != expected):
-    raise SystemExit(f"Unexpected Verus diagnostic: {status}")
-PYTHON
+    cargo run --quiet --locked --manifest-path "$manifest" \
+        -p velvet-ballistics-workspace-tests --bin dst-verus -- failure "$body" < report.json
     echo "Killed: $name"
     mv original.rs "$body"
 }

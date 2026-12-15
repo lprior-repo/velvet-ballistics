@@ -115,6 +115,10 @@ Notes:
 cargo check --workspace
 cargo test --workspace
 
+# Simulations and boundary checks across all workspace packages
+cargo dst
+cargo dst --help
+
 # Optional: full moon pipeline if moon is installed
 moon run :check
 moon run :test

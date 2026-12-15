@@ -1,0 +1,158 @@
+//! Developer-only deterministic simulation and replay commands.
+#![forbid(unsafe_code)]
+pub mod clock;
+mod runner;
+pub mod seedplan;
+mod traces;
+
+use std::io::Write;
+use std::{
+    env,
+    io::{self, Read},
+    process::ExitCode,
+};
+
+const HELP: &str = "cargo dst [check|release|verify]
+  check                    workspace simulations and boundary checks
+  release                  check with 4096 runtime and 64 workflow seeds
+  verify                   release plus TLC, Verus and mutation controls
+  plan WORKERS             print seed allocations as JSON
+  shard WORKERS WORKER     run the selected zero-based worker's seeded tests
+  schedule SEED            replay a virtual-clock ordering in the model
+  example                  emit a synthetic queue trace
+  replay [WRITER]          replay a queue trace from stdin
+  minimize WRITER          reduce a failing queue trace from stdin
+
+WRITER is correct (default), duplicate or competing. The last two inject
+synthetic faults. Use VB_DST_SEED, VB_DST_CASES and VB_DST_WORKFLOW_CASES
+for check, plan and shard. Use VB_DST_WORKFLOW_SEED for an independent
+workflow start when planning or sharding.";
+
+fn number(value: &str) -> Result<u64, String> {
+    let n: u64 = value.parse().map_err(|_| "expected unsigned decimal")?;
+    if value != n.to_string() {
+        return Err("expected canonical unsigned decimal".into());
+    }
+    Ok(n)
+}
+
+fn setting(key: &str, default: u64) -> Result<u64, String> {
+    match env::var(key) {
+        Ok(v) => number(&v).map_err(|e| format!("{key} {e}")),
+        Err(env::VarError::NotPresent) => Ok(default),
+        Err(_) => Err(format!("malformed {key}")),
+    }
+}
+
+fn plan(workers: u64, release: bool, independent: bool) -> Result<seedplan::Plan, String> {
+    let seed = setting("VB_DST_SEED", 0)?;
+    let workflow = if independent {
+        setting("VB_DST_WORKFLOW_SEED", seed)?
+    } else {
+        seed
+    };
+    let (runtime_cases, workflow_cases) = if release {
+        (4096, 64)
+    } else {
+        (
+            setting("VB_DST_CASES", 128)?,
+            setting("VB_DST_WORKFLOW_CASES", 8)?,
+        )
+    };
+    seedplan::make_plan(workers, seed, runtime_cases, workflow, workflow_cases)
+}
+
+fn trace_command(command: &str, fault: &str) -> Result<(), String> {
+    let mode = match fault {
+        "correct" => traces::Writer::Correct,
+        "duplicate" => traces::Writer::Duplicate,
+        "competing" => traces::Writer::Competing,
+        _ => return Err("unknown writer".into()),
+    };
+    let mut text = String::new();
+    io::stdin()
+        .take(8193)
+        .read_to_string(&mut text)
+        .map_err(|_| "invalid trace input")?;
+    let ops = traces::parse(&text).map_err(|e| format!("trace {e:?}"))?;
+    if command == "minimize" {
+        let reduced = traces::minimize(&ops, mode, 4096).map_err(|e| format!("reduction {e:?}"))?;
+        writeln!(
+            std::io::stderr().lock(),
+            "{} replay attempts, {:?}",
+            reduced.attempts,
+            reduced.failure
+        )
+        .map_err(|e| e.to_string())?;
+        write!(
+            std::io::stdout().lock(),
+            "{}",
+            traces::encode(&reduced.ops).map_err(|e| format!("{e:?}"))?
+        )
+        .map_err(|e| e.to_string())?;
+    } else {
+        let result = traces::replay(&ops, mode).map_err(|e| format!("replay {e:?}"))?;
+        writeln!(std::io::stdout().lock(), "{result:?}").map_err(|e| e.to_string())?;
+        if result.failure.is_some() {
+            return Err("trace invariant failed".into());
+        }
+    }
+    Ok(())
+}
+
+fn run(args: &[&str]) -> Result<(), String> {
+    match args {
+        [] | ["check"] => runner::campaign(&plan(1, false, false)?),
+        ["release"] | ["verify"] => {
+            runner::campaign(&plan(1, true, false)?)?;
+            if args == ["verify"] {
+                runner::controls()?;
+            }
+            Ok(())
+        }
+        ["plan", workers] => {
+            writeln!(
+                std::io::stdout().lock(),
+                "{}",
+                plan(number(workers)?, false, true)?.to_json()?
+            )
+            .map_err(|e| e.to_string())?;
+            Ok(())
+        }
+        ["shard", workers, index] => {
+            runner::worker(&plan(number(workers)?, false, true)?, number(index)?)
+        }
+        ["schedule", seed] => {
+            let history = clock::scenario(number(seed)?).map_err(|e| format!("{e:?}"))?;
+            writeln!(std::io::stdout().lock(), "{history:?}").map_err(|e| e.to_string())?;
+            Ok(())
+        }
+        ["example"] => {
+            write!(
+                std::io::stdout().lock(),
+                "{}",
+                traces::encode(traces::EXAMPLE).map_err(|e| format!("{e:?}"))?
+            )
+            .map_err(|e| e.to_string())?;
+            Ok(())
+        }
+        ["replay"] => trace_command("replay", "correct"),
+        [cmd @ ("replay" | "minimize"), mode] => trace_command(cmd, mode),
+        ["--help" | "-h" | "help"] => {
+            writeln!(std::io::stdout().lock(), "{HELP}").map_err(|e| e.to_string())?;
+            Ok(())
+        }
+        _ => Err(HELP.to_string()),
+    }
+}
+
+fn main() -> ExitCode {
+    let args: Vec<_> = env::args().skip(1).collect();
+    match run(&args.iter().map(String::as_str).collect::<Vec<_>>()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            writeln!(std::io::stderr().lock(), "dst: {e}").unwrap_or_default();
+            ExitCode::FAILURE
+        }
+    }
+}

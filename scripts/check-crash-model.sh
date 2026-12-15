@@ -63,8 +63,11 @@ mkdir "$work"/{baseline,split,duplicate,lost,skip-first-commit,no-restart-progre
 model="$work/baseline/QueueCrash.tla"
 cp "$specs/QueueCrash.tla" "$model"
 check_model baseline 0 ''
-python3 "$root/scripts/queue-crash-oracle.py" "$work/baseline/graph.dot" >"$work/prefixes.txt"
+rustc --edition=2024 -Dwarnings "$root/scripts/queue-crash-oracle.rs" -o "$work/queue-crash-oracle"
+"$work/queue-crash-oracle" "$work/baseline/graph.dot" >"$work/prefixes.txt"
 diff -u "$root/crates/vb_storage/src/queue/writer/crash_prefixes.txt" "$work/prefixes.txt"
+rustc --edition=2024 -Dwarnings --test "$root/scripts/queue-crash-oracle.rs" -o "$work/oracle-tests"
+QUEUE_CRASH_DOT="$work/baseline/graph.dot" "$work/oracle-tests"
 
 sed 's/LET batch == Groups\[cursor\]/LET batch == <<Head(Groups[cursor])>>/' \
     "$model" >"$work/split/QueueCrash.tla"

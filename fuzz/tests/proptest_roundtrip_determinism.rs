@@ -39,6 +39,7 @@ proptest! {
         prop_assert_eq!(recovered.seq().get(), event.seq().get(),
             "seq must survive roundtrip");
         prop_assert!(recovered.is_valid(), "recovered event must be valid");
+        prop_assert_eq!(&recovered, &event, "all event fields must survive roundtrip");
     }
 
     #[test]
@@ -75,5 +76,6 @@ proptest! {
 
         let (_envelope, recovered) = decoded;
         prop_assert!(recovered.is_valid(), "recovered event must be valid");
+        prop_assert_eq!(&recovered, &event, "all event fields must survive roundtrip");
     }
 }

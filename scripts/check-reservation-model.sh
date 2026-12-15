@@ -68,71 +68,13 @@ check_model baseline ''
 mkdir "$work/runtime"
 cp "$model" "$work/runtime/"
 check_model runtime ''
-python3 "$root/scripts/reservation-oracle.py" "$work/runtime/graph.dot" > "$work/rows.txt"
+rustc --edition=2024 -Dwarnings --test "$root/scripts/reservation-oracle.rs" -o "$work/oracle-tests"
+"$work/oracle-tests"
+rustc --edition=2024 -Dwarnings "$root/scripts/reservation-oracle.rs" -o "$work/reservation-oracle"
+# Check the recovered ledger and redirect a single edge before creating mutants.
+"$work/reservation-oracle" "$work/runtime/graph.dot" "$work" > "$work/rows.txt"
 diff -u "$root/crates/vb_runtime/tests/fixtures/shard_reservations.txt" "$work/rows.txt"
 
-# Redirect one valid Recover(1) edge to an impossible two-run recovery.
-# Preserve every node and the number of distinct edges so only the recovery
-# comparison can detect the missing transition, independently of TLC counts.
-python3 - "$root/scripts/reservation-oracle.py" "$work/runtime/graph.dot" <<'PYTHON'
-from pathlib import Path
-import re
-import runpy
-import sys
-
-oracle = runpy.run_path(sys.argv[1])
-path = Path(sys.argv[2])
-dot = path.read_text()
-ids = {}
-for match in re.finditer(r'^(-?\d+) \[label=("(?:[^"\\]|\\.)*"),', dot, re.MULTILINE):
-    state, _ = oracle["parse_node"](match[2])
-    ids[state] = match[1]
-
-start = oracle["State"](("recoverable",) * 3, (3, 6, 6), False)
-one = start._replace(phase=("active", "recoverable", "recoverable"))
-two = start._replace(phase=("active", "active", "recoverable"))
-before = f"\n{ids[start]} -> {ids[one]} ["
-after = f"\n{ids[start]} -> {ids[two]} ["
-if dot.count(before) != 1 or after in dot:
-    raise SystemExit("Expected one distinct Recover(1) edge to redirect")
-mutant = path.with_name("missing-recovery.dot")
-mutant.write_text(dot.replace(before, after, 1))
-try:
-    oracle["project"](mutant)
-except ValueError as error:
-    if str(error) != f"recovery mismatch for run 1 in {start}":
-        raise
-    print("missing-recovery caught by recovery projection")
-else:
-    raise SystemExit("Oracle accepted a missing Recover(1) edge")
-PYTHON
-
-python3 - "$work" <<'PYTHON'
-from pathlib import Path
-import sys
-
-root = Path(sys.argv[1])
-model = (root / "baseline/ShardReservations.tla").read_text()
-for name, before, after in [
-    ("wrong-debit", "cost' = cost - Cost[r]", "cost' = cost - 1"),
-    ("missing-release", r"owners' = owners \ {r}",
-     r"""owners' = IF destination = "released" THEN owners ELSE owners \ {r}"""),
-    ("lost-admission", 'THEN "recoverable" ELSE', 'THEN "new" ELSE'),
-    ("missing-count", "count' = count + 1", "count' = count"),
-    ("overcommit", r"/\ FitsRun(r)", r"/\ TRUE"),
-    ("reset-on-restart", r"""steps' = 0
-    /\ UNCHANGED <<capacity, durable>>""",
-     r"""steps' = 0
-    /\ capacity' = Wide
-    /\ UNCHANGED durable"""),
-    ("reset-on-refusal", r"/\ UNCHANGED ledger",
-     r"""/\ capacity' = Wide /\ UNCHANGED <<phase, owners, durable, count, cost, steps>>"""),
-]:
-    if model.count(before) != 1:
-        raise SystemExit(f"Expected exactly one mutation site for {name}")
-    (root / name).mkdir()
-    (root / name / "ShardReservations.tla").write_text(model.replace(before, after, 1))
-PYTHON
 check_model wrong-debit ExactUsage
 check_model missing-release ExactOwnership
 check_model lost-admission DurableAdmissions

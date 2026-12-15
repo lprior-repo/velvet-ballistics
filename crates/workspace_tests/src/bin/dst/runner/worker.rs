@@ -1,0 +1,72 @@
+use super::Passed;
+use super::{Campaign, RUNTIME, RUNTIME_ARGS, WORKFLOW, WORKSPACE, revision, root};
+use crate::seedplan::{Plan, Shard};
+use std::io::Write;
+use std::process::Command;
+pub(crate) fn worker(plan: &Plan, index: u64) -> Result<(), String> {
+    if index >= plan.workers {
+        return Err("worker index outside plan".into());
+    }
+    let mut ran = false;
+    for (runtime, stream) in [(true, &plan.runtime), (false, &plan.workflow)] {
+        let Some(&Shard { seed, count, .. }) = stream.shards.iter().find(|s| s.worker == index)
+        else {
+            continue;
+        };
+        ran = true;
+        let mut run = Campaign {
+            seed,
+            cases: 1,
+            workflows: 1,
+            passed: Passed::default(),
+        };
+        writeln!(
+            std::io::stdout().lock(),
+            "DST revision={} worker={index} runtime={runtime} seed={seed} count={count}",
+            revision()
+        )
+        .map_err(|e| e.to_string())?;
+        if runtime {
+            run.cases = count;
+            run.test("vb_runtime", RUNTIME_ARGS, &[])?;
+            for name in RUNTIME {
+                run.passed.require(name)?;
+            }
+        } else {
+            run.workflows = count;
+            run.test(
+                WORKSPACE,
+                &["--test", "runtime_strict_resume_crash_prefix"],
+                &[WORKFLOW, "--exact"],
+            )?;
+            run.passed.require(WORKFLOW)?;
+        }
+    }
+    if !ran {
+        return Err("worker has no assigned seeds".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn controls() -> Result<(), String> {
+    for name in [
+        "crash-model",
+        "retry-models",
+        "reservation-model",
+        "queue-verus-mutants",
+        "queue-mutants",
+        "crash-mutants",
+    ] {
+        let mut cmd = Command::new("bash");
+        cmd.current_dir(root())
+            .arg(format!("scripts/check-{name}.sh"));
+        if cfg!(target_os = "linux") && name == "crash-mutants" {
+            cmd.arg("--wal-sync");
+        }
+        let status = cmd.status().map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err(format!("{name} failed with {status}"));
+        }
+    }
+    Ok(())
+}

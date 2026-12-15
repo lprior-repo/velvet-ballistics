@@ -8,7 +8,7 @@
   "instrument_version": "valgrind-3.24.0",
   "heaptrack": "heaptrack 1.5.0",
   "protocol": "AB BA AB BA AB BA, same CPU. No discarded rounds.",
-  "command": "python3 evidence/benchmark-runs/8c320098e0c6-20261215T151803Z/run.py --baseline adee33b0b5cd52169a1f4be632decb10fd611e1c --candidate 8c320098e0c621106c192a14a8e49a441e6a5e5a --cpu 3 --output /tmp/vb-bench-new --callgrind",
+  "command": "bash evidence/benchmark-tools/capture.sh --baseline adee33b0b5cd52169a1f4be632decb10fd611e1c --candidate 8c320098e0c621106c192a14a8e49a441e6a5e5a --cpu 3 --output /tmp/vb-bench-new --prebuilt-prefix /tmp/vb-bench --policy-binary /tmp/benchmark-policy --callgrind",
   "builds": {
     "A": {
       "commit": "adee33b0b5cd52169a1f4be632decb10fd611e1c",

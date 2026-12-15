@@ -3,9 +3,9 @@
 Run the following from the checkout with the pinned Rust toolchain.
 
 ```sh
-scripts/check-dst.sh
-VB_DST_CASES=4096 VB_DST_WORKFLOW_CASES=64 scripts/check-dst.sh
-VB_DST_SEED=73 VB_DST_CASES=1 VB_DST_WORKFLOW_CASES=1 scripts/check-dst.sh
+cargo dst
+cargo dst release
+VB_DST_SEED=73 VB_DST_CASES=1 VB_DST_WORKFLOW_CASES=1 cargo dst
 ```
 
 The first command runs 128 consecutive runtime seeds starting at zero. The second expands
@@ -16,23 +16,62 @@ Use the same test version for replay because adding a random draw changes later 
 On assertion failure the harness prints the seed and draw count. Keep the entire capacity
 loop when replaying the queue because the capacities share a stream.
 
-For parallel workers, assign disjoint seed intervals. For example, four workers can each
-set `VB_DST_CASES=1024` and start at 0, 1024, 2048 and 3072. Both settings take decimal
-integers. Seeds wrap modulo 2^64. A campaign accepts 1 through 1,000,000 seeds.
-The strict workflow comparison uses the same starting seed and a separate count,
-`VB_DST_WORKFLOW_CASES`, from 1 to 4,096 with a default of eight. The storage matrices
-and the two existing VOPR test binaries run their fixed domains on every invocation.
-To run only the strict workflow comparison, use
+The Cargo alias runs a private Rust binary in `crates/workspace_tests/src/bin/dst`.
+Moon's `verify-dst` uses the compatibility entry point `scripts/check-dst.sh`.
+The runner requires named passing results even when Cargo exits successfully.
+`cargo dst verify` adds the model and mutation checks listed below to the
+release campaign. Run it with Java, Verus and `TLA2TOOLS_JAR` configured.
+Linux also runs the WAL sync check.
+
+## Distribute seed ranges
 
 ```sh
-VB_DST_SEED=73 VB_DST_WORKFLOW_CASES=1 cargo test --locked -p velvet-ballistics-workspace-tests \
-    --test runtime_strict_resume_crash_prefix seeded_strict_workflow_replay_matches_uninterrupted
+export VB_DST_CASES=4096 VB_DST_WORKFLOW_CASES=64
+cargo dst plan 4
+cargo dst shard 4 0
 ```
+
+Run indices 0 through 3 in separate workers with the same environment.
+The planner partitions runtime and strict workflow seeds independently.
+Worker 1 starts its 1,024 runtime cases at 1,024 and its 16 workflow cases
+at 16 when both bases are zero. Each range wraps at 2^64. Set
+`VB_DST_WORKFLOW_SEED` to start the workflow stream independently for
+`plan` and `shard`. Each worker can execute up to 1,000,000 runtime and
+4,096 workflow seeds. Empty ranges are omitted and a wholly empty worker
+returns an error. The JSON manifest describes assignments only. Keep the
+logs from every worker and run the fixed crash and corruption matrices
+with the full command.
+
+## Replay and minimize
+
+```sh
+cargo dst schedule 6
+cargo dst example > /tmp/vb-example.trace
+cargo dst replay < /tmp/vb-example.trace
+cargo dst minimize competing < /tmp/vb-example.trace > /tmp/vb-minimal.trace
+cargo dst replay competing < /tmp/vb-minimal.trace
+```
+
+The last command should exit unsuccessfully on the injected duplicate write.
+The reducer preserves the first failed invariant, operation and mismatch class.
+It repeats candidate failures and rejects traces that lose a prerequisite.
+The replay format belongs to the test tool and never enters serialized V1 events.
+
+`schedule` enumerates 24 permutations of cancellation, completion, a lost
+reply and restart in a virtual-clock model. The reducer uses a synthetic queue.
+The production paths are exercised separately. `dst_races` checks both
+delivery orders at three delays with the shared scheduling driver, real runtime and a volatile journal.
+`dst_lostack` restarts five storage workers, withholds a report, rejects a
+conflicting retry and checks identical redelivery. A separate Rust model
+predicts queue observations, client reports and durable prefixes, including
+the encoded record bytes. The workers follow fixed schedules.
+A shared clock spanning IPC, retries and durable recovery remains future work.
 
 ## What each test checks
 
 | Test | Schedule and independent check |
 | --- | --- |
+| Workspace boundaries | Run deterministic YAML, expression, compiler, validation and HTTP input checks, IPC partial writes, CLI process recovery and seeded fuzz round trips alongside the core, runtime, storage and workspace simulations. |
 | Strict workflow | Compile and admit a workflow, supply a seeded action result, then compare uninterrupted execution with recovery after durable completion or interrupted resume. Copy the recovered output to a distinct result slot and check ticket identity, value, taint and terminal replay. The interruption is an injected append error in the same process. |
 | VOPR | Run the existing runtime fencing, cancellation and taint simulations plus multi-run recovery, codec, corruption and fresh-database checks. |
 | Action queue | For each of ten capacities, force saturation and disconnection around 512 choices among submit, dequeue and receive. Compare ticket and warning order, remaining capacity and backpressure outcomes with two lists. |
@@ -155,7 +194,7 @@ This fault model covers a lost suffix of one buffered write. It depends on Fjall
 3.1.13's single preallocated journal and trailer encoding. Recheck those assumptions
 when upgrading Fjall. It excludes arbitrary sector reordering and device failures.
 
-On Linux with Python 3 and `strace`, run `scripts/check-wal-sync.sh` to verify
+On Linux with `strace`, run `scripts/check-wal-sync.sh` to verify
 a successful fsync of the fixture's journal after the first write and before
 the buffered batch. The trace observes system calls. It cannot establish that a
 physical storage device honors them. With GNU grep, use
@@ -179,12 +218,12 @@ bash scripts/check-verus-production-binding.sh
 scripts/check-queue-verus-mutants.sh
 ```
 
-The queue runner requires Python 3 and copies the source into a temporary directory because cargo-mutants
+The queue runner copies the source into a temporary directory because cargo-mutants
 27.1.0 skips the queue implementation inside `include!`. Count a compiling mutation
 as detected only when the test catches it. Report unviable mutations separately.
 
 The model runners use Java and TLA+ tools 1.8.0. The crash model runner also
-uses Python 3.9+ to regenerate the prefix table and checks five mutations covering
+uses Rust to regenerate the prefix table and checks five mutations covering
 split groups, duplicates, lost rows, premature acknowledgement and stalled restart.
 
 `scripts/check-retry-models.sh` runs both configurations of

@@ -12,19 +12,15 @@ Use this checklist before cutting any release of `velvet-ballistics`.
 
 ## 2. Tests & Canonical Gate
 
-- [ ] Run the [deterministic simulations](docs/deterministic-simulation.md), including the two-crash matrix. Record the Git revision, seed interval and mutation outcomes. Set `TLA2TOOLS_JAR` to the local TLA+ tools 1.8.0 jar. Ensure Java, Python 3.9+ and Verus are on `PATH`.
-  ```bash
-  scripts/check-crash-model.sh
-  scripts/check-retry-models.sh
-  scripts/check-reservation-model.sh
-  scripts/check-queue-verus-mutants.sh
-  VB_DST_SEED=0 VB_DST_CASES=4096 VB_DST_WORKFLOW_CASES=64 scripts/check-dst.sh
-  scripts/check-crash-mutants.sh
-  scripts/check-queue-mutants.sh
-  ```
-  Moon CI and `moon run :ci` include `verify-dst` with the default campaign, `verify-dst-mutants` for Rust queue and crash mutations, `verify-dst-models` and `verify-queue-verus-mutants`. Run the larger seed interval above for release qualification.
+- [ ] Run the [deterministic simulations](docs/deterministic-simulation.md), including the two-crash matrix. Record the Git revision, seed interval and mutation outcomes. Set `TLA2TOOLS_JAR` to the local TLA+ tools 1.8.0 jar. Ensure Java and Verus are on `PATH`. Linux verification also needs `strace` and GNU grep for the WAL sync check.
 
-  On Linux with `strace` and GNU grep, run `scripts/check-crash-mutants.sh --wal-sync` in place of the plain crash mutation command to check the WAL sync boundary too.
+  ```bash
+  VB_DST_SEED=0 cargo dst verify
+  ```
+
+  `cargo dst release` runs 4,096 runtime seeds, 64 strict workflow seeds, the fixed matrices and workspace boundary tests. `verify` also runs the crash, retry and reservation models, Verus mutations and Rust queue and crash mutations. Keep each named result with the Git revision. Distributed workers cover only the seeded subset.
+
+  Moon CI and `moon run :ci` include `verify-dst` with the default campaign, `verify-dst-mutants`, `verify-dst-models` and `verify-queue-verus-mutants`. Run the larger campaign above before release.
 
 - [ ] Run the canonical project gate (if `moon` is installed):
   ```bash
