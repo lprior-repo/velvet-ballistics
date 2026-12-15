@@ -115,7 +115,6 @@ fn check_cut(
 #[ignore = "all byte offsets run in scripts/check-dst.sh"]
 fn every_buffered_tail_prefix_recovers_whole_groups() -> TestResult {
     let size = check_cut(0, None)?;
-    eprintln!("checking every WAL prefix from 0 through {size} bytes");
     for keep in 1..=size {
         check_cut(keep, Some(size)).map_err(|error| format!("WAL cut {keep}/{size}: {error}"))?;
     }
