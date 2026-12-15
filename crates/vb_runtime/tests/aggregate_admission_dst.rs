@@ -3,6 +3,8 @@
 //! Keep one action pending while other submissions contend for the same shard.
 #[path = "support/dst.rs"]
 mod dst;
+#[path = "aggregate_admission_dst/shard_reservations.rs"]
+mod shard_reservations;
 
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::capability::CapabilitySet;
@@ -31,6 +33,10 @@ fn compare<T: PartialEq + std::fmt::Debug>(actual: T, expected: T) -> TestResult
 }
 
 fn workflow() -> TestResult<CompiledWorkflow> {
+    workflow_with_retries(ResourceContract::DEFAULT.max_retry_attempts, 1)
+}
+
+fn workflow_with_retries(max_retry_attempts: u16, digest_byte: u8) -> TestResult<CompiledWorkflow> {
     let action = node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
@@ -42,7 +48,7 @@ fn workflow() -> TestResult<CompiledWorkflow> {
     );
     Ok(CompiledWorkflow::try_from_parts(WorkflowParts {
         name: Box::from("aggregate-admission"),
-        digest: WorkflowDigest::from_bytes([1; 32]),
+        digest: WorkflowDigest::from_bytes([digest_byte; 32]),
         semantic_source_identity: None,
         source_metadata: None,
         entry: StepIdx::ZERO,
@@ -53,7 +59,10 @@ fn workflow() -> TestResult<CompiledWorkflow> {
         expressions: Box::new([]),
         accessors: Box::new([]),
         step_names: Box::new([]),
-        resource_contract: ResourceContract::DEFAULT,
+        resource_contract: ResourceContract {
+            max_retry_attempts,
+            ..ResourceContract::DEFAULT
+        },
         input_slots: Box::from([CompiledInputSlot {
             slot: SlotIdx::ZERO,
             kind: InputSlotKind::Any,

@@ -33,6 +33,7 @@ for test_name in \
     durable_completion_before_continuation_recovers_without_reissuing_action \
     scripted_resume_refusals_preserve_retry_authority \
     seeded_strict_workflow_replay_matches_uninterrupted \
+    shard_reservations::replay_projected_reservation_matrix \
     seeded_aggregate_admission_history \
     refused_admission_header_never_publishes_submission \
     rejected_submission_releases_only_its_own_charge \

@@ -11,6 +11,9 @@ EXTENDS Naturals, FiniteSets
 Runs == 1..3
 Cost == <<1, 2, 3>>
 Steps == <<3, 1, 2>>
+\* The runtime fixture overrides Steps only. Each compiled workflow is charged
+\* one 32,768-step unit. One Do with 0, 1 or 2 retries yields Cost above.
+RuntimeSteps == <<1, 1, 1>>
 Wide == [runs |-> 3, maxCost |-> 6, maxSteps |-> 6]
 Limits == [runs : {1, 3}, maxCost : {2, 6}, maxSteps : {2, 6}]
 

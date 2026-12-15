@@ -383,6 +383,8 @@ tasks:
       - '.cargo/config.toml'
       - '.moon/tasks/all.yml'
       - 'scripts/check-dst.sh'
+      - 'crates/vb_runtime/tests/fixtures/shard_reservations.txt'
+      - 'crates/vb_storage/src/queue/writer/crash_prefixes.txt'
       - 'velvet-ballistics-MASTER.md'
     options:
       runInCI: true
@@ -440,6 +442,8 @@ tasks:
       - 'scripts/check-retry-models.sh'
       - 'scripts/check-reservation-model.sh'
       - 'scripts/queue-crash-oracle.py'
+      - 'scripts/reservation-oracle.py'
+      - 'crates/vb_runtime/tests/fixtures/shard_reservations.txt'
       - 'crates/vb_storage/src/queue/writer/crash_prefixes.txt'
     options:
       runInCI: true

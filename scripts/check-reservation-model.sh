@@ -5,7 +5,8 @@ set -euo pipefail
 : "${TLA2TOOLS_JAR:?Set TLA2TOOLS_JAR to a local tla2tools.jar}"
 jar=$(realpath "$TLA2TOOLS_JAR")
 [[ -f "$jar" && -r "$jar" ]] || { echo "Unreadable jar: $jar" >&2; exit 1; }
-specs=$(cd "$(dirname "$0")/../specs" && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd)
+specs="$root/specs"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
@@ -32,15 +33,22 @@ check_model() {
     fi
     local dir="$work/$name"
     cp "$specs/ShardReservations.cfg" "$dir/"
+    local counts='17843 states generated, 1717 distinct states found, 0 states left on queue.'
+    local -a dump=()
+    if [[ $name == runtime ]]; then
+        printf '\nCONSTANT Steps <- RuntimeSteps\n' >> "$dir/ShardReservations.cfg"
+        dump=(-dump dot graph.dot)
+        counts='18675 states generated, 1829 distinct states found, 0 states left on queue.'
+    fi
     (
         cd "$dir" || exit 1
         java -XX:+UseParallelGC -Xmx512m -cp "$jar" tlc2.TLC \
-            -workers 1 -seed 0 -fp 0 -config ShardReservations.cfg ShardReservations
+            -workers 1 -seed 0 -fp 0 "${dump[@]}" -config ShardReservations.cfg ShardReservations
     ) > "$dir/tlc.log" 2>&1 || status=$?
-    if [[ $name == baseline ]]; then
+    if [[ $name == baseline || $name == runtime ]]; then
         if [[ $status == 0 ]] &&
             grep -Fxq 'Model checking completed. No error has been found.' "$dir/tlc.log" &&
-            grep -Fx '17843 states generated, 1717 distinct states found, 0 states left on queue.' "$dir/tlc.log"; then
+            grep -Fx "$counts" "$dir/tlc.log"; then
             return
         fi
     elif [[ $status == "$expected" ]] && grep -Fxq "Error: $kind $property is violated." "$dir/tlc.log"; then
@@ -56,6 +64,12 @@ mkdir "$work/baseline"
 model="$work/baseline/ShardReservations.tla"
 cp "$specs/ShardReservations.tla" "$model"
 check_model baseline ''
+mkdir "$work/runtime"
+cp "$model" "$work/runtime/"
+check_model runtime ''
+python3 "$root/scripts/reservation-oracle.py" "$work/runtime/graph.dot" > "$work/rows.txt"
+diff -u "$root/crates/vb_runtime/tests/fixtures/shard_reservations.txt" "$work/rows.txt"
+
 python3 - "$work" <<'PYTHON'
 from pathlib import Path
 import sys

@@ -60,6 +60,20 @@ with three run IDs and limits on count, cost and steps. The model assumes
 the same capacity is reinstalled after restart. Shared quotas and arithmetic
 overflow are outside its scope.
 
+The reservation runner also checks a second configuration for comparison
+with Rust. All three workflows reserve 32,768 executable steps each. Retry
+limits of zero, one and two produce costs of one, two and three. The model
+uses one unit per 32,768 steps. The runner projects TLC's state graph onto
+35 combinations of live runs and configured limits. It checks the result
+against `crates/vb_runtime/tests/fixtures/shard_reservations.txt`.
+
+Rust rebuilds the shard from each row and tries 105 submissions, 35 releases
+and 280 capacity changes in total. It checks run ownership, usage, capacity
+and refusal details. The projection combines submission with successful
+persistence. A missing accepted edge implies rejection. TLC groups refusal
+causes together, so the Rust checks supply the specific error expectations.
+Crash recovery and failed persistence have separate tests.
+
 ## Process crash recovery
 
 The writer receives one row, an atomic pair and a final row. At limit one,
