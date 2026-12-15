@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::sync::Arc;
 
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -180,7 +182,7 @@ fn setup() -> TestResult<Fixture> {
         &journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract0.clone()],
+        std::slice::from_ref(&contract0),
         &[pack0],
     )?;
     let storage = StorageRuntimeJournal::shared_strict_with_catalog(
@@ -255,18 +257,18 @@ fn valid_grant_dispatches_narrowed_effect() -> TestResult {
         &grant,
         ScopedDispatch::new(&scoped, &dispatch, &[]),
     )?;
-    assert_eq!(receipt.value(), 100);
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(scope_a())?, Some(100));
+    try_assert_eq!(receipt.value(), 100)?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    try_assert_eq!(adapter.value(scope_a())?, Some(100))?;
     fixture.runtime.tick_all()?;
-    assert!(
+    ensure!(
         fixture
             .runtime
             .lookup_pending_action_ticket(fixture.run, 0)
             .is_none(),
         "completed action must be consumed"
-    );
-    assert!(pending(&fixture, 1).is_ok(), "next action must pend");
+    )?;
+    ensure!(pending(&fixture, 1).is_ok(), "next action must pend")?;
     Ok(())
 }
 
@@ -298,12 +300,12 @@ fn wrong_issuer_and_subject_reject_before_effect() -> TestResult {
         &grant,
         ScopedDispatch::new(&scoped, &impostor, &[]),
     );
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(RegisteredExecutionError::Executor(ExecutorError::Grant(
             GrantError::IssuerMismatch
         )))
-    ));
+    ))?;
 
     let mut stranger = dispatch.clone();
     stranger.expected_subject = ApproverId::new("stranger".into()).ok_or("bad")?;
@@ -314,14 +316,14 @@ fn wrong_issuer_and_subject_reject_before_effect() -> TestResult {
         &grant,
         ScopedDispatch::new(&scoped, &stranger, &[]),
     );
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(RegisteredExecutionError::Executor(ExecutorError::Grant(
             GrantError::SubjectMismatch
         )))
-    ));
-    assert_eq!(adapter.effect_count()?, 0);
-    assert_eq!(decision_count(&fixture.journal, fixture.run)?, 0);
+    ))?;
+    try_assert_eq!(adapter.effect_count()?, 0)?;
+    try_assert_eq!(decision_count(&fixture.journal, fixture.run)?, 0)?;
     Ok(())
 }
 
@@ -351,12 +353,12 @@ fn expired_and_not_yet_valid_reject() -> TestResult {
         &grant,
         ScopedDispatch::new(&scoped, &dispatch, &[]),
     );
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(RegisteredExecutionError::Executor(ExecutorError::Grant(
             GrantError::Expired
         )))
-    ));
+    ))?;
 
     let (_, early) = issue_kw(
         &fixture.catalog,
@@ -374,13 +376,13 @@ fn expired_and_not_yet_valid_reject() -> TestResult {
         &grant,
         ScopedDispatch::new(&scoped, &early, &[]),
     );
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(RegisteredExecutionError::Executor(ExecutorError::Grant(
             GrantError::NotYetValid
         )))
-    ));
-    assert_eq!(adapter.effect_count()?, 0);
+    ))?;
+    try_assert_eq!(adapter.effect_count()?, 0)?;
     Ok(())
 }
 
@@ -410,13 +412,13 @@ fn delegation_chain_rejected_at_dispatch() -> TestResult {
         &grant,
         ScopedDispatch::new(&scoped, &dispatch, &[]),
     );
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(RegisteredExecutionError::Executor(ExecutorError::Grant(
             GrantError::DelegationViolation
         )))
-    ));
-    assert_eq!(adapter.effect_count()?, 0);
+    ))?;
+    try_assert_eq!(adapter.effect_count()?, 0)?;
     Ok(())
 }
 
@@ -449,13 +451,13 @@ fn approval_cannot_broaden_scope() -> TestResult {
         &grant,
         ScopedDispatch::new(&scoped, &dispatch, &[]),
     );
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(RegisteredExecutionError::Executor(ExecutorError::Grant(
             GrantError::ScopeMismatch
         )))
-    ));
-    assert_eq!(adapter.effect_count()?, 0);
+    ))?;
+    try_assert_eq!(adapter.effect_count()?, 0)?;
     Ok(())
 }
 
@@ -484,7 +486,7 @@ fn revocation_blocks_live_effect_while_history_reads() -> TestResult {
         &grant0,
         ScopedDispatch::new(&scoped0, &dispatch0, &[]),
     )?;
-    assert_eq!(first.value(), 100);
+    try_assert_eq!(first.value(), 100)?;
     fixture.runtime.tick_all()?;
 
     let ticket1 = pending(&fixture, 1)?;
@@ -508,15 +510,15 @@ fn revocation_blocks_live_effect_while_history_reads() -> TestResult {
         &grant1,
         ScopedDispatch::new(&scoped1, &dispatch1, &[GrantId::new(41)]),
     );
-    assert!(matches!(
+    ensure!(matches!(
         blocked,
         Err(RegisteredExecutionError::Executor(ExecutorError::Grant(
             GrantError::Revoked
         )))
-    ));
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(scope_a())?, Some(100));
-    assert_eq!(decision_count(&fixture.journal, fixture.run)?, 1);
+    ))?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    try_assert_eq!(adapter.value(scope_a())?, Some(100))?;
+    try_assert_eq!(decision_count(&fixture.journal, fixture.run)?, 1)?;
 
     let mut future = dispatch1.clone();
     future.min_epoch = RevocationEpoch::new(2);
@@ -527,13 +529,13 @@ fn revocation_blocks_live_effect_while_history_reads() -> TestResult {
         &grant1,
         ScopedDispatch::new(&scoped1, &future, &[]),
     );
-    assert!(matches!(
+    ensure!(matches!(
         stale,
         Err(RegisteredExecutionError::Executor(ExecutorError::Grant(
             GrantError::StaleEpoch
         )))
-    ));
-    assert_eq!(adapter.effect_count()?, 1);
+    ))?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
 
     let reread = fixture.runtime.reconcile_registered_action(
         &mut adapter,
@@ -543,10 +545,10 @@ fn revocation_blocks_live_effect_while_history_reads() -> TestResult {
         &scoped1,
         &dispatch1,
     );
-    assert!(
+    ensure!(
         reread.is_err(),
         "no receipt exists for the blocked effect, reconcile must report missing"
-    );
+    )?;
 
     let receipt = fixture.runtime.execute_registered_action(
         &mut adapter,
@@ -555,9 +557,9 @@ fn revocation_blocks_live_effect_while_history_reads() -> TestResult {
         &grant1,
         ScopedDispatch::new(&scoped1, &dispatch1, &[]),
     )?;
-    assert_eq!(receipt.value(), 100);
-    assert_eq!(adapter.effect_count()?, 2);
-    assert_eq!(adapter.value(scope_a())?, Some(100));
+    try_assert_eq!(receipt.value(), 100)?;
+    try_assert_eq!(adapter.effect_count()?, 2)?;
+    try_assert_eq!(adapter.value(scope_a())?, Some(100))?;
     fixture.runtime.tick_all()?;
 
     drop(adapter);
@@ -567,20 +569,20 @@ fn revocation_blocks_live_effect_while_history_reads() -> TestResult {
         fixture.dir.path(),
         Some(FjallConfig::default()),
     )?);
-    assert!(
+    ensure!(
         !vb_storage::read_run_events(&journal, fixture.run)?.is_empty(),
         "journaled history must survive reopen"
-    );
+    )?;
     fixture
         .catalog
         .validate_receipt(&fixture.artifact, ticket0, 100, &first)?;
     let adapter = FjallRegister::open(&fixture.dir.path().join("register"), 8)?;
-    assert_eq!(adapter.effect_count()?, 2);
-    assert_eq!(adapter.value(scope_a())?, Some(100));
-    assert_eq!(
+    try_assert_eq!(adapter.effect_count()?, 2)?;
+    try_assert_eq!(adapter.value(scope_a())?, Some(100))?;
+    try_assert_eq!(
         scoped1.verify_for_execute(&dispatch1, &[GrantId::new(41)]),
         Err(GrantError::Revoked)
-    );
+    )?;
     Ok(())
 }
 
@@ -609,7 +611,7 @@ fn assert_canonical_grant_binding(mismatch: CanonicalGrantMismatch, reconcile: b
     let mut adapter = FjallRegister::open(&path, 8)?;
     if reconcile {
         let receipt = adapter.execute(&grant, ticket, 100)?;
-        assert_eq!(receipt.value(), 100);
+        try_assert_eq!(receipt.value(), 100)?;
     }
     let mut foreign = scoped.clone();
     let mut foreign_context = dispatch.clone();
@@ -629,9 +631,9 @@ fn assert_canonical_grant_binding(mismatch: CanonicalGrantMismatch, reconcile: b
             GrantError::CapabilityMismatch
         }
     };
-    assert_eq!(foreign.scope, scoped.scope);
-    assert_eq!(foreign.verify_for_execute(&foreign_context, &[]), Ok(()));
-    assert_eq!(foreign.verify_for_reconcile(&foreign_context), Ok(()));
+    try_assert_eq!(foreign.scope, scoped.scope)?;
+    try_assert_eq!(foreign.verify_for_execute(&foreign_context, &[]), Ok(()))?;
+    try_assert_eq!(foreign.verify_for_reconcile(&foreign_context), Ok(()))?;
     let before_events = fixture.journal.events_for_run_full(fixture.run)?;
     let before_effects = adapter.effect_count()?;
     let before_value = adapter.value(scope_a())?;
@@ -655,25 +657,25 @@ fn assert_canonical_grant_binding(mismatch: CanonicalGrantMismatch, reconcile: b
     };
     match result {
         Err(RegisteredExecutionError::Executor(ExecutorError::Grant(error))) => {
-            assert_eq!(error, expected);
+            try_assert_eq!(error, expected)?;
         }
         other => return Err(format!("expected canonical binding refusal, got {other:?}").into()),
     }
-    assert_eq!(adapter.effect_count()?, before_effects);
-    assert_eq!(
+    try_assert_eq!(adapter.effect_count()?, before_effects)?;
+    try_assert_eq!(
         fixture.journal.events_for_run_full(fixture.run)?,
         before_events
-    );
-    assert_eq!(pending(&fixture, 0)?, ticket);
-    assert_eq!(adapter.value(scope_a())?, before_value);
+    )?;
+    try_assert_eq!(pending(&fixture, 0)?, ticket)?;
+    try_assert_eq!(adapter.value(scope_a())?, before_value)?;
     fixture.runtime.tick_all()?;
-    assert_eq!(adapter.effect_count()?, before_effects);
-    assert_eq!(adapter.value(scope_a())?, before_value);
-    assert_eq!(
+    try_assert_eq!(adapter.effect_count()?, before_effects)?;
+    try_assert_eq!(adapter.value(scope_a())?, before_value)?;
+    try_assert_eq!(
         fixture.journal.events_for_run_full(fixture.run)?,
         before_events
-    );
-    assert_eq!(pending(&fixture, 0)?, ticket);
+    )?;
+    try_assert_eq!(pending(&fixture, 0)?, ticket)?;
     if reconcile {
         fixture.runtime.reconcile_registered_action(
             &mut adapter,
@@ -683,7 +685,7 @@ fn assert_canonical_grant_binding(mismatch: CanonicalGrantMismatch, reconcile: b
             &scoped,
             &dispatch,
         )?;
-        assert_eq!(adapter.effect_count()?, before_effects);
+        try_assert_eq!(adapter.effect_count()?, before_effects)?;
     } else {
         fixture.runtime.execute_registered_action(
             &mut adapter,
@@ -692,7 +694,7 @@ fn assert_canonical_grant_binding(mismatch: CanonicalGrantMismatch, reconcile: b
             &grant,
             ScopedDispatch::new(&scoped, &dispatch, &[]),
         )?;
-        assert_eq!(adapter.effect_count()?, 1);
+        try_assert_eq!(adapter.effect_count()?, 1)?;
     }
     Ok(())
 }

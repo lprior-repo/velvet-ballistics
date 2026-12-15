@@ -273,25 +273,28 @@ mod admission_policy_enforcement {
     use super::*;
 
     #[test]
-    fn runtime_policy_variants_are_exhaustive() {
+    fn runtime_policy_variants_are_exhaustive()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         match RuntimePolicy::Strict {
             RuntimePolicy::Strict => {}
-            RuntimePolicy::Journaled => panic!("should be Strict"),
-            RuntimePolicy::Relaxed => panic!("should be Strict"),
-            _ => panic!("unexpected RuntimePolicy variant"),
+            RuntimePolicy::Journaled => return Err("should be Strict".into()),
+            RuntimePolicy::Relaxed => return Err("should be Strict".into()),
+            _ => return Err("unexpected RuntimePolicy variant".into()),
         }
         match RuntimePolicy::Journaled {
-            RuntimePolicy::Strict => panic!("should be Journaled"),
+            RuntimePolicy::Strict => return Err("should be Journaled".into()),
             RuntimePolicy::Journaled => {}
-            RuntimePolicy::Relaxed => panic!("should be Journaled"),
-            _ => panic!("unexpected RuntimePolicy variant"),
+            RuntimePolicy::Relaxed => return Err("should be Journaled".into()),
+            _ => return Err("unexpected RuntimePolicy variant".into()),
         }
         match RuntimePolicy::Relaxed {
-            RuntimePolicy::Strict => panic!("should be Relaxed"),
-            RuntimePolicy::Journaled => panic!("should be Relaxed"),
+            RuntimePolicy::Strict => return Err("should be Relaxed".into()),
+            RuntimePolicy::Journaled => return Err("should be Relaxed".into()),
             RuntimePolicy::Relaxed => {}
-            _ => panic!("unexpected RuntimePolicy variant"),
+            _ => return Err("unexpected RuntimePolicy variant".into()),
         }
+
+        Ok(())
     }
 
     #[test]
@@ -340,12 +343,14 @@ mod admission_policy_enforcement {
     #[test]
     fn runtime_policy_clone_preserves_value() {
         let original = RuntimePolicy::Strict;
-        let cloned = original.clone();
+        let cloned = original;
         assert_eq!(original, cloned);
     }
 }
 
 mod trigger_condition_evaluation {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
     use vb_core::workflow::node;
 
@@ -360,8 +365,8 @@ mod trigger_condition_evaluation {
 
         let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
 
-        assert_eq!(result, EngineSignal::Continue);
-        assert_eq!(run.pc(), StepIdx::new(1));
+        try_assert_eq!(result, EngineSignal::Continue)?;
+        try_assert_eq!(run.pc(), StepIdx::new(1))?;
         Ok(())
     }
 
@@ -379,8 +384,8 @@ mod trigger_condition_evaluation {
 
         match result {
             EngineSignal::Finished(value, taint) => {
-                assert_eq!(value, SlotValue::I64(42));
-                assert_eq!(taint, Taint::Clean);
+                try_assert_eq!(value, SlotValue::I64(42))?;
+                try_assert_eq!(taint, Taint::Clean)?;
             }
             other => return Err(format!("expected Finished, got {:?}", other)),
         }
@@ -395,8 +400,8 @@ mod trigger_condition_evaluation {
 
         let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
 
-        assert_eq!(result, EngineSignal::AwaitingAction);
-        assert_eq!(run.pc(), StepIdx::new(0));
+        try_assert_eq!(result, EngineSignal::AwaitingAction)?;
+        try_assert_eq!(run.pc(), StepIdx::new(0))?;
         Ok(())
     }
 
@@ -436,11 +441,11 @@ mod trigger_condition_evaluation {
 
         let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
 
-        assert_eq!(result, EngineSignal::AwaitingWait);
-        assert_eq!(
+        try_assert_eq!(result, EngineSignal::AwaitingWait)?;
+        try_assert_eq!(
             run.step_state(StepIdx::new(0)).map_err(|e| e.to_string())?,
             StepState::Waiting
-        );
+        )?;
         Ok(())
     }
 
@@ -481,11 +486,11 @@ mod trigger_condition_evaluation {
 
         let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
 
-        assert_eq!(result, EngineSignal::AwaitingAsk);
-        assert_eq!(
+        try_assert_eq!(result, EngineSignal::AwaitingAsk)?;
+        try_assert_eq!(
             run.step_state(StepIdx::new(0)).map_err(|e| e.to_string())?,
             StepState::Asking
-        );
+        )?;
         Ok(())
     }
 
@@ -499,8 +504,8 @@ mod trigger_condition_evaluation {
         let result = drive_deterministic(&workflow, &mut run, &mut budget, &mut store)
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(result, EngineSignal::StepBudgetExhausted);
-        assert_eq!(run.executed(), 0);
+        try_assert_eq!(result, EngineSignal::StepBudgetExhausted)?;
+        try_assert_eq!(run.executed(), 0)?;
         Ok(())
     }
 
@@ -514,12 +519,14 @@ mod trigger_condition_evaluation {
         let result = drive_deterministic(&workflow, &mut run, &mut budget, &mut store)
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(result, EngineSignal::AwaitingAction);
+        try_assert_eq!(result, EngineSignal::AwaitingAction)?;
         Ok(())
     }
 }
 
 mod fail_closed_vs_fail_open {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
     use vb_core::workflow::{node, node_with_handler};
 
@@ -529,11 +536,11 @@ mod fail_closed_vs_fail_open {
         let mut run = make_frame(&workflow)?;
         let error = CoreError::DivisionByZero;
 
-        let outcome = route_error_handler(&workflow, &mut run, StepIdx::new(0), &error.into())
+        let outcome = route_error_handler(&workflow, &mut run, StepIdx::new(0), &error)
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(outcome, ErrorHandlerOutcome::Routed);
-        assert_eq!(run.pc(), StepIdx::new(2));
+        try_assert_eq!(outcome, ErrorHandlerOutcome::Routed)?;
+        try_assert_eq!(run.pc(), StepIdx::new(2))?;
         Ok(())
     }
 
@@ -543,12 +550,12 @@ mod fail_closed_vs_fail_open {
         let mut run = make_frame(&workflow)?;
         let error = CoreError::DivisionByZero;
 
-        route_error_handler(&workflow, &mut run, StepIdx::new(0), &error.into())
+        route_error_handler(&workflow, &mut run, StepIdx::new(0), &error)
             .map_err(|e| e.to_string())?;
 
         let slot_value = run.read_slot(SlotIdx::new(1)).map_err(|e| e.to_string())?;
         match slot_value {
-            SlotValue::I64(val) => assert_eq!(*val, 0),
+            SlotValue::I64(val) => try_assert_eq!(*val, 0)?,
             other => return Err(format!("expected I64 in error slot, got {:?}", other)),
         }
         Ok(())
@@ -560,10 +567,10 @@ mod fail_closed_vs_fail_open {
         let mut run = make_frame(&workflow)?;
         let error = CoreError::DivisionByZero;
 
-        let outcome = route_error_handler(&workflow, &mut run, StepIdx::new(0), &error.into())
+        let outcome = route_error_handler(&workflow, &mut run, StepIdx::new(0), &error)
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(outcome, ErrorHandlerOutcome::NoHandler);
+        try_assert_eq!(outcome, ErrorHandlerOutcome::NoHandler)?;
         Ok(())
     }
 
@@ -575,10 +582,10 @@ mod fail_closed_vs_fail_open {
             slot: SlotIdx::new(99),
         };
 
-        route_error_handler(&workflow, &mut run, StepIdx::new(0), &error.into())
+        route_error_handler(&workflow, &mut run, StepIdx::new(0), &error)
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(run.pc(), StepIdx::new(2));
+        try_assert_eq!(run.pc(), StepIdx::new(2))?;
         Ok(())
     }
 
@@ -610,11 +617,11 @@ mod fail_closed_vs_fail_open {
         )
         .map_err(|e| e.to_string())?;
 
-        assert_eq!(signal, EngineSignal::ActionFailureUnhandled);
-        assert_eq!(
+        try_assert_eq!(signal, EngineSignal::ActionFailureUnhandled)?;
+        try_assert_eq!(
             run.step_state(StepIdx::new(0)).map_err(|e| e.to_string())?,
             StepState::Failed
-        );
+        )?;
         Ok(())
     }
 
@@ -681,8 +688,8 @@ mod fail_closed_vs_fail_open {
 
         let result = step_once(&workflow, &mut run, &mut store).map_err(|e| e.to_string())?;
 
-        assert_eq!(result, EngineSignal::Continue);
-        assert_eq!(run.pc(), StepIdx::new(2));
+        try_assert_eq!(result, EngineSignal::Continue)?;
+        try_assert_eq!(run.pc(), StepIdx::new(2))?;
         Ok(())
     }
 
@@ -749,6 +756,8 @@ mod fail_closed_vs_fail_open {
 }
 
 mod state_transitions {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
 
     #[test]
@@ -756,24 +765,24 @@ mod state_transitions {
         let workflow = make_simple_workflow()?;
         let mut run = make_frame(&workflow)?;
 
-        assert_eq!(
+        try_assert_eq!(
             run.step_state(StepIdx::new(0)).map_err(|e| e.to_string())?,
             StepState::Pending
-        );
+        )?;
 
         run.mark_running(StepIdx::new(0))
             .map_err(|e| e.to_string())?;
-        assert_eq!(
+        try_assert_eq!(
             run.step_state(StepIdx::new(0)).map_err(|e| e.to_string())?,
             StepState::Running
-        );
+        )?;
 
         run.mark_succeeded(StepIdx::new(0))
             .map_err(|e| e.to_string())?;
-        assert_eq!(
+        try_assert_eq!(
             run.step_state(StepIdx::new(0)).map_err(|e| e.to_string())?,
             StepState::Succeeded
-        );
+        )?;
         Ok(())
     }
 
@@ -788,10 +797,10 @@ mod state_transitions {
             .map_err(|e| e.to_string())?;
 
         let result = run.mark_running(StepIdx::new(0));
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
         match result {
             Err(CoreError::InternalInvariantViolation { reason }) => {
-                assert_eq!(reason.as_str(), "invalid_state_transition");
+                try_assert_eq!(reason.as_str(), "invalid_state_transition")?;
             }
             Err(other) => {
                 return Err(format!(
@@ -815,10 +824,10 @@ mod state_transitions {
             .map_err(|e| e.to_string())?;
 
         let result = run.mark_succeeded(StepIdx::new(0));
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
         match result {
             Err(CoreError::InternalInvariantViolation { reason }) => {
-                assert_eq!(reason.as_str(), "invalid_state_transition");
+                try_assert_eq!(reason.as_str(), "invalid_state_transition")?;
             }
             Err(other) => {
                 return Err(format!(
@@ -842,10 +851,10 @@ mod state_transitions {
             .map_err(|e| e.to_string())?;
 
         let result = run.mark_running(StepIdx::new(0));
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
         match result {
             Err(CoreError::InternalInvariantViolation { reason }) => {
-                assert_eq!(reason.as_str(), "invalid_state_transition");
+                try_assert_eq!(reason.as_str(), "invalid_state_transition")?;
             }
             Err(other) => {
                 return Err(format!(
@@ -869,10 +878,10 @@ mod state_transitions {
             .map_err(|e| e.to_string())?;
 
         let result = run.mark_failed(StepIdx::new(0));
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
         match result {
             Err(CoreError::InternalInvariantViolation { reason }) => {
-                assert_eq!(reason.as_str(), "invalid_state_transition");
+                try_assert_eq!(reason.as_str(), "invalid_state_transition")?;
             }
             Err(other) => {
                 return Err(format!(
@@ -894,19 +903,19 @@ mod state_transitions {
             .map_err(|e| e.to_string())?;
         run.mark_waiting(StepIdx::new(0))
             .map_err(|e| e.to_string())?;
-        assert_eq!(
+        try_assert_eq!(
             run.step_state(StepIdx::new(0)).map_err(|e| e.to_string())?,
             StepState::Waiting
-        );
+        )?;
 
         run.mark_running(StepIdx::new(1))
             .map_err(|e| e.to_string())?;
         run.mark_asking(StepIdx::new(1))
             .map_err(|e| e.to_string())?;
-        assert_eq!(
+        try_assert_eq!(
             run.step_state(StepIdx::new(1)).map_err(|e| e.to_string())?,
             StepState::Asking
-        );
+        )?;
         Ok(())
     }
 
@@ -915,15 +924,15 @@ mod state_transitions {
         let workflow = make_simple_workflow()?;
         let mut run = make_frame(&workflow)?;
 
-        assert!(run.mark_running(StepIdx::new(0)).is_ok());
+        ensure!(run.mark_running(StepIdx::new(0)).is_ok())?;
         run.mark_running(StepIdx::new(1))
             .map_err(|e| e.to_string())?;
         run.mark_skipped(StepIdx::new(1))
             .map_err(|e| e.to_string())?;
-        assert_eq!(
+        try_assert_eq!(
             run.step_state(StepIdx::new(1)).map_err(|e| e.to_string())?,
             StepState::Skipped
-        );
+        )?;
         Ok(())
     }
 
@@ -933,10 +942,10 @@ mod state_transitions {
         let mut run = make_frame(&workflow)?;
 
         let result = run.set_pc(StepIdx::new(9999));
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
         match result {
             Err(CoreError::InvalidProgramCounter { step }) => {
-                assert_eq!(step, StepIdx::new(9999));
+                try_assert_eq!(step, StepIdx::new(9999))?;
             }
             Err(other) => return Err(format!("expected InvalidProgramCounter, got {:?}", other)),
             Ok(_) => return Err(String::from("expected error, got Ok")),
@@ -949,9 +958,9 @@ mod state_transitions {
         let workflow = make_simple_workflow()?;
         let mut run = make_frame(&workflow)?;
 
-        assert!(run.set_pc(StepIdx::new(0)).is_ok());
-        assert!(run.set_pc(StepIdx::new(1)).is_ok());
-        assert!(run.set_pc(StepIdx::new(2)).is_err());
+        ensure!(run.set_pc(StepIdx::new(0)).is_ok())?;
+        ensure!(run.set_pc(StepIdx::new(1)).is_ok())?;
+        ensure!(run.set_pc(StepIdx::new(2)).is_err())?;
         Ok(())
     }
 
@@ -961,10 +970,10 @@ mod state_transitions {
         let mut run = make_frame(&workflow)?;
 
         run.increment_executed().map_err(|e| e.to_string())?;
-        assert_eq!(run.executed(), 1);
+        try_assert_eq!(run.executed(), 1)?;
 
         run.increment_executed().map_err(|e| e.to_string())?;
-        assert_eq!(run.executed(), 2);
+        try_assert_eq!(run.executed(), 2)?;
         Ok(())
     }
 
@@ -974,10 +983,10 @@ mod state_transitions {
         let run = make_frame(&workflow)?;
 
         let result = run.read_slot(SlotIdx::new(0));
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
         match result {
             Err(CoreError::SlotUninitialized { slot }) => {
-                assert_eq!(slot, SlotIdx::new(0));
+                try_assert_eq!(slot, SlotIdx::new(0))?;
             }
             Err(other) => return Err(format!("expected SlotUninitialized, got {:?}", other)),
             Ok(_) => return Err(String::from("expected error, got Ok")),
@@ -994,7 +1003,7 @@ mod state_transitions {
             .map_err(|e| e.to_string())?;
 
         let value = run.read_slot(SlotIdx::new(0)).map_err(|e| e.to_string())?;
-        assert_eq!(*value, SlotValue::I64(42));
+        try_assert_eq!(*value, SlotValue::I64(42))?;
         Ok(())
     }
 
@@ -1004,10 +1013,10 @@ mod state_transitions {
         let mut run = make_frame(&workflow)?;
 
         let result = run.write_taint(SlotIdx::new(0), Taint::Secret);
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
         match result {
             Err(CoreError::SlotUninitialized { slot }) => {
-                assert_eq!(slot, SlotIdx::new(0));
+                try_assert_eq!(slot, SlotIdx::new(0))?;
             }
             Err(other) => return Err(format!("expected SlotUninitialized, got {:?}", other)),
             Ok(_) => return Err(String::from("expected error, got Ok")),
@@ -1087,6 +1096,8 @@ mod resource_contract_admission {
 }
 
 mod capability_admission {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
 
     #[test]
@@ -1149,7 +1160,8 @@ mod capability_admission {
     }
 
     #[test]
-    fn capability_denied_error_contains_required_and_granted() {
+    fn capability_denied_error_contains_required_and_granted()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let required = Capability::new("network".into(), ActionId::new(1));
         let granted = CapabilitySet::empty();
 
@@ -1165,44 +1177,89 @@ mod capability_admission {
                 required: req,
                 granted: grant,
             } => {
-                assert_eq!(action, ActionId::new(1));
-                assert_eq!(req.name(), "network");
-                assert!(grant.is_empty());
+                try_assert_eq!(action, ActionId::new(1))?;
+                try_assert_eq!(req.name(), "network")?;
+                ensure!(grant.is_empty())?;
             }
-            other => panic!("expected CapabilityDenied, got {:?}", other),
+            other => return Err(format!("expected CapabilityDenied, got {:?}", other).into()),
         }
+
+        Ok(())
     }
 }
 
 mod step_budget_trigger {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
 
     #[test]
-    fn step_budget_zero_never_returns_true() {
+    fn step_budget_zero_never_returns_true() -> std::result::Result<(), Box<dyn std::error::Error>>
+    {
         let mut budget = StepBudget::new(0);
-        assert_eq!(budget.try_take().unwrap(), false);
-        assert_eq!(budget.try_take().unwrap(), false);
+        try_assert_eq!(
+            budget
+                .try_take()
+                .map_err(|error| format!("fixture: {error:?}"))?,
+            false
+        )?;
+        try_assert_eq!(
+            budget
+                .try_take()
+                .map_err(|error| format!("fixture: {error:?}"))?,
+            false
+        )?;
+
+        Ok(())
     }
 
     #[test]
-    fn step_budget_exact_count_succeeds() {
+    fn step_budget_exact_count_succeeds() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut budget = StepBudget::new(3);
-        assert_eq!(budget.try_take().unwrap(), true);
-        assert_eq!(budget.try_take().unwrap(), true);
-        assert_eq!(budget.try_take().unwrap(), true);
-        assert_eq!(budget.try_take().unwrap(), false);
+        try_assert_eq!(
+            budget
+                .try_take()
+                .map_err(|error| format!("fixture: {error:?}"))?,
+            true
+        )?;
+        try_assert_eq!(
+            budget
+                .try_take()
+                .map_err(|error| format!("fixture: {error:?}"))?,
+            true
+        )?;
+        try_assert_eq!(
+            budget
+                .try_take()
+                .map_err(|error| format!("fixture: {error:?}"))?,
+            true
+        )?;
+        try_assert_eq!(
+            budget
+                .try_take()
+                .map_err(|error| format!("fixture: {error:?}"))?,
+            false
+        )?;
+
+        Ok(())
     }
 
     #[test]
-    fn step_budget_remaining_decrements() {
+    fn step_budget_remaining_decrements() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut budget = StepBudget::new(5);
-        assert_eq!(budget.remaining(), 5);
+        try_assert_eq!(budget.remaining(), 5)?;
 
-        budget.try_take().unwrap();
-        assert_eq!(budget.remaining(), 4);
+        budget
+            .try_take()
+            .map_err(|error| format!("fixture operation: {error:?}"))?;
+        try_assert_eq!(budget.remaining(), 4)?;
 
-        budget.try_take().unwrap();
-        assert_eq!(budget.remaining(), 3);
+        budget
+            .try_take()
+            .map_err(|error| format!("fixture operation: {error:?}"))?;
+        try_assert_eq!(budget.remaining(), 3)?;
+
+        Ok(())
     }
 
     #[test]
@@ -1225,14 +1282,16 @@ mod step_budget_trigger {
         let result = drive_deterministic(&workflow, &mut run, &mut budget, &mut store)
             .map_err(|e| e.to_string())?;
 
-        assert_eq!(result, EngineSignal::StepBudgetExhausted);
-        assert_eq!(run.executed(), 1);
-        assert_eq!(run.pc(), StepIdx::new(1));
+        try_assert_eq!(result, EngineSignal::StepBudgetExhausted)?;
+        try_assert_eq!(run.executed(), 1)?;
+        try_assert_eq!(run.pc(), StepIdx::new(1))?;
         Ok(())
     }
 }
 
 mod signal_exhaustion_paths {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
 
     #[test]
@@ -1263,8 +1322,8 @@ mod signal_exhaustion_paths {
 
         match signal {
             EngineSignal::Finished(value, taint) => {
-                assert_eq!(value, SlotValue::I64(42));
-                assert_eq!(taint, Taint::Secret);
+                try_assert_eq!(value, SlotValue::I64(42))?;
+                try_assert_eq!(taint, Taint::Secret)?;
             }
             other => return Err(format!("expected Finished, got {:?}", other)),
         }
@@ -1283,6 +1342,8 @@ mod signal_exhaustion_paths {
 }
 
 mod action_resumption {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
 
     #[test]
@@ -1313,10 +1374,10 @@ mod action_resumption {
         )
         .map_err(|e| e.to_string())?;
 
-        assert_eq!(signal, EngineSignal::Continue);
-        assert_eq!(run.pc(), StepIdx::new(1));
+        try_assert_eq!(signal, EngineSignal::Continue)?;
+        try_assert_eq!(run.pc(), StepIdx::new(1))?;
         let output = run.read_slot(SlotIdx::new(0)).map_err(|e| e.to_string())?;
-        assert_eq!(*output, SlotValue::I64(99));
+        try_assert_eq!(*output, SlotValue::I64(99))?;
         Ok(())
     }
 
@@ -1348,10 +1409,10 @@ mod action_resumption {
         )
         .map_err(|e| e.to_string())?;
 
-        assert_eq!(
+        try_assert_eq!(
             run.step_state(StepIdx::new(0)).map_err(|e| e.to_string())?,
             StepState::Succeeded
-        );
+        )?;
         Ok(())
     }
 }

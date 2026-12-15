@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::{num::NonZeroUsize, sync::Arc, time::Instant};
 use vb_core::{CompiledNodeKind as K, RunId, RuntimePolicy, SlotValue, Taint};
 use vb_runtime::{
@@ -89,19 +91,19 @@ fn exercise(
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
-        assert_eq!(
+        try_assert_eq!(
             runtime.counters_snapshot().runs_failed,
             0,
             "{:?}",
             journal.snapshot()?
-        );
+        )?;
         if ask {
             if let Some(ticket) = runtime.lookup_pending_ask_ticket(run, suspension_node.id) {
-                assert!(
+                ensure!(
                     !tickets.contains(&ticket),
                     "fresh Ask authority for each iteration"
-                );
-                assert_eq!(ticket.ask_step(), suspension_node.id);
+                )?;
+                try_assert_eq!(ticket.ask_step(), suspension_node.id)?;
                 let value = SlotValue::I64(
                     73_i64
                         .checked_add(i64::try_from(boundaries)?)
@@ -123,11 +125,11 @@ fn exercise(
                 }
             }
         } else if let Ok(timer) = runtime.capture_timer_entry(run) {
-            assert!(
+            ensure!(
                 !timers.contains(&timer),
                 "fresh Wait authority for each iteration"
-            );
-            assert_eq!(timer.kind, vb_runtime::shard::PendingTimerKind::Wait);
+            )?;
+            try_assert_eq!(timer.kind, vb_runtime::shard::PendingTimerKind::Wait)?;
             std::thread::sleep(timer.deadline.saturating_duration_since(Instant::now()));
             runtime.timer_entry_fired(timer)?;
             timers.push(timer);
@@ -139,31 +141,31 @@ fn exercise(
             }
         }
     }
-    assert_eq!(boundaries, expected);
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(
+    try_assert_eq!(boundaries, expected)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(
         runtime.counters_snapshot().runs_failed,
         0,
         "{:?}",
         journal.snapshot()?
-    );
+    )?;
     let events = journal.snapshot()?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::AskScheduled { .. } if ask)
                 || matches!(event, E::WaitScheduled { .. } if !ask))
             .count(),
         expected
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::AskAnswered { .. } if ask)
                 || matches!(event, E::WaitResolved { .. } if !ask))
             .count(),
         expected
-    );
+    )?;
     if ask {
         let answer = suspension_node.output.slot().ok_or("answer slot")?;
         let writes = events
@@ -175,10 +177,10 @@ fn exercise(
                 _ => None,
             })
             .collect::<Vec<_>>();
-        assert_eq!(
+        try_assert_eq!(
             writes.len(),
             expected.checked_mul(2).ok_or("write count overflow")?
-        );
+        )?;
         let actual = writes
             .into_iter()
             .map(|(value, taint)| {
@@ -189,7 +191,7 @@ fn exercise(
             .iter()
             .flat_map(|answer| [*answer, *answer])
             .collect::<Vec<_>>();
-        assert_eq!(actual, expected_writes);
+        try_assert_eq!(actual, expected_writes)?;
     }
     if let Some(output) = named_output {
         let writes = events
@@ -201,22 +203,22 @@ fn exercise(
                 _ => None,
             })
             .collect::<Vec<_>>();
-        assert_eq!(writes.len(), expected);
+        try_assert_eq!(writes.len(), expected)?;
         let actual = writes
             .into_iter()
             .map(|(value, taint)| {
                 postcard::from_bytes::<SlotValue>(value).map(|value| (value, *taint))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        assert_eq!(actual, answers);
+        try_assert_eq!(actual, answers)?;
     }
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::RunFinished { .. }))
             .count(),
         1
-    );
+    )?;
     Ok(events
         .iter()
         .filter_map(|event| match event {
@@ -227,10 +229,10 @@ fn exercise(
 }
 
 fn parity(repeat: bool, ask: bool, named: bool) -> TestResult {
-    assert_eq!(
+    try_assert_eq!(
         exercise(repeat, ask, named, 1)?,
         exercise(repeat, ask, named, 64)?
-    );
+    )?;
     Ok(())
 }
 

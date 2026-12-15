@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use proptest::prelude::*;
 use vb_core::{RunId, SlotIdx, SlotValue, StepIdx, Taint, WorkflowDigest};
 use vb_runtime::recovery::{DurableFrameRecoveryBoundary, RuntimeRecoveryBoundary};
@@ -180,7 +182,7 @@ red_complete_slot_contract_test!(
 
 #[test]
 fn event_only_recovery_keeps_slot_taint_supported_when_value_bytes_are_valid()
--> Result<(), postcard::Error> {
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let events = complete_slot_events(
         RunId::new(43),
         StepIdx::new(1),
@@ -188,16 +190,16 @@ fn event_only_recovery_keeps_slot_taint_supported_when_value_bytes_are_valid()
         SlotValue::I64(12),
     )?;
 
-    assert_eq!(
+    try_assert_eq!(
         unsupported_for(&events),
         Ok(UnsupportedRecoveryState::SUPPORTED)
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn deterministic_step_recovery_hydrates_exact_tainted_frame_when_slot_event_is_complete()
--> Result<(), postcard::Error> {
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let events = complete_slot_events(
         RunId::new(44),
         StepIdx::new(2),
@@ -206,15 +208,16 @@ fn deterministic_step_recovery_hydrates_exact_tainted_frame_when_slot_event_is_c
     )?;
     let hydrated = seed_for(&events).and_then(hydration_label);
 
-    assert_eq!(
+    try_assert_eq!(
         hydrated,
         Err(String::from("recovery cannot resume: workflow_missing"))
-    );
+    )?;
     Ok(())
 }
 
 #[test]
-fn recovery_does_not_default_missing_durable_taint_to_clean() -> Result<(), postcard::Error> {
+fn recovery_does_not_default_missing_durable_taint_to_clean()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let events = complete_slot_events(
         RunId::new(45),
         StepIdx::new(2),
@@ -227,7 +230,7 @@ fn recovery_does_not_default_missing_durable_taint_to_clean() -> Result<(), post
         taint: Taint::Secret,
     }];
 
-    assert_eq!(slots_for(&events), Ok(expected));
+    try_assert_eq!(slots_for(&events), Ok(expected))?;
     Ok(())
 }
 
@@ -343,13 +346,13 @@ fn drain_report_contract_requires_three_drained_and_three_written()
 
     let report = queue.drain_all(&journal)?;
 
-    assert_eq!(
+    try_assert_eq!(
         report,
         JournalWriterFlushReport {
             drained: 3,
             written: 3,
         }
-    );
+    )?;
     Ok(())
 }
 

@@ -81,8 +81,8 @@ fn malformed_suspension_field_context() -> Result<(), String> {
                 &modified,
                 CompileError::StepFieldShape {
                     step: 2,
-                    field: *field,
-                    expected: *expected,
+                    field,
+                    expected,
                 },
             )?;
         }

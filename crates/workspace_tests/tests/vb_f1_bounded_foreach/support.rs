@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_compile::compile_workflow;
 use vb_core::workflow::{CompiledNode, CompiledNodeKind as K, ExprOp};
 use vb_core::{
@@ -143,7 +145,7 @@ impl SourceRun {
             .iter()
             .map(|value| (*value, Taint::Clean))
             .collect::<Vec<_>>();
-        assert_eq!(entries, expected, "source item metadata changed");
+        try_assert_eq!(entries, expected, "source item metadata changed")?;
         Ok(())
     }
 
@@ -196,7 +198,7 @@ impl SourceRun {
             .workflow
             .expression(*expr)
             .ok_or("missing body expression")?;
-        assert_eq!(program.ops.as_ref(), &[ExprOp::LoadSlot(source)]);
+        try_assert_eq!(program.ops.as_ref(), &[ExprOp::LoadSlot(source)])?;
         Ok(())
     }
 
@@ -205,15 +207,15 @@ impl SourceRun {
         let K::SetConst { value } = &seed.kind else {
             return Err("seed must be SetConst".into());
         };
-        assert_eq!(self.workflow.constant(*value), Some(&ConstValue::I64(42)));
+        try_assert_eq!(self.workflow.constant(*value), Some(&ConstValue::I64(42)))?;
         let anchor = self.output(seed.id)?;
         let init = self.next(seed)?;
-        assert_eq!(
+        try_assert_eq!(
             init.kind,
             K::BuildList {
                 items: Box::from([])
             }
-        );
+        )?;
         let accumulator = self.output(init.id)?;
         let bridge = self.next(init)?;
         let start = self.next(bridge)?;
@@ -227,8 +229,8 @@ impl SourceRun {
         else {
             return Err("missing ForEachStart after root bridge".into());
         };
-        assert_eq!(*input, self.input_slot);
-        assert_eq!(*limit, max.into());
+        try_assert_eq!(*input, self.input_slot)?;
+        try_assert_eq!(*limit, max.into())?;
         let item = *item_slot;
         let cursor = self.output(start.id)?;
         let K::EvalExpr { expr } = &bridge.kind else {
@@ -247,12 +249,12 @@ impl SourceRun {
         else {
             return Err("wrong source root bridge".into());
         };
-        assert_eq!((*left, *source), (accumulator, self.input_slot));
-        assert_eq!(
+        try_assert_eq!((*left, *source), (accumulator, self.input_slot))?;
+        try_assert_eq!(
             self.workflow.constant(*flag),
             Some(&ConstValue::Bool(false))
-        );
-        assert_eq!(self.output(bridge.id)?, accumulator);
+        )?;
+        try_assert_eq!(self.output(bridge.id)?, accumulator)?;
         let first = self.node(*body)?;
         self.assert_load(first, item)?;
         let first_slot = self.output(first.id)?;
@@ -267,36 +269,36 @@ impl SourceRun {
             .workflow
             .expression(*expr)
             .ok_or("missing append expression")?;
-        assert_eq!(
+        try_assert_eq!(
             append_ops.ops.as_ref(),
             &[
                 ExprOp::LoadSlot(accumulator),
                 ExprOp::LoadSlot(second_slot),
                 ExprOp::Append
             ]
-        );
-        assert_eq!(self.output(append.id)?, accumulator);
+        )?;
+        try_assert_eq!(self.output(append.id)?, accumulator)?;
         let advance = self.next(append)?;
-        assert_eq!(
+        try_assert_eq!(
             advance.kind,
             K::ForEachNext {
                 iterator_slot: cursor,
                 body: *body,
                 done: *done
             }
-        );
-        assert_eq!(self.output(advance.id)?, item);
+        )?;
+        try_assert_eq!(self.output(advance.id)?, item)?;
         let join = self.node(*done)?;
-        assert_eq!(
+        try_assert_eq!(
             join.kind,
             K::ForEachJoin {
                 output: accumulator
             }
-        );
+        )?;
         let output = self.output(join.id)?;
         let finish = self.next(join)?;
-        assert_eq!(finish.kind, K::Finish { result: anchor });
-        assert_eq!(finish.routing.next.step(), None);
+        try_assert_eq!(finish.kind, K::Finish { result: anchor })?;
+        try_assert_eq!(finish.routing.next.step(), None)?;
         let layout = LoopLayout {
             before_start: [seed.id, init.id, bridge.id],
             start: start.id,
@@ -317,8 +319,8 @@ impl SourceRun {
             .chain(layout.body)
             .chain(layout.after)
             .collect::<std::collections::BTreeSet<_>>();
-        assert_eq!(steps.len(), 10);
-        assert_eq!(usize::from(self.workflow.node_count()), steps.len());
+        try_assert_eq!(steps.len(), 10)?;
+        try_assert_eq!(usize::from(self.workflow.node_count()), steps.len())?;
         Ok(layout)
     }
 }

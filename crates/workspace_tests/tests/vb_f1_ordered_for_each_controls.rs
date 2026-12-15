@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 #[path = "vb_f2_signal_body_results/support.rs"]
 mod support;
 use support::*;
@@ -12,30 +14,30 @@ fn asks_suspend_each_item_until_its_answer_before_advancing() -> TestResult {
         );
         let yaml = source("vars: {xs: [3, 1, 2]}\n", &body, "$step.checked");
         let plan = vb_compile::compile_workflow(yaml.as_bytes())?;
-        assert_eq!(
+        try_assert_eq!(
             plan.ir_profile(),
             vb_core::workflow::WorkflowIrProfile::LegacyV2
-        );
+        )?;
         let parts = plan.to_parts();
-        assert_eq!(
+        try_assert_eq!(
             parts
                 .nodes
                 .iter()
                 .filter(|node| matches!(node.kind, K::ForEachStart { .. }))
                 .count(),
             1
-        );
-        assert!(
+        )?;
+        ensure!(
             !parts
                 .nodes
                 .iter()
                 .any(|node| matches!(node.kind, K::ForEachConcurrentStart { .. }))
-        );
+        )?;
         for quantum in [1, 64] {
             let outcome = execute(&yaml, quantum, None)?;
-            assert_eq!(outcome.value, SlotValue::Bool(true));
-            assert_eq!(outcome.asks, 3);
-            assert_eq!(outcome.waits, 0);
+            try_assert_eq!(outcome.value, SlotValue::Bool(true))?;
+            try_assert_eq!(outcome.asks, 3)?;
+            try_assert_eq!(outcome.waits, 0)?;
             let boundaries = outcome
                 .events
                 .iter()
@@ -45,7 +47,7 @@ fn asks_suspend_each_item_until_its_answer_before_advancing() -> TestResult {
                     _ => None,
                 })
                 .collect::<Vec<_>>();
-            assert_eq!(
+            try_assert_eq!(
                 boundaries,
                 [
                     "scheduled",
@@ -55,7 +57,7 @@ fn asks_suspend_each_item_until_its_answer_before_advancing() -> TestResult {
                     "scheduled",
                     "answered"
                 ]
-            );
+            )?;
         }
     }
     Ok(())
@@ -98,15 +100,15 @@ fn error_handler_then_and_skipped_loop_do_not_publish_a_false_aggregate() -> Tes
             .ok_or("aggregate result slot")?;
         for quantum in [1, 64] {
             let outcome = execute(&yaml, quantum, dynamic)?;
-            assert_eq!(outcome.value, SlotValue::I64(42));
-            assert_eq!(outcome.asks, 0);
-            assert_eq!(outcome.waits, 0);
+            try_assert_eq!(outcome.value, SlotValue::I64(42))?;
+            try_assert_eq!(outcome.asks, 0)?;
+            try_assert_eq!(outcome.waits, 0)?;
             let failures = outcome
                 .events
                 .iter()
                 .filter(|event| matches!(event, E::StepFailed { .. }))
                 .count();
-            assert_eq!(failures, usize::from(failed));
+            try_assert_eq!(failures, usize::from(failed))?;
             let recovery_writes = outcome
                 .events
                 .iter()
@@ -117,13 +119,13 @@ fn error_handler_then_and_skipped_loop_do_not_publish_a_false_aggregate() -> Tes
                     _ => false,
                 })
                 .count();
-            assert_eq!(recovery_writes, fallback_runs);
+            try_assert_eq!(recovery_writes, fallback_runs)?;
             let results = outcome
                 .events
                 .iter()
                 .filter(|event| matches!(event, E::SlotWritten { slot, .. } if *slot == result))
                 .count();
-            assert_eq!(results, usize::from(dynamic.is_none()));
+            try_assert_eq!(results, usize::from(dynamic.is_none()))?;
         }
     }
     Ok(())
@@ -158,10 +160,10 @@ fn zero_concurrency_and_known_scalar_sources_keep_typed_rejections() -> TestResu
             ),
             "$saved",
         );
-        assert_eq!(
+        try_assert_eq!(
             vb_compile::compile_workflow(yaml.as_bytes()),
             Err(vb_compile::CompileErrors(vec![expected]))
-        );
+        )?;
     }
     Ok(())
 }
@@ -189,8 +191,8 @@ fn named_conditional_outputs_still_require_definite_assignment() -> TestResult {
         else {
             return Err(format!("unexpected diagnostic: {errors:?}").into());
         };
-        assert_eq!(expected, "valid compiled slot flow");
-        assert!(found.ends_with("UninitializedRead"), "{found}");
+        try_assert_eq!(expected, "valid compiled slot flow")?;
+        ensure!(found.ends_with("UninitializedRead"), "{found}")?;
     }
     Ok(())
 }
@@ -218,7 +220,7 @@ fn conditional_body_result_resets_across_ask_resume_and_never_initializes_its_na
         })
         .and_then(|node| node.output.slot())
         .ok_or("private iteration result")?;
-    assert_ne!(answer, private);
+    try_assert_ne!(answer, private)?;
     let reset_step = parts
         .nodes
         .iter()
@@ -227,8 +229,8 @@ fn conditional_body_result_resets_across_ask_resume_and_never_initializes_its_na
         .id;
     for quantum in [1, 64] {
         let outcome = execute(&yaml, quantum, None)?;
-        assert_eq!(outcome.value, SlotValue::Bool(true));
-        assert_eq!((outcome.asks, outcome.waits), (1, 0));
+        try_assert_eq!(outcome.value, SlotValue::Bool(true))?;
+        try_assert_eq!((outcome.asks, outcome.waits), (1, 0))?;
         let mut iteration = 0usize;
         let mut answer_writes = Vec::new();
         for event in &outcome.events {
@@ -246,13 +248,13 @@ fn conditional_body_result_resets_across_ask_resume_and_never_initializes_its_na
                 _ => {}
             }
         }
-        assert_eq!(
+        try_assert_eq!(
             answer_writes,
             [
                 (2, SlotValue::I64(73), vb_core::Taint::DerivedFromSecret),
                 (2, SlotValue::I64(73), vb_core::Taint::DerivedFromSecret)
             ]
-        );
+        )?;
         let resets = outcome
             .events
             .iter()
@@ -263,7 +265,7 @@ fn conditional_body_result_resets_across_ask_resume_and_never_initializes_its_na
                 _ => false,
             })
             .count();
-        assert_eq!(resets, 3);
+        try_assert_eq!(resets, 3)?;
     }
     Ok(())
 }
@@ -279,8 +281,8 @@ fn choose_and_then_skips_do_not_read_an_unexecuted_last_producer() -> TestResult
                 quantum,
                 None,
             )?;
-            assert_eq!(outcome.value, SlotValue::Bool(true));
-            assert_eq!((outcome.asks, outcome.waits), (0, waits));
+            try_assert_eq!(outcome.value, SlotValue::Bool(true))?;
+            try_assert_eq!((outcome.asks, outcome.waits), (0, waits))?;
         }
     }
     Ok(())

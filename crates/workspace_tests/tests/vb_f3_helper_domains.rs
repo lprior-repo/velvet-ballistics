@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_expr::parser::{ExprAst, ExprHelper, ExprLiteral};
 use vb_expr::typecheck::{ExprType, TypeContext, typecheck_expr};
 use vb_expr::{ExprError, ExprResult};
@@ -67,7 +69,8 @@ fn helper_domains_reject_known_invalid_arguments() {
 }
 
 #[test]
-fn helper_domains_accept_supported_known_and_dynamic_arguments() -> ExprResult<()> {
+fn helper_domains_accept_supported_known_and_dynamic_arguments()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     for ty in [
         ExprType::Text,
         ExprType::List,
@@ -75,11 +78,11 @@ fn helper_domains_accept_supported_known_and_dynamic_arguments() -> ExprResult<(
         ExprType::Null,
         ExprType::Unknown,
     ] {
-        assert_eq!(helper(ExprHelper::Length, &[ty])?, ExprType::I64);
-        assert_eq!(helper(ExprHelper::Empty, &[ty])?, ExprType::Bool);
+        try_assert_eq!(helper(ExprHelper::Length, &[ty])?, ExprType::I64)?;
+        try_assert_eq!(helper(ExprHelper::Empty, &[ty])?, ExprType::Bool)?;
     }
     for ty in [ExprType::List, ExprType::Null, ExprType::Unknown] {
-        assert_eq!(helper(ExprHelper::Count, &[ty])?, ExprType::I64);
+        try_assert_eq!(helper(ExprHelper::Count, &[ty])?, ExprType::I64)?;
     }
     for ty in [
         ExprType::I64,
@@ -88,19 +91,19 @@ fn helper_domains_accept_supported_known_and_dynamic_arguments() -> ExprResult<(
         ExprType::List,
         ExprType::Object,
     ] {
-        assert_eq!(
+        try_assert_eq!(
             helper(ExprHelper::Contains, &[ExprType::List, ty])?,
             ExprType::Bool
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             helper(ExprHelper::Contains, &[ExprType::Unknown, ty])?,
             ExprType::Bool
-        );
+        )?;
     }
-    assert_eq!(
+    try_assert_eq!(
         helper(ExprHelper::Contains, &[ExprType::Text, ExprType::Text])?,
         ExprType::Bool
-    );
+    )?;
     Ok(())
 }
 
@@ -185,10 +188,10 @@ fn yaml_runtime_and_expression_helpers_agree() -> Result<(), Box<dyn std::error:
             V::Bool(false),
         ),
     ] {
-        assert_eq!(
+        try_assert_eq!(
             vb_expr::eval::eval_helper_with_store(name, &args, &mut store.clone())?,
             expected
-        );
+        )?;
         let expression = if args.len() == 1 {
             format!("{keyword}($input.subject)")
         } else {
@@ -220,18 +223,18 @@ fn yaml_runtime_and_expression_helpers_agree() -> Result<(), Box<dyn std::error:
             &CapabilitySet::empty(),
             1,
         )?;
-        assert_eq!(result, RuntimeSignal::Finished(expected), "helper {name:?}");
+        try_assert_eq!(result, RuntimeSignal::Finished(expected), "helper {name:?}")?;
         let node = workflow
             .node(vb_core::StepIdx::ZERO)
             .ok_or("missing expression node")?;
         vb_core::replay::replay_step(node, &mut replay, &mut store.clone(), &workflow)
             .map_err(|error| format!("replay failed: {error:?}"))?;
         let output = node.output.slot().ok_or("missing expression output")?;
-        assert_eq!(
+        try_assert_eq!(
             *replay.read_slot(output)?,
             expected,
             "replay helper {name:?}"
-        );
+        )?;
     }
     Ok(())
 }

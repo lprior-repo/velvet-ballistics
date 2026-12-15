@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use super::{K, SlotValue, TestResult, repeated, source_with};
 use std::{num::NonZeroUsize, path::Path, sync::Arc};
 use vb_core::{RunId, RuntimePolicy, StepIdx, StepState, Taint, WorkflowDigest};
@@ -27,7 +29,7 @@ pub(super) fn open(path: &Path) -> TestResult<(Arc<FjallJournal>, Runtime)> {
 pub(super) fn pending(runtime: &mut Runtime, ask: StepIdx) -> TestResult<AskTicket> {
     for _ in 0..128 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if let Some(ticket) = runtime.lookup_pending_ask_ticket(RUN, ask) {
             return Ok(ticket);
         }
@@ -90,10 +92,10 @@ fn scalar_repeat_local_ask_recovery_survives_real_fjall_reopen_at_both_iteration
         .node(failed)
         .and_then(|node| node.routing.error.handler())
         .ok_or("local handler")?;
-    assert!(matches!(
+    ensure!(matches!(
         workflow.node(ask).map(|node| &node.kind),
         Some(K::Ask { .. })
-    ));
+    ))?;
     let metadata = workflow.source_metadata().ok_or("metadata")?;
     let prompt = vb_core::SymbolId::new(u32::try_from(
         metadata
@@ -102,8 +104,8 @@ fn scalar_repeat_local_ask_recovery_survives_real_fjall_reopen_at_both_iteration
             .position(|value| value.as_ref() == "recover handled error")
             .ok_or("prompt payload")?,
     )?);
-    assert_eq!(metadata.symbol(prompt), Some("recover handled error"));
-    assert_eq!(workflow.input_slots().len(), 0);
+    try_assert_eq!(metadata.symbol(prompt), Some("recover handled error"))?;
+    try_assert_eq!(workflow.input_slots().len(), 0)?;
     let input = match workflow.node(ask).map(|node| &node.kind) {
         Some(K::Ask { prompt, .. }) => *prompt,
         _ => return Err("Ask prompt slot".into()),
@@ -119,62 +121,62 @@ fn scalar_repeat_local_ask_recovery_survives_real_fjall_reopen_at_both_iteration
         (SlotValue::I64(74), Taint::Clean),
     ] {
         let ticket = pending(&mut runtime, ask)?;
-        assert!(!tickets.contains(&ticket));
+        ensure!(!tickets.contains(&ticket))?;
         tickets.push(ticket);
         let live = runtime.inspect_run_state(RUN)?;
-        assert_eq!(live.frame.step_state(failed)?, StepState::Failed);
-        assert_eq!(live.frame.step_state(ask)?, StepState::Asking);
-        assert_eq!(live.frame.read_slot(input)?, &SlotValue::Symbol(prompt));
-        assert_eq!(live.store.symbol(prompt)?, "recover handled error");
+        try_assert_eq!(live.frame.step_state(failed)?, StepState::Failed)?;
+        try_assert_eq!(live.frame.step_state(ask)?, StepState::Asking)?;
+        try_assert_eq!(live.frame.read_slot(input)?, &SlotValue::Symbol(prompt))?;
+        try_assert_eq!(live.store.symbol(prompt)?, "recover handled error")?;
         let before = live.frame.checkpoint_v1();
         let before_store = live.store.checkpoint_v1();
         let events_before = journal.events_for_run_full(RUN)?;
         drop(runtime);
         drop(journal);
         (journal, runtime) = open(directory.path())?;
-        assert_eq!(journal.events_for_run_full(RUN)?, events_before);
+        try_assert_eq!(journal.events_for_run_full(RUN)?, events_before)?;
         let product = runtime.recover_product(RUN)?;
         let RuntimeRecoveryProduct::Resumable(product) = product else {
             return Err(format!("not resumable: {product:?}").into());
         };
-        assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::OpenAsk);
+        try_assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::OpenAsk)?;
         runtime.recover_and_resume(RUN)?;
         runtime.tick_all()?;
         let restored = runtime.inspect_run_state(RUN)?;
-        assert_eq!(restored.frame.step_state(failed)?, StepState::Failed);
-        assert_eq!(restored.frame.step_state(ask)?, StepState::Asking);
+        try_assert_eq!(restored.frame.step_state(failed)?, StepState::Failed)?;
+        try_assert_eq!(restored.frame.step_state(ask)?, StepState::Asking)?;
         let after = restored.frame.checkpoint_v1();
-        assert_eq!(after.executed, before.executed);
-        assert_eq!(after.max_parallel_in_flight, before.max_parallel_in_flight);
-        assert_eq!(after.parallel_in_flight, before.parallel_in_flight);
-        assert_eq!(after.parallel_in_flight, 0);
-        assert_eq!(after.pc, before.pc);
-        assert_eq!(after.states, before.states);
-        assert_eq!(after.slots, before.slots);
-        assert_eq!(after.taint, before.taint);
-        assert_eq!(after, before);
-        assert_eq!(restored.store.checkpoint_v1(), before_store);
+        try_assert_eq!(after.executed, before.executed)?;
+        try_assert_eq!(after.max_parallel_in_flight, before.max_parallel_in_flight)?;
+        try_assert_eq!(after.parallel_in_flight, before.parallel_in_flight)?;
+        try_assert_eq!(after.parallel_in_flight, 0)?;
+        try_assert_eq!(after.pc, before.pc)?;
+        try_assert_eq!(after.states, before.states)?;
+        try_assert_eq!(after.slots, before.slots)?;
+        try_assert_eq!(after.taint, before.taint)?;
+        try_assert_eq!(after, before)?;
+        try_assert_eq!(restored.store.checkpoint_v1(), before_store)?;
         reject_incomplete_projections(&events_before, &workflow, ask)?;
-        assert_eq!(runtime.lookup_pending_ask_ticket(RUN, ask), Some(ticket));
+        try_assert_eq!(runtime.lookup_pending_ask_ticket(RUN, ask), Some(ticket))?;
         runtime.answer_ask(AskAnswer::new(ticket, ticket.answer_slot(), answer, taint))?;
     }
     for _ in 0..128 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::StepFailed { .. }))
             .count(),
         2
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(
@@ -182,8 +184,8 @@ fn scalar_repeat_local_ask_recovery_survives_real_fjall_reopen_at_both_iteration
             )
             .count(),
         2
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(
@@ -191,28 +193,28 @@ fn scalar_repeat_local_ask_recovery_survives_real_fjall_reopen_at_both_iteration
             )
             .count(),
         2
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::AskScheduledEvent { step, .. } if *step == ask))
             .count(),
         2
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::AskAnsweredEvent { step, .. } if *step == ask))
             .count(),
         2
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::RunFailedEvent { .. }))
             .count(),
         0
-    );
+    )?;
     let results = events
         .iter()
         .filter_map(|event| match event {
@@ -220,7 +222,7 @@ fn scalar_repeat_local_ask_recovery_survives_real_fjall_reopen_at_both_iteration
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(results.len(), 1);
+    try_assert_eq!(results.len(), 1)?;
     let result = results.first().ok_or("finish result")?;
     let encoded = events
         .iter()
@@ -230,10 +232,10 @@ fn scalar_repeat_local_ask_recovery_survives_real_fjall_reopen_at_both_iteration
             _ => None,
         })
         .ok_or("result write")?;
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<SlotValue>(encoded.as_deref().ok_or("result payload")?)?,
         SlotValue::I64(74)
-    );
+    )?;
     reject_completed_projections(&events, &workflow, ask, failed)?;
     Ok(())
 }
@@ -532,7 +534,7 @@ fn reject_completed_projections(
 
     let mut projection = events.to_vec();
     let wrong = WorkflowDigest::from_bytes([0xa5; 32]);
-    assert_ne!(wrong, workflow.digest());
+    try_assert_ne!(wrong, workflow.digest())?;
     for event in &mut projection {
         if let E::RunAccepted { workflow, .. } = event {
             *workflow = wrong;
@@ -543,8 +545,8 @@ fn reject_completed_projections(
         workflow,
     ) {
         Err(vb_storage::recovery::RecoveryError::CompiledIrDigestMismatch { expected, found }) => {
-            assert_eq!(expected, workflow.digest());
-            assert_eq!(found, wrong);
+            try_assert_eq!(expected, workflow.digest())?;
+            try_assert_eq!(found, wrong)?;
         }
         _ => return Err("wrong workflow artifact was not rejected".into()),
     }
@@ -560,8 +562,8 @@ fn reject(
 ) -> TestResult {
     match result {
         Err(vb_storage::recovery::RecoveryError::ReplayDivergence { step, detail }) => {
-            assert_eq!(step, expected_step);
-            assert_eq!(detail, expected);
+            try_assert_eq!(step, expected_step)?;
+            try_assert_eq!(detail, expected)?;
             Ok(())
         }
         _ => Err(format!("incomplete trace did not produce exact divergence: {expected}").into()),

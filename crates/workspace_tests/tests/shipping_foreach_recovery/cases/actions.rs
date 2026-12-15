@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 
 #[test]
@@ -13,7 +15,7 @@ fn owned_foreach_action_recovers_recorded_completion_without_reissue() -> TestRe
         &contracts,
     )?;
     let replay = replay_parity(&cut)?;
-    assert!(
+    ensure!(
         replay
             .product
             .seed()
@@ -21,7 +23,7 @@ fn owned_foreach_action_recovers_recorded_completion_without_reissue() -> TestRe
             .iter()
             .any(|entry| entry.step == work),
         "pending action must be retained before completion"
-    );
+    )?;
     let output = cut
         .workflow
         .node(work)
@@ -29,10 +31,10 @@ fn owned_foreach_action_recovers_recorded_completion_without_reissue() -> TestRe
         .ok_or("missing Do output")?;
     let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
     let mut runtime = runtime(journal.clone(), 1)?;
-    assert!(matches!(
+    ensure!(matches!(
         runtime.recover_product(RUN)?,
         RuntimeRecoveryProduct::Resumable(_)
-    ));
+    ))?;
     runtime.recover_and_resume(RUN)?;
     let mut values = [41_i64, 42_i64].into_iter();
     for _ in 0..256 {
@@ -44,15 +46,15 @@ fn owned_foreach_action_recovers_recorded_completion_without_reissue() -> TestRe
             )?;
         }
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(values.next(), None, "action output list not consumed");
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(values.next(), None, "action output list not consumed")?;
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter_map(|event| match event {
@@ -62,15 +64,15 @@ fn owned_foreach_action_recovers_recorded_completion_without_reissue() -> TestRe
             .collect::<Vec<_>>(),
         [vb_storage::DurableActionOutcome::Ready; 2],
         "every valid completion envelope has the only durable outcome"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         2,
         "recovery must not reissue a recorded action"
-    );
+    )?;
     let replay = replay_owned_for_each(&events, &cut.workflow, &cut.roots, Some(&cut.input_store))?
         .ok_or("owned action replay not selected")?;
     let result = events
@@ -85,7 +87,7 @@ fn owned_foreach_action_recovers_recorded_completion_without_reissue() -> TestRe
         return Err("action result is not a list".into());
     };
     let store = ValueStore::from_checkpoint_v1(replay.store.clone())?;
-    assert_eq!(store.list(list)?, [SlotValue::I64(41), SlotValue::I64(42)]);
+    try_assert_eq!(store.list(list)?, [SlotValue::I64(41), SlotValue::I64(42)])?;
     Ok(())
 }
 
@@ -93,14 +95,14 @@ fn owned_foreach_action_recovers_recorded_completion_without_reissue() -> TestRe
 fn durable_action_outcome_codec_rejects_unknown_discriminant() -> TestResult {
     let ready = vb_storage::DurableActionOutcome::Ready;
     let encoded = postcard::to_allocvec(&ready)?;
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<vb_storage::DurableActionOutcome>(&encoded)?,
         ready
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         postcard::from_bytes::<vb_storage::DurableActionOutcome>(&[2]),
         Err(postcard::Error::SerdeDeCustom)
-    );
+    )?;
     Ok(())
 }
 
@@ -130,10 +132,10 @@ fn completed_same_step_actions_recover_through_public_runtime() -> TestResult {
     let (live_frame, live_store, live_pending_boundary, live_action_ticket, events) = {
         let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
         let mut runtime = runtime(journal.clone(), 1)?;
-        assert!(matches!(
+        ensure!(matches!(
             runtime.recover_product(RUN)?,
             RuntimeRecoveryProduct::Resumable(_)
-        ));
+        ))?;
         runtime.recover_and_resume(RUN)?;
         let mut values = [41_i64, 42_i64].into_iter();
         let mut captured = None;
@@ -146,7 +148,7 @@ fn completed_same_step_actions_recover_through_public_runtime() -> TestResult {
                 )?;
             }
             runtime.tick_all()?;
-            assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+            try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
             let events = journal.events_for_run_full(RUN)?;
             if events
                 .iter()
@@ -214,32 +216,32 @@ fn completed_same_step_actions_recover_through_public_runtime() -> TestResult {
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(scheduled_tickets.len(), 2);
-    assert_eq!(completed.len(), 2);
-    assert_eq!(
+    try_assert_eq!(scheduled_tickets.len(), 2)?;
+    try_assert_eq!(completed.len(), 2)?;
+    try_assert_eq!(
         scheduled_tickets,
         completed
             .iter()
             .map(|(_, ticket, _, _, _, _)| *ticket)
             .collect::<Vec<_>>()
-    );
+    )?;
     for ((run, ticket, completed_output, outcome, taint, bytes), expected) in
         completed.into_iter().zip([41_i64, 42_i64])
     {
-        assert_eq!(run, RUN);
-        assert_eq!(ticket.run, RUN);
-        assert_eq!(ticket.step, work);
-        assert_eq!(ticket.action, action);
-        assert_eq!(ticket.run_attempt, 1);
-        assert_eq!(ticket.attempt, 1);
-        assert_eq!(outcome, vb_storage::DurableActionOutcome::Ready);
-        assert!(ticket.capacity > 0);
-        assert_eq!(completed_output, output);
-        assert_eq!(taint, Taint::Clean);
-        assert_eq!(
+        try_assert_eq!(run, RUN)?;
+        try_assert_eq!(ticket.run, RUN)?;
+        try_assert_eq!(ticket.step, work)?;
+        try_assert_eq!(ticket.action, action)?;
+        try_assert_eq!(ticket.run_attempt, 1)?;
+        try_assert_eq!(ticket.attempt, 1)?;
+        try_assert_eq!(outcome, vb_storage::DurableActionOutcome::Ready)?;
+        ensure!(ticket.capacity > 0)?;
+        try_assert_eq!(completed_output, output)?;
+        try_assert_eq!(taint, Taint::Clean)?;
+        try_assert_eq!(
             postcard::from_bytes::<SlotValue>(bytes)?,
             SlotValue::I64(expected)
-        );
+        )?;
     }
     replay_parity(&cut)?;
     for mutation in ["abi", "value_digest", "encoded_len", "value", "output"] {
@@ -272,7 +274,7 @@ fn completed_same_step_actions_recover_through_public_runtime() -> TestResult {
                 break;
             }
         }
-        assert!(changed, "fixture lacks completed action envelope");
+        ensure!(changed, "fixture lacks completed action envelope")?;
         let expected_detail = match mutation {
             "abi" | "output" => "action completion evidence mismatch",
             "value_digest" | "value" => "action completion value digest mismatch",
@@ -286,8 +288,8 @@ fn completed_same_step_actions_recover_through_public_runtime() -> TestResult {
             Some(&cut.input_store),
         ) {
             Err(vb_storage::recovery::RecoveryError::ReplayDivergence { step, detail }) => {
-                assert_eq!(step, work);
-                assert_eq!(detail, expected_detail);
+                try_assert_eq!(step, work)?;
+                try_assert_eq!(detail, expected_detail)?;
             }
             Err(error) => {
                 return Err(
@@ -300,10 +302,10 @@ fn completed_same_step_actions_recover_through_public_runtime() -> TestResult {
 
     let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
     let mut runtime = runtime(journal.clone(), 1)?;
-    assert!(matches!(
+    ensure!(matches!(
         runtime.recover_product(RUN)?,
         RuntimeRecoveryProduct::Resumable(_)
-    ));
+    ))?;
     runtime.recover_and_resume(RUN)?;
     let mut values = [43_i64].into_iter();
     for _ in 0..256 {
@@ -315,22 +317,22 @@ fn completed_same_step_actions_recover_through_public_runtime() -> TestResult {
             )?;
         }
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(values.next(), None, "unexpected extra action request");
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(values.next(), None, "unexpected extra action request")?;
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         3,
         "recovery must not reissue completed activations"
-    );
+    )?;
     let replay = replay_owned_for_each(&events, &cut.workflow, &cut.roots, Some(&cut.input_store))?
         .ok_or("completed action replay not selected")?;
     let result = events
@@ -346,18 +348,18 @@ fn completed_same_step_actions_recover_through_public_runtime() -> TestResult {
     };
     let store = ValueStore::from_checkpoint_v1(replay.store.clone())?;
     let outputs = store.list_items_with_taint(list)?.collect::<Vec<_>>();
-    assert_eq!(
+    try_assert_eq!(
         outputs,
         [
             (SlotValue::I64(41), Taint::Clean),
             (SlotValue::I64(42), Taint::Clean),
             (SlotValue::I64(43), Taint::Clean)
         ]
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         terminal_result(&events)?,
         (SlotValue::List(list), Taint::Clean)
-    );
+    )?;
     Ok(())
 }
 
@@ -376,10 +378,10 @@ fn failed_owned_action_recovers_as_terminal_after_reopen() -> TestResult {
     {
         let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
         let mut runtime = runtime(journal, 1)?;
-        assert!(matches!(
+        ensure!(matches!(
             runtime.recover_product(RUN)?,
             RuntimeRecoveryProduct::Resumable(_)
-        ));
+        ))?;
         runtime.recover_and_resume(RUN)?;
         runtime.tick_all()?;
         let ticket = runtime
@@ -392,12 +394,12 @@ fn failed_owned_action_recovers_as_terminal_after_reopen() -> TestResult {
                 break;
             }
         }
-        assert_eq!(runtime.counters_snapshot().runs_failed, 1);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 1)?;
     }
     let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
     let runtime = runtime(journal, 1)?;
     let product = runtime.recover_product(RUN)?;
-    assert_eq!(product.cannot_resume_reason(), Some("terminal_state"));
-    assert_eq!(product.summary().actions_resolved, 1);
+    try_assert_eq!(product.cannot_resume_reason(), Some("terminal_state"))?;
+    try_assert_eq!(product.summary().actions_resolved, 1)?;
     Ok(())
 }

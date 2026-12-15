@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{SlotValue, StepIdx, Taint};
 use vb_runtime::recovery::{RecoveredRunBoundaryKind, RuntimeRecoveryProduct};
 use vb_runtime::shard::{AskAnswer, AskTicket};
@@ -13,7 +15,7 @@ const OBJECT_SOURCE: &str = "version: velvet-ballistics/v1\nname: shipping_repea
 fn ask_ticket(runtime: &mut vb_runtime::runtime::Runtime, ask: StepIdx) -> TestResult<AskTicket> {
     for _ in 0..128 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if let Some(ticket) = runtime.lookup_pending_ask_ticket(RUN, ask) {
             return Ok(ticket);
         }
@@ -41,29 +43,29 @@ fn cold_roundtrip(source: &str) -> TestResult {
     let live_result = *live.frame.read_slot(nodes.result)?;
     let live_taint = live.frame.read_taint(nodes.result)?;
     let live_store = live.store.checkpoint_v1();
-    assert!(matches!(
+    ensure!(matches!(
         live_result,
         SlotValue::List(_) | SlotValue::Object(_)
-    ));
-    assert_eq!(live_taint, Taint::Clean);
+    ))?;
+    try_assert_eq!(live_taint, Taint::Clean)?;
     let pending = journal.events_for_run_full(RUN)?;
     drop(runtime);
     drop(journal);
 
     let (journal, mut runtime) = open(directory.path())?;
-    assert_eq!(journal.events_for_run_full(RUN)?, pending);
+    try_assert_eq!(journal.events_for_run_full(RUN)?, pending)?;
     match runtime.recover_product(RUN)? {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::OpenAsk);
+            try_assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::OpenAsk)?;
         }
         other => return Err(format!("expected resumable OpenAsk: {other:?}").into()),
     }
     runtime.recover_and_resume(RUN)?;
     runtime.tick_all()?;
     let restored = runtime.inspect_run_state(RUN)?;
-    assert_eq!(restored.frame.read_slot(nodes.result)?, &live_result);
-    assert_eq!(restored.frame.read_taint(nodes.result)?, live_taint);
-    assert_eq!(restored.store.checkpoint_v1(), live_store);
+    try_assert_eq!(restored.frame.read_slot(nodes.result)?, &live_result)?;
+    try_assert_eq!(restored.frame.read_taint(nodes.result)?, live_taint)?;
+    try_assert_eq!(restored.store.checkpoint_v1(), live_store)?;
     let ticket = runtime
         .lookup_pending_ask_ticket(RUN, ask)
         .ok_or("restored ask ticket")?;
@@ -75,20 +77,20 @@ fn cold_roundtrip(source: &str) -> TestResult {
     ))?;
     for _ in 0..128 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
 
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(started(&events, nodes.body), 2);
-    assert_eq!(started(&events, nodes.control), 2);
-    assert_eq!(
+    try_assert_eq!(started(&events, nodes.body), 2)?;
+    try_assert_eq!(started(&events, nodes.control), 2)?;
+    try_assert_eq!(
         counter_sequence(&events, nodes.attempt)?,
         vec![(2, 0), (2, 1), (2, 2)]
-    );
+    )?;
     let finish = events
         .iter()
         .find_map(|event| match event {
@@ -103,17 +105,17 @@ fn cold_roundtrip(source: &str) -> TestResult {
             _ => None,
         })
         .ok_or("repeat finish arena capture")?;
-    assert_eq!(finish.0, live_result);
-    assert!(matches!(
+    try_assert_eq!(finish.0, live_result)?;
+    ensure!(matches!(
         vb_storage::slot_extra::decode_slot_written_extra(finish.1)
             .map_err(|error| format!("finish taint: {error:?}"))?,
         vb_storage::slot_extra::DecodedSlotWrittenExtra::Envelope(envelope)
             if envelope.taint == Taint::Clean
-    ));
-    assert!(
+    ))?;
+    ensure!(
         replay(&events, &workflow)?.is_none(),
         "composite arena traces stay outside scalar replay"
-    );
+    )?;
     Ok(())
 }
 

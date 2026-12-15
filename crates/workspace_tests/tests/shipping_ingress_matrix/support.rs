@@ -28,7 +28,7 @@ pub(super) struct OpenRuntime {
 }
 
 pub(super) fn compile(yaml: &str) -> TestResult<CompiledWorkflow> {
-    vb_compile::compile_workflow(yaml.as_bytes()).map_err(|error| Box::new(error) as _)
+    vb_compile::compile_workflow(yaml.as_bytes()).map_err(Box::from)
 }
 
 pub(super) fn open_runtime(

@@ -215,7 +215,7 @@ fn bench_snapshot_save(c: &mut Criterion) {
                             "encoded snapshot must have non-zero length"
                         );
                     }
-                    let _ = black_box(encoded);
+                    drop(black_box(encoded));
                 });
             },
         );
@@ -245,7 +245,7 @@ fn bench_snapshot_save(c: &mut Criterion) {
                             "encoded snapshot must have non-zero length"
                         );
                     }
-                    let _ = black_box(encoded);
+                    drop(black_box(encoded));
                 });
             },
         );

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{TestResult, checkpoint, fixture};
 use vb_core::ids::{ListId, ObjectId, SlotIdx, SymbolId};
 use vb_core::value::{SlotValue, Taint};
@@ -6,13 +8,13 @@ use vb_core::workflow::{
     CompiledInputConstraint, CompiledInputSlot, CompiledWorkflow, InputSlotKind,
 };
 
-fn object_fixture(
-    add_list: bool,
-) -> TestResult<(
+type ObjectFixture = (
     CompiledWorkflow,
     ValueStoreCheckpointV1,
     Box<[(SlotIdx, SlotValue, Taint)]>,
-)> {
+);
+
+fn object_fixture(add_list: bool) -> TestResult<ObjectFixture> {
     let mut cp = checkpoint(65535);
     let mut roots = Vec::new();
     let mut input_slots = Vec::new();
@@ -61,11 +63,11 @@ fn owned_root_bundle_accepts_one_million_edges() -> TestResult<()> {
     let cp_clone = cp.clone();
     let roots_clone = roots.clone();
     let bundle = OwnedRootBundle::new(roots_clone, cp_clone, &wf)?;
-    assert_eq!(bundle.roots(), roots.as_ref());
-    assert_eq!(bundle.checkpoint(), &cp);
-    assert_eq!(bundle.input_slots(), wf.input_slots());
-    assert_eq!(bundle.resource_contract(), &wf.resource_contract());
-    assert!(bundle.matches_workflow(&wf));
+    try_assert_eq!(bundle.roots(), roots.as_ref())?;
+    try_assert_eq!(bundle.checkpoint(), &cp)?;
+    try_assert_eq!(bundle.input_slots(), wf.input_slots())?;
+    try_assert_eq!(bundle.resource_contract(), &wf.resource_contract())?;
+    ensure!(bundle.matches_workflow(&wf))?;
     Ok(())
 }
 
@@ -77,8 +79,8 @@ fn owned_root_bundle_rejects_one_million_plus_one_edges() -> TestResult<()> {
         .ok_or("expected quota error")?;
     match err {
         OwnedRootBundleError::GraphEdgeWorkExceeded { edges, limit } => {
-            assert_eq!(edges, 1_000_001);
-            assert_eq!(limit, 1_000_000);
+            try_assert_eq!(edges, 1_000_001)?;
+            try_assert_eq!(limit, 1_000_000)?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }

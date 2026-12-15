@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
 use vb_compile::compile_workflow;
 use vb_core::workflow::{BranchContinuation, NodeContinuation, NodeOutput};
 use vb_core::{CompiledNodeKind, CompiledWorkflow, SlotIdx, StepIdx, WorkflowParts};
@@ -42,7 +44,7 @@ fn check_guard(
             if branches.len() != 1 {
                 return Err(format!("guard has {} branches, expected 1", branches.len()));
             }
-            let branch = branches.get(0).ok_or("missing branch")?;
+            let branch = branches.first().ok_or("missing branch")?;
             if branch.target != StepIdx::new(target) {
                 return Err(format!(
                     "branch target {:?} != expected {}",
@@ -225,14 +227,14 @@ steps:
 
     let body_result = parts.nodes.get(5).ok_or("missing body result")?;
     let copy = parts.nodes.get(6).ok_or("missing result Copy")?;
-    assert_eq!(
+    try_assert_eq!(
         copy.kind,
         CompiledNodeKind::Copy {
             source: body_result.output.slot().ok_or("body output")?
         }
-    );
-    assert_ne!(copy.output, body_result.output);
-    assert_eq!(copy.routing.next, NodeContinuation::Step(StepIdx::new(7)));
+    )?;
+    try_assert_ne!(copy.output, body_result.output)?;
+    try_assert_eq!(copy.routing.next, NodeContinuation::Step(StepIdx::new(7)))?;
     let repeat_check = parts.nodes.get(7).ok_or("missing repeat check")?;
     match &repeat_check.kind {
         CompiledNodeKind::RepeatCheck { done, .. } => {

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use vb_compile::compile_workflow;
 use vb_core::workflow::{ErrorRouting, NodeContinuation, NodeOutput};
 use vb_core::{
@@ -75,12 +77,12 @@ fn find_repeat_slots(workflow: &CompiledWorkflow) -> Option<(StepIdx, StepIdx, S
         if let CompiledNodeKind::RepeatStart { body, .. } = &node.kind {
             let owner = node.id;
             for check_node in &parts.nodes {
-                if let CompiledNodeKind::RepeatCheck { attempt_slot, .. } = &check_node.kind {
-                    if check_node.routing.next.step() == Some(*body) {
-                        let body_node = parts.nodes.iter().find(|n| n.id == *body)?;
-                        let body_output = body_node.output.slot()?;
-                        return Some((owner, *body, *attempt_slot, body_output));
-                    }
+                if let CompiledNodeKind::RepeatCheck { attempt_slot, .. } = &check_node.kind
+                    && check_node.routing.next.step() == Some(*body)
+                {
+                    let body_node = parts.nodes.iter().find(|n| n.id == *body)?;
+                    let body_output = body_node.output.slot()?;
+                    return Some((owner, *body, *attempt_slot, body_output));
                 }
             }
         }
@@ -138,10 +140,10 @@ fn repeat_max1_executes_once() -> Result<(), Box<dyn std::error::Error + Send + 
 
     match signal {
         RuntimeSignal::Finished(value) => {
-            assert!(
+            ensure!(
                 matches!(&value, SlotValue::I64(42)),
                 "expected finished with 42, got {value:?}"
-            );
+            )?;
         }
         other => return Err(format!("expected Finished, got {other:?}").into()),
     }
@@ -150,34 +152,33 @@ fn repeat_max1_executes_once() -> Result<(), Box<dyn std::error::Error + Send + 
         .iter()
         .filter(|event| matches!(event, EvidenceEvent::StepSucceeded { step, .. } if *step == body))
         .count();
-    assert_eq!(body_exec_count, 1, "expected 1 body execution for max1");
+    try_assert_eq!(body_exec_count, 1, "expected 1 body execution for max1")?;
 
     let counter_writes: Vec<SlotValue> = events
         .iter()
         .filter_map(|event| match event {
-            EvidenceEvent::SlotWritten { slot, value, .. } if *slot == counter_slot => {
-                Some(value.clone())
-            }
+            EvidenceEvent::SlotWritten { slot, value, .. } if *slot == counter_slot => Some(*value),
             _ => None,
         })
         .collect();
 
-    assert_eq!(
+    try_assert_eq!(
         counter_writes,
         vec![SlotValue::I64(4294967296), SlotValue::I64(4294967297)],
         "unexpected counter writes for max1"
-    );
+    )?;
 
-    assert_ne!(
-        body_output, counter_slot,
+    try_assert_ne!(
+        body_output,
+        counter_slot,
         "body output must be distinct from counter slot"
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         workflow.to_parts(),
         original_parts,
         "compiled workflow parts mutated during execution"
-    );
+    )?;
 
     Ok(())
 }
@@ -194,10 +195,10 @@ fn repeat_max3_executes_three_times() -> Result<(), Box<dyn std::error::Error + 
 
     match signal {
         RuntimeSignal::Finished(value) => {
-            assert!(
+            ensure!(
                 matches!(&value, SlotValue::I64(42)),
                 "expected finished with 42, got {value:?}"
-            );
+            )?;
         }
         other => return Err(format!("expected Finished, got {other:?}").into()),
     }
@@ -206,19 +207,17 @@ fn repeat_max3_executes_three_times() -> Result<(), Box<dyn std::error::Error + 
         .iter()
         .filter(|event| matches!(event, EvidenceEvent::StepSucceeded { step, .. } if *step == body))
         .count();
-    assert_eq!(body_exec_count, 3, "expected 3 body executions for max3");
+    try_assert_eq!(body_exec_count, 3, "expected 3 body executions for max3")?;
 
     let counter_writes: Vec<SlotValue> = events
         .iter()
         .filter_map(|event| match event {
-            EvidenceEvent::SlotWritten { slot, value, .. } if *slot == counter_slot => {
-                Some(value.clone())
-            }
+            EvidenceEvent::SlotWritten { slot, value, .. } if *slot == counter_slot => Some(*value),
             _ => None,
         })
         .collect();
 
-    assert_eq!(
+    try_assert_eq!(
         counter_writes,
         vec![
             SlotValue::I64(12884901888),
@@ -227,18 +226,19 @@ fn repeat_max3_executes_three_times() -> Result<(), Box<dyn std::error::Error + 
             SlotValue::I64(12884901891)
         ],
         "unexpected counter writes for max3"
-    );
+    )?;
 
-    assert_ne!(
-        body_output, counter_slot,
+    try_assert_ne!(
+        body_output,
+        counter_slot,
         "body output must be distinct from counter slot"
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         workflow.to_parts(),
         original_parts,
         "compiled workflow parts mutated during execution"
-    );
+    )?;
 
     Ok(())
 }
@@ -470,19 +470,19 @@ fn repeat_counter_ask_resume_foreign_write() -> Result<(), Box<dyn std::error::E
         .iter()
         .find(|n| n.id == ask_resume_id)
         .ok_or("AskResume node not found")?;
-    assert_ne!(
+    try_assert_ne!(
         ask_node.output,
         NodeOutput::Slot(counter_slot),
         "original output should not be counter slot"
-    );
+    )?;
 
     let original_output = ask_node.output;
 
     for node in &mut parts.nodes {
-        if node.id == ask_resume_id {
-            if let CompiledNodeKind::AskResume { answer } = &mut node.kind {
-                *answer = counter_slot;
-            }
+        if node.id == ask_resume_id
+            && let CompiledNodeKind::AskResume { answer } = &mut node.kind
+        {
+            *answer = counter_slot;
         }
     }
 
@@ -491,10 +491,11 @@ fn repeat_counter_ask_resume_foreign_write() -> Result<(), Box<dyn std::error::E
         .iter()
         .find(|n| n.id == ask_resume_id)
         .ok_or("AskResume node not found")?;
-    assert_eq!(
-        ask_node_after.output, original_output,
+    try_assert_eq!(
+        ask_node_after.output,
+        original_output,
         "output should stay the same after mutation"
-    );
+    )?;
 
     expect_repeat_counter_foreign_write(
         CompiledWorkflow::try_from_parts(parts),
@@ -539,10 +540,10 @@ fn compile_with_trailing_set() -> Result<CompiledWorkflow, Box<dyn std::error::E
 fn find_trailing_set_77(workflow: &CompiledWorkflow) -> Option<StepIdx> {
     let parts = workflow.to_parts();
     for node in &parts.nodes {
-        if let CompiledNodeKind::SetConst { value } = &node.kind {
-            if workflow.constant(*value) == Some(&vb_core::ConstValue::I64(77)) {
-                return Some(node.id);
-            }
+        if let CompiledNodeKind::SetConst { value } = &node.kind
+            && workflow.constant(*value) == Some(&vb_core::ConstValue::I64(77))
+        {
+            return Some(node.id);
         }
     }
     None
@@ -551,10 +552,10 @@ fn find_trailing_set_77(workflow: &CompiledWorkflow) -> Option<StepIdx> {
 fn find_set_42(workflow: &CompiledWorkflow) -> Option<StepIdx> {
     let parts = workflow.to_parts();
     for node in &parts.nodes {
-        if let CompiledNodeKind::SetConst { value } = &node.kind {
-            if workflow.constant(*value) == Some(&vb_core::ConstValue::I64(42)) {
-                return Some(node.id);
-            }
+        if let CompiledNodeKind::SetConst { value } = &node.kind
+            && workflow.constant(*value) == Some(&vb_core::ConstValue::I64(42))
+        {
+            return Some(node.id);
         }
     }
     None
@@ -579,7 +580,7 @@ fn test_implicit_counter_writers() -> Result<(), Box<dyn std::error::Error + Sen
         .iter()
         .find(|n| n.id == trailing_writer)
         .ok_or("missing writer node")?;
-    assert_ne!(writer_node.output, NodeOutput::Slot(counter));
+    try_assert_ne!(writer_node.output, NodeOutput::Slot(counter))?;
 
     let target = writer_node
         .routing
@@ -592,7 +593,7 @@ fn test_implicit_counter_writers() -> Result<(), Box<dyn std::error::Error + Sen
         .find(|node| node.id == target)
         .and_then(|node| node.routing.next.step())
         .ok_or("missing distinct forward Finish")?;
-    assert_ne!(target, done_target);
+    try_assert_ne!(target, done_target)?;
     let private = writer_node.output.slot().ok_or("missing private output")?;
     let initial = match &writer_node.kind {
         CompiledNodeKind::SetConst { value } => *value,
@@ -832,14 +833,14 @@ fn malformed_ir_loop_rearm_region_crossing_edge()
     }
 
     let result = CompiledWorkflow::try_from_parts(parts);
-    assert!(
+    ensure!(
         matches!(
             &result,
             Err(vb_core::WorkflowError::BackwardEdge { from, to })
                 if *from == trailing && *to == check
         ),
         "expected BackwardEdge from trailing to check, got {result:?}"
-    );
+    )?;
 
     Ok(())
 }
@@ -864,10 +865,10 @@ fn test_jump_forward_target_ok() -> Result<(), Box<dyn std::error::Error + Send 
     writer_node.output = NodeOutput::Discard;
 
     let result = CompiledWorkflow::try_from_parts(parts);
-    assert!(
+    ensure!(
         result.is_ok(),
         "expected Ok for forward Jump, got {result:?}"
-    );
+    )?;
 
     Ok(())
 }
@@ -887,14 +888,14 @@ fn test_jump_self_backward_edge() -> Result<(), Box<dyn std::error::Error + Send
     writer_node.output = NodeOutput::Discard;
 
     let result = CompiledWorkflow::try_from_parts(parts);
-    assert!(
+    ensure!(
         matches!(
             &result,
             Err(vb_core::WorkflowError::BackwardEdge { from, to })
                 if *from == trailing && *to == trailing
         ),
         "expected BackwardEdge from trailing to trailing, got {result:?}"
-    );
+    )?;
 
     Ok(())
 }

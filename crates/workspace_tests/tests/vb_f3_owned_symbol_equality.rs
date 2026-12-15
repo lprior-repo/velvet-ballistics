@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
 #[path = "support/issued_run_artifact.rs"]
 mod issued_run_artifact;
 use vb_core::{
@@ -33,7 +35,7 @@ fn bundle(workflow: &CompiledWorkflow, left: &str, right: &str) -> TestResult<Ow
     let mut store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
     let a = store.insert_symbol(left)?;
     let b = store.insert_symbol(right)?;
-    assert_ne!(a, b, "fixture requires distinct source handles");
+    try_assert_ne!(a, b, "fixture requires distinct source handles")?;
     let roots = workflow
         .input_slots()
         .iter()
@@ -78,7 +80,7 @@ fn execute(workflow: &CompiledWorkflow, bundle: &OwnedRootBundle) -> TestResult<
             let vb_core::CompiledNodeKind::Finish { result } = node.kind else {
                 return Err("replay finished outside Finish".into());
             };
-            assert_eq!(*replay.read_slot(result)?, value);
+            try_assert_eq!(*replay.read_slot(result)?, value)?;
             return Ok(value);
         }
     }
@@ -93,7 +95,7 @@ fn equal_owned_text_is_independent_of_unused_source_string() -> TestResult {
     let mut observed = Vec::new();
     for prefix in [false, true] {
         let workflow = workflow(prefix)?;
-        assert_eq!(
+        try_assert_eq!(
             workflow
                 .source_metadata()
                 .map(|metadata| metadata.symbols().to_vec()),
@@ -102,10 +104,10 @@ fn equal_owned_text_is_independent_of_unused_source_string() -> TestResult {
             } else {
                 None
             }
-        );
+        )?;
         observed.push(execute(&workflow, &bundle(&workflow, "same", "same")?)?);
     }
-    assert_eq!(observed, vec![SlotValue::Bool(true), SlotValue::Bool(true)]);
+    try_assert_eq!(observed, vec![SlotValue::Bool(true), SlotValue::Bool(true)])?;
     Ok(())
 }
 
@@ -145,21 +147,21 @@ fn owned_symbol_interning_is_independent_of_source_prefix() -> TestResult {
                     let second = actual.next().ok_or("second root")?;
                     let equal = shared || left == right;
                     if equal {
-                        assert_eq!(first, second);
+                        try_assert_eq!(first, second)?;
                     } else {
-                        assert_ne!(first, second);
+                        try_assert_ne!(first, second)?;
                     }
                     let restored = OwnedRootBundle::new(
                         bundle.roots().to_vec().into_boxed_slice(),
                         bundle.checkpoint().clone(),
                         &workflow,
                     )?;
-                    assert_eq!(restored.roots(), bundle.roots());
-                    assert_eq!(restored.checkpoint(), bundle.checkpoint());
-                    assert_eq!(
+                    try_assert_eq!(restored.roots(), bundle.roots())?;
+                    try_assert_eq!(restored.checkpoint(), bundle.checkpoint())?;
+                    try_assert_eq!(
                         execute(&workflow, &restored)?,
                         SlotValue::Bool(equal == (operator == "=="))
-                    );
+                    )?;
                 }
             }
         }
@@ -178,7 +180,7 @@ fn text_defaults_and_source_literal_aliases_keep_their_existing_identity() -> Te
         let workflow = vb_compile::compile_workflow(source.as_bytes())?;
         let store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
         let bundle = OwnedRootBundle::new(Box::from([]), store.checkpoint_v1(), &workflow)?;
-        assert_eq!(execute(&workflow, &bundle)?, SlotValue::Bool(true));
+        try_assert_eq!(execute(&workflow, &bundle)?, SlotValue::Bool(true))?;
     }
     let source = source(
         "vars: {literal: same}\n",
@@ -194,6 +196,6 @@ fn text_defaults_and_source_literal_aliases_keep_their_existing_identity() -> Te
         store.checkpoint_v1(),
         &workflow,
     )?;
-    assert_eq!(execute(&workflow, &bundle)?, SlotValue::Bool(true));
+    try_assert_eq!(execute(&workflow, &bundle)?, SlotValue::Bool(true))?;
     Ok(())
 }

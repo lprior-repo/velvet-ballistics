@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 
 pub(crate) fn assert_nonapproval_refusals(
@@ -93,15 +95,15 @@ pub(super) fn assert_action_completed_envelope(
         .ok_or("accepted artifact missing registered action contract")?;
     let abi_bytes = postcard::to_allocvec(abi_contract)?;
     let expected_abi = WorkflowDigest::from_bytes(blake3::hash(&abi_bytes).into());
-    assert_eq!(completed_run, run);
-    assert!(seq.get() > 0);
-    assert_eq!(completed_ticket, ticket);
-    assert_eq!(output, expected_output);
-    assert_eq!(outcome, vb_storage::DurableActionOutcome::Ready);
-    assert_eq!(value, &expected_bytes);
-    assert_eq!(encoded_len, expected_len);
-    assert_eq!(taint, vb_core::Taint::Clean);
-    assert_eq!(value_digest, &expected_digest);
-    assert_eq!(action_abi_digest, expected_abi);
+    try_assert_eq!(completed_run, run)?;
+    ensure!(seq.get() > 0)?;
+    try_assert_eq!(completed_ticket, ticket)?;
+    try_assert_eq!(output, expected_output)?;
+    try_assert_eq!(outcome, vb_storage::DurableActionOutcome::Ready)?;
+    try_assert_eq!(value, &expected_bytes)?;
+    try_assert_eq!(encoded_len, expected_len)?;
+    try_assert_eq!(taint, vb_core::Taint::Clean)?;
+    try_assert_eq!(value_digest, &expected_digest)?;
+    try_assert_eq!(action_abi_digest, expected_abi)?;
     Ok(())
 }

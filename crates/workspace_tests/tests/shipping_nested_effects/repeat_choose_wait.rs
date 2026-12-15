@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use std::time::{Duration, Instant};
 
 use vb_core::{RunId, SlotValue, Taint};
@@ -40,7 +42,7 @@ fn fire_pending(runtime: &Runtime, run: RunId) -> TestResult<bool> {
     let Ok(entry) = runtime.capture_timer_entry(run) else {
         return Ok(false);
     };
-    assert_eq!(entry.kind, PendingTimerKind::Wait);
+    try_assert_eq!(entry.kind, PendingTimerKind::Wait)?;
     wait_for_deadline(&entry);
     runtime.timer_entry_fired(entry)?;
     Ok(true)
@@ -56,7 +58,7 @@ fn owned_repeat_choose_wait_reopens_between_timers_without_reissue() -> TestResu
     let mut fired = 0_usize;
     for _ in 0..bound {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if fired == 1 {
             break;
         }
@@ -64,26 +66,26 @@ fn owned_repeat_choose_wait_reopens_between_timers_without_reissue() -> TestResu
             fired = fired.checked_add(1).ok_or("fire overflow")?;
         }
     }
-    assert_eq!(fired, 1, "one live Wait activation expected");
+    try_assert_eq!(fired, 1, "one live Wait activation expected")?;
     let scheduled = count(&case.events(&journal)?, |event| {
         matches!(event, JournalEvent::WaitScheduledEvent { .. })
     });
-    assert_eq!(scheduled, 1);
+    try_assert_eq!(scheduled, 1)?;
     drop(runtime);
     drop(journal);
 
     let (journal, mut runtime) = case.recover()?;
-    assert_eq!(
+    try_assert_eq!(
         count(&case.events(&journal)?, |event| matches!(
             event,
             JournalEvent::WaitScheduledEvent { .. }
         )),
         1,
         "recovery must not reschedule a resolved Wait boundary"
-    );
+    )?;
     for _ in 0..bound {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
@@ -94,22 +96,22 @@ fn owned_repeat_choose_wait_reopens_between_timers_without_reissue() -> TestResu
 
     let events = case.events(&journal)?;
     assert_completed(&runtime, &events);
-    assert_eq!(fired, 2, "exactly two Wait activations");
-    assert_eq!(
+    try_assert_eq!(fired, 2, "exactly two Wait activations")?;
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::WaitScheduledEvent { .. }
         )),
         2
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::WaitResolvedEvent { .. }
         )),
         2
-    );
-    assert_eq!(run_finished(&events)?, (SlotValue::I64(82), Taint::Clean));
+    )?;
+    try_assert_eq!(run_finished(&events)?, (SlotValue::I64(82), Taint::Clean))?;
     Ok(())
 }
 
@@ -145,9 +147,9 @@ fn stale_wait_timer_after_resolution_is_typed_refusal_without_journal_append() -
         }
     }
     let current = current.ok_or("repeated wait timer authority")?;
-    assert_eq!(current.run, stale.run);
-    assert_eq!(current.kind, stale.kind);
-    assert_ne!(current.generation, stale.generation);
+    try_assert_eq!(current.run, stale.run)?;
+    try_assert_eq!(current.kind, stale.kind)?;
+    try_assert_ne!(current.generation, stale.generation)?;
     let stale_same_deadline = TimerEntry {
         deadline: current.deadline,
         ..stale
@@ -157,19 +159,19 @@ fn stale_wait_timer_after_resolution_is_typed_refusal_without_journal_append() -
         Ok(()) => return Err("resolved timer authority was accepted again".into()),
         Err(error) => error,
     };
-    assert!(
+    ensure!(
         matches!(refused, vb_runtime::RuntimeError::InvalidTimerFire),
         "unexpected timer refusal: {refused:?}"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         case.events(&journal)?.len(),
         before,
         "timer refusal appended evidence"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.capture_timer_entry(RUN)?,
         current,
         "timer refusal must preserve the captured authority"
-    );
+    )?;
     Ok(())
 }

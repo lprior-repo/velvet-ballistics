@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use core::num::NonZeroUsize;
 use std::sync::Arc;
 use vb_core::root_bundle::OwnedRootBundle;
@@ -131,35 +133,35 @@ pub(super) fn runtime(journal: SharedRuntimeJournal, config: ShardConfig) -> Tes
 
 pub(super) fn assert_pristine(case: &Case, journal: &FjallJournal) -> TestResult {
     let events = journal.events_for_run_full(case.run)?;
-    assert_eq!(events.len(), 4);
+    try_assert_eq!(events.len(), 4)?;
     let accepted = events
         .iter()
         .find(|event| matches!(event, vb_storage::JournalEvent::RunAccepted { .. }))
         .ok_or("accepted event missing")?;
-    assert!(matches!(
+    ensure!(matches!(
         accepted,
         vb_storage::JournalEvent::RunAccepted { run, seq, workflow }
         if *run == case.run && seq.get() == 0 && *workflow == case.workflow.digest()
-    ));
+    ))?;
     let admission = events
         .iter()
         .find(|event| matches!(event, vb_storage::JournalEvent::RunAdmissionBudget { .. }))
         .ok_or("budgeted admission missing")?;
-    assert!(matches!(
+    ensure!(matches!(
         admission,
         vb_storage::JournalEvent::RunAdmissionBudget {
             run, input_digest: vb_storage::RunInputBinding::Digest(digest), ..
         }
         if *run == case.run && *digest == case.input_digest
-    ));
-    assert_eq!(
+    ))?;
+    try_assert_eq!(
         admission.seq().get(),
         accepted
             .seq()
             .get()
             .checked_add(1)
             .ok_or("accepted sequence overflow")?
-    );
+    )?;
     let compatibility = events
         .iter()
         .find(|event| {
@@ -169,21 +171,21 @@ pub(super) fn assert_pristine(case: &Case, journal: &FjallJournal) -> TestResult
             )
         })
         .ok_or("compatibility decision missing")?;
-    assert!(matches!(
+    ensure!(matches!(
         compatibility,
         vb_storage::JournalEvent::CompatibilityDecisionEvent { run, decision, .. }
         if *run == case.run
             && decision.class == vb_storage::compat::CompatibilityClass::Identical
             && decision.boundary == vb_storage::compat::CompatBoundary::IrVersion
-    ));
-    assert_eq!(
+    ))?;
+    try_assert_eq!(
         compatibility.seq().get(),
         admission
             .seq()
             .get()
             .checked_add(1)
             .ok_or("admission sequence overflow")?
-    );
+    )?;
     let origin = events
         .iter()
         .find(|event| matches!(event, vb_storage::JournalEvent::RunBudgetOriginEvent { .. }))
@@ -192,19 +194,19 @@ pub(super) fn assert_pristine(case: &Case, journal: &FjallJournal) -> TestResult
         .run_header(case.run)?
         .ok_or("run header missing")?
         .accepted_at_ms;
-    assert!(matches!(
+    ensure!(matches!(
         origin,
         vb_storage::JournalEvent::RunBudgetOriginEvent { run, started_millis, .. }
         if *run == case.run && *started_millis == accepted_at_ms
-    ));
-    assert_eq!(
+    ))?;
+    try_assert_eq!(
         origin.seq().get(),
         compatibility
             .seq()
             .get()
             .checked_add(1)
             .ok_or("compatibility sequence overflow")?
-    );
+    )?;
     let record = journal
         .owned_run_inputs(
             case.run,
@@ -214,7 +216,7 @@ pub(super) fn assert_pristine(case: &Case, journal: &FjallJournal) -> TestResult
         )?
         .ok_or("owned receipt missing")?;
     record.validate_admission(admission)?;
-    assert_eq!(record.checkpoint(), &case.initial);
+    try_assert_eq!(record.checkpoint(), &case.initial)?;
     Ok(())
 }
 
@@ -253,25 +255,25 @@ fn persist(
             .compiled_ir(*artifact_digest)?
             .ok_or("issued artifact missing")?;
         let issued: AcceptedArtifact = postcard::from_bytes(&stored.ir)?;
-        assert_eq!(issued.digest, *artifact_digest);
-        assert_eq!(issued.accepted_at_seq, vb_storage::EventSeq::new(1));
-        assert_ne!(issued.digest, artifact.digest);
+        try_assert_eq!(issued.digest, *artifact_digest)?;
+        try_assert_eq!(issued.accepted_at_seq, vb_storage::EventSeq::new(1))?;
+        try_assert_ne!(issued.digest, artifact.digest)?;
         let mut expected_artifact = artifact.clone();
         expected_artifact.accepted_at_seq = vb_storage::EventSeq::new(1);
         expected_artifact.digest =
             vb_storage::admission::accepted_artifact_digest(&expected_artifact)?;
         expected_artifact.verification.digest = expected_artifact.digest;
-        assert_eq!(issued, expected_artifact);
-        assert_eq!(
+        try_assert_eq!(issued, expected_artifact)?;
+        try_assert_eq!(
             vb_storage::admission::verify_accepted_artifact_for_policy(&issued, policy)?.to_parts(),
             workflow.to_parts()
-        );
+        )?;
         let retained = journal
             .owned_run_inputs(run, issued.digest, source.digest, workflow)?
             .ok_or("owned receipt missing")?;
         retained.validate_admission(admission)?;
-        assert_eq!(retained.checkpoint(), bundle.checkpoint());
-        assert_eq!(retained.roots(), bundle.roots());
+        try_assert_eq!(retained.checkpoint(), bundle.checkpoint())?;
+        try_assert_eq!(retained.roots(), bundle.roots())?;
         (issued, retained.input_digest())
     };
     Ok((directory, issued, input_digest))

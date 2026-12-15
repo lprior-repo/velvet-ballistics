@@ -187,8 +187,8 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                         "fire_expired must return exactly 90 expired entries"
                     );
                     assert_eq!(
-                        wheel.next_deadline().is_some(),
-                        true,
+                        wheel.next_deadline().map(|_| ()),
+                        Some(()),
                         "10 future timers must remain with a deadline"
                     );
                     black_box(fired)
@@ -216,8 +216,8 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                         "cancelled timer 50 must not appear in fired list"
                     );
                     assert_eq!(
-                        wheel.next_deadline().is_some(),
-                        true,
+                        wheel.next_deadline().map(|_| ()),
+                        Some(()),
                         "10 remaining timers must have a deadline"
                     );
                     black_box(cancelled)
@@ -271,8 +271,8 @@ fn bench_timer_wheel_tick(c: &mut Criterion) {
                         i = i.saturating_add(1);
                     }
                     assert_eq!(
-                        wheel.next_deadline().is_some(),
-                        true,
+                        wheel.next_deadline().map(|_| ()),
+                        Some(()),
                         "wheel must have deadline after 100 inserts"
                     );
                     black_box(wheel)

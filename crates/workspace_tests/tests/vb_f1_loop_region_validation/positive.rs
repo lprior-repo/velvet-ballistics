@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 
 #[test]
@@ -8,7 +10,7 @@ fn four_families_cache_exact_owner_and_exclusive_endpoints() -> TestResult {
         let plan = accept(paired(family)?)?;
         assert_region(&plan, 1, 2, 4, 5)?;
         for other in [0, 1, 2, 3, 5, u16::MAX] {
-            assert!(plan.loop_region(step(other)).is_none());
+            ensure!(plan.loop_region(step(other)).is_none())?;
         }
     }
     Ok(())
@@ -46,11 +48,11 @@ fn cache_is_derived_without_changing_serialized_parts() -> TestResult {
     let parts = paired(Family::ForEach)?;
     let bytes = postcard::to_allocvec(&parts).map_err(|error| format!("encode: {error}"))?;
     let plan = accept(parts.clone())?;
-    assert_eq!(plan.to_parts(), parts);
-    assert_eq!(
+    try_assert_eq!(plan.to_parts(), parts)?;
+    try_assert_eq!(
         postcard::to_allocvec(&plan.to_parts()).map_err(|error| format!("encode: {error}"))?,
         bytes
-    );
+    )?;
     let decoded = postcard::from_bytes(&bytes).map_err(|error| format!("decode: {error}"))?;
     assert_region(&accept(decoded)?, 1, 2, 4, 5)
 }
@@ -85,7 +87,7 @@ fn forward_only_controls_remain_uncached() -> TestResult {
             NodeContinuation::End
         };
         let plan = accept(parts)?;
-        assert!(plan.loop_region(step(1)).is_none());
+        ensure!(plan.loop_region(step(1)).is_none())?;
     }
     Ok(())
 }

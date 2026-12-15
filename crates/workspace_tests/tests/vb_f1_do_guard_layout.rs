@@ -58,7 +58,7 @@ fn check_guard(
             if branches.len() != 1 {
                 return Err(format!("guard has {} branches, expected 1", branches.len()));
             }
-            let branch = branches.get(0).ok_or("missing branch")?;
+            let branch = branches.first().ok_or("missing branch")?;
             if branch.target != StepIdx::new(target) {
                 return Err(format!(
                     "branch target {:?} != expected {}",

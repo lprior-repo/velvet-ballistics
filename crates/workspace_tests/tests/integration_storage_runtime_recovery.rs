@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{ActionId, RunId, SlotIdx, SlotValue, StepIdx, WorkflowDigest};
 use vb_runtime::RuntimeError;
 use vb_runtime::recovery::{DurableFrameRecoveryBoundary, RuntimeRecoveryBoundary};
@@ -144,8 +146,8 @@ fn recovery_with_three_steps_all_succeeding() -> TestResult {
     ];
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
-    assert_eq!(seed.step_count, 3);
-    assert!(!seed.slots.is_empty(), "should recover at least some slots");
+    try_assert_eq!(seed.step_count, 3)?;
+    ensure!(!seed.slots.is_empty(), "should recover at least some slots")?;
     Ok(())
 }
 
@@ -163,10 +165,10 @@ fn recovery_with_multiple_attempts_on_same_step() -> TestResult {
     ];
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
-    assert_eq!(seed.slots.len(), 1);
+    try_assert_eq!(seed.slots.len(), 1)?;
     let first = seed.slots.first().ok_or("expected recovered slot")?;
-    assert_eq!(first.value, SlotValue::I64(99));
-    assert_eq!(first.slot, SlotIdx::ZERO);
+    try_assert_eq!(first.value, SlotValue::I64(99))?;
+    try_assert_eq!(first.slot, SlotIdx::ZERO)?;
     Ok(())
 }
 
@@ -182,7 +184,7 @@ fn recovery_preserves_pending_action_in_incomplete_run() -> TestResult {
     ];
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
-    assert_eq!(seed.summary.steps_started, 1);
+    try_assert_eq!(seed.summary.steps_started, 1)?;
     Ok(())
 }
 
@@ -200,7 +202,7 @@ fn recovery_with_action_completed_after_pending() -> TestResult {
     ];
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
-    assert_eq!(seed.summary.actions_resolved, 1);
+    try_assert_eq!(seed.summary.actions_resolved, 1)?;
     Ok(())
 }
 
@@ -260,7 +262,7 @@ fn recovery_with_no_workflow_digest_in_summary() -> TestResult {
     ];
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
-    assert!(seed.summary.workflow.is_some());
+    ensure!(seed.summary.workflow.is_some())?;
     Ok(())
 }
 
@@ -276,7 +278,7 @@ fn recovery_with_gaps_in_sequence_numbers() -> TestResult {
     ];
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
-    assert_eq!(seed.summary.last_seq.get(), 3);
+    try_assert_eq!(seed.summary.last_seq.get(), 3)?;
     Ok(())
 }
 
@@ -296,7 +298,7 @@ fn recovery_with_zero_sequence_first_event() -> TestResult {
     ];
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
-    assert_eq!(seed.summary.first_seq, EventSeq::ZERO);
+    try_assert_eq!(seed.summary.first_seq, EventSeq::ZERO)?;
     Ok(())
 }
 
@@ -315,6 +317,6 @@ fn recovery_from_run_failure() -> TestResult {
     ];
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
-    assert!(seed.summary.terminal.is_some());
+    ensure!(seed.summary.terminal.is_some())?;
     Ok(())
 }

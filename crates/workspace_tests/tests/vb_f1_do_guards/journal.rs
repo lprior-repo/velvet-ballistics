@@ -38,7 +38,7 @@ fn verify_scheduled(
                 input,
                 output,
                 ..
-            } => Some((ticket.clone(), *input, *output)),
+            } => Some((*ticket, *input, *output)),
             _ => None,
         })
         .collect();
@@ -55,7 +55,7 @@ fn verify_scheduled(
     let expected: Vec<_> = tickets
         .iter()
         .zip(slot_pairs.iter())
-        .map(|(t, (inp, out))| (t.clone(), *inp, *out))
+        .map(|(t, (inp, out))| (*t, *inp, *out))
         .collect();
 
     if scheduled != expected {
@@ -92,7 +92,7 @@ fn verify_completed(
                 value,
                 taint,
                 ..
-            } => Some((ticket.clone(), *output, value.clone(), *taint)),
+            } => Some((*ticket, *output, value.clone(), *taint)),
             _ => None,
         })
         .collect();
@@ -106,7 +106,7 @@ fn verify_completed(
     }
 
     let slot_vals = expected_completion_values(smoke_passed);
-    let expected_tickets: Vec<_> = tickets.iter().cloned().collect();
+    let expected_tickets: Vec<_> = tickets.to_vec();
 
     for (i, (actual, (expected_slot, expected_val))) in
         completed.iter().zip(slot_vals.iter()).enumerate()
@@ -147,7 +147,7 @@ fn verify_seed_write(events: &[RuntimeJournalEvent], run: RunId) -> Result<(), S
     }
 
     let seed = seed_writes
-        .get(0)
+        .first()
         .ok_or_else(|| "seed_writes is empty".to_string())?;
     if seed.0 != run || seed.2 != Taint::Clean {
         return Err("seed write mismatch".to_string());
@@ -178,7 +178,7 @@ fn verify_run_finished(events: &[RuntimeJournalEvent], run: RunId) -> Result<(),
     }
 
     let fin = finished
-        .get(0)
+        .first()
         .ok_or_else(|| "finished is empty".to_string())?;
     if fin.0 != run || fin.1 != SlotIdx::new(1) || fin.2 != 1u16 {
         return Err("run finished mismatch".to_string());

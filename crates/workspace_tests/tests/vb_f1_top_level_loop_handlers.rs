@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 #[path = "vb_f2_signal_body_results/support.rs"]
 mod support;
 use support::*;
@@ -42,10 +44,10 @@ fn handled_body_error(primitive: &str, nested_together: bool) -> TestResult {
         .map(|node| node.id)
         .collect::<Vec<_>>();
     if nested_together {
-        assert_eq!(group_joins.len(), 2);
-        assert_eq!(plan.resource_contract().max_fanout, 2);
+        try_assert_eq!(group_joins.len(), 2)?;
+        try_assert_eq!(plan.resource_contract().max_fanout, 2)?;
     } else {
-        assert_eq!(group_joins.len(), 0);
+        try_assert_eq!(group_joins.len(), 0)?;
     }
     let fault = parts
         .nodes
@@ -85,7 +87,7 @@ fn handled_body_error(primitive: &str, nested_together: bool) -> TestResult {
         })
         .map(|node| node.id)
         .collect::<Vec<_>>();
-    assert_eq!(finishes.len(), 1);
+    try_assert_eq!(finishes.len(), 1)?;
     for quantum in [1, 64] {
         let outcome = if nested_together {
             execute_compiled(
@@ -96,8 +98,8 @@ fn handled_body_error(primitive: &str, nested_together: bool) -> TestResult {
         } else {
             execute(&yaml, quantum, Some(SlotValue::I64(0)))?
         };
-        assert_eq!(outcome.value, SlotValue::I64(42));
-        assert_eq!((outcome.asks, outcome.waits), (0, 0));
+        try_assert_eq!(outcome.value, SlotValue::I64(42))?;
+        try_assert_eq!((outcome.asks, outcome.waits), (0, 0))?;
         let failures = outcome
             .events
             .iter()
@@ -106,7 +108,7 @@ fn handled_body_error(primitive: &str, nested_together: bool) -> TestResult {
                 _ => None,
             })
             .collect::<Vec<_>>();
-        assert_eq!(failures, vec![fault]);
+        try_assert_eq!(failures, vec![fault])?;
         let completed_finishes = outcome
             .events
             .iter()
@@ -115,7 +117,7 @@ fn handled_body_error(primitive: &str, nested_together: bool) -> TestResult {
                 _ => None,
             })
             .collect::<Vec<_>>();
-        assert_eq!(completed_finishes, Vec::new());
+        try_assert_eq!(completed_finishes, Vec::new())?;
         if nested_together {
             let completed_groups = outcome
                 .events
@@ -125,10 +127,10 @@ fn handled_body_error(primitive: &str, nested_together: bool) -> TestResult {
                     _ => None,
                 })
                 .collect::<Vec<_>>();
-            assert_eq!(
+            try_assert_eq!(
                 completed_groups,
                 vec![*group_joins.last().ok_or("handler group join")?]
-            );
+            )?;
         }
         let recovered = outcome
             .events
@@ -140,7 +142,7 @@ fn handled_body_error(primitive: &str, nested_together: bool) -> TestResult {
                 _ => None,
             })
             .collect::<Result<Vec<_>, _>>()?;
-        assert_eq!(recovered, vec![SlotValue::I64(77)]);
+        try_assert_eq!(recovered, vec![SlotValue::I64(77)])?;
         let recovery_lifecycle = outcome
             .events
             .iter()
@@ -150,7 +152,7 @@ fn handled_body_error(primitive: &str, nested_together: bool) -> TestResult {
                 _ => None,
             })
             .collect::<Vec<_>>();
-        assert_eq!(recovery_lifecycle, vec![false, true]);
+        try_assert_eq!(recovery_lifecycle, vec![false, true])?;
     }
     Ok(())
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use std::path::Path;
 use vb_core::{ActionFailureCode, ActionTicket, SlotValue, ids::SlotIdx};
@@ -49,11 +51,11 @@ fn cold_retry(attempt: u16, effect: bool) -> TestResult {
     for next in 2..=attempt {
         runtime.fail_action(current, ActionFailureCode::Timeout.into())?;
         current = fixture::pending(&mut runtime, run, next)?;
-        assert_eq!(current.run_attempt, 1);
-        assert_eq!(current.capacity, 3);
-        assert_eq!(current.seq, first.seq);
-        assert_eq!(current.idempotency_key, first.idempotency_key);
-        assert!(current.fencing_token > first.fencing_token);
+        try_assert_eq!(current.run_attempt, 1)?;
+        try_assert_eq!(current.capacity, 3)?;
+        try_assert_eq!(current.seq, first.seq)?;
+        try_assert_eq!(current.idempotency_key, first.idempotency_key)?;
+        ensure!(current.fencing_token > first.fencing_token)?;
     }
     let approval = approval_for(
         &mut runtime,
@@ -79,7 +81,6 @@ fn cold_retry(attempt: u16, effect: bool) -> TestResult {
     let events = journal.events_for_run_full(run)?;
     drop(runtime);
     drop(journal);
-    drop(catalog);
     drop(FjallRegister::open(&register_path, 8)?);
     let executor_rows = fixture::rows(&register_path)?;
     let catalog = ExecutorCatalog::run_registered_conformance()?;
@@ -87,9 +88,9 @@ fn cold_retry(attempt: u16, effect: bool) -> TestResult {
     let mut runtime = fixture::runtime(journal.clone(), &catalog)?;
     runtime.recover_and_resume(run)?;
     let ticket = fixture::pending(&mut runtime, run, attempt)?;
-    assert_eq!(ticket, current);
+    try_assert_eq!(ticket, current)?;
     fixture::assert_state(&runtime, &journal, run, live_state)?;
-    assert_eq!(journal.events_for_run_full(run)?, events);
+    try_assert_eq!(journal.events_for_run_full(run)?, events)?;
     let register = catalog.issue_register_grant(&artifact, ticket, scope())?;
     let scoped = catalog.issue_scoped_grant_for_bound_gate(
         &artifact,
@@ -101,7 +102,7 @@ fn cold_retry(attempt: u16, effect: bool) -> TestResult {
     scoped.verify_for_execute(&dispatch, &[])?;
     let mut adapter = FjallRegister::open(&register_path, 8)?;
     let before = runtime.inspect_run_state(run)?.clone();
-    assert!(matches!(
+    ensure!(matches!(
         runtime.execute_registered_action(
             &mut adapter,
             run,
@@ -112,9 +113,9 @@ fn cold_retry(attempt: u16, effect: bool) -> TestResult {
         Err(RegisteredExecutionError::Executor(
             ExecutorError::Unauthorized
         ))
-    ));
-    assert_eq!(runtime.inspect_run_state(run)?, &before);
-    assert_eq!(journal.events_for_run_full(run)?, events);
+    ))?;
+    try_assert_eq!(runtime.inspect_run_state(run)?, &before)?;
+    try_assert_eq!(journal.events_for_run_full(run)?, events)?;
     let reconciled = runtime.reconcile_registered_action(
         &mut adapter,
         run,
@@ -127,13 +128,13 @@ fn cold_retry(attempt: u16, effect: bool) -> TestResult {
         Some(receipt) => {
             let recovered_receipt = receipt;
             let recovered = reconciled?;
-            assert_eq!(recovered, recovered_receipt);
-            assert_eq!(recovered.effect_ordinal(), 1);
-            assert_eq!(recovered.value(), 42);
+            try_assert_eq!(recovered, recovered_receipt)?;
+            try_assert_eq!(recovered.effect_ordinal(), 1)?;
+            try_assert_eq!(recovered.value(), 42)?;
             runtime.tick_all()?;
             fixture::finish_tail(&mut runtime, run)?;
-            assert_eq!(adapter.effect_count()?, 1);
-            assert_eq!(adapter.value(scope())?, Some(42));
+            try_assert_eq!(adapter.effect_count()?, 1)?;
+            try_assert_eq!(adapter.value(scope())?, Some(42))?;
             let envelope_events = journal.events_for_run_full(run)?;
             let envelope_count = envelope_events
                 .iter()
@@ -142,7 +143,7 @@ fn cold_retry(attempt: u16, effect: bool) -> TestResult {
                     if *completed == ticket)
                 })
                 .count();
-            assert_eq!(envelope_count, 1);
+            try_assert_eq!(envelope_count, 1)?;
             super::assertions::assert_action_completed_envelope(
                 &envelope_events,
                 run,
@@ -152,34 +153,34 @@ fn cold_retry(attempt: u16, effect: bool) -> TestResult {
                 &artifact,
                 action,
             )?;
-            assert_eq!(
+            try_assert_eq!(
                 journal
                     .events_for_run_full(run)?
                     .iter()
                     .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
                     .count(),
                 1
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 runtime.lookup_pending_action_ticket(run, u64::from(ticket.step.get())),
                 None
-            );
+            )?;
         }
         None => {
-            assert!(matches!(
+            ensure!(matches!(
                 reconciled,
                 Err(RegisteredExecutionError::Executor(
                     ExecutorError::ReceiptMissing
                 ))
-            ));
-            assert_eq!(adapter.effect_count()?, 0);
-            assert_eq!(adapter.value(scope())?, None);
-            assert_eq!(runtime.inspect_run_state(run)?, &before);
-            assert_eq!(journal.events_for_run_full(run)?, events);
+            ))?;
+            try_assert_eq!(adapter.effect_count()?, 0)?;
+            try_assert_eq!(adapter.value(scope())?, None)?;
+            try_assert_eq!(runtime.inspect_run_state(run)?, &before)?;
+            try_assert_eq!(journal.events_for_run_full(run)?, events)?;
         }
     }
     drop(adapter);
-    assert_eq!(fixture::rows(&register_path)?, executor_rows);
+    try_assert_eq!(fixture::rows(&register_path)?, executor_rows)?;
     Ok(())
 }
 
@@ -210,7 +211,7 @@ fn uncertain_effect(
     let dispatch = super::gate_cold_recovery::dispatch_context(artifact, ticket)?;
     let mut adapter = FjallRegister::open(path, 8)?;
     runtime.inspect_run(ticket.run, 94_240)?;
-    assert!(matches!(
+    ensure!(matches!(
         runtime.execute_registered_action(
             &mut adapter,
             ticket.run,
@@ -219,20 +220,20 @@ fn uncertain_effect(
             vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]).with_gate_approval(&approval)
         ),
         Err(RegisteredExecutionError::Runtime(RuntimeError::QueueFull))
-    ));
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(scope())?, Some(42));
+    ))?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    try_assert_eq!(adapter.value(scope())?, Some(42))?;
     let receipt = adapter.reconcile(&register, ticket, 42)?;
     runtime.tick_all()?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(ticket.run, u64::from(ticket.step.get())),
         Some(ticket)
-    );
-    assert!(
+    )?;
+    ensure!(
         !journal
             .events_for_run_full(ticket.run)?
             .iter()
             .any(|event| matches!(event, JournalEvent::ActionCompletedEnvelope { .. }))
-    );
+    )?;
     Ok(receipt)
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::support::TestResult;
 use vb_core::value_store::ObjectField;
 use vb_core::{CompiledWorkflow, ListId, SlotValue, Taint, ValueStore};
@@ -38,12 +40,12 @@ pub(super) fn original(
         Taint::Secret,
     )]))?;
     let middle = store.insert_list(Box::from([SlotValue::Blob(blob)]))?;
-    assert_eq!(object, vb_core::ObjectId::new(0));
-    assert_eq!(middle, ListId::new(1));
+    try_assert_eq!(object, vb_core::ObjectId::new(0))?;
+    try_assert_eq!(middle, ListId::new(1))?;
     let root = store.insert_list_with_taint(
         VALUES.to_vec().into_boxed_slice(),
         TAINTS.to_vec().into_boxed_slice(),
     )?;
-    assert_eq!(root, ListId::new(2));
+    try_assert_eq!(root, ListId::new(2))?;
     Ok((store, root))
 }

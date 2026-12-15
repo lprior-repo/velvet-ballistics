@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 use vb_core::RunId;
 use vb_storage::EventSeq;
@@ -20,9 +22,9 @@ fn every_scalar_version_identity_and_component_digest_is_checked() -> TestResult
         let mut forged = payload.clone();
         *forged.get_mut(offset).ok_or("scalar")? = value;
         let raw = envelope(&forged, 2)?;
-        assert!(
+        ensure!(
             decode_owned_continuation(&key(header)?, header.run(), &raw, &mut budget()?).is_err()
-        );
+        )?;
     }
     Ok(())
 }
@@ -33,11 +35,11 @@ fn opaque_component_digest_and_reserved_constructor_values_are_typed() -> TestRe
     let mut bad_component = component.clone();
     *bad_component.last_mut().ok_or("component")? ^= 1;
     let raw = envelope(&expected_payload(header, &bad_component)?, 2)?;
-    assert!(matches!(
+    ensure!(matches!(
         decode_owned_continuation(&key(header)?, header.run(), &raw, &mut budget()?),
         Err(CarrierError::Digest)
-    ));
-    assert!(
+    ))?;
+    ensure!(
         Header::new(
             RunId::new(0),
             EventSeq::new(2),
@@ -46,9 +48,9 @@ fn opaque_component_digest_and_reserved_constructor_values_are_typed() -> TestRe
             [0; 32]
         )
         .is_err()
-    );
-    assert!(Header::new(header.run(), EventSeq::new(2), 0, EventSeq::new(1), [0; 32]).is_err());
-    assert!(
+    )?;
+    ensure!(Header::new(header.run(), EventSeq::new(2), 0, EventSeq::new(1), [0; 32]).is_err())?;
+    ensure!(
         Header::new(
             header.run(),
             EventSeq::MAX,
@@ -57,8 +59,8 @@ fn opaque_component_digest_and_reserved_constructor_values_are_typed() -> TestRe
             [0; 32]
         )
         .is_err()
-    );
-    assert!(Header::new(header.run(), EventSeq::new(0), 1, EventSeq::MAX, [0; 32]).is_err());
+    )?;
+    ensure!(Header::new(header.run(), EventSeq::new(0), 1, EventSeq::MAX, [0; 32]).is_err())?;
     Ok(())
 }
 
@@ -71,28 +73,28 @@ fn huge_declared_length_overlong_and_trailing_refuse_without_owning_copy() -> Te
     huge.extend_from_slice(&[255, 255, 255, 255, 255, 255, 255, 255, 255, 1]);
     let raw = envelope(&huge, 2)?;
     let mut operation = budget()?;
-    assert!(matches!(
+    ensure!(matches!(
         decode_owned_continuation(&key(header)?, header.run(), &raw, &mut operation),
         Err(CarrierError::Bounds(
             vb_core::value_store::transport::CheckpointTransportError::Bound("opaque_bytes")
         ))
-    ));
-    assert_eq!(
+    ))?;
+    try_assert_eq!(
         operation.usage(),
         vb_storage::CarrierUsage {
             allocation_bytes: 3 * MAX + 512,
             work: 4 * MAX + 1024,
         }
-    );
+    )?;
     let mut overlong = vec![0xab, 0];
     overlong.extend_from_slice(payload.get(1..).ok_or("tag")?);
     let mut trailing = payload.clone();
     trailing.push(0);
     for hostile in [overlong, trailing] {
         let raw = envelope(&hostile, 2)?;
-        assert!(
+        ensure!(
             decode_owned_continuation(&key(header)?, header.run(), &raw, &mut budget()?).is_err()
-        );
+        )?;
     }
     Ok(())
 }
@@ -102,7 +104,7 @@ fn exact_key_envelope_checksum_kind_and_all_truncations_are_mandatory() -> TestR
     let (_, _, component, header) = fixture(false, 3)?;
     let raw = envelope(&expected_payload(header, &component)?, 2)?;
     for end in 0..raw.len() {
-        assert!(
+        ensure!(
             decode_owned_continuation(
                 &key(header)?,
                 header.run(),
@@ -110,25 +112,25 @@ fn exact_key_envelope_checksum_kind_and_all_truncations_are_mandatory() -> TestR
                 &mut budget()?
             )
             .is_err()
-        );
+        )?;
     }
     for offset in [0_usize, 4, 6, 8, 12, 16, 24, 56, 60] {
         let mut hostile = raw.clone();
         *hostile.get_mut(offset).ok_or("header")? ^= 1;
-        assert!(
+        ensure!(
             decode_owned_continuation(&key(header)?, header.run(), &hostile, &mut budget()?)
                 .is_err()
-        );
+        )?;
     }
     let wrong_key = vb_storage::keys::run_event_key(header.run(), EventSeq::new(3))?;
-    assert!(decode_owned_continuation(&wrong_key, header.run(), &raw, &mut budget()?).is_err());
-    assert!(
+    ensure!(decode_owned_continuation(&wrong_key, header.run(), &raw, &mut budget()?).is_err())?;
+    ensure!(
         decode_owned_continuation(&key(header)?, RunId::new(18), &raw, &mut budget()?).is_err()
-    );
+    )?;
     let wrong_seq = envelope(&expected_payload(header, &component)?, 3)?;
-    assert!(
+    ensure!(
         decode_owned_continuation(&key(header)?, header.run(), &wrong_seq, &mut budget()?).is_err()
-    );
+    )?;
     Ok(())
 }
 
@@ -139,17 +141,17 @@ fn explicit_versions_and_opaque_body_hash_fail_with_exact_typed_causes() -> Test
         let mut payload = expected_payload(header, &component)?;
         *payload.get_mut(offset).ok_or("version")? = 2;
         let raw = envelope(&payload, 2)?;
-        assert!(
+        ensure!(
             matches!(decode_owned_continuation(&key(header)?, header.run(), &raw,
             &mut budget()?), Err(CarrierError::Version { field: found, version: 2 }) if found == field)
-        );
+        )?;
     }
     let mut corrupt = component.clone();
     *corrupt.get_mut(1).ok_or("body")? ^= 1;
     let raw = envelope(&expected_payload(header, &corrupt)?, 2)?;
-    assert!(matches!(
+    ensure!(matches!(
         decode_owned_continuation(&key(header)?, header.run(), &raw, &mut budget()?),
         Err(CarrierError::Digest)
-    ));
+    ))?;
     Ok(())
 }

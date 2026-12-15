@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::io::Write;
 use std::time::Duration;
 
@@ -58,41 +60,41 @@ fn binary_ipc_ask_suspends_and_cold_recovers_open_ask() -> TestResult {
     )?)?;
     client.flush()?;
     let (_, response) = read_response(&mut server, &mut open.runtime, &mut resolver, &mut client)?;
-    assert_eq!(
+    try_assert_eq!(
         response,
         Some(IpcResponse::AcceptedRun { run_id: run.get() })
-    );
+    )?;
     let ticket = crate::support::tick_until_ask(&mut open.runtime, run, ask_step, 64)?;
-    assert_eq!(
+    try_assert_eq!(
         open.runtime
             .inspect_run_state(run)?
             .frame
             .step_state(ask_step)?,
         StepState::Asking
-    );
+    )?;
     let baseline = events(&open.journal, run)?;
     drop(client);
     drop(server);
     drop(open);
 
     let mut open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
-    assert_eq!(events(&open.journal, run)?, baseline);
+    try_assert_eq!(events(&open.journal, run)?, baseline)?;
     match open.runtime.recover_product(run)? {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::OpenAsk);
+            try_assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::OpenAsk)?;
         }
         other => return Err(format!("ask recovered as {other:?}").into()),
     }
     open.runtime.recover_and_resume(run)?;
     open.runtime.tick_all()?;
-    assert_eq!(
+    try_assert_eq!(
         open.runtime
             .inspect_run_state(run)?
             .frame
             .step_state(ask_step)?,
         StepState::Asking
-    );
-    assert_eq!(events(&open.journal, run)?, baseline);
+    )?;
+    try_assert_eq!(events(&open.journal, run)?, baseline)?;
     let recovered = open
         .runtime
         .lookup_pending_ask_ticket(run, ask_step)
@@ -106,8 +108,8 @@ fn binary_ipc_ask_suspends_and_cold_recovers_open_ask() -> TestResult {
     tick_until_terminal(&mut open.runtime, run, 64)?;
     let durable = events(&open.journal, run)?;
     let result = terminal(&durable, run)?;
-    assert_eq!(result.value, SlotValue::I64(5));
-    assert_eq!(result.taint, Taint::DerivedFromSecret);
+    try_assert_eq!(result.value, SlotValue::I64(5))?;
+    try_assert_eq!(result.taint, Taint::DerivedFromSecret)?;
     assert_ordering(&durable, run)?;
     Ok(())
 }

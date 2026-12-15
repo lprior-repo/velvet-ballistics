@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{ActionId, RunId, StepIdx, WorkflowId};
 use vb_storage::keys::{KeyPrefix, decode_storage_key, try_key_prefix};
 use vb_storage::types::{
@@ -29,35 +31,35 @@ fn preview_config_rejects_zero_max_records() {
 #[test]
 fn preview_config_returns_exact_max_records() -> Result<(), String> {
     let config = PreviewConfig::new(50, 1024).map_err(err)?;
-    assert_eq!(config.max_records().get(), 50);
+    try_assert_eq!(config.max_records().get(), 50)?;
     Ok(())
 }
 
 #[test]
 fn preview_config_returns_exact_max_bytes() -> Result<(), String> {
     let config = PreviewConfig::new(10, 2048).map_err(err)?;
-    assert_eq!(config.max_bytes(), 2048);
+    try_assert_eq!(config.max_bytes(), 2048)?;
     Ok(())
 }
 
 #[test]
 fn preview_config_zero_max_bytes_is_valid() -> Result<(), String> {
     let config = PreviewConfig::new(1, 0).map_err(err)?;
-    assert_eq!(config.max_bytes(), 0);
+    try_assert_eq!(config.max_bytes(), 0)?;
     Ok(())
 }
 
 #[test]
 fn preview_config_max_bytes_u32_max_is_valid() -> Result<(), String> {
     let config = PreviewConfig::new(1, u32::MAX).map_err(err)?;
-    assert_eq!(config.max_bytes(), u32::MAX);
+    try_assert_eq!(config.max_bytes(), u32::MAX)?;
     Ok(())
 }
 
 #[test]
 fn preview_config_max_records_one() -> Result<(), String> {
     let config = PreviewConfig::new(1, 1024).map_err(err)?;
-    assert_eq!(config.max_records().get(), 1);
+    try_assert_eq!(config.max_records().get(), 1)?;
     Ok(())
 }
 
@@ -130,7 +132,7 @@ fn decode_workflow_source_key() -> Result<(), String> {
     let digest = [0xAB_u8; 32];
     let key = vb_storage::keys::workflow_source_key(digest).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(decoded, StorageKey::WorkflowSource { digest });
+    try_assert_eq!(decoded, StorageKey::WorkflowSource { digest })?;
     Ok(())
 }
 
@@ -139,7 +141,7 @@ fn decode_compiled_ir_key() -> Result<(), String> {
     let digest = [0xCD_u8; 32];
     let key = vb_storage::keys::compiled_ir_key(digest).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(decoded, StorageKey::CompiledIr { digest });
+    try_assert_eq!(decoded, StorageKey::CompiledIr { digest })?;
     Ok(())
 }
 
@@ -148,7 +150,7 @@ fn decode_run_header_key() -> Result<(), String> {
     let run = RunId::new(42);
     let key = vb_storage::keys::run_header_key(run).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(decoded, StorageKey::RunHeader { run });
+    try_assert_eq!(decoded, StorageKey::RunHeader { run })?;
     Ok(())
 }
 
@@ -157,7 +159,7 @@ fn decode_run_header_key_max_run_id() -> Result<(), String> {
     let run = RunId::new(u64::MAX);
     let key = vb_storage::keys::run_header_key(run).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(decoded, StorageKey::RunHeader { run });
+    try_assert_eq!(decoded, StorageKey::RunHeader { run })?;
     Ok(())
 }
 
@@ -167,7 +169,7 @@ fn decode_run_event_key() -> Result<(), String> {
     let seq = EventSeq::new(0);
     let key = vb_storage::keys::run_event_key(run, seq).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(decoded, StorageKey::RunEvent { run, seq });
+    try_assert_eq!(decoded, StorageKey::RunEvent { run, seq })?;
     Ok(())
 }
 
@@ -177,7 +179,7 @@ fn decode_run_event_key_large_values() -> Result<(), String> {
     let seq = EventSeq::new(u64::MAX - 1);
     let key = vb_storage::keys::run_event_key(run, seq).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(decoded, StorageKey::RunEvent { run, seq });
+    try_assert_eq!(decoded, StorageKey::RunEvent { run, seq })?;
     Ok(())
 }
 
@@ -187,7 +189,7 @@ fn decode_run_snapshot_key() -> Result<(), String> {
     let seq = EventSeq::new(3);
     let key = vb_storage::keys::run_snapshot_key(run, seq).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(decoded, StorageKey::RunSnapshot { run, seq });
+    try_assert_eq!(decoded, StorageKey::RunSnapshot { run, seq })?;
     Ok(())
 }
 
@@ -196,7 +198,7 @@ fn decode_blob_key() -> Result<(), String> {
     let digest = [0xEF_u8; 32];
     let key = vb_storage::keys::blob_key(digest).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(decoded, StorageKey::Blob { digest });
+    try_assert_eq!(decoded, StorageKey::Blob { digest })?;
     Ok(())
 }
 
@@ -207,14 +209,14 @@ fn decode_index_status_key() -> Result<(), String> {
     let run = RunId::new(99);
     let key = vb_storage::keys::index_status_key(state, timestamp, run).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(
+    try_assert_eq!(
         decoded,
         StorageKey::IndexStatus {
             state,
             timestamp,
             run,
         }
-    );
+    )?;
     Ok(())
 }
 
@@ -225,14 +227,14 @@ fn decode_index_status_key_other_state() -> Result<(), String> {
     let run = RunId::new(1);
     let key = vb_storage::keys::index_status_key(state, timestamp, run).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(
+    try_assert_eq!(
         decoded,
         StorageKey::IndexStatus {
             state,
             timestamp,
             run,
         }
-    );
+    )?;
     Ok(())
 }
 
@@ -242,7 +244,7 @@ fn decode_index_workflow_key() -> Result<(), String> {
     let run = RunId::new(5678);
     let key = vb_storage::keys::index_workflow_key(workflow, run).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(decoded, StorageKey::IndexWorkflow { workflow, run });
+    try_assert_eq!(decoded, StorageKey::IndexWorkflow { workflow, run })?;
     Ok(())
 }
 
@@ -253,7 +255,7 @@ fn decode_index_action_key() -> Result<(), String> {
     let step = StepIdx::new(5);
     let key = vb_storage::keys::index_action_key(action, run, step).map_err(err)?;
     let decoded = decode_storage_key(&key).map_err(err)?;
-    assert_eq!(decoded, StorageKey::IndexAction { action, run, step });
+    try_assert_eq!(decoded, StorageKey::IndexAction { action, run, step })?;
     Ok(())
 }
 
@@ -289,7 +291,7 @@ fn encode_then_decode_roundtrip_all_key_variants() -> Result<(), String> {
     for expected in &cases {
         let encoded = vb_storage::keys::encode_key(*expected).map_err(err)?;
         let decoded = decode_storage_key(&encoded).map_err(err)?;
-        assert_eq!(&decoded, expected, "roundtrip failed for {expected:?}");
+        try_assert_eq!(&decoded, expected, "roundtrip failed for {expected:?}")?;
     }
     Ok(())
 }
@@ -326,18 +328,21 @@ fn decode_storage_key_returns_length_mismatch_for_short_key() {
 }
 
 #[test]
-fn decode_storage_key_returns_length_mismatch_for_oversized_key() {
+fn decode_storage_key_returns_length_mismatch_for_oversized_key()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut bytes = vec![0x11u8; 18];
-    bytes[0] = 0x11;
+    *bytes.first_mut().ok_or("missing bytes entry 0")? = 0x11;
     let result = decode_storage_key(&bytes);
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(KeyDecodeError::KeyLengthMismatch {
             prefix: 0x11,
             expected: 17,
             actual: 18,
         })
-    );
+    )?;
+
+    Ok(())
 }
 
 #[test]
@@ -355,17 +360,21 @@ fn decode_storage_key_returns_invalid_run_id_for_zero_run_event() {
 }
 
 #[test]
-fn decode_storage_key_returns_invalid_run_id_for_zero_index_status_run() {
+fn decode_storage_key_returns_invalid_run_id_for_zero_index_status_run()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut key = vec![0u8; 18];
-    key[0] = 0x30;
-    key[1] = 1;
+    *key.first_mut().ok_or("missing key entry 0")? = 0x30;
+    *key.get_mut(1).ok_or("missing key entry 1")? = 1;
     let result = decode_storage_key(&key);
-    assert_eq!(result, Err(KeyDecodeError::InvalidRunId));
+    try_assert_eq!(result, Err(KeyDecodeError::InvalidRunId))?;
+
+    Ok(())
 }
 
 #[test]
-fn decode_storage_key_returns_reserved_seq_sentinel_for_max_seq() {
-    let mut key = vec![0x11u8; 17];
+fn decode_storage_key_returns_reserved_seq_sentinel_for_max_seq()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
+    let mut key = [0x11u8; 17];
     key[0] = 0x11;
     key[9..17].copy_from_slice(&u64::MAX.to_be_bytes());
     let mut key = [0u8; 17];
@@ -373,7 +382,9 @@ fn decode_storage_key_returns_reserved_seq_sentinel_for_max_seq() {
     key[1..9].copy_from_slice(&1u64.to_be_bytes());
     key[9..17].copy_from_slice(&u64::MAX.to_be_bytes());
     let result = decode_storage_key(&key);
-    assert_eq!(result, Err(KeyDecodeError::ReservedSeqSentinel));
+    try_assert_eq!(result, Err(KeyDecodeError::ReservedSeqSentinel))?;
+
+    Ok(())
 }
 
 #[test]
@@ -445,7 +456,8 @@ fn readonly_journal_declared_keyspaces_returns_twelve() {
 }
 
 #[test]
-fn readonly_journal_read_methods_are_accessible() {
+fn readonly_journal_read_methods_are_accessible()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     fn _check_read_trait_bounds() {
         fn _events_for_run(
             _: &ReadOnlyJournal,
@@ -479,11 +491,16 @@ fn readonly_journal_read_methods_are_accessible() {
         }
     }
     let _ = _check_read_trait_bounds;
+
+    Ok(())
 }
 
 #[test]
-fn readonly_journal_does_not_expose_write_methods() {
+fn readonly_journal_does_not_expose_write_methods()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let _ = ReadOnlyJournal::declared_keyspaces;
+
+    Ok(())
 }
 
 #[test]
@@ -493,9 +510,9 @@ fn decoded_preview_struct_fields_are_cold_path() -> Result<(), String> {
         total_keyspace_records: 0,
         truncated: false,
     };
-    assert_eq!(preview.entries.len(), 0);
-    assert_eq!(preview.total_keyspace_records, 0);
-    assert!(!preview.truncated);
+    try_assert_eq!(preview.entries.len(), 0)?;
+    try_assert_eq!(preview.total_keyspace_records, 0)?;
+    ensure!(!preview.truncated)?;
 
     let run = RunId::new(1);
     let seq = EventSeq::new(0);
@@ -506,15 +523,15 @@ fn decoded_preview_struct_fields_are_cold_path() -> Result<(), String> {
         total_keyspace_records: 1,
         truncated: false,
     };
-    assert_eq!(preview_with_data.entries.len(), 1);
-    assert_eq!(preview_with_data.total_keyspace_records, 1);
+    try_assert_eq!(preview_with_data.entries.len(), 1)?;
+    try_assert_eq!(preview_with_data.total_keyspace_records, 1)?;
 
     let (_stored_key, stored_value, stored_payload) = preview_with_data
         .entries
         .first()
         .ok_or_else(|| "missing preview entry".to_string())?;
-    assert_eq!(*stored_value, vec![0xAB, 0xCD, 0xEF]);
-    assert_eq!(*stored_payload, PreviewPayload::Raw);
+    try_assert_eq!(*stored_value, vec![0xAB, 0xCD, 0xEF])?;
+    try_assert_eq!(*stored_payload, PreviewPayload::Raw)?;
     Ok(())
 }
 
@@ -527,7 +544,7 @@ fn preview_payload_is_raw_variant_only() {
 #[test]
 fn preview_config_max_records_nonzero_usize() -> Result<(), String> {
     let config = PreviewConfig::new(5, 100).map_err(err)?;
-    assert!(config.max_records().get() > 0);
+    ensure!(config.max_records().get() > 0)?;
     Ok(())
 }
 
@@ -535,8 +552,8 @@ fn preview_config_max_records_nonzero_usize() -> Result<(), String> {
 fn key_prefix_to_u8_roundtrip_with_try_key_prefix() -> Result<(), String> {
     for &(byte, expected_prefix) in KNOWN_PREFIXES {
         let roundtripped = try_key_prefix(&[byte]).map_err(err)?;
-        assert_eq!(roundtripped, expected_prefix);
-        assert_eq!(expected_prefix.to_u8(), byte);
+        try_assert_eq!(roundtripped, expected_prefix)?;
+        try_assert_eq!(expected_prefix.to_u8(), byte)?;
     }
     Ok(())
 }
@@ -565,8 +582,8 @@ fn preview_keyspace_bounded_by_max_records() -> Result<(), String> {
         &mut scratch,
     )
     .map_err(err)?;
-    assert_eq!(result.entries.len(), 3);
-    assert!(result.truncated);
+    try_assert_eq!(result.entries.len(), 3)?;
+    ensure!(result.truncated)?;
     Ok(())
 }
 #[test]
@@ -593,8 +610,8 @@ fn preview_keyspace_bounded_by_max_bytes() -> Result<(), String> {
         &mut scratch,
     )
     .map_err(err)?;
-    assert_eq!(result.entries.len(), 2);
-    assert!(result.truncated);
+    try_assert_eq!(result.entries.len(), 2)?;
+    ensure!(result.truncated)?;
     Ok(())
 }
 
@@ -614,9 +631,9 @@ fn preview_keyspace_empty_entries() -> Result<(), String> {
         &mut scratch,
     )
     .map_err(err)?;
-    assert_eq!(result.entries.len(), 0);
-    assert!(!result.truncated);
-    assert_eq!(result.total_keyspace_records, 0);
+    try_assert_eq!(result.entries.len(), 0)?;
+    ensure!(!result.truncated)?;
+    try_assert_eq!(result.total_keyspace_records, 0)?;
     Ok(())
 }
 
@@ -643,13 +660,13 @@ fn preview_keyspace_skips_corrupt_keys_silently() -> Result<(), String> {
         &mut scratch,
     )
     .map_err(err)?;
-    assert_eq!(result.entries.len(), 1);
+    try_assert_eq!(result.entries.len(), 1)?;
     let (decoded_key, val_bytes, payload) = result
         .entries
         .first()
         .ok_or_else(|| "missing preview entry".to_string())?;
-    assert_eq!(*decoded_key, StorageKey::RunHeader { run: RunId::new(1) });
-    assert_eq!(*val_bytes, vec![0x01u8; 5]);
-    assert_eq!(*payload, PreviewPayload::Raw);
+    try_assert_eq!(*decoded_key, StorageKey::RunHeader { run: RunId::new(1) })?;
+    try_assert_eq!(*val_bytes, vec![0x01u8; 5])?;
+    try_assert_eq!(*payload, PreviewPayload::Raw)?;
     Ok(())
 }

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 use vb_storage::{
     BlobRecord, CompiledIrRecord, EventSeq, FjallJournal, JournalEvent, RunHeaderRecord,
@@ -50,23 +52,23 @@ fn run_event_contract_append_range_point_reopen() -> Result<(), String> {
     }
 
     let all_events = journal.events_for_run(TEST_RUN).map_err(err)?;
-    assert_eq!(all_events.len(), 3, "should recover all 3 events");
+    try_assert_eq!(all_events.len(), 3, "should recover all 3 events")?;
 
     let event_seq_1 = journal.events_for_run(TEST_RUN).map_err(err)?;
-    assert_eq!(
+    try_assert_eq!(
         event_seq_1.get(1).map(|e| e.seq()),
         Some(EventSeq::new(1)),
         "seq 1 event should be at index 1"
-    );
+    )?;
 
     drop(journal);
     let reopened = FjallJournal::open(&path, None).map_err(err)?;
     let recovered_events = reopened.events_for_run(TEST_RUN).map_err(err)?;
-    assert_eq!(
+    try_assert_eq!(
         recovered_events.len(),
         3,
         "all events should survive reopen"
-    );
+    )?;
     Ok(())
 }
 
@@ -88,14 +90,14 @@ fn blob_contract_write_read_digest_reopen() -> Result<(), String> {
         .blob(blob_digest)
         .map_err(err)?
         .ok_or_else(|| "blob should exist after put".to_string())?;
-    assert_eq!(loaded.bytes, blob_bytes, "blob content should match");
+    try_assert_eq!(loaded.bytes, blob_bytes, "blob content should match")?;
 
     let wrong_digest: [u8; 32] = [0xFF; 32];
     let result = journal.blob(wrong_digest);
-    assert!(
+    ensure!(
         result.map_err(err)?.is_none(),
         "wrong digest should return None"
-    );
+    )?;
 
     drop(journal);
     let reopened = FjallJournal::open(&path, None).map_err(err)?;
@@ -103,10 +105,11 @@ fn blob_contract_write_read_digest_reopen() -> Result<(), String> {
         .blob(blob_digest)
         .map_err(err)?
         .ok_or_else(|| "blob should exist after reopen".to_string())?;
-    assert_eq!(
-        recovered.bytes, blob_bytes,
+    try_assert_eq!(
+        recovered.bytes,
+        blob_bytes,
         "recovered blob should match original"
-    );
+    )?;
     Ok(())
 }
 
@@ -116,11 +119,11 @@ fn invalid_key_prefix_returns_typed_error() -> Result<(), String> {
 
     let result = journal.run_header(RunId::new(0));
 
-    assert!(
+    ensure!(
         result.is_err(),
         "run_id=0 should return a typed error (contract violation), \
          but currently returns Ok(None) - contract-pack runner must enforce run_id validity"
-    );
+    )?;
     Ok(())
 }
 
@@ -140,10 +143,10 @@ fn missing_compiled_ir_digest_returns_none() -> Result<(), String> {
     let missing_digest = WorkflowDigest::from_bytes([0xCC; 32]);
     let result = journal.compiled_ir(missing_digest);
 
-    assert!(
+    ensure!(
         result.map_err(err)?.is_none(),
         "missing digest should return Ok(None), not an error"
-    );
+    )?;
     Ok(())
 }
 
@@ -153,28 +156,28 @@ fn empty_keyspace_range_returns_no_rows() -> Result<(), String> {
 
     let empty_run = RunId::new(99999);
     let events = journal.events_for_run(empty_run).map_err(err)?;
-    assert!(events.is_empty(), "empty run should return no events");
+    ensure!(events.is_empty(), "empty run should return no events")?;
 
     let missing_blob_digest: [u8; 32] = [0xAA; 32];
     let blob_result = journal.blob(missing_blob_digest);
-    assert!(
+    ensure!(
         blob_result.map_err(err)?.is_none(),
         "missing blob should return None"
-    );
+    )?;
 
     let missing_ir_digest = WorkflowDigest::from_bytes([0xDD; 32]);
     let ir_result = journal.compiled_ir(missing_ir_digest);
-    assert!(
+    ensure!(
         ir_result.map_err(err)?.is_none(),
         "missing compiled_ir should return None"
-    );
+    )?;
 
     let missing_run = RunId::new(88888);
     let header_result = journal.run_header(missing_run);
-    assert!(
+    ensure!(
         header_result.map_err(err)?.is_none(),
         "missing run_header should return None"
-    );
+    )?;
     Ok(())
 }
 
@@ -208,53 +211,53 @@ fn delete_retention_boundary_removes_expected_keys_only() -> Result<(), String> 
         })
         .map_err(err)?;
 
-    assert!(
+    ensure!(
         journal.blob(blob1_digest).map_err(err)?.is_some(),
         "blob1 should exist"
-    );
-    assert!(
+    )?;
+    ensure!(
         journal.blob(blob2_digest).map_err(err)?.is_some(),
         "blob2 should exist"
-    );
-    assert!(
+    )?;
+    ensure!(
         journal.blob(blob3_digest).map_err(err)?.is_some(),
         "blob3 should exist"
-    );
+    )?;
 
     let trim_result = journal.trim_blob(blob2_digest);
-    assert!(
+    ensure!(
         trim_result.is_ok(),
         "trim_blob should succeed for existing blob"
-    );
+    )?;
 
     let blob2_lookup = journal.blob(blob2_digest);
-    assert!(
+    ensure!(
         blob2_lookup.map_err(err)?.is_none(),
         "blob2 should be deleted after trim_blob"
-    );
-    assert!(
+    )?;
+    ensure!(
         journal.blob(blob1_digest).map_err(err)?.is_some(),
         "blob1 should be unaffected by blob2 deletion"
-    );
-    assert!(
+    )?;
+    ensure!(
         journal.blob(blob3_digest).map_err(err)?.is_some(),
         "blob3 should be unaffected by blob2 deletion"
-    );
+    )?;
 
     drop(journal);
     let reopened = FjallJournal::open(temp.path(), None).map_err(err)?;
-    assert!(
+    ensure!(
         reopened.blob(blob1_digest).map_err(err)?.is_some(),
         "blob1 should persist after reopen"
-    );
-    assert!(
+    )?;
+    ensure!(
         reopened.blob(blob2_digest).map_err(err)?.is_none(),
         "blob2 should remain deleted after reopen"
-    );
-    assert!(
+    )?;
+    ensure!(
         reopened.blob(blob3_digest).map_err(err)?.is_some(),
         "blob3 should persist after reopen"
-    );
+    )?;
     Ok(())
 }
 
@@ -281,20 +284,20 @@ fn range_scan_detects_mixed_prefix_keys() -> Result<(), String> {
         .map_err(err)?;
 
     let events_a = journal.events_for_run(run_a).map_err(err)?;
-    assert_eq!(events_a.len(), 1, "run_a should have exactly 1 event");
-    assert_eq!(
+    try_assert_eq!(events_a.len(), 1, "run_a should have exactly 1 event")?;
+    try_assert_eq!(
         events_a.first().map(|e| e.run_id()),
         Some(run_a),
         "event should belong to run_a"
-    );
+    )?;
 
     let events_b = journal.events_for_run(run_b).map_err(err)?;
-    assert_eq!(events_b.len(), 1, "run_b should have exactly 1 event");
-    assert_eq!(
+    try_assert_eq!(events_b.len(), 1, "run_b should have exactly 1 event")?;
+    try_assert_eq!(
         events_b.first().map(|e| e.run_id()),
         Some(run_b),
         "event should belong to run_b"
-    );
+    )?;
     Ok(())
 }
 
@@ -315,21 +318,23 @@ fn compiled_ir_artifact_verification_contract() -> Result<(), String> {
         .compiled_ir(ir_digest)
         .map_err(err)?
         .ok_or_else(|| "compiled_ir should exist after put".to_string())?;
-    assert_eq!(
-        retrieved.ir, ir_content,
+    try_assert_eq!(
+        retrieved.ir,
+        ir_content,
         "retrieved IR should match original"
-    );
-    assert_eq!(
-        retrieved.digest, ir_digest,
+    )?;
+    try_assert_eq!(
+        retrieved.digest,
+        ir_digest,
         "retrieved digest should match original"
-    );
+    )?;
 
     let tampered_digest = WorkflowDigest::from_bytes([0x11; 32]);
     let tampered_result = journal.compiled_ir(tampered_digest);
-    assert!(
+    ensure!(
         tampered_result.map_err(err)?.is_none(),
         "tampered digest should not find artifact"
-    );
+    )?;
     Ok(())
 }
 
@@ -350,14 +355,16 @@ fn workflow_source_artifact_verification_contract() -> Result<(), String> {
         .workflow_source(source_digest)
         .map_err(err)?
         .ok_or_else(|| "workflow_source should exist after put".to_string())?;
-    assert_eq!(
-        retrieved.source, source_content,
+    try_assert_eq!(
+        retrieved.source,
+        source_content,
         "retrieved source should match original"
-    );
-    assert_eq!(
-        retrieved.digest, source_digest,
+    )?;
+    try_assert_eq!(
+        retrieved.digest,
+        source_digest,
         "retrieved digest should match original"
-    );
+    )?;
     Ok(())
 }
 
@@ -382,15 +389,17 @@ fn run_header_persistence_contract() -> Result<(), String> {
         .run_header(run_id)
         .map_err(err)?
         .ok_or_else(|| "run_header should exist after put".to_string())?;
-    assert_eq!(retrieved.run, run_id, "run id should match");
-    assert_eq!(
-        retrieved.workflow_id, workflow_id,
+    try_assert_eq!(retrieved.run, run_id, "run id should match")?;
+    try_assert_eq!(
+        retrieved.workflow_id,
+        workflow_id,
         "workflow_id should match"
-    );
-    assert_eq!(
-        retrieved.compiled_digest, compiled_digest,
+    )?;
+    try_assert_eq!(
+        retrieved.compiled_digest,
+        compiled_digest,
         "compiled_digest should match"
-    );
+    )?;
 
     drop(journal);
     let reopened = FjallJournal::open(temp.path(), None).map_err(err)?;
@@ -398,11 +407,12 @@ fn run_header_persistence_contract() -> Result<(), String> {
         .run_header(run_id)
         .map_err(err)?
         .ok_or_else(|| "run_header should exist after reopen".to_string())?;
-    assert_eq!(recovered.run, run_id, "recovered run id should match");
-    assert_eq!(
-        recovered.accepted_at_ms, 1234567890,
+    try_assert_eq!(recovered.run, run_id, "recovered run id should match")?;
+    try_assert_eq!(
+        recovered.accepted_at_ms,
+        1234567890,
         "recovered timestamp should match"
-    );
+    )?;
     Ok(())
 }
 
@@ -464,28 +474,28 @@ fn multiple_runs_event_isolation_contract() -> Result<(), String> {
 
     for run in [run_1, run_2, run_3] {
         let events = journal.events_for_run(run).map_err(err)?;
-        assert_eq!(events.len(), 2, "each run should have exactly 2 events");
+        try_assert_eq!(events.len(), 2, "each run should have exactly 2 events")?;
     }
 
     let run_1_events = journal.events_for_run(run_1).map_err(err)?;
     let run_2_events = journal.events_for_run(run_2).map_err(err)?;
     let run_3_events = journal.events_for_run(run_3).map_err(err)?;
 
-    assert_eq!(
-        run_1_events.get(0).map(|e| e.seq()),
+    try_assert_eq!(
+        run_1_events.first().map(|e| e.seq()),
         Some(EventSeq::new(0)),
         "run_1 first event should be at seq 0"
-    );
-    assert_eq!(
-        run_2_events.get(0).map(|e| e.seq()),
+    )?;
+    try_assert_eq!(
+        run_2_events.first().map(|e| e.seq()),
         Some(EventSeq::new(0)),
         "run_2 first event should be at seq 0"
-    );
-    assert_eq!(
-        run_3_events.get(0).map(|e| e.seq()),
+    )?;
+    try_assert_eq!(
+        run_3_events.first().map(|e| e.seq()),
         Some(EventSeq::new(0)),
         "run_3 first event should be at seq 0"
-    );
+    )?;
 
     let run_1_digest = match run_1_events
         .first()
@@ -521,17 +531,20 @@ fn multiple_runs_event_isolation_contract() -> Result<(), String> {
         }
     };
 
-    assert_ne!(
-        run_1_digest, run_2_digest,
+    try_assert_ne!(
+        run_1_digest,
+        run_2_digest,
         "run_1 and run_2 should have different workflow digests"
-    );
-    assert_ne!(
-        run_1_digest, run_3_digest,
+    )?;
+    try_assert_ne!(
+        run_1_digest,
+        run_3_digest,
         "run_1 and run_3 should have different workflow digests"
-    );
-    assert_ne!(
-        run_2_digest, run_3_digest,
+    )?;
+    try_assert_ne!(
+        run_2_digest,
+        run_3_digest,
         "run_2 and run_3 should have different workflow digests"
-    );
+    )?;
     Ok(())
 }

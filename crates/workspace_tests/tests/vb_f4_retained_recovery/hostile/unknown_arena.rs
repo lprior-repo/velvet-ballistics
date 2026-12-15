@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::super::owned::Case;
 use super::super::*;
 use std::num::NonZeroUsize;
@@ -137,7 +139,7 @@ fn completed_trace(value: SlotValue) -> TestResult<(tempfile::TempDir, Vec<Journ
     let pending = runtime
         .lookup_pending_action_ticket(ACTION_RUN, u64::from(prepared.step.get()))
         .ok_or("pending Do ticket missing")?;
-    assert_eq!(pending, ticket);
+    try_assert_eq!(pending, ticket)?;
     let encoded = postcard::to_allocvec(&value)?;
     let scheduled_event = journal
         .events_for_run_full(ACTION_RUN)?
@@ -173,11 +175,11 @@ fn completed_trace(value: SlotValue) -> TestResult<(tempfile::TempDir, Vec<Journ
     };
     journal.append_strict(&completed)?;
     let events = journal.events_for_run_full(ACTION_RUN)?;
-    assert!(events.iter().any(|event| matches!(
+    ensure!(events.iter().any(|event| matches!(
         event,
         JournalEvent::ActionCompletedEnvelope { ticket: actual, output, .. }
             if *actual == ticket && *output == prepared.output
-    )));
+    )))?;
     drop(runtime);
     drop(journal);
     Ok((prepared.directory, events))
@@ -202,44 +204,44 @@ fn assert_unmodified(
     bytes: &[u8],
     run: RunId,
 ) -> TestResult {
-    assert_eq!(journal.events_for_run_full(run)?, events);
-    assert_eq!(
+    try_assert_eq!(journal.events_for_run_full(run)?, events)?;
+    try_assert_eq!(
         postcard::to_allocvec(&journal.events_for_run_full(run)?)?,
         bytes
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.pending_boundary_snapshot(8).command_queue_depth(),
         0
-    );
-    assert!(matches!(
+    )?;
+    ensure!(matches!(
         runtime.inspect_run_state(run),
         Err(RuntimeError::RunNotFound)
-    ));
+    ))?;
     Ok(())
 }
 
 #[test]
 fn scheduled_do_with_unknown_arena_handle_is_refused_after_cold_reopen() -> TestResult {
     let (directory, events) = completed_trace(SlotValue::List(vb_core::ListId::new(999)))?;
-    assert!(
+    ensure!(
         !events
             .iter()
             .any(|event| matches!(event, JournalEvent::RunFinished { .. }))
-    );
+    )?;
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let before = journal.events_for_run_full(ACTION_RUN)?;
     let before_bytes = postcard::to_allocvec(&before)?;
     let valid_runtime = runtime(journal.clone())?;
     let product = valid_runtime.recover_product(ACTION_RUN);
-    assert!(
+    ensure!(
         matches!(product, Ok(RuntimeRecoveryProduct::CannotResume(ref product)) if product.reason() == "store_missing"),
         "unknown runtime arena must fail closed: {product:?}"
-    );
+    )?;
     assert_unmodified(&valid_runtime, &journal, &before, &before_bytes, ACTION_RUN)?;
-    assert!(matches!(
+    ensure!(matches!(
         valid_runtime.recover_and_resume(ACTION_RUN),
         Err(RuntimeError::RecoveryCannotResume { reason }) if reason == "store_missing"
-    ));
+    ))?;
     assert_unmodified(&valid_runtime, &journal, &before, &before_bytes, ACTION_RUN)
 }
 
@@ -274,16 +276,16 @@ fn standalone_slot_capture_without_step_start_is_exact_divergence() -> TestResul
     let before_bytes = postcard::to_allocvec(&before)?;
     let runtime = runtime(journal.clone())?;
     let result = runtime.recover_product(RUN);
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(RuntimeError::Recovery { ref error })
             if error == "replay divergence at step StepIdx(0): capture without active step"
-    ));
+    ))?;
     assert_unmodified(&runtime, &journal, &before, &before_bytes, RUN)?;
-    assert!(matches!(
+    ensure!(matches!(
         runtime.recover_and_resume(RUN),
         Err(RuntimeError::Recovery { ref error })
             if error == "replay divergence at step StepIdx(0): capture without active step"
-    ));
+    ))?;
     assert_unmodified(&runtime, &journal, &before, &before_bytes, RUN)
 }

@@ -1280,6 +1280,8 @@ mod diagnostic_structure_invariants {
 }
 
 mod diagnostic_code_display {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
     use core::fmt::Write;
 
@@ -1288,7 +1290,7 @@ mod diagnostic_code_display {
         let code = vb_validate::diagnostic::error_code(&ValidationError::DuplicateKey);
         let mut s = String::new();
         write!(&mut s, "{}", code)?;
-        assert_eq!(s, "E0101");
+        try_assert_eq!(s, "E0101")?;
         Ok(())
     }
 
@@ -1297,7 +1299,7 @@ mod diagnostic_code_display {
         let code = vb_validate::diagnostic::error_code(&ValidationError::HttpTriggerOutOfCore);
         let mut s = String::new();
         write!(&mut s, "{}", code)?;
-        assert_eq!(s, "E040C");
+        try_assert_eq!(s, "E040C")?;
         Ok(())
     }
 
@@ -1312,7 +1314,7 @@ mod diagnostic_code_display {
             });
         let mut s = String::new();
         write!(&mut s, "{}", code)?;
-        assert_eq!(s, "E0513");
+        try_assert_eq!(s, "E0513")?;
         Ok(())
     }
 }

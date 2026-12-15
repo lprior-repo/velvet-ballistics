@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::workflow::{
     CompiledInputConstraint, CompiledInputSlot, InputSlotKind, ResourceContract, node,
 };
@@ -102,48 +104,48 @@ fn execute(items: &[SlotValue], taint: Taint) -> TestResult {
             1,
         )
     };
-    assert_eq!(
+    try_assert_eq!(
         drive(&mut run, &mut store)?,
         RuntimeSignal::StepBudgetExhausted
-    );
+    )?;
     if let Some(first) = items.first() {
-        assert_eq!(run.pc(), StepIdx::new(1));
-        assert_eq!(run.read_slot(SlotIdx::ZERO)?, first);
-        assert_eq!(run.read_taint(SlotIdx::ZERO)?, taint);
+        try_assert_eq!(run.pc(), StepIdx::new(1))?;
+        try_assert_eq!(run.read_slot(SlotIdx::ZERO)?, first)?;
+        try_assert_eq!(run.read_taint(SlotIdx::ZERO)?, taint)?;
     } else {
-        assert_eq!(run.pc(), StepIdx::new(3));
-        assert_eq!(run.read_slot(SlotIdx::ZERO)?, &SlotValue::I64(0));
-        assert_eq!(run.read_taint(SlotIdx::ZERO)?, Taint::Clean);
+        try_assert_eq!(run.pc(), StepIdx::new(3))?;
+        try_assert_eq!(run.read_slot(SlotIdx::ZERO)?, &SlotValue::I64(0))?;
+        try_assert_eq!(run.read_taint(SlotIdx::ZERO)?, Taint::Clean)?;
     }
     let mut finished = None;
     let mut cursors = Vec::new();
     for _ in 0..12 {
         if let Ok(SlotValue::List(cursor)) = run.read_slot(SlotIdx::new(1)) {
             let state = store.list(*cursor)?;
-            assert_eq!(
+            try_assert_eq!(
                 state.first(),
                 Some(&SlotValue::I64(i64::from(source.get())))
-            );
+            )?;
             let position = state.get(1).copied().ok_or("cursor position")?;
             if cursors.last() != Some(&position) {
                 cursors.push(position);
             }
-            assert_eq!(run.read_taint(SlotIdx::new(1))?, taint);
+            try_assert_eq!(run.read_taint(SlotIdx::new(1))?, taint)?;
         } else {
-            assert_eq!(items, &[]);
-            assert_eq!(
+            try_assert_eq!(items, &[])?;
+            try_assert_eq!(
                 run.read_slot(SlotIdx::new(1)),
                 Err(vb_core::CoreError::SlotUninitialized {
                     slot: SlotIdx::new(1)
                 })
-            );
+            )?;
         }
         match drive(&mut run, &mut store)? {
             RuntimeSignal::Finished(value) => {
                 finished = Some(value);
                 break;
             }
-            other => assert_eq!(other, RuntimeSignal::StepBudgetExhausted),
+            other => try_assert_eq!(other, RuntimeSignal::StepBudgetExhausted)?,
         }
     }
     let expected = items
@@ -155,16 +157,16 @@ fn execute(items: &[SlotValue], taint: Taint) -> TestResult {
     } else {
         taint
     };
-    assert_eq!(finished, Some(expected));
-    assert_eq!(run.read_slot(SlotIdx::new(2))?, &expected);
-    assert_eq!(run.read_taint(SlotIdx::new(2))?, expected_taint);
-    assert_eq!(store.list(source)?, items);
+    try_assert_eq!(finished, Some(expected))?;
+    try_assert_eq!(run.read_slot(SlotIdx::new(2))?, &expected)?;
+    try_assert_eq!(run.read_taint(SlotIdx::new(2))?, expected_taint)?;
+    try_assert_eq!(store.list(source)?, items)?;
     let expected_cursors = if items.is_empty() {
         vec![]
     } else {
         vec![SlotValue::I64(1), SlotValue::I64(2)]
     };
-    assert_eq!(cursors, expected_cursors);
+    try_assert_eq!(cursors, expected_cursors)?;
     Ok(())
 }
 

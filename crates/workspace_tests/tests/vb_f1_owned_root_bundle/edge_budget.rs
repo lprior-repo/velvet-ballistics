@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{TestResult, checkpoint, fixture};
 use vb_core::ids::{ListId, SlotIdx};
 use vb_core::root_bundle::{OwnedRootBundle, OwnedRootBundleError};
@@ -8,7 +10,9 @@ const LIST_COUNT: usize = 16;
 const PER_LIST: usize = 65535;
 const LAST_LIST: usize = 16975;
 
-fn build_lists() -> (Vec<Box<[SlotValue]>>, Vec<Box<[Taint]>>) {
+type ListFixtures = (Vec<Box<[SlotValue]>>, Vec<Box<[Taint]>>);
+
+fn build_lists() -> ListFixtures {
     let mut lists = Vec::with_capacity(LIST_COUNT);
     let mut taints = Vec::with_capacity(LIST_COUNT);
     for i in 0..LIST_COUNT {
@@ -44,21 +48,21 @@ fn exact_one_million_edges_accepted() -> TestResult<()> {
         })
         .collect();
     let wf = fixture(16, inputs, 16, 4)?;
-    let list_ids: Vec<ListId> = (0..16_u32).map(|i| ListId::new(i)).collect();
+    let list_ids: Vec<ListId> = (0..16_u32).map(ListId::new).collect();
     let roots = build_roots(&list_ids)?;
     let roots_clone = roots.clone();
     let cp_clone = cp.clone();
     let bundle = OwnedRootBundle::new(roots, cp, &wf)?;
-    assert_eq!(bundle.roots().len(), LIST_COUNT);
+    try_assert_eq!(bundle.roots().len(), LIST_COUNT)?;
     for (i, root) in bundle.roots().iter().enumerate() {
         let expected = roots_clone.get(i).ok_or("missing root")?;
-        assert_eq!(root.0, expected.0);
-        assert_eq!(root.1, expected.1);
-        assert_eq!(root.2, expected.2);
+        try_assert_eq!(root.0, expected.0)?;
+        try_assert_eq!(root.1, expected.1)?;
+        try_assert_eq!(root.2, expected.2)?;
     }
-    assert_eq!(bundle.checkpoint(), &cp_clone);
-    assert_eq!(bundle.roots(), roots_clone.as_ref());
-    assert!(bundle.matches_workflow(&wf));
+    try_assert_eq!(bundle.checkpoint(), &cp_clone)?;
+    try_assert_eq!(bundle.roots(), roots_clone.as_ref())?;
+    ensure!(bundle.matches_workflow(&wf))?;
     Ok(())
 }
 
@@ -87,14 +91,14 @@ fn one_million_plus_one_edges_rejected() -> TestResult<()> {
         })
         .collect();
     let wf = fixture(16, inputs, 16, 4)?;
-    let list_ids: Vec<ListId> = (0..16_u32).map(|i| ListId::new(i)).collect();
+    let list_ids: Vec<ListId> = (0..16_u32).map(ListId::new).collect();
     let roots = build_roots(&list_ids)?;
     let result = OwnedRootBundle::new(roots, cp, &wf);
     let err = result.err().ok_or("expected error")?;
     match err {
         OwnedRootBundleError::GraphEdgeWorkExceeded { edges, limit } => {
-            assert_eq!(edges, 1_000_001);
-            assert_eq!(limit, 1_000_000);
+            try_assert_eq!(edges, 1_000_001)?;
+            try_assert_eq!(limit, 1_000_000)?;
         }
         other => return Err(format!("wrong: {:?}", other).into()),
     }

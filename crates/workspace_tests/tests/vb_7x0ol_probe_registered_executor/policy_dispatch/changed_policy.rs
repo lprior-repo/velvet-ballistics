@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use vb_core::action_pack::ActionPack;
 use vb_core::policy::DecisionRecord;
@@ -73,7 +75,7 @@ fn create_journal_and_artifact(
         &workflow,
         RuntimePolicy::Strict,
         &[contract],
-        &[pack.clone()],
+        std::slice::from_ref(pack),
     )?;
     Ok((journal, artifact))
 }
@@ -171,36 +173,40 @@ fn assert_decision(
                 "admission must differ from original allowed"
             );
         }
-        _ => assert!(false, "admission checked in DecisionRecord equality"),
+        _ => assert!(
+            matches!(decision.admission, PinnedAdmissionPolicy::Artifact(_)),
+            "expected artifact admission"
+        ),
     }
 }
 
 fn assert_adapter_effects(case: &TestCase) -> CaseResult<()> {
     let register_path = case.dir.path().join("register");
     let adapter = FjallRegister::open(&register_path, 8)?;
-    assert_eq!(adapter.effect_count()?, 0);
-    assert_eq!(
+    try_assert_eq!(adapter.effect_count()?, 0)?;
+    try_assert_eq!(
         adapter.value(scope())?,
         None,
         "target value must remain unset after policy denial"
-    );
+    )?;
     Ok(())
 }
 
 fn assert_stored_decisions(case: &TestCase, expected: &DecisionRecord) -> CaseResult<()> {
     let stored_decisions = read_journal_decision_events(&case.journal, case.run)?;
-    assert_eq!(
+    try_assert_eq!(
         stored_decisions.len(),
         1,
         "exactly one policy decision must be stored"
-    );
+    )?;
     let stored = stored_decisions
         .first()
         .ok_or("expected exactly one decision")?;
-    assert_eq!(
-        stored, expected,
+    try_assert_eq!(
+        stored,
+        expected,
         "stored DecisionRecord must match oracle for policy-change deny"
-    );
+    )?;
     Ok(())
 }
 

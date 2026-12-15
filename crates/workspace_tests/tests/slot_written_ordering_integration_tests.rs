@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use tempfile::TempDir;
 use vb_core::capability::CapabilitySet;
 use vb_core::value::{ConstValue, SlotValue};
@@ -190,13 +192,13 @@ fn slot_written_appears_before_next_step_started_in_evidence_stream() -> Result<
         })
         .ok_or_else(|| "StepStarted(1) should be in evidence".to_string())?;
 
-    assert!(
+    ensure!(
         slot_written_0_pos < step_started_1_pos,
         "SlotWritten(0) at position {} should appear BEFORE StepStarted(1) at position {}. Full evidence: {:?}",
         slot_written_0_pos,
         step_started_1_pos,
         events
-    );
+    )?;
     Ok(())
 }
 
@@ -249,17 +251,17 @@ fn evidence_collector_emits_slot_before_next_step_begins() -> Result<(), String>
             } if *slot == SlotIdx::new(0)
         )
     });
-    assert!(
+    ensure!(
         has_slot_written,
         "Evidence drain should contain SlotWritten(0, I64(42)). Full evidence: {:?}",
         events
-    );
+    )?;
 
-    assert!(
+    ensure!(
         run.pc().get() >= 1,
         "PC should have advanced to at least 1, got {}",
         run.pc().get()
-    );
+    )?;
     Ok(())
 }
 
@@ -310,11 +312,11 @@ fn multi_slot_node_emit_order_preserved() -> Result<(), String> {
         vb_runtime::engine::types::RuntimeSignal::Finished(SlotValue::List(page)) => page,
         other => return Err(format!("expected Finished(List(_)), got {other:?}")),
     };
-    assert_eq!(
+    try_assert_eq!(
         store.list(result_page).map_err(err)?,
         &[SlotValue::I64(10)],
         "CollectStart should emit the first bounded page"
-    );
+    )?;
 
     let events = evidence.drain();
     let slot_written_pos = events
@@ -351,16 +353,16 @@ fn multi_slot_node_emit_order_preserved() -> Result<(), String> {
         })
         .ok_or_else(|| "next step should emit StepStarted".to_string())?;
 
-    assert!(
+    ensure!(
         slot_written_pos < collect_succeeded_pos,
         "SlotWritten must precede collect StepSucceeded. Events: {:?}",
         events
-    );
-    assert!(
+    )?;
+    ensure!(
         slot_written_pos < next_step_started_pos,
         "SlotWritten must precede next step evidence. Events: {:?}",
         events
-    );
+    )?;
     Ok(())
 }
 
@@ -416,11 +418,11 @@ fn copy_node_emits_slot_written_with_correct_value() -> Result<(), String> {
         )
     });
 
-    assert!(
+    ensure!(
         slot_written.is_some(),
         "Evidence should contain SlotWritten(0, I64(77)). Events: {:?}",
         events
-    );
+    )?;
     Ok(())
 }
 
@@ -494,21 +496,21 @@ fn replay_restores_slot_values_in_correct_sequence_order() -> Result<(), String>
 
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
-    assert!(
+    ensure!(
         result.is_ok(),
         "recover_full_journal should succeed: {:?}",
         result
-    );
+    )?;
 
     let replayed = result.map_err(err)?;
 
-    assert_eq!(
+    try_assert_eq!(
         replayed.len(),
         events.len(),
         "replayed events should contain all {} events, got {}",
         events.len(),
         replayed.len()
-    );
+    )?;
 
     let slot_written_seqs: Vec<EventSeq> = replayed
         .iter()
@@ -525,11 +527,11 @@ fn replay_restores_slot_values_in_correct_sequence_order() -> Result<(), String>
         .iter()
         .zip(slot_written_seqs.iter().skip(1))
     {
-        assert!(
+        ensure!(
             prev.get() < next.get(),
             "SlotWrittenEvent seq numbers should be strictly increasing: {:?}",
             slot_written_seqs
-        );
+        )?;
     }
     Ok(())
 }
@@ -574,21 +576,21 @@ fn snapshot_plus_tail_replays_tail_slot_writes_after_snapshot() -> Result<(), St
 
     let result = recover_snapshot_plus_tail(&snapshot, &tail_events, &mut tracker, &[]);
 
-    assert!(
+    ensure!(
         result.is_ok(),
         "recover_snapshot_plus_tail should succeed: {:?}",
         result
-    );
+    )?;
 
     let replayed = result.map_err(err)?;
 
-    assert_eq!(
+    try_assert_eq!(
         replayed.len(),
         tail_events.len(),
         "replayed tail should contain all {} events, got {}",
         tail_events.len(),
         replayed.len()
-    );
+    )?;
 
     let has_tail_slot_write = replayed.iter().any(|e| {
         matches!(
@@ -600,11 +602,11 @@ fn snapshot_plus_tail_replays_tail_slot_writes_after_snapshot() -> Result<(), St
             } if seq.get() == 5 && slot.get() == 1
         )
     });
-    assert!(
+    ensure!(
         has_tail_slot_write,
         "replayed events should contain tail SlotWrittenEvent(seq=5). Replayed: {:?}",
         replayed
-    );
+    )?;
     Ok(())
 }
 
@@ -640,16 +642,16 @@ fn replay_detects_decreasing_step_indices() -> Result<(), String> {
 
     match result {
         Err(RecoveryError::ReplayDivergence { step, detail }) => {
-            assert_eq!(
+            try_assert_eq!(
                 step,
                 StepIdx::new(1),
                 "ReplayDivergence should report the decreasing step"
-            );
-            assert!(
+            )?;
+            ensure!(
                 detail.contains("before"),
                 "detail should mention ordering violation: {}",
                 detail
-            );
+            )?;
         }
         other => {
             return Err(format!(
@@ -709,8 +711,8 @@ fn replay_blocks_duplicate_action_completion() -> Result<(), String> {
 
     match result {
         Err(RecoveryError::NonIdempotentActionBlocked { action, step }) => {
-            assert_eq!(action, action_id);
-            assert_eq!(step, StepIdx::ZERO);
+            try_assert_eq!(action, action_id)?;
+            try_assert_eq!(step, StepIdx::ZERO)?;
         }
         other => {
             return Err(format!(
@@ -762,21 +764,21 @@ fn snapshot_captures_all_preceding_slot_writes() -> Result<(), String> {
 
     let result = recover_snapshot_plus_tail(&snapshot, &tail_events, &mut tracker, &[]);
 
-    assert!(
+    ensure!(
         result.is_ok(),
         "recover_snapshot_plus_tail should succeed: {:?}",
         result
-    );
+    )?;
 
     let replayed = result.map_err(err)?;
 
     for event in &tail_events {
-        assert!(
+        ensure!(
             replayed.contains(event),
             "tail event {:?} should be in replayed events: {:?}",
             event,
             replayed
-        );
+        )?;
     }
     Ok(())
 }
@@ -817,12 +819,12 @@ fn corrupt_snapshot_seq_fails_gracefully() -> Result<(), String> {
 
     match result {
         Err(RecoveryError::ReplayDivergence { step, detail }) => {
-            assert_eq!(step, StepIdx::ZERO);
-            assert!(
+            try_assert_eq!(step, StepIdx::ZERO)?;
+            ensure!(
                 detail.contains("5"),
                 "detail should mention the violating seq: {}",
                 detail
-            );
+            )?;
         }
         other => {
             return Err(format!(
@@ -860,11 +862,11 @@ fn tail_seq_equal_to_snapshot_seq_fails() -> Result<(), String> {
 
     match result {
         Err(RecoveryError::ReplayDivergence { detail, .. }) => {
-            assert!(
+            ensure!(
                 detail.contains("10") && detail.contains("not after"),
                 "detail should mention seq comparison failure: {}",
                 detail
-            );
+            )?;
         }
         other => {
             return Err(format!(
@@ -887,10 +889,11 @@ fn recover_full_journal_returns_no_recovery_data_when_journal_is_empty() -> Resu
 
     match result {
         Err(RecoveryError::NoRecoveryData { run }) => {
-            assert_eq!(
-                run, nonexistent_run,
+            try_assert_eq!(
+                run,
+                nonexistent_run,
                 "NoRecoveryData should report the correct run ID"
-            );
+            )?;
         }
         other => {
             return Err(format!(
@@ -926,7 +929,7 @@ fn recover_full_journal_returns_no_recovery_data_for_wrong_run() -> Result<(), S
 
     match result {
         Err(RecoveryError::NoRecoveryData { run }) => {
-            assert_eq!(run, run_b, "NoRecoveryData should report run B as missing");
+            try_assert_eq!(run, run_b, "NoRecoveryData should report run B as missing")?;
         }
         other => {
             return Err(format!(
@@ -947,14 +950,14 @@ fn replay_events_handles_empty_slice() -> Result<(), String> {
 
     let result = replay_events(&events, &mut tracker, &[]);
 
-    assert!(
+    ensure!(
         result.is_ok(),
         "replay_events should succeed on empty slice"
-    );
-    assert!(
+    )?;
+    ensure!(
         result.map_err(err)?.is_empty(),
         "replay of empty slice should be empty"
-    );
+    )?;
     Ok(())
 }
 
@@ -1010,15 +1013,15 @@ fn replay_events_filters_older_attempts() -> Result<(), String> {
 
     let result = replay_events(&events, &mut tracker, &[]);
 
-    assert!(result.is_ok(), "replay_events should succeed: {:?}", result);
+    ensure!(result.is_ok(), "replay_events should succeed: {:?}", result)?;
 
     let replayed = result.map_err(err)?;
 
-    assert_eq!(
+    try_assert_eq!(
         replayed.len(),
         events.len(),
         "all events should be in replayed output (filtered by attempt in logic)"
-    );
+    )?;
     Ok(())
 }
 
@@ -1043,11 +1046,11 @@ fn recover_full_journal_with_single_event() -> Result<(), String> {
 
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
 
-    assert!(result.is_ok(), "recover should succeed: {:?}", result);
-    assert_eq!(
+    ensure!(result.is_ok(), "recover should succeed: {:?}", result)?;
+    try_assert_eq!(
         result.map_err(err)?.len(),
         1,
         "single event journal should replay to single event"
-    );
+    )?;
     Ok(())
 }

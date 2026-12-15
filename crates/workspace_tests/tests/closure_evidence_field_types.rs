@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::process;
@@ -24,16 +26,15 @@ fn setup_test(name: &str) -> TestResult<TestFixture> {
     let abs_bin_dir = fs::canonicalize(&bin_dir)?;
 
     let bd_path = abs_bin_dir.join("bd");
-    let script = format!(
-        "#!/bin/sh\n\
-        echo \"$PWD\" > \"${{BD_CWD_CAPTURE}}\"\n\
+    let script = "#!/bin/sh\n\
+        echo \"$PWD\" > \"${BD_CWD_CAPTURE}\"\n\
         for arg in \"$@\"; do\n\
-          printf '%s\\n' \"$arg\" >> \"${{BD_ARGS_CAPTURE}}\"\n\
+          printf '%s\\n' \"$arg\" >> \"${BD_ARGS_CAPTURE}\"\n\
         done\n\
         case \"$1\" in\n\
           list)\n\
-            if [ \"${{BD_RESPONSE}}\" != \"\" ]; then\n\
-              /usr/bin/cat \"${{BD_RESPONSE}}\"\n\
+            if [ \"${BD_RESPONSE}\" != \"\" ]; then\n\
+              /usr/bin/cat \"${BD_RESPONSE}\"\n\
             else\n\
               echo '[]'\n\
             fi\n\
@@ -42,7 +43,7 @@ fn setup_test(name: &str) -> TestResult<TestFixture> {
             exit 1\n\
             ;;\n\
         esac\n"
-    );
+        .to_string();
     fs::write(&bd_path, script)?;
     fs::set_permissions(&bd_path, PermissionsExt::from_mode(0o755))?;
 
@@ -162,12 +163,14 @@ fn baseline_valid_row_passes() -> TestResult {
     let bd_response = write_bd_response(&fixture.dir, "vb-test.1")?;
     let (code, stdout, stderr) = run_checker(&fixture, &bd_response, &manifest)?;
 
-    assert_eq!(
-        code, 0,
+    try_assert_eq!(
+        code,
+        0,
         "baseline should pass. exit: {}, stderr: {}",
-        code, stderr
-    );
-    assert!(stdout.contains("VB_JPQ7_CLOSURE_EVIDENCE_PASS"));
+        code,
+        stderr
+    )?;
+    ensure!(stdout.contains("VB_JPQ7_CLOSURE_EVIDENCE_PASS"))?;
     cleanup_test(fixture);
     Ok(())
 }
@@ -179,16 +182,18 @@ fn raw_log_path_number_zero_fails() -> TestResult {
         run_with_type_error(&fixture, "raw_log_path", serde_json::json!(0))?;
     let combined = format!("{}{}", stdout, stderr);
 
-    assert_eq!(
-        code, 1,
+    try_assert_eq!(
+        code,
+        1,
         "expected exit 1, got {}. combined: {}",
-        code, combined
-    );
-    assert!(
+        code,
+        combined
+    )?;
+    ensure!(
         combined.contains("raw_log_path") && combined.contains("must be string"),
         "should report field-specific type error for raw_log_path"
-    );
-    assert!(!stdout.contains("VB_JPQ7_CLOSURE_EVIDENCE_PASS"));
+    )?;
+    ensure!(!stdout.contains("VB_JPQ7_CLOSURE_EVIDENCE_PASS"))?;
     cleanup_test(fixture);
     Ok(())
 }
@@ -200,11 +205,11 @@ fn raw_log_path_boolean_false_fails() -> TestResult {
         run_with_type_error(&fixture, "raw_log_path", serde_json::json!(false))?;
     let combined = format!("{}{}", stdout, stderr);
 
-    assert_eq!(code, 1, "expected exit 1, got {}", code);
-    assert!(
+    try_assert_eq!(code, 1, "expected exit 1, got {}", code)?;
+    ensure!(
         combined.contains("raw_log_path") && combined.contains("must be string"),
         "should report field-specific type error for raw_log_path"
-    );
+    )?;
     cleanup_test(fixture);
     Ok(())
 }
@@ -216,11 +221,11 @@ fn raw_log_path_empty_array_fails() -> TestResult {
         run_with_type_error(&fixture, "raw_log_path", serde_json::json!([]))?;
     let combined = format!("{}{}", stdout, stderr);
 
-    assert_eq!(code, 1, "expected exit 1, got {}", code);
-    assert!(
+    try_assert_eq!(code, 1, "expected exit 1, got {}", code)?;
+    ensure!(
         combined.contains("raw_log_path") && combined.contains("must be string"),
         "should report field-specific type error for raw_log_path"
-    );
+    )?;
     cleanup_test(fixture);
     Ok(())
 }
@@ -232,11 +237,11 @@ fn raw_log_path_empty_object_fails() -> TestResult {
         run_with_type_error(&fixture, "raw_log_path", serde_json::json!({}))?;
     let combined = format!("{}{}", stdout, stderr);
 
-    assert_eq!(code, 1, "expected exit 1, got {}", code);
-    assert!(
+    try_assert_eq!(code, 1, "expected exit 1, got {}", code)?;
+    ensure!(
         combined.contains("raw_log_path") && combined.contains("must be string"),
         "should report field-specific type error for raw_log_path"
-    );
+    )?;
     cleanup_test(fixture);
     Ok(())
 }
@@ -247,11 +252,11 @@ fn bead_id_number_fails() -> TestResult {
     let (code, stdout, stderr) = run_with_type_error(&fixture, "bead_id", serde_json::json!(123))?;
     let combined = format!("{}{}", stdout, stderr);
 
-    assert_eq!(code, 1, "expected exit 1, got {}", code);
-    assert!(
+    try_assert_eq!(code, 1, "expected exit 1, got {}", code)?;
+    ensure!(
         combined.contains("bead_id") && combined.contains("must be string"),
         "should report field-specific type error for bead_id"
-    );
+    )?;
     cleanup_test(fixture);
     Ok(())
 }
@@ -262,11 +267,11 @@ fn command_boolean_fails() -> TestResult {
     let (code, stdout, stderr) = run_with_type_error(&fixture, "command", serde_json::json!(true))?;
     let combined = format!("{}{}", stdout, stderr);
 
-    assert_eq!(code, 1, "expected exit 1, got {}", code);
-    assert!(
+    try_assert_eq!(code, 1, "expected exit 1, got {}", code)?;
+    ensure!(
         combined.contains("command") && combined.contains("must be string"),
         "should report field-specific type error for command"
-    );
+    )?;
     cleanup_test(fixture);
     Ok(())
 }
@@ -277,11 +282,11 @@ fn cwd_array_fails() -> TestResult {
     let (code, stdout, stderr) = run_with_type_error(&fixture, "cwd", serde_json::json!(["."]))?;
     let combined = format!("{}{}", stdout, stderr);
 
-    assert_eq!(code, 1, "expected exit 1, got {}", code);
-    assert!(
+    try_assert_eq!(code, 1, "expected exit 1, got {}", code)?;
+    ensure!(
         combined.contains("cwd") && combined.contains("must be string"),
         "should report field-specific type error for cwd"
-    );
+    )?;
     cleanup_test(fixture);
     Ok(())
 }
@@ -296,11 +301,11 @@ fn commit_sha_object_fails() -> TestResult {
     )?;
     let combined = format!("{}{}", stdout, stderr);
 
-    assert_eq!(code, 1, "expected exit 1, got {}", code);
-    assert!(
+    try_assert_eq!(code, 1, "expected exit 1, got {}", code)?;
+    ensure!(
         combined.contains("commit_sha") && combined.contains("must be string"),
         "should report field-specific type error for commit_sha"
-    );
+    )?;
     cleanup_test(fixture);
     Ok(())
 }
@@ -312,11 +317,11 @@ fn tool_version_null_is_missing() -> TestResult {
         run_with_type_error(&fixture, "tool_version", serde_json::json!(null))?;
     let combined = format!("{}{}", stdout, stderr);
 
-    assert_eq!(code, 1, "expected exit 1, got {}", code);
-    assert!(
+    try_assert_eq!(code, 1, "expected exit 1, got {}", code)?;
+    ensure!(
         combined.contains("tool_version") && combined.contains("missing required field"),
         "null should be reported as missing"
-    );
+    )?;
     cleanup_test(fixture);
     Ok(())
 }
@@ -328,11 +333,11 @@ fn timestamp_whitespace_is_missing() -> TestResult {
         run_with_type_error(&fixture, "timestamp", serde_json::json!("   "))?;
     let combined = format!("{}{}", stdout, stderr);
 
-    assert_eq!(code, 1, "expected exit 1, got {}", code);
-    assert!(
+    try_assert_eq!(code, 1, "expected exit 1, got {}", code)?;
+    ensure!(
         combined.contains("timestamp") && combined.contains("missing required field"),
         "whitespace should be reported as missing"
-    );
+    )?;
     cleanup_test(fixture);
     Ok(())
 }
@@ -344,11 +349,11 @@ fn exit_code_string_still_rejected_by_integer_check() -> TestResult {
         run_with_type_error(&fixture, "exit_code", serde_json::json!("0"))?;
     let combined = format!("{}{}", stdout, stderr);
 
-    assert_eq!(code, 1, "expected exit 1, got {}", code);
-    assert!(
+    try_assert_eq!(code, 1, "expected exit 1, got {}", code)?;
+    ensure!(
         combined.contains("exit_code must be integer"),
         "exit_code string should fail dedicated integer check"
-    );
+    )?;
     cleanup_test(fixture);
     Ok(())
 }

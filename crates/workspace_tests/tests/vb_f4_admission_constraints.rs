@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::input_validation::InputValueIssue;
 use vb_core::root_bundle::{OwnedRootBundle, OwnedRootBundleError};
 use vb_core::{
@@ -48,8 +50,8 @@ fn nullable_scalar_is_accepted_by_scalar_and_owned_admission() -> TestResult {
         store.checkpoint_v1(),
         &workflow,
     )?;
-    assert_eq!(scalar.inputs(), &[(slot, SlotValue::Null)]);
-    assert_eq!(owned.root(slot), Some((SlotValue::Null, Taint::Clean)));
+    try_assert_eq!(scalar.inputs(), &[(slot, SlotValue::Null)])?;
+    try_assert_eq!(owned.root(slot), Some((SlotValue::Null, Taint::Clean)))?;
     Ok(())
 }
 
@@ -57,13 +59,13 @@ fn nullable_scalar_is_accepted_by_scalar_and_owned_admission() -> TestResult {
 fn required_optional_and_scalar_defaults_match_across_admission_paths() -> TestResult {
     let required = workflow("number")?;
     let store = ValueStore::with_max_slots(required.resource_contract().max_slots);
-    assert!(matches!(
+    ensure!(matches!(
         record(&required, Box::from([])),
         Err(JournalError::InputSchemaMismatch)
-    ));
-    assert!(
+    ))?;
+    ensure!(
         matches!(OwnedRootBundle::new(Box::from([]), store.checkpoint_v1(), &required), Err(OwnedRootBundleError::RootSlotMissing { slot: missing }) if missing == slot(&required)?)
-    );
+    )?;
     for (schema, expected) in [
         ("{is: number, optional: true}", None),
         ("{is: number, default: 7}", Some(SlotValue::I64(7))),
@@ -73,8 +75,8 @@ fn required_optional_and_scalar_defaults_match_across_admission_paths() -> TestR
         let scalar = record(&workflow, Box::from([]))?;
         let store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
         let owned = OwnedRootBundle::new(Box::from([]), store.checkpoint_v1(), &workflow)?;
-        assert_eq!(scalar.inputs().first().map(|(_, value)| *value), expected);
-        assert_eq!(owned.root(slot).map(|(value, _)| value), expected);
+        try_assert_eq!(scalar.inputs().first().map(|(_, value)| *value), expected)?;
+        try_assert_eq!(owned.root(slot).map(|(value, _)| value), expected)?;
     }
     Ok(())
 }
@@ -93,13 +95,13 @@ fn numeric_bounds_are_inclusive_and_reject_before_retention() -> TestResult {
         )?;
     }
     for value in [0, 11] {
-        assert!(matches!(
+        ensure!(matches!(
             record(&workflow, Box::from([(slot, SlotValue::I64(value))])),
             Err(JournalError::InputSchemaMismatch)
-        ));
-        assert!(
+        ))?;
+        ensure!(
             matches!(OwnedRootBundle::new(Box::from([(slot, SlotValue::I64(value), Taint::Clean)]), store.checkpoint_v1(), &workflow), Err(OwnedRootBundleError::RootConstraintMismatch { slot: failed, issue: InputValueIssue::Bounds }) if failed == slot)
-        );
+        )?;
     }
     Ok(())
 }
@@ -123,9 +125,9 @@ fn owned_text_bounds_measure_utf8_bytes() -> TestResult {
         if accepted {
             result?;
         } else {
-            assert!(
+            ensure!(
                 matches!(result, Err(OwnedRootBundleError::RootConstraintMismatch { slot: failed, issue: InputValueIssue::Bounds }) if failed == slot)
-            );
+            )?;
         }
     }
     Ok(())
@@ -153,9 +155,9 @@ fn owned_list_checks_length_and_element_kind() -> TestResult {
             &workflow,
         );
         if let Some(expected) = issue {
-            assert!(
+            ensure!(
                 matches!(result, Err(OwnedRootBundleError::RootConstraintMismatch { slot: failed, issue }) if failed == slot && issue == expected)
-            );
+            )?;
         } else {
             result?;
         }
@@ -170,9 +172,9 @@ fn closed_empty_object_schema_rejects_extra_fields() -> TestResult {
     let mut store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
     let key = store.insert_symbol("unexpected")?;
     let object = store.insert_object(Box::from([ObjectField::clean(key, SlotValue::I64(1))]))?;
-    assert!(
+    ensure!(
         matches!(OwnedRootBundle::new(Box::from([(slot, SlotValue::Object(object), Taint::Clean)]), store.checkpoint_v1(), &workflow), Err(OwnedRootBundleError::RootConstraintMismatch { slot: failed, issue: InputValueIssue::ExtraField }) if failed == slot)
-    );
+    )?;
     Ok(())
 }
 
@@ -194,7 +196,7 @@ fn owned_projection_binding_compares_retained_constraints() -> TestResult {
         .constraint
         .max = Some(9);
     let changed = CompiledWorkflow::try_from_parts(parts)?;
-    assert!(!owned.matches_workflow(&changed));
-    assert!(owned.matches_workflow(&workflow));
+    ensure!(!owned.matches_workflow(&changed))?;
+    ensure!(owned.matches_workflow(&workflow))?;
     Ok(())
 }

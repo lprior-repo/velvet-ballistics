@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::{RUN, TestResult, cut, runtime};
 use std::{
     path::Path,
@@ -124,7 +126,7 @@ impl Case {
                 &journal,
                 &workflow,
                 RuntimePolicy::Strict,
-                &[contract.clone()],
+                std::slice::from_ref(&contract),
             )?;
             let mut live = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
             live.submit_direct_with_inputs_grants_and_contracts(
@@ -162,7 +164,7 @@ impl Case {
         let fault = Arc::new(cut::CutJournal::new(journal.clone(), mode, baseline));
         let mut live = super::runtime_with_budget(fault.clone(), tick_budget)?;
         live.recover_and_resume(RUN)?;
-        assert_eq!(pending(&mut live)?, self.ticket);
+        try_assert_eq!(pending(&mut live)?, self.ticket)?;
         Ok((journal, fault, live))
     }
 
@@ -235,7 +237,9 @@ pub(super) fn failure() -> ActionFailure {
     ActionFailureCode::Timeout.into()
 }
 
-pub(super) fn rows(path: &Path) -> TestResult<Vec<(String, Vec<u8>, Vec<u8>)>> {
+type JournalRows = Vec<(String, Vec<u8>, Vec<u8>)>;
+
+pub(super) fn rows(path: &Path) -> TestResult<JournalRows> {
     let database = fjall::Database::builder(path).open()?;
     let mut rows = Vec::new();
     for name in FjallJournal::declared_keyspaces() {

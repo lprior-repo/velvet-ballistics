@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "vb_f2_signal_body_results/support.rs"]
 mod support;
 use support::*;
@@ -16,12 +18,12 @@ fn workflow(body: &str, check: &str) -> String {
 fn ordered_results_publish_a_real_step_value() -> TestResult {
     let yaml = "version: velvet-ballistics/v1\nname: ordered_declared\nwhen: {manual: {}}\ninputs: {items: {is: list, of: number, max: 3}}\nsteps:\n  - id: loop\n    for_each:\n      variable: entry\n      input: $input.items\n      steps:\n        - id: projected\n          set: {output: projected, value: '$entry'}\n  - id: done\n    finish: {result: '$step.loop'}\n";
     let plan = vb_compile::compile_workflow(yaml.as_bytes())?;
-    assert!(
+    ensure!(
         plan.to_parts()
             .nodes
             .iter()
             .any(|n| matches!(n.kind, K::ForEachJoin { .. }))
-    );
+    )?;
     Ok(())
 }
 
@@ -33,8 +35,8 @@ fn named_lists_preserve_order_and_original_source_at_runtime() -> TestResult {
     );
     for quantum in [1, 64] {
         let outcome = execute(&yaml, quantum, None)?;
-        assert_eq!(outcome.value, SlotValue::Bool(true));
-        assert_eq!(
+        try_assert_eq!(outcome.value, SlotValue::Bool(true))?;
+        try_assert_eq!(
             outcome
                 .events
                 .iter()
@@ -44,9 +46,9 @@ fn named_lists_preserve_order_and_original_source_at_runtime() -> TestResult {
                 ))
                 .count(),
             1
-        );
-        assert_eq!(outcome.asks, 0);
-        assert_eq!(outcome.waits, 0);
+        )?;
+        try_assert_eq!(outcome.asks, 0)?;
+        try_assert_eq!(outcome.waits, 0)?;
     }
     Ok(())
 }
@@ -66,7 +68,7 @@ fn positive_at_once_is_a_serial_upper_bound() -> TestResult {
                 quantum,
                 None,
             )?;
-            assert_eq!(outcome.value, SlotValue::Bool(true));
+            try_assert_eq!(outcome.value, SlotValue::Bool(true))?;
         }
     }
     Ok(())
@@ -107,8 +109,8 @@ fn empty_sources_and_empty_or_nonproducing_bodies_have_exact_results() -> TestRe
         .replace("xs: [3, 1, 2]", &format!("xs: {values}"));
         for quantum in [1, 64] {
             let outcome = execute(&yaml, quantum, None)?;
-            assert_eq!(outcome.value, SlotValue::Bool(true));
-            assert_eq!(outcome.waits, 0);
+            try_assert_eq!(outcome.value, SlotValue::Bool(true))?;
+            try_assert_eq!(outcome.waits, 0)?;
         }
     }
     Ok(())
@@ -133,7 +135,7 @@ fn null_and_list_body_values_are_neither_filtered_nor_flattened() -> TestResult 
             check,
         );
         for quantum in [1, 64] {
-            assert_eq!(execute(&yaml, quantum, None)?.value, SlotValue::Bool(true));
+            try_assert_eq!(execute(&yaml, quantum, None)?.value, SlotValue::Bool(true))?;
         }
     }
     Ok(())
@@ -151,7 +153,7 @@ fn nested_iteration_variables_and_accessor_sources_can_hold_lists() -> TestResul
     ).replace("vars: {xs: [3, 1, 2]}", "vars: {xs: [3, 1, 2], config: {values: [6, 2]}}");
     for source in [&yaml, &accessor] {
         for quantum in [1, 64] {
-            assert_eq!(execute(source, quantum, None)?.value, SlotValue::Bool(true));
+            try_assert_eq!(execute(source, quantum, None)?.value, SlotValue::Bool(true))?;
         }
     }
     Ok(())
@@ -164,7 +166,7 @@ fn a_prior_aggregate_is_a_list_source_and_a_later_body_producer_wins() -> TestRe
         "count($step.loop) == 3 and $step.loop.0 == 7 and $step.loop.2 == 7 and $step.first.0 == 3 and $step.first.2 == 2",
     );
     for quantum in [1, 64] {
-        assert_eq!(execute(&yaml, quantum, None)?.value, SlotValue::Bool(true));
+        try_assert_eq!(execute(&yaml, quantum, None)?.value, SlotValue::Bool(true))?;
     }
     Ok(())
 }
@@ -186,7 +188,7 @@ fn conditional_last_producer_uses_the_last_executed_value_each_iteration() -> Te
             },
         );
         for quantum in [1, 64] {
-            assert_eq!(execute(&yaml, quantum, None)?.value, SlotValue::Bool(true));
+            try_assert_eq!(execute(&yaml, quantum, None)?.value, SlotValue::Bool(true))?;
         }
     }
     Ok(())
@@ -204,7 +206,7 @@ fn reduce_rejects_a_for_each_list_as_its_numeric_accumulator() -> TestResult {
             ),
             "true",
         );
-        assert_eq!(
+        try_assert_eq!(
             vb_compile::compile_workflow(yaml.as_bytes()),
             Err(vb_compile::CompileErrors(vec![
                 vb_compile::CompileError::StepFieldShape {
@@ -213,7 +215,7 @@ fn reduce_rejects_a_for_each_list_as_its_numeric_accumulator() -> TestResult {
                     expected: "a set value preserving the accumulator type",
                 }
             ]))
-        );
+        )?;
     }
     Ok(())
 }

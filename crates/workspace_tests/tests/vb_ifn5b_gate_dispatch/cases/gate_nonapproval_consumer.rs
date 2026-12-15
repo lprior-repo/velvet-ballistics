@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 
 #[test]
@@ -139,7 +141,7 @@ fn refuse_nonapproval(run_number: u64, decision: GateDecision) -> TestResult {
         operator_trust: Some(vb_core::manual_gate::OperatorTrust::InProcessCaller),
         bound_receipt: None,
     };
-    assert!(denial.is_structurally_valid());
+    ensure!(denial.is_structurally_valid())?;
     journal.append_strict(&JournalEvent::GateOpenedBoundEvent {
         run,
         seq: opening_seq,
@@ -160,13 +162,13 @@ fn refuse_nonapproval(run_number: u64, decision: GateDecision) -> TestResult {
             _ => None,
         })
         .ok_or("durable gate opening missing")?;
-    assert_eq!(opening.0, &gate);
-    assert_eq!(opening.1, opening_seq);
-    assert_eq!(denial.record.decision, Some(decision));
-    assert_eq!(
+    try_assert_eq!(opening.0, &gate)?;
+    try_assert_eq!(opening.1, opening_seq)?;
+    try_assert_eq!(denial.record.decision, Some(decision))?;
+    try_assert_eq!(
         denial.record.outcome,
         vb_core::manual_gate::GateOutcome::from_decision(decision)
-    );
+    )?;
 
     let approver = denial
         .record
@@ -212,20 +214,20 @@ fn refuse_nonapproval(run_number: u64, decision: GateDecision) -> TestResult {
         digest: GateDigest::from_bytes([0; 32]),
     };
     approval.digest = vb_runtime::manual_gate::compute_bound_receipt_digest(&approval)?;
-    assert!(vb_runtime::manual_gate::verify_bound_receipt(
+    ensure!(vb_runtime::manual_gate::verify_bound_receipt(
         &approval, opening.0
-    )?);
+    )?)?;
 
     let register = catalog.issue_register_grant(&artifact, ticket, scope())?;
     let params = super::gate_cold_recovery::scoped_params(action, approval.digest)?;
     let bound =
         catalog.issue_scoped_grant_for_bound_gate(&artifact, &register, params, &approval)?;
-    assert_eq!(
+    try_assert_eq!(
         bound.authority(),
         vb_core::ScopedGrantAuthority::BoundGate {
             receipt_digest: approval.digest
         }
-    );
+    )?;
     let dispatch = super::gate_cold_recovery::dispatch_context(&artifact, ticket)?;
     let mut adapter = FjallRegister::open(&dir.join("register"), 8)?;
     let before = DispatchSnapshot {

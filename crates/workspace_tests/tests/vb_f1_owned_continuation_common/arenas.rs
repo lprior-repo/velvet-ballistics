@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::support::{ROOT, TAINTS, TestResult, VALUES};
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::value_store::ObjectField;
@@ -29,15 +31,15 @@ fn build(workflow: &CompiledWorkflow, seed: Vec<u8>) -> TestResult<(ValueStore, 
         Taint::Secret,
     )]))?;
     let middle = store.insert_list(Box::from([SlotValue::Blob(blob)]))?;
-    assert_eq!(object, vb_core::ObjectId::new(0));
-    assert_eq!(middle, vb_core::ListId::new(1));
+    try_assert_eq!(object, vb_core::ObjectId::new(0))?;
+    try_assert_eq!(middle, vb_core::ListId::new(1))?;
     let root = store.insert_list_with_taint(
         VALUES.to_vec().into_boxed_slice(),
         TAINTS.to_vec().into_boxed_slice(),
     )?;
-    assert_eq!(root, ROOT);
+    try_assert_eq!(root, ROOT)?;
     let input = workflow.input_slots().first().ok_or("input missing")?;
-    assert_eq!(input.kind, InputSlotKind::List);
+    try_assert_eq!(input.kind, InputSlotKind::List)?;
     Ok((store, input.slot))
 }
 

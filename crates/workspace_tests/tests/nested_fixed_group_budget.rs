@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::engine::StepBudget;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{RunId, StepIdx};
@@ -172,18 +174,18 @@ fn assert_nested_budget(budget_size: u64) -> Result<(), Box<dyn std::error::Erro
             finished = Some(list);
             break;
         }
-        assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+        try_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted)?;
     }
     let result = finished.ok_or("nested fixed group did not finish")?;
-    assert_eq!(store.list(result)?, &[SlotValue::I64(10)]);
-    assert_eq!(
+    try_assert_eq!(store.list(result)?, &[SlotValue::I64(10)])?;
+    try_assert_eq!(
         run.read_taint(vb_core::ids::SlotIdx::new(2))?,
         vb_core::value::Taint::Clean
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         run.step_state(StepIdx::new(1))?,
         vb_core::StepState::Succeeded
-    );
+    )?;
 
     let events = evidence.drain();
     let started_steps: Vec<_> = events
@@ -193,7 +195,7 @@ fn assert_nested_budget(budget_size: u64) -> Result<(), Box<dyn std::error::Erro
             _ => None,
         })
         .collect();
-    assert_eq!(
+    try_assert_eq!(
         started_steps,
         vec![
             StepIdx::new(0),
@@ -206,14 +208,14 @@ fn assert_nested_budget(budget_size: u64) -> Result<(), Box<dyn std::error::Erro
             StepIdx::new(8),
             StepIdx::new(9),
         ]
-    );
-    assert_eq!(count_started(&events, StepIdx::new(1)), 1);
-    assert_eq!(count_succeeded(&events, StepIdx::new(1)), 1);
-    assert_eq!(count_started(&events, StepIdx::new(2)), 1);
-    assert_eq!(count_succeeded(&events, StepIdx::new(2)), 1);
-    assert_eq!(count_started(&events, StepIdx::new(4)), 0);
-    assert_eq!(count_written(&events, vb_core::ids::SlotIdx::new(0)), 1);
-    assert!(events.iter().any(|event| matches!(
+    )?;
+    try_assert_eq!(count_started(&events, StepIdx::new(1)), 1)?;
+    try_assert_eq!(count_succeeded(&events, StepIdx::new(1)), 1)?;
+    try_assert_eq!(count_started(&events, StepIdx::new(2)), 1)?;
+    try_assert_eq!(count_succeeded(&events, StepIdx::new(2)), 1)?;
+    try_assert_eq!(count_started(&events, StepIdx::new(4)), 0)?;
+    try_assert_eq!(count_written(&events, vb_core::ids::SlotIdx::new(0)), 1)?;
+    ensure!(events.iter().any(|event| matches!(
         event,
         EvidenceEvent::SlotWritten {
             slot,
@@ -221,7 +223,7 @@ fn assert_nested_budget(budget_size: u64) -> Result<(), Box<dyn std::error::Erro
             taint: vb_core::value::Taint::Clean,
             ..
         } if *slot == vb_core::ids::SlotIdx::new(0)
-    )));
+    )))?;
     Ok(())
 }
 

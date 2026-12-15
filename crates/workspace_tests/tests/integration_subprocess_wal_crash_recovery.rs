@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 #[path = "bin/wal_crash_helper.rs"]
 mod wal_crash_helper;
 
@@ -78,19 +80,19 @@ impl Drop for HelperChild {
 }
 
 fn assert_live_journal(path: &Path, child: &mut Child) -> TestResult {
-    assert_eq!(
+    try_assert_eq!(
         child.try_wait()?,
         None,
         "commit child must still be running"
-    );
+    )?;
     match FjallJournal::open(path, None) {
         Err(JournalError::ProcessLockHeld {
             holder_pid,
             path: lock_path,
             ..
         }) => {
-            assert_eq!(holder_pid, Some(child.id()));
-            assert_eq!(&*lock_path, path.join(".process.lock").as_path());
+            try_assert_eq!(holder_pid, Some(child.id()))?;
+            try_assert_eq!(&*lock_path, path.join(".process.lock").as_path())?;
         }
         Err(JournalError::Fjall(fjall::Error::Locked)) => {}
         Err(error) => return Err(format!("unexpected live-lock result: {error}").into()),
@@ -99,7 +101,7 @@ fn assert_live_journal(path: &Path, child: &mut Child) -> TestResult {
     let holder: u32 = std::fs::read_to_string(path.join(".process.lock"))?
         .trim()
         .parse()?;
-    assert_eq!(holder, child.id());
+    try_assert_eq!(holder, child.id())?;
     Ok(())
 }
 
@@ -117,12 +119,12 @@ fn in_process_strict_commit_survives_fresh_handle_replay() -> TestResult {
     }
     let journal = ReadOnlyJournal::open_inspect_view(dir.path())?;
     let replayed = journal.events_for_run(RunId::new(1))?;
-    assert_eq!(u32::try_from(replayed.len())?, commit_count);
-    assert_eq!(
+    try_assert_eq!(u32::try_from(replayed.len())?, commit_count)?;
+    try_assert_eq!(
         replayed.last().ok_or("nonempty replay")?.seq().get(),
         u64::from(commit_count.checked_sub(1).ok_or("nonzero count")?)
-    );
-    assert_eq!(replayed, expected);
+    )?;
+    try_assert_eq!(replayed, expected)?;
     Ok(())
 }
 
@@ -138,22 +140,22 @@ fn subprocess_wal_kill_then_reopen_recovers_all_events() -> TestResult {
         path: dir.path().to_owned(),
         count: commit_count,
     })?;
-    assert_eq!(
+    try_assert_eq!(
         writer.response()?,
         HelperResponse::Committed {
             count: commit_count,
             last_seq
         }
-    );
+    )?;
     assert_live_journal(dir.path(), &mut writer.child)?;
     let killed_pid = writer.child.id();
     writer.child.kill()?;
     let killed = writer.child.wait()?;
-    assert_eq!(
+    try_assert_eq!(
         killed.signal(),
         Some(9),
         "owned writer must terminate by SIGKILL"
-    );
+    )?;
     eprintln!(
         "WAL owned child {killed_pid}: Strict commits={commit_count}, live journal lock verified, signal={:?}",
         killed.signal()
@@ -162,26 +164,26 @@ fn subprocess_wal_kill_then_reopen_recovers_all_events() -> TestResult {
     let mut reader = HelperChild::start(&HelperOp::ReopenAndRead {
         path: dir.path().to_owned(),
     })?;
-    assert_ne!(reader.child.id(), killed_pid);
+    try_assert_ne!(reader.child.id(), killed_pid)?;
     match reader.response()? {
         HelperResponse::Replayed {
             count,
             last_seq: replayed_last,
             event_bytes,
         } => {
-            assert_eq!(count, commit_count);
-            assert_eq!(replayed_last, last_seq);
+            try_assert_eq!(count, commit_count)?;
+            try_assert_eq!(replayed_last, last_seq)?;
             let events: Vec<vb_storage::JournalEvent> = postcard::from_bytes(&event_bytes)?;
-            assert_eq!(events, expected_events(commit_count));
+            try_assert_eq!(events, expected_events(commit_count))?;
         }
         response => return Err(format!("wrong replay response: {response:?}").into()),
     }
     let status = reader.child.wait()?;
-    assert_eq!(
+    try_assert_eq!(
         status.code(),
         Some(0),
         "fresh replay child must complete successfully"
-    );
+    )?;
     eprintln!(
         "WAL fresh child {}: exact records={commit_count}, last_seq={last_seq}, exit={:?}",
         reader.child.id(),
@@ -201,20 +203,20 @@ fn subprocess_helper_setup_failure_is_not_a_successful_commit() -> TestResult {
     })?;
     let response = helper.response();
     match response {
-        Err(error) => assert_eq!(
+        Err(error) => try_assert_eq!(
             error.downcast_ref::<Error>().map(Error::kind),
             Some(ErrorKind::UnexpectedEof)
-        ),
+        )?,
         Ok(response) => {
             return Err(format!("failed child acknowledged success: {response:?}").into());
         }
     }
     let status = helper.child.wait()?;
-    assert_eq!(
+    try_assert_eq!(
         status.code(),
         Some(101),
         "helper error must fail its registered child test"
-    );
+    )?;
     let mut stderr = String::new();
     helper
         .child
@@ -222,10 +224,10 @@ fn subprocess_helper_setup_failure_is_not_a_successful_commit() -> TestResult {
         .take()
         .ok_or("piped child stderr")?
         .read_to_string(&mut stderr)?;
-    assert!(
+    ensure!(
         stderr.contains("open journal:"),
         "wrong child failure: {stderr}"
-    );
+    )?;
     eprintln!(
         "WAL setup failure: child exit={:?}, no committed acknowledgement",
         status.code()
@@ -237,9 +239,9 @@ fn subprocess_helper_setup_failure_is_not_a_successful_commit() -> TestResult {
 fn event_seq_numbering_is_zero_indexed_and_dense() -> TestResult {
     let mut last = 0u64;
     let mut seq = EventSeq::new(0);
-    assert_eq!(seq.get(), 0);
+    try_assert_eq!(seq.get(), 0)?;
     for _ in 0..32u32 {
-        assert_eq!(seq.get(), last, "seq must be dense and zero-indexed");
+        try_assert_eq!(seq.get(), last, "seq must be dense and zero-indexed")?;
         last = last.checked_add(1).ok_or("sequence overflow")?;
         seq = EventSeq::new(last);
     }

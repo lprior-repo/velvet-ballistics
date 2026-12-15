@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{
     CapabilitySet, CompiledNodeKind, EngineError, RunFrame, RunId, SlotIdx, SlotValue, StepBudget,
     StepIdx, Taint, ValueStore, new_run_frame,
@@ -34,7 +36,7 @@ fn bounded_allocation_failure_acquires_no_together_reservation_before_recovery()
         store.insert_list_with_taint(Box::from([SlotValue::I64(9)]), Box::from([Taint::Secret]))?;
     let mut evidence = EvidenceCollector::new();
     let mut collect = CollectStates::new();
-    assert_eq!(
+    try_assert_eq!(
         drive_deterministic_full(
             &plan,
             &mut run,
@@ -48,15 +50,15 @@ fn bounded_allocation_failure_acquires_no_together_reservation_before_recovery()
             1
         )?,
         RuntimeSignal::StepBudgetExhausted
-    );
+    )?;
     let start = run.pc();
-    assert!(matches!(
+    ensure!(matches!(
         plan.node(start).ok_or("start")?.kind,
         CompiledNodeKind::TogetherStart { .. }
-    ));
+    ))?;
     let before = run.clone();
     let stored = store.checkpoint_v1();
-    assert_eq!(
+    try_assert_eq!(
         drive_deterministic_full(
             &plan,
             &mut run,
@@ -70,43 +72,43 @@ fn bounded_allocation_failure_acquires_no_together_reservation_before_recovery()
             1,
         )?,
         RuntimeSignal::StepBudgetExhausted
-    );
-    assert_eq!(run.parallel_in_flight(), 0);
-    assert_eq!(run.step_state(start)?, vb_core::StepState::Failed);
-    assert_eq!(
+    )?;
+    try_assert_eq!(run.parallel_in_flight(), 0)?;
+    try_assert_eq!(run.step_state(start)?, vb_core::StepState::Failed)?;
+    try_assert_eq!(
         run.pc(),
         plan.node(start)
             .and_then(|node| node.routing.error.handler())
             .ok_or("handler")?
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         run.executed(),
         before.executed().checked_add(1).ok_or("counter overflow")?
-    );
-    assert_eq!(run.initialized_slots()?, before.initialized_slots()?);
-    assert_eq!(store.checkpoint_v1(), stored);
-    assert_eq!(
+    )?;
+    try_assert_eq!(run.initialized_slots()?, before.initialized_slots()?)?;
+    try_assert_eq!(store.checkpoint_v1(), stored)?;
+    try_assert_eq!(
         store.list_item_with_taint(occupied, 0)?,
         (SlotValue::I64(9), Taint::Secret)
-    );
+    )?;
     let events = evidence.drain();
     let failed_output = plan
         .node(start)
         .and_then(|node| node.output.slot())
         .ok_or("output")?;
-    assert_eq!(
+    try_assert_eq!(
         run.read_slot(failed_output),
         Err(EngineError::SlotUninitialized {
             slot: failed_output
         })
-    );
-    assert_eq!(events.iter().filter(|event| matches!(event, vb_runtime::engine::EvidenceEvent::StepFailed { step } if *step == start)).count(), 1);
-    assert!(!events.iter().any(|event| matches!(event, vb_runtime::engine::EvidenceEvent::StepSucceeded { step, .. } if *step == start)));
-    assert!(!events.iter().any(|event| matches!(event, vb_runtime::engine::EvidenceEvent::SlotWritten { slot, .. } if *slot == failed_output)));
+    )?;
+    try_assert_eq!(events.iter().filter(|event| matches!(event, vb_runtime::engine::EvidenceEvent::StepFailed { step } if *step == start)).count(), 1)?;
+    ensure!(!events.iter().any(|event| matches!(event, vb_runtime::engine::EvidenceEvent::StepSucceeded { step, .. } if *step == start)))?;
+    ensure!(!events.iter().any(|event| matches!(event, vb_runtime::engine::EvidenceEvent::SlotWritten { slot, .. } if *slot == failed_output)))?;
     let started = events.iter().position(|event| matches!(event, vb_runtime::engine::EvidenceEvent::StepStarted { step } if *step == start)).ok_or("start evidence")?;
     let failed = events.iter().position(|event| matches!(event, vb_runtime::engine::EvidenceEvent::StepFailed { step } if *step == start)).ok_or("failed evidence")?;
-    assert!(started < failed);
-    assert_eq!(
+    ensure!(started < failed)?;
+    try_assert_eq!(
         drive_deterministic_full(
             &plan,
             &mut run,
@@ -120,9 +122,9 @@ fn bounded_allocation_failure_acquires_no_together_reservation_before_recovery()
             1,
         )?,
         RuntimeSignal::Finished(SlotValue::I64(42))
-    );
-    assert_eq!(run.parallel_in_flight(), 0);
-    assert_eq!(store.checkpoint_v1(), stored);
+    )?;
+    try_assert_eq!(run.parallel_in_flight(), 0)?;
+    try_assert_eq!(store.checkpoint_v1(), stored)?;
     Ok(())
 }
 
@@ -140,7 +142,7 @@ fn together_start_rejects_invalid_output_before_arena_or_reservation_writes() ->
                 step: StepIdx::ZERO,
             }
         };
-        assert_eq!(
+        try_assert_eq!(
             together_start(
                 &mut run,
                 &mut store,
@@ -149,9 +151,9 @@ fn together_start_rejects_invalid_output_before_arena_or_reservation_writes() ->
                 output
             ),
             Err(error)
-        );
-        assert_eq!(run, before);
-        assert_eq!(store.checkpoint_v1(), stored);
+        )?;
+        try_assert_eq!(run, before)?;
+        try_assert_eq!(store.checkpoint_v1(), stored)?;
     }
     Ok(())
 }

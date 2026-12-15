@@ -1,6 +1,8 @@
 #![cfg(test)]
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::sync::Arc;
 
 use vb_core::action::{
@@ -117,39 +119,40 @@ fn hp1_cancel_running_run_transitions_to_cancelled() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(20001);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let counters_before = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_completed, 0,
+    try_assert_eq!(
+        counters_before.runs_completed,
+        0,
         "run should be suspended waiting for action"
-    );
+    )?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_failed, 1, "cancelled run counts as failed");
-    assert_eq!(counters.runs_completed, 0, "cancelled run is not completed");
+    try_assert_eq!(counters.runs_failed, 1, "cancelled run counts as failed")?;
+    try_assert_eq!(counters.runs_completed, 0, "cancelled run is not completed")?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events.iter().any(|e| matches!(
             e,
             RuntimeJournalEvent::RunCancelled { run: r, .. } if *r == run
         )),
         "journal must contain RunCancelled event"
-    );
+    )?;
 
     Ok(())
 }
@@ -161,27 +164,27 @@ fn hp3_cancel_action_suspended_run_removes_pending_action() -> Result<(), String
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(20003);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before cancel".to_string())?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
-    assert!(
+    ensure!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after cancel"
-    );
+    )?;
 
     let journal_before = journal
         .snapshot()
@@ -194,20 +197,21 @@ fn hp3_cancel_action_suspended_run_removes_pending_action() -> Result<(), String
         detail: None,
         encoded_len: 0,
     };
-    assert_eq!(runtime.fail_action(ticket, failure), Ok(()));
+    try_assert_eq!(runtime.fail_action(ticket, failure), Ok(()))?;
     let tick_result = runtime.tick_all();
-    assert_eq!(
+    try_assert_eq!(
         tick_result,
         Err(vb_runtime::RuntimeError::InvalidActionCompletion)
-    );
+    )?;
 
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert_eq!(
-        journal_after, journal_before,
+    try_assert_eq!(
+        journal_after,
+        journal_before,
         "journal must be unchanged after stale action failure on cancelled run"
-    );
+    )?;
 
     Ok(())
 }
@@ -219,46 +223,47 @@ fn hp4_action_after_cancel_returns_error() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(20004);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before cancel".to_string())?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
-    assert!(
+    ensure!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after cancel"
-    );
+    )?;
 
     let journal_before = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(42))),
         Ok(())
-    );
+    )?;
     let tick_result = runtime.tick_all();
-    assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound));
+    try_assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound))?;
 
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert_eq!(
-        journal_after, journal_before,
+    try_assert_eq!(
+        journal_after,
+        journal_before,
         "journal must be unchanged after stale action completion on cancelled run"
-    );
+    )?;
 
     Ok(())
 }
@@ -270,33 +275,35 @@ fn ec1_terminal_cancelled_state_does_not_regress() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(20005);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_before = runtime.counters_snapshot();
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_after = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_failed, counters_after.runs_failed,
+    try_assert_eq!(
+        counters_before.runs_failed,
+        counters_after.runs_failed,
         "failed counter should not change on second cancel"
-    );
-    assert_eq!(
-        counters_before.runs_completed, counters_after.runs_completed,
+    )?;
+    try_assert_eq!(
+        counters_before.runs_completed,
+        counters_after.runs_completed,
         "completed counter should not change on second cancel"
-    );
+    )?;
 
     Ok(())
 }
@@ -308,17 +315,17 @@ fn inv1_terminal_never_regresses_after_cancel() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(20006);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_before = runtime.counters_snapshot();
@@ -330,23 +337,25 @@ fn inv1_terminal_never_regresses_after_cancel() -> Result<(), String> {
     }
 
     let counters_after = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_failed, counters_after.runs_failed,
+    try_assert_eq!(
+        counters_before.runs_failed,
+        counters_after.runs_failed,
         "failed counter should not change after cancel"
-    );
-    assert_eq!(
-        counters_before.runs_completed, counters_after.runs_completed,
+    )?;
+    try_assert_eq!(
+        counters_before.runs_completed,
+        counters_after.runs_completed,
         "completed counter should not change after cancel"
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.snapshot_run(run, 1),
         Ok(InspectResponse::NotFound {
             run,
             correlation: 1
         }),
         "cancelled run should remain not found (terminal)"
-    );
+    )?;
 
     Ok(())
 }
@@ -358,23 +367,24 @@ fn inv1_completed_run_terminal_never_regresses() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(20007);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let counters_before = runtime.counters_snapshot();
-    assert_eq!(counters_before.runs_completed, 1, "run should be completed");
+    try_assert_eq!(counters_before.runs_completed, 1, "run should be completed")?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_after = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_completed, counters_after.runs_completed,
+    try_assert_eq!(
+        counters_before.runs_completed,
+        counters_after.runs_completed,
         "completed counter should not change after cancel on completed run"
-    );
+    )?;
 
     Ok(())
 }
@@ -391,21 +401,22 @@ fn cancel_missing_run_returns_run_not_found_error() -> Result<(), String> {
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
 
     let tick_result = runtime.tick_all();
-    assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound));
+    try_assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound))?;
 
     let counters_after = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_failed, counters_after.runs_failed,
+    try_assert_eq!(
+        counters_before.runs_failed,
+        counters_after.runs_failed,
         "failed counter unchanged for missing run cancel"
-    );
+    )?;
 
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert_eq!(journal_after, journal_before, "journal unchanged");
+    try_assert_eq!(journal_after, journal_before, "journal unchanged")?;
 
     Ok(())
 }
@@ -417,17 +428,17 @@ fn cancel_terminal_run_produces_no_side_effects() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(40002);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_before = runtime.counters_snapshot();
@@ -435,14 +446,15 @@ fn cancel_terminal_run_produces_no_side_effects() -> Result<(), String> {
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_after = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_failed, counters_after.runs_failed,
+    try_assert_eq!(
+        counters_before.runs_failed,
+        counters_after.runs_failed,
         "failed counter unchanged on second cancel"
-    );
+    )?;
 
     let journal_after = journal
         .snapshot()
@@ -451,8 +463,8 @@ fn cancel_terminal_run_produces_no_side_effects() -> Result<(), String> {
         .iter()
         .filter(|e| matches!(e, RuntimeJournalEvent::RunCancelled { run: r, .. } if *r == run))
         .count();
-    assert_eq!(cancelled_count, 1, "exactly one RunCancelled event");
-    assert_eq!(journal_after, journal_before, "journal unchanged");
+    try_assert_eq!(cancelled_count, 1, "exactly one RunCancelled event")?;
+    try_assert_eq!(journal_after, journal_before, "journal unchanged")?;
 
     Ok(())
 }
@@ -464,17 +476,17 @@ fn second_cancel_after_first_cancel_retains_one_event() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(50007);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let events_after_first = journal
@@ -484,9 +496,9 @@ fn second_cancel_after_first_cancel_retains_one_event() -> Result<(), String> {
         .iter()
         .filter(|e| matches!(e, RuntimeJournalEvent::RunCancelled { run: r, .. } if *r == run))
         .count();
-    assert_eq!(cancel_count_first, 1);
+    try_assert_eq!(cancel_count_first, 1)?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let events_after_second = journal
@@ -496,10 +508,11 @@ fn second_cancel_after_first_cancel_retains_one_event() -> Result<(), String> {
         .iter()
         .filter(|e| matches!(e, RuntimeJournalEvent::RunCancelled { run: r, .. } if *r == run))
         .count();
-    assert_eq!(
-        cancel_count_second, 1,
+    try_assert_eq!(
+        cancel_count_second,
+        1,
         "still exactly one RunCancelled event"
-    );
+    )?;
 
     Ok(())
 }
@@ -511,47 +524,48 @@ fn action_completion_after_cancel_returns_error() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(60001);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before cancel".to_string())?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
-    assert!(
+    ensure!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after cancel"
-    );
+    )?;
 
     let journal_before = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(42)),),
         Ok(())
-    );
+    )?;
 
     let tick_result = runtime.tick_all();
-    assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound));
+    try_assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound))?;
 
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert_eq!(
-        journal_after, journal_before,
+    try_assert_eq!(
+        journal_after,
+        journal_before,
         "journal must be unchanged after stale action completion on cancelled run"
-    );
+    )?;
 
     Ok(())
 }
@@ -563,27 +577,27 @@ fn action_failure_after_cancel_returns_error() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(60002);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before cancel".to_string())?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
-    assert!(
+    ensure!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after cancel"
-    );
+    )?;
 
     let journal_before = journal
         .snapshot()
@@ -596,21 +610,22 @@ fn action_failure_after_cancel_returns_error() -> Result<(), String> {
         detail: None,
         encoded_len: 0,
     };
-    assert_eq!(runtime.fail_action(ticket, failure), Ok(()));
+    try_assert_eq!(runtime.fail_action(ticket, failure), Ok(()))?;
 
     let tick_result = runtime.tick_all();
-    assert_eq!(
+    try_assert_eq!(
         tick_result,
         Err(vb_runtime::RuntimeError::InvalidActionCompletion)
-    );
+    )?;
 
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert_eq!(
-        journal_after, journal_before,
+    try_assert_eq!(
+        journal_after,
+        journal_before,
         "journal must be unchanged after stale action failure on cancelled run"
-    );
+    )?;
 
     Ok(())
 }
@@ -622,57 +637,60 @@ fn stale_action_after_cancel_does_not_mutate_state() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(60005);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before cancel".to_string())?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
-    assert!(
+    ensure!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after cancel"
-    );
+    )?;
 
     let counters_before = runtime.counters_snapshot();
     let journal_before = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(99)),),
         Ok(())
-    );
+    )?;
     let tick_result = runtime.tick_all();
-    assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound));
+    try_assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound))?;
 
     let counters_after = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_failed, counters_after.runs_failed,
+    try_assert_eq!(
+        counters_before.runs_failed,
+        counters_after.runs_failed,
         "failed counter unchanged after stale action"
-    );
-    assert_eq!(
-        counters_before.runs_completed, counters_after.runs_completed,
+    )?;
+    try_assert_eq!(
+        counters_before.runs_completed,
+        counters_after.runs_completed,
         "completed counter unchanged after stale action"
-    );
+    )?;
 
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert_eq!(
-        journal_after, journal_before,
+    try_assert_eq!(
+        journal_after,
+        journal_before,
         "journal unchanged after stale action attempt"
-    );
+    )?;
 
     Ok(())
 }
@@ -684,35 +702,35 @@ fn kill_live_run_produces_runkilled_journal_event() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(70001);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let counters_before = runtime.counters_snapshot();
-    assert_eq!(counters_before.runs_completed, 0);
+    try_assert_eq!(counters_before.runs_completed, 0)?;
 
-    assert_eq!(runtime.kill_run(run), Ok(()));
+    try_assert_eq!(runtime.kill_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_failed, 1, "killed run counts as failed");
+    try_assert_eq!(counters.runs_failed, 1, "killed run counts as failed")?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events.iter().any(|e| matches!(
             e,
             RuntimeJournalEvent::RunKilled { run: r, .. } if *r == run
         )),
         "journal must contain RunKilled event after kill"
-    );
+    )?;
 
     Ok(())
 }
@@ -726,16 +744,17 @@ fn kill_missing_run_returns_run_not_found_error() -> Result<(), String> {
 
     let counters_before = runtime.counters_snapshot();
 
-    assert_eq!(runtime.kill_run(run), Ok(()));
+    try_assert_eq!(runtime.kill_run(run), Ok(()))?;
 
     let tick_result = runtime.tick_all();
-    assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound));
+    try_assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound))?;
 
     let counters_after = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_failed, counters_after.runs_failed,
+    try_assert_eq!(
+        counters_before.runs_failed,
+        counters_after.runs_failed,
         "failed counter unchanged for missing run kill"
-    );
+    )?;
 
     Ok(())
 }
@@ -747,29 +766,30 @@ fn kill_on_cancelled_run_is_idempotent() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(70003);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_before = runtime.counters_snapshot();
 
-    assert_eq!(runtime.kill_run(run), Ok(()));
+    try_assert_eq!(runtime.kill_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_after = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_failed, counters_after.runs_failed,
+    try_assert_eq!(
+        counters_before.runs_failed,
+        counters_after.runs_failed,
         "failed counter unchanged after kill on cancelled run"
-    );
+    )?;
 
     let events = journal
         .snapshot()
@@ -778,10 +798,11 @@ fn kill_on_cancelled_run_is_idempotent() -> Result<(), String> {
         .iter()
         .filter(|e| matches!(e, RuntimeJournalEvent::RunKilled { run: r, .. } if *r == run))
         .count();
-    assert_eq!(
-        killed_count, 0,
+    try_assert_eq!(
+        killed_count,
+        0,
         "no RunKilled event for already-cancelled run"
-    );
+    )?;
 
     Ok(())
 }
@@ -793,29 +814,30 @@ fn second_kill_after_first_kill_produces_no_extra_event() -> Result<(), String> 
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(70004);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
-    assert_eq!(runtime.kill_run(run), Ok(()));
+    try_assert_eq!(runtime.kill_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_before = runtime.counters_snapshot();
 
-    assert_eq!(runtime.kill_run(run), Ok(()));
+    try_assert_eq!(runtime.kill_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_after = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_failed, counters_after.runs_failed,
+    try_assert_eq!(
+        counters_before.runs_failed,
+        counters_after.runs_failed,
         "failed counter unchanged on second kill"
-    );
+    )?;
 
     let events = journal
         .snapshot()
@@ -824,10 +846,11 @@ fn second_kill_after_first_kill_produces_no_extra_event() -> Result<(), String> 
         .iter()
         .filter(|e| matches!(e, RuntimeJournalEvent::RunKilled { run: r, .. } if *r == run))
         .count();
-    assert_eq!(
-        killed_count, 1,
+    try_assert_eq!(
+        killed_count,
+        1,
         "exactly one RunKilled event after double kill"
-    );
+    )?;
 
     Ok(())
 }
@@ -839,47 +862,48 @@ fn action_completion_after_kill_returns_error() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(70005);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or_else(|| "expected pending action ticket before kill".to_string())?;
 
-    assert_eq!(runtime.kill_run(run), Ok(()));
+    try_assert_eq!(runtime.kill_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
-    assert!(
+    ensure!(
         runtime.lookup_pending_action_ticket(run, 0).is_none(),
         "pending action ticket must be None after kill"
-    );
+    )?;
 
     let journal_before = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(42)),),
         Ok(())
-    );
+    )?;
 
     let tick_result = runtime.tick_all();
-    assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound));
+    try_assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound))?;
 
     let journal_after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert_eq!(
-        journal_after, journal_before,
+    try_assert_eq!(
+        journal_after,
+        journal_before,
         "journal must be unchanged after stale action completion on killed run"
-    );
+    )?;
 
     Ok(())
 }
@@ -891,29 +915,30 @@ fn cancel_after_kill_is_idempotent() -> Result<(), String> {
         .map_err(|error| format!("valid test configuration: {error:?}"))?;
     let run = RunId::new(70006);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
-    assert_eq!(runtime.kill_run(run), Ok(()));
+    try_assert_eq!(runtime.kill_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_before = runtime.counters_snapshot();
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters_after = runtime.counters_snapshot();
-    assert_eq!(
-        counters_before.runs_failed, counters_after.runs_failed,
+    try_assert_eq!(
+        counters_before.runs_failed,
+        counters_after.runs_failed,
         "failed counter unchanged after cancel-on-killed"
-    );
+    )?;
 
     let events = journal
         .snapshot()
@@ -922,7 +947,7 @@ fn cancel_after_kill_is_idempotent() -> Result<(), String> {
         .iter()
         .filter(|e| matches!(e, RuntimeJournalEvent::RunCancelled { run: r, .. } if *r == run))
         .count();
-    assert_eq!(cancelled_count, 0, "no RunCancelled after cancel-on-killed");
+    try_assert_eq!(cancelled_count, 0, "no RunCancelled after cancel-on-killed")?;
 
     Ok(())
 }

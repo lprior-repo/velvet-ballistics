@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use super::super::support::TestResult;
 use super::case::{
     OTHER_RUN, OwnedCase, RETRY_ONLY_SOURCE, RUN, action_output, action_step, count, output_for,
@@ -18,16 +20,16 @@ fn nested_repeat_retry_without_local_handler_reaches_public_action_ticket() -> T
         .ok_or("drive bound")?;
     let (journal, mut runtime) = case.activate()?;
     let ticket = pending_action(&mut runtime, &journal, &case, step, bound)?;
-    assert_eq!(ticket.run, OTHER_RUN);
-    assert_eq!(ticket.step, step);
-    assert_eq!(ticket.attempt, 1);
-    assert_eq!(
+    try_assert_eq!(ticket.run, OTHER_RUN)?;
+    try_assert_eq!(ticket.step, step)?;
+    try_assert_eq!(ticket.attempt, 1)?;
+    try_assert_eq!(
         count(&journal.events_for_run_full(OTHER_RUN)?, |event| matches!(
             event,
             JournalEvent::ActionScheduledTicket { .. }
         )),
         1
-    );
+    )?;
     Ok(())
 }
 
@@ -50,9 +52,9 @@ fn nested_retry_rejects_foreign_ticket_retargeted_to_live_run_without_mutation()
         foreign_step,
         bound,
     )?;
-    assert_eq!(ticket.run, RUN);
-    assert_eq!(foreign_ticket.run, OTHER_RUN);
-    assert_ne!(ticket, foreign_ticket);
+    try_assert_eq!(ticket.run, RUN)?;
+    try_assert_eq!(foreign_ticket.run, OTHER_RUN)?;
+    try_assert_ne!(ticket, foreign_ticket)?;
     let before_foreign_frame = runtime.inspect_run_state(RUN)?.frame.checkpoint_v1();
     let before_foreign_store = runtime.inspect_run_state(RUN)?.store.checkpoint_v1();
     let before_foreign_events = journal.events_for_run_full(RUN)?;
@@ -60,19 +62,19 @@ fn nested_retry_rejects_foreign_ticket_retargeted_to_live_run_without_mutation()
         run: RUN,
         ..foreign_ticket
     };
-    assert_eq!(
+    try_assert_eq!(
         runtime.complete_action_with_output(retargeted, output_for(action_output(&case)?, 7)?),
         Err(RuntimeError::InvalidActionCompletion)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.inspect_run_state(RUN)?.frame.checkpoint_v1(),
         before_foreign_frame
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.inspect_run_state(RUN)?.store.checkpoint_v1(),
         before_foreign_store
-    );
-    assert_eq!(journal.events_for_run_full(RUN)?, before_foreign_events);
+    )?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, before_foreign_events)?;
     Ok(())
 }
 
@@ -88,27 +90,27 @@ fn nested_retry_rejects_duplicate_action_ticket_without_mutation() -> TestResult
     runtime.complete_action_with_output(ticket, output_for(action_output(&case)?, 41)?)?;
     runtime.tick_all()?;
     let second = pending_action(&mut runtime, &journal, &case, step, bound)?;
-    assert_ne!(second, ticket);
+    try_assert_ne!(second, ticket)?;
     let before_duplicate_frame = runtime.inspect_run_state(RUN)?.frame.checkpoint_v1();
     let before_duplicate_store = runtime.inspect_run_state(RUN)?.store.checkpoint_v1();
     let before_duplicate_events = journal.events_for_run_full(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.complete_action_with_output(ticket, output_for(action_output(&case)?, 99)?),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.tick_all(),
         Err(RuntimeError::InvalidActionCompletion)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.inspect_run_state(RUN)?.frame.checkpoint_v1(),
         before_duplicate_frame
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.inspect_run_state(RUN)?.store.checkpoint_v1(),
         before_duplicate_store
-    );
-    assert_eq!(journal.events_for_run_full(RUN)?, before_duplicate_events);
+    )?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, before_duplicate_events)?;
     Ok(())
 }
 
@@ -141,9 +143,9 @@ fn nested_retry_exhaustion_executes_local_handler_before_next_repeat_activation(
         other => return Err(format!("local action handler missing: {other:?}").into()),
     };
     let third = pending_action(&mut runtime, &journal, &case, step, bound)?;
-    assert_ne!(third.seq, retry.seq);
+    try_assert_ne!(third.seq, retry.seq)?;
     let events = journal.events_for_run_full(case.run)?;
-    assert!(events.iter().any(|event| matches!(event, JournalEvent::StepSucceeded { step: succeeded, .. } if *succeeded == handler)));
+    ensure!(events.iter().any(|event| matches!(event, JournalEvent::StepSucceeded { step: succeeded, .. } if *succeeded == handler)))?;
     runtime.complete_action_with_output(third, output_for(action_output(&case)?, 43)?)?;
     for _ in 0..bound {
         runtime.tick_all()?;
@@ -152,38 +154,38 @@ fn nested_retry_exhaustion_executes_local_handler_before_next_repeat_activation(
         }
     }
     let events = journal.events_for_run_full(case.run)?;
-    assert_eq!(
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::ActionScheduledTicket { .. }
         )),
         3
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::RetryTimerScheduled { .. }
         )),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::ActionCompletedEnvelope { .. }
         )),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::RunFinished { .. }
         )),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         super::super::support::run_finished(&events)?,
         (SlotValue::I64(42), Taint::Clean)
-    );
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+    )?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     Ok(())
 }

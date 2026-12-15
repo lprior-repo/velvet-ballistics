@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::{
     CompiledNodeKind as K, CompiledWorkflow, RunId, RuntimePolicy, SlotIdx, SlotValue, StepIdx,
@@ -124,13 +126,13 @@ fn host_resume(workflow: CompiledWorkflow, answer_is_result: bool) -> TestResult
             journal.snapshot()
         )
     })?;
-    assert_eq!(ticket.resume_step(), resume_step);
-    assert_eq!(ticket.answer_slot(), answer);
-    assert_eq!(
+    try_assert_eq!(ticket.resume_step(), resume_step)?;
+    try_assert_eq!(ticket.answer_slot(), answer)?;
+    try_assert_eq!(
         runtime.inspect_run_state(run)?.frame.read_slot(answer),
         Err(vb_core::EngineError::SlotUninitialized { slot: answer })
-    );
-    assert_eq!(runtime.counters_snapshot().runs_completed, 0);
+    )?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 0)?;
     let expected_result = if answer_is_result {
         (SlotValue::I64(42), Taint::Clean)
     } else {
@@ -147,42 +149,42 @@ fn host_resume(workflow: CompiledWorkflow, answer_is_result: bool) -> TestResult
         Taint::Clean,
     ))?;
     runtime.tick_all()?;
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     let events = journal.snapshot()?;
     for slot in [answer, resume_output] {
-        assert!(events.contains(&RuntimeJournalEvent::SlotWritten {
+        ensure!(events.contains(&RuntimeJournalEvent::SlotWritten {
             run,
             slot,
             value: postcard::to_allocvec(&SlotValue::I64(42))?,
             taint: Taint::Clean,
             extra: None,
-        }));
+        }))?;
     }
-    assert!(events.contains(&RuntimeJournalEvent::SlotWritten {
+    ensure!(events.contains(&RuntimeJournalEvent::SlotWritten {
         run,
         slot: finish,
         value: postcard::to_allocvec(&expected_result.0)?,
         taint: expected_result.1,
         extra: None,
-    }));
-    assert!(events.contains(&RuntimeJournalEvent::AskAnswered {
+    }))?;
+    ensure!(events.contains(&RuntimeJournalEvent::AskAnswered {
         run,
         step: ask_step,
         slot: answer
-    }));
-    assert!(events.contains(&RuntimeJournalEvent::StepSucceeded {
+    }))?;
+    ensure!(events.contains(&RuntimeJournalEvent::StepSucceeded {
         run,
         step: resume_step,
         output: resume_output,
         attempt: 1,
-    }));
-    assert!(events.contains(&RuntimeJournalEvent::RunFinished {
+    }))?;
+    ensure!(events.contains(&RuntimeJournalEvent::RunFinished {
         run,
         result: finish,
         attempt: 1
-    }));
-    assert_eq!(runtime.lookup_pending_ask_ticket(run, ask_step), None);
+    }))?;
+    try_assert_eq!(runtime.lookup_pending_ask_ticket(run, ask_step), None)?;
     Ok(())
 }
 
@@ -255,17 +257,17 @@ fn public_verifier_rejects_ask_error_and_resume_bypass() -> TestResult {
             slot: Some(SlotIdx::new(1)),
             reason: vb_core::workflow::SlotFlowFailure::UninitializedRead,
         };
-        assert_eq!(
+        try_assert_eq!(
             vb_core::workflow::validate_slot_flow(&p),
             Err(expected.clone())
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             vb_validate::shared::validate_gate_14_slot_type_consistency(&p),
             Err(vb_validate::ValidationError::TypeMismatch {
                 expected: "valid compiled slot flow".into(),
                 found: expected.to_string(),
             })
-        );
+        )?;
     }
     Ok(())
 }

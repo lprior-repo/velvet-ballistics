@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 #[path = "vb_c4hzw_emergency_reopen/oracle.rs"]
 mod oracle;
 
@@ -70,7 +72,7 @@ fn prepare_artifact(
         &journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
         &[pack],
     )?;
 
@@ -122,11 +124,11 @@ fn emergency_deny_survives_journal_reopen() -> TestResult {
         Some(FjallConfig::default()),
     )?);
     let durable_state = journal_reopen.emergency_deny_state()?;
-    assert_eq!(
+    try_assert_eq!(
         durable_state,
         EmergencyDenyState::Active,
         "emergency deny must be durable after reopen"
-    );
+    )?;
 
     let storage_reopen = StorageRuntimeJournal::shared_strict_with_catalog(
         journal_reopen.clone(),
@@ -190,36 +192,38 @@ fn emergency_deny_survives_journal_reopen() -> TestResult {
         expected_input_digest,
     );
 
-    assert_eq!(
+    try_assert_eq!(
         decision.as_ref(),
         &expected,
         "decision record must match full 9-field expected record"
-    );
+    )?;
 
     let ticket_after = runtime_reopen
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or("expected pending action ticket after denied execution")?;
-    assert_eq!(
-        ticket_after, ticket,
+    try_assert_eq!(
+        ticket_after,
+        ticket,
         "ticket must be unchanged after denied execution"
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         adapter.effect_count()?,
         0,
         "no adapter effect on denied execution"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         adapter.value(scope())?,
         None,
         "adapter value must be None for denied execution"
-    );
+    )?;
 
     let boundary_after = runtime_reopen.pending_boundary_snapshot(8);
-    assert_eq!(
-        boundary_after, boundary_before,
+    try_assert_eq!(
+        boundary_after,
+        boundary_before,
         "boundary must be unchanged after denied execution"
-    );
+    )?;
 
     let events = vb_storage::read_run_events(&journal_reopen, run)?;
     let policy_events: Vec<&vb_core::policy::DecisionRecord> = events
@@ -229,20 +233,22 @@ fn emergency_deny_survives_journal_reopen() -> TestResult {
             _ => None,
         })
         .collect();
-    assert_eq!(
+    try_assert_eq!(
         policy_events.len(),
         1,
         "exactly one policy decision event must be stored"
-    );
+    )?;
     let stored_decision = policy_events.first().ok_or("expected one decision event")?;
-    assert_eq!(
-        *stored_decision, &expected,
+    try_assert_eq!(
+        *stored_decision,
+        &expected,
         "stored decision must match expected 9-field record"
-    );
-    assert_eq!(
-        stored_decision.ticket.run, run,
+    )?;
+    try_assert_eq!(
+        stored_decision.ticket.run,
+        run,
         "stored decision must reference correct run"
-    );
+    )?;
 
     Ok(())
 }

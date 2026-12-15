@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -41,7 +43,7 @@ fn for_each_executes_body_once_per_item_matrix() -> TestResult {
         &workflow,
     )?;
     let body = step_id(&workflow, "body").ok_or("missing body step")?;
-    assert_eq!(succeeded_count(&durable, run, body), 3);
+    try_assert_eq!(succeeded_count(&durable, run, body), 3)?;
     let body_slot = workflow
         .node(vb_core::StepIdx::new(body))
         .and_then(|node| node.output.slot())
@@ -51,10 +53,10 @@ fn for_each_executes_body_once_per_item_matrix() -> TestResult {
         .filter(|(slot, _)| *slot == body_slot)
         .map(|(_, value)| value)
         .collect();
-    assert_eq!(
+    try_assert_eq!(
         seen,
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)]
-    );
+    )?;
     drop(open);
     assert_terminal_cold_reopen(dir.path(), run, &durable)
 }
@@ -138,8 +140,8 @@ fn together_executes_all_branches_matrix() -> TestResult {
     )?;
     let left = step_id(&workflow, "left_value").ok_or("missing left_value")?;
     let right = step_id(&workflow, "right_value").ok_or("missing right_value")?;
-    assert_eq!(succeeded_count(&durable, run, left), 1);
-    assert_eq!(succeeded_count(&durable, run, right), 1);
+    try_assert_eq!(succeeded_count(&durable, run, left), 1)?;
+    try_assert_eq!(succeeded_count(&durable, run, right), 1)?;
     let left_slot = workflow
         .node(vb_core::StepIdx::new(left))
         .and_then(|node| node.output.slot())
@@ -159,8 +161,8 @@ fn together_executes_all_branches_matrix() -> TestResult {
         .filter(|(slot, _)| *slot == right_slot)
         .map(|(_, value)| *value)
         .collect();
-    assert_eq!(left_writes, vec![SlotValue::I64(7)]);
-    assert_eq!(right_writes, vec![SlotValue::I64(9)]);
+    try_assert_eq!(left_writes, vec![SlotValue::I64(7)])?;
+    try_assert_eq!(right_writes, vec![SlotValue::I64(9)])?;
     drop(open);
     assert_terminal_cold_reopen(dir.path(), run, &durable)
 }
@@ -212,7 +214,7 @@ fn reduce_accumulates_every_item_matrix() -> TestResult {
     for (slot, value) in decoded_writes(&durable, run)? {
         per_slot.entry(slot).or_default().push(value);
     }
-    assert!(
+    ensure!(
         per_slot.values().any(|writes| {
             writes.as_slice()
                 == [
@@ -224,7 +226,7 @@ fn reduce_accumulates_every_item_matrix() -> TestResult {
                 ]
         }),
         "missing exact accumulator sequence 0,1,2,3: {per_slot:?}"
-    );
+    )?;
     drop(open);
     assert_terminal_cold_reopen(dir.path(), run, &durable)
 }
@@ -253,7 +255,7 @@ fn bounded_repeat_runs_body_max_attempts_matrix() -> TestResult {
         &workflow,
     )?;
     let body = step_id(&workflow, "body").ok_or("missing body step")?;
-    assert_eq!(succeeded_count(&durable, run, body), 2);
+    try_assert_eq!(succeeded_count(&durable, run, body), 2)?;
     let body_slot = workflow
         .node(vb_core::StepIdx::new(body))
         .and_then(|node| node.output.slot())
@@ -263,7 +265,7 @@ fn bounded_repeat_runs_body_max_attempts_matrix() -> TestResult {
         .filter(|(slot, _)| *slot == body_slot)
         .map(|(_, value)| value)
         .collect();
-    assert_eq!(ticks, vec![SlotValue::I64(7), SlotValue::I64(7)]);
+    try_assert_eq!(ticks, vec![SlotValue::I64(7), SlotValue::I64(7)])?;
     drop(open);
     assert_terminal_cold_reopen(dir.path(), run, &durable)
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::value_store::ValueStore;
@@ -67,11 +69,11 @@ fn assert_admitted_capability(journal: &FjallJournal, run: RunId) -> TestResult 
             _ => None,
         })
         .ok_or("catalog submission omitted RunAdmission")?;
-    assert!(admission.grants(&Capability::new(
+    ensure!(admission.grants(&Capability::new(
         "velvet.register.write".into(),
         ActionId::new(1),
-    )));
-    assert_eq!(admission.len(), 1);
+    )))?;
+    try_assert_eq!(admission.len(), 1)?;
     Ok(())
 }
 
@@ -95,9 +97,9 @@ fn assert_rejected(
     if !matches!(result, Err(vb_storage::JournalError::CapabilityDenied)) {
         return Err("expected exact capability refusal".into());
     }
-    assert!(journal.run_header(run)?.is_none());
-    assert!(journal.run_inputs(run)?.is_none());
-    assert!(journal.events_for_run_full(run)?.is_empty());
+    ensure!(journal.run_header(run)?.is_none())?;
+    ensure!(journal.run_inputs(run)?.is_none())?;
+    ensure!(journal.events_for_run_full(run)?.is_empty())?;
     Ok(())
 }
 

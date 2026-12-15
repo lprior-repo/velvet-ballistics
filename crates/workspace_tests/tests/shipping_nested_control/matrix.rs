@@ -135,14 +135,7 @@ fn repeat_max_attempts_bounds_and_one_over_are_exact() -> TestResult {
     let workflow = workflow_for(&at_max)?;
     let repeat = (0..workflow.node_count())
         .map(StepIdx::new)
-        .find_map(|step| match workflow.node(step).map(|node| &node.kind) {
-            Some(vb_core::CompiledNodeKind::RepeatStart { max_attempts, .. })
-                if max_attempts.get() == 65535 =>
-            {
-                Some(step)
-            }
-            _ => None,
-        })
+        .find(|&step|matches!(workflow.node(step).map(|node|&node.kind),Some(vb_core::CompiledNodeKind::RepeatStart {max_attempts,..}) if max_attempts.get()==65535))
         .ok_or_else(|| "max_attempts 65535 did not lower".to_owned())?;
     if workflow.step_name(repeat) != Some("r") {
         return Err("max_attempts 65535 lowered at the wrong step".to_owned());

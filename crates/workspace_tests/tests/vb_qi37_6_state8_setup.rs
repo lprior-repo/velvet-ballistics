@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::path::{Path, PathBuf};
 
 fn workspace_root() -> Result<PathBuf, String> {
@@ -32,7 +34,7 @@ fn state8_kani_exact_grant_setup_detects_module_before_state11_execution() -> Re
         "KANI_SETUP_MISSING"
     };
 
-    assert_eq!(setup_status, "KANI_SETUP_PRESENT");
+    try_assert_eq!(setup_status, "KANI_SETUP_PRESENT")?;
     Ok(())
 }
 
@@ -50,6 +52,6 @@ fn state8_fuzz_schema_setup_registers_required_capability_bins() -> Result<(), S
         _ => "FUZZ_BINS_MISSING",
     };
 
-    assert_eq!(setup_status, "FUZZ_BINS_PRESENT");
+    try_assert_eq!(setup_status, "FUZZ_BINS_PRESENT")?;
     Ok(())
 }

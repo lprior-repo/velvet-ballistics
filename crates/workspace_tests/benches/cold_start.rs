@@ -125,7 +125,7 @@ fn bench_cold_start(c: &mut Criterion) {
                         );
                         assert_eq!(f.pc(), StepIdx::new(0), "initial PC must be StepIdx(0)");
                     }
-                    let _ = black_box(frame);
+                    drop(black_box(frame));
                 });
             },
         );
@@ -157,7 +157,7 @@ fn bench_cold_start(c: &mut Criterion) {
                             "100-step chain frame must have step_count=101"
                         );
                     }
-                    let _ = black_box(frame);
+                    drop(black_box(frame));
                 });
             },
         );
@@ -189,7 +189,7 @@ fn bench_cold_start(c: &mut Criterion) {
                             "1000-step chain frame must have step_count=1001"
                         );
                     }
-                    let _ = black_box(frame);
+                    drop(black_box(frame));
                 });
             },
         );
@@ -208,11 +208,11 @@ fn bench_cold_start(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let compiled = vb_compile::compile_workflow(black_box(yaml_100.as_bytes()));
-                    if let Ok(ref plan) = compiled.as_ref() {
+                    if let Ok(plan) = compiled.as_ref() {
                         let run_id = RunId::new(1);
                         let frame = new_run_frame(run_id, black_box(plan));
                         assert!(frame.is_ok(), "full pipeline must produce valid frame");
-                        let _ = black_box(frame);
+                        drop(black_box(frame));
                     } else {
                         black_box(None::<vb_core::frame::RunFrame>);
                     }

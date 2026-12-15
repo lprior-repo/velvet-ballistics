@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_compile::compile_workflow;
 use vb_core::{CapabilitySet, RunId, SlotValue, StepBudget, ValueStore, new_run_frame};
 use vb_runtime::engine::{EvidenceCollector, RetryPolicy, RuntimeSignal, drive_deterministic_full};
@@ -10,7 +12,7 @@ fn drive(
     let workflow = compile_workflow(source.as_bytes())?;
     let payload = postcard::to_allocvec(&workflow.to_parts())?;
     let decoded = vb_core::CompiledWorkflow::try_from_parts(postcard::from_bytes(&payload)?)?;
-    assert_eq!(decoded, workflow);
+    try_assert_eq!(decoded, workflow)?;
     let mut frame = new_run_frame(RunId::new(1), &decoded)?;
     let mut store = ValueStore::new();
     if let Some(metadata) = decoded.source_metadata() {
@@ -64,12 +66,12 @@ fn composite_variables_accessors_text_and_result_survive_artifact_roundtrip()
     for field in fields {
         values.insert(store.symbol(field.key)?, field.value);
     }
-    assert_eq!(values.get("matches"), Some(&SlotValue::Bool(true)));
-    assert_eq!(values.get("answer"), Some(&SlotValue::I64(7)));
+    try_assert_eq!(values.get("matches"), Some(&SlotValue::Bool(true)))?;
+    try_assert_eq!(values.get("answer"), Some(&SlotValue::I64(7)))?;
     let Some(SlotValue::Symbol(id)) = values.get("literal") else {
         return Err("missing result text".into());
     };
-    assert_eq!(store.symbol(*id)?, "world");
+    try_assert_eq!(store.symbol(*id)?, "world")?;
     Ok(())
 }
 
@@ -105,21 +107,21 @@ fn structured_with_materializes_action_input_and_guard_skips_it()
                     return Err("with input was not an object".into());
                 };
                 let fields = store.object(*id)?;
-                assert_eq!(fields.len(), 2);
+                try_assert_eq!(fields.len(), 2)?;
                 for field in fields {
                     match store.symbol(field.key)? {
                         "message" => {
                             let SlotValue::Symbol(id) = field.value else {
                                 return Err("missing message".into());
                             };
-                            assert_eq!(store.symbol(id)?, "hello");
+                            try_assert_eq!(store.symbol(id)?, "hello")?;
                         }
-                        "value" => assert_eq!(field.value, SlotValue::I64(42)),
+                        "value" => try_assert_eq!(field.value, SlotValue::I64(42))?,
                         other => return Err(format!("unexpected field {other}").into()),
                     }
                 }
             } else {
-                assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(42)));
+                try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(42)))?;
             }
         }
     }

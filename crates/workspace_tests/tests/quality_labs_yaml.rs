@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use proptest::prelude::*;
 use saphyr::{LoadableYamlNode, MarkedYaml, Scalar, YamlData};
 use vb_yaml::{YamlEvent, parse_yaml_events};
@@ -83,7 +85,7 @@ fn reference(text: &str) -> TestResult<Vec<Tok>> {
 fn assert_agree(text: &str) -> TestResult {
     let left = production(text)?;
     let right = reference(text)?;
-    assert_eq!(left, right, "event streams diverge for input {text:?}");
+    try_assert_eq!(left, right, "event streams diverge for input {text:?}")?;
     Ok(())
 }
 
@@ -111,18 +113,18 @@ fn handwritten_corpus_block_flow_multidoc_and_scalar_styles() -> TestResult {
         "- a\n- b\n- c\n",
         "\"esc\\tape\\n\": \"\\u0041\"\n",
     ];
-    assert_eq!(parse_yaml_events(""), Err(vb_yaml::YamlError::EmptySource));
-    assert_eq!(
+    try_assert_eq!(parse_yaml_events(""), Err(vb_yaml::YamlError::EmptySource))?;
+    try_assert_eq!(
         parse_yaml_events("{k1: v1, k2: [x, y], k3: {z: w}}"),
         Err(vb_yaml::YamlError::AmbiguousScalar { scalar: "y".into() })
-    );
+    )?;
     let multiple = "---\nfirst: 1\n---\nsecond: 2\n";
     let count = debug_err(MarkedYaml::load_from_str(multiple))?.len();
-    assert_eq!(count, 2);
-    assert_eq!(
+    try_assert_eq!(count, 2)?;
+    try_assert_eq!(
         parse_yaml_events(multiple),
         Err(vb_yaml::YamlError::MultipleDocuments { count })
-    );
+    )?;
     for text in corpus {
         assert_agree(text)?;
     }

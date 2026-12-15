@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_compile::compile_workflow;
 use vb_core::engine::StepBudget;
 use vb_core::frame::RunFrame;
@@ -71,14 +73,14 @@ fn nested_concurrent_groups_resume_under_each_small_budget() -> Result<(), Strin
     let outer_values = store
         .list(outer_result)
         .map_err(|error| error.to_string())?;
-    assert_eq!(outer_values.len(), 2);
+    try_assert_eq!(outer_values.len(), 2)?;
     for (ordinal, [expected_first, expected_second]) in
         [(0_u32, [11_i64, 21]), (1_u32, [12_i64, 22])]
     {
         let (outer_item, outer_taint) = store
             .list_item_with_taint(outer_result, ordinal)
             .map_err(|error| error.to_string())?;
-        assert_eq!(outer_taint, vb_core::value::Taint::Clean);
+        try_assert_eq!(outer_taint, vb_core::value::Taint::Clean)?;
         let SlotValue::List(inner_result) = outer_item else {
             return Err(format!(
                 "outer result {ordinal} was not a list: {outer_item:?}"
@@ -87,18 +89,18 @@ fn nested_concurrent_groups_resume_under_each_small_budget() -> Result<(), Strin
         let inner_values = store
             .list(inner_result)
             .map_err(|error| error.to_string())?;
-        assert_eq!(
+        try_assert_eq!(
             inner_values,
             &[
                 SlotValue::I64(expected_first),
                 SlotValue::I64(expected_second)
             ]
-        );
+        )?;
         for inner_ordinal in [0_u32, 1] {
             let (_, inner_taint) = store
                 .list_item_with_taint(inner_result, inner_ordinal)
                 .map_err(|error| error.to_string())?;
-            assert_eq!(inner_taint, vb_core::value::Taint::Clean);
+            try_assert_eq!(inner_taint, vb_core::value::Taint::Clean)?;
         }
     }
     Ok(())

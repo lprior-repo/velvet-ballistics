@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::io::Write;
 use std::num::NonZeroUsize;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -33,17 +35,17 @@ fn owner_health(server: &mut IpcServer, path: &std::path::Path) -> TestResult {
         vb_runtime::shard::ShardConfig::default(),
     )?;
     (0..4).try_for_each(|_| {
-        assert!(server.poll_once(&mut runtime, Some(Duration::from_millis(10)))?);
+        ensure!(server.poll_once(&mut runtime, Some(Duration::from_millis(10)))?)?;
         Ok::<(), Box<dyn std::error::Error>>(())
     })?;
     let response_header = vb_ipc::read_frame_header(&mut client)?;
-    assert_eq!(response_header.command, IpcCommand::Health);
-    assert_eq!(response_header.correlation, 71);
+    try_assert_eq!(response_header.command, IpcCommand::Health)?;
+    try_assert_eq!(response_header.correlation, 71)?;
     let response = vb_ipc::read_frame_payload(&mut client, &response_header)?;
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<IpcResponse>(&response)?,
         IpcResponse::Healthy
-    );
+    )?;
     Ok(())
 }
 
@@ -60,7 +62,7 @@ fn bind_is_owner_only_under_permissive_umask() -> TestResult {
             ])
             .env("VB_IPC_OWNER_MODE_CHILD", "1")
             .output()?;
-        assert!(output.status.success(), "child failed: {output:?}");
+        ensure!(output.status.success(), "child failed: {output:?}")?;
         return Ok(());
     }
     let dir = TempDir::new()?;
@@ -70,18 +72,18 @@ fn bind_is_owner_only_under_permissive_umask() -> TestResult {
     write_new(&owner, b"owner control")?;
     let mut server = IpcServer::bind(&socket)?;
     let metadata = std::fs::metadata(&socket)?;
-    assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
-    assert_eq!(metadata.uid(), std::fs::metadata(&owner)?.uid());
+    try_assert_eq!(metadata.permissions().mode() & 0o777, 0o600)?;
+    try_assert_eq!(metadata.uid(), std::fs::metadata(&owner)?.uid())?;
     owner_health(&mut server, &socket)?;
-    assert!(matches!(
+    ensure!(matches!(
         IpcServer::bind(&socket),
         Err(IpcServerError::BindFailed { .. })
-    ));
+    ))?;
     let after = std::fs::metadata(&socket)?;
-    assert_eq!(
+    try_assert_eq!(
         (after.ino(), after.uid(), after.mode()),
         (metadata.ino(), metadata.uid(), metadata.mode())
-    );
+    )?;
     owner_health(&mut server, &socket)
 }
 
@@ -92,16 +94,16 @@ fn bind_failure_preserves_existing_file_permissions_and_bytes() -> TestResult {
     write_new(&path, b"existing owned contents")?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640))?;
     let before = std::fs::metadata(&path)?;
-    assert!(matches!(
+    ensure!(matches!(
         IpcServer::bind(&path),
         Err(IpcServerError::BindFailed { .. })
-    ));
+    ))?;
     let after = std::fs::metadata(&path)?;
-    assert_eq!(std::fs::read(&path)?, b"existing owned contents");
-    assert_eq!(
+    try_assert_eq!(std::fs::read(&path)?, b"existing owned contents")?;
+    try_assert_eq!(
         (after.ino(), after.uid(), after.mode()),
         (before.ino(), before.uid(), before.mode())
-    );
+    )?;
     Ok(())
 }
 
@@ -110,12 +112,12 @@ fn bind_failure_does_not_create_missing_parent() -> TestResult {
     let dir = TempDir::new()?;
     let parent = dir.path().join("missing");
     let socket = parent.join("socket");
-    assert!(!parent.exists());
-    assert!(matches!(
+    ensure!(!parent.exists())?;
+    ensure!(matches!(
         IpcServer::bind(&socket),
         Err(IpcServerError::BindFailed { .. })
-    ));
-    assert!(!parent.exists());
-    assert!(!socket.exists());
+    ))?;
+    ensure!(!parent.exists())?;
+    ensure!(!socket.exists())?;
     Ok(())
 }

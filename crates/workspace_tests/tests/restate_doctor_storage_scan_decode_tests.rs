@@ -1,11 +1,13 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::ensure;
+
 use std::path::Path;
 use vb_core::{RunId, StepIdx, WorkflowDigest};
 use vb_storage::codec::decode_journal_event;
 use vb_storage::constants::{
     CURRENT_SCHEMA_VERSION, DIGEST_BYTES, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    RECORD_HEADER_BYTES, RECORD_HEADER_LEN,
+    RECORD_HEADER_BYTES,
 };
 use vb_storage::error::JournalError;
 use vb_storage::types::EventSeq;
@@ -57,28 +59,6 @@ fn seed_and_reopen(path: &Path, events: &[JournalEvent]) -> Result<FjallJournal,
     FjallJournal::open(path, None)
 }
 
-fn build_raw_header(
-    magic: u32,
-    schema_version: u16,
-    record_kind: u16,
-    header_len: u32,
-    payload_len: u32,
-    sequence: u64,
-    digest: [u8; 32],
-    crc: u32,
-) -> Vec<u8> {
-    let mut header = vec![0u8; 60];
-    header[0..4].copy_from_slice(&magic.to_le_bytes());
-    header[4..6].copy_from_slice(&schema_version.to_le_bytes());
-    header[6..8].copy_from_slice(&record_kind.to_le_bytes());
-    header[8..12].copy_from_slice(&header_len.to_le_bytes());
-    header[12..16].copy_from_slice(&payload_len.to_le_bytes());
-    header[16..24].copy_from_slice(&sequence.to_le_bytes());
-    header[24..56].copy_from_slice(&digest);
-    header[56..60].copy_from_slice(&crc.to_le_bytes());
-    header
-}
-
 fn build_valid_header(event: &JournalEvent) -> Result<[u8; RECORD_HEADER_BYTES], JournalError> {
     let payload_bytes = postcard::to_allocvec(event)?;
     encode_record_header(
@@ -91,6 +71,8 @@ fn build_valid_header(event: &JournalEvent) -> Result<[u8; RECORD_HEADER_BYTES],
 }
 
 mod envelope_decode_tests {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
 
     #[test]
@@ -108,10 +90,10 @@ mod envelope_decode_tests {
             Ok(pair) => pair,
             Err(e) => return Err(format!("expected Ok but got Err({e:?})").into()),
         };
-        assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
-        assert_eq!(envelope.record_kind, event.record_kind().id());
-        assert_eq!(envelope.sequence, event.seq().get());
-        assert_eq!(decoded, event);
+        try_assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT)?;
+        try_assert_eq!(envelope.record_kind, event.record_kind().id())?;
+        try_assert_eq!(envelope.sequence, event.seq().get())?;
+        try_assert_eq!(decoded, event)?;
         Ok(())
     }
 
@@ -141,7 +123,7 @@ mod envelope_decode_tests {
         );
 
         match result {
-            Err(JournalError::BadMagic { found }) => assert_eq!(found, 0xDEADBEEF),
+            Err(JournalError::BadMagic { found }) => try_assert_eq!(found, 0xDEADBEEF)?,
             other => return Err(format!("expected BadMagic, got {other:?}").into()),
         }
         Ok(())
@@ -161,7 +143,9 @@ mod envelope_decode_tests {
         );
 
         match result {
-            Err(JournalError::UnsupportedSchemaVersion { version }) => assert_eq!(version, 999),
+            Err(JournalError::UnsupportedSchemaVersion { version }) => {
+                try_assert_eq!(version, 999)?
+            }
             other => return Err(format!("expected UnsupportedSchemaVersion, got {other:?}").into()),
         }
         Ok(())
@@ -181,7 +165,7 @@ mod envelope_decode_tests {
         );
 
         match result {
-            Err(JournalError::UnknownRecordKind { kind }) => assert_eq!(kind, 9999),
+            Err(JournalError::UnknownRecordKind { kind }) => try_assert_eq!(kind, 9999)?,
             other => return Err(format!("expected UnknownRecordKind, got {other:?}").into()),
         }
         Ok(())
@@ -202,8 +186,8 @@ mod envelope_decode_tests {
 
         match result {
             Err(JournalError::RecordKindFamilyMismatch { magic, kind }) => {
-                assert_eq!(magic, MAGIC_JOURNAL_EVENT);
-                assert_eq!(kind, RecordKind::CompiledIr.id());
+                try_assert_eq!(magic, MAGIC_JOURNAL_EVENT)?;
+                try_assert_eq!(kind, RecordKind::CompiledIr.id())?;
             }
             other => return Err(format!("expected RecordKindFamilyMismatch, got {other:?}").into()),
         }
@@ -224,7 +208,7 @@ mod envelope_decode_tests {
         );
 
         match result {
-            Err(JournalError::HeaderLengthMismatch { found }) => assert_eq!(found, 99),
+            Err(JournalError::HeaderLengthMismatch { found }) => try_assert_eq!(found, 99)?,
             other => return Err(format!("expected HeaderLengthMismatch, got {other:?}").into()),
         }
         Ok(())
@@ -242,8 +226,8 @@ mod envelope_decode_tests {
 
         match result {
             Err(JournalError::PayloadTooLarge { len, max }) => {
-                assert_eq!(len, 9999);
-                assert_eq!(max, max_payload);
+                try_assert_eq!(len, 9999)?;
+                try_assert_eq!(max, max_payload)?;
             }
             other => return Err(format!("expected PayloadTooLarge, got {other:?}").into()),
         }
@@ -263,10 +247,10 @@ mod envelope_decode_tests {
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
 
-        assert!(
+        ensure!(
             matches!(result, Err(JournalError::HeaderChecksumMismatch)),
             "expected HeaderChecksumMismatch, got {result:?}"
-        );
+        )?;
         Ok(())
     }
 
@@ -288,10 +272,10 @@ mod envelope_decode_tests {
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
 
-        assert!(
+        ensure!(
             matches!(result, Err(JournalError::UnexpectedEof)),
             "expected UnexpectedEof, got {result:?}"
-        );
+        )?;
         Ok(())
     }
 
@@ -301,8 +285,11 @@ mod envelope_decode_tests {
         let event = make_test_event(9, 0);
         let event_payload = postcard::to_allocvec(&event)?;
         let full_record = encode_valid_record(&event)?;
-        let mut header_only = full_record[..RECORD_HEADER_BYTES].to_vec();
-        for b in header_only[24..56].iter_mut() {
+        let mut header_only = full_record
+            .get(..RECORD_HEADER_BYTES)
+            .ok_or("short header")?
+            .to_vec();
+        for b in header_only.get_mut(24..56).ok_or("missing digest")? {
             *b = 0;
         }
 
@@ -340,10 +327,10 @@ mod envelope_decode_tests {
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
 
-        assert!(
+        ensure!(
             matches!(result, Err(JournalError::InvalidEvent)),
             "expected InvalidEvent, got {result:?}"
-        );
+        )?;
         Ok(())
     }
 
@@ -363,16 +350,18 @@ mod envelope_decode_tests {
             Ok(pair) => pair,
             Err(e) => return Err(format!("expected Ok, got {e:?}").into()),
         };
-        assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT);
-        assert_eq!(envelope.schema_version, CURRENT_SCHEMA_VERSION);
-        assert_eq!(envelope.record_kind, event.record_kind().id());
-        assert_eq!(envelope.sequence, event.seq().get());
-        assert_eq!(decoded, event);
+        try_assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT)?;
+        try_assert_eq!(envelope.schema_version, CURRENT_SCHEMA_VERSION)?;
+        try_assert_eq!(envelope.record_kind, event.record_kind().id())?;
+        try_assert_eq!(envelope.sequence, event.seq().get())?;
+        try_assert_eq!(decoded, event)?;
         Ok(())
     }
 }
 
 mod read_only_tests {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
 
     #[test]
@@ -383,13 +372,13 @@ mod read_only_tests {
 
         let read_events = journal.events_for_run(RunId::new(10))?;
 
-        assert_eq!(read_events.len(), 5, "event count should be unchanged");
+        try_assert_eq!(read_events.len(), 5, "event count should be unchanged")?;
         for (i, event) in read_events.iter().enumerate() {
-            assert_eq!(*event, make_test_event(10, u64::try_from(i)?));
+            try_assert_eq!(*event, make_test_event(10, u64::try_from(i)?))?;
         }
 
         let re_read = journal.events_for_run(RunId::new(10))?;
-        assert_eq!(re_read.len(), 5);
+        try_assert_eq!(re_read.len(), 5)?;
         Ok(())
     }
 
@@ -401,11 +390,11 @@ mod read_only_tests {
 
         let read_events = journal.events_for_run(RunId::new(20))?;
 
-        assert_eq!(read_events.len(), 3);
-        assert_eq!(read_events.first(), Some(&make_test_event(20, 0)));
+        try_assert_eq!(read_events.len(), 3)?;
+        try_assert_eq!(read_events.first(), Some(&make_test_event(20, 0)))?;
 
         let re_read = journal.events_for_run(RunId::new(20))?;
-        assert_eq!(re_read.len(), 3);
+        try_assert_eq!(re_read.len(), 3)?;
         Ok(())
     }
 
@@ -418,15 +407,15 @@ mod read_only_tests {
 
         let result = FjallJournal::open(&file_path, None);
 
-        assert!(
+        ensure!(
             result.is_err(),
             "expected error opening journal at a file path"
-        );
+        )?;
 
-        assert!(
+        ensure!(
             file_path.is_file(),
             "file should still be a file, not a directory"
-        );
+        )?;
         Ok(())
     }
 
@@ -440,14 +429,14 @@ mod read_only_tests {
         let first = journal.events_for_run(RunId::new(30))?;
         let second = journal.events_for_run(RunId::new(30))?;
 
-        assert_eq!(first.len(), second.len());
+        try_assert_eq!(first.len(), second.len())?;
         for (a, b) in first.iter().zip(second.iter()) {
-            assert_eq!(a, b);
+            try_assert_eq!(a, b)?;
         }
 
         let serialized_first = postcard::to_allocvec(&first)?;
         let serialized_second = postcard::to_allocvec(&second)?;
-        assert_eq!(serialized_first, serialized_second);
+        try_assert_eq!(serialized_first, serialized_second)?;
         Ok(())
     }
 
@@ -462,16 +451,18 @@ mod read_only_tests {
             read.len()
         };
 
-        assert_eq!(read_count, 3);
+        try_assert_eq!(read_count, 3)?;
 
         let re_opened = FjallJournal::open(dir.path(), None)?;
         let re_read = re_opened.events_for_run(RunId::new(40))?;
-        assert_eq!(re_read.len(), 3);
+        try_assert_eq!(re_read.len(), 3)?;
         Ok(())
     }
 }
 
 mod bounded_scan_tests {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
     use vb_storage::journal::EventReplayLimit;
 
@@ -484,10 +475,10 @@ mod bounded_scan_tests {
         let limit = EventReplayLimit::new(5).ok_or("valid limit")?;
         let result = journal.events_for_run_bounded(RunId::new(50), limit);
 
-        assert!(
+        ensure!(
             matches!(result, Err(JournalError::TooManyEvents { .. })),
             "expected TooManyEvents, got {result:?}"
-        );
+        )?;
         Ok(())
     }
 
@@ -501,7 +492,7 @@ mod bounded_scan_tests {
         let limit = EventReplayLimit::new(100).ok_or("valid limit")?;
         let result = journal.events_for_run_bounded(RunId::new(51), limit)?;
 
-        assert_eq!(result.len(), 7);
+        try_assert_eq!(result.len(), 7)?;
         Ok(())
     }
 
@@ -524,10 +515,10 @@ mod bounded_scan_tests {
         let limit = EventReplayLimit::new(1).ok_or("valid limit")?;
         let result = journal.events_for_run_bounded(RunId::new(53), limit);
 
-        assert!(
+        ensure!(
             matches!(result, Err(JournalError::TooManyEvents { .. })),
             "expected TooManyEvents with limit=1, got {result:?}"
-        );
+        )?;
         Ok(())
     }
 
@@ -564,7 +555,7 @@ mod bounded_scan_tests {
         let limit = EventReplayLimit::new(usize::MAX).ok_or("valid limit")?;
         let result = journal.events_for_run_bounded(RunId::new(54), limit)?;
 
-        assert_eq!(result.len(), 3);
+        try_assert_eq!(result.len(), 3)?;
         Ok(())
     }
 
@@ -578,6 +569,8 @@ mod bounded_scan_tests {
 }
 
 mod skip_decode_tests {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
 
     #[test]
@@ -596,10 +589,10 @@ mod skip_decode_tests {
             Ok(h) => h,
             Err(e) => return Err(format!("header decode should succeed, got {e:?}").into()),
         };
-        assert_eq!(header.magic, MAGIC_JOURNAL_EVENT);
-        assert_eq!(header.record_kind, event.record_kind().id());
-        assert_eq!(header.sequence, event.seq().get());
-        assert_eq!(header.schema_version, CURRENT_SCHEMA_VERSION);
+        try_assert_eq!(header.magic, MAGIC_JOURNAL_EVENT)?;
+        try_assert_eq!(header.record_kind, event.record_kind().id())?;
+        try_assert_eq!(header.sequence, event.seq().get())?;
+        try_assert_eq!(header.schema_version, CURRENT_SCHEMA_VERSION)?;
         Ok(())
     }
 
@@ -607,18 +600,13 @@ mod skip_decode_tests {
     fn skip_decode_tolerates_postcard_invalid_payloads() -> Result<(), Box<dyn std::error::Error>> {
         let event = make_test_event(61, 0);
         let garbage_payload = vec![0xFFu8; 64];
-        let garbage_hash = blake3::hash(&garbage_payload);
-
-        let header = build_raw_header(
+        let header = encode_record_header(
             MAGIC_JOURNAL_EVENT,
-            CURRENT_SCHEMA_VERSION,
-            RecordKind::RunAccepted.id(),
-            RECORD_HEADER_LEN,
-            u32::try_from(garbage_payload.len())?,
+            RecordKind::RunAccepted,
             event.seq().get(),
-            *garbage_hash.as_bytes(),
-            0,
-        );
+            &garbage_payload,
+            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+        )?;
 
         let mut record = Vec::new();
         record.extend_from_slice(&header);
@@ -635,12 +623,12 @@ mod skip_decode_tests {
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        ensure!(
             full_result.is_err(),
             "full decode should fail on garbage payload"
-        );
+        )?;
 
-        let _ = header_result;
+        try_assert_eq!(header_result?.sequence, event.seq().get())?;
         Ok(())
     }
 
@@ -660,13 +648,13 @@ mod skip_decode_tests {
             Ok(pair) => pair,
             Err(e) => return Err(format!("full decode should succeed, got {e:?}").into()),
         };
-        assert_eq!(envelope.record_kind, event.record_kind().id());
-        assert_eq!(decoded.run_id(), RunId::new(62));
-        assert_eq!(decoded.seq(), EventSeq::new(3));
+        try_assert_eq!(envelope.record_kind, event.record_kind().id())?;
+        try_assert_eq!(decoded.run_id(), RunId::new(62))?;
+        try_assert_eq!(decoded.seq(), EventSeq::new(3))?;
         match &decoded {
             JournalEvent::StepStarted { step, attempt, .. } => {
-                assert_eq!(step.get(), 7);
-                assert_eq!(*attempt, 1);
+                try_assert_eq!(step.get(), 7)?;
+                try_assert_eq!(*attempt, 1)?;
             }
             other => return Err(format!("expected StepStarted, got {other:?}").into()),
         }
@@ -678,18 +666,13 @@ mod skip_decode_tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let event = make_test_event(63, 0);
         let garbage = vec![0xFEu8; 50];
-        let garbage_hash = blake3::hash(&garbage);
-
-        let header = build_raw_header(
+        let header = encode_record_header(
             MAGIC_JOURNAL_EVENT,
-            CURRENT_SCHEMA_VERSION,
-            RecordKind::RunAccepted.id(),
-            RECORD_HEADER_LEN,
-            u32::try_from(garbage.len())?,
+            RecordKind::RunAccepted,
             event.seq().get(),
-            *garbage_hash.as_bytes(),
-            0,
-        );
+            &garbage,
+            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+        )?;
 
         let mut combined = Vec::new();
         combined.extend_from_slice(&header);
@@ -701,14 +684,14 @@ mod skip_decode_tests {
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
 
-        assert!(result.is_err(), "expected error on malformed payload");
+        ensure!(result.is_err(), "expected error on malformed payload")?;
 
         match result {
             Err(JournalError::PostcardDecodeFailed(_))
             | Err(JournalError::HeaderChecksumMismatch)
             | Err(JournalError::PayloadDigestMismatch) => {}
             Err(ref _e) => {}
-            Ok(_) => return Err(format!("unexpected success on malformed payload").into()),
+            Ok(_) => return Err("unexpected success on malformed payload".to_string().into()),
         }
         Ok(())
     }
@@ -731,17 +714,20 @@ mod skip_decode_tests {
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
 
-        assert_eq!(header.sequence, envelope.sequence, "seq mismatch");
-        assert_eq!(header.record_kind, envelope.record_kind, "kind mismatch");
-        assert_eq!(
-            header.schema_version, envelope.schema_version,
+        try_assert_eq!(header.sequence, envelope.sequence, "seq mismatch")?;
+        try_assert_eq!(header.record_kind, envelope.record_kind, "kind mismatch")?;
+        try_assert_eq!(
+            header.schema_version,
+            envelope.schema_version,
             "schema mismatch"
-        );
+        )?;
         Ok(())
     }
 }
 
 mod safe_numeric_tests {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
 
     #[test]
@@ -756,14 +742,14 @@ mod safe_numeric_tests {
             .iter()
             .filter(|e| {
                 let s = e.seq().get();
-                s >= 5 && s <= 10
+                (5..=10).contains(&s)
             })
             .collect();
 
-        assert_eq!(filtered.len(), 6);
+        try_assert_eq!(filtered.len(), 6)?;
         for event in &filtered {
             let seq = event.seq().get();
-            assert!(seq >= 5 && seq <= 10, "seq {seq} out of [5,10]");
+            ensure!((5..=10).contains(&seq), "seq {seq} out of [5,10]")?;
         }
         Ok(())
     }
@@ -777,9 +763,9 @@ mod safe_numeric_tests {
         let all = journal.events_for_run(RunId::new(71))?;
         let filtered: Vec<&JournalEvent> = all.iter().filter(|e| e.seq().get() >= 15).collect();
 
-        assert_eq!(filtered.len(), 5);
+        try_assert_eq!(filtered.len(), 5)?;
         for event in &filtered {
-            assert!(event.seq().get() >= 15);
+            ensure!(event.seq().get() >= 15)?;
         }
         Ok(())
     }
@@ -793,9 +779,9 @@ mod safe_numeric_tests {
         let all = journal.events_for_run(RunId::new(72))?;
         let filtered: Vec<&JournalEvent> = all.iter().filter(|e| e.seq().get() <= 5).collect();
 
-        assert_eq!(filtered.len(), 6);
+        try_assert_eq!(filtered.len(), 6)?;
         for event in &filtered {
-            assert!(event.seq().get() <= 5);
+            ensure!(event.seq().get() <= 5)?;
         }
         Ok(())
     }
@@ -811,11 +797,14 @@ mod safe_numeric_tests {
             .iter()
             .filter(|e| {
                 let s = e.seq().get();
-                s >= 10 && s <= 5
+                std::ops::RangeBounds::contains(
+                    &(std::ops::Bound::Included(10), std::ops::Bound::Included(5)),
+                    &s,
+                )
             })
             .collect();
 
-        assert_eq!(filtered.len(), 0);
+        try_assert_eq!(filtered.len(), 0)?;
         Ok(())
     }
 
@@ -827,7 +816,7 @@ mod safe_numeric_tests {
 
         let all = journal.events_for_run(RunId::new(74))?;
 
-        assert_eq!(all.len(), 5);
+        try_assert_eq!(all.len(), 5)?;
         Ok(())
     }
 
@@ -839,9 +828,9 @@ mod safe_numeric_tests {
 
         let all = journal.events_for_run(RunId::new(75))?;
         let filtered: Vec<&JournalEvent> =
-            all.iter().filter(|e| e.seq().get() >= u64::MAX).collect();
+            all.iter().filter(|e| e.seq().get() == u64::MAX).collect();
 
-        assert_eq!(filtered.len(), 0);
+        try_assert_eq!(filtered.len(), 0)?;
         Ok(())
     }
 
@@ -861,6 +850,8 @@ mod safe_numeric_tests {
 }
 
 mod parse_decode_error_tests {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
 
     #[test]
@@ -869,12 +860,12 @@ mod parse_decode_error_tests {
 
         let result = FjallJournal::open(nonexistent, None);
 
-        assert!(result.is_err(), "expected error opening nonexistent path");
+        ensure!(result.is_err(), "expected error opening nonexistent path")?;
 
         match result {
             Err(JournalError::Fjall(_)) => {}
             Err(_) => {}
-            Ok(_) => return Err(format!("unexpected success").into()),
+            Ok(_) => return Err("unexpected success".to_string().into()),
         }
         Ok(())
     }
@@ -882,17 +873,17 @@ mod parse_decode_error_tests {
     #[test]
     fn parse_decode_error_corrupt_journal_bad_magic() -> Result<(), Box<dyn std::error::Error>> {
         let bad_magic = 0xDEADBEEF_u32;
-        let digest = [0x00u8; 32];
-        let header = build_raw_header(
-            bad_magic,
-            CURRENT_SCHEMA_VERSION,
-            RecordKind::RunAccepted.id(),
-            RECORD_HEADER_LEN,
-            16,
+        let mut header = encode_record_header(
+            MAGIC_JOURNAL_EVENT,
+            RecordKind::RunAccepted,
             1,
-            digest,
-            0,
-        );
+            &[0; 16],
+            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+        )?;
+        header
+            .get_mut(..4)
+            .ok_or("magic field")?
+            .copy_from_slice(&bad_magic.to_le_bytes());
 
         let result = decode_record_header(
             &header,
@@ -900,12 +891,12 @@ mod parse_decode_error_tests {
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
 
-        assert!(result.is_err(), "expected error on bad magic");
+        ensure!(result.is_err(), "expected error on bad magic")?;
 
         match result {
-            Err(JournalError::BadMagic { found }) => assert_eq!(found, bad_magic),
+            Err(JournalError::BadMagic { found }) => try_assert_eq!(found, bad_magic)?,
             Err(_) => {}
-            Ok(_) => return Err(format!("unexpected success").into()),
+            Ok(_) => return Err("unexpected success".to_string().into()),
         }
         Ok(())
     }
@@ -944,12 +935,12 @@ mod parse_decode_error_tests {
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
 
-        assert!(header_result.is_ok());
-        assert!(full_result.is_ok());
+        ensure!(header_result.is_ok())?;
+        ensure!(full_result.is_ok())?;
 
         let header = header_result?;
         let (envelope, _event) = full_result?;
-        assert_eq!(header.sequence, envelope.sequence);
+        try_assert_eq!(header.sequence, envelope.sequence)?;
         Ok(())
     }
 
@@ -960,7 +951,7 @@ mod parse_decode_error_tests {
 
         let result = journal.get_event_bytes(RunId::new(1), EventSeq::new(0))?;
 
-        assert!(result.is_none());
+        ensure!(result.is_none())?;
         Ok(())
     }
 
@@ -973,7 +964,7 @@ mod parse_decode_error_tests {
 
         match result {
             Err(JournalError::InvalidRunId { run }) => {
-                assert_eq!(run, RunId::new(0));
+                try_assert_eq!(run, RunId::new(0))?;
             }
             other => {
                 return Err(format!(
@@ -1015,7 +1006,7 @@ mod parse_decode_error_tests {
 
         let result = journal.get_event_bytes(RunId::new(80), EventSeq::new(0))?;
 
-        assert!(result.is_none(), "expected None for nonexistent key");
+        ensure!(result.is_none(), "expected None for nonexistent key")?;
         Ok(())
     }
 
@@ -1030,19 +1021,19 @@ mod parse_decode_error_tests {
         let single_byte = journal.get_event_bytes(RunId::new(82), EventSeq::new(0))?;
         let header_bytes = journal.get_event_bytes(RunId::new(82), EventSeq::new(1))?;
 
-        assert_eq!(all_events.len(), 5);
-        assert!(single_byte.is_some());
-        assert!(header_bytes.is_some());
+        try_assert_eq!(all_events.len(), 5)?;
+        ensure!(single_byte.is_some())?;
+        ensure!(header_bytes.is_some())?;
 
         let decoded_header = decode_record_header(
-            single_byte.as_ref().map(|v| v.as_slice()).unwrap_or(&[]),
+            single_byte.as_deref().unwrap_or(&[]),
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(
+        ensure!(
             decoded_header.is_ok(),
             "raw bytes should decode as valid header"
-        );
+        )?;
         Ok(())
     }
 
@@ -1079,7 +1070,7 @@ mod no_color_tests {
 
     #[test]
     fn no_color_env_var_supports_convention() {
-        let no_color_value = "1";
+        let no_color_value = std::ffi::OsString::from("1");
 
         assert!(!no_color_value.is_empty(), "NO_COLOR should be non-empty");
     }
@@ -1152,7 +1143,7 @@ fn verify_digest_match_accepts_correct_digest() -> Result<(), Box<dyn std::error
     let payload = b"test payload data";
     let digest = blake3::hash(payload);
     let result = verify_digest_match(payload, *digest.as_bytes());
-    assert!(result.is_ok(), "matching digest should be accepted");
+    ensure!(result.is_ok(), "matching digest should be accepted")?;
     Ok(())
 }
 
@@ -1282,10 +1273,7 @@ proptest! {
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
         if header_result.is_ok() {
-            match full_result {
-                Ok(_) => { }
-                Err(_) => { }
-            }
+            if full_result.is_ok() { }
         } else {
             prop_assert!(full_result.is_err());
         }

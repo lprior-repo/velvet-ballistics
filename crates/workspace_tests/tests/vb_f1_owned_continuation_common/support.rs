@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use core::num::NonZeroU16;
 use vb_core::{
     ListId, RunId, RuntimePolicy, SlotIdx, SlotValue, StepBudget, StepIdx, Taint, WorkflowDigest,
@@ -149,7 +151,7 @@ pub(super) fn drive(
         granted,
         state.run_attempt.get(),
     )?;
-    assert_eq!(budget.remaining(), 0);
+    try_assert_eq!(budget.remaining(), 0)?;
     Ok((signal, evidence.drain()))
 }
 
@@ -157,9 +159,9 @@ pub(super) fn at_cut(after: bool) -> TestResult<Fixture> {
     let mut fixture = fixture()?;
     let count = if after { 11 } else { 10 };
     let (signal, events) = drive(&mut fixture.state, count)?;
-    assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
-    assert_eq!(events.len(), if after { 33 } else { 30 });
-    assert_eq!(fixture.state.frame.executed(), count);
+    try_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted)?;
+    try_assert_eq!(events.len(), if after { 33 } else { 30 })?;
+    try_assert_eq!(fixture.state.frame.executed(), count)?;
     super::evidence::assert_pages_and_order(&fixture, &events, after)?;
     Ok(fixture)
 }
@@ -209,7 +211,7 @@ fn initial_state(
 pub(super) fn at_cut_with_blob(after: bool, blob_bytes: usize) -> TestResult<Fixture> {
     let mut fixture = fixture_source_with_blob(SOURCE, blob_bytes)?;
     let (signal, events) = drive(&mut fixture.state, if after { 11 } else { 10 })?;
-    assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+    try_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted)?;
     super::evidence::assert_pages_and_order(&fixture, &events, after)?;
     Ok(fixture)
 }

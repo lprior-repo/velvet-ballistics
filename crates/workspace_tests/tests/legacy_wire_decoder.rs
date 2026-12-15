@@ -183,7 +183,7 @@ fn legacy_golden_provenance_and_limitations() -> Result<(), String> {
     eprintln!("  Old production commit: {}", OLD_SHA);
     eprintln!("  Event kind: ActionScheduledTicket only");
     eprintln!("  Cases: 3 (small-canonical, high-values, max-attempt-capacity)");
-    eprintln!("");
+    eprintln!();
     eprintln!("Limitations:");
     eprintln!("  - Does not cover other JournalEvent variants");
     eprintln!("  - Does not cover pre-423d8ae8 layouts");

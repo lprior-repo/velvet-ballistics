@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_core::frame::RunFrameCheckpointV1;
 
@@ -35,7 +37,7 @@ fn trace(
             .events_for_run_full(RUN)
             .map_err(|e| e.to_string())?;
         if runtime.counters_snapshot().runs_completed == 1 {
-            assert!(cut, "must take a nonterminal lane cut");
+            ensure!(cut, "must take a nonterminal lane cut")?;
             assert_lane_activity(
                 &lane_activity(&events, case.body)?,
                 case.body,
@@ -60,14 +62,14 @@ fn trace(
                 let product = runtime
                     .recover_product(RUN)
                     .map_err(|e| format!("recover product: {e:?}"))?;
-                assert!(product.is_resumable(), "{product:?}");
-                assert_eq!(runtime.pending_boundary_snapshot(64), pending);
-                assert_eq!(
+                ensure!(product.is_resumable(), "{product:?}")?;
+                try_assert_eq!(runtime.pending_boundary_snapshot(64), pending)?;
+                try_assert_eq!(
                     journal
                         .events_for_run_full(RUN)
                         .map_err(|e| e.to_string())?,
                     events
-                );
+                )?;
                 runtime
                     .recover_and_resume(RUN)
                     .map_err(|e| format!("resume: {e:?}"))?;
@@ -83,14 +85,16 @@ fn cold_reopen_matches_every_live_frame_store_and_event_at_budgets_one_two_four(
     for quantum in [1, 2, 4] {
         let uninterrupted = trace(quantum, false, accepted_at_ms)?;
         let recovered = trace(quantum, true, accepted_at_ms)?;
-        assert_eq!(
-            recovered.0, uninterrupted.0,
+        try_assert_eq!(
+            recovered.0,
+            uninterrupted.0,
             "all frame/store checkpoints budget={quantum}"
-        );
-        assert_eq!(
-            recovered.1, uninterrupted.1,
+        )?;
+        try_assert_eq!(
+            recovered.1,
+            uninterrupted.1,
             "all journal events budget={quantum}"
-        );
+        )?;
     }
     Ok(())
 }

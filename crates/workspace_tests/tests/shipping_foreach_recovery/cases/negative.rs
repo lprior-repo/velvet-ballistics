@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use super::*;
 
 fn assert_divergence(
@@ -10,8 +12,8 @@ fn assert_divergence(
 ) -> TestResult {
     match replay_owned_for_each(events, workflow, roots, Some(checkpoint)) {
         Err(vb_storage::recovery::RecoveryError::ReplayDivergence { step: actual_step, detail: actual_detail }) => {
-            assert_eq!(actual_step, step);
-            assert_eq!(actual_detail, detail);
+            try_assert_eq!(actual_step, step)?;
+            try_assert_eq!(actual_detail, detail)?;
         }
         Err(error) => return Err(format!("expected exact ReplayDivergence, got {error:?}").into()),
         Ok(_) => return Err(format!("corrupt prefix unexpectedly recovered; expected ReplayDivergence {{ step: {step:?}, detail: {detail:?} }}").into()),
@@ -46,7 +48,7 @@ fn corrupt_owned_foreach_evidence_is_rejected_typed() -> TestResult {
             break;
         }
     }
-    assert!(changed_value, "fixture lacks value-bearing slot event");
+    ensure!(changed_value, "fixture lacks value-bearing slot event")?;
     assert_divergence(
         &bad_value,
         &cut.workflow,
@@ -59,15 +61,15 @@ fn corrupt_owned_foreach_evidence_is_rejected_typed() -> TestResult {
     let mut missing_taint = cut.events.clone();
     let mut changed_taint = false;
     for event in &mut missing_taint {
-        if let JournalEvent::SlotWrittenEvent { extra, .. } = event {
-            if extra.is_some() {
-                *extra = None;
-                changed_taint = true;
-                break;
-            }
+        if let JournalEvent::SlotWrittenEvent { extra, .. } = event
+            && extra.is_some()
+        {
+            *extra = None;
+            changed_taint = true;
+            break;
         }
     }
-    assert!(changed_taint, "fixture lacks taint-bearing slot event");
+    ensure!(changed_taint, "fixture lacks taint-bearing slot event")?;
     let missing_result = replay_owned_for_each(
         &missing_taint,
         &cut.workflow,
@@ -76,8 +78,8 @@ fn corrupt_owned_foreach_evidence_is_rejected_typed() -> TestResult {
     );
     match missing_result {
         Err(vb_storage::recovery::RecoveryError::ReplayDivergence { step, detail }) => {
-            assert_eq!(step, StepIdx::ZERO);
-            assert_eq!(detail, "missing captured taint");
+            try_assert_eq!(step, StepIdx::ZERO)?;
+            try_assert_eq!(detail, "missing captured taint")?;
         }
         Err(error) => {
             return Err(
@@ -134,24 +136,25 @@ fn corrupt_owned_foreach_evidence_is_rejected_typed() -> TestResult {
             &cut.roots,
             Some(&cut.input_store),
         );
-        assert!(
+        ensure!(
             matches!(result, Err(vb_storage::recovery::RecoveryError::ReplayDivergence { step, ref detail }) if step == StepIdx::ZERO && detail == "capture differs from artifact replay"),
             "invalid/foreign list handle {raw_handle} slot {slot:?}: {result:?}"
-        );
+        )?;
     }
 
-    assert_eq!(
-        cut.events, before_events,
+    try_assert_eq!(
+        cut.events,
+        before_events,
         "tamper vectors cannot mutate durable-prefix input"
-    );
-    assert_eq!(cut.live_frame, before_frame);
-    assert_eq!(cut.live_store, before_store);
+    )?;
+    try_assert_eq!(cut.live_frame, before_frame)?;
+    try_assert_eq!(cut.live_store, before_store)?;
     let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
-    assert_eq!(
+    try_assert_eq!(
         journal.events_for_run_full(RUN)?,
         before_events,
         "rejected prefixes leave durable journal bytes/events unchanged"
-    );
+    )?;
     let sequence = before_events
         .iter()
         .find_map(|event| match event {
@@ -181,36 +184,36 @@ fn corrupt_owned_foreach_evidence_is_rejected_typed() -> TestResult {
     };
     let tampered_prefix_bytes = snapshot_bytes()?;
     let runtime = runtime(journal.clone(), 1)?;
-    assert!(
+    ensure!(
         matches!(
             runtime.inspect_run_state(RUN),
             Err(vb_runtime::RuntimeError::RunNotFound)
         ),
         "recovery product must not install a run before resume"
-    );
+    )?;
     let recovery_result = runtime.recover_product(RUN);
-    assert!(
+    ensure!(
         matches!(
             recovery_result,
             Err(vb_runtime::RuntimeError::Recovery { ref error })
                 if error == "postcard payload decode failed: Serde Deserialization Error"
         ),
         "malformed persisted event must preserve its exact decode failure: {recovery_result:?}"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         snapshot_bytes()?,
         tampered_prefix_bytes,
         "public rejection must not alter any durable prefix bytes"
-    );
-    assert!(
+    )?;
+    ensure!(
         matches!(
             runtime.inspect_run_state(RUN),
             Err(vb_runtime::RuntimeError::RunNotFound)
         ),
         "rejected prefix must not install a run state"
-    );
-    assert_eq!(cut.live_frame, before_frame);
-    assert_eq!(cut.live_store, before_store);
+    )?;
+    try_assert_eq!(cut.live_frame, before_frame)?;
+    try_assert_eq!(cut.live_store, before_store)?;
     Ok(())
 }
 
@@ -232,10 +235,11 @@ fn owned_foreach_action_ticket_corruption_is_rejected_typed() -> TestResult {
         .and_then(|node| node.retry)
         .map(|policy| policy.max_attempts)
         .ok_or("Do node lacks compiled retry policy")?;
-    assert_eq!(
-        retry_capacity, 3,
+    try_assert_eq!(
+        retry_capacity,
+        3,
         "fixture retry authority must differ from capacity one"
-    );
+    )?;
     let before = cut.events.clone();
     for mutation in [
         "run",
@@ -262,20 +266,21 @@ fn owned_foreach_action_ticket_corruption_is_rejected_typed() -> TestResult {
             }
             "attempt" => ticket.attempt = ticket.capacity.saturating_add(1),
             "capacity" => {
-                assert_eq!(
-                    ticket.capacity, retry_capacity,
+                try_assert_eq!(
+                    ticket.capacity,
+                    retry_capacity,
                     "persisted ticket must match compiled policy"
-                );
+                )?;
                 ticket.capacity = retry_capacity
                     .checked_sub(1)
                     .filter(|capacity| *capacity >= ticket.attempt)
                     .ok_or("retry policy does not permit a positive unequal capacity")?;
-                assert_ne!(ticket.capacity, retry_capacity);
-                assert_eq!(ticket.capacity, 2);
-                assert_eq!(ticket.capacity >= ticket.attempt, true);
+                try_assert_ne!(ticket.capacity, retry_capacity)?;
+                try_assert_eq!(ticket.capacity, 2)?;
+                try_assert_eq!(ticket.capacity >= ticket.attempt, true)?;
             }
             "zero_capacity" => {
-                assert_eq!(ticket.capacity, retry_capacity);
+                try_assert_eq!(ticket.capacity, retry_capacity)?;
                 ticket.capacity = 0;
             }
             "idempotency" => ticket.idempotency_key ^= 1,
@@ -300,7 +305,7 @@ fn owned_foreach_action_ticket_corruption_is_rejected_typed() -> TestResult {
             expected,
         )?;
     }
-    assert_eq!(cut.events, before);
+    try_assert_eq!(cut.events, before)?;
     Ok(())
 }
 
@@ -310,20 +315,20 @@ fn assert_malformed_pending_prefix_is_nonmutating(
     pending_action: bool,
     pending_wait: bool,
 ) -> TestResult {
-    assert_eq!(cut.live_pending_boundary.active_run_count(), 1);
-    assert_eq!(
+    try_assert_eq!(cut.live_pending_boundary.active_run_count(), 1)?;
+    try_assert_eq!(
         cut.live_pending_boundary.pending_action_count(),
         if pending_action { 1 } else { 0 }
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         cut.live_pending_boundary.pending_timer_count(),
         if pending_wait { 1 } else { 0 }
-    );
-    assert_eq!(cut.live_action_ticket.is_some(), pending_action);
-    assert_eq!(cut.live_deadline.is_some(), pending_wait);
+    )?;
+    try_assert_eq!(cut.live_action_ticket.is_some(), pending_action)?;
+    try_assert_eq!(cut.live_deadline.is_some(), pending_wait)?;
     if let Some(ticket) = cut.live_action_ticket {
-        assert_eq!(ticket.run, RUN);
-        assert_eq!(ticket.step, pending_step);
+        try_assert_eq!(ticket.run, RUN)?;
+        try_assert_eq!(ticket.step, pending_step)?;
     }
     let journal = Arc::new(FjallJournal::open(cut.directory.path(), None)?);
     let last_seq = cut
@@ -356,52 +361,52 @@ fn assert_malformed_pending_prefix_is_nonmutating(
             .collect::<Result<Vec<_>, _>>()
     };
     let before_bytes = raw_bytes()?;
-    assert!(
+    ensure!(
         before_bytes.iter().all(Option::is_some),
         "every prefix event must have raw bytes"
-    );
+    )?;
 
     let runtime = runtime(Arc::clone(&journal), 1)?;
     let before_boundary = runtime.pending_boundary_snapshot(64);
-    assert_eq!(before_boundary.active_run_count(), 0);
-    assert_eq!(before_boundary.pending_action_count(), 0);
-    assert_eq!(before_boundary.pending_timer_count(), 0);
-    assert_eq!(
+    try_assert_eq!(before_boundary.active_run_count(), 0)?;
+    try_assert_eq!(before_boundary.pending_action_count(), 0)?;
+    try_assert_eq!(before_boundary.pending_timer_count(), 0)?;
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(RUN, u64::from(pending_step.get())),
         None
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.capture_timer_entry(RUN),
         Err(vb_runtime::RuntimeError::RunNotFound)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.inspect_run_state(RUN).map(|_| ()),
         Err(vb_runtime::RuntimeError::RunNotFound)
-    );
+    )?;
     let recovery_result = runtime.recover_product(RUN);
-    assert!(matches!(
+    ensure!(matches!(
         recovery_result,
         Err(vb_runtime::RuntimeError::Recovery { ref error })
             if error == "postcard payload decode failed: Serde Deserialization Error"
-    ));
-    assert_eq!(
+    ))?;
+    try_assert_eq!(
         raw_bytes()?,
         before_bytes,
         "rejected recovery must preserve every raw event record"
-    );
-    assert_eq!(runtime.pending_boundary_snapshot(64), before_boundary);
-    assert_eq!(
+    )?;
+    try_assert_eq!(runtime.pending_boundary_snapshot(64), before_boundary)?;
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(RUN, u64::from(pending_step.get())),
         None
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.capture_timer_entry(RUN),
         Err(vb_runtime::RuntimeError::RunNotFound)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.inspect_run_state(RUN).map(|_| ()),
         Err(vb_runtime::RuntimeError::RunNotFound)
-    );
+    )?;
     Ok(())
 }
 

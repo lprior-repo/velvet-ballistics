@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::io::Write;
 use std::time::Duration;
 
@@ -38,7 +40,7 @@ fn binary_ipc_do_pending_action_cold_completes_once() -> TestResult {
     let mut open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
     let mut resolver = Resolver::new(workflow.clone());
     let contracts = resolver.resolve_action_contracts(&workflow);
-    assert_eq!(contracts.len(), 1);
+    try_assert_eq!(contracts.len(), 1)?;
     persist_artifact(
         &open.journal,
         &workflow,
@@ -67,10 +69,10 @@ fn binary_ipc_do_pending_action_cold_completes_once() -> TestResult {
     )?)?;
     client.flush()?;
     let (_, response) = read_response(&mut server, &mut open.runtime, &mut resolver, &mut client)?;
-    assert_eq!(
+    try_assert_eq!(
         response,
         Some(IpcResponse::AcceptedRun { run_id: run.get() })
-    );
+    )?;
     let ticket = support::tick_until_action(&mut open.runtime, run, u64::from(do_step.get()), 64)?;
     let baseline = events(&open.journal, run)?;
     drop(client);
@@ -78,24 +80,24 @@ fn binary_ipc_do_pending_action_cold_completes_once() -> TestResult {
     drop(open);
 
     let mut open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
-    assert_eq!(events(&open.journal, run)?, baseline);
+    try_assert_eq!(events(&open.journal, run)?, baseline)?;
     match open.runtime.recover_product(run)? {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(
+            try_assert_eq!(
                 product.boundary_kind(),
                 RecoveredRunBoundaryKind::PendingAction
-            );
+            )?;
         }
         other => return Err(format!("do recovered as {other:?}").into()),
     }
     open.runtime.recover_and_resume(run)?;
     open.runtime.tick_all()?;
-    assert_eq!(events(&open.journal, run)?, baseline);
+    try_assert_eq!(events(&open.journal, run)?, baseline)?;
     let recovered = open
         .runtime
         .lookup_pending_action_ticket(run, u64::from(do_step.get()))
         .ok_or("recovered action ticket missing")?;
-    assert_eq!(recovered, ticket);
+    try_assert_eq!(recovered, ticket)?;
     let output_slot = workflow
         .node(do_step)
         .and_then(|node| node.output.slot())
@@ -113,17 +115,17 @@ fn binary_ipc_do_pending_action_cold_completes_once() -> TestResult {
     )?;
     tick_until_terminal(&mut open.runtime, run, 64)?;
     let durable = events(&open.journal, run)?;
-    assert_eq!(
+    try_assert_eq!(
         support::count_where(&durable, |event| matches!(
             event,
             vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. }
                 if ticket.run == run
         )),
         1
-    );
+    )?;
     let result = terminal(&durable, run)?;
-    assert_eq!(result.value, value);
-    assert_eq!(result.taint, Taint::Clean);
+    try_assert_eq!(result.value, value)?;
+    try_assert_eq!(result.taint, Taint::Clean)?;
     assert_ordering(&durable, run)?;
     Ok(())
 }

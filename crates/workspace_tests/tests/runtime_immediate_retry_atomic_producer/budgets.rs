@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::{RUN, TestResult, batch_shape, cut, fixture};
 use vb_runtime::{
     RuntimeError,
@@ -55,10 +57,10 @@ pub(super) fn tight_case() -> TestResult<(fixture::Case, Vec<RuntimeJournalEvent
                 .ok_or("sequence overflow")?,
         );
         let converted = fault.convert_to_storage_event(event.clone(), at)?;
-        assert_eq!(
+        try_assert_eq!(
             stored.iter().find(|record| record.seq() == at),
             Some(&converted)
-        );
+        )?;
     }
     let charges = wire_charges(&fault, seq, &events)?;
     let failure = *charges.first().ok_or("failure charge absent")?;
@@ -112,24 +114,24 @@ fn actual_tight_boundary(
     let all = charges.iter().try_fold(0_u64, |sum, next| {
         sum.checked_add(*next).ok_or("charge overflow")
     })?;
-    assert!(
+    ensure!(
         state
             .journal_bytes_written
             .checked_add(failed)
             .ok_or("charge overflow")?
             <= limit
-    );
-    assert!(
+    )?;
+    ensure!(
         state
             .journal_bytes_written
             .checked_add(all)
             .ok_or("charge overflow")?
             > limit
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         state.workflow.resource_contract().max_journal_batch_bytes,
         case.batch_limit()
-    );
+    )?;
     Ok(())
 }
 
@@ -143,40 +145,40 @@ fn tight_checked_contract_commits_failure_and_terminal_together() -> TestResult 
     live.fail_action(case.ticket, fixture::failure())?;
     live.tick_all()?;
     let (_, batch) = fault.captured()?;
-    assert!(
+    ensure!(
         matches!(batch.as_slice(), [RuntimeJournalEvent::ActionFailed { run, step, action, attempt }, RuntimeJournalEvent::RunFailed { run: terminal, attempt: run_attempt }] if *run==RUN && *terminal==RUN && *step==case.ticket.step && *action==case.ticket.action && *attempt==case.ticket.attempt && *run_attempt==case.ticket.run_attempt)
-    );
-    assert_eq!(live.counters_snapshot().runs_failed, 1);
-    assert_eq!(
+    )?;
+    try_assert_eq!(live.counters_snapshot().runs_failed, 1)?;
+    try_assert_eq!(
         live.inspect_run_state(RUN).cloned(),
         Err(RuntimeError::RunNotFound)
-    );
-    assert_eq!(live.lookup_pending_action_ticket(RUN, 0), None);
+    )?;
+    try_assert_eq!(live.lookup_pending_action_ticket(RUN, 0), None)?;
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()));
-    assert_eq!(
+    try_assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()))?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|e| matches!(e, JournalEvent::RunFailedEvent { .. }))
             .count(),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|e| matches!(e, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         1
-    );
-    assert_eq!(case.receipt(&journal)?, receipt);
+    )?;
+    try_assert_eq!(case.receipt(&journal)?, receipt)?;
     drop(live);
     drop(fault);
     drop(journal);
     let cold = FjallJournal::open(case.directory.path(), None)?;
-    assert_eq!(cold.events_for_run_full(RUN)?, events);
-    assert_eq!(case.receipt(&cold)?, receipt);
+    try_assert_eq!(cold.events_for_run_full(RUN)?, events)?;
+    try_assert_eq!(case.receipt(&cold)?, receipt)?;
     let key = vb_storage::keys::index_action_key(case.ticket.action, RUN, case.ticket.step)?;
-    assert!(!cold.has_action_index_entry(&key)?);
+    ensure!(!cold.has_action_index_entry(key)?)?;
     Ok(())
 }
 
@@ -194,26 +196,26 @@ fn tight_checked_contract_terminal_append_refusal_preserves_original_state() -> 
     let events = journal.events_for_run_full(RUN)?;
     let receipt = case.receipt(&journal)?;
     live.fail_action(case.ticket, fixture::failure())?;
-    assert_eq!(live.tick_all(), Err(RuntimeError::JournalPoisoned));
-    assert!(matches!(
+    try_assert_eq!(live.tick_all(), Err(RuntimeError::JournalPoisoned))?;
+    ensure!(matches!(
         fault.captured()?.1.as_slice(),
         [
             RuntimeJournalEvent::ActionFailed { .. },
             RuntimeJournalEvent::RunFailed { .. }
         ]
-    ));
-    assert_eq!(live.inspect_run_state(RUN)?, &state);
-    assert_eq!(live.lookup_pending_action_ticket(RUN, 0), Some(case.ticket));
-    assert_eq!(live.pending_boundary_snapshot(8), pending);
-    assert_eq!(live.counters_snapshot(), counters);
-    assert_eq!(live.usage_snapshot(), quota);
-    assert_eq!(live.list_events(RUN)?, trace);
-    assert_eq!(journal.events_for_run_full(RUN)?, events);
-    assert_eq!(case.receipt(&journal)?, receipt);
+    ))?;
+    try_assert_eq!(live.inspect_run_state(RUN)?, &state)?;
+    try_assert_eq!(live.lookup_pending_action_ticket(RUN, 0), Some(case.ticket))?;
+    try_assert_eq!(live.pending_boundary_snapshot(8), pending)?;
+    try_assert_eq!(live.counters_snapshot(), counters)?;
+    try_assert_eq!(live.usage_snapshot(), quota)?;
+    try_assert_eq!(live.list_events(RUN)?, trace)?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, events)?;
+    try_assert_eq!(case.receipt(&journal)?, receipt)?;
     drop(live);
     drop(fault);
     drop(journal);
-    assert_eq!(fixture::rows(case.directory.path())?, before);
+    try_assert_eq!(fixture::rows(case.directory.path())?, before)?;
     Ok(())
 }
 
@@ -230,28 +232,28 @@ fn zero_tick_budget_rejects_before_commit_and_keeps_original_ticket_usable() -> 
     let events = journal.events_for_run_full(RUN)?;
     let receipt = case.receipt(&journal)?;
     live.fail_action(case.ticket, fixture::failure())?;
-    assert_eq!(
+    try_assert_eq!(
         live.tick_all(),
         Err(vb_core::errors::CoreError::StepBudgetExhausted.into())
-    );
-    assert_eq!(live.inspect_run_state(RUN)?, &state);
-    assert_eq!(live.lookup_pending_action_ticket(RUN, 0), Some(case.ticket));
-    assert_eq!(live.pending_boundary_snapshot(8), pending);
-    assert_eq!(live.counters_snapshot(), counters);
-    assert_eq!(live.usage_snapshot(), quota);
-    assert_eq!(live.list_events(RUN)?, trace);
-    assert_eq!(journal.events_for_run_full(RUN)?, events);
-    assert_eq!(case.receipt(&journal)?, receipt);
+    )?;
+    try_assert_eq!(live.inspect_run_state(RUN)?, &state)?;
+    try_assert_eq!(live.lookup_pending_action_ticket(RUN, 0), Some(case.ticket))?;
+    try_assert_eq!(live.pending_boundary_snapshot(8), pending)?;
+    try_assert_eq!(live.counters_snapshot(), counters)?;
+    try_assert_eq!(live.usage_snapshot(), quota)?;
+    try_assert_eq!(live.list_events(RUN)?, trace)?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, events)?;
+    try_assert_eq!(case.receipt(&journal)?, receipt)?;
     drop(live);
     drop(fault);
     drop(journal);
-    assert_eq!(fixture::rows(case.directory.path())?, before);
+    try_assert_eq!(fixture::rows(case.directory.path())?, before)?;
     let (journal, _, mut recovered) = case.open(cut::Mode::Observe)?;
-    assert_eq!(
+    try_assert_eq!(
         recovered.complete_action_with_output(case.ticket, case.output()?),
         Ok(())
-    );
+    )?;
     recovered.tick_all()?;
-    assert_eq!(journal.events_for_run_full(RUN)?.iter().filter(|e| matches!(e, JournalEvent::ActionCompletedEnvelope { ticket, .. } if *ticket==case.ticket)).count(), 1);
+    try_assert_eq!(journal.events_for_run_full(RUN)?.iter().filter(|e| matches!(e, JournalEvent::ActionCompletedEnvelope { ticket, .. } if *ticket==case.ticket)).count(), 1)?;
     Ok(())
 }

@@ -31,8 +31,11 @@ fn dirty_working_tree_same_head_rejected() -> crate::benchmark_policy::error::Re
         "pub fn hello() { let x = 1; }\n",
     )?;
     let message = stale_rejection(&fixture, &head, &head)?;
-    assert!(message.contains("stale"), "{message}");
-    assert!(message.contains("crates/vb_core/src/lib.rs"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(message.contains("stale"), "{message}")?;
+    velvet_ballistics_workspace_tests::ensure!(
+        message.contains("crates/vb_core/src/lib.rs"),
+        "{message}"
+    )?;
     Ok(())
 }
 
@@ -46,8 +49,11 @@ fn staged_change_same_head_rejected() -> crate::benchmark_policy::error::Result<
     )?;
     fixture.run_git(&["add", "crates/vb_core/src/lib.rs"])?;
     let message = stale_rejection(&fixture, &head, &head)?;
-    assert!(message.contains("stale"), "{message}");
-    assert!(message.contains("crates/vb_core/src/lib.rs"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(message.contains("stale"), "{message}")?;
+    velvet_ballistics_workspace_tests::ensure!(
+        message.contains("crates/vb_core/src/lib.rs"),
+        "{message}"
+    )?;
     Ok(())
 }
 
@@ -62,7 +68,7 @@ fn committed_source_change_rejected() -> crate::benchmark_policy::error::Result<
     fixture.commit_all("changed source")?;
     let head = fixture.head()?;
     let message = stale_rejection(&fixture, &measured, &head)?;
-    assert!(message.contains("stale"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(message.contains("stale"), "{message}")?;
     Ok(())
 }
 
@@ -95,8 +101,8 @@ fn untracked_relevant_rust_rejected() -> crate::benchmark_policy::error::Result<
         "pub fn new_thing() {}\n",
     )?;
     let message = stale_rejection(&fixture, &head, &head)?;
-    assert!(message.contains("untracked"), "{message}");
-    assert!(message.contains("new_module.rs"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(message.contains("untracked"), "{message}")?;
+    velvet_ballistics_workspace_tests::ensure!(message.contains("new_module.rs"), "{message}")?;
     Ok(())
 }
 
@@ -109,8 +115,8 @@ fn untracked_relevant_config_rejected() -> crate::benchmark_policy::error::Resul
         "[package]\nname = \"vb_core\"\n",
     )?;
     let message = stale_rejection(&fixture, &head, &head)?;
-    assert!(message.contains("untracked"), "{message}");
-    assert!(message.contains("Cargo.toml"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(message.contains("untracked"), "{message}")?;
+    velvet_ballistics_workspace_tests::ensure!(message.contains("Cargo.toml"), "{message}")?;
     Ok(())
 }
 
@@ -122,8 +128,11 @@ fn gitignored_relevant_config_rejected() -> crate::benchmark_policy::error::Resu
     let head = fixture.head()?;
     fixture.write(".cargo/config.local.toml", "[env]\nFOO=1\n")?;
     let message = stale_rejection(&fixture, &head, &head)?;
-    assert!(message.contains("untracked"), "{message}");
-    assert!(message.contains(".cargo/config.local.toml"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(message.contains("untracked"), "{message}")?;
+    velvet_ballistics_workspace_tests::ensure!(
+        message.contains(".cargo/config.local.toml"),
+        "{message}"
+    )?;
     Ok(())
 }
 
@@ -149,7 +158,7 @@ fn cargo_lock_mutation_rejected() -> crate::benchmark_policy::error::Result<()> 
     let head = fixture.head()?;
     fixture.write("Cargo.lock", "version = 5\n")?;
     let message = stale_rejection(&fixture, &head, &head)?;
-    assert!(message.contains("Cargo.lock"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(message.contains("Cargo.lock"), "{message}")?;
     Ok(())
 }
 
@@ -159,7 +168,10 @@ fn toolchain_mutation_rejected() -> crate::benchmark_policy::error::Result<()> {
     let head = fixture.head()?;
     fixture.write("rust-toolchain.toml", "[toolchain]\nchannel = \"beta\"\n")?;
     let message = stale_rejection(&fixture, &head, &head)?;
-    assert!(message.contains("rust-toolchain.toml"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(
+        message.contains("rust-toolchain.toml"),
+        "{message}"
+    )?;
     Ok(())
 }
 
@@ -171,7 +183,10 @@ fn bench_fixture_mutation_rejected() -> crate::benchmark_policy::error::Result<(
     let measured = fixture.head()?;
     fixture.write("fixtures/bench/input.txt", "input v2\n")?;
     let message = stale_rejection(&fixture, &measured, &measured)?;
-    assert!(message.contains("fixtures/bench/input.txt"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(
+        message.contains("fixtures/bench/input.txt"),
+        "{message}"
+    )?;
     Ok(())
 }
 
@@ -184,7 +199,10 @@ fn perf_budget_mutation_rejected() -> crate::benchmark_policy::error::Result<()>
         "current_milestone: ir-interpreter\ngenerated_maxperf_deferred: true\ndeferred_modes:\n  - generated\n  - maxperf\nbenchmarks:\n  transition_set:\n    max_regression_percent: 9\n",
     )?;
     let message = stale_rejection(&fixture, &head, &head)?;
-    assert!(message.contains("contracts/perf-budget.yaml"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(
+        message.contains("contracts/perf-budget.yaml"),
+        "{message}"
+    )?;
     Ok(())
 }
 
@@ -199,10 +217,10 @@ fn xtask_policy_mutation_rejected() -> crate::benchmark_policy::error::Result<()
         "fn main() { let x = 1; }\n",
     )?;
     let message = stale_rejection(&fixture, &measured, &measured)?;
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         message.contains("xtask/src/benchmark_policy.rs"),
         "{message}"
-    );
+    )?;
     Ok(())
 }
 
@@ -217,7 +235,7 @@ fn script_mutation_rejected() -> crate::benchmark_policy::error::Result<()> {
         "#!/bin/sh\ncargo bench --all-features\n",
     )?;
     let message = stale_rejection(&fixture, &measured, &measured)?;
-    assert!(message.contains("scripts/bench.sh"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(message.contains("scripts/bench.sh"), "{message}")?;
     Ok(())
 }
 
@@ -232,7 +250,7 @@ fn non_ancestor_commit_rejected() -> crate::benchmark_policy::error::Result<()> 
     fixture.commit_all("second commit")?;
     let second = fixture.head()?;
     let message = stale_rejection(&fixture, &second, &first)?;
-    assert!(message.contains("not an ancestor"), "{message}");
+    velvet_ballistics_workspace_tests::ensure!(message.contains("not an ancestor"), "{message}")?;
     Ok(())
 }
 
@@ -246,11 +264,11 @@ fn missing_commit_rejected() -> crate::benchmark_policy::error::Result<()> {
         Ok(()) => crate::benchmark_policy::error::bail!("missing commit must be rejected"),
         Err(e) => e,
     };
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         error.to_string().contains("not a valid commit"),
         "{}",
         error
-    );
+    )?;
     Ok(())
 }
 
@@ -266,11 +284,11 @@ fn non_commit_blob_rejected() -> crate::benchmark_policy::error::Result<()> {
         ),
         Err(e) => e,
     };
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         error.to_string().contains("not a valid commit"),
         "{}",
         error
-    );
+    )?;
     Ok(())
 }
 
@@ -279,7 +297,7 @@ fn resolve_commit_full_sha() -> crate::benchmark_policy::error::Result<()> {
     let fixture = valid_repo()?;
     let head = fixture.head()?;
     let resolved = resolve_commit(fixture.path(), &head, 1)?;
-    assert_eq!(resolved, head);
+    velvet_ballistics_workspace_tests::try_assert_eq!(resolved, head)?;
     Ok(())
 }
 
@@ -289,6 +307,6 @@ fn resolve_commit_unique_prefix() -> crate::benchmark_policy::error::Result<()> 
     let head = fixture.head()?;
     let prefix = head.get(..12).context("head SHA shorter than 12 chars")?;
     let resolved = resolve_commit(fixture.path(), prefix, 1)?;
-    assert_eq!(resolved, head);
+    velvet_ballistics_workspace_tests::try_assert_eq!(resolved, head)?;
     Ok(())
 }

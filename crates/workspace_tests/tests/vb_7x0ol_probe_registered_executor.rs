@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "vb_7x0ol_probe_registered_executor/policy_dispatch.rs"]
 mod policy_dispatch;
 
@@ -127,7 +129,7 @@ fn execute_registered_action_commits_one_effect_and_completes_run() -> TestResul
         &journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
         &[pack],
     )?;
 
@@ -172,17 +174,17 @@ fn execute_registered_action_commits_one_effect_and_completes_run() -> TestResul
         vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]),
     )?;
 
-    assert_eq!(receipt.value(), 42);
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(scope())?, Some(42));
+    try_assert_eq!(receipt.value(), 42)?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    try_assert_eq!(adapter.value(scope())?, Some(42))?;
 
     runtime.tick_all()?;
-    assert!(
+    ensure!(
         runtime
             .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
             .is_none(),
         "pending action must be consumed after registered completion"
-    );
+    )?;
     Ok(())
 }
 
@@ -204,7 +206,7 @@ fn reconcile_registered_action_reads_receipt_without_new_effect() -> TestResult 
         &journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
         &[pack],
     )?;
 
@@ -248,7 +250,7 @@ fn reconcile_registered_action_reads_receipt_without_new_effect() -> TestResult 
         &grant,
         vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]),
     )?;
-    assert_eq!(adapter.effect_count()?, 1);
+    try_assert_eq!(adapter.effect_count()?, 1)?;
 
     let reconciled = runtime.reconcile_registered_action(
         &mut adapter,
@@ -258,18 +260,18 @@ fn reconcile_registered_action_reads_receipt_without_new_effect() -> TestResult 
         &scoped,
         &dispatch,
     )?;
-    assert_eq!(reconciled, first);
-    assert_eq!(
+    try_assert_eq!(reconciled, first)?;
+    try_assert_eq!(
         adapter.effect_count()?,
         1,
         "reconcile must never add an effect"
-    );
+    )?;
 
     let second = catalog.issue_register_grant(&artifact, ticket, scope())?;
     let fresh_path = dir.path().join("register_fresh");
     let mut fresh = FjallRegister::open(&fresh_path, 8)?;
     let missing = fresh.reconcile(&second, ticket, 7);
-    assert!(matches!(missing, Err(ExecutorError::ReceiptMissing)));
+    ensure!(matches!(missing, Err(ExecutorError::ReceiptMissing)))?;
     Ok(())
 }
 
@@ -291,7 +293,7 @@ fn execute_registered_action_rejects_mismatched_grant_artifact() -> TestResult {
         &journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
         &[pack],
     )?;
 
@@ -352,17 +354,17 @@ fn execute_registered_action_rejects_mismatched_grant_artifact() -> TestResult {
         &forged_grant,
         vb_core::ScopedDispatch::new(&forged_scoped, &forged_dispatch, &[]),
     );
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(vb_runtime::runtime::RegisteredExecutionError::Executor(
             ExecutorError::Unauthorized
         ))
-    ));
-    assert_eq!(
+    ))?;
+    try_assert_eq!(
         adapter.effect_count()?,
         0,
         "rejected grant must not write an effect"
-    );
+    )?;
     Ok(())
 }
 
@@ -381,7 +383,7 @@ fn submit_and_reach_pending(
         journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
         &[pack],
     )?;
     let storage = StorageRuntimeJournal::shared_strict_with_catalog(
@@ -404,12 +406,12 @@ fn submit_and_reach_pending(
         Box::from([contract]),
     )?;
     runtime.tick_all()?;
-    assert!(
+    ensure!(
         runtime
             .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
             .is_some(),
         "expected pending action before recovery"
-    );
+    )?;
     drop(runtime);
     let _ = dir;
     Ok(())
@@ -443,7 +445,7 @@ fn recovery_of_pending_registered_action_blocked_pack_rejects() -> TestResult {
     let result = runtime.recover_and_resume(run);
     match result {
         Err(vb_runtime::RuntimeError::RecoveryCannotResume { reason }) => {
-            assert_eq!(reason.as_str(), "registered_recovery_blocked");
+            try_assert_eq!(reason.as_str(), "registered_recovery_blocked")?;
         }
         other => {
             return Err(format!(
@@ -483,11 +485,11 @@ fn recovery_of_pending_registered_action_reconcile_pack_is_resumable() -> TestRe
     let product = runtime.recover_product(run)?;
     match product {
         vb_runtime::recovery::RuntimeRecoveryProduct::Resumable(resumable) => {
-            assert_eq!(resumable.run_id(), run);
-            assert_eq!(
+            try_assert_eq!(resumable.run_id(), run)?;
+            try_assert_eq!(
                 resumable.boundary_kind(),
                 vb_runtime::recovery::RecoveredRunBoundaryKind::PendingAction
-            );
+            )?;
         }
         other => {
             return Err(

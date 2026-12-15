@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -83,38 +85,39 @@ fn test_mutation_gate_fails_when_admission_branch_removed() {
 }
 
 #[test]
-fn test_fuzz_smoke_runs_yaml_ipc_journal_compiled_ir_targets() -> io::Result<()> {
+fn test_fuzz_smoke_runs_yaml_ipc_journal_compiled_ir_targets()
+-> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
     let moon_tasks = fs::read_to_string(root.join(".moon/tasks/all.yml"))?;
     let fuzz_manifest = fs::read_to_string(root.join("fuzz/Cargo.toml"))?;
 
-    assert_eq!(assert_fuzz_targets_declared(&fuzz_manifest), Ok(()));
-    assert_eq!(
+    try_assert_eq!(assert_fuzz_targets_declared(&fuzz_manifest), Ok(()))?;
+    try_assert_eq!(
         assert_fuzz_smoke_task_runs_required_targets(&moon_tasks),
         Ok(())
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         validate_required_fuzz_smoke(FuzzSmokeEvidence {
             built_targets: REQUIRED_FUZZ_TARGETS.to_vec(),
             run_targets: Vec::new(),
         }),
         Err(EvidenceError::BuildOnlyFuzzSmoke)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         validate_required_fuzz_smoke(FuzzSmokeEvidence {
             built_targets: REQUIRED_FUZZ_TARGETS.to_vec(),
             run_targets: vec!["yaml_events", "ipc_frame_fuzz", "journal_event_fuzz"],
         }),
         Err(EvidenceError::MissingFuzzTarget)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         validate_required_fuzz_smoke(FuzzSmokeEvidence {
             built_targets: REQUIRED_FUZZ_TARGETS.to_vec(),
             run_targets: REQUIRED_FUZZ_TARGETS.to_vec(),
         }),
         Ok(())
-    );
+    )?;
 
     Ok(())
 }

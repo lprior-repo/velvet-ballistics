@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_compile::compile_workflow;
 use vb_core::{InputSlotKind, RunId, RuntimePolicy, SlotValue, Taint};
@@ -55,17 +57,17 @@ fn invalid_inputs_are_rejected_before_queue_or_journal_effects()
                 operation: "input_schema_mismatch",
             },
         };
-        assert_eq!(
+        try_assert_eq!(
             runtime.submit_compiled_with_inputs(RunId::new(1), workflow, inputs.into_boxed_slice()),
             Err(expected)
-        );
-        assert_eq!(journal.snapshot()?, Vec::new());
+        )?;
+        try_assert_eq!(journal.snapshot()?, Vec::new())?;
         runtime.tick_all()?;
-        assert_eq!(
+        try_assert_eq!(
             runtime.inspect_run_state(RunId::new(1)).map(|_| ()),
             Err(RuntimeError::RunNotFound)
-        );
-        assert_eq!(journal.snapshot()?, Vec::new());
+        )?;
+        try_assert_eq!(journal.snapshot()?, Vec::new())?;
     }
     Ok(())
 }
@@ -108,8 +110,8 @@ fn nullable_and_secret_defaults_reach_the_actual_runtime_frame()
         runtime.submit_compiled_with_inputs(RunId::new(1), workflow, inputs.into_boxed_slice())?;
         runtime.tick_all()?;
         let state = runtime.inspect_run_state(RunId::new(1))?;
-        assert_eq!(*state.frame.read_slot(slot)?, expected);
-        assert_eq!(state.frame.read_taint(slot)?, taint);
+        try_assert_eq!(*state.frame.read_slot(slot)?, expected)?;
+        try_assert_eq!(state.frame.read_taint(slot)?, taint)?;
     }
     Ok(())
 }

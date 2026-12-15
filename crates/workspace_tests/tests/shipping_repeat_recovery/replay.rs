@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::{SlotValue, Taint};
 use vb_storage::JournalEvent as E;
 
@@ -11,19 +13,19 @@ fn repeat_persisted_trace_replays_exact_counter_state_and_pc() -> TestResult {
     let (workflow, events) = persist_reopen(SOURCE)?;
     let nodes = repeat_nodes(&workflow, 3)?;
     let (_, live) = drive_live(SOURCE, None, 9)?;
-    assert_eq!(started(&events, nodes.body), 3);
-    assert_eq!(started(&events, nodes.control), 3);
-    assert_eq!(started(&events, nodes.finish), 1);
-    assert_eq!(
+    try_assert_eq!(started(&events, nodes.body), 3)?;
+    try_assert_eq!(started(&events, nodes.control), 3)?;
+    try_assert_eq!(started(&events, nodes.finish), 1)?;
+    try_assert_eq!(
         counter_sequence(&events, nodes.attempt)?,
         vec![(3, 0), (3, 1), (3, 2), (3, 3)]
-    );
+    )?;
     let frame = replay(&events, &workflow)?
         .ok_or("complete scalar replay skipped")?
         .into_frame();
-    assert_eq!(frame.checkpoint_v1(), live.checkpoint_v1());
-    assert_eq!(frame.pc(), nodes.terminal);
-    assert_eq!(frame.read_slot(nodes.result)?, &SlotValue::I64(9));
+    try_assert_eq!(frame.checkpoint_v1(), live.checkpoint_v1())?;
+    try_assert_eq!(frame.pc(), nodes.terminal)?;
+    try_assert_eq!(frame.read_slot(nodes.result)?, &SlotValue::I64(9))?;
     Ok(())
 }
 

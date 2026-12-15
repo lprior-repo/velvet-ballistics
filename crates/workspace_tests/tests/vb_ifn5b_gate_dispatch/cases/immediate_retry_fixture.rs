@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::{CapabilitySet, Taint, ValueStore};
@@ -107,9 +109,9 @@ pub(super) fn pending(
     Err(format!("actual registered attempt {attempt} absent").into())
 }
 
-pub(super) fn rows(
-    path: &Path,
-) -> Result<Vec<(String, Vec<u8>, Vec<u8>)>, Box<dyn std::error::Error>> {
+type JournalRows = Vec<(String, Vec<u8>, Vec<u8>)>;
+
+pub(super) fn rows(path: &Path) -> Result<JournalRows, Box<dyn std::error::Error>> {
     let database = fjall::Database::builder(path).open()?;
     let mut rows = Vec::new();
     for name in [
@@ -134,14 +136,14 @@ pub(super) fn assert_state(
 ) -> TestResult {
     let events = journal.events_for_run_full(run)?;
     let actual = runtime.inspect_run_state(run)?;
-    assert_eq!(
+    try_assert_eq!(
         expected.registered_execution,
         vb_runtime::shard::types::RegisteredExecutionMode::Live
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         actual.registered_execution,
         vb_runtime::shard::types::RegisteredExecutionMode::ReconcileOnly
-    );
+    )?;
     let origin = events
         .iter()
         .find_map(|event| match event {
@@ -149,7 +151,7 @@ pub(super) fn assert_state(
             _ => None,
         })
         .ok_or("actual durable wall origin absent")?;
-    assert_eq!(actual.run_started_millis, Some(origin));
+    try_assert_eq!(actual.run_started_millis, Some(origin))?;
     let charged = events.iter().try_fold(
         0_u64,
         |total, event| -> Result<u64, Box<dyn std::error::Error>> {
@@ -158,11 +160,11 @@ pub(super) fn assert_state(
                 .ok_or_else(|| "journal accounting overflow".into())
         },
     )?;
-    assert_eq!(actual.journal_bytes_written, charged);
+    try_assert_eq!(actual.journal_bytes_written, charged)?;
     expected.run_started_millis = actual.run_started_millis;
     expected.journal_bytes_written = actual.journal_bytes_written;
     expected.registered_execution = actual.registered_execution;
-    assert_eq!(actual, &expected);
+    try_assert_eq!(actual, &expected)?;
     Ok(())
 }
 
@@ -185,7 +187,7 @@ pub(super) fn warm_retry_grant(
     let dispatch = super::super::gate_cold_recovery::dispatch_context(artifact, ticket)?;
     let mut adapter = FjallRegister::open(path, 8)?;
     runtime.inspect_run(ticket.run, 94_243)?;
-    assert!(matches!(
+    ensure!(matches!(
         runtime.execute_registered_action(
             &mut adapter,
             ticket.run,
@@ -194,14 +196,14 @@ pub(super) fn warm_retry_grant(
             vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]).with_gate_approval(approval)
         ),
         Err(RegisteredExecutionError::Runtime(RuntimeError::QueueFull))
-    ));
-    assert_eq!(&adapter.reconcile(&register, ticket, 42)?, expected);
-    assert_eq!(adapter.effect_count()?, 1);
+    ))?;
+    try_assert_eq!(&adapter.reconcile(&register, ticket, 42)?, expected)?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
     runtime.tick_all()?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(ticket.run, u64::from(ticket.step.get())),
         Some(ticket)
-    );
+    )?;
     Ok(())
 }
 
@@ -209,7 +211,7 @@ pub(super) fn finish_tail(runtime: &mut Runtime, run: RunId) -> TestResult {
     let ticket = runtime
         .lookup_pending_action_ticket(run, 1)
         .ok_or("issued pure tail absent")?;
-    assert_eq!(ticket.action, ActionId::new(0));
+    try_assert_eq!(ticket.action, ActionId::new(0))?;
     let output_slot = runtime
         .inspect_run_state(run)?
         .workflow

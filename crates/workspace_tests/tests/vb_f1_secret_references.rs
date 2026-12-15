@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 #[path = "vb_f1_secret_references/boundaries.rs"]
 mod boundaries;
 #[path = "support/issued_run_artifact.rs"]
@@ -18,10 +20,10 @@ use vb_runtime::journal::RuntimeJournalEvent;
 
 #[test]
 fn missing_host_requirement_rejects_every_public_submit_before_journal() -> TestResult {
-    assert_eq!(
+    try_assert_eq!(
         RuntimeError::SecretUnavailable.symbolic_code().as_str(),
         "SECRET_UNAVAILABLE"
-    );
+    )?;
     let workflow = workflow()?;
     let (runtime, journal) = runtime()?;
     let run = RunId::new(1);
@@ -43,9 +45,9 @@ fn missing_host_requirement_rejects_every_public_submit_before_journal() -> Test
             contracts()?,
         ),
     ] {
-        assert_eq!(result, Err(RuntimeError::SecretUnavailable));
+        try_assert_eq!(result, Err(RuntimeError::SecretUnavailable))?;
     }
-    assert_eq!(journal.snapshot()?, vec![]);
+    try_assert_eq!(journal.snapshot()?, vec![])?;
     Ok(())
 }
 
@@ -54,8 +56,8 @@ fn available_opaque_reference_reaches_nested_action_payload_with_secret_taint() 
     let workflow = workflow()?;
     let metadata = workflow.source_metadata().ok_or("metadata")?;
     let binding = *metadata.secret_requirements().first().ok_or("binding")?;
-    assert_eq!(metadata.symbol(binding.alias()), Some("token"));
-    assert_eq!(metadata.symbol(binding.requirement()), Some("TOKEN"));
+    try_assert_eq!(metadata.symbol(binding.alias()), Some("token"))?;
+    try_assert_eq!(metadata.symbol(binding.requirement()), Some("TOKEN"))?;
     let root = binding.slot().ok_or("binding slot")?;
     let (mut runtime, journal) = runtime()?;
     runtime.set_available_secret_names(Box::new([Box::from("TOKEN")]));
@@ -65,11 +67,11 @@ fn available_opaque_reference_reaches_nested_action_payload_with_secret_taint() 
         let state = runtime.inspect_run_state(run).map_err(|error| {
             format!("run {number}: {error:?}; journal={:?}", journal.snapshot())
         })?;
-        assert_eq!(
+        try_assert_eq!(
             *state.frame.read_slot(root)?,
             SlotValue::Symbol(binding.requirement())
-        );
-        assert_eq!(state.frame.read_taint(root)?, Taint::Secret);
+        )?;
+        try_assert_eq!(state.frame.read_taint(root)?, Taint::Secret)?;
         let node = workflow
             .to_parts()
             .nodes
@@ -79,31 +81,31 @@ fn available_opaque_reference_reaches_nested_action_payload_with_secret_taint() 
         let CompiledNodeKind::Do { input, .. } = node.kind else {
             return Err("Do kind".into());
         };
-        assert_eq!(state.frame.read_taint(input)?, Taint::Secret);
+        try_assert_eq!(state.frame.read_taint(input)?, Taint::Secret)?;
         let SlotValue::Object(object) = *state.frame.read_slot(input)? else {
             return Err("object".into());
         };
-        assert_eq!(state.store.object(object)?.len(), 2);
+        try_assert_eq!(state.store.object(object)?.len(), 2)?;
         for field in state.store.object(object)? {
-            assert_eq!(field.taint, Taint::Secret);
+            try_assert_eq!(field.taint, Taint::Secret)?;
             match state.store.symbol(field.key)? {
-                "auth" => assert_eq!(field.value, SlotValue::Symbol(binding.requirement())),
+                "auth" => try_assert_eq!(field.value, SlotValue::Symbol(binding.requirement()))?,
                 "nested" => {
                     let SlotValue::Object(nested) = field.value else {
                         return Err("nested object".into());
                     };
                     let fields = state.store.object(nested)?;
-                    assert_eq!(fields.len(), 1);
-                    assert_eq!(
+                    try_assert_eq!(fields.len(), 1)?;
+                    try_assert_eq!(
                         fields.first().ok_or("auth")?.value,
                         SlotValue::Symbol(binding.requirement())
-                    );
-                    assert_eq!(fields.first().ok_or("auth")?.taint, Taint::Secret);
+                    )?;
+                    try_assert_eq!(fields.first().ok_or("auth")?.taint, Taint::Secret)?;
                 }
                 _ => return Err("unexpected action input field".into()),
             }
         }
-        assert_eq!(state.store.symbol(binding.requirement())?, "TOKEN");
+        try_assert_eq!(state.store.symbol(binding.requirement())?, "TOKEN")?;
         let ticket = runtime
             .lookup_pending_action_ticket(run, u64::from(node.id.get()))
             .ok_or("action ticket")?;
@@ -120,20 +122,20 @@ fn available_opaque_reference_reaches_nested_action_payload_with_secret_taint() 
         runtime.tick_all()?;
     }
     let events = journal.snapshot()?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, RuntimeJournalEvent::RunFinished { .. }))
             .count(),
         2
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, RuntimeJournalEvent::RunFailed { .. }))
             .count(),
         0
-    );
+    )?;
     Ok(())
 }
 
@@ -142,7 +144,7 @@ fn secret_binding_survives_postcard_and_rejects_foreign_writers_and_defaults() -
     let workflow = workflow()?;
     let bytes = postcard::to_allocvec(&workflow.to_parts())?;
     let restored = CompiledWorkflow::try_from_parts(postcard::from_bytes(&bytes)?)?;
-    assert_eq!(restored.to_parts(), workflow.to_parts());
+    try_assert_eq!(restored.to_parts(), workflow.to_parts())?;
     let binding = *workflow
         .source_metadata()
         .ok_or("metadata")?
@@ -168,12 +170,12 @@ fn secret_binding_survives_postcard_and_rejects_foreign_writers_and_defaults() -
                     Some(vb_core::InputDefaultValue::Text("token".into()));
             }
         }
-        assert_eq!(
+        try_assert_eq!(
             CompiledWorkflow::try_from_parts(parts).map(|_| ()),
             Err(vb_core::WorkflowError::SourceMetadata {
                 detail: "invalid immutable secret input binding".into()
             })
-        );
+        )?;
     }
     Ok(())
 }
@@ -196,14 +198,14 @@ fn scalar_and_owned_roots_cannot_substitute_secret_handles_or_downgrade_taint() 
     vb_core::workflow::source_metadata::seed_source_symbols(metadata, &mut store)?;
     let bundle =
         vb_core::root_bundle::OwnedRootBundle::new(Box::new([]), store.checkpoint_v1(), &workflow)?;
-    assert_eq!(
+    try_assert_eq!(
         bundle.roots(),
         &[(
             slot,
             SlotValue::Symbol(binding.requirement()),
             Taint::Secret
         )]
-    );
+    )?;
     for (value, taint) in [
         (SlotValue::Symbol(binding.alias()), Taint::Secret),
         (SlotValue::Symbol(binding.requirement()), Taint::Clean),
@@ -216,12 +218,12 @@ fn scalar_and_owned_roots_cannot_substitute_secret_handles_or_downgrade_taint() 
         let Err(vb_core::root_bundle::OwnedRootBundleError::Checkpoint(error)) = result else {
             return Err("forged owned reference accepted or wrong rejection".into());
         };
-        assert_eq!(
+        try_assert_eq!(
             error,
             vb_core::CoreError::InternalInvariantViolation {
                 reason: vb_core::InvariantKind::Unknown("secret_input_binding")
             }
-        );
+        )?;
     }
     Ok(())
 }
@@ -231,20 +233,20 @@ fn availability_is_requirement_name_presence_and_defaults_to_empty_on_restart() 
     let workflow = workflow()?;
     let (mut first, _) = runtime()?;
     first.set_available_secret_names(Box::new([Box::from("token")]));
-    assert_eq!(
+    try_assert_eq!(
         first.submit_compiled(RunId::new(4), workflow.clone()),
         Err(RuntimeError::SecretUnavailable)
-    );
+    )?;
     first.set_available_secret_names(Box::new([Box::from("TOKEN")]));
     submit(&mut first, RunId::new(4), workflow.clone())?;
     let (second, journal) = runtime()?;
     let restored = CompiledWorkflow::try_from_parts(postcard::from_bytes(
         &postcard::to_allocvec(&workflow.to_parts())?,
     )?)?;
-    assert_eq!(
+    try_assert_eq!(
         second.submit_compiled(RunId::new(5), restored),
         Err(RuntimeError::SecretUnavailable)
-    );
-    assert_eq!(journal.snapshot()?, vec![]);
+    )?;
+    try_assert_eq!(journal.snapshot()?, vec![])?;
     Ok(())
 }

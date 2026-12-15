@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "vb_f2_signal_body_results/support.rs"]
 mod support;
 use support::*;
@@ -42,8 +44,8 @@ fn check_handled_results(previous: bool) -> TestResult {
         let named = fault.output.slot().ok_or("named result")?;
         for quantum in [1, 64] {
             let outcome = execute(&yaml, quantum, None)?;
-            assert_eq!(outcome.value, SlotValue::Bool(true));
-            assert_eq!((outcome.asks, outcome.waits), (0, 0));
+            try_assert_eq!(outcome.value, SlotValue::Bool(true))?;
+            try_assert_eq!((outcome.asks, outcome.waits), (0, 0))?;
             let failures = outcome
                 .events
                 .iter()
@@ -52,7 +54,7 @@ fn check_handled_results(previous: bool) -> TestResult {
                     _ => None,
                 })
                 .collect::<Vec<_>>();
-            assert_eq!(failures, [fault.id]);
+            try_assert_eq!(failures, [fault.id])?;
             let named_writes = outcome
                 .events
                 .iter()
@@ -63,7 +65,7 @@ fn check_handled_results(previous: bool) -> TestResult {
                     _ => None,
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            assert_eq!(named_writes, [SlotValue::I64(10), SlotValue::I64(5)]);
+            try_assert_eq!(named_writes, [SlotValue::I64(10), SlotValue::I64(5)])?;
         }
     }
     Ok(())
@@ -98,8 +100,8 @@ fn handled_failure_does_not_definitely_assign_the_named_producer_output() -> Tes
         else {
             return Err(format!("unexpected diagnostic: {errors:?}").into());
         };
-        assert_eq!(expected, "valid compiled slot flow");
-        assert!(found.ends_with("UninitializedRead"), "{found}");
+        try_assert_eq!(expected, "valid compiled slot flow")?;
+        ensure!(found.ends_with("UninitializedRead"), "{found}")?;
     }
     Ok(())
 }

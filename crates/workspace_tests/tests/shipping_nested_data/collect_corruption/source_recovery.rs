@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::sync::Arc;
 
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -74,12 +76,12 @@ fn legacy_action_scheduled_selects_the_generic_replay_fallback() -> TestResult {
     live_runtime.activate_owned_submission(RUN, prepared.source_digest)?;
 
     let admitted = journal.events_for_run_full(RUN)?;
-    assert!(
+    ensure!(
         admitted
             .iter()
             .any(|event| matches!(event, JournalEvent::RunAccepted { .. })),
         "legacy events must follow persisted accepted source/artifact admission"
-    );
+    )?;
     let schedule_seq = next_sequence(&admitted)?;
     journal.append_strict(&JournalEvent::ActionScheduled {
         run: RUN,
@@ -90,40 +92,40 @@ fn legacy_action_scheduled_selects_the_generic_replay_fallback() -> TestResult {
     })?;
 
     let pending_events = journal.events_for_run_full(RUN)?;
-    assert!(matches!(
+    ensure!(matches!(
         pending_events.last(),
         Some(JournalEvent::ActionScheduled { run, seq, step: event_step, action: event_action, attempt: 1 })
             if *run == RUN && *seq == schedule_seq && *event_step == step && *event_action == action
-    ));
+    ))?;
     drop(live_runtime);
     let pending_runtime = runtime(journal.clone())?;
-    assert_eq!(
+    try_assert_eq!(
         pending_runtime.recover_product(RUN),
         Err(RuntimeError::RecoveryCannotResume {
             reason: String::from("pending_actions")
         })
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         pending_runtime.recover_and_resume(RUN),
         Err(RuntimeError::RecoveryCannotResume {
             reason: String::from("pending_actions")
         })
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         journal.events_for_run_full(RUN)?,
         pending_events,
         "typed legacy refusal must not mutate the full durable journal"
-    );
-    assert!(
+    )?;
+    ensure!(
         pending_runtime
             .lookup_pending_action_ticket(RUN, u64::from(step.get()))
             .is_none(),
         "legacy schedule must not fabricate a live ticket"
-    );
-    assert!(!pending_events.iter().any(|event| matches!(
+    )?;
+    ensure!(!pending_events.iter().any(|event| matches!(
         event,
         JournalEvent::ActionScheduledTicket { .. } | JournalEvent::ActionCompletedEnvelope { .. }
-    )));
+    )))?;
     let completion_seq = next_sequence(&pending_events)?;
     let terminal_seq = EventSeq::new(
         completion_seq
@@ -147,35 +149,35 @@ fn legacy_action_scheduled_selects_the_generic_replay_fallback() -> TestResult {
         },
     ])?;
     let terminal_events = journal.events_for_run_full(RUN)?;
-    assert!(terminal_events.iter().any(|event| matches!(
+    ensure!(terminal_events.iter().any(|event| matches!(
         event,
         JournalEvent::ActionCompletedEvent { run, seq, step: event_step, action: event_action, attempt: 1 }
             if *run == RUN && *seq == completion_seq && *event_step == step && *event_action == action
-    )));
-    assert!(terminal_events.iter().any(|event| matches!(
+    )))?;
+    ensure!(terminal_events.iter().any(|event| matches!(
         event,
         JournalEvent::RunFinished { run, seq, result, attempt: 1 }
             if *run == RUN && *seq == terminal_seq && *result == finish_result
-    )));
+    )))?;
     drop(pending_runtime);
     let terminal_runtime = runtime(journal.clone())?;
     let terminal = terminal_runtime.recover_product(RUN)?;
-    assert!(matches!(
+    ensure!(matches!(
         &terminal,
         vb_runtime::recovery::RuntimeRecoveryProduct::CannotResume(_)
-    ));
-    assert_eq!(terminal.cannot_resume_reason(), Some("terminal_state"));
-    assert_eq!(
+    ))?;
+    try_assert_eq!(terminal.cannot_resume_reason(), Some("terminal_state"))?;
+    try_assert_eq!(
         terminal_runtime.recover_and_resume(RUN),
         Err(RuntimeError::RecoveryCannotResume {
             reason: String::from("terminal_state")
         })
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         journal.events_for_run_full(RUN)?,
         terminal_events,
         "terminal legacy handling must preserve the full durable journal"
-    );
+    )?;
     Ok(())
 }
 

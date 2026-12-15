@@ -72,10 +72,7 @@ pub(crate) fn cell(outer: &'static str, inner: &'static str) -> Cell {
         .checked_mul(8)
         .and_then(|outer| outer.checked_add(family_index(inner)));
     let run = match encoded {
-        Some(offset) => match offset.checked_add(7_400) {
-            Some(run) => run,
-            None => 7_400,
-        },
+        Some(offset) => offset.checked_add(7_400).unwrap_or(7_400),
         None => 7_400,
     };
     Cell::new(outer, inner, run)

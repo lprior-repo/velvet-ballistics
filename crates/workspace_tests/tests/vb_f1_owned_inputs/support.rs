@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
 use vb_compile::compile_workflow;
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::value_store::ObjectField;
@@ -155,17 +157,17 @@ pub(super) fn issued_artifact(
         .compiled_ir(issued_digest)?
         .ok_or("issued artifact missing")?;
     let artifact: AcceptedArtifact = postcard::from_bytes(&record.ir)?;
-    assert_eq!(artifact.digest, issued_digest);
-    assert_eq!(artifact.accepted_at_seq, vb_storage::EventSeq::new(1));
-    assert_ne!(artifact.digest, prepared.digest);
+    try_assert_eq!(artifact.digest, issued_digest)?;
+    try_assert_eq!(artifact.accepted_at_seq, vb_storage::EventSeq::new(1))?;
+    try_assert_ne!(artifact.digest, prepared.digest)?;
     let mut expected_artifact = prepared.clone();
     expected_artifact.accepted_at_seq = vb_storage::EventSeq::new(1);
     expected_artifact.digest = vb_storage::admission::accepted_artifact_digest(&expected_artifact)?;
     expected_artifact.verification.digest = expected_artifact.digest;
-    assert_eq!(artifact, expected_artifact);
-    assert_eq!(
+    try_assert_eq!(artifact, expected_artifact)?;
+    try_assert_eq!(
         vb_storage::admission::verify_accepted_artifact(&artifact)?.to_parts(),
         vb_storage::admission::verify_accepted_artifact(prepared)?.to_parts()
-    );
+    )?;
     Ok(artifact)
 }

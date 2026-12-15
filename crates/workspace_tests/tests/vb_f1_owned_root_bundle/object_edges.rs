@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::ids::{ListId, ObjectId, SlotIdx, SymbolId};
 use vb_core::root_bundle::{ArenaNode, OwnedRootBundle, OwnedRootBundleError};
 use vb_core::value::{SlotValue, Taint};
@@ -52,24 +54,24 @@ fn key_reuse_across_objects_accepted() -> TestResult<()> {
 
     let bundle = OwnedRootBundle::new(roots.clone(), cp.clone(), &wf)?;
 
-    assert!(bundle.matches_workflow(&wf));
-    assert_eq!(bundle.roots(), roots.as_ref());
-    assert_eq!(bundle.checkpoint(), &cp);
-    assert!(bundle.has_root(SlotIdx::new(0)));
-    assert!(bundle.has_root(SlotIdx::new(1)));
+    ensure!(bundle.matches_workflow(&wf))?;
+    try_assert_eq!(bundle.roots(), roots.as_ref())?;
+    try_assert_eq!(bundle.checkpoint(), &cp)?;
+    ensure!(bundle.has_root(SlotIdx::new(0)))?;
+    ensure!(bundle.has_root(SlotIdx::new(1)))?;
 
     match bundle.root(SlotIdx::new(0)) {
         Some((value, taint)) => {
-            assert_eq!(value, SlotValue::Object(ObjectId::new(0)));
-            assert_eq!(taint, Taint::Clean);
+            try_assert_eq!(value, SlotValue::Object(ObjectId::new(0)))?;
+            try_assert_eq!(taint, Taint::Clean)?;
         }
         None => return Err("root 0 should be Some".into()),
     }
 
     match bundle.root(SlotIdx::new(1)) {
         Some((value, taint)) => {
-            assert_eq!(value, SlotValue::Object(ObjectId::new(1)));
-            assert_eq!(taint, Taint::Clean);
+            try_assert_eq!(value, SlotValue::Object(ObjectId::new(1)))?;
+            try_assert_eq!(taint, Taint::Clean)?;
         }
         None => return Err("root 1 should be Some".into()),
     }
@@ -111,7 +113,7 @@ fn indirect_mixed_cycle_rejected() -> TestResult<()> {
     let err = result.err().ok_or("expected cycle error")?;
     match err {
         OwnedRootBundleError::GraphCycle { node } => {
-            assert_eq!(node, ArenaNode::List(ListId::new(0)));
+            try_assert_eq!(node, ArenaNode::List(ListId::new(0)))?;
         }
         other => {
             return Err(format!("wrong error variant: {:?}", other).into());

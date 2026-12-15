@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 pub(crate) use vb_core::workflow::{ErrorRouting, NodeContinuation, NodeOutput, node};
 pub(crate) use vb_core::{
     ActionId, CompiledNode, CompiledNodeKind, CompiledWorkflow, ConstIdx, ConstValue, ExprBranch,
@@ -93,7 +95,7 @@ pub(crate) fn accept(parts: WorkflowParts) -> TestResult<CompiledWorkflow> {
 
 pub(crate) fn reject(parts: WorkflowParts, expected: WorkflowError) -> TestResult {
     match CompiledWorkflow::try_from_parts(parts) {
-        Err(actual) => assert_eq!(actual, expected),
+        Err(actual) => try_assert_eq!(actual, expected)?,
         Ok(_) => return Err(format!("accepted invalid region, expected {expected:?}")),
     }
     Ok(())
@@ -123,7 +125,7 @@ pub(crate) fn assert_region(
     let region = plan
         .loop_region(step(control))
         .ok_or("missing validated region")?;
-    assert_eq!(
+    try_assert_eq!(
         (
             region.start(),
             region.body(),
@@ -131,7 +133,7 @@ pub(crate) fn assert_region(
             region.done()
         ),
         (step(start), step(body), step(control), step(done))
-    );
+    )?;
     Ok(())
 }
 

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 
 #[test]
@@ -30,7 +32,7 @@ fn mixed_scalar_equality_remains_variant_sensitive() -> TestResult {
                 .collect::<Vec<_>>();
             let bundle =
                 OwnedRootBundle::new(roots.into_boxed_slice(), store.checkpoint_v1(), &workflow)?;
-            assert_eq!(execute(&workflow, &bundle)?, SlotValue::Bool(expected));
+            try_assert_eq!(execute(&workflow, &bundle)?, SlotValue::Bool(expected))?;
         }
     }
     Ok(())
@@ -66,12 +68,12 @@ fn duplicate_text_object_keys_have_the_same_rejection_with_or_without_source_sym
         else {
             return Err("duplicate text keys were not rejected by graph validation".into());
         };
-        assert_eq!(failed, object);
+        try_assert_eq!(failed, object)?;
         let expected = workflow
             .source_metadata()
             .and_then(|m| m.symbols().iter().position(|s| s.as_ref() == "same"))
             .unwrap_or_else(|| workflow.source_metadata().map_or(0, |m| m.symbols().len()));
-        assert_eq!(key, vb_core::SymbolId::new(u32::try_from(expected)?));
+        try_assert_eq!(key, vb_core::SymbolId::new(u32::try_from(expected)?))?;
     }
     Ok(())
 }
@@ -86,16 +88,16 @@ fn observed(runtime: &mut vb_runtime::runtime::Runtime, expected: bool) -> TestR
         .map_err(|e| format!("observe: {e:?}"))?;
     outcome.execution?;
     outcome.observation.map_err(|e| format!("observe: {e:?}"))?;
-    assert_eq!(
+    try_assert_eq!(
         slots
             .first()
             .and_then(|s| s.first)
             .ok_or("completion")?
             .result,
         CompletionValueObservation::Available(OwnedCompletionScalar::Bool(expected))
-    );
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    )?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     Ok(())
 }
 
@@ -155,11 +157,11 @@ fn retained_owned_text_reopens_with_canonical_roots_and_unchanged_receipt() -> T
         let loaded = journal
             .owned_run_inputs(run, artifact.digest, source.digest, &workflow)?
             .ok_or("retained inputs")?;
-        assert_eq!(loaded.input_digest(), digest);
+        try_assert_eq!(loaded.input_digest(), digest)?;
         let restored = loaded.restore(&workflow)?;
-        assert_eq!(restored.roots(), bundle.roots());
-        assert_eq!(restored.checkpoint(), bundle.checkpoint());
-        assert_eq!(execute(&workflow, &restored)?, SlotValue::Bool(true));
+        try_assert_eq!(restored.roots(), bundle.roots())?;
+        try_assert_eq!(restored.checkpoint(), bundle.checkpoint())?;
+        try_assert_eq!(execute(&workflow, &restored)?, SlotValue::Bool(true))?;
         let mut runtime = vb_runtime::runtime::Runtime::new(
             NonZeroUsize::MIN,
             vb_runtime::shard::ShardConfig {
@@ -246,20 +248,20 @@ fn scalar_cold_ipc_preserves_source_symbol_identity_and_rejects_unbacked_handles
             Some(&mut Resolver(workflow)),
         );
         if let Some(expected) = expected {
-            assert_eq!(
+            try_assert_eq!(
                 response,
                 vb_ipc::server::IpcResponse::AcceptedRun { run_id: 117 }
-            );
+            )?;
             observed(&mut runtime, expected)?;
         } else {
             let error = vb_ipc::IpcError::PayloadDecodeFailed;
-            assert_eq!(
+            try_assert_eq!(
                 response,
                 vb_ipc::server::IpcResponse::PayloadError {
                     diagnostic: error.diagnostic_code().code(),
                     message: error.to_string()
                 }
-            );
+            )?;
         }
     }
     Ok(())

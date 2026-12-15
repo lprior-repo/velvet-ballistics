@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 
 #[test]
@@ -77,12 +79,12 @@ fn matching_break_glass_receipt_authorizes_one_registered_effect() -> TestResult
         mismatched_params,
         &approval,
     );
-    assert!(matches!(
+    ensure!(matches!(
         mismatched,
         Err(ExecutorError::Grant(
             vb_core::GrantError::GateReceiptMismatch
         ))
-    ));
+    ))?;
     let scoped =
         catalog.issue_scoped_grant_for_bound_gate(&artifact, &register, params, &approval)?;
     let dispatch = vb_core::GrantDispatchContext::new(
@@ -103,8 +105,8 @@ fn matching_break_glass_receipt_authorizes_one_registered_effect() -> TestResult
         &register,
         vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]).with_gate_approval(&approval),
     )?;
-    assert_eq!(receipt.value(), 42);
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(scope())?, Some(42));
+    try_assert_eq!(receipt.value(), 42)?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    try_assert_eq!(adapter.value(scope())?, Some(42))?;
     Ok(())
 }

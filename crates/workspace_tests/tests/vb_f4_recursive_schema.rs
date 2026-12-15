@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::input_validation::InputValueIssue;
 use vb_core::root_bundle::{OwnedRootBundle, OwnedRootBundleError};
 use vb_core::{
@@ -77,26 +79,26 @@ fn recursive_schema_roundtrip_retains_field_kinds_and_defaults() -> TestResult {
     let declaration = workflow.input_slots().first().ok_or("declaration")?;
     let fields = declaration.constraint.fields.as_deref().ok_or("fields")?;
     let profile = fields.first().ok_or("profile")?;
-    assert_eq!(profile.kind, vb_core::InputSlotKind::Object);
+    try_assert_eq!(profile.kind, vb_core::InputSlotKind::Object)?;
     let children = profile.constraint.fields.as_deref().ok_or("children")?;
-    assert_eq!(
+    try_assert_eq!(
         children.first().ok_or("name")?.kind,
         vb_core::InputSlotKind::Symbol
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         children.first().ok_or("name")?.constraint.default_cold,
         Some(InputDefaultValue::Text("guest".into()))
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         children.get(1).ok_or("flags")?.constraint.element,
         Some(vb_core::InputSlotKind::Bool)
-    );
+    )?;
     let parts = workflow.to_parts();
     let bytes = postcard::to_allocvec(&parts)?;
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<vb_core::WorkflowParts>(&bytes)?,
         parts
-    );
+    )?;
     Ok(())
 }
 
@@ -109,32 +111,32 @@ fn owned_partial_objects_receive_recursive_defaults_and_preserve_overrides() -> 
     let count = store.insert_symbol("count")?;
     let root = store.insert_object(Box::from([ObjectField::clean(count, SlotValue::I64(8))]))?;
     let bundle = bundle(&workflow, &store, Some(SlotValue::Object(root)))?;
-    assert_eq!(field(&bundle, root, "count")?.0, SlotValue::I64(8));
+    try_assert_eq!(field(&bundle, root, "count")?.0, SlotValue::I64(8))?;
     let profile = object(field(&bundle, root, "profile")?.0)?;
-    assert_eq!(field(&bundle, profile, "enabled")?.0, SlotValue::Bool(true));
+    try_assert_eq!(field(&bundle, profile, "enabled")?.0, SlotValue::Bool(true))?;
     let SlotValue::Symbol(name) = field(&bundle, profile, "name")?.0 else {
         return Err("name".into());
     };
-    assert_eq!(
+    try_assert_eq!(
         bundle
             .checkpoint()
             .symbols
             .get(usize::try_from(name.get())?)
             .map(Box::as_ref),
         Some("guest")
-    );
+    )?;
     let SlotValue::List(tags) = field(&bundle, root, "tags")?.0 else {
         return Err("tags".into());
     };
-    assert_eq!(
+    try_assert_eq!(
         bundle
             .checkpoint()
             .lists
             .get(usize::try_from(tags.get())?)
             .map(|items| items.len()),
         Some(2)
-    );
-    assert_eq!(bundle.checkpoint().objects.len(), 2);
+    )?;
+    try_assert_eq!(bundle.checkpoint().objects.len(), 2)?;
     Ok(())
 }
 
@@ -162,9 +164,9 @@ fn recursive_fields_enforce_kind_bounds_required_and_closed_objects() -> TestRes
             key,
             SlotValue::Object(inner),
         )]))?;
-        assert!(
+        ensure!(
             matches!(OwnedRootBundle::new(Box::from([(slot(&workflow)?, SlotValue::Object(root), Taint::Clean)]), store.checkpoint_v1(), &workflow), Err(OwnedRootBundleError::RootConstraintMismatch { issue, .. }) if issue == expected)
-        );
+        )?;
     }
     Ok(())
 }
@@ -217,7 +219,7 @@ fn text_list_object_and_any_defaults_materialize_without_foreign_handles() -> Te
         let store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
         let bundle = bundle(&workflow, &store, None)?;
         let value = bundle.root(slot(&workflow)?).ok_or("default root")?.0;
-        assert_eq!(vb_core::input_validation::input_value_kind(value), expected);
+        try_assert_eq!(vb_core::input_validation::input_value_kind(value), expected)?;
         ValueStore::from_checkpoint_v1(bundle.checkpoint().clone())?;
     }
     Ok(())
@@ -231,7 +233,7 @@ fn scalar_wires_reject_omitted_payload_defaults_including_optional_defaults() ->
         "{is: list, of: number, default: [1]}",
     ] {
         let workflow = workflow(schema)?;
-        assert!(matches!(
+        ensure!(matches!(
             vb_storage::RunInputsRecord::new(
                 vb_core::RunId::new(1),
                 vb_core::WorkflowDigest::from_bytes([1; 32]),
@@ -240,7 +242,7 @@ fn scalar_wires_reject_omitted_payload_defaults_including_optional_defaults() ->
                 Box::from([])
             ),
             Err(vb_storage::JournalError::InputSchemaMismatch)
-        ));
+        ))?;
     }
     Ok(())
 }
@@ -254,12 +256,12 @@ fn explicit_null_is_preserved_and_nested_default_secrecy_propagates() -> TestRes
     let key = store.insert_symbol("enabled")?;
     let root = store.insert_object(Box::from([ObjectField::clean(key, SlotValue::Null)]))?;
     let bundle = bundle(&workflow, &store, Some(SlotValue::Object(root)))?;
-    assert_eq!(field(&bundle, root, "enabled")?.0, SlotValue::Null);
-    assert_eq!(field(&bundle, root, "name")?.1, Taint::Secret);
-    assert_eq!(
+    try_assert_eq!(field(&bundle, root, "enabled")?.0, SlotValue::Null)?;
+    try_assert_eq!(field(&bundle, root, "name")?.1, Taint::Secret)?;
+    try_assert_eq!(
         bundle.root(slot(&workflow)?).map(|(_, taint)| taint),
         Some(Taint::Secret)
-    );
+    )?;
     Ok(())
 }
 
@@ -270,12 +272,12 @@ fn materialization_enforces_arena_caps() -> TestResult {
     parts.resource_contract.max_slots = parts.slot_count;
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
     let store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
-    assert!(matches!(
+    ensure!(matches!(
         OwnedRootBundle::new(Box::from([]), store.checkpoint_v1(), &workflow),
         Err(OwnedRootBundleError::Checkpoint(
             vb_core::CoreError::ResourceLimitExceeded { .. }
         ))
-    ));
+    ))?;
     Ok(())
 }
 
@@ -288,7 +290,7 @@ fn recursive_validator_rejects_cycles_and_hidden_dangling_payloads() -> TestResu
     checkpoint
         .lists
         .push(Box::from([SlotValue::List(vb_core::ListId::new(0))]));
-    assert_eq!(
+    try_assert_eq!(
         vb_core::input_validation::validate_input_value(
             declaration,
             SlotValue::List(vb_core::ListId::new(0)),
@@ -296,10 +298,10 @@ fn recursive_validator_rejects_cycles_and_hidden_dangling_payloads() -> TestResu
             Some(&checkpoint)
         ),
         Err(InputValueIssue::DepthExceeded)
-    );
+    )?;
     *checkpoint.lists.first_mut().ok_or("list")? =
         Box::from([SlotValue::Symbol(vb_core::SymbolId::new(100))]);
-    assert_eq!(
+    try_assert_eq!(
         vb_core::input_validation::validate_input_value(
             declaration,
             SlotValue::List(vb_core::ListId::new(0)),
@@ -307,7 +309,7 @@ fn recursive_validator_rejects_cycles_and_hidden_dangling_payloads() -> TestResu
             Some(&checkpoint)
         ),
         Err(InputValueIssue::Payload)
-    );
+    )?;
     Ok(())
 }
 
@@ -339,10 +341,10 @@ fn nested_values_enforce_bounds_and_extra_fields_after_materialization() -> Test
             })
             .collect::<Result<Vec<_>, _>>()?;
         let root = store.insert_object(fields.into_boxed_slice())?;
-        assert!(matches!(
+        ensure!(matches!(
             OwnedRootBundle::new(Box::from([(slot(&workflow)?, SlotValue::Object(root), Taint::Clean)]), store.checkpoint_v1(), &workflow),
             Err(OwnedRootBundleError::RootConstraintMismatch { issue, .. }) if issue == expected
-        ));
+        ))?;
     }
     Ok(())
 }
@@ -360,11 +362,11 @@ fn secret_schema_preserves_stronger_supplied_taints() -> TestResult {
             store.checkpoint_v1(),
             &workflow,
         )?;
-        assert_eq!(
+        try_assert_eq!(
             bundle.root(slot(&workflow)?).map(|(_, taint)| taint),
             Some(taint)
-        );
-        assert_eq!(field(&bundle, root, "count")?.1, taint);
+        )?;
+        try_assert_eq!(field(&bundle, root, "count")?.1, taint)?;
     }
     Ok(())
 }

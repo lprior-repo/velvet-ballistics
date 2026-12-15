@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_compile::{CompileError, CompileErrors, compile_workflow};
 use vb_core::{StepIdx, diagnostic::is_registered_symbolic, diagnostic::symbolic_to_numeric};
 
@@ -21,8 +23,8 @@ fn minimal_manual_workflow_compiles_to_single_named_step() -> TestResult {
     let source = manual_workflow("  - id: done\n    finish:\n      result: 0\n");
     let compiled = compile_workflow(source.as_bytes())
         .map_err(|errors| format!("minimal manual workflow rejected: {errors:?}"))?;
-    assert_eq!(compiled.node_count(), 1);
-    assert_eq!(compiled.step_name(StepIdx::new(0)), Some("done"));
+    try_assert_eq!(compiled.node_count(), 1)?;
+    try_assert_eq!(compiled.step_name(StepIdx::new(0)), Some("done"))?;
     Ok(())
 }
 
@@ -37,7 +39,7 @@ fn ipc_is_not_a_yaml_trigger_and_is_rejected_at_compile() -> TestResult {
                 message,
             },
         ] => {
-            assert_eq!(message.as_ref(), "unsupported trigger: ipc");
+            try_assert_eq!(message.as_ref(), "unsupported trigger: ipc")?;
         }
         other => return Err(format!("expected a forbidden IPC trigger, got {other:?}").into()),
     }
@@ -53,11 +55,11 @@ fn yaml_1_1_ambiguous_plain_booleans_rejected_at_compile() -> TestResult {
         let errors = compile_errors(&source)?;
         match errors.as_slice() {
             [CompileError::CanonicalYaml { category, message }] => {
-                assert_eq!(*category, "forbidden_feature", "scalar {scalar}");
-                assert!(
+                try_assert_eq!(*category, "forbidden_feature", "scalar {scalar}")?;
+                ensure!(
                     message.contains(scalar),
                     "message for {scalar} must name the scalar: {message}"
-                );
+                )?;
             }
             other => {
                 return Err(
@@ -74,7 +76,7 @@ fn quoted_ambiguous_boolean_is_accepted_as_string_at_compile() -> TestResult {
     let source = manual_workflow("  - id: 'yes'\n    finish:\n      result: 0\n");
     let compiled = compile_workflow(source.as_bytes())
         .map_err(|errors| format!("quoted 'yes' rejected: {errors:?}"))?;
-    assert_eq!(compiled.step_name(StepIdx::new(0)), Some("yes"));
+    try_assert_eq!(compiled.step_name(StepIdx::new(0)), Some("yes"))?;
     Ok(())
 }
 
@@ -91,8 +93,8 @@ fn missing_step_primitive_rejected_with_exact_code_and_message() -> TestResult {
                 message,
             },
         ] => {
-            assert_eq!(message.as_ref(), "missing required field: step primitive");
-            assert_eq!(error.code().to_string(), "MISSING_REQUIRED_FIELD");
+            try_assert_eq!(message.as_ref(), "missing required field: step primitive")?;
+            try_assert_eq!(error.code().to_string(), "MISSING_REQUIRED_FIELD")?;
         }
         other => return Err(format!("expected a missing primitive, got {other:?}").into()),
     }
@@ -108,15 +110,15 @@ fn every_rejection_carries_registered_code_and_nonempty_message() -> TestResult 
     ];
     for source in &sources {
         let errors = compile_errors(source)?;
-        assert!(!errors.is_empty(), "empty rejection for {source}");
+        ensure!(!errors.is_empty(), "empty rejection for {source}")?;
         for error in errors {
             let code = error.code().to_string();
-            assert!(is_registered_symbolic(&code), "unregistered code {code}");
-            assert!(
+            ensure!(is_registered_symbolic(&code), "unregistered code {code}")?;
+            ensure!(
                 symbolic_to_numeric(&code).is_some(),
                 "no numeric code for {code}"
-            );
-            assert!(!error.to_string().is_empty(), "empty message for {code}");
+            )?;
+            ensure!(!error.to_string().is_empty(), "empty message for {code}")?;
         }
     }
     Ok(())

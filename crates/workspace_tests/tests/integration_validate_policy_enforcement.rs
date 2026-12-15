@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::ensure;
+
 use vb_core::ids::{ConstIdx, SlotIdx, StepIdx, SymbolId};
 use vb_core::value::ConstValue;
 use vb_core::workflow::{
@@ -46,10 +48,10 @@ fn gate_7_rejects_expression_stack_mismatch_at_boundary() -> Result<(), Box<dyn 
     }
 
     let result = validate(&parts);
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(ValidationError::ExpressionStackMismatch { .. })
-    ));
+    ))?;
     Ok(())
 }
 
@@ -86,7 +88,7 @@ fn gate_7_accepts_single_slot_load() -> Result<(), Box<dyn std::error::Error>> {
         &[0],
     );
     let result = validate(&parts);
-    assert!(result.is_ok(), "single slot load should pass: {:?}", result);
+    ensure!(result.is_ok(), "single slot load should pass: {:?}", result)?;
     Ok(())
 }
 

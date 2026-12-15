@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{SlotIdx, SlotValue, StepState, Taint, new_run_frame};
 use vb_runtime::engine::{EvidenceCollector, EvidenceEvent, RuntimeSignal};
 
@@ -25,62 +27,62 @@ fn source_reduce_live_and_replay_parity_for_empty_single_and_multiple() -> TestR
             .checked_add(i64::try_from(values.len())?)
             .ok_or("expected value overflow")?;
         let signal = drive(&workflow, &mut frame, &mut store, 128, &mut evidence)?;
-        assert!(
+        ensure!(
             matches!(signal, RuntimeSignal::Finished(SlotValue::I64(value)) if value == expected),
             "signal: {signal:?}"
-        );
+        )?;
         assert_source(&frame, &store, list, &values, Taint::Clean);
         let nodes = reduce_nodes(&workflow)?;
-        assert_eq!(frame.step_state(nodes.start), Ok(StepState::Succeeded));
+        try_assert_eq!(frame.step_state(nodes.start), Ok(StepState::Succeeded))?;
         let loop_state = if values.is_empty() {
             StepState::Pending
         } else {
             StepState::Succeeded
         };
-        assert_eq!(frame.step_state(nodes.body), Ok(loop_state));
-        assert_eq!(frame.step_state(nodes.next), Ok(loop_state));
-        assert_eq!(frame.step_state(nodes.finish), Ok(StepState::Succeeded));
-        assert_eq!(
+        try_assert_eq!(frame.step_state(nodes.body), Ok(loop_state))?;
+        try_assert_eq!(frame.step_state(nodes.next), Ok(loop_state))?;
+        try_assert_eq!(frame.step_state(nodes.finish), Ok(StepState::Succeeded))?;
+        try_assert_eq!(
             frame.read_slot(accumulator(&workflow)?),
             Ok(&SlotValue::I64(expected))
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             frame.read_slot(finish_result(&workflow)?),
             Ok(&SlotValue::I64(expected))
-        );
+        )?;
 
         let mut replay_frame = super::support::restore_frame(frame.checkpoint_v1())?;
         let mut replay_store = super::support::restore_store(store.checkpoint_v1())?;
         replay(&workflow, &mut replay_frame, &mut replay_store)?;
-        assert_eq!(replay_frame.pc(), frame.pc());
-        assert_eq!(slots(&replay_frame)?, slots(&frame)?);
-        assert_eq!(replay_store.checkpoint_v1(), store.checkpoint_v1());
-        assert_eq!(
+        try_assert_eq!(replay_frame.pc(), frame.pc())?;
+        try_assert_eq!(slots(&replay_frame)?, slots(&frame)?)?;
+        try_assert_eq!(replay_store.checkpoint_v1(), store.checkpoint_v1())?;
+        try_assert_eq!(
             replay_frame.read_slot(accumulator(&workflow)?),
             Ok(&SlotValue::I64(expected))
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             replay_frame.read_slot(finish_result(&workflow)?),
             Ok(&SlotValue::I64(expected))
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             replay_frame.step_state(nodes.start),
             Ok(StepState::Succeeded),
             "replay preserves the serialized start state"
-        );
+        )?;
         for step in [nodes.body, nodes.next] {
-            assert_eq!(
+            try_assert_eq!(
                 replay_frame.step_state(step),
                 Ok(loop_state),
                 "replay preserves the serialized state and never marks completed steps"
-            );
+            )?;
         }
-        assert_eq!(
+        try_assert_eq!(
             replay_frame.step_state(nodes.finish),
             Ok(StepState::Succeeded),
             "ReduceFinish completed in the serialized frame"
-        );
-        assert!(before.len() < slots(&frame)?.len());
+        )?;
+        ensure!(before.len() < slots(&frame)?.len())?;
     }
     Ok(())
 }
@@ -101,20 +103,20 @@ fn source_reduce_live_and_replay_evidence_names_accumulator_and_iterator() -> Te
     frame.write_slot(SlotIdx::new(INPUT), SlotValue::List(list))?;
     let mut evidence = EvidenceCollector::new();
     let signal = drive(&workflow, &mut frame, &mut store, 128, &mut evidence)?;
-    assert!(matches!(signal, RuntimeSignal::Finished(_)));
+    ensure!(matches!(signal, RuntimeSignal::Finished(_)))?;
     let events = evidence.drain();
-    assert!(events.iter().any(|event| matches!(
+    ensure!(events.iter().any(|event| matches!(
         event,
         EvidenceEvent::SlotWritten { slot, value: SlotValue::List(_), taint, .. }
             if *slot == iterator && *taint == Taint::Clean
-    )));
-    assert!(events.iter().any(|event| {
+    )))?;
+    ensure!(events.iter().any(|event| {
         let observed = match event {
             EvidenceEvent::SlotWritten { slot, value, .. } => (*slot, *value),
             _ => return false,
         };
         observed.0 == acc && observed.1 == value(12)
-    }));
+    }))?;
     Ok(())
 }
 
@@ -138,26 +140,26 @@ fn source_reduce_preserves_source_taints_across_all_variants() -> TestResult {
         let first = reduce_input_slot(&workflow)?;
         let second = reduce_next_item_slot(&workflow)?;
         let mut states = vb_core::replay::step::ReplayCollectStates::new();
-        assert!(matches!(
+        ensure!(matches!(
             replay_one(&workflow, &mut frame, &mut store, &mut states)?,
             vb_core::replay::step::ReplayAction::Continue(_)
-        ));
-        assert!(matches!(
+        ))?;
+        ensure!(matches!(
             replay_one(&workflow, &mut frame, &mut store, &mut states)?,
             vb_core::replay::step::ReplayAction::Continue(_)
-        ));
-        assert_eq!(frame.read_slot(first), Ok(&value(3)));
-        assert_eq!(frame.read_taint(first), Ok(taint));
-        assert!(matches!(
+        ))?;
+        try_assert_eq!(frame.read_slot(first), Ok(&value(3)))?;
+        try_assert_eq!(frame.read_taint(first), Ok(taint))?;
+        ensure!(matches!(
             replay_one(&workflow, &mut frame, &mut store, &mut states)?,
             vb_core::replay::step::ReplayAction::Continue(_)
-        ));
-        assert!(matches!(
+        ))?;
+        ensure!(matches!(
             replay_one(&workflow, &mut frame, &mut store, &mut states)?,
             vb_core::replay::step::ReplayAction::Continue(_)
-        ));
-        assert_eq!(frame.read_slot(second), Ok(&value(7)));
-        assert_eq!(frame.read_taint(second), Ok(taint));
+        ))?;
+        try_assert_eq!(frame.read_slot(second), Ok(&value(7)))?;
+        try_assert_eq!(frame.read_taint(second), Ok(taint))?;
         for _ in 0..16 {
             match replay_one(&workflow, &mut frame, &mut store, &mut states)? {
                 vb_core::replay::step::ReplayAction::Continue(_) => {}
@@ -165,12 +167,12 @@ fn source_reduce_preserves_source_taints_across_all_variants() -> TestResult {
                 _ => return Err("unexpected replay suspension".into()),
             }
         }
-        assert_eq!(frame.read_slot(accumulator(&workflow)?), Ok(&value(12)));
-        assert_eq!(
+        try_assert_eq!(frame.read_slot(accumulator(&workflow)?), Ok(&value(12)))?;
+        try_assert_eq!(
             frame.read_taint(accumulator(&workflow)?),
             Ok(Taint::Clean),
             "accumulator joins only its source values"
-        );
+        )?;
         assert_source(&frame, &store, list, &[value(3), value(7)], taint);
     }
     Ok(())

@@ -27,15 +27,24 @@ fn lock_path(root: &Path) -> PathBuf {
 fn registers_prop_test() -> Result<(), String> {
     let root = repo_root()?;
     let value = create_at(root.path(), "prop-test", "foo")?;
-    assert_eq!(value.get("status").and_then(Value::as_str), Some("pass"));
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        value.get("status").and_then(Value::as_str),
+        Some("pass")
+    )?;
     let source = root
         .path()
         .join("crates/workspace_tests/tests/proptest_foo.rs");
-    assert!(source.is_file(), "source file missing");
+    velvet_ballistics_workspace_tests::ensure!(source.is_file(), "source file missing")?;
     let manifest = fs::read_to_string(root.path().join(WORKSPACE_TESTS_MANIFEST))
         .map_err(|err| err.to_string())?;
-    assert!(manifest.contains("proptest_foo"), "manifest missing target");
-    assert!(manifest.contains("[[test]]"), "manifest missing test block");
+    velvet_ballistics_workspace_tests::ensure!(
+        manifest.contains("proptest_foo"),
+        "manifest missing target"
+    )?;
+    velvet_ballistics_workspace_tests::ensure!(
+        manifest.contains("[[test]]"),
+        "manifest missing test block"
+    )?;
     Ok(())
 }
 
@@ -43,13 +52,22 @@ fn registers_prop_test() -> Result<(), String> {
 fn registers_fuzz_target() -> Result<(), String> {
     let root = repo_root()?;
     let value = create_at(root.path(), "fuzz-target", "bar")?;
-    assert_eq!(value.get("status").and_then(Value::as_str), Some("pass"));
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        value.get("status").and_then(Value::as_str),
+        Some("pass")
+    )?;
     let source = root.path().join("fuzz/fuzz_targets/bar.rs");
-    assert!(source.is_file(), "fuzz source file missing");
+    velvet_ballistics_workspace_tests::ensure!(source.is_file(), "fuzz source file missing")?;
     let manifest =
         fs::read_to_string(root.path().join(FUZZ_MANIFEST)).map_err(|err| err.to_string())?;
-    assert!(manifest.contains("[[bin]]"), "manifest missing bin block");
-    assert!(manifest.contains("bar"), "manifest missing target");
+    velvet_ballistics_workspace_tests::ensure!(
+        manifest.contains("[[bin]]"),
+        "manifest missing bin block"
+    )?;
+    velvet_ballistics_workspace_tests::ensure!(
+        manifest.contains("bar"),
+        "manifest missing target"
+    )?;
     Ok(())
 }
 
@@ -59,7 +77,10 @@ fn rejects_duplicate_registration() -> Result<(), String> {
     create_at(root.path(), "prop-test", "foo")?;
     match create_at(root.path(), "prop-test", "foo") {
         Ok(_) => return Err("duplicate registration should fail".to_string()),
-        Err(err) => assert!(err.contains("already registers"), "unexpected error: {err}"),
+        Err(err) => velvet_ballistics_workspace_tests::ensure!(
+            err.contains("already registers"),
+            "unexpected error: {err}"
+        )?,
     }
     Ok(())
 }
@@ -75,12 +96,10 @@ fn rejects_symlink_manifest() -> Result<(), String> {
     symlink(&target, &manifest).map_err(|err| err.to_string())?;
     match create_at(root.path(), "prop-test", "foo") {
         Ok(_) => return Err("symlink manifest should be rejected".to_string()),
-        Err(err) => {
-            assert!(
-                err.contains("not a regular manifest"),
-                "unexpected error: {err}"
-            )
-        }
+        Err(err) => velvet_ballistics_workspace_tests::ensure!(
+            err.contains("not a regular manifest"),
+            "unexpected error: {err}"
+        )?,
     }
     Ok(())
 }
@@ -97,7 +116,11 @@ fn preserves_manifest_mode() -> Result<(), String> {
         .map_err(|err| err.to_string())?
         .permissions()
         .mode();
-    assert_eq!(mode & 0o777, 0o600, "manifest mode not preserved");
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        mode & 0o777,
+        0o600,
+        "manifest mode not preserved"
+    )?;
     Ok(())
 }
 
@@ -110,11 +133,17 @@ fn refuses_to_clobber_existing_source() -> Result<(), String> {
     fs::write(&source, "existing").map_err(|err| err.to_string())?;
     match create_at(root.path(), "prop-test", "foo") {
         Ok(_) => return Err("existing source should be refused".to_string()),
-        Err(err) => assert!(err.contains("refusing"), "unexpected error: {err}"),
+        Err(err) => velvet_ballistics_workspace_tests::ensure!(
+            err.contains("refusing"),
+            "unexpected error: {err}"
+        )?,
     }
     let manifest = fs::read_to_string(root.path().join(WORKSPACE_TESTS_MANIFEST))
         .map_err(|err| err.to_string())?;
-    assert!(!manifest.contains("proptest_foo"), "manifest was modified");
+    velvet_ballistics_workspace_tests::ensure!(
+        !manifest.contains("proptest_foo"),
+        "manifest was modified"
+    )?;
     Ok(())
 }
 
@@ -126,14 +155,14 @@ fn lock_is_released_after_use() -> Result<(), String> {
         .map_err(|err| err.to_string())?;
     {
         let _guard = acquire(&path)?;
-        assert!(acquire(&path).is_err());
+        velvet_ballistics_workspace_tests::ensure!(acquire(&path).is_err())?;
     }
     create_at(root.path(), "prop-test", "after_unlock")?;
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         root.path()
             .join("crates/workspace_tests/tests/proptest_after_unlock.rs")
             .is_file()
-    );
+    )?;
     Ok(())
 }
 
@@ -146,7 +175,10 @@ fn held_lock_blocks_registration() -> Result<(), String> {
     let _guard = acquire(&path)?;
     match create_at(root.path(), "prop-test", "foo") {
         Ok(_) => return Err("registration under held lock should fail".to_string()),
-        Err(err) => assert!(err.contains("lock busy"), "unexpected error: {err}"),
+        Err(err) => velvet_ballistics_workspace_tests::ensure!(
+            err.contains("lock busy"),
+            "unexpected error: {err}"
+        )?,
     }
     Ok(())
 }
@@ -154,29 +186,37 @@ fn held_lock_blocks_registration() -> Result<(), String> {
 #[test]
 fn validate_name_messages() -> Result<(), String> {
     match validate_name("") {
-        Err(err) => assert_eq!(err, "name must not be empty"),
+        Err(err) => {
+            velvet_ballistics_workspace_tests::try_assert_eq!(err, "name must not be empty")?
+        }
         Ok(_) => return Err("empty name should fail".to_string()),
     }
     let long = "a".repeat(65);
     match validate_name(&long) {
-        Err(err) => assert!(err.contains("at most 64"), "unexpected error: {err}"),
+        Err(err) => velvet_ballistics_workspace_tests::ensure!(
+            err.contains("at most 64"),
+            "unexpected error: {err}"
+        )?,
         Ok(_) => return Err("overlong name should fail".to_string()),
     }
     match validate_name("Foo") {
-        Err(err) => assert!(
+        Err(err) => velvet_ballistics_workspace_tests::ensure!(
             err.contains("start with a lowercase"),
             "unexpected error: {err}"
-        ),
+        )?,
         Ok(_) => return Err("uppercase first char should fail".to_string()),
     }
     match validate_name("foo-bar") {
-        Err(err) => assert!(
+        Err(err) => velvet_ballistics_workspace_tests::ensure!(
             err.contains("only lowercase letters"),
             "unexpected error: {err}"
-        ),
+        )?,
         Ok(_) => return Err("dash should fail".to_string()),
     }
-    assert!(validate_name("foo_bar9").is_ok(), "valid name rejected");
+    velvet_ballistics_workspace_tests::ensure!(
+        validate_name("foo_bar9").is_ok(),
+        "valid name rejected"
+    )?;
     Ok(())
 }
 
@@ -185,7 +225,10 @@ fn unknown_kind_is_rejected() -> Result<(), String> {
     let root = repo_root()?;
     match create_at(root.path(), "bogus", "foo") {
         Ok(_) => return Err("unknown kind should fail".to_string()),
-        Err(err) => assert!(err.contains("unknown kind"), "unexpected error: {err}"),
+        Err(err) => velvet_ballistics_workspace_tests::ensure!(
+            err.contains("unknown kind"),
+            "unexpected error: {err}"
+        )?,
     }
     Ok(())
 }

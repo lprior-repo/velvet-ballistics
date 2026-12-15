@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 
 type FixtureResult = Result<Fixture, Box<dyn std::error::Error>>;
@@ -31,7 +33,7 @@ fn build_fixture(run_id: u64, input: i64) -> FixtureResult {
         &journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
         &[pack],
     )?;
     let storage =
@@ -93,17 +95,17 @@ fn duplicate_runtime_dispatch_returns_same_receipt_and_one_effect() -> TestResul
     let mut fixture = build_fixture(8_201, 42)?;
     let first = fixture.execute()?;
     let duplicate = fixture.execute()?;
-    assert_eq!(duplicate, first);
-    assert_eq!(fixture.adapter.effect_count()?, 1);
-    assert_eq!(fixture.adapter.value(scope())?, Some(42));
+    try_assert_eq!(duplicate, first)?;
+    try_assert_eq!(fixture.adapter.effect_count()?, 1)?;
+    try_assert_eq!(fixture.adapter.value(scope())?, Some(42))?;
     fixture.runtime.tick_all()?;
-    assert!(
+    ensure!(
         fixture
             .runtime
             .lookup_pending_action_ticket(fixture.run, u64::from(StepIdx::ZERO.get()))
             .is_none()
-    );
-    assert_eq!(fixture.adapter.effect_count()?, 1);
+    )?;
+    try_assert_eq!(fixture.adapter.effect_count()?, 1)?;
     Ok(())
 }
 
@@ -111,7 +113,7 @@ fn duplicate_runtime_dispatch_returns_same_receipt_and_one_effect() -> TestResul
 fn cold_reopen_reads_durable_receipt_without_new_effect() -> TestResult {
     let mut fixture = build_fixture(8_202, 42)?;
     let first = fixture.execute()?;
-    assert_eq!(fixture.adapter.effect_count()?, 1);
+    try_assert_eq!(fixture.adapter.effect_count()?, 1)?;
     let Fixture {
         dir,
         run,
@@ -136,15 +138,15 @@ fn cold_reopen_reads_durable_receipt_without_new_effect() -> TestResult {
     let ticket = runtime
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or("expected pending action after cold recovery")?;
-    assert!(
+    ensure!(
         runtime.inspect_run_state(run)?.admission.is_some(),
         "cold recovery must restore the admitted artifact pin"
-    );
+    )?;
     let grant = catalog.issue_register_grant(&artifact, ticket, scope())?;
     let mut adapter = FjallRegister::open(&register_path, 8)?;
     let reconciled = adapter.reconcile(&grant, ticket, 42)?;
-    assert_eq!(reconciled, first);
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(scope())?, Some(42));
+    try_assert_eq!(reconciled, first)?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    try_assert_eq!(adapter.value(scope())?, Some(42))?;
     Ok(())
 }

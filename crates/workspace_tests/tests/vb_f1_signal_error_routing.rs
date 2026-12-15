@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "vb_f2_signal_body_results/support.rs"]
 mod support;
 use support::*;
@@ -15,8 +17,8 @@ fn dynamic_signal_operand_errors_reach_authored_handlers_without_suspension() ->
         let yaml = source("inputs: {dynamic: {is: any}}\n", &body, "$seed");
         for quantum in [1, 64] {
             let outcome = execute(&yaml, quantum, Some(SlotValue::Bool(true)))?;
-            assert_eq!(outcome.value, SlotValue::I64(42));
-            assert_eq!((outcome.asks, outcome.waits), (0, 0));
+            try_assert_eq!(outcome.value, SlotValue::I64(42))?;
+            try_assert_eq!((outcome.asks, outcome.waits), (0, 0))?;
             let failed = outcome
                 .events
                 .iter()
@@ -25,10 +27,10 @@ fn dynamic_signal_operand_errors_reach_authored_handlers_without_suspension() ->
                     _ => None,
                 })
                 .collect::<Vec<_>>();
-            assert_eq!(failed.len(), 1);
-            assert!(!outcome.events.iter().any(
+            try_assert_eq!(failed.len(), 1)?;
+            ensure!(!outcome.events.iter().any(
                 |event| matches!(event, E::StepSucceeded { step, .. } if failed.contains(step))
-            ));
+            ))?;
         }
     }
     Ok(())
@@ -47,25 +49,25 @@ fn ask_resume_with_handler_succeeds_once_before_a_distinct_handled_error() -> Te
     let resume = plan
         .node(ask.routing.next.step().ok_or("resume")?)
         .ok_or("resume node")?;
-    assert_eq!(resume.routing.error.handler(), ask.routing.error.handler());
+    try_assert_eq!(resume.routing.error.handler(), ask.routing.error.handler())?;
     for quantum in [1, 64] {
         let outcome = execute(&yaml, quantum, Some(SlotValue::I64(0)))?;
-        assert_eq!(outcome.value, SlotValue::I64(42));
-        assert_eq!((outcome.asks, outcome.waits), (1, 0));
+        try_assert_eq!(outcome.value, SlotValue::I64(42))?;
+        try_assert_eq!((outcome.asks, outcome.waits), (1, 0))?;
         for step in [ask.id, resume.id] {
-            assert_eq!(outcome.events.iter().filter(|event| matches!(event, E::StepSucceeded { step: actual, .. } if *actual == step)).count(), 1);
-            assert!(!outcome.events.iter().any(
+            try_assert_eq!(outcome.events.iter().filter(|event| matches!(event, E::StepSucceeded { step: actual, .. } if *actual == step)).count(), 1)?;
+            ensure!(!outcome.events.iter().any(
                 |event| matches!(event, E::StepFailed { step: actual, .. } if *actual == step)
-            ));
+            ))?;
         }
-        assert_eq!(
+        try_assert_eq!(
             outcome
                 .events
                 .iter()
                 .filter(|event| matches!(event, E::StepFailed { .. }))
                 .count(),
             1
-        );
+        )?;
     }
     Ok(())
 }
@@ -106,14 +108,14 @@ fn unhandled_signal_errors_preserve_typed_return_and_slot_prestate() -> TestResu
                 1,
             )
         };
-        assert_eq!(
+        try_assert_eq!(
             drive(&mut frame, &mut store, &mut evidence, &mut collect, 2)?,
             vb_runtime::engine::RuntimeSignal::StepBudgetExhausted
-        );
+        )?;
         let failed = frame.pc();
         let before = frame.initialized_slots()?;
         let stored = store.checkpoint_v1();
-        assert_eq!(
+        try_assert_eq!(
             drive(&mut frame, &mut store, &mut evidence, &mut collect, 1),
             Err(vb_runtime::engine::RuntimeEngineError::Core(
                 vb_core::EngineError::TypeMismatch {
@@ -121,11 +123,11 @@ fn unhandled_signal_errors_preserve_typed_return_and_slot_prestate() -> TestResu
                     found: "boolean"
                 }
             ))
-        );
-        assert_eq!(frame.pc(), failed);
-        assert_eq!(frame.step_state(failed)?, vb_core::StepState::Failed);
-        assert_eq!(frame.initialized_slots()?, before);
-        assert_eq!(store.checkpoint_v1(), stored);
+        )?;
+        try_assert_eq!(frame.pc(), failed)?;
+        try_assert_eq!(frame.step_state(failed)?, vb_core::StepState::Failed)?;
+        try_assert_eq!(frame.initialized_slots()?, before)?;
+        try_assert_eq!(store.checkpoint_v1(), stored)?;
     }
     Ok(())
 }

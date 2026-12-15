@@ -27,10 +27,13 @@ fn registry_with_n_actions(count: usize) -> ActionRegistry {
     while i < count {
         let raw_id = match u16::try_from(i) {
             Ok(value) => value,
-            Err(error) => panic!("bench action id must fit in u16: {error}"),
+            Err(error) => {
+                eprintln!("bench action id must fit in u16: {error}");
+                std::process::exit(1)
+            }
         };
         let contract = action_contract(ActionId::new(raw_id));
-        let _ = registry.register(contract);
+        assert_eq!(registry.register(contract), Ok(()));
         i = i.saturating_add(1);
     }
     registry
@@ -75,7 +78,10 @@ fn action_input_or_exit(action: ActionId) -> ActionInput {
 fn action_contract(action: ActionId) -> ActionContract {
     let name = match ActionName::new(format!("test-action-{}", action.get())) {
         Ok(value) => value,
-        Err(error) => panic!("bench action name must be valid: {error}"),
+        Err(error) => {
+            eprintln!("bench action name must be valid: {error}");
+            std::process::exit(1)
+        }
     };
     ActionContract {
         id: action,
@@ -117,13 +123,10 @@ fn bench_action_dispatch(c: &mut Criterion) {
                         result.is_ok(),
                         "dispatch of registered action 0 must succeed"
                     );
-                    let outcome = result.expect("ok");
                     assert!(
-                        matches!(outcome, ActionOutcome::Suspended(_)),
-                        "expected ActionOutcome::Suspended, got {:?}",
-                        outcome
+                        matches!(black_box(&result), Ok(ActionOutcome::Suspended(_))),
+                        "expected suspended, got {result:?}"
                     );
-                    black_box(outcome);
                 });
             },
         );
@@ -147,13 +150,10 @@ fn bench_action_dispatch(c: &mut Criterion) {
                         result.is_ok(),
                         "dispatch of action 9 must succeed with 10-action registry"
                     );
-                    let outcome = result.expect("ok");
                     assert!(
-                        matches!(outcome, ActionOutcome::Suspended(_)),
-                        "expected ActionOutcome::Suspended, got {:?}",
-                        outcome
+                        matches!(black_box(&result), Ok(ActionOutcome::Suspended(_))),
+                        "expected suspended, got {result:?}"
                     );
-                    black_box(outcome);
                 });
             },
         );
@@ -177,13 +177,10 @@ fn bench_action_dispatch(c: &mut Criterion) {
                         result.is_ok(),
                         "dispatch of action 99 must succeed with 100-action registry"
                     );
-                    let outcome = result.expect("ok");
                     assert!(
-                        matches!(outcome, ActionOutcome::Suspended(_)),
-                        "expected ActionOutcome::Suspended, got {:?}",
-                        outcome
+                        matches!(black_box(&result), Ok(ActionOutcome::Suspended(_))),
+                        "expected suspended, got {result:?}"
                     );
-                    black_box(outcome);
                 });
             },
         );
@@ -203,14 +200,13 @@ fn bench_action_dispatch(c: &mut Criterion) {
                     let contract = action_contract(ActionId::new(999));
                     let result = registry_10.dispatch(black_box(&input), black_box(&contract));
                     assert!(result.is_err(), "dispatch of unknown action must fail");
-                    let err = result.expect_err("error");
-                    match err {
-                        vb_core::action::ActionError::UnknownAction { action } => {
-                            assert_eq!(action.get(), 999, "error must specify action ID 999");
+                    let unknown = match black_box(result) {
+                        Err(vb_core::action::ActionError::UnknownAction { action }) => {
+                            Some(action.get())
                         }
-                        _ => panic!("expected ActionError::UnknownAction"),
-                    }
-                    black_box(err);
+                        _ => None,
+                    };
+                    assert_eq!(unknown, Some(999), "must reject unknown action 999");
                 });
             },
         );
@@ -231,9 +227,11 @@ fn bench_action_dispatch(c: &mut Criterion) {
                         result.is_ok(),
                         "resolve_compile_time of action 5 must succeed"
                     );
-                    let contract = result.expect("ok");
-                    assert_eq!(contract.id.get(), 5, "resolved contract must have id 5");
-                    black_box(contract);
+                    assert_eq!(
+                        black_box(result).ok().map(|contract| contract.id.get()),
+                        Some(5),
+                        "resolved contract must have id 5"
+                    );
                 });
             },
         );

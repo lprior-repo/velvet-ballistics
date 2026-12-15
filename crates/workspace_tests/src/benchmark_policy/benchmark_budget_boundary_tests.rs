@@ -23,7 +23,9 @@ fn replace_field(field: &str, replacement: &str) -> Result<String> {
 
 fn rejected(text: &str, expected: &str) -> Result<()> {
     match parse_budget(text) {
-        Err(error) => assert_eq!(error.to_string(), expected),
+        Err(error) => {
+            velvet_ballistics_workspace_tests::try_assert_eq!(error.to_string(), expected)?
+        }
         Ok(_) => crate::benchmark_policy::error::bail!("expected {expected}"),
     }
     Ok(())
@@ -43,14 +45,14 @@ fn accepted_item(field: &str, token: &str, expected: &str) -> Result<()> {
     let expected_values: Vec<_> = std::iter::once(expected.to_owned())
         .chain(original)
         .collect();
-    assert_eq!(actual, &expected_values);
+    velvet_ballistics_workspace_tests::try_assert_eq!(actual, &expected_values)?;
     let error = validate_evidence(Path::new("."), &budget, "", "0e24bc9")
         .err()
         .context("empty evidence must fail after schema")?;
-    assert_eq!(
+    velvet_ballistics_workspace_tests::try_assert_eq!(
         error.to_string(),
         "benchmark evidence missing budgeted metrics: transition_set"
-    );
+    )?;
     Ok(())
 }
 
@@ -263,21 +265,23 @@ fn required_coverage_precedes_threshold_validation_with_a_causal_control() -> Re
 }
 
 #[test]
-fn normalization_keeps_duplicate_target_keys_rejected() -> Result<()> {
+fn normalization_keeps_duplicate_target_keys_rejected() -> crate::benchmark_policy::error::Result<()>
+{
     let text = format!("{}deferred_modes:\n  - null\n", VALID_BUDGET);
     let error = parse_budget(&text)
         .err()
         .context("expected duplicate target key rejection")?;
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         error
             .to_string()
             .contains("duplicate entry with key \"deferred_modes\"")
-    );
+    )?;
     Ok(())
 }
 
 #[test]
-fn required_coverage_precedes_a_malformed_threshold_value() -> Result<()> {
+fn required_coverage_precedes_a_malformed_threshold_value()
+-> crate::benchmark_policy::error::Result<()> {
     let threshold = VALID_BUDGET.replace(
         "max_regression_percent: 3",
         "max_regression_percent: not-a-number",
@@ -290,10 +294,12 @@ fn required_coverage_precedes_a_malformed_threshold_value() -> Result<()> {
         .err()
         .context("expected threshold decoding failure")?;
     let message = error.to_string();
-    assert_eq!(
+    velvet_ballistics_workspace_tests::try_assert_eq!(
         message.split(':').next(),
         Some("parse performance budget yaml")
-    );
-    assert!(message.contains("benchmarks.transition_set.max_regression_percent"));
+    )?;
+    velvet_ballistics_workspace_tests::ensure!(
+        message.contains("benchmarks.transition_set.max_regression_percent")
+    )?;
     Ok(())
 }

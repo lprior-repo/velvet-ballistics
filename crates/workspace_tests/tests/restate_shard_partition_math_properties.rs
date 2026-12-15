@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
 use vb_core::ids::RunId;
@@ -32,10 +34,7 @@ fn key_range_strategy() -> impl Strategy<Value = KeyRange> {
 }
 
 fn shard_count_strategy() -> impl Strategy<Value = ShardCount> {
-    (1usize..=MAX_SHARD_COUNT).prop_map(|n| match ShardCount::try_new(n) {
-        Ok(sc) => sc,
-        Err(_) => ShardCount::default(),
-    })
+    (1usize..=MAX_SHARD_COUNT).prop_map(|n| ShardCount::try_new(n).unwrap_or_default())
 }
 
 fn partition_config_strategy() -> impl Strategy<Value = PartitionConfig> {
@@ -57,13 +56,13 @@ proptest! {
         let kmax = config.keyspace.end();
 
         assert_eq!(ranges.len(), config.shard_count.get());
-        assert_eq!(ranges[0].start(), kmin);
-        assert_eq!(ranges[ranges.len() - 1].end(), kmax);
+        assert_eq!(ranges.first().ok_or_else(||TestCaseError::fail("missing partition"))?.start(), kmin);
+        assert_eq!(ranges.last().ok_or_else(||TestCaseError::fail("missing partition"))?.end(), kmax);
 
         for i in 0..ranges.len().saturating_sub(1) {
-            let next = ranges[i].end().checked_add(1);
+            let next = ranges.get(i).ok_or_else(||TestCaseError::fail("missing partition"))?.end().checked_add(1);
             assert!(next.is_some(), "range end overflow");
-            assert_eq!(next, Some(ranges[i + 1].start()), "gap at range {i}");
+            assert_eq!(next, Some(ranges.get(i.saturating_add(1)).ok_or_else(||TestCaseError::fail("missing partition"))?.start()), "gap at range {i}");
         }
     }
 }
@@ -85,13 +84,13 @@ proptest! {
     fn proptest_ranges_contiguous(config in partition_config_strategy()) {
         let plan = assert_ok(PartitionPlan::from_config(&config), "from_config")?;
         let ranges = plan.ranges();
-        assert_eq!(ranges[0].start(), config.keyspace.start());
+        assert_eq!(ranges.first().ok_or_else(||TestCaseError::fail("missing partition"))?.start(), config.keyspace.start());
         for i in 0..ranges.len().saturating_sub(1) {
-            let next = ranges[i].end().checked_add(1);
+            let next = ranges.get(i).ok_or_else(||TestCaseError::fail("missing partition"))?.end().checked_add(1);
             assert!(next.is_some(), "overflow");
-            assert_eq!(next.unwrap_or(0), ranges[i + 1].start());
+            assert_eq!(next.unwrap_or(0), ranges.get(i.saturating_add(1)).ok_or_else(||TestCaseError::fail("missing partition"))?.start());
         }
-        assert_eq!(ranges[ranges.len() - 1].end(), config.keyspace.end());
+        assert_eq!(ranges.last().ok_or_else(||TestCaseError::fail("missing partition"))?.end(), config.keyspace.end());
     }
 }
 
@@ -115,8 +114,8 @@ proptest! {
         (run, sc) in (any_u64(), 1usize..=MAX_SHARD_COUNT),
     ) {
         let run_id = RunId::new(run);
-        let result = run_id.shard_index(sc as u64);
-        assert!(result < sc as u64);
+        let sc = u64::try_from(sc)?; let result = run_id.shard_index(sc);
+        assert!(result < sc);
     }
 }
 
@@ -171,8 +170,8 @@ proptest! {
                 }
             }
         }
-        let first = ranges[0].start();
-        let last = ranges[ranges.len() - 1].end();
+        let first = ranges.first().ok_or_else(||TestCaseError::fail("missing partition"))?.start();
+        let last = ranges.last().ok_or_else(||TestCaseError::fail("missing partition"))?.end();
         if first > 0 {
             assert_eq!(plan.shard_for_key(first.saturating_sub(1)), None);
         }
@@ -209,7 +208,7 @@ proptest! {
         assert_eq!(sc2.get(), sc.get());
         let sc3 = sc;
         assert_eq!(sc3.get(), sc.get());
-        assert_eq!(sc.as_u64(), sc.get() as u64);
+        assert_eq!(sc.as_u64(), u64::try_from(sc.get())?);
     }
 }
 
@@ -223,9 +222,9 @@ proptest! {
     #[test]
     fn proptest_u64_max_key_routing(sc in 1usize..=MAX_SHARD_COUNT) {
         let run_id = RunId::new(u64::MAX);
-        let result = run_id.shard_index(sc as u64);
-        assert!(result < sc as u64);
-        assert_eq!(result, u64::MAX % (sc as u64));
+        let sc = u64::try_from(sc)?; let result = run_id.shard_index(sc);
+        assert!(result < sc);
+        assert_eq!(result, u64::MAX.checked_rem(sc).ok_or_else(|| TestCaseError::fail("zero shard count"))?);
     }
 }
 
@@ -274,8 +273,12 @@ fn test_max_key_final_shard() {
         ok(KeyRange::new(0, u64::MAX), "full"),
     );
     let plan = ok(PartitionPlan::from_config(&config), "valid config");
-    let last = plan.ranges().len() - 1;
-    assert!(plan.ranges()[last].contains(u64::MAX));
+
+    assert!(
+        plan.ranges()
+            .last()
+            .is_some_and(|range| range.contains(u64::MAX))
+    );
 }
 
 #[test]
@@ -286,10 +289,10 @@ fn test_four_shards_contiguous() {
     );
     let plan = ok(PartitionPlan::from_config(&config), "valid config");
     assert_eq!(plan.ranges().len(), 4);
-    for i in 0..3 {
-        let next = plan.ranges()[i].end().checked_add(1);
+    for (left, right) in plan.ranges().iter().zip(plan.ranges().iter().skip(1)) {
+        let next = left.end().checked_add(1);
         assert!(next.is_some());
-        assert_eq!(next.unwrap_or(0), plan.ranges()[i + 1].start());
+        assert_eq!(next.unwrap_or(0), right.start());
     }
 }
 
@@ -317,14 +320,14 @@ fn test_partition_plan_single_shard() {
     );
     let plan = ok(PartitionPlan::from_config(&config), "valid config");
     assert_eq!(plan.ranges().len(), 1);
-    assert_eq!(plan.ranges()[0].start(), 100);
-    assert_eq!(plan.ranges()[0].end(), 200);
+    assert_eq!(plan.ranges().first().map(|r| r.start()), Some(100));
+    assert_eq!(plan.ranges().first().map(|r| r.end()), Some(200));
     assert_eq!(plan.shard_for_key(150), Some(0));
     assert_eq!(plan.shard_for_key(50), None);
 }
 
 #[test]
-fn test_partition_plan_invariants_suite() {
+fn test_partition_plan_invariants_suite() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let cases = [
         (1, 0, u64::MAX),
         (2, 0, u64::MAX),
@@ -343,18 +346,35 @@ fn test_partition_plan_invariants_suite() {
         );
         let plan = ok(PartitionPlan::from_config(&config), "valid config");
         let ranges = plan.ranges();
-        assert_eq!(ranges.len(), *n);
-        assert_eq!(ranges[0].start(), *kmin);
-        assert_eq!(ranges[ranges.len() - 1].end(), *kmax);
+        try_assert_eq!(ranges.len(), *n)?;
+        try_assert_eq!(ranges.first().ok_or("missing partition")?.start(), *kmin)?;
+        try_assert_eq!(ranges.last().ok_or("missing partition")?.end(), *kmax)?;
         for i in 0..ranges.len().saturating_sub(1) {
-            let next = ranges[i].end().checked_add(1);
-            assert!(next.is_some(), "overflow");
-            assert_eq!(next.unwrap_or(0), ranges[i + 1].start());
+            let next = ranges
+                .get(i)
+                .ok_or("missing partition")?
+                .end()
+                .checked_add(1);
+            ensure!(next.is_some(), "overflow")?;
+            try_assert_eq!(
+                next.unwrap_or(0),
+                ranges
+                    .get(i.saturating_add(1))
+                    .ok_or("missing partition")?
+                    .start()
+            )?;
         }
         for i in 0..ranges.len() {
             for j in (i + 1)..ranges.len() {
-                assert!(ranges[i].is_disjoint(ranges[j]));
+                ensure!(
+                    ranges
+                        .get(i)
+                        .ok_or("missing partition")?
+                        .is_disjoint(*ranges.get(j).ok_or("missing partition")?)
+                )?;
             }
         }
     }
+
+    Ok(())
 }

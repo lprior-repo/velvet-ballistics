@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::{
     golden::limits,
     support::{self, TestResult},
@@ -15,7 +17,7 @@ fn genuine_owned_payload_at_full_mebibyte_and_one_byte_over() -> TestResult {
         .checked_sub(base)
         .and_then(|n| n.checked_add(1))
         .ok_or("payload geometry")?;
-    assert!((16_384..2_097_152).contains(&blob_bytes));
+    ensure!((16_384..2_097_152).contains(&blob_bytes))?;
     for extra in [0_usize, 1] {
         let fixture = support::at_cut_with_blob(
             false,
@@ -23,23 +25,23 @@ fn genuine_owned_payload_at_full_mebibyte_and_one_byte_over() -> TestResult {
         )?;
         let authority = fixture.authority()?;
         let ordinary = RunContinuationV1::capture(&fixture.state, &authority)?.to_bytes()?;
-        assert_eq!(
+        try_assert_eq!(
             ordinary.len(),
             1_048_576_usize.checked_add(extra).ok_or("wire overflow")?
-        );
+        )?;
         let captured =
             RunContinuationV1::capture_transport(&fixture.state, &authority, limits(1_048_576)?);
         if extra == 0 {
-            assert_eq!(captured?.as_bytes(), ordinary);
+            try_assert_eq!(captured?.as_bytes(), ordinary)?;
             RunContinuationV1::from_transport_bytes(&ordinary, &authority, limits(1_048_576)?)?;
         } else {
-            assert!(captured.is_err());
+            ensure!(captured.is_err())?;
             let error =
                 RunContinuationV1::from_transport_bytes(&ordinary, &authority, limits(1_048_576)?)
                     .err()
                     .ok_or("oversized accepted")?;
-            assert!(!error.strong_decode_started);
-            assert_eq!(error.usage.allocation_bytes, 0);
+            ensure!(!error.strong_decode_started)?;
+            try_assert_eq!(error.usage.allocation_bytes, 0)?;
         }
     }
     Ok(())
@@ -63,6 +65,6 @@ fn overlong_varints_refuse_without_entering_strong_decode() -> TestResult {
     let error = RunContinuationV1::from_transport_bytes(&hostile, &authority, limits(1_048_576)?)
         .err()
         .ok_or("overlong integer accepted")?;
-    assert!(!error.strong_decode_started);
+    ensure!(!error.strong_decode_started)?;
     Ok(())
 }

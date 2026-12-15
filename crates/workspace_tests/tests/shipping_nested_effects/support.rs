@@ -96,7 +96,7 @@ impl Case {
     }
 
     pub(crate) fn open(&self) -> TestResult<(Arc<FjallJournal>, Runtime)> {
-        Ok(self.open_with_quantum(1)?)
+        self.open_with_quantum(1)
     }
 
     pub(crate) fn open_with_quantum(

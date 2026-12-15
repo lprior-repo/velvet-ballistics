@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::io::{Read, Write};
 use std::path::{Component, PathBuf};
 use std::time::Duration;
@@ -145,7 +147,11 @@ struct Cleanup(PathBuf);
 
 impl Drop for Cleanup {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        if let Err(error) = std::fs::remove_file(&self.0)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            eprintln!("fixture cleanup: {error}");
+        }
     }
 }
 
@@ -242,10 +248,10 @@ fn binary_ipc_rejects_unknown_workflow_digest() -> TestResult {
     client.write_all(&encode_request(IpcCommand::SubmitRun, 7, &bytes)?)?;
     client.flush()?;
     let (_, response) = read_response(&mut server, &mut open.runtime, &mut resolver, &mut client)?;
-    assert_eq!(response, Some(IpcResponse::WorkflowResolutionUnsupported));
-    assert!(
+    try_assert_eq!(response, Some(IpcResponse::WorkflowResolutionUnsupported))?;
+    ensure!(
         events(&open.journal, RunId::new(303))?.is_empty(),
         "rejected IPC submit must not write durable run events"
-    );
+    )?;
     Ok(())
 }

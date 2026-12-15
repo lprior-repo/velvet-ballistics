@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_compile::{CompileError, CompileErrors, YamlCompiler};
 
 fn parse_ast_error(source: &[u8]) -> Result<CompileError, String> {
@@ -37,10 +39,10 @@ steps:
         Err(CompileErrors(es)) => CompileErrors(es),
     };
     let msg = errors.to_string();
-    assert!(
+    ensure!(
         msg.starts_with("[0]"),
         "CompileErrors Display should start with '[0]': {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -62,16 +64,16 @@ steps:
         Err(CompileErrors(es)) => CompileErrors(es),
     };
     let codes: Vec<_> = errors.diagnostic_codes().collect();
-    assert_eq!(
+    try_assert_eq!(
         codes.len(),
         errors.len(),
         "diagnostic_codes count must match errors count"
-    );
+    )?;
     for code in &codes {
-        assert!(
+        ensure!(
             !code.as_str().is_empty(),
             "diagnostic code must not be empty"
-        );
+        )?;
     }
     Ok(())
 }
@@ -91,11 +93,11 @@ steps:
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "DUPLICATE_KEY",
         "DuplicateKey code must be DUPLICATE_KEY: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -114,11 +116,11 @@ steps:
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "DUPLICATE_ID",
         "DuplicateStepId code must be DUPLICATE_ID: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -135,11 +137,11 @@ steps:
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "FORBIDDEN_YAML_FEATURE",
         "NonStringKey code must be FORBIDDEN_YAML_FEATURE: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -158,11 +160,11 @@ key: *anchor
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "FORBIDDEN_YAML_FEATURE",
         "AliasForbidden code must be FORBIDDEN_YAML_FEATURE: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -179,11 +181,11 @@ steps:
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "FORBIDDEN_YAML_FEATURE",
         "TagForbidden code must be FORBIDDEN_YAML_FEATURE: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -191,11 +193,11 @@ steps:
 fn compile_error_code_empty_source() -> Result<(), Box<dyn std::error::Error>> {
     let error = parse_ast_error(b"")?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "MISSING_REQUIRED_FIELD",
         "EmptySource code must be MISSING_REQUIRED_FIELD: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -213,11 +215,11 @@ steps:
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "UNKNOWN_TOP_LEVEL_FIELD",
         "UnknownTopLevelField code must be UNKNOWN_TOP_LEVEL_FIELD: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -235,11 +237,11 @@ steps:
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "UNKNOWN_STEP_FIELD",
         "UnknownStepField code must be UNKNOWN_STEP_FIELD: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -256,11 +258,11 @@ steps:
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "INVALID_VERSION",
         "InvalidVersion code must be INVALID_VERSION: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -275,11 +277,11 @@ steps: []
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "MISSING_STEP_PRIMITIVE",
         "EmptySteps code must be MISSING_STEP_PRIMITIVE: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -295,11 +297,11 @@ steps:
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "MISSING_REQUIRED_FIELD",
         "MissingStepId code must be MISSING_REQUIRED_FIELD: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -315,11 +317,11 @@ steps:
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "TYPE_MISMATCH",
         "StepShape code must be TYPE_MISMATCH: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -337,11 +339,11 @@ steps:
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "MULTIPLE_STEP_PRIMITIVES",
         "MultipleStepPrimitives code must be MULTIPLE_STEP_PRIMITIVES: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -357,11 +359,11 @@ steps:
 "#;
     let error = parse_ast_error(source)?;
     let code = error.code();
-    assert_eq!(
+    try_assert_eq!(
         code.as_str(),
         "MISSING_STEP_PRIMITIVE",
         "MissingStepPrimitive code must be MISSING_STEP_PRIMITIVE: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -375,19 +377,19 @@ fn expression_error_includes_byte_index_and_char() -> Result<(), Box<dyn std::er
     };
     let msg = err.to_string();
 
-    assert!(
+    ensure!(
         msg.contains("byte"),
         "ExpressionUnexpectedChar message should mention 'byte': {msg}"
-    );
-    assert!(
+    )?;
+    ensure!(
         msg.contains('@'),
         "ExpressionUnexpectedChar message should include the unexpected char '@': {msg}"
-    );
-    assert!(
+    )?;
+    ensure!(
         err.code().as_str() == "INVALID_EXPRESSION",
         "Expression lexer error must have code INVALID_EXPRESSION: {}",
         err.code().as_str()
-    );
+    )?;
     Ok(())
 }
 
@@ -401,15 +403,15 @@ fn expression_error_unterminated_string_includes_index() -> Result<(), Box<dyn s
     };
     let msg = err.to_string();
 
-    assert!(
+    ensure!(
         msg.contains("byte") || msg.contains("index"),
         "Expression error message should mention byte/index: {msg}"
-    );
-    assert!(
+    )?;
+    ensure!(
         err.code().as_str() == "INVALID_EXPRESSION",
         "Expression error code must be INVALID_EXPRESSION: {}",
         err.code().as_str()
-    );
+    )?;
     Ok(())
 }
 
@@ -424,15 +426,15 @@ fn expression_error_integer_out_of_range_includes_index() -> Result<(), Box<dyn 
     };
     let msg = err.to_string();
 
-    assert!(
+    ensure!(
         msg.contains("byte") || msg.contains("index"),
         "ExpressionIntegerOutOfRange message should mention byte/index: {msg}"
-    );
-    assert!(
+    )?;
+    ensure!(
         err.code().as_str() == "INVALID_EXPRESSION",
         "ExpressionIntegerOutOfRange code must be INVALID_EXPRESSION: {}",
         err.code().as_str()
-    );
+    )?;
     Ok(())
 }
 
@@ -452,10 +454,10 @@ steps:
     let error = parse_ast_error(source)?;
     let msg = error.to_string();
 
-    assert!(
+    ensure!(
         msg.contains("duplicate_name") || msg.contains("duplicate"),
         "DuplicateKey message should include the key name or 'duplicate': {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -475,10 +477,10 @@ steps:
     let error = parse_ast_error(source)?;
     let msg = error.to_string();
 
-    assert!(
+    ensure!(
         msg.contains("my_step_id"),
         "DuplicateStepId message should include the step id: {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -498,10 +500,10 @@ steps:
     let error = parse_ast_error(source)?;
     let msg = error.to_string();
 
-    assert!(
+    ensure!(
         msg.contains("bad_field") || msg.contains("unknown"),
         "UnknownStepField message should mention the field name or 'unknown': {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -519,10 +521,10 @@ steps:
     let error = parse_ast_error(source)?;
     let msg = error.to_string();
 
-    assert!(
+    ensure!(
         msg.contains("invalid") || msg.contains("name") || msg.contains("valid"),
         "InvalidName message should mention the invalid value or 'valid': {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -559,10 +561,10 @@ fn source_too_large_message_includes_actual_and_limit() -> Result<(), Box<dyn st
     };
     let msg = error.to_string();
 
-    assert!(
+    ensure!(
         msg.contains("exceed") || msg.contains("limit") || msg.contains("10"),
         "SourceTooLarge message should mention exceed/limit/10: {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -572,10 +574,10 @@ fn document_count_message_includes_count() -> Result<(), Box<dyn std::error::Err
     let error = parse_ast_error(source)?;
     let msg = error.to_string();
 
-    assert!(
+    ensure!(
         msg.contains("2") || msg.contains("document"),
         "DocumentCount message should mention count or document: {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -592,11 +594,11 @@ steps:
     finish: { result: 0 }
 "#;
     let error = parse_ast_error(source)?;
-    assert_eq!(
+    try_assert_eq!(
         error.diagnostic_code(),
         error.code(),
         "diagnostic_code() must be an alias for code()"
-    );
+    )?;
     Ok(())
 }
 
@@ -604,7 +606,7 @@ steps:
 fn all_error_variants_display_non_empty() -> Result<(), Box<dyn std::error::Error>> {
     let empty_err = parse_ast_error(b"")?;
     let msg = empty_err.to_string();
-    assert!(!msg.is_empty(), "EmptySource Display must not be empty");
+    ensure!(!msg.is_empty(), "EmptySource Display must not be empty")?;
 
     let dup_err = parse_ast_error(
         br#"
@@ -619,10 +621,10 @@ steps:
 "#,
     )?;
     let dup_msg = dup_err.to_string();
-    assert!(
+    ensure!(
         !dup_msg.is_empty(),
         "DuplicateKey Display must not be empty"
-    );
+    )?;
     Ok(())
 }
 
@@ -640,10 +642,10 @@ steps:
     let errors = all_parse_ast_errors(source)?;
     let msg = errors.first().map(|e| e.to_string()).unwrap_or_default();
 
-    assert!(
+    ensure!(
         msg.contains("unknown_trigger_type") || msg.contains("trigger"),
         "UnknownTriggerKind message should mention trigger kind or 'trigger': {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -659,13 +661,13 @@ steps:
     set: not_a_mapping
 "#;
     let errors = all_parse_ast_errors(source)?;
-    assert!(
+    ensure!(
         !errors.is_empty(),
         "should have at least one error for invalid set value"
-    );
+    )?;
     if let Some(first_err) = errors.first() {
         let msg = first_err.to_string();
-        assert!(!msg.is_empty(), "error message must not be empty");
+        ensure!(!msg.is_empty(), "error message must not be empty")?;
     }
     Ok(())
 }
@@ -685,22 +687,22 @@ steps:
     let error = parse_ast_error(source)?;
     let msg = error.to_string();
 
-    assert!(
+    ensure!(
         !msg.contains("TODO"),
         "Error message must not contain TODO placeholder: {msg}"
-    );
-    assert!(
+    )?;
+    ensure!(
         !msg.contains("FIXME"),
         "Error message must not contain FIXME placeholder: {msg}"
-    );
-    assert!(
+    )?;
+    ensure!(
         !msg.contains("XXX"),
         "Error message must not contain XXX placeholder: {msg}"
-    );
-    assert!(
+    )?;
+    ensure!(
         msg.len() > 10,
         "Error message should have meaningful length: {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -719,16 +721,16 @@ steps:
     let error = parse_ast_error(source)?;
     let code = error.code();
 
-    assert!(
+    ensure!(
         code.as_str()
             .chars()
             .all(|c| c.is_ascii_uppercase() || c == '_'),
         "Error code must be uppercase ASCII with underscores only: {code}"
-    );
-    assert!(
+    )?;
+    ensure!(
         !code.as_str().contains(' '),
         "Error code must not contain spaces: {code}"
-    );
+    )?;
     Ok(())
 }
 
@@ -746,16 +748,16 @@ steps:
 "#;
     let errors = all_parse_ast_errors(source)?;
     let first = errors.first();
-    assert!(
+    ensure!(
         first.is_some(),
         "CompileErrors::first() must return Some for errors"
-    );
+    )?;
     let first_code = first.map(|e| e.code());
-    assert!(
+    ensure!(
         first_code.as_ref().map(|c| c.as_str()) == Some("DUPLICATE_KEY")
             || first_code.as_ref().map(|c| c.as_str()) == Some("MISSING_REQUIRED_FIELD"),
         "first() error should be DUPLICATE_KEY or MISSING_REQUIRED_FIELD, got: {first_code:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -772,11 +774,11 @@ steps:
     finish: { result: 0 }
 "#;
     let errors = all_parse_ast_errors(source)?;
-    assert!(errors.len() >= 1, "should have at least one error");
-    assert!(
+    ensure!(!errors.is_empty(), "should have at least one error")?;
+    ensure!(
         !errors.is_empty(),
         "CompileErrors::is_empty must be false when errors present"
-    );
+    )?;
     Ok(())
 }
 

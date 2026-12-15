@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -99,11 +101,11 @@ fn package_name_drift_reports_exact_member_and_expected_name() -> TestResult {
     let dir = workspace()?;
     write_manifest(dir.path(), "crates/velvet_ballistics", "wrong-product")?;
     let output = run_assertions(dir.path())?;
-    assert!(!output.status.success());
-    assert_eq!(
+    ensure!(!output.status.success())?;
+    try_assert_eq!(
         stderr(&output),
         "crates/velvet_ballistics/Cargo.toml: package.name expected \"velvet-ballistics\", got Some(\"wrong-product\")\n"
-    );
+    )?;
     Ok(())
 }
 
@@ -116,11 +118,11 @@ fn binary_alias_reports_exact_allowed_binary_set() -> TestResult {
         manifest,
     )?;
     let output = run_assertions(dir.path())?;
-    assert!(!output.status.success());
-    assert_eq!(
+    ensure!(!output.status.success())?;
+    try_assert_eq!(
         stderr(&output),
         "crates/velvet_ballistics/Cargo.toml: bin names missing [\"velvet-ballistics\"]\ncrates/velvet_ballistics/Cargo.toml: bin names unexpected [\"vb\"]\n"
-    );
+    )?;
     Ok(())
 }
 
@@ -130,10 +132,10 @@ fn feature_drift_reports_exact_expected_feature_set() -> TestResult {
     let manifest = "[package]\nname = \"vb_core\"\nedition = \"2024\"\n\n[features]\ndefault = []\nbench = []\njson = []\n";
     write_file(&dir.path().join("crates/vb_core/Cargo.toml"), manifest)?;
     let output = run_assertions(dir.path())?;
-    assert!(!output.status.success());
-    assert_eq!(
+    ensure!(!output.status.success())?;
+    try_assert_eq!(
         stderr(&output),
         "crates/vb_core/Cargo.toml: features missing [\"kani-diagnostic-codes\", \"test-util\", \"verus-kernels\", \"volatile\"]\ncrates/vb_core/Cargo.toml: features unexpected [\"json\"]\ncrates/vb_core/Cargo.toml: forbidden feature names [\"json\"]\n"
-    );
+    )?;
     Ok(())
 }

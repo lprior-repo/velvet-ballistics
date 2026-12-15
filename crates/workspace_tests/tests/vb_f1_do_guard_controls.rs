@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_compile::{CompileError, compile_workflow};
 use vb_core::SlotIdx;
 
@@ -155,7 +157,7 @@ fn execute(source: &str) -> Result<(), String> {
         1,
     )
     .map_err(|error| error.to_string())?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(42)));
-    assert_eq!(workflow.to_parts(), original);
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(42)))?;
+    try_assert_eq!(workflow.to_parts(), original)?;
     Ok(())
 }

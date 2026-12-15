@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use vb_compile::compile_workflow;
 use vb_core::{
     CapabilitySet, CompiledNodeKind, CompiledWorkflow, RunId, SlotValue, StepBudget, StepIdx,
@@ -93,10 +95,10 @@ fn repeat_regions(
                 .loop_region(check.id)
                 .copied()
                 .ok_or("repeat region")?;
-            assert_eq!(
+            try_assert_eq!(
                 (region.start(), region.body(), region.done()),
                 (start, body, done)
-            );
+            )?;
             Ok(region)
         })
         .collect()
@@ -115,10 +117,10 @@ fn repeat_check_success_runs_body_exactly_max_attempts() -> TestResult {
     let regions = repeat_regions(&workflow)?;
     let region = regions.first().ok_or("repeat region")?;
     let (signal, events) = drive_twice(&source, &[])?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(10)));
-    assert_eq!(start_count(&events, region.body()), 2);
-    assert_eq!(start_count(&events, region.control()), 2);
-    assert_eq!(start_count(&events, region.done()), 1);
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(10)))?;
+    try_assert_eq!(start_count(&events, region.body()), 2)?;
+    try_assert_eq!(start_count(&events, region.control()), 2)?;
+    try_assert_eq!(start_count(&events, region.done()), 1)?;
     Ok(())
 }
 
@@ -129,10 +131,10 @@ fn repeat_check_exhaustion_routes_to_done() -> TestResult {
     let regions = repeat_regions(&workflow)?;
     let region = regions.first().ok_or("repeat region")?;
     let (signal, events) = drive_twice(&source, &[])?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(10)));
-    assert_eq!(start_count(&events, region.body()), 1);
-    assert_eq!(start_count(&events, region.control()), 1);
-    assert_eq!(start_count(&events, region.done()), 1);
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(10)))?;
+    try_assert_eq!(start_count(&events, region.body()), 1)?;
+    try_assert_eq!(start_count(&events, region.control()), 1)?;
+    try_assert_eq!(start_count(&events, region.done()), 1)?;
     Ok(())
 }
 
@@ -156,12 +158,12 @@ fn nested_repeat_repeated_activation_resets_attempt_counter() -> TestResult {
         })
         .ok_or("outer for_each")?;
     let (signal, events) = drive_twice(&source, &[7, 8, 9])?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(99)));
-    assert_eq!(start_count(&events, outer.start()), 1);
-    assert_eq!(start_count(&events, inner.start()), 3);
-    assert_eq!(start_count(&events, inner.body()), 6);
-    assert_eq!(start_count(&events, inner.control()), 6);
-    assert_eq!(start_count(&events, outer.control()), 3);
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(99)))?;
+    try_assert_eq!(start_count(&events, outer.start()), 1)?;
+    try_assert_eq!(start_count(&events, inner.start()), 3)?;
+    try_assert_eq!(start_count(&events, inner.body()), 6)?;
+    try_assert_eq!(start_count(&events, inner.control()), 6)?;
+    try_assert_eq!(start_count(&events, outer.control()), 3)?;
     Ok(())
 }
 
@@ -182,9 +184,9 @@ fn triple_nested_repeat_per_attempt_rearm() -> TestResult {
         .find(|region| region.start() == middle.body())
         .ok_or("inner repeat")?;
     let (signal, events) = drive_twice(&source, &[])?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(5)));
-    assert_eq!(start_count(&events, middle.start()), 2);
-    assert_eq!(start_count(&events, inner.body()), 4);
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(5)))?;
+    try_assert_eq!(start_count(&events, middle.start()), 2)?;
+    try_assert_eq!(start_count(&events, inner.body()), 4)?;
     Ok(())
 }
 
@@ -197,7 +199,7 @@ fn nested_repeat_side_effect_isolated_per_attempt() -> TestResult {
     let regions = repeat_regions(&workflow)?;
     let region = regions.first().ok_or("repeat region")?;
     let (signal, events) = drive_twice(&source, &[11])?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(1)));
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(1)))?;
     let tick_slot = workflow
         .node(region.body())
         .ok_or_else(|| "missing tick".to_owned())?
@@ -208,7 +210,7 @@ fn nested_repeat_side_effect_isolated_per_attempt() -> TestResult {
     let CompiledNodeKind::RepeatFinish { result } = finish.kind else {
         return Err("repeat finish kind".to_owned());
     };
-    assert_ne!(tick_slot, result);
+    try_assert_ne!(tick_slot, result)?;
     let writes = |target| {
         events
             .iter()
@@ -220,9 +222,9 @@ fn nested_repeat_side_effect_isolated_per_attempt() -> TestResult {
     };
     let leaf_writes = writes(tick_slot);
     let result_writes = writes(result);
-    assert_eq!(leaf_writes.len(), 3);
-    assert!(leaf_writes.iter().all(|v| *v == SlotValue::I64(11)));
-    assert_eq!(result_writes.len(), 4);
-    assert!(result_writes.iter().all(|v| *v == SlotValue::I64(11)));
+    try_assert_eq!(leaf_writes.len(), 3)?;
+    ensure!(leaf_writes.iter().all(|v| *v == SlotValue::I64(11)))?;
+    try_assert_eq!(result_writes.len(), 4)?;
+    ensure!(result_writes.iter().all(|v| *v == SlotValue::I64(11)))?;
     Ok(())
 }

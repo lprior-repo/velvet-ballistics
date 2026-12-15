@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::sync::Arc;
 
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -129,7 +131,7 @@ fn corrupt_emergency_marker_causes_precise_typed_failure() -> TestResult {
         &journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
         &[pack],
     )?;
     drop(journal);
@@ -197,43 +199,45 @@ fn corrupt_emergency_marker_causes_precise_typed_failure() -> TestResult {
                     )
             )
     );
-    assert!(
+    ensure!(
         is_correct_error,
         "expected precise typed error JournalError::EmergencyDenyMarkerUnsupportedVersion {{ version: 99 }}, got {result:?}"
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         adapter.effect_count()?,
         0,
         "expected zero effects after corrupt marker failure"
-    );
-    assert!(
+    )?;
+    ensure!(
         adapter.value(scope())?.is_none(),
         "register target must be empty after failed execute"
-    );
+    )?;
 
     let pending_after = runtime.pending_boundary_snapshot(8);
-    assert_eq!(
-        pending_before, pending_after,
+    try_assert_eq!(
+        pending_before,
+        pending_after,
         "pending boundary must be unchanged after corrupt marker failure"
-    );
+    )?;
     let ticket_after = runtime
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or("ticket disappeared after failure")?;
-    assert_eq!(
-        ticket, ticket_after,
+    try_assert_eq!(
+        ticket,
+        ticket_after,
         "exact ticket must be unchanged after corrupt marker failure"
-    );
+    )?;
 
     let events = vb_storage::read_run_events(&journal_reopen, run)?;
     let decision_events: Vec<&JournalEvent> = events
         .iter()
         .filter(|e| matches!(e, JournalEvent::PolicyDecisionEvent { .. }))
         .collect();
-    assert!(
+    ensure!(
         decision_events.is_empty(),
         "no PolicyDecisionEvent expected when read fails before strict decision persist"
-    );
+    )?;
 
     drop(runtime);
     drop(journal_reopen);

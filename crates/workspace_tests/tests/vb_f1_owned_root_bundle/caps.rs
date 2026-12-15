@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::support::{TestResult, checkpoint, fixture};
 use vb_core::ids::SlotIdx;
 use vb_core::root_bundle::{OwnedRootBundle, OwnedRootBundleError};
@@ -29,8 +31,8 @@ fn cap_mismatch_checkpoint_less_than_workflow() -> TestResult<()> {
             checkpoint_cap,
             workflow_max_slots,
         } => {
-            assert_eq!(checkpoint_cap, 7);
-            assert_eq!(workflow_max_slots, 8);
+            try_assert_eq!(checkpoint_cap, 7)?;
+            try_assert_eq!(workflow_max_slots, 8)?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }
@@ -61,8 +63,8 @@ fn cap_mismatch_checkpoint_zero() -> TestResult<()> {
             checkpoint_cap,
             workflow_max_slots,
         } => {
-            assert_eq!(checkpoint_cap, 0);
-            assert_eq!(workflow_max_slots, 8);
+            try_assert_eq!(checkpoint_cap, 0)?;
+            try_assert_eq!(workflow_max_slots, 8)?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }
@@ -95,8 +97,8 @@ fn arena_limit_exceeded_symbols() -> TestResult<()> {
 
     match err {
         OwnedRootBundleError::ArenaLimit { count, limit } => {
-            assert_eq!(count, 9);
-            assert_eq!(limit, 8);
+            try_assert_eq!(count, 9)?;
+            try_assert_eq!(limit, 8)?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }

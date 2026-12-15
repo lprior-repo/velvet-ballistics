@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use std::collections::HashSet;
 
 use velvet_ballistics_workspace_tests::test_util::fixture::FixtureCapacity;
@@ -9,7 +11,7 @@ use velvet_ballistics_workspace_tests::test_util::temp_keyspace::TempKeyspace;
 fn seeded_bytes_determinism() -> Result<(), Box<dyn std::error::Error>> {
     let a = SeededBytes::<32>::new(12345).ok_or("SeededBytes::new should succeed")?;
     let b = SeededBytes::<32>::new(12345).ok_or("SeededBytes::new should succeed")?;
-    assert_eq!(a.bytes, b.bytes, "same seed must produce same bytes");
+    try_assert_eq!(a.bytes, b.bytes, "same seed must produce same bytes")?;
     Ok(())
 }
 
@@ -17,10 +19,11 @@ fn seeded_bytes_determinism() -> Result<(), Box<dyn std::error::Error>> {
 fn seeded_bytes_different_seeds() -> Result<(), Box<dyn std::error::Error>> {
     let a = SeededBytes::<32>::new(1).ok_or("SeededBytes::new should succeed")?;
     let b = SeededBytes::<32>::new(2).ok_or("SeededBytes::new should succeed")?;
-    assert_ne!(
-        a.bytes, b.bytes,
+    try_assert_ne!(
+        a.bytes,
+        b.bytes,
         "different seeds must produce different bytes"
-    );
+    )?;
     Ok(())
 }
 
@@ -29,10 +32,10 @@ fn temp_keyspace_cleanup() -> Result<(), Box<dyn std::error::Error>> {
     let temp = TempKeyspace::open()?;
     let path = temp.path().to_path_buf();
     drop(temp);
-    assert!(
+    ensure!(
         !path.exists(),
         "temp keyspace directory must be removed on drop"
-    );
+    )?;
     Ok(())
 }
 
@@ -42,10 +45,10 @@ fn temp_keyspace_uniqueness() -> Result<(), Box<dyn std::error::Error>> {
     for _ in 0..100 {
         let temp = TempKeyspace::open()?;
         let path = temp.path().to_path_buf();
-        assert!(
+        ensure!(
             paths.insert(path),
             "each temp keyspace must have a unique path"
-        );
+        )?;
     }
     Ok(())
 }
@@ -62,7 +65,7 @@ fn zero_capacity_rejected() {
 #[test]
 fn valid_capacity_accepted() -> Result<(), Box<dyn std::error::Error>> {
     let cap = FixtureCapacity::new(100)?;
-    assert_eq!(cap.value, 100);
+    try_assert_eq!(cap.value, 100)?;
     Ok(())
 }
 

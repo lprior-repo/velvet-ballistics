@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::ensure;
+
 use vb_core::ids::{ActionId, ConstIdx, SlotIdx, StepIdx, SymbolId};
 use vb_core::value::ConstValue;
 use vb_core::workflow::{
@@ -69,14 +71,14 @@ fn gate_07_policy_rule_rejects_mismatched_declared_stack() -> Result<(), Box<dyn
 
     let result = validate(&parts);
 
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(ValidationError::ExpressionStackMismatch {
             expr_index: 0,
             declared: 2,
             computed: 1,
         })
-    ));
+    ))?;
     Ok(())
 }
 
@@ -105,10 +107,10 @@ fn gate_07_policy_rule_rejects_expression_exceeding_contract()
 
     let result = validate(&parts);
 
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(ValidationError::ExpressionStackExceeded { .. })
-    ));
+    ))?;
     Ok(())
 }
 
@@ -297,14 +299,14 @@ fn gate_09_policy_rule_rejects_expr_load_slot_out_of_range()
 
     let result = validate(&parts);
 
-    assert!(matches!(
+    ensure!(matches!(
         result,
         Err(ValidationError::SlotReferenceOutOfRange {
             slot: 99,
             slot_count: 1,
             context: _,
         })
-    ));
+    ))?;
     Ok(())
 }
 

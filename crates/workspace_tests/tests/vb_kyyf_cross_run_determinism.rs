@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -1570,7 +1572,8 @@ fn expected_bdd_public_surface_evidence()
 }
 
 #[test]
-fn normalize_observation_strips_only_allowed_cold_metadata_when_runs_are_isolated() {
+fn normalize_observation_strips_only_allowed_cold_metadata_when_runs_are_isolated()
+-> Result<(), String> {
     let left = accepted_observation();
     let right = PublicObservation {
         temp_path_signature: 1_606,
@@ -1583,23 +1586,25 @@ fn normalize_observation_strips_only_allowed_cold_metadata_when_runs_are_isolate
     let left_norm = normalize_observation(left);
     let right_norm = normalize_observation(right);
 
-    assert_eq!(terminal_label(left_norm.result), "Ok");
-    assert_eq!(terminal_label(right_norm.result), "Ok");
-    assert_eq!(taint_label(left_norm.taint), "Clean");
-    assert_eq!(taint_label(right_norm.taint), "Clean");
-    assert_eq!(left_norm.event_signature, 101);
-    assert_eq!(right_norm.event_signature, 101);
-    assert_eq!(left_norm.event_payload_signature, 202);
-    assert_eq!(right_norm.event_payload_signature, 202);
-    assert_eq!(left_norm.semantic_slot_signature, 303);
-    assert_eq!(right_norm.semantic_slot_signature, 303);
-    assert_eq!(left_norm.semantic_action_signature, 404);
-    assert_eq!(right_norm.semantic_action_signature, 404);
-    assert_eq!(left_norm.semantic_suspension, false);
-    assert_eq!(right_norm.semantic_suspension, false);
-    assert_eq!(left_norm.semantic_taint_signature, 505);
-    assert_eq!(right_norm.semantic_taint_signature, 505);
-    assert_eq!(outcome_label(compare_cross_run(left, right)), "Ok");
+    try_assert_eq!(terminal_label(left_norm.result), "Ok")?;
+    try_assert_eq!(terminal_label(right_norm.result), "Ok")?;
+    try_assert_eq!(taint_label(left_norm.taint), "Clean")?;
+    try_assert_eq!(taint_label(right_norm.taint), "Clean")?;
+    try_assert_eq!(left_norm.event_signature, 101)?;
+    try_assert_eq!(right_norm.event_signature, 101)?;
+    try_assert_eq!(left_norm.event_payload_signature, 202)?;
+    try_assert_eq!(right_norm.event_payload_signature, 202)?;
+    try_assert_eq!(left_norm.semantic_slot_signature, 303)?;
+    try_assert_eq!(right_norm.semantic_slot_signature, 303)?;
+    try_assert_eq!(left_norm.semantic_action_signature, 404)?;
+    try_assert_eq!(right_norm.semantic_action_signature, 404)?;
+    try_assert_eq!(left_norm.semantic_suspension, false)?;
+    try_assert_eq!(right_norm.semantic_suspension, false)?;
+    try_assert_eq!(left_norm.semantic_taint_signature, 505)?;
+    try_assert_eq!(right_norm.semantic_taint_signature, 505)?;
+    try_assert_eq!(outcome_label(compare_cross_run(left, right)), "Ok")?;
+
+    Ok(())
 }
 
 #[test]
@@ -1741,7 +1746,8 @@ fn compare_cross_run_rejects_every_normalized_semantic_field_delta() {
 }
 
 #[test]
-fn normalize_observation_preserves_all_semantic_fields_and_erases_only_metadata_fields() {
+fn normalize_observation_preserves_all_semantic_fields_and_erases_only_metadata_fields()
+-> Result<(), String> {
     let observation = PublicObservation {
         result: TerminalResult::Blocked,
         taint: TaintStatus::Unknown,
@@ -1767,20 +1773,22 @@ fn normalize_observation_preserves_all_semantic_fields_and_erases_only_metadata_
 
     let normalized = normalize_observation(observation);
 
-    assert_eq!(terminal_label(normalized.result), "Blocked");
-    assert_eq!(taint_label(normalized.taint), "Unknown");
-    assert_eq!(normalized.event_signature, 1_001);
-    assert_eq!(normalized.event_payload_signature, 1_002);
-    assert_eq!(
+    try_assert_eq!(terminal_label(normalized.result), "Blocked")?;
+    try_assert_eq!(taint_label(normalized.taint), "Unknown")?;
+    try_assert_eq!(normalized.event_signature, 1_001)?;
+    try_assert_eq!(normalized.event_payload_signature, 1_002)?;
+    try_assert_eq!(
         digest_label(normalized.digest_status),
         "workflow_source=true,compiled_ir=false,action_abi=true,policy=false"
-    );
-    assert_eq!(normalized.replay_policy_blocked, true);
-    assert_eq!(normalized.unsupported_generated_subset, true);
-    assert_eq!(normalized.semantic_slot_signature, 1_003);
-    assert_eq!(normalized.semantic_action_signature, 1_004);
-    assert_eq!(normalized.semantic_suspension, true);
-    assert_eq!(normalized.semantic_taint_signature, 1_005);
+    )?;
+    try_assert_eq!(normalized.replay_policy_blocked, true)?;
+    try_assert_eq!(normalized.unsupported_generated_subset, true)?;
+    try_assert_eq!(normalized.semantic_slot_signature, 1_003)?;
+    try_assert_eq!(normalized.semantic_action_signature, 1_004)?;
+    try_assert_eq!(normalized.semantic_suspension, true)?;
+    try_assert_eq!(normalized.semantic_taint_signature, 1_005)?;
+
+    Ok(())
 }
 
 #[test]
@@ -1955,7 +1963,7 @@ fn compare_generated_ir_priority_order_is_unsupported_then_divergence_then_equal
 }
 
 #[test]
-fn digest_status_all_match_returns_false_for_each_single_digest_mismatch() {
+fn digest_status_all_match_returns_false_for_each_single_digest_mismatch() -> Result<(), String> {
     let cases = [
         (
             "workflow-source",
@@ -1988,9 +1996,11 @@ fn digest_status_all_match_returns_false_for_each_single_digest_mismatch() {
     ];
 
     for (label, status) in cases {
-        assert_eq!((label, status.all_match()), (label, false));
+        try_assert_eq!((label, status.all_match()), (label, false))?;
     }
-    assert_eq!(CLEAN_DIGESTS.all_match(), true);
+    try_assert_eq!(CLEAN_DIGESTS.all_match(), true)?;
+
+    Ok(())
 }
 
 #[test]
@@ -2128,7 +2138,8 @@ fn bdd_kyyf_007_malformed_catalog_rows_emit_exact_strength_diagnostics() {
 }
 
 #[test]
-fn given_vb_kyyf_scenario_finishes_when_runner_reports_then_evidence_path_is_traceable() {
+fn given_vb_kyyf_scenario_finishes_when_runner_reports_then_evidence_path_is_traceable()
+-> Result<(), String> {
     let required = [
         BDD_KYYF_001,
         BDD_KYYF_002,
@@ -2148,10 +2159,10 @@ fn given_vb_kyyf_scenario_finishes_when_runner_reports_then_evidence_path_is_tra
                 scenario_id: required_scenario.scenario_id,
                 public_surface: required_scenario.public_surface,
             });
-        assert_eq!(
+        try_assert_eq!(
             find_required_public_scenario(scenarios, required_scenario),
             expected
-        );
+        )?;
     }
 
     for scenario_id in required {
@@ -2159,33 +2170,35 @@ fn given_vb_kyyf_scenario_finishes_when_runner_reports_then_evidence_path_is_tra
             .iter()
             .filter(|scenario| scenario.id == scenario_id)
             .collect();
-        assert_eq!(
+        try_assert_eq!(
             matching.len(),
             1,
             "{BEAD_ID}:{scenario_id}:EvidenceArtifactMissing"
-        );
+        )?;
 
         for scenario in matching {
-            assert_eq!(scenario.related_bead, BEAD_ID);
-            assert_eq!(scenario.given.is_empty(), false);
-            assert_eq!(scenario.when.is_empty(), false);
-            assert_eq!(scenario.then.is_empty(), false);
-            assert_eq!(scenario.public_surface.contains("private"), false);
-            assert_eq!(scenario.public_surface.contains("helper"), false);
+            try_assert_eq!(scenario.related_bead, BEAD_ID)?;
+            try_assert_eq!(scenario.given.is_empty(), false)?;
+            try_assert_eq!(scenario.when.is_empty(), false)?;
+            try_assert_eq!(scenario.then.is_empty(), false)?;
+            try_assert_eq!(scenario.public_surface.contains("private"), false)?;
+            try_assert_eq!(scenario.public_surface.contains("helper"), false)?;
             let produced_evidence_artifact = scenario.executable_evidence_target.map(|target| {
                 target.starts_with(KYYF_EVIDENCE_TARGET_PREFIX) && !target.ends_with(".rs")
             });
-            assert_eq!(produced_evidence_artifact, Some(true));
+            try_assert_eq!(produced_evidence_artifact, Some(true))?;
             if scenario.id == BDD_KYYF_007 {
-                assert_eq!(
+                try_assert_eq!(
                     scenario.executable_evidence_target,
                     Some(KYYF_ACCEPTANCE_CATALOG_EVIDENCE)
-                );
+                )?;
             }
-            assert_eq!(
+            try_assert_eq!(
                 validate_vb_kyyf_scenario_strength(*scenario),
                 Vec::<VbKyyfScenarioDiagnostic>::new()
-            );
+            )?;
         }
     }
+
+    Ok(())
 }

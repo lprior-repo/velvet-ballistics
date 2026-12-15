@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use vb_core::workflow::node;
 use vb_core::{
     ActionId, CompiledNode, CompiledNodeKind, CompiledWorkflow, ResourceContract, RunId, SlotIdx,
@@ -19,7 +21,11 @@ mod common;
 
 use common::workflow_fixture::encoded;
 
-fn make_compiled_workflow(name: &str, node_count: u16, slot_count: u16) -> CompiledWorkflow {
+fn make_compiled_workflow(
+    name: &str,
+    node_count: u16,
+    slot_count: u16,
+) -> std::result::Result<CompiledWorkflow, Box<dyn std::error::Error>> {
     let nodes: Vec<CompiledNode> = (0..node_count)
         .map(|i| {
             node(
@@ -28,8 +34,8 @@ fn make_compiled_workflow(name: &str, node_count: u16, slot_count: u16) -> Compi
                     result: SlotIdx::ZERO,
                 },
                 None,
-                if i < node_count - 1 {
-                    Some(StepIdx::new(i + 1))
+                if i < node_count.saturating_sub(1) {
+                    i.checked_add(1).map(StepIdx::new)
                 } else {
                     None
                 },
@@ -57,11 +63,12 @@ fn make_compiled_workflow(name: &str, node_count: u16, slot_count: u16) -> Compi
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::new([]),
     };
-    CompiledWorkflow::from_parts_unchecked(parts)
+    Ok(CompiledWorkflow::from_parts_unchecked(parts))
 }
 
 #[test]
-fn storage_recovery_to_runtime_boundary_to_validation() {
+fn storage_recovery_to_runtime_boundary_to_validation()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(200);
     let workflow = WorkflowDigest::from_bytes([7; 32]);
 
@@ -81,7 +88,7 @@ fn storage_recovery_to_runtime_boundary_to_validation() {
             run,
             seq: EventSeq::new(2),
             slot: SlotIdx::ZERO,
-            value: Some(encoded(SlotValue::I64(99)).expect("encode")),
+            value: Some(encoded(SlotValue::I64(99)).map_err(|error| format!("encode: {error:?}"))?),
             extra: None,
             attempt: 1,
         },
@@ -93,22 +100,26 @@ fn storage_recovery_to_runtime_boundary_to_validation() {
         },
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)
+        .map_err(|error| format!("recovery should succeed: {error:?}"))?;
 
     let boundary = DurableFrameRecoveryBoundary::from_product(seed);
     let summary = boundary.summary();
-    assert_eq!(summary.run, run);
-    assert_eq!(summary.steps_started, 1);
-    assert_eq!(summary.steps_succeeded, 1);
+    try_assert_eq!(summary.run, run)?;
+    try_assert_eq!(summary.steps_started, 1)?;
+    try_assert_eq!(summary.steps_succeeded, 1)?;
 
-    let compiled = make_compiled_workflow("storage_to_runtime", 1, 1);
+    let compiled = make_compiled_workflow("storage_to_runtime", 1, 1)?;
     let parts = compiled.to_parts();
     let result = validate(&parts);
-    assert!(result.is_ok(), "validation should succeed: {:?}", result);
+    ensure!(result.is_ok(), "validation should succeed: {:?}", result)?;
+
+    Ok(())
 }
 
 #[test]
-fn storage_recovery_feeds_runtime_boundary_with_partial_progress() {
+fn storage_recovery_feeds_runtime_boundary_with_partial_progress()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(201);
     let workflow = WorkflowDigest::from_bytes([8; 32]);
 
@@ -128,7 +139,7 @@ fn storage_recovery_feeds_runtime_boundary_with_partial_progress() {
             run,
             seq: EventSeq::new(2),
             slot: SlotIdx::ZERO,
-            value: Some(encoded(SlotValue::I64(50)).expect("encode")),
+            value: Some(encoded(SlotValue::I64(50)).map_err(|error| format!("encode: {error:?}"))?),
             extra: None,
             attempt: 1,
         },
@@ -146,17 +157,21 @@ fn storage_recovery_feeds_runtime_boundary_with_partial_progress() {
         },
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)
+        .map_err(|error| format!("recovery should succeed: {error:?}"))?;
     let boundary = DurableFrameRecoveryBoundary::from_product(seed);
 
     let summary = boundary.summary();
-    assert_eq!(summary.steps_started, 2);
-    assert_eq!(summary.steps_succeeded, 1);
-    assert!(summary.terminal.is_none(), "should not be terminal");
+    try_assert_eq!(summary.steps_started, 2)?;
+    try_assert_eq!(summary.steps_succeeded, 1)?;
+    ensure!(summary.terminal.is_none(), "should not be terminal")?;
+
+    Ok(())
 }
 
 #[test]
-fn runtime_boundary_rejects_unsupported_slot_taint_in_pipeline() {
+fn runtime_boundary_rejects_unsupported_slot_taint_in_pipeline()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(202);
 
     let summary = RecoveryRuntimeSummary {
@@ -200,33 +215,42 @@ fn runtime_boundary_rejects_unsupported_slot_taint_in_pipeline() {
     let boundary = DurableFrameRecoveryBoundary::from_seed(seed);
 
     let result = boundary.hydrate_run_frame();
-    assert!(result.is_err());
+    ensure!(result.is_err())?;
+
+    Ok(())
 }
 
 #[test]
-fn validation_gate_7_to_15_on_workflow_from_storage_recovery() {
-    let compiled = make_compiled_workflow("validate_from_storage", 3, 2);
+fn validation_gate_7_to_15_on_workflow_from_storage_recovery()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
+    let compiled = make_compiled_workflow("validate_from_storage", 3, 2)?;
     let parts = compiled.to_parts();
 
     let pipeline = ValidationPipeline::all_gates();
     let result = pipeline.validate(&parts);
 
-    assert!(result.is_ok(), "all gates should pass: {:?}", result);
+    ensure!(result.is_ok(), "all gates should pass: {:?}", result)?;
+
+    Ok(())
 }
 
 #[test]
-fn validation_detects_slot_out_of_bounds_in_workflow_parts() {
-    let compiled = make_compiled_workflow("valid_slots", 1, 1);
+fn validation_detects_slot_out_of_bounds_in_workflow_parts()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
+    let compiled = make_compiled_workflow("valid_slots", 1, 1)?;
     let parts = compiled.to_parts();
 
     let result = validate(&parts);
 
-    assert!(result.is_ok());
+    ensure!(result.is_ok())?;
+
+    Ok(())
 }
 
 #[test]
-fn storage_runtime_validation_with_action_contracts() {
-    let compiled = make_compiled_workflow("with_contracts", 2, 2);
+fn storage_runtime_validation_with_action_contracts()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
+    let compiled = make_compiled_workflow("with_contracts", 2, 2)?;
     let parts = compiled.to_parts();
 
     let contracts: Vec<ActionContract> = Vec::new();
@@ -234,15 +258,18 @@ fn storage_runtime_validation_with_action_contracts() {
     let pipeline = ValidationPipeline::all_gates();
     let result = pipeline.validate_with_contracts(&parts, &contracts);
 
-    assert!(
+    ensure!(
         result.is_ok(),
         "validation with contracts should pass: {:?}",
         result
-    );
+    )?;
+
+    Ok(())
 }
 
 #[test]
-fn storage_recovery_error_propagates_to_runtime() {
+fn storage_recovery_error_propagates_to_runtime()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(203);
     let workflow = WorkflowDigest::from_bytes([10; 32]);
 
@@ -260,17 +287,21 @@ fn storage_recovery_error_propagates_to_runtime() {
         },
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)
+        .map_err(|error| format!("recovery should succeed: {error:?}"))?;
 
     let boundary = DurableFrameRecoveryBoundary::from_product(seed);
     let summary = boundary.summary();
-    assert_eq!(summary.steps_started, 1);
-    assert_eq!(summary.steps_succeeded, 0);
-    assert!(summary.terminal.is_none());
+    try_assert_eq!(summary.steps_started, 1)?;
+    try_assert_eq!(summary.steps_succeeded, 0)?;
+    ensure!(summary.terminal.is_none())?;
+
+    Ok(())
 }
 
 #[test]
-fn action_replay_tracker_blocks_non_idempotent_during_recovery() {
+fn action_replay_tracker_blocks_non_idempotent_during_recovery()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut tracker = ActionReplayTracker::new();
     let action_id = ActionId::new(42);
     let step = StepIdx::ZERO;
@@ -279,14 +310,17 @@ fn action_replay_tracker_blocks_non_idempotent_during_recovery() {
 
     let is_resolved = tracker.is_resolved(action_id, step);
 
-    assert!(
+    ensure!(
         is_resolved,
         "completed action should be blocked from replay"
-    );
+    )?;
+
+    Ok(())
 }
 
 #[test]
-fn action_replay_tracker_allows_failed_action_replay() {
+fn action_replay_tracker_allows_failed_action_replay()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut tracker = ActionReplayTracker::new();
     let action_id = ActionId::new(43);
     let step = StepIdx::ZERO;
@@ -295,15 +329,18 @@ fn action_replay_tracker_allows_failed_action_replay() {
 
     let is_resolved = tracker.is_resolved(action_id, step);
 
-    assert!(
+    ensure!(
         is_resolved,
         "failed action should also be blocked from replay"
-    );
+    )?;
+
+    Ok(())
 }
 
 #[test]
-fn validation_pipeline_respects_gate_configuration() {
-    let compiled = make_compiled_workflow("gate_config_test", 2, 1);
+fn validation_pipeline_respects_gate_configuration()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
+    let compiled = make_compiled_workflow("gate_config_test", 2, 1)?;
     let parts = compiled.to_parts();
 
     let partial_pipeline = ValidationPipeline {
@@ -319,45 +356,54 @@ fn validation_pipeline_respects_gate_configuration() {
     };
 
     let result = partial_pipeline.validate(&parts);
-    assert!(
+    ensure!(
         result.is_ok(),
         "partial gate validation should pass: {:?}",
         result
-    );
+    )?;
+
+    Ok(())
 }
 
 #[test]
-fn validation_pipeline_default_enables_all_gates() {
+fn validation_pipeline_default_enables_all_gates()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let pipeline = ValidationPipeline::default();
 
-    assert!(pipeline.gate_07_expression_stack);
-    assert!(pipeline.gate_08_accessor_paths);
-    assert!(pipeline.gate_09_slot_references);
-    assert!(pipeline.gate_10_node_kind_specific);
-    assert!(pipeline.gate_11_loop_body_graph);
-    assert!(pipeline.gate_12_action_contracts);
-    assert!(pipeline.gate_13_no_slot_cycles);
-    assert!(pipeline.gate_14_slot_type_consistency);
-    assert!(pipeline.gate_15_determinism_proof);
+    ensure!(pipeline.gate_07_expression_stack)?;
+    ensure!(pipeline.gate_08_accessor_paths)?;
+    ensure!(pipeline.gate_09_slot_references)?;
+    ensure!(pipeline.gate_10_node_kind_specific)?;
+    ensure!(pipeline.gate_11_loop_body_graph)?;
+    ensure!(pipeline.gate_12_action_contracts)?;
+    ensure!(pipeline.gate_13_no_slot_cycles)?;
+    ensure!(pipeline.gate_14_slot_type_consistency)?;
+    ensure!(pipeline.gate_15_determinism_proof)?;
+
+    Ok(())
 }
 
 #[test]
-fn validation_pipeline_no_gates_disables_all() {
+fn validation_pipeline_no_gates_disables_all() -> std::result::Result<(), Box<dyn std::error::Error>>
+{
     let pipeline = ValidationPipeline::no_gates();
 
-    assert!(!pipeline.gate_07_expression_stack);
-    assert!(!pipeline.gate_08_accessor_paths);
-    assert!(!pipeline.gate_09_slot_references);
-    assert!(!pipeline.gate_10_node_kind_specific);
-    assert!(!pipeline.gate_11_loop_body_graph);
-    assert!(!pipeline.gate_12_action_contracts);
-    assert!(!pipeline.gate_13_no_slot_cycles);
-    assert!(!pipeline.gate_14_slot_type_consistency);
-    assert!(!pipeline.gate_15_determinism_proof);
+    ensure!(!pipeline.gate_07_expression_stack)?;
+    ensure!(!pipeline.gate_08_accessor_paths)?;
+    ensure!(!pipeline.gate_09_slot_references)?;
+    ensure!(!pipeline.gate_10_node_kind_specific)?;
+    ensure!(!pipeline.gate_11_loop_body_graph)?;
+    ensure!(!pipeline.gate_12_action_contracts)?;
+    ensure!(!pipeline.gate_13_no_slot_cycles)?;
+    ensure!(!pipeline.gate_14_slot_type_consistency)?;
+    ensure!(!pipeline.gate_15_determinism_proof)?;
+
+    Ok(())
 }
 
 #[test]
-fn storage_recovery_captures_finished_terminal_state() {
+fn storage_recovery_captures_finished_terminal_state()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(204);
     let workflow = WorkflowDigest::from_bytes([11; 32]);
 
@@ -387,29 +433,33 @@ fn storage_recovery_captures_finished_terminal_state() {
         },
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)
+        .map_err(|error| format!("recovery should succeed: {error:?}"))?;
 
-    assert!(seed.summary.terminal.is_some());
+    ensure!(seed.summary.terminal.is_some())?;
     if let Some(terminal) = seed.summary.terminal {
         match terminal {
             RecoveryTerminalState::Finished { result } => {
-                assert_eq!(result, SlotIdx::ZERO);
+                try_assert_eq!(result, SlotIdx::ZERO)?;
             }
             RecoveryTerminalState::Cancelled => {
-                panic!("expected Finished, got Cancelled");
+                return Err("expected Finished, got Cancelled".into());
             }
             RecoveryTerminalState::Failed => {
-                panic!("expected Finished, got Failed");
+                return Err("expected Finished, got Failed".into());
             }
             other => {
-                panic!("expected Finished, got {other:?}");
+                return Err(format!("expected Finished, got {other:?}").into());
             }
         }
     }
+
+    Ok(())
 }
 
 #[test]
-fn storage_recovery_captures_failed_terminal_state() {
+fn storage_recovery_captures_failed_terminal_state()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(205);
     let workflow = WorkflowDigest::from_bytes([12; 32]);
 
@@ -432,16 +482,20 @@ fn storage_recovery_captures_failed_terminal_state() {
         },
     ];
 
-    let seed = recover_runtime_frame_seed_from_events(&events).expect("recovery should succeed");
+    let seed = recover_runtime_frame_seed_from_events(&events)
+        .map_err(|error| format!("recovery should succeed: {error:?}"))?;
 
-    assert!(seed.summary.terminal.is_some());
+    ensure!(seed.summary.terminal.is_some())?;
     if let Some(terminal) = seed.summary.terminal {
-        assert!(matches!(terminal, RecoveryTerminalState::Failed));
+        ensure!(matches!(terminal, RecoveryTerminalState::Failed))?;
     }
+
+    Ok(())
 }
 
 #[test]
-fn separate_runs_produce_separate_recovery_seeds() {
+fn separate_runs_produce_separate_recovery_seeds()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let run_a = RunId::new(300);
     let run_b = RunId::new(301);
     let workflow = WorkflowDigest::from_bytes([13; 32]);
@@ -482,7 +536,7 @@ fn separate_runs_produce_separate_recovery_seeds() {
             run: run_b,
             seq: EventSeq::new(2),
             slot: SlotIdx::ZERO,
-            value: Some(encoded(SlotValue::I64(77)).expect("encode")),
+            value: Some(encoded(SlotValue::I64(77)).map_err(|error| format!("encode: {error:?}"))?),
             extra: None,
             attempt: 1,
         },
@@ -494,15 +548,32 @@ fn separate_runs_produce_separate_recovery_seeds() {
         },
     ];
 
-    let seed_a =
-        recover_runtime_frame_seed_from_events(&events_a).expect("recovery should succeed");
-    let seed_b =
-        recover_runtime_frame_seed_from_events(&events_b).expect("recovery should succeed");
+    let seed_a = recover_runtime_frame_seed_from_events(&events_a)
+        .map_err(|error| format!("recovery should succeed: {error:?}"))?;
+    let seed_b = recover_runtime_frame_seed_from_events(&events_b)
+        .map_err(|error| format!("recovery should succeed: {error:?}"))?;
 
-    assert_eq!(seed_a.summary.run, run_a);
-    assert_eq!(seed_b.summary.run, run_b);
-    assert_ne!(seed_a.summary.run, seed_b.summary.run);
+    try_assert_eq!(seed_a.summary.run, run_a)?;
+    try_assert_eq!(seed_b.summary.run, run_b)?;
+    try_assert_ne!(seed_a.summary.run, seed_b.summary.run)?;
 
-    assert!(seed_a.slots.is_empty() || seed_a.slots[0].value != SlotValue::I64(77));
-    assert_eq!(seed_b.slots[0].value, SlotValue::I64(77));
+    ensure!(
+        seed_a.slots.is_empty()
+            || seed_a
+                .slots
+                .first()
+                .ok_or("missing seed_a.slots entry 0")?
+                .value
+                != SlotValue::I64(77)
+    )?;
+    try_assert_eq!(
+        seed_b
+            .slots
+            .first()
+            .ok_or("missing seed_b.slots entry 0")?
+            .value,
+        SlotValue::I64(77)
+    )?;
+
+    Ok(())
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
 use super::support::{TestResult, expected};
 use vb_core::{CompiledWorkflow, RuntimePolicy, SlotIdx, ValueStore};
 use vb_runtime::run_continuation::ContinuationExpected;
@@ -94,26 +96,26 @@ fn load(
         .compiled_ir(issued_digest)?
         .ok_or("artifact missing")?;
     let artifact: AcceptedArtifact = postcard::from_bytes(&stored.ir)?;
-    assert_eq!(artifact.digest, issued_digest);
-    assert_eq!(artifact.accepted_at_seq, vb_storage::EventSeq::new(1));
-    assert_ne!(artifact.digest, expected.artifact_digest);
+    try_assert_eq!(artifact.digest, issued_digest)?;
+    try_assert_eq!(artifact.accepted_at_seq, vb_storage::EventSeq::new(1))?;
+    try_assert_ne!(artifact.digest, expected.artifact_digest)?;
     let mut expected_artifact = prepared.clone();
     expected_artifact.accepted_at_seq = vb_storage::EventSeq::new(1);
     expected_artifact.digest = vb_storage::admission::accepted_artifact_digest(&expected_artifact)?;
     expected_artifact.verification.digest = expected_artifact.digest;
-    assert_eq!(artifact, expected_artifact);
+    try_assert_eq!(artifact, expected_artifact)?;
     expected.artifact_digest = artifact.digest;
     let verified =
         vb_storage::admission::verify_accepted_artifact_for_policy(&artifact, expected.policy)?;
-    assert_eq!(verified.to_parts(), workflow.to_parts());
-    assert_eq!(
+    try_assert_eq!(verified.to_parts(), workflow.to_parts())?;
+    try_assert_eq!(
         journal.workflow_source(source.digest)?,
         Some(source.clone())
-    );
+    )?;
     let record = journal
         .owned_run_inputs(expected.run, artifact.digest, source.digest, &verified)?
         .ok_or("owned record missing")?;
-    assert_eq!(events.len(), 4);
+    try_assert_eq!(events.len(), 4)?;
     let [
         JournalEvent::RunAccepted {
             run,
@@ -138,23 +140,23 @@ fn load(
                 .into(),
         );
     };
-    assert_eq!(
+    try_assert_eq!(
         (*run, *seq, *accepted_workflow),
         (
             expected.run,
             vb_storage::EventSeq::new(0),
             workflow.digest()
         )
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         (*compatibility_run, *compatibility_seq),
         (expected.run, vb_storage::EventSeq::new(2))
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         (*origin_run, *origin_seq),
         (expected.run, vb_storage::EventSeq::new(3))
-    );
-    assert_eq!(*started_millis, expected_started_millis);
+    )?;
+    try_assert_eq!(*started_millis, expected_started_millis)?;
     let admission = admission.clone();
     match &admission {
         JournalEvent::RunAdmissionBudget {
@@ -167,26 +169,26 @@ fn load(
             policy,
             budget,
         } => {
-            assert_eq!((*run, *seq), (expected.run, vb_storage::EventSeq::new(1)));
-            assert_eq!(*artifact_digest, expected.artifact_digest);
-            assert_eq!(
+            try_assert_eq!((*run, *seq), (expected.run, vb_storage::EventSeq::new(1)))?;
+            try_assert_eq!(*artifact_digest, expected.artifact_digest)?;
+            try_assert_eq!(
                 *input_digest,
                 vb_storage::RunInputBinding::Digest(record.input_digest())
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 *policy_pin,
                 vb_storage::RunPolicyPin::Pinned(artifact.policy_digest)
-            );
-            assert_eq!(*granted_capabilities, vb_core::CapabilitySet::empty());
-            assert_eq!(*policy, expected.policy);
-            assert_eq!(
+            )?;
+            try_assert_eq!(*granted_capabilities, vb_core::CapabilitySet::empty())?;
+            try_assert_eq!(*policy, expected.policy)?;
+            try_assert_eq!(
                 *budget,
                 vb_core::AggregateResourceBudget::from_workflow(&verified)?
-            );
+            )?;
         }
         _ => return Err("submission admission must carry the current budget".into()),
     }
-    assert_eq!(admission.seq(), expected.prior_seq);
+    try_assert_eq!(admission.seq(), expected.prior_seq)?;
     record.validate_admission(&admission)?;
     record.validate_workflow(&verified)?;
     Ok(Receipt {

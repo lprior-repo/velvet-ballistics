@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 
 #[test]
@@ -65,12 +67,11 @@ fn cold_resume_reissues_bound_authority_for_pending_registered_do() -> TestResul
         vb_core::ScopedDispatch::new(&live_bound, &live_dispatch, &[])
             .with_gate_approval(&approval),
     )?;
-    assert_eq!(live_receipt.value(), 42);
-    assert_eq!(live_adapter.effect_count()?, 1);
+    try_assert_eq!(live_receipt.value(), 42)?;
+    try_assert_eq!(live_adapter.effect_count()?, 1)?;
     drop(live_adapter);
     drop(runtime);
     drop(journal);
-    drop(catalog);
 
     let journal = Arc::new(FjallJournal::open(&dir, Some(FjallConfig::default()))?);
     let before_missing_catalog = journal.events_for_run_full(run)?;
@@ -83,24 +84,24 @@ fn cold_resume_reissues_bound_authority_for_pending_registered_do() -> TestResul
             code: DecisionCode::Allowed,
         },
     )?;
-    assert!(matches!(
+    ensure!(matches!(
         missing_catalog_runtime.recover_and_resume(run),
         Err(vb_runtime::RuntimeError::RecoveryCannotResume { reason })
             if reason == "artifact_decode_failed"
-    ));
-    assert_eq!(journal.events_for_run_full(run)?, before_missing_catalog);
-    assert_eq!(
+    ))?;
+    try_assert_eq!(journal.events_for_run_full(run)?, before_missing_catalog)?;
+    try_assert_eq!(
         missing_catalog_runtime
             .lookup_pending_action_ticket(run, u64::from(live_ticket.step.get())),
         None
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         missing_catalog_runtime.inspect_run_state(run),
         Err(vb_runtime::RuntimeError::RunNotFound)
-    );
+    )?;
     let missing_catalog_adapter = FjallRegister::open(&register_path, 8)?;
-    assert_eq!(missing_catalog_adapter.effect_count()?, 1);
-    assert_eq!(missing_catalog_adapter.value(scope())?, Some(42));
+    try_assert_eq!(missing_catalog_adapter.effect_count()?, 1)?;
+    try_assert_eq!(missing_catalog_adapter.value(scope())?, Some(42))?;
     drop(missing_catalog_adapter);
     drop(missing_catalog_runtime);
 
@@ -118,14 +119,14 @@ fn cold_resume_reissues_bound_authority_for_pending_registered_do() -> TestResul
     pack.executor_version = vb_core::action_pack::ExecutorVersionDigest::from_digest(
         WorkflowDigest::from_bytes([99; 32]),
     );
-    assert!(matches!(
+    ensure!(matches!(
         catalog.verify_artifact(&wrong_catalog_artifact, RuntimePolicy::Strict),
         Err(ExecutorError::PackMismatch)
-    ));
-    assert_eq!(journal.events_for_run_full(run)?, before_missing_catalog);
+    ))?;
+    try_assert_eq!(journal.events_for_run_full(run)?, before_missing_catalog)?;
     let unchanged_adapter = FjallRegister::open(&register_path, 8)?;
-    assert_eq!(unchanged_adapter.effect_count()?, 1);
-    assert_eq!(unchanged_adapter.value(scope())?, Some(42));
+    try_assert_eq!(unchanged_adapter.effect_count()?, 1)?;
+    try_assert_eq!(unchanged_adapter.value(scope())?, Some(42))?;
     drop(unchanged_adapter);
 
     let storage = StorageRuntimeJournal::shared_strict_with_catalog(
@@ -142,8 +143,8 @@ fn cold_resume_reissues_bound_authority_for_pending_registered_do() -> TestResul
     )?;
     runtime.recover_and_resume(run)?;
     let ticket = pending_ticket(&mut runtime, run)?;
-    assert_eq!(ticket, live_ticket);
-    assert_eq!(ticket.action, action);
+    try_assert_eq!(ticket, live_ticket)?;
+    try_assert_eq!(ticket.action, action)?;
     let durable_approval = matching_approval(&journal, run, approval.digest)?;
     let register = catalog.issue_register_grant(&artifact, ticket, scope())?;
     let params = scoped_params(action, durable_approval.digest)?;
@@ -210,11 +211,11 @@ fn cold_resume_reissues_bound_authority_for_pending_registered_do() -> TestResul
             &dispatch,
         )
         .map_err(|error| format!("cold receipt reconciliation: {error:?}"))?;
-    assert_eq!(receipt, live_receipt);
-    assert_eq!(receipt.value(), 42);
+    try_assert_eq!(receipt, live_receipt)?;
+    try_assert_eq!(receipt.value(), 42)?;
     runtime.tick_all()?;
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(scope())?, Some(42));
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    try_assert_eq!(adapter.value(scope())?, Some(42))?;
     let events = journal.events_for_run_full(run)?;
     super::assertions::assert_action_completed_envelope(
         &events,
@@ -225,7 +226,7 @@ fn cold_resume_reissues_bound_authority_for_pending_registered_do() -> TestResul
         &artifact,
         action,
     )?;
-    assert_eq!(adapter.effect_count()?, 1);
+    try_assert_eq!(adapter.effect_count()?, 1)?;
     Ok(())
 }
 
@@ -251,13 +252,13 @@ fn assert_one_effect_unchanged(
     journal: &FjallJournal,
     before: &DispatchSnapshot,
 ) -> TestResult {
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(scope())?, Some(42));
-    assert_eq!(journal.events_for_run_full(before.run)?, before.events);
-    assert_eq!(
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    try_assert_eq!(adapter.value(scope())?, Some(42))?;
+    try_assert_eq!(journal.events_for_run_full(before.run)?, before.events)?;
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(before.run, 9),
         Some(before.ticket)
-    );
+    )?;
     Ok(())
 }
 

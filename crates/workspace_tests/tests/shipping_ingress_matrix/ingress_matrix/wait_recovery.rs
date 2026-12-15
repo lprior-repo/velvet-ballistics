@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::io::Write;
 use std::time::Duration;
 
@@ -53,11 +55,11 @@ fn binary_ipc_wait_event_pending_cold_recovery() -> TestResult {
     client.flush()?;
     let (header, response) =
         read_response(&mut server, &mut open.runtime, &mut resolver, &mut client)?;
-    assert_eq!(header.correlation, 0x5151);
-    assert_eq!(
+    try_assert_eq!(header.correlation, 0x5151)?;
+    try_assert_eq!(
         response,
         Some(IpcResponse::AcceptedRun { run_id: run.get() })
-    );
+    )?;
     for _ in 0..64 {
         open.runtime.tick_all()?;
         if open
@@ -70,54 +72,54 @@ fn binary_ipc_wait_event_pending_cold_recovery() -> TestResult {
             break;
         }
     }
-    assert_eq!(
+    try_assert_eq!(
         open.runtime
             .inspect_run_state(run)?
             .frame
             .step_state(wait_step)?,
         StepState::Waiting
-    );
+    )?;
     let baseline_events = events(&open.journal, run)?;
     drop(client);
     drop(server);
     drop(open);
 
     let mut open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
-    assert_eq!(events(&open.journal, run)?, baseline_events);
+    try_assert_eq!(events(&open.journal, run)?, baseline_events)?;
     let product = open.runtime.recover_product(run)?;
     match &product {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(
+            try_assert_eq!(
                 product.boundary_kind(),
                 RecoveredRunBoundaryKind::OpenWaitEvent
-            );
+            )?;
         }
         other => return Err(format!("IPC open wait recovered as {other:?}").into()),
     }
     open.runtime.recover_and_resume(run)?;
     open.runtime.tick_all()?;
     let state = open.runtime.inspect_run_state(run)?;
-    assert_eq!(state.frame.pc(), wait_step);
-    assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting);
+    try_assert_eq!(state.frame.pc(), wait_step)?;
+    try_assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting)?;
     let counters = open.runtime.counters_snapshot();
-    assert_eq!(counters.runs_submitted, 0, "counters: {counters:?}");
-    assert_eq!(counters.runs_completed, 0, "counters: {counters:?}");
-    assert_eq!(counters.runs_failed, 0, "counters: {counters:?}");
-    assert_eq!(counters.steps_executed, 0, "counters: {counters:?}");
-    assert_eq!(
+    try_assert_eq!(counters.runs_submitted, 0, "counters: {counters:?}")?;
+    try_assert_eq!(counters.runs_completed, 0, "counters: {counters:?}")?;
+    try_assert_eq!(counters.runs_failed, 0, "counters: {counters:?}")?;
+    try_assert_eq!(counters.steps_executed, 0, "counters: {counters:?}")?;
+    try_assert_eq!(
         events(&open.journal, run)?,
         baseline_events,
         "IPC recovery must not mutate the journal"
-    );
+    )?;
     open.runtime.tick_all()?;
-    assert_eq!(
+    try_assert_eq!(
         open.runtime
             .inspect_run_state(run)?
             .frame
             .step_state(wait_step)?,
         StepState::Waiting
-    );
-    assert_eq!(events(&open.journal, run)?, baseline_events);
-    assert_eq!(open.runtime.counters_snapshot().runs_failed, 0);
+    )?;
+    try_assert_eq!(events(&open.journal, run)?, baseline_events)?;
+    try_assert_eq!(open.runtime.counters_snapshot().runs_failed, 0)?;
     Ok(())
 }

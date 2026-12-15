@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::workflow::{ErrorRouting, NodeOutput, node};
 use vb_core::{
     CompiledNodeKind as K, CompiledWorkflow, ConstIdx, ConstValue, SlotIdx, StepIdx, WorkflowError,
@@ -185,10 +187,10 @@ fn reject(parts: WorkflowParts, owner: u16, writer: u16) -> TestResult {
             writer: actual_writer,
             slot,
         }) => {
-            assert_eq!(
+            try_assert_eq!(
                 (actual_owner, actual_writer, slot),
                 (t(owner), t(writer), s(6))
-            );
+            )?;
             Ok(())
         }
         Err(error) => Err(format!("wrong rejection: {error:?}").into()),
@@ -242,10 +244,11 @@ fn own_start_temporary_input_item_and_accumulator_aliases_preserve_progress() ->
                 }
                 _ => return Err("missing start".into()),
             }
-            if reduce && alias == 1 {
-                if let K::ReduceNext { accumulator, .. } = &mut edit(&mut parts, 7)?.kind {
-                    *accumulator = s(6);
-                }
+            if reduce
+                && alias == 1
+                && let K::ReduceNext { accumulator, .. } = &mut edit(&mut parts, 7)?.kind
+            {
+                *accumulator = s(6);
             }
             assert_finished(parts, vb_core::SlotValue::I64(0), 2)?;
         }
@@ -349,16 +352,16 @@ fn assert_finished_at(
         &CapabilitySet::empty(),
         1,
     )?;
-    assert_eq!(signal, RuntimeSignal::Finished(expected));
-    assert_eq!(frame.read_taint(s(6))?, Taint::Clean);
+    try_assert_eq!(signal, RuntimeSignal::Finished(expected))?;
+    try_assert_eq!(frame.read_taint(s(6))?, Taint::Clean)?;
     let SlotValue::List(cursor) = frame.read_slot(s(6))? else {
         return Err("cursor is not a list".into());
     };
-    assert_eq!(
+    try_assert_eq!(
         store.list(*cursor)?,
         &[SlotValue::I64(0), SlotValue::I64(2)]
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         evidence
             .drain()
             .iter()
@@ -367,8 +370,8 @@ fn assert_finished_at(
             )
             .count(),
         body_visits
-    );
-    assert_eq!(workflow.to_parts(), original);
+    )?;
+    try_assert_eq!(workflow.to_parts(), original)?;
     Ok(())
 }
 
@@ -418,10 +421,10 @@ fn writes_before_and_after_cursor_activation_remain_valid() -> TestResult {
                 parts.step_names = names.into_boxed_slice();
             }
             let original = parts.clone();
-            assert_eq!(
+            try_assert_eq!(
                 CompiledWorkflow::try_from_parts(parts)?.to_parts(),
                 original
-            );
+            )?;
         }
     }
     Ok(())
@@ -547,7 +550,8 @@ fn all_implicit_foreign_writers_are_checked_independently_of_node_output() -> Te
 #[test]
 fn foreign_body_error_routes_cannot_write_an_active_cursor() -> TestResult {
     for reduce in [false, true] {
-        for writer in [6] {
+        {
+            let writer = 6;
             let mut parts = fixture(reduce, false)?;
             edit(&mut parts, 6)?.output = NodeOutput::Slot(s(4));
             edit(&mut parts, writer)?.routing.error = ErrorRouting::Handler {
@@ -698,10 +702,10 @@ fn eight_nested_foreach_and_reduce_levels_keep_distinct_cursors_and_finish() -> 
             .filter(|node| matches!(node.kind, K::ForEachStart { .. } | K::ReduceStart { .. }))
             .filter_map(|node| node.output.slot())
             .collect::<Vec<_>>();
-        assert_eq!(cursors.len(), 8);
+        try_assert_eq!(cursors.len(), 8)?;
         cursors.sort_unstable();
         cursors.dedup();
-        assert_eq!(cursors.len(), 8);
+        try_assert_eq!(cursors.len(), 8)?;
         let leaf = original.nodes.iter().find(|node| matches!(node.kind, K::SetConst { value } if workflow.constant(value) == Some(&ConstValue::I64(9))))
             .ok_or("leaf")?.id;
         let mut store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
@@ -736,7 +740,7 @@ fn eight_nested_foreach_and_reduce_levels_keep_distinct_cursors_and_finish() -> 
                 Err(vb_runtime::engine::RuntimeEngineError::Core(
                     vb_core::EngineError::AllocationFailed,
                 )) if !completes => {
-                    assert_eq!(store.total_arena_count(), u64::from(arena_slots));
+                    try_assert_eq!(store.total_arena_count(), u64::from(arena_slots))?;
                     exhausted = true;
                     break;
                 }
@@ -754,18 +758,18 @@ fn eight_nested_foreach_and_reduce_levels_keep_distinct_cursors_and_finish() -> 
         }
         let multiplicity = 2usize.checked_pow(8).ok_or("multiplicity")?;
         if completes {
-            assert_eq!(finished, Some(SlotValue::I64(42)));
-            assert_eq!(leaves, multiplicity);
-            assert!(!exhausted);
+            try_assert_eq!(finished, Some(SlotValue::I64(42)))?;
+            try_assert_eq!(leaves, multiplicity)?;
+            ensure!(!exhausted)?;
         } else {
-            assert!(exhausted);
-            assert_eq!(finished, None);
-            assert!(leaves < multiplicity);
+            ensure!(exhausted)?;
+            try_assert_eq!(finished, None)?;
+            ensure!(leaves < multiplicity)?;
         }
-        assert_eq!(store.list(input)?, payload.as_ref());
-        assert_eq!(frame.read_slot(input_slot)?, &SlotValue::List(input));
-        assert_eq!(frame.read_taint(input_slot)?, Taint::Secret);
-        assert_eq!(workflow.to_parts(), original);
+        try_assert_eq!(store.list(input)?, payload.as_ref())?;
+        try_assert_eq!(frame.read_slot(input_slot)?, &SlotValue::List(input))?;
+        try_assert_eq!(frame.read_taint(input_slot)?, Taint::Secret)?;
+        try_assert_eq!(workflow.to_parts(), original)?;
     }
     Ok(())
 }

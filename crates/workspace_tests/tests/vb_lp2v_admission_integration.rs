@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{
     ActionId, AggregateResourceBudget, AggregateResourceCapacity, Capability, CapabilitySet, RunId,
     RuntimePolicy, WorkflowDigest,
@@ -37,22 +39,22 @@ fn given_never_present_store_when_relaxed_admission_runs_then_succeeds() -> Resu
     let result = admit_artifact_run(&store, RuntimePolicy::Relaxed, run_id, digest, caps.clone());
 
     let admission = result.map_err(|e| format!("relaxed admission failed: {e}"))?;
-    assert_eq!(
+    try_assert_eq!(
         admission.artifact_digest(),
         digest,
         "admission artifact_digest must match requested digest"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         admission.policy(),
         RuntimePolicy::Relaxed,
         "admission policy must be Relaxed"
-    );
-    assert_eq!(admission.run_id(), run_id, "admission run_id must match");
-    assert_eq!(
+    )?;
+    try_assert_eq!(admission.run_id(), run_id, "admission run_id must match")?;
+    try_assert_eq!(
         admission.granted_capabilities(),
         &caps,
         "admission granted_capabilities must match"
-    );
+    )?;
     Ok(())
 }
 
@@ -71,8 +73,8 @@ fn given_missing_artifact_with_required_caps_when_relaxed_admission_runs_then_su
     let result = admit_artifact_run(&store, RuntimePolicy::Relaxed, run_id, digest, caps.clone());
 
     let admission = result.map_err(|e| format!("relaxed admission failed: {e}"))?;
-    assert_eq!(admission.artifact_digest(), digest);
-    assert_eq!(admission.policy(), RuntimePolicy::Relaxed);
+    try_assert_eq!(admission.artifact_digest(), digest)?;
+    try_assert_eq!(admission.policy(), RuntimePolicy::Relaxed)?;
     Ok(())
 }
 
@@ -86,8 +88,8 @@ fn given_missing_artifact_when_relaxed_admit_run_then_succeeds() -> Result<(), S
     let result = admit_run(&store, RuntimePolicy::Relaxed, digest, run_id, caps.clone());
 
     let admission = result.map_err(|e| format!("relaxed admit_run failed: {e}"))?;
-    assert_eq!(admission.artifact_digest(), digest);
-    assert_eq!(admission.policy(), RuntimePolicy::Relaxed);
+    try_assert_eq!(admission.artifact_digest(), digest)?;
+    try_assert_eq!(admission.policy(), RuntimePolicy::Relaxed)?;
     Ok(())
 }
 
@@ -101,7 +103,7 @@ fn given_missing_artifact_when_strict_admission_runs_then_artifact_not_found() -
 
     let result = admit_artifact_run(&store, RuntimePolicy::Strict, run_id, digest, caps);
 
-    assert!(
+    ensure!(
         matches!(
             result,
             Err(vb_runtime::admission::AdmissionError::ArtifactNotFound {
@@ -110,7 +112,7 @@ fn given_missing_artifact_when_strict_admission_runs_then_artifact_not_found() -
         ),
         "Strict must return ArtifactNotFound for missing artifact, got {:?}",
         result
-    );
+    )?;
     Ok(())
 }
 
@@ -198,14 +200,14 @@ fn given_excessive_budget_when_strict_admit_run_with_budget_then_capacity_exceed
         capacity,
     );
 
-    assert!(
+    ensure!(
         matches!(
             result,
             Err(vb_runtime::admission::AdmissionError::BudgetPolicyExceeded { .. })
         ),
         "admit_run_with_budget must return BudgetPolicyExceeded when budget exceeds policy limits, got {:?}",
         result
-    );
+    )?;
     Ok(())
 }
 
@@ -293,7 +295,7 @@ fn given_budget_within_capacity_and_artifact_missing_when_strict_then_artifact_n
         capacity,
     );
 
-    assert!(
+    ensure!(
         matches!(
             result,
             Err(vb_runtime::admission::AdmissionError::ArtifactNotFound { digest: d })
@@ -301,7 +303,7 @@ fn given_budget_within_capacity_and_artifact_missing_when_strict_then_artifact_n
         ),
         "admit_run_with_budget must return ArtifactNotFound when budget OK but artifact absent, got {:?}",
         result
-    );
+    )?;
     Ok(())
 }
 
@@ -389,14 +391,14 @@ fn given_excessive_budget_when_relaxed_admit_run_with_budget_then_capacity_excee
         capacity,
     );
 
-    assert!(
+    ensure!(
         matches!(
             result,
             Err(vb_runtime::admission::AdmissionError::BudgetPolicyExceeded { .. })
         ),
         "Relaxed must still check budget policy (checked before capacity), got {:?}",
         result
-    );
+    )?;
     Ok(())
 }
 
@@ -420,14 +422,14 @@ fn given_postcard_failure_when_strict_admission_runs_then_decode_failed() -> Res
 
     let result = admit_artifact_run(&store, RuntimePolicy::Strict, run_id, digest, caps);
 
-    assert!(
+    ensure!(
         matches!(
             result,
             Err(vb_runtime::admission::AdmissionError::ArtifactEnvelopeDecodeFailed)
         ),
         "Strict must propagate ArtifactEnvelopeDecodeFailed, got {:?}",
         result
-    );
+    )?;
     Ok(())
 }
 
@@ -475,9 +477,9 @@ fn given_wrong_gate_count_when_strict_admission_runs_then_invalid_gate_count() -
 
     let result = admit_artifact_run(&store, RuntimePolicy::Strict, run_id, digest, caps);
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
-    );
+    )?;
     Ok(())
 }

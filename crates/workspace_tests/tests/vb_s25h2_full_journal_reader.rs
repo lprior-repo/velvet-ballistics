@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::path::Path;
 
 use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest};
@@ -104,22 +106,22 @@ fn events_for_run_full_returns_pre_snapshot_events() -> Result<(), Box<dyn std::
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20_001);
     let total = write_full_run(&journal, run, 5)?;
-    assert_eq!(total, 11);
+    try_assert_eq!(total, 11)?;
     journal.put_snapshot(&make_snapshot(run, 5))?;
 
     let tail = journal.events_for_run(run)?;
-    assert_eq!(tail.len(), 5, "snapshot+tail must skip pre-snapshot events");
-    assert_eq!(tail.first().map(|e| e.seq().get()), Some(6));
-    assert_eq!(tail.last().map(|e| e.seq().get()), Some(10));
+    try_assert_eq!(tail.len(), 5, "snapshot+tail must skip pre-snapshot events")?;
+    try_assert_eq!(tail.first().map(|e| e.seq().get()), Some(6))?;
+    try_assert_eq!(tail.last().map(|e| e.seq().get()), Some(10))?;
 
     let full = journal.events_for_run_full(run)?;
-    assert_eq!(
+    try_assert_eq!(
         full.len(),
         total,
         "full-journal reader returns every event from seq 0"
-    );
-    assert_eq!(full.first().map(|e| e.seq().get()), Some(0));
-    assert_eq!(full.last().map(|e| e.seq().get()), Some(10));
+    )?;
+    try_assert_eq!(full.first().map(|e| e.seq().get()), Some(0))?;
+    try_assert_eq!(full.last().map(|e| e.seq().get()), Some(10))?;
     Ok(())
 }
 
@@ -128,7 +130,7 @@ fn snapshot_plus_tail_equals_full_journal_event_set() -> Result<(), Box<dyn std:
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20_002);
     let total = write_full_run(&journal, run, 4)?;
-    assert_eq!(total, 9);
+    try_assert_eq!(total, 9)?;
     let snapshot_seq = 4u64;
     journal.put_snapshot(&make_snapshot(run, snapshot_seq))?;
 
@@ -137,13 +139,13 @@ fn snapshot_plus_tail_equals_full_journal_event_set() -> Result<(), Box<dyn std:
     let pre_snapshot_len = usize::try_from(snapshot_seq)?
         .checked_add(1)
         .ok_or("pre_snapshot_len overflow")?;
-    assert_eq!(
+    try_assert_eq!(
         tail.len(),
         total
             .checked_sub(pre_snapshot_len)
             .ok_or("tail length underflow")?,
         "tail length must equal total minus pre-snapshot events"
-    );
+    )?;
 
     let mut expected_pre = Vec::with_capacity(pre_snapshot_len);
     expected_pre.push(run_accepted(run, 0));
@@ -154,8 +156,8 @@ fn snapshot_plus_tail_equals_full_journal_event_set() -> Result<(), Box<dyn std:
             u16::try_from(step)?,
         ));
     }
-    assert_eq!(full.get(..pre_snapshot_len), Some(expected_pre.as_slice()));
-    assert_eq!(full.get(pre_snapshot_len..), Some(tail.as_slice()));
+    try_assert_eq!(full.get(..pre_snapshot_len), Some(expected_pre.as_slice()))?;
+    try_assert_eq!(full.get(pre_snapshot_len..), Some(tail.as_slice()))?;
     Ok(())
 }
 
@@ -164,21 +166,21 @@ fn recover_full_journal_includes_pre_snapshot_events() -> Result<(), Box<dyn std
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20_003);
     let total = write_full_run(&journal, run, 3)?;
-    assert_eq!(total, 7);
+    try_assert_eq!(total, 7)?;
     journal.put_snapshot(&make_snapshot(run, 2))?;
 
     let mut tracker = ActionReplayTracker::new();
     let replayed = recover_full_journal(&journal, run, &mut tracker, &[], &[])?;
-    assert_eq!(replayed.len(), total);
+    try_assert_eq!(replayed.len(), total)?;
     match replayed.first() {
         Some(JournalEvent::RunAccepted {
             run: r,
             seq,
             workflow,
         }) => {
-            assert_eq!(*r, run);
-            assert_eq!(seq.get(), 0);
-            assert_eq!(*workflow, digest(0x42));
+            try_assert_eq!(*r, run)?;
+            try_assert_eq!(seq.get(), 0)?;
+            try_assert_eq!(*workflow, digest(0x42))?;
         }
         other => {
             return Err(format!("first replayed event must be RunAccepted, got {other:?}").into());
@@ -193,7 +195,7 @@ fn recover_snapshot_plus_tail_returns_only_post_snapshot_events()
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(20_004);
     let total = write_full_run(&journal, run, 4)?;
-    assert_eq!(total, 9);
+    try_assert_eq!(total, 9)?;
     let snapshot_seq = 5u64;
     let snapshot = make_snapshot(run, snapshot_seq);
     journal.put_snapshot(&snapshot)?;
@@ -206,14 +208,14 @@ fn recover_snapshot_plus_tail_returns_only_post_snapshot_events()
     let pre_snapshot_len = usize::try_from(snapshot_seq)?
         .checked_add(1)
         .ok_or("pre_snapshot_len overflow")?;
-    assert_eq!(
+    try_assert_eq!(
         replayed_tail.len(),
         total
             .checked_sub(pre_snapshot_len)
             .ok_or("replayed tail length underflow")?
-    );
-    assert_eq!(replayed_tail.len(), tail.len());
-    assert_eq!(full.get(pre_snapshot_len..), Some(replayed_tail.as_slice()));
+    )?;
+    try_assert_eq!(replayed_tail.len(), tail.len())?;
+    try_assert_eq!(full.get(pre_snapshot_len..), Some(replayed_tail.as_slice()))?;
     Ok(())
 }
 
@@ -225,8 +227,8 @@ fn load_snapshot_returns_missing_snapshot_for_unknown_run_seq()
     let result = load_snapshot(&journal, run, EventSeq::new(0));
     match result {
         Err(RecoveryError::MissingSnapshot { run: r, seq }) => {
-            assert_eq!(r, run);
-            assert_eq!(seq.get(), 0);
+            try_assert_eq!(r, run)?;
+            try_assert_eq!(seq.get(), 0)?;
         }
         Err(other) => return Err(format!("expected MissingSnapshot, got {other:?}").into()),
         Ok(snapshot) => {
@@ -256,8 +258,8 @@ fn load_snapshot_returns_corrupt_snapshot_for_unreadable_payload()
     let result = load_snapshot(&journal, run, snapshot_seq);
     match result {
         Err(RecoveryError::CorruptSnapshot { run: r, seq }) => {
-            assert_eq!(r, run);
-            assert_eq!(seq.get(), 7);
+            try_assert_eq!(r, run)?;
+            try_assert_eq!(seq.get(), 7)?;
         }
         Err(other) => return Err(format!("expected CorruptSnapshot, got {other:?}").into()),
         Ok(snapshot) => {
@@ -292,9 +294,9 @@ fn load_snapshot_returns_snapshot_when_record_is_present() -> Result<(), Box<dyn
     let snapshot = make_snapshot(run, 3);
     journal.put_snapshot(&snapshot)?;
     let loaded = load_snapshot(&journal, run, EventSeq::new(3))?;
-    assert_eq!(loaded.seq, snapshot.seq);
-    assert_eq!(loaded.run, snapshot.run);
-    assert_eq!(loaded.workflow, snapshot.workflow);
+    try_assert_eq!(loaded.seq, snapshot.seq)?;
+    try_assert_eq!(loaded.run, snapshot.run)?;
+    try_assert_eq!(loaded.workflow, snapshot.workflow)?;
     Ok(())
 }
 
@@ -305,7 +307,7 @@ fn recover_full_journal_rejects_empty_journal() -> Result<(), Box<dyn std::error
     let mut tracker = ActionReplayTracker::new();
     let result = recover_full_journal(&journal, run, &mut tracker, &[], &[]);
     match result {
-        Err(RecoveryError::NoRecoveryData { run: r }) => assert_eq!(r, run),
+        Err(RecoveryError::NoRecoveryData { run: r }) => try_assert_eq!(r, run)?,
         Err(other) => return Err(format!("expected NoRecoveryData, got {other:?}").into()),
         Ok(events) => {
             return Err(format!("expected NoRecoveryData, got {} events", events.len()).into());

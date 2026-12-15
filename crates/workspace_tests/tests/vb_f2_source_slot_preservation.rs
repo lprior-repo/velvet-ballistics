@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use vb_compile::compile_workflow;
 use vb_core::{
     CapabilitySet, CompiledNode, CompiledNodeKind, CompiledWorkflow, ConstValue, ObjectField,
@@ -84,16 +86,16 @@ impl SourceRun {
                 .frame
                 .read_taint(slot)
                 .map_err(|error| format!("sentinel {expected} taint unreadable: {error:?}"))?;
-            assert_eq!(
+            try_assert_eq!(
                 *value,
                 SlotValue::I64(expected),
                 "source output {expected} was clobbered"
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 taint,
                 Taint::Clean,
                 "source output {expected} taint changed"
-            );
+            )?;
         }
         Ok(())
     }
@@ -132,26 +134,26 @@ fn assert_finished_preserving(
 ) -> Result<(), String> {
     let mut run = SourceRun::new(&source(composites, finish))?;
     let original = run.workflow.to_parts();
-    assert_eq!(
+    try_assert_eq!(
         run.drive(128)?,
         RuntimeSignal::Finished(SlotValue::I64(expected))
-    );
+    )?;
     run.assert_sentinels()?;
     run.assert_body_counts(body_counts);
-    assert_eq!(
+    try_assert_eq!(
         run.workflow.to_parts(),
         original,
         "compiled IR was modified during execution"
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn together_entry_preserves_prior_source_values() -> Result<(), String> {
     let mut run = SourceRun::new(&source(TOGETHER, "answer"))?;
-    assert_eq!(run.drive(2)?, RuntimeSignal::StepBudgetExhausted);
+    try_assert_eq!(run.drive(2)?, RuntimeSignal::StepBudgetExhausted)?;
     run.assert_sentinels()?;
-    assert_eq!(run.drive(1)?, RuntimeSignal::StepBudgetExhausted);
+    try_assert_eq!(run.drive(1)?, RuntimeSignal::StepBudgetExhausted)?;
     run.assert_sentinels()
 }
 
@@ -211,11 +213,11 @@ fn assert_role_isolation(run: &SourceRun, numeric_input: Option<SlotIdx>) -> Res
         writes.extend(node.routing.error.error_slot());
         writes.extend(implicit_state_writes(node)?);
         for slot in writes {
-            assert!(
+            ensure!(
                 !protected.contains(&slot),
                 "generated {:?} overwrites protected {slot:?}",
                 node.kind
-            );
+            )?;
         }
     }
     Ok(())
@@ -229,7 +231,7 @@ fn implicit_state_writes(node: &CompiledNode) -> Result<Vec<SlotIdx>, String> {
                 .output
                 .slot()
                 .ok_or("ForEachStart lacks iterator output")?;
-            assert_ne!(state, *item_slot, "item aliases iterator state");
+            try_assert_ne!(state, *item_slot, "item aliases iterator state")?;
             writes.push(*item_slot);
         }
         CompiledNodeKind::ForEachNext { iterator_slot, .. } => writes.push(*iterator_slot),
@@ -240,19 +242,20 @@ fn implicit_state_writes(node: &CompiledNode) -> Result<Vec<SlotIdx>, String> {
                 .output
                 .slot()
                 .ok_or("ReduceStart lacks iterator output")?;
-            assert_ne!(state, *input, "reduce item aliases iterator state");
-            assert_ne!(
-                state, *accumulator,
+            try_assert_ne!(state, *input, "reduce item aliases iterator state")?;
+            try_assert_ne!(
+                state,
+                *accumulator,
                 "reduce accumulator aliases iterator state"
-            );
-            assert_ne!(*input, *accumulator, "reduce item aliases accumulator");
+            )?;
+            try_assert_ne!(*input, *accumulator, "reduce item aliases accumulator")?;
             writes.extend([*input, *accumulator]);
         }
         CompiledNodeKind::ReduceNext { iterator_slot, .. } => writes.push(*iterator_slot),
         CompiledNodeKind::TogetherBranch { accumulator, .. }
         | CompiledNodeKind::TogetherJoin { accumulator, .. } => {
             if let Some(output) = node.output.slot() {
-                assert_ne!(output, *accumulator, "branch result aliases accumulator");
+                try_assert_ne!(output, *accumulator, "branch result aliases accumulator")?;
             }
             writes.push(*accumulator);
         }
@@ -288,7 +291,7 @@ fn assert_list_preserved(composite: &str, taint: Taint, items: &[SlotValue]) -> 
         SlotIdx::new(8)
     };
     let parts = run.workflow.to_parts();
-    assert!(
+    ensure!(
         parts.nodes.iter().any(|node| match &node.kind {
             CompiledNodeKind::ForEachStart { input, .. }
             | CompiledNodeKind::ReduceStart { input, .. } => *input == operand,
@@ -296,7 +299,7 @@ fn assert_list_preserved(composite: &str, taint: Taint, items: &[SlotValue]) -> 
             _ => false,
         }),
         "the authored source operand was lost"
-    );
+    )?;
     assert_role_isolation(&run, Some(operand))?;
     let list = run
         .store
@@ -305,21 +308,21 @@ fn assert_list_preserved(composite: &str, taint: Taint, items: &[SlotValue]) -> 
     run.frame
         .write_slot_with_taint(operand, SlotValue::List(list), taint)
         .map_err(|error| format!("source initialization failed: {error:?}"))?;
-    assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)));
+    try_assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)))?;
     run.assert_sentinels()?;
     run.assert_body_counts(&[(7, items.len())]);
-    assert_eq!(
+    try_assert_eq!(
         *run.frame.read_slot(operand).map_err(|e| format!("{e:?}"))?,
         SlotValue::List(list)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         run.frame
             .read_taint(operand)
             .map_err(|e| format!("{e:?}"))?,
         taint
-    );
-    assert_eq!(run.store.list(list).map_err(|e| format!("{e:?}"))?, items);
-    assert_eq!(run.workflow.to_parts(), parts, "source IR was replaced");
+    )?;
+    try_assert_eq!(run.store.list(list).map_err(|e| format!("{e:?}"))?, items)?;
+    try_assert_eq!(run.workflow.to_parts(), parts, "source IR was replaced")?;
     Ok(())
 }
 
@@ -425,37 +428,39 @@ fn reduce_compiles_with_four_distinct_private_roles_and_no_nop() -> Result<(), S
         })
         .ok_or("missing compiled ReduceNext")?;
     let next_item = next_item.ok_or("ReduceNext lacks private item output")?;
-    assert_eq!(
-        next_iterator, iterator,
+    try_assert_eq!(
+        next_iterator,
+        iterator,
         "ReduceNext uses the wrong iterator"
-    );
-    assert_eq!(
-        next_accumulator, accumulator,
+    )?;
+    try_assert_eq!(
+        next_accumulator,
+        accumulator,
         "ReduceNext uses the wrong accumulator"
-    );
+    )?;
     let roles = [initial_item, next_item, iterator, accumulator];
     for (index, slot) in roles.iter().enumerate() {
         let next = index
             .checked_add(1)
             .ok_or("fixed Reduce role index overflow")?;
         for other in roles.iter().skip(next) {
-            assert_ne!(slot, other, "two independent Reduce roles alias");
+            try_assert_ne!(slot, other, "two independent Reduce roles alias")?;
         }
     }
-    assert!(
+    ensure!(
         parts.nodes.iter().any(|node| matches!(
             &node.kind,
             CompiledNodeKind::Copy { source } if *source == SlotIdx::new(8)
                 && node.output.slot() == Some(initial_item)
         )),
         "Reduce must preserve its authored list through a private Copy"
-    );
-    assert!(
+    )?;
+    ensure!(
         !parts
             .nodes
             .iter()
             .any(|node| matches!(&node.kind, CompiledNodeKind::Nop))
-    );
+    )?;
     assert_role_isolation(&run, Some(SlotIdx::new(8)))
 }
 
@@ -495,33 +500,33 @@ fn assert_payload_content(
     taint: Taint,
 ) -> Result<(), String> {
     match value {
-        SlotValue::I64(number) => assert_eq!(number, 314),
-        SlotValue::List(list) => assert_eq!(
+        SlotValue::I64(number) => try_assert_eq!(number, 314)?,
+        SlotValue::List(list) => try_assert_eq!(
             store.list(list).map_err(|e| format!("{e:?}"))?,
             &[SlotValue::I64(3), SlotValue::I64(5), SlotValue::I64(8)],
-        ),
+        )?,
         SlotValue::Object(object) => {
             let fields = store.object(object).map_err(|e| format!("{e:?}"))?;
-            assert_eq!(fields.len(), 2);
+            try_assert_eq!(fields.len(), 2)?;
             let left = fields.first().ok_or("missing left field")?;
             let right = fields.get(1).ok_or("missing right field")?;
-            assert_eq!(
+            try_assert_eq!(
                 store.symbol(left.key).map_err(|e| format!("{e:?}"))?,
                 "left"
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 store.symbol(right.key).map_err(|e| format!("{e:?}"))?,
                 "right"
-            );
-            assert_eq!(left.value, SlotValue::I64(17));
-            assert_eq!((left.taint, right.taint), (taint, taint));
+            )?;
+            try_assert_eq!(left.value, SlotValue::I64(17))?;
+            try_assert_eq!((left.taint, right.taint), (taint, taint))?;
             let SlotValue::List(nested) = right.value else {
                 return Err("nested list type changed".into());
             };
-            assert_eq!(
+            try_assert_eq!(
                 store.list(nested).map_err(|e| format!("{e:?}"))?,
                 &[SlotValue::I64(19), SlotValue::I64(23)]
-            );
+            )?;
         }
         other => return Err(format!("declared input type changed: {other:?}")),
     }
@@ -538,7 +543,7 @@ fn declared_input_survives(composite: &str, body_counts: &[(i64, usize)]) -> Res
         for taint in [Taint::Clean, Taint::DerivedFromSecret, Taint::Secret] {
             let mut run = SourceRun::new(&source)?;
             let original = run.workflow.to_parts();
-            assert_eq!(run.workflow.input_slots().len(), 1);
+            try_assert_eq!(run.workflow.input_slots().len(), 1)?;
             let input = run
                 .workflow
                 .input_slots()
@@ -550,23 +555,23 @@ fn declared_input_survives(composite: &str, body_counts: &[(i64, usize)]) -> Res
             run.frame
                 .write_slot_with_taint(input, value, taint)
                 .map_err(|e| format!("{e:?}"))?;
-            assert_eq!(run.drive(128)?, RuntimeSignal::Finished(value));
+            try_assert_eq!(run.drive(128)?, RuntimeSignal::Finished(value))?;
             run.assert_sentinels()?;
             run.assert_body_counts(body_counts);
-            assert_eq!(
+            try_assert_eq!(
                 *run.frame.read_slot(input).map_err(|e| format!("{e:?}"))?,
                 value
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 run.frame.read_taint(input).map_err(|e| format!("{e:?}"))?,
                 taint
-            );
+            )?;
             assert_payload_content(&run.store, value, taint)?;
-            assert_eq!(
+            try_assert_eq!(
                 run.workflow.to_parts(),
                 original,
                 "declared-input IR was replaced"
-            );
+            )?;
         }
     }
     Ok(())

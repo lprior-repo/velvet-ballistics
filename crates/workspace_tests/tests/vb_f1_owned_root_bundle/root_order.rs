@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::support::{TestResult, checkpoint, fixture};
 use vb_core::ids::SlotIdx;
 use vb_core::root_bundle::{OwnedRootBundle, OwnedRootBundleError};
@@ -36,8 +38,8 @@ fn out_of_range_before_duplicate_and_missing() -> TestResult<()> {
 
     match err {
         OwnedRootBundleError::RootSlotOutOfRange { slot, max } => {
-            assert_eq!(slot, SlotIdx::new(3));
-            assert_eq!(max, 3_u16);
+            try_assert_eq!(slot, SlotIdx::new(3))?;
+            try_assert_eq!(max, 3_u16)?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }
@@ -76,7 +78,7 @@ fn duplicate_before_extra_and_missing() -> TestResult<()> {
 
     match err {
         OwnedRootBundleError::RootSlotDuplicate { slot } => {
-            assert_eq!(slot, SlotIdx::new(1));
+            try_assert_eq!(slot, SlotIdx::new(1))?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }
@@ -114,7 +116,7 @@ fn extra_before_missing() -> TestResult<()> {
 
     match err {
         OwnedRootBundleError::RootSlotExtra { slot } => {
-            assert_eq!(slot, SlotIdx::new(1));
+            try_assert_eq!(slot, SlotIdx::new(1))?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }
@@ -149,7 +151,7 @@ fn missing_slot_detected() -> TestResult<()> {
 
     match err {
         OwnedRootBundleError::RootSlotMissing { slot } => {
-            assert_eq!(slot, SlotIdx::new(0));
+            try_assert_eq!(slot, SlotIdx::new(0))?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }

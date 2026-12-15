@@ -23,7 +23,7 @@ proptest::proptest! {
         std::fs::write(dir.path().join("Cargo.toml"), "# auto").map_err(|err| proptest::test_runner::TestCaseError::fail(format!("Cargo.toml: {err:?}")))?;
         std::fs::write(dir.path().join("boundary-surfaces.txt"), "decoder-byte-ingest-boundary\n").map_err(|err| proptest::test_runner::TestCaseError::fail(format!("surfaces: {err:?}")))?;
 
-        let candidate_marker = format!("{source}");
+        let candidate_marker = source.to_string();
         let candidate_path = "crates/vb_test/src/lib.rs";
         std::fs::write(dir.path().join(candidate_path), &candidate_marker).map_err(|err| proptest::test_runner::TestCaseError::fail(format!("write marker file: {err:?}")))?;
 

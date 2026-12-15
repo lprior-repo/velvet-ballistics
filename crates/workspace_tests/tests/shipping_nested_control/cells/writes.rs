@@ -47,17 +47,13 @@ fn track_step(
             step: started,
             attempt,
             ..
-        } if Some(*started) == step => {
-            if active_attempt.replace(*attempt).is_some() {
-                return Err(format!("step {started:?} started before prior completion"));
-            }
+        } if Some(*started) == step && active_attempt.replace(*attempt).is_some() => {
+            return Err(format!("step {started:?} started before prior completion"));
         }
         JournalEvent::StepSucceeded {
             step: completed, ..
-        } if Some(*completed) == step => {
-            if active_attempt.take().is_none() {
-                return Err(format!("step {completed:?} completed without start"));
-            }
+        } if Some(*completed) == step && active_attempt.take().is_none() => {
+            return Err(format!("step {completed:?} completed without start"));
         }
         JournalEvent::StepFailed { step: failed, .. } if Some(*failed) == step => {
             *active_attempt = None;
@@ -80,7 +76,7 @@ fn matching_write(
             value: Some(bytes),
             extra: Some(extra),
             ..
-        } if *written == slot && step.map_or(true, |_| active_attempt == Some(*attempt)) => {
+        } if *written == slot && step.is_none_or(|_| active_attempt == Some(*attempt)) => {
             Some(decode_write(slot, bytes, extra))
         }
         _ => None,

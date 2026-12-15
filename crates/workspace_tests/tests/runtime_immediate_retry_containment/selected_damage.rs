@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::{RUN, TestResult, fixture, rows, runtime};
 use std::{path::Path, sync::Arc};
 use vb_core::{ActionFailureCode, ActionTicket, SlotIdx, WorkflowDigest};
@@ -55,7 +57,7 @@ fn damaged(damage: Damage) -> TestResult {
     let (journal, mut live, first) = fixture::pending(path, true, Some((3, "0ms")), false, false)?;
     live.fail_action(first, ActionFailureCode::Timeout.into())?;
     let next = fixture::action(&mut live)?;
-    assert_eq!((next.attempt, next.run_attempt), (2, 1));
+    try_assert_eq!((next.attempt, next.run_attempt), (2, 1))?;
     let state = live.inspect_run_state(RUN)?.clone();
     let artifact = state
         .admission
@@ -80,7 +82,7 @@ fn damaged(damage: Damage) -> TestResult {
         .err()
         .ok_or_else(|| format!("accepted {damage:?}"))?;
     if matches!(damage, Damage::WholeRunEpoch) {
-        assert!(
+        ensure!(
             loaded
                 .iter()
                 .filter_map(|event| match event {
@@ -88,36 +90,36 @@ fn damaged(damage: Damage) -> TestResult {
                     _ => None,
                 })
                 .all(vb_core::action::action_ticket_has_valid_key)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             error,
             RuntimeError::RecoveryCannotResume {
                 reason: "run_attempt_authority_mismatch".into()
             }
-        );
+        )?;
     }
-    assert!(
+    ensure!(
         matches!(
             &error,
             RuntimeError::Recovery { .. } | RuntimeError::RecoveryCannotResume { .. }
         ),
         "{damage:?}: {error:?}"
-    );
-    assert_eq!(cold.recover_and_resume(RUN), Err(error), "{damage:?}");
+    )?;
+    try_assert_eq!(cold.recover_and_resume(RUN), Err(error), "{damage:?}")?;
     cold.tick_all()?;
-    assert_eq!(cold.inspect_run_state(RUN), Err(RuntimeError::RunNotFound));
-    assert_eq!(cold.pending_boundary_snapshot(8), pending);
-    assert_eq!(cold.counters_snapshot(), counters);
-    assert_eq!(cold.usage_snapshot(), quota);
-    assert_eq!(cold.list_events(RUN), trace);
-    assert_eq!(journal.events_for_run_full(RUN)?, loaded);
-    assert_eq!(
+    try_assert_eq!(cold.inspect_run_state(RUN), Err(RuntimeError::RunNotFound))?;
+    try_assert_eq!(cold.pending_boundary_snapshot(8), pending)?;
+    try_assert_eq!(cold.counters_snapshot(), counters)?;
+    try_assert_eq!(cold.usage_snapshot(), quota)?;
+    try_assert_eq!(cold.list_events(RUN), trace)?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, loaded)?;
+    try_assert_eq!(
         fixture::receipt(&journal, &state.workflow, artifact)?,
         receipt
-    );
+    )?;
     drop(cold);
     drop(journal);
-    assert_eq!(rows(path)?, before, "{damage:?}");
+    try_assert_eq!(rows(path)?, before, "{damage:?}")?;
     Ok(())
 }
 

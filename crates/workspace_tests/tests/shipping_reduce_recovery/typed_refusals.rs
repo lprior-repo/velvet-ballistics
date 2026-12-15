@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::{
     CompiledNodeKind, SlotValue, StepIdx, ValueStore, new_run_frame,
     replay::ReplayError,
@@ -51,8 +53,8 @@ fn source_reduce_replay_rejects_corrupt_iterator_handle() -> TestResult {
             Err(ReplayError::Internal { .. }) => {}
             _ => return Err(format!("{reason}: expected typed replay refusal").into()),
         }
-        assert_eq!(frame.checkpoint_v1(), frame_before, "{reason}: frame moved");
-        assert_eq!(store.checkpoint_v1(), store_before, "{reason}: store moved");
+        try_assert_eq!(frame.checkpoint_v1(), frame_before, "{reason}: frame moved")?;
+        try_assert_eq!(store.checkpoint_v1(), store_before, "{reason}: store moved")?;
     }
     Ok(())
 }
@@ -99,8 +101,8 @@ fn source_reduce_live_rejects_corrupt_iterator_handle_typed() -> TestResult {
                 if reason != "dangling source ListId" => {}
             _ => return Err(format!("{reason}: expected typed live refusal").into()),
         }
-        assert_eq!(frame.checkpoint_v1(), frame_before, "{reason}: frame moved");
-        assert_eq!(store.checkpoint_v1(), store_before, "{reason}: store moved");
+        try_assert_eq!(frame.checkpoint_v1(), frame_before, "{reason}: frame moved")?;
+        try_assert_eq!(store.checkpoint_v1(), store_before, "{reason}: store moved")?;
     }
     Ok(())
 }

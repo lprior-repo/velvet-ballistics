@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod assertions;
 pub mod fixture;
 pub mod seed;
 pub mod temp_keyspace;

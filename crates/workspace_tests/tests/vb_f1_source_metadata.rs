@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::workflow::source_metadata::{WorkflowSourceMetadata, seed_source_symbols};
 use vb_core::{
@@ -23,16 +25,16 @@ fn source_payload_decode_revalidates_private_invariants() -> TestResult {
         symbols: Box::from([Box::from("duplicate"), Box::from("duplicate")]),
         requirements: Box::new([]),
     };
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<WorkflowSourceMetadata>(&postcard::to_allocvec(&invalid)?),
         Err(postcard::Error::SerdeDeCustom)
-    );
+    )?;
     let workflow = workflow()?;
     let metadata = workflow.source_metadata().ok_or("missing metadata")?;
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<WorkflowSourceMetadata>(&postcard::to_allocvec(metadata)?)?,
         *metadata
-    );
+    )?;
     let mut parts = workflow.to_parts();
     let actual = parts.symbols_count;
     parts.symbols_count = actual.checked_add(1).ok_or("count overflow")?;
@@ -42,9 +44,9 @@ fn source_payload_decode_revalidates_private_invariants() -> TestResult {
         actual,
     }
     .to_string();
-    assert!(
+    ensure!(
         matches!(CompiledWorkflow::try_from_parts(parts), Err(vb_core::workflow::WorkflowError::SourceMetadata { detail }) if detail.as_ref() == expected)
-    );
+    )?;
     Ok(())
 }
 
@@ -56,15 +58,15 @@ fn source_prefix_is_idempotent_and_rejects_conflicting_existing_arenas() -> Test
     seed_source_symbols(metadata, &mut store)?;
     let checkpoint = store.checkpoint_v1();
     seed_source_symbols(metadata, &mut store)?;
-    assert_eq!(store.checkpoint_v1(), checkpoint);
+    try_assert_eq!(store.checkpoint_v1(), checkpoint)?;
     let mut wrong = ValueStore::new();
     wrong.insert_symbol("wrong")?;
-    assert!(matches!(
+    ensure!(matches!(
         seed_source_symbols(metadata, &mut wrong),
         Err(vb_core::CoreError::InternalInvariantViolation {
             reason: vb_core::InvariantKind::Unknown("compiled_source_symbol_prefix")
         })
-    ));
+    ))?;
     Ok(())
 }
 
@@ -91,11 +93,11 @@ fn owned_symbol_relocation_preserves_nested_values_and_static_payloads() -> Test
     }
     let fields = store.object(object)?;
     let field = fields.first().ok_or("missing nested field")?;
-    assert_eq!(store.symbol(field.key)?, "key");
+    try_assert_eq!(store.symbol(field.key)?, "key")?;
     let SlotValue::Symbol(value) = field.value else {
         return Err("wrong nested value".into());
     };
-    assert_eq!(store.symbol(value)?, "caller");
+    try_assert_eq!(store.symbol(value)?, "caller")?;
     let mut evidence = EvidenceCollector::new();
     let signal = drive_deterministic_full(
         &workflow,
@@ -114,12 +116,12 @@ fn owned_symbol_relocation_preserves_nested_values_and_static_payloads() -> Test
     };
     for field in store.object(result)? {
         match store.symbol(field.key)? {
-            "value" => assert_eq!(field.value, SlotValue::Object(object)),
+            "value" => try_assert_eq!(field.value, SlotValue::Object(object))?,
             "marker" => {
                 let SlotValue::Symbol(id) = field.value else {
                     return Err("missing marker".into());
                 };
-                assert_eq!(store.symbol(id)?, "compiled");
+                try_assert_eq!(store.symbol(id)?, "compiled")?;
             }
             other => return Err(format!("unexpected field {other}").into()),
         }
@@ -128,13 +130,13 @@ fn owned_symbol_relocation_preserves_nested_values_and_static_payloads() -> Test
     if let Some(text) = checkpoint.symbols.first_mut() {
         *text = "corrupt".into();
     }
-    assert!(matches!(
+    ensure!(matches!(
         vb_core::root_bundle::validate_runtime_store(&frame, &checkpoint, &workflow),
         Err(vb_core::root_bundle::OwnedRootBundleError::Checkpoint(
             vb_core::CoreError::InternalInvariantViolation {
                 reason: vb_core::InvariantKind::Unknown("compiled_source_symbol_prefix")
             }
         ))
-    ));
+    ))?;
     Ok(())
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::error::Error;
 use vb_core::ids::{StepIdx, WorkflowDigest};
 use vb_core::workflow::{
@@ -91,10 +93,10 @@ fn test_any_slot_accepts_all_values() -> Result<(), Box<dyn std::error::Error>> 
                 checkpoint,
                 &wf,
             )?;
-            assert_eq!(
+            try_assert_eq!(
                 bundle.root(SlotIdx::new(2)),
                 Some((value, vb_core::Taint::Clean))
-            );
+            )?;
             continue;
         }
         let mut frame = RunFrame::new(RunId::new(1), wf.entry(), wf.node_count(), wf.slot_count())?;

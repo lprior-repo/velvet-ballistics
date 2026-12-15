@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 mod artifact_evidence_support;
 use artifact_evidence_support::*;
 use vb_compile::{ArtifactVerificationError, CompilationBinding, CompilerCheck, SourceProvenance};
@@ -28,13 +30,13 @@ fn storage_rejects_missing_and_orphan_action_contracts() -> TestResult {
                 action_id,
                 node_index,
             },
-        )) => assert_eq!((action_id, node_index), (0, 1)),
+        )) => try_assert_eq!((action_id, node_index), (0, 1))?,
         other => return Err(format!("expected missing contract, got {other:?}").into()),
     }
     match prepare_compiled_artifact(&workflow()?, RuntimePolicy::Journaled, &[contract()?]) {
         Err(JournalError::ArtifactValidation(
             vb_validate::ValidationError::ActionContractOrphan { action_id },
-        )) => assert_eq!(action_id, 0),
+        )) => try_assert_eq!(action_id, 0)?,
         other => return Err(format!("expected orphan contract, got {other:?}").into()),
     }
     Ok(())
@@ -49,33 +51,33 @@ fn accepted_ledger_distinguishes_executed_checks_and_unproved_runtime_assumption
         RuntimePolicy::Strict,
     ] {
         let artifact = prepare_compiled_artifact(&workflow, policy, &[])?;
-        assert_eq!(
+        try_assert_eq!(
             (
                 artifact.verification.gate_count,
                 artifact.verification.durable
             ),
             (0, false)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             verify_accepted_artifact_for_policy(&artifact, policy)?,
             workflow
-        );
+        )?;
         let ArtifactEvidence::Verified(evidence) = &artifact.verification.evidence else {
             return Err("missing typed ledger".into());
         };
-        assert_eq!(evidence.workflow_digest, workflow.digest());
-        assert_eq!(
+        try_assert_eq!(evidence.workflow_digest, workflow.digest())?;
+        try_assert_eq!(
             evidence.payload_digest,
             WorkflowDigest::from_bytes(blake3::hash(&artifact.ir).into())
-        );
-        assert_eq!(evidence.policy_digest, artifact.policy_digest);
-        assert_eq!(
+        )?;
+        try_assert_eq!(evidence.policy_digest, artifact.policy_digest)?;
+        try_assert_eq!(
             evidence.action_contract_digest,
             WorkflowDigest::from_bytes(
                 blake3::hash(&postcard::to_allocvec::<[vb_core::ActionContract]>(&[])?).into()
             )
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             evidence.ledger.map(|entry| entry.obligation),
             [
                 ObligationKind::Determinism,
@@ -89,9 +91,9 @@ fn accepted_ledger_distinguishes_executed_checks_and_unproved_runtime_assumption
                 ObligationKind::TaintHandling,
                 ObligationKind::PolicyBinding
             ]
-        );
+        )?;
         let verifier = admission_cases::expected_verifier_digest();
-        assert_eq!(evidence.verifier_digest, verifier);
+        try_assert_eq!(evidence.verifier_digest, verifier)?;
         let validated = ObligationClosure::RuntimeValidated {
             verifier_digest: verifier,
         };
@@ -108,12 +110,13 @@ fn accepted_ledger_distinguishes_executed_checks_and_unproved_runtime_assumption
             validated,
         ];
         for (entry, expected_closure) in evidence.ledger.iter().zip(closures) {
-            assert_eq!(entry.policy_digest, artifact.policy_digest);
-            assert_eq!(
-                entry.closure, expected_closure,
+            try_assert_eq!(entry.policy_digest, artifact.policy_digest)?;
+            try_assert_eq!(
+                entry.closure,
+                expected_closure,
                 "closure for {:?}",
                 entry.obligation
-            );
+            )?;
         }
     }
     Ok(())
@@ -124,17 +127,17 @@ fn strict_side_effects_fail_without_executor_conformance_and_cannot_upgrade_poli
     let workflow = action_workflow()?;
     let contracts = [contract()?];
     let artifact = prepare_compiled_artifact(&workflow, RuntimePolicy::Journaled, &contracts)?;
-    assert_eq!(verify_accepted_artifact(&artifact)?, workflow);
+    try_assert_eq!(verify_accepted_artifact(&artifact)?, workflow)?;
     match prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &contracts) {
         Err(JournalError::MissingRequiredProofFlag { flag }) => {
-            assert_eq!(flag, "executor_conformance")
+            try_assert_eq!(flag, "executor_conformance")?
         }
         other => return Err(format!("strict accepted unattested executor: {other:?}").into()),
     }
-    assert!(matches!(
+    ensure!(matches!(
         verify_accepted_artifact_for_policy(&artifact, RuntimePolicy::Strict),
         Err(JournalError::ArtifactMalformed)
-    ));
+    ))?;
     let ArtifactEvidence::Verified(evidence) = &artifact.verification.evidence else {
         return Err("missing typed ledger".into());
     };
@@ -143,15 +146,15 @@ fn strict_side_effects_fail_without_executor_conformance_and_cannot_upgrade_poli
         .iter()
         .find(|entry| entry.obligation == ObligationKind::EffectSafety)
         .ok_or("missing effect obligation")?;
-    assert_eq!(
+    try_assert_eq!(
         entry.closure,
         ObligationClosure::ExternalAssumption {
             assumption_id: AssumptionId::ExecutorHonorsActionContracts,
             evidence_digest: evidence.action_contract_digest
         }
-    );
-    assert_eq!(artifact.verification.idempotency_keyed.as_ref(), &[]);
-    assert_eq!(artifact.verification.idempotency_attested.as_ref(), &[]);
+    )?;
+    try_assert_eq!(artifact.verification.idempotency_keyed.as_ref(), &[])?;
+    try_assert_eq!(artifact.verification.idempotency_attested.as_ref(), &[])?;
     Ok(())
 }
 
@@ -177,10 +180,10 @@ fn rehashed_forged_closure_and_duplicate_ledger_entries_are_rejected() -> TestRe
             };
         }
         rebind(&mut artifact)?;
-        assert!(matches!(
+        ensure!(matches!(
             verify_accepted_artifact(&artifact),
             Err(JournalError::ArtifactMalformed)
-        ));
+        ))?;
     }
     Ok(())
 }
@@ -210,13 +213,13 @@ fn every_identity_binding_rejects_rehashed_tampering() -> TestResult {
             }
         }
         rebind(&mut artifact)?;
-        assert!(
+        ensure!(
             matches!(
                 verify_accepted_artifact(&artifact),
                 Err(JournalError::ArtifactMalformed)
             ),
             "binding role {role}"
-        );
+        )?;
     }
     Ok(())
 }
@@ -226,20 +229,20 @@ fn legacy_and_unknown_schema_fail_closed() -> TestResult {
     let mut artifact = prepare_compiled_artifact(&workflow()?, RuntimePolicy::Journaled, &[])?;
     artifact.verification.evidence = ArtifactEvidence::Unverified;
     rebind(&mut artifact)?;
-    assert!(matches!(
+    ensure!(matches!(
         verify_accepted_artifact(&artifact),
         Err(JournalError::MigrationRequired { from: 1, to: 3 })
-    ));
+    ))?;
     let mut artifact = prepare_compiled_artifact(&workflow()?, RuntimePolicy::Journaled, &[])?;
     let ArtifactEvidence::Verified(evidence) = &mut artifact.verification.evidence else {
         return Err("missing typed ledger".into());
     };
     evidence.schema_version = 999;
     rebind(&mut artifact)?;
-    assert!(matches!(
+    ensure!(matches!(
         verify_accepted_artifact(&artifact),
         Err(JournalError::UnsupportedSchemaVersion { version: 999 })
-    ));
+    ))?;
     Ok(())
 }
 
@@ -256,10 +259,10 @@ fn persisted_artifact_reopens_with_checked_identity_and_runtime_admission() -> T
     let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(dir.path(), None)?);
     let store = StorageArtifactStore::new(journal);
     let artifact = store.load_accepted_artifact(digest)?;
-    assert_eq!(
+    try_assert_eq!(
         verify_accepted_artifact_for_policy(&artifact, RuntimePolicy::Strict)?,
         workflow
-    );
+    )?;
     let admission = vb_runtime::admission::admit_artifact_run(
         &store,
         RuntimePolicy::Strict,
@@ -267,7 +270,7 @@ fn persisted_artifact_reopens_with_checked_identity_and_runtime_admission() -> T
         digest,
         vb_core::capability::CapabilitySet::empty(),
     )?;
-    assert_eq!(admission.artifact_digest(), digest);
+    try_assert_eq!(admission.artifact_digest(), digest)?;
     Ok(())
 }
 

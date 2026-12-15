@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::ensure;
+
 use std::path::PathBuf;
 use std::process::{Command, Output};
 use tempfile::TempDir;
@@ -37,31 +39,31 @@ fn run_vb(args: &[&str]) -> Result<Output, Box<dyn std::error::Error>> {
 #[test]
 fn cli_help_command_succeeds() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_vb(&["help"])?;
-    assert!(
+    ensure!(
         output.status.success(),
         "help command should succeed, but got exit code {:?}\nstderr: {}",
         output.status.code(),
         String::from_utf8_lossy(&output.stderr)
-    );
+    )?;
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
+    ensure!(
         stdout.contains("velvet-ballistics") && stdout.contains("commands:"),
         "help output should contain command list: {}",
         stdout
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn cli_version_command_succeeds() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_vb(&["version"])?;
-    assert!(output.status.success(), "version command should succeed");
+    ensure!(output.status.success(), "version command should succeed")?;
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
+    ensure!(
         stdout.contains("velvet-ballistics"),
         "version output should contain package name: {}",
         stdout
-    );
+    )?;
     Ok(())
 }
 
@@ -69,78 +71,80 @@ fn cli_version_command_succeeds() -> Result<(), Box<dyn std::error::Error>> {
 fn cli_no_command_shows_help() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_vb(&[])?;
     let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-    assert!(has_output, "should produce some output");
+    ensure!(has_output, "should produce some output")?;
     Ok(())
 }
 
 #[test]
 fn cli_unknown_command_returns_nonzero() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_vb(&["foobar"])?;
-    assert!(!output.status.success(), "unknown command should fail");
+    ensure!(!output.status.success(), "unknown command should fail")?;
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
+    ensure!(
         stderr.contains("unknown command") || stderr.contains("help"),
         "error output should mention unknown command or help: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn cli_version_short_flag_succeeds() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_vb(&["--version"])?;
-    assert!(output.status.success(), "--version flag should succeed");
+    ensure!(output.status.success(), "--version flag should succeed")?;
     Ok(())
 }
 
 #[test]
 fn cli_version_v_flag_succeeds() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_vb(&["-V"])?;
-    assert!(output.status.success(), "-V flag should succeed");
+    ensure!(output.status.success(), "-V flag should succeed")?;
     Ok(())
 }
 
 #[test]
 fn cli_help_short_flag_succeeds() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_vb(&["--help"])?;
-    assert!(output.status.success(), "--help flag should succeed");
+    ensure!(output.status.success(), "--help flag should succeed")?;
     Ok(())
 }
 
 #[test]
 fn cli_help_h_flag_succeeds() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_vb(&["-h"])?;
-    assert!(output.status.success(), "-h flag should succeed");
+    ensure!(output.status.success(), "-h flag should succeed")?;
     Ok(())
 }
 
 mod run_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_run_without_args_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["run"])?;
-        assert!(!output.status.success(), "run without args should fail");
+        ensure!(!output.status.success(), "run without args should fail")?;
         Ok(())
     }
 
     #[test]
     fn cli_run_missing_input_bin_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["run", "workflow.yaml", "--durability", "none"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "run missing --input-bin should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_run_missing_durability_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["run", "workflow.yaml", "--input-bin", "input.bin"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "run missing --durability should fail"
-        );
+        )?;
         Ok(())
     }
 
@@ -155,11 +159,11 @@ mod run_command {
             "none",
         ])?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             !stderr.contains("missing argument: --db"),
             "durability=none should not require --db: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -173,16 +177,16 @@ mod run_command {
             "--durability",
             "journaled",
         ])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "run with journaled durability without --db should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("missing argument: --db") || stderr.contains("--db"),
             "should report missing --db: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -196,16 +200,16 @@ mod run_command {
             "--durability",
             "strict",
         ])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "run with strict durability without --db should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("missing argument: --db") || stderr.contains("--db"),
             "should report missing --db: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -223,11 +227,11 @@ mod run_command {
             "journal-db",
         ])?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             !stderr.contains("missing argument"),
             "should not fail on missing args: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -241,16 +245,16 @@ mod run_command {
             "--durability",
             "invalid-mode",
         ])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "run with invalid durability should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("unknown durability mode") || stderr.contains("invalid-mode"),
             "should report invalid durability mode: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -266,16 +270,16 @@ mod run_command {
             "--step",
             "5",
         ])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "run with --step but no --step-input should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("missing argument") || stderr.contains("--step-input"),
             "should report missing --step-input: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -294,84 +298,88 @@ mod run_command {
             "step-data.bin",
         ])?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             !stderr.contains("missing argument: --step"),
             "should not fail on step args: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod validate_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_validate_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["validate"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "validate without workflow should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_validate_nonexistent_file_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["validate", "nonexistent-file.yaml"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "validate nonexistent file should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("error reading") || stderr.contains("nonexistent"),
             "should report file error: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod compile_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_compile_without_args_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["compile"])?;
-        assert!(!output.status.success(), "compile without args should fail");
+        ensure!(!output.status.success(), "compile without args should fail")?;
         Ok(())
     }
 
     #[test]
     fn cli_compile_missing_emit_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["compile", "workflow.yaml", "--out", "output.vbir"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "compile missing --emit should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("missing argument") || stderr.contains("--emit"),
             "should report missing --emit: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_compile_missing_out_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["compile", "workflow.yaml", "--emit", "ir"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "compile missing --out should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("missing argument") || stderr.contains("--out"),
             "should report missing --out: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -385,73 +393,77 @@ mod compile_command {
             "--out",
             "output.vbir",
         ])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "compile with unknown emit target should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("unknown emit target") || stderr.contains("wasm"),
             "should report unknown emit target: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod verify_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_verify_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["verify"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "verify without workflow should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_verify_unknown_profile_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["verify", "workflow.yaml", "--profile", "thorough"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "verify with unknown profile should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("unknown verify profile") || stderr.contains("thorough"),
             "should report unknown profile: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod lifecycle_commands {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_cancel_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["cancel"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "cancel without run_id should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_cancel_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["cancel", "42"])?;
-        assert!(!output.status.success(), "cancel without --db should fail");
+        ensure!(!output.status.success(), "cancel without --db should fail")?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("missing argument") || stderr.contains("--db"),
             "should report missing --db: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -466,58 +478,60 @@ mod lifecycle_commands {
             "--reason",
             &long_reason,
         ])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "cancel with reason > 256 chars should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("256") || stderr.contains("reason"),
             "should report reason length error: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_retry_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["retry"])?;
-        assert!(!output.status.success(), "retry without run_id should fail");
+        ensure!(!output.status.success(), "retry without run_id should fail")?;
         Ok(())
     }
 
     #[test]
     fn cli_retry_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["retry", "42"])?;
-        assert!(!output.status.success(), "retry without --db should fail");
+        ensure!(!output.status.success(), "retry without --db should fail")?;
         Ok(())
     }
 
     #[test]
     fn cli_resume_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["resume"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "resume without run_id should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_resume_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["resume", "42"])?;
-        assert!(!output.status.success(), "resume without --db should fail");
+        ensure!(!output.status.success(), "resume without --db should fail")?;
         Ok(())
     }
 }
 
 mod answer_command {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
 
     #[test]
     fn cli_answer_without_args_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["answer"])?;
-        assert!(!output.status.success(), "answer without args should fail");
+        ensure!(!output.status.success(), "answer without args should fail")?;
         Ok(())
     }
 
@@ -533,32 +547,34 @@ mod answer_command {
             "--db",
             "journal-db",
         ])?;
-        assert_eq!(output.status.code(), Some(2));
-        assert!(output.stdout.is_empty());
+        try_assert_eq!(output.status.code(), Some(2))?;
+        ensure!(output.stdout.is_empty())?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.starts_with("unknown flag for answer: --step\n\n"),
             "should reject the legacy selector: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod trace_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_trace_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["trace"])?;
-        assert!(!output.status.success(), "trace without run_id should fail");
+        ensure!(!output.status.success(), "trace without run_id should fail")?;
         Ok(())
     }
 
     #[test]
     fn cli_trace_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["trace", "7"])?;
-        assert!(!output.status.success(), "trace without --db should fail");
+        ensure!(!output.status.success(), "trace without --db should fail")?;
         Ok(())
     }
 
@@ -572,99 +588,105 @@ mod trace_command {
             "--unknown-flag",
             "value",
         ])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "trace with unknown filter should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("unknown") || stderr.contains("trace"),
             "should report unknown flag: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod diff_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_diff_without_both_run_ids_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["diff", "1"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "diff with only one run_id should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_diff_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["diff", "1", "2"])?;
-        assert!(!output.status.success(), "diff without --db should fail");
+        ensure!(!output.status.success(), "diff without --db should fail")?;
         Ok(())
     }
 }
 
 mod workflow_commands {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_simulate_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["simulate"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "simulate without workflow should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_graph_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["graph"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "graph without workflow should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_explain_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["explain"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "explain without workflow should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_bench_run_without_workflow_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["bench-run"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "bench-run without workflow should fail"
-        );
+        )?;
         Ok(())
     }
 }
 
 mod doctor_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_doctor_without_db_runs() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["doctor"])?;
         let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-        assert!(has_output, "doctor should produce output");
+        ensure!(has_output, "doctor should produce output")?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             !stderr.contains("missing argument: --db"),
             "doctor should not require --db: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -687,11 +709,11 @@ mod doctor_command {
     fn cli_doctor_with_db_runs() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["doctor", "--db", "nonexistent-db"])?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             !stderr.contains("missing argument"),
             "doctor with --db should not fail on arg parsing: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
     fn assert_vb_success(output: &Output, expect_stdout: fn(&str) -> bool) {
@@ -716,91 +738,97 @@ mod doctor_command {
 }
 
 mod ipc_serve_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_ipc_serve_without_socket_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["ipc-serve", "--db", "journal-db"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "ipc-serve without --socket should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("missing argument") || stderr.contains("--socket"),
             "should report missing --socket: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_ipc_serve_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["ipc-serve", "--socket", "/tmp/socket"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "ipc-serve without --db should fail"
-        );
+        )?;
         Ok(())
     }
 }
 
 mod inspect_events_replay {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_inspect_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["inspect"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "inspect without run_id should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_inspect_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["inspect", "42"])?;
-        assert!(!output.status.success(), "inspect without --db should fail");
+        ensure!(!output.status.success(), "inspect without --db should fail")?;
         Ok(())
     }
 
     #[test]
     fn cli_events_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["events"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "events without run_id should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_events_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["events", "42"])?;
-        assert!(!output.status.success(), "events without --db should fail");
+        ensure!(!output.status.success(), "events without --db should fail")?;
         Ok(())
     }
 
     #[test]
     fn cli_replay_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["replay"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "replay without run_id should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_replay_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["replay", "42"])?;
-        assert!(!output.status.success(), "replay without --db should fail");
+        ensure!(!output.status.success(), "replay without --db should fail")?;
         Ok(())
     }
 }
 
 mod submit_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
@@ -813,13 +841,13 @@ mod submit_command {
             "--durability",
             "journaled",
         ])?;
-        assert!(!output.status.success(), "submit without --db should fail");
+        ensure!(!output.status.success(), "submit without --db should fail")?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("missing argument") || stderr.contains("--db"),
             "should report missing --db: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -836,47 +864,51 @@ mod submit_command {
             "journal-db",
         ])?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             !stderr.contains("missing argument"),
             "should not fail on missing args: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod incident_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_incident_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["incident"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "incident without run_id should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_incident_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["incident", "42"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "incident without --db should fail"
-        );
+        )?;
         Ok(())
     }
 }
 
 mod agent_context_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_agent_context_without_args_succeeds() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["agent-context"])?;
         let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-        assert!(has_output, "agent-context should produce output");
+        ensure!(has_output, "agent-context should produce output")?;
         Ok(())
     }
 
@@ -884,85 +916,89 @@ mod agent_context_command {
     fn cli_agent_context_with_deliver_succeeds() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["agent-context", "--deliver", "file:test.jsonl"])?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             !stderr.contains("unknown flag"),
             "should not fail on --deliver flag: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod action_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_action_list_succeeds() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["action", "list"])?;
         let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-        assert!(has_output, "action list should produce output");
+        ensure!(has_output, "action list should produce output")?;
         Ok(())
     }
 
     #[test]
     fn cli_action_inspect_without_id_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["action", "inspect"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "action inspect without id should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_action_inspect_invalid_id_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["action", "inspect", "not-a-number"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "action inspect with invalid id should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("invalid action id") || stderr.contains("not-a-number"),
             "should report invalid action id: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_action_unknown_subcommand_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["action", "unknown"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "action with unknown subcommand should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("unknown action command") || stderr.contains("unknown"),
             "should report unknown action command: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod system_status_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_system_without_subcommand_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["system"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "system without subcommand should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("system subcommand") || stderr.contains("missing"),
             "should report missing system subcommand: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -970,111 +1006,115 @@ mod system_status_command {
     fn cli_system_status_succeeds() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["system", "status"])?;
         let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-        assert!(has_output, "system status should produce output");
+        ensure!(has_output, "system status should produce output")?;
         Ok(())
     }
 
     #[test]
     fn cli_system_status_unknown_profile_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["system", "status", "--profile", "deep"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "system status with unknown profile should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("unknown profile") || stderr.contains("deep"),
             "should report unknown profile: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_system_status_unprobed_server_mode_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["system", "status", "--server", "strict"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "system status with strict server mode should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("server mode") || stderr.contains("strict"),
             "should report unprobed server mode: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod status_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_status_without_args_succeeds() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["status"])?;
         let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-        assert!(has_output, "status should produce output");
+        ensure!(has_output, "status should produce output")?;
         Ok(())
     }
 
     #[test]
     fn cli_status_queue_depth_out_of_range_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["status", "--queue-depth", "1025"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "status with queue-depth > 1024 should fail"
-        );
+        )?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             stderr.contains("1024") || stderr.contains("queue-depth"),
             "should report out of range: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_status_active_runs_out_of_range_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["status", "--active-runs", "1025"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "status with active-runs > 1024 should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_status_non_numeric_arg_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["status", "--queue-depth", "many"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "status with non-numeric value should fail"
-        );
+        )?;
         Ok(())
     }
 }
 
 mod ai_context_command {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_ai_context_without_run_id_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["ai-context"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "ai-context without run_id should fail"
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_ai_context_without_db_fails() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["ai-context", "42"])?;
-        assert!(
+        ensure!(
             !output.status.success(),
             "ai-context without --db should fail"
-        );
+        )?;
         Ok(())
     }
 
@@ -1082,27 +1122,29 @@ mod ai_context_command {
     fn cli_ai_context_with_all_args_passes_parsing() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["ai-context", "42", "--db", "journal-db"])?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             !stderr.contains("missing argument"),
             "should not fail on missing args: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod output_format {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_validate_accepts_emit_yaml() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["validate", "--emit", "yaml", "workflow.yaml"])?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             !stderr.contains("unknown emit mode"),
             "should accept --emit yaml: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 
@@ -1118,35 +1160,37 @@ mod output_format {
             "--json",
         ])?;
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
+        ensure!(
             !stderr.contains("unknown flag"),
             "should accept --json: {}",
             stderr
-        );
+        )?;
         Ok(())
     }
 }
 
 mod subcommand_help {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
     fn cli_run_with_help_flag_shows_help() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["run", "--help"])?;
-        assert!(output.status.success(), "run --help should succeed");
+        ensure!(output.status.success(), "run --help should succeed")?;
         let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(
+        ensure!(
             stdout.contains("run") || stdout.contains("workflow"),
             "help output should mention run: {}",
             stdout
-        );
+        )?;
         Ok(())
     }
 
     #[test]
     fn cli_validate_with_h_flag_shows_help() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["validate", "-h"])?;
-        assert!(output.status.success(), "validate -h should succeed");
+        ensure!(output.status.success(), "validate -h should succeed")?;
         Ok(())
     }
 }

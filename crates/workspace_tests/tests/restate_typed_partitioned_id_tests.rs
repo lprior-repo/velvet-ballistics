@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use proptest::prelude::*;
 use vb_core::{ActionId, RunId, SeqNo, StepIdx, WorkflowId};
 use vb_storage::{
@@ -91,64 +93,66 @@ proptest! {
 }
 
 #[test]
-fn explicit_edges_and_stable_record_kinds_hold() -> Result<(), JournalError> {
+fn explicit_edges_and_stable_record_kinds_hold()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     for run in [1, 0x0102_0304_0506_0708, u64::MAX - 1, u64::MAX] {
         let header = keys::run_header_key(RunId::new(run))?;
-        assert_eq!(&header[1..9], &run.to_be_bytes());
+        try_assert_eq!(&header[1..9], &run.to_be_bytes())?;
     }
     for workflow in [0, 1, 0x0102_0304, u32::MAX - 1, u32::MAX] {
         let key = keys::index_workflow_key(WorkflowId::new(workflow), RunId::new(7))?;
-        assert_eq!(&key[1..5], &workflow.to_be_bytes());
+        try_assert_eq!(&key[1..5], &workflow.to_be_bytes())?;
     }
     for value in [0, 1, 0x0102, u16::MAX - 1, u16::MAX] {
         let key = keys::index_action_key(ActionId::new(value), RunId::new(7), StepIdx::new(value))?;
-        assert_eq!(&key[1..3], &value.to_be_bytes());
-        assert_eq!(&key[11..13], &value.to_be_bytes());
+        try_assert_eq!(&key[1..3], &value.to_be_bytes())?;
+        try_assert_eq!(&key[11..13], &value.to_be_bytes())?;
     }
-    assert_eq!(vb_storage::records::RecordKind::WorkflowSource.id(), 1);
-    assert_eq!(vb_storage::records::RecordKind::CompiledIr.id(), 2);
-    assert_eq!(vb_storage::records::RecordKind::RunHeader.id(), 3);
-    assert_eq!(vb_storage::records::RecordKind::RunAccepted.id(), 10);
-    assert_eq!(vb_storage::records::RecordKind::RunAdmission.id(), 24);
-    assert_eq!(vb_storage::records::RecordKind::RunAnswered.id(), 27);
-    assert_eq!(vb_storage::records::RecordKind::AskTimedOut.id(), 29);
-    assert_eq!(vb_storage::records::RecordKind::Snapshot.id(), 30);
-    assert_eq!(vb_storage::records::RecordKind::WaitResolved.id(), 31);
-    assert_eq!(vb_storage::records::RecordKind::ActionAbandoned.id(), 32);
-    assert_eq!(vb_storage::records::RecordKind::Blob.id(), 40);
-    assert_eq!(vb_storage::records::RecordKind::IndexUpdate.id(), 50);
-    assert_eq!(vb_storage::records::RecordKind::RunInputs.id(), 4);
-    assert_eq!(vb_storage::records::RecordKind::StepSucceeded.id(), 33);
-    assert_eq!(
+    try_assert_eq!(vb_storage::records::RecordKind::WorkflowSource.id(), 1)?;
+    try_assert_eq!(vb_storage::records::RecordKind::CompiledIr.id(), 2)?;
+    try_assert_eq!(vb_storage::records::RecordKind::RunHeader.id(), 3)?;
+    try_assert_eq!(vb_storage::records::RecordKind::RunAccepted.id(), 10)?;
+    try_assert_eq!(vb_storage::records::RecordKind::RunAdmission.id(), 24)?;
+    try_assert_eq!(vb_storage::records::RecordKind::RunAnswered.id(), 27)?;
+    try_assert_eq!(vb_storage::records::RecordKind::AskTimedOut.id(), 29)?;
+    try_assert_eq!(vb_storage::records::RecordKind::Snapshot.id(), 30)?;
+    try_assert_eq!(vb_storage::records::RecordKind::WaitResolved.id(), 31)?;
+    try_assert_eq!(vb_storage::records::RecordKind::ActionAbandoned.id(), 32)?;
+    try_assert_eq!(vb_storage::records::RecordKind::Blob.id(), 40)?;
+    try_assert_eq!(vb_storage::records::RecordKind::IndexUpdate.id(), 50)?;
+    try_assert_eq!(vb_storage::records::RecordKind::RunInputs.id(), 4)?;
+    try_assert_eq!(vb_storage::records::RecordKind::StepSucceeded.id(), 33)?;
+    try_assert_eq!(
         vb_storage::records::RecordKind::ActionScheduledTicket.id(),
         34
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         vb_storage::records::RecordKind::ActionCompletedEnvelope.id(),
         35
-    );
-    assert_eq!(vb_storage::records::RecordKind::RunAdmissionBound.id(), 36);
-    assert_eq!(vb_storage::records::RecordKind::RetryCheckpoint.id(), 37);
-    assert_eq!(vb_storage::records::RecordKind::PolicyDecision.id(), 38);
-    assert_eq!(vb_storage::records::RecordKind::RunAdmissionPinned.id(), 39);
-    assert_eq!(
+    )?;
+    try_assert_eq!(vb_storage::records::RecordKind::RunAdmissionBound.id(), 36)?;
+    try_assert_eq!(vb_storage::records::RecordKind::RetryCheckpoint.id(), 37)?;
+    try_assert_eq!(vb_storage::records::RecordKind::PolicyDecision.id(), 38)?;
+    try_assert_eq!(vb_storage::records::RecordKind::RunAdmissionPinned.id(), 39)?;
+    try_assert_eq!(
         vb_storage::records::RecordKind::RunAdmissionBoundPinned.id(),
         41
-    );
+    )?;
     Ok(())
 }
 
 #[test]
-fn owned_inputs_kind42_is_known_and_index_only() -> Result<(), JournalError> {
+fn owned_inputs_kind42_is_known_and_index_only()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let kind = RecordKind::RunOwnedInputs;
-    assert_eq!(kind.id(), 42);
-    assert_eq!(RecordKind::from_id(42), Some(kind));
-    assert!(!unknown_kind(42));
-    assert!(!kind.is_journal_event());
+    try_assert_eq!(kind.id(), 42)?;
+    try_assert_eq!(RecordKind::from_id(42), Some(kind))?;
+    ensure!(!unknown_kind(42))?;
+    ensure!(!kind.is_journal_event())?;
     let index_magic = vb_storage::constants::MAGIC_INDEX_RECORD;
     let journal_magic = vb_storage::constants::MAGIC_JOURNAL_EVENT;
-    assert!(kind.belongs_to_magic(index_magic));
-    assert!(!kind.belongs_to_magic(journal_magic));
+    ensure!(kind.belongs_to_magic(index_magic))?;
+    ensure!(!kind.belongs_to_magic(journal_magic))?;
     validate_record_kind_family(index_magic, 42)?;
     let header = encode_record_header(
         index_magic,
@@ -162,14 +166,14 @@ fn owned_inputs_kind42_is_known_and_index_only() -> Result<(), JournalError> {
         index_magic,
         vb_storage::constants::MAX_RUN_INPUT_BYTES,
     )?;
-    assert_eq!(decoded.record_kind, 42);
-    assert!(matches!(
+    try_assert_eq!(decoded.record_kind, 42)?;
+    ensure!(matches!(
         validate_record_kind_family(journal_magic, 42),
         Err(JournalError::RecordKindFamilyMismatch { magic, kind: 42 }) if magic == journal_magic
-    ));
-    assert!(matches!(
+    ))?;
+    ensure!(matches!(
         encode_record_header(journal_magic, kind, 7, &[], 0),
         Err(JournalError::RecordKindFamilyMismatch { magic, kind: 42 }) if magic == journal_magic
-    ));
+    ))?;
     Ok(())
 }

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::collections::BTreeSet;
 
 use vb_core::{CapabilitySet, RunId, RuntimePolicy, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
@@ -107,12 +109,12 @@ fn recover_runtime_summary_includes_pre_snapshot_events() -> Result<(), Box<dyn 
     let hydration = recover_runtime_summary(&journal, run)?;
     match hydration {
         RecoveryHydration::Summary(summary) => {
-            assert_eq!(summary.run, run);
-            assert_eq!(summary.workflow, Some(wf));
-            assert_eq!(summary.steps_started, 1);
-            assert_eq!(summary.steps_succeeded, 1);
-            assert_eq!(summary.first_seq, EventSeq::new(0));
-            assert_eq!(summary.last_seq, EventSeq::new(2));
+            try_assert_eq!(summary.run, run)?;
+            try_assert_eq!(summary.workflow, Some(wf))?;
+            try_assert_eq!(summary.steps_started, 1)?;
+            try_assert_eq!(summary.steps_succeeded, 1)?;
+            try_assert_eq!(summary.first_seq, EventSeq::new(0))?;
+            try_assert_eq!(summary.last_seq, EventSeq::new(2))?;
         }
         other => return Err(format!("expected Summary hydration, got {other:?}").into()),
     }
@@ -140,7 +142,7 @@ fn recover_runtime_summary_with_expected_sees_pre_snapshot_finish()
         result: SlotIdx::new(0),
     };
     let hydration = recover_runtime_summary_with_expected(&journal, run, expected)?;
-    assert_eq!(hydration.summary().terminal, Some(expected));
+    try_assert_eq!(hydration.summary().terminal, Some(expected))?;
     Ok(())
 }
 
@@ -156,10 +158,10 @@ fn recover_runtime_frame_seed_includes_pre_snapshot_events()
     journal.put_snapshot(&make_snapshot(run, 2, wf))?;
 
     let seed = recover_runtime_frame_seed(&journal, run)?;
-    assert_eq!(seed.summary.workflow, Some(wf));
-    assert_eq!(seed.summary.steps_started, 1);
-    assert_eq!(seed.summary.steps_succeeded, 1);
-    assert_eq!(seed.summary.first_seq, EventSeq::new(0));
+    try_assert_eq!(seed.summary.workflow, Some(wf))?;
+    try_assert_eq!(seed.summary.steps_started, 1)?;
+    try_assert_eq!(seed.summary.steps_succeeded, 1)?;
+    try_assert_eq!(seed.summary.first_seq, EventSeq::new(0))?;
     Ok(())
 }
 
@@ -176,9 +178,9 @@ fn recover_run_admission_finds_pre_snapshot_admission_event()
     journal.put_snapshot(&make_snapshot(run, 2, wf))?;
 
     let admission = recover_run_admission(&journal, run)?
-        .ok_or_else(|| "expected Some(RecoveredRunAdmission), got None")?;
-    assert_eq!(admission.run_id, run);
-    assert_eq!(admission.artifact_digest, artifact);
+        .ok_or("expected Some(RecoveredRunAdmission), got None")?;
+    try_assert_eq!(admission.run_id, run)?;
+    try_assert_eq!(admission.artifact_digest, artifact)?;
     Ok(())
 }
 
@@ -199,9 +201,9 @@ fn recover_all_incomplete_runs_finds_pre_snapshot_events_per_run()
     }
 
     let incomplete = recover_all_incomplete_runs(&journal)?;
-    assert_eq!(incomplete.len(), 2);
+    try_assert_eq!(incomplete.len(), 2)?;
     let runs: BTreeSet<RunId> = incomplete.iter().map(|h| h.summary().run).collect();
-    assert!(runs.contains(&run_a));
-    assert!(runs.contains(&run_b));
+    ensure!(runs.contains(&run_a))?;
+    ensure!(runs.contains(&run_b))?;
     Ok(())
 }

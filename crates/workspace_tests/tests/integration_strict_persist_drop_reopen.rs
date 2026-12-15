@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use tempfile::TempDir;
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::EventSeq;
@@ -30,17 +32,17 @@ fn strict_persist_drop_reopen_single_run_density() -> TestResult {
 
     let reader = ReadOnlyJournal::open_inspect_view(dir.path())?;
     let replayed = reader.events_for_run(run)?;
-    assert_eq!(
+    try_assert_eq!(
         u64::try_from(replayed.len())?,
         event_count,
         "fresh handle must surface every strictly committed event"
-    );
+    )?;
     for (index, event) in replayed.iter().enumerate() {
-        assert_eq!(
+        try_assert_eq!(
             event.seq().get(),
             u64::try_from(index)?,
             "replay sequence must be dense and zero-indexed"
-        );
+        )?;
     }
 
     Ok(())
@@ -72,11 +74,11 @@ fn strict_persist_drop_reopen_multiple_runs_isolated() -> TestResult {
     let reader = ReadOnlyJournal::open_inspect_view(dir.path())?;
     for run in [run_a, run_b, run_c] {
         let replayed = reader.events_for_run(run)?;
-        assert_eq!(
+        try_assert_eq!(
             u64::try_from(replayed.len())?,
             events_per_run,
             "fresh handle must surface every strictly committed event for {run:?}"
-        );
+        )?;
     }
 
     Ok(())
@@ -113,17 +115,17 @@ fn strict_persist_drop_reopen_repeated_cycles() -> TestResult {
 
     let reader = ReadOnlyJournal::open_inspect_view(dir.path())?;
     let replayed = reader.events_for_run(run)?;
-    assert_eq!(
+    try_assert_eq!(
         u64::try_from(replayed.len())?,
         total_committed,
         "fresh handle after {cycle_count} cycles must replay every event"
-    );
+    )?;
     for (index, event) in replayed.iter().enumerate() {
-        assert_eq!(
+        try_assert_eq!(
             event.seq().get(),
             u64::try_from(index)?,
             "replay sequence must be dense across cycles"
-        );
+        )?;
     }
 
     Ok(())

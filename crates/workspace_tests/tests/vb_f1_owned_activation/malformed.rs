@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{Case, TestResult};
 use vb_core::{RuntimePolicy, WorkflowDigest};
 use vb_runtime::RuntimeError;
@@ -14,15 +16,15 @@ fn rejected(case: &Case) -> TestResult<RuntimeError> {
         .activate_owned_submission(case.run, case.source.digest)
         .err()
         .ok_or("invalid durable state was activated")?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.pending_boundary_snapshot(8).command_queue_depth(),
         0
-    );
-    assert!(matches!(
+    )?;
+    ensure!(matches!(
         runtime.inspect_run_state(case.run),
         Err(RuntimeError::RunNotFound)
-    ));
-    assert_eq!(journal.events_for_run_full(case.run)?, before);
+    ))?;
+    try_assert_eq!(journal.events_for_run_full(case.run)?, before)?;
     Ok(error)
 }
 
@@ -42,10 +44,10 @@ fn historical_unbound_and_wrong_complete_input_binding_are_refused() -> TestResu
             *input_digest = binding;
             Ok(())
         })?;
-        assert!(
+        ensure!(
             matches!(rejected(&case)?, RuntimeError::StorageJournalAppend { source }
             if matches!(*source, vb_storage::JournalError::OwnedInputs(vb_storage::OwnedInputError::AdmissionMismatch)))
-        );
+        )?;
     }
     Ok(())
 }
@@ -66,10 +68,10 @@ fn wrong_artifact_receipt_and_missing_actual_artifact_are_refused() -> TestResul
         *artifact_digest = WorkflowDigest::from_bytes([6; 32]);
         Ok(())
     })?;
-    assert!(matches!(
+    ensure!(matches!(
         rejected(&case)?,
         RuntimeError::AdmissionArtifactNotFound { .. }
-    ));
+    ))?;
     let case = Case::new(false, RuntimePolicy::Strict)?;
     let key = vb_storage::keys::compiled_ir_key(case.artifact.digest.as_bytes())?;
     wire::replace(
@@ -78,10 +80,10 @@ fn wrong_artifact_receipt_and_missing_actual_artifact_are_refused() -> TestResul
         &key,
         None,
     )?;
-    assert!(matches!(
+    ensure!(matches!(
         rejected(&case)?,
         RuntimeError::AdmissionArtifactNotFound { .. }
-    ));
+    ))?;
     Ok(())
 }
 
@@ -97,12 +99,12 @@ fn missing_and_corrupt_owned_payload_cannot_create_partial_authority() -> TestRe
             payload,
         )?;
         let error = rejected(&case)?;
-        assert!(matches!(
+        ensure!(matches!(
             error,
             RuntimeError::UnsupportedOperation {
                 operation: "owned_activation_requires_retained_owned_inputs"
             } | RuntimeError::StorageJournalAppend { .. }
-        ));
+        ))?;
     }
     Ok(())
 }
@@ -126,10 +128,10 @@ fn actual_source_bytes_are_checked_not_just_digest_fields() -> TestResult {
         &key,
         Some(bytes),
     )?;
-    assert!(
+    ensure!(
         matches!(rejected(&case)?, RuntimeError::StorageJournalAppend { source }
         if matches!(*source, vb_storage::JournalError::PayloadDigestMismatch))
-    );
+    )?;
     Ok(())
 }
 
@@ -156,15 +158,15 @@ fn strict_artifact_cannot_upgrade_unpinned_or_non_strict_admission() -> TestResu
         })?;
         let error = rejected(&case)?;
         if change_policy {
-            assert!(
+            ensure!(
                 matches!(error, RuntimeError::StorageJournalAppend { source }
                 if matches!(*source, vb_storage::JournalError::OwnedInputs(vb_storage::OwnedInputError::IdentityMismatch)))
-            );
+            )?;
         } else {
-            assert!(
+            ensure!(
                 matches!(error, RuntimeError::StorageJournalAppend { source }
                 if matches!(*source, vb_storage::JournalError::OwnedInputs(vb_storage::OwnedInputError::AdmissionMismatch)))
-            );
+            )?;
         }
     }
     Ok(())
@@ -177,7 +179,7 @@ fn unsupported_owned_version_and_complete_digest_corruption_are_refused() -> Tes
         wire::owned_payload(&case, |bytes| {
             if wrong_version {
                 let version = bytes.first_mut().ok_or("version missing")?;
-                assert_eq!(*version, 2);
+                try_assert_eq!(*version, 2)?;
                 *version = 3;
             } else {
                 *bytes.last_mut().ok_or("digest missing")? ^= 1;
@@ -186,15 +188,15 @@ fn unsupported_owned_version_and_complete_digest_corruption_are_refused() -> Tes
         })?;
         let error = rejected(&case)?;
         if wrong_version {
-            assert!(
+            ensure!(
                 matches!(error, RuntimeError::StorageJournalAppend { source }
                 if matches!(*source, vb_storage::JournalError::OwnedInputs(vb_storage::OwnedInputError::UnsupportedVersion { version: 3 })))
-            );
+            )?;
         } else {
-            assert!(
+            ensure!(
                 matches!(error, RuntimeError::StorageJournalAppend { source }
                 if matches!(*source, vb_storage::JournalError::OwnedInputs(vb_storage::OwnedInputError::DigestMismatch)))
-            );
+            )?;
         }
     }
     Ok(())

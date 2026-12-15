@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_compile::compile_workflow;
 use vb_core::{
     CapabilitySet, CompiledNodeKind, CompiledWorkflow, ConstValue, RunFrame, RunId, SlotIdx,
@@ -86,16 +88,16 @@ impl SourceRun {
                 .frame
                 .read_taint(slot)
                 .map_err(|error| format!("sentinel {expected} taint unreadable: {error:?}"))?;
-            assert_eq!(
+            try_assert_eq!(
                 *value,
                 SlotValue::I64(expected),
                 "source output {expected} was clobbered"
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 taint,
                 Taint::Clean,
                 "source output {expected} taint changed"
-            );
+            )?;
         }
         Ok(())
     }
@@ -104,16 +106,13 @@ impl SourceRun {
         let events = self.evidence.drain();
         let mut values = Vec::new();
         for event in events {
-            if let EvidenceEvent::StepSucceeded { step, .. } = event {
-                if let Some(node) = self.workflow.node(step) {
-                    if let CompiledNodeKind::SetConst { value } = &node.kind {
-                        if let Some(&ConstValue::I64(v)) = self.workflow.constant(*value) {
-                            if v == 7 || v == 11 {
-                                values.push(v);
-                            }
-                        }
-                    }
-                }
+            if let EvidenceEvent::StepSucceeded { step, .. } = event
+                && let Some(node) = self.workflow.node(step)
+                && let CompiledNodeKind::SetConst { value } = &node.kind
+                && let Some(&ConstValue::I64(v)) = self.workflow.constant(*value)
+                && (v == 7 || v == 11)
+            {
+                values.push(v);
             }
         }
         values
@@ -123,15 +122,15 @@ impl SourceRun {
 fn assert_multistep_repeat(max_attempts: u64, expected_body: &[i64]) -> Result<(), String> {
     let mut run = SourceRun::new(&repeat_source(max_attempts))?;
     let original = run.workflow.to_parts();
-    assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)));
+    try_assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)))?;
     run.assert_sentinels()?;
     let body_values = run.body_step_values();
-    assert_eq!(body_values, expected_body, "body step value sequence");
-    assert_eq!(
+    try_assert_eq!(body_values, expected_body, "body step value sequence")?;
+    try_assert_eq!(
         run.workflow.to_parts(),
         original,
         "compiled IR was modified during execution"
-    );
+    )?;
     Ok(())
 }
 

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
 use std::sync::Arc;
 
 use vb_core::AggregateResourceBudget;
@@ -72,7 +74,7 @@ fn forged_policy_pin_rejected_before_recovery_mutation() -> TestResult {
 
     let real_policy_digest = artifact.policy_digest;
     let wrong_pin = WorkflowDigest::from_bytes([0xFFu8; 32]);
-    assert_ne!(real_policy_digest, wrong_pin);
+    try_assert_ne!(real_policy_digest, wrong_pin)?;
 
     let journal = open_journal(temp.path())?;
     let started_millis = u64::try_from(
@@ -126,11 +128,11 @@ fn forged_policy_pin_rejected_before_recovery_mutation() -> TestResult {
     append_events(&journal, &forged_events)?;
 
     let journal_before = vb_storage::read_run_events(&journal, run)?;
-    assert_eq!(
+    try_assert_eq!(
         journal_before.len(),
         6,
         "forged journal has current admission plus pending ask events"
-    );
+    )?;
 
     drop(journal);
 
@@ -145,76 +147,80 @@ fn forged_policy_pin_rejected_before_recovery_mutation() -> TestResult {
 
     let register = FjallRegister::open(&temp.path().join("register"), 8)?;
 
-    assert_eq!(
+    try_assert_eq!(
         register.effect_count()?,
         0,
         "register must be clean before recovery"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         register.value(scope())?,
         None,
         "register must have no value before recovery"
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.recover_product(run),
         Err(vb_runtime::RuntimeError::RecoveryCannotResume {
             reason: String::from("admission_policy_pin_mismatch")
         })
-    );
+    )?;
 
     let journal_after_product = vb_storage::read_run_events(&journal, run)?;
-    assert_eq!(
-        journal_before, journal_after_product,
+    try_assert_eq!(
+        journal_before,
+        journal_after_product,
         "recover_product with forged policy pin must leave journal unmodified"
-    );
+    )?;
 
     let pending_after_product = runtime.pending_boundary_snapshot(8);
-    assert_eq!(
-        pending_before, pending_after_product,
+    try_assert_eq!(
+        pending_before,
+        pending_after_product,
         "recover_product with forged policy pin must leave pending state unmodified"
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         register.effect_count()?,
         0,
         "recover_product with forged pin must produce zero register effects"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         register.value(scope())?,
         None,
         "recover_product with forged pin must not set scope value"
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.recover_and_resume(run),
         Err(vb_runtime::RuntimeError::RecoveryCannotResume {
             reason: String::from("admission_policy_pin_mismatch")
         })
-    );
+    )?;
 
     let journal_after_resume = vb_storage::read_run_events(&journal, run)?;
-    assert_eq!(
-        journal_before, journal_after_resume,
+    try_assert_eq!(
+        journal_before,
+        journal_after_resume,
         "recover_and_resume with forged policy pin must leave journal unmodified"
-    );
+    )?;
 
     let pending_after_resume = runtime.pending_boundary_snapshot(8);
-    assert_eq!(
-        pending_before, pending_after_resume,
+    try_assert_eq!(
+        pending_before,
+        pending_after_resume,
         "recover_and_resume with forged policy pin must leave pending state unmodified"
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         register.effect_count()?,
         0,
         "recover_and_resume with forged pin must produce zero register effects"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         register.value(scope())?,
         None,
         "recover_and_resume with forged pin must not set scope value"
-    );
+    )?;
 
     drop(register);
     drop(runtime);

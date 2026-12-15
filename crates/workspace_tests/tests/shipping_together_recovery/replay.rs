@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 use vb_compile::compile_workflow;
 use vb_core::replay::step::ReplayAction;
@@ -30,21 +32,22 @@ fn replay_engine_matches_live_together_slots_and_counters() -> TestResult {
     let replayed = engine
         .replay_frame_up_to(target, &mut store)
         .map_err(|error| format!("replay failed: {error:?}"))?;
-    assert_eq!(replayed.pc(), live_state.frame.pc(), "replay pc parity");
-    assert_eq!(
+    try_assert_eq!(replayed.pc(), live_state.frame.pc(), "replay pc parity")?;
+    try_assert_eq!(
         replayed.executed(),
         live_state.frame.executed(),
         "replay executed-counter parity"
-    );
+    )?;
     let replayed_values = list_value(&store, *replayed.read_slot(result_slot)?)?;
-    assert_eq!(
-        replayed_values, live_values,
+    try_assert_eq!(
+        replayed_values,
+        live_values,
         "replay reconstructs join order and values"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         list_taints(&store, *replayed.read_slot(result_slot)?)?,
         list_taints(&live_state.store, *live_state.frame.read_slot(result_slot)?)?
-    );
+    )?;
     Ok(())
 }
 
@@ -64,7 +67,7 @@ fn replay_steps_preserve_together_join_order_and_taints() -> TestResult {
     let mut live_store = initial_store.clone();
     let mut evidence = EvidenceCollector::new();
     let mut collect = CollectStates::new();
-    assert_eq!(
+    try_assert_eq!(
         drive_deterministic_full(
             &plan,
             &mut live_frame,
@@ -77,8 +80,8 @@ fn replay_steps_preserve_together_join_order_and_taints() -> TestResult {
             &CapabilitySet::empty(),
             1,
         )?,
-        RuntimeSignal::Finished(live_frame.read_slot(result_slot)?.clone())
-    );
+        RuntimeSignal::Finished(*live_frame.read_slot(result_slot)?)
+    )?;
 
     let mut replayed_frame = initial_frame;
     let mut replayed_store = initial_store;
@@ -101,47 +104,47 @@ fn replay_steps_preserve_together_join_order_and_taints() -> TestResult {
             _ => return Err("unexpected replay action".into()),
         }
     }
-    assert!(
+    ensure!(
         finished,
         "deterministic replay must reach the terminal step"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         replayed_frame.pc(),
         live_frame.pc(),
         "replay and live end at the same step"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         replayed_frame.executed(),
         live_frame.executed(),
         "replay and live execute the same number of transitions"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         replayed_frame.parallel_in_flight(),
         0,
         "replay join releases its reservation"
-    );
+    )?;
 
     let lived = *live_frame.read_slot(result_slot)?;
     let replayed = *replayed_frame.read_slot(result_slot)?;
-    assert_eq!(
+    try_assert_eq!(
         list_value(&replayed_store, replayed)?,
         vec![SlotValue::I64(23), SlotValue::I64(11)],
         "replay preserves branch declaration order and branch values"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         list_value(&replayed_store, replayed)?,
         list_value(&live_store, lived)?,
         "replay join result equals the live join result"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         list_taints(&replayed_store, replayed)?,
         vec![Taint::Secret, Taint::Clean],
         "replay keeps per-item branch taints"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         replayed_frame.read_taint(result_slot)?,
         Taint::Secret,
         "replay join taint is the join of both branch taints"
-    );
+    )?;
     Ok(())
 }

@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use super::super::support::TestResult;
 use super::case::{
     OwnedCase, RUN, action_output, action_step, count, output_for, pending_action, retry_timer,
@@ -41,33 +43,33 @@ fn nested_repeat_retry_reopens_and_matches_uninterrupted_reference() -> TestResu
     let reference_timer = retry_timer(&reference_events, first_reference)?;
     let cold_frame = cold_runtime.inspect_run_state(RUN)?.frame.checkpoint_v1();
     let cold_store = cold_runtime.inspect_run_state(RUN)?.store.checkpoint_v1();
-    assert_eq!(
+    try_assert_eq!(
         cold_frame,
         reference_runtime
             .inspect_run_state(RUN)?
             .frame
             .checkpoint_v1()
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         cold_store,
         reference_runtime
             .inspect_run_state(RUN)?
             .store
             .checkpoint_v1()
-    );
-    assert_eq!(first_cold, first_reference);
+    )?;
+    try_assert_eq!(first_cold, first_reference)?;
     drop(cold_runtime);
     drop(cold_journal);
 
     let (cold_journal, mut cold_runtime) = cold.recover()?;
-    assert_eq!(
+    try_assert_eq!(
         cold_runtime.inspect_run_state(RUN)?.frame.checkpoint_v1(),
         cold_frame
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         cold_runtime.inspect_run_state(RUN)?.store.checkpoint_v1(),
         cold_store
-    );
+    )?;
     let recovered_ticket = wait_for_retry(&mut cold_runtime, &cold_journal, &cold, step, &timer)?;
     let reference_ticket = wait_for_retry(
         &mut reference_runtime,
@@ -76,15 +78,15 @@ fn nested_repeat_retry_reopens_and_matches_uninterrupted_reference() -> TestResu
         step,
         &reference_timer,
     )?;
-    assert!(recovered_ticket.same_invocation(&reference_ticket));
-    assert_eq!(
+    ensure!(recovered_ticket.same_invocation(&reference_ticket))?;
+    try_assert_eq!(
         recovered_ticket.attempt,
         first_cold
             .attempt
             .checked_add(1)
             .ok_or("attempt overflow")?
-    );
-    assert_eq!(recovered_ticket.idempotency_key, first_cold.idempotency_key);
+    )?;
+    try_assert_eq!(recovered_ticket.idempotency_key, first_cold.idempotency_key)?;
     cold_runtime.complete_action_with_output(recovered_ticket, output_for(output_slot, 41)?)?;
     reference_runtime
         .complete_action_with_output(reference_ticket, output_for(output_slot, 41)?)?;
@@ -100,50 +102,50 @@ fn nested_repeat_retry_reopens_and_matches_uninterrupted_reference() -> TestResu
     )?;
     let cold_events = cold_journal.events_for_run_full(RUN)?;
     let reference_events = reference_journal.events_for_run_full(RUN)?;
-    assert_eq!(event_order(&cold_events), event_order(&reference_events));
+    try_assert_eq!(event_order(&cold_events), event_order(&reference_events))?;
     let cold_tickets = action_tickets(&cold_events);
     let reference_tickets = action_tickets(&reference_events);
-    assert_eq!(cold_tickets.len(), reference_tickets.len());
-    assert!(
+    try_assert_eq!(cold_tickets.len(), reference_tickets.len())?;
+    ensure!(
         cold_tickets
             .iter()
             .zip(&reference_tickets)
             .all(|(cold, reference)| cold.same_invocation(reference))
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         completion_values(&cold_events)?,
         completion_values(&reference_events)?
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&cold_events, |event| matches!(
             event,
             JournalEvent::RunFinished { .. }
         )),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&cold_events, |event| matches!(
             event,
             JournalEvent::RunFailedEvent { .. }
         )),
         0
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&cold_events, |event| matches!(
             event,
             JournalEvent::RetryTimerScheduled { .. }
         )),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         super::super::support::run_finished(&cold_events)?,
         (SlotValue::I64(42), Taint::Clean)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         super::super::support::run_finished(&reference_events)?,
         (SlotValue::I64(42), Taint::Clean)
-    );
-    assert_eq!(cold_runtime.counters_snapshot().runs_completed, 1);
+    )?;
+    try_assert_eq!(cold_runtime.counters_snapshot().runs_completed, 1)?;
     Ok(())
 }
 
@@ -157,8 +159,8 @@ fn finish_two_activations(
     second_value: i64,
 ) -> TestResult {
     let second = pending_action(runtime, journal, case, step, bound)?;
-    assert_ne!(second.seq, vb_core::SeqNo::ZERO);
-    assert_eq!(second.capacity, 2);
+    try_assert_ne!(second.seq, vb_core::SeqNo::ZERO)?;
+    try_assert_eq!(second.capacity, 2)?;
     runtime.complete_action_with_output(second, output_for(action_output(case)?, second_value)?)?;
     for _ in 0..bound {
         runtime.tick_all()?;
@@ -167,22 +169,22 @@ fn finish_two_activations(
         }
     }
     let events = journal.events_for_run_full(case.run)?;
-    assert_eq!(
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::ActionScheduledTicket { .. }
         )),
         3
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::ActionCompletedEnvelope { .. }
         )),
         2
-    );
+    )?;
     let values = completion_values(&events)?;
-    assert_eq!(values, vec![first_value, second_value]);
+    try_assert_eq!(values, vec![first_value, second_value])?;
     Ok(())
 }
 

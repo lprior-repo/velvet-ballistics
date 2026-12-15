@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use proptest::prelude::*;
 use vb_compile::{
     CompileError, CompileErrors, YamlCompiler, YamlLimits, check_idempotency_gates,
@@ -695,7 +697,7 @@ proptest! {
 
 #[test]
 fn exhaustive_all_45_idempotency_combinations_agree_between_compile_and_validate()
--> Result<(), ActionNameError> {
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut total: usize = 0;
     let mut accepted: usize = 0;
     let mut rejected: usize = 0;
@@ -712,12 +714,13 @@ fn exhaustive_all_45_idempotency_combinations_agree_between_compile_and_validate
                 let validate_ok = validate_action_idempotency_contract(&contract).is_ok();
                 let validate_static_ok = is_statically_idempotent_contract(&contract).is_ok();
 
-                assert_eq!(compile_ok, compile_gate_ok);
-                assert_eq!(validate_ok, validate_static_ok);
-                assert_eq!(
-                    compile_ok, validate_ok,
+                try_assert_eq!(compile_ok, compile_gate_ok)?;
+                try_assert_eq!(validate_ok, validate_static_ok)?;
+                try_assert_eq!(
+                    compile_ok,
+                    validate_ok,
                     "parity mismatch for ({side_effect:?}, {retry_safety:?}, {idempotency:?})"
-                );
+                )?;
 
                 if compile_ok {
                     accepted = accepted.saturating_add(1);
@@ -729,8 +732,8 @@ fn exhaustive_all_45_idempotency_combinations_agree_between_compile_and_validate
         }
     }
 
-    assert_eq!(total, 45);
-    assert_eq!(accepted, 17);
-    assert_eq!(rejected, 28);
+    try_assert_eq!(total, 45)?;
+    try_assert_eq!(accepted, 17)?;
+    try_assert_eq!(rejected, 28)?;
     Ok(())
 }

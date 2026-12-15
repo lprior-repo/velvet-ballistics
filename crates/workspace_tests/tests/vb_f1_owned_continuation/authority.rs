@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::ensure;
+
 use super::support::{TestResult, at_cut};
 use core::num::NonZeroU16;
 use vb_core::{ActionId, WorkflowDigest};
@@ -22,14 +24,14 @@ fn checked_input_record_requires_the_actual_complete_admission_binding() -> Test
         &fixture.artifact,
         fixture.expected,
     );
-    assert!(matches!(result, Err(RunContinuationError::Storage(error))
-        if matches!(*error, vb_storage::JournalError::OwnedInputs(vb_storage::OwnedInputError::AdmissionMismatch))));
+    ensure!(matches!(result, Err(RunContinuationError::Storage(error))
+        if matches!(*error, vb_storage::JournalError::OwnedInputs(vb_storage::OwnedInputError::AdmissionMismatch))))?;
     if let JournalEvent::RunAdmissionBudget { input_digest, .. }
     | JournalEvent::RunAdmission { input_digest, .. } = &mut admission
     {
         *input_digest = RunInputBinding::Digest(WorkflowDigest::from_bytes([9; 32]));
     }
-    assert!(
+    ensure!(
         ContinuationAuthority::from_owned_record(
             &fixture.record,
             &admission,
@@ -37,7 +39,7 @@ fn checked_input_record_requires_the_actual_complete_admission_binding() -> Test
             fixture.expected,
         )
         .is_err()
-    );
+    )?;
     Ok(())
 }
 
@@ -46,7 +48,7 @@ fn independently_selected_source_attempt_and_prior_sequence_are_checked() -> Tes
     let fixture = at_cut(false)?;
     let mut expected = fixture.expected;
     expected.source_digest = WorkflowDigest::from_bytes([8; 32]);
-    assert!(matches!(
+    ensure!(matches!(
         ContinuationAuthority::from_owned_record(
             &fixture.record,
             &fixture.admission,
@@ -54,7 +56,7 @@ fn independently_selected_source_attempt_and_prior_sequence_are_checked() -> Tes
             expected,
         ),
         Err(RunContinuationError::Identity)
-    ));
+    ))?;
     let authority = fixture.authority()?;
     let checkpoint = RunContinuationV1::capture(&fixture.state, &authority)?;
     let mut wrong = fixture.expected;
@@ -65,10 +67,10 @@ fn independently_selected_source_attempt_and_prior_sequence_are_checked() -> Tes
         &fixture.artifact,
         wrong,
     )?;
-    assert!(matches!(
+    ensure!(matches!(
         checkpoint.validate_against(&authority),
         Err(RunContinuationError::AttemptIdentity)
-    ));
+    ))?;
     wrong = fixture.expected;
     wrong.prior_seq = vb_storage::EventSeq::new(2);
     let authority = ContinuationAuthority::from_owned_record(
@@ -77,10 +79,10 @@ fn independently_selected_source_attempt_and_prior_sequence_are_checked() -> Tes
         &fixture.artifact,
         wrong,
     )?;
-    assert!(matches!(
+    ensure!(matches!(
         checkpoint.validate_against(&authority),
         Err(RunContinuationError::SequenceIdentity)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -97,10 +99,10 @@ fn historical_idempotency_evidence_is_never_discarded_to_fit_hydration() -> Test
         .get_mut("idempotency_attested")
         .ok_or("attestation field missing")? = serde_json::to_value([ActionId::new(1)])?;
     fixture.state.admission = Some(serde_json::from_value(rich)?);
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::capture(&fixture.state, &fixture.authority()?),
         Err(RunContinuationError::Admission)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -109,26 +111,26 @@ fn exact_payload_version_digest_and_consumption_are_enforced() -> TestResult {
     let fixture = at_cut(false)?;
     let authority = fixture.authority()?;
     let checkpoint = RunContinuationV1::capture(&fixture.state, &authority)?;
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::from_bytes(&[2], &authority),
         Err(RunContinuationError::UnsupportedVersion { version: 2 })
-    ));
-    assert!(matches!(
+    ))?;
+    ensure!(matches!(
         RunContinuationV1::from_bytes(&[], &authority),
         Err(RunContinuationError::Codec(_))
-    ));
+    ))?;
     let mut bytes = checkpoint.to_bytes()?;
     bytes.push(0);
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::from_bytes(&bytes, &authority),
         Err(RunContinuationError::TrailingBytes)
-    ));
+    ))?;
     bytes.pop().ok_or("missing trailing byte")?;
     *bytes.last_mut().ok_or("missing digest")? ^= 1;
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::from_bytes(&bytes, &authority),
         Err(RunContinuationError::Digest)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -149,10 +151,10 @@ fn historical_budget_is_never_discarded_to_fit_hydration() -> TestResult {
         .ok_or("budget unexpectedly zero")?;
     *rich.get_mut("budget").ok_or("budget field missing")? = serde_json::to_value(budget)?;
     fixture.state.admission = Some(serde_json::from_value(rich)?);
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::capture(&fixture.state, &fixture.authority()?),
         Err(RunContinuationError::Admission)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -164,7 +166,7 @@ fn run_artifact_and_required_policy_are_independently_checked() -> TestResult {
     let mut wrong_artifact = fixture.expected;
     wrong_artifact.artifact_digest = WorkflowDigest::from_bytes([7; 32]);
     for expected in [wrong_run, wrong_artifact] {
-        assert!(matches!(
+        ensure!(matches!(
             ContinuationAuthority::from_owned_record(
                 &fixture.record,
                 &fixture.admission,
@@ -172,13 +174,13 @@ fn run_artifact_and_required_policy_are_independently_checked() -> TestResult {
                 expected,
             ),
             Err(RunContinuationError::Identity)
-        ));
+        ))?;
     }
     let mut wrong_policy = fixture.expected;
     wrong_policy.policy = vb_core::RuntimePolicy::Relaxed;
-    assert!(matches!(ContinuationAuthority::from_owned_record(
+    ensure!(matches!(ContinuationAuthority::from_owned_record(
         &fixture.record, &fixture.admission, &fixture.artifact, wrong_policy,
     ), Err(RunContinuationError::Storage(error))
-        if matches!(*error, vb_storage::JournalError::ArtifactMalformed)));
+        if matches!(*error, vb_storage::JournalError::ArtifactMalformed)))?;
     Ok(())
 }

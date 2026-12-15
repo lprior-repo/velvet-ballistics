@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::{TAILS, TestResult, indent, repeated, seeded_source};
 use vb_core::{
     CapabilitySet, CompiledNodeKind, RunId, SlotValue, StepBudget, Taint, ValueStore, new_run_frame,
@@ -62,48 +64,48 @@ fn execute_with_secret_source(yaml: &str, quantum: u64, aggregate: bool) -> Test
             &CapabilitySet::empty(),
             1,
         )?;
-        assert_eq!(*frame.read_slot(input)?, SlotValue::List(list));
-        assert_eq!(frame.read_taint(input)?, Taint::Secret);
-        assert_eq!(store.list(list)?, values.as_ref());
-        assert_eq!(
+        try_assert_eq!(*frame.read_slot(input)?, SlotValue::List(list))?;
+        try_assert_eq!(frame.read_taint(input)?, Taint::Secret)?;
+        try_assert_eq!(store.list(list)?, values.as_ref())?;
+        try_assert_eq!(
             store.list_item_with_taint(list, 0)?,
             (SlotValue::I64(3), Taint::Secret)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             store.list_item_with_taint(list, 1)?,
             (SlotValue::I64(5), Taint::DerivedFromSecret)
-        );
-        assert!(
+        )?;
+        ensure!(
             !evidence
                 .drain()
                 .iter()
                 .any(|event| matches!(event, EvidenceEvent::StepFailed { .. }))
-        );
+        )?;
         if let RuntimeSignal::Finished(value) = signal {
-            assert_eq!(value, SlotValue::Bool(true));
+            try_assert_eq!(value, SlotValue::Bool(true))?;
             for node in &original.nodes {
                 if let CompiledNodeKind::RepeatFinish { result } = node.kind {
                     if aggregate {
                         let SlotValue::List(result_list) = *frame.read_slot(result)? else {
                             return Err("repeat did not retain the for_each aggregate".into());
                         };
-                        assert_eq!(store.list(result_list)?, values.as_ref());
+                        try_assert_eq!(store.list(result_list)?, values.as_ref())?;
                         for (index, expected) in values.iter().copied().enumerate() {
-                            assert_eq!(
+                            try_assert_eq!(
                                 store.list_item_with_taint(result_list, u32::try_from(index)?)?,
                                 (expected, Taint::Secret)
-                            );
+                            )?;
                         }
                     } else {
-                        assert_eq!(*frame.read_slot(result)?, SlotValue::I64(7));
+                        try_assert_eq!(*frame.read_slot(result)?, SlotValue::I64(7))?;
                     }
-                    assert_eq!(frame.read_taint(result)?, Taint::Secret);
+                    try_assert_eq!(frame.read_taint(result)?, Taint::Secret)?;
                 }
             }
-            assert_eq!(plan.to_parts(), original);
+            try_assert_eq!(plan.to_parts(), original)?;
             return Ok(());
         }
-        assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+        try_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted)?;
     }
     Err("workflow did not finish".into())
 }
@@ -181,7 +183,7 @@ fn reduce_does_not_inherit_an_ancestor_as_its_required_body_value() -> TestResul
             continue;
         }
         let result = vb_compile::compile_workflow(yaml.as_bytes());
-        assert!(
+        ensure!(
             matches!(result, Err(vb_compile::CompileErrors(ref errors)) if errors.iter().any(|error| matches!(
                 error,
                 vb_compile::CompileError::StepFieldShape {
@@ -189,7 +191,7 @@ fn reduce_does_not_inherit_an_ancestor_as_its_required_body_value() -> TestResul
                 }
             ))),
             "{result:?}"
-        );
+        )?;
     }
     Ok(())
 }

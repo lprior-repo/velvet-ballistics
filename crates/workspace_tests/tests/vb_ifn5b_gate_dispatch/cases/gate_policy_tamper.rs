@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 #[path = "gate_policy_tamper_journal.rs"]
 mod journal;
@@ -203,13 +205,13 @@ fn assert_policy_rejected(
             _ => None,
         })
         .ok_or("decision missing after codec roundtrip")?;
-    assert!(gate.is_structurally_valid());
-    assert!(record.is_structurally_valid());
-    assert_eq!(record.bound_receipt.as_ref(), Some(approval));
-    assert_eq!(
+    ensure!(gate.is_structurally_valid())?;
+    ensure!(record.is_structurally_valid())?;
+    try_assert_eq!(record.bound_receipt.as_ref(), Some(approval))?;
+    try_assert_eq!(
         vb_runtime::manual_gate::verify_bound_receipt(approval, gate)?,
         true
-    );
+    )?;
     let input = GateDecisionInput {
         gate: record.record.gate,
         decision: record.record.decision.ok_or("decision missing")?,
@@ -229,7 +231,7 @@ fn assert_policy_rejected(
         "reason" => GateError::ReasonRequired,
         "timeout" => {
             let decided_at_ms = opened_at.checked_add(100).ok_or("decided overflow")?;
-            assert_eq!(record.record.decided_at_ms, decided_at_ms);
+            try_assert_eq!(record.record.decided_at_ms, decided_at_ms)?;
             GateError::DecisionAfterTimeout {
                 deadline_ms: opened_at.checked_add(50).ok_or("deadline overflow")?,
                 decided_at_ms,
@@ -237,7 +239,7 @@ fn assert_policy_rejected(
         }
         _ => return Err("unknown tamper".into()),
     };
-    assert_eq!(
+    try_assert_eq!(
         vb_runtime::manual_gate::evaluate_bound_decision(
             gate,
             opened_at,
@@ -247,6 +249,6 @@ fn assert_policy_rejected(
             &input,
         ),
         Err(expected)
-    );
+    )?;
     Ok(())
 }

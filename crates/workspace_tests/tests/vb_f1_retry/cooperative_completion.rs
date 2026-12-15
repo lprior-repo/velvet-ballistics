@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::{SlotIdx, SlotValue, StepIdx, StepState, Taint, action::ActionOutputReady};
@@ -12,7 +14,7 @@ fn pending_action_with_tail() -> TestResult<(tempfile::TempDir, Arc<FjallJournal
         "  - id: tail_first\n    set: {output: tail_first, value: '1'}\n  - id: tail_second\n    set: {output: tail_second, value: '2'}\n  - id: done\n",
     );
     let workflow = vb_compile::compile_workflow(yaml.as_bytes())?;
-    assert_eq!(workflow.node_count(), 5);
+    try_assert_eq!(workflow.node_count(), 5)?;
     vb_storage::submit_artifact_with_contracts(
         &journal,
         &workflow,
@@ -36,54 +38,54 @@ fn pending_action_with_tail() -> TestResult<(tempfile::TempDir, Arc<FjallJournal
         if runtime.lookup_pending_action_ticket(RUN, 1).is_some() {
             break;
         }
-        assert!(runtime.tick_all()?);
+        ensure!(runtime.tick_all()?)?;
     }
     let issued = ticket(&runtime)?;
-    assert_eq!(issued.attempt, 1);
-    assert_eq!(issued.capacity, 3);
-    assert_eq!(runtime.counters_snapshot().runs_completed, 0);
+    try_assert_eq!(issued.attempt, 1)?;
+    try_assert_eq!(issued.capacity, 3)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 0)?;
     Ok((directory, journal, runtime))
 }
 
 fn assert_finished_once(runtime: &mut Runtime, journal: &FjallJournal) -> TestResult {
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
             .count(),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionCompletedEnvelope { .. }))
             .count(),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::RetryTimerScheduled { .. }))
             .count(),
         0
-    );
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
-    assert!(matches!(runtime.lookup_pending_action_ticket(RUN, 1), None));
+    )?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
+    ensure!(runtime.lookup_pending_action_ticket(RUN, 1).is_none())?;
     for _ in 0..5 {
-        assert!(runtime.tick_all()?);
+        ensure!(runtime.tick_all()?)?;
     }
-    assert_eq!(journal.events_for_run_full(RUN)?, events);
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+    try_assert_eq!(journal.events_for_run_full(RUN)?, events)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     Ok(())
 }
 
@@ -100,17 +102,17 @@ fn one_tick_preserves_pending_continuation_and_idle_ticks_finish_it() -> TestRes
             taint: Taint::Clean,
         },
     )?;
-    assert!(runtime.tick_all()?);
-    assert_eq!(runtime.counters_snapshot().runs_completed, 0);
+    ensure!(runtime.tick_all()?)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 0)?;
     let state = runtime.inspect_run_state(RUN)?;
-    assert_eq!(state.frame.pc(), StepIdx::new(3));
-    assert_eq!(state.frame.step_state(StepIdx::new(3))?, StepState::Pending);
-    assert_eq!(state.frame.read_slot(SlotIdx::new(1))?, &SlotValue::I64(99));
-    assert_eq!(state.frame.read_slot(SlotIdx::new(2))?, &SlotValue::I64(1));
-    assert!(runtime.tick_all()?);
-    assert_eq!(runtime.counters_snapshot().runs_completed, 0);
-    assert_eq!(runtime.inspect_run_state(RUN)?.frame.pc(), StepIdx::new(4));
-    assert!(runtime.tick_all()?);
+    try_assert_eq!(state.frame.pc(), StepIdx::new(3))?;
+    try_assert_eq!(state.frame.step_state(StepIdx::new(3))?, StepState::Pending)?;
+    try_assert_eq!(state.frame.read_slot(SlotIdx::new(1))?, &SlotValue::I64(99))?;
+    try_assert_eq!(state.frame.read_slot(SlotIdx::new(2))?, &SlotValue::I64(1))?;
+    ensure!(runtime.tick_all()?)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 0)?;
+    try_assert_eq!(runtime.inspect_run_state(RUN)?.frame.pc(), StepIdx::new(4))?;
+    ensure!(runtime.tick_all()?)?;
     assert_finished_once(&mut runtime, &journal)
 }
 

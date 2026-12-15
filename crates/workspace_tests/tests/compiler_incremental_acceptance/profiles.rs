@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use vb_core::replay::step::{ReplayAction, ReplayCollectStates, replay_step_with_collect};
 use vb_core::value::ConstValue;
@@ -103,10 +105,10 @@ fn division_by_zero_has_exact_runtime_and_replay_error_variants() -> Result<(), 
         &granted,
         1,
     );
-    assert_eq!(
+    try_assert_eq!(
         runtime_result,
         Err(RuntimeEngineError::Core(CoreError::DivisionByZero))
-    );
+    )?;
     let mut replay_run = RunFrame::new(
         RunId::new(41_706),
         StepIdx::new(0),
@@ -127,7 +129,7 @@ fn division_by_zero_has_exact_runtime_and_replay_error_variants() -> Result<(), 
         &mut replay_states,
     ) {
         Err(vb_core::replay::ReplayError::ExpressionEvalFailed { step }) => {
-            assert_eq!(step, StepIdx::new(0));
+            try_assert_eq!(step, StepIdx::new(0))?;
         }
         Err(error) => return Err(format!("unexpected typed replay error: {error:?}")),
         Ok(_) => return Err("division by zero unexpectedly replayed successfully".to_owned()),

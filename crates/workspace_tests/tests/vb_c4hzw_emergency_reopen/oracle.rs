@@ -90,10 +90,10 @@ pub(super) fn compute_expected_input_digest(
     hash_input_domain(&mut hasher, &input_bytes);
     hash_taint_domain(&mut hasher, taint_byte);
     hash_ticket_domain_prefix(&mut hasher);
-    hash_run_field(&mut hasher, u64::from(ticket.run.get()));
-    hash_step_field(&mut hasher, u16::from(ticket.step.get()));
+    hash_run_field(&mut hasher, ticket.run.get());
+    hash_step_field(&mut hasher, ticket.step.get());
     hash_seq_field(&mut hasher, ticket.seq.get());
-    hash_action_field(&mut hasher, u16::from(ticket.action.get()));
+    hash_action_field(&mut hasher, ticket.action.get());
     hash_run_attempt_field(&mut hasher, ticket.run_attempt);
     hash_attempt_field(&mut hasher, ticket.attempt);
     hash_idempotency_key_field(&mut hasher, ticket.idempotency_key);

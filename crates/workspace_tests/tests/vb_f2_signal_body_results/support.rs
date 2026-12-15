@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::{num::NonZeroUsize, sync::Arc, time::Instant};
 use vb_core::{CompiledNodeKind as K, RunId, RuntimePolicy, SlotValue, Taint};
 use vb_runtime::{
@@ -64,19 +66,19 @@ pub(super) fn execute_compiled(
     let mut tickets = Vec::new();
     for _ in 0..512 {
         runtime.tick_all()?;
-        assert_eq!(
+        try_assert_eq!(
             runtime.counters_snapshot().runs_failed,
             0,
             "{:?}",
             journal.snapshot()?
-        );
+        )?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
         let mut answered = false;
         for &step in &ask_steps {
             if let Some(ticket) = runtime.lookup_pending_ask_ticket(run, step) {
-                assert!(!tickets.contains(&ticket));
+                ensure!(!tickets.contains(&ticket))?;
                 let answer =
                     SlotValue::I64(73_i64.checked_add(i64::try_from(asks)?).ok_or("answer")?);
                 runtime.answer_ask(AskAnswer::new(
@@ -95,13 +97,13 @@ pub(super) fn execute_compiled(
             }
         }
         if !answered && let Ok(timer) = runtime.capture_timer_entry(run) {
-            assert_eq!(timer.kind, vb_runtime::shard::PendingTimerKind::Wait);
+            try_assert_eq!(timer.kind, vb_runtime::shard::PendingTimerKind::Wait)?;
             std::thread::sleep(timer.deadline.saturating_duration_since(Instant::now()));
             runtime.timer_entry_fired(timer)?;
             waits = waits.checked_add(1).ok_or("waits")?;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let events = journal.snapshot()?;
     let result = events
         .iter()
@@ -110,7 +112,7 @@ pub(super) fn execute_compiled(
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(result.len(), 1);
+    try_assert_eq!(result.len(), 1)?;
     let result = *result.first().ok_or("finish")?;
     let value = events
         .iter()
@@ -121,34 +123,34 @@ pub(super) fn execute_compiled(
         })
         .ok_or("result write")?;
     let value = postcard::from_bytes(value)?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::AskScheduled { .. }))
             .count(),
         asks
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::AskAnswered { .. }))
             .count(),
         asks
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::WaitScheduled { .. }))
             .count(),
         waits
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::WaitResolved { .. }))
             .count(),
         waits
-    );
+    )?;
     Ok(Outcome {
         value,
         events,

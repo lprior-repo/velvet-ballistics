@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::TestResult;
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_runtime::run_continuation::{RunContinuationV1, TransportFailure};
@@ -22,8 +24,8 @@ pub(super) fn accepted() -> TestResult<ActionContract> {
 fn every_accepted_admission_and_contract_byte_is_checked_before_decode() -> TestResult {
     let fixture = super::action_fixture::at_cut(false)?;
     let authority = fixture.authority()?;
-    assert_eq!(fixture.state.action_contracts.len(), 1);
-    assert_eq!(fixture.state.action_contracts.first(), Some(&accepted()?));
+    try_assert_eq!(fixture.state.action_contracts.len(), 1)?;
+    try_assert_eq!(fixture.state.action_contracts.first(), Some(&accepted()?))?;
     let bytes = RunContinuationV1::capture(&fixture.state, &authority)?.to_bytes()?;
     for (name, start) in super::layout::positions(&bytes, &fixture)? {
         let length = match name {
@@ -53,11 +55,11 @@ fn reject_range(
         let mut hostile = bytes.to_vec();
         *hostile.get_mut(index).ok_or("field byte missing")? ^= 128;
         let error = super::golden::reject(&hostile, authority, super::golden::limits(1_048_576)?)?;
-        assert!(
+        ensure!(
             !error.strong_decode_started,
             "decoded changed canonical authority byte"
-        );
-        assert!(matches!(error.failure, TransportFailure::Bounds(_)));
+        )?;
+        ensure!(matches!(error.failure, TransportFailure::Bounds(_)))?;
     }
     Ok(())
 }

@@ -35,21 +35,21 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
-    fn temp_keyspace_cleanup() -> Result<(), TestSetupError> {
+    fn temp_keyspace_cleanup() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let temp = TempKeyspace::open()?;
         let path = temp.path().to_path_buf();
         drop(temp);
-        assert!(!path.exists());
+        crate::ensure!(!path.exists())?;
         Ok(())
     }
 
     #[test]
-    fn temp_keyspace_uniqueness() -> Result<(), TestSetupError> {
+    fn temp_keyspace_uniqueness() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut paths = HashSet::new();
         for _ in 0..100 {
             let temp = TempKeyspace::open()?;
             let path = temp.path().to_path_buf();
-            assert!(paths.insert(path));
+            crate::ensure!(paths.insert(path))?;
         }
         Ok(())
     }
@@ -60,12 +60,12 @@ mod tests {
 
         let handles: Vec<_> = (0..10)
             .map(|_| {
-                thread::spawn(|| -> Result<HashSet<PathBuf>, TestSetupError> {
+                thread::spawn(|| -> Result<HashSet<PathBuf>, String> {
                     let mut paths = HashSet::new();
                     for _ in 0..10 {
-                        let temp = TempKeyspace::open()?;
+                        let temp = TempKeyspace::open().map_err(|error| error.to_string())?;
                         let path = temp.path().to_path_buf();
-                        assert!(paths.insert(path));
+                        crate::ensure!(paths.insert(path))?;
                     }
                     Ok(paths)
                 })
@@ -79,7 +79,7 @@ mod tests {
                 .map_err(|_| "worker thread panicked".to_string())?
                 .map_err(|e| e.to_string())?;
             for p in paths {
-                assert!(all_paths.insert(p));
+                crate::ensure!(all_paths.insert(p))?;
             }
         }
         Ok(())

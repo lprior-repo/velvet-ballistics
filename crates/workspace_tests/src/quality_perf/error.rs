@@ -73,3 +73,10 @@ impl From<std::ffi::IntoStringError> for QualityPerfError {
         ))
     }
 }
+
+#[cfg(test)]
+impl From<String> for QualityPerfError {
+    fn from(message: String) -> Self {
+        Self::Message(message)
+    }
+}

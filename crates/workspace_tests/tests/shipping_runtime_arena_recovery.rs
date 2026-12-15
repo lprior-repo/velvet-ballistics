@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::{CompiledNodeKind, RunId, RuntimePolicy, SlotValue, Taint};
 use vb_runtime::{journal::StorageRuntimeJournal, runtime::Runtime, shard::ShardConfig};
@@ -53,10 +55,10 @@ fn check_recovery(source: &[u8], expected_taint: Taint) -> TestResult {
         })
         .filter_map(|node| node.output.slot())
         .collect();
-    assert!(
+    ensure!(
         composite_slots.len() >= 2,
         "fixture must compute a list and an object"
-    );
+    )?;
     let directory = tempfile::tempdir()?;
     let run = RunId::new(77_412);
     let (checkpoint, values, ticket) = {
@@ -93,15 +95,15 @@ fn check_recovery(source: &[u8], expected_taint: Taint) -> TestResult {
             })
             .collect::<Result<_, vb_core::EngineError>>()?;
         if expected_taint == Taint::Clean {
-            assert!(values.iter().all(|(_, _, taint)| *taint == Taint::Clean));
+            ensure!(values.iter().all(|(_, _, taint)| *taint == Taint::Clean))?;
         } else {
-            assert!(values.iter().any(|(_, _, taint)| *taint == expected_taint));
+            ensure!(values.iter().any(|(_, _, taint)| *taint == expected_taint))?;
         }
         let checkpoint = state.store.checkpoint_v1();
         let ticket = runtime
             .lookup_pending_action_ticket(run, u64::from(action_step.get()))
             .ok_or("live action ticket")?;
-        assert_eq!(runtime.counters_snapshot().runs_completed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_completed, 0)?;
         (checkpoint, values, ticket)
     };
     let journal = Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
@@ -117,15 +119,15 @@ fn check_recovery(source: &[u8], expected_taint: Taint) -> TestResult {
             journal.events_for_run_full(run)
         )
     })?;
-    assert_eq!(restored.store.checkpoint_v1(), checkpoint);
+    try_assert_eq!(restored.store.checkpoint_v1(), checkpoint)?;
     for (slot, value, taint) in values {
-        assert_eq!(*restored.frame.read_slot(slot)?, value);
-        assert_eq!(restored.frame.read_taint(slot)?, taint);
+        try_assert_eq!(*restored.frame.read_slot(slot)?, value)?;
+        try_assert_eq!(restored.frame.read_taint(slot)?, taint)?;
     }
-    assert_eq!(
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(run, u64::from(action_step.get())),
         Some(ticket)
-    );
+    )?;
     runtime.complete_action_with_output(
         ticket,
         vb_core::ActionOutputReady {
@@ -136,23 +138,23 @@ fn check_recovery(source: &[u8], expected_taint: Taint) -> TestResult {
         },
     )?;
     runtime.tick_all()?;
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     let events = journal.events_for_run_full(run)?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::RunFinished { .. }))
             .count(),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::RunFailedEvent { .. }))
             .count(),
         0
-    );
+    )?;
     Ok(())
 }
 
@@ -201,16 +203,16 @@ fn computed_composite_route_rejects_missing_handle_checkpoint() -> TestResult {
     };
     for (slot, value, taint) in roots {
         let root = [(slot, value, taint)];
-        assert!(
+        ensure!(
             vb_storage::recovery::replay_owned_for_each(
-                &[accepted.clone()],
+                std::slice::from_ref(&accepted),
                 &workflow,
                 &root,
                 None
             )?
             .is_none(),
             "retained {value:?} handle without its required checkpoint must stay outside owned replay"
-        );
+        )?;
     }
     let cancelled = vb_storage::JournalEvent::RunCancelled {
         run,
@@ -218,10 +220,10 @@ fn computed_composite_route_rejects_missing_handle_checkpoint() -> TestResult {
         reason: None,
         attempt: 1,
     };
-    assert!(
+    ensure!(
         vb_storage::recovery::replay_owned_for_each(&[cancelled], &workflow, &[], None)?.is_none(),
         "unsupported terminal events must stay outside deterministic owned replay"
-    );
+    )?;
     Ok(())
 }
 
@@ -251,15 +253,15 @@ fn computed_composite_route_rejects_unsupported_node_error_routing() -> TestResu
     };
     let workflow = vb_core::CompiledWorkflow::try_from_parts(parts)?;
 
-    assert!(!vb_storage::recovery::is_owned_for_each_contract(&workflow));
+    ensure!(!vb_storage::recovery::is_owned_for_each_contract(&workflow))?;
     let accepted = vb_storage::JournalEvent::RunAccepted {
         run: RunId::new(77_414),
         seq: vb_storage::EventSeq::ZERO,
         workflow: workflow.digest(),
     };
-    assert!(
+    ensure!(
         vb_storage::recovery::replay_owned_for_each(&[accepted], &workflow, &[], None)?.is_none(),
         "unsupported routed composite nodes must stay outside deterministic owned replay"
-    );
+    )?;
     Ok(())
 }

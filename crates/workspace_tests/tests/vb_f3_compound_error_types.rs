@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::workflow::{
     CompiledInputConstraint, CompiledInputSlot, ExprOp, ExprProgram, InputSlotKind,
@@ -137,7 +139,7 @@ fn fixture(numeric: bool, external: bool) -> Result<WorkflowParts, WorkflowError
 fn public_constructor_accepts_numeric_handler_with_preinitialized_cursor() -> TestResult {
     let parts = fixture(true, false)?;
     let construction = CompiledWorkflow::try_from_parts(parts.clone());
-    assert_eq!(construction.as_ref().map(|_| ()), Ok(()));
+    try_assert_eq!(construction.as_ref().map(|_| ()), Ok(()))?;
     vb_validate::shared::validate(&parts)?;
     Ok(())
 }
@@ -146,7 +148,7 @@ fn public_constructor_accepts_numeric_handler_with_preinitialized_cursor() -> Te
 fn public_constructor_accepts_declared_input_with_preinitialized_cursor() -> TestResult {
     let parts = fixture(true, true)?;
     let construction = CompiledWorkflow::try_from_parts(parts.clone());
-    assert_eq!(construction.as_ref().map(|_| ()), Ok(()));
+    try_assert_eq!(construction.as_ref().map(|_| ()), Ok(()))?;
     vb_validate::shared::validate(&parts)?;
     Ok(())
 }
@@ -158,14 +160,14 @@ fn public_constructor_still_enforces_active_cursor_ownership() -> TestResult {
         source: SlotIdx::ZERO,
     };
     parts.nodes.get_mut(2).ok_or("body")?.output = Some(SlotIdx::new(2)).into();
-    assert_eq!(
+    try_assert_eq!(
         CompiledWorkflow::try_from_parts(parts).as_ref().map(|_| ()),
         Err(&WorkflowError::LoopCursorForeignWrite {
             owner: StepIdx::new(1),
             writer: StepIdx::new(2),
             slot: SlotIdx::new(2),
         })
-    );
+    )?;
     Ok(())
 }
 
@@ -201,25 +203,25 @@ fn execute_recovery_with_cursor_writes(
     let run = RunId::new(42);
     runtime.submit_direct(run, plan)?;
     runtime.tick_all()?;
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     let events = journal.snapshot()?;
-    assert!(events.contains(&RuntimeJournalEvent::StepFailed {
+    ensure!(events.contains(&RuntimeJournalEvent::StepFailed {
         run,
         step: StepIdx::new(failed),
         attempt: 1
-    }));
-    assert!(events.contains(&RuntimeJournalEvent::SlotWritten {
+    }))?;
+    ensure!(events.contains(&RuntimeJournalEvent::SlotWritten {
         run,
         slot: recovered,
         value: postcard::to_allocvec(&expected)?,
         taint: vb_core::Taint::Clean,
         extra: None,
-    }));
-    assert_eq!(events.iter().filter(|event| matches!(event, RuntimeJournalEvent::SlotWritten { slot, .. } if *slot == recovered)).count(), 1);
-    assert_eq!(events.iter().filter(|event| matches!(event, RuntimeJournalEvent::SlotWritten { slot, .. } if *slot == SlotIdx::new(2))).count(), cursor_writes);
-    assert_eq!(events.iter().filter(|event| matches!(event, RuntimeJournalEvent::StepFailed { step, .. } if *step == StepIdx::new(failed))).count(), 1);
-    assert!(!events.iter().any(|event| matches!(event, RuntimeJournalEvent::StepSucceeded { step, .. } if *step == StepIdx::new(failed))));
+    }))?;
+    try_assert_eq!(events.iter().filter(|event| matches!(event, RuntimeJournalEvent::SlotWritten { slot, .. } if *slot == recovered)).count(), 1)?;
+    try_assert_eq!(events.iter().filter(|event| matches!(event, RuntimeJournalEvent::SlotWritten { slot, .. } if *slot == SlotIdx::new(2))).count(), cursor_writes)?;
+    try_assert_eq!(events.iter().filter(|event| matches!(event, RuntimeJournalEvent::StepFailed { step, .. } if *step == StepIdx::new(failed))).count(), 1)?;
+    ensure!(!events.iter().any(|event| matches!(event, RuntimeJournalEvent::StepSucceeded { step, .. } if *step == StepIdx::new(failed))))?;
     Ok(())
 }
 

@@ -289,7 +289,7 @@ mod tests {
             r#"macro_rules! m { () => { cfg!(feature="kani-\x74race-ring") } }"#,
             r#"const X: &str = env!(concat!("CARGO_", "FEATURE_KANI_TRACE_RING"));"#,
         ] {
-            assert!(check_source(source).is_err(), "{source}");
+            velvet_ballistics_workspace_tests::ensure!(check_source(source).is_err(), "{source}")?;
         }
         Ok(())
     }

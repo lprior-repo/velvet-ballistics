@@ -111,7 +111,7 @@ pub(super) fn pending_with_adapter(
             &journal,
             &workflow,
             RuntimePolicy::Strict,
-            &[contract.clone()],
+            std::slice::from_ref(&contract),
         )?;
     }
     let mut live = runtime(adapter(journal.clone()))?;
@@ -150,7 +150,7 @@ fn owned_submission(
     let artifact = vb_storage::admission::prepare_compiled_artifact(
         workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(contract),
     )?;
     let record = OwnedRunInputsRecordV1::new(RUN, artifact.digest, digest, &bundle, workflow)?;
     let submission = RunSubmission::owned(

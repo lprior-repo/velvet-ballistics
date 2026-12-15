@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::io::{Read, Write};
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
@@ -23,8 +25,10 @@ fn temp_socket_path(name: &str) -> PathBuf {
 }
 
 fn make_runtime() -> Result<Runtime, Box<dyn std::error::Error>> {
-    let mut config = ShardConfig::default();
-    config.policy = vb_core::policy::RuntimePolicy::Relaxed;
+    let config = ShardConfig {
+        policy: vb_core::policy::RuntimePolicy::Relaxed,
+        ..ShardConfig::default()
+    };
     Ok(Runtime::new_for_tests_and_benchmarks_only(
         NonZeroUsize::MIN,
         config,
@@ -95,7 +99,11 @@ struct CleanupPath(PathBuf);
 
 impl Drop for CleanupPath {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        if let Err(error) = std::fs::remove_file(&self.0)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            eprintln!("fixture cleanup: {error}");
+        }
     }
 }
 
@@ -118,15 +126,16 @@ fn ipc_health_and_shutdown_return_expected_responses() -> Result<(), Box<dyn std
     server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let response_header = read_response_header(&mut client)?;
-    assert_eq!(
-        response_header.correlation, HEALTH_CORRELATION,
+    try_assert_eq!(
+        response_header.correlation,
+        HEALTH_CORRELATION,
         "Health response must preserve correlation ID"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         response_header.command,
         IpcCommand::Health,
         "Health response must echo command"
-    );
+    )?;
 
     let payload_len = usize::try_from(response_header.payload_len)?;
     if payload_len > 0 {
@@ -146,10 +155,11 @@ fn ipc_health_and_shutdown_return_expected_responses() -> Result<(), Box<dyn std
     server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
 
     let response_header = read_response_header(&mut client)?;
-    assert_eq!(
-        response_header.correlation, SHUTDOWN_CORRELATION,
+    try_assert_eq!(
+        response_header.correlation,
+        SHUTDOWN_CORRELATION,
         "Shutdown response must preserve correlation ID"
-    );
+    )?;
 
     let payload_len = usize::try_from(response_header.payload_len)?;
     if payload_len > 0 {
@@ -190,10 +200,11 @@ fn ipc_submit_run_roundtrips_when_frame_is_valid() -> Result<(), Box<dyn std::er
 
     let response_header = read_response_header(&mut client)?;
 
-    assert_eq!(
-        response_header.correlation, CORRELATION,
+    try_assert_eq!(
+        response_header.correlation,
+        CORRELATION,
         "SubmitRun response must preserve correlation ID"
-    );
+    )?;
 
     let payload_len = usize::try_from(response_header.payload_len)?;
     if payload_len > 0 {
@@ -254,11 +265,11 @@ fn ipc_rejects_bad_magic_before_payload_allocation() -> Result<(), Box<dyn std::
     let header = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT)?;
     let mut payload = vec![0; usize::try_from(header.payload_len)?];
     healthy.read_exact(&mut payload)?;
-    assert_eq!(header.correlation, 91);
-    assert_eq!(
+    try_assert_eq!(header.correlation, 91)?;
+    try_assert_eq!(
         postcard::from_bytes::<IpcResponse>(&payload)?,
         IpcResponse::Healthy
-    );
+    )?;
     Ok(())
 }
 
@@ -270,8 +281,10 @@ fn ipc_returns_queue_full_when_backpressure_limit_is_hit() -> Result<(), Box<dyn
 
     let mut server = IpcServer::bind(&path)?;
 
-    let mut config = ShardConfig::default();
-    config.policy = vb_core::policy::RuntimePolicy::Relaxed;
+    let config = ShardConfig {
+        policy: vb_core::policy::RuntimePolicy::Relaxed,
+        ..ShardConfig::default()
+    };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)?;
 
     let mut client = UnixStream::connect(&path)?;
@@ -302,10 +315,10 @@ fn ipc_returns_queue_full_when_backpressure_limit_is_hit() -> Result<(), Box<dyn
                 let is_backpressure = message.to_lowercase().contains("queue")
                     || message.to_lowercase().contains("full")
                     || message.to_lowercase().contains("capacity");
-                assert!(
+                ensure!(
                     is_backpressure,
                     "queue-full response should mention queue/full/capacity, got: {message}"
-                );
+                )?;
             }
             other => {
                 return Err(format!(
@@ -404,10 +417,11 @@ fn ipc_all_11_commands_have_typed_responses() -> Result<(), Box<dyn std::error::
 
         let response_header = read_response_header(&mut client)?;
 
-        assert_eq!(
-            response_header.correlation, correlation,
+        try_assert_eq!(
+            response_header.correlation,
+            correlation,
             "command {command:?} response must preserve correlation"
-        );
+        )?;
 
         let payload_len = usize::try_from(response_header.payload_len)?;
         if payload_len > 0 {
@@ -466,10 +480,11 @@ fn ipc_correlation_ids_preserved_across_roundtrip() -> Result<(), Box<dyn std::e
             let _ = read_exact_timeout(&mut client, payload_len)?;
         }
 
-        assert_eq!(
-            response_header.correlation, correlation,
+        try_assert_eq!(
+            response_header.correlation,
+            correlation,
             "response correlation must exactly match request correlation {correlation:#018x}"
-        );
+        )?;
     }
     Ok(())
 }
@@ -497,11 +512,11 @@ fn ipc_rejects_oversize_payload() -> Result<(), Box<dyn std::error::Error>> {
 
     let response_header = read_response_header(&mut client)?;
 
-    assert_eq!(
+    try_assert_eq!(
         response_header.command,
         IpcCommand::Health,
         "error response must use Health command"
-    );
+    )?;
 
     let payload_len = usize::try_from(response_header.payload_len)?;
     if payload_len > 0 {
@@ -510,12 +525,12 @@ fn ipc_rejects_oversize_payload() -> Result<(), Box<dyn std::error::Error>> {
 
         match response {
             IpcResponse::FrameError { message } => {
-                assert!(
+                ensure!(
                     message.to_lowercase().contains("too large")
                         || message.to_lowercase().contains("payload too large")
                         || message.contains("too large"),
                     "oversize error message should mention 'too large', got: {message}"
-                );
+                )?;
             }
             other => {
                 return Err(

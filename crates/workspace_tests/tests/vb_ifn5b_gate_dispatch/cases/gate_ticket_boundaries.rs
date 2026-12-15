@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 
 #[test]
@@ -81,10 +83,10 @@ fn foreign_run_and_ticket_attempt_boundary_refuse_without_mutation() -> TestResu
         );
     }
     super::assert_no_effect(&adapter, &mut runtime, &journal, &before)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(foreign_run, u64::from(ticket.step.get())),
         None
-    );
+    )?;
 
     let boundary_ticket = vb_core::ActionTicket {
         run_attempt: u16::MAX,
@@ -120,9 +122,9 @@ fn foreign_run_and_ticket_attempt_boundary_refuse_without_mutation() -> TestResu
         .into());
     }
     super::assert_no_effect(&adapter, &mut runtime, &journal, &before)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(run, u64::from(ticket.step.get())),
         Some(ticket)
-    );
+    )?;
     Ok(())
 }

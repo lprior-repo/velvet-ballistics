@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 
 #[test]
@@ -50,7 +52,6 @@ fn cold_pending_without_receipt_refuses_execute_and_reconcile_without_mutation()
     let register_path = dir.join("register");
     drop(runtime);
     drop(journal);
-    drop(catalog);
 
     let catalog = ExecutorCatalog::run_registered_conformance()?;
     let journal = Arc::new(FjallJournal::open(&dir, Some(FjallConfig::default()))?);
@@ -68,14 +69,14 @@ fn cold_pending_without_receipt_refuses_execute_and_reconcile_without_mutation()
     )?;
     runtime.recover_and_resume(run)?;
     let ticket = pending_ticket(&mut runtime, run)?;
-    assert_eq!(ticket, live_ticket);
-    assert_eq!(ticket.run, approval.receipt.run);
-    assert_eq!(ticket.action, approval.action);
-    assert_eq!(ticket.run_attempt, approval.binding.attempt);
-    assert_eq!(
+    try_assert_eq!(ticket, live_ticket)?;
+    try_assert_eq!(ticket.run, approval.receipt.run)?;
+    try_assert_eq!(ticket.action, approval.action)?;
+    try_assert_eq!(ticket.run_attempt, approval.binding.attempt)?;
+    try_assert_eq!(
         approval.binding.artifact_digest.as_bytes(),
         artifact.digest.as_bytes()
-    );
+    )?;
     let cold_events = journal.events_for_run_full(run)?;
     let opened_gate = cold_events
         .iter()
@@ -84,14 +85,14 @@ fn cold_pending_without_receipt_refuses_execute_and_reconcile_without_mutation()
             _ => None,
         })
         .ok_or("durable gate opening missing after cold recovery")?;
-    assert_eq!(opened_gate.gate.id, approval.receipt.gate);
-    assert_eq!(opened_gate.binding, approval.binding);
-    assert_eq!(
+    try_assert_eq!(opened_gate.gate.id, approval.receipt.gate)?;
+    try_assert_eq!(opened_gate.binding, approval.binding)?;
+    try_assert_eq!(
         approval.binding.policy_digest.as_bytes(),
         artifact.policy_digest.as_bytes()
-    );
+    )?;
     let durable = super::gate_cold_recovery::matching_approval(&journal, run, approval.digest)?;
-    assert_eq!(durable, approval);
+    try_assert_eq!(durable, approval)?;
     let register = catalog.issue_register_grant(&artifact, ticket, scope())?;
     let bound = catalog.issue_scoped_grant_for_bound_gate(
         &artifact,

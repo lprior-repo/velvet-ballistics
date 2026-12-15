@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 mod artifact_evidence_support;
 #[path = "vb_7r7jv_executor_conformance/conformance_helpers.rs"]
 mod conformance_helpers;
@@ -42,19 +44,19 @@ fn pure_contract() -> Result<ActionContract, Box<dyn std::error::Error>> {
 fn registered_suite_executes_duplicate_conflicts_and_reopen() -> TestResult {
     let catalog = ExecutorCatalog::run_registered_conformance()?;
     let report = catalog.conformance().report();
-    assert_eq!(report.first, report.duplicate);
-    assert_eq!(report.first, report.reopened);
-    assert_eq!(
+    try_assert_eq!(report.first, report.duplicate)?;
+    try_assert_eq!(report.first, report.reopened)?;
+    try_assert_eq!(
         (report.effects_before_reopen, report.effects_after_reopen),
         (1, 1)
-    );
-    assert_eq!(report.target_after_reopen, 42);
-    assert_eq!(report.checked_cases.len(), 4);
+    )?;
+    try_assert_eq!(report.target_after_reopen, 42)?;
+    try_assert_eq!(report.checked_cases.len(), 4)?;
     let audit = postcard::to_allocvec(report)?;
     let restored: vb_storage::executor::ConformanceReport = postcard::from_bytes(&audit)?;
-    assert_eq!(&restored, report);
+    try_assert_eq!(&restored, report)?;
     let fresh = ExecutorCatalog::run_registered_conformance()?;
-    assert_eq!(fresh.conformance().digest(), catalog.conformance().digest());
+    try_assert_eq!(fresh.conformance().digest(), catalog.conformance().digest())?;
     Ok(())
 }
 
@@ -64,26 +66,26 @@ fn strict_pack_requires_registered_context_and_raw_metadata_cannot_self_certify(
     let contract = external_contract()?;
     let workflow = action_workflow()?;
     let pack = catalog.register_pack(&contract, scope(), RecoveryClass::ReconcileReceipt)?;
-    assert!(matches!(
+    ensure!(matches!(
         vb_storage::admission::prepare_compiled_artifact(
             &workflow,
             RuntimePolicy::Strict,
-            &[contract.clone()]
+            std::slice::from_ref(&contract)
         ),
         Err(vb_storage::JournalError::MissingRequiredProofFlag {
             flag: "executor_conformance"
         })
-    ));
+    ))?;
     let artifact =
         catalog.prepare_artifact(&workflow, RuntimePolicy::Strict, &[contract], &[pack])?;
-    assert!(matches!(
+    ensure!(matches!(
         vb_storage::admission::verify_accepted_artifact(&artifact),
         Err(vb_storage::JournalError::ArtifactMalformed)
-    ));
-    assert_eq!(
+    ))?;
+    try_assert_eq!(
         catalog.verify_artifact(&artifact, RuntimePolicy::Strict)?,
         workflow
-    );
+    )?;
     let mut forged = artifact;
     let vb_core::artifact::ArtifactEvidence::Packed(evidence) = &mut forged.verification.evidence
     else {
@@ -94,10 +96,10 @@ fn strict_pack_requires_registered_context_and_raw_metadata_cannot_self_certify(
         vb_core::WorkflowDigest::from_bytes([9; 32]),
     );
     rebind(&mut forged)?;
-    assert!(matches!(
+    ensure!(matches!(
         catalog.verify_artifact(&forged, RuntimePolicy::Strict),
         Err(ExecutorError::PackMismatch)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -114,38 +116,38 @@ fn duplicate_and_reopen_return_one_actual_effect_and_capacity_never_evicts() -> 
     let first = {
         let mut adapter = FjallRegister::open(dir.path(), 2)?;
         let receipt = adapter.execute(&grant, ticket(1), 42)?;
-        assert_eq!(adapter.execute(&grant, ticket(1), 42)?, receipt);
-        assert!(matches!(
+        try_assert_eq!(adapter.execute(&grant, ticket(1), 42)?, receipt)?;
+        ensure!(matches!(
             adapter.execute(&grant, ticket(1), 43),
             Err(ExecutorError::ReceiptConflict)
-        ));
-        assert_eq!(adapter.effect_count()?, 1);
+        ))?;
+        try_assert_eq!(adapter.effect_count()?, 1)?;
         receipt
     };
     let mut adapter = FjallRegister::open(dir.path(), 2)?;
-    assert_eq!(adapter.reconcile(&grant, ticket(1), 42)?, first);
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(scope())?, Some(42));
+    try_assert_eq!(adapter.reconcile(&grant, ticket(1), 42)?, first)?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    try_assert_eq!(adapter.value(scope())?, Some(42))?;
     let second = catalog.issue_register_grant(&artifact, ticket(2), scope())?;
-    assert!(matches!(
+    ensure!(matches!(
         adapter.reconcile(&second, ticket(2), 43),
         Err(ExecutorError::ReceiptMissing)
-    ));
+    ))?;
     adapter.execute(&second, ticket(2), 43)?;
     let third = catalog.issue_register_grant(&artifact, ticket(3), scope())?;
-    assert!(matches!(
+    ensure!(matches!(
         adapter.execute(&third, ticket(3), 44),
         Err(ExecutorError::Capacity)
-    ));
-    assert_eq!(adapter.reconcile(&grant, ticket(1), 42)?, first);
-    assert_eq!(adapter.effect_count()?, 2);
-    assert_eq!(adapter.value(scope())?, Some(43));
+    ))?;
+    try_assert_eq!(adapter.reconcile(&grant, ticket(1), 42)?, first)?;
+    try_assert_eq!(adapter.effect_count()?, 2)?;
+    try_assert_eq!(adapter.value(scope())?, Some(43))?;
     Ok(())
 }
 
 #[test]
 fn recovery_axis_defaults_blocked_and_unsupported_classes_reject() -> TestResult {
-    assert_eq!(RecoveryClass::default(), RecoveryClass::Blocked);
+    try_assert_eq!(RecoveryClass::default(), RecoveryClass::Blocked)?;
     let catalog = ExecutorCatalog::run_registered_conformance()?;
     let contract = external_contract()?;
     for recovery in [
@@ -154,17 +156,17 @@ fn recovery_axis_defaults_blocked_and_unsupported_classes_reject() -> TestResult
         RecoveryClass::Compensate,
         RecoveryClass::ManualGate,
     ] {
-        assert!(matches!(
+        ensure!(matches!(
             catalog.register_pack(&contract, scope(), recovery),
             Err(ExecutorError::PackMismatch)
-        ));
+        ))?;
     }
     let blocked = catalog.register_pack(&contract, scope(), RecoveryClass::default())?;
-    assert_eq!(blocked.recovery, RecoveryClass::Blocked);
-    assert_eq!(
+    try_assert_eq!(blocked.recovery, RecoveryClass::Blocked)?;
+    try_assert_eq!(
         blocked.idempotency,
         vb_core::action_pack::IdempotencyClass::KeyEnforcedByExecutor
-    );
+    )?;
     Ok(())
 }
 
@@ -183,7 +185,7 @@ fn stored_pack_reopens_with_fresh_executed_catalog_and_exact_classification() ->
                 &workflow,
                 RuntimePolicy::Strict,
                 &[contract],
-                &[pack.clone()],
+                std::slice::from_ref(&pack),
             )?
             .digest
     };
@@ -191,14 +193,14 @@ fn stored_pack_reopens_with_fresh_executed_catalog_and_exact_classification() ->
     let record = reopened.compiled_ir(digest)?.ok_or("artifact absent")?;
     let restored = postcard::from_bytes(&record.ir)?;
     let fresh = ExecutorCatalog::run_registered_conformance()?;
-    assert_eq!(
+    try_assert_eq!(
         fresh.verify_artifact(&restored, RuntimePolicy::Strict)?,
         workflow
-    );
+    )?;
     let vb_core::artifact::ArtifactEvidence::Packed(packed) = restored.verification.evidence else {
         return Err("missing packs".into());
     };
-    assert_eq!(packed.packs.as_ref(), &[pack]);
+    try_assert_eq!(packed.packs.as_ref(), &[pack])?;
     Ok(())
 }
 
@@ -210,15 +212,15 @@ fn strict_pure_action_succeeds_without_external_claims() -> TestResult {
         RuntimePolicy::Strict,
         &[pure_contract()?],
     )?;
-    assert_eq!(
+    try_assert_eq!(
         vb_storage::admission::verify_accepted_artifact(&artifact)?,
         workflow
-    );
-    assert!(matches!(
+    )?;
+    ensure!(matches!(
         artifact.verification.evidence,
         ArtifactEvidence::Verified(_)
-    ));
-    assert_eq!(artifact.required_capabilities.len(), 0);
+    ))?;
+    try_assert_eq!(artifact.required_capabilities.len(), 0)?;
     Ok(())
 }
 
@@ -248,10 +250,10 @@ fn mismatched_executor_version_schema_manifest_and_timeout_reject() -> TestResul
         let mut forged = artifact.clone();
         mutate(first_pack(&mut forged)?);
         rebind(&mut forged)?;
-        assert!(matches!(
+        ensure!(matches!(
             catalog.verify_artifact(&forged, RuntimePolicy::Strict),
             Err(ExecutorError::PackMismatch)
-        ));
+        ))?;
     }
     Ok(())
 }
@@ -269,11 +271,11 @@ fn packed_artifact_with_noncurrent_evidence_schema_rejects() -> TestResult {
     };
     evidence.base.schema_version = 2;
     rebind(&mut forged)?;
-    assert!(matches!(
+    ensure!(matches!(
         catalog.verify_artifact(&forged, RuntimePolicy::Strict),
         Err(ExecutorError::Artifact(
             vb_storage::JournalError::UnsupportedSchemaVersion { version: 2 }
         ))
-    ));
+    ))?;
     Ok(())
 }

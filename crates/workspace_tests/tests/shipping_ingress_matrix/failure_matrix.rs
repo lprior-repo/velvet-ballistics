@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use vb_core::value::Taint;
 use vb_core::{
     AggregateResourceBudget, CapabilitySet, CompiledWorkflow, RunId, RuntimePolicy, SlotIdx,
@@ -77,9 +79,11 @@ fn finish_source() -> String {
 fn queue_full_rejects_second_submit_and_preserves_first() -> TestResult {
     let workflow = compile(&wait_source())?;
     let dir = tempfile::tempdir()?;
-    let mut config = ShardConfig::default();
-    config.command_queue_capacity = 1;
-    config.policy = RuntimePolicy::Strict;
+    let config = ShardConfig {
+        command_queue_capacity: 1,
+        policy: RuntimePolicy::Strict,
+        ..ShardConfig::default()
+    };
     let mut open = open_runtime_with_config(dir.path(), config, Durability::Strict)?;
     persist_artifact(&open.journal, &workflow, RuntimePolicy::Strict, &[])?;
     open.runtime
@@ -88,17 +92,17 @@ fn queue_full_rejects_second_submit_and_preserves_first() -> TestResult {
         Err(error) => error,
         Ok(()) => return Err("second submit must overflow the command queue".into()),
     };
-    assert_eq!(error, vb_runtime::RuntimeError::QueueFull);
-    assert!(matches!(
+    try_assert_eq!(error, vb_runtime::RuntimeError::QueueFull)?;
+    ensure!(matches!(
         open.runtime.snapshot_run(RunId::new(202), 0)?,
         vb_runtime::shard::InspectResponse::NotFound { .. }
-    ));
+    ))?;
     open.runtime.tick_all()?;
-    assert!(matches!(
+    ensure!(matches!(
         open.runtime.snapshot_run(RunId::new(201), 0)?,
         vb_runtime::shard::InspectResponse::Found(_)
-    ));
-    assert_eq!(events(&open.journal, RunId::new(202))?, Vec::new());
+    ))?;
+    try_assert_eq!(events(&open.journal, RunId::new(202))?, Vec::new())?;
     Ok(())
 }
 
@@ -111,20 +115,20 @@ fn duplicate_submit_is_rejected_by_the_owning_shard() -> TestResult {
     let run = RunId::new(203);
     open.runtime.submit_compiled(run, workflow.clone())?;
     open.runtime.submit_compiled(run, workflow)?;
-    assert!(open.runtime.tick_all()?);
+    ensure!(open.runtime.tick_all()?)?;
     let error = match open.runtime.tick_all() {
         Err(error) => error,
         Ok(_) => return Err("duplicate submit must be rejected".into()),
     };
-    assert_eq!(error, vb_runtime::RuntimeError::RunAlreadyExists);
+    try_assert_eq!(error, vb_runtime::RuntimeError::RunAlreadyExists)?;
     let durable = events(&open.journal, run)?;
-    assert_eq!(
+    try_assert_eq!(
         super::support::count_where(&durable, |event| matches!(
             event,
             JournalEvent::RunAccepted { run: actual, .. } if *actual == run
         )),
         1
-    );
+    )?;
     Ok(())
 }
 
@@ -132,7 +136,7 @@ fn duplicate_submit_is_rejected_by_the_owning_shard() -> TestResult {
 fn recovery_rejects_mismatched_workflow_digest_without_mutation() -> TestResult {
     let accepted = compile(&finish_source())?;
     let mismatched = compile(&wait_source())?;
-    assert_ne!(accepted.digest(), mismatched.digest());
+    try_assert_ne!(accepted.digest(), mismatched.digest())?;
     let dir = tempfile::tempdir()?;
     let run = RunId::new(204);
     let open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
@@ -172,22 +176,22 @@ fn recovery_rejects_mismatched_workflow_digest_without_mutation() -> TestResult 
         Err(error) => error,
         Ok(_) => return Err("digest mismatch must fail closed".into()),
     };
-    assert!(
+    ensure!(
         matches!(
             &error,
             vb_runtime::RuntimeError::RecoveryCannotResume { reason }
                 if reason == "workflow_digest_mismatch"
         ),
         "unexpected recovery error: {error:?}"
-    );
-    assert_eq!(events(&open.journal, run)?, before);
-    assert_eq!(
+    )?;
+    try_assert_eq!(events(&open.journal, run)?, before)?;
+    try_assert_eq!(
         open.runtime.recover_and_resume(run),
         Err(vb_runtime::RuntimeError::RecoveryCannotResume {
             reason: String::from("workflow_digest_mismatch"),
         })
-    );
-    assert_eq!(events(&open.journal, run)?, before);
+    )?;
+    try_assert_eq!(events(&open.journal, run)?, before)?;
     Ok(())
 }
 
@@ -218,13 +222,13 @@ fn unknown_artifact_recovery_is_typed() -> TestResult {
         Err(error) => error,
         Ok(_) => return Err("missing artifact must fail closed".into()),
     };
-    assert!(
+    ensure!(
         matches!(
             &error,
             vb_runtime::RuntimeError::RecoveryCannotResume { reason }
                 if reason == "artifact_missing"
         ),
         "unexpected recovery error: {error:?}"
-    );
+    )?;
     Ok(())
 }

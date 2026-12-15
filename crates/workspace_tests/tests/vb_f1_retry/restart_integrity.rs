@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 
 #[test]
@@ -19,8 +21,8 @@ fn retry_timer_wire_version_and_bounds_are_explicit() -> TestResult {
         .find(|event| matches!(event, JournalEvent::RetryTimerScheduled { .. }))
         .ok_or("timer missing")?;
     let bytes = postcard::to_allocvec(&event)?;
-    assert_eq!(bytes.first(), Some(&51));
-    assert_eq!(postcard::from_bytes::<JournalEvent>(&bytes)?, event);
+    try_assert_eq!(bytes.first(), Some(&51))?;
+    try_assert_eq!(postcard::from_bytes::<JournalEvent>(&bytes)?, event)?;
     let JournalEvent::RetryTimerScheduled {
         run,
         seq,
@@ -42,14 +44,14 @@ fn retry_timer_wire_version_and_bounds_are_explicit() -> TestResult {
         }
         let mut raw = vec![51u8];
         raw.extend(postcard::to_allocvec(&(run, seq, step, attempt, &invalid))?);
-        assert!(
+        ensure!(
             matches!(
                 postcard::from_bytes::<JournalEvent>(&raw),
                 Err(postcard::Error::SerdeDeCustom)
             ),
             "case {case}"
-        );
-        assert!(
+        )?;
+        ensure!(
             matches!(
                 postcard::to_allocvec(&JournalEvent::RetryTimerScheduled {
                     run,
@@ -61,7 +63,7 @@ fn retry_timer_wire_version_and_bounds_are_explicit() -> TestResult {
                 Err(postcard::Error::SerdeSerCustom)
             ),
             "case {case}"
-        );
+        )?;
     }
     Ok(())
 }
@@ -139,25 +141,22 @@ fn retry_checkpoint_identity_tampering_cannot_admit_or_write() -> TestResult {
         } else {
             "retry timer: checkpoint/failure/policy identity mismatch"
         };
-        assert!(
+        ensure!(
             matches!(recovered.recover_product(RUN), Err(RuntimeError::Recovery {error}) if error == expected),
             "case {case}"
-        );
-        assert!(
+        )?;
+        ensure!(
             matches!(recovered.recover_and_resume(RUN), Err(RuntimeError::Recovery {error}) if error == expected),
             "case {case}"
-        );
+        )?;
         recovered.tick_all()?;
-        assert!(matches!(
-            recovered.lookup_pending_action_ticket(RUN, 1),
-            None
-        ));
-        assert!(matches!(
+        ensure!(recovered.lookup_pending_action_ticket(RUN, 1).is_none())?;
+        ensure!(matches!(
             recovered.capture_timer_entry(RUN),
             Err(RuntimeError::RunNotFound)
-        ));
-        assert_eq!(target.events_for_run_full(RUN)?, before);
-        assert_eq!(recovered.counters_snapshot().runs_submitted, 0);
+        ))?;
+        try_assert_eq!(target.events_for_run_full(RUN)?, before)?;
+        try_assert_eq!(recovered.counters_snapshot().runs_submitted, 0)?;
     }
     Ok(())
 }
@@ -187,11 +186,11 @@ pub(super) fn reject_duplicate_action_schedule(
     *seq = vb_storage::EventSeq::new(seq.get().checked_add(1).ok_or("sequence overflow")?);
     journal.append_strict(&duplicate)?;
     let before = journal.events_for_run_full(RUN)?;
-    assert!(
+    ensure!(
         matches!(runtime.recover_and_resume(RUN), Err(RuntimeError::Recovery {error}) if error == "retry timer: rescheduled action tail length")
-    );
+    )?;
     runtime.tick_all()?;
-    assert!(matches!(runtime.lookup_pending_action_ticket(RUN, 1), None));
-    assert_eq!(journal.events_for_run_full(RUN)?, before);
+    ensure!(runtime.lookup_pending_action_ticket(RUN, 1).is_none())?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, before)?;
     Ok(())
 }

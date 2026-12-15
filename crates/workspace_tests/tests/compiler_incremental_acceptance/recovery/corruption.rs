@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_runtime::RuntimeError;
 
@@ -161,34 +163,34 @@ fn cold_recovery_rejects_encoded_cursor_attempt_foreign_step_and_taint_without_m
         let journal = open_journal(&case)?;
         let runtime = make_runtime(journal.clone())?;
         let pending = runtime.pending_boundary_snapshot(64);
-        assert_eq!(
+        try_assert_eq!(
             runtime.recover_product(RUN),
             Err(expected.clone()),
             "{corruption:?}"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             runtime.recover_and_resume(RUN),
             Err(expected),
             "{corruption:?}"
-        );
-        assert_eq!(runtime.pending_boundary_snapshot(64), pending);
-        assert!(matches!(
+        )?;
+        try_assert_eq!(runtime.pending_boundary_snapshot(64), pending)?;
+        ensure!(matches!(
             runtime.inspect_run_state(RUN),
             Err(RuntimeError::RunNotFound)
-        ));
-        assert_eq!(
+        ))?;
+        try_assert_eq!(
             journal
                 .events_for_run_full(RUN)
                 .map_err(|e| e.to_string())?,
             events
-        );
+        )?;
         drop(runtime);
         drop(journal);
-        assert_eq!(
+        try_assert_eq!(
             raw_rows(case.directory.path())?,
             before,
             "raw durable rows changed: {corruption:?}"
-        );
+        )?;
     }
     Ok(())
 }

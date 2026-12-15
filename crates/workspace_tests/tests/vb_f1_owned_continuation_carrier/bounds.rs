@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 use vb_core::value_store::transport::CheckpointTransportError as Bounds;
 use vb_runtime::run_continuation::{
@@ -18,10 +20,10 @@ fn genuine_complete_record_at_one_mebibyte_and_one_over() -> TestResult {
         .ok_or("blob geometry")?;
     for extra in [0_usize, 1] {
         let (_, _, component, header) = fixture(false, blob.checked_add(extra).ok_or("blob")?)?;
-        assert_eq!(
+        try_assert_eq!(
             component.len(),
             component_limit.checked_add(extra).ok_or("component")?
-        );
+        )?;
         assert_maximum(&component, header, extra)?;
     }
     Ok(())
@@ -32,35 +34,35 @@ fn assert_maximum(
     header: vb_storage::ContinuationCarrierHeader,
     extra: usize,
 ) -> TestResult {
-    let result = encode_owned_continuation(header, &component, &mut budget()?);
+    let result = encode_owned_continuation(header, component, &mut budget()?);
     if extra == 0 {
         let record = result?;
-        assert_eq!(record.as_bytes().len(), MAX);
+        try_assert_eq!(record.as_bytes().len(), MAX)?;
         decode_owned_continuation(
             &key(header)?,
             header.run(),
             record.as_bytes(),
             &mut budget()?,
         )?;
-        assert!(
+        ensure!(
             encode_owned_continuation(
                 header,
-                &component,
+                component,
                 &mut Budget::new(MAX - 1, ALLOCATION, WORK)?
             )
             .is_err()
-        );
+        )?;
     } else {
-        assert!(matches!(
+        ensure!(matches!(
             result,
             Err(CarrierError::Bounds(Bounds::Bound("whole_record")))
-        ));
-        let raw = envelope(&expected_payload(header, &component)?, 2)?;
-        assert_eq!(raw.len(), MAX + 1);
-        assert!(matches!(
+        ))?;
+        let raw = envelope(&expected_payload(header, component)?, 2)?;
+        try_assert_eq!(raw.len(), MAX + 1)?;
+        ensure!(matches!(
             decode_owned_continuation(&key(header)?, header.run(), &raw, &mut budget()?),
             Err(CarrierError::Bounds(Bounds::Bound("whole_record")))
-        ));
+        ))?;
     }
     Ok(())
 }
@@ -81,14 +83,14 @@ fn outer_exact_allocation_work_one_less_and_hard_caps() -> TestResult {
     ] {
         let error =
             encode_owned_continuation(header, &component, &mut Budget::new(MAX, allocation, work)?);
-        assert!(
+        ensure!(
             matches!(error, Err(CarrierError::Bounds(Bounds::Budget(value))) if value == category)
-        );
+        )?;
     }
-    assert!(Budget::new(MAX + 1, ALLOCATION, WORK).is_err());
-    assert!(Budget::new(MAX, ALLOCATION + 1, WORK).is_err());
-    assert!(Budget::new(MAX, ALLOCATION, WORK + 1).is_err());
-    assert!(Budget::new(0, ALLOCATION, WORK).is_err());
+    ensure!(Budget::new(MAX + 1, ALLOCATION, WORK).is_err())?;
+    ensure!(Budget::new(MAX, ALLOCATION + 1, WORK).is_err())?;
+    ensure!(Budget::new(MAX, ALLOCATION, WORK + 1).is_err())?;
+    ensure!(Budget::new(0, ALLOCATION, WORK).is_err())?;
     Ok(())
 }
 
@@ -144,8 +146,8 @@ fn assert_combined(
         ContinuationTransportLimits::new(component.len(), a, w)?,
     );
     absorb_result(result, allowance, field, less)?;
-    assert!(account.usage().allocation_bytes <= allocation);
-    assert!(account.usage().work <= work);
+    ensure!(account.usage().allocation_bytes <= allocation)?;
+    ensure!(account.usage().work <= work)?;
     Ok(())
 }
 
@@ -160,15 +162,15 @@ fn absorb_result(
 ) -> TestResult {
     match result {
         Ok((_, consumed)) => {
-            assert_eq!(less, 0);
+            try_assert_eq!(less, 0)?;
             allowance.absorb(consumed)?;
         }
         Err(error) => {
-            assert_eq!(less, 1);
-            assert!(
+            try_assert_eq!(less, 1)?;
+            ensure!(
                 matches!(error.failure, TransportFailure::Bounds(Bounds::Budget(value)) if value == field)
-            );
-            assert!(!error.strong_decode_started);
+            )?;
+            ensure!(!error.strong_decode_started)?;
             allowance.absorb(error.usage)?;
         }
     }
@@ -180,33 +182,33 @@ fn allowance_is_single_use_and_abandonment_closes_account() -> TestResult {
     let mut account = budget()?;
     {
         let allowance = account.component_allowance()?;
-        assert_eq!(
+        try_assert_eq!(
             allowance.limits(),
             (ALLOCATION - (3 * MAX + 512), WORK - (4 * MAX + 1024))
-        );
+        )?;
     }
-    assert!(matches!(
+    ensure!(matches!(
         account.component_allowance(),
         Err(CarrierError::AccountClosed)
-    ));
-    assert!(matches!(
+    ))?;
+    ensure!(matches!(
         account.reserve_outer(),
         Err(CarrierError::AccountClosed)
-    ));
+    ))?;
     let mut account = budget()?;
     let allowance = account.component_allowance()?;
-    assert!(
+    ensure!(
         allowance
             .absorb(vb_storage::CarrierUsage {
                 allocation_bytes: ALLOCATION,
                 work: 0
             })
             .is_err()
-    );
-    assert!(matches!(
+    )?;
+    ensure!(matches!(
         account.reserve_outer(),
         Err(CarrierError::AccountClosed)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -217,12 +219,12 @@ fn real_owned_blob_varint_boundaries_preserve_exact_whole_record_caps() -> TestR
         let expected = envelope(&expected_payload(header, &component)?, 2)?;
         let mut exact = Budget::new(expected.len(), ALLOCATION, WORK)?;
         let actual = encode_owned_continuation(header, &component, &mut exact)?;
-        assert_eq!(actual.as_bytes(), expected);
+        try_assert_eq!(actual.as_bytes(), expected)?;
         let mut small = Budget::new(expected.len().saturating_sub(1), ALLOCATION, WORK)?;
-        assert!(matches!(
+        ensure!(matches!(
             encode_owned_continuation(header, &component, &mut small),
             Err(CarrierError::Bounds(Bounds::Bound("whole_record")))
-        ));
+        ))?;
     }
     Ok(())
 }

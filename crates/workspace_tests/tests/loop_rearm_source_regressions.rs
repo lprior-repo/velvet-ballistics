@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_compile::compile_workflow;
 use vb_core::engine::EngineError;
 use vb_core::{
@@ -39,16 +41,13 @@ fn repeat_source(max: u64) -> String {
 fn body_values(wf: &CompiledWorkflow, events: &[EvidenceEvent]) -> Vec<i64> {
     let mut out = Vec::new();
     for e in events {
-        if let EvidenceEvent::StepSucceeded { step, .. } = e {
-            if let Some(node) = wf.node(*step) {
-                if let CompiledNodeKind::SetConst { value } = &node.kind {
-                    if let Some(&ConstValue::I64(v)) = wf.constant(*value) {
-                        if v == 7 || v == 11 {
-                            out.push(v);
-                        }
-                    }
-                }
-            }
+        if let EvidenceEvent::StepSucceeded { step, .. } = e
+            && let Some(node) = wf.node(*step)
+            && let CompiledNodeKind::SetConst { value } = &node.kind
+            && let Some(&ConstValue::I64(v)) = wf.constant(*value)
+            && (v == 7 || v == 11)
+        {
+            out.push(v);
         }
     }
     out
@@ -57,15 +56,15 @@ fn body_values(wf: &CompiledWorkflow, events: &[EvidenceEvent]) -> Vec<i64> {
 fn control_body(wf: &CompiledWorkflow) -> Result<(StepIdx, StepIdx, SlotIdx), String> {
     for i in 0..wf.node_count() {
         let id = StepIdx::new(i);
-        if let Some(node) = wf.node(id) {
-            if let CompiledNodeKind::RepeatCheck { attempt_slot, .. } = &node.kind {
-                let body = node
-                    .routing
-                    .next
-                    .step()
-                    .ok_or_else(|| "repeat check missing body".to_owned())?;
-                return Ok((id, body, *attempt_slot));
-            }
+        if let Some(node) = wf.node(id)
+            && let CompiledNodeKind::RepeatCheck { attempt_slot, .. } = &node.kind
+        {
+            let body = node
+                .routing
+                .next
+                .step()
+                .ok_or_else(|| "repeat check missing body".to_owned())?;
+            return Ok((id, body, *attempt_slot));
         }
     }
     Err("missing RepeatCheck".to_owned())
@@ -95,9 +94,9 @@ fn multistep_repeat_rearms_all_body_steps() -> TestResult {
         1,
     )
     .map_err(|e| format!("drive: {e:?}"))?;
-    assert_eq!(sig, RuntimeSignal::Finished(SlotValue::I64(42)));
+    try_assert_eq!(sig, RuntimeSignal::Finished(SlotValue::I64(42)))?;
     let vals = body_values(&wf, &ev.drain());
-    assert_eq!(vals, vec![7, 11, 7, 11, 7, 11]);
+    try_assert_eq!(vals, vec![7, 11, 7, 11, 7, 11])?;
     Ok(())
 }
 
@@ -151,7 +150,7 @@ fn nested_source_loops_rearm_both_levels() -> TestResult {
     let src = nested_source();
     let wf = compile(&src)?;
     let (sig, ev) = drive_listed(&wf, &[5, 6])?;
-    assert_eq!(sig, RuntimeSignal::Finished(SlotValue::I64(100)));
+    try_assert_eq!(sig, RuntimeSignal::Finished(SlotValue::I64(100)))?;
     let inner_check = (0..wf.node_count())
         .map(StepIdx::new)
         .find(|id| {
@@ -166,8 +165,8 @@ fn nested_source_loops_rearm_both_levels() -> TestResult {
                 .is_some_and(|n| matches!(n.kind, CompiledNodeKind::ForEachNext { .. }))
         })
         .ok_or_else(|| "missing outer next".to_owned())?;
-    assert_eq!(starts(&ev, inner_check), 4);
-    assert_eq!(starts(&ev, outer_next), 2);
+    try_assert_eq!(starts(&ev, inner_check), 4)?;
+    try_assert_eq!(starts(&ev, outer_next), 2)?;
     Ok(())
 }
 
@@ -191,18 +190,18 @@ fn outer_state_preserved_across_rearm() -> TestResult {
         1,
     )
     .map_err(|e| format!("drive: {e:?}"))?;
-    assert_eq!(sig, RuntimeSignal::Finished(SlotValue::I64(42)));
+    try_assert_eq!(sig, RuntimeSignal::Finished(SlotValue::I64(42)))?;
     let (control, body, _) = control_body(&wf)?;
-    assert_eq!(state(&run, StepIdx::new(0))?, StepState::Succeeded);
-    assert_eq!(state(&run, StepIdx::new(1))?, StepState::Succeeded);
-    assert_eq!(state(&run, body)?, StepState::Succeeded);
-    assert_eq!(state(&run, control)?, StepState::Succeeded);
+    try_assert_eq!(state(&run, StepIdx::new(0))?, StepState::Succeeded)?;
+    try_assert_eq!(state(&run, StepIdx::new(1))?, StepState::Succeeded)?;
+    try_assert_eq!(state(&run, body)?, StepState::Succeeded)?;
+    try_assert_eq!(state(&run, control)?, StepState::Succeeded)?;
     let slot = wf
         .node(StepIdx::new(0))
         .and_then(|n| n.output.slot())
         .ok_or_else(|| "missing outer output".to_owned())?;
-    assert_eq!(aerr(run.read_slot(slot))?, &SlotValue::I64(42));
-    assert_eq!(aerr(run.read_taint(slot))?, Taint::Clean);
+    try_assert_eq!(aerr(run.read_slot(slot))?, &SlotValue::I64(42))?;
+    try_assert_eq!(aerr(run.read_taint(slot))?, Taint::Clean)?;
     Ok(())
 }
 
@@ -246,12 +245,13 @@ fn inflight_body_rejects_rearm_source() -> TestResult {
         1,
     );
     match r {
-        Err(RuntimeEngineError::Core(EngineError::InvalidCompiledWorkflow { reason }))
-            if reason == "loop body step not in rearmable state" => {}
+        Err(RuntimeEngineError::Core(EngineError::InvalidCompiledWorkflow {
+            reason: "loop body step not in rearmable state",
+        })) => {}
         other => return Err(format!("unexpected rearm outcome: {other:?}")),
     }
-    assert_eq!(state(&run, body)?, StepState::Succeeded);
-    assert_eq!(state(&run, later)?, StepState::Waiting);
+    try_assert_eq!(state(&run, body)?, StepState::Succeeded)?;
+    try_assert_eq!(state(&run, later)?, StepState::Waiting)?;
     Ok(())
 }
 
@@ -276,12 +276,12 @@ fn mid_repeat_budget_exhaustion_suspends_and_resumes() -> TestResult {
         1,
     )
     .map_err(|e| format!("drive: {e:?}"))?;
-    assert_eq!(sig, RuntimeSignal::StepBudgetExhausted);
+    try_assert_eq!(sig, RuntimeSignal::StepBudgetExhausted)?;
     let pc = run.pc();
-    assert!(
+    ensure!(
         pc.get() >= body.get() && pc.get() <= control.get(),
         "exhaustion must land mid-repeat: pc={pc:?} body={body:?} control={control:?}"
-    );
+    )?;
     let mut ev2 = EvidenceCollector::new();
     let mut cs2 = CollectStates::new();
     let sig = drive_deterministic_full(
@@ -297,21 +297,21 @@ fn mid_repeat_budget_exhaustion_suspends_and_resumes() -> TestResult {
         1,
     )
     .map_err(|e| format!("resume: {e:?}"))?;
-    assert_eq!(sig, RuntimeSignal::Finished(SlotValue::I64(42)));
-    assert_eq!(body_values(&wf, &ev2.drain()), vec![7, 11, 7, 11, 7, 11]);
+    try_assert_eq!(sig, RuntimeSignal::Finished(SlotValue::I64(42)))?;
+    try_assert_eq!(body_values(&wf, &ev2.drain()), vec![7, 11, 7, 11, 7, 11])?;
     Ok(())
 }
 
 #[test]
 fn no_global_relaxation_preserved() -> TestResult {
-    assert!(is_valid_step_state_transition(
+    ensure!(is_valid_step_state_transition(
         StepState::Succeeded,
         StepState::Pending
-    ));
-    assert!(is_valid_step_state_transition(
+    ))?;
+    ensure!(is_valid_step_state_transition(
         StepState::Pending,
         StepState::Pending
-    ));
+    ))?;
     for s in [
         StepState::Running,
         StepState::Failed,
@@ -320,10 +320,10 @@ fn no_global_relaxation_preserved() -> TestResult {
         StepState::Asking,
         StepState::Cancelled,
     ] {
-        assert!(
+        ensure!(
             !is_valid_step_state_transition(s, StepState::Pending),
             "{s:?}->Pending"
-        );
+        )?;
     }
     let wf = compile(&repeat_source(1))?;
     let (control, body, _) = control_body(&wf)?;
@@ -344,8 +344,8 @@ fn no_global_relaxation_preserved() -> TestResult {
         1,
     )
     .map_err(|e| format!("drive: {e:?}"))?;
-    assert_eq!(sig, RuntimeSignal::Finished(SlotValue::I64(42)));
-    assert_eq!(state(&run, body)?, StepState::Succeeded);
-    assert_eq!(state(&run, control)?, StepState::Succeeded);
+    try_assert_eq!(sig, RuntimeSignal::Finished(SlotValue::I64(42)))?;
+    try_assert_eq!(state(&run, body)?, StepState::Succeeded)?;
+    try_assert_eq!(state(&run, control)?, StepState::Succeeded)?;
     Ok(())
 }

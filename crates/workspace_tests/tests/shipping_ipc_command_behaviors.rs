@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 #[allow(dead_code)]
 #[path = "artifact_evidence_support/mod.rs"]
 mod artifact_fixture;
@@ -92,8 +94,8 @@ fn wire(
     let mut header_bytes = [0; IPC_HEADER_LEN];
     stream.read_exact(&mut header_bytes)?;
     let response_header = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT)?;
-    assert_eq!(response_header.command, command);
-    assert_eq!(response_header.correlation, correlation);
+    try_assert_eq!(response_header.command, command)?;
+    try_assert_eq!(response_header.correlation, correlation)?;
     let mut response_bytes = vec![0; usize::try_from(response_header.payload_len)?];
     stream.read_exact(&mut response_bytes)?;
     Ok(postcard::from_bytes(&response_bytes)?)
@@ -117,7 +119,9 @@ fn request(
     )
 }
 
-fn raw_rows(path: &Path) -> TestResult<Vec<(String, Vec<u8>, Vec<u8>)>> {
+type JournalRows = Vec<(String, Vec<u8>, Vec<u8>)>;
+
+fn raw_rows(path: &Path) -> TestResult<JournalRows> {
     let db = fjall::Database::builder(path).open()?;
     let mut rows = Vec::new();
     for name in FjallJournal::declared_keyspaces() {
@@ -138,9 +142,9 @@ fn unchanged_after(
     before_state: &vb_runtime::shard::types::RunState,
     before_pending: &vb_runtime::runtime::RuntimePendingBoundarySnapshot,
 ) -> TestResult {
-    assert_eq!(journal.events_for_run_full(run)?, before_events);
-    assert_eq!(runtime.inspect_run_state(run)?, before_state);
-    assert_eq!(&runtime.pending_boundary_snapshot(16), before_pending);
+    try_assert_eq!(journal.events_for_run_full(run)?, before_events)?;
+    try_assert_eq!(runtime.inspect_run_state(run)?, before_state)?;
+    try_assert_eq!(&runtime.pending_boundary_snapshot(16), before_pending)?;
     Ok(())
 }
 
@@ -153,7 +157,7 @@ fn reopen_unchanged(
 ) -> TestResult<(Arc<FjallJournal>, Runtime)> {
     drop(runtime);
     drop(journal);
-    assert_eq!(raw_rows(db)?, rows);
+    try_assert_eq!(raw_rows(db)?, rows)?;
     let (journal, mut runtime) = open(db)?;
     for run in runs {
         runtime.recover_and_resume(*run)?;
@@ -170,10 +174,10 @@ fn events(journal: &FjallJournal, run: RunId) -> TestResult<Vec<JournalEvent>> {
 
 fn socket(dir: &Path) -> TestResult<(IpcServer, std::path::PathBuf)> {
     let path = dir.join("cmd.sock");
-    assert!(
+    ensure!(
         path.as_os_str().len() < 108,
         "Unix socket path exceeds sun_path"
-    );
+    )?;
     Ok((IpcServer::bind(&path)?, path))
 }
 
@@ -185,14 +189,14 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
     let (journal, mut runtime) = open(dir.path())?;
     submit_pending(&runtime, &journal, run)?;
     let ticket = tick_pending(&mut runtime, run)?;
-    assert_eq!(ticket.run_attempt, 1);
-    assert_eq!(ticket.step, StepIdx::new(1));
+    try_assert_eq!(ticket.run_attempt, 1)?;
+    try_assert_eq!(ticket.step, StepIdx::new(1))?;
     drop(runtime);
     drop(journal);
     let (journal, mut runtime) = open(dir.path())?;
     runtime.recover_and_resume(run)?;
     let recovered = tick_pending(&mut runtime, run)?;
-    assert_eq!(recovered, ticket);
+    try_assert_eq!(recovered, ticket)?;
     let (mut server, path) = socket(dir.path())?;
     let output = postcard::to_allocvec(&IpcActionOutputPayload {
         output_slot: SlotIdx::new(1),
@@ -211,7 +215,7 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
             output: output.clone(),
         },
     )?;
-    assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() });
+    try_assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() })?;
     for _ in 0..8 {
         runtime.tick_all()?;
     }
@@ -229,21 +233,21 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
             _ => None,
         })
         .collect();
-    assert_eq!(completed.len(), 1);
+    try_assert_eq!(completed.len(), 1)?;
     let first = completed
         .first()
         .ok_or("expected one ActionCompletedEnvelope")?;
-    assert_eq!(first.0, &ticket);
-    assert_eq!(first.1, &SlotIdx::new(1));
-    assert_eq!(
+    try_assert_eq!(first.0, &ticket)?;
+    try_assert_eq!(first.1, &SlotIdx::new(1))?;
+    try_assert_eq!(
         postcard::from_bytes::<SlotValue>(first.2)?,
         SlotValue::I64(42)
-    );
-    assert_eq!(first.3, &Taint::Clean);
-    assert_eq!(recorded.iter().filter(|event| matches!(event, JournalEvent::RunFinished { run: r, result, attempt: 1, .. } if *r == run && *result == SlotIdx::new(1))).count(), 1);
-    assert_eq!(runtime.lookup_pending_action_ticket(run, 1), None);
+    )?;
+    try_assert_eq!(first.3, &Taint::Clean)?;
+    try_assert_eq!(recorded.iter().filter(|event| matches!(event, JournalEvent::RunFinished { run: r, result, attempt: 1, .. } if *r == run && *result == SlotIdx::new(1))).count(), 1)?;
+    try_assert_eq!(runtime.lookup_pending_action_ticket(run, 1), None)?;
     let completed_pending = runtime.pending_boundary_snapshot(16);
-    assert_eq!(
+    try_assert_eq!(
         request(
             &mut server,
             &mut runtime,
@@ -257,18 +261,18 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
             }
         )?,
         IpcResponse::BadRequest
-    );
-    assert_eq!(events(&journal, run)?, recorded);
-    assert_eq!(runtime.pending_boundary_snapshot(16), completed_pending);
-    assert!(matches!(
+    )?;
+    try_assert_eq!(events(&journal, run)?, recorded)?;
+    try_assert_eq!(runtime.pending_boundary_snapshot(16), completed_pending)?;
+    ensure!(matches!(
         runtime.inspect_run_state(run),
         Err(vb_runtime::RuntimeError::RunNotFound)
-    ));
+    ))?;
     drop(runtime);
     drop(journal);
     let terminal_rows = raw_rows(dir.path())?;
     let (journal, mut runtime) = open(dir.path())?;
-    assert_eq!(
+    try_assert_eq!(
         request(
             &mut server,
             &mut runtime,
@@ -282,12 +286,12 @@ fn complete_action_over_socket_persists_exact_numeric_outcome_after_cold_pending
             }
         )?,
         IpcResponse::BadRequest
-    );
-    assert_eq!(events(&journal, run)?, recorded);
-    assert_eq!(runtime.lookup_pending_action_ticket(run, 1), None);
+    )?;
+    try_assert_eq!(events(&journal, run)?, recorded)?;
+    try_assert_eq!(runtime.lookup_pending_action_ticket(run, 1), None)?;
     drop(runtime);
     drop(journal);
-    assert_eq!(raw_rows(dir.path())?, terminal_rows);
+    try_assert_eq!(raw_rows(dir.path())?, terminal_rows)?;
     Ok(())
 }
 
@@ -311,13 +315,13 @@ fn fail_action_over_socket_records_nonretryable_terminal_failure() -> TestResult
             error: b"failure".to_vec(),
         },
     )?;
-    assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() });
+    try_assert_eq!(response, IpcResponse::AcceptedRun { run_id: run.get() })?;
     for _ in 0..8 {
         runtime.tick_all()?;
     }
     let recorded = events(&journal, run)?;
-    assert_eq!(recorded.iter().filter(|event| matches!(event, JournalEvent::ActionFailedEvent { run: r, step, action, attempt: 1, .. } if *r == run && *step == ticket.step && *action == ticket.action)).count(), 1);
-    assert_eq!(
+    try_assert_eq!(recorded.iter().filter(|event| matches!(event, JournalEvent::ActionFailedEvent { run: r, step, action, attempt: 1, .. } if *r == run && *step == ticket.step && *action == ticket.action)).count(), 1)?;
+    try_assert_eq!(
         recorded
             .iter()
             .filter(
@@ -325,12 +329,12 @@ fn fail_action_over_socket_records_nonretryable_terminal_failure() -> TestResult
             )
             .count(),
         1
-    );
-    assert_eq!(recorded.iter().filter(|event| matches!(event, JournalEvent::RetryTimerScheduled { run: r, .. } if *r == run)).count(), 0);
+    )?;
+    try_assert_eq!(recorded.iter().filter(|event| matches!(event, JournalEvent::RetryTimerScheduled { run: r, .. } if *r == run)).count(), 0)?;
     let trace = runtime.drain_trace();
-    assert_eq!(trace.iter().filter(|event| matches!(event, vb_runtime::trace::TraceEvent::ActionFailed { run: r, step, code: vb_core::action::ActionFailureCode::Unknown } if *r == run && *step == ticket.step)).count(), 1);
-    assert_eq!(trace.iter().filter(|event| matches!(event, vb_runtime::trace::TraceEvent::RunFailed { run: r } if *r == run)).count(), 1);
-    assert_eq!(runtime.lookup_pending_action_ticket(run, 1), None);
+    try_assert_eq!(trace.iter().filter(|event| matches!(event, vb_runtime::trace::TraceEvent::ActionFailed { run: r, step, code: vb_core::action::ActionFailureCode::Unknown } if *r == run && *step == ticket.step)).count(), 1)?;
+    try_assert_eq!(trace.iter().filter(|event| matches!(event, vb_runtime::trace::TraceEvent::RunFailed { run: r } if *r == run)).count(), 1)?;
+    try_assert_eq!(runtime.lookup_pending_action_ticket(run, 1), None)?;
     Ok(())
 }
 
@@ -352,21 +356,21 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
     runtime.recover_and_resume(control)?;
     tick_pending(&mut runtime, target)?;
     tick_pending(&mut runtime, control)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(target, 1),
         Some(ticket)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(control, 1),
         Some(control_ticket)
-    );
+    )?;
     let (mut server, path) = socket(dir.path())?;
     let before_events = events(&journal, target)?;
     let before_state = runtime.inspect_run_state(target)?.clone();
     let control_events = events(&journal, control)?;
     let control_state = runtime.inspect_run_state(control)?.clone();
     let before_pending = runtime.pending_boundary_snapshot(16);
-    assert_eq!(
+    try_assert_eq!(
         request(
             &mut server,
             &mut runtime,
@@ -378,7 +382,7 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
         IpcResponse::Inspected {
             run_id: target.get()
         }
-    );
+    )?;
     unchanged_after(
         &runtime,
         &journal,
@@ -472,7 +476,7 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
             },
             _ => IpcResponse::BadRequest,
         };
-        assert_eq!(response, expected);
+        try_assert_eq!(response, expected)?;
         unchanged_after(
             &runtime,
             &journal,
@@ -490,7 +494,7 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
         )?;
         (journal, runtime) = (new_journal, new_runtime);
     }
-    assert_eq!(
+    try_assert_eq!(
         wire(
             &mut server,
             &mut runtime,
@@ -500,7 +504,7 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
             &[0xff]
         )?,
         IpcResponse::BadRequest
-    );
+    )?;
     unchanged_after(
         &runtime,
         &journal,
@@ -517,7 +521,7 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
         &[target, control],
     )?;
     (journal, runtime) = (new_journal, new_runtime);
-    assert_eq!(
+    try_assert_eq!(
         request(
             &mut server,
             &mut runtime,
@@ -529,56 +533,56 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
         IpcResponse::AcceptedRun {
             run_id: target.get()
         }
-    );
+    )?;
     for _ in 0..8 {
         runtime.tick_all()?;
     }
     let cancelled = events(&journal, target)?;
-    assert_eq!(cancelled.iter().filter(|event| matches!(event, JournalEvent::RunCancelled { run, attempt: 1, .. } if *run == target)).count(), 1);
-    assert_eq!(cancelled.iter().filter(|event| matches!(event, JournalEvent::ActionAbandoned { ticket: abandoned, .. } if *abandoned == ticket)).count(), 1);
-    assert_eq!(
+    try_assert_eq!(cancelled.iter().filter(|event| matches!(event, JournalEvent::RunCancelled { run, attempt: 1, .. } if *run == target)).count(), 1)?;
+    try_assert_eq!(cancelled.iter().filter(|event| matches!(event, JournalEvent::ActionAbandoned { ticket: abandoned, .. } if *abandoned == ticket)).count(), 1)?;
+    try_assert_eq!(
         cancelled
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionCompletedEnvelope { .. }))
             .count(),
         0
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         cancelled
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionFailedEvent { .. }))
             .count(),
         0
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         cancelled
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
             .count(),
         0
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         cancelled
             .iter()
             .filter(|event| matches!(event, JournalEvent::RetryTimerScheduled { .. }))
             .count(),
         0
-    );
+    )?;
     let abandoned_at = cancelled.iter().position(|event| matches!(event, JournalEvent::ActionAbandoned { ticket: abandoned, .. } if *abandoned == ticket)).ok_or("missing abandoned ticket")?;
     let cancelled_at = cancelled.iter().position(|event| matches!(event, JournalEvent::RunCancelled { run, attempt: 1, reason: None, .. } if *run == target)).ok_or("missing terminal cancellation")?;
-    assert!(abandoned_at < cancelled_at);
-    assert_eq!(runtime.lookup_pending_action_ticket(target, 1), None);
-    assert_eq!(
+    ensure!(abandoned_at < cancelled_at)?;
+    try_assert_eq!(runtime.lookup_pending_action_ticket(target, 1), None)?;
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(control, 1),
         Some(control_ticket)
-    );
-    assert_eq!(events(&journal, control)?, control_events);
-    assert_eq!(runtime.inspect_run_state(control)?, &control_state);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 1);
+    )?;
+    try_assert_eq!(events(&journal, control)?, control_events)?;
+    try_assert_eq!(runtime.inspect_run_state(control)?, &control_state)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 1)?;
     let trace = runtime.drain_trace();
-    assert_eq!(trace.iter().filter(|event| matches!(event, vb_runtime::trace::TraceEvent::RunCancelled { run } if *run == target)).count(), 1);
-    assert_eq!(trace.iter().filter(|event| matches!(event, vb_runtime::trace::TraceEvent::RunCancelled { run } if *run == control)).count(), 0);
-    assert_eq!(
+    try_assert_eq!(trace.iter().filter(|event| matches!(event, vb_runtime::trace::TraceEvent::RunCancelled { run } if *run == target)).count(), 1)?;
+    try_assert_eq!(trace.iter().filter(|event| matches!(event, vb_runtime::trace::TraceEvent::RunCancelled { run } if *run == control)).count(), 0)?;
+    try_assert_eq!(
         request(
             &mut server,
             &mut runtime,
@@ -590,37 +594,37 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
         IpcResponse::AcceptedRun {
             run_id: target.get()
         }
-    );
+    )?;
     for _ in 0..3 {
         runtime.tick_all()?;
     }
-    assert_eq!(events(&journal, target)?, cancelled);
-    assert_eq!(
+    try_assert_eq!(events(&journal, target)?, cancelled)?;
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(control, 1),
         Some(control_ticket)
-    );
+    )?;
     drop(runtime);
     drop(journal);
     drop(server);
-    assert!(
+    ensure!(
         !path.try_exists()?,
         "dropping the server removes its socket"
-    );
+    )?;
     let terminal_rows = raw_rows(dir.path())?;
-    assert_ne!(terminal_rows, before_rows);
+    try_assert_ne!(terminal_rows, before_rows)?;
     let (mut server, reopened_path) = socket(dir.path())?;
-    assert_eq!(path, reopened_path);
+    try_assert_eq!(path, reopened_path)?;
     let (journal, mut recovered) = open(dir.path())?;
     let refusal = recovered.recover_and_resume(target);
-    assert!(
+    ensure!(
         matches!(
             refusal,
             Err(vb_runtime::RuntimeError::RecoveryCannotResume { .. })
         ),
         "{refusal:?}"
-    );
-    assert_eq!(events(&journal, target)?, cancelled);
-    assert_eq!(
+    )?;
+    try_assert_eq!(events(&journal, target)?, cancelled)?;
+    try_assert_eq!(
         request(
             &mut server,
             &mut recovered,
@@ -632,8 +636,8 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
         IpcResponse::RuntimeError {
             message: String::from("run not found")
         }
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         request(
             &mut server,
             &mut recovered,
@@ -647,11 +651,11 @@ fn inspect_cancel_and_invalid_action_commands_preserve_or_transition_durable_sta
             }
         )?,
         IpcResponse::BadRequest
-    );
-    assert_eq!(events(&journal, target)?, cancelled);
+    )?;
+    try_assert_eq!(events(&journal, target)?, cancelled)?;
     drop(server);
     drop(recovered);
     drop(journal);
-    assert_eq!(raw_rows(dir.path())?, terminal_rows);
+    try_assert_eq!(raw_rows(dir.path())?, terminal_rows)?;
     Ok(())
 }

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::action::compute_action_idempotency_key;
 use vb_core::ids::{ActionId, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_storage::{EventSeq, FjallJournal, JournalEvent};
@@ -84,12 +86,12 @@ fn derive_status_waiting_action_from_pending_action_index() -> TestResult {
             pending_action,
             pending_step,
         } => {
-            assert_eq!(
+            try_assert_eq!(
                 pending_action,
                 make_action_id(5),
                 "pending action index must be 5"
-            );
-            assert_eq!(pending_step, make_step_idx(2), "pending step must be 2");
+            )?;
+            try_assert_eq!(pending_step, make_step_idx(2), "pending step must be 2")?;
         }
         other => {
             return Err(format!(
@@ -133,16 +135,16 @@ fn derive_status_waiting_action_from_ticket_action() -> TestResult {
             pending_action,
             pending_step,
         } => {
-            assert_eq!(
+            try_assert_eq!(
                 pending_action,
                 make_action_id(7),
                 "pending action index must be 7 (from ticket)"
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 pending_step,
                 make_step_idx(1),
                 "pending step must be 1 (from ticket)"
-            );
+            )?;
         }
         other => {
             return Err(format!(
@@ -206,15 +208,17 @@ fn replay_explain_prints_snapshot_boundary_then_journal_tail() -> TestResult {
                 .first()
                 .ok_or("run timeline must have journal tail entries")?
                 .seq;
-            assert!(
+            ensure!(
                 boundary_seq <= first_entry_seq,
                 "snapshot boundary ({}) must be at or before first tail entry ({})",
                 boundary_seq,
                 first_entry_seq
-            );
+            )?;
         }
         ReplayTimeline::Empty => {
-            return Err(format!("expected non-empty ReplayTimeline::Valid, got Empty").into());
+            return Err("expected non-empty ReplayTimeline::Valid, got Empty"
+                .to_string()
+                .into());
         }
     }
     Ok(())
@@ -279,10 +283,12 @@ fn replay_explain_handles_multiple_runs() -> TestResult {
 
     match timeline {
         ReplayTimeline::Valid { runs } => {
-            assert_eq!(runs.len(), 2, "timeline must contain 2 runs");
+            try_assert_eq!(runs.len(), 2, "timeline must contain 2 runs")?;
         }
         ReplayTimeline::Empty => {
-            return Err(format!("expected non-empty ReplayTimeline::Valid, got Empty").into());
+            return Err("expected non-empty ReplayTimeline::Valid, got Empty"
+                .to_string()
+                .into());
         }
     }
     Ok(())
@@ -297,10 +303,10 @@ fn replay_explain_missing_run_header_returns_typed_not_found() -> TestResult {
 
     match result {
         Err(StatusError::RunNotFound { run_id }) => {
-            assert_eq!(run_id, run, "error must contain the requested run id");
+            try_assert_eq!(run_id, run, "error must contain the requested run id")?;
         }
         Ok(_) => {
-            return Err(format!("expected Err(RunNotFound), got Ok").into());
+            return Err("expected Err(RunNotFound), got Ok".to_string().into());
         }
         Err(other) => {
             return Err(format!(
@@ -337,12 +343,12 @@ fn derive_status_waiting_action_from_action_scheduled_event() -> TestResult {
             pending_action,
             pending_step,
         } => {
-            assert_eq!(
+            try_assert_eq!(
                 pending_action,
                 make_action_id(99),
                 "pending action must be 99"
-            );
-            assert_eq!(pending_step, make_step_idx(0), "pending step must be 0");
+            )?;
+            try_assert_eq!(pending_step, make_step_idx(0), "pending step must be 0")?;
         }
         DerivedStatus::Inconsistency(_) => {
             return Err("Inconsistency cannot occur without RunFinished terminal state".into());
@@ -385,7 +391,7 @@ fn derive_status_backing_off_from_retry_timer() -> TestResult {
 
     match status {
         DerivedStatus::BackingOff { retry_step } => {
-            assert_eq!(retry_step, make_step_idx(1), "retry step must be 1");
+            try_assert_eq!(retry_step, make_step_idx(1), "retry step must be 1")?;
         }
         other => {
             return Err(format!(
@@ -418,7 +424,9 @@ fn derive_status_failed_without_retry_timer_is_not_backing_off() -> TestResult {
     match status {
         DerivedStatus::Failed => {}
         DerivedStatus::BackingOff { .. } => {
-            return Err(format!("expected Failed (no retry timer), got BackingOff").into());
+            return Err("expected Failed (no retry timer), got BackingOff"
+                .to_string()
+                .into());
         }
         other => {
             return Err(format!("expected DerivedStatus::Failed, got {:?}", other).into());
@@ -455,11 +463,11 @@ fn derive_status_stale_pending_action_reports_index_drift() -> TestResult {
     match status {
         DerivedStatus::Completed => {}
         DerivedStatus::Inconsistency(drift) => {
-            assert!(
+            ensure!(
                 drift.contains("stale") || drift.contains("index"),
                 "inconsistency message must mention stale/index: {}",
                 drift
-            );
+            )?;
         }
         other => {
             return Err(format!(
@@ -499,7 +507,9 @@ fn derive_status_completed_clean_no_inconsistency() -> TestResult {
     match status {
         DerivedStatus::Completed => {}
         DerivedStatus::Inconsistency(_) => {
-            return Err(format!("expected Completed (clean), got Inconsistency").into());
+            return Err("expected Completed (clean), got Inconsistency"
+                .to_string()
+                .into());
         }
         other => {
             return Err(format!("expected DerivedStatus::Completed, got {:?}", other).into());
@@ -569,11 +579,11 @@ fn replay_explain_is_read_only_no_journal_mutation() -> TestResult {
         velvet_ballistics::status::replay_explain(&journal).map_err(|e| format!("{e:?}"))?;
 
     let headers_after = journal.run_headers()?;
-    assert_eq!(
+    try_assert_eq!(
         headers_before.len(),
         headers_after.len(),
         "journal must not be mutated by replay_explain"
-    );
+    )?;
     Ok(())
 }
 
@@ -617,21 +627,23 @@ fn replay_timeline_includes_digest_or_record_kind_per_event() -> TestResult {
 
     match timeline {
         ReplayTimeline::Valid { runs } => {
-            assert!(!runs.is_empty());
+            ensure!(!runs.is_empty())?;
             for run_entry in runs {
                 for entry in run_entry.entries {
                     let has_digest = entry.workflow_digest.is_some();
                     let has_record_kind = entry.record_kind.is_some();
-                    assert!(
+                    ensure!(
                         has_digest || has_record_kind,
                         "replay entry must have digest or record_kind: {:?}",
                         entry
-                    );
+                    )?;
                 }
             }
         }
         ReplayTimeline::Empty => {
-            return Err(format!("expected non-empty ReplayTimeline::Valid, got Empty").into());
+            return Err("expected non-empty ReplayTimeline::Valid, got Empty"
+                .to_string()
+                .into());
         }
     }
     Ok(())
@@ -668,14 +680,16 @@ fn replay_timeline_entry_has_digest_for_run_accepted() -> TestResult {
                 .entries
                 .first()
                 .ok_or("run entry must have at least one journal entry")?;
-            assert_eq!(
+            try_assert_eq!(
                 entry.workflow_digest,
                 Some(digest),
                 "workflow_digest must match"
-            );
+            )?;
         }
         ReplayTimeline::Empty => {
-            return Err(format!("expected non-empty ReplayTimeline::Valid, got Empty").into());
+            return Err("expected non-empty ReplayTimeline::Valid, got Empty"
+                .to_string()
+                .into());
         }
     }
     Ok(())
@@ -774,7 +788,7 @@ fn derive_status_waiting_answer_state() -> TestResult {
 
     match status {
         DerivedStatus::WaitingAnswer { pending_step } => {
-            assert_eq!(pending_step, make_step_idx(0));
+            try_assert_eq!(pending_step, make_step_idx(0))?;
         }
         other => {
             return Err(format!("expected DerivedStatus::WaitingAnswer, got {:?}", other).into());

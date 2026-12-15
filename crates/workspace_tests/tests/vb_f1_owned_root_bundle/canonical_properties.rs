@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use proptest::prelude::*;
 use proptest::test_runner::{Config as ProptestConfig, RngSeed, TestCaseError};
 
@@ -40,10 +42,10 @@ fn canonical_case(values: Vec<i64>) -> TestResult<()> {
     let mut rev: Vec<(SlotIdx, SlotValue, Taint)> = reversed.into();
     rev.reverse();
     let bundle = OwnedRootBundle::new(rev.into(), cp.clone(), &wf)?;
-    assert_eq!(bundle.roots(), ascending.as_ref());
-    assert_eq!(bundle.checkpoint(), &cp);
-    assert_eq!(bundle.input_slots(), wf.input_slots());
-    assert!(bundle.matches_workflow(&wf));
+    try_assert_eq!(bundle.roots(), ascending.as_ref())?;
+    try_assert_eq!(bundle.checkpoint(), &cp)?;
+    try_assert_eq!(bundle.input_slots(), wf.input_slots())?;
+    ensure!(bundle.matches_workflow(&wf))?;
     Ok(())
 }
 

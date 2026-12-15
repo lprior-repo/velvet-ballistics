@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_core::action::{Idempotency, RetrySafety, SideEffect};
 
@@ -10,41 +12,41 @@ fn yaml_retry_rejects_invalid_bounds_non_actions_and_unsafe_contracts() -> TestR
         (2, "4294967296ms"),
         (2, "$seed"),
     ] {
-        assert!(
+        ensure!(
             matches!(vb_compile::compile_workflow(source(attempts, delay, false).as_bytes()), Err(vb_compile::CompileErrors(errors)) if matches!(errors.as_slice(), [vb_compile::CompileError::StepFieldShape { step: 1, field: "try_again", expected: "an action with 1..=3 total attempts and a bounded constant delay (ms, s, m, h, d)" }])),
             "{attempts} {delay}"
-        );
+        )?;
     }
     let source = source(2, "0ms", false).replace(
         "    do: {action: '0', input: '$seed'}",
         "    set: {output: other, value: '1'}",
     );
-    assert!(
+    ensure!(
         matches!(vb_compile::compile_workflow(source.as_bytes()), Err(vb_compile::CompileErrors(errors)) if matches!(errors.as_slice(), [vb_compile::CompileError::UnsupportedStepControlField { step: 1, field }] if field.as_ref() == "try_again"))
-    );
+    )?;
     let mut workflow = compile(2, "1s", false)?.to_parts();
     workflow.nodes.first_mut().ok_or("missing Set")?.retry = Some(CompiledRetryPolicy {
         max_attempts: 2,
         delay_ms: 0,
     });
-    assert!(
+    ensure!(
         matches!(vb_core::CompiledWorkflow::try_from_parts(workflow), Err(vb_core::workflow::WorkflowError::RetryPolicy { step }) if step == StepIdx::ZERO)
-    );
+    )?;
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let runtime = runtime(journal.clone())?;
     let mut unsafe_contract = contract()?;
     unsafe_contract.retry_safety = RetrySafety::Unsafe;
     unsafe_contract.idempotency = Idempotency::AtLeastOnceExternal;
     unsafe_contract.side_effect = SideEffect::Writes;
-    assert!(matches!(runtime
+    ensure!(matches!(runtime
             .submit_direct_with_inputs_grants_and_contracts(
                 RUN,
                 compile(2, "0ms", false)?,
                 Box::new([]),
                 vb_core::CapabilitySet::empty(),
                 Box::from([unsafe_contract])
-            ), Err(RuntimeError::ContractValidationError { action, error }) if action == vb_core::ActionId::new(0) && error == "retry requires an idempotent retry-safe action contract"));
-    assert_eq!(journal.snapshot()?, Vec::new());
+            ), Err(RuntimeError::ContractValidationError { action, error }) if action == vb_core::ActionId::new(0) && error == "retry requires an idempotent retry-safe action contract"))?;
+    try_assert_eq!(journal.snapshot()?, Vec::new())?;
     Ok(())
 }
 
@@ -73,23 +75,23 @@ fn retry_due_schedule_capacity_failure_preserves_timer_authority() -> TestResult
         .ok_or("clock overflow")?;
     let result = loop {
         let result = runtime.tick_all();
-        if matches!(result, Err(_)) {
+        if result.is_err() {
             break result;
         }
         if std::time::Instant::now() >= stop {
             return Err("retry timer did not become due".into());
         }
     };
-    assert!(
+    ensure!(
         matches!(result, Err(RuntimeError::JournalFull { capacity: actual }) if actual == capacity.get())
-    );
-    assert_eq!(runtime.capture_timer_entry(RUN)?, timer);
-    assert!(matches!(runtime.lookup_pending_action_ticket(RUN, 1), None));
-    assert_eq!(journal.snapshot()?, before);
-    assert!(
+    )?;
+    try_assert_eq!(runtime.capture_timer_entry(RUN)?, timer)?;
+    ensure!(runtime.lookup_pending_action_ticket(RUN, 1).is_none())?;
+    try_assert_eq!(journal.snapshot()?, before)?;
+    ensure!(
         matches!(runtime.tick_all(), Err(RuntimeError::JournalFull { capacity: actual }) if actual == capacity.get())
-    );
-    assert_eq!(runtime.capture_timer_entry(RUN)?, timer);
-    assert_eq!(journal.snapshot()?, before);
+    )?;
+    try_assert_eq!(runtime.capture_timer_entry(RUN)?, timer)?;
+    try_assert_eq!(journal.snapshot()?, before)?;
     Ok(())
 }

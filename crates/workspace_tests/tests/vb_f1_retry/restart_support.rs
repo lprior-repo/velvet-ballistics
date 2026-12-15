@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use std::{
     path::Path,
@@ -33,13 +35,13 @@ pub(super) fn wait_for_action(runtime: &mut Runtime, timer: &RetryTimerV1) -> Te
         runtime.tick_all()?;
     }
     let current = ticket(runtime)?;
-    assert_eq!(current.attempt, timer.next_attempt);
-    assert_eq!(current.capacity, timer.failed_ticket.capacity);
-    assert_eq!(current.idempotency_key, timer.failed_ticket.idempotency_key);
-    assert!(
+    try_assert_eq!(current.attempt, timer.next_attempt)?;
+    try_assert_eq!(current.capacity, timer.failed_ticket.capacity)?;
+    try_assert_eq!(current.idempotency_key, timer.failed_ticket.idempotency_key)?;
+    ensure!(
         u64::try_from(SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis())?
             >= timer.deadline_unix_ms
-    );
+    )?;
     Ok(())
 }
 pub(super) fn recover(runtime: &mut Runtime, kind: RecoveredRunBoundaryKind) -> TestResult {
@@ -47,7 +49,7 @@ pub(super) fn recover(runtime: &mut Runtime, kind: RecoveredRunBoundaryKind) -> 
     let vb_runtime::recovery::RuntimeRecoveryProduct::Resumable(product) = product else {
         return Err(format!("not resumable: {product:?}").into());
     };
-    assert_eq!(product.boundary_kind(), kind);
+    try_assert_eq!(product.boundary_kind(), kind)?;
     runtime.recover_and_resume(RUN)?;
     runtime.tick_all()?;
     Ok(())

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -205,11 +207,11 @@ pub(super) fn retry_timer(
             format!("durable retry timer missing for failed ticket; events={events:?}")
         })?;
     timer.validate()?;
-    assert_eq!(
+    try_assert_eq!(
         timer.next_attempt,
         ticket.attempt.checked_add(1).ok_or("attempt overflow")?
-    );
-    assert!(timer.generation > 0);
+    )?;
+    ensure!(timer.generation > 0)?;
     Ok(timer)
 }
 
@@ -245,11 +247,11 @@ pub(super) fn wait_for_retry(
         .checked_mul(64)
         .ok_or("drive bound overflow")?;
     let ticket = pending_action(runtime, journal, case, step, bound)?;
-    assert_eq!(ticket.attempt, timer.next_attempt);
-    assert_eq!(ticket.run_attempt, timer.failed_ticket.run_attempt);
-    assert_eq!(ticket.capacity, timer.failed_ticket.capacity);
-    assert_eq!(ticket.seq, timer.failed_ticket.seq);
-    assert_ne!(ticket, timer.failed_ticket);
+    try_assert_eq!(ticket.attempt, timer.next_attempt)?;
+    try_assert_eq!(ticket.run_attempt, timer.failed_ticket.run_attempt)?;
+    try_assert_eq!(ticket.capacity, timer.failed_ticket.capacity)?;
+    try_assert_eq!(ticket.seq, timer.failed_ticket.seq)?;
+    try_assert_ne!(ticket, timer.failed_ticket)?;
     Ok(ticket)
 }
 

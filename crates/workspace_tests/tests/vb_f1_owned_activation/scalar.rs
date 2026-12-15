@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{TestResult, config, runtime};
 use vb_core::{RunId, RuntimePolicy, SlotValue, WorkflowDigest};
 use vb_runtime::RuntimeError;
@@ -57,12 +59,12 @@ fn actual_scalar_submission_is_never_reinterpreted_as_owned() -> TestResult {
         StorageRuntimeJournal::shared_strict(journal.clone()),
         config(10, 8, 8),
     )?;
-    assert!(
+    ensure!(
         matches!(runtime.activate_owned_submission(RunId::new(29), source),
         Err(RuntimeError::StorageJournalAppend { source }) if matches!(*source,
             vb_storage::JournalError::RecordKindPayloadMismatch { envelope_kind: 4, payload_kind: 42 }))
-    );
-    assert_eq!(journal.events_for_run_full(RunId::new(29))?, before);
-    assert_eq!(runtime.pending_boundary_snapshot(8).active_run_count(), 0);
+    )?;
+    try_assert_eq!(journal.events_for_run_full(RunId::new(29))?, before)?;
+    try_assert_eq!(runtime.pending_boundary_snapshot(8).active_run_count(), 0)?;
     Ok(())
 }

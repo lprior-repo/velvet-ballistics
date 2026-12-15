@@ -1,6 +1,8 @@
 #![cfg(test)]
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::num::NonZeroUsize;
 
 use vb_core::action::{
@@ -166,13 +168,13 @@ fn ipc_commands_route_to_correct_shard_by_run_id() -> Result<(), Box<dyn std::er
     let run1 = RunId::new(1);
     let run2 = RunId::new(2);
 
-    assert_eq!(submit_suspended(&runtime, run1, wf1), Ok(()));
-    assert_eq!(submit_suspended(&runtime, run2, wf2), Ok(()));
+    try_assert_eq!(submit_suspended(&runtime, run1, wf1), Ok(()))?;
+    try_assert_eq!(submit_suspended(&runtime, run2, wf2), Ok(()))?;
 
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 2);
+    try_assert_eq!(snap.runs_submitted, 2)?;
     Ok(())
 }
 
@@ -190,14 +192,14 @@ fn ipc_commands_stay_on_same_shard_across_operations() -> Result<(), Box<dyn std
         return Ok(());
     };
 
-    assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()));
-    assert_eq!(runtime.submit_direct(RunId::new(2), wf2), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()))?;
+    try_assert_eq!(runtime.submit_direct(RunId::new(2), wf2), Ok(()))?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 2);
-    assert_eq!(snap.runs_completed, 2);
+    try_assert_eq!(snap.runs_submitted, 2)?;
+    try_assert_eq!(snap.runs_completed, 2)?;
     Ok(())
 }
 
@@ -223,19 +225,19 @@ fn ipc_queue_full_does_not_corrupt_other_runs() -> Result<(), Box<dyn std::error
         return Ok(());
     };
 
-    assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()))?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
-    assert_eq!(
+    try_assert_eq!(
         submit_suspended(&runtime, RunId::new(2), wf2.clone()),
         Ok(())
-    );
+    )?;
 
     let err = submit_suspended(&runtime, RunId::new(3), wf2);
-    assert_eq!(err, Err(RuntimeError::QueueFull));
+    try_assert_eq!(err, Err(RuntimeError::QueueFull))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_completed, 1);
+    try_assert_eq!(snap.runs_completed, 1)?;
     Ok(())
 }
 
@@ -260,24 +262,24 @@ fn ipc_commands_processed_in_fifo_order() -> Result<(), Box<dyn std::error::Erro
     let run2 = RunId::new(11);
     let run3 = RunId::new(12);
 
-    assert_eq!(runtime.submit_direct(run1, wf1), Ok(()));
-    assert_eq!(runtime.submit_direct(run2, wf2), Ok(()));
-    assert_eq!(runtime.submit_direct(run3, wf3), Ok(()));
+    try_assert_eq!(runtime.submit_direct(run1, wf1), Ok(()))?;
+    try_assert_eq!(runtime.submit_direct(run2, wf2), Ok(()))?;
+    try_assert_eq!(runtime.submit_direct(run3, wf3), Ok(()))?;
 
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
     let snap1 = runtime.counters_snapshot();
-    assert_eq!(snap1.runs_completed, 1);
-    assert_eq!(snap1.runs_submitted, 1);
+    try_assert_eq!(snap1.runs_completed, 1)?;
+    try_assert_eq!(snap1.runs_submitted, 1)?;
 
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
     let snap2 = runtime.counters_snapshot();
-    assert_eq!(snap2.runs_completed, 2);
-    assert_eq!(snap2.runs_submitted, 2);
+    try_assert_eq!(snap2.runs_completed, 2)?;
+    try_assert_eq!(snap2.runs_submitted, 2)?;
 
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
     let snap3 = runtime.counters_snapshot();
-    assert_eq!(snap3.runs_completed, 3);
-    assert_eq!(snap3.runs_submitted, 3);
+    try_assert_eq!(snap3.runs_completed, 3)?;
+    try_assert_eq!(snap3.runs_submitted, 3)?;
     Ok(())
 }
 
@@ -293,16 +295,16 @@ fn ipc_cancel_after_submit_processed_in_order() -> Result<(), Box<dyn std::error
     };
     let run = RunId::new(20);
 
-    assert_eq!(submit_suspended(&runtime, run, wf), Ok(()));
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(submit_suspended(&runtime, run, wf), Ok(()))?;
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
 
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 1);
-    assert_eq!(snap.runs_failed, 1);
+    try_assert_eq!(snap.runs_submitted, 1)?;
+    try_assert_eq!(snap.runs_failed, 1)?;
     Ok(())
 }
 
@@ -313,11 +315,11 @@ fn ipc_ask_answer_enqueues_successfully() -> Result<(), Box<dyn std::error::Erro
     };
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.lookup_pending_ask_ticket(RunId::new(1), StepIdx::ZERO),
         None,
         "unknown run must not issue an ask ticket"
-    );
+    )?;
     Ok(())
 }
 
@@ -328,10 +330,10 @@ fn ipc_ask_answer_enqueues_for_unknown_run() -> Result<(), Box<dyn std::error::E
     };
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.lookup_pending_ask_ticket(RunId::new(999), StepIdx::ZERO),
         None
-    );
+    )?;
     Ok(())
 }
 
@@ -360,7 +362,7 @@ fn ipc_action_completion_enqueues_for_nonexistent_run() -> Result<(), Box<dyn st
         encoded_len: 8,
     };
 
-    assert_eq!(runtime.complete_action_with_output(ticket, output), Ok(()));
+    try_assert_eq!(runtime.complete_action_with_output(ticket, output), Ok(()))?;
     Ok(())
 }
 
@@ -370,16 +372,16 @@ fn resource_frame_pool_take_exhausts_available_frames() -> Result<(), Box<dyn st
         Ok(p) => p,
         Err(_) => return Ok(()),
     };
-    assert_eq!(pool.capacity(), 4);
-    assert_eq!(pool.available(), 4);
+    try_assert_eq!(pool.capacity(), 4)?;
+    try_assert_eq!(pool.available(), 4)?;
 
     let _f1 = pool.take(RunId::new(1), StepIdx::ZERO)?;
     let _f2 = pool.take(RunId::new(2), StepIdx::ZERO)?;
     let _f3 = pool.take(RunId::new(3), StepIdx::ZERO)?;
     let _f4 = pool.take(RunId::new(4), StepIdx::ZERO)?;
 
-    assert_eq!(pool.available(), 0);
-    assert!(pool.is_empty());
+    try_assert_eq!(pool.available(), 0)?;
+    ensure!(pool.is_empty())?;
     Ok(())
 }
 
@@ -393,13 +395,13 @@ fn resource_frame_pool_release_respects_capacity() -> Result<(), Box<dyn std::er
     let f1 = pool.take(RunId::new(1), StepIdx::ZERO)?;
     let f2 = pool.take(RunId::new(2), StepIdx::ZERO)?;
 
-    assert!(pool.is_empty());
+    ensure!(pool.is_empty())?;
 
     pool.release(f1);
     pool.release(f2);
 
-    assert_eq!(pool.available(), 2);
-    assert!(!pool.is_empty());
+    try_assert_eq!(pool.available(), 2)?;
+    ensure!(!pool.is_empty())?;
     Ok(())
 }
 
@@ -413,12 +415,12 @@ fn resource_frame_pool_release_drops_excess_above_capacity()
 
     let f1 = pool.take(RunId::new(1), StepIdx::ZERO)?;
     pool.release(f1);
-    assert_eq!(pool.available(), 1);
+    try_assert_eq!(pool.available(), 1)?;
 
     let f2 = pool.take(RunId::new(2), StepIdx::ZERO)?;
     pool.release(f2);
 
-    assert_eq!(pool.available(), 1);
+    try_assert_eq!(pool.available(), 1)?;
     Ok(())
 }
 
@@ -430,12 +432,12 @@ fn resource_frame_pool_recycled_frame_has_clean_state() -> Result<(), Box<dyn st
     };
 
     let mut frame = pool.take(RunId::new(1), StepIdx::ZERO)?;
-    assert_eq!(frame.increment_executed(), Ok(()));
+    try_assert_eq!(frame.increment_executed(), Ok(()))?;
     pool.release(frame);
 
     let reused = pool.take(RunId::new(2), StepIdx::ZERO)?;
-    assert_eq!(reused.run_id(), RunId::new(2));
-    assert_eq!(reused.executed(), 0);
+    try_assert_eq!(reused.run_id(), RunId::new(2))?;
+    try_assert_eq!(reused.executed(), 0)?;
     Ok(())
 }
 
@@ -443,10 +445,10 @@ fn resource_frame_pool_recycled_frame_has_clean_state() -> Result<(), Box<dyn st
 fn resource_command_queue_is_full_at_capacity() -> Result<(), Box<dyn std::error::Error>> {
     let queue = vb_runtime::shard::types::ShardCommandQueue::new(4)?;
 
-    assert_eq!(queue.capacity(), 4);
-    assert_eq!(queue.remaining_capacity(), 4);
-    assert!(!queue.is_full());
-    assert!(queue.is_empty());
+    try_assert_eq!(queue.capacity(), 4)?;
+    try_assert_eq!(queue.remaining_capacity(), 4)?;
+    ensure!(!queue.is_full())?;
+    ensure!(queue.is_empty())?;
     Ok(())
 }
 
@@ -458,13 +460,13 @@ fn resource_command_queue_enqueue_at_capacity_returns_error()
     let cmd1 = vb_runtime::shard::ShardCommand::Shutdown;
     let cmd2 = vb_runtime::shard::ShardCommand::Shutdown;
 
-    assert_eq!(queue.enqueue(cmd1.clone()), Ok(()));
-    assert_eq!(queue.enqueue(cmd2.clone()), Ok(()));
-    assert!(queue.is_full());
-    assert_eq!(queue.remaining_capacity(), 0);
+    try_assert_eq!(queue.enqueue(cmd1.clone()), Ok(()))?;
+    try_assert_eq!(queue.enqueue(cmd2.clone()), Ok(()))?;
+    ensure!(queue.is_full())?;
+    try_assert_eq!(queue.remaining_capacity(), 0)?;
 
     let cmd3 = vb_runtime::shard::ShardCommand::Shutdown;
-    assert_eq!(queue.enqueue(cmd3), Err(RuntimeError::QueueFull));
+    try_assert_eq!(queue.enqueue(cmd3), Err(RuntimeError::QueueFull))?;
     Ok(())
 }
 
@@ -476,30 +478,30 @@ fn resource_command_queue_fifo_ordering() -> Result<(), Box<dyn std::error::Erro
     let run2 = RunId::new(2);
     let run3 = RunId::new(3);
 
-    assert_eq!(
+    try_assert_eq!(
         queue.enqueue(vb_runtime::shard::ShardCommand::Submit {
             run: run1,
             workflow: suspended_workflow().ok_or("suspended_workflow should build")?,
             caps: CapabilitySet::empty(),
         }),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         queue.enqueue(vb_runtime::shard::ShardCommand::Submit {
             run: run2,
             workflow: suspended_workflow().ok_or("suspended_workflow should build")?,
             caps: CapabilitySet::empty(),
         }),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         queue.enqueue(vb_runtime::shard::ShardCommand::Submit {
             run: run3,
             workflow: suspended_workflow().ok_or("suspended_workflow should build")?,
             caps: CapabilitySet::empty(),
         }),
         Ok(())
-    );
+    )?;
 
     let cmd1 = queue.pop();
     let cmd2 = queue.pop();
@@ -511,15 +513,15 @@ fn resource_command_queue_fifo_ordering() -> Result<(), Box<dyn std::error::Erro
             Some(vb_runtime::shard::ShardCommand::Submit { run: r2, .. }),
             Some(vb_runtime::shard::ShardCommand::Submit { run: r3, .. }),
         ) => {
-            assert_eq!(r1, run1);
-            assert_eq!(r2, run2);
-            assert_eq!(r3, run3);
+            try_assert_eq!(r1, run1)?;
+            try_assert_eq!(r2, run2)?;
+            try_assert_eq!(r3, run3)?;
         }
         _ => return Err("expected 3 Submit commands in FIFO order".into()),
     }
 
-    assert!(queue.is_empty());
-    assert_eq!(queue.pop(), None);
+    ensure!(queue.is_empty())?;
+    try_assert_eq!(queue.pop(), None)?;
     Ok(())
 }
 
@@ -554,14 +556,14 @@ fn connection_shutdown_drains_pending_commands_before_termination()
         return Ok(());
     };
 
-    assert_eq!(runtime.submit_direct(RunId::new(1), wf), Ok(()));
+    try_assert_eq!(runtime.submit_direct(RunId::new(1), wf), Ok(()))?;
 
-    assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
+    try_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()))?;
 
-    assert_eq!(runtime.tick_all(), Ok(false));
+    try_assert_eq!(runtime.tick_all(), Ok(false))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_completed, 1);
+    try_assert_eq!(snap.runs_completed, 1)?;
     Ok(())
 }
 
@@ -572,12 +574,12 @@ fn connection_shutdown_affects_all_shards() -> Result<(), Box<dyn std::error::Er
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
-    assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
+    try_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()))?;
 
-    assert_eq!(runtime.tick_all(), Ok(false));
+    try_assert_eq!(runtime.tick_all(), Ok(false))?;
 
-    assert_eq!(runtime.tick_all(), Ok(false));
-    assert_eq!(runtime.tick_all(), Ok(false));
+    try_assert_eq!(runtime.tick_all(), Ok(false))?;
+    try_assert_eq!(runtime.tick_all(), Ok(false))?;
     Ok(())
 }
 
@@ -593,11 +595,11 @@ fn connection_migration_transfers_commands_to_target() -> Result<(), Box<dyn std
     };
 
     let run = RunId::new(1);
-    assert_eq!(runtime.submit_direct(run, wf), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.submit_direct(run, wf), Ok(()))?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
     let result = runtime.tick_shard(0, ShardDirective::Migrate { target: 1 });
-    assert_eq!(result, Ok(false));
+    try_assert_eq!(result, Ok(false))?;
     Ok(())
 }
 
@@ -614,17 +616,17 @@ fn connection_migration_with_pending_work_transfers_commands()
     };
 
     let run = RunId::new(1);
-    assert_eq!(runtime.submit_direct(run, wf), Ok(()));
+    try_assert_eq!(runtime.submit_direct(run, wf), Ok(()))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.tick_shard(0, ShardDirective::Migrate { target: 1 }),
         Ok(false)
-    );
+    )?;
 
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_completed, 1);
+    try_assert_eq!(snap.runs_completed, 1)?;
     Ok(())
 }
 
@@ -635,10 +637,10 @@ fn connection_migration_to_self_returns_error() -> Result<(), Box<dyn std::error
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.tick_shard(0, ShardDirective::Migrate { target: 0 }),
         Err(RuntimeError::MigrateSelf)
-    );
+    )?;
     Ok(())
 }
 
@@ -649,10 +651,10 @@ fn connection_migration_to_invalid_shard_returns_error() -> Result<(), Box<dyn s
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.tick_shard(0, ShardDirective::Migrate { target: 99 }),
         Err(RuntimeError::ShardNotFound { shard: 99 })
-    );
+    )?;
     Ok(())
 }
 
@@ -667,15 +669,15 @@ fn connection_suspend_preserves_pending_commands() -> Result<(), Box<dyn std::er
         return Ok(());
     };
 
-    assert_eq!(runtime.submit_direct(RunId::new(1), wf), Ok(()));
+    try_assert_eq!(runtime.submit_direct(RunId::new(1), wf), Ok(()))?;
 
-    assert_eq!(runtime.tick_shard(0, ShardDirective::Suspend), Ok(true));
+    try_assert_eq!(runtime.tick_shard(0, ShardDirective::Suspend), Ok(true))?;
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 0);
+    try_assert_eq!(snap.runs_submitted, 0)?;
 
-    assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
+    try_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true))?;
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 1);
+    try_assert_eq!(snap.runs_submitted, 1)?;
     Ok(())
 }
 
@@ -691,14 +693,14 @@ fn connection_tick_shard_continue_processes_only_selected_shard()
         return Ok(());
     };
 
-    assert_eq!(runtime.submit_direct(RunId::new(1), wf.clone()), Ok(()));
-    assert_eq!(runtime.submit_direct(RunId::new(2), wf.clone()), Ok(()));
+    try_assert_eq!(runtime.submit_direct(RunId::new(1), wf.clone()), Ok(()))?;
+    try_assert_eq!(runtime.submit_direct(RunId::new(2), wf.clone()), Ok(()))?;
 
-    assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
+    try_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 1);
-    assert_eq!(snap.runs_completed, 1);
+    try_assert_eq!(snap.runs_submitted, 1)?;
+    try_assert_eq!(snap.runs_completed, 1)?;
     Ok(())
 }
 
@@ -714,25 +716,25 @@ fn ordering_trace_events_appear_in_execution_order() -> Result<(), Box<dyn std::
     };
     let run = RunId::new(50);
 
-    assert_eq!(runtime.submit_direct(run, wf), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.submit_direct(run, wf), Ok(()))?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
     let events = runtime.list_events(run)?;
 
     let has_submit = events
         .iter()
         .any(|e| matches!(e, vb_runtime::trace::TraceEvent::RunSubmitted { run: r } if *r == run));
-    assert!(has_submit, "RunSubmitted event should be present");
+    ensure!(has_submit, "RunSubmitted event should be present")?;
 
     let has_step_started = events.iter().any(
         |e| matches!(e, vb_runtime::trace::TraceEvent::StepStarted { run: r, .. } if *r == run),
     );
-    assert!(has_step_started, "StepStarted event should be present");
+    ensure!(has_step_started, "StepStarted event should be present")?;
 
     let has_finished = events.iter().any(|e| {
         matches!(e, vb_runtime::trace::TraceEvent::RunFinished { run: ev_run } if *ev_run == run)
     });
-    assert!(has_finished, "RunFinished event should be present");
+    ensure!(has_finished, "RunFinished event should be present")?;
     Ok(())
 }
 
@@ -753,25 +755,25 @@ fn ordering_completion_events_isolated_per_run() -> Result<(), Box<dyn std::erro
     let run1 = RunId::new(60);
     let run2 = RunId::new(61);
 
-    assert_eq!(runtime.submit_direct(run1, wf1), Ok(()));
-    assert_eq!(runtime.submit_direct(run2, wf2), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.submit_direct(run1, wf1), Ok(()))?;
+    try_assert_eq!(runtime.submit_direct(run2, wf2), Ok(()))?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_completed, 2);
+    try_assert_eq!(snap.runs_completed, 2)?;
 
     let events1 = runtime.list_events(run1)?;
     let has_finished1 = events1.iter().any(|e| {
         matches!(e, vb_runtime::trace::TraceEvent::RunFinished { run: ev_run } if *ev_run == run1)
     });
-    assert!(has_finished1, "Run1 should have RunFinished event");
+    ensure!(has_finished1, "Run1 should have RunFinished event")?;
 
     let events2 = runtime.list_events(run2)?;
     let has_finished2 = events2.iter().any(|e| {
         matches!(e, vb_runtime::trace::TraceEvent::RunFinished { run: ev_run } if *ev_run == run2)
     });
-    assert!(has_finished2, "Run2 should also have RunFinished event");
+    ensure!(has_finished2, "Run2 should also have RunFinished event")?;
     Ok(())
 }
 
@@ -797,14 +799,14 @@ fn resource_active_run_capacity_enforced_on_tick() -> Result<(), Box<dyn std::er
         return Ok(());
     };
 
-    assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()))?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
-    assert_eq!(runtime.submit_direct(RunId::new(2), wf2), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.submit_direct(RunId::new(2), wf2), Ok(()))?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_completed, 2);
+    try_assert_eq!(snap.runs_completed, 2)?;
     Ok(())
 }
 
@@ -831,14 +833,14 @@ fn resource_runs_submitted_count_includes_all_submissions() -> Result<(), Box<dy
         return Ok(());
     };
 
-    assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()));
-    assert_eq!(runtime.submit_direct(RunId::new(2), wf2), Ok(()));
+    try_assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()))?;
+    try_assert_eq!(runtime.submit_direct(RunId::new(2), wf2), Ok(()))?;
 
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 2);
+    try_assert_eq!(snap.runs_submitted, 2)?;
     Ok(())
 }
 
@@ -869,7 +871,7 @@ fn resource_action_failure_enqueues_for_nonexistent_run() -> Result<(), Box<dyn 
         encoded_len: 0,
     };
 
-    assert_eq!(runtime.fail_action(ticket, failure), Ok(()));
+    try_assert_eq!(runtime.fail_action(ticket, failure), Ok(()))?;
     Ok(())
 }
 
@@ -900,7 +902,7 @@ fn resource_action_failure_enqueued_for_nonexistent_run() -> Result<(), Box<dyn 
         encoded_len: 0,
     };
 
-    assert_eq!(runtime.fail_action(ticket, failure), Ok(()));
+    try_assert_eq!(runtime.fail_action(ticket, failure), Ok(()))?;
     Ok(())
 }
 
@@ -917,15 +919,15 @@ fn edge_shutdown_with_pending_runs_processes_all_during_drain()
     };
     let run = RunId::new(80);
 
-    assert_eq!(runtime.submit_direct(run, wf), Ok(()));
+    try_assert_eq!(runtime.submit_direct(run, wf), Ok(()))?;
 
-    assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
+    try_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()))?;
 
-    assert_eq!(runtime.tick_all(), Ok(false));
+    try_assert_eq!(runtime.tick_all(), Ok(false))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_completed, 1);
-    assert_eq!(snap.runs_submitted, 1);
+    try_assert_eq!(snap.runs_completed, 1)?;
+    try_assert_eq!(snap.runs_submitted, 1)?;
     Ok(())
 }
 
@@ -941,17 +943,17 @@ fn edge_submit_after_shutdown_enqueues_but_does_not_process()
         return Ok(());
     };
 
-    assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
+    try_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(90), wf),
         Err(RuntimeError::ShutdownInProgress)
-    );
+    )?;
 
-    assert_eq!(runtime.tick_all(), Ok(false));
+    try_assert_eq!(runtime.tick_all(), Ok(false))?;
 
     let snap = runtime.counters_snapshot();
-    assert_eq!(snap.runs_submitted, 0);
+    try_assert_eq!(snap.runs_submitted, 0)?;
     Ok(())
 }
 
@@ -970,14 +972,14 @@ fn edge_frame_pool_rejects_mismatched_dimension_frames() -> Result<(), Box<dyn s
     let _a2 = pool_a.take(RunId::new(102), StepIdx::ZERO)?;
     let _a3 = pool_a.take(RunId::new(103), StepIdx::ZERO)?;
     let _a4 = pool_a.take(RunId::new(104), StepIdx::ZERO)?;
-    assert_eq!(pool_a.available(), 0);
+    try_assert_eq!(pool_a.available(), 0)?;
 
     let frame = pool_b.take(RunId::new(1), StepIdx::ZERO)?;
 
     pool_a.release(frame);
 
-    assert_eq!(pool_a.available(), 0);
-    assert!(pool_a.is_empty());
+    try_assert_eq!(pool_a.available(), 0)?;
+    ensure!(pool_a.is_empty())?;
     Ok(())
 }
 
@@ -993,11 +995,11 @@ fn edge_frame_pool_rapid_cycle_never_exceeds_capacity() -> Result<(), Box<dyn st
         pool.release(frame);
     }
 
-    assert_eq!(pool.available(), 1);
-    assert_eq!(pool.capacity(), 1);
+    try_assert_eq!(pool.available(), 1)?;
+    try_assert_eq!(pool.capacity(), 1)?;
 
     let reused = pool.take(RunId::new(99), StepIdx::ZERO)?;
-    assert_eq!(reused.run_id(), RunId::new(99));
+    try_assert_eq!(reused.run_id(), RunId::new(99))?;
     Ok(())
 }
 

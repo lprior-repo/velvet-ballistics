@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 use vb_core::{CapabilitySet, SlotValue, StepBudget, ValueStore, new_run_frame};
 use vb_runtime::engine::{EvidenceCollector, RetryPolicy, RuntimeSignal, drive_deterministic_full};
@@ -13,7 +15,7 @@ fn step_budget_exhaustion_before_together_start_leaves_no_reservation() -> TestR
     let mut store = ValueStore::new();
     let mut evidence = EvidenceCollector::new();
     let mut collect = CollectStates::new();
-    assert_eq!(
+    try_assert_eq!(
         drive_deterministic_full(
             &plan,
             &mut run,
@@ -27,25 +29,25 @@ fn step_budget_exhaustion_before_together_start_leaves_no_reservation() -> TestR
             1,
         )?,
         RuntimeSignal::StepBudgetExhausted
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         run.parallel_in_flight(),
         0,
         "budget exhaustion allocates no Together reservation"
-    );
+    )?;
     let (start, _, _) = together_start(&plan)?;
     let start_output = plan
         .node(start)
         .and_then(|node| node.output.slot())
         .ok_or("start output missing")?;
-    assert_eq!(
+    try_assert_eq!(
         run.read_slot(start_output),
         Err(vb_core::EngineError::SlotUninitialized { slot: start_output }),
         "budget exhaustion writes no accumulator"
-    );
+    )?;
 
     let mut evidence = EvidenceCollector::new();
-    assert_eq!(
+    try_assert_eq!(
         drive_deterministic_full(
             &plan,
             &mut run,
@@ -58,13 +60,13 @@ fn step_budget_exhaustion_before_together_start_leaves_no_reservation() -> TestR
             &CapabilitySet::empty(),
             1,
         )?,
-        RuntimeSignal::Finished(run.read_slot(finish_result(&plan)?)?.clone())
-    );
-    assert_eq!(
+        RuntimeSignal::Finished(*run.read_slot(finish_result(&plan)?)?)
+    )?;
+    try_assert_eq!(
         list_value(&store, *run.read_slot(finish_result(&plan)?)?)?,
         vec![SlotValue::I64(7), SlotValue::I64(11), SlotValue::I64(13)],
         "resuming after exhaustion still joins in declaration order"
-    );
+    )?;
     Ok(())
 }
 
@@ -84,7 +86,7 @@ steps:
         Ok(_) => return Err("branchless Together source was accepted".into()),
         Err(errors) => errors,
     };
-    assert!(
+    ensure!(
         errors.iter().any(|error| matches!(
             error,
             vb_compile::CompileError::StepFieldShape {
@@ -94,6 +96,6 @@ steps:
             }
         )),
         "branchless Together must be the typed field rejection: {errors:?}"
-    );
+    )?;
     Ok(())
 }

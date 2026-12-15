@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use proptest::prelude::*;
 
@@ -27,17 +29,17 @@ fn property(levels: usize, fanout: usize, secret: bool) -> TestResult {
         root = SlotValue::List(store.insert_list(vec![root; fanout].into_boxed_slice())?);
     }
     let before = store.checkpoint_v1();
-    assert_eq!(
+    try_assert_eq!(
         validate_input_value(declaration, root, workflow.symbols_count(), Some(&before)),
         Ok(())
-    );
+    )?;
     let bundle = OwnedRootBundle::new(
         Box::new([(declaration.slot, root, taint)]),
         before.clone(),
         &workflow,
     )?;
-    assert_eq!(bundle.root(declaration.slot), Some((root, taint)));
-    assert_eq!(bundle.checkpoint().lists, before.lists);
-    assert_eq!(bundle.checkpoint().list_taints, before.list_taints);
+    try_assert_eq!(bundle.root(declaration.slot), Some((root, taint)))?;
+    try_assert_eq!(bundle.checkpoint().lists, before.lists)?;
+    try_assert_eq!(bundle.checkpoint().list_taints, before.list_taints)?;
     Ok(())
 }

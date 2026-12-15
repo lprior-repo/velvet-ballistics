@@ -56,9 +56,9 @@ mod tests {
     }
 
     #[test]
-    fn valid_capacity_accepted() -> Result<(), TestSetupError> {
+    fn valid_capacity_accepted() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let cap = FixtureCapacity::new(100)?;
-        assert_eq!(cap.value, 100);
+        crate::try_assert_eq!(cap.value, 100)?;
         Ok(())
     }
 

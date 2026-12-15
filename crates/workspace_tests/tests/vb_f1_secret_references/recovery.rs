@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_runtime::{journal::StorageRuntimeJournal, runtime::Runtime, shard::ShardConfig};
@@ -55,27 +57,27 @@ fn durable_ask_recovery_rechecks_presence_before_any_new_journal_event() -> Test
         let ticket = runtime
             .lookup_pending_ask_ticket(run, ask)
             .ok_or("live ask")?;
-        assert_eq!(ticket.run(), run);
+        try_assert_eq!(ticket.run(), run)?;
     }
     let before = journal.events_for_run_full(run)?;
     let mut runtime = open(journal.clone())?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.recover_and_resume(run),
         Err(RuntimeError::SecretUnavailable)
-    );
-    assert_eq!(journal.events_for_run_full(run)?, before);
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 0);
+    )?;
+    try_assert_eq!(journal.events_for_run_full(run)?, before)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_submitted, 0)?;
     runtime.set_available_secret_names(Box::new([Box::from("TOKEN")]));
     runtime.recover_and_resume(run)?;
     runtime.tick_all()?;
     let state = runtime.inspect_run_state(run)?;
     let slot = binding.slot().ok_or("slot")?;
-    assert_eq!(
+    try_assert_eq!(
         *state.frame.read_slot(slot)?,
         SlotValue::Symbol(binding.requirement())
-    );
-    assert_eq!(state.frame.read_taint(slot)?, Taint::Secret);
-    assert_eq!(state.store.symbol(binding.requirement())?, "TOKEN");
+    )?;
+    try_assert_eq!(state.frame.read_taint(slot)?, Taint::Secret)?;
+    try_assert_eq!(state.store.symbol(binding.requirement())?, "TOKEN")?;
     let ticket = runtime
         .lookup_pending_ask_ticket(run, ask)
         .ok_or("recovered ask")?;
@@ -87,19 +89,19 @@ fn durable_ask_recovery_rechecks_presence_before_any_new_journal_event() -> Test
     ))?;
     runtime.tick_all()?;
     let events = journal.events_for_run_full(run)?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::RunFinished { .. }))
             .count(),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::RunFailedEvent { .. }))
             .count(),
         0
-    );
+    )?;
     Ok(())
 }

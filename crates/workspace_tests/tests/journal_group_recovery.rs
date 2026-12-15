@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use tempfile::TempDir;
 use vb_core::value::{SlotValue, Taint};
 use vb_core::{RunFrame, RunId, SlotIdx, StepIdx, WorkflowDigest};
@@ -93,26 +95,26 @@ fn journaled_group_commit_replays_per_run_after_drop_and_reopen() -> TestResult 
             drained: 4,
             written: 4,
         };
-        assert_eq!(queue.drain_all(&journal)?, first);
+        try_assert_eq!(queue.drain_all(&journal)?, first)?;
         queue.enqueue_journaled_batch(vec![step_started(run_b, 1)])?;
         let second = JournalWriterFlushReport {
             drained: 1,
             written: 1,
         };
-        assert_eq!(queue.shutdown(&journal)?, second);
+        try_assert_eq!(queue.shutdown(&journal)?, second)?;
     }
 
     let reopened = FjallJournal::open(dir.path(), None)?;
-    assert_eq!(
+    try_assert_eq!(
         reopened.events_for_run(run_a)?,
         expected_a,
         "run A group-committed events must replay in order after reopen"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         reopened.events_for_run(run_b)?,
         expected_b,
         "run B group-committed events must replay in order after reopen"
-    );
+    )?;
     Ok(())
 }
 
@@ -145,14 +147,14 @@ fn snapshot_slot_taint_survives_persist_and_reopen() -> TestResult {
 
     let reopened = FjallJournal::open(dir.path(), None)?;
     let frame = hydrate_from_journal(&reopened, run, 0)?;
-    assert_eq!(frame.read_taint(SlotIdx::new(0))?, Taint::Clean);
-    assert_eq!(frame.read_taint(SlotIdx::new(1))?, Taint::Secret);
-    assert_eq!(frame.read_taint(SlotIdx::new(2))?, Taint::DerivedFromSecret);
-    assert_eq!(
+    try_assert_eq!(frame.read_taint(SlotIdx::new(0))?, Taint::Clean)?;
+    try_assert_eq!(frame.read_taint(SlotIdx::new(1))?, Taint::Secret)?;
+    try_assert_eq!(frame.read_taint(SlotIdx::new(2))?, Taint::DerivedFromSecret)?;
+    try_assert_eq!(
         frame.initialized_slots()?.len(),
         3,
         "all three snapshot slots must hydrate after reopen"
-    );
+    )?;
     Ok(())
 }
 
@@ -191,7 +193,7 @@ fn snapshot_slot_taint_survives_two_persist_cycles() -> TestResult {
 
     let reopened = FjallJournal::open(dir.path(), None)?;
     let frame = hydrate_from_journal(&reopened, run, 2)?;
-    assert_eq!(frame.read_taint(SlotIdx::new(0))?, Taint::Secret);
-    assert_eq!(frame.read_taint(SlotIdx::new(1))?, Taint::Clean);
+    try_assert_eq!(frame.read_taint(SlotIdx::new(0))?, Taint::Secret)?;
+    try_assert_eq!(frame.read_taint(SlotIdx::new(1))?, Taint::Clean)?;
     Ok(())
 }

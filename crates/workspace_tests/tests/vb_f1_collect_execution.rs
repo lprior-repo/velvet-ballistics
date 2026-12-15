@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "vb_f1_collect/support.rs"]
 mod support;
 
@@ -87,10 +89,9 @@ fn assert_page_writes(
                 value: SlotValue::List(id),
                 ..
             } = event
+                && *written == slot
             {
-                if *written == slot {
-                    return Some(*id);
-                }
+                return Some(*id);
             }
             None
         });
@@ -210,7 +211,7 @@ fn collect_item_limit_exceeded() -> Result<(), String> {
     let mut run = SourceRun::new(SOURCE, &values, Taint::Clean)?;
     let before = run.workflow.to_parts();
     let result = run.drive(64);
-    assert!(
+    ensure!(
         matches!(
             result,
             Err(vb_runtime::engine::RuntimeEngineError::Core(
@@ -218,7 +219,7 @@ fn collect_item_limit_exceeded() -> Result<(), String> {
             ))
         ),
         "expected CollectItemLimitExceeded error"
-    );
+    )?;
     let events = run.evidence.drain();
     let body_succeeded: Vec<u16> = events
         .iter()
@@ -229,13 +230,13 @@ fn collect_item_limit_exceeded() -> Result<(), String> {
             _ => None,
         })
         .collect();
-    assert!(
+    ensure!(
         body_succeeded.is_empty(),
         "no collect body steps should complete when limit exceeded, got {:?}",
         body_succeeded
-    );
+    )?;
     run.assert_input(&values, Taint::Clean)?;
-    assert_eq!(run.workflow.to_parts(), before);
+    try_assert_eq!(run.workflow.to_parts(), before)?;
     Ok(())
 }
 
@@ -251,10 +252,10 @@ fn zero_budget_resumes_collect() -> Result<(), String> {
         other => return Err(format!("expected StepBudgetExhausted, got {:?}", other)),
     }
     let zero_events = run.evidence.drain();
-    assert_eq!(zero_events.len(), 0, "zero budget must emit no events");
+    try_assert_eq!(zero_events.len(), 0, "zero budget must emit no events")?;
     run.assert_input(&values, Taint::Clean)?;
     let after = run.workflow.to_parts();
-    assert_eq!(before, after);
+    try_assert_eq!(before, after)?;
 
     let signal = run.drive(64).map_err(|e| format!("{e:?}"))?;
     let id = match signal {
@@ -262,7 +263,7 @@ fn zero_budget_resumes_collect() -> Result<(), String> {
         other => return Err(format!("expected Finished(List), got {:?}", other)),
     };
     let collected = run.store.list(id).map_err(|e| format!("{e:?}"))?;
-    assert_eq!(collected, values.as_slice());
+    try_assert_eq!(collected, values.as_slice())?;
 
     assert_body_events(&mut run, &values)?;
     assert_body_output(&run, 0, &values)?;
@@ -271,6 +272,6 @@ fn zero_budget_resumes_collect() -> Result<(), String> {
 
     run.assert_input(&values, Taint::Clean)?;
     let after2 = run.workflow.to_parts();
-    assert_eq!(before, after2);
+    try_assert_eq!(before, after2)?;
     Ok(())
 }

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{
     RunFrame, SlotIdx, SlotValue, StepIdx, StepState, Taint, ValueStore, replay::step::ReplayAction,
 };
@@ -31,13 +33,13 @@ fn source_reduce_cold_reopen_continuation_matches_uninterrupted_at_every_boundar
     let workflow = compile(SOURCE)?;
     let nodes = reduce_nodes(&workflow)?;
     let boundaries = [nodes.start, nodes.next];
-    assert!(
+    ensure!(
         boundaries.len() > 1,
         "boundary loop must execute multiple stops"
-    );
+    )?;
 
     let (mut reference, mut reference_store) = fresh(&workflow, &source_values())?;
-    assert!(matches!(
+    ensure!(matches!(
         drive(
             &workflow,
             &mut reference,
@@ -46,7 +48,7 @@ fn source_reduce_cold_reopen_continuation_matches_uninterrupted_at_every_boundar
             &mut EvidenceCollector::new()
         )?,
         RuntimeSignal::Finished(SlotValue::I64(15))
-    ));
+    ))?;
     let reference_states = reference.states_snapshot();
 
     for boundary in boundaries {
@@ -54,7 +56,7 @@ fn source_reduce_cold_reopen_continuation_matches_uninterrupted_at_every_boundar
             .checked_add(1)
             .ok_or("stop overflow")?;
         let (mut frame, mut store) = fresh(&workflow, &source_values())?;
-        assert_eq!(
+        try_assert_eq!(
             drive(
                 &workflow,
                 &mut frame,
@@ -64,12 +66,12 @@ fn source_reduce_cold_reopen_continuation_matches_uninterrupted_at_every_boundar
             )?,
             RuntimeSignal::StepBudgetExhausted,
             "boundary stop must be an explicit budget signal"
-        );
-        assert_eq!(frame.executed(), stop, "stop count");
-        assert!(
+        )?;
+        try_assert_eq!(frame.executed(), stop, "stop count")?;
+        ensure!(
             frame.pc().get() > nodes.start.get(),
             "stop must advance past ReduceStart"
-        );
+        )?;
 
         let checkpoint = frame.checkpoint_v1();
         let store_checkpoint = store.checkpoint_v1();
@@ -82,49 +84,49 @@ fn source_reduce_cold_reopen_continuation_matches_uninterrupted_at_every_boundar
             128,
             &mut EvidenceCollector::new(),
         )?;
-        assert!(matches!(
+        ensure!(matches!(
             signal,
             RuntimeSignal::Finished(SlotValue::I64(15))
-        ));
-        assert_eq!(reopened.states_snapshot(), reference_states);
-        assert_eq!(slots(&reopened)?, slots(&reference)?);
-        assert_eq!(reopened.pc(), reference.pc());
-        assert_eq!(reopened.executed(), reference.executed());
-        assert_eq!(
+        ))?;
+        try_assert_eq!(reopened.states_snapshot(), reference_states)?;
+        try_assert_eq!(slots(&reopened)?, slots(&reference)?)?;
+        try_assert_eq!(reopened.pc(), reference.pc())?;
+        try_assert_eq!(reopened.executed(), reference.executed())?;
+        try_assert_eq!(
             reopened_store.checkpoint_v1(),
             reference_store.checkpoint_v1()
-        );
+        )?;
 
         let mut replay_frame = super::support::restore_frame(checkpoint.clone())?;
         let mut replay_store = super::support::restore_store(store_checkpoint.clone())?;
         let restored_states = replay_frame.states_snapshot();
         replay(&workflow, &mut replay_frame, &mut replay_store)?;
-        assert_eq!(replay_frame.pc(), reference.pc());
-        assert_eq!(replay_frame.executed(), reference.executed());
-        assert_eq!(slots(&replay_frame)?, slots(&reference)?);
-        assert_eq!(
+        try_assert_eq!(replay_frame.pc(), reference.pc())?;
+        try_assert_eq!(replay_frame.executed(), reference.executed())?;
+        try_assert_eq!(slots(&replay_frame)?, slots(&reference)?)?;
+        try_assert_eq!(
             replay_frame.read_slot(accumulator(&workflow)?),
             Ok(&value(15))
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             replay_frame.states_snapshot(),
             restored_states,
             "replay must not mutate serialized step states"
-        );
+        )?;
 
         let mut step_frame = super::support::restore_frame(checkpoint)?;
         let mut step_store = super::support::restore_store(store_checkpoint)?;
         let mut states = vb_core::replay::step::ReplayCollectStates::new();
         for _ in 0..2 {
-            assert!(matches!(
+            ensure!(matches!(
                 replay_one(&workflow, &mut step_frame, &mut step_store, &mut states)?,
                 ReplayAction::Continue(_) | ReplayAction::Finished
-            ));
+            ))?;
         }
-        assert!(matches!(
+        ensure!(matches!(
             replay_one(&workflow, &mut step_frame, &mut step_store, &mut states)?,
             ReplayAction::Continue(_) | ReplayAction::Finished
-        ));
+        ))?;
     }
     Ok(())
 }
@@ -137,7 +139,7 @@ fn source_reduce_cold_reopen_parity_for_empty_single_and_multiple() -> TestResul
             .checked_add(i64::try_from(values.len())?)
             .ok_or("expected value overflow")?;
         let (mut frame, mut store) = fresh(&workflow, &values)?;
-        assert_eq!(
+        try_assert_eq!(
             drive(
                 &workflow,
                 &mut frame,
@@ -146,10 +148,10 @@ fn source_reduce_cold_reopen_parity_for_empty_single_and_multiple() -> TestResul
                 &mut EvidenceCollector::new()
             )?,
             RuntimeSignal::StepBudgetExhausted
-        );
+        )?;
         let mut reopened = super::support::restore_frame(frame.checkpoint_v1())?;
         let mut reopened_store = super::support::restore_store(store.checkpoint_v1())?;
-        assert!(matches!(
+        ensure!(matches!(
             drive(
                 &workflow,
                 &mut reopened,
@@ -158,15 +160,15 @@ fn source_reduce_cold_reopen_parity_for_empty_single_and_multiple() -> TestResul
                 &mut EvidenceCollector::new()
             )?,
             RuntimeSignal::Finished(_)
-        ));
-        assert_eq!(
+        ))?;
+        try_assert_eq!(
             reopened.read_slot(accumulator(&workflow)?),
             Ok(&value(expected))
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             reopened.step_state(StepIdx::new(0)),
             Ok(StepState::Succeeded)
-        );
+        )?;
     }
     Ok(())
 }

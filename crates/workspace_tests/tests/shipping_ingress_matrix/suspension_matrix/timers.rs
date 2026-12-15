@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::value::Taint;
 use vb_core::{CompiledNodeKind, RunId, RuntimePolicy, SlotValue, StepState};
 use vb_runtime::recovery::{RecoveredRunBoundaryKind, RuntimeRecoveryProduct};
@@ -22,13 +24,13 @@ fn wait_until_recovers_from_cold_reopen_then_timer_finishes() -> TestResult {
         open.runtime.submit_compiled(run, workflow.clone())?;
         let _entry = tick_until_timer(&mut open.runtime, run)?;
         let durable = events(&open.journal, run)?;
-        assert_eq!(
+        try_assert_eq!(
             crate::support::count_where(&durable, |event| matches!(
                 event,
                 vb_storage::JournalEvent::WaitScheduledEvent { run: actual, .. } if *actual == run
             )),
             1
-        );
+        )?;
         let state = open.runtime.inspect_run_state(run)?;
         let wait_step = workflow
             .to_parts()
@@ -37,17 +39,17 @@ fn wait_until_recovers_from_cold_reopen_then_timer_finishes() -> TestResult {
             .find(|node| matches!(node.kind, CompiledNodeKind::WaitUntil { .. }))
             .map(|node| node.id)
             .ok_or("missing WaitUntil")?;
-        assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting);
+        try_assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting)?;
     }
 
     let mut open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
     let product = open.runtime.recover_product(run)?;
     match &product {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(
+            try_assert_eq!(
                 product.boundary_kind(),
                 RecoveredRunBoundaryKind::WaitingTimer
-            );
+            )?;
         }
         other => return Err(format!("wait did not recover as resumable: {other:?}").into()),
     }
@@ -57,16 +59,16 @@ fn wait_until_recovers_from_cold_reopen_then_timer_finishes() -> TestResult {
     tick_until_terminal(&mut open.runtime, run, 64)?;
     let durable = events(&open.journal, run)?;
     let result = terminal(&durable, run)?;
-    assert_eq!(result.value, SlotValue::I64(42));
-    assert_eq!(result.taint, Taint::Clean);
-    assert_eq!(
+    try_assert_eq!(result.value, SlotValue::I64(42))?;
+    try_assert_eq!(result.taint, Taint::Clean)?;
+    try_assert_eq!(
         crate::support::count_where(&durable, |event| matches!(
             event,
             vb_storage::JournalEvent::WaitScheduledEvent { run: actual, .. } if *actual == run
         )),
         1,
         "recovery must not duplicate WaitScheduled"
-    );
+    )?;
     assert_ordering(&durable, run)?;
     Ok(())
 }
@@ -103,14 +105,14 @@ fn wait_event_without_timeout_recovers_pending_without_redrive() -> TestResult {
                 break;
             }
         }
-        assert_eq!(
+        try_assert_eq!(
             open.runtime
                 .inspect_run_state(run)?
                 .frame
                 .step_state(wait_step)?,
             StepState::Waiting
-        );
-        assert_eq!(open.runtime.counters_snapshot().runs_completed, 0);
+        )?;
+        try_assert_eq!(open.runtime.counters_snapshot().runs_completed, 0)?;
     }
 
     let mut open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
@@ -121,10 +123,10 @@ fn wait_event_without_timeout_recovers_pending_without_redrive() -> TestResult {
         .map_err(|error| format!("recover_product: {error:?}"))?;
     match &product {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(
+            try_assert_eq!(
                 product.boundary_kind(),
                 RecoveredRunBoundaryKind::OpenWaitEvent
-            );
+            )?;
         }
         other => return Err(format!("open wait recovered as {other:?}").into()),
     }
@@ -135,31 +137,33 @@ fn wait_event_without_timeout_recovers_pending_without_redrive() -> TestResult {
         .tick_all()
         .map_err(|error| format!("recover tick: {error:?}"))?;
     let state = open.runtime.inspect_run_state(run)?;
-    assert_eq!(state.frame.pc(), wait_step);
-    assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting);
+    try_assert_eq!(state.frame.pc(), wait_step)?;
+    try_assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting)?;
     let counters = open.runtime.counters_snapshot();
-    assert_eq!(counters.runs_submitted, 0, "counters: {counters:?}");
-    assert_eq!(counters.runs_completed, 0, "counters: {counters:?}");
-    assert_eq!(counters.runs_failed, 0, "counters: {counters:?}");
-    assert_eq!(counters.steps_executed, 0, "counters: {counters:?}");
+    try_assert_eq!(counters.runs_submitted, 0, "counters: {counters:?}")?;
+    try_assert_eq!(counters.runs_completed, 0, "counters: {counters:?}")?;
+    try_assert_eq!(counters.runs_failed, 0, "counters: {counters:?}")?;
+    try_assert_eq!(counters.steps_executed, 0, "counters: {counters:?}")?;
     let durable = events(&open.journal, run)?;
-    assert_eq!(
-        durable, baseline_events,
+    try_assert_eq!(
+        durable,
+        baseline_events,
         "recovery must not mutate the journal"
-    );
+    )?;
 
     open.runtime
         .tick_all()
         .map_err(|error| format!("tick_all: {error:?}"))?;
     let state = open.runtime.inspect_run_state(run)?;
-    assert_eq!(state.frame.pc(), wait_step);
-    assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting);
+    try_assert_eq!(state.frame.pc(), wait_step)?;
+    try_assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting)?;
     let durable = events(&open.journal, run)?;
-    assert_eq!(
-        durable, baseline_events,
+    try_assert_eq!(
+        durable,
+        baseline_events,
         "a pending open wait must not fabricate journal events"
-    );
-    assert_eq!(open.runtime.counters_snapshot().runs_failed, 0);
-    assert_eq!(open.runtime.counters_snapshot().runs_completed, 0);
+    )?;
+    try_assert_eq!(open.runtime.counters_snapshot().runs_failed, 0)?;
+    try_assert_eq!(open.runtime.counters_snapshot().runs_completed, 0)?;
     Ok(())
 }

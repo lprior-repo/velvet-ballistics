@@ -81,7 +81,7 @@ fn queue_100_items() -> ShardCommandQueue {
     let mut i = 0u64;
     while i < 100 {
         let cmd = make_submit_command(i);
-        let _ = queue.enqueue(cmd);
+        assert!(queue.enqueue(cmd).is_ok());
         i = i.saturating_add(1);
     }
     queue
@@ -90,7 +90,7 @@ fn queue_100_items() -> ShardCommandQueue {
 fn full_queue_1() -> ShardCommandQueue {
     let queue = new_queue(1);
     let cmd = make_submit_command(0);
-    let _ = queue.enqueue(cmd);
+    assert!(queue.enqueue(cmd).is_ok());
     queue
 }
 
@@ -99,7 +99,7 @@ fn queue_1024_items() -> ShardCommandQueue {
     let mut i = 0u64;
     while i < 1024 {
         let cmd = make_submit_command(i);
-        let _ = queue.enqueue(cmd);
+        assert!(queue.enqueue(cmd).is_ok());
         i = i.saturating_add(1);
     }
     queue

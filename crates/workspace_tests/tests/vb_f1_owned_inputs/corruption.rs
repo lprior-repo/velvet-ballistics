@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::ensure;
+
 use super::support::{TestResult, fixture};
 use super::wire::{decode, encode, fixture_wire, redigest, wrap};
 use vb_core::Taint;
@@ -9,31 +11,31 @@ fn owned_version_kind_and_exact_consumption_fail_closed() -> TestResult {
     let f = fixture(7, Taint::DerivedFromSecret, Taint::Secret)?;
     let mut wire = fixture_wire(&f)?;
     wire.body.version = 3;
-    assert!(matches!(
+    ensure!(matches!(
         decode(&f, &encode(&wire, RecordKind::RunOwnedInputs)?),
         Err(JournalError::OwnedInputs(
             OwnedInputError::UnsupportedVersion { version: 3 }
         ))
-    ));
+    ))?;
     let wire = fixture_wire(&f)?;
-    assert!(matches!(
+    ensure!(matches!(
         decode(&f, &encode(&wire, RecordKind::RunInputs)?),
         Err(JournalError::RecordKindPayloadMismatch {
             envelope_kind: 4,
             payload_kind: 42
         })
-    ));
+    ))?;
     let mut payload = postcard::to_allocvec(&wire)?;
     payload.push(0);
-    assert!(matches!(
+    ensure!(matches!(
         decode(&f, &wrap(&payload, RecordKind::RunOwnedInputs, f.run)?),
         Err(JournalError::PostcardDecodeFailed(_))
-    ));
+    ))?;
     let malformed = wrap(&[2], RecordKind::RunOwnedInputs, f.run)?;
-    assert!(matches!(
+    ensure!(matches!(
         decode(&f, &malformed),
         Err(JournalError::PostcardDecodeFailed(_))
-    ));
+    ))?;
     Ok(())
 }
 
@@ -42,10 +44,10 @@ fn outer_checksum_and_complete_inner_digest_are_both_required() -> TestResult {
     let f = fixture(7, Taint::DerivedFromSecret, Taint::Secret)?;
     let mut bytes = encode(&fixture_wire(&f)?, RecordKind::RunOwnedInputs)?;
     *bytes.last_mut().ok_or("empty envelope")? ^= 1;
-    assert!(matches!(
+    ensure!(matches!(
         decode(&f, &bytes),
         Err(JournalError::PayloadDigestMismatch)
-    ));
+    ))?;
     let mut wire = fixture_wire(&f)?;
     wire.body
         .checkpoint
@@ -53,10 +55,10 @@ fn outer_checksum_and_complete_inner_digest_are_both_required() -> TestResult {
         .first_mut()
         .ok_or("blob missing")?
         .clone_from(&vec![8u8].into());
-    assert!(matches!(
+    ensure!(matches!(
         decode(&f, &encode(&wire, RecordKind::RunOwnedInputs)?),
         Err(JournalError::OwnedInputs(OwnedInputError::DigestMismatch))
-    ));
+    ))?;
     Ok(())
 }
 
@@ -71,12 +73,12 @@ fn self_consistent_forged_projection_and_cap_still_revalidate_bundle() -> TestRe
             vb_core::workflow::SecretResultPolicy::Allow
         };
     redigest(&mut projection)?;
-    assert!(matches!(
+    ensure!(matches!(
         decode(&f, &encode(&projection, RecordKind::RunOwnedInputs)?),
         Err(JournalError::OwnedInputs(
             OwnedInputError::ProjectionMismatch
         ))
-    ));
+    ))?;
     let mut cap = fixture_wire(&f)?;
     cap.body.checkpoint.max_arena_entries = cap
         .body
@@ -85,12 +87,12 @@ fn self_consistent_forged_projection_and_cap_still_revalidate_bundle() -> TestRe
         .checked_add(1)
         .ok_or("cap overflow")?;
     redigest(&mut cap)?;
-    assert!(matches!(
+    ensure!(matches!(
         decode(&f, &encode(&cap, RecordKind::RunOwnedInputs)?),
         Err(JournalError::OwnedInputs(OwnedInputError::Bundle(
             OwnedRootBundleError::CapMismatch { .. }
         )))
-    ));
+    ))?;
     Ok(())
 }
 
@@ -106,12 +108,12 @@ fn forged_owned_taint_is_rejected_by_the_real_constructor() -> TestResult {
         .ok_or("list root missing")?;
     root.2 = Taint::Clean;
     redigest(&mut taint)?;
-    assert!(matches!(
+    ensure!(matches!(
         decode(&f, &encode(&taint, RecordKind::RunOwnedInputs)?),
         Err(JournalError::OwnedInputs(OwnedInputError::Bundle(
             OwnedRootBundleError::TaintMismatch { .. }
         )))
-    ));
+    ))?;
     Ok(())
 }
 
@@ -129,12 +131,12 @@ fn forged_owned_reference_is_rejected_by_the_real_constructor() -> TestResult {
         .ok_or("item missing")?;
     *item = vb_core::SlotValue::List(vb_core::ListId::new(99));
     redigest(&mut reference)?;
-    assert!(matches!(
+    ensure!(matches!(
         decode(&f, &encode(&reference, RecordKind::RunOwnedInputs)?),
         Err(JournalError::OwnedInputs(OwnedInputError::Bundle(
             OwnedRootBundleError::Checkpoint(_)
         )))
-    ));
+    ))?;
     Ok(())
 }
 
@@ -144,11 +146,11 @@ fn decoded_roots_must_already_be_in_canonical_order() -> TestResult {
     let mut order = fixture_wire(&f)?;
     order.body.roots.reverse();
     redigest(&mut order)?;
-    assert!(matches!(
+    ensure!(matches!(
         decode(&f, &encode(&order, RecordKind::RunOwnedInputs)?),
         Err(JournalError::OwnedInputs(
             OwnedInputError::NonCanonicalRoots
         ))
-    ));
+    ))?;
     Ok(())
 }

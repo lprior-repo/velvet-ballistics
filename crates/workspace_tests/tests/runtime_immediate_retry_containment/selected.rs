@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::{RUN, TestResult, fixture, rows, runtime};
 use std::sync::Arc;
 use vb_core::{ActionFailureCode, ActionOutputReady, SlotValue, Taint};
@@ -41,18 +43,18 @@ fn selected(handler: bool, owned: bool, attempt: u16) -> TestResult {
         live.fail_action(ticket, ActionFailureCode::Timeout.into())?;
         ticket = fixture::action(&mut live)?;
     }
-    assert_eq!(
+    try_assert_eq!(
         (ticket.run_attempt, ticket.attempt, ticket.capacity),
         (1, attempt, 3)
-    );
-    assert_eq!(ticket.idempotency_key, first.idempotency_key);
-    assert_eq!(ticket.seq, first.seq);
-    assert!(ticket.fencing_token > first.fencing_token);
+    )?;
+    try_assert_eq!(ticket.idempotency_key, first.idempotency_key)?;
+    try_assert_eq!(ticket.seq, first.seq)?;
+    ensure!(ticket.fencing_token > first.fencing_token)?;
     let state = live.inspect_run_state(RUN)?.clone();
     let prefix = journal.events_for_run_full(RUN)?;
-    assert!(
+    ensure!(
         matches!(prefix.last(), Some(JournalEvent::ActionScheduledTicket { ticket: actual, .. }) if *actual == ticket)
-    );
+    )?;
     drop(live);
     drop(journal);
     let before = rows(path)?;
@@ -60,14 +62,14 @@ fn selected(handler: bool, owned: bool, attempt: u16) -> TestResult {
     let mut cold = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
     cold.recover_and_resume(RUN)?;
     cold.tick_all()?;
-    assert_eq!(cold.lookup_pending_action_ticket(RUN, 0), Some(ticket));
+    try_assert_eq!(cold.lookup_pending_action_ticket(RUN, 0), Some(ticket))?;
     let actual = cold.inspect_run_state(RUN)?;
     use vb_runtime::shard::types::RegisteredExecutionMode;
-    assert_eq!(state.registered_execution, RegisteredExecutionMode::Live);
-    assert_eq!(
+    try_assert_eq!(state.registered_execution, RegisteredExecutionMode::Live)?;
+    try_assert_eq!(
         actual.registered_execution,
         RegisteredExecutionMode::ReconcileOnly
-    );
+    )?;
     let charged = prefix
         .iter()
         .try_fold(0_u64, |total, event| -> TestResult<u64> {
@@ -75,16 +77,16 @@ fn selected(handler: bool, owned: bool, attempt: u16) -> TestResult {
                 .checked_add(u64::try_from(postcard::to_allocvec(event)?.len())?)
                 .ok_or_else(|| "journal charge overflow".into())
         })?;
-    assert_eq!(actual.journal_bytes_written, charged);
-    assert_eq!(actual.run_started_millis, state.run_started_millis);
+    try_assert_eq!(actual.journal_bytes_written, charged)?;
+    try_assert_eq!(actual.run_started_millis, state.run_started_millis)?;
     let mut expected = state.clone();
     expected.registered_execution = RegisteredExecutionMode::ReconcileOnly;
     expected.journal_bytes_written = charged;
-    assert_eq!(actual, &expected);
-    assert_eq!(journal.events_for_run_full(RUN)?, prefix);
+    try_assert_eq!(actual, &expected)?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, prefix)?;
     drop(cold);
     drop(journal);
-    assert_eq!(rows(path)?, before);
+    try_assert_eq!(rows(path)?, before)?;
     let journal = Arc::new(FjallJournal::open(path, None)?);
     let mut cold = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
     cold.recover_and_resume(RUN)?;
@@ -101,19 +103,19 @@ fn selected(handler: bool, owned: bool, attempt: u16) -> TestResult {
         encoded_len: u32::try_from(postcard::to_allocvec(&value)?.len())?,
     };
     let unchanged = cold.inspect_run_state(RUN)?.clone();
-    assert_eq!(
+    try_assert_eq!(
         cold.complete_action_with_output(first, output),
         Err(vb_runtime::RuntimeError::StaleAttempt {
             incoming: first.attempt,
             current: ticket.attempt
         })
-    );
-    assert_eq!(cold.inspect_run_state(RUN)?, &unchanged);
-    assert_eq!(journal.events_for_run_full(RUN)?, prefix);
+    )?;
+    try_assert_eq!(cold.inspect_run_state(RUN)?, &unchanged)?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, prefix)?;
     cold.complete_action_with_output(ticket, output)?;
     fixture::ask(&mut cold)?;
-    assert_eq!(cold.lookup_pending_action_ticket(RUN, 0), None);
-    assert_eq!(journal.events_for_run_full(RUN)?.iter().filter(|event| matches!(event, JournalEvent::ActionCompletedEnvelope { ticket: actual, .. } if *actual == ticket)).count(), 1);
+    try_assert_eq!(cold.lookup_pending_action_ticket(RUN, 0), None)?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?.iter().filter(|event| matches!(event, JournalEvent::ActionCompletedEnvelope { ticket: actual, .. } if *actual == ticket)).count(), 1)?;
     let progressed = cold.inspect_run_state(RUN)?.clone();
     let progressed_prefix = journal.events_for_run_full(RUN)?;
     drop(cold);
@@ -123,11 +125,11 @@ fn selected(handler: bool, owned: bool, attempt: u16) -> TestResult {
     cold.recover_and_resume(RUN)?;
     fixture::ask(&mut cold)?;
     let actual = cold.inspect_run_state(RUN)?;
-    assert_eq!(actual.registered_execution, RegisteredExecutionMode::Live);
-    assert_eq!(
+    try_assert_eq!(actual.registered_execution, RegisteredExecutionMode::Live)?;
+    try_assert_eq!(
         progressed.registered_execution,
         RegisteredExecutionMode::ReconcileOnly
-    );
+    )?;
     let progressed_charge =
         progressed_prefix
             .iter()
@@ -136,13 +138,13 @@ fn selected(handler: bool, owned: bool, attempt: u16) -> TestResult {
                     .checked_add(u64::try_from(postcard::to_allocvec(event)?.len())?)
                     .ok_or_else(|| "journal charge overflow".into())
             })?;
-    assert_eq!(actual.journal_bytes_written, progressed_charge);
-    assert_eq!(actual.run_started_millis, progressed.run_started_millis);
+    try_assert_eq!(actual.journal_bytes_written, progressed_charge)?;
+    try_assert_eq!(actual.run_started_millis, progressed.run_started_millis)?;
     let mut expected = progressed;
     expected.registered_execution = RegisteredExecutionMode::Live;
     expected.journal_bytes_written = progressed_charge;
-    assert_eq!(actual, &expected);
-    assert_eq!(journal.events_for_run_full(RUN)?, progressed_prefix);
+    try_assert_eq!(actual, &expected)?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, progressed_prefix)?;
     let ask = cold
         .lookup_pending_ask_ticket(RUN, vb_core::StepIdx::new(1))
         .ok_or("issued Ask missing")?;
@@ -156,24 +158,24 @@ fn selected(handler: bool, owned: bool, attempt: u16) -> TestResult {
         cold.tick_all()?;
     }
     let finished = journal.events_for_run_full(RUN)?;
-    assert_eq!(cold.counters_snapshot().runs_completed, 1);
-    assert_eq!(
+    try_assert_eq!(cold.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(
         finished
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunFinished { attempt: 1, .. }))
             .count(),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         finished
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         usize::from(attempt)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         cold.recover_product(RUN)?.cannot_resume_reason(),
         Some("terminal_state")
-    );
+    )?;
     Ok(())
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 
 #[test]
@@ -19,7 +21,7 @@ fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestRe
         &journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
         &[pack],
     )?;
 
@@ -74,14 +76,14 @@ fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestRe
 
     match result {
         Err(RegisteredExecutionError::Runtime(runtime_err)) => {
-            assert!(
+            ensure!(
                 matches!(
                     runtime_err,
                     RuntimeError::UnsupportedOperation { operation }
                         if operation == "test_policy_decision_failure"
                 ),
                 "expected exact UnsupportedOperation error, got: {runtime_err:?}"
-            );
+            )?;
         }
         other => {
             return Err(format!(
@@ -91,26 +93,27 @@ fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestRe
         }
     }
 
-    assert_eq!(
+    try_assert_eq!(
         adapter.effect_count()?,
         0,
         "strict port failure must not produce any effect"
-    );
+    )?;
 
     let pending_after = runtime.pending_boundary_snapshot(8);
-    assert_eq!(
-        pending_after, pending_before,
+    try_assert_eq!(
+        pending_after,
+        pending_before,
         "strict port failure must not alter pending state"
-    );
+    )?;
 
     let ticket_after = runtime
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or("expected pending action ticket after failure")?;
-    assert_eq!(
+    try_assert_eq!(
         Some(ticket_after),
         Some(ticket),
         "pending ticket must remain identical after strict port failure"
-    );
+    )?;
 
     let events = vb_storage::read_run_events(&journal, run)?;
     let decision_events: Vec<_> = events
@@ -120,11 +123,11 @@ fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestRe
             _ => None,
         })
         .collect();
-    assert_eq!(
+    try_assert_eq!(
         decision_events.len(),
         0,
         "strict port failure must not store any policy decision"
-    );
+    )?;
 
     let expected_seq = {
         let events = vb_storage::read_run_events(&journal, run)?;
@@ -156,20 +159,21 @@ fn strict_port_failure_returns_typed_runtime_error_with_zero_effects() -> TestRe
         compat_influence: InfluenceState::NotEvaluated,
     };
 
-    assert!(
+    ensure!(
         wrapped.policy_port_called(),
         "strict port must have been called"
-    );
+    )?;
     let captured = wrapped.captured_decision()?.ok_or("no decision captured")?;
-    assert_eq!(
-        captured, expected_record,
+    try_assert_eq!(
+        captured,
+        expected_record,
         "single-decision view must match full oracle"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         wrapped.captured_calls()?,
         vec![(expected_record, expected_seq)],
         "exact single call with full record and correct seq must be captured"
-    );
+    )?;
 
     Ok(())
 }

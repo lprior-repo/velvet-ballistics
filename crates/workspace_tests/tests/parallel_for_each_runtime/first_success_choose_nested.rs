@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_core::workflow::{CompiledNodeKind as K, node};
 
@@ -134,26 +136,26 @@ fn check_live(plan: &CompiledWorkflow, choose: bool, quantum: u64) -> Result<(),
             continue;
         }
         if choose {
-            assert_eq!(
+            try_assert_eq!(
                 result,
                 Err(vb_runtime::engine::RuntimeEngineError::Core(
                     vb_core::EngineError::DivisionByZero
                 ))
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 run.step_state(StepIdx::new(6)).map_err(|e| e.to_string())?,
                 vb_core::StepState::Pending
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 run.read_slot(SlotIdx::ZERO),
                 Err(vb_core::EngineError::SlotUninitialized {
                     slot: SlotIdx::ZERO
                 })
-            );
-            assert!(!evidence.drain().iter().any(|event| matches!(event,
-                vb_runtime::engine::types::EvidenceEvent::StepStarted { step } if *step == StepIdx::new(6))));
+            )?;
+            ensure!(!evidence.drain().iter().any(|event| matches!(event,
+                vb_runtime::engine::types::EvidenceEvent::StepStarted { step } if *step == StepIdx::new(6))))?;
         } else {
-            assert_eq!(result, Ok(RuntimeSignal::Finished(SlotValue::I64(20))));
+            try_assert_eq!(result, Ok(RuntimeSignal::Finished(SlotValue::I64(20))))?;
         }
         return Ok(());
     }
@@ -176,26 +178,26 @@ fn first_success_nested_together_distinguishes_eval_and_choose_failures() -> Res
             &mut ReplayCollectStates::new(),
         );
         if choose {
-            assert_eq!(
+            try_assert_eq!(
                 result.err(),
                 Some(ReplayError::ExpressionEvalFailed {
                     step: StepIdx::new(2)
                 })
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 run.read_slot(SlotIdx::ZERO),
                 Err(vb_core::EngineError::SlotUninitialized {
                     slot: SlotIdx::ZERO
                 })
-            );
+            )?;
         } else {
             let vb_core::replay::step::ReplayAction::Continue(next) =
                 result.map_err(|e| format!("{e:?}"))?
             else {
                 return Err("nested FirstSuccess did not reach its join".into());
             };
-            assert_eq!(next, StepIdx::new(8));
-            assert_eq!(run.read_slot(SlotIdx::new(2)), Ok(&SlotValue::I64(20)));
+            try_assert_eq!(next, StepIdx::new(8))?;
+            try_assert_eq!(run.read_slot(SlotIdx::new(2)), Ok(&SlotValue::I64(20)))?;
         }
     }
     Ok(())

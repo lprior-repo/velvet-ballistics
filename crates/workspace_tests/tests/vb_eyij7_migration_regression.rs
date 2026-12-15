@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -107,7 +109,7 @@ fn workspace_members_are_in_canonical_order() -> Result<(), Box<dyn std::error::
     ];
 
     let expected: Vec<String> = canonical.into_iter().map(String::from).collect();
-    assert_eq!(actual, expected);
+    try_assert_eq!(actual, expected)?;
 
     Ok(())
 }
@@ -150,7 +152,7 @@ fn cargo_metadata_resolves_exactly_12_packages() -> Result<(), Box<dyn std::erro
     let packages = json
         .get("packages")
         .and_then(|p| p.as_array())
-        .ok_or_else(|| "packages array not found in cargo metadata")?;
+        .ok_or("packages array not found in cargo metadata")?;
 
     if packages.len() != 12 {
         return Err(format!(
@@ -186,11 +188,11 @@ fn cargo_metadata_resolves_exactly_12_packages() -> Result<(), Box<dyn std::erro
         let name = pkg
             .get("name")
             .and_then(|n| n.as_str())
-            .ok_or_else(|| "package missing name")?;
+            .ok_or("package missing name")?;
         let manifest_path = pkg
             .get("manifest_path")
             .and_then(|m| m.as_str())
-            .ok_or_else(|| "package missing manifest_path")?;
+            .ok_or("package missing manifest_path")?;
 
         let path = Path::new(manifest_path);
         let parent = path
@@ -431,7 +433,7 @@ fn velvet_ballistics_package_name_is_correct() -> Result<(), Box<dyn std::error:
         .get("package")
         .and_then(|p| p.get("name"))
         .and_then(|n| n.as_str())
-        .ok_or_else(|| "package.name not found")?;
+        .ok_or("package.name not found")?;
 
     if pkg_name != "velvet-ballistics" {
         return Err(format!(
@@ -454,7 +456,7 @@ fn velvet_ballistics_lib_name_is_correct() -> Result<(), Box<dyn std::error::Err
         .get("lib")
         .and_then(|l| l.get("name"))
         .and_then(|n| n.as_str())
-        .ok_or_else(|| "lib.name not found")?;
+        .ok_or("lib.name not found")?;
 
     if lib_name != "velvet_ballistics" {
         return Err(format!(
@@ -476,13 +478,13 @@ fn velvet_ballistics_binary_name_is_correct() -> Result<(), Box<dyn std::error::
     let bins = parsed
         .get("bin")
         .and_then(|b| b.as_array())
-        .ok_or_else(|| "[[bin]] section not found or not an array")?;
+        .ok_or("[[bin]] section not found or not an array")?;
 
     let first_bin = bins.first().ok_or("No [[bin]] entries found")?;
     let bin_name = first_bin
         .get("name")
         .and_then(|n| n.as_str())
-        .ok_or_else(|| "bin.name not found")?;
+        .ok_or("bin.name not found")?;
 
     if bin_name != "velvet-ballistics" {
         return Err(format!("Expected bin name 'velvet-ballistics', got '{}'", bin_name).into());

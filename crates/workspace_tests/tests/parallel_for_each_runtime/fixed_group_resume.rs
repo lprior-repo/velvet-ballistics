@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::{concurrent_ir, drive_ir, two_lane_nodes};
 use vb_core::engine::StepBudget;
 use vb_core::frame::RunFrame;
@@ -127,29 +129,29 @@ fn together_budget_one_resumes_each_lane_once_and_matches_replay() -> Result<(),
         return Err(format!("unexpected signal: {signal:?}"));
     }
     let (full_signal, full_values) = drive_ir(&plan(false)?)?;
-    assert!(matches!(full_signal, RuntimeSignal::Finished(_)));
-    assert_eq!(values, vec![SlotValue::I64(10), SlotValue::I64(20)]);
-    assert_eq!(values, full_values);
+    ensure!(matches!(full_signal, RuntimeSignal::Finished(_)))?;
+    try_assert_eq!(values, vec![SlotValue::I64(10), SlotValue::I64(20)])?;
+    try_assert_eq!(values, full_values)?;
     let (replay_value, replay_values) = replay_result(false)?;
-    assert!(matches!(replay_value, SlotValue::List(_)));
-    assert_eq!(replay_values, values);
+    ensure!(matches!(replay_value, SlotValue::List(_)))?;
+    try_assert_eq!(replay_values, values)?;
     for step in [
         StepIdx::new(1),
         StepIdx::new(2),
         StepIdx::new(3),
         StepIdx::new(4),
     ] {
-        assert_eq!(step_count(&events, step, true), 1, "start {step:?}");
-        assert_eq!(step_count(&events, step, false), 1, "success {step:?}");
+        try_assert_eq!(step_count(&events, step, true), 1, "start {step:?}")?;
+        try_assert_eq!(step_count(&events, step, false), 1, "success {step:?}")?;
     }
     for (value, expected) in [(SlotValue::I64(10), 1), (SlotValue::I64(20), 1)] {
-        assert_eq!(
+        try_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, EvidenceEvent::SlotWritten { slot, value: written, .. } if *slot == SlotIdx::new(1) && *written == value))
                 .count(),
             expected
-        );
+        )?;
     }
     Ok(())
 }
@@ -157,9 +159,9 @@ fn together_budget_one_resumes_each_lane_once_and_matches_replay() -> Result<(),
 #[test]
 fn first_success_budget_one_resumes_and_matches_replay() -> Result<(), String> {
     let (signal, events, _) = run_budget_one(true)?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(10)));
-    assert_eq!(replay_result(true)?.0, SlotValue::I64(10));
-    assert_eq!(step_count(&events, StepIdx::new(1), true), 1);
-    assert_eq!(step_count(&events, StepIdx::new(1), false), 1);
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(10)))?;
+    try_assert_eq!(replay_result(true)?.0, SlotValue::I64(10))?;
+    try_assert_eq!(step_count(&events, StepIdx::new(1), true), 1)?;
+    try_assert_eq!(step_count(&events, StepIdx::new(1), false), 1)?;
     Ok(())
 }

@@ -141,7 +141,7 @@ fn bench_memory_footprint(c: &mut Criterion) {
                         let mut i = 0i64;
                         while i < 1000 {
                             let val = SlotValue::I64(i);
-                            let _ = store.insert_list(vec![val].into_boxed_slice());
+                            assert!(store.insert_list(vec![val].into_boxed_slice()).is_ok());
                             i = i.saturating_add(1);
                         }
                         let alloc_size = store.total_arena_count();
@@ -175,7 +175,7 @@ fn bench_memory_footprint(c: &mut Criterion) {
                         let mut i = 0i64;
                         while i < 1000 {
                             let val = SlotValue::I64(i);
-                            let _ = store.insert_list(vec![val].into_boxed_slice());
+                            assert!(store.insert_list(vec![val].into_boxed_slice()).is_ok());
                             i = i.saturating_add(1);
                         }
                         let alloc_size = store.total_arena_count();
@@ -212,7 +212,7 @@ fn bench_memory_footprint(c: &mut Criterion) {
                         let mut run = 0u64;
                         while run < 100 {
                             if let Ok(frame) = new_run_frame(RunId::new(run), black_box(plan)) {
-                                let _ = black_box(frame);
+                                drop(black_box(frame));
                             }
                             run = run.saturating_add(1);
                         }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 
 #[test]
@@ -12,24 +14,24 @@ fn duplicate_and_unknown_secret_aliases_fail_with_declared_names() -> TestResult
         let errors = vb_compile::compile_workflow(source.as_bytes())
             .err()
             .ok_or("invalid secret alias accepted")?;
-        assert_eq!(errors.0.len(), 1);
+        try_assert_eq!(errors.0.len(), 1)?;
         if duplicate {
-            assert_eq!(
+            try_assert_eq!(
                 errors.0,
                 vec![vb_compile::CompileError::CanonicalYaml {
                     category: "duplicate_key",
                     message: "duplicate key found: token at line 4, column 24".into()
                 }]
-            );
+            )?;
         } else {
-            assert_eq!(
+            try_assert_eq!(
                 errors.0,
                 vec![vb_compile::CompileError::UnknownReferenceName {
                     kind: "secrets",
                     reference: "$secrets.missing".into(),
                     name: "missing".into()
                 }]
-            );
+            )?;
         }
     }
     Ok(())
@@ -73,12 +75,12 @@ fn immutable_secret_roots_reject_implicit_writers() -> TestResult {
     for kind in kinds {
         let mut parts = workflow.to_parts();
         parts.nodes.first_mut().ok_or("node")?.kind = kind;
-        assert_eq!(
+        try_assert_eq!(
             CompiledWorkflow::try_from_parts(parts).map(|_| ()),
             Err(vb_core::WorkflowError::SourceMetadata {
                 detail: "invalid immutable secret input binding".into()
             })
-        );
+        )?;
     }
     let mut parts = workflow.to_parts();
     parts.nodes.first_mut().ok_or("Ask")?.kind = CompiledNodeKind::Ask {
@@ -87,12 +89,12 @@ fn immutable_secret_roots_reject_implicit_writers() -> TestResult {
     };
     parts.nodes.first_mut().ok_or("Ask output")?.output = vb_core::workflow::NodeOutput::Discard;
     parts.nodes.get_mut(1).ok_or("AskResume")?.kind = CompiledNodeKind::AskResume { answer: slot };
-    assert_eq!(
+    try_assert_eq!(
         CompiledWorkflow::try_from_parts(parts).map(|_| ()),
         Err(vb_core::WorkflowError::SourceMetadata {
             detail: "invalid immutable secret input binding".into()
         })
-    );
+    )?;
 
     let mut parts = workflow.to_parts();
     parts.nodes.first_mut().ok_or("reader")?.kind = CompiledNodeKind::AskResume { answer: slot };
@@ -117,16 +119,16 @@ fn raw_shard_submission_cannot_bypass_presence_or_forge_an_opaque_root() -> Test
         },
         journal.clone(),
     )?;
-    assert_eq!(
+    try_assert_eq!(
         shard.enqueue(vb_runtime::shard::ShardCommand::Submit {
             run: RunId::new(20),
             workflow: workflow.clone(),
             caps: CapabilitySet::empty()
         }),
         Err(RuntimeError::SecretUnavailable)
-    );
+    )?;
     shard.set_available_secret_names(std::sync::Arc::from([Box::<str>::from("TOKEN")]));
-    assert_eq!(
+    try_assert_eq!(
         shard.enqueue(vb_runtime::shard::ShardCommand::SubmitWithInputs {
             run: RunId::new(20),
             workflow,
@@ -140,8 +142,8 @@ fn raw_shard_submission_cannot_bypass_presence_or_forge_an_opaque_root() -> Test
             reason: vb_core::InvariantKind::Unknown("secret_input_binding")
         }
         .into())
-    );
-    assert_eq!(journal.snapshot()?, vec![]);
+    )?;
+    try_assert_eq!(journal.snapshot()?, vec![])?;
     Ok(())
 }
 
@@ -185,12 +187,12 @@ fn restored_frame_keeps_exact_secret_handle_and_taint() -> TestResult {
             let Err(vb_core::root_bundle::OwnedRootBundleError::Checkpoint(error)) = result else {
                 return Err("forged frame accepted or wrong rejection".into());
             };
-            assert_eq!(
+            try_assert_eq!(
                 error,
                 vb_core::CoreError::InternalInvariantViolation {
                     reason: vb_core::InvariantKind::Unknown("secret_input_binding")
                 }
-            );
+            )?;
         }
     }
     Ok(())

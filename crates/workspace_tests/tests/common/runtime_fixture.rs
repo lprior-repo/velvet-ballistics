@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::num::NonZeroUsize;
 
 use vb_core::action::ActionTicket;
@@ -36,17 +38,17 @@ pub(crate) fn strict_config() -> ShardConfig {
 
 pub(crate) fn tick_count(runtime: &mut Runtime, count: usize) -> Result<(), String> {
     for _ in 0..count {
-        assert_eq!(
+        try_assert_eq!(
             runtime.tick_all(),
             Ok(true),
             "tick_all should return true while draining queued commands"
-        );
+        )?;
     }
     Ok(())
 }
 
 pub(crate) fn run_one_tick(runtime: &mut Runtime) -> Result<(), String> {
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
     Ok(())
 }
 
@@ -59,10 +61,10 @@ pub(crate) fn action_ticket(runtime: &Runtime, run: RunId) -> Result<ActionTicke
 pub(crate) fn tick_and_drain(
     runtime: &mut Runtime,
 ) -> Result<Vec<vb_runtime::trace::TraceEvent>, String> {
-    assert_eq!(
+    try_assert_eq!(
         runtime.tick_all(),
         Ok(true),
         "tick_all should return true when shards alive"
-    );
+    )?;
     Ok(Vec::new())
 }

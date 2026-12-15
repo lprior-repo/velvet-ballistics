@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::sync::Arc;
 
 use proptest::{prelude::*, test_runner::TestCaseError};
@@ -26,7 +28,7 @@ use vb_storage::types::EventSeq;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum ObservedAdmissionDiagnostic {
-    Admitted(RunAdmission),
+    Admitted(Box<RunAdmission>),
     NotFound {
         digest: WorkflowDigest,
     },
@@ -421,7 +423,7 @@ fn public_diagnostic_from_observed(
 
 fn observed(result: Result<RunAdmission, AdmissionError>) -> ObservedAdmissionDiagnostic {
     match result {
-        Ok(admission) => ObservedAdmissionDiagnostic::Admitted(admission),
+        Ok(admission) => ObservedAdmissionDiagnostic::Admitted(Box::new(admission)),
         Err(AdmissionError::ArtifactNotFound { digest }) => {
             ObservedAdmissionDiagnostic::NotFound { digest }
         }
@@ -523,10 +525,10 @@ fn given_unverified_legacy_evidence_when_strict_run_created_then_evidence_denies
         CapabilitySet::empty(),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         observed(result),
         ObservedAdmissionDiagnostic::InvalidProofFlag { flag: "evidence" }
-    );
+    )?;
     Ok(())
 }
 
@@ -534,8 +536,8 @@ fn given_unverified_legacy_evidence_when_strict_run_created_then_evidence_denies
 fn given_checked_artifact_when_prepared_then_gate_count_and_durability_are_not_admission_authority()
 -> Result<(), String> {
     let artifact = build_minimal_artifact(RuntimePolicy::Strict)?;
-    assert_eq!(artifact.verification.gate_count, 0);
-    assert_eq!(artifact.verification.durable, false);
+    try_assert_eq!(artifact.verification.gate_count, 0)?;
+    try_assert_eq!(artifact.verification.durable, false)?;
     let store = ScenarioStore { artifact };
     let result = admit_artifact_run(
         &store,
@@ -544,10 +546,7 @@ fn given_checked_artifact_when_prepared_then_gate_count_and_durability_are_not_a
         store.artifact.digest,
         CapabilitySet::empty(),
     );
-    assert!(
-        matches!(result, Ok(_)),
-        "checked artifact must admit: {result:?}"
-    );
+    ensure!(result.is_ok(), "checked artifact must admit: {result:?}")?;
     Ok(())
 }
 
@@ -562,8 +561,8 @@ fn accepted_ledger_distinguishes_runtime_validated_from_operator_attested() -> R
         let ArtifactEvidence::Verified(evidence) = &artifact.verification.evidence else {
             return Err("missing typed ledger".into());
         };
-        assert_eq!(evidence.schema_version, 3);
-        assert_eq!(
+        try_assert_eq!(evidence.schema_version, 3)?;
+        try_assert_eq!(
             evidence.ledger.map(|entry| entry.obligation),
             [
                 ObligationKind::Determinism,
@@ -577,12 +576,12 @@ fn accepted_ledger_distinguishes_runtime_validated_from_operator_attested() -> R
                 ObligationKind::TaintHandling,
                 ObligationKind::PolicyBinding,
             ]
-        );
+        )?;
         for entry in &evidence.ledger {
-            assert!(
+            ensure!(
                 !matches!(entry.closure, ObligationClosure::OperatorAttested { .. }),
                 "operator attestation must remain empty"
-            );
+            )?;
             match entry.obligation {
                 ObligationKind::Determinism
                 | ObligationKind::EffectSafety
@@ -591,20 +590,20 @@ fn accepted_ledger_distinguishes_runtime_validated_from_operator_attested() -> R
                 | ObligationKind::ArtifactValidity
                 | ObligationKind::IdempotencyClassification
                 | ObligationKind::PolicyBinding => {
-                    assert!(
+                    ensure!(
                         matches!(entry.closure, ObligationClosure::RuntimeValidated { .. }),
                         "{:?} must be declaration-only RuntimeValidated",
                         entry.obligation
-                    );
+                    )?;
                 }
                 ObligationKind::ReplayEffectSeparation
                 | ObligationKind::RecoveryClassification
                 | ObligationKind::TaintHandling => {
-                    assert!(
+                    ensure!(
                         matches!(entry.closure, ObligationClosure::ExternalAssumption { .. }),
                         "{:?} must remain an explicit external assumption",
                         entry.obligation
-                    );
+                    )?;
                 }
             }
         }
@@ -619,10 +618,10 @@ fn accepted_ledger_distinguishes_runtime_validated_from_operator_attested() -> R
         .iter()
         .find(|entry| entry.obligation == ObligationKind::EffectSafety)
         .ok_or("missing effect-safety obligation")?;
-    assert!(matches!(
+    ensure!(matches!(
         effect_entry.closure,
         ObligationClosure::ExternalAssumption { .. }
-    ));
+    ))?;
     Ok(())
 }
 
@@ -645,13 +644,13 @@ fn given_digest_mismatch_when_strict_run_created_then_digest_mismatch_denies() -
         artifact_digest,
         CapabilitySet::empty(),
     );
-    assert_eq!(
+    try_assert_eq!(
         observed(result),
         ObservedAdmissionDiagnostic::DigestMismatch {
             requested: artifact_digest,
             found: bad,
         }
-    );
+    )?;
 
     let requested = digest(0xD1);
     let store = FixedAcceptedStore {
@@ -664,13 +663,13 @@ fn given_digest_mismatch_when_strict_run_created_then_digest_mismatch_denies() -
         requested,
         CapabilitySet::empty(),
     );
-    assert_eq!(
+    try_assert_eq!(
         observed(result),
         ObservedAdmissionDiagnostic::DigestMismatch {
             requested,
             found: artifact_digest,
         }
-    );
+    )?;
     Ok(())
 }
 
@@ -690,12 +689,12 @@ fn given_stale_artifact_when_strict_run_created_then_stale_certificate_denies() 
         EventSeq::new(1),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         observed(result),
         ObservedAdmissionDiagnostic::StaleCertificate {
             digest: artifact_digest,
         }
-    );
+    )?;
     Ok(())
 }
 
@@ -723,7 +722,7 @@ fn given_missing_prefix_or_action_mismatched_capability_then_capability_denied()
             artifact_digest,
             granted.clone(),
         );
-        assert_eq!(
+        try_assert_eq!(
             observed(result),
             ObservedAdmissionDiagnostic::CapabilityDenied {
                 action: ActionId::new(0),
@@ -731,7 +730,7 @@ fn given_missing_prefix_or_action_mismatched_capability_then_capability_denied()
                 granted,
             },
             "capability mismatch case {label} must preserve action, required, and granted"
-        );
+        )?;
     }
     Ok(())
 }
@@ -763,14 +762,14 @@ fn given_required_capability_with_extras_or_duplicates_then_denied() -> Result<(
             artifact_digest,
             granted.clone(),
         );
-        assert_eq!(
+        try_assert_eq!(
             observed(result),
             ObservedAdmissionDiagnostic::CapabilityCountMismatch {
                 required_count: 1,
                 granted_count: granted.len(),
             },
             "capability cardinality-mismatch case {label} must deny closed"
-        );
+        )?;
     }
     Ok(())
 }
@@ -799,16 +798,16 @@ fn given_valid_accepted_artifact_when_admitted_then_admission_record_contains_di
         Err(e) => return Err(format!("expected admission, got error: {e:?}")),
     };
 
-    assert_eq!(admission.artifact_digest(), requested);
-    assert_eq!(admission.run_id(), run_id);
-    assert_eq!(admission.granted_capabilities(), &granted);
-    assert_eq!(admission.policy(), RuntimePolicy::Journaled);
-    assert_eq!(
+    try_assert_eq!(admission.artifact_digest(), requested)?;
+    try_assert_eq!(admission.run_id(), run_id)?;
+    try_assert_eq!(admission.granted_capabilities(), &granted)?;
+    try_assert_eq!(admission.policy(), RuntimePolicy::Journaled)?;
+    try_assert_eq!(
         admission.policy_pin(),
         RunPolicyPin::Pinned(expected_policy_digest)
-    );
-    assert_eq!(admission.budget(), None);
-    assert_eq!(admission.idempotency_attested(), &[]);
+    )?;
+    try_assert_eq!(admission.budget(), None)?;
+    try_assert_eq!(admission.idempotency_attested(), &[])?;
     Ok(())
 }
 
@@ -941,11 +940,11 @@ fn given_raw_or_malformed_storage_bytes_when_strict_run_created_then_decode_fail
             CapabilitySet::empty(),
         );
 
-        assert_eq!(
+        try_assert_eq!(
             observed(result),
             ObservedAdmissionDiagnostic::DecodeFailed,
             "malformed storage byte case {label} must deny as decode_failed"
-        );
+        )?;
     }
     Ok(())
 }
@@ -1013,10 +1012,10 @@ fn given_evidence_schema_tamper_matrix_when_strict_run_created_then_typed_invali
                 },
             ),
             EvidenceTamper::SchemaVersion(version) => {
-                assert!(
+                ensure!(
                     *version != 3,
                     "tamper matrix must use a non-current schema version, got {version}"
-                );
+                )?;
                 (
                     base_digest,
                     RuntimePolicy::Strict,
@@ -1036,11 +1035,11 @@ fn given_evidence_schema_tamper_matrix_when_strict_run_created_then_typed_invali
             requested,
             CapabilitySet::empty(),
         );
-        assert_eq!(
+        try_assert_eq!(
             observed(result),
             expected,
             "evidence tamper case {tamper:?}"
-        );
+        )?;
     }
     Ok(())
 }
@@ -1112,7 +1111,7 @@ fn given_cli_ipc_runtime_error_mapping_when_serialized_then_error_category_diges
             },
             Err(error) => runtime_diagnostic(error, requested),
         };
-        assert_eq!(actual, expected, "public diagnostic case {label}");
+        try_assert_eq!(actual, expected, "public diagnostic case {label}")?;
     }
     Ok(())
 }
@@ -1185,19 +1184,22 @@ fn given_any_admission_error_when_runtime_returns_then_no_frame_run_or_drive_sta
             },
             Err(error) => runtime_diagnostic(error, requested),
         };
-        assert_eq!(actual, expected, "denial diagnostic case {label}");
-        assert_eq!(
-            after.active_runs, before.active_runs,
+        try_assert_eq!(actual, expected, "denial diagnostic case {label}")?;
+        try_assert_eq!(
+            after.active_runs,
+            before.active_runs,
             "case {label} must not allocate a run"
-        );
-        assert_eq!(
-            after.journal_events, before.journal_events,
+        )?;
+        try_assert_eq!(
+            after.journal_events,
+            before.journal_events,
             "case {label} must not emit RunAccepted/RunAdmission/drive events"
-        );
-        assert_eq!(
-            after.command_queue_len, 0,
+        )?;
+        try_assert_eq!(
+            after.command_queue_len,
+            0,
             "case {label} command must be consumed without leaving runnable work"
-        );
+        )?;
     }
     Ok(())
 }
@@ -1225,18 +1227,19 @@ fn given_strict_journaled_runtime_when_constructed_then_storage_backed_artifact_
         .map_err(|error| format!("enqueue failed: {error:?}"))?;
     let result = shard.tick();
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(RuntimeError::AdmissionArtifactNotFound {
             digest: workflow.digest()
         })
-    );
-    assert_eq!(shard.active_run_count(), 0);
+    )?;
+    try_assert_eq!(shard.active_run_count(), 0)?;
     Ok(())
 }
 
 #[test]
-fn given_valid_accepted_artifact_when_runtime_admits_then_yaml_json_decoder_is_not_called() {
+fn given_valid_accepted_artifact_when_runtime_admits_then_yaml_json_decoder_is_not_called()
+-> Result<(), String> {
     let admission_source = include_str!("../../../crates/vb_runtime/src/admission.rs");
     let strict_path_start = admission_source.find("pub fn admit_artifact_run");
     let strict_path = match strict_path_start {
@@ -1247,13 +1250,16 @@ fn given_valid_accepted_artifact_when_runtime_admits_then_yaml_json_decoder_is_n
         None => admission_source,
     };
 
-    assert_eq!(strict_path.contains("serde_yaml"), false);
-    assert_eq!(strict_path.contains("serde_json"), false);
-    assert_eq!(strict_path.contains("WorkflowParts"), false);
+    try_assert_eq!(strict_path.contains("serde_yaml"), false)?;
+    try_assert_eq!(strict_path.contains("serde_json"), false)?;
+    try_assert_eq!(strict_path.contains("WorkflowParts"), false)?;
+
+    Ok(())
 }
 
 #[test]
-fn given_existence_only_artifact_check_when_strict_admission_then_bypass_is_denied() {
+fn given_existence_only_artifact_check_when_strict_admission_then_bypass_is_denied()
+-> Result<(), String> {
     let admission_source = concat!(
         include_str!("../../../crates/vb_runtime/src/admission.rs"),
         include_str!(
@@ -1267,18 +1273,20 @@ fn given_existence_only_artifact_check_when_strict_admission_then_bypass_is_deni
     );
     let shard_source = include_str!("../../../crates/vb_runtime/src/shard/impl_parts/chunk_001.rs");
 
-    assert_eq!(
+    try_assert_eq!(
         admission_source.contains("impl AcceptedArtifactStore for AlwaysPresentArtifactStore"),
         true
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         shard_source.contains("AlwaysPresentArtifactStore::shared()"),
         true
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         admission_source.contains("compiled_ir_exists(digest)"),
         true
-    );
+    )?;
+
+    Ok(())
 }
 
 proptest! {
@@ -1431,12 +1439,12 @@ proptest! {
                 requested: 2,
                 available: 1,
             },
-            _ => ObservedAdmissionDiagnostic::Admitted(RunAdmission::new(
+            _ => ObservedAdmissionDiagnostic::Admitted(Box::new(RunAdmission::new(
                 requested,
                 RunId::new(504),
                 CapabilitySet::empty(),
                 RuntimePolicy::Strict,
-            )),
+            ))),
         };
         let diagnostic = public_diagnostic_from_observed(observed);
         let categories = [

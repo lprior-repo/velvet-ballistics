@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_compile::YamlError;
 use vb_core::diagnostic::{HasSymbolicCode, SymbolicCode};
 use vb_core::errors::CoreError;
@@ -168,10 +170,10 @@ fn e2e_symbolic_to_numeric_to_symbolic_round_trip() -> Result<(), Box<dyn std::e
             )
         })?;
         let reconstructed = SymbolicCode::from_static(back_str);
-        assert!(
+        ensure!(
             reconstructed.is_some(),
             "from_static('{back_str}') should return Some"
-        );
+        )?;
     }
     Ok(())
 }
@@ -202,11 +204,11 @@ fn e2e_diagnostic_code_display_formats_correctly() -> Result<(), Box<dyn std::er
     for (input, expected) in inputs {
         let dc = DiagnosticCode::from_str(input)
             .map_err(|err| format!("failed to parse DiagnosticCode '{input}': {err:?}"))?;
-        assert_eq!(
+        try_assert_eq!(
             format!("{dc}"),
             *expected,
             "Display for {input} should be {expected}"
-        );
+        )?;
     }
     Ok(())
 }

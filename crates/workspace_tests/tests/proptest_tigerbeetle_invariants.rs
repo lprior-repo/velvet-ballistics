@@ -331,8 +331,8 @@ proptest! {
                 );
             }
 
-            if let Some((hdr_slice, partial_body)) = truncated.split_at_checked(IPC_HEADER_LEN) {
-                if let Ok(hdr_arr) = <[u8; IPC_HEADER_LEN]>::try_from(hdr_slice) {
+            if let Some((hdr_slice, partial_body)) = truncated.split_at_checked(IPC_HEADER_LEN)
+                && let Ok(hdr_arr) = <[u8; IPC_HEADER_LEN]>::try_from(hdr_slice) {
                     prop_assert_eq!(
                         decode_frame(
                             &hdr_arr,
@@ -345,22 +345,20 @@ proptest! {
                         }),
                     );
                 }
-            }
         }
     }
 
     #[test]
     fn ipc_arbitrary_wire_bytes_never_panic(raw in prop::collection::vec(any::<u8>(), 0..=512)) {
         let mut cursor = Cursor::new(raw.as_slice());
-        if let Ok(hdr) = read_frame_header(&mut cursor) {
-            if let Ok(body) = read_frame_payload(&mut cursor, &hdr) {
+        if let Ok(hdr) = read_frame_header(&mut cursor)
+            && let Ok(body) = read_frame_payload(&mut cursor, &hdr) {
                 let payload_res = decode_frame_payload(&hdr, &body);
                 prop_assert!(payload_res.is_ok() || payload_res.is_err());
             }
-        }
 
-        if let Some((hdr_slice, body_slice)) = raw.split_at_checked(IPC_HEADER_LEN) {
-            if let Ok(hdr_arr) = <[u8; IPC_HEADER_LEN]>::try_from(hdr_slice) {
+        if let Some((hdr_slice, body_slice)) = raw.split_at_checked(IPC_HEADER_LEN)
+            && let Ok(hdr_arr) = <[u8; IPC_HEADER_LEN]>::try_from(hdr_slice) {
                 let hdr_res = decode_frame_header(&hdr_arr);
                 prop_assert!(hdr_res.is_ok() || hdr_res.is_err());
 
@@ -371,7 +369,6 @@ proptest! {
                 );
                 prop_assert!(frame_res.is_ok() || frame_res.is_err());
             }
-        }
     }
 }
 

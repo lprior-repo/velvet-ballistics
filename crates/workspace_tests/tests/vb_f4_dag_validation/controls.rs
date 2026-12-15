@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use vb_core::input_validation::InputValueIssue;
 use vb_core::root_bundle::{OwnedRootBundleError, errors::ArenaNode};
@@ -33,10 +35,10 @@ fn shared_handle_is_rechecked_under_a_different_schema() -> TestResult {
         ObjectField::clean(strict, shared),
         ObjectField::clean(loose, shared),
     ]))?);
-    assert_eq!(
+    try_assert_eq!(
         check(&workflow, &store, root)?,
         Err(InputValueIssue::Bounds)
-    );
+    )?;
     let result = OwnedRootBundle::new(
         Box::new([(declaration.slot, root, Taint::Clean)]),
         store.checkpoint_v1(),
@@ -45,8 +47,8 @@ fn shared_handle_is_rechecked_under_a_different_schema() -> TestResult {
     let Err(OwnedRootBundleError::RootConstraintMismatch { slot, issue }) = result else {
         return Err("strict alias must reject with its bound error".into());
     };
-    assert_eq!(slot, declaration.slot);
-    assert_eq!(issue, InputValueIssue::Bounds);
+    try_assert_eq!(slot, declaration.slot)?;
+    try_assert_eq!(issue, InputValueIssue::Bounds)?;
     Ok(())
 }
 
@@ -73,18 +75,18 @@ fn shallow_completion_does_not_hide_deeper_overflow() -> TestResult {
             &workflow,
         );
         if wrappers == 62 {
-            assert_eq!(check(&workflow, &store, root)?, Ok(()));
+            try_assert_eq!(check(&workflow, &store, root)?, Ok(()))?;
             let bundle = bundle?;
-            assert_eq!(bundle.root(declaration.slot), Some((root, Taint::Clean)));
+            try_assert_eq!(bundle.root(declaration.slot), Some((root, Taint::Clean)))?;
         } else {
-            assert_eq!(
+            try_assert_eq!(
                 check(&workflow, &store, root)?,
                 Err(InputValueIssue::DepthExceeded)
-            );
+            )?;
             let Err(OwnedRootBundleError::GraphDepth { depth, .. }) = bundle else {
                 return Err("graph depth must reject".into());
             };
-            assert_eq!(depth, 65);
+            try_assert_eq!(depth, 65)?;
         }
     }
     Ok(())
@@ -97,10 +99,10 @@ fn cycles_and_dangling_references_are_not_completed() -> TestResult {
     let mut store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
     let id = store.insert_list(Box::from([SlotValue::List(ListId::new(0))]))?;
     let root = SlotValue::List(id);
-    assert_eq!(
+    try_assert_eq!(
         check(&workflow, &store, root)?,
         Err(InputValueIssue::DepthExceeded)
-    );
+    )?;
     let result = OwnedRootBundle::new(
         Box::new([(declaration.slot, root, Taint::Clean)]),
         store.checkpoint_v1(),
@@ -109,13 +111,13 @@ fn cycles_and_dangling_references_are_not_completed() -> TestResult {
     let Err(OwnedRootBundleError::GraphCycle { node }) = result else {
         return Err("cycle must reject".into());
     };
-    assert_eq!(node, ArenaNode::List(id));
+    try_assert_eq!(node, ArenaNode::List(id))?;
     let dangling = ListId::new(u32::MAX);
     let root = SlotValue::List(dangling);
-    assert_eq!(
+    try_assert_eq!(
         check(&workflow, &store, root)?,
         Err(InputValueIssue::Payload)
-    );
+    )?;
     let result = OwnedRootBundle::new(
         Box::new([(declaration.slot, root, Taint::Clean)]),
         store.checkpoint_v1(),
@@ -124,7 +126,7 @@ fn cycles_and_dangling_references_are_not_completed() -> TestResult {
     let Err(OwnedRootBundleError::Checkpoint(CoreError::ListOutOfBounds { list })) = result else {
         return Err("dangling reference must reject".into());
     };
-    assert_eq!(list, dangling);
+    try_assert_eq!(list, dangling)?;
     Ok(())
 }
 
@@ -138,10 +140,10 @@ fn element_kind_and_descendant_taint_checks_remain_active() -> TestResult {
         store
             .insert_list_with_taint(Box::new([SlotValue::Bool(true)]), Box::new([Taint::Secret]))?,
     );
-    assert_eq!(
+    try_assert_eq!(
         check(&workflow, &store, root)?,
         Err(InputValueIssue::Element)
-    );
+    )?;
     let result = OwnedRootBundle::new(
         Box::new([(declaration.slot, root, Taint::Clean)]),
         store.checkpoint_v1(),
@@ -155,9 +157,9 @@ fn element_kind_and_descendant_taint_checks_remain_active() -> TestResult {
     else {
         return Err("descendant taint must reject".into());
     };
-    assert_eq!(slot, declaration.slot);
-    assert_eq!(expected, Taint::Secret);
-    assert_eq!(actual, Taint::Clean);
+    try_assert_eq!(slot, declaration.slot)?;
+    try_assert_eq!(expected, Taint::Secret)?;
+    try_assert_eq!(actual, Taint::Clean)?;
     let result = OwnedRootBundle::new(
         Box::new([(declaration.slot, root, Taint::Secret)]),
         store.checkpoint_v1(),
@@ -166,8 +168,8 @@ fn element_kind_and_descendant_taint_checks_remain_active() -> TestResult {
     let Err(OwnedRootBundleError::RootConstraintMismatch { slot, issue }) = result else {
         return Err("tainted wrong element must still reject".into());
     };
-    assert_eq!(slot, declaration.slot);
-    assert_eq!(issue, InputValueIssue::Element);
+    try_assert_eq!(slot, declaration.slot)?;
+    try_assert_eq!(issue, InputValueIssue::Element)?;
     Ok(())
 }
 
@@ -190,7 +192,7 @@ fn scalar_and_cached_handle_work_still_exhaust_the_original_cap() -> TestResult 
             ));
         }
         let root = SlotValue::List(store.insert_list(children.into_boxed_slice())?);
-        assert_eq!(
+        try_assert_eq!(
             validate_input_value(
                 &declaration,
                 root,
@@ -198,7 +200,7 @@ fn scalar_and_cached_handle_work_still_exhaust_the_original_cap() -> TestResult 
                 Some(&store.checkpoint_v1())
             ),
             Err(InputValueIssue::Capacity)
-        );
+        )?;
     }
     Ok(())
 }

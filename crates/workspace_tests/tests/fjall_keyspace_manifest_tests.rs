@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use proptest::prelude::*;
 use vb_core::{ActionId, RunId, StepIdx};
 use vb_storage::FjallJournal;
@@ -20,8 +22,8 @@ proptest! {
     #[test]
     fn prefix_distinctness(ix in 0usize..9_usize, jx in 0usize..9_usize) {
         prop_assume!(ix != jx, "must select two different indices");
-        let a = VALID_PREFIXES[ix];
-        let b = VALID_PREFIXES[jx];
+        let a = *VALID_PREFIXES.get(ix).ok_or_else(|| TestCaseError::fail("prefix index"))?;
+        let b = *VALID_PREFIXES.get(jx).ok_or_else(|| TestCaseError::fail("prefix index"))?;
         prop_assert_ne!(a, b, "any two distinct prefixes must differ");
     }
 }
@@ -98,19 +100,19 @@ fn max_sequence_ordering() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let max_result = run_event_key(run, vb_storage::types::EventSeq::new(u64::MAX));
 
-    assert!(
+    ensure!(
         key_max_minus_2 < key_max_valid,
         "u64::MAX-2 key must sort before the largest valid sequence key"
-    );
-    assert!(
+    )?;
+    ensure!(
         matches!(max_result, Err(vb_storage::JournalError::SequenceOverflow)),
         "u64::MAX is reserved and must be rejected"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         key_max_valid.get(9..17),
         Some(u64::MAX.saturating_sub(1).to_be_bytes().as_slice()),
         "seq portion of largest valid key must be u64::MAX-1 bytes"
-    );
+    )?;
     Ok(())
 }
 
@@ -169,7 +171,7 @@ fn encode_determinism_workflow_source() -> Result<(), Box<dyn std::error::Error>
     let digest = [0xAB_u8; 32];
     let a = workflow_source_key(digest)?;
     let b = workflow_source_key(digest)?;
-    assert_eq!(a, b, "workflow_source_key must be deterministic");
+    try_assert_eq!(a, b, "workflow_source_key must be deterministic")?;
     Ok(())
 }
 
@@ -178,7 +180,7 @@ fn encode_determinism_compiled_ir() -> Result<(), Box<dyn std::error::Error>> {
     let digest = [0xCD_u8; 32];
     let a = compiled_ir_key(digest)?;
     let b = compiled_ir_key(digest)?;
-    assert_eq!(a, b, "compiled_ir_key must be deterministic");
+    try_assert_eq!(a, b, "compiled_ir_key must be deterministic")?;
     Ok(())
 }
 
@@ -187,7 +189,7 @@ fn encode_determinism_run_header() -> Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(42);
     let a = run_header_key(run)?;
     let b = run_header_key(run)?;
-    assert_eq!(a, b, "run_header_key must be deterministic");
+    try_assert_eq!(a, b, "run_header_key must be deterministic")?;
     Ok(())
 }
 
@@ -197,7 +199,7 @@ fn encode_determinism_run_event() -> Result<(), Box<dyn std::error::Error>> {
     let seq = vb_storage::types::EventSeq::new(3);
     let a = run_event_key(run, seq)?;
     let b = run_event_key(run, seq)?;
-    assert_eq!(a, b, "run_event_key must be deterministic");
+    try_assert_eq!(a, b, "run_event_key must be deterministic")?;
     Ok(())
 }
 
@@ -206,7 +208,7 @@ fn encode_determinism_blob() -> Result<(), Box<dyn std::error::Error>> {
     let digest = [0x33_u8; 32];
     let a = blob_key(digest)?;
     let b = blob_key(digest)?;
-    assert_eq!(a, b, "blob_key must be deterministic");
+    try_assert_eq!(a, b, "blob_key must be deterministic")?;
     Ok(())
 }
 
@@ -217,7 +219,7 @@ fn encode_determinism_index_action() -> Result<(), Box<dyn std::error::Error>> {
     let step = StepIdx::new(4);
     let a = index_action_key(action, run, step)?;
     let b = index_action_key(action, run, step)?;
-    assert_eq!(a, b, "index_action_key must be deterministic");
+    try_assert_eq!(a, b, "index_action_key must be deterministic")?;
     Ok(())
 }
 
@@ -263,80 +265,80 @@ proptest! {
 #[test]
 fn encode_exact_length_workflow_source() -> Result<(), Box<dyn std::error::Error>> {
     let key = workflow_source_key([0u8; 32])?;
-    assert_eq!(
+    try_assert_eq!(
         key.len(),
         DIGEST_KEY_BYTES,
         "workflow_source key must be 33 bytes"
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn encode_exact_length_compiled_ir() -> Result<(), Box<dyn std::error::Error>> {
     let key = compiled_ir_key([0u8; 32])?;
-    assert_eq!(
+    try_assert_eq!(
         key.len(),
         DIGEST_KEY_BYTES,
         "compiled_ir key must be 33 bytes"
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn encode_exact_length_run_header() -> Result<(), Box<dyn std::error::Error>> {
     let result = run_header_key(RunId::new(0));
-    assert!(
+    ensure!(
         matches!(result, Err(vb_storage::JournalError::InvalidRunId { run: r }) if r == RunId::new(0)),
         "run_header_key must reject zero RunId as InvalidRunId, got {:?}",
         result
-    );
+    )?;
     let key = run_header_key(RunId::new(1))?;
-    assert_eq!(
+    try_assert_eq!(
         key.len(),
         RUN_ONLY_KEY_BYTES,
         "run_header key must be 9 bytes"
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn encode_exact_length_run_event() -> Result<(), Box<dyn std::error::Error>> {
     let result = run_event_key(RunId::new(0), vb_storage::types::EventSeq::new(0));
-    assert!(
+    ensure!(
         matches!(result, Err(vb_storage::JournalError::InvalidRunId { run: r }) if r == RunId::new(0)),
         "run_event_key must reject zero RunId as InvalidRunId, got {:?}",
         result
-    );
+    )?;
     let key = run_event_key(RunId::new(1), vb_storage::types::EventSeq::new(0))?;
-    assert_eq!(
+    try_assert_eq!(
         key.len(),
         JOURNAL_KEY_BYTES,
         "run_event key must be 17 bytes"
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn encode_exact_length_blob() -> Result<(), Box<dyn std::error::Error>> {
     let key = blob_key([0u8; 32])?;
-    assert_eq!(key.len(), DIGEST_KEY_BYTES, "blob key must be 33 bytes");
+    try_assert_eq!(key.len(), DIGEST_KEY_BYTES, "blob key must be 33 bytes")?;
     Ok(())
 }
 
 #[test]
 fn encode_exact_length_index_action() -> Result<(), Box<dyn std::error::Error>> {
     let result = index_action_key(ActionId::new(0), RunId::new(0), StepIdx::new(0));
-    assert!(
+    ensure!(
         matches!(result, Err(vb_storage::JournalError::InvalidRunId { run: r }) if r == RunId::new(0)),
         "index_action_key must reject zero RunId as InvalidRunId, got {:?}",
         result
-    );
+    )?;
     let key = index_action_key(ActionId::new(0), RunId::new(1), StepIdx::new(0))?;
-    assert_eq!(
+    try_assert_eq!(
         key.len(),
         INDEX_ACTION_KEY_BYTES,
         "index_action key must be 13 bytes"
-    );
+    )?;
     Ok(())
 }
 

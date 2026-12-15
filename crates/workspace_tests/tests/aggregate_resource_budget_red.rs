@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 const BUDGET_RS: &str = concat!(
     include_str!("../../vb_core/src/budget.rs"),
     "\n",
@@ -524,13 +526,17 @@ source_absence_test!(
 );
 
 #[test]
-fn static_budget_model_has_no_forbidden_constructs_in_new_aggregate_surface() {
+fn static_budget_model_has_no_forbidden_constructs_in_new_aggregate_surface() -> Result<(), String>
+{
     let source = repository_source();
     let has_aggregate_surface = source.contains("AggregateResourceBudget");
-    assert_eq!(
-        has_aggregate_surface, true,
+    try_assert_eq!(
+        has_aggregate_surface,
+        true,
         "aggregate surface is absent, so forbidden-construct review cannot be meaningful yet"
-    );
+    )?;
+
+    Ok(())
 }
 
 // Exercise the public contract in addition to the source inventory. No

@@ -53,14 +53,17 @@ benchmarks:
 fn parses_unique_budget_benchmark_mapping() -> crate::benchmark_policy::error::Result<()> {
     let budget = parse_budget(VALID_BUDGET)?;
     match budget.benchmarks.get("transition_set") {
-        Some(threshold) => assert_eq!(threshold.max_regression_percent, 3),
+        Some(threshold) => {
+            velvet_ballistics_workspace_tests::try_assert_eq!(threshold.max_regression_percent, 3)?
+        }
         None => crate::benchmark_policy::error::bail!("expected transition_set threshold"),
     }
     Ok(())
 }
 
 #[test]
-fn rejects_duplicate_benchmark_name_at_yaml_parse_stage() -> Result<()> {
+fn rejects_duplicate_benchmark_name_at_yaml_parse_stage()
+-> crate::benchmark_policy::error::Result<()> {
     let text = VALID_BUDGET.replace(
         "  transition_set:\n    max_regression_percent: 3\n",
         concat!(
@@ -72,13 +75,16 @@ fn rejects_duplicate_benchmark_name_at_yaml_parse_stage() -> Result<()> {
         Err(error) => error.to_string(),
         Ok(_) => crate::benchmark_policy::error::bail!("expected duplicate benchmark key error"),
     };
-    assert!(error.contains("parse performance budget yaml"));
-    assert!(error.contains("duplicate entry with key \"transition_set\""));
+    velvet_ballistics_workspace_tests::ensure!(error.contains("parse performance budget yaml"))?;
+    velvet_ballistics_workspace_tests::ensure!(
+        error.contains("duplicate entry with key \"transition_set\"")
+    )?;
     Ok(())
 }
 
 #[test]
-fn rejects_duplicate_top_level_key_at_yaml_parse_stage() -> Result<()> {
+fn rejects_duplicate_top_level_key_at_yaml_parse_stage()
+-> crate::benchmark_policy::error::Result<()> {
     let text = VALID_BUDGET.replace(
         "current_milestone: ir-interpreter",
         "current_milestone: ir-interpreter\ncurrent_milestone: ir-interpreter",
@@ -87,13 +93,16 @@ fn rejects_duplicate_top_level_key_at_yaml_parse_stage() -> Result<()> {
         Err(error) => error.to_string(),
         Ok(_) => crate::benchmark_policy::error::bail!("expected duplicate top-level key error"),
     };
-    assert!(error.contains("parse performance budget yaml"));
-    assert!(error.contains("duplicate entry with key \"current_milestone\""));
+    velvet_ballistics_workspace_tests::ensure!(error.contains("parse performance budget yaml"))?;
+    velvet_ballistics_workspace_tests::ensure!(
+        error.contains("duplicate entry with key \"current_milestone\"")
+    )?;
     Ok(())
 }
 
 #[test]
-fn rejects_duplicate_inner_field_at_yaml_parse_stage() -> Result<()> {
+fn rejects_duplicate_inner_field_at_yaml_parse_stage() -> crate::benchmark_policy::error::Result<()>
+{
     let text = VALID_BUDGET.replace(
         "    max_regression_percent: 3",
         "    max_regression_percent: 3\n    max_regression_percent: 3",
@@ -102,8 +111,10 @@ fn rejects_duplicate_inner_field_at_yaml_parse_stage() -> Result<()> {
         Err(error) => error.to_string(),
         Ok(_) => crate::benchmark_policy::error::bail!("expected duplicate inner field error"),
     };
-    assert!(error.contains("parse performance budget yaml"));
-    assert!(error.contains("duplicate entry with key \"max_regression_percent\""));
+    velvet_ballistics_workspace_tests::ensure!(error.contains("parse performance budget yaml"))?;
+    velvet_ballistics_workspace_tests::ensure!(
+        error.contains("duplicate entry with key \"max_regression_percent\"")
+    )?;
     Ok(())
 }
 
@@ -112,7 +123,9 @@ fn rejects_empty_evidence_for_budgeted_metrics() -> crate::benchmark_policy::err
     let budget = parse_budget(VALID_BUDGET)?;
     match validate_evidence(Path::new("."), &budget, "\n", "326c7d0") {
         Err(error) => {
-            assert!(error.to_string().contains("missing budgeted metrics"));
+            velvet_ballistics_workspace_tests::ensure!(
+                error.to_string().contains("missing budgeted metrics")
+            )?;
         }
         Ok(_) => {
             crate::benchmark_policy::error::bail!("expected validation error for empty evidence")
@@ -126,7 +139,7 @@ fn rejects_deferred_generated_budget() -> crate::benchmark_policy::error::Result
     let text = VALID_BUDGET.replace("transition_set", "generated_mode");
     match parse_budget(&text) {
         Err(error) => {
-            assert!(error.to_string().contains("deferred"));
+            velvet_ballistics_workspace_tests::ensure!(error.to_string().contains("deferred"))?;
         }
         Ok(_) => crate::benchmark_policy::error::bail!("expected deferred budget to fail"),
     }
@@ -147,7 +160,9 @@ fn rejects_placeholder_instruction_metadata() -> crate::benchmark_policy::error:
         "benchmark evidence raw log",
     ) {
         Err(error) => {
-            assert!(error.to_string().contains("instructions=not-collected"));
+            velvet_ballistics_workspace_tests::ensure!(
+                error.to_string().contains("instructions=not-collected")
+            )?;
         }
         Ok(_) => crate::benchmark_policy::error::bail!(
             "expected validation error for placeholder metadata"
@@ -163,7 +178,7 @@ fn rejects_non_hex_commit_format() -> crate::benchmark_policy::error::Result<()>
         Ok(()) => crate::benchmark_policy::error::bail!("expected a commit format error"),
         Err(e) => e,
     };
-    assert!(error.to_string().contains("7-40 ASCII hex chars"));
+    velvet_ballistics_workspace_tests::ensure!(error.to_string().contains("7-40 ASCII hex chars"))?;
     Ok(())
 }
 
@@ -187,7 +202,7 @@ fn rejects_deferred_mode_in_claim() -> crate::benchmark_policy::error::Result<()
         Ok(()) => crate::benchmark_policy::error::bail!("expected a deferred mode error"),
         Err(e) => e,
     };
-    assert!(error.to_string().contains("deferred mode"));
+    velvet_ballistics_workspace_tests::ensure!(error.to_string().contains("deferred mode"))?;
     Ok(())
 }
 

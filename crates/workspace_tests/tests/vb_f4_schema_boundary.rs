@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::workflow::{InputConstraintIssue, WorkflowError};
 use vb_core::{
     CompiledInputConstraint, CompiledInputField, CompiledWorkflow, InputDefaultValue, InputSlotKind,
@@ -27,23 +29,23 @@ fn constraint(depth: usize) -> CompiledInputConstraint {
 fn binary_schema_depth_is_bounded_and_failure_resets_decode_context() -> TestResult {
     let valid = constraint(vb_core::input_schema::MAX_INPUT_SCHEMA_DEPTH);
     let bytes = postcard::to_allocvec(&valid)?;
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<CompiledInputConstraint>(&bytes)?,
         valid
-    );
+    )?;
     let invalid = constraint(
         vb_core::input_schema::MAX_INPUT_SCHEMA_DEPTH
             .checked_add(1)
             .ok_or("depth overflow")?,
     );
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<CompiledInputConstraint>(&postcard::to_allocvec(&invalid)?),
         Err(postcard::Error::SerdeDeCustom)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         postcard::from_bytes::<CompiledInputConstraint>(&bytes)?,
         valid
-    );
+    )?;
     Ok(())
 }
 
@@ -51,24 +53,24 @@ fn binary_schema_depth_is_bounded_and_failure_resets_decode_context() -> TestRes
 fn malformed_deep_default_bytes_fail_without_constructing_an_unbounded_tree() -> TestResult {
     let mut bytes = [4u8, 1].repeat(10_000);
     bytes.push(0);
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<InputDefaultValue>(&bytes),
         Err(postcard::Error::SerdeDeCustom)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         postcard::from_bytes::<InputDefaultValue>(&[0])?,
         InputDefaultValue::Null
-    );
+    )?;
     let mut truncated = postcard::to_allocvec(&constraint(2))?;
     truncated.pop();
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<CompiledInputConstraint>(&truncated),
         Err(postcard::Error::DeserializeUnexpectedEnd)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         postcard::from_bytes::<InputDefaultValue>(&[0])?,
         InputDefaultValue::Null
-    );
+    )?;
     Ok(())
 }
 
@@ -159,9 +161,9 @@ fn untrusted_ir_rejects_nested_invalid_constraints_and_defaults() -> TestResult 
             InputSlotKind::Object
         };
         input.constraint = schema;
-        assert!(
+        ensure!(
             matches!(CompiledWorkflow::try_from_parts(parts), Err(WorkflowError::InconsistentInputConstraint { issue: actual, .. }) if actual == issue)
-        );
+        )?;
     }
     Ok(())
 }
@@ -174,12 +176,12 @@ fn scalar_symbol_admission_requires_backing_payloads_even_with_a_declared_count(
     let slot = input.slot;
     parts.symbols_count = 1;
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
-    assert!(matches!(
+    ensure!(matches!(
         vb_storage::inputs::prepare_scalar_inputs(
             &workflow,
             &[(slot, vb_core::SlotValue::Symbol(vb_core::SymbolId::new(0)))]
         ),
         Err(vb_storage::JournalError::InputSchemaMismatch)
-    ));
+    ))?;
     Ok(())
 }

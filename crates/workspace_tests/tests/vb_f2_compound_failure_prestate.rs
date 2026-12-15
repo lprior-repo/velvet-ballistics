@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{
     CapabilitySet, CompiledNodeKind as K, RunId, SlotValue, StepBudget, StepState, Taint,
     ValueStore, new_run_frame,
@@ -53,10 +55,10 @@ fn allocation_failure(family: &str, next: bool) -> TestResult {
             let mut checkpoint = store.checkpoint_v1();
             checkpoint.max_arena_entries = store.total_arena_count();
             store = ValueStore::from_checkpoint_v1(checkpoint)?;
-            assert_eq!(
+            try_assert_eq!(
                 store.total_arena_count(),
                 store.checkpoint_v1().max_arena_entries
-            );
+            )?;
         }
         let before = run.initialized_slots()?;
         let stored = store.checkpoint_v1();
@@ -74,29 +76,29 @@ fn allocation_failure(family: &str, next: bool) -> TestResult {
             &CapabilitySet::empty(),
             1,
         )?;
-        assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+        try_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted)?;
         if !target {
-            assert!(
+            ensure!(
                 !evidence
                     .drain()
                     .iter()
                     .any(|event| matches!(event, EvidenceEvent::StepFailed { .. }))
-            );
+            )?;
             continue;
         }
-        assert_eq!(run.step_state(failed)?, StepState::Failed);
-        assert_eq!(run.pc(), node.routing.error.handler().ok_or("handler")?);
-        assert_eq!(
+        try_assert_eq!(run.step_state(failed)?, StepState::Failed)?;
+        try_assert_eq!(run.pc(), node.routing.error.handler().ok_or("handler")?)?;
+        try_assert_eq!(
             run.initialized_slots()?,
             before,
             "{family} next={next}: handler must see failed-node prestate"
-        );
-        assert_eq!(store.checkpoint_v1(), stored);
-        assert_eq!(collect.checkpoint_v1(), pages);
-        assert_eq!(*run.read_slot(input)?, SlotValue::List(source));
-        assert_eq!(run.read_taint(input)?, Taint::Secret);
+        )?;
+        try_assert_eq!(store.checkpoint_v1(), stored)?;
+        try_assert_eq!(collect.checkpoint_v1(), pages)?;
+        try_assert_eq!(*run.read_slot(input)?, SlotValue::List(source))?;
+        try_assert_eq!(run.read_taint(input)?, Taint::Secret)?;
         let events = evidence.drain();
-        assert_eq!(
+        try_assert_eq!(
             events
                 .iter()
                 .filter(
@@ -104,16 +106,16 @@ fn allocation_failure(family: &str, next: bool) -> TestResult {
                 )
                 .count(),
             1
-        );
-        assert!(!events.iter().any(
+        )?;
+        ensure!(!events.iter().any(
             |event| matches!(event, EvidenceEvent::StepSucceeded { step, .. } if *step == failed)
-        ));
-        assert!(
+        ))?;
+        ensure!(
             !events
                 .iter()
                 .any(|event| matches!(event, EvidenceEvent::SlotWritten { .. }))
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             drive_deterministic_full(
                 &plan,
                 &mut run,
@@ -127,11 +129,11 @@ fn allocation_failure(family: &str, next: bool) -> TestResult {
                 1
             )?,
             RuntimeSignal::Finished(SlotValue::I64(42))
-        );
+        )?;
         found = true;
         break;
     }
-    assert!(found, "{family} next={next}: failed node not reached");
+    ensure!(found, "{family} next={next}: failed node not reached")?;
     Ok(())
 }
 

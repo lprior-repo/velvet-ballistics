@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::{
     EventSeq, JournalError, JournalEvent, constants::MAX_BATCH_COUNT, journal::FjallJournal,
@@ -29,10 +31,10 @@ fn batch_has_no_byte_limit_enforcement_at_storage_layer() -> TestResult {
     let mut batch = journal.batch();
 
     let result = batch.append_event(&make_event(run, 0));
-    assert!(
+    ensure!(
         matches!(result, Ok(())),
         "append_event should succeed at storage layer regardless of byte budget"
-    );
+    )?;
     Ok(())
 }
 
@@ -50,11 +52,11 @@ fn batch_append_event_returns_queue_full_at_count_limit() -> TestResult {
             workflow: WorkflowDigest::from_bytes([0; 32]),
         };
         let result = batch.append_event(&evt);
-        assert!(
+        ensure!(
             matches!(result, Ok(())),
             "append_event {i} should succeed, got {:?}",
             result
-        );
+        )?;
     }
 
     let evt_over = JournalEvent::RunAccepted {
@@ -63,11 +65,11 @@ fn batch_append_event_returns_queue_full_at_count_limit() -> TestResult {
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let result = batch.append_event(&evt_over);
-    assert!(
+    ensure!(
         matches!(result, Err(JournalError::QueueFull)),
         "append_event at MAX_BATCH_COUNT should return QueueFull, got {:?}",
         result
-    );
+    )?;
     Ok(())
 }
 
@@ -98,11 +100,11 @@ fn batch_queue_full_error_is_exact_variant() -> TestResult {
         return Err("should return error".into());
     };
     let is_queue_full = matches!(err, JournalError::QueueFull);
-    assert!(
+    ensure!(
         is_queue_full,
         "error variant must be exactly JournalError::QueueFull, got {:?}",
         err
-    );
+    )?;
     Ok(())
 }
 
@@ -163,16 +165,16 @@ fn batch_len_monotonically_increments() -> TestResult {
         };
         batch.append_event(&evt)?;
         let new_len = batch.len();
-        assert!(
+        ensure!(
             new_len > prev_len,
             "len() must monotonically increase: prev={}, new={}",
             prev_len,
             new_len
-        );
+        )?;
         prev_len = new_len;
     }
 
-    assert_eq!(prev_len, 100);
+    try_assert_eq!(prev_len, 100)?;
     Ok(())
 }
 
@@ -196,7 +198,7 @@ fn batch_len_never_decreases_after_successful_appends() -> TestResult {
 
     for window in lens.windows(2) {
         if let [prev, next] = window {
-            assert!(next >= prev, "len() should never decrease: {:?}", lens);
+            ensure!(next >= prev, "len() should never decrease: {:?}", lens)?;
         }
     }
     Ok(())
@@ -226,17 +228,19 @@ fn batch_len_unchanged_after_queue_full() -> TestResult {
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let result = batch.append_event(&evt_over);
-    assert!(
+    ensure!(
         matches!(result, Err(JournalError::QueueFull)),
         "should fail at limit"
-    );
+    )?;
 
     let len_after = batch.len();
-    assert_eq!(
-        len_before, len_after,
+    try_assert_eq!(
+        len_before,
+        len_after,
         "len() must not change when limit is exceeded: before={}, after={}",
-        len_before, len_after
-    );
+        len_before,
+        len_after
+    )?;
     Ok(())
 }
 
@@ -263,16 +267,17 @@ fn batch_is_empty_unchanged_after_queue_full() -> TestResult {
         seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT)?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
-    assert!(matches!(
+    ensure!(matches!(
         batch.append_event(&evt_over),
         Err(JournalError::QueueFull)
-    ));
+    ))?;
 
     let is_empty_after = batch.is_empty();
-    assert_eq!(
-        is_empty_before, is_empty_after,
+    try_assert_eq!(
+        is_empty_before,
+        is_empty_after,
         "is_empty() must not change when limit is exceeded"
-    );
+    )?;
     Ok(())
 }
 
@@ -299,16 +304,16 @@ fn batch_aborted_flag_unchanged_on_queue_full() -> TestResult {
         seq: EventSeq::new(u64::try_from(MAX_BATCH_COUNT)?),
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
-    assert!(matches!(
+    ensure!(matches!(
         batch.append_event(&evt_over),
         Err(JournalError::QueueFull)
-    ));
+    ))?;
 
-    assert_eq!(
+    try_assert_eq!(
         batch.len(),
         len_before,
         "batch internal state should not mutate on QueueFull"
-    );
+    )?;
     Ok(())
 }
 
@@ -334,24 +339,24 @@ fn batch_limit_checked_before_commit() -> TestResult {
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let result = batch.append_event(&evt_over);
-    assert!(
+    ensure!(
         matches!(result, Err(JournalError::QueueFull)),
         "limit should be checked before durable write"
-    );
+    )?;
 
     let commit_result = batch.commit();
-    assert!(
+    ensure!(
         matches!(commit_result, Ok(())),
         "batch commit should succeed even after QueueFull on append, got {:?}",
         commit_result
-    );
+    )?;
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    try_assert_eq!(
         events.len(),
         MAX_BATCH_COUNT,
         "exactly MAX_BATCH_COUNT events should be committed"
-    );
+    )?;
     Ok(())
 }
 
@@ -377,25 +382,26 @@ fn batch_does_not_commit_on_limit_exceeded_append() -> TestResult {
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let append_result = batch.append_event(&evt_over);
-    assert!(
+    ensure!(
         matches!(append_result, Err(JournalError::QueueFull)),
         "append over limit should return QueueFull"
-    );
+    )?;
 
     let pre_commit_len = batch.len();
-    assert_eq!(
-        pre_commit_len, MAX_BATCH_COUNT,
+    try_assert_eq!(
+        pre_commit_len,
+        MAX_BATCH_COUNT,
         "batch len should be MAX_BATCH_COUNT before commit"
-    );
+    )?;
 
     batch.commit()?;
 
     let events = journal.events_for_run(run)?;
-    assert_eq!(
+    try_assert_eq!(
         events.len(),
         MAX_BATCH_COUNT,
         "committed events should equal MAX_BATCH_COUNT, not exceeding"
-    );
+    )?;
     Ok(())
 }
 
@@ -415,11 +421,11 @@ fn batch_len_at_exactly_max_batch_count() -> TestResult {
         batch.append_event(&evt)?;
     }
 
-    assert_eq!(
+    try_assert_eq!(
         batch.len(),
         MAX_BATCH_COUNT,
         "len() should equal MAX_BATCH_COUNT after exactly MAX_BATCH_COUNT appends"
-    );
+    )?;
     Ok(())
 }
 
@@ -439,11 +445,11 @@ fn batch_len_at_max_minus_one() -> TestResult {
         batch.append_event(&evt)?;
     }
 
-    assert_eq!(
+    try_assert_eq!(
         batch.len(),
         MAX_BATCH_COUNT.saturating_sub(1),
         "len() should equal MAX_BATCH_COUNT.saturating_sub(1)"
-    );
+    )?;
 
     let evt = JournalEvent::RunAccepted {
         run,
@@ -451,11 +457,11 @@ fn batch_len_at_max_minus_one() -> TestResult {
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let result = batch.append_event(&evt);
-    assert!(
+    ensure!(
         matches!(result, Ok(())),
         "append at MAX_BATCH_COUNT.saturating_sub(1) should succeed, got {:?}",
         result
-    );
+    )?;
     Ok(())
 }
 
@@ -481,10 +487,10 @@ fn batch_queue_full_after_one_over_limit() -> TestResult {
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let first_result = batch.append_event(&evt_over);
-    assert!(
+    ensure!(
         matches!(first_result, Err(JournalError::QueueFull)),
         "first append over limit should return QueueFull"
-    );
+    )?;
 
     let evt_over2 = JournalEvent::RunAccepted {
         run,
@@ -492,9 +498,9 @@ fn batch_queue_full_after_one_over_limit() -> TestResult {
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let second_result = batch.append_event(&evt_over2);
-    assert!(
+    ensure!(
         matches!(second_result, Err(JournalError::QueueFull)),
         "second append over limit should also return QueueFull"
-    );
+    )?;
     Ok(())
 }

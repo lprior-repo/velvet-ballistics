@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::ensure;
+
 #[path = "vb_f2_nested_matrix/source.rs"]
 mod source;
 
@@ -65,14 +67,14 @@ fn unrepresentable_local_gather_contract_fails_with_typed_hard_limit_error() -> 
         Ok(_) => return Err("oversized local gather contract compiled".into()),
         Err(errors) => errors,
     };
-    assert!(matches!(
+    ensure!(matches!(
         errors.0.as_slice(),
         [vb_compile::CompileError::Workflow(
             vb_core::WorkflowError::ResourceContractTooLarge {
                 resource: vb_core::workflow::ContractResource::CollectItems
             }
         )]
-    ));
+    ))?;
     Ok(())
 }
 

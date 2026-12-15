@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::support::{Probe, TestResult};
 use vb_core::{FiniteF64, SlotValue, Taint};
 
@@ -59,19 +61,19 @@ fn together_preserves_null_empty_nested_lists_numeric_types_and_taints_in_each_p
                         };
                         let result = probe.finish(quantum)?;
                         let values = probe.list(result)?;
-                        assert_eq!(values.len(), 2);
+                        try_assert_eq!(values.len(), 2)?;
                         let position = if first { 0 } else { 1 };
                         let other = if first { 1 } else { 0 };
                         let produced = *values.get(position).ok_or("missing value")?;
-                        assert_eq!(values.get(other), Some(&SlotValue::I64(9)));
+                        try_assert_eq!(values.get(other), Some(&SlotValue::I64(9)))?;
                         if nested {
-                            assert_eq!(probe.list(produced)?, &[supplied]);
+                            try_assert_eq!(probe.list(produced)?, &[supplied])?;
                         } else {
-                            assert_eq!(produced, supplied);
+                            try_assert_eq!(produced, supplied)?;
                         }
                         probe.assert_result_evidence(result, taint)?;
                         if let (SlotValue::List(id), Some(saved)) = (supplied, saved_input) {
-                            assert_eq!(probe.store.list(id)?, saved.as_slice());
+                            try_assert_eq!(probe.store.list(id)?, saved.as_slice())?;
                         }
                         if case == 5 {
                             let root = probe.list(supplied)?;
@@ -79,35 +81,35 @@ fn together_preserves_null_empty_nested_lists_numeric_types_and_taints_in_each_p
                             let SlotValue::List(child_id) = child else {
                                 return Err("missing nested input list".into());
                             };
-                            assert_eq!(
+                            try_assert_eq!(
                                 probe.store.list_item_with_taint(child_id, 0)?,
                                 (SlotValue::I64(7), Taint::Secret)
-                            );
-                            assert_eq!(
+                            )?;
+                            try_assert_eq!(
                                 probe.store.list_item_with_taint(child_id, 1)?,
                                 (
                                     SlotValue::F64(FiniteF64::new(2.5)?),
                                     Taint::DerivedFromSecret
                                 )
-                            );
+                            )?;
                         }
                         let SlotValue::List(result_id) = result else {
                             return Err("result is not a list".into());
                         };
-                        assert_eq!(
+                        try_assert_eq!(
                             probe
                                 .store
                                 .list_item_with_taint(result_id, u32::try_from(position)?)?,
                             (produced, taint)
-                        );
+                        )?;
                         if nested {
                             let SlotValue::List(nested_id) = produced else {
                                 return Err("nested result is not a list".into());
                             };
-                            assert_eq!(
+                            try_assert_eq!(
                                 probe.store.list_item_with_taint(nested_id, 0)?,
                                 (supplied, taint)
-                            );
+                            )?;
                         }
                     }
                 }

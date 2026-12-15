@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::io::Write;
 use std::time::Duration;
 
@@ -164,7 +166,7 @@ fn assert_family_effects(
                 )
             })
             .count();
-        assert_eq!(actual_count, *expected_count, "{} {name}", case.name);
+        try_assert_eq!(actual_count, *expected_count, "{} {name}", case.name)?;
     }
     effects::assert_family_effects(events, run, workflow, case.name)?;
     if case.name == "choose" {
@@ -195,10 +197,10 @@ fn assert_attempt_two_rejected(
     let error = effects::assert_family_effects(&shifted, run, workflow, "choose")
         .err()
         .ok_or("attempt-2 trace was accepted")?;
-    assert_eq!(
+    try_assert_eq!(
         error.to_string(),
         format!("effect step {step:?} started with attempt 2, expected 1")
-    );
+    )?;
     Ok(())
 }
 
@@ -241,48 +243,48 @@ fn binary_ipc_every_source_family_cold_recovery() -> TestResult {
         client.flush()?;
         let (header, response) =
             read_response(&mut server, &mut open.runtime, &mut resolver, &mut client)?;
-        assert_eq!(header.correlation, 0x6000);
-        assert_eq!(
+        try_assert_eq!(header.correlation, 0x6000)?;
+        try_assert_eq!(
             response,
             Some(IpcResponse::AcceptedRun { run_id: run.get() }),
             "{} submit",
             case.name
-        );
+        )?;
         drive_case(&mut open.runtime, run, &workflow, &case)?;
         let durable = events(&open.journal, run)?;
         assert_family_effects(&durable, run, &workflow, &case)?;
         let result = terminal(&durable, run)?;
-        assert_eq!(result.value, case.value, "{} value", case.name);
-        assert_eq!(result.taint, case.taint, "{} taint", case.name);
+        try_assert_eq!(result.value, case.value, "{} value", case.name)?;
+        try_assert_eq!(result.taint, case.taint, "{} taint", case.name)?;
         assert_ordering(&durable, run)?;
         drop(client);
         drop(server);
         drop(open);
 
         let open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
-        assert_eq!(
+        try_assert_eq!(
             events(&open.journal, run)?,
             durable,
             "{} journal mutated",
             case.name
-        );
+        )?;
         let reason = "terminal_state";
         match open.runtime.recover_product(run)? {
             RuntimeRecoveryProduct::CannotResume(product) => {
-                assert_eq!(product.reason(), reason, "{}", case.name);
+                try_assert_eq!(product.reason(), reason, "{}", case.name)?;
             }
             other => {
                 return Err(format!("{} recovered as {other:?}", case.name).into());
             }
         }
-        assert_eq!(
+        try_assert_eq!(
             open.runtime.recover_and_resume(run),
             Err(vb_runtime::RuntimeError::RecoveryCannotResume {
                 reason: String::from(reason),
             }),
             "{}",
             case.name
-        );
+        )?;
     }
     Ok(())
 }

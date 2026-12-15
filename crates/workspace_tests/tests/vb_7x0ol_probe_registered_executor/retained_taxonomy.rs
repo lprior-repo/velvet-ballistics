@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "retained_retry.rs"]
 mod retained_retry;
 
@@ -31,7 +33,7 @@ fn issue_pending(root: &Path, registered: bool) -> TestResult {
     }
     let catalog = ExecutorCatalog::run_registered_conformance()?;
     let journal = Arc::new(FjallJournal::open(
-        &root.join("journal"),
+        root.join("journal"),
         Some(FjallConfig::default()),
     )?);
     let artifact = if registered {
@@ -89,11 +91,11 @@ fn issue_pending(root: &Path, registered: bool) -> TestResult {
             _ => None,
         })
         .ok_or("missing issued schedule")?;
-    assert!(
+    ensure!(
         events
             .iter()
             .any(|event| matches!(event, JournalEvent::RunAdmissionBudget { .. }))
-    );
+    )?;
     write_value(root, "ticket.postcard", &ticket)?;
     write_value(root, "scheduled-abi.postcard", &scheduled)?;
     write_value(root, "events-before-dispatch.postcard", &events)?;
@@ -109,7 +111,7 @@ fn issue_pending(root: &Path, registered: bool) -> TestResult {
             &grant,
             vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]),
         )?;
-        assert_eq!(adapter.effect_count()?, 1);
+        try_assert_eq!(adapter.effect_count()?, 1)?;
         catalog.validate_receipt(&artifact, ticket, 42, &receipt)?;
         write_value(root, "receipt-digest.postcard", &receipt.digest())?;
         write_value(
@@ -130,7 +132,7 @@ fn issue_pending(root: &Path, registered: bool) -> TestResult {
                 Ok((key.to_vec(), value.to_vec()))
             })
             .collect::<Result<Vec<_>, fjall::Error>>()?;
-        assert_eq!(rows.len(), 1);
+        try_assert_eq!(rows.len(), 1)?;
         write_value(root, "raw-receipt-rows.postcard", &rows)?;
     }
     write_value(root, "events.postcard", &journal.events_for_run_full(run)?)
@@ -141,7 +143,7 @@ fn issue_cold(root: &Path, name: &str, side_effect: SideEffect) -> TestResult {
     std::fs::create_dir(&path)?;
     let mut contract = external_contract(ActionId::new(0))?;
     contract.side_effect = side_effect;
-    let journal = FjallJournal::open(&path.join("journal"), Some(FjallConfig::default()))?;
+    let journal = FjallJournal::open(path.join("journal"), Some(FjallConfig::default()))?;
     let artifact = vb_storage::admission::submit_artifact_with_contracts(
         &journal,
         &action_then_finish_workflow()?,
@@ -186,22 +188,22 @@ fn replay(root: &Path, registered: bool) -> TestResult {
     let ticket: ActionTicket = read_value(root, "ticket.postcard")?;
     let digest: WorkflowDigest = read_value(root, "scheduled-abi.postcard")?;
     let contract: ActionContract = read_value(root, "contract.postcard")?;
-    assert_eq!(
+    try_assert_eq!(
         WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&contract)?).into()),
         digest
-    );
+    )?;
     let journal = Arc::new(FjallJournal::open(
-        &root.join("journal"),
+        root.join("journal"),
         Some(FjallConfig::default()),
     )?);
     let stored = journal
         .compiled_ir(artifact.digest)?
         .ok_or("missing retained artifact")?;
-    assert_eq!(stored.ir, std::fs::read(root.join("artifact.postcard"))?);
-    assert_eq!(
+    try_assert_eq!(stored.ir, std::fs::read(root.join("artifact.postcard"))?)?;
+    try_assert_eq!(
         journal.events_for_run_full(ticket.run)?,
         read_value::<Vec<JournalEvent>>(root, "events.postcard")?
-    );
+    )?;
     let storage = StorageRuntimeJournal::shared_strict_with_catalog(
         journal.clone(),
         Arc::new(catalog.clone()),
@@ -209,10 +211,10 @@ fn replay(root: &Path, registered: bool) -> TestResult {
     let mut runtime = Runtime::new(shard_count(1)?, strict_config(), storage)?;
     runtime.recover_and_resume(ticket.run)?;
     runtime.tick_all()?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(ticket.run, 0),
         Some(ticket)
-    );
+    )?;
     if registered {
         catalog.verify_artifact(&artifact, RuntimePolicy::Strict)?;
         let grant = catalog.issue_register_grant(&artifact, ticket, scope())?;
@@ -227,16 +229,16 @@ fn replay(root: &Path, registered: bool) -> TestResult {
             &scoped,
             &dispatch,
         )?;
-        assert_eq!(
+        try_assert_eq!(
             receipt.digest(),
             read_value(root, "receipt-digest.postcard")?
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             (receipt.value(), receipt.effect_ordinal()),
             read_value(root, "receipt-observation.postcard")?
-        );
-        assert_eq!(adapter.effect_count()?, 1);
-        assert_eq!(adapter.value(scope())?, Some(42));
+        )?;
+        try_assert_eq!(adapter.effect_count()?, 1)?;
+        try_assert_eq!(adapter.value(scope())?, Some(42))?;
     }
     Ok(())
 }
@@ -267,14 +269,14 @@ fn retained_taxonomy_authority_characterization_archive() -> TestResult {
         .try_for_each(|name| -> TestResult {
             let path = replay_path.join(name);
             let artifact: AcceptedArtifact = read_value(&path, "artifact.postcard")?;
-            let journal = FjallJournal::open(&path.join("journal"), Some(FjallConfig::default()))?;
-            assert_eq!(
+            let journal = FjallJournal::open(path.join("journal"), Some(FjallConfig::default()))?;
+            try_assert_eq!(
                 journal
                     .compiled_ir(artifact.digest)?
                     .ok_or("missing cold artifact")?
                     .ir,
                 std::fs::read(path.join("artifact.postcard"))?
-            );
+            )?;
             vb_storage::admission::verify_accepted_artifact_for_policy(
                 &artifact,
                 RuntimePolicy::Journaled,

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::{num::NonZeroUsize, sync::Arc};
 
 use vb_core::action::{
@@ -97,8 +99,8 @@ fn repeat_action_outcomes_are_recorded_once_per_attempt() -> TestResult {
 
     for attempt in 0..2 {
         let ticket = loop_action(&mut runtime, action_step_id)?;
-        assert_eq!(ticket.action, action);
-        assert_eq!(ticket.step, action_step_id);
+        try_assert_eq!(ticket.action, action)?;
+        try_assert_eq!(ticket.step, action_step_id)?;
         runtime.complete_action_with_output(
             ticket,
             output(
@@ -113,20 +115,20 @@ fn repeat_action_outcomes_are_recorded_once_per_attempt() -> TestResult {
     }
     for _ in 0..128 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(started(&events, nodes.body), 2);
-    assert_eq!(started(&events, nodes.control), 2);
-    assert_eq!(started(&events, nodes.finish), 1);
-    assert_eq!(
+    try_assert_eq!(started(&events, nodes.body), 2)?;
+    try_assert_eq!(started(&events, nodes.control), 2)?;
+    try_assert_eq!(started(&events, nodes.finish), 1)?;
+    try_assert_eq!(
         counter_sequence(&events, nodes.attempt)?,
         vec![(2, 0), (2, 1), (2, 2)]
-    );
+    )?;
     let scheduled = events
         .iter()
         .filter(|event| match event {
@@ -143,7 +145,7 @@ fn repeat_action_outcomes_are_recorded_once_per_attempt() -> TestResult {
             _ => false,
         })
         .count();
-    assert_eq!((scheduled, completed), (2, 2));
+    try_assert_eq!((scheduled, completed), (2, 2))?;
     let last_output = events
         .iter()
         .rev()
@@ -159,7 +161,7 @@ fn repeat_action_outcomes_are_recorded_once_per_attempt() -> TestResult {
             _ => None,
         })
         .ok_or("durable action completion envelope")?;
-    assert_eq!(last_output, (SlotValue::I64(101), Taint::Clean));
+    try_assert_eq!(last_output, (SlotValue::I64(101), Taint::Clean))?;
     let retries = events
         .iter()
         .filter(|event| {
@@ -169,7 +171,7 @@ fn repeat_action_outcomes_are_recorded_once_per_attempt() -> TestResult {
             )
         })
         .count();
-    assert_eq!(retries, 0, "repeat must not consume action retry authority");
+    try_assert_eq!(retries, 0, "repeat must not consume action retry authority")?;
     let results = events
         .iter()
         .filter_map(|event| match event {
@@ -177,18 +179,18 @@ fn repeat_action_outcomes_are_recorded_once_per_attempt() -> TestResult {
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(results, vec![nodes.result]);
-    assert!(
+    try_assert_eq!(results, vec![nodes.result])?;
+    ensure!(
         replay(&events, &workflow)?.is_none(),
         "action-bearing repeat traces stay outside scalar replay"
-    );
+    )?;
     Ok(())
 }
 
 fn loop_action(runtime: &mut Runtime, step: StepIdx) -> TestResult<vb_core::action::ActionTicket> {
     for _ in 0..128 {
         runtime.tick_all().map_err(|error| format!("{error:?}"))?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if let Some(ticket) = runtime.lookup_pending_action_ticket(RUN, u64::from(step.get())) {
             return Ok(ticket);
         }

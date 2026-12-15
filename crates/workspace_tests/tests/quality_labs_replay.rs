@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{RunId, SlotIdx, SlotValue, StepIdx, WorkflowDigest};
 use vb_storage::recovery::{
     ActionReplayTracker, RunSnapshot, hydrate_run_frame, load_snapshot, recover_full_journal,
@@ -115,11 +117,11 @@ fn snapshot_tail_replay_equals_full_journal_suffix_at_every_cut() -> TestResult 
             &mut ActionReplayTracker::new(),
             &[],
         )?;
-        assert_eq!(
+        try_assert_eq!(
             replayed.as_slice(),
             tail,
             "snapshot cut at seq {watermark} must replay exactly the journal suffix"
-        );
+        )?;
     }
     Ok(())
 }
@@ -134,10 +136,10 @@ fn snapshot_tail_starting_past_watermark_gap_fails_closed() -> TestResult {
         &mut ActionReplayTracker::new(),
         &[],
     );
-    assert!(
+    ensure!(
         result.is_err(),
         "tail starting at seq 3 after snapshot seq 1 must be rejected"
-    );
+    )?;
     Ok(())
 }
 
@@ -163,40 +165,40 @@ fn fjall_reopened_snapshot_cut_plus_tail_rebuilds_full_journal_frame_seeds() -> 
             &[],
             &[],
         ))?;
-        assert_eq!(full, events, "reopened full recovery at cut {watermark}");
+        try_assert_eq!(full, events, "reopened full recovery at cut {watermark}")?;
         let full_raw = debug_err(recover_raw_runtime_frame_seed(&reopened, run()))?;
-        assert_eq!(full_raw.slots.len(), 2);
+        try_assert_eq!(full_raw.slots.len(), 2)?;
 
         let loaded = debug_err(load_snapshot(&reopened, run(), EventSeq::new(watermark)))?;
-        assert_eq!(loaded, snapshot, "reopened snapshot at cut {watermark}");
+        try_assert_eq!(loaded, snapshot, "reopened snapshot at cut {watermark}")?;
         let tail = debug_err(reopened.events_for_run(run()))?;
         let expected_tail = full
             .get(cut.checked_add(1).ok_or("cut overflow")?..)
             .ok_or("tail must start inside the journal")?;
-        assert_eq!(
+        try_assert_eq!(
             tail.as_slice(),
             expected_tail,
             "reopened tail at cut {watermark}"
-        );
+        )?;
         let replayed = debug_err(recover_snapshot_plus_tail(
             &loaded,
             &tail,
             &mut ActionReplayTracker::new(),
             &[],
         ))?;
-        assert_eq!(replayed.as_slice(), expected_tail);
+        try_assert_eq!(replayed.as_slice(), expected_tail)?;
 
         if watermark < 6 {
             let frame = hydrate_run_frame(&loaded, &replayed, run())?;
             for entry in &full_raw.slots {
-                assert_eq!(frame.read_slot(entry.slot)?, &entry.value);
-                assert_eq!(frame.read_taint(entry.slot)?, entry.taint);
+                try_assert_eq!(frame.read_slot(entry.slot)?, &entry.value)?;
+                try_assert_eq!(frame.read_taint(entry.slot)?, entry.taint)?;
             }
         } else {
-            assert!(matches!(
+            ensure!(matches!(
                 hydrate_run_frame(&loaded, &replayed, run()),
                 Err(vb_storage::recovery::RecoveryError::ReplayDivergence { .. })
-            ));
+            ))?;
         }
     }
     Ok(())

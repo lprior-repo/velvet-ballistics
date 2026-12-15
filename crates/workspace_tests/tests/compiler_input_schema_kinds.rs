@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use vb_core::InputSlotKind;
 
 fn source(schema: &str) -> String {
@@ -79,7 +81,7 @@ fn single_constraint(
 #[test]
 fn shorthand_schema_is_required() -> Result<(), Box<dyn std::error::Error>> {
     let constraint = single_constraint("number")?;
-    assert_eq!(constraint, vb_core::CompiledInputConstraint::required());
+    try_assert_eq!(constraint, vb_core::CompiledInputConstraint::required())?;
     Ok(())
 }
 
@@ -88,7 +90,7 @@ fn longform_keywords_are_retained() -> Result<(), Box<dyn std::error::Error>> {
     let constraint = single_constraint(
         "{is: number, min: 1, max: 10, optional: true, nullable: true, default: 5, secret: true}",
     )?;
-    assert_eq!(
+    try_assert_eq!(
         constraint,
         vb_core::CompiledInputConstraint {
             presence: true.into(),
@@ -104,18 +106,18 @@ fn longform_keywords_are_retained() -> Result<(), Box<dyn std::error::Error>> {
             fields: None,
             default_cold: None,
         }
-    );
+    )?;
     let list = single_constraint("{is: list, of: number, min: 0, max: 4}")?;
-    assert_eq!(list.element, Some(vb_core::InputSlotKind::I64));
-    assert_eq!((list.min, list.max), (Some(0), Some(4)));
-    assert!(list.requires_value());
+    try_assert_eq!(list.element, Some(vb_core::InputSlotKind::I64))?;
+    try_assert_eq!((list.min, list.max), (Some(0), Some(4)))?;
+    ensure!(list.requires_value())?;
     let text = single_constraint("{is: text, min_length: 1, max_length: 8}")?;
-    assert_eq!((text.min_length, text.max_length), (Some(1), Some(8)));
+    try_assert_eq!((text.min_length, text.max_length), (Some(1), Some(8)))?;
     let object = single_constraint("{is: object, fields: {enabled: boolean}, extra: reject}")?;
-    assert_eq!(object.extra, vb_core::ExtraFields::Reject);
+    try_assert_eq!(object.extra, vb_core::ExtraFields::Reject)?;
     let boolean = single_constraint("{is: boolean, default: true, optional: true}")?;
-    assert_eq!(boolean.default_value, Some(vb_core::SlotValue::Bool(true)));
-    assert!(!boolean.requires_value());
+    try_assert_eq!(boolean.default_value, Some(vb_core::SlotValue::Bool(true)))?;
+    ensure!(!boolean.requires_value())?;
     Ok(())
 }
 
@@ -132,10 +134,11 @@ fn digest_is_sensitive_to_each_keyword() -> Result<(), Box<dyn std::error::Error
         "{is: number, min: 1, max: 10, secret: true}",
     ] {
         let digest = vb_compile::compile_workflow(source(variant).as_bytes())?.digest();
-        assert_ne!(
-            digest, base_digest,
+        try_assert_ne!(
+            digest,
+            base_digest,
             "keyword change must alter digest: {variant}"
-        );
+        )?;
     }
     Ok(())
 }
@@ -149,14 +152,14 @@ fn roundtrip_preserves_constraints() -> Result<(), Box<dyn std::error::Error>> {
     let bytes = postcard::to_allocvec(&parts)?;
     let restored_parts = postcard::from_bytes::<vb_core::WorkflowParts>(&bytes)?;
     let restored = vb_core::CompiledWorkflow::try_from_parts(restored_parts)?;
-    assert_eq!(restored.to_parts(), parts);
+    try_assert_eq!(restored.to_parts(), parts)?;
     let slot = restored.input_slots().first().ok_or("missing slot")?;
-    assert_eq!(slot.constraint.min, Some(1));
-    assert_eq!(slot.constraint.max, Some(10));
-    assert_eq!(
+    try_assert_eq!(slot.constraint.min, Some(1))?;
+    try_assert_eq!(slot.constraint.max, Some(10))?;
+    try_assert_eq!(
         slot.constraint.default_value,
         Some(vb_core::SlotValue::I64(5))
-    );
+    )?;
     Ok(())
 }
 
@@ -166,13 +169,13 @@ fn dangling_from_reference_rejected() -> Result<(), Box<dyn std::error::Error>> 
     let Err(errors) = vb_compile::compile_workflow(yaml.as_bytes()) else {
         return Err("must reject dangling inputs.from reference".into());
     };
-    assert!(
+    ensure!(
         errors
             .0
             .iter()
             .any(|e| e.to_string().contains("inputs.from")),
         "unexpected errors: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -180,12 +183,10 @@ fn dangling_from_reference_rejected() -> Result<(), Box<dyn std::error::Error>> 
 fn declared_from_reference_accepted() -> Result<(), Box<dyn std::error::Error>> {
     let yaml = full_source("  a: number\n  b: {is: number, from: a}\n");
     let compiled = vb_compile::compile_workflow(yaml.as_bytes())?;
-    assert_eq!(compiled.input_slots().len(), 2);
-    let with_var = format!(
-        "version: velvet-ballistics/v1\nname: schema_from_var\nwhen:\n  manual: {{}}\nvars:\n  v: 1\ninputs:\n  b: {{is: number, from: v}}\nsteps:\n  - id: build_result\n    save:\n      output: saved\n      value: '42'\n  - id: done\n    finish:\n      result: saved\n"
-    );
+    try_assert_eq!(compiled.input_slots().len(), 2)?;
+    let with_var = "version: velvet-ballistics/v1\nname: schema_from_var\nwhen:\n  manual: {}\nvars:\n  v: 1\ninputs:\n  b: {is: number, from: v}\nsteps:\n  - id: build_result\n    save:\n      output: saved\n      value: '42'\n  - id: done\n    finish:\n      result: saved\n".to_string();
     let compiled = vb_compile::compile_workflow(with_var.as_bytes())?;
-    assert_eq!(compiled.input_slots().len(), 1);
+    try_assert_eq!(compiled.input_slots().len(), 1)?;
     Ok(())
 }
 
@@ -203,10 +204,10 @@ fn invalid_constraint_combinations_rejected() -> Result<(), Box<dyn std::error::
         "{is: list}",
         "{is: number, optional: 1}",
     ] {
-        assert!(
+        ensure!(
             vb_compile::compile_workflow(source(schema).as_bytes()).is_err(),
             "schema must be rejected: {schema}"
-        );
+        )?;
     }
     Ok(())
 }
@@ -228,10 +229,10 @@ fn direct_api_parity_with_compiled_constraints() -> Result<(), Box<dyn std::erro
 
     let required = build("number")?;
     let slot = port(&required)?;
-    assert!(matches!(
+    ensure!(matches!(
         vb_storage::RunInputsRecord::new(run, artifact, source_digest, &required, Box::new([])),
         Err(vb_storage::JournalError::InputSchemaMismatch)
-    ));
+    ))?;
     let retained = vb_storage::RunInputsRecord::new(
         run,
         artifact,
@@ -239,18 +240,18 @@ fn direct_api_parity_with_compiled_constraints() -> Result<(), Box<dyn std::erro
         &required,
         Box::from([(slot, SlotValue::I64(2))]),
     )?;
-    assert_eq!(retained.inputs(), &[(slot, SlotValue::I64(2))]);
+    try_assert_eq!(retained.inputs(), &[(slot, SlotValue::I64(2))])?;
 
     let optional = build("{is: number, optional: true}")?;
     let retained =
         vb_storage::RunInputsRecord::new(run, artifact, source_digest, &optional, Box::new([]))?;
-    assert!(retained.inputs().is_empty());
+    ensure!(retained.inputs().is_empty())?;
 
     let defaulted = build("{is: number, min: 1, max: 10, default: 5}")?;
     let slot = port(&defaulted)?;
     let retained =
         vb_storage::RunInputsRecord::new(run, artifact, source_digest, &defaulted, Box::new([]))?;
-    assert_eq!(retained.inputs(), &[(slot, SlotValue::I64(5))]);
+    try_assert_eq!(retained.inputs(), &[(slot, SlotValue::I64(5))])?;
 
     let nullable = build("{is: number, nullable: true}")?;
     let null_slot = port(&nullable)?;
@@ -261,9 +262,9 @@ fn direct_api_parity_with_compiled_constraints() -> Result<(), Box<dyn std::erro
         &nullable,
         Box::from([(null_slot, SlotValue::Null)]),
     )?;
-    assert_eq!(retained.inputs(), &[(null_slot, SlotValue::Null)]);
+    try_assert_eq!(retained.inputs(), &[(null_slot, SlotValue::Null)])?;
     let range_slot = port(&defaulted)?;
-    assert!(matches!(
+    ensure!(matches!(
         vb_storage::RunInputsRecord::new(
             run,
             artifact,
@@ -272,7 +273,7 @@ fn direct_api_parity_with_compiled_constraints() -> Result<(), Box<dyn std::erro
             Box::from([(range_slot, SlotValue::I64(99))]),
         ),
         Err(vb_storage::JournalError::InputSchemaMismatch)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -281,15 +282,15 @@ fn declared_handles_stay_rejected_for_scalar_wire() -> Result<(), Box<dyn std::e
     use vb_core::{RunId, SlotValue, WorkflowDigest};
     let compiled = vb_compile::compile_workflow(source("{is: list, of: any, max: 4}").as_bytes())?;
     let slot = compiled.input_slots().first().ok_or("missing slot")?;
-    assert_eq!(slot.kind, vb_core::InputSlotKind::List);
-    assert_eq!(slot.constraint.element, Some(vb_core::InputSlotKind::Any));
+    try_assert_eq!(slot.kind, vb_core::InputSlotKind::List)?;
+    try_assert_eq!(slot.constraint.element, Some(vb_core::InputSlotKind::Any))?;
     let port = slot.slot;
     for value in [
         SlotValue::List(vb_core::ListId::new(0)),
         SlotValue::Object(vb_core::ObjectId::new(0)),
         SlotValue::Blob(vb_core::BlobId::new(0)),
     ] {
-        assert!(matches!(
+        ensure!(matches!(
             vb_storage::RunInputsRecord::new(
                 RunId::new(43),
                 WorkflowDigest::from_bytes([5; 32]),
@@ -298,7 +299,7 @@ fn declared_handles_stay_rejected_for_scalar_wire() -> Result<(), Box<dyn std::e
                 Box::from([(port, value)]),
             ),
             Err(vb_storage::JournalError::InputSchemaMismatch)
-        ));
+        ))?;
     }
     Ok(())
 }
@@ -345,7 +346,7 @@ fn test_postcard_ordinals() -> Result<(), Box<dyn std::error::Error>> {
     ];
     for (kind, expected) in table {
         let bytes = postcard::to_allocvec(&kind)?;
-        assert_eq!(bytes, vec![expected], "ordinal mismatch for {kind:?}");
+        try_assert_eq!(bytes, vec![expected], "ordinal mismatch for {kind:?}")?;
     }
     Ok(())
 }
@@ -355,18 +356,18 @@ fn test_deterministic_compile_and_digest() -> Result<(), Box<dyn std::error::Err
     let src = source("number");
     let compiled1 = vb_compile::compile_workflow(src.as_bytes())?;
     let compiled2 = vb_compile::compile_workflow(src.as_bytes())?;
-    assert_eq!(compiled1.digest(), compiled2.digest());
+    try_assert_eq!(compiled1.digest(), compiled2.digest())?;
 
     let parts = compiled1.to_parts();
     let zero = vb_core::WorkflowDigest::from_bytes([0u8; 32]);
-    assert_ne!(parts.digest, zero);
+    try_assert_ne!(parts.digest, zero)?;
 
     let mut parts_for_recompute = parts.clone();
     parts_for_recompute.digest = zero;
     let computed = vb_core::WorkflowDigest::from_bytes(
         blake3::hash(&postcard::to_allocvec(&parts_for_recompute)?).into(),
     );
-    assert_eq!(computed, parts.digest);
+    try_assert_eq!(computed, parts.digest)?;
     Ok(())
 }
 
@@ -376,11 +377,11 @@ fn test_constant_change_alters_digest() -> Result<(), Box<dyn std::error::Error>
     let src_b = src_a.replace("value: '42'", "value: '43'");
     let compiled_a = vb_compile::compile_workflow(src_a.as_bytes())?;
     let compiled_b = vb_compile::compile_workflow(src_b.as_bytes())?;
-    assert_ne!(compiled_a.digest(), compiled_b.digest());
+    try_assert_ne!(compiled_a.digest(), compiled_b.digest())?;
 
     let parts_a = compiled_a.to_parts();
     let parts_b = compiled_b.to_parts();
-    assert_ne!(parts_a.constants, parts_b.constants);
+    try_assert_ne!(parts_a.constants, parts_b.constants)?;
     Ok(())
 }
 
@@ -392,17 +393,17 @@ fn test_journal_rejects_mutated_payload() -> Result<(), Box<dyn std::error::Erro
     let compiled = vb_compile::compile_workflow(src.as_bytes())?;
     let accepted =
         vb_storage::submit_artifact(&journal, &compiled, vb_core::RuntimePolicy::Strict)?;
-    assert_eq!(accepted.ir, postcard::to_allocvec(&compiled.to_parts())?);
+    try_assert_eq!(accepted.ir, postcard::to_allocvec(&compiled.to_parts())?)?;
 
     let parts = compiled.to_parts();
     let mut parts_mut = parts.clone();
     let slot = parts_mut.input_slots.first_mut().ok_or("missing port")?;
     slot.kind = vb_core::InputSlotKind::Bool;
     let rebuilt = vb_core::CompiledWorkflow::try_from_parts(parts_mut)?;
-    assert!(matches!(
+    ensure!(matches!(
         vb_storage::submit_artifact(&journal, &rebuilt, vb_core::RuntimePolicy::Strict),
         Err(vb_storage::JournalError::ArtifactChecksumMismatch)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -412,16 +413,16 @@ fn test_input_slot_ordering() -> Result<(), Box<dyn std::error::Error>> {
     let compiled = vb_compile::compile_workflow(yaml.as_bytes())?;
     let kinds: Vec<vb_core::InputSlotKind> =
         compiled.input_slots().iter().map(|s| s.kind).collect();
-    assert_eq!(
+    try_assert_eq!(
         kinds,
         vec![vb_core::InputSlotKind::Bool, vb_core::InputSlotKind::I64]
-    );
+    )?;
     let slots = compiled.input_slots();
     for pair in slots.windows(2) {
         let [a, b] = pair else {
             return Err("pair".into());
         };
-        assert!(a.slot.get() < b.slot.get());
+        ensure!(a.slot.get() < b.slot.get())?;
     }
     Ok(())
 }
@@ -454,15 +455,15 @@ fn test_invalid_input_schemas() -> Result<(), Box<dyn std::error::Error>> {
             examples: vec![],
         });
         let result = vb_compile::compile_source(&modified);
-        assert_eq!(
+        try_assert_eq!(
             result,
             Err(vb_compile::CompileErrors(vec![
                 vb_compile::CompileError::InvalidInputSchema {
-                    field: "inputs".into(),
-                    expected: "an allowed input schema".into(),
+                    field: "inputs",
+                    expected: "an allowed input schema",
                 }
             ]))
-        );
+        )?;
     }
     Ok(())
 }
@@ -474,32 +475,32 @@ fn any_schema_digest_and_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     let obj_src = "{is: object, fields: {enabled: boolean}}";
     let any1 = vb_compile::compile_workflow(source(any_src).as_bytes())?;
     let any2 = vb_compile::compile_workflow(source(any_src).as_bytes())?;
-    assert_eq!(any1.digest(), any2.digest());
+    try_assert_eq!(any1.digest(), any2.digest())?;
     let num = vb_compile::compile_workflow(source(num_src).as_bytes())?;
-    assert_ne!(any1.digest(), num.digest());
-    assert_ne!(any1.to_parts().input_slots, num.to_parts().input_slots);
+    try_assert_ne!(any1.digest(), num.digest())?;
+    try_assert_ne!(any1.to_parts().input_slots, num.to_parts().input_slots)?;
     let obj = vb_compile::compile_workflow(source(obj_src).as_bytes())?;
-    assert_eq!(
+    try_assert_eq!(
         num.input_slots().first().ok_or("missing input port")?.kind,
         vb_core::InputSlotKind::I64
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         obj.input_slots().first().ok_or("missing input port")?.kind,
         vb_core::InputSlotKind::Object
-    );
+    )?;
     let parts = any1.to_parts();
     let enc = postcard::to_allocvec(&parts)?;
     let dec: vb_core::WorkflowParts = postcard::from_bytes(&enc)?;
     let recon = vb_core::CompiledWorkflow::try_from_parts(dec)?;
-    assert_eq!(recon.to_parts(), parts);
-    assert_eq!(
+    try_assert_eq!(recon.to_parts(), parts)?;
+    try_assert_eq!(
         recon
             .input_slots()
             .first()
             .ok_or("missing input port")?
             .kind,
         vb_core::InputSlotKind::Any
-    );
+    )?;
     Ok(())
 }
 
@@ -521,22 +522,22 @@ fn object_default_container_mapping_limit_is_checked_before_compile()
 -> Result<(), Box<dyn std::error::Error>> {
     let at = object_default_mapping_source(1024);
     let workflow = vb_compile::compile_workflow(at.as_bytes())?;
-    assert_eq!(workflow.name(), "yaml_mapping_limit");
-    assert_eq!(workflow.node_count(), 2);
-    assert_eq!(workflow.input_slots().len(), 1);
+    try_assert_eq!(workflow.name(), "yaml_mapping_limit")?;
+    try_assert_eq!(workflow.node_count(), 2)?;
+    try_assert_eq!(workflow.input_slots().len(), 1)?;
     let input = workflow
         .input_slots()
         .first()
         .ok_or("object input missing")?;
-    assert_eq!(input.kind, vb_core::InputSlotKind::Object);
-    assert_eq!(input.constraint.default_value, None);
-    assert!(workflow.to_parts().semantic_source_identity.is_some());
+    try_assert_eq!(input.kind, vb_core::InputSlotKind::Object)?;
+    try_assert_eq!(input.constraint.default_value, None)?;
+    ensure!(workflow.to_parts().semantic_source_identity.is_some())?;
     let over = object_default_mapping_source(1025);
     let errors = match vb_compile::compile_workflow(over.as_bytes()) {
         Err(errors) => errors,
         Ok(_) => return Err("compiler accepted over-limit container mapping".into()),
     };
-    assert!(
+    ensure!(
         matches!(
             errors.0.as_slice(),
             [vb_compile::CompileError::MappingLimit {
@@ -545,6 +546,6 @@ fn object_default_container_mapping_limit_is_checked_before_compile()
             }]
         ),
         "{errors:?}"
-    );
+    )?;
     Ok(())
 }

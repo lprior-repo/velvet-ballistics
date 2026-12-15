@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
@@ -176,29 +178,29 @@ fn recovered_handler_ask_conversion_failure_retains_state_and_reopens() -> TestR
     });
     let mut runtime = Runtime::new(NonZeroUsize::MIN, config(), adapter.clone())?;
     let before = journal.events_for_run_full(RUN)?;
-    assert_eq!(before, prefix);
+    try_assert_eq!(before, prefix)?;
     runtime.recover_and_resume(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.tick_all(),
         Err(RuntimeError::UnsupportedOperation { operation: FAILURE })
-    );
-    assert_eq!(adapter.interceptions.load(Ordering::SeqCst), 1);
+    )?;
+    try_assert_eq!(adapter.interceptions.load(Ordering::SeqCst), 1)?;
     let state = runtime.inspect_run_state(RUN)?;
-    assert_eq!(state.frame.step_state(work)?, StepState::Failed);
-    assert_eq!(state.frame.step_state(ask)?, StepState::Asking);
-    assert_eq!(state.frame.pc(), ask);
-    assert_eq!(state.frame.executed(), 1);
-    assert!(runtime.lookup_pending_ask_ticket(RUN, ask).is_none());
-    assert!(
+    try_assert_eq!(state.frame.step_state(work)?, StepState::Failed)?;
+    try_assert_eq!(state.frame.step_state(ask)?, StepState::Asking)?;
+    try_assert_eq!(state.frame.pc(), ask)?;
+    try_assert_eq!(state.frame.executed(), 1)?;
+    ensure!(runtime.lookup_pending_ask_ticket(RUN, ask).is_none())?;
+    ensure!(
         runtime
             .lookup_pending_action_ticket(RUN, u64::from(work.get()))
             .is_none()
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.pending_boundary_snapshot(16).pending_timer_count(),
         0
-    );
-    assert_eq!(journal.events_for_run_full(RUN)?, before);
+    )?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, before)?;
 
     drop(runtime);
     adapter.armed.store(false, Ordering::SeqCst);
@@ -206,7 +208,7 @@ fn recovered_handler_ask_conversion_failure_retains_state_and_reopens() -> TestR
     reopened.recover_and_resume(RUN)?;
     reopened.tick_all()?;
     let ticket = pending_ask(&mut reopened, ask)?;
-    assert_eq!(adapter.interceptions.load(Ordering::SeqCst), 1);
+    try_assert_eq!(adapter.interceptions.load(Ordering::SeqCst), 1)?;
     reopened.answer_ask(AskAnswer::new(
         ticket,
         ticket.answer_slot(),
@@ -214,27 +216,27 @@ fn recovered_handler_ask_conversion_failure_retains_state_and_reopens() -> TestR
         Taint::Clean,
     ))?;
     drain_until_completed(&mut reopened)?;
-    assert_eq!(reopened.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(reopened.counters_snapshot().runs_completed, 1)?;
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()));
-    assert_eq!(
+    try_assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()))?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::StepStarted { step, .. } if *step == ask))
             .count(),
         1
-    );
+    )?;
     let tail = events.get(prefix.len()..).ok_or("retry journal tail")?;
-    assert_eq!(
+    try_assert_eq!(
         tail.iter()
             .filter(|event| matches!(event, JournalEvent::AskScheduledEvent { .. }))
             .count(),
         1
-    );
-    assert!(
+    )?;
+    ensure!(
         !tail
             .iter()
             .any(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
-    );
+    )?;
     Ok(())
 }

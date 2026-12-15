@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 #[path = "common/mod.rs"]
 mod common;
 
@@ -47,8 +49,8 @@ fn run_historical_replay_test() -> Result<(), Box<dyn std::error::Error>> {
         &journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
-        &[pack.clone()],
+        std::slice::from_ref(&contract),
+        std::slice::from_ref(&pack),
     )?;
 
     let storage = StorageRuntimeJournal::shared_strict_with_catalog(
@@ -79,15 +81,9 @@ fn run_historical_replay_test() -> Result<(), Box<dyn std::error::Error>> {
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or("expected pending action ticket")?;
-    let grant = catalog.issue_register_grant(&artifact, ticket.clone(), scope())?;
-    let (scoped, dispatch) = scoped_grant_fixture::issue_scoped(
-        &catalog,
-        &artifact,
-        &grant,
-        ticket.clone(),
-        scope(),
-        23,
-    )?;
+    let grant = catalog.issue_register_grant(&artifact, ticket, scope())?;
+    let (scoped, dispatch) =
+        scoped_grant_fixture::issue_scoped(&catalog, &artifact, &grant, ticket, scope(), 23)?;
 
     let register_path = dir.path().join("register");
     let mut adapter = FjallRegister::open(&register_path, 8)?;
@@ -99,18 +95,18 @@ fn run_historical_replay_test() -> Result<(), Box<dyn std::error::Error>> {
         vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]),
     )?;
 
-    assert_eq!(receipt.value(), 100);
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(scope())?, Some(100));
+    try_assert_eq!(receipt.value(), 100)?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    try_assert_eq!(adapter.value(scope())?, Some(100))?;
 
     let product_before = runtime.recover_product(run)?;
     match &product_before {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(
+            try_assert_eq!(
                 product.boundary_kind(),
                 RecoveredRunBoundaryKind::PendingAction,
                 "pending action crash window must recover as resumable pending action"
-            );
+            )?;
         }
         other => {
             return Err(
@@ -122,7 +118,7 @@ fn run_historical_replay_test() -> Result<(), Box<dyn std::error::Error>> {
     let pending_before = runtime.pending_boundary_snapshot(8);
 
     let stored_decisions_before = policy_dispatch::read_journal_decision_events(&journal, run)?;
-    assert_eq!(stored_decisions_before.len(), 1);
+    try_assert_eq!(stored_decisions_before.len(), 1)?;
 
     let denied_digest = PolicyDigest::from_bytes([0x55u8; 32]);
     runtime.configure_live_policy(
@@ -136,53 +132,56 @@ fn run_historical_replay_test() -> Result<(), Box<dyn std::error::Error>> {
     runtime.activate_emergency_deny()?;
 
     let deny_state = journal.emergency_deny_state()?;
-    assert_eq!(deny_state, EmergencyDenyState::Active);
+    try_assert_eq!(deny_state, EmergencyDenyState::Active)?;
 
     let product_after = runtime.recover_product(run)?;
     let events_after = vb_storage::read_run_events(&journal, run)?;
     let pending_after = runtime.pending_boundary_snapshot(8);
 
-    assert_eq!(
-        product_before, product_after,
+    try_assert_eq!(
+        product_before,
+        product_after,
         "recovery product must be identical before and after current deny"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         product_before.summary(),
         product_after.summary(),
         "recovery summary must be identical before and after current deny"
-    );
+    )?;
 
-    assert_eq!(
-        events_before, events_after,
+    try_assert_eq!(
+        events_before,
+        events_after,
         "full journal must be unchanged after current deny"
-    );
+    )?;
 
-    assert_eq!(
-        pending_before, pending_after,
+    try_assert_eq!(
+        pending_before,
+        pending_after,
         "pending state must be unchanged after current deny"
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         adapter.effect_count()?,
         1,
         "effect count must remain 1 after current deny"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         adapter.value(scope())?,
         Some(100),
         "register value must remain 100 after current deny"
-    );
+    )?;
 
     let stored_decisions = policy_dispatch::read_journal_decision_events(&journal, run)?;
-    assert_eq!(stored_decisions.len(), 1);
+    try_assert_eq!(stored_decisions.len(), 1)?;
     let stored = stored_decisions
         .first()
         .ok_or("expected exactly one decision")?;
-    assert_eq!(
+    try_assert_eq!(
         stored.outcome,
         DecisionCode::Allowed,
         "historical decision must remain Allowed"
-    );
+    )?;
 
     let input_digest = policy_dispatch::compute_expected_input_digest(100, Taint::Clean, &ticket)?;
     let expected = policy_dispatch::make_expected_decision(
@@ -192,11 +191,11 @@ fn run_historical_replay_test() -> Result<(), Box<dyn std::error::Error>> {
         input_digest,
         DecisionCode::Allowed,
     );
-    assert_eq!(
+    try_assert_eq!(
         stored_decisions,
         vec![expected],
         "historical decision record must match independent oracle"
-    );
+    )?;
 
     Ok(())
 }

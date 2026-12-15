@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use proptest::prelude::*;
 use vb_core::RunId;
 use vb_runtime::shard::{CompletionWatermark, CompletionWatermarkError};
@@ -99,7 +101,8 @@ proptest! {
         let mut previous = watermark.boundary();
 
         for seq in seq_values {
-            let _ = watermark.complete(run, seq);
+            let update = watermark.complete(run, seq);
+ if let Err(error) = update {prop_assert_eq!(error,CompletionWatermarkError::Duplicate {seq});}
             prop_assert!(watermark.boundary() >= previous);
             previous = watermark.boundary();
         }
@@ -107,42 +110,46 @@ proptest! {
 }
 
 #[test]
-fn contiguous_completion_admitted_without_pending_capacity() -> Result<(), CompletionWatermarkError>
-{
+fn contiguous_completion_admitted_without_pending_capacity()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(20);
     let mut watermark = CompletionWatermark::new(run, 1, 1);
-    let _ = watermark.complete(run, 2);
-    assert_eq!(watermark.pending_len(), 1);
+    watermark.complete(run, 2)?;
+    try_assert_eq!(watermark.pending_len(), 1)?;
     let drain = watermark.complete(run, 1)?;
-    assert_eq!(drain.boundary, 2);
-    assert_eq!(drain.drained.into_vec(), vec![1, 2]);
-    assert_eq!(watermark.boundary(), 2);
-    assert_eq!(watermark.pending_len(), 0);
+    try_assert_eq!(drain.boundary, 2)?;
+    try_assert_eq!(drain.drained.into_vec(), vec![1, 2])?;
+    try_assert_eq!(watermark.boundary(), 2)?;
+    try_assert_eq!(watermark.pending_len(), 0)?;
     Ok(())
 }
 
 #[test]
-fn noncontiguous_completion_rejected_when_pending_full() {
+fn noncontiguous_completion_rejected_when_pending_full()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(21);
     let mut watermark = CompletionWatermark::new(run, 1, 1);
-    let _ = watermark.complete(run, 2);
-    assert_eq!(
+    watermark.complete(run, 2)?;
+    try_assert_eq!(
         watermark.complete(run, 4),
         Err(CompletionWatermarkError::QueueFull { capacity: 1 })
-    );
-    assert_eq!(watermark.pending_len(), 1);
+    )?;
+    try_assert_eq!(watermark.pending_len(), 1)?;
+
+    Ok(())
 }
 
 #[test]
-fn contiguous_completion_satisfies_waiter_and_cascades() -> Result<(), CompletionWatermarkError> {
+fn contiguous_completion_satisfies_waiter_and_cascades()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(22);
     let mut watermark = CompletionWatermark::new(run, 1, 1);
-    let _ = watermark.complete(run, 3);
-    assert_eq!(watermark.register_waiter(1), Ok(()));
+    watermark.complete(run, 3)?;
+    try_assert_eq!(watermark.register_waiter(1), Ok(()))?;
     let drain = watermark.complete(run, 1)?;
-    assert_eq!(drain.boundary, 1);
-    assert_eq!(drain.drained.into_vec(), vec![1]);
-    assert_eq!(watermark.waiter_len(), 0);
-    assert_eq!(watermark.pending_len(), 1);
+    try_assert_eq!(drain.boundary, 1)?;
+    try_assert_eq!(drain.drained.into_vec(), vec![1])?;
+    try_assert_eq!(watermark.waiter_len(), 0)?;
+    try_assert_eq!(watermark.pending_len(), 1)?;
     Ok(())
 }

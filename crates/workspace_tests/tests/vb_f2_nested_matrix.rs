@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{CapabilitySet, RunId, SlotValue, StepBudget, Taint, ValueStore, new_run_frame};
 use vb_runtime::engine::{
     EvidenceCollector, EvidenceEvent, RetryPolicy, RuntimeSignal, drive_deterministic_full,
@@ -75,56 +77,56 @@ fn all_nested_pairs_preserve_source_values_taints_and_ir() -> Result<(), Box<dyn
                     1,
                 )
                 .map_err(|error| format!("{outer}/{inner}: {error}"))?;
-                assert_eq!(
+                try_assert_eq!(
                     *frame.read_slot(slot)?,
                     SlotValue::List(list),
                     "{outer}/{inner}"
-                );
-                assert_eq!(frame.read_taint(slot)?, Taint::Secret, "{outer}/{inner}");
-                assert_eq!(store.list(list)?, source_values.as_ref(), "{outer}/{inner}");
-                assert_eq!(
+                )?;
+                try_assert_eq!(frame.read_taint(slot)?, Taint::Secret, "{outer}/{inner}")?;
+                try_assert_eq!(store.list(list)?, source_values.as_ref(), "{outer}/{inner}")?;
+                try_assert_eq!(
                     store.list_item_with_taint(list, 0)?,
                     (SlotValue::I64(3), Taint::Secret)
-                );
-                assert_eq!(
+                )?;
+                try_assert_eq!(
                     store.list_item_with_taint(list, 1)?,
                     (SlotValue::I64(5), Taint::DerivedFromSecret)
-                );
+                )?;
                 if let RuntimeSignal::Finished(value) = signal {
-                    assert_eq!(value, SlotValue::I64(42), "{outer}/{inner}");
+                    try_assert_eq!(value, SlotValue::I64(42), "{outer}/{inner}")?;
                     finished = true;
                     break;
                 }
-                assert_eq!(
+                try_assert_eq!(
                     signal,
                     RuntimeSignal::StepBudgetExhausted,
                     "{outer}/{inner}"
-                );
+                )?;
             }
-            assert!(finished, "{outer}/{inner} did not terminate");
-            assert_eq!(
+            ensure!(finished, "{outer}/{inner} did not terminate")?;
+            try_assert_eq!(
                 *frame.read_slot(leaf_slot)?,
                 SlotValue::I64(9),
                 "{outer}/{inner}"
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 frame.read_taint(leaf_slot)?,
                 Taint::Clean,
                 "{outer}/{inner}"
-            );
+            )?;
             let events = evidence.drain();
-            assert_eq!(events.iter().filter(|event| matches!(event, EvidenceEvent::StepSucceeded { step, .. } if *step == leaf_step)).count(), expected, "{outer}/{inner}");
-            assert_eq!(
+            try_assert_eq!(events.iter().filter(|event| matches!(event, EvidenceEvent::StepSucceeded { step, .. } if *step == leaf_step)).count(), expected, "{outer}/{inner}")?;
+            try_assert_eq!(
                 leaf_write_count(&events, leaf_step, leaf_slot),
                 expected,
                 "{outer}/{inner}"
-            );
-            assert_eq!(workflow.to_parts(), original, "{outer}/{inner}");
+            )?;
+            try_assert_eq!(workflow.to_parts(), original, "{outer}/{inner}")?;
             exercised = exercised.checked_add(1).ok_or("case count overflow")?;
         }
     }
-    assert_eq!(exercised, 35);
-    assert_eq!(rejected, 1);
+    try_assert_eq!(exercised, 35)?;
+    try_assert_eq!(rejected, 1)?;
     Ok(())
 }
 
@@ -195,12 +197,12 @@ fn three_and_eight_level_repeats_observe_every_leaf_and_final_result()
                         EvidenceEvent::SlotWritten {
                             slot, value, taint, ..
                         } if slot == leaf_slot => {
-                            assert_eq!(
+                            try_assert_eq!(
                                 value,
                                 SlotValue::I64(9),
                                 "depth={depth}, quantum={quantum}"
-                            );
-                            assert_eq!(taint, Taint::Clean);
+                            )?;
+                            try_assert_eq!(taint, Taint::Clean)?;
                             if executing_leaf {
                                 writes = writes.checked_add(1).ok_or("count overflow")?;
                             }
@@ -209,18 +211,18 @@ fn three_and_eight_level_repeats_observe_every_leaf_and_final_result()
                     }
                 }
                 if let RuntimeSignal::Finished(value) = signal {
-                    assert_eq!(value, SlotValue::I64(9));
+                    try_assert_eq!(value, SlotValue::I64(9))?;
                     finished = true;
                     break;
                 }
-                assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+                try_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted)?;
             }
-            assert!(finished, "depth={depth}, quantum={quantum}");
-            assert_eq!(successes, expected);
-            assert_eq!(writes, expected);
-            assert_eq!(*frame.read_slot(leaf_slot)?, SlotValue::I64(9));
-            assert_eq!(frame.read_taint(leaf_slot)?, Taint::Clean);
-            assert_eq!(workflow.to_parts(), original);
+            ensure!(finished, "depth={depth}, quantum={quantum}")?;
+            try_assert_eq!(successes, expected)?;
+            try_assert_eq!(writes, expected)?;
+            try_assert_eq!(*frame.read_slot(leaf_slot)?, SlotValue::I64(9))?;
+            try_assert_eq!(frame.read_taint(leaf_slot)?, Taint::Clean)?;
+            try_assert_eq!(workflow.to_parts(), original)?;
         }
     }
     Ok(())

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::{
     CapabilitySet, FiniteF64, RunId, SlotValue as V, StepBudget, Taint, ValueStore, new_run_frame,
 };
@@ -52,25 +54,25 @@ fn numeric_coercion_agrees_between_yaml_runtime_and_expression_evaluator()
                 &CapabilitySet::empty(),
                 1,
             )?;
-            assert_eq!(
+            try_assert_eq!(
                 signal,
                 RuntimeSignal::Finished(expected),
                 "{left:?} {text} {right:?}"
-            );
+            )?;
             let output = workflow
                 .node(vb_core::StepIdx::ZERO)
                 .and_then(|node| node.output.slot())
                 .ok_or("missing output")?;
-            assert_eq!(frame.read_taint(output)?, Taint::DerivedFromSecret);
+            try_assert_eq!(frame.read_taint(output)?, Taint::DerivedFromSecret)?;
             let node = workflow
                 .node(vb_core::StepIdx::ZERO)
                 .ok_or("missing expression node")?;
             let mut replay_store = ValueStore::new();
             vb_core::replay::replay_step(node, &mut replay, &mut replay_store, &workflow)
                 .map_err(|error| format!("replay failed: {error:?}"))?;
-            assert_eq!(*replay.read_slot(output)?, expected);
-            assert_eq!(replay.read_taint(output)?, Taint::DerivedFromSecret);
-            assert_eq!(workflow.to_parts(), original);
+            try_assert_eq!(*replay.read_slot(output)?, expected)?;
+            try_assert_eq!(replay.read_taint(output)?, Taint::DerivedFromSecret)?;
+            try_assert_eq!(workflow.to_parts(), original)?;
         }
     }
     Ok(())

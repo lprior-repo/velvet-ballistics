@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
 use super::*;
 
 #[test]
@@ -8,8 +10,8 @@ fn legacy_constructor_cannot_mint_verification_from_caller_claims() -> TestResul
         for durable in [false, true] {
             let proof =
                 VerificationProof::new(WorkflowDigest::from_bytes([42; 32]), gates, durable);
-            assert_eq!((proof.gate_count, proof.durable), (0, false));
-            assert_eq!(
+            try_assert_eq!((proof.gate_count, proof.durable), (0, false))?;
+            try_assert_eq!(
                 (
                     proof.bounded_claimed,
                     proof.taint_safe_claimed,
@@ -18,8 +20,8 @@ fn legacy_constructor_cannot_mint_verification_from_caller_claims() -> TestResul
                     proof.replayable_claimed
                 ),
                 (false, false, false, false, false)
-            );
-            assert_eq!(proof.evidence, ArtifactEvidence::Unverified);
+            )?;
+            try_assert_eq!(proof.evidence, ArtifactEvidence::Unverified)?;
         }
     }
     Ok(())
@@ -28,18 +30,18 @@ fn legacy_constructor_cannot_mint_verification_from_caller_claims() -> TestResul
 #[test]
 fn compiler_candidate_binds_actual_source_and_exact_payload_with_named_checks() -> TestResult {
     let candidate = vb_compile::compile_verified_artifact(SOURCE, &[])?;
-    assert_eq!(
+    try_assert_eq!(
         candidate.source_provenance(),
         SourceProvenance::CompiledSourceSpec(WorkflowDigest::from_bytes(
             blake3::hash(SOURCE).into()
         ))
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         candidate.payload_digest(),
         WorkflowDigest::from_bytes(blake3::hash(candidate.payload()).into())
-    );
-    assert_ne!(candidate.payload_digest(), candidate.workflow().digest());
-    assert_eq!(
+    )?;
+    try_assert_ne!(candidate.payload_digest(), candidate.workflow().digest())?;
+    try_assert_eq!(
         candidate.checks(),
         [
             CompilerCheck::WorkflowReconstruction,
@@ -49,11 +51,11 @@ fn compiler_candidate_binds_actual_source_and_exact_payload_with_named_checks() 
             CompilerCheck::CanonicalWorkflowDigest,
             CompilerCheck::WholeWorkflowBudget
         ]
-    );
-    assert_eq!(candidate.budget().max_total_steps, 2);
-    assert_eq!(candidate.contracts(), &[]);
+    )?;
+    try_assert_eq!(candidate.budget().max_total_steps, 2)?;
+    try_assert_eq!(candidate.contracts(), &[])?;
     let parts: vb_core::WorkflowParts = postcard::from_bytes(candidate.payload())?;
-    assert_eq!(parts, candidate.workflow().to_parts());
+    try_assert_eq!(parts, candidate.workflow().to_parts())?;
     Ok(())
 }
 
@@ -63,12 +65,12 @@ fn source_only_comment_changes_provenance_while_ir_identity_is_stable() -> TestR
     source.extend_from_slice(b"# provenance distinction\n");
     let first = vb_compile::compile_verified_artifact(SOURCE, &[])?;
     let second = vb_compile::compile_verified_artifact(&source, &[])?;
-    assert_eq!(first.payload(), second.payload());
-    assert_ne!(first.source_provenance(), second.source_provenance());
-    assert_eq!(
+    try_assert_eq!(first.payload(), second.payload())?;
+    try_assert_ne!(first.source_provenance(), second.source_provenance())?;
+    try_assert_eq!(
         vb_compile::verify_compiled_artifact(first.workflow(), &[])?.source_provenance(),
         SourceProvenance::CompiledIrOnly
-    );
+    )?;
     Ok(())
 }
 
@@ -83,9 +85,9 @@ fn compiler_rejects_stale_workflow_identity() -> TestResult {
             claimed,
             computed,
         }) => {
-            assert_eq!(binding, CompilationBinding::Workflow);
-            assert_eq!(claimed, stale.digest());
-            assert_ne!(claimed, computed);
+            try_assert_eq!(binding, CompilationBinding::Workflow)?;
+            try_assert_eq!(claimed, stale.digest())?;
+            try_assert_ne!(claimed, computed)?;
         }
         other => return Err(format!("expected exact stale workflow error, got {other:?}").into()),
     }

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_compile::compile_workflow;
 use vb_core::{
     CapabilitySet, CompiledNodeKind, ConstValue, RunId, SlotIdx, SlotValue, StepBudget, Taint,
@@ -80,16 +82,16 @@ impl SourceRun {
                 .frame
                 .read_taint(slot)
                 .map_err(|error| format!("sentinel {expected} taint unreadable: {error:?}"))?;
-            assert_eq!(
+            try_assert_eq!(
                 *value,
                 SlotValue::I64(expected),
                 "source output {expected} was clobbered"
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 taint,
                 Taint::Clean,
                 "source output {expected} taint changed"
-            );
+            )?;
         }
         Ok(())
     }
@@ -142,14 +144,14 @@ fn choose_true_branch_executes() -> Result<(), String> {
     run.frame
         .write_slot(condition_slot, SlotValue::Bool(true))
         .map_err(|error| format!("condition write failed: {error:?}"))?;
-    assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)));
+    try_assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)))?;
     run.assert_sentinels()?;
     run.assert_body_counts(&[(7, 1)]);
-    assert_eq!(
+    try_assert_eq!(
         run.workflow.to_parts(),
         original,
         "compiled IR was modified during execution"
-    );
+    )?;
     Ok(())
 }
 
@@ -175,14 +177,14 @@ fn choose_false_branch_executes() -> Result<(), String> {
     run.frame
         .write_slot(condition_slot, SlotValue::Bool(false))
         .map_err(|error| format!("condition write failed: {error:?}"))?;
-    assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)));
+    try_assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)))?;
     run.assert_sentinels()?;
     run.assert_body_counts(&[(7, 0)]);
-    assert_eq!(
+    try_assert_eq!(
         run.workflow.to_parts(),
         original,
         "compiled IR was modified during execution"
-    );
+    )?;
     Ok(())
 }
 
@@ -210,14 +212,14 @@ fn collect_empty_list() -> Result<(), String> {
     run.frame
         .write_slot(input_slot, SlotValue::List(list))
         .map_err(|error| format!("collect input write failed: {error:?}"))?;
-    assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)));
+    try_assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)))?;
     run.assert_sentinels()?;
     run.assert_body_counts(&[(7, 0)]);
-    assert_eq!(
+    try_assert_eq!(
         run.workflow.to_parts(),
         original,
         "compiled IR was modified during execution"
-    );
+    )?;
     Ok(())
 }
 
@@ -246,14 +248,14 @@ fn collect_three_items() -> Result<(), String> {
     run.frame
         .write_slot(input_slot, SlotValue::List(list))
         .map_err(|error| format!("collect input write failed: {error:?}"))?;
-    assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)));
+    try_assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)))?;
     run.assert_sentinels()?;
     run.assert_body_counts(&[(7, 1)]);
-    assert_eq!(
+    try_assert_eq!(
         run.workflow.to_parts(),
         original,
         "compiled IR was modified during execution"
-    );
+    )?;
     Ok(())
 }
 
@@ -262,7 +264,7 @@ fn ask_with_timeout_resumes() -> Result<(), String> {
     let composites = "  - id: query\n    ask:\n      prompt: \"0\"\n      timeout: \"1\"\n";
     let mut run = SourceRun::new(&source(composites, "answer"))?;
     let original = run.workflow.to_parts();
-    assert_eq!(run.drive(128)?, RuntimeSignal::AwaitingAsk);
+    try_assert_eq!(run.drive(128)?, RuntimeSignal::AwaitingAsk)?;
     run.assert_sentinels()?;
     let (answer_slot, output_slot, resume_step) = run
         .workflow
@@ -283,22 +285,22 @@ fn ask_with_timeout_resumes() -> Result<(), String> {
     run.frame
         .set_pc(resume_step)
         .map_err(|error| format!("resume pc set failed: {error:?}"))?;
-    assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)));
+    try_assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)))?;
     run.assert_sentinels()?;
     let answer_value = run
         .frame
         .read_slot(output_slot)
         .map_err(|error| format!("answer read failed: {error:?}"))?;
-    assert_eq!(
+    try_assert_eq!(
         *answer_value,
         SlotValue::I64(17),
         "ask answer was not preserved"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         run.workflow.to_parts(),
         original,
         "compiled IR was modified during execution"
-    );
+    )?;
     Ok(())
 }
 
@@ -307,7 +309,7 @@ fn ask_without_timeout_resumes() -> Result<(), String> {
     let composites = "  - id: query\n    ask:\n      prompt: \"0\"\n";
     let mut run = SourceRun::new(&source(composites, "sentinel"))?;
     let original = run.workflow.to_parts();
-    assert_eq!(run.drive(128)?, RuntimeSignal::AwaitingAsk);
+    try_assert_eq!(run.drive(128)?, RuntimeSignal::AwaitingAsk)?;
     run.assert_sentinels()?;
     let (answer_slot, output_slot, resume_step) = run
         .workflow
@@ -328,22 +330,22 @@ fn ask_without_timeout_resumes() -> Result<(), String> {
     run.frame
         .set_pc(resume_step)
         .map_err(|error| format!("resume pc set failed: {error:?}"))?;
-    assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(99)));
+    try_assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(99)))?;
     run.assert_sentinels()?;
     let answer_value = run
         .frame
         .read_slot(output_slot)
         .map_err(|error| format!("answer read failed: {error:?}"))?;
-    assert_eq!(
+    try_assert_eq!(
         *answer_value,
         SlotValue::I64(17),
         "ask answer was not preserved"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         run.workflow.to_parts(),
         original,
         "compiled IR was modified during execution"
-    );
+    )?;
     Ok(())
 }
 
@@ -373,13 +375,13 @@ fn collect_eleven_items_three_pages() -> Result<(), String> {
         CompiledNodeKind::CollectStart {
             limit, page_size, ..
         } => {
-            assert_eq!(limit.get(), 15, "IR limit should be 15 (3 pages * 5 items)");
-            assert_eq!(*page_size, 5, "IR page_size should be 5");
+            try_assert_eq!(limit.get(), 15, "IR limit should be 15 (3 pages * 5 items)")?;
+            try_assert_eq!(*page_size, 5, "IR page_size should be 5")?;
         }
         _ => return Err("CollectStart node has unexpected kind".to_string()),
     }
 
-    let items: Vec<SlotValue> = (1..=11).map(|n| SlotValue::I64(n)).collect();
+    let items: Vec<SlotValue> = (1..=11).map(SlotValue::I64).collect();
     let list = run
         .store
         .insert_list(Box::<[SlotValue]>::from(items.clone()))
@@ -388,7 +390,7 @@ fn collect_eleven_items_three_pages() -> Result<(), String> {
         .write_slot(input_slot, SlotValue::List(list))
         .map_err(|error| format!("collect input write failed: {error:?}"))?;
 
-    assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)));
+    try_assert_eq!(run.drive(128)?, RuntimeSignal::Finished(SlotValue::I64(42)))?;
     run.assert_sentinels()?;
     run.assert_body_counts(&[(7, 3)]);
 
@@ -396,11 +398,11 @@ fn collect_eleven_items_three_pages() -> Result<(), String> {
         .frame
         .read_slot(input_slot)
         .map_err(|error| format!("source slot read failed: {error:?}"))?;
-    assert_eq!(*source_value, SlotValue::List(list));
+    try_assert_eq!(*source_value, SlotValue::List(list))?;
     match source_value {
         SlotValue::List(list_id) => {
             let stored = run.store.list(*list_id).map_err(|e| format!("{e:?}"))?;
-            assert_eq!(stored, items.as_slice(), "source list changed");
+            try_assert_eq!(stored, items.as_slice(), "source list changed")?;
         }
         _ => return Err("source slot no longer contains a list".to_string()),
     }
@@ -409,13 +411,13 @@ fn collect_eleven_items_three_pages() -> Result<(), String> {
         .frame
         .read_taint(input_slot)
         .map_err(|error| format!("source taint read failed: {error:?}"))?;
-    assert_eq!(source_taint, Taint::Clean, "source slot taint changed");
+    try_assert_eq!(source_taint, Taint::Clean, "source slot taint changed")?;
 
-    assert_eq!(
+    try_assert_eq!(
         run.workflow.to_parts(),
         original,
         "compiled IR was modified during execution"
-    );
+    )?;
 
     Ok(())
 }
@@ -438,12 +440,13 @@ fn collect_total_item_limit_overflow_rejected() -> Result<(), String> {
                     field,
                     expected,
                 } => {
-                    assert_eq!(*step, 2, "error should be on step 2 (collect)");
-                    assert_eq!(*field, "collect", "error field should be 'collect'");
-                    assert_eq!(
-                        *expected, "pages * items must fit u32",
+                    try_assert_eq!(*step, 2, "error should be on step 2 (collect)")?;
+                    try_assert_eq!(*field, "collect", "error field should be 'collect'")?;
+                    try_assert_eq!(
+                        *expected,
+                        "pages * items must fit u32",
                         "error message mismatch"
-                    );
+                    )?;
                 }
                 other => {
                     return Err(format!("expected StepFieldShape error, got: {other:?}"));

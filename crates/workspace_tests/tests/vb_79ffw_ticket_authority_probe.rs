@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 
@@ -171,10 +173,11 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             .map_err(|e| format!("tick failed: {e}"))?;
 
         let ticket = pending_ticket(&runtime, run)?;
-        assert_eq!(
-            ticket.run_attempt, 1,
+        try_assert_eq!(
+            ticket.run_attempt,
+            1,
             "first attempt must have run_attempt=1"
-        );
+        )?;
 
         runtime
             .fail_action(ticket, non_retryable_failure())
@@ -208,10 +211,11 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             .map_err(|e| format!("tick failed: {e}"))?;
 
         let ticket = pending_ticket(&runtime, run)?;
-        assert_eq!(
-            ticket.run_attempt, 2,
+        try_assert_eq!(
+            ticket.run_attempt,
+            2,
             "second attempt must have run_attempt=2"
-        );
+        )?;
 
         runtime
             .fail_action(ticket, non_retryable_failure())
@@ -245,10 +249,11 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             .map_err(|e| format!("tick failed: {e}"))?;
 
         let current_ticket = pending_ticket(&runtime, run)?;
-        assert_eq!(
-            current_ticket.run_attempt, 3,
+        try_assert_eq!(
+            current_ticket.run_attempt,
+            3,
             "third attempt must have run_attempt=3"
-        );
+        )?;
 
         let correlation = 0xDEADBEEF;
         let snapshot_before = runtime
@@ -287,18 +292,19 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             .map_err(|e| format!("events after completion rejection failed: {e}"))?;
         let serialized_after_completion_rejection =
             serialize_event_vector(&events_after_completion_rejection)?;
-        assert_eq!(
-            serialized_before, serialized_after_completion_rejection,
+        try_assert_eq!(
+            serialized_before,
+            serialized_after_completion_rejection,
             "journal must be byte-identical immediately after stale completion rejection"
-        );
+        )?;
 
         let still_pending_after_stale =
             runtime.lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()));
-        assert_eq!(
+        try_assert_eq!(
             still_pending_after_stale,
             Some(current_ticket),
             "current pending ticket must still be present and unchanged after stale completion rejection"
-        );
+        )?;
 
         runtime
             .fail_action(stale_ticket, non_retryable_failure())
@@ -325,26 +331,28 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             .map_err(|e| format!("events after stale failed: {e}"))?;
         let serialized_after_stale = serialize_event_vector(&events_after_stale)?;
         eprintln!("Events after stale rejection: {}", events_after_stale.len());
-        assert_eq!(
-            serialized_before, serialized_after_stale,
+        try_assert_eq!(
+            serialized_before,
+            serialized_after_stale,
             "journal must be byte-identical after stale rejection (no state mutation)"
-        );
+        )?;
 
         let still_pending_after_tick =
             runtime.lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()));
-        assert_eq!(
+        try_assert_eq!(
             still_pending_after_tick,
             Some(current_ticket),
             "current pending ticket must still be present and unchanged after queued stale failure tick"
-        );
+        )?;
 
         let snapshot_after_stale_tick = runtime
             .snapshot_run(run, correlation)
             .map_err(|e| format!("snapshot after stale tick failed: {e:?}"))?;
-        assert_eq!(
-            snapshot_before, snapshot_after_stale_tick,
+        try_assert_eq!(
+            snapshot_before,
+            snapshot_after_stale_tick,
             "public inspect snapshot must be identical after stale rejection and stale tick"
-        );
+        )?;
 
         let complete_result =
             runtime.complete_action_with_output(current_ticket, action_output(SlotValue::I64(42))?);
@@ -369,10 +377,10 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
         let has_finished_with_correct_result = events_after_completion
             .iter()
             .any(|e| matches!(e, JournalEvent::RunFinished { run: r, result, .. } if *r == run && *result == SlotIdx::new(1)));
-        assert!(
+        ensure!(
             has_finished_with_correct_result,
             "run must have reached RunFinished state with result slot 1"
-        );
+        )?;
 
         let has_correct_completes_envelope = events_after_completion.iter().any(|e| {
             if let JournalEvent::ActionCompletedEnvelope {
@@ -381,26 +389,25 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
                 value,
                 ..
             } = e
+                && *ticket == current_ticket
+                && *output == SlotIdx::new(1)
+                && let Ok(slot_value) = postcard::from_bytes::<SlotValue>(value)
             {
-                if *ticket == current_ticket && *output == SlotIdx::new(1) {
-                    if let Ok(slot_value) = postcard::from_bytes::<SlotValue>(value) {
-                        return matches!(slot_value, SlotValue::I64(42));
-                    }
-                }
+                return matches!(slot_value, SlotValue::I64(42));
             }
             false
         });
-        assert!(
+        ensure!(
             has_correct_completes_envelope,
             "run must have completed with the current ticket on output slot 1 with value I64(42)"
-        );
+        )?;
 
         let still_pending =
             runtime.lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()));
-        assert!(
+        ensure!(
             still_pending.is_none(),
             "current pending ticket must disappear after successful completion"
-        );
+        )?;
     }
 
     Ok(())
@@ -441,7 +448,7 @@ fn future_run_attempt_ticket_rejected() -> Result<(), String> {
         .map_err(|e| format!("tick failed: {e}"))?;
 
     let ticket = pending_ticket(&runtime, run)?;
-    assert_eq!(ticket.run_attempt, 1);
+    try_assert_eq!(ticket.run_attempt, 1)?;
 
     let future_ticket = ActionTicket {
         run: ticket.run,
@@ -462,13 +469,8 @@ fn future_run_attempt_ticket_rejected() -> Result<(), String> {
 
     let result =
         runtime.complete_action_with_output(future_ticket, action_output(SlotValue::I64(42))?);
-    match &result {
-        Ok(_) => {
-            return Err(
-                "future completion (run_attempt=99 vs current=1) must be rejected".to_string(),
-            );
-        }
-        Err(_) => {}
+    if result.is_ok() {
+        return Err("future completion (run_attempt=99 vs current=1) must be rejected".to_string());
     }
 
     Ok(())
@@ -529,11 +531,8 @@ fn zero_run_attempt_ticket_rejected() -> Result<(), String> {
 
     let result =
         runtime.complete_action_with_output(zero_ticket, action_output(SlotValue::I64(42))?);
-    match &result {
-        Ok(_) => {
-            return Err("zero run-attempt must be rejected".to_string());
-        }
-        Err(_) => {}
+    if result.is_ok() {
+        return Err("zero run-attempt must be rejected".to_string());
     }
 
     Ok(())
@@ -607,10 +606,11 @@ fn cold_recovery_preserves_run_attempt() -> Result<(), String> {
             .map_err(|e| format!("tick failed: {e}"))?;
 
         let ticket = pending_ticket(&runtime, run)?;
-        assert_eq!(
-            ticket.run_attempt, 2,
+        try_assert_eq!(
+            ticket.run_attempt,
+            2,
             "cold recovery must preserve run_attempt=2"
-        );
+        )?;
 
         let old_ticket = ActionTicket {
             run: ticket.run,
@@ -631,14 +631,10 @@ fn cold_recovery_preserves_run_attempt() -> Result<(), String> {
 
         let result =
             runtime.complete_action_with_output(old_ticket, action_output(SlotValue::I64(42))?);
-        match &result {
-            Ok(_) => {
-                return Err(
-                    "old ticket from run_attempt=1 must be rejected after cold recovery"
-                        .to_string(),
-                );
-            }
-            Err(_) => {}
+        if result.is_ok() {
+            return Err(
+                "old ticket from run_attempt=1 must be rejected after cold recovery".to_string(),
+            );
         }
     }
 
@@ -655,9 +651,9 @@ fn idempotency_key_differs_across_run_attempts() -> Result<(), String> {
     let key2 = vb_core::action::compute_action_idempotency_key(run, 2, seq, action);
     let key3 = vb_core::action::compute_action_idempotency_key(run, 3, seq, action);
 
-    assert_ne!(key1, key2, "keys must differ between run_attempt 1 and 2");
-    assert_ne!(key2, key3, "keys must differ between run_attempt 2 and 3");
-    assert_ne!(key1, key3, "keys must differ between run_attempt 1 and 3");
+    try_assert_ne!(key1, key2, "keys must differ between run_attempt 1 and 2")?;
+    try_assert_ne!(key2, key3, "keys must differ between run_attempt 2 and 3")?;
+    try_assert_ne!(key1, key3, "keys must differ between run_attempt 1 and 3")?;
 
     Ok(())
 }
@@ -686,21 +682,21 @@ fn ticket_key_valid_after_serialization() -> Result<(), String> {
         fencing_token: 0,
     };
 
-    assert!(
+    ensure!(
         vb_core::action::action_ticket_has_valid_key(ticket),
         "ticket must have valid key"
-    );
+    )?;
 
     let serialized =
         postcard::to_allocvec(&ticket).map_err(|e| format!("serialize failed: {e}"))?;
     let deserialized: ActionTicket =
         postcard::from_bytes(&serialized).map_err(|e| format!("deserialize failed: {e}"))?;
 
-    assert_eq!(ticket, deserialized, "roundtrip must preserve ticket");
-    assert!(
+    try_assert_eq!(ticket, deserialized, "roundtrip must preserve ticket")?;
+    ensure!(
         vb_core::action::action_ticket_has_valid_key(deserialized),
         "deserialized ticket must have valid key"
-    );
+    )?;
 
     Ok(())
 }

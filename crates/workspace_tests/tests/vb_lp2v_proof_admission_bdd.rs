@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::sync::Arc;
 
 use vb_core::{ActionId, Capability, CapabilitySet, RunId, RuntimePolicy, WorkflowDigest};
@@ -82,10 +84,10 @@ fn given_matching_proof_digest_when_strict_admission_runs_then_artifact_is_admit
     let admission = admit_artifact_run(&store, RuntimePolicy::Strict, run, requested, caps.clone())
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(admission.artifact_digest(), requested);
-    assert_eq!(admission.policy(), RuntimePolicy::Strict);
-    assert_eq!(admission.run_id(), run);
-    assert_eq!(admission.granted_capabilities(), &caps);
+    try_assert_eq!(admission.artifact_digest(), requested)?;
+    try_assert_eq!(admission.policy(), RuntimePolicy::Strict)?;
+    try_assert_eq!(admission.run_id(), run)?;
+    try_assert_eq!(admission.granted_capabilities(), &caps)?;
     Ok(())
 }
 
@@ -109,10 +111,10 @@ fn given_mismatched_proof_digest_when_strict_admission_runs_then_digest_mismatch
         granted_capabilities(required_capability()),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(AdmissionError::ArtifactDigestMismatch { requested, found })
-    );
+    )?;
     Ok(())
 }
 
@@ -136,6 +138,6 @@ fn given_storage_record_requested_by_source_digest_when_strict_admission_runs_th
     )
     .map_err(|error| error.to_string())?;
 
-    assert_eq!(admission.artifact_digest(), found);
+    try_assert_eq!(admission.artifact_digest(), found)?;
     Ok(())
 }

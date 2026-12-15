@@ -1,30 +1,32 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{Fixture, TestResult, fixture, submission};
 use vb_core::{RuntimePolicy, Taint, WorkflowDigest};
 use vb_storage::{FjallJournal, JournalError};
 
 fn assert_no_authority(journal: &FjallJournal, f: &Fixture) -> TestResult {
-    assert!(journal.run_header(f.run)?.is_none());
-    assert!(
+    ensure!(journal.run_header(f.run)?.is_none())?;
+    ensure!(
         journal
             .owned_run_inputs(f.run, f.artifact.digest, f.source.digest, &f.workflow)?
             .is_none()
-    );
-    assert!(journal.compiled_ir(f.artifact.digest)?.is_none());
-    assert!(journal.workflow_source(f.source.digest)?.is_none());
-    assert!(journal.events_for_run(f.run)?.is_empty());
-    assert!(
+    )?;
+    ensure!(journal.compiled_ir(f.artifact.digest)?.is_none())?;
+    ensure!(journal.workflow_source(f.source.digest)?.is_none())?;
+    ensure!(journal.events_for_run(f.run)?.is_empty())?;
+    ensure!(
         !journal.has_workflow_index_entry(vb_storage::keys::index_workflow_key(
             vb_core::WorkflowId::new(0),
             f.run
         )?)?
-    );
-    assert!(
+    )?;
+    ensure!(
         !journal.has_status_index_entry(vb_storage::keys::index_status_key(
             vb_storage::IndexStatusState::Submitted,
             123,
             f.run
         )?)?
-    );
+    )?;
     Ok(())
 }
 
@@ -39,10 +41,10 @@ fn failed_actual_submission_stages_no_partial_record_or_admission() -> TestResul
     let directory = tempfile::tempdir()?;
     {
         let journal = FjallJournal::open(directory.path(), None)?;
-        assert!(matches!(
+        ensure!(matches!(
             journal.commit_run_submission(&prepared, RuntimePolicy::Strict),
             Err(JournalError::PayloadTooLarge { .. })
-        ));
+        ))?;
         assert_no_authority(&journal, &f)?;
     }
     let journal = FjallJournal::open(directory.path(), None)?;
@@ -61,15 +63,15 @@ fn duplicate_owned_submission_cannot_replace_the_first_binding() -> TestResult {
         .owned_run_inputs(f.run, f.artifact.digest, f.source.digest, &f.workflow)?
         .ok_or("missing owned input")?;
     let events = journal.events_for_run(f.run)?;
-    assert!(matches!(
+    ensure!(matches!(
         journal.commit_run_submission(&submission(&different)?, RuntimePolicy::Strict),
         Err(JournalError::RunAlreadyExists)
-    ));
+    ))?;
     let after = journal
         .owned_run_inputs(f.run, f.artifact.digest, f.source.digest, &f.workflow)?
         .ok_or("owned input replaced")?;
-    assert_eq!(before.input_digest(), after.input_digest());
-    assert_eq!(before.checkpoint(), after.checkpoint());
-    assert_eq!(journal.events_for_run(f.run)?, events);
+    try_assert_eq!(before.input_digest(), after.input_digest())?;
+    try_assert_eq!(before.checkpoint(), after.checkpoint())?;
+    try_assert_eq!(journal.events_for_run(f.run)?, events)?;
     Ok(())
 }

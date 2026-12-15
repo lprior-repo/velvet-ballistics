@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use super::{RUN, TestResult, fixture, runtime};
 use std::sync::Arc;
 use vb_core::ActionFailureCode;
@@ -12,12 +14,12 @@ fn warm_zero_delay_retry_keeps_issued_identity_with_and_without_handler() -> Tes
             fixture::pending(directory.path(), handler, Some((3, "0ms")), false, false)?;
         live.fail_action(first, ActionFailureCode::Timeout.into())?;
         let next = fixture::action(&mut live)?;
-        assert_eq!(next.attempt, 2);
-        assert_eq!(next.run_attempt, first.run_attempt);
-        assert_eq!(next.idempotency_key, first.idempotency_key);
-        assert_eq!(next.capacity, first.capacity);
-        assert_eq!(next.seq, first.seq);
-        assert_ne!(next.fencing_token, first.fencing_token);
+        try_assert_eq!(next.attempt, 2)?;
+        try_assert_eq!(next.run_attempt, first.run_attempt)?;
+        try_assert_eq!(next.idempotency_key, first.idempotency_key)?;
+        try_assert_eq!(next.capacity, first.capacity)?;
+        try_assert_eq!(next.seq, first.seq)?;
+        try_assert_ne!(next.fencing_token, first.fencing_token)?;
     }
     Ok(())
 }
@@ -29,24 +31,24 @@ fn nonretry_and_exhausted_handler_failure_cuts_retain_existing_recovery() -> Tes
         let (journal, mut live, ticket) =
             fixture::pending(directory.path(), true, retry, false, true)?;
         live.fail_action(ticket, ActionFailureCode::InvalidInput.into())?;
-        assert_eq!(
+        try_assert_eq!(
             live.tick_all(),
             Err(vb_runtime::RuntimeError::JournalPoisoned)
-        );
+        )?;
         drop(live);
         drop(journal);
         let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
         let mut recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
         recovered.recover_and_resume(RUN)?;
         fixture::ask(&mut recovered)?;
-        assert_eq!(
+        try_assert_eq!(
             journal
                 .events_for_run_full(RUN)?
                 .iter()
                 .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
                 .count(),
             1
-        );
+        )?;
     }
     Ok(())
 }
@@ -65,18 +67,18 @@ fn committed_handler_entry_disambiguates_zero_delay_permanent_failure() -> TestR
     let mut recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
     recovered.recover_and_resume(RUN)?;
     fixture::ask(&mut recovered)?;
-    assert_eq!(
+    try_assert_eq!(
         recovered.lookup_pending_ask_ticket(RUN, vb_core::StepIdx::new(1)),
         ask
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         journal
             .events_for_run_full(RUN)?
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         1
-    );
+    )?;
     Ok(())
 }
 
@@ -87,37 +89,37 @@ fn exhausted_action_attempt_two_keeps_existing_replay_refusal() -> TestResult {
         fixture::pending_at_failure(directory.path(), true, Some((2, "0ms")), false, Some(2))?;
     live.fail_action(first, ActionFailureCode::Timeout.into())?;
     let second = fixture::action(&mut live)?;
-    assert_eq!(
+    try_assert_eq!(
         (second.run_attempt, second.attempt, second.capacity),
         (1, 2, 2)
-    );
+    )?;
     live.fail_action(second, ActionFailureCode::InvalidInput.into())?;
-    assert_eq!(
+    try_assert_eq!(
         live.tick_all(),
         Err(vb_runtime::RuntimeError::JournalPoisoned)
-    );
+    )?;
     let prefix = journal.events_for_run_full(RUN)?;
-    assert!(matches!(
+    ensure!(matches!(
         prefix.last(),
         Some(JournalEvent::ActionFailedEvent { attempt: 2, .. })
-    ));
+    ))?;
     drop(live);
     drop(journal);
     let before = super::rows(directory.path())?;
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
-    assert_eq!(
+    try_assert_eq!(
         recovered.recover_product(RUN).err(),
         Some(vb_runtime::RuntimeError::Recovery {
             error: String::from(
                 "non-idempotent action ActionId(0) at step StepIdx(0) cannot be re-executed during recovery"
             ),
         })
-    );
-    assert_eq!(journal.events_for_run_full(RUN)?, prefix);
+    )?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, prefix)?;
     drop(recovered);
     drop(journal);
-    assert_eq!(super::rows(directory.path())?, before);
+    try_assert_eq!(super::rows(directory.path())?, before)?;
     Ok(())
 }
 
@@ -129,19 +131,19 @@ fn zero_delay_nonretryable_terminal_outcomes_stay_terminal() -> TestResult {
     live.fail_action(ticket, ActionFailureCode::InvalidInput.into())?;
     live.tick_all()?;
     let prefix = journal.events_for_run_full(RUN)?;
-    assert!(
+    ensure!(
         prefix
             .iter()
             .any(|event| matches!(event, JournalEvent::RunFailedEvent { .. }))
-    );
+    )?;
     drop(live);
     drop(journal);
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
-    assert_eq!(
+    try_assert_eq!(
         recovered.recover_product(RUN)?.cannot_resume_reason(),
         Some("terminal_state")
-    );
-    assert_eq!(journal.events_for_run_full(RUN)?, prefix);
+    )?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, prefix)?;
     Ok(())
 }

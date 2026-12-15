@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 use tempfile::TempDir;
@@ -117,17 +119,17 @@ fn live_owned_foreach_completes_across_small_runtime_ticks()
             if let Ok(SlotValue::List(list)) = state.frame.read_slot(output).copied() {
                 let items = state.store.list_items_with_taint(list)?.collect::<Vec<_>>();
                 if items.len() == 1 {
-                    assert_eq!(
+                    try_assert_eq!(
                         state.frame.step_state(body)?,
                         vb_core::StepState::Succeeded,
                         "budget={step_budget_per_tick} cut pc={:?}, frame={:?}, partial={items:?}",
                         state.frame.pc(),
                         state.frame
-                    );
+                    )?;
                     let SlotValue::List(input_list) = *state.frame.read_slot(input)? else {
                         return Err("owned input slot is not a list".into());
                     };
-                    assert_eq!(
+                    try_assert_eq!(
                         state
                             .store
                             .list_items_with_taint(input_list)?
@@ -138,35 +140,35 @@ fn live_owned_foreach_completes_across_small_runtime_ticks()
                             (SlotValue::I64(33), Taint::DerivedFromSecret),
                         ],
                         "input list taints remain intact at the cut"
-                    );
+                    )?;
                 }
                 if state.frame.pc() == join {
                     completed_output = Some(items);
                 }
             }
         }
-        assert_eq!(
+        try_assert_eq!(
             runtime.counters_snapshot().runs_completed,
             1,
             "budget={step_budget_per_tick} owned ForEach did not complete"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             completed_output.ok_or("completed ForEach output was not observed")?,
             vec![
                 (SlotValue::I64(11), Taint::Secret),
                 (SlotValue::I64(22), Taint::Secret),
                 (SlotValue::I64(33), Taint::Secret),
             ]
-        );
+        )?;
         let events = journal.events_for_run_full(RUN)?;
-        assert_eq!(
+        try_assert_eq!(
             events.iter().filter(|event| matches!(event, vb_storage::JournalEvent::StepStarted { step, .. } if *step == body)).count(),
             3
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             events.iter().filter(|event| matches!(event, vb_storage::JournalEvent::StepSucceeded { step, .. } if *step == body)).count(),
             3
-        );
+        )?;
     }
     Ok(())
 }

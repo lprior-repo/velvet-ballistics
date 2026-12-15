@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::support::{TestResult, checkpoint, fixture};
 use vb_core::ids::SlotIdx;
 use vb_core::root_bundle::{OwnedRootBundle, OwnedRootBundleError};
@@ -37,8 +39,8 @@ fn root_slot_out_of_range() -> TestResult<()> {
         .ok_or("expected error")?;
     match err {
         OwnedRootBundleError::RootSlotOutOfRange { slot, max } => {
-            assert_eq!(slot, SlotIdx::new(6));
-            assert_eq!(max, 5);
+            try_assert_eq!(slot, SlotIdx::new(6))?;
+            try_assert_eq!(max, 5)?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }
@@ -49,8 +51,8 @@ fn root_slot_out_of_range() -> TestResult<()> {
         .ok_or("expected error")?;
     match err {
         OwnedRootBundleError::RootSlotOutOfRange { slot, max } => {
-            assert_eq!(slot, SlotIdx::new(5));
-            assert_eq!(max, 5);
+            try_assert_eq!(slot, SlotIdx::new(5))?;
+            try_assert_eq!(max, 5)?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }
@@ -84,7 +86,7 @@ fn root_slot_duplicate() -> TestResult<()> {
         .ok_or("expected error")?;
     match err {
         OwnedRootBundleError::RootSlotDuplicate { slot } => {
-            assert_eq!(slot, SlotIdx::new(1));
+            try_assert_eq!(slot, SlotIdx::new(1))?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }
@@ -95,7 +97,7 @@ fn root_slot_duplicate() -> TestResult<()> {
         .ok_or("expected error")?;
     match err {
         OwnedRootBundleError::RootSlotDuplicate { slot } => {
-            assert_eq!(slot, SlotIdx::new(0));
+            try_assert_eq!(slot, SlotIdx::new(0))?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }
@@ -129,7 +131,7 @@ fn root_slot_extra() -> TestResult<()> {
         .ok_or("expected error")?;
     match err {
         OwnedRootBundleError::RootSlotExtra { slot } => {
-            assert_eq!(slot, SlotIdx::new(3));
+            try_assert_eq!(slot, SlotIdx::new(3))?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }
@@ -140,7 +142,7 @@ fn root_slot_extra() -> TestResult<()> {
         .ok_or("expected error")?;
     match err {
         OwnedRootBundleError::RootSlotExtra { slot } => {
-            assert_eq!(slot, SlotIdx::new(1));
+            try_assert_eq!(slot, SlotIdx::new(1))?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }

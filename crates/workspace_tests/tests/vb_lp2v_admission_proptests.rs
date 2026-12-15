@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::ensure;
+
 use proptest::prelude::*;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
@@ -81,8 +83,7 @@ proptest! {
         };
         let is_valid = warning.is_valid();
         let in_range =
-            gate >= VerificationWarning::MIN_GATE
-            && gate <= VerificationWarning::MAX_GATE;
+            (VerificationWarning::MIN_GATE..=VerificationWarning::MAX_GATE).contains(&gate);
         prop_assert_eq!(
             is_valid,
             in_range,
@@ -143,11 +144,11 @@ fn pi_01_gate_one_past_max_is_invalid() -> Result<(), Box<dyn std::error::Error>
         message: Box::from("one past max gate boundary"),
         gate: past_max,
     };
-    assert!(
+    ensure!(
         !warning.is_valid(),
         "gate {} (MAX_GATE+1) must be invalid",
         past_max
-    );
+    )?;
     Ok(())
 }
 
@@ -318,33 +319,33 @@ fn pi_02_antiinvariant_tampered_digest_rejected() -> Result<(), Box<dyn std::err
     let tampered = CompiledWorkflow::try_from_parts(parts)?;
 
     let result_journaled = submit_artifact(&journal, &tampered, RuntimePolicy::Journaled);
-    assert!(
+    ensure!(
         matches!(
             result_journaled,
             Err(vb_storage::JournalError::ArtifactChecksumMismatch)
         ),
         "Journaled must reject tampered digest, got {:?}",
         result_journaled
-    );
+    )?;
 
     let result_strict = submit_artifact(&journal, &tampered, RuntimePolicy::Strict);
-    assert!(
+    ensure!(
         matches!(
             result_strict,
             Err(vb_storage::JournalError::ArtifactChecksumMismatch)
         ),
         "Strict must reject tampered digest, got {:?}",
         result_strict
-    );
+    )?;
 
     let result_relaxed = submit_artifact(&journal, &tampered, RuntimePolicy::Relaxed);
-    assert!(
+    ensure!(
         matches!(
             result_relaxed,
             Err(vb_storage::JournalError::ArtifactChecksumMismatch)
         ),
         "Relaxed must reject tampered digest, got {:?}",
         result_relaxed
-    );
+    )?;
     Ok(())
 }

@@ -342,7 +342,7 @@ proptest::proptest! {
 
             prop_assert_eq!(
                 batch.is_empty(),
-                batch.len() == 0,
+                batch.is_empty(),
                 "is_empty() must equal (len() == 0) always",
             );
         }
@@ -468,7 +468,7 @@ proptest::proptest! {
 
         let events = journal.events_for_run(run).map_err(|err| TestCaseError::fail(format!("events_for_run must succeed: {err}")))?;
         prop_assert!(
-            events.iter().any(|e| *e == event),
+            events.contains(&event),
             "events_for_run must return the ActionScheduled event",
         );
     }
@@ -476,9 +476,9 @@ proptest::proptest! {
 
 #[test]
 fn journal_write_batch_send_sync_not_satisfied() {
-    fn _assert_not_send_sync<T: ?Sized>()
+    fn _assert_not_send_sync<T>()
     where
-        T: std::marker::Send,
+        T: ?Sized + std::marker::Send,
     {
     }
 

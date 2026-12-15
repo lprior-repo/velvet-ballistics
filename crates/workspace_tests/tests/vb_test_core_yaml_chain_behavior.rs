@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_compile::compile_workflow;
 use vb_compile::{YamlError, parse_workflow_source, parse_yaml_events, validate_yaml_profile};
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -21,12 +23,12 @@ steps:
       result: 0
 "#;
     let result = parse_workflow_source(yaml);
-    assert!(
+    ensure!(
         result.is_ok(),
         "minimal valid workflow should parse: {result:?}"
-    );
+    )?;
     let source = result?;
-    assert_eq!(source.name(), "minimal");
+    try_assert_eq!(source.name(), "minimal")?;
     Ok(())
 }
 
@@ -97,15 +99,15 @@ steps:
       result: 0
 "#;
     let result = parse_yaml_events(yaml);
-    assert!(
+    ensure!(
         result.is_ok(),
         "valid YAML should produce events: {result:?}"
-    );
+    )?;
     let events = result?;
-    assert!(
+    ensure!(
         !events.is_empty(),
         "events should not be empty for valid YAML"
-    );
+    )?;
     Ok(())
 }
 
@@ -273,10 +275,11 @@ fn resource_contract_serialization_parity() -> Result<(), Box<dyn std::error::Er
     let contract = ResourceContract::DEFAULT;
     let serialized = postcard::to_allocvec(&contract)?;
     let deserialized: ResourceContract = postcard::from_bytes(&serialized)?;
-    assert_eq!(
-        contract, deserialized,
+    try_assert_eq!(
+        contract,
+        deserialized,
         "ResourceContract DEFAULT must survive round-trip"
-    );
+    )?;
     Ok(())
 }
 
@@ -296,16 +299,16 @@ fn action_contract_complete_construction() -> Result<(), Box<dyn std::error::Err
         required_capabilities: Box::new([Capability::new("net.fetch".into(), ActionId::new(42))]),
     };
 
-    assert_eq!(contract.id, ActionId::new(42));
-    assert_eq!(contract.input_slot_count, 3);
-    assert_eq!(contract.output_slot_count, 2);
-    assert_eq!(contract.max_input_bytes, 4096);
-    assert_eq!(contract.max_output_bytes, 2048);
-    assert_eq!(contract.timeout_ms, 30_000);
-    assert_eq!(contract.idempotency, Idempotency::IdempotentExternal);
-    assert_eq!(contract.side_effect, SideEffect::Writes);
-    assert_eq!(contract.retry_safety, RetrySafety::KeyRequired);
-    assert_eq!(contract.required_capabilities.len(), 1);
+    try_assert_eq!(contract.id, ActionId::new(42))?;
+    try_assert_eq!(contract.input_slot_count, 3)?;
+    try_assert_eq!(contract.output_slot_count, 2)?;
+    try_assert_eq!(contract.max_input_bytes, 4096)?;
+    try_assert_eq!(contract.max_output_bytes, 2048)?;
+    try_assert_eq!(contract.timeout_ms, 30_000)?;
+    try_assert_eq!(contract.idempotency, Idempotency::IdempotentExternal)?;
+    try_assert_eq!(contract.side_effect, SideEffect::Writes)?;
+    try_assert_eq!(contract.retry_safety, RetrySafety::KeyRequired)?;
+    try_assert_eq!(contract.required_capabilities.len(), 1)?;
     Ok(())
 }
 
@@ -327,10 +330,11 @@ fn action_contract_serialization_parity() -> Result<(), Box<dyn std::error::Erro
 
     let serialized = postcard::to_allocvec(&contract)?;
     let deserialized: ActionContract = postcard::from_bytes(&serialized)?;
-    assert_eq!(
-        contract, deserialized,
+    try_assert_eq!(
+        contract,
+        deserialized,
         "ActionContract must survive round-trip"
-    );
+    )?;
     Ok(())
 }
 
@@ -356,7 +360,7 @@ fn action_contract_all_idempotency_variants_constructable() -> Result<(), Box<dy
             retry_safety: RetrySafety::Safe,
             required_capabilities: Box::new([]),
         };
-        assert_eq!(contract.idempotency, variant);
+        try_assert_eq!(contract.idempotency, variant)?;
     }
     Ok(())
 }
@@ -385,7 +389,7 @@ fn action_contract_all_side_effect_variants_constructable() -> Result<(), Box<dy
             retry_safety: RetrySafety::Safe,
             required_capabilities: Box::new([]),
         };
-        assert_eq!(contract.side_effect, variant);
+        try_assert_eq!(contract.side_effect, variant)?;
     }
     Ok(())
 }
@@ -412,7 +416,7 @@ fn action_contract_all_retry_safety_variants_constructable()
             retry_safety: variant,
             required_capabilities: Box::new([]),
         };
-        assert_eq!(contract.retry_safety, variant);
+        try_assert_eq!(contract.retry_safety, variant)?;
     }
     Ok(())
 }
@@ -556,13 +560,13 @@ fn validate_with_contracts_rejects_orphan_action_contract() -> Result<(), Box<dy
 
     let result = validate_with_contracts(&parts, &[orphan_contract]);
 
-    assert!(
+    ensure!(
         matches!(
             result,
             Err(ValidationError::ActionContractOrphan { action_id: 99 })
         ),
         "expected ActionContractOrphan{{action_id: 99}}, got: {result:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -625,10 +629,10 @@ fn validate_with_contracts_accepts_matching_contract() -> Result<(), Box<dyn std
     };
 
     let result = validate_with_contracts(&parts, &[matching_contract]);
-    assert!(
+    ensure!(
         result.is_ok(),
         "matching contract should pass validation: {result:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -660,9 +664,9 @@ fn action_contract_idempotency_determinism_parity() -> Result<(), Box<dyn std::e
         required_capabilities: Box::new([]),
     };
 
-    assert_eq!(contract.side_effect, SideEffect::None);
-    assert_eq!(contract.idempotency, Idempotency::DeterministicPure);
-    assert_eq!(contract.retry_safety, RetrySafety::Safe);
+    try_assert_eq!(contract.side_effect, SideEffect::None)?;
+    try_assert_eq!(contract.idempotency, Idempotency::DeterministicPure)?;
+    try_assert_eq!(contract.retry_safety, RetrySafety::Safe)?;
     Ok(())
 }
 
@@ -683,14 +687,14 @@ fn action_contract_side_effects_require_key_when_not_safe() -> Result<(), Box<dy
         required_capabilities: Box::new([]),
     };
 
-    assert!(matches!(
+    ensure!(matches!(
         contract.side_effect,
         SideEffect::Writes | SideEffect::Sends | SideEffect::Creates | SideEffect::Destroys
-    ));
-    assert!(matches!(
+    ))?;
+    ensure!(matches!(
         contract.retry_safety,
         RetrySafety::KeyRequired | RetrySafety::Unsafe
-    ));
+    ))?;
     Ok(())
 }
 
@@ -751,9 +755,9 @@ steps:
     let workflow = compile_workflow(yaml.as_bytes())?;
     let contract = workflow.resource_contract();
 
-    assert_eq!(contract.max_steps, 10_000);
-    assert_eq!(contract.max_slots, 1_024);
-    assert_eq!(contract.max_expr_stack, 64);
+    try_assert_eq!(contract.max_steps, 10_000)?;
+    try_assert_eq!(contract.max_slots, 1_024)?;
+    try_assert_eq!(contract.max_expr_stack, 64)?;
     Ok(())
 }
 
@@ -772,9 +776,9 @@ steps:
     let workflow = compile_workflow(yaml.as_bytes())?;
     let parts = workflow.to_parts();
 
-    assert_eq!(parts.resource_contract.max_steps, 10_000);
-    assert_eq!(parts.resource_contract.max_slots, 1_024);
-    assert_eq!(parts.resource_contract.max_expr_stack, 64);
+    try_assert_eq!(parts.resource_contract.max_steps, 10_000)?;
+    try_assert_eq!(parts.resource_contract.max_slots, 1_024)?;
+    try_assert_eq!(parts.resource_contract.max_expr_stack, 64)?;
     Ok(())
 }
 
@@ -794,10 +798,10 @@ steps:
     let parts = workflow.to_parts();
 
     let result = vb_core::CompiledWorkflow::try_from_parts(parts);
-    assert!(
+    ensure!(
         result.is_ok(),
         "valid parts should produce CompiledWorkflow: {result:?}"
-    );
+    )?;
     Ok(())
 }
 

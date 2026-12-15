@@ -4,11 +4,11 @@ use super::*;
 fn legacy_control_whitespace_does_not_hide_enum_variants() -> Result<(), String> {
     for blank in ["\u{1c}", "\u{1d}", "\u{1e}", "\u{1f}"] {
         let body = format!("First,\n{blank}Second,\n");
-        assert_eq!(
+        velvet_ballistics_workspace_tests::try_assert_eq!(
             extract_enum_variants(&body)?,
             vec!["First".to_string(), "Second".to_string()],
             "blank={blank:?}"
-        );
+        )?;
     }
     Ok(())
 }
@@ -20,11 +20,11 @@ fn legacy_line_separators_do_not_hide_enum_variants() -> Result<(), String> {
         "\u{2029}",
     ] {
         let body = format!("First,{separator}Second,");
-        assert_eq!(
+        velvet_ballistics_workspace_tests::try_assert_eq!(
             extract_enum_variants(&body)?,
             vec!["First".to_string(), "Second".to_string()],
             "separator={separator:?}"
-        );
+        )?;
     }
     Ok(())
 }
@@ -33,7 +33,7 @@ fn legacy_line_separators_do_not_hide_enum_variants() -> Result<(), String> {
 fn strip_line_comments() -> Result<(), String> {
     let input = "let x = 1; // comment";
     let result = strip_comments(input)?;
-    assert_eq!(result, "let x = 1; ");
+    velvet_ballistics_workspace_tests::try_assert_eq!(result, "let x = 1; ")?;
     Ok(())
 }
 
@@ -41,17 +41,16 @@ fn strip_line_comments() -> Result<(), String> {
 fn strip_block_comments() -> Result<(), String> {
     let input = "let x = 1; /* block */ let y = 2;";
     let result = strip_comments(input)?;
-    assert_eq!(result, "let x = 1;  let y = 2;");
+    velvet_ballistics_workspace_tests::try_assert_eq!(result, "let x = 1;  let y = 2;")?;
     Ok(())
 }
 
 #[test]
 fn test_extract_enum_body() -> Result<(), String> {
     let text = "pub enum TestError { VariantOne, VariantTwo }";
-    let body = extract_enum_body(text, "TestError")?
-        .ok_or_else(|| "enum not found".to_owned())?;
-    assert!(body.contains("VariantOne"));
-    assert!(body.contains("VariantTwo"));
+    let body = extract_enum_body(text, "TestError")?.ok_or_else(|| "enum not found".to_owned())?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("VariantOne"))?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("VariantTwo"))?;
     Ok(())
 }
 
@@ -59,10 +58,10 @@ fn test_extract_enum_body() -> Result<(), String> {
 fn extract_variants_from_body() -> Result<(), String> {
     let body = "VariantOne,\n    VariantTwo,\n    VariantThree\n";
     let variants = extract_enum_variants(body)?;
-    assert_eq!(variants.len(), 3);
-    assert!(variants.contains(&"VariantOne".to_owned()));
-    assert!(variants.contains(&"VariantTwo".to_owned()));
-    assert!(variants.contains(&"VariantThree".to_owned()));
+    velvet_ballistics_workspace_tests::try_assert_eq!(variants.len(), 3)?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"VariantOne".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"VariantTwo".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"VariantThree".to_owned()))?;
     Ok(())
 }
 
@@ -70,33 +69,35 @@ fn extract_variants_from_body() -> Result<(), String> {
 fn find_mentioned_variants_in_body() -> Result<(), String> {
     let body = "match err { Test::VarOne => {}, Test::VarTwo => {} }";
     let mentioned = find_mentioned_variants(body, "Test")?;
-    assert_eq!(mentioned.len(), 2);
-    assert!(mentioned.contains(&"VarOne".to_owned()));
-    assert!(mentioned.contains(&"VarTwo".to_owned()));
+    velvet_ballistics_workspace_tests::try_assert_eq!(mentioned.len(), 2)?;
+    velvet_ballistics_workspace_tests::ensure!(mentioned.contains(&"VarOne".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(mentioned.contains(&"VarTwo".to_owned()))?;
     Ok(())
 }
 
 #[test]
 fn graceful_wildcard_empty_braces() -> Result<(), String> {
-    assert!(has_graceful_wildcard("match x { _ => {} }")?);
+    velvet_ballistics_workspace_tests::ensure!(has_graceful_wildcard("match x { _ => {} }")?)?;
     Ok(())
 }
 
 #[test]
 fn graceful_wildcard_ok_empty_tuple() -> Result<(), String> {
-    assert!(has_graceful_wildcard("match x { _ => Ok(()) }")?);
+    velvet_ballistics_workspace_tests::ensure!(has_graceful_wildcard("match x { _ => Ok(()) }")?)?;
     Ok(())
 }
 
 #[test]
 fn graceful_wildcard_empty_tuple() -> Result<(), String> {
-    assert!(has_graceful_wildcard("match x { _ => () }")?);
+    velvet_ballistics_workspace_tests::ensure!(has_graceful_wildcard("match x { _ => () }")?)?;
     Ok(())
 }
 
 #[test]
 fn no_graceful_wildcard() -> Result<(), String> {
-    assert!(!has_graceful_wildcard("match x { A => {}, B => {} }")?);
+    velvet_ballistics_workspace_tests::ensure!(!has_graceful_wildcard(
+        "match x { A => {}, B => {} }"
+    )?)?;
     Ok(())
 }
 
@@ -104,11 +105,11 @@ fn no_graceful_wildcard() -> Result<(), String> {
 fn extract_enum_variants_with_data() -> Result<(), String> {
     let body = "A,\n    B { x: u32, y: String },\n    C(u8),\n    D,\n";
     let variants = extract_enum_variants(body)?;
-    assert_eq!(variants.len(), 4);
-    assert!(variants.contains(&"A".to_owned()));
-    assert!(variants.contains(&"B".to_owned()));
-    assert!(variants.contains(&"C".to_owned()));
-    assert!(variants.contains(&"D".to_owned()));
+    velvet_ballistics_workspace_tests::try_assert_eq!(variants.len(), 4)?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"A".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"B".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"C".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"D".to_owned()))?;
     Ok(())
 }
 
@@ -116,35 +117,37 @@ fn extract_enum_variants_with_data() -> Result<(), String> {
 fn attributed_struct_variant_fields_not_reported() -> Result<(), String> {
     let body = "#[error(\"full\")]\nFull,\n#[error(\"size mismatch\")]\nSizeMismatch { expected: EventSeq, actual: RunId },\n#[error(\"version error\")]\nVersionError(u16),\n";
     let variants = extract_enum_variants(body)?;
-    assert_eq!(variants.len(), 3);
-    assert!(variants.contains(&"Full".to_owned()));
-    assert!(variants.contains(&"SizeMismatch".to_owned()));
-    assert!(variants.contains(&"VersionError".to_owned()));
-    assert!(!variants.contains(&"EventSeq".to_owned()));
-    assert!(!variants.contains(&"RunId".to_owned()));
-    assert!(!variants.contains(&"u16".to_owned()));
+    velvet_ballistics_workspace_tests::try_assert_eq!(variants.len(), 3)?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"Full".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"SizeMismatch".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"VersionError".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(!variants.contains(&"EventSeq".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(!variants.contains(&"RunId".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(!variants.contains(&"u16".to_owned()))?;
     Ok(())
 }
 
 #[test]
 fn nested_braces_in_enum_body() -> Result<(), String> {
     let text = "pub enum TestError { VariantOne, VariantTwo { data: String } }";
-    let body = extract_enum_body(text, "TestError")?
-        .ok_or_else(|| "enum not found".to_owned())?;
-    assert!(body.contains("VariantOne"));
-    assert!(body.contains("VariantTwo"));
-    assert!(body.contains("data: String"));
+    let body = extract_enum_body(text, "TestError")?.ok_or_else(|| "enum not found".to_owned())?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("VariantOne"))?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("VariantTwo"))?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("data: String"))?;
     Ok(())
 }
 
 #[test]
 fn nested_braces_in_function_body() -> Result<(), String> {
     let text = "fn foo() { if true { return; } else { panic!(); } }";
-    let body = extract_function_body(text, "foo")?
-        .ok_or_else(|| "function not found".to_owned())?;
-    assert!(body.contains("if true"));
-    assert!(body.contains("return;"));
-    assert!(body.contains("panic!();"));
+    let body =
+        extract_function_body(text, "foo")?.ok_or_else(|| "function not found".to_owned())?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("if true"))?;
+    velvet_ballistics_workspace_tests::ensure!(
+        body.split_whitespace()
+            .any(|token| token.strip_suffix(';') == Some("return"))
+    )?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("panic!();"))?;
     Ok(())
 }
 
@@ -159,18 +162,18 @@ fn missing_closing_brace_error() {
 fn no_opening_brace_error() -> Result<(), String> {
     let text = "pub enum TestError VariantOne";
     let result = extract_enum_body(text, "TestError");
-    assert!(result.is_ok());
+    velvet_ballistics_workspace_tests::ensure!(result.is_ok())?;
     let body = result?;
-    assert!(body.is_none());
+    velvet_ballistics_workspace_tests::ensure!(body.is_none())?;
     Ok(())
 }
 
 #[test]
 fn generic_function_name() -> Result<(), String> {
     let text = "fn process<T>(x: T) { let y = x; }";
-    let body = extract_function_body(text, "process")?
-        .ok_or_else(|| "function not found".to_owned())?;
-    assert!(body.contains("let y"));
+    let body =
+        extract_function_body(text, "process")?.ok_or_else(|| "function not found".to_owned())?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("let y"))?;
     Ok(())
 }
 
@@ -178,25 +181,25 @@ fn generic_function_name() -> Result<(), String> {
 fn legacy_generic_spacing_rejected() -> Result<(), String> {
     let text = "fn process<T> (x: T) { let y = x; }";
     let body = extract_function_body(text, "process")?;
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         body.is_none(),
         "generic with space before paren must be rejected"
-    );
+    )?;
 
     let text2 = "fn process<T>(x: T) { let y = x; }";
-    let body2 = extract_function_body(text2, "process")?
-        .ok_or_else(|| "function not found".to_owned())?;
-    assert_eq!(body2, " let y = x; ");
+    let body2 =
+        extract_function_body(text2, "process")?.ok_or_else(|| "function not found".to_owned())?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(body2, " let y = x; ")?;
     Ok(())
 }
 
 #[test]
 fn similarly_prefixed_wrong_function_name() -> Result<(), String> {
     let text = "fn process(x) { let y = x; }\nfn process_all(xs) { }";
-    let body = extract_function_body(text, "process")?
-        .ok_or_else(|| "function not found".to_owned())?;
-    assert!(body.contains("let y"));
-    assert!(!body.contains("xs"));
+    let body =
+        extract_function_body(text, "process")?.ok_or_else(|| "function not found".to_owned())?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("let y"))?;
+    velvet_ballistics_workspace_tests::ensure!(!body.contains("xs"))?;
     Ok(())
 }
 
@@ -204,7 +207,7 @@ fn similarly_prefixed_wrong_function_name() -> Result<(), String> {
 fn only_prefixed_name_when_requesting_base() -> Result<(), String> {
     let text = "fn process_all(xs) { }";
     let body = extract_function_body(text, "process")?;
-    assert!(body.is_none());
+    velvet_ballistics_workspace_tests::ensure!(body.is_none())?;
     Ok(())
 }
 
@@ -212,34 +215,32 @@ fn only_prefixed_name_when_requesting_base() -> Result<(), String> {
 fn notfn_wrong_prefix_when_requesting_fn() -> Result<(), String> {
     let text = "notfn foo() { }";
     let body = extract_function_body(text, "foo")?;
-    assert!(body.is_none());
+    velvet_ballistics_workspace_tests::ensure!(body.is_none())?;
     Ok(())
 }
 
 #[test]
 fn unicode_in_enum_body() -> Result<(), String> {
     let text = "pub enum TestError { VariantOne /* café */ }";
-    let body = extract_enum_body(text, "TestError")?
-        .ok_or_else(|| "enum not found".to_owned())?;
-    assert!(body.contains("VariantOne"));
+    let body = extract_enum_body(text, "TestError")?.ok_or_else(|| "enum not found".to_owned())?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("VariantOne"))?;
     Ok(())
 }
 
 #[test]
 fn unicode_in_function_body() -> Result<(), String> {
     let text = "fn foo() { let msg = \"hello 🌍\"; }";
-    let body = extract_function_body(text, "foo")?
-        .ok_or_else(|| "function not found".to_owned())?;
-    assert!(body.contains("hello"));
+    let body =
+        extract_function_body(text, "foo")?.ok_or_else(|| "function not found".to_owned())?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("hello"))?;
     Ok(())
 }
 
 #[test]
 fn unicode_before_enum() -> Result<(), String> {
     let text = "// café\npub enum TestError { VariantOne }";
-    let body = extract_enum_body(text, "TestError")?
-        .ok_or_else(|| "enum not found".to_owned())?;
-    assert!(body.contains("VariantOne"));
+    let body = extract_enum_body(text, "TestError")?.ok_or_else(|| "enum not found".to_owned())?;
+    velvet_ballistics_workspace_tests::ensure!(body.contains("VariantOne"))?;
     Ok(())
 }
 
@@ -271,28 +272,34 @@ fn brace_step_valid_depth_change() {
 fn duplicate_enum_variant_names_deduplicated() -> Result<(), String> {
     let body = "Full,\n    Full,\n    Disconnected,\n    Disconnected,\n    Timeout\n";
     let variants = extract_enum_variants(body)?;
-    assert_eq!(variants.len(), 3);
-    assert!(variants.contains(&"Full".to_owned()));
-    assert!(variants.contains(&"Disconnected".to_owned()));
-    assert!(variants.contains(&"Timeout".to_owned()));
+    velvet_ballistics_workspace_tests::try_assert_eq!(variants.len(), 3)?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"Full".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"Disconnected".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"Timeout".to_owned()))?;
     Ok(())
 }
 
 #[test]
 fn exact_nested_enum_body_extraction() -> Result<(), String> {
     let text = "pub enum TestError { VariantOne, VariantTwo { data: String } } trailing";
-    let body = extract_enum_body(text, "TestError")?
-        .ok_or_else(|| "enum not found".to_owned())?;
-    assert_eq!(body, " VariantOne, VariantTwo { data: String } ");
+    let body = extract_enum_body(text, "TestError")?.ok_or_else(|| "enum not found".to_owned())?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        body,
+        " VariantOne, VariantTwo { data: String } "
+    )?;
     Ok(())
 }
 
 #[test]
 fn exact_nested_function_body_extraction() -> Result<(), String> {
     let text = "fn foo() { if true { return; } else { panic!(); } } trailing";
-    let body = extract_function_body(text, "foo")?
-        .ok_or_else(|| "function not found".to_owned())?;
-    assert_eq!(body, " if true { return; } else { panic!(); } ");
+    let body =
+        extract_function_body(text, "foo")?.ok_or_else(|| "function not found".to_owned())?;
+    let expected = text
+        .strip_prefix("fn foo() {")
+        .and_then(|s| s.strip_suffix("} trailing"))
+        .ok_or("invalid parser fixture")?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(body, expected)?;
     Ok(())
 }
 
@@ -306,12 +313,12 @@ actual: RunId,\n\
 #[error(\"version\")]\n\
 VersionError(u16),\n";
     let variants = extract_enum_variants(body)?;
-    assert_eq!(variants.len(), 2);
-    assert!(variants.contains(&"SizeMismatch".to_owned()));
-    assert!(variants.contains(&"VersionError".to_owned()));
-    assert!(!variants.contains(&"EventSeq".to_owned()));
-    assert!(!variants.contains(&"RunId".to_owned()));
-    assert!(!variants.contains(&"u16".to_owned()));
+    velvet_ballistics_workspace_tests::try_assert_eq!(variants.len(), 2)?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"SizeMismatch".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(variants.contains(&"VersionError".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(!variants.contains(&"EventSeq".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(!variants.contains(&"RunId".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(!variants.contains(&"u16".to_owned()))?;
     Ok(())
 }
 
@@ -319,9 +326,9 @@ VersionError(u16),\n";
 fn find_mentioned_variants_deduplicates_repeated_mentions() -> Result<(), String> {
     let body = "match err { Test::VarOne => {}, Test::VarTwo => {}, Test::VarOne => {}, Test::VarThree => {}, Test::VarTwo => {} }";
     let mentioned = find_mentioned_variants(body, "Test")?;
-    assert_eq!(mentioned.len(), 3);
-    assert!(mentioned.contains(&"VarOne".to_owned()));
-    assert!(mentioned.contains(&"VarTwo".to_owned()));
-    assert!(mentioned.contains(&"VarThree".to_owned()));
+    velvet_ballistics_workspace_tests::try_assert_eq!(mentioned.len(), 3)?;
+    velvet_ballistics_workspace_tests::ensure!(mentioned.contains(&"VarOne".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(mentioned.contains(&"VarTwo".to_owned()))?;
+    velvet_ballistics_workspace_tests::ensure!(mentioned.contains(&"VarThree".to_owned()))?;
     Ok(())
 }

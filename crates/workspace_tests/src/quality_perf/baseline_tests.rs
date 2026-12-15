@@ -38,26 +38,27 @@ fn claim(metric: &str, result: u64, env: &Environment) -> EvidenceClaim {
 }
 
 #[test]
-fn build_baseline_captures_result_values_and_environment() -> Result<()> {
+fn build_baseline_captures_result_values_and_environment() -> crate::quality_perf::error::Result<()>
+{
     let env = environment();
     let claims = vec![claim("a", 110, &env), claim("b", 220, &env)];
     let baseline = match build_baseline(&claims, COMMIT) {
         Ok(baseline) => baseline,
         Err(error) => bail!("expected baseline: {error}"),
     };
-    assert_eq!(baseline.kind, "benchmark-baseline");
-    assert_eq!(baseline.schema, 1);
-    assert_eq!(baseline.commit, COMMIT);
-    assert_eq!(baseline.environment, env);
-    assert_eq!(baseline.metrics.len(), 2);
+    velvet_ballistics_workspace_tests::try_assert_eq!(baseline.kind, "benchmark-baseline")?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(baseline.schema, 1)?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(baseline.commit, COMMIT)?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(baseline.environment, env)?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(baseline.metrics.len(), 2)?;
     let values: Vec<u64> = baseline.metrics.iter().map(|m| m.baseline_value).collect();
-    assert_eq!(values, vec![110, 220]);
+    velvet_ballistics_workspace_tests::try_assert_eq!(values, vec![110, 220])?;
     let thresholds: Vec<u64> = baseline
         .metrics
         .iter()
         .map(|m| m.threshold_percent)
         .collect();
-    assert_eq!(thresholds, vec![5, 5]);
+    velvet_ballistics_workspace_tests::try_assert_eq!(thresholds, vec![5, 5])?;
     Ok(())
 }
 

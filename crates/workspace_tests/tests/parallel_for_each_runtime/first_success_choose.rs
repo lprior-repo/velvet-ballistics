@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_core::replay::ReplayError;
 use vb_core::replay::step::{ReplayCollectStates, replay_step_with_collect};
@@ -74,17 +76,19 @@ fn frame(plan: &CompiledWorkflow) -> Result<RunFrame, String> {
 }
 
 fn no_winner(run: &RunFrame, store: &ValueStore) -> Result<(), String> {
-    assert_eq!(
+    try_assert_eq!(
         run.step_state(StepIdx::new(3)).map_err(|e| e.to_string())?,
         vb_core::StepState::Pending
-    );
+    )?;
     let slot = SlotIdx::new(1);
-    assert_eq!(
+    try_assert_eq!(
         run.read_slot(slot),
         Err(vb_core::EngineError::SlotUninitialized { slot })
-    );
+    )?;
     match run.read_slot(SlotIdx::new(2)) {
-        Ok(SlotValue::List(id)) => assert_eq!(store.list(*id).map_err(|e| e.to_string())?, &[]),
+        Ok(SlotValue::List(id)) => {
+            try_assert_eq!(store.list(*id).map_err(|e| e.to_string())?, &[])?
+        }
         Err(vb_core::EngineError::SlotUninitialized { slot }) if slot == SlotIdx::new(2) => {}
         value => return Err(format!("unexpected winner/progress: {value:?}")),
     }
@@ -122,13 +126,13 @@ fn live_failure(plan: &CompiledWorkflow, missing: bool, quantum: u64) -> Result<
             no_winner(&run, &store)?;
             continue;
         }
-        assert_eq!(
+        try_assert_eq!(
             result,
             Err(vb_runtime::engine::RuntimeEngineError::Core(expected))
-        );
-        assert_eq!(resumed, quantum == 1);
-        assert!(!evidence.drain().iter().any(|event| matches!(event,
-            vb_runtime::engine::types::EvidenceEvent::StepStarted { step } if *step == StepIdx::new(3))));
+        )?;
+        try_assert_eq!(resumed, quantum == 1)?;
+        ensure!(!evidence.drain().iter().any(|event| matches!(event,
+            vb_runtime::engine::types::EvidenceEvent::StepStarted { step } if *step == StepIdx::new(3))))?;
         return no_winner(&run, &store);
     }
     Err("Choose did not return its failure".into())
@@ -157,7 +161,7 @@ fn check_failure(missing: bool) -> Result<(), String> {
             step: StepIdx::new(1),
         }
     };
-    assert_eq!(result.err(), Some(expected));
+    try_assert_eq!(result.err(), Some(expected))?;
     no_winner(&run, &store)
 }
 

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{ActionId, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_storage::{EventSeq, JournalEvent};
 use velvet_ballistics::commands_diff::{
@@ -115,10 +117,10 @@ fn diff_only_in_a() -> Result<(), Box<dyn std::error::Error>> {
     let events_a = vec![step_event(1, 1, 1)];
     let events_b: &[JournalEvent] = &[];
     let result = compute_diff(&events_a, events_b);
-    assert_eq!(result.diffs.len(), 1);
+    try_assert_eq!(result.diffs.len(), 1)?;
     let first = result.diffs.first().ok_or("expected diff entry")?;
-    assert_eq!(first["kind"], "only_in_a");
-    assert_eq!(first["index"], 0);
+    try_assert_eq!(first["kind"], "only_in_a")?;
+    try_assert_eq!(first["index"], 0)?;
     Ok(())
 }
 
@@ -127,10 +129,10 @@ fn diff_only_in_b() -> Result<(), Box<dyn std::error::Error>> {
     let events_a: &[JournalEvent] = &[];
     let events_b = vec![step_event(1, 1, 1)];
     let result = compute_diff(events_a, &events_b);
-    assert_eq!(result.diffs.len(), 1);
+    try_assert_eq!(result.diffs.len(), 1)?;
     let first = result.diffs.first().ok_or("expected diff entry")?;
-    assert_eq!(first["kind"], "only_in_b");
-    assert_eq!(first["index"], 0);
+    try_assert_eq!(first["kind"], "only_in_b")?;
+    try_assert_eq!(first["index"], 0)?;
     Ok(())
 }
 
@@ -139,10 +141,10 @@ fn diff_changed_events() -> Result<(), Box<dyn std::error::Error>> {
     let events_a = vec![step_event(1, 1, 1)];
     let events_b = vec![step_event(1, 1, 2)];
     let result = compute_diff(&events_a, &events_b);
-    assert_eq!(result.diffs.len(), 1);
+    try_assert_eq!(result.diffs.len(), 1)?;
     let first = result.diffs.first().ok_or("expected diff entry")?;
-    assert_eq!(first["kind"], "changed");
-    assert_eq!(first["index"], 0);
+    try_assert_eq!(first["kind"], "changed")?;
+    try_assert_eq!(first["index"], 0)?;
     Ok(())
 }
 
@@ -156,11 +158,11 @@ fn diff_step_missing_in_b() -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .find(|d| d["kind"] == "step_missing_in_b")
         .ok_or("expected step_missing_in_b diff")?;
-    assert_eq!(diff["step"], 1);
+    try_assert_eq!(diff["step"], 1)?;
     let outcome_a = diff["outcome_a"]
         .as_str()
         .ok_or("expected outcome_a string")?;
-    assert!(outcome_a.contains("succeeded"));
+    ensure!(outcome_a.contains("succeeded"))?;
     Ok(())
 }
 
@@ -168,18 +170,18 @@ fn diff_step_missing_in_b() -> Result<(), Box<dyn std::error::Error>> {
 fn diff_step_missing_in_a() -> Result<(), Box<dyn std::error::Error>> {
     let events_a: &[JournalEvent] = &[];
     let events_b = vec![step_succeeded(1, 1, 1, 10)];
-    let result = compute_diff(&events_a, &events_b);
+    let result = compute_diff(events_a, &events_b);
     let diff = result
         .diffs
         .iter()
         .find(|d| d["kind"] == "step_missing_in_a")
         .ok_or("expected step_missing_in_a diff")?;
-    assert_eq!(diff["step"], 1);
+    try_assert_eq!(diff["step"], 1)?;
     Ok(())
 }
 
 #[test]
-fn diff_step_outcome_differs() {
+fn diff_step_outcome_differs() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let events_a = vec![action_failed(1, 1, 1, 5)];
     let events_b = vec![step_succeeded(1, 1, 1, 10)];
     let result = compute_diff(&events_a, &events_b);
@@ -187,7 +189,9 @@ fn diff_step_outcome_differs() {
         .diffs
         .iter()
         .find(|d| d["kind"] == "step_outcome_differs");
-    assert!(step_diff.is_some());
+    ensure!(step_diff.is_some())?;
+
+    Ok(())
 }
 
 #[test]
@@ -200,7 +204,7 @@ fn diff_slot_missing_in_b() -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .find(|d| d["kind"] == "slot_missing_in_b")
         .ok_or("expected slot_missing_in_b diff")?;
-    assert_eq!(diff["slot"], 3);
+    try_assert_eq!(diff["slot"], 3)?;
     Ok(())
 }
 
@@ -208,13 +212,13 @@ fn diff_slot_missing_in_b() -> Result<(), Box<dyn std::error::Error>> {
 fn diff_slot_missing_in_a() -> Result<(), Box<dyn std::error::Error>> {
     let events_a: &[JournalEvent] = &[];
     let events_b = vec![slot_written(1, 1, 3, Some(&[0x01, 0x02]))];
-    let result = compute_diff(&events_a, &events_b);
+    let result = compute_diff(events_a, &events_b);
     let diff = result
         .diffs
         .iter()
         .find(|d| d["kind"] == "slot_missing_in_a")
         .ok_or("expected slot_missing_in_a diff")?;
-    assert_eq!(diff["slot"], 3);
+    try_assert_eq!(diff["slot"], 3)?;
     Ok(())
 }
 
@@ -233,7 +237,7 @@ fn diff_slot_value_differs() -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .find(|d| d["kind"] == "slot_value_differs")
         .ok_or("expected slot_value_differs diff")?;
-    assert_eq!(diff["slot"], 3);
+    try_assert_eq!(diff["slot"], 3)?;
     Ok(())
 }
 
@@ -309,86 +313,161 @@ fn event_name_correct_for_run_failed() {
 }
 
 #[test]
-fn diff_event_summary_step_started() {
+fn diff_event_summary_step_started() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let event = step_event(1, 5, 3);
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"], "StepStarted");
-    assert_eq!(summary["seq"], 5);
-    assert_eq!(summary["step"], 3);
+    try_assert_eq!(
+        *summary.get("type").ok_or("missing summary entry type")?,
+        "StepStarted"
+    )?;
+    try_assert_eq!(*summary.get("seq").ok_or("missing summary entry seq")?, 5)?;
+    try_assert_eq!(*summary.get("step").ok_or("missing summary entry step")?, 3)?;
+
+    Ok(())
 }
 
 #[test]
-fn diff_event_summary_step_succeeded() {
+fn diff_event_summary_step_succeeded() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let event = step_succeeded(1, 5, 3, 7);
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"], "StepSucceeded");
-    assert_eq!(summary["seq"], 5);
-    assert_eq!(summary["step"], 3);
-    assert_eq!(summary["output"], 7);
+    try_assert_eq!(
+        *summary.get("type").ok_or("missing summary entry type")?,
+        "StepSucceeded"
+    )?;
+    try_assert_eq!(*summary.get("seq").ok_or("missing summary entry seq")?, 5)?;
+    try_assert_eq!(*summary.get("step").ok_or("missing summary entry step")?, 3)?;
+    try_assert_eq!(
+        *summary
+            .get("output")
+            .ok_or("missing summary entry output")?,
+        7
+    )?;
+
+    Ok(())
 }
 
 #[test]
-fn diff_event_summary_action_completed() {
+fn diff_event_summary_action_completed() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let event = action_completed(1, 5, 3, 99);
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"], "ActionCompleted");
-    assert_eq!(summary["seq"], 5);
-    assert_eq!(summary["step"], 3);
-    assert_eq!(summary["action"], 99);
+    try_assert_eq!(
+        *summary.get("type").ok_or("missing summary entry type")?,
+        "ActionCompleted"
+    )?;
+    try_assert_eq!(*summary.get("seq").ok_or("missing summary entry seq")?, 5)?;
+    try_assert_eq!(*summary.get("step").ok_or("missing summary entry step")?, 3)?;
+    try_assert_eq!(
+        *summary
+            .get("action")
+            .ok_or("missing summary entry action")?,
+        99
+    )?;
+
+    Ok(())
 }
 
 #[test]
-fn diff_event_summary_action_failed() {
+fn diff_event_summary_action_failed() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let event = action_failed(1, 5, 3, 99);
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"], "ActionFailed");
-    assert_eq!(summary["seq"], 5);
-    assert_eq!(summary["step"], 3);
-    assert_eq!(summary["action"], 99);
+    try_assert_eq!(
+        *summary.get("type").ok_or("missing summary entry type")?,
+        "ActionFailed"
+    )?;
+    try_assert_eq!(*summary.get("seq").ok_or("missing summary entry seq")?, 5)?;
+    try_assert_eq!(*summary.get("step").ok_or("missing summary entry step")?, 3)?;
+    try_assert_eq!(
+        *summary
+            .get("action")
+            .ok_or("missing summary entry action")?,
+        99
+    )?;
+
+    Ok(())
 }
 
 #[test]
-fn diff_event_summary_run_finished() {
+fn diff_event_summary_run_finished() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let event = run_finished(1, 10, 5);
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"], "RunFinished");
-    assert_eq!(summary["seq"], 10);
-    assert_eq!(summary["result"], 5);
+    try_assert_eq!(
+        *summary.get("type").ok_or("missing summary entry type")?,
+        "RunFinished"
+    )?;
+    try_assert_eq!(*summary.get("seq").ok_or("missing summary entry seq")?, 10)?;
+    try_assert_eq!(
+        *summary
+            .get("result")
+            .ok_or("missing summary entry result")?,
+        5
+    )?;
+
+    Ok(())
 }
 
 #[test]
-fn diff_event_summary_run_failed() {
+fn diff_event_summary_run_failed() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let event = run_failed(1, 10);
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"], "RunFailed");
-    assert_eq!(summary["seq"], 10);
+    try_assert_eq!(
+        *summary.get("type").ok_or("missing summary entry type")?,
+        "RunFailed"
+    )?;
+    try_assert_eq!(*summary.get("seq").ok_or("missing summary entry seq")?, 10)?;
+
+    Ok(())
 }
 
 #[test]
-fn diff_event_summary_run_accepted() {
+fn diff_event_summary_run_accepted() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let event = run_accepted(1, 1);
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"], "RunAccepted");
-    assert_eq!(summary["seq"], 1);
+    try_assert_eq!(
+        *summary.get("type").ok_or("missing summary entry type")?,
+        "RunAccepted"
+    )?;
+    try_assert_eq!(*summary.get("seq").ok_or("missing summary entry seq")?, 1)?;
+
+    Ok(())
 }
 
 #[test]
-fn diff_event_summary_slot_written() {
+fn diff_event_summary_slot_written() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let event = slot_written(1, 5, 3, Some(&[0x01, 0x02]));
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"], "SlotWritten");
-    assert_eq!(summary["seq"], 5);
-    assert_eq!(summary["slot"], 3);
-    assert_eq!(summary["has_value"], true);
+    try_assert_eq!(
+        *summary.get("type").ok_or("missing summary entry type")?,
+        "SlotWritten"
+    )?;
+    try_assert_eq!(*summary.get("seq").ok_or("missing summary entry seq")?, 5)?;
+    try_assert_eq!(*summary.get("slot").ok_or("missing summary entry slot")?, 3)?;
+    try_assert_eq!(
+        *summary
+            .get("has_value")
+            .ok_or("missing summary entry has_value")?,
+        true
+    )?;
+
+    Ok(())
 }
 
 #[test]
-fn diff_event_summary_slot_written_none() {
+fn diff_event_summary_slot_written_none() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let event = slot_written(1, 5, 3, None);
     let summary = diff_event_summary(&event);
-    assert_eq!(summary["type"], "SlotWritten");
-    assert_eq!(summary["slot"], 3);
-    assert_eq!(summary["has_value"], false);
+    try_assert_eq!(
+        *summary.get("type").ok_or("missing summary entry type")?,
+        "SlotWritten"
+    )?;
+    try_assert_eq!(*summary.get("slot").ok_or("missing summary entry slot")?, 3)?;
+    try_assert_eq!(
+        *summary
+            .get("has_value")
+            .ok_or("missing summary entry has_value")?,
+        false
+    )?;
+
+    Ok(())
 }
 
 #[test]
@@ -427,15 +506,15 @@ fn incident_run_cancelled() {
 fn incident_action_completed_side_effects() -> Result<(), Box<dyn std::error::Error>> {
     let events = vec![action_completed(1, 2, 1, 100)];
     let report = build_incident_report("run-1", &events);
-    assert!(!report.failure_found);
-    assert_eq!(report.side_effects.len(), 1);
+    ensure!(!report.failure_found)?;
+    try_assert_eq!(report.side_effects.len(), 1)?;
     let first = report
         .side_effects
         .first()
         .ok_or("expected side effect entry")?;
-    assert_eq!(first["step"], 1);
-    assert_eq!(first["action"], 100);
-    assert_eq!(first["certainty"], "confirmed");
+    try_assert_eq!(first["step"], 1)?;
+    try_assert_eq!(first["action"], 100)?;
+    try_assert_eq!(first["certainty"], "confirmed")?;
     Ok(())
 }
 
@@ -443,13 +522,13 @@ fn incident_action_completed_side_effects() -> Result<(), Box<dyn std::error::Er
 fn incident_action_failed_side_effects() -> Result<(), Box<dyn std::error::Error>> {
     let events = vec![action_failed(1, 2, 2, 200)];
     let report = build_incident_report("run-1", &events);
-    assert!(!report.failure_found);
-    assert_eq!(report.side_effects.len(), 1);
+    ensure!(!report.failure_found)?;
+    try_assert_eq!(report.side_effects.len(), 1)?;
     let first = report
         .side_effects
         .first()
         .ok_or("expected side effect entry")?;
-    assert_eq!(first["certainty"], "failed");
+    try_assert_eq!(first["certainty"], "failed")?;
     Ok(())
 }
 
@@ -512,15 +591,15 @@ fn incident_run_cancelled_repair_hints() -> Result<(), Box<dyn std::error::Error
         run_cancelled(1, 10),
     ];
     let report = build_incident_report("run-1", &events);
-    assert!(report.failure_found);
-    assert_eq!(report.failure_code, "RunCancelled");
-    assert!(!report.repair_hints.is_empty());
+    ensure!(report.failure_found)?;
+    try_assert_eq!(report.failure_code, "RunCancelled")?;
+    ensure!(!report.repair_hints.is_empty())?;
     let first_hint = report
         .repair_hints
         .first()
         .and_then(|v| v.as_str())
         .ok_or("expected first repair hint string")?;
-    assert!(first_hint.contains("cancelled"));
+    ensure!(first_hint.contains("cancelled"))?;
     Ok(())
 }
 
@@ -556,14 +635,14 @@ fn diff_mixed_only_and_changed() -> Result<(), Box<dyn std::error::Error>> {
     let events_a = vec![step_event(1, 1, 1), step_event(1, 2, 2)];
     let events_b = vec![step_event(1, 1, 1), step_event(1, 2, 3)];
     let result = compute_diff(&events_a, &events_b);
-    assert_eq!(result.diffs.len(), 1);
+    try_assert_eq!(result.diffs.len(), 1)?;
     let first = result.diffs.first().ok_or("expected diff entry")?;
-    assert_eq!(first["kind"], "changed");
+    try_assert_eq!(first["kind"], "changed")?;
     Ok(())
 }
 
 #[test]
-fn diff_action_failed_vs_step_succeeded() {
+fn diff_action_failed_vs_step_succeeded() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let events_a = vec![step_succeeded(1, 1, 1, 10)];
     let events_b = vec![action_failed(1, 1, 1, 5)];
     let result = compute_diff(&events_a, &events_b);
@@ -571,11 +650,13 @@ fn diff_action_failed_vs_step_succeeded() {
         .diffs
         .iter()
         .find(|d| d["kind"] == "step_outcome_differs");
-    assert!(outcome_diff.is_some());
+    ensure!(outcome_diff.is_some())?;
+
+    Ok(())
 }
 
 #[test]
-fn diff_slot_none_vs_some() {
+fn diff_slot_none_vs_some() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let events_a = vec![slot_written(1, 1, 1, None)];
     let events_b = vec![slot_written(1, 1, 1, Some(&[0x01]))];
     let result = compute_diff(&events_a, &events_b);
@@ -583,7 +664,9 @@ fn diff_slot_none_vs_some() {
         .diffs
         .iter()
         .find(|d| d["kind"] == "slot_value_differs");
-    assert!(slot_diff.is_some());
+    ensure!(slot_diff.is_some())?;
+
+    Ok(())
 }
 
 #[test]

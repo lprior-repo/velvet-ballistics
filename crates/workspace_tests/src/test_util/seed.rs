@@ -23,18 +23,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn seeded_bytes_determinism() -> Result<(), &'static str> {
+    fn seeded_bytes_determinism() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let a = SeededBytes::<32>::new(42).ok_or("expected non-empty seeded bytes")?;
         let b = SeededBytes::<32>::new(42).ok_or("expected non-empty seeded bytes")?;
-        assert_eq!(a.bytes, b.bytes);
+        crate::try_assert_eq!(a.bytes, b.bytes)?;
         Ok(())
     }
 
     #[test]
-    fn seeded_bytes_different_seeds() -> Result<(), &'static str> {
+    fn seeded_bytes_different_seeds() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let a = SeededBytes::<32>::new(42).ok_or("expected non-empty seeded bytes")?;
         let b = SeededBytes::<32>::new(43).ok_or("expected non-empty seeded bytes")?;
-        assert_ne!(a.bytes, b.bytes);
+        crate::try_assert_ne!(a.bytes, b.bytes)?;
         Ok(())
     }
 

@@ -658,7 +658,7 @@ fn valid_split_resolution_passes() {
 }
 
 #[test]
-fn closed_issue_no_rows_skips_prose() {
+fn closed_issue_no_rows_skips_prose() -> Result<(), String> {
     let issues = vec![Issue {
         bead_id: "vb-test-11".to_string(),
         status: "closed".to_string(),
@@ -666,11 +666,16 @@ fn closed_issue_no_rows_skips_prose() {
         notes: "summary-only".to_string(),
     }];
     let outcome = validate_closed_children(Path::new("."), &issues, &[]);
-    assert_eq!(outcome.failures.len(), 1);
-    assert_eq!(
-        outcome.failures[0],
+    velvet_ballistics_workspace_tests::try_assert_eq!(outcome.failures.len(), 1)?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        *outcome
+            .failures
+            .first()
+            .ok_or("missing outcome.failures entry 0")?,
         "vb-test-11: closed child lacks manifest row"
-    );
+    )?;
+
+    Ok(())
 }
 
 #[test]

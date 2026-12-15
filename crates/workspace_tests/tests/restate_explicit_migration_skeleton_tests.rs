@@ -277,12 +277,9 @@ fn try_cleanup(old_records: u64) -> CleanupResult {
     }
 }
 
-fn reopen_runs(previous_runs: u64, manifest_current: bool) -> u64 {
-    if manifest_current {
-        previous_runs
-    } else {
-        previous_runs
-    }
+fn reopen_runs(previous_runs: u64, _manifest_current: bool) -> u64 {
+    // Reopening preserves the run count across manifest versions.
+    previous_runs
 }
 
 fn checked_add_bounded(current: u64, delta: u64, limit: u64) -> Result<u64, MigErr> {

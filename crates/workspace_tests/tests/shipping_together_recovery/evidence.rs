@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::ensure;
+
 use super::support::*;
 use vb_core::{SlotValue, WorkflowDigest};
 use vb_storage::recovery::{
@@ -20,10 +22,10 @@ fn missing_or_contradictory_together_evidence_is_rejected() -> TestResult {
         .filter(|event| !matches!(event, JournalEvent::RunAccepted { .. }))
         .cloned()
         .collect::<Vec<_>>();
-    assert!(matches!(
+    ensure!(matches!(
         recover_raw_runtime_frame_seed_from_events_with_workflow(&without_accept, &plan),
         Err(RecoveryError::ReplayDivergence { .. })
-    ));
+    ))?;
 
     let mut wrong_digest = events.clone();
     for event in &mut wrong_digest {
@@ -31,18 +33,18 @@ fn missing_or_contradictory_together_evidence_is_rejected() -> TestResult {
             *workflow = WorkflowDigest::from_bytes([0xAB; 32]);
         }
     }
-    assert!(matches!(
+    ensure!(matches!(
         recover_raw_runtime_frame_seed_from_events_with_workflow(&wrong_digest, &plan),
         Err(RecoveryError::CompiledIrDigestMismatch { .. })
-    ));
+    ))?;
 
     let mut gap = events.clone();
     gap.remove(1);
     let mut tracker = ActionReplayTracker::new();
-    assert!(matches!(
+    ensure!(matches!(
         replay_events(&gap, &mut tracker, &[]),
         Err(RecoveryError::ReplayDivergence { .. })
-    ));
+    ))?;
 
     let without_terminal = events
         .iter()
@@ -51,14 +53,14 @@ fn missing_or_contradictory_together_evidence_is_rejected() -> TestResult {
         .collect::<Vec<_>>();
     let join_slot = finish_result(&plan)?;
     let (_directory, truncated) = journal_with(&without_terminal)?;
-    assert!(matches!(
+    ensure!(matches!(
         recover_runtime_summary_with_expected(
             &truncated,
             RUN,
             RecoveryTerminalState::Finished { result: join_slot }
         ),
         Err(RecoveryError::TerminalStateMismatch { .. })
-    ));
+    ))?;
 
     let mut contradictory = events.clone();
     contradictory.push(JournalEvent::RunFailedEvent {
@@ -66,10 +68,10 @@ fn missing_or_contradictory_together_evidence_is_rejected() -> TestResult {
         seq: EventSeq::new(u64::try_from(contradictory.len())?),
         attempt: 1,
     });
-    assert!(matches!(
+    ensure!(matches!(
         summarize_recovery_events(&contradictory).map(|hydration| hydration.summary().terminal),
         Ok(Some(RecoveryTerminalState::Failed))
-    ));
+    ))?;
     Ok(())
 }
 
@@ -88,23 +90,23 @@ fn corrupt_join_slot_capture_is_rejected() -> TestResult {
             corrupted = true;
         }
     }
-    assert!(corrupted, "no join SlotWrittenEvent to corrupt");
+    ensure!(corrupted, "no join SlotWrittenEvent to corrupt")?;
     let seed = recover_raw_runtime_frame_seed_from_events_with_workflow(&events, &plan)?;
-    assert!(
+    ensure!(
         seed.unsupported.slot_values,
         "corrupt composite capture must fail closed as unsupported slot values"
-    );
-    assert!(
+    )?;
+    ensure!(
         !seed
             .slots
             .iter()
             .any(|entry| entry.slot == join_slot && matches!(entry.value, SlotValue::List(_))),
         "corrupt capture must not fabricate a reusable join list"
-    );
-    assert!(matches!(
+    )?;
+    ensure!(matches!(
         hydrate_run_frame_from_events(&events, RUN),
         Err(RecoveryError::UnsupportedFrameSeed { .. })
-    ));
+    ))?;
     Ok(())
 }
 
@@ -133,12 +135,12 @@ steps:
         Ok(_) => return Err("nested Together source was accepted".into()),
         Err(errors) => errors,
     };
-    assert!(
+    ensure!(
         errors.iter().any(|error| matches!(
             error,
             vb_compile::CompileError::Workflow(vb_core::WorkflowError::NestedTogether { .. })
         )),
         "nested Together must keep the typed rejection: {errors:?}"
-    );
+    )?;
     Ok(())
 }

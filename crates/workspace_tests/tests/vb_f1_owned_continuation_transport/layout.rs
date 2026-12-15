@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::support::{Fixture, TestResult};
 use vb_core::value_store::transport::CheckpointWireCursor as Cursor;
 
@@ -51,7 +53,7 @@ pub(super) fn positions(bytes: &[u8], fixture: &Fixture) -> TestResult<Positions
     c.unsigned(64)?;
     mark(&c, size, "action_contracts", &mut fields);
     contracts(&mut c, size, &mut fields)?;
-    assert_eq!(c.remaining().len(), 32);
+    try_assert_eq!(c.remaining().len(), 32)?;
     Ok(fields)
 }
 
@@ -122,7 +124,7 @@ pub(super) fn huge_length(bytes: &[u8], offset: usize) -> TestResult<Vec<u8>> {
 
 fn contracts(c: &mut Cursor<'_>, size: usize, fields: &mut Positions) -> TestResult {
     let number = c.unsigned(64)?;
-    assert_eq!(number, 1);
+    try_assert_eq!(number, 1)?;
     c.unsigned(16)?;
     let name_len = count(c, size, "contract_name", fields)?;
     c.take(name_len)?;
@@ -135,6 +137,6 @@ fn contracts(c: &mut Cursor<'_>, size: usize, fields: &mut Positions) -> TestRes
         c.unsigned(32)?;
     }
     let caps = count(c, size, "contract_capabilities", fields)?;
-    assert_eq!(caps, 0);
+    try_assert_eq!(caps, 0)?;
     Ok(())
 }

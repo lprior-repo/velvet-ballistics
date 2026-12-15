@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{CompiledNodeKind as K, RunId, SlotValue, Taint};
 use vb_runtime::RuntimeError;
 use vb_runtime::shard::AskAnswer;
@@ -47,7 +49,7 @@ fn owned_foreach_repeat_ask_reopens_between_answers_without_effect_reissue() -> 
     let mut answered = 0_usize;
     for _ in 0..bound {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if answered == 2 {
             break;
         }
@@ -55,30 +57,30 @@ fn owned_foreach_repeat_ask_reopens_between_answers_without_effect_reissue() -> 
             let &(value, taint) = answers
                 .get(answered)
                 .ok_or("unexpected extra live Ask activation")?;
-            assert!(!tickets.contains(&ticket), "duplicate live Ask authority");
+            ensure!(!tickets.contains(&ticket), "duplicate live Ask authority")?;
             runtime.answer_ask(AskAnswer::new(ticket, ticket.answer_slot(), value, taint))?;
             tickets.push(ticket);
             answered = answered.checked_add(1).ok_or("answer count overflow")?;
         }
     }
-    assert_eq!(answered, 2, "two live Ask activations expected");
+    try_assert_eq!(answered, 2, "two live Ask activations expected")?;
     for _ in 0..bound {
         runtime.tick_all()?;
         if runtime.lookup_pending_ask_ticket(RUN, ask).is_some() {
             break;
         }
     }
-    assert!(
+    ensure!(
         runtime.lookup_pending_ask_ticket(RUN, ask).is_some(),
         "third boundary must be suspended before the cold cut"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&case.events(&journal)?, |event| matches!(
             event,
             JournalEvent::AskScheduledEvent { .. }
         )),
         3
-    );
+    )?;
     drop(runtime);
     drop(journal);
 
@@ -88,69 +90,69 @@ fn owned_foreach_repeat_ask_reopens_between_answers_without_effect_reissue() -> 
             break;
         }
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     }
     let reopened = runtime
         .lookup_pending_ask_ticket(RUN, ask)
         .ok_or("recovered third Ask boundary")?;
-    assert!(
+    ensure!(
         !tickets.contains(&reopened),
         "recovered authority must be fresh"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&case.events(&journal)?, |event| matches!(
             event,
             JournalEvent::AskScheduledEvent { .. }
         )),
         3,
         "recovery must not reschedule resolved boundaries"
-    );
+    )?;
 
     let mut remaining = answers.iter().skip(2);
     for _ in 0..bound {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
         if let Some(ticket) = runtime.lookup_pending_ask_ticket(RUN, ask) {
             let (value, taint) = remaining.next().ok_or("unexpected extra Ask boundary")?;
-            assert!(
+            ensure!(
                 !tickets.contains(&ticket),
                 "duplicate recovered Ask authority"
-            );
+            )?;
             runtime.answer_ask(AskAnswer::new(ticket, ticket.answer_slot(), *value, *taint))?;
             tickets.push(ticket);
         }
     }
-    assert!(
+    ensure!(
         remaining.next().is_none(),
         "recovered answers not all consumed"
-    );
+    )?;
 
     let events = case.events(&journal)?;
     assert_completed(&runtime, &events);
-    assert_eq!(
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::AskScheduledEvent { .. }
         )),
         4
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::AskAnsweredEvent { .. }
         )),
         4
-    );
-    assert_eq!(tickets.len(), 4);
+    )?;
+    try_assert_eq!(tickets.len(), 4)?;
 
-    assert_eq!(
+    try_assert_eq!(
         run_finished(&events)?,
         (SlotValue::I64(206), Taint::Secret),
         "final journal {events:?}"
-    );
+    )?;
 
     let before = journal_len(&case, &journal)?;
     let stale = *tickets.first().ok_or("captured ticket")?;
@@ -163,12 +165,12 @@ fn owned_foreach_repeat_ask_reopens_between_answers_without_effect_reissue() -> 
         Ok(()) => return Err("stale Ask answer was accepted after completion".into()),
         Err(error) => error,
     };
-    assert_eq!(refused, RuntimeError::InvalidActionCompletion);
-    assert_eq!(
+    try_assert_eq!(refused, RuntimeError::InvalidActionCompletion)?;
+    try_assert_eq!(
         journal_len(&case, &journal)?,
         before,
         "refusal appended evidence"
-    );
+    )?;
 
     let foreign = Case::new(
         &text,
@@ -188,11 +190,11 @@ fn owned_foreach_repeat_ask_reopens_between_answers_without_effect_reissue() -> 
         Ok(()) => return Err("foreign Ask answer was accepted".into()),
         Err(error) => error,
     };
-    assert_eq!(refused, RuntimeError::RunNotFound);
-    assert_eq!(
+    try_assert_eq!(refused, RuntimeError::RunNotFound)?;
+    try_assert_eq!(
         journal_len(&foreign, &foreign_journal)?,
         foreign_before,
         "foreign refusal appended evidence"
-    );
+    )?;
     Ok(())
 }

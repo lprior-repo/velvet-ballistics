@@ -13,56 +13,68 @@ fn parse(args: &[&str]) -> Result<(String, String)> {
     parse_paths(args).map(|(_, budget, evidence)| (budget, evidence))
 }
 #[test]
-fn defaults() -> Result<()> {
+fn defaults() -> crate::benchmark_policy::error::Result<()> {
     let (root, b, e) = parse_paths(&[])?;
-    assert_eq!(root, ".");
-    assert_eq!(b, "contracts/perf-budget.yaml");
-    assert_eq!(e, "evidence/benchmark-evidence.jsonl");
+    velvet_ballistics_workspace_tests::try_assert_eq!(root, ".")?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(b, "contracts/perf-budget.yaml")?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(e, "evidence/benchmark-evidence.jsonl")?;
     Ok(())
 }
 #[test]
-fn both_equals() -> Result<()> {
+fn both_equals() -> crate::benchmark_policy::error::Result<()> {
     let (b, e) = parse(&["--budget=b.yaml", "--evidence=e.jsonl"])?;
-    assert_eq!((b.as_str(), e.as_str()), ("b.yaml", "e.jsonl"));
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        (b.as_str(), e.as_str()),
+        ("b.yaml", "e.jsonl")
+    )?;
     Ok(())
 }
 #[test]
-fn equals_with_spaces() -> Result<()> {
-    assert_eq!(parse(&["--budget= b.yaml "])?.0, " b.yaml ");
+fn equals_with_spaces() -> crate::benchmark_policy::error::Result<()> {
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        parse(&["--budget= b.yaml "])?.0,
+        " b.yaml "
+    )?;
     Ok(())
 }
 #[test]
-fn equals_extra_equals() -> Result<()> {
-    assert_eq!(parse(&["--budget=a=b=c"])?.0, "a=b=c");
+fn equals_extra_equals() -> crate::benchmark_policy::error::Result<()> {
+    velvet_ballistics_workspace_tests::try_assert_eq!(parse(&["--budget=a=b=c"])?.0, "a=b=c")?;
     Ok(())
 }
 #[test]
-fn separate_positive() -> Result<()> {
+fn separate_positive() -> crate::benchmark_policy::error::Result<()> {
     let (b, e) = parse(&["--budget", "b.yaml", "--evidence", "e.jsonl"])?;
-    assert_eq!((b.as_str(), e.as_str()), ("b.yaml", "e.jsonl"));
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        (b.as_str(), e.as_str()),
+        ("b.yaml", "e.jsonl")
+    )?;
     Ok(())
 }
 #[test]
-fn mixed_forms() -> Result<()> {
+fn mixed_forms() -> crate::benchmark_policy::error::Result<()> {
     let (b, e) = parse(&["--budget=b.yaml", "--evidence", "e.jsonl"])?;
-    assert_eq!((b.as_str(), e.as_str()), ("b.yaml", "e.jsonl"));
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        (b.as_str(), e.as_str()),
+        ("b.yaml", "e.jsonl")
+    )?;
     Ok(())
 }
 
 fn last_budget(args: &[&str]) -> Result<()> {
     let (b, e) = parse(args)?;
-    assert_eq!(
+    velvet_ballistics_workspace_tests::try_assert_eq!(
         (b.as_str(), e.as_str()),
         ("b.yaml", "evidence/benchmark-evidence.jsonl")
-    );
+    )?;
     Ok(())
 }
 fn last_evidence(args: &[&str]) -> Result<()> {
     let (b, e) = parse(args)?;
-    assert_eq!(
+    velvet_ballistics_workspace_tests::try_assert_eq!(
         (b.as_str(), e.as_str()),
         ("contracts/perf-budget.yaml", "b.jsonl")
-    );
+    )?;
     Ok(())
 }
 #[test]
@@ -116,18 +128,18 @@ fn unknown_equals_reports_flag_name() -> Result<()> {
     Ok(())
 }
 #[test]
-fn empty_inline_budget() -> Result<()> {
-    assert_eq!(parse(&["--budget="])?.0, "");
+fn empty_inline_budget() -> crate::benchmark_policy::error::Result<()> {
+    velvet_ballistics_workspace_tests::try_assert_eq!(parse(&["--budget="])?.0, "")?;
     Ok(())
 }
 #[test]
-fn empty_separate_budget() -> Result<()> {
-    assert_eq!(parse(&["--budget", ""])?.0, "");
+fn empty_separate_budget() -> crate::benchmark_policy::error::Result<()> {
+    velvet_ballistics_workspace_tests::try_assert_eq!(parse(&["--budget", ""])?.0, "")?;
     Ok(())
 }
 #[test]
-fn inline_value_starting_with_dashes() -> Result<()> {
-    assert_eq!(parse(&["--budget=--weird"])?.0, "--weird");
+fn inline_value_starting_with_dashes() -> crate::benchmark_policy::error::Result<()> {
+    velvet_ballistics_workspace_tests::try_assert_eq!(parse(&["--budget=--weird"])?.0, "--weird")?;
     Ok(())
 }
 #[test]
@@ -163,29 +175,30 @@ fn fail(args: &[&str], expected: &str) {
     }
 }
 #[test]
-fn root_before_between_and_after_options() -> Result<()> {
+fn root_before_between_and_after_options() -> crate::benchmark_policy::error::Result<()> {
     for args in [
         vec!["repo path", "--budget=b.yaml", "--evidence", "e.jsonl"],
         vec!["--budget=b.yaml", "repo path", "--evidence", "e.jsonl"],
         vec!["--budget=b.yaml", "--evidence", "e.jsonl", "repo path"],
     ] {
         let (root, b, e) = parse_paths(&args)?;
-        assert_eq!(
+        velvet_ballistics_workspace_tests::try_assert_eq!(
             (root.as_str(), b.as_str(), e.as_str()),
             ("repo path", "b.yaml", "e.jsonl")
-        );
+        )?;
     }
     Ok(())
 }
 #[test]
-fn selected_root_retains_relative_absolute_and_equals_paths() -> Result<()> {
+fn selected_root_retains_relative_absolute_and_equals_paths()
+-> crate::benchmark_policy::error::Result<()> {
     for root in ["relative/repo", "/absolute/repo", "repo=name", "-", ""] {
-        assert_eq!(parse_paths(&[root])?.0, root);
+        velvet_ballistics_workspace_tests::try_assert_eq!(parse_paths(&[root])?.0, root)?;
     }
     Ok(())
 }
 #[test]
-fn repeated_paths_keep_last_values_with_root() -> Result<()> {
+fn repeated_paths_keep_last_values_with_root() -> crate::benchmark_policy::error::Result<()> {
     let (root, b, e) = parse_paths(&[
         "--budget=old",
         "repo",
@@ -194,33 +207,37 @@ fn repeated_paths_keep_last_values_with_root() -> Result<()> {
         "new",
         "--evidence=new",
     ])?;
-    assert_eq!(
+    velvet_ballistics_workspace_tests::try_assert_eq!(
         (root.as_str(), b.as_str(), e.as_str()),
         ("repo", "new", "new")
-    );
+    )?;
     Ok(())
 }
 #[test]
-fn terminator_keeps_option_shaped_root_literal() -> Result<()> {
+fn terminator_keeps_option_shaped_root_literal() -> crate::benchmark_policy::error::Result<()> {
     for root in ["--help", "--budget=literal", "--", "-repo"] {
-        assert_eq!(parse_paths(&["--", root])?.0, root);
+        velvet_ballistics_workspace_tests::try_assert_eq!(parse_paths(&["--", root])?.0, root)?;
     }
-    assert_eq!(parse_paths(&["--"])?.0, ".");
+    velvet_ballistics_workspace_tests::try_assert_eq!(parse_paths(&["--"])?.0, ".")?;
     Ok(())
 }
 #[test]
-fn terminator_after_options_preserves_selected_values() -> Result<()> {
+fn terminator_after_options_preserves_selected_values() -> crate::benchmark_policy::error::Result<()>
+{
     let (root, b, e) = parse_paths(&["--budget=b.yaml", "--evidence=e.jsonl", "--", "-repo"])?;
-    assert_eq!(
+    velvet_ballistics_workspace_tests::try_assert_eq!(
         (root.as_str(), b.as_str(), e.as_str()),
         ("-repo", "b.yaml", "e.jsonl")
-    );
+    )?;
     Ok(())
 }
 #[test]
-fn single_dash_is_a_root_and_path_option_value() -> Result<()> {
+fn single_dash_is_a_root_and_path_option_value() -> crate::benchmark_policy::error::Result<()> {
     let (root, b, e) = parse_paths(&["-", "--budget", "-", "--evidence=-"])?;
-    assert_eq!((root.as_str(), b.as_str(), e.as_str()), ("-", "-", "-"));
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        (root.as_str(), b.as_str(), e.as_str()),
+        ("-", "-", "-")
+    )?;
     Ok(())
 }
 #[test]
@@ -320,37 +337,43 @@ fn surplus_roots_do_not_mask_missing_option_values() {
 }
 
 #[test]
-fn negative_number_prefixes_are_root_operands() -> Result<()> {
+fn negative_number_prefixes_are_root_operands() -> crate::benchmark_policy::error::Result<()> {
     for root in ["-1", "-.5", "-1.5", "-0", "-1e3", "-1name", "-.5suffix"] {
-        assert_eq!(parse_paths(&[root])?.0, root);
+        velvet_ballistics_workspace_tests::try_assert_eq!(parse_paths(&[root])?.0, root)?;
     }
     Ok(())
 }
 
 #[test]
-fn negative_number_prefixes_supply_separate_path_values() -> Result<()> {
+fn negative_number_prefixes_supply_separate_path_values()
+-> crate::benchmark_policy::error::Result<()> {
     for value in ["-1", "-.5", "-1.5", "-0", "-1e3", "-1name"] {
         let (root, budget, evidence) =
             parse_paths(&["--budget", value, "root", "--evidence", value])?;
-        assert_eq!(root, "root");
-        assert_eq!(budget, value);
-        assert_eq!(evidence, value);
+        velvet_ballistics_workspace_tests::try_assert_eq!(root, "root")?;
+        velvet_ballistics_workspace_tests::try_assert_eq!(budget, value)?;
+        velvet_ballistics_workspace_tests::try_assert_eq!(evidence, value)?;
     }
     Ok(())
 }
 
 #[test]
-fn invalid_negative_prefixes_remain_options() -> Result<()> {
+fn invalid_negative_prefixes_remain_options() -> crate::benchmark_policy::error::Result<()> {
     for value in ["-x1", "-.", "-.x", "--1"] {
-        assert!(is_option(value)?);
+        velvet_ballistics_workspace_tests::ensure!(is_option(value)?)?;
         fail(&["--budget", value], MISSING_BUDGET);
         fail(&["--evidence", value], MISSING_EVIDENCE);
         match parse_paths(&[value]) {
             Err(PolicyError::Usage(message)) => {
-                assert!(message.starts_with("error: unexpected argument"));
-                assert!(message.contains(value));
+                velvet_ballistics_workspace_tests::ensure!(
+                    message.starts_with("error: unexpected argument")
+                )?;
+                velvet_ballistics_workspace_tests::ensure!(message.contains(value))?;
             }
-            actual => assert_eq!(format!("{actual:?}"), "expected usage error"),
+            actual => velvet_ballistics_workspace_tests::try_assert_eq!(
+                format!("{actual:?}"),
+                "expected usage error"
+            )?,
         }
     }
     Ok(())
@@ -452,29 +475,30 @@ const ND_PREFIX_PATHS: &[&str] = &[
 ];
 
 #[test]
-fn unicode_nd_prefixes_are_root_operands() -> Result<()> {
+fn unicode_nd_prefixes_are_root_operands() -> crate::benchmark_policy::error::Result<()> {
     for &root in ND_PREFIX_PATHS {
-        assert_eq!(parse_paths(&[root])?.0, root);
+        velvet_ballistics_workspace_tests::try_assert_eq!(parse_paths(&[root])?.0, root)?;
     }
     Ok(())
 }
 
 #[test]
-fn unicode_nd_prefixes_supply_separate_path_values() -> Result<()> {
+fn unicode_nd_prefixes_supply_separate_path_values() -> crate::benchmark_policy::error::Result<()> {
     for &value in ND_PREFIX_PATHS {
         let (root, budget, evidence) =
             parse_paths(&["--budget", value, "repo", "--evidence", value])?;
-        assert_eq!(root, "repo");
-        assert_eq!(budget, value);
-        assert_eq!(evidence, value);
+        velvet_ballistics_workspace_tests::try_assert_eq!(root, "repo")?;
+        velvet_ballistics_workspace_tests::try_assert_eq!(budget, value)?;
+        velvet_ballistics_workspace_tests::try_assert_eq!(evidence, value)?;
     }
     Ok(())
 }
 
 #[test]
-fn unicode_nl_and_no_numbers_remain_unknown_options() -> Result<()> {
+fn unicode_nl_and_no_numbers_remain_unknown_options() -> crate::benchmark_policy::error::Result<()>
+{
     for value in ["-Ⅳ", "-.Ⅳ", "-²", "-.²", "-½", "-.½"] {
-        assert!(is_option(value)?);
+        velvet_ballistics_workspace_tests::ensure!(is_option(value)?)?;
         let expected = format!(
             "error: unexpected argument '{value}' found\n\nUsage: benchmark-policy [OPTIONS] [ROOT]\n\nFor more information, try '--help'.\n"
         );
@@ -486,9 +510,10 @@ fn unicode_nl_and_no_numbers_remain_unknown_options() -> Result<()> {
 }
 
 #[test]
-fn unicode_nd_match_is_anchored_before_optional_dot() -> Result<()> {
+fn unicode_nd_match_is_anchored_before_optional_dot() -> crate::benchmark_policy::error::Result<()>
+{
     for value in ["-x١", "-..१", "--１", "-x𝟙"] {
-        assert!(is_option(value)?);
+        velvet_ballistics_workspace_tests::ensure!(is_option(value)?)?;
         let expected = format!(
             "error: unexpected argument '{value}' found\n\nUsage: benchmark-policy [OPTIONS] [ROOT]\n\nFor more information, try '--help'.\n"
         );

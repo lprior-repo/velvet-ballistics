@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::durable::{RUN, open, pending, submission};
 use super::{K, SlotValue, TestResult, repeated, source_with};
 use vb_core::{RuntimePolicy, StepState, Taint};
@@ -19,7 +21,7 @@ fn handled_dynamic_ask_prompt_error_recovers_at_each_later_ask_boundary() -> Tes
         .iter()
         .filter_map(|node| matches!(node.kind, K::Ask { .. }).then_some(node.id))
         .collect::<Vec<_>>();
-    assert_eq!(asks.len(), 3);
+    try_assert_eq!(asks.len(), 3)?;
     let first = *asks.first().ok_or("first Ask")?;
     let second = *asks.get(1).ok_or("second Ask")?;
     let fallback = *asks.get(2).ok_or("fallback Ask")?;
@@ -36,29 +38,29 @@ fn handled_dynamic_ask_prompt_error_recovers_at_each_later_ask_boundary() -> Tes
             Taint::Clean,
         ))?;
         let ticket = pending(&mut runtime, fallback)?;
-        assert_eq!(runtime.lookup_pending_ask_ticket(RUN, second), None);
+        try_assert_eq!(runtime.lookup_pending_ask_ticket(RUN, second), None)?;
         let live = runtime.inspect_run_state(RUN)?;
-        assert_eq!(live.frame.step_state(second)?, StepState::Failed);
+        try_assert_eq!(live.frame.step_state(second)?, StepState::Failed)?;
         let before = live.frame.checkpoint_v1();
         let store = live.store.checkpoint_v1();
         drop(runtime);
         drop(journal);
         (journal, runtime) = open(directory.path())?;
-        assert!(matches!(
+        ensure!(matches!(
             runtime.recover_product(RUN)?,
             RuntimeRecoveryProduct::Resumable(_)
-        ));
+        ))?;
         runtime.recover_and_resume(RUN)?;
         runtime.tick_all()?;
-        assert_eq!(
+        try_assert_eq!(
             runtime.inspect_run_state(RUN)?.frame.checkpoint_v1(),
             before
-        );
-        assert_eq!(runtime.inspect_run_state(RUN)?.store.checkpoint_v1(), store);
-        assert_eq!(
+        )?;
+        try_assert_eq!(runtime.inspect_run_state(RUN)?.store.checkpoint_v1(), store)?;
+        try_assert_eq!(
             runtime.lookup_pending_ask_ticket(RUN, fallback),
             Some(ticket)
-        );
+        )?;
         runtime.answer_ask(AskAnswer::new(
             ticket,
             ticket.answer_slot(),
@@ -68,25 +70,25 @@ fn handled_dynamic_ask_prompt_error_recovers_at_each_later_ask_boundary() -> Tes
     }
     for _ in 0..128 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::StepFailed { step, .. } if *step == second))
             .count(),
         2
-    );
-    assert!(
+    )?;
+    ensure!(
         !events
             .iter()
             .any(|event| matches!(event, E::AskScheduledEvent { step, .. } if *step == second))
-    );
+    )?;
     let result = events
         .iter()
         .find_map(|event| match event {
@@ -106,10 +108,10 @@ fn handled_dynamic_ask_prompt_error_recovers_at_each_later_ask_boundary() -> Tes
             _ => None,
         })
         .ok_or("final value")?;
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<SlotValue>(value)?,
         SlotValue::I64(74)
-    );
+    )?;
     Ok(())
 }
 
@@ -128,7 +130,7 @@ fn failed_eval_keeps_older_output_without_a_new_write_receipt() -> TestResult {
         .iter()
         .filter_map(|node| matches!(node.kind, K::Ask { .. }).then_some(node.id))
         .collect::<Vec<_>>();
-    assert_eq!(asks.len(), 2);
+    try_assert_eq!(asks.len(), 2)?;
     let first = *asks.first().ok_or("divisor Ask")?;
     let fallback = *asks.get(1).ok_or("fallback Ask")?;
     let failed = parts
@@ -164,12 +166,12 @@ fn failed_eval_keeps_older_output_without_a_new_write_receipt() -> TestResult {
     ))?;
     pending(&mut runtime, fallback)?;
     let frame = &runtime.inspect_run_state(RUN)?.frame;
-    assert_eq!(frame.step_state(failed.id)?, StepState::Failed);
-    assert_eq!(frame.read_slot(output)?, &SlotValue::I64(1));
+    try_assert_eq!(frame.step_state(failed.id)?, StepState::Failed)?;
+    try_assert_eq!(frame.read_slot(output)?, &SlotValue::I64(1))?;
     let events = journal.events_for_run_full(RUN)?;
     let replay = vb_storage::recovery::complete_scalar::replay_complete_scalar(&events, &workflow)?
         .ok_or("complete scalar trace")?;
-    assert_eq!(replay.into_frame().checkpoint_v1(), frame.checkpoint_v1());
+    try_assert_eq!(replay.into_frame().checkpoint_v1(), frame.checkpoint_v1())?;
     let capture = events
         .iter()
         .find(|event| matches!(event, E::SlotWrittenEvent { slot, .. } if *slot == output))
@@ -189,15 +191,15 @@ fn failed_eval_keeps_older_output_without_a_new_write_receipt() -> TestResult {
         Ok(None) => "outside scalar scope".to_owned(),
         Err(error) => error.to_string(),
     };
-    assert!(
+    ensure!(
         matches!(outcome, Err(vb_storage::recovery::RecoveryError::ReplayDivergence { step, detail }) if step == failed.id && detail == "failed step cannot emit output capture"),
         "{observed}"
-    );
-    assert_eq!(journal.events_for_run_full(RUN)?, events);
-    assert_eq!(
+    )?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, events)?;
+    try_assert_eq!(
         runtime.inspect_run_state(RUN)?.frame.checkpoint_v1(),
         frame.checkpoint_v1()
-    );
+    )?;
     Ok(())
 }
 
@@ -208,7 +210,7 @@ fn resequence(events: &mut [E]) -> TestResult {
             .checked_add(u64::try_from(index)?)
             .ok_or("event sequence overflow")?;
         if matches!(event, E::RunContinuation { .. }) {
-            assert_eq!(event.seq().get(), next);
+            try_assert_eq!(event.seq().get(), next)?;
             continue;
         }
         let seq = match event {

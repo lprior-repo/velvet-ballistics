@@ -65,3 +65,10 @@ impl From<serde_yaml::Error> for PolicyError {
         PolicyError::Message(e.to_string())
     }
 }
+
+#[cfg(test)]
+impl From<String> for PolicyError {
+    fn from(message: String) -> Self {
+        Self::Message(message)
+    }
+}

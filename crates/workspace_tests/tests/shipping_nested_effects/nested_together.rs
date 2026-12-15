@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
 use vb_compile::CompileError;
 use vb_core::{StepIdx, WorkflowError};
 
@@ -37,11 +39,12 @@ fn nested_together_refusal_is_exact_and_deterministic_at_two_depths() -> TestRes
         let source = nested_together_source(outer, inner)?;
         let first = rejection(&source)?;
         let second = rejection(&source)?;
-        assert_eq!(first, second, "refusal pair must be deterministic");
-        assert_ne!(
-            first.0, first.1,
+        try_assert_eq!(first, second, "refusal pair must be deterministic")?;
+        try_assert_ne!(
+            first.0,
+            first.1,
             "refusal must identify two distinct scopes"
-        );
+        )?;
     }
     Ok(())
 }

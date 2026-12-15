@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{TestResult, open, refused};
 use std::sync::{Arc, Barrier, mpsc};
 use vb_core::RunId;
@@ -30,7 +32,7 @@ fn launch_pair(journal: &Arc<FjallJournal>) -> TestResult<(Worker, Worker)> {
         Err(error) => {
             drop(tx_a);
             let cancelled = a.join().map_err(|_| "cancelled contender unwound")?;
-            assert_eq!(cancelled.err(), Some("contender start cancelled"));
+            try_assert_eq!(cancelled.err(), Some("contender start cancelled"))?;
             return Err(error.into());
         }
     };
@@ -50,23 +52,23 @@ fn two_actual_threads_have_exactly_one_owner_while_winner_is_retained() -> TestR
         (Ok(owner), Err(error)) | (Err(error), Ok(owner)) => (owner, error),
         _ => return Err("race did not yield exactly one retained owner".into()),
     };
-    assert!(
+    ensure!(
         loser == Error::Contended
             || loser
                 == Error::Busy {
                     run: RunId::new(77)
                 }
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         refused(&journal, 77, 1)?,
         Error::Busy {
             run: RunId::new(77)
         }
-    );
+    )?;
     journal.validate_owned_writer(&owner)?;
-    assert_eq!(owner.generation(), 1);
+    try_assert_eq!(owner.generation(), 1)?;
     drop(owner);
     let fresh = journal.try_acquire_owned_writer(RunId::new(77), 1)?;
-    assert_eq!(fresh.generation(), 2);
+    try_assert_eq!(fresh.generation(), 2)?;
     Ok(())
 }

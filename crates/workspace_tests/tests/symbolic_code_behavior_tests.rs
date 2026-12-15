@@ -140,8 +140,8 @@ fn core_error_symbolic_code_invalid_program_counter() {
 #[test]
 fn core_error_symbolic_code_type_mismatch() {
     let error = CoreError::TypeMismatch {
-        expected: "u64".into(),
-        found: "string".into(),
+        expected: "u64",
+        found: "string",
     };
     let code = error.symbolic_code();
     assert_eq!(code.as_str(), "CORE_TYPE_MISMATCH");
@@ -150,7 +150,7 @@ fn core_error_symbolic_code_type_mismatch() {
 #[test]
 fn core_error_symbolic_code_budget_exceeded() {
     let error = CoreError::BudgetExceeded {
-        budget: "cpu".into(),
+        budget: "cpu",
         limit: 100,
     };
     let code = error.symbolic_code();
@@ -200,9 +200,7 @@ fn runtime_error_all_symbolic_codes_are_registered() {
     let errors: Vec<RuntimeError> = vec![
         RuntimeError::QueueFull,
         RuntimeError::RunNotFound,
-        RuntimeError::UnsupportedOperation {
-            operation: "test".into(),
-        },
+        RuntimeError::UnsupportedOperation { operation: "test" },
         RuntimeError::ShutdownInProgress,
         RuntimeError::JournalPoisoned,
         RuntimeError::FramePoolUnavailable,

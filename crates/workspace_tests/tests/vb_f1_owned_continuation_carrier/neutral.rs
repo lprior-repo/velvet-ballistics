@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 use vb_core::workflow::LifecycleState;
 use vb_core::{RunId, SlotIdx, StepIdx};
@@ -8,22 +10,22 @@ use vb_storage::{EventSeq, JournalEvent, derive_lifecycle_state_from_events};
 #[test]
 fn carrier_attempt_two_does_not_reset_finished_or_waiting_prefix() -> TestResult {
     let carrier = event(2)?;
-    assert_eq!(carrier.attempt(), Some(2));
-    assert_eq!(
+    try_assert_eq!(carrier.attempt(), Some(2))?;
+    try_assert_eq!(
         derive_lifecycle_state_from_events(std::slice::from_ref(&carrier)),
         LifecycleState::Pending
-    );
+    )?;
     let run = RunId::new(17);
     let terminal = terminal(run);
     let waiting = wait(run);
-    assert_eq!(
+    try_assert_eq!(
         derive_lifecycle_state_from_events(&[terminal, carrier.clone()]),
         LifecycleState::Completed
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         derive_lifecycle_state_from_events(&[waiting, carrier]),
         LifecycleState::WaitingAnswer
-    );
+    )?;
     Ok(())
 }
 
@@ -33,27 +35,27 @@ fn complete_summary_and_literal_counters_terminal_and_pending_wait_are_neutral()
     let carrier = event(2)?;
     let mut events = terminal_prefix(run);
     let before = summarize_recovery_events(&events)?.summary();
-    assert_eq!((before.steps_started, before.steps_succeeded), (1, 1));
-    assert_eq!(
+    try_assert_eq!((before.steps_started, before.steps_succeeded), (1, 1))?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|e| matches!(e, JournalEvent::StepFailed { .. }))
             .count(),
         0
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         before.terminal,
         Some(RecoveryTerminalState::Finished {
             result: SlotIdx::new(1)
         })
-    );
+    )?;
     let mut direct = before;
     apply_summary_event(&mut direct, &carrier);
-    assert_eq!(direct, before);
+    try_assert_eq!(direct, before)?;
     events.push(carrier.clone());
     let mut expected = before;
     expected.last_seq = EventSeq::new(5);
-    assert_eq!(summarize_recovery_events(&events)?.summary(), expected);
+    try_assert_eq!(summarize_recovery_events(&events)?.summary(), expected)?;
     assert_wait_summary(carrier)?;
     Ok(())
 }
@@ -63,29 +65,29 @@ fn assert_wait_summary(carrier: JournalEvent) -> TestResult {
     let waiting_before = summarize_recovery_events(std::slice::from_ref(&wait))?.summary();
     let mut waiting = waiting_before;
     apply_summary_event(&mut waiting, &carrier);
-    assert_eq!(waiting, waiting_before);
-    assert_eq!(waiting.suspensions, 1);
+    try_assert_eq!(waiting, waiting_before)?;
+    try_assert_eq!(waiting.suspensions, 1)?;
     let pending = [wait, carrier];
-    assert_eq!(
+    try_assert_eq!(
         pending
             .iter()
             .filter(|e| matches!(e, JournalEvent::WaitScheduledEvent { .. }))
             .count(),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         pending
             .iter()
             .filter(|e| matches!(e, JournalEvent::WaitResolvedEvent { .. }))
             .count(),
         0
-    );
+    )?;
     let mut expected_wait = waiting_before;
     expected_wait.last_seq = EventSeq::new(5);
-    assert_eq!(
+    try_assert_eq!(
         summarize_recovery_events(&pending)?.summary(),
         expected_wait
-    );
+    )?;
     Ok(())
 }
 
@@ -133,16 +135,16 @@ fn existing_raw_seed_preserves_one_waiting_step_and_missing_timer_authority() ->
     let mut expected = before.clone();
     expected.summary.last_seq = EventSeq::new(5);
     let after = recover_raw_runtime_frame_seed_from_events(&[waiting, event(2)?])?;
-    assert_eq!(after, expected);
-    assert_eq!(
+    try_assert_eq!(after, expected)?;
+    try_assert_eq!(
         after
             .steps
             .iter()
             .filter(|step| step.state == RecoveredStepState::Waiting)
             .count(),
         1
-    );
-    assert!(after.cannot_resume_state().pending_timers);
-    assert!(!after.is_resumable());
+    )?;
+    ensure!(after.cannot_resume_state().pending_timers)?;
+    ensure!(!after.is_resumable())?;
     Ok(())
 }

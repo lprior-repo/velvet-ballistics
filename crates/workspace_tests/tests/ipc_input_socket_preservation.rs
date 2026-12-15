@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::num::NonZeroUsize;
 use std::os::unix::fs::{FileTypeExt, MetadataExt, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -163,13 +165,13 @@ fn assert_copied_inputs(events: &[RuntimeJournalEvent], run: RunId) -> TestResul
                 _ => None,
             })
             .collect::<Vec<_>>();
-        assert_eq!(values.len(), 1);
+        try_assert_eq!(values.len(), 1)?;
         for bytes in values {
-            assert_eq!(postcard::from_bytes::<SlotValue>(bytes)?, expected);
+            try_assert_eq!(postcard::from_bytes::<SlotValue>(bytes)?, expected)?;
         }
     }
-    assert!(events.iter().any(|event| matches!(event,
-        RuntimeJournalEvent::RunFinished { run: actual, .. } if *actual == run)));
+    ensure!(events.iter().any(|event| matches!(event,
+        RuntimeJournalEvent::RunFinished { run: actual, .. } if *actual == run)))?;
     Ok(())
 }
 
@@ -180,7 +182,7 @@ fn both_submit_commands_preserve_positional_values_in_sparse_compiled_slots() ->
         let mut resolver = Resolver::new(workflow(false)?);
         let run = RunId::new(71);
         let values: Box<[SlotValue]> = Box::from([SlotValue::I64(37), SlotValue::Bool(true)]);
-        assert_eq!(
+        try_assert_eq!(
             submit(
                 command,
                 run,
@@ -189,8 +191,8 @@ fn both_submit_commands_preserve_positional_values_in_sparse_compiled_slots() ->
                 &mut resolver
             )?,
             IpcResponse::AcceptedRun { run_id: run.get() }
-        );
-        assert!(runtime.tick_all()?);
+        )?;
+        ensure!(runtime.tick_all()?)?;
         assert_copied_inputs(&journal.snapshot()?, run)?;
     }
     Ok(())
@@ -203,7 +205,7 @@ fn both_submit_commands_fill_omitted_scalar_defaults() -> TestResult {
         let mut resolver = Resolver::new(workflow(true)?);
         let run = RunId::new(72);
         let values: Box<[SlotValue]> = Box::from([SlotValue::I64(37)]);
-        assert_eq!(
+        try_assert_eq!(
             submit(
                 command,
                 run,
@@ -212,8 +214,8 @@ fn both_submit_commands_fill_omitted_scalar_defaults() -> TestResult {
                 &mut resolver
             )?,
             IpcResponse::AcceptedRun { run_id: run.get() }
-        );
-        assert!(runtime.tick_all()?);
+        )?;
+        ensure!(runtime.tick_all()?)?;
         assert_copied_inputs(&journal.snapshot()?, run)?;
     }
     Ok(())
@@ -240,17 +242,17 @@ fn assert_input_refusal(
     let run = RunId::new(73);
     let before = runtime.pending_boundary_snapshot(4);
     let before_events = journal.snapshot()?;
-    assert_eq!(
+    try_assert_eq!(
         submit(command, run, input.to_vec(), &mut runtime, &mut resolver)?,
         expected
-    );
-    assert_eq!(resolver.calls, expected_resolutions);
-    assert_eq!(runtime.pending_boundary_snapshot(4), before);
-    assert_eq!(journal.snapshot()?, before_events);
-    assert!(runtime.tick_all()?);
-    assert_eq!(runtime.pending_boundary_snapshot(4), before);
-    assert_eq!(journal.snapshot()?, before_events);
-    assert_eq!(
+    )?;
+    try_assert_eq!(resolver.calls, expected_resolutions)?;
+    try_assert_eq!(runtime.pending_boundary_snapshot(4), before)?;
+    try_assert_eq!(journal.snapshot()?, before_events)?;
+    ensure!(runtime.tick_all()?)?;
+    try_assert_eq!(runtime.pending_boundary_snapshot(4), before)?;
+    try_assert_eq!(journal.snapshot()?, before_events)?;
+    try_assert_eq!(
         submit(
             command,
             run,
@@ -259,14 +261,14 @@ fn assert_input_refusal(
             &mut resolver
         )?,
         IpcResponse::AcceptedRun { run_id: run.get() }
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         resolver.calls,
         expected_resolutions
             .checked_add(1)
             .ok_or("resolver count overflow")?
-    );
-    assert!(runtime.tick_all()?);
+    )?;
+    ensure!(runtime.tick_all()?)?;
     Ok(journal.snapshot()?)
 }
 
@@ -341,7 +343,7 @@ fn malformed_inputs_fail_before_any_submission_is_enqueued_or_journaled() -> Tes
         postcard::to_allocvec(&usize::MAX)?,
     ]);
     let oversized = postcard::to_allocvec(&vec![SlotValue::Null; 65_536].into_boxed_slice())?;
-    assert!(oversized.len() > 65_536);
+    ensure!(oversized.len() > 65_536)?;
     for command in [IpcCommand::SubmitRun, IpcCommand::SubmitRunInline] {
         for bytes in &cases {
             let events = assert_input_refusal(
@@ -397,9 +399,9 @@ fn malformed_inputs_fail_before_any_submission_is_enqueued_or_journaled() -> Tes
                 payload_decode_error(),
                 1,
             )?;
-            assert!(events.iter().any(|event| matches!(event,
+            ensure!(events.iter().any(|event| matches!(event,
                 RuntimeJournalEvent::RunFinished { run, result, attempt }
-                    if *run == RunId::new(73) && *result == SlotIdx::new(5) && *attempt == 1)));
+                    if *run == RunId::new(73) && *result == SlotIdx::new(5) && *attempt == 1)))?;
         }
     }
     Ok(())
@@ -439,8 +441,8 @@ fn occupied_live_socket_preserves_inode_and_original_listener() -> TestResult {
     let listener = UnixListener::bind(&path)?;
     let before = inode(&path)?;
     assert_bind_refused(&path);
-    assert_eq!(inode(&path)?, before);
-    assert!(std::fs::symlink_metadata(&path)?.file_type().is_socket());
+    try_assert_eq!(inode(&path)?, before)?;
+    ensure!(std::fs::symlink_metadata(&path)?.file_type().is_socket())?;
     let client = UnixStream::connect(&path)?;
     let (_peer, _) = listener.accept()?;
     drop(client);
@@ -453,12 +455,12 @@ fn occupied_stale_socket_is_reclaimed_only_when_no_listener_remains() -> TestRes
     let path = dir.path().join("stale.sock");
     drop(UnixListener::bind(&path)?);
     let server = IpcServer::bind(&path)?;
-    assert!(std::fs::symlink_metadata(&path)?.file_type().is_socket());
+    ensure!(std::fs::symlink_metadata(&path)?.file_type().is_socket())?;
     let bound = inode(&path)?;
     assert_bind_refused(&path);
-    assert_eq!(inode(&path)?, bound);
+    try_assert_eq!(inode(&path)?, bound)?;
     drop(server);
-    assert!(!path.exists());
+    ensure!(!path.exists())?;
     Ok(())
 }
 
@@ -477,10 +479,10 @@ fn occupied_symlinks_preserve_links_and_targets() -> TestResult {
         symlink(destination, &path)?;
         let before = inode(&path)?;
         assert_bind_refused(&path);
-        assert_eq!(inode(&path)?, before);
-        assert_eq!(std::fs::read_link(&path)?, *destination);
+        try_assert_eq!(inode(&path)?, before)?;
+        try_assert_eq!(std::fs::read_link(&path)?, *destination)?;
     }
-    assert_eq!(std::fs::read(&target)?, b"owned contents");
+    try_assert_eq!(std::fs::read(&target)?, b"owned contents")?;
     Ok(())
 }
 
@@ -492,8 +494,8 @@ fn occupied_directory_preserves_contents() -> TestResult {
     std::fs::write(path.join("owned"), b"directory contents")?;
     let before = inode(&path)?;
     assert_bind_refused(&path);
-    assert_eq!(inode(&path)?, before);
-    assert_eq!(std::fs::read(path.join("owned"))?, b"directory contents");
+    try_assert_eq!(inode(&path)?, before)?;
+    try_assert_eq!(std::fs::read(path.join("owned"))?, b"directory contents")?;
     Ok(())
 }
 
@@ -502,9 +504,9 @@ fn fresh_socket_is_created_and_removed_by_its_owning_server() -> TestResult {
     let dir = socket_dir()?;
     let path = dir.path().join("fresh.sock");
     let server = IpcServer::bind(&path)?;
-    assert!(std::fs::symlink_metadata(&path)?.file_type().is_socket());
+    ensure!(std::fs::symlink_metadata(&path)?.file_type().is_socket())?;
     drop(server);
-    assert!(!path.exists());
+    ensure!(!path.exists())?;
     dir.close()?;
     Ok(())
 }
@@ -603,12 +605,12 @@ fn socket_submit(
         .checked_add(4096)
         .ok_or("response bound overflow")?;
     for _ in 0..256 {
-        assert!(vb_ipc::server::dispatch::serve_ipc_with_resolver(
+        ensure!(vb_ipc::server::dispatch::serve_ipc_with_resolver(
             &mut server,
             runtime,
             Some(Duration::from_millis(1)),
             Some(&mut *resolver)
-        )?);
+        )?)?;
         if let Some(error) = server.take_client_error() {
             return Err(error.into());
         }
@@ -636,8 +638,8 @@ fn socket_submit(
         if let Some(bytes) = received.get(..vb_ipc::IPC_HEADER_LEN) {
             let header_bytes: [u8; vb_ipc::IPC_HEADER_LEN] = bytes.try_into()?;
             let response_header = vb_ipc::frame::decode_frame_header(&header_bytes)?;
-            assert_eq!(response_header.command, command);
-            assert_eq!(response_header.correlation, 91);
+            try_assert_eq!(response_header.command, command)?;
+            try_assert_eq!(response_header.correlation, 91)?;
             let length = vb_ipc::IPC_HEADER_LEN
                 .checked_add(usize::try_from(response_header.payload_len)?)
                 .ok_or("response frame overflow")?;
@@ -645,12 +647,12 @@ fn socket_submit(
                 return Err("response exceeded fixture bound".into());
             }
             if received.len() >= length {
-                assert_eq!(received.len(), length);
+                try_assert_eq!(received.len(), length)?;
                 let body = received
                     .get(vb_ipc::IPC_HEADER_LEN..length)
                     .ok_or("missing response body")?;
                 let (response, remainder) = postcard::take_from_bytes::<IpcResponse>(body)?;
-                assert!(remainder.is_empty());
+                ensure!(remainder.is_empty())?;
                 return Ok(response);
             }
         }
@@ -667,7 +669,7 @@ fn real_socket_both_submit_commands_preserve_three_scalar_kinds_and_finish_outpu
         let run = RunId::new(81);
         let values: Box<[SlotValue]> =
             Box::from([SlotValue::I64(37), SlotValue::Bool(true), float]);
-        assert_eq!(
+        try_assert_eq!(
             socket_submit(
                 command,
                 run,
@@ -676,13 +678,13 @@ fn real_socket_both_submit_commands_preserve_three_scalar_kinds_and_finish_outpu
                 &mut resolver
             )?,
             IpcResponse::AcceptedRun { run_id: run.get() }
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             runtime.pending_boundary_snapshot(4).command_queue_depth(),
             1
-        );
-        assert!(journal.snapshot()?.is_empty());
-        assert!(runtime.tick_all()?);
+        )?;
+        ensure!(journal.snapshot()?.is_empty())?;
+        ensure!(runtime.tick_all()?)?;
         let events = journal.snapshot()?;
         let mut outputs = Vec::new();
         for event in &events {
@@ -693,18 +695,18 @@ fn real_socket_both_submit_commands_preserve_three_scalar_kinds_and_finish_outpu
                 ..
             } = event
             {
-                assert_eq!(*actual, run);
+                try_assert_eq!(*actual, run)?;
                 outputs.push((*slot, postcard::from_bytes::<SlotValue>(value)?));
             }
         }
-        assert_eq!(
+        try_assert_eq!(
             outputs,
             [
                 (SlotIdx::new(7), SlotValue::I64(37)),
                 (SlotIdx::new(8), SlotValue::Bool(true)),
                 (SlotIdx::new(9), float)
             ]
-        );
+        )?;
         let terminal = events
             .iter()
             .filter_map(|event| match event {
@@ -716,16 +718,16 @@ fn real_socket_both_submit_commands_preserve_three_scalar_kinds_and_finish_outpu
                 _ => None,
             })
             .collect::<Vec<_>>();
-        assert_eq!(terminal, [(run, SlotIdx::new(9), 1)]);
-        assert_eq!(
+        try_assert_eq!(terminal, [(run, SlotIdx::new(9), 1)])?;
+        try_assert_eq!(
             runtime.pending_boundary_snapshot(4).command_queue_depth(),
             0
-        );
-        assert!(
+        )?;
+        ensure!(
             !events
                 .iter()
                 .any(|event| matches!(event, RuntimeJournalEvent::RunFailed { .. }))
-        );
+        )?;
     }
     Ok(())
 }
@@ -754,16 +756,16 @@ fn real_socket_rejects_malformed_trailing_type_and_range_before_admission() -> T
             let before = runtime.pending_boundary_snapshot(4);
             let before_events = journal.snapshot()?;
             let run = RunId::new(82);
-            assert_eq!(
+            try_assert_eq!(
                 socket_submit(command, run, input.clone(), &mut runtime, &mut resolver)?,
                 payload_decode_error()
-            );
-            assert_eq!(runtime.pending_boundary_snapshot(4), before);
-            assert_eq!(journal.snapshot()?, before_events);
-            assert!(runtime.tick_all()?);
-            assert_eq!(runtime.pending_boundary_snapshot(4), before);
-            assert_eq!(journal.snapshot()?, before_events);
-            assert_eq!(
+            )?;
+            try_assert_eq!(runtime.pending_boundary_snapshot(4), before)?;
+            try_assert_eq!(journal.snapshot()?, before_events)?;
+            ensure!(runtime.tick_all()?)?;
+            try_assert_eq!(runtime.pending_boundary_snapshot(4), before)?;
+            try_assert_eq!(journal.snapshot()?, before_events)?;
+            try_assert_eq!(
                 socket_submit(
                     command,
                     run,
@@ -772,11 +774,11 @@ fn real_socket_rejects_malformed_trailing_type_and_range_before_admission() -> T
                     &mut resolver
                 )?,
                 IpcResponse::AcceptedRun { run_id: run.get() }
-            );
-            assert!(runtime.tick_all()?);
-            assert!(journal.snapshot()?.iter().any(|event| matches!(event,
+            )?;
+            ensure!(runtime.tick_all()?)?;
+            ensure!(journal.snapshot()?.iter().any(|event| matches!(event,
                 RuntimeJournalEvent::RunFinished { run: actual, result, .. }
-                    if *actual == run && *result == SlotIdx::new(9))));
+                    if *actual == run && *result == SlotIdx::new(9))))?;
         }
     }
     Ok(())

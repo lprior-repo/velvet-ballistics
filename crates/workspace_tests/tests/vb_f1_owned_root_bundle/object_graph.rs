@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use bytes::Bytes;
 use vb_core::ids::{BlobId, ListId, ObjectId, SlotIdx, SymbolId};
 use vb_core::root_bundle::{ArenaNode, OwnedRootBundle, OwnedRootBundleError};
@@ -36,15 +38,15 @@ fn object_keys_are_reachable() -> TestResult<()> {
 
     let bundle = OwnedRootBundle::new(roots.clone(), cp.clone(), &wf)?;
 
-    assert!(bundle.matches_workflow(&wf));
-    assert_eq!(bundle.roots(), roots.as_ref());
-    assert_eq!(bundle.checkpoint(), &cp);
-    assert!(bundle.has_root(SlotIdx::new(0)));
+    ensure!(bundle.matches_workflow(&wf))?;
+    try_assert_eq!(bundle.roots(), roots.as_ref())?;
+    try_assert_eq!(bundle.checkpoint(), &cp)?;
+    ensure!(bundle.has_root(SlotIdx::new(0)))?;
 
     match bundle.root(SlotIdx::new(0)) {
         Some((value, taint)) => {
-            assert_eq!(value, SlotValue::Object(ObjectId::new(0)));
-            assert_eq!(taint, Taint::Clean);
+            try_assert_eq!(value, SlotValue::Object(ObjectId::new(0)))?;
+            try_assert_eq!(taint, Taint::Clean)?;
         }
         None => return Err("root should be Some".into()),
     }
@@ -83,8 +85,8 @@ fn duplicate_object_key() -> TestResult<()> {
     let err = result.err().ok_or("expected duplicate key error")?;
     match err {
         OwnedRootBundleError::GraphDuplicateObjectKey { object, key } => {
-            assert_eq!(object, ObjectId::new(0));
-            assert_eq!(key, SymbolId::new(0));
+            try_assert_eq!(object, ObjectId::new(0))?;
+            try_assert_eq!(key, SymbolId::new(0))?;
         }
         other => {
             return Err(format!("wrong error variant: {:?}", other).into());
@@ -144,7 +146,7 @@ fn every_arena_unreachable() -> TestResult<()> {
         let err = result.err().ok_or("expected unreachable error")?;
         match err {
             OwnedRootBundleError::GraphUnreachable { node: actual } => {
-                assert_eq!(actual, node);
+                try_assert_eq!(actual, node)?;
             }
             other => {
                 return Err(format!("wrong error variant: {:?}", other).into());
@@ -152,6 +154,6 @@ fn every_arena_unreachable() -> TestResult<()> {
         }
     }
 
-    assert_eq!(checked, 4);
+    try_assert_eq!(checked, 4)?;
     Ok(())
 }

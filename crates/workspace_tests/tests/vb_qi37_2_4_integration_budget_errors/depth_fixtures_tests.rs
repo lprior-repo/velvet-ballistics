@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::{
     budget::{BudgetError, WholeWorkflowBudget},
     ids::{SlotIdx, StepIdx},
@@ -65,8 +67,8 @@ pub(super) fn assert_depth_case(
     )
     .map_err(|e| format!("sibling budget: {:?}", e))?;
 
-    assert_eq!(sibling_budget.max_nesting_depth, 1);
-    assert_eq!(nested_budget.max_nesting_depth, depth);
+    try_assert_eq!(sibling_budget.max_nesting_depth, 1)?;
+    try_assert_eq!(nested_budget.max_nesting_depth, depth)?;
 
     super::tight_policy(1_000_000, 65_535, 64, reject_limit).validate(&sibling_budget)?;
     super::tight_policy(1_000_000, 65_535, 64, 1).validate(&sibling_budget)?;
@@ -76,8 +78,8 @@ pub(super) fn assert_depth_case(
     let result = super::tight_policy(1_000_000, 65_535, 64, depth_minus_1).validate(&nested_budget);
     match result {
         Err(BudgetError::NestingDepthExceeded { actual, limit }) => {
-            assert_eq!(actual, depth);
-            assert_eq!(limit, depth_minus_1);
+            try_assert_eq!(actual, depth)?;
+            try_assert_eq!(limit, depth_minus_1)?;
         }
         other => return Err(format!("expected depth exceeded at depth-1, got {:?}", other).into()),
     }
@@ -85,8 +87,8 @@ pub(super) fn assert_depth_case(
     let result = super::tight_policy(1_000_000, 65_535, 64, reject_limit).validate(&nested_budget);
     match result {
         Err(BudgetError::NestingDepthExceeded { actual, limit }) => {
-            assert_eq!(actual, depth);
-            assert_eq!(limit, reject_limit);
+            try_assert_eq!(actual, depth)?;
+            try_assert_eq!(limit, reject_limit)?;
         }
         other => {
             return Err(format!("expected depth exceeded at reject_limit, got {:?}", other).into());

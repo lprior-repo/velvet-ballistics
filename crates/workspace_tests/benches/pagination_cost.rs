@@ -24,7 +24,7 @@ fn collect_states_with_n_entries(count: usize) -> CollectStates {
             collector_slot: SlotIdx::new(u16::try_from(i % 256).unwrap_or(0)),
             source: ListId::new(u32::try_from(i).unwrap_or(u32::MAX)),
             current_page: ListId::new(u32::try_from(i).unwrap_or(u32::MAX)),
-            cursor: i * 50,
+            cursor: i.saturating_mul(50),
             page_size: 50,
             item_count: 100,
             limit: 100,
@@ -32,7 +32,7 @@ fn collect_states_with_n_entries(count: usize) -> CollectStates {
             start_millis: 0,
         };
         let _key = (state.run_id, state.collector_slot);
-        let _ = states.upsert(state);
+        assert_eq!(states.upsert(state), Ok(()), "unable to seed page");
         i = i.saturating_add(1);
     }
     states
@@ -55,7 +55,7 @@ fn collect_states_1_entry() -> (CollectStates, RunId, SlotIdx, ListId) {
         time_limit_ms: None,
         start_millis: 0,
     };
-    states.upsert(state).expect("upsert");
+    assert_eq!(states.upsert(state), Ok(()), "unable to seed page");
     (states, run_id, slot, current_page)
 }
 
@@ -79,7 +79,7 @@ fn collect_states_10_page_lineage() -> (CollectStates, RunId, SlotIdx) {
             time_limit_ms: None,
             start_millis: 0,
         };
-        states.upsert(state).expect("upsert");
+        assert_eq!(states.upsert(state), Ok(()), "unable to seed page");
         page = page.saturating_add(1);
     }
     (states, run_id, slot)
@@ -118,14 +118,19 @@ fn bench_pagination_cost(c: &mut Criterion) {
                     assert!(result.is_ok(), "first insert into empty table must succeed");
                     let found = states.find(run_id, slot, ListId::new(2));
                     assert!(found.is_some(), "inserted state must be findable");
-                    let found_state = found.expect("exists");
-                    assert_eq!(found_state.cursor, 0, "inserted state cursor must be 0");
                     assert_eq!(
-                        found_state.page_size, 50,
+                        found.as_ref().map(|state| state.cursor),
+                        Some(0),
+                        "inserted state cursor must be 0"
+                    );
+                    assert_eq!(
+                        found.as_ref().map(|state| state.page_size),
+                        Some(50),
                         "inserted state page_size must be 50"
                     );
                     assert_eq!(
-                        found_state.item_count, 100,
+                        found.as_ref().map(|state| state.item_count),
+                        Some(100),
                         "inserted state item_count must be 100"
                     );
                     black_box(found);
@@ -164,10 +169,14 @@ fn bench_pagination_cost(c: &mut Criterion) {
 
                     let found = states.find(run_id, slot, second_page);
                     assert!(found.is_some(), "second page must be findable after upsert");
-                    let found_state = found.expect("exists");
-                    assert_eq!(found_state.cursor, 50, "second page cursor must be 50");
                     assert_eq!(
-                        found_state.current_page, second_page,
+                        found.as_ref().map(|state| state.cursor),
+                        Some(50),
+                        "second page cursor must be 50"
+                    );
+                    assert_eq!(
+                        found.as_ref().map(|state| state.current_page),
+                        Some(second_page),
                         "current_page must be ListId(3)"
                     );
 
@@ -191,17 +200,28 @@ fn bench_pagination_cost(c: &mut Criterion) {
                 let states = collect_states_with_n_entries(100);
                 b.iter(|| {
                     let run_id = RunId::new(50);
-                    let slot = SlotIdx::new(u16::try_from(50 % 256).unwrap_or(0));
+                    let slot = SlotIdx::new(u16::try_from(50).unwrap_or(0));
                     let current_page = ListId::new(50);
                     let found = states.find(run_id, slot, current_page);
                     assert!(
                         found.is_some(),
                         "entry at (50, slot) must be findable in 100-entry table"
                     );
-                    let s = found.expect("exists");
-                    assert_eq!(s.cursor, 2500, "cursor must equal 50 * 50 = 2500");
-                    assert_eq!(s.page_size, 50, "page_size must be 50");
-                    assert_eq!(s.item_count, 100, "item_count must be 100");
+                    assert_eq!(
+                        found.as_ref().map(|state| state.cursor),
+                        Some(2500),
+                        "cursor must equal 50 * 50 = 2500"
+                    );
+                    assert_eq!(
+                        found.as_ref().map(|state| state.page_size),
+                        Some(50),
+                        "page_size must be 50"
+                    );
+                    assert_eq!(
+                        found.as_ref().map(|state| state.item_count),
+                        Some(100),
+                        "item_count must be 100"
+                    );
                     black_box(found);
                 });
             },
@@ -249,11 +269,14 @@ fn bench_pagination_cost(c: &mut Criterion) {
                         found.is_some(),
                         "10th page state must exist in lineage table"
                     );
-                    let s = found.expect("exists");
-                    assert_eq!(s.cursor, 450, "10th page cursor must be 450 (9 * 50)");
                     assert_eq!(
-                        s.current_page,
-                        ListId::new(9),
+                        found.as_ref().map(|state| state.cursor),
+                        Some(450),
+                        "10th page cursor must be 450 (9 * 50)"
+                    );
+                    assert_eq!(
+                        found.as_ref().map(|state| state.current_page),
+                        Some(ListId::new(9)),
                         "current_page must be ListId(9)"
                     );
                     black_box(found);

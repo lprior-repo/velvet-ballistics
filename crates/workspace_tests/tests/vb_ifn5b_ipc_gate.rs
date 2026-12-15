@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -108,9 +110,11 @@ fn unix_socket_command_18_records_local_claim_in_reopened_kind_55()
     }
     let storage = Arc::new(FjallJournal::open(storage_dir.path(), None)?);
     let runtime_journal = StorageRuntimeJournal::shared_strict(Arc::clone(&storage));
-    let mut config = ShardConfig::default();
-    config.policy = vb_core::policy::RuntimePolicy::Strict;
-    config.step_budget_per_tick = 4;
+    let config = ShardConfig {
+        policy: vb_core::policy::RuntimePolicy::Strict,
+        step_budget_per_tick: 4,
+        ..ShardConfig::default()
+    };
     let shared: Arc<dyn RuntimeJournal> = runtime_journal.clone();
     let workflow = workflow()?;
     let policy_digest = vb_storage::admission::compute_policy_digest(&workflow)?;
@@ -162,12 +166,12 @@ fn unix_socket_command_18_records_local_claim_in_reopened_kind_55()
     server.poll_once(&mut runtime, Some(std::time::Duration::from_millis(100)))?;
     server.poll_once(&mut runtime, Some(std::time::Duration::from_millis(100)))?;
     let (header, response) = client.recv_response(MaxPayloadBytes::DEFAULT)?;
-    assert_eq!(header.command, IpcCommand::SubmitBoundGateDecision);
-    assert_eq!(header.correlation, 1818);
-    assert_eq!(
+    try_assert_eq!(header.command, IpcCommand::SubmitBoundGateDecision)?;
+    try_assert_eq!(header.correlation, 1818)?;
+    try_assert_eq!(
         response,
         vb_ipc::server::IpcResponse::AcceptedRun { run_id: run.get() }
-    );
+    )?;
     runtime.tick_all()?;
 
     let events = storage.events_for_run(run)?;
@@ -181,10 +185,10 @@ fn unix_socket_command_18_records_local_claim_in_reopened_kind_55()
             )
         })
         .collect::<Vec<_>>();
-    assert_eq!(
+    try_assert_eq!(
         bound_kinds,
         [RecordKind::GateOpenedBound, RecordKind::GateDecisionBound]
-    );
+    )?;
     let opening_index = events
         .iter()
         .position(|event| matches!(event, JournalEvent::GateOpenedBoundEvent { .. }))
@@ -200,23 +204,23 @@ fn unix_socket_command_18_records_local_claim_in_reopened_kind_55()
         .iter()
         .position(|event| matches!(event, JournalEvent::GateDecisionBoundEvent { .. }))
         .ok_or("durable kind-55 index missing")?;
-    assert_eq!(
+    try_assert_eq!(
         decision.operator_trust,
         Some(OperatorTrust::LocalSocketClaim)
-    );
+    )?;
     let receipt = decision
         .bound_receipt
         .as_ref()
         .ok_or("approval receipt missing")?;
-    assert!(vb_runtime::manual_gate::verify_bound_receipt(
+    ensure!(vb_runtime::manual_gate::verify_bound_receipt(
         receipt,
         &bound_gate
-    )?);
+    )?)?;
     let resumed_index = events
         .iter()
         .position(|event| matches!(event, JournalEvent::RunResumed { .. }))
         .ok_or("valid approval did not resume the run")?;
-    assert!(opening_index < decision_index && decision_index < resumed_index);
+    ensure!(opening_index < decision_index && decision_index < resumed_index)?;
     drop(client);
     drop(server);
     drop(runtime);
@@ -225,6 +229,6 @@ fn unix_socket_command_18_records_local_claim_in_reopened_kind_55()
 
     let reopened = FjallJournal::open(storage_dir.path(), None)?;
     let persisted = reopened.events_for_run(run)?;
-    assert_eq!(persisted, events);
+    try_assert_eq!(persisted, events)?;
     Ok(())
 }

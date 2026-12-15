@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 
 #[test]
@@ -8,10 +10,10 @@ fn malformed_ir_and_trailing_payload_bytes_reject_after_envelope_rehash() -> Tes
     let mut trailing = original.clone();
     trailing.ir.push(0);
     rebind(&mut trailing)?;
-    assert!(matches!(
+    ensure!(matches!(
         verify_accepted_artifact(&trailing),
         Err(JournalError::ArtifactMalformed)
-    ));
+    ))?;
     let mut invalid = original;
     let mut parts: vb_core::WorkflowParts = postcard::from_bytes(&invalid.ir)?;
     parts.resource_contract.max_steps = 1;
@@ -20,7 +22,7 @@ fn malformed_ir_and_trailing_payload_bytes_reject_after_envelope_rehash() -> Tes
     match verify_accepted_artifact(&invalid) {
         Err(JournalError::WorkflowReconstruction(
             vb_core::WorkflowError::ResourceContractExceeded { resource },
-        )) => assert_eq!(resource, vb_core::workflow::ContractResource::Steps),
+        )) => try_assert_eq!(resource, vb_core::workflow::ContractResource::Steps)?,
         other => {
             return Err(format!("expected real resource limit rejection, got {other:?}").into());
         }
@@ -36,10 +38,10 @@ fn changed_valid_ir_and_contract_declarations_cannot_reuse_old_evidence() -> Tes
     let altered = canonicalize(parts)?;
     artifact.ir = postcard::to_allocvec(&altered.to_parts())?;
     rebind(&mut artifact)?;
-    assert!(matches!(
+    ensure!(matches!(
         verify_accepted_artifact(&artifact),
         Err(JournalError::ArtifactMalformed)
-    ));
+    ))?;
     let mut artifact = prepare_compiled_artifact(
         &action_workflow()?,
         RuntimePolicy::Journaled,
@@ -51,10 +53,10 @@ fn changed_valid_ir_and_contract_declarations_cannot_reuse_old_evidence() -> Tes
         .ok_or("missing action contract")?;
     declaration.max_output_bytes = 63;
     rebind(&mut artifact)?;
-    assert!(matches!(
+    ensure!(matches!(
         verify_accepted_artifact(&artifact),
         Err(JournalError::ArtifactMalformed)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -62,13 +64,13 @@ fn changed_valid_ir_and_contract_declarations_cannot_reuse_old_evidence() -> Tes
 fn bound_is_checked_before_decoding_or_hashing_the_payload() -> TestResult {
     let mut artifact = prepare_compiled_artifact(&workflow()?, RuntimePolicy::Journaled, &[])?;
     artifact.ir = vec![0; 16_777_217];
-    assert!(matches!(
+    ensure!(matches!(
         verify_accepted_artifact(&artifact),
         Err(JournalError::PayloadTooLarge {
             len: 16_777_217,
             max: 16_777_216
         })
-    ));
+    ))?;
     Ok(())
 }
 

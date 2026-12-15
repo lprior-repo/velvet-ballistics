@@ -8,10 +8,10 @@ fn test_duplicate_output_name_error() -> Result<(), String> {
     match compile_workflow(yaml.as_bytes()) {
         Err(errors) => {
             for e in errors.0.iter() {
-                if let CompileError::DuplicateOutputName { name } = e {
-                    if &**name == "x" {
-                        return Ok(());
-                    }
+                if let CompileError::DuplicateOutputName { name } = e
+                    && &**name == "x"
+                {
+                    return Ok(());
                 }
             }
             Err(format!("expected DuplicateOutputName(x), got: {errors:?}"))
@@ -26,10 +26,10 @@ fn test_undefined_name_reference_error() -> Result<(), String> {
     match compile_workflow(yaml.as_bytes()) {
         Err(errors) => {
             for e in errors.0.iter() {
-                if let CompileError::UnknownOutputName { name } = e {
-                    if &**name == "missing" {
-                        return Ok(());
-                    }
+                if let CompileError::UnknownOutputName { name } = e
+                    && &**name == "missing"
+                {
+                    return Ok(());
                 }
             }
             Err(format!(
@@ -49,10 +49,10 @@ fn test_forward_reference_error() -> Result<(), String> {
                 if let CompileError::UnknownReferenceName {
                     reference, name, ..
                 } = e
+                    && &**name == "future"
+                    && &**reference == "$future"
                 {
-                    if &**name == "future" && &**reference == "$future" {
-                        return Ok(());
-                    }
+                    return Ok(());
                 }
             }
             Err(format!(
@@ -72,10 +72,10 @@ fn test_self_reference_error() -> Result<(), String> {
                 if let CompileError::UnknownReferenceName {
                     reference, name, ..
                 } = e
+                    && &**name == "x"
+                    && &**reference == "$x"
                 {
-                    if &**name == "x" && &**reference == "$x" {
-                        return Ok(());
-                    }
+                    return Ok(());
                 }
             }
             Err(format!(
@@ -92,10 +92,10 @@ fn test_ambiguous_bare_name_error() -> Result<(), String> {
     match compile_workflow(yaml.as_bytes()) {
         Err(errors) => {
             for e in errors.0.iter() {
-                if let CompileError::ExpressionLoweringUnsupported { feature } = e {
-                    if feature.contains("ambiguous") || feature.contains("Ambiguous") {
-                        return Ok(());
-                    }
+                if let CompileError::ExpressionLoweringUnsupported { feature } = e
+                    && (feature.contains("ambiguous") || feature.contains("Ambiguous"))
+                {
+                    return Ok(());
                 }
             }
             Err(format!(
@@ -124,10 +124,10 @@ fn test_invalid_action_id_negative() -> Result<(), String> {
     match compile_workflow(yaml.as_bytes()) {
         Err(errors) => {
             for e in errors.0.iter() {
-                if let CompileError::StepFieldShape { field, .. } = e {
-                    if *field == "action" {
-                        return Ok(());
-                    }
+                if let CompileError::StepFieldShape { field, .. } = e
+                    && *field == "action"
+                {
+                    return Ok(());
                 }
             }
             Err(format!("expected StepFieldShape(action), got: {errors:?}"))
@@ -142,10 +142,10 @@ fn test_invalid_action_id_too_large() -> Result<(), String> {
     match compile_workflow(yaml.as_bytes()) {
         Err(errors) => {
             for e in errors.0.iter() {
-                if let CompileError::StepFieldShape { field, .. } = e {
-                    if *field == "action" {
-                        return Ok(());
-                    }
+                if let CompileError::StepFieldShape { field, .. } = e
+                    && *field == "action"
+                {
+                    return Ok(());
                 }
             }
             Err(format!(
@@ -162,10 +162,10 @@ fn test_invalid_input_slot_negative() -> Result<(), String> {
     match compile_workflow(yaml.as_bytes()) {
         Err(errors) => {
             for e in errors.0.iter() {
-                if let CompileError::SlotIndexOutOfRange { value } = e {
-                    if *value == -1 {
-                        return Ok(());
-                    }
+                if let CompileError::SlotIndexOutOfRange { value } = e
+                    && *value == -1
+                {
+                    return Ok(());
                 }
             }
             Err(format!("expected SlotIndexOutOfRange(-1), got: {errors:?}"))

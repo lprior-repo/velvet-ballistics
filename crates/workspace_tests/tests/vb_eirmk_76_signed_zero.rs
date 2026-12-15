@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::error::Error;
 
 use vb_core::{
@@ -110,10 +112,10 @@ fn double_integer_negation_preserves_boundaries_in_both_compilers() -> Result<()
         let value = SlotValue::I64(input);
         let bytecode = bytecode_eval("--$input.x", value, SlotValue::Null)
             .map_err(|error| error.to_string())?;
-        assert_eq!(bytecode, value, "input {input}");
+        try_assert_eq!(bytecode, value, "input {input}")?;
         let signal = workflow_eval("--$input.x", value, SlotValue::Null)
             .map_err(|error| error.to_string())?;
-        assert_eq!(workflow_value(signal)?, value, "input {input}");
+        try_assert_eq!(workflow_value(signal)?, value, "input {input}")?;
     }
     Ok(())
 }
@@ -128,7 +130,7 @@ fn bytecode_negation_preserves_negative_zero_for_a_runtime_slot() -> Result<(), 
     let SlotValue::F64(value) = result else {
         return Err("bytecode negation did not return F64".into());
     };
-    assert_eq!(value.get().to_bits(), 0x8000_0000_0000_0000);
+    try_assert_eq!(value.get().to_bits(), 0x8000_0000_0000_0000)?;
     Ok(())
 }
 
@@ -159,7 +161,7 @@ fn compiled_workflow_negation_preserves_negative_zero_for_a_runtime_slot()
     let RuntimeSignal::Finished(SlotValue::F64(value)) = result else {
         return Err("compiled workflow negation did not finish with F64".into());
     };
-    assert_eq!(value.get().to_bits(), 0x8000_0000_0000_0000);
+    try_assert_eq!(value.get().to_bits(), 0x8000_0000_0000_0000)?;
     Ok(())
 }
 
@@ -189,7 +191,7 @@ fn bytecode_negation_flips_float_bits_and_checked_integer_values() -> Result<(),
     ] {
         let ast = vb_expr::eval_unary_op(vb_expr::eval::UnaryOp::Neg, SlotValue::I64(input))
             .map_err(|error| error.to_string())?;
-        assert_eq!(ast, SlotValue::I64(expected), "input {input}");
+        try_assert_eq!(ast, SlotValue::I64(expected), "input {input}")?;
         let result = bytecode_eval("-$input.x", SlotValue::I64(input), SlotValue::Null)
             .map_err(|error| error.to_string())?;
         if result != SlotValue::I64(expected) {

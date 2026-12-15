@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::ids::{ListId, ObjectId, SlotIdx, SymbolId};
 use vb_core::root_bundle::{ArenaNode, OwnedRootBundle, OwnedRootBundleError};
 use vb_core::value::{SlotValue, Taint};
@@ -50,7 +52,7 @@ fn shared_cyclic_node_reachable_via_two_roots() -> TestResult<()> {
     let err = result.err().ok_or("expected cycle error")?;
     match err {
         OwnedRootBundleError::GraphCycle { node } => {
-            assert_eq!(node, ArenaNode::List(ListId::new(1)));
+            try_assert_eq!(node, ArenaNode::List(ListId::new(1)))?;
         }
         other => {
             return Err(format!("wrong error variant: {:?}", other).into());
@@ -96,9 +98,9 @@ fn object_field_taint_propagation() -> TestResult<()> {
             expected,
             actual,
         } => {
-            assert_eq!(slot, SlotIdx::new(0));
-            assert_eq!(expected, Taint::Secret);
-            assert_eq!(actual, Taint::Clean);
+            try_assert_eq!(slot, SlotIdx::new(0))?;
+            try_assert_eq!(expected, Taint::Secret)?;
+            try_assert_eq!(actual, Taint::Clean)?;
         }
         other => {
             return Err(format!("wrong error variant: {:?}", other).into());
@@ -113,10 +115,10 @@ fn object_field_taint_propagation() -> TestResult<()> {
 
     let bundle = OwnedRootBundle::new(roots_secret.clone(), cp.clone(), &wf)?;
 
-    assert!(bundle.matches_workflow(&wf));
-    assert_eq!(bundle.roots(), roots_secret.as_ref());
-    assert_eq!(bundle.checkpoint(), &cp);
-    assert_eq!(bundle.input_slots(), wf.input_slots());
+    ensure!(bundle.matches_workflow(&wf))?;
+    try_assert_eq!(bundle.roots(), roots_secret.as_ref())?;
+    try_assert_eq!(bundle.checkpoint(), &cp)?;
+    try_assert_eq!(bundle.input_slots(), wf.input_slots())?;
 
     Ok(())
 }

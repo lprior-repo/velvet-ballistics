@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "vb_f1_retry/support.rs"]
 mod support;
 use support::*;
@@ -29,41 +31,41 @@ fn fjall_retry_delay_survives_waiting_and_action_restarts_then_finishes_once() -
         let prefix = journal.events_for_run_full(RUN)?;
         let timer = last_timer(&prefix)?;
         timer.validate()?;
-        assert_eq!(timer.version, 1);
-        assert_eq!(timer.next_attempt, 2);
-        assert_eq!(
+        try_assert_eq!(timer.version, 1)?;
+        try_assert_eq!(timer.next_attempt, 2)?;
+        try_assert_eq!(
             timer.deadline_unix_ms.checked_sub(timer.scheduled_unix_ms),
             Some(2_000)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             runtime.capture_timer_entry(RUN)?.generation,
             timer.generation
-        );
+        )?;
         (prefix, timer)
     };
     let second = {
         let (journal, mut runtime) = open(directory.path())?;
         recover(&mut runtime, RecoveredRunBoundaryKind::RetryTimer)?;
-        assert!(matches!(runtime.lookup_pending_action_ticket(RUN, 1), None));
+        ensure!(runtime.lookup_pending_action_ticket(RUN, 1).is_none())?;
         let entry = runtime.capture_timer_entry(RUN)?;
-        assert_eq!(entry.generation, timer.generation);
-        assert_eq!(journal.events_for_run_full(RUN)?, prefix);
+        try_assert_eq!(entry.generation, timer.generation)?;
+        try_assert_eq!(journal.events_for_run_full(RUN)?, prefix)?;
         runtime.timer_entry_fired(entry)?;
-        assert!(matches!(
+        ensure!(matches!(
             runtime.tick_all(),
             Err(RuntimeError::InvalidTimerFire)
-        ));
+        ))?;
         let mut forged = entry;
         forged.generation = forged
             .generation
             .checked_add(1)
             .ok_or("generation overflow")?;
-        assert_eq!(
+        try_assert_eq!(
             runtime.timer_entry_fired(forged),
             Err(RuntimeError::InvalidTimerFire)
-        );
-        assert_eq!(runtime.capture_timer_entry(RUN)?, entry);
-        assert_eq!(journal.events_for_run_full(RUN)?, prefix);
+        )?;
+        try_assert_eq!(runtime.capture_timer_entry(RUN)?, entry)?;
+        try_assert_eq!(journal.events_for_run_full(RUN)?, prefix)?;
         wait_for_action(&mut runtime, &timer)?;
         let inputs = journal.run_inputs(RUN)?.ok_or("retained inputs absent")?;
         restart_integrity::reject_duplicate_action_schedule(
@@ -76,33 +78,33 @@ fn fjall_retry_delay_survives_waiting_and_action_restarts_then_finishes_once() -
         let (journal, mut runtime) = open(directory.path())?;
         let before = journal.events_for_run_full(RUN)?;
         recover(&mut runtime, RecoveredRunBoundaryKind::PendingAction)?;
-        assert_eq!(ticket(&runtime)?, second);
-        assert_eq!(journal.events_for_run_full(RUN)?, before);
+        try_assert_eq!(ticket(&runtime)?, second)?;
+        try_assert_eq!(journal.events_for_run_full(RUN)?, before)?;
         succeed(&mut runtime)?;
         let events = journal.events_for_run_full(RUN)?;
-        assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()));
-        assert_eq!(
+        try_assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()))?;
+        try_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
                 .count(),
             2
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
                 .count(),
             1
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, JournalEvent::RetryTimerScheduled { .. }))
                 .count(),
             1
-        );
-        assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+        )?;
+        try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     }
     Ok(())
 }
@@ -128,47 +130,47 @@ fn fjall_retry_attempt_and_generation_survive_repeated_restart_until_exhaustion(
             let (journal, mut runtime) = open(directory.path())?;
             recover(&mut runtime, RecoveredRunBoundaryKind::RetryTimer)?;
             let timer = last_timer(&journal.events_for_run_full(RUN)?)?;
-            assert_eq!(timer.next_attempt, expected);
+            try_assert_eq!(timer.next_attempt, expected)?;
             if expected == 3 {
-                assert!(timer.generation > first_generation);
+                ensure!(timer.generation > first_generation)?;
             }
             wait_for_action(&mut runtime, &timer)?;
             fail(&mut runtime, ActionFailureCode::Timeout)?;
             if expected == 3 {
-                assert!(matches!(runtime.lookup_pending_action_ticket(RUN, 1), None));
-                assert!(matches!(
+                ensure!(runtime.lookup_pending_action_ticket(RUN, 1).is_none())?;
+                ensure!(matches!(
                     runtime.capture_timer_entry(RUN),
                     Err(RuntimeError::InvalidTimerFire)
-                ));
+                ))?;
                 let events = journal.events_for_run_full(RUN)?;
-                assert_eq!(
+                try_assert_eq!(
                     events
                         .iter()
                         .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
                         .count(),
                     3
-                );
-                assert_eq!(
+                )?;
+                try_assert_eq!(
                     events
                         .iter()
                         .filter(|event| matches!(event, JournalEvent::RetryTimerScheduled { .. }))
                         .count(),
                     2
-                );
-                assert_eq!(
+                )?;
+                try_assert_eq!(
                     events
                         .iter()
                         .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
                         .count(),
                     usize::from(handler)
-                );
-                assert_eq!(
+                )?;
+                try_assert_eq!(
                     events
                         .iter()
                         .filter(|event| matches!(event, JournalEvent::RunFailedEvent { .. }))
                         .count(),
                     usize::from(!handler)
-                );
+                )?;
             }
         }
     }
@@ -225,16 +227,13 @@ fn legacy_wait_record_cannot_authorize_a_retry_deadline() -> TestResult {
         vb_storage::DurabilityProfile::Strict,
     )?;
     let product = recovered.recover_product(RUN)?;
-    assert!(!product.is_resumable());
-    assert_eq!(product.cannot_resume_reason(), Some("pending_timers"));
-    assert!(
+    ensure!(!product.is_resumable())?;
+    try_assert_eq!(product.cannot_resume_reason(), Some("pending_timers"))?;
+    ensure!(
         matches!(recovered.recover_and_resume(RUN), Err(RuntimeError::RecoveryCannotResume { reason }) if reason == "pending_timers")
-    );
+    )?;
     recovered.tick_all()?;
-    assert!(matches!(
-        recovered.lookup_pending_action_ticket(RUN, 1),
-        None
-    ));
+    ensure!(recovered.lookup_pending_action_ticket(RUN, 1).is_none())?;
     Ok(())
 }
 

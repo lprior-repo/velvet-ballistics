@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::{CompiledWorkflow, ObjectField, SlotIdx, Taint};
@@ -114,16 +116,16 @@ fn finish(expression: &str, expected: OwnedCompletionScalar) -> TestResult {
     outcome
         .observation
         .map_err(|error| format!("observe conflict: {error:?}"))?;
-    assert_eq!(
+    try_assert_eq!(
         slots
             .first()
             .and_then(|slot| slot.first)
             .ok_or("completion")?
             .result,
         CompletionValueObservation::Available(expected)
-    );
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+    )?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     let record = journal
         .owned_run_inputs(
             RUN,
@@ -132,8 +134,8 @@ fn finish(expression: &str, expected: OwnedCompletionScalar) -> TestResult {
             &case.workflow,
         )?
         .ok_or("retained record")?;
-    assert_eq!(record.checkpoint(), &case.checkpoint);
-    assert_eq!(postcard::to_allocvec(&record)?, case.record_bytes);
+    try_assert_eq!(record.checkpoint(), &case.checkpoint)?;
+    try_assert_eq!(postcard::to_allocvec(&record)?, case.record_bytes)?;
     Ok(())
 }
 

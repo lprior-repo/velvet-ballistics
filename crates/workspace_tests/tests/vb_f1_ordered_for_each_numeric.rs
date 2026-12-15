@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 #[path = "vb_f2_signal_body_results/support.rs"]
 mod support;
 use support::*;
@@ -12,9 +14,9 @@ fn numeric_items_keep_ancestor_reads_before_the_shadowing_result_is_published() 
             quantum,
             None,
         )?;
-        assert_eq!(outcome.value, SlotValue::Bool(true));
-        assert_eq!((outcome.asks, outcome.waits), (0, 0));
-        assert_eq!(
+        try_assert_eq!(outcome.value, SlotValue::Bool(true))?;
+        try_assert_eq!((outcome.asks, outcome.waits), (0, 0))?;
+        try_assert_eq!(
             outcome
                 .events
                 .iter()
@@ -24,7 +26,7 @@ fn numeric_items_keep_ancestor_reads_before_the_shadowing_result_is_published() 
                 ))
                 .count(),
             1
-        );
+        )?;
     }
     let declared = "version: velvet-ballistics/v1\nname: declared_numeric_items\nwhen: {manual: {}}\ninputs: {items: {is: list, of: number, max: 2}}\nsteps:\n  - id: seed\n    set: {output: saved, value: '99'}\n  - id: scope\n    repeat:\n      max_attempts: 1\n      steps:\n        - id: seed\n          for_each:\n            variable: entry\n            input: $input.items\n            steps:\n              - id: projected\n                set: {output: projected, value: '$entry + $step.seed - 99'}\n  - id: done\n    finish: {result: '$step.scope'}\n";
     vb_compile::compile_workflow(declared.as_bytes())?;
@@ -74,17 +76,17 @@ fn declared_number_items_accept_both_runtime_numeric_representations() -> TestRe
                 observed = Some(store.list(result)?.to_vec());
                 break;
             }
-            assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+            try_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted)?;
         }
-        assert_eq!(
+        try_assert_eq!(
             observed,
             Some(vec![
                 SlotValue::I64(4),
                 SlotValue::F64(FiniteF64::new(2.5)?),
                 SlotValue::I64(3)
             ])
-        );
-        assert_eq!(store.list(source)?, values.as_slice());
+        )?;
+        try_assert_eq!(store.list(source)?, values.as_slice())?;
     }
     Ok(())
 }
@@ -129,12 +131,12 @@ fn result_root_retains_source_taint_for_empty_and_constant_bodies() -> TestResul
         let RuntimeSignal::Finished(SlotValue::List(output)) = signal else {
             return Err(format!("unexpected {signal:?}").into());
         };
-        assert_eq!(
+        try_assert_eq!(
             store.list(output)?,
             vec![SlotValue::I64(7); values.len()].as_slice()
-        );
-        assert_eq!(frame.read_taint(result)?, Taint::Secret);
-        assert_eq!(store.list(input)?, values.as_slice());
+        )?;
+        try_assert_eq!(frame.read_taint(result)?, Taint::Secret)?;
+        try_assert_eq!(store.list(input)?, values.as_slice())?;
     }
     Ok(())
 }

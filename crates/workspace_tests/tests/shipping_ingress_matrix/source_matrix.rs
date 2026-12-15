@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::value::Taint;
 use vb_core::{CompiledNodeKind, CompiledWorkflow, RunId, RuntimePolicy, SlotValue};
 use vb_storage::JournalEvent;
@@ -48,27 +50,29 @@ fn assert_single_success(
             JournalEvent::RunFailedEvent { run: actual, .. } if *actual == run
         )
     });
-    assert_eq!(
-        counters.runs_submitted, expected_submitted,
+    try_assert_eq!(
+        counters.runs_submitted,
+        expected_submitted,
         "counters: {counters:?}"
-    );
-    assert_eq!(
-        counters.runs_completed, 1,
+    )?;
+    try_assert_eq!(
+        counters.runs_completed,
+        1,
         "counters: {counters:?}, RunFailed events: {failed_events}"
-    );
-    assert_eq!(counters.runs_failed, 0, "counters: {counters:?}");
+    )?;
+    try_assert_eq!(counters.runs_failed, 0, "counters: {counters:?}")?;
     let started = support::count_where(
         events,
         |event| matches!(event, JournalEvent::StepStarted { run: actual, .. } if *actual == run),
     );
-    assert_eq!(
+    try_assert_eq!(
         counters.steps_executed,
         u64::try_from(started).unwrap_or(u64::MAX),
         "steps_executed must equal durable StepStarted count"
-    );
+    )?;
     let result = terminal(events, run)?;
-    assert_eq!(result.value, expected);
-    assert_eq!(result.taint, taint);
+    try_assert_eq!(result.value, expected)?;
+    try_assert_eq!(result.taint, taint)?;
     let finish = finish_pc(workflow)?;
     let finish_result = workflow
         .node(finish)
@@ -77,14 +81,14 @@ fn assert_single_success(
             _ => None,
         })
         .ok_or("Finish node has no result slot")?;
-    assert_eq!(result.slot, finish_result);
+    try_assert_eq!(result.slot, finish_result)?;
     let last_succeeded = events.iter().rev().find_map(|event| match event {
         JournalEvent::StepSucceeded {
             run: actual, step, ..
         } if *actual == run => Some(*step),
         _ => None,
     });
-    assert_eq!(last_succeeded, Some(finish));
+    try_assert_eq!(last_succeeded, Some(finish))?;
     assert_ordering(events, run)?;
     Ok(())
 }
@@ -96,16 +100,16 @@ fn assert_terminal_cold_reopen(
 ) -> TestResult {
     let open = open_runtime(path, RuntimePolicy::Strict, Durability::Strict)?;
     let reopened = events(&open.journal, run)?;
-    assert_eq!(reopened, baseline, "cold reopen mutated terminal journal");
+    try_assert_eq!(reopened, baseline, "cold reopen mutated terminal journal")?;
     let product = open.runtime.recover_product(run);
-    assert_eq!(
+    try_assert_eq!(
         events(&open.journal, run)?,
         baseline,
         "recovery product mutated terminal journal"
-    );
+    )?;
     match product {
         Ok(vb_runtime::recovery::RuntimeRecoveryProduct::CannotResume(product)) => {
-            assert_eq!(product.reason(), "terminal_state");
+            try_assert_eq!(product.reason(), "terminal_state")?;
         }
         Ok(other) => return Err(format!("terminal run recovered as {other:?}").into()),
         Err(error) => {
@@ -114,13 +118,13 @@ fn assert_terminal_cold_reopen(
             );
         }
     }
-    assert_eq!(
+    try_assert_eq!(
         open.runtime.recover_and_resume(run),
         Err(vb_runtime::RuntimeError::RecoveryCannotResume {
             reason: String::from("terminal_state"),
         })
-    );
-    assert_eq!(events(&open.journal, run)?, baseline);
+    )?;
+    try_assert_eq!(events(&open.journal, run)?, baseline)?;
     Ok(())
 }
 
@@ -171,31 +175,31 @@ fn set_const_copy_expression_list_object_finish_matrix() -> TestResult {
     let workflow = compile(&yaml)?;
     let parts = workflow.to_parts();
     let kinds: Vec<&CompiledNodeKind> = parts.nodes.iter().map(|node| &node.kind).collect();
-    assert!(
+    ensure!(
         kinds
             .iter()
             .any(|kind| matches!(kind, CompiledNodeKind::SetConst { .. }))
-    );
-    assert!(
+    )?;
+    ensure!(
         kinds
             .iter()
             .any(|kind| matches!(kind, CompiledNodeKind::EvalExpr { .. }))
-    );
-    assert!(
+    )?;
+    ensure!(
         kinds
             .iter()
             .any(|kind| matches!(kind, CompiledNodeKind::BuildList { .. }))
-    );
-    assert!(
+    )?;
+    ensure!(
         kinds
             .iter()
             .any(|kind| matches!(kind, CompiledNodeKind::BuildObject { .. }))
-    );
-    assert!(
+    )?;
+    ensure!(
         kinds
             .iter()
             .any(|kind| matches!(kind, CompiledNodeKind::Finish { .. }))
-    );
+    )?;
 
     let dir = tempfile::tempdir()?;
     let mut open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
@@ -256,7 +260,7 @@ fn run_choose(flag: &str, run: RunId) -> TestResult<bool> {
 
 #[test]
 fn choose_executes_only_the_selected_branch_matrix() -> TestResult {
-    assert!(run_choose("true", RunId::new(2))?);
-    assert!(!run_choose("false", RunId::new(2))?);
+    ensure!(run_choose("true", RunId::new(2))?)?;
+    ensure!(!run_choose("false", RunId::new(2))?)?;
     Ok(())
 }

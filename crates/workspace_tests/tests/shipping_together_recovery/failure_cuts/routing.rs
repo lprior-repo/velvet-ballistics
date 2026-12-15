@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{Case, RUN, TestResult, action_step, handler_step};
 use vb_core::action::ActionFailureCode;
 use vb_core::{SlotValue, StepState, Taint};
@@ -15,18 +17,18 @@ fn action_failed_before_handler_entry_reopens_the_exact_live_cut() -> TestResult
     let handler = handler_step(&case.workflow)?;
     let (journal, mut runtime) = case.activate_before_handler_cut()?;
     let ticket = pending_action(&runtime, action)?;
-    assert_eq!(
+    try_assert_eq!(
         (ticket.run_attempt, ticket.attempt, ticket.capacity),
         (1, 1, 1)
-    );
+    )?;
     runtime.fail_action(ticket, ActionFailureCode::InvalidInput.into())?;
-    assert_eq!(runtime.tick_all(), Err(RuntimeError::JournalPoisoned));
+    try_assert_eq!(runtime.tick_all(), Err(RuntimeError::JournalPoisoned))?;
     let prefix = case.events(&journal)?;
     assert_failure_cut(&prefix, action, handler, false)?;
     let state = runtime.inspect_run_state(RUN)?;
-    assert_eq!(state.frame.step_state(action)?, StepState::Failed);
-    assert_eq!(state.frame.step_state(handler)?, StepState::Pending);
-    assert_eq!(state.frame.parallel_in_flight(), 2);
+    try_assert_eq!(state.frame.step_state(action)?, StepState::Failed)?;
+    try_assert_eq!(state.frame.step_state(handler)?, StepState::Pending)?;
+    try_assert_eq!(state.frame.parallel_in_flight(), 2)?;
     drop(runtime);
     drop(journal);
 
@@ -57,17 +59,17 @@ fn action_failed_before_handler_entry_reopens_the_exact_live_cut() -> TestResult
     let recovered = runtime
         .inspect_run_state(RUN)
         .map_err(|error| format!("inspect after recovery failed: {error:?}"))?;
-    assert_eq!(recovered.frame.checkpoint_v1(), reference_frame);
-    assert_eq!(recovered.store.checkpoint_v1(), reference_store);
-    assert_eq!(recovered.frame.step_state(action)?, StepState::Failed);
-    assert_eq!(recovered.frame.parallel_in_flight(), 2);
-    assert_eq!(recovered_ask, reference_ask);
-    assert_eq!(resumable.run_id(), RUN);
-    assert_eq!(scheduled_count(&case.events(&journal)?, action), 1);
-    assert_eq!(
+    try_assert_eq!(recovered.frame.checkpoint_v1(), reference_frame)?;
+    try_assert_eq!(recovered.store.checkpoint_v1(), reference_store)?;
+    try_assert_eq!(recovered.frame.step_state(action)?, StepState::Failed)?;
+    try_assert_eq!(recovered.frame.parallel_in_flight(), 2)?;
+    try_assert_eq!(recovered_ask, reference_ask)?;
+    try_assert_eq!(resumable.run_id(), RUN)?;
+    try_assert_eq!(scheduled_count(&case.events(&journal)?, action), 1)?;
+    try_assert_eq!(
         scheduled_count(&reference.events(&reference_journal)?, reference_action),
         1
-    );
+    )?;
     drop(reference_runtime);
     drop(reference_journal);
     Ok(())
@@ -88,25 +90,25 @@ fn nonretryable_unhandled_branch_failure_stays_terminal_after_cold_reopen() -> T
         .iter()
         .position(|event| matches!(event, JournalEvent::ActionFailedEvent { run, step, attempt: 1, .. } if *run == RUN && *step == action))
         .ok_or("nonretryable ActionFailed event missing")?;
-    assert!(matches!(
+    ensure!(matches!(
         prefix.get(failure_index.checked_add(1).ok_or("event index overflow")?),
         Some(JournalEvent::RunFailedEvent { run, attempt: 1, .. }) if *run == RUN
-    ));
-    assert_eq!(scheduled_count(&prefix, action), 1);
+    ))?;
+    try_assert_eq!(scheduled_count(&prefix, action), 1)?;
     drop(runtime);
     drop(journal);
 
     let (journal, runtime) = case.open()?;
     let product = runtime.recover_product(RUN)?;
-    assert_eq!(product.cannot_resume_reason(), Some("terminal_state"));
-    assert_eq!(
+    try_assert_eq!(product.cannot_resume_reason(), Some("terminal_state"))?;
+    try_assert_eq!(
         runtime.recover_and_resume(RUN),
         Err(RuntimeError::RecoveryCannotResume {
             reason: String::from("terminal_state")
         })
-    );
-    assert_eq!(case.events(&journal)?, prefix);
-    assert_eq!(scheduled_count(&case.events(&journal)?, action), 1);
+    )?;
+    try_assert_eq!(case.events(&journal)?, prefix)?;
+    try_assert_eq!(scheduled_count(&case.events(&journal)?, action), 1)?;
     Ok(())
 }
 
@@ -123,14 +125,14 @@ fn started_handler_ask_reopens_before_group_continuation() -> TestResult {
     let ask = pending_ask(&mut runtime, handler)?;
     let prefix = case.events(&journal)?;
     assert_failure_cut(&prefix, action, handler, true)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.inspect_run_state(RUN)?.frame.step_state(handler)?,
         StepState::Asking
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.inspect_run_state(RUN)?.frame.parallel_in_flight(),
         2
-    );
+    )?;
     let live_frame = runtime.inspect_run_state(RUN)?.frame.checkpoint_v1();
     let live_store = runtime.inspect_run_state(RUN)?.store.checkpoint_v1();
     drop(runtime);
@@ -150,11 +152,11 @@ fn started_handler_ask_reopens_before_group_continuation() -> TestResult {
     let recovered = runtime
         .inspect_run_state(RUN)
         .map_err(|error| format!("inspect after recovery failed: {error:?}"))?;
-    assert_eq!(recovered.frame.checkpoint_v1(), live_frame);
-    assert_eq!(recovered.store.checkpoint_v1(), live_store);
-    assert_eq!(recovered.frame.step_state(handler)?, StepState::Asking);
-    assert_eq!(pending_ask(&mut runtime, handler)?, ask);
-    assert_eq!(scheduled_count(&case.events(&journal)?, action), 1);
+    try_assert_eq!(recovered.frame.checkpoint_v1(), live_frame)?;
+    try_assert_eq!(recovered.store.checkpoint_v1(), live_store)?;
+    try_assert_eq!(recovered.frame.step_state(handler)?, StepState::Asking)?;
+    try_assert_eq!(pending_ask(&mut runtime, handler)?, ask)?;
+    try_assert_eq!(scheduled_count(&case.events(&journal)?, action), 1)?;
     runtime.answer_ask(AskAnswer::new(
         ask,
         ask.answer_slot(),
@@ -167,18 +169,18 @@ fn started_handler_ask_reopens_before_group_continuation() -> TestResult {
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let completed = case.events(&journal)?;
     let join = together_join_step(&case.workflow)?;
-    assert!(completed.iter().any(
+    ensure!(completed.iter().any(
         |event| matches!(event, JournalEvent::StepSucceeded { run, step, .. } if *run == RUN && *step == join)
-    ));
-    assert!(
+    ))?;
+    ensure!(
         completed
             .iter()
             .any(|event| matches!(event, JournalEvent::RunFinished { run, .. } if *run == RUN))
-    );
-    assert_eq!(scheduled_count(&completed, action), 1);
+    )?;
+    try_assert_eq!(scheduled_count(&completed, action), 1)?;
     Ok(())
 }
 
@@ -226,11 +228,11 @@ fn assert_failure_cut(
         .position(|event| matches!(event, JournalEvent::ActionFailedEvent { run, step, attempt: 1, .. } if *run == RUN && *step == action))
         .ok_or("ActionFailed evidence missing")?;
     let route_evidence = events.get(failed.checked_add(1).ok_or("event index overflow")?);
-    assert_eq!(
+    try_assert_eq!(
         matches!(route_evidence, Some(JournalEvent::StepStarted { step, .. }) if *step == handler),
         started,
         "durable cut must match handler entry"
-    );
+    )?;
     Ok(())
 }
 

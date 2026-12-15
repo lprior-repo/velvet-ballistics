@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
 use vb_core::diagnostic::{CODE_REGISTRY, SymbolicCode};
 
 #[test]
@@ -9,11 +11,12 @@ fn symbolic_code_serialize_produces_json_string_of_symbolic_name()
         let code = SymbolicCode::from_static(entry.symbolic).ok_or("registered")?;
         let json = serde_json::to_string(&code)?;
         let expected = format!("\"{}\"", entry.symbolic);
-        assert_eq!(
-            json, expected,
+        try_assert_eq!(
+            json,
+            expected,
             "Serialize for '{}' must produce JSON string",
             entry.symbolic
-        );
+        )?;
     }
     Ok(())
 }
@@ -27,18 +30,19 @@ fn symbolic_code_serialize_never_outputs_numeric_format() -> Result<(), Box<dyn 
         .numeric_code()
         .ok_or("DUPLICATE_KEY must be registered")?;
     let numeric_fmt = format!("\"E{:04X}\"", num);
-    assert_ne!(
-        json, numeric_fmt,
+    try_assert_ne!(
+        json,
+        numeric_fmt,
         "Serialize must NOT produce numeric format '{}'",
         numeric_fmt
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn symbolic_code_deserialize_accepts_registered_name() -> Result<(), Box<dyn std::error::Error>> {
     let result: SymbolicCode = serde_json::from_str("\"DUPLICATE_KEY\"")?;
-    assert_eq!(result.as_str(), "DUPLICATE_KEY");
+    try_assert_eq!(result.as_str(), "DUPLICATE_KEY")?;
     Ok(())
 }
 
@@ -53,7 +57,7 @@ fn symbolic_code_deserialize_accepts_all_registered_names_sample()
                 entry.symbolic
             )
         })?;
-        assert_eq!(result.as_str(), entry.symbolic);
+        try_assert_eq!(result.as_str(), entry.symbolic)?;
     }
     Ok(())
 }
@@ -64,11 +68,12 @@ fn symbolic_code_serde_round_trip_all_registered_names() -> Result<(), Box<dyn s
         let code = SymbolicCode::from_static(entry.symbolic).ok_or("registered")?;
         let json = serde_json::to_string(&code)?;
         let deserialized: SymbolicCode = serde_json::from_str(&json)?;
-        assert_eq!(
-            deserialized, code,
+        try_assert_eq!(
+            deserialized,
+            code,
             "serde round-trip must preserve identity for '{}'",
             entry.symbolic
-        );
+        )?;
     }
     Ok(())
 }

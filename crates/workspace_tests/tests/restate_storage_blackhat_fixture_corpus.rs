@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use proptest::prelude::*;
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::{
@@ -156,11 +158,11 @@ fn known_good_journal_event_encodes_successfully() -> Result<(), String> {
     );
 
     let encoded = result.map_err(err)?;
-    assert!(!encoded.is_empty(), "encoded record should not be empty");
-    assert!(
+    ensure!(!encoded.is_empty(), "encoded record should not be empty")?;
+    ensure!(
         encoded.len() > RECORD_HEADER_BYTES,
         "encoded record should include payload"
-    );
+    )?;
     Ok(())
 }
 
@@ -180,9 +182,9 @@ fn known_good_journal_event_decodes_successfully() -> Result<(), String> {
         decode_record(&encoded, MAGIC_JOURNAL_EVENT, u32::MAX);
 
     let (envelope, decoded_event) = result.map_err(err)?;
-    assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT, "magic should match");
-    assert_eq!(decoded_event.run_id(), RunId::new(1), "run_id should match");
-    assert_eq!(decoded_event.seq(), EventSeq::new(0), "seq should match");
+    try_assert_eq!(envelope.magic, MAGIC_JOURNAL_EVENT, "magic should match")?;
+    try_assert_eq!(decoded_event.run_id(), RunId::new(1), "run_id should match")?;
+    try_assert_eq!(decoded_event.seq(), EventSeq::new(0), "seq should match")?;
     Ok(())
 }
 
@@ -209,10 +211,11 @@ fn known_good_journal_event_round_trips_identically() -> Result<(), String> {
     )
     .map_err(err)?;
 
-    assert_eq!(
-        encoded1, encoded2,
+    try_assert_eq!(
+        encoded1,
+        encoded2,
         "round-trip re-encode should produce identical bytes"
-    );
+    )?;
     Ok(())
 }
 
@@ -229,11 +232,11 @@ fn known_good_snapshot_envelope_encodes_successfully() -> Result<(), String> {
     );
 
     let encoded = result.map_err(err)?;
-    assert!(!encoded.is_empty(), "encoded snapshot should not be empty");
-    assert!(
+    ensure!(!encoded.is_empty(), "encoded snapshot should not be empty")?;
+    ensure!(
         encoded.len() > RECORD_HEADER_BYTES,
         "encoded snapshot should include payload"
-    );
+    )?;
     Ok(())
 }
 
@@ -253,9 +256,9 @@ fn known_good_snapshot_envelope_decodes_successfully() -> Result<(), String> {
         decode_record(&encoded, MAGIC_SNAPSHOT, MAX_SNAPSHOT_BYTES);
 
     let (envelope, decoded_snapshot) = result.map_err(err)?;
-    assert_eq!(envelope.magic, MAGIC_SNAPSHOT, "magic should match");
-    assert_eq!(decoded_snapshot.run, RunId::new(2), "run_id should match");
-    assert_eq!(decoded_snapshot.seq, EventSeq::new(100), "seq should match");
+    try_assert_eq!(envelope.magic, MAGIC_SNAPSHOT, "magic should match")?;
+    try_assert_eq!(decoded_snapshot.run, RunId::new(2), "run_id should match")?;
+    try_assert_eq!(decoded_snapshot.seq, EventSeq::new(100), "seq should match")?;
     Ok(())
 }
 
@@ -282,10 +285,11 @@ fn known_good_snapshot_envelope_round_trips_identically() -> Result<(), String> 
     )
     .map_err(err)?;
 
-    assert_eq!(
-        encoded1, encoded2,
+    try_assert_eq!(
+        encoded1,
+        encoded2,
         "snapshot round-trip re-encode should produce identical bytes"
-    );
+    )?;
     Ok(())
 }
 
@@ -311,10 +315,10 @@ fn header_crc_corruption_returns_checksum_mismatch() -> Result<(), String> {
     }
 
     let result = decode_record_header(&header, MAGIC_JOURNAL_EVENT, u32::MAX);
-    assert!(
+    ensure!(
         matches!(result, Err(JournalError::HeaderChecksumMismatch)),
         "header CRC corruption should yield HeaderChecksumMismatch, got: {result:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -337,10 +341,10 @@ fn payload_digest_corruption_returns_digest_mismatch() -> Result<(), String> {
 
     let result: Result<(RecordEnvelope, JournalEvent), JournalError> =
         decode_record(&encoded, MAGIC_JOURNAL_EVENT, u32::MAX);
-    assert!(
+    ensure!(
         matches!(result, Err(JournalError::PayloadDigestMismatch)),
         "payload digest corruption should yield PayloadDigestMismatch, got: {result:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -359,10 +363,10 @@ fn invalid_postcard_payload_returns_decode_failed() -> Result<(), String> {
     let result: Result<(RecordEnvelope, JournalEvent), JournalError> =
         decode_record(&encoded, MAGIC_JOURNAL_EVENT, u32::MAX);
 
-    assert!(
+    ensure!(
         matches!(result, Err(JournalError::PostcardDecodeFailed(_))),
         "postcard-invalid payload should yield PostcardDecodeFailed, got: {result:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -380,10 +384,10 @@ fn unknown_magic_bytes_return_bad_magic() -> Result<(), String> {
 
     let result = decode_record_header(&encoded, MAGIC_SNAPSHOT, u32::MAX);
 
-    assert!(
+    ensure!(
         matches!(result, Err(JournalError::BadMagic { .. })),
         "wrong expected magic should yield BadMagic, got: {result:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -408,10 +412,10 @@ fn unknown_record_kind_rejected_with_diagnostics() -> Result<(), String> {
     header[6..8].copy_from_slice(&invalid_kind.to_le_bytes());
 
     let result = decode_record_header(&header, MAGIC_JOURNAL_EVENT, u32::MAX);
-    assert!(
+    ensure!(
         matches!(result, Err(JournalError::UnknownRecordKind { kind }) if kind == 99),
         "unknown record kind should yield UnknownRecordKind {{ kind: 99 }}, got: {result:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -436,10 +440,10 @@ fn record_kind_family_mismatch_rejected_with_diagnostics() -> Result<(), String>
     header[6..8].copy_from_slice(&snapshot_kind.to_le_bytes());
 
     let result = decode_record_header(&header, MAGIC_JOURNAL_EVENT, u32::MAX);
-    assert!(
+    ensure!(
         matches!(result, Err(JournalError::RecordKindFamilyMismatch { magic, kind }) if magic == MAGIC_JOURNAL_EVENT && kind == 30),
         "kind/family mismatch should yield RecordKindFamilyMismatch, got: {result:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -459,10 +463,11 @@ fn corrupt_envelope_errors_include_diagnostics() -> Result<(), String> {
 
     match result {
         Err(JournalError::BadMagic { found }) => {
-            assert_eq!(
-                found, MAGIC_JOURNAL_EVENT,
+            try_assert_eq!(
+                found,
+                MAGIC_JOURNAL_EVENT,
                 "BadMagic found should be the actual magic"
-            );
+            )?;
         }
         other => return Err(format!("expected BadMagic, got: {other:?}")),
     }

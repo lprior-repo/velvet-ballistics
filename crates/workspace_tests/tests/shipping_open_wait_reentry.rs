@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 #[path = "shipping_open_wait_reentry/support.rs"]
 mod support;
 
@@ -107,7 +109,7 @@ fn repeat_reentry_open_wait_survives_fjall_cold_recovery() -> TestResult {
             u64::from(route_action_step.get()),
             64,
         )?;
-        assert_ne!(first_ticket, second_ticket);
+        try_assert_ne!(first_ticket, second_ticket)?;
         open.runtime
             .complete_action_with_output(second_ticket, action_output(route_output, 1)?)?;
         for _ in 0..64 {
@@ -123,16 +125,16 @@ fn repeat_reentry_open_wait_survives_fjall_cold_recovery() -> TestResult {
             }
         }
         let state = open.runtime.inspect_run_state(run)?;
-        assert_eq!(state.frame.pc(), wait_step);
-        assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting);
-        assert_eq!(
+        try_assert_eq!(state.frame.pc(), wait_step)?;
+        try_assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting)?;
+        try_assert_eq!(
             state.frame.read_slot(retained_input.slot)?,
             &SlotValue::List(retained_input.list)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             state.store.list(retained_input.list)?,
             &[SlotValue::I64(73)]
-        );
+        )?;
         frame_at_wait = state.frame.checkpoint_v1();
         store_at_wait = state.store.checkpoint_v1();
         baseline_events = events(&open.journal, run)?;
@@ -144,11 +146,11 @@ fn repeat_reentry_open_wait_survives_fjall_cold_recovery() -> TestResult {
             })
             .max()
             .ok_or("run has no durable StepStarted event")?;
-        assert!(
+        ensure!(
             wait_step < max_started_step,
             "reentry must suspend below historical maximum"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             baseline_events
                 .iter()
                 .filter(|event| matches!(
@@ -158,8 +160,8 @@ fn repeat_reentry_open_wait_survives_fjall_cold_recovery() -> TestResult {
                 .count(),
             2,
             "route action must execute once per repeat iteration"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             baseline_events
                 .iter()
                 .filter(|event| matches!(
@@ -169,61 +171,61 @@ fn repeat_reentry_open_wait_survives_fjall_cold_recovery() -> TestResult {
                 ))
                 .count(),
             2
-        );
-        assert!(
+        )?;
+        ensure!(
             baseline_events.iter().any(|event| matches!(
                 event,
                 JournalEvent::StepSucceeded { step, .. } if *step == repeat_check_step
             )),
             "first iteration must durably complete the higher RepeatCheck"
-        );
+        )?;
         let wait_started_attempt = baseline_events.iter().find_map(|event| match event {
             JournalEvent::StepStarted { step, attempt, .. } if *step == wait_step => Some(*attempt),
             _ => None,
         });
-        assert_eq!(
+        try_assert_eq!(
             wait_started_attempt,
             Some(1),
             "StepStarted identity for open wait marker {wait_step:?}"
-        );
+        )?;
     }
 
     let mut open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
-    assert_eq!(events(&open.journal, run)?, baseline_events);
+    try_assert_eq!(events(&open.journal, run)?, baseline_events)?;
     let product = open.runtime.recover_product(run)?;
     match &product {
-        RuntimeRecoveryProduct::Resumable(product) => assert_eq!(
+        RuntimeRecoveryProduct::Resumable(product) => try_assert_eq!(
             product.boundary_kind(),
             RecoveredRunBoundaryKind::OpenWaitEvent
-        ),
+        )?,
         other => return Err(format!("Repeat reentry recovered as {other:?}").into()),
     }
     open.runtime.recover_and_resume(run)?;
     open.runtime.tick_all()?;
     let state = open.runtime.inspect_run_state(run)?;
-    assert_eq!(state.frame.pc(), wait_step);
-    assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting);
-    assert_eq!(state.frame.read_slot(route_output)?, &SlotValue::I64(1));
-    assert_eq!(state.frame.read_taint(route_output)?, Taint::Clean);
-    assert_eq!(state.frame.checkpoint_v1(), frame_at_wait);
-    assert_eq!(state.store.checkpoint_v1(), store_at_wait);
+    try_assert_eq!(state.frame.pc(), wait_step)?;
+    try_assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting)?;
+    try_assert_eq!(state.frame.read_slot(route_output)?, &SlotValue::I64(1))?;
+    try_assert_eq!(state.frame.read_taint(route_output)?, Taint::Clean)?;
+    try_assert_eq!(state.frame.checkpoint_v1(), frame_at_wait)?;
+    try_assert_eq!(state.store.checkpoint_v1(), store_at_wait)?;
     let SlotValue::List(retained_list) = state.frame.read_slot(retained_input.slot)? else {
         return Err("restored retained input is not a list handle".into());
     };
-    assert_eq!(*retained_list, retained_input.list);
-    assert_eq!(state.store.list(*retained_list)?, &[SlotValue::I64(73)]);
+    try_assert_eq!(*retained_list, retained_input.list)?;
+    try_assert_eq!(state.store.list(*retained_list)?, &[SlotValue::I64(73)])?;
     let counters = open.runtime.counters_snapshot();
-    assert_eq!(counters.runs_submitted, 0);
-    assert_eq!(counters.runs_completed, 0);
-    assert_eq!(counters.runs_failed, 0);
-    assert_eq!(counters.steps_executed, 0);
-    assert_eq!(events(&open.journal, run)?, baseline_events);
+    try_assert_eq!(counters.runs_submitted, 0)?;
+    try_assert_eq!(counters.runs_completed, 0)?;
+    try_assert_eq!(counters.runs_failed, 0)?;
+    try_assert_eq!(counters.steps_executed, 0)?;
+    try_assert_eq!(events(&open.journal, run)?, baseline_events)?;
 
     open.runtime.tick_all()?;
     let state = open.runtime.inspect_run_state(run)?;
-    assert_eq!(state.frame.pc(), wait_step);
-    assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting);
-    assert_eq!(events(&open.journal, run)?, baseline_events);
+    try_assert_eq!(state.frame.pc(), wait_step)?;
+    try_assert_eq!(state.frame.step_state(wait_step)?, StepState::Waiting)?;
+    try_assert_eq!(events(&open.journal, run)?, baseline_events)?;
 
     let corruption_slot = baseline_events
         .iter()
@@ -256,14 +258,14 @@ fn repeat_reentry_open_wait_survives_fjall_cold_recovery() -> TestResult {
     )?;
     let prefix = events(&corrupted.journal, run)?;
     let prefix_len = prefix.len();
-    assert_eq!(
+    try_assert_eq!(
         baseline_events
             .iter()
             .take(prefix_len)
             .cloned()
             .collect::<Vec<_>>(),
         prefix
-    );
+    )?;
     let (corrupt_events, raw_before) = owned::append_corrupt_slot_taint(
         &corrupted.journal,
         run,
@@ -271,14 +273,14 @@ fn repeat_reentry_open_wait_survives_fjall_cold_recovery() -> TestResult {
         prefix_len,
         corruption_slot,
     )?;
-    assert_eq!(
+    try_assert_eq!(
         owned::slot_written_taint(&baseline_events, corruption_slot)?,
         Taint::Clean
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         owned::slot_written_taint(&corrupt_events, corruption_slot)?,
         Taint::Secret
-    );
+    )?;
     drop(corrupted.runtime);
     drop(corrupted.journal);
     drop(open.runtime);
@@ -289,28 +291,28 @@ fn repeat_reentry_open_wait_survives_fjall_cold_recovery() -> TestResult {
         RuntimePolicy::Strict,
         Durability::Strict,
     )?;
-    assert_eq!(cold.runtime.list_active_runs(64, None), Vec::new());
-    assert_eq!(
+    try_assert_eq!(cold.runtime.list_active_runs(64, None), Vec::new())?;
+    try_assert_eq!(
         cold.runtime
             .lookup_pending_action_ticket(run, u64::from(wait_step.get())),
         None
-    );
+    )?;
     match cold.runtime.recover_product(run) {
-        Err(vb_runtime::RuntimeError::Recovery { error }) => assert_eq!(
+        Err(vb_runtime::RuntimeError::Recovery { error }) => try_assert_eq!(
             error,
             "replay divergence at step StepIdx(8): capture differs from artifact replay"
-        ),
+        )?,
         other => return Err(format!("corrupt slot taint result: {other:?}").into()),
     }
-    assert_eq!(cold.runtime.list_active_runs(64, None), Vec::new());
-    assert_eq!(
+    try_assert_eq!(cold.runtime.list_active_runs(64, None), Vec::new())?;
+    try_assert_eq!(
         cold.runtime
             .lookup_pending_action_ticket(run, u64::from(wait_step.get())),
         None
-    );
-    assert_eq!(events(&cold.journal, run)?, corrupt_events);
+    )?;
+    try_assert_eq!(events(&cold.journal, run)?, corrupt_events)?;
     let raw_after = owned::raw_event_bytes(&cold.journal, run, &corrupt_events)?;
-    assert_eq!(raw_after, raw_before);
+    try_assert_eq!(raw_after, raw_before)?;
     Ok(())
 }
 

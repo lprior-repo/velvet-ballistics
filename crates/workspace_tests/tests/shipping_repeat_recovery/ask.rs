@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::{CompiledNodeKind as K, SlotValue, StepIdx, Taint};
 use vb_runtime::{runtime::Runtime, shard::AskAnswer};
 
@@ -31,36 +33,36 @@ fn repeat_ask_attempts_replay_counter_and_secret_result_taint() -> TestResult {
     }
     for _ in 0..128 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let events = journal.events_for_run_full(RUN)?;
     drop(runtime);
     drop(journal);
 
     let (journal, _runtime) = open(directory.path())?;
-    assert_eq!(journal.events_for_run_full(RUN)?, events);
-    assert_eq!(started(&events, nodes.body), 2);
-    assert_eq!(
+    try_assert_eq!(journal.events_for_run_full(RUN)?, events)?;
+    try_assert_eq!(started(&events, nodes.body), 2)?;
+    try_assert_eq!(
         counter_sequence(&events, nodes.attempt)?,
         vec![(2, 0), (2, 1), (2, 2)]
-    );
+    )?;
     let frame = replay(&events, &workflow)?
         .ok_or("ask repeat replay skipped")?
         .into_frame();
-    assert_eq!(frame.pc(), nodes.terminal);
-    assert_eq!(frame.read_slot(nodes.result)?, &SlotValue::I64(74));
-    assert_eq!(frame.read_taint(nodes.result)?, Taint::DerivedFromSecret);
+    try_assert_eq!(frame.pc(), nodes.terminal)?;
+    try_assert_eq!(frame.read_slot(nodes.result)?, &SlotValue::I64(74))?;
+    try_assert_eq!(frame.read_taint(nodes.result)?, Taint::DerivedFromSecret)?;
     Ok(())
 }
 
 fn loop_ask(runtime: &mut Runtime, ask: StepIdx) -> TestResult<vb_runtime::shard::AskTicket> {
     for _ in 0..128 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if let Some(ticket) = runtime.lookup_pending_ask_ticket(RUN, ask) {
             return Ok(ticket);
         }

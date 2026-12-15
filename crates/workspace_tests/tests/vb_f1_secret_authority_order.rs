@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::{CapabilitySet, RunId, RuntimePolicy};
 use vb_runtime::{
@@ -46,10 +48,10 @@ fn unknown_artifact_has_identical_rejection_for_available_and_missing_secrets() 
                 Box::default(),
             ),
         ] {
-            assert_eq!(result, Err(expected.clone()));
+            try_assert_eq!(result, Err(expected.clone()))?;
         }
-        assert_eq!(runtime.counters_snapshot().runs_submitted, 0);
-        assert_eq!(journal.snapshot()?, Vec::new());
+        try_assert_eq!(runtime.counters_snapshot().runs_submitted, 0)?;
+        try_assert_eq!(journal.snapshot()?, Vec::new())?;
 
         let mut shard = Shard::new_with_journal(config, journal.clone())?;
         shard.set_available_secret_names(names.into());
@@ -84,11 +86,11 @@ fn unknown_artifact_has_identical_rejection_for_available_and_missing_secrets() 
                 action_contracts: Box::default(),
             },
         ] {
-            assert_eq!(shard.enqueue(command), Err(expected.clone()));
-            assert_eq!(shard.status().command_queue_depth, 0);
+            try_assert_eq!(shard.enqueue(command), Err(expected.clone()))?;
+            try_assert_eq!(shard.status().command_queue_depth, 0)?;
         }
-        assert_eq!(shard.active_run_count(), 0);
-        assert_eq!(journal.snapshot()?, Vec::new());
+        try_assert_eq!(shard.active_run_count(), 0)?;
+        try_assert_eq!(journal.snapshot()?, Vec::new())?;
     }
     Ok(())
 }
@@ -122,14 +124,14 @@ fn accepted_artifact_capability_denial_precedes_presence_on_every_submit() -> Te
         RuntimePolicy::Strict,
         contracts.as_ref(),
     )?;
-    assert_eq!(
+    try_assert_eq!(
         vb_storage::admission::verify_accepted_artifact_for_policy(
             &artifact,
             RuntimePolicy::Strict
         )?
         .to_parts(),
         workflow.to_parts()
-    );
+    )?;
     let expected = RuntimeError::AdmissionCapabilityDenied {
         action: ActionId::new(0),
         required: required.clone(),
@@ -171,15 +173,15 @@ fn accepted_artifact_capability_denial_precedes_presence_on_every_submit() -> Te
                 contracts.clone(),
             ),
         ] {
-            assert_eq!(result, Err(expected.clone()));
+            try_assert_eq!(result, Err(expected.clone()))?;
         }
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_submitted, 0);
-        assert_eq!(journal.events_for_run_full(run)?, before);
-        assert!(matches!(
+        try_assert_eq!(runtime.counters_snapshot().runs_submitted, 0)?;
+        try_assert_eq!(journal.events_for_run_full(run)?, before)?;
+        ensure!(matches!(
             runtime.inspect_run_state(run),
             Err(RuntimeError::RunNotFound)
-        ));
+        ))?;
 
         let mut shard = Shard::new_with_journal(
             config,
@@ -217,11 +219,11 @@ fn accepted_artifact_capability_denial_precedes_presence_on_every_submit() -> Te
                 action_contracts: contracts.clone(),
             },
         ] {
-            assert_eq!(shard.enqueue(command), Err(expected.clone()));
-            assert_eq!(shard.command_queue_len(), 0);
+            try_assert_eq!(shard.enqueue(command), Err(expected.clone()))?;
+            try_assert_eq!(shard.command_queue_len(), 0)?;
         }
-        assert_eq!(shard.active_run_count(), 0);
-        assert_eq!(journal.events_for_run_full(run)?, before);
+        try_assert_eq!(shard.active_run_count(), 0)?;
+        try_assert_eq!(journal.events_for_run_full(run)?, before)?;
 
         if available {
             runtime.submit_direct_with_inputs_grants_and_contracts(
@@ -232,15 +234,15 @@ fn accepted_artifact_capability_denial_precedes_presence_on_every_submit() -> Te
                 contracts.clone(),
             )?;
             runtime.tick_all()?;
-            assert_eq!(runtime.counters_snapshot().runs_submitted, 1);
-            assert_eq!(
+            try_assert_eq!(runtime.counters_snapshot().runs_submitted, 1)?;
+            try_assert_eq!(
                 journal
                     .events_for_run_full(run)?
                     .iter()
                     .filter(|event| matches!(event, vb_storage::JournalEvent::RunAccepted { .. }))
                     .count(),
                 1
-            );
+            )?;
         }
     }
     Ok(())

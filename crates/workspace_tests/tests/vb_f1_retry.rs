@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "vb_f1_retry/support.rs"]
 mod support;
 use support::*;
@@ -20,41 +22,41 @@ fn runtime(
 #[test]
 fn yaml_retry_success_continues_once_without_retry_check() -> TestResult {
     let workflow = compile(3, "0ms", false)?;
-    assert_eq!(
+    try_assert_eq!(
         workflow.node(StepIdx::new(1)).ok_or("missing Do")?.retry,
         Some(CompiledRetryPolicy {
             max_attempts: 3,
             delay_ms: 0
         })
-    );
-    assert!(
+    )?;
+    ensure!(
         !workflow
             .to_parts()
             .nodes
             .iter()
             .any(|node| matches!(node.kind, CompiledNodeKind::RetryCheck { .. }))
-    );
+    )?;
     let journal = std::sync::Arc::new(VolatileRuntimeJournal::new());
     let mut runtime = runtime(journal.clone())?;
     submit(&mut runtime, workflow)?;
-    assert_eq!(ticket(&runtime)?.capacity, 3);
+    try_assert_eq!(ticket(&runtime)?.capacity, 3)?;
     succeed(&mut runtime)?;
     let events = journal.snapshot()?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, RuntimeJournalEvent::ActionScheduledTicket { .. }))
             .count(),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, RuntimeJournalEvent::RunFinished { .. }))
             .count(),
         1
-    );
-    assert!(matches!(runtime.lookup_pending_action_ticket(RUN, 1), None));
+    )?;
+    ensure!(runtime.lookup_pending_action_ticket(RUN, 1).is_none())?;
     Ok(())
 }
 
@@ -67,34 +69,34 @@ fn yaml_retry_preserves_key_and_stops_at_total_attempt_capacity() -> TestResult 
         let first = ticket(&runtime)?;
         for attempt in 1..=attempts {
             let current = ticket(&runtime)?;
-            assert_eq!(current.attempt, attempt);
-            assert_eq!(current.capacity, attempts);
-            assert_eq!(current.idempotency_key, first.idempotency_key);
+            try_assert_eq!(current.attempt, attempt)?;
+            try_assert_eq!(current.capacity, attempts)?;
+            try_assert_eq!(current.idempotency_key, first.idempotency_key)?;
             fail(&mut runtime, ActionFailureCode::Timeout)?;
         }
-        assert!(matches!(runtime.lookup_pending_action_ticket(RUN, 1), None));
+        ensure!(runtime.lookup_pending_action_ticket(RUN, 1).is_none())?;
         let events = journal.snapshot()?;
-        assert_eq!(
+        try_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, RuntimeJournalEvent::ActionScheduledTicket { .. }))
                 .count(),
             usize::from(attempts)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, RuntimeJournalEvent::RunFinished { .. }))
                 .count(),
             usize::from(handler)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, RuntimeJournalEvent::RunFailed { .. }))
                 .count(),
             usize::from(!handler)
-        );
+        )?;
     }
     Ok(())
 }
@@ -126,24 +128,24 @@ fn yaml_retry_transient_then_success_and_permanent_handler() -> TestResult {
         runtime.fail_action(ticket(&runtime)?, failure)?;
         runtime.tick_all()?;
         if !permanent {
-            assert_eq!(ticket(&runtime)?.attempt, 2);
+            try_assert_eq!(ticket(&runtime)?.attempt, 2)?;
             succeed(&mut runtime)?;
         }
         let events = journal.snapshot()?;
-        assert_eq!(
+        try_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, RuntimeJournalEvent::ActionScheduledTicket { .. }))
                 .count(),
             if permanent { 1 } else { 2 }
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(event, RuntimeJournalEvent::RunFinished { .. }))
                 .count(),
             1
-        );
+        )?;
     }
     Ok(())
 }
@@ -159,7 +161,7 @@ fn yaml_retry_delay_is_a_journaled_timer_before_next_action() -> TestResult {
         &[contract()?],
     )?;
     let parts = workflow.to_parts();
-    assert!(
+    ensure!(
         vb_core::budget::WholeWorkflowBudget::compute(
             &parts.nodes,
             parts.entry,
@@ -167,22 +169,22 @@ fn yaml_retry_delay_is_a_journaled_timer_before_next_action() -> TestResult {
         )?
         .max_timer_entries
             > 0
-    );
+    )?;
     submit(&mut runtime, workflow)?;
     fail(&mut runtime, ActionFailureCode::Timeout)?;
-    assert!(matches!(runtime.lookup_pending_action_ticket(RUN, 1), None));
+    ensure!(runtime.lookup_pending_action_ticket(RUN, 1).is_none())?;
     let timer = runtime.capture_timer_entry(RUN)?;
     let events = journal.events_for_run(RUN)?;
-    assert!(
+    ensure!(
         events
             .iter()
             .any(|event| matches!(event, JournalEvent::RetryTimerScheduled { .. }))
-    );
-    assert!(
+    )?;
+    ensure!(
         !events
             .iter()
             .any(|event| matches!(event, JournalEvent::WaitResolvedEvent { .. }))
-    );
+    )?;
     let start = std::time::Instant::now();
     while runtime.lookup_pending_action_ticket(RUN, 1).is_none()
         && start.elapsed() < std::time::Duration::from_secs(2)
@@ -190,12 +192,12 @@ fn yaml_retry_delay_is_a_journaled_timer_before_next_action() -> TestResult {
         runtime.tick_all()?;
     }
     let second = ticket(&runtime)?;
-    assert!(std::time::Instant::now() >= timer.deadline);
-    assert_eq!(second.attempt, 2);
-    assert!(matches!(
+    ensure!(std::time::Instant::now() >= timer.deadline)?;
+    try_assert_eq!(second.attempt, 2)?;
+    ensure!(matches!(
         runtime.capture_timer_entry(RUN),
         Err(RuntimeError::InvalidTimerFire)
-    ));
+    ))?;
     succeed(&mut runtime)?;
     let events = journal.events_for_run(RUN)?;
     let resolved = events
@@ -206,14 +208,14 @@ fn yaml_retry_delay_is_a_journaled_timer_before_next_action() -> TestResult {
         .iter()
         .rposition(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
         .ok_or("missing reschedule")?;
-    assert!(resolved < schedule);
-    assert_eq!(
+    ensure!(resolved < schedule)?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
             .count(),
         1
-    );
+    )?;
     Ok(())
 }
 
@@ -232,15 +234,15 @@ fn retry_timer_journal_capacity_rejection_preserves_original_ticket() -> TestRes
     let original = ticket(&runtime)?;
     let before = journal.snapshot()?;
     runtime.fail_action(original, ActionFailureCode::Timeout.into())?;
-    assert!(
+    ensure!(
         matches!(runtime.tick_all(), Err(RuntimeError::JournalFull { capacity: actual }) if actual == capacity.get())
-    );
-    assert_eq!(journal.snapshot()?, before);
-    assert_eq!(ticket(&runtime)?, original);
-    assert!(matches!(
+    )?;
+    try_assert_eq!(journal.snapshot()?, before)?;
+    try_assert_eq!(ticket(&runtime)?, original)?;
+    ensure!(matches!(
         runtime.capture_timer_entry(RUN),
         Err(RuntimeError::InvalidTimerFire)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -253,22 +255,22 @@ fn retry_timer_rejects_early_and_forged_authority_without_rescheduling() -> Test
     let entry = runtime.capture_timer_entry(RUN)?;
     let before = journal.snapshot()?;
     runtime.timer_entry_fired(entry)?;
-    assert!(matches!(
+    ensure!(matches!(
         runtime.tick_all(),
         Err(RuntimeError::InvalidTimerFire)
-    ));
-    assert_eq!(runtime.capture_timer_entry(RUN)?, entry);
+    ))?;
+    try_assert_eq!(runtime.capture_timer_entry(RUN)?, entry)?;
     let mut forged = entry;
     forged.generation = forged
         .generation
         .checked_add(1)
         .ok_or("generation overflow")?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.timer_entry_fired(forged),
         Err(RuntimeError::InvalidTimerFire)
-    );
-    assert_eq!(runtime.capture_timer_entry(RUN)?, entry);
-    assert_eq!(journal.snapshot()?, before);
-    assert!(matches!(runtime.lookup_pending_action_ticket(RUN, 1), None));
+    )?;
+    try_assert_eq!(runtime.capture_timer_entry(RUN)?, entry)?;
+    try_assert_eq!(journal.snapshot()?, before)?;
+    ensure!(runtime.lookup_pending_action_ticket(RUN, 1).is_none())?;
     Ok(())
 }

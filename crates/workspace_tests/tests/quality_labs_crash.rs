@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::num::NonZeroUsize;
 use std::path::Path;
 use std::process::Command;
@@ -57,11 +59,11 @@ fn exercise(test: &str, cut: Cut) -> TestResult {
         .args(["--exact", test, "--nocapture"])
         .env(CHILD_DB, db.path())
         .status()?;
-    assert_eq!(
+    try_assert_eq!(
         status.code(),
         Some(CRASH_EXIT),
         "child missed the append cut"
-    );
+    )?;
     let journal = Arc::new(FjallJournal::open(db.path(), None)?);
     let prefix = journal.events_for_run_full(RUN)?;
     let (ticket, output) = prefix
@@ -72,25 +74,25 @@ fn exercise(test: &str, cut: Cut) -> TestResult {
         })
         .ok_or("no durable dispatch")?;
     let completed = cut == Cut::Completed;
-    assert_eq!(
+    try_assert_eq!(
         prefix
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionCompletedEnvelope { .. }))
             .count(),
         usize::from(completed)
-    );
+    )?;
     let mut live = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
     live.recover_and_resume(RUN)?;
     live.tick_all()?;
     let pending = live.lookup_pending_action_ticket(RUN, u64::from(ticket.step.get()));
     if completed {
-        assert_eq!(pending, None, "durable output must not dispatch again");
+        try_assert_eq!(pending, None, "durable output must not dispatch again")?;
     } else {
-        assert_eq!(
+        try_assert_eq!(
             pending,
             Some(ticket),
             "recovery must preserve action authority"
-        );
+        )?;
         live.complete_action_with_output(ticket, outcome(output)?)?;
     }
     for _ in 0..12 {
@@ -99,23 +101,23 @@ fn exercise(test: &str, cut: Cut) -> TestResult {
             break;
         }
     }
-    assert_eq!(live.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(live.counters_snapshot().runs_completed, 1)?;
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()));
-    assert_eq!(
+    try_assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()))?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|e| matches!(e, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|e| matches!(e, JournalEvent::ActionCompletedEnvelope { .. }))
             .count(),
         1
-    );
+    )?;
     let value = events
         .iter()
         .find_map(|event| match event {
@@ -129,17 +131,17 @@ fn exercise(test: &str, cut: Cut) -> TestResult {
             _ => None,
         })
         .ok_or("completion did not preserve ticket, output slot and taint")?;
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<SlotValue>(value)?,
         SlotValue::I64(73)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
             .count(),
         1
-    );
+    )?;
     drop(live);
     check_replay(&journal, ticket)
 }
@@ -168,10 +170,10 @@ fn check_replay(journal: &FjallJournal, ticket: ActionTicket) -> TestResult {
     let mut tracker = ActionReplayTracker::new();
     let replay =
         recover_snapshot_plus_tail(&snapshot, &journal.events_for_run(RUN)?, &mut tracker, &abi)?;
-    assert_eq!(replay, after_admission);
-    assert!(full_tracker.has_completed(ticket.action, ticket.step));
-    assert!(tracker.has_completed(ticket.action, ticket.step));
-    assert!(!tracker.has_failed(ticket.action, ticket.step));
+    try_assert_eq!(replay, after_admission)?;
+    ensure!(full_tracker.has_completed(ticket.action, ticket.step))?;
+    ensure!(tracker.has_completed(ticket.action, ticket.step))?;
+    ensure!(!tracker.has_failed(ticket.action, ticket.step))?;
     Ok(())
 }
 

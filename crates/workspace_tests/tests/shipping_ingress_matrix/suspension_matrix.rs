@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::value::Taint;
 use vb_core::{CompiledNodeKind, RunId, RuntimePolicy, SlotValue};
 use vb_runtime::recovery::{RecoveredRunBoundaryKind, RuntimeRecoveryProduct};
@@ -62,23 +64,23 @@ fn on_error_handler_produces_terminal_value_after_step_failure() -> TestResult {
         .node(failing)
         .and_then(|node| node.routing.error.handler())
         .ok_or("missing handler")?;
-    assert_eq!(
+    try_assert_eq!(
         support::count_where(&durable, |event| matches!(
             event,
             vb_storage::JournalEvent::StepFailed { step, .. } if *step == failing
         )),
         1
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         support::count_where(&durable, |event| matches!(
             event,
             vb_storage::JournalEvent::StepSucceeded { step, .. } if *step == recovered
         )),
         1
-    );
-    assert_eq!(terminal(&durable, run)?.value, SlotValue::I64(7));
-    assert_eq!(open.runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(open.runtime.counters_snapshot().runs_failed, 0);
+    )?;
+    try_assert_eq!(terminal(&durable, run)?.value, SlotValue::I64(7))?;
+    try_assert_eq!(open.runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(open.runtime.counters_snapshot().runs_failed, 0)?;
     Ok(())
 }
 
@@ -96,21 +98,21 @@ fn cancel_suspended_wait_is_terminal_and_cold_rejected() -> TestResult {
         open.runtime.cancel_run(run)?;
         open.runtime.tick_all()?;
         let durable = events(&open.journal, run)?;
-        assert_eq!(
+        try_assert_eq!(
             support::count_where(&durable, |event| matches!(
                 event,
                 vb_storage::JournalEvent::RunCancelled { run: actual, .. } if *actual == run
             )),
             1
-        );
-        assert_eq!(open.runtime.counters_snapshot().runs_failed, 1);
-        assert_eq!(open.runtime.counters_snapshot().runs_completed, 0);
+        )?;
+        try_assert_eq!(open.runtime.counters_snapshot().runs_failed, 1)?;
+        try_assert_eq!(open.runtime.counters_snapshot().runs_completed, 0)?;
     }
     let open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
     let product = open.runtime.recover_product(run)?;
     match product {
         RuntimeRecoveryProduct::CannotResume(product) => {
-            assert_eq!(product.reason(), "terminal_state");
+            try_assert_eq!(product.reason(), "terminal_state")?;
         }
         other => return Err(format!("cancelled run recovered as {other:?}").into()),
     }
@@ -129,26 +131,26 @@ fn graceful_shutdown_preserves_waiting_boundary_and_recovery_finishes() -> TestR
         open.runtime.submit_compiled(run, workflow.clone())?;
         let _entry = tick_until_timer(&mut open.runtime, run)?;
         let report = open.runtime.shutdown_graceful()?;
-        assert_eq!(report.timers_released(), 1);
-        assert_eq!(report.remaining().pending_timer_count(), 1);
-        assert_eq!(report.remaining().active_run_count(), 1);
+        try_assert_eq!(report.timers_released(), 1)?;
+        try_assert_eq!(report.remaining().pending_timer_count(), 1)?;
+        try_assert_eq!(report.remaining().active_run_count(), 1)?;
     }
     let mut open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
     let durable = events(&open.journal, run)?;
-    assert_eq!(
+    try_assert_eq!(
         support::count_where(&durable, |event| matches!(
             event,
             vb_storage::JournalEvent::WaitScheduledEvent { run: actual, .. } if *actual == run
         )),
         1
-    );
+    )?;
     let product = open.runtime.recover_product(run)?;
     match &product {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(
+            try_assert_eq!(
                 product.boundary_kind(),
                 RecoveredRunBoundaryKind::WaitingTimer
-            );
+            )?;
         }
         other => return Err(format!("shutdown wait recovered as {other:?}").into()),
     }
@@ -157,7 +159,7 @@ fn graceful_shutdown_preserves_waiting_boundary_and_recovery_finishes() -> TestR
     open.runtime.timer_entry_fired(entry)?;
     tick_until_terminal(&mut open.runtime, run, 64)?;
     let durable = events(&open.journal, run)?;
-    assert_eq!(terminal(&durable, run)?.value, SlotValue::I64(42));
+    try_assert_eq!(terminal(&durable, run)?.value, SlotValue::I64(42))?;
     Ok(())
 }
 
@@ -174,17 +176,17 @@ fn journaled_durability_reopen_preserves_completed_terminal() -> TestResult {
         persist_artifact(&open.journal, &workflow, RuntimePolicy::Journaled, &[])?;
         open.runtime.submit_compiled(run, workflow.clone())?;
         tick_until_terminal(&mut open.runtime, run, 64)?;
-        assert_eq!(open.runtime.counters_snapshot().runs_completed, 1);
+        try_assert_eq!(open.runtime.counters_snapshot().runs_completed, 1)?;
         let _report = open.runtime.shutdown_graceful()?;
     }
     let open = open_runtime(dir.path(), RuntimePolicy::Journaled, Durability::Journaled)?;
     let durable = events(&open.journal, run)?;
     let result = terminal(&durable, run)?;
-    assert_eq!(result.value, SlotValue::I64(42));
-    assert_eq!(result.taint, Taint::Clean);
+    try_assert_eq!(result.value, SlotValue::I64(42))?;
+    try_assert_eq!(result.taint, Taint::Clean)?;
     match open.runtime.recover_product(run)? {
         RuntimeRecoveryProduct::CannotResume(product) => {
-            assert_eq!(product.reason(), "terminal_state");
+            try_assert_eq!(product.reason(), "terminal_state")?;
         }
         other => return Err(format!("journaled terminal recovered as {other:?}").into()),
     }
@@ -207,10 +209,10 @@ fn journaled_suspended_wait_recovers_and_finishes() -> TestResult {
     let mut open = open_runtime(dir.path(), RuntimePolicy::Journaled, Durability::Journaled)?;
     match open.runtime.recover_product(run)? {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(
+            try_assert_eq!(
                 product.boundary_kind(),
                 RecoveredRunBoundaryKind::WaitingTimer
-            );
+            )?;
         }
         other => return Err(format!("journaled wait recovered as {other:?}").into()),
     }
@@ -219,7 +221,7 @@ fn journaled_suspended_wait_recovers_and_finishes() -> TestResult {
     open.runtime.timer_entry_fired(entry)?;
     tick_until_terminal(&mut open.runtime, run, 64)?;
     let durable = events(&open.journal, run)?;
-    assert_eq!(terminal(&durable, run)?.value, SlotValue::I64(42));
+    try_assert_eq!(terminal(&durable, run)?.value, SlotValue::I64(42))?;
     assert_ordering(&durable, run)?;
     Ok(())
 }
@@ -251,17 +253,17 @@ fn ask_answer_taint_passes_through_finish() -> TestResult {
     ))?;
     tick_until_terminal(&mut open.runtime, run, 64)?;
     let durable = events(&open.journal, run)?;
-    assert_eq!(
+    try_assert_eq!(
         support::count_where(&durable, |event| matches!(
             event,
             vb_storage::JournalEvent::AskScheduledEvent { run: actual, step, .. }
                 if *actual == run && *step == ask_step
         )),
         1
-    );
+    )?;
     let result = terminal(&durable, run)?;
-    assert_eq!(result.value, SlotValue::I64(5));
-    assert_eq!(result.taint, Taint::DerivedFromSecret);
+    try_assert_eq!(result.value, SlotValue::I64(5))?;
+    try_assert_eq!(result.taint, Taint::DerivedFromSecret)?;
     assert_ordering(&durable, run)?;
     Ok(())
 }

@@ -6,10 +6,7 @@ struct FailingWriter;
 
 impl Write for FailingWriter {
     fn write(&mut self, _buf: &[u8]) -> Result<usize, std::io::Error> {
-        Err(std::io::Error::new(
-            std::io::ErrorKind::Other,
-            "write failed",
-        ))
+        Err(std::io::Error::other("write failed"))
     }
     fn flush(&mut self) -> Result<(), std::io::Error> {
         Ok(())
@@ -35,11 +32,11 @@ fn report_success_failing_write_returns_error() -> Result<(), String> {
     let Err(err_msg) = result else {
         return Err("expected write error from report_success".to_string());
     };
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         err_msg.contains("write error"),
         "Expected write error message. Got: {}",
         err_msg
-    );
+    )?;
     Ok(())
 }
 
@@ -50,10 +47,10 @@ fn report_results_failing_write_returns_error() -> Result<(), String> {
     let Err(err_msg) = result else {
         return Err("expected write error from report_results".to_string());
     };
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         err_msg.contains("write error"),
         "Expected write error message. Got: {}",
         err_msg
-    );
+    )?;
     Ok(())
 }

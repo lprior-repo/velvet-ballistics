@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -118,9 +120,9 @@ pub(super) fn fixture(run: RunId) -> TestResult<Case> {
     )?;
     runtime.activate_owned_submission(run, source_digest)?;
     let events = journal.events_for_run_full(run)?;
-    assert!(
+    ensure!(
         matches!(events.get(usize::try_from(ORIGIN_SEQ)?), Some(JournalEvent::RunBudgetOriginEvent { run: found, seq, .. }) if *found == run && seq.get() == ORIGIN_SEQ)
-    );
+    )?;
     drop(runtime);
     drop(journal);
     Ok(Case {
@@ -141,7 +143,7 @@ pub(super) fn rewrite_origin(case: &Case, mutation: OriginMutation) -> TestResul
         &event,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
     )?;
-    assert_eq!(vb_storage::journal::parse_event(&bytes)?, event);
+    try_assert_eq!(vb_storage::journal::parse_event(&bytes)?, event)?;
 
     let database = fjall::Database::builder(case.directory.path())
         .cache_size(1 << 20)

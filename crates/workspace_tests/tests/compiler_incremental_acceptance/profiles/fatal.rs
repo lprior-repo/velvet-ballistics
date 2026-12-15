@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 #[test]
 fn checked_first_success_treats_iteration_limit_as_fatal() -> Result<(), String> {
@@ -154,14 +156,14 @@ fn checked_first_success_treats_iteration_limit_as_fatal() -> Result<(), String>
         &granted,
         1,
     );
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(RuntimeEngineError::Core(
             CoreError::IterationLimitExceeded {
                 resource: "for_each_limit",
             }
         ))
-    );
+    )?;
     let mut replay_run = RunFrame::new(
         RunId::new(41_708),
         StepIdx::new(0),

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_compile::compile_workflow;
 use vb_core::engine::StepBudget;
 use vb_core::frame::RunFrame;
@@ -66,14 +68,14 @@ fn drive_signal(
 fn parallel_for_each_exhausts_the_drive_step_budget() -> Result<(), String> {
     let parallel = compile("2")?;
     let serial = compile("1")?;
-    assert_eq!(
+    try_assert_eq!(
         drive_signal(&parallel, &[1, 2, 3], 4)?,
         RuntimeSignal::StepBudgetExhausted
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         drive_signal(&serial, &[1, 2, 3], 4)?,
         RuntimeSignal::StepBudgetExhausted
-    );
+    )?;
     Ok(())
 }
 
@@ -129,7 +131,7 @@ fn drive(plan: &CompiledWorkflow, items: &[i64]) -> Result<Vec<i64>, String> {
 #[test]
 fn parallel_for_each_returns_ordered_owned_results() -> Result<(), String> {
     let plan = compile("2")?;
-    assert_eq!(drive(&plan, &[10, 20, 30])?, vec![10, 20, 30]);
+    try_assert_eq!(drive(&plan, &[10, 20, 30])?, vec![10, 20, 30])?;
     Ok(())
 }
 
@@ -137,15 +139,15 @@ fn parallel_for_each_returns_ordered_owned_results() -> Result<(), String> {
 fn at_once_one_and_raw_max_produce_identical_order() -> Result<(), String> {
     let serial = compile("1")?;
     let capped = compile("4294967295")?;
-    assert_eq!(drive(&serial, &[4, 5, 6])?, vec![4, 5, 6]);
-    assert_eq!(drive(&capped, &[4, 5, 6])?, vec![4, 5, 6]);
+    try_assert_eq!(drive(&serial, &[4, 5, 6])?, vec![4, 5, 6])?;
+    try_assert_eq!(drive(&capped, &[4, 5, 6])?, vec![4, 5, 6])?;
     Ok(())
 }
 
 #[test]
 fn zero_item_parallel_for_each_finishes_with_empty_list() -> Result<(), String> {
     let plan = compile("2")?;
-    assert_eq!(drive(&plan, &[])?, Vec::<i64>::new());
+    try_assert_eq!(drive(&plan, &[])?, Vec::<i64>::new())?;
     Ok(())
 }
 
@@ -154,8 +156,8 @@ fn repeated_activation_on_fresh_frames_is_deterministic() -> Result<(), String> 
     let plan = compile("3")?;
     let first = drive(&plan, &[7, 8])?;
     let second = drive(&plan, &[7, 8])?;
-    assert_eq!(first, vec![7, 8]);
-    assert_eq!(second, first);
+    try_assert_eq!(first, vec![7, 8])?;
+    try_assert_eq!(second, first)?;
     Ok(())
 }
 
@@ -223,8 +225,8 @@ fn replay_matches_runtime_for_parallel_for_each() -> Result<(), String> {
     let plan = compile("2")?;
     let runtime = drive(&plan, &[1, 2, 3])?;
     let replayed = replay(&plan, &[1, 2, 3])?;
-    assert_eq!(runtime, vec![1, 2, 3]);
-    assert_eq!(replayed, runtime);
+    try_assert_eq!(runtime, vec![1, 2, 3])?;
+    try_assert_eq!(replayed, runtime)?;
     Ok(())
 }
 
@@ -392,8 +394,8 @@ fn together_concurrent_drains_all_lane_results() -> Result<(), String> {
         3,
     )?;
     let (signal, values) = drive_ir(&plan)?;
-    assert!(matches!(signal, RuntimeSignal::Finished(_)));
-    assert_eq!(values, vec![SlotValue::I64(10), SlotValue::I64(20)]);
+    ensure!(matches!(signal, RuntimeSignal::Finished(_)))?;
+    try_assert_eq!(values, vec![SlotValue::I64(10), SlotValue::I64(20)])?;
     Ok(())
 }
 
@@ -409,7 +411,7 @@ fn first_success_returns_first_lane_value() -> Result<(), String> {
         3,
     )?;
     let (signal, _) = drive_ir(&plan)?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(10)));
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(10)))?;
     Ok(())
 }
 #[path = "parallel_for_each_runtime/budget_resume.rs"]

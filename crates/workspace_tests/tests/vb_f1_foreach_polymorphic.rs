@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 #[path = "vb_f1_foreach_polymorphic/runtime.rs"]
 mod runtime;
 
@@ -87,7 +89,7 @@ fn rejects(expression: &str, expected: CompileError) -> TestResult {
     let errors = compile_workflow(source(expression).as_bytes())
         .err()
         .ok_or("expected compile rejection")?;
-    assert_eq!(errors.0, vec![expected]);
+    try_assert_eq!(errors.0, vec![expected])?;
     Ok(())
 }
 

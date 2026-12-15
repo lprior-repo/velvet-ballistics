@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::{RUN, TestResult, budgets, cut, fixture};
 use vb_runtime::{RuntimeError, journal::RuntimeJournalEvent};
 use vb_storage::{EventSeq, FjallJournal, JournalEvent};
@@ -58,47 +60,47 @@ fn below_action_failure_budget_preserves_terminal_only_policy_cold() -> TestResu
             .ok_or("sequence overflow")?,
     );
     let charges = budgets::wire_charges(&fault, seq, &facts)?;
-    assert!(state.journal_bytes_written <= limit);
-    assert!(
+    ensure!(state.journal_bytes_written <= limit)?;
+    ensure!(
         state
             .journal_bytes_written
             .checked_add(*charges.first().ok_or("failure charge absent")?)
             .ok_or("charge overflow")?
             > limit
-    );
+    )?;
     live.fail_action(case.ticket, fixture::failure())?;
     live.tick_all()?;
-    assert!(
+    ensure!(
         matches!(fault.captured()?.1.as_slice(), [RuntimeJournalEvent::RunFailed { run, attempt }] if *run==RUN && *attempt==case.ticket.run_attempt)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         live.inspect_run_state(RUN).cloned(),
         Err(RuntimeError::RunNotFound)
-    );
-    assert_eq!(live.lookup_pending_action_ticket(RUN, 0), None);
-    assert_eq!(live.counters_snapshot().runs_failed, 1);
+    )?;
+    try_assert_eq!(live.lookup_pending_action_ticket(RUN, 0), None)?;
+    try_assert_eq!(live.counters_snapshot().runs_failed, 1)?;
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()));
-    assert_eq!(
+    try_assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()))?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|e| matches!(e, JournalEvent::ActionFailedEvent { .. }))
             .count(),
         0
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|e| matches!(e, JournalEvent::RunFailedEvent { .. }))
             .count(),
         1
-    );
-    assert_eq!(case.receipt(&journal)?, receipt);
+    )?;
+    try_assert_eq!(case.receipt(&journal)?, receipt)?;
     drop(live);
     drop(fault);
     drop(journal);
     let cold = FjallJournal::open(case.directory.path(), None)?;
-    assert_eq!(cold.events_for_run_full(RUN)?, events);
-    assert_eq!(case.receipt(&cold)?, receipt);
+    try_assert_eq!(cold.events_for_run_full(RUN)?, events)?;
+    try_assert_eq!(case.receipt(&cold)?, receipt)?;
     Ok(())
 }

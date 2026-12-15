@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::{CompiledNodeKind as K, RunId, RuntimePolicy, SlotValue};
 use vb_runtime::{
@@ -60,10 +62,10 @@ fn yaml_engine_accepts_successful_owned_backedge_after_recovery() -> TestResult 
         &vb_core::CapabilitySet::empty(),
         1,
     )?;
-    assert_eq!(
+    try_assert_eq!(
         signal,
         vb_runtime::engine::RuntimeSignal::Finished(SlotValue::I64(7))
-    );
+    )?;
     Ok(())
 }
 
@@ -95,17 +97,17 @@ fn exercise(yaml: &str, quantum: u64, expected_iterations: usize) -> TestResult<
     runtime.submit_direct(RunId::new(1), workflow)?;
     for _ in 0..256 {
         runtime.tick_all()?;
-        assert_eq!(
+        try_assert_eq!(
             runtime.counters_snapshot().runs_failed,
             0,
             "{:?}",
             journal.snapshot()?
-        );
+        )?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let events = journal.snapshot()?;
     let executed = u64::try_from(
         events
@@ -113,27 +115,27 @@ fn exercise(yaml: &str, quantum: u64, expected_iterations: usize) -> TestResult<
             .filter(|event| matches!(event, E::StepStarted { .. }))
             .count(),
     )?;
-    assert!(
+    ensure!(
         budget.max_total_steps >= executed,
         "budget {} < actual {executed}",
         budget.max_total_steps
-    );
-    assert!(budget.max_transitions >= executed);
-    assert!(budget.max_trace_events >= executed);
-    assert_eq!(
+    )?;
+    ensure!(budget.max_transitions >= executed)?;
+    ensure!(budget.max_trace_events >= executed)?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::StepFailed { step, .. } if *step == failed))
             .count(),
         expected_iterations
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::StepSucceeded { step, .. } if *step == handler))
             .count(),
         expected_iterations
-    );
+    )?;
     let results = events
         .iter()
         .filter_map(|event| match event {
@@ -141,7 +143,7 @@ fn exercise(yaml: &str, quantum: u64, expected_iterations: usize) -> TestResult<
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(results.len(), 1);
+    try_assert_eq!(results.len(), 1)?;
     let slot = results.first().ok_or("result slot")?;
     let encoded = events
         .iter()
@@ -155,10 +157,10 @@ fn exercise(yaml: &str, quantum: u64, expected_iterations: usize) -> TestResult<
             _ => None,
         })
         .ok_or("result write")?;
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<SlotValue>(encoded)?,
         SlotValue::I64(7)
-    );
+    )?;
     Ok(events)
 }
 
@@ -199,10 +201,10 @@ fn yaml_repeat_reexecutes_chained_local_recovery() -> TestResult {
         &vb_core::CapabilitySet::empty(),
         1,
     )?;
-    assert_eq!(
+    try_assert_eq!(
         signal,
         vb_runtime::engine::RuntimeSignal::Finished(SlotValue::I64(7))
-    );
+    )?;
     let events = evidence.drain();
     for step in workflow
         .to_parts()
@@ -211,8 +213,8 @@ fn yaml_repeat_reexecutes_chained_local_recovery() -> TestResult {
         .filter(|node| matches!(node.kind, K::EvalExpr { .. }))
         .map(|node| node.id)
     {
-        assert_eq!(events.iter().filter(|event| matches!(event, vb_runtime::engine::EvidenceEvent::StepFailed { step: failed, .. } if *failed == step)).count(), 2);
-        assert_eq!(frame.step_state(step)?, vb_core::StepState::Failed);
+        try_assert_eq!(events.iter().filter(|event| matches!(event, vb_runtime::engine::EvidenceEvent::StepFailed { step: failed, .. } if *failed == step)).count(), 2)?;
+        try_assert_eq!(frame.step_state(step)?, vb_core::StepState::Failed)?;
     }
     Ok(())
 }
@@ -248,7 +250,7 @@ fn yaml_parent_repeat_rearms_abandoned_together_after_outer_handler() -> TestRes
     for quantum in [1, 64] {
         let events = exercise(&yaml, quantum, 2)?;
         for bypassed in [join, bypassed] {
-            assert_eq!(
+            try_assert_eq!(
                 events
                     .iter()
                     .filter(
@@ -256,7 +258,7 @@ fn yaml_parent_repeat_rearms_abandoned_together_after_outer_handler() -> TestRes
                     )
                     .count(),
                 0
-            );
+            )?;
         }
     }
     Ok(())

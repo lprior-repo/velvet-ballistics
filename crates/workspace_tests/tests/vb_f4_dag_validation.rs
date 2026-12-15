@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 #[path = "support/issued_run_artifact.rs"]
 mod issued_run_artifact;
 use vb_core::input_validation::validate_input_value;
@@ -21,8 +23,8 @@ fn fixture() -> TestResult<(CompiledWorkflow, ValueStore, SlotValue)> {
         root = SlotValue::List(store.insert_list(Box::from([root, root]))?);
     }
     let cp = store.checkpoint_v1();
-    assert_eq!(cp.lists.len(), 20);
-    assert_eq!(cp.lists.iter().map(|list| list.len()).sum::<usize>(), 39);
+    try_assert_eq!(cp.lists.len(), 20)?;
+    try_assert_eq!(cp.lists.iter().map(|list| list.len()).sum::<usize>(), 39)?;
     Ok((workflow, store, root))
 }
 
@@ -30,7 +32,7 @@ fn fixture() -> TestResult<(CompiledWorkflow, ValueStore, SlotValue)> {
 fn twenty_list_dag_direct_validation() -> TestResult {
     let (workflow, store, root) = fixture()?;
     let declaration = workflow.input_slots().first().ok_or("input")?;
-    assert_eq!(
+    try_assert_eq!(
         validate_input_value(
             declaration,
             root,
@@ -38,7 +40,7 @@ fn twenty_list_dag_direct_validation() -> TestResult {
             Some(&store.checkpoint_v1())
         ),
         Ok(())
-    );
+    )?;
     Ok(())
 }
 
@@ -51,16 +53,16 @@ fn twenty_list_dag_public_bundle() -> TestResult {
         store.checkpoint_v1(),
         &workflow,
     );
-    assert_eq!(
+    try_assert_eq!(
         result
             .as_ref()
             .map(|_| ())
             .map_err(|error| format!("{error:?}")),
         Ok(())
-    );
+    )?;
     let bundle = result?;
-    assert_eq!(bundle.root(declaration.slot), Some((root, Taint::Clean)));
-    assert_eq!(bundle.checkpoint().lists, store.checkpoint_v1().lists);
+    try_assert_eq!(bundle.root(declaration.slot), Some((root, Taint::Clean)))?;
+    try_assert_eq!(bundle.checkpoint().lists, store.checkpoint_v1().lists)?;
     Ok(())
 }
 
@@ -128,10 +130,10 @@ fn twenty_list_dag_record_admission_and_restore() -> TestResult {
     let vb_storage::RetainedRunInputs::Owned(retained) = retained else {
         return Err("owned record expected".into());
     };
-    assert_eq!(postcard::to_allocvec(&retained)?, retained_bytes);
+    try_assert_eq!(postcard::to_allocvec(&retained)?, retained_bytes)?;
     let restored = retained.restore(&workflow)?;
-    assert_eq!(restored.root(declaration.slot), Some((root, Taint::Clean)));
-    assert_eq!(restored.checkpoint(), bundle.checkpoint());
+    try_assert_eq!(restored.root(declaration.slot), Some((root, Taint::Clean)))?;
+    try_assert_eq!(restored.checkpoint(), bundle.checkpoint())?;
     Ok(())
 }
 
@@ -141,7 +143,7 @@ fn defaults_pass_preserves_real_shared_list_dag() -> TestResult {
     let declaration = workflow.input_slots().first().ok_or("input")?;
     let mut checkpoint = store.checkpoint_v1();
     let before = checkpoint.clone();
-    assert_eq!(
+    try_assert_eq!(
         vb_core::input_schema::apply_input_schema_defaults(
             declaration.kind,
             &declaration.constraint,
@@ -150,8 +152,8 @@ fn defaults_pass_preserves_real_shared_list_dag() -> TestResult {
             &mut checkpoint
         ),
         Ok(Taint::Clean)
-    );
-    assert_eq!(checkpoint, before);
+    )?;
+    try_assert_eq!(checkpoint, before)?;
     Ok(())
 }
 

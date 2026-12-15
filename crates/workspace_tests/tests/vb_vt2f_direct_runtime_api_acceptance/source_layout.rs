@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::source_wait::SOURCE;
 use super::*;
 use vb_compile::compile_workflow;
@@ -10,13 +12,13 @@ fn compile(source: &str) -> Result<CompiledWorkflow, String> {
 fn numeric_vs_named_refs() -> Result<(), String> {
     let numeric_ask = SOURCE.replace("$alias", "0").replace("$steps.clock", "1");
     let compiled_numeric = compile(&numeric_ask)?;
-    assert_eq!(compiled_numeric.node_count(), 5);
+    try_assert_eq!(compiled_numeric.node_count(), 5)?;
 
     let wait_numeric = numeric_ask
         .replace("ask:", "wait:")
         .replace("prompt:", "event:");
     let compiled_wait = compile(&wait_numeric)?;
-    assert_eq!(compiled_wait.node_count(), 4);
+    try_assert_eq!(compiled_wait.node_count(), 4)?;
 
     let named_variants = vec![
         SOURCE.to_owned(),
@@ -30,20 +32,20 @@ fn numeric_vs_named_refs() -> Result<(), String> {
 
     for named_source in &named_variants {
         let compiled = compile(named_source)?;
-        assert_eq!(compiled.node_count(), compiled_numeric.node_count());
-        assert_eq!(compiled.to_parts().nodes, compiled_numeric.to_parts().nodes);
-        assert_eq!(compiled.slot_count(), compiled_numeric.slot_count());
+        try_assert_eq!(compiled.node_count(), compiled_numeric.node_count())?;
+        try_assert_eq!(compiled.to_parts().nodes, compiled_numeric.to_parts().nodes)?;
+        try_assert_eq!(compiled.slot_count(), compiled_numeric.slot_count())?;
 
         let wait_named = named_source
             .replace("ask:", "wait:")
             .replace("prompt:", "event:");
         let compiled_wait_named = compile(&wait_named)?;
-        assert_eq!(compiled_wait_named.node_count(), compiled_wait.node_count());
-        assert_eq!(
+        try_assert_eq!(compiled_wait_named.node_count(), compiled_wait.node_count())?;
+        try_assert_eq!(
             compiled_wait_named.to_parts().nodes,
             compiled_wait.to_parts().nodes
-        );
-        assert_eq!(compiled_wait_named.slot_count(), compiled_wait.slot_count());
+        )?;
+        try_assert_eq!(compiled_wait_named.slot_count(), compiled_wait.slot_count())?;
     }
 
     let baseline = compiled_numeric
@@ -54,8 +56,8 @@ fn numeric_vs_named_refs() -> Result<(), String> {
             prompt,
             timeout_slot,
         } => {
-            assert_eq!(*prompt, SlotIdx::new(0));
-            assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(1)));
+            try_assert_eq!(*prompt, SlotIdx::new(0))?;
+            try_assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(1)))?;
         }
         _ => return Err("baseline should be Ask node".into()),
     }
@@ -68,8 +70,8 @@ fn numeric_vs_named_refs() -> Result<(), String> {
             event,
             timeout_slot,
         } => {
-            assert_eq!(*event, SlotIdx::new(0));
-            assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(1)));
+            try_assert_eq!(*event, SlotIdx::new(0))?;
+            try_assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(1)))?;
         }
         _ => return Err("wait should be WaitEvent node".into()),
     }
@@ -81,15 +83,15 @@ fn numeric_vs_named_refs() -> Result<(), String> {
 fn absent_timeout_and_same_id_alias() -> Result<(), String> {
     let no_timeout = SOURCE.replace("      timeout: \"$steps.clock\"\n", "");
     let compiled = compile(&no_timeout)?;
-    assert_eq!(compiled.node_count(), 5);
+    try_assert_eq!(compiled.node_count(), 5)?;
     let node = compiled.node(StepIdx::new(2)).ok_or("missing node")?;
     match &node.kind {
         CompiledNodeKind::Ask {
             prompt,
             timeout_slot,
         } => {
-            assert_eq!(*prompt, SlotIdx::new(0));
-            assert_eq!(*timeout_slot, Deadline::Unset);
+            try_assert_eq!(*prompt, SlotIdx::new(0))?;
+            try_assert_eq!(*timeout_slot, Deadline::Unset)?;
         }
         _ => return Err("should be Ask node".into()),
     }
@@ -98,7 +100,7 @@ fn absent_timeout_and_same_id_alias() -> Result<(), String> {
         .replace("ask:", "wait:")
         .replace("prompt:", "event:");
     let compiled_wait = compile(&wait_no_timeout)?;
-    assert_eq!(compiled_wait.node_count(), 4);
+    try_assert_eq!(compiled_wait.node_count(), 4)?;
     let node_wait = compiled_wait
         .node(StepIdx::new(2))
         .ok_or("missing wait node")?;
@@ -107,8 +109,8 @@ fn absent_timeout_and_same_id_alias() -> Result<(), String> {
             event,
             timeout_slot,
         } => {
-            assert_eq!(*event, SlotIdx::new(0));
-            assert_eq!(*timeout_slot, Deadline::Unset);
+            try_assert_eq!(*event, SlotIdx::new(0))?;
+            try_assert_eq!(*timeout_slot, Deadline::Unset)?;
         }
         _ => return Err("should be WaitEvent node".into()),
     }
@@ -118,11 +120,11 @@ fn absent_timeout_and_same_id_alias() -> Result<(), String> {
         .replace("$alias", "$seed");
     let compiled_same = compile(&same_id_alias)?;
     let compiled_orig = compile(SOURCE)?;
-    assert_eq!(compiled_same.node_count(), compiled_orig.node_count());
-    assert_eq!(
+    try_assert_eq!(compiled_same.node_count(), compiled_orig.node_count())?;
+    try_assert_eq!(
         compiled_same.to_parts().nodes,
         compiled_orig.to_parts().nodes
-    );
+    )?;
 
     Ok(())
 }
@@ -134,7 +136,7 @@ fn input_and_vars_slot_allocation() -> Result<(), String> {
         .replace("$alias", "$input.num")
         .replace("$steps.clock", "$input.num");
     let compiled_input = compile(&input_source)?;
-    assert_eq!(compiled_input.node_count(), 5);
+    try_assert_eq!(compiled_input.node_count(), 5)?;
     let ask_node = compiled_input
         .node(StepIdx::new(2))
         .ok_or("missing ask node")?;
@@ -143,8 +145,8 @@ fn input_and_vars_slot_allocation() -> Result<(), String> {
             prompt,
             timeout_slot,
         } => {
-            assert_eq!(*prompt, SlotIdx::new(2));
-            assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(2)));
+            try_assert_eq!(*prompt, SlotIdx::new(2))?;
+            try_assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(2)))?;
         }
         _ => return Err("should be Ask node".into()),
     }
@@ -154,7 +156,7 @@ fn input_and_vars_slot_allocation() -> Result<(), String> {
         .replace("$alias", "$vars.num")
         .replace("$steps.clock", "$vars.num");
     let compiled_vars = compile(&vars_source)?;
-    assert_eq!(compiled_vars.node_count(), 6);
+    try_assert_eq!(compiled_vars.node_count(), 6)?;
     let ask_node_vars = compiled_vars
         .node(StepIdx::new(3))
         .ok_or("missing ask node")?;
@@ -163,8 +165,8 @@ fn input_and_vars_slot_allocation() -> Result<(), String> {
             prompt,
             timeout_slot,
         } => {
-            assert_eq!(*prompt, SlotIdx::new(2));
-            assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(2)));
+            try_assert_eq!(*prompt, SlotIdx::new(2))?;
+            try_assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(2)))?;
         }
         _ => return Err("should be Ask node".into()),
     }
@@ -173,7 +175,7 @@ fn input_and_vars_slot_allocation() -> Result<(), String> {
         .replace("ask:", "wait:")
         .replace("prompt:", "event:");
     let compiled_wait_input = compile(&wait_input)?;
-    assert_eq!(compiled_wait_input.node_count(), 4);
+    try_assert_eq!(compiled_wait_input.node_count(), 4)?;
     let wait_node = compiled_wait_input
         .node(StepIdx::new(2))
         .ok_or("missing wait node")?;
@@ -182,8 +184,8 @@ fn input_and_vars_slot_allocation() -> Result<(), String> {
             event,
             timeout_slot,
         } => {
-            assert_eq!(*event, SlotIdx::new(2));
-            assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(2)));
+            try_assert_eq!(*event, SlotIdx::new(2))?;
+            try_assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(2)))?;
         }
         _ => return Err("should be WaitEvent node".into()),
     }
@@ -192,7 +194,7 @@ fn input_and_vars_slot_allocation() -> Result<(), String> {
         .replace("ask:", "wait:")
         .replace("prompt:", "event:");
     let compiled_wait_vars = compile(&wait_vars)?;
-    assert_eq!(compiled_wait_vars.node_count(), 5);
+    try_assert_eq!(compiled_wait_vars.node_count(), 5)?;
     let wait_node_vars = compiled_wait_vars
         .node(StepIdx::new(3))
         .ok_or("missing wait node")?;
@@ -201,8 +203,8 @@ fn input_and_vars_slot_allocation() -> Result<(), String> {
             event,
             timeout_slot,
         } => {
-            assert_eq!(*event, SlotIdx::new(2));
-            assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(2)));
+            try_assert_eq!(*event, SlotIdx::new(2))?;
+            try_assert_eq!(*timeout_slot, Deadline::Slot(SlotIdx::new(2)))?;
         }
         _ => return Err("should be WaitEvent node".into()),
     }

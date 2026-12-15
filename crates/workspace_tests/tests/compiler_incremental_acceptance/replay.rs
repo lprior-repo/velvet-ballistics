@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use vb_core::replay::step::{ReplayAction, ReplayCollectStates, replay_step_with_collect};
 
@@ -81,9 +83,9 @@ fn replay_matches_public_runtime_values_and_taint_at_once_two() -> Result<(), St
     let input = [11, 22, 33];
     let runtime = run_with_repeated_budget(&workflow, &input, 10_000)?;
     let (replayed_values, replayed_taint) = replay_values(&workflow, &input)?;
-    assert_eq!(replayed_values, runtime.values);
-    assert_eq!(replayed_taint, runtime.result_taint);
-    assert_eq!(replayed_values, [11, 22, 33].map(SlotValue::I64));
-    assert_eq!(replayed_taint, Taint::Secret);
+    try_assert_eq!(replayed_values, runtime.values)?;
+    try_assert_eq!(replayed_taint, runtime.result_taint)?;
+    try_assert_eq!(replayed_values, [11, 22, 33].map(SlotValue::I64))?;
+    try_assert_eq!(replayed_taint, Taint::Secret)?;
     Ok(())
 }

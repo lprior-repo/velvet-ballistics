@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 #[path = "vb_vt2f_direct_runtime_api_acceptance/source_ask.rs"]
 mod source_ask;
 #[path = "vb_vt2f_direct_runtime_api_acceptance/source_layout.rs"]
@@ -224,15 +226,15 @@ fn test_direct_api_submit_to_finish_returns_result_and_taint() -> Result<(), Str
     let expected_value = SlotValue::Bool(true);
     let expected_bytes = encoded(&expected_value)?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("vt2f_finished", 0x21)?),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
 
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.list_active_runs(8, None), Vec::new());
-    assert_eq!(
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.list_active_runs(8, None), Vec::new())?;
+    try_assert_eq!(
         runtime.list_events(run),
         Ok(vec![
             TraceEvent::RunSubmitted { run },
@@ -251,7 +253,7 @@ fn test_direct_api_submit_to_finish_returns_result_and_taint() -> Result<(), Str
             },
             TraceEvent::RunFinished { run },
         ])
-    );
+    )?;
     let events = journal_events(&journal)?;
     let expected_slot_event = RuntimeJournalEvent::SlotWritten {
         run,
@@ -260,15 +262,15 @@ fn test_direct_api_submit_to_finish_returns_result_and_taint() -> Result<(), Str
         taint: Taint::Clean,
         extra: None,
     };
-    assert_eq!(events.contains(&expected_slot_event), true);
-    assert_eq!(
+    try_assert_eq!(events.contains(&expected_slot_event), true)?;
+    try_assert_eq!(
         events.contains(&RuntimeJournalEvent::RunFinished {
             run,
             result: SlotIdx::ZERO,
             attempt: 1,
         }),
         true
-    );
+    )?;
     Ok(())
 }
 
@@ -278,7 +280,7 @@ fn test_direct_api_inspect_known_and_unknown_run_returns_exact_state() -> Result
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1002);
     let absent = RunId::new(9002);
-    assert_eq!(
+    try_assert_eq!(
         submit_action_workflow(
             &runtime,
             run,
@@ -290,17 +292,17 @@ fn test_direct_api_inspect_known_and_unknown_run_returns_exact_state() -> Result
             )?
         ),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.snapshot_run(absent, 777),
         Ok(InspectResponse::NotFound {
             run: absent,
             correlation: 777
         })
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.snapshot_run(run, 778),
         Ok(InspectResponse::Found(vb_runtime::shard::InspectSnapshot {
             run,
@@ -308,19 +310,19 @@ fn test_direct_api_inspect_known_and_unknown_run_returns_exact_state() -> Result
             pc: StepIdx::ZERO,
             executed: 0,
         }))
-    );
-    assert_eq!(runtime.inspect_run(run, 779), Ok(()));
+    )?;
+    try_assert_eq!(runtime.inspect_run(run, 779), Ok(()))?;
     run_one_tick(&mut runtime)?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime
             .list_active_runs(8, None)
             .iter()
             .map(|summary| summary.run_id)
             .collect::<Vec<_>>(),
         vec![run]
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.take_inspect_response(run),
         Ok(Some(InspectResponse::Found(
             vb_runtime::shard::InspectSnapshot {
@@ -330,7 +332,7 @@ fn test_direct_api_inspect_known_and_unknown_run_returns_exact_state() -> Result
                 executed: 0,
             }
         )))
-    );
+    )?;
     Ok(())
 }
 
@@ -340,7 +342,7 @@ fn test_direct_api_cancel_known_run_records_cancellation() -> Result<(), String>
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1003);
-    assert_eq!(
+    try_assert_eq!(
         submit_action_workflow(
             &runtime,
             run,
@@ -352,33 +354,33 @@ fn test_direct_api_cancel_known_run_records_cancellation() -> Result<(), String>
             )?
         ),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     run_one_tick(&mut runtime)?;
 
-    assert_eq!(runtime.counters_snapshot().runs_failed, 1);
-    assert_eq!(runtime.list_active_runs(8, None), Vec::new());
-    assert_eq!(
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 1)?;
+    try_assert_eq!(runtime.list_active_runs(8, None), Vec::new())?;
+    try_assert_eq!(
         runtime.snapshot_run(run, 55),
         Ok(InspectResponse::NotFound {
             run,
             correlation: 55
         })
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         trace_events(&runtime, run)?.contains(&TraceEvent::RunCancelled { run }),
         true
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         journal_events(&journal)?.contains(&RuntimeJournalEvent::RunCancelled {
             run,
             reason: None,
             attempt: 1
         }),
         true
-    );
+    )?;
     Ok(())
 }
 
@@ -389,7 +391,7 @@ fn test_direct_api_action_completion_resumes_correct_run() -> Result<(), String>
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1004);
     let unrelated = RunId::new(2004);
-    assert_eq!(
+    try_assert_eq!(
         submit_action_workflow(
             &runtime,
             run,
@@ -401,8 +403,8 @@ fn test_direct_api_action_completion_resumes_correct_run() -> Result<(), String>
             )?
         ),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         submit_action_workflow(
             &runtime,
             unrelated,
@@ -414,7 +416,7 @@ fn test_direct_api_action_completion_resumes_correct_run() -> Result<(), String>
             )?
         ),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
     run_one_tick(&mut runtime)?;
     let unrelated_before = runtime.snapshot_run(unrelated, 44);
@@ -426,21 +428,21 @@ fn test_direct_api_action_completion_resumes_correct_run() -> Result<(), String>
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or("suspended action must have a runtime-issued ticket")?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.complete_action_with_output(ticket, action_output(expected_value, expected_taint)),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.snapshot_run(unrelated, 44), unrelated_before);
-    assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before);
-    assert_eq!(
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.snapshot_run(unrelated, 44), unrelated_before)?;
+    try_assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before)?;
+    try_assert_eq!(
         trace_events(&runtime, run)?.contains(&TraceEvent::ActionCompleted {
             run,
             step: StepIdx::ZERO
         }),
         true
-    );
+    )?;
     let expected_slot_event = RuntimeJournalEvent::SlotWritten {
         run,
         slot: SlotIdx::new(1),
@@ -448,21 +450,21 @@ fn test_direct_api_action_completion_resumes_correct_run() -> Result<(), String>
         taint: expected_taint,
         extra: None,
     };
-    assert_eq!(
+    try_assert_eq!(
         journal_events(&journal)?.contains(&expected_slot_event),
         true
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.complete_action_with_output(
             action_ticket(unrelated, ActionId::new(99)),
             action_output(SlotValue::I64(9), Taint::Clean)
         ),
         Err(RuntimeError::InvalidActionCompletion)
-    );
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert_eq!(runtime.snapshot_run(unrelated, 44), unrelated_before);
-    assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before);
+    )?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
+    try_assert_eq!(runtime.snapshot_run(unrelated, 44), unrelated_before)?;
+    try_assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before)?;
     Ok(())
 }
 
@@ -471,7 +473,7 @@ fn test_direct_api_action_failure_records_typed_failure() -> Result<(), String> 
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1005);
-    assert_eq!(
+    try_assert_eq!(
         submit_action_workflow(
             &runtime,
             run,
@@ -483,7 +485,7 @@ fn test_direct_api_action_failure_records_typed_failure() -> Result<(), String> 
             )?
         ),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
     let failure = ActionFailure {
         code: ActionFailureCode::Timeout,
@@ -496,19 +498,19 @@ fn test_direct_api_action_failure_records_typed_failure() -> Result<(), String> 
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or("suspended action must have a runtime-issued ticket")?;
-    assert_eq!(runtime.fail_action(ticket, failure), Ok(()));
+    try_assert_eq!(runtime.fail_action(ticket, failure), Ok(()))?;
     run_one_tick(&mut runtime)?;
 
-    assert_eq!(runtime.counters_snapshot().runs_failed, 1);
-    assert_eq!(runtime.counters_snapshot().runs_completed, 0);
-    assert_eq!(
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 0)?;
+    try_assert_eq!(
         trace_events(&runtime, run)?.contains(&TraceEvent::ActionFailed {
             run,
             step: StepIdx::ZERO,
             code: ActionFailureCode::Timeout,
         }),
         true
-    );
+    )?;
     Ok(())
 }
 
@@ -519,7 +521,7 @@ fn test_direct_api_action_failure_rejects_wrong_run_ticket_without_mutating_unre
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let unrelated = RunId::new(2505);
     let absent = RunId::new(9505);
-    assert_eq!(
+    try_assert_eq!(
         submit_action_workflow(
             &runtime,
             unrelated,
@@ -531,7 +533,7 @@ fn test_direct_api_action_failure_rejects_wrong_run_ticket_without_mutating_unre
             )?
         ),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
     let unrelated_before = runtime.snapshot_run(unrelated, 505);
     let unrelated_events_before = trace_events(&runtime, unrelated)?;
@@ -544,25 +546,25 @@ fn test_direct_api_action_failure_rejects_wrong_run_ticket_without_mutating_unre
         encoded_len: 0,
     };
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.fail_action(action_ticket(absent, ActionId::new(7)), failure),
         Ok(())
-    );
+    )?;
 
     let tick_result = runtime.tick_all();
 
-    assert_eq!(runtime.snapshot_run(unrelated, 505), unrelated_before);
-    assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before);
-    assert_eq!(runtime.counters_snapshot(), counters_before);
-    assert_eq!(
+    try_assert_eq!(runtime.snapshot_run(unrelated, 505), unrelated_before)?;
+    try_assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before)?;
+    try_assert_eq!(runtime.counters_snapshot(), counters_before)?;
+    try_assert_eq!(
         runtime
             .list_active_runs(8, None)
             .iter()
             .map(|summary| summary.run_id)
             .collect::<Vec<_>>(),
         vec![unrelated]
-    );
-    assert_eq!(tick_result, Err(RuntimeError::InvalidActionCompletion));
+    )?;
+    try_assert_eq!(tick_result, Err(RuntimeError::InvalidActionCompletion))?;
     Ok(())
 }
 
@@ -572,10 +574,10 @@ fn test_direct_api_answer_ask_resumes_suspended_run() -> Result<(), String> {
     let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1006);
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, ask_then_finish_workflow()?),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
     let answer_value = SlotValue::I64(6060);
     let answer_taint = Taint::DerivedFromSecret;
@@ -585,18 +587,18 @@ fn test_direct_api_answer_ask_resumes_suspended_run() -> Result<(), String> {
         .ok_or("suspended ask must have a runtime-issued ticket")?;
     let answer = ask_answer(ticket, answer_value, answer_taint);
 
-    assert_eq!(runtime.answer_ask(answer), Ok(()));
+    try_assert_eq!(runtime.answer_ask(answer), Ok(()))?;
     run_one_tick(&mut runtime)?;
 
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(
         trace_events(&runtime, run)?.contains(&TraceEvent::AskAnswered {
             run,
             step: StepIdx::new(2),
             slot: SlotIdx::new(2)
         }),
         true
-    );
+    )?;
     let expected_slot_event = RuntimeJournalEvent::SlotWritten {
         run,
         slot: SlotIdx::new(2),
@@ -604,17 +606,17 @@ fn test_direct_api_answer_ask_resumes_suspended_run() -> Result<(), String> {
         taint: answer_taint,
         extra: None,
     };
-    assert_eq!(
+    try_assert_eq!(
         journal_events(&journal)?.contains(&expected_slot_event),
         true
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.snapshot_run(run, 66),
         Ok(InspectResponse::NotFound {
             run,
             correlation: 66
         })
-    );
+    )?;
     Ok(())
 }
 
@@ -625,11 +627,11 @@ fn test_direct_api_answer_ask_rejects_stale_ticket_without_mutating_unrelated_ru
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let stale = RunId::new(1606);
     let unrelated = RunId::new(2606);
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(stale, ask_then_finish_workflow()?),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         submit_action_workflow(
             &runtime,
             unrelated,
@@ -641,28 +643,28 @@ fn test_direct_api_answer_ask_rejects_stale_ticket_without_mutating_unrelated_ru
             )?
         ),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
     let stale_ticket = runtime
         .lookup_pending_ask_ticket(stale, StepIdx::new(2))
         .ok_or("suspended ask must have a runtime-issued ticket")?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.answer_ask(ask_answer(
             stale_ticket,
             SlotValue::I64(6060),
             Taint::DerivedFromSecret,
         )),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
     run_one_tick(&mut runtime)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.snapshot_run(stale, 606),
         Ok(InspectResponse::NotFound {
             run: stale,
             correlation: 606
         })
-    );
+    )?;
     let unrelated_before = runtime.snapshot_run(unrelated, 607);
     let unrelated_events_before = trace_events(&runtime, unrelated)?;
     let active_before = runtime
@@ -672,26 +674,26 @@ fn test_direct_api_answer_ask_rejects_stale_ticket_without_mutating_unrelated_ru
         .collect::<Vec<_>>();
     let counters_before = runtime.counters_snapshot();
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.answer_ask(ask_answer(
             stale_ticket,
             SlotValue::I64(6060),
             Taint::DerivedFromSecret
         )),
         Err(RuntimeError::InvalidActionCompletion)
-    );
+    )?;
 
-    assert_eq!(runtime.snapshot_run(unrelated, 607), unrelated_before);
-    assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before);
-    assert_eq!(
+    try_assert_eq!(runtime.snapshot_run(unrelated, 607), unrelated_before)?;
+    try_assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before)?;
+    try_assert_eq!(
         runtime
             .list_active_runs(8, None)
             .iter()
             .map(|summary| summary.run_id)
             .collect::<Vec<_>>(),
         active_before
-    );
-    assert_eq!(runtime.counters_snapshot(), counters_before);
+    )?;
+    try_assert_eq!(runtime.counters_snapshot(), counters_before)?;
     Ok(())
 }
 
@@ -703,11 +705,11 @@ fn test_direct_api_answer_ask_rejects_stale_ticket_when_terminal_trace_was_evict
             .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let stale = RunId::new(1616);
     let unrelated = RunId::new(2616);
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(stale, ask_then_finish_workflow()?),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         submit_action_workflow(
             &runtime,
             unrelated,
@@ -719,32 +721,32 @@ fn test_direct_api_answer_ask_rejects_stale_ticket_when_terminal_trace_was_evict
             )?
         ),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
     let stale_ticket = runtime
         .lookup_pending_ask_ticket(stale, StepIdx::new(2))
         .ok_or("suspended ask must have a runtime-issued ticket")?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.answer_ask(ask_answer(
             stale_ticket,
             SlotValue::I64(6160),
             Taint::DerivedFromSecret,
         )),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
     run_one_tick(&mut runtime)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.snapshot_run(stale, 616),
         Ok(InspectResponse::NotFound {
             run: stale,
             correlation: 616
         })
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         trace_events(&runtime, stale)?,
         vec![TraceEvent::RunSubmitted { run: stale }]
-    );
+    )?;
     let unrelated_before = runtime.snapshot_run(unrelated, 617);
     let unrelated_events_before = trace_events(&runtime, unrelated)?;
     let active_before = runtime
@@ -760,18 +762,18 @@ fn test_direct_api_answer_ask_rejects_stale_ticket_when_terminal_trace_was_evict
         Taint::DerivedFromSecret,
     ));
 
-    assert_eq!(answer_result, Err(RuntimeError::InvalidActionCompletion));
-    assert_eq!(runtime.snapshot_run(unrelated, 617), unrelated_before);
-    assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before);
-    assert_eq!(
+    try_assert_eq!(answer_result, Err(RuntimeError::InvalidActionCompletion))?;
+    try_assert_eq!(runtime.snapshot_run(unrelated, 617), unrelated_before)?;
+    try_assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before)?;
+    try_assert_eq!(
         runtime
             .list_active_runs(8, None)
             .iter()
             .map(|summary| summary.run_id)
             .collect::<Vec<_>>(),
         active_before
-    );
-    assert_eq!(runtime.counters_snapshot(), counters_before);
+    )?;
+    try_assert_eq!(runtime.counters_snapshot(), counters_before)?;
     Ok(())
 }
 
@@ -781,10 +783,10 @@ fn test_direct_api_answer_ask_rejects_answer_slot_mismatch_without_mutating_unre
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let unrelated = RunId::new(2607);
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(unrelated, ask_then_finish_workflow()?),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
     let ticket = runtime
         .lookup_pending_ask_ticket(unrelated, StepIdx::new(2))
@@ -800,23 +802,23 @@ fn test_direct_api_answer_ask_rejects_answer_slot_mismatch_without_mutating_unre
 
     let mut invalid_answer = ask_answer(ticket, SlotValue::I64(6061), Taint::Clean);
     invalid_answer.answer_slot = SlotIdx::new(1);
-    assert_eq!(
+    try_assert_eq!(
         runtime.answer_ask(invalid_answer),
         Err(RuntimeError::InvalidActionCompletion)
-    );
+    )?;
 
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert_eq!(runtime.snapshot_run(unrelated, 608), unrelated_before);
-    assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before);
-    assert_eq!(
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
+    try_assert_eq!(runtime.snapshot_run(unrelated, 608), unrelated_before)?;
+    try_assert_eq!(trace_events(&runtime, unrelated)?, unrelated_events_before)?;
+    try_assert_eq!(
         runtime
             .list_active_runs(8, None)
             .iter()
             .map(|summary| summary.run_id)
             .collect::<Vec<_>>(),
         active_before
-    );
-    assert_eq!(runtime.counters_snapshot(), counters_before);
+    )?;
+    try_assert_eq!(runtime.counters_snapshot(), counters_before)?;
     Ok(())
 }
 
@@ -826,14 +828,14 @@ fn test_direct_api_list_events_and_drain_trace_have_exact_semantics() -> Result<
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run_a = RunId::new(1007);
     let run_b = RunId::new(2007);
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run_a, finished_workflow("vt2f_finished", 0x21)?),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.submit_direct(run_b, finished_workflow("vt2f_finished", 0x21)?),
         Ok(())
-    );
+    )?;
     run_one_tick(&mut runtime)?;
     run_one_tick(&mut runtime)?;
 
@@ -843,12 +845,12 @@ fn test_direct_api_list_events_and_drain_trace_have_exact_semantics() -> Result<
     let drained = runtime.drain_trace();
     let post_drain = runtime.drain_trace();
 
-    assert_eq!(first_a, second_a);
-    assert_eq!(first_a.iter().all(|event| event.run_id() == run_a), true);
-    assert_eq!(first_b.iter().all(|event| event.run_id() == run_b), true);
-    assert_eq!(count_events_for_run(&drained, run_a), first_a.len());
-    assert_eq!(count_events_for_run(&drained, run_b), first_b.len());
-    assert_eq!(post_drain, Vec::new());
+    try_assert_eq!(first_a, second_a)?;
+    try_assert_eq!(first_a.iter().all(|event| event.run_id() == run_a), true)?;
+    try_assert_eq!(first_b.iter().all(|event| event.run_id() == run_b), true)?;
+    try_assert_eq!(count_events_for_run(&drained, run_a), first_a.len())?;
+    try_assert_eq!(count_events_for_run(&drained, run_b), first_b.len())?;
+    try_assert_eq!(post_drain, Vec::new())?;
     Ok(())
 }
 
@@ -857,31 +859,31 @@ fn test_direct_api_health_and_shutdown_equivalent_behavior() -> Result<(), Strin
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(1008);
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("vt2f_finished", 0x21)?),
         Ok(())
-    );
+    )?;
     let pre_metrics = runtime.collect_metrics();
 
-    assert_eq!(pre_metrics.runs_active, 0);
-    assert_eq!(
+    try_assert_eq!(pre_metrics.runs_active, 0)?;
+    try_assert_eq!(
         pre_metrics
             .shards
             .first()
             .map(|shard| shard.command_queue_depth),
         Some(1)
-    );
-    assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
+    )?;
+    try_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()))?;
 
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.tick_all(), Ok(false));
-    assert_eq!(runtime.tick_all(), Ok(false));
-    assert_eq!(
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.tick_all(), Ok(false))?;
+    try_assert_eq!(runtime.tick_all(), Ok(false))?;
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(9008), finished_workflow("vt2f_finished", 0x21)?),
         Err(RuntimeError::ShutdownInProgress)
-    );
-    assert_eq!(runtime.tick_all(), Ok(false));
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 1);
+    )?;
+    try_assert_eq!(runtime.tick_all(), Ok(false))?;
+    try_assert_eq!(runtime.counters_snapshot().runs_submitted, 1)?;
     Ok(())
 }
 
@@ -895,12 +897,12 @@ fn test_direct_api_rejects_submission_when_accepted_artifact_required() -> Resul
 
     let submission = runtime.submit_direct(run, workflow);
 
-    assert_eq!(
+    try_assert_eq!(
         submission,
         Err(RuntimeError::AdmissionArtifactNotFound { digest }),
         "SCN-VT2F-009 master/code drift: master lines 3310-3345 require AdmissionRequired-equivalent rejection before raw direct execution; current public submit_direct must not accept run {run:?} without accepted artifact"
-    );
-    assert_eq!(runtime.list_active_runs(8, None), Vec::new());
+    )?;
+    try_assert_eq!(runtime.list_active_runs(8, None), Vec::new())?;
     Ok(())
 }
 

@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "support/issued_run_artifact.rs"]
 mod issued_run_artifact;
 
@@ -89,7 +91,7 @@ fn commit_secret(path: &std::path::Path, owned: bool) -> TestResult {
     };
     let journal = FjallJournal::open(path, None)?;
     journal.commit_run_submission(&submission, RuntimePolicy::Strict)?;
-    assert_eq!(journal.events_for_run_full(RUN)?.len(), 4);
+    try_assert_eq!(journal.events_for_run_full(RUN)?.len(), 4)?;
     Ok(())
 }
 
@@ -99,10 +101,10 @@ fn reopen_and_finish_secret(owned: bool) -> TestResult {
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let mut runtime = runtime(journal.clone())?;
     let product = runtime.recover_product(RUN)?;
-    assert!(matches!(
+    ensure!(matches!(
         product,
         vb_runtime::recovery::RuntimeRecoveryProduct::Resumable(_)
-    ));
+    ))?;
     runtime.recover_and_resume(RUN)?;
     let mut observations = [CompletionObservationSlot::default()];
     let outcome = runtime
@@ -112,18 +114,18 @@ fn reopen_and_finish_secret(owned: bool) -> TestResult {
     outcome
         .observation
         .map_err(|e| format!("observation conflict: {e:?}"))?;
-    assert_eq!(
+    try_assert_eq!(
         observations
             .first()
             .and_then(|slot| slot.first)
             .ok_or("completion")?
             .result,
         CompletionValueObservation::Restricted
-    );
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
-    assert_eq!(journal.events_for_run_full(RUN)?.iter().filter(|event|
-        matches!(event, vb_storage::JournalEvent::RunFinished { run, .. } if *run == RUN)).count(), 1);
+    )?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?.iter().filter(|event|
+        matches!(event, vb_storage::JournalEvent::RunFinished { run, .. } if *run == RUN)).count(), 1)?;
     Ok(())
 }
 

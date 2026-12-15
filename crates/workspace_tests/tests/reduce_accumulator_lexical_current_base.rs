@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_compile::{CompileError, compile_workflow};
 use vb_core::{
     CapabilitySet, RunId, SlotIdx, SlotValue, StepBudget, Taint, ValueStore, new_run_frame,
@@ -53,30 +55,30 @@ fn assert_run_value(source: &str, input: &[i64], expected: SlotValue) -> TestRes
         1,
     )
     .map_err(|error| format!("execution failed: {error:?}"))?;
-    assert_eq!(signal, RuntimeSignal::Finished(expected));
-    assert_eq!(
+    try_assert_eq!(signal, RuntimeSignal::Finished(expected))?;
+    try_assert_eq!(
         *frame
             .read_slot(SlotIdx::new(8))
             .map_err(|error| format!("input slot: {error:?}"))?,
         SlotValue::List(list)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         frame
             .read_taint(SlotIdx::new(8))
             .map_err(|error| format!("input taint: {error:?}"))?,
         Taint::DerivedFromSecret
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         store
             .list(list)
             .map_err(|error| format!("input list: {error:?}"))?,
         values.as_slice()
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         postcard::to_allocvec(&workflow.to_parts())
             .map_err(|error| format!("IR encoding failed: {error:?}"))?,
         original_ir
-    );
+    )?;
     Ok(())
 }
 
@@ -110,10 +112,10 @@ fn accumulator_binding_does_not_escape_the_reduce_body() -> TestResult {
         Err(errors) => errors,
         Ok(_) => return Err("body-local accumulator escaped".into()),
     };
-    assert!(errors.0.iter().any(|error| matches!(
+    ensure!(errors.0.iter().any(|error| matches!(
         error,
         CompileError::UnknownReferenceName { kind: "output", name, .. } if name.as_ref() == "total"
-    )));
+    )))?;
     Ok(())
 }
 
@@ -123,13 +125,13 @@ fn accumulator_expression_preserves_the_initial_integer_type() -> TestResult {
         Err(errors) => errors,
         Ok(_) => return Err("reduce accepted a changing accumulator type".into()),
     };
-    assert!(errors.0.iter().any(|error| matches!(
+    ensure!(errors.0.iter().any(|error| matches!(
         error,
         CompileError::StepFieldShape {
             field: "reduce.steps",
             ..
         }
-    )));
+    )))?;
     Ok(())
 }
 
@@ -154,11 +156,11 @@ fn global_output_and_step_name_ambiguity_remains_an_error() -> TestResult {
         Err(errors) => errors,
         Ok(_) => return Err("global ambiguous reference was accepted".into()),
     };
-    assert!(errors.0.iter().any(|error| matches!(
+    ensure!(errors.0.iter().any(|error| matches!(
         error,
         CompileError::ExpressionLoweringUnsupported { feature }
             if feature.contains("ambiguous reference")
-    )));
+    )))?;
     Ok(())
 }
 
@@ -173,12 +175,12 @@ fn with_typed_list_input(source: String) -> String {
 fn assert_sum_control_compiles(source: &str) -> TestResult {
     let workflow = compile_workflow(source.as_bytes())
         .map_err(|error| format!("sum list control failed compilation: {error:?}"))?;
-    assert!(workflow.to_parts().expressions.iter().any(|program| {
+    ensure!(workflow.to_parts().expressions.iter().any(|program| {
         program
             .ops
             .iter()
             .any(|op| matches!(op, vb_core::ExprOp::Sum))
-    }));
+    }))?;
     Ok(())
 }
 
@@ -187,14 +189,14 @@ fn assert_exact_list_i64_mismatch(source: &str) -> TestResult {
         Err(errors) => errors,
         Ok(_) => return Err("sum accepted a statically known i64 argument".into()),
     };
-    assert!(matches!(
+    ensure!(matches!(
         errors.0.as_slice(),
         [CompileError::TypeMismatch {
             field: "set.value",
             expected: "list",
             found: "i64",
         }]
-    ));
+    ))?;
     Ok(())
 }
 
@@ -287,12 +289,12 @@ fn assert_numeric_do_reduce(input: &[i64], completions: &[i64], expected: i64) -
         .iter()
         .filter(|node| matches!(node.kind, vb_core::CompiledNodeKind::Do { .. }))
         .collect::<Vec<_>>();
-    assert_eq!(bodies.len(), 1);
+    try_assert_eq!(bodies.len(), 1)?;
     let body = bodies.first().ok_or("numeric Do body missing")?;
-    assert!(
+    ensure!(
         matches!(body.kind, vb_core::CompiledNodeKind::Do { action, input }
         if action == vb_core::ActionId::new(0) && input == SlotIdx::new(1))
-    );
+    )?;
     let action_output = body.output.slot().ok_or("numeric Do output missing")?;
     let accumulator = parts
         .nodes
@@ -328,7 +330,7 @@ fn assert_numeric_do_reduce(input: &[i64], completions: &[i64], expected: i64) -
     frame
         .write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(7), Taint::Clean)
         .map_err(|error| error.to_string())?;
-    assert_eq!(input.len(), completions.len());
+    try_assert_eq!(input.len(), completions.len())?;
     let contracts = [numeric_do_contract()?];
     let mut signal = drive_numeric_reduce(&workflow, &mut frame, &mut store, &contracts)?;
     let mut previous = 10;
@@ -337,21 +339,21 @@ fn assert_numeric_do_reduce(input: &[i64], completions: &[i64], expected: i64) -
             RuntimeSignal::AwaitingAction(ticket) => ticket,
             other => return Err(format!("expected numeric Do suspension, got {other:?}")),
         };
-        assert_eq!(ticket.run, run);
-        assert_eq!(ticket.step, body.id);
-        assert_eq!(ticket.action, vb_core::ActionId::new(0));
-        assert_eq!(
+        try_assert_eq!(ticket.run, run)?;
+        try_assert_eq!(ticket.step, body.id)?;
+        try_assert_eq!(ticket.action, vb_core::ActionId::new(0))?;
+        try_assert_eq!(
             *frame
                 .read_slot(accumulator)
                 .map_err(|error| error.to_string())?,
             SlotValue::I64(previous)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             frame
                 .step_state(body.id)
                 .map_err(|error| error.to_string())?,
             vb_core::StepState::Running
-        );
+        )?;
         let payload =
             postcard::to_allocvec(&SlotValue::I64(*value)).map_err(|error| error.to_string())?;
         let output = vb_core::action::ActionOutputReady {
@@ -369,42 +371,42 @@ fn assert_numeric_do_reduce(input: &[i64], completions: &[i64], expected: i64) -
             contracts.first().ok_or("action contract missing")?,
         )
         .map_err(|error| format!("numeric Do completion failed: {error:?}"))?;
-        assert_eq!(continued, vb_core::EngineSignal::Continue);
-        assert!(
+        try_assert_eq!(continued, vb_core::EngineSignal::Continue)?;
+        ensure!(
             matches!(event, vb_core::action::ActionJournalEvent::Completed { ticket: actual, output, .. }
             if actual == ticket && output.value == SlotValue::I64(*value) && output.output_slot == action_output)
-        );
-        assert_eq!(frame.pc(), next);
-        assert_eq!(
+        )?;
+        try_assert_eq!(frame.pc(), next)?;
+        try_assert_eq!(
             frame
                 .step_state(body.id)
                 .map_err(|error| error.to_string())?,
             vb_core::StepState::Succeeded
-        );
+        )?;
         previous = *value;
         signal = drive_numeric_reduce(&workflow, &mut frame, &mut store, &contracts)?;
     }
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(expected)));
-    assert_eq!(
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(expected)))?;
+    try_assert_eq!(
         *frame
             .read_slot(SlotIdx::new(8))
             .map_err(|error| error.to_string())?,
         SlotValue::List(list)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         frame
             .read_taint(SlotIdx::new(8))
             .map_err(|error| error.to_string())?,
         Taint::DerivedFromSecret
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         store.list(list).map_err(|error| error.to_string())?,
         values.as_slice()
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         postcard::to_allocvec(&workflow.to_parts()).map_err(|error| error.to_string())?,
         original_ir
-    );
+    )?;
     Ok(())
 }
 
@@ -441,12 +443,12 @@ fn assert_typed_taint(
     frame: &mut vb_core::RunFrame,
     accumulator: SlotIdx,
 ) -> TestResult {
-    assert_eq!(
+    try_assert_eq!(
         frame
             .read_taint(accumulator)
             .map_err(|error| format!("accumulator taint: {error:?}"))?,
         Taint::Clean
-    );
+    )?;
     let _ = workflow;
     Ok(())
 }
@@ -516,7 +518,7 @@ fn f64_accumulator_tracks_the_typed_initial_and_preserves_input_taint() -> TestR
         2,
     )
     .map_err(|error| format!("execution failed: {error:?}"))?;
-    assert_eq!(signal, RuntimeSignal::Finished(expected));
+    try_assert_eq!(signal, RuntimeSignal::Finished(expected))?;
     assert_typed_taint(&workflow, &mut frame, accumulator)?;
     Ok(())
 }
@@ -538,13 +540,13 @@ fn empty_body_is_rejected() -> TestResult {
         Err(errors) => errors,
         Ok(_) => return Err("empty body was accepted".into()),
     };
-    assert!(errors.0.iter().any(|error| matches!(
+    ensure!(errors.0.iter().any(|error| matches!(
         error,
         CompileError::StepFieldShape {
             field: "reduce.steps",
             ..
         }
-    )));
+    )))?;
     Ok(())
 }
 
@@ -556,11 +558,11 @@ fn body_step_outputs_do_not_escape_the_reduce_body() -> TestResult {
         Err(errors) => errors,
         Ok(_) => return Err("body-local output escaped the reduce body".into()),
     };
-    assert!(errors.0.iter().any(|error| matches!(
+    ensure!(errors.0.iter().any(|error| matches!(
         error,
         CompileError::UnknownReferenceName { kind: "output", name, .. }
             if name.as_ref() == "tmp_value"
-    )));
+    )))?;
     Ok(())
 }
 
@@ -571,10 +573,10 @@ fn body_step_output_cannot_alias_the_accumulator_variable() -> TestResult {
         Err(errors) => errors,
         Ok(_) => return Err("variable alias was accepted".into()),
     };
-    assert!(errors.0.iter().any(|error| matches!(
+    ensure!(errors.0.iter().any(|error| matches!(
         error,
         CompileError::DuplicateOutputName { name, .. } if name.as_ref() == "total"
-    )));
+    )))?;
     Ok(())
 }
 
@@ -585,10 +587,10 @@ fn body_step_id_cannot_shadow_the_accumulator_variable() -> TestResult {
         Err(errors) => errors,
         Ok(_) => return Err("variable step id alias was accepted".into()),
     };
-    assert!(errors.0.iter().any(|error| matches!(
+    ensure!(errors.0.iter().any(|error| matches!(
         error,
         CompileError::DuplicateOutputName { name, .. } if name.as_ref() == "total"
-    )));
+    )))?;
     Ok(())
 }
 
@@ -599,13 +601,13 @@ fn multi_step_type_mismatch_is_rejected() -> TestResult {
         Err(errors) => errors,
         Ok(_) => return Err("type-mismatched body was accepted".into()),
     };
-    assert!(errors.0.iter().any(|error| matches!(
+    ensure!(errors.0.iter().any(|error| matches!(
         error,
         CompileError::StepFieldShape {
             field: "reduce.steps",
             ..
         }
-    )));
+    )))?;
     Ok(())
 }
 
@@ -658,12 +660,12 @@ fn multi_step_do_suspension_updates_the_accumulator_slot() -> TestResult {
             RuntimeSignal::AwaitingAction(ticket) => ticket,
             other => return Err(format!("expected suspension, got {other:?}")),
         };
-        assert_eq!(
+        try_assert_eq!(
             *frame
                 .read_slot(accumulator)
                 .map_err(|error| error.to_string())?,
             SlotValue::I64(previous)
-        );
+        )?;
         let payload = postcard::to_allocvec(&SlotValue::I64(completion))
             .map_err(|error| error.to_string())?;
         let action_output = workflow
@@ -685,16 +687,16 @@ fn multi_step_do_suspension_updates_the_accumulator_slot() -> TestResult {
             contracts.first().ok_or("action contract missing")?,
         )
         .map_err(|error| format!("completion failed: {error:?}"))?;
-        assert_eq!(continued, vb_core::EngineSignal::Continue);
+        try_assert_eq!(continued, vb_core::EngineSignal::Continue)?;
         previous = completion;
         signal = drive_numeric_reduce(&workflow, &mut frame, &mut store, &contracts)?;
     }
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(30)));
-    assert_eq!(
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(30)))?;
+    try_assert_eq!(
         *frame
             .read_slot(accumulator)
             .map_err(|error| error.to_string())?,
         SlotValue::I64(30)
-    );
+    )?;
     Ok(())
 }

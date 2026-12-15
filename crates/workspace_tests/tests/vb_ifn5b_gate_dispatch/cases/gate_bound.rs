@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 
 #[test]
@@ -109,10 +111,10 @@ fn gate_dispatch_requires_immutable_origin_and_durable_receipt() -> TestResult {
         .into());
     }
     super::assert_no_effect(&adapter, &mut runtime, &journal, &events_before)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(run, u64::from(ticket.step.get())),
         Some(ticket)
-    );
+    )?;
 
     let mut wrong_opening = approval.clone();
     wrong_opening.opening_seq = vb_core::manual_gate::OpeningSeq::new(u64::MAX);
@@ -248,18 +250,18 @@ fn gate_dispatch_requires_immutable_origin_and_durable_receipt() -> TestResult {
         .into());
     }
     super::assert_no_effect(&adapter, &mut runtime, &journal, &events_before)?;
-    assert_eq!(
+    try_assert_eq!(
         bound.authority(),
         vb_core::ScopedGrantAuthority::BoundGate {
             receipt_digest: approval.digest
         },
-    );
+    )?;
     let bytes = postcard::to_allocvec(&bound)?;
     let decoded: vb_core::ScopedGrant = postcard::from_bytes(&bytes)?;
-    assert_eq!(
+    try_assert_eq!(
         decoded.authority(),
         vb_core::ScopedGrantAuthority::Untrusted
-    );
+    )?;
     let decoded_result = runtime.execute_registered_action(
         &mut adapter,
         run,
@@ -285,9 +287,9 @@ fn gate_dispatch_requires_immutable_origin_and_durable_receipt() -> TestResult {
         &register_grant,
         vb_core::ScopedDispatch::new(&bound, &dispatch, &[]).with_gate_approval(&approval),
     )?;
-    assert_eq!(receipt.value(), 42);
-    assert_eq!(adapter.effect_count()?, 1);
-    assert_eq!(adapter.value(scope())?, Some(42));
+    try_assert_eq!(receipt.value(), 42)?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    try_assert_eq!(adapter.value(scope())?, Some(42))?;
     drop(adapter);
     super::gate_reconcile::recover_and_reconcile(super::gate_reconcile::ColdReconcileProbe {
         runtime,

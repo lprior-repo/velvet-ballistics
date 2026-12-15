@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_runtime::{journal::StorageRuntimeJournal, runtime::Runtime, shard::ShardConfig};
@@ -18,14 +20,14 @@ fn strict_owned_activation_rechecks_host_presence_and_preserves_canonical_refere
         ValueStore::with_max_slots(workflow.resource_contract().max_slots).checkpoint_v1(),
         &workflow,
     )?;
-    assert_eq!(
+    try_assert_eq!(
         bundle.roots(),
         &[(
             binding.slot().ok_or("slot")?,
             SlotValue::Symbol(binding.requirement()),
             Taint::Secret
         )]
-    );
+    )?;
     let artifact = vb_storage::admission::prepare_compiled_artifact(
         &workflow,
         vb_core::RuntimePolicy::Strict,
@@ -72,25 +74,25 @@ fn strict_owned_activation_rechecks_host_presence_and_preserves_canonical_refere
         },
         StorageRuntimeJournal::shared_strict(journal.clone()),
     )?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.activate_owned_submission(run, source.digest),
         Err(RuntimeError::SecretUnavailable)
-    );
-    assert_eq!(journal.events_for_run_full(run)?, initial);
+    )?;
+    try_assert_eq!(journal.events_for_run_full(run)?, initial)?;
     runtime.set_available_secret_names(Box::new([Box::from("TOKEN")]));
     runtime.activate_owned_submission(run, source.digest)?;
     runtime.set_available_secret_names(Box::new([]));
-    assert_eq!(runtime.tick_all(), Err(RuntimeError::SecretUnavailable));
-    assert_eq!(journal.events_for_run_full(run)?, initial);
+    try_assert_eq!(runtime.tick_all(), Err(RuntimeError::SecretUnavailable))?;
+    try_assert_eq!(journal.events_for_run_full(run)?, initial)?;
     runtime.set_available_secret_names(Box::new([Box::from("TOKEN")]));
     runtime.activate_owned_submission(run, source.digest)?;
     runtime.tick_all()?;
     let retained = journal
         .owned_run_inputs(run, artifact.digest, source.digest, &workflow)?
         .ok_or("owned record")?;
-    assert_eq!(retained.roots(), bundle.roots());
-    assert_eq!(retained.checkpoint(), bundle.checkpoint());
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+    try_assert_eq!(retained.roots(), bundle.roots())?;
+    try_assert_eq!(retained.checkpoint(), bundle.checkpoint())?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     Ok(())
 }

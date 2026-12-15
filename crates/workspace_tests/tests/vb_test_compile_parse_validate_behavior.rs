@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_compile::{CompileError, CompileErrors, YamlCompiler, compile_workflow, strict_yaml};
 
 fn parse_error(source: &[u8]) -> Result<CompileError, String> {
@@ -35,10 +37,10 @@ fn parse_rejects_totally_empty_source() -> Result<(), Box<dyn std::error::Error>
         return Err("empty source should fail parsing".into());
     };
     let msg = err.to_string();
-    assert!(
+    ensure!(
         msg.contains("empty") || msg.contains("document"),
         "EmptySource error should mention empty/document: {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -64,10 +66,10 @@ fn parse_rejects_source_too_large() -> Result<(), Box<dyn std::error::Error>> {
         return Err("source exceeding byte limit should fail".into());
     };
     let msg = err.to_string();
-    assert!(
+    ensure!(
         msg.contains("limit") || msg.contains("exceed"),
         "error should mention limit: {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -95,12 +97,12 @@ steps:
     let doc_count = errors
         .iter()
         .find(|e| matches!(e, CompileError::DocumentCount { .. }));
-    assert!(
+    ensure!(
         doc_count.is_some(),
         "Multiple documents should produce DocumentCount error: {errors:?}"
-    );
+    )?;
     if let Some(CompileError::DocumentCount { count }) = doc_count {
-        assert_eq!(*count, 2, "DocumentCount should report 2");
+        try_assert_eq!(*count, 2, "DocumentCount should report 2")?;
     }
     Ok(())
 }
@@ -109,10 +111,10 @@ steps:
 fn parse_rejects_top_level_scalar() -> Result<(), Box<dyn std::error::Error>> {
     let source = b"just a scalar\n";
     let error = parse_error(source)?;
-    assert!(
+    ensure!(
         matches!(error, CompileError::TopLevelNotMapping),
         "top-level scalar should produce TopLevelNotMapping, got: {error:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -120,10 +122,10 @@ fn parse_rejects_top_level_scalar() -> Result<(), Box<dyn std::error::Error>> {
 fn parse_rejects_invalid_yaml_syntax() -> Result<(), Box<dyn std::error::Error>> {
     let source = b"version velvet-ballistics/v1\n";
     let error = parse_error(source)?;
-    assert!(
+    ensure!(
         matches!(error, CompileError::TopLevelNotMapping),
         "Invalid YAML syntax at top level should produce error, got: {error:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -157,10 +159,10 @@ key: value
     let Err(err) = result else {
         return Err("YAML anchor should be rejected".into());
     };
-    assert!(
+    ensure!(
         matches!(err, CompileError::AnchorForbidden { .. }),
         "expected AnchorForbidden, got: {err:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -173,10 +175,10 @@ key: !custom_tag value
     let Err(err) = result else {
         return Err("YAML tag should be rejected".into());
     };
-    assert!(
+    ensure!(
         matches!(err, CompileError::TagForbidden { .. }),
         "expected TagForbidden, got: {err:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -197,12 +199,12 @@ steps:
     let dup = errors
         .iter()
         .find(|e| matches!(e, CompileError::DuplicateKey { .. }));
-    assert!(
+    ensure!(
         dup.is_some(),
         "duplicate top-level key should error: {errors:?}"
-    );
+    )?;
     if let Some(CompileError::DuplicateKey { key, .. }) = dup {
-        assert_eq!(key.as_ref(), "name", "duplicate key should be 'name'");
+        try_assert_eq!(key.as_ref(), "name", "duplicate key should be 'name'")?;
     }
     Ok(())
 }
@@ -224,7 +226,7 @@ steps:
     let dup = errors
         .iter()
         .find(|e| matches!(e, CompileError::DuplicateStepId { .. }));
-    assert!(dup.is_some(), "duplicate step id should error: {errors:?}");
+    ensure!(dup.is_some(), "duplicate step id should error: {errors:?}")?;
     Ok(())
 }
 
@@ -246,10 +248,10 @@ steps:
     let dup = errors
         .iter()
         .find(|e| matches!(e, CompileError::DuplicateKey { .. }));
-    assert!(
+    ensure!(
         dup.is_some(),
         "duplicate key in nested mapping should error: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -269,10 +271,10 @@ steps:
     let invalid = errors
         .iter()
         .find(|e| matches!(e, CompileError::InvalidName { .. }));
-    assert!(
+    ensure!(
         invalid.is_some(),
         "name with spaces should produce InvalidName: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -292,10 +294,10 @@ steps:
     let invalid = errors
         .iter()
         .find(|e| matches!(e, CompileError::InvalidName { .. }));
-    assert!(
+    ensure!(
         invalid.is_some(),
         "uppercase-starting name should produce InvalidName: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -315,10 +317,10 @@ steps:
     let invalid = errors
         .iter()
         .find(|e| matches!(e, CompileError::InvalidName { .. }));
-    assert!(
+    ensure!(
         invalid.is_some(),
         "name with special chars should produce InvalidName: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -338,10 +340,10 @@ steps:
     let invalid = errors
         .iter()
         .find(|e| matches!(e, CompileError::InvalidName { .. }));
-    assert!(
+    ensure!(
         invalid.is_some(),
         "reserved name 'set' as step id should error: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -358,10 +360,10 @@ steps:
 "#;
     let errors = all_errors(source)?;
     let has_error = !errors.is_empty();
-    assert!(
+    ensure!(
         has_error,
         "missing version should produce an error: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -383,10 +385,10 @@ steps:
     let multi_trigger = errors
         .iter()
         .find(|e| matches!(e, CompileError::InvalidTriggerCount { .. }));
-    assert!(
+    ensure!(
         multi_trigger.is_some(),
         "multiple triggers should error: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -406,10 +408,10 @@ steps:
     let unknown = errors
         .iter()
         .find(|e| matches!(e, CompileError::UnknownTriggerKind { .. }));
-    assert!(
+    ensure!(
         unknown.is_some(),
         "unknown trigger kind should error: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -426,7 +428,7 @@ steps: []
     let empty = errors
         .iter()
         .find(|e| matches!(e, CompileError::EmptySteps));
-    assert!(empty.is_some(), "empty steps should error: {errors:?}");
+    ensure!(empty.is_some(), "empty steps should error: {errors:?}")?;
     Ok(())
 }
 
@@ -445,10 +447,10 @@ steps:
     let missing = errors
         .iter()
         .find(|e| matches!(e, CompileError::MissingStepId { .. }));
-    assert!(
+    ensure!(
         missing.is_some(),
         "missing step id should error: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -466,10 +468,10 @@ steps:
     let missing = errors
         .iter()
         .find(|e| matches!(e, CompileError::MissingStepPrimitive { .. }));
-    assert!(
+    ensure!(
         missing.is_some(),
         "step without primitive should error: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -490,10 +492,10 @@ steps:
     let multi = errors
         .iter()
         .find(|e| matches!(e, CompileError::MultipleStepPrimitives { .. }));
-    assert!(
+    ensure!(
         multi.is_some(),
         "step with multiple primitives should error: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -514,10 +516,10 @@ steps:
     let unknown = errors
         .iter()
         .find(|e| matches!(e, CompileError::UnknownStepField { .. }));
-    assert!(
+    ensure!(
         unknown.is_some(),
         "unknown step field should error: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -535,7 +537,7 @@ steps:
     let shape = errors
         .iter()
         .find(|e| matches!(e, CompileError::StepShape { .. }));
-    assert!(shape.is_some(), "non-mapping step should error: {errors:?}");
+    ensure!(shape.is_some(), "non-mapping step should error: {errors:?}")?;
     Ok(())
 }
 
@@ -559,7 +561,7 @@ steps:
     let shape = errors
         .iter()
         .find(|e| matches!(e, CompileError::StepFieldShape { .. }));
-    assert!(shape.is_some(), "finish not last should error: {errors:?}");
+    ensure!(shape.is_some(), "finish not last should error: {errors:?}")?;
     Ok(())
 }
 
@@ -579,10 +581,10 @@ steps:
         matches!(e, CompileError::MissingStepField { .. })
             || matches!(e, CompileError::StepFieldShape { .. })
     });
-    assert!(
+    ensure!(
         has_expected_error,
         "finish missing result should error: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -621,10 +623,10 @@ steps:
     let result = compile_workflow(source);
     let workflow =
         result.map_err(|err| format!("minimal manual workflow should compile: {err:?}"))?;
-    assert!(
+    ensure!(
         workflow.name().contains("minimal_workflow"),
         "workflow should preserve name"
-    );
+    )?;
     Ok(())
 }
 
@@ -695,10 +697,10 @@ steps:
         }
         _ => false,
     });
-    assert!(
+    ensure!(
         rejected_extra_field,
         "webhook trigger must stay empty per master contract: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -774,12 +776,12 @@ steps:
       result: 0
 "#;
     let errors = compile_errors(source)?;
-    assert!(
+    ensure!(
         errors
             .iter()
             .any(|error| error.to_string().contains("condition")),
         "legacy choose.condition field should be rejected: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -811,13 +813,13 @@ steps:
       result: 0
 "#;
     let errors = compile_errors(source)?;
-    assert!(
+    ensure!(
         errors.iter().any(|error| matches!(
             error,
             CompileError::CanonicalYaml { category: "field_shape", message } if message.as_ref() == "field shape error: otherwise expected a non-empty string"
         )),
         "non-string choose.otherwise should be rejected by canonical validation: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -844,12 +846,12 @@ steps:
       result: 0
 "#;
     let errors = compile_errors(source)?;
-    assert!(
+    ensure!(
         errors
             .iter()
             .any(|error| error.to_string().contains("then")),
         "unknown choose branch field should be rejected: {errors:?}"
-    );
+    )?;
     Ok(())
 }
 
@@ -868,10 +870,10 @@ steps:
 "#;
     let error = parse_error(source)?;
     let msg = error.to_string();
-    assert!(
+    ensure!(
         msg.contains("duplicate") && msg.contains("name"),
         "DuplicateKey message should mention 'duplicate' and 'name': {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -894,10 +896,10 @@ steps:
         .find(|e| matches!(e, CompileError::InvalidName { .. }));
     let invalid = invalid.ok_or_else(|| format!("should have InvalidName error: {errors:?}"))?;
     let msg = invalid.to_string();
-    assert!(
+    ensure!(
         msg.contains("name"),
         "InvalidName message should mention 'name': {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -916,10 +918,10 @@ steps:
 "#;
     let error = parse_error(source)?;
     let msg = error.to_string();
-    assert!(
+    ensure!(
         msg.contains("trigger") || msg.contains("bad_trigger"),
         "UnknownTriggerKind message should mention trigger: {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -934,10 +936,10 @@ steps: []
 "#;
     let error = parse_error(source)?;
     let msg = error.to_string();
-    assert!(
+    ensure!(
         msg.contains("empty") || msg.contains("steps"),
         "EmptySteps message should mention empty/steps: {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -954,10 +956,10 @@ steps:
 "#;
     let error = parse_error(source)?;
     let msg = error.to_string();
-    assert!(
+    ensure!(
         msg.contains("key") || msg.contains("string"),
         "NonStringKey error should mention key/string: {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -974,10 +976,10 @@ steps:
 "#;
     let error = parse_error(source)?;
     let msg = error.to_string();
-    assert!(
+    ensure!(
         msg.contains("step"),
         "StepShape error should mention 'step': {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -997,10 +999,10 @@ steps:
 "#;
     let error = parse_error(source)?;
     let msg = error.to_string();
-    assert!(
+    ensure!(
         msg.contains("bad_field") || msg.contains("step"),
         "UnknownStepField error should mention field: {msg}"
-    );
+    )?;
     Ok(())
 }
 

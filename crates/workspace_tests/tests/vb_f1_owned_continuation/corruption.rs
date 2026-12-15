@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::ensure;
+
 use super::support::{TestResult, at_cut};
 use vb_core::frame::RunFrameCheckpointV1;
 use vb_core::{ListId, RunFrame, SlotValue, Taint, ValueStore};
@@ -54,10 +56,10 @@ fn original_arena_prefix_cannot_be_substituted_even_when_graph_is_valid() -> Tes
             _ => return Err("unexpected arena".into()),
         }
         state.store = ValueStore::from_checkpoint_v1(store)?;
-        assert!(matches!(
+        ensure!(matches!(
             RunContinuationV1::capture(&state, &authority),
             Err(RunContinuationError::OwnedPrefix)
-        ));
+        ))?;
     }
     Ok(())
 }
@@ -74,10 +76,10 @@ fn root_identity_and_dangling_frame_handles_are_checked() -> TestResult {
             .ok_or("input missing")? = Some(SlotValue::List(ListId::new(0)));
         Ok(())
     })?;
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::capture(&fixture.state, &authority),
         Err(RunContinuationError::OwnedRoot)
-    ));
+    ))?;
     change_frame(&mut fixture.state, |frame| {
         *frame
             .slots
@@ -85,10 +87,10 @@ fn root_identity_and_dangling_frame_handles_are_checked() -> TestResult {
             .ok_or("input missing")? = Some(SlotValue::List(ListId::new(u32::MAX)));
         Ok(())
     })?;
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::capture(&fixture.state, &authority),
         Err(RunContinuationError::RuntimeStore(_))
-    ));
+    ))?;
     Ok(())
 }
 
@@ -104,10 +106,10 @@ fn clean_taint_cannot_replace_an_original_secret_root() -> TestResult {
             .ok_or("taint missing")? = Taint::Clean;
         Ok(())
     })?;
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::capture(&fixture.state, &authority),
         Err(RunContinuationError::RuntimeStore(_))
-    ));
+    ))?;
     Ok(())
 }
 
@@ -118,11 +120,11 @@ fn enlarged_arena_cap_is_not_runtime_authority() -> TestResult {
     let mut checkpoint = fixture.state.store.checkpoint_v1();
     checkpoint.max_arena_entries = u64::MAX;
     fixture.state.store = ValueStore::from_checkpoint_v1(checkpoint)?;
-    assert!(
+    ensure!(
         matches!(RunContinuationV1::capture(&fixture.state, &authority),
         Err(RunContinuationError::RuntimeStore(error))
         if matches!(*error, vb_core::root_bundle::OwnedRootBundleError::CapMismatch { .. }))
-    );
+    )?;
 
     Ok(())
 }
@@ -136,15 +138,15 @@ fn canonical_counter_bounds_and_complete_attempt_table_are_checked() -> TestResu
         frame.executed = u64::MAX;
         Ok(())
     })?;
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::capture(&state, &authority),
         Err(RunContinuationError::CounterBounds)
-    ));
+    ))?;
     state = fixture.state.clone();
     state.action_attempts = Box::new([]);
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::capture(&state, &authority),
         Err(RunContinuationError::Dimensions)
-    ));
+    ))?;
     Ok(())
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use vb_core::action_pack::ActionPack;
 use vb_core::policy::DecisionRecord;
@@ -63,7 +65,7 @@ fn create_journal_and_artifact(
         &workflow,
         RuntimePolicy::Strict,
         &[contract],
-        &[pack.clone()],
+        std::slice::from_ref(pack),
     )?;
     Ok((journal, artifact))
 }
@@ -154,12 +156,12 @@ fn assert_decision(case: &TestCase, decision: &DecisionRecord, expected: &Decisi
 fn assert_adapter_effects(case: &TestCase) -> Result<(), Box<dyn std::error::Error>> {
     let register_path = case.dir.path().join("register");
     let adapter = FjallRegister::open(&register_path, 8)?;
-    assert_eq!(adapter.effect_count()?, 0);
-    assert_eq!(
+    try_assert_eq!(adapter.effect_count()?, 0)?;
+    try_assert_eq!(
         adapter.value(scope())?,
         None,
         "target value must remain unset after policy denial"
-    );
+    )?;
     Ok(())
 }
 
@@ -168,18 +170,19 @@ fn assert_stored_decisions(
     expected: &DecisionRecord,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let stored_decisions = read_journal_decision_events(&case.journal, case.run)?;
-    assert_eq!(
+    try_assert_eq!(
         stored_decisions.len(),
         1,
         "exactly one policy decision must be stored"
-    );
+    )?;
     let stored = stored_decisions
         .first()
         .ok_or("expected exactly one decision")?;
-    assert_eq!(
-        stored, expected,
+    try_assert_eq!(
+        stored,
+        expected,
         "stored DecisionRecord must match oracle for unconfigured deny"
-    );
+    )?;
     Ok(())
 }
 
@@ -188,10 +191,11 @@ fn assert_ticket_preserved(case: &mut TestCase) -> Result<(), Box<dyn std::error
         .runtime
         .lookup_pending_action_ticket(case.run, u64::from(StepIdx::ZERO.get()))
         .ok_or("pending ticket must remain after policy denial")?;
-    assert_eq!(
-        after_ticket, case.ticket,
+    try_assert_eq!(
+        after_ticket,
+        case.ticket,
         "exact full ticket must be preserved after denial"
-    );
+    )?;
     Ok(())
 }
 

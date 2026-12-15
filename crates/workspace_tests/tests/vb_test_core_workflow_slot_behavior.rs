@@ -7,8 +7,10 @@ use vb_core::{
     workflow::{CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts},
 };
 
-fn two_step_workflow(value: i64) -> CompiledWorkflow {
-    CompiledWorkflow::try_from_parts(WorkflowParts {
+fn two_step_workflow(
+    value: i64,
+) -> std::result::Result<CompiledWorkflow, Box<dyn std::error::Error>> {
+    Ok(CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: Box::new([]),
@@ -42,11 +44,11 @@ fn two_step_workflow(value: i64) -> CompiledWorkflow {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::new([]),
     })
-    .expect("workflow construction should succeed for valid parts")
+    .map_err(|error| format!("workflow construction should succeed for valid parts: {error:?}"))?)
 }
 
-fn three_step_workflow() -> CompiledWorkflow {
-    CompiledWorkflow::try_from_parts(WorkflowParts {
+fn three_step_workflow() -> std::result::Result<CompiledWorkflow, Box<dyn std::error::Error>> {
+    Ok(CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: Box::new([]),
@@ -88,11 +90,12 @@ fn three_step_workflow() -> CompiledWorkflow {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::new([]),
     })
-    .expect("workflow construction should succeed for valid parts")
+    .map_err(|error| format!("workflow construction should succeed for valid parts: {error:?}"))?)
 }
 
-fn suspend_on_action_workflow() -> CompiledWorkflow {
-    CompiledWorkflow::try_from_parts(WorkflowParts {
+fn suspend_on_action_workflow() -> std::result::Result<CompiledWorkflow, Box<dyn std::error::Error>>
+{
+    Ok(CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: Box::new([vb_core::workflow::CompiledInputSlot {
@@ -121,33 +124,43 @@ fn suspend_on_action_workflow() -> CompiledWorkflow {
         resource_contract: ResourceContract::DEFAULT,
         step_names: Box::new([]),
     })
-    .expect("workflow construction should succeed for valid parts")
+    .map_err(|error| format!("workflow construction should succeed for valid parts: {error:?}"))?)
 }
 
-fn make_frame(workflow: &CompiledWorkflow, run_id: u64) -> RunFrame {
-    new_run_frame(RunId::new(run_id), workflow).expect("frame creation should succeed")
+fn make_frame(
+    workflow: &CompiledWorkflow,
+    run_id: u64,
+) -> std::result::Result<RunFrame, Box<dyn std::error::Error>> {
+    Ok(new_run_frame(RunId::new(run_id), workflow)
+        .map_err(|error| format!("frame creation should succeed: {error:?}"))?)
 }
 
 mod behavior_new_run_frame {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
     use vb_core::workflow::node;
 
     #[test]
-    fn given_valid_workflow_when_new_run_frame_then_returns_valid_frame() {
-        let workflow = two_step_workflow(100);
+    fn given_valid_workflow_when_new_run_frame_then_returns_valid_frame()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(100)?;
 
         let frame = new_run_frame(RunId::new(1), &workflow);
 
-        let frame = frame.expect("frame should be created");
-        assert_eq!(frame.run_id(), RunId::new(1));
-        assert_eq!(frame.pc(), workflow.entry());
-        assert_eq!(frame.step_count(), 2);
-        assert_eq!(frame.slot_count(), 1);
-        assert_eq!(frame.executed(), 0);
+        let frame = frame.map_err(|error| format!("frame should be created: {error:?}"))?;
+        try_assert_eq!(frame.run_id(), RunId::new(1))?;
+        try_assert_eq!(frame.pc(), workflow.entry())?;
+        try_assert_eq!(frame.step_count(), 2)?;
+        try_assert_eq!(frame.slot_count(), 1)?;
+        try_assert_eq!(frame.executed(), 0)?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_workflow_with_zero_slots_when_new_run_frame_then_returns_valid_frame() {
+    fn given_workflow_with_zero_slots_when_new_run_frame_then_returns_valid_frame()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -173,202 +186,259 @@ mod behavior_new_run_frame {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .expect("workflow should be valid");
+        .map_err(|error| format!("workflow should be valid: {error:?}"))?;
 
         let result = new_run_frame(RunId::new(1), &workflow);
 
-        assert!(
+        ensure!(
             result.is_ok(),
             "frame with 0 slots should be created successfully"
-        );
-        assert_eq!(result.unwrap().slot_count(), 0);
+        )?;
+        try_assert_eq!(
+            result
+                .map_err(|error| format!("fixture: {error:?}"))?
+                .slot_count(),
+            0
+        )?;
+
+        Ok(())
     }
 }
 
 mod behavior_run_until_blocked {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
 
     #[test]
-    fn given_two_step_workflow_when_run_until_blocked_then_finishes_with_result() {
-        let workflow = two_step_workflow(42);
-        let mut frame = make_frame(&workflow, 1);
+    fn given_two_step_workflow_when_run_until_blocked_then_finishes_with_result()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(42)?;
+        let mut frame = make_frame(&workflow, 1)?;
         let mut store = ValueStore::new();
 
         let result = run_until_blocked(&workflow, &mut frame, StepBudget::MAX, &mut store);
 
-        let signal = result.expect("run_until_blocked should not error");
-        assert_eq!(
+        let signal =
+            result.map_err(|error| format!("run_until_blocked should not error: {error:?}"))?;
+        try_assert_eq!(
             signal,
             EngineSignal::Finished(SlotValue::I64(42), Taint::Clean)
-        );
-        assert_eq!(frame.executed(), 2);
+        )?;
+        try_assert_eq!(frame.executed(), 2)?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_three_step_workflow_when_run_until_blocked_then_finishes_correctly() {
-        let workflow = three_step_workflow();
-        let mut frame = make_frame(&workflow, 2);
+    fn given_three_step_workflow_when_run_until_blocked_then_finishes_correctly()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = three_step_workflow()?;
+        let mut frame = make_frame(&workflow, 2)?;
         let mut store = ValueStore::new();
 
         let result = run_until_blocked(&workflow, &mut frame, StepBudget::MAX, &mut store);
 
-        let signal = result.expect("run_until_blocked should not error");
-        assert_eq!(
+        let signal =
+            result.map_err(|error| format!("run_until_blocked should not error: {error:?}"))?;
+        try_assert_eq!(
             signal,
             EngineSignal::Finished(SlotValue::I64(42), Taint::Clean)
-        );
-        assert_eq!(frame.executed(), 3);
+        )?;
+        try_assert_eq!(frame.executed(), 3)?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_workflow_with_zero_budget_when_run_until_blocked_then_returns_exhausted() {
-        let workflow = two_step_workflow(42);
-        let mut frame = make_frame(&workflow, 3);
+    fn given_workflow_with_zero_budget_when_run_until_blocked_then_returns_exhausted()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(42)?;
+        let mut frame = make_frame(&workflow, 3)?;
         let mut store = ValueStore::new();
 
         let result = run_until_blocked(&workflow, &mut frame, StepBudget::new(0), &mut store);
 
-        let signal = result.expect("run_until_blocked should not error");
-        assert_eq!(signal, EngineSignal::StepBudgetExhausted);
-        assert_eq!(frame.executed(), 0);
+        let signal =
+            result.map_err(|error| format!("run_until_blocked should not error: {error:?}"))?;
+        try_assert_eq!(signal, EngineSignal::StepBudgetExhausted)?;
+        try_assert_eq!(frame.executed(), 0)?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_workflow_with_limited_budget_when_run_until_blocked_then_stops_at_budget() {
-        let workflow = three_step_workflow();
-        let mut frame = make_frame(&workflow, 4);
+    fn given_workflow_with_limited_budget_when_run_until_blocked_then_stops_at_budget()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = three_step_workflow()?;
+        let mut frame = make_frame(&workflow, 4)?;
         let mut store = ValueStore::new();
 
         let result = run_until_blocked(&workflow, &mut frame, StepBudget::new(2), &mut store);
 
-        let signal = result.expect("run_until_blocked should not error");
-        assert_eq!(signal, EngineSignal::StepBudgetExhausted);
-        assert_eq!(frame.executed(), 2);
-        assert_eq!(frame.pc(), StepIdx::new(2));
+        let signal =
+            result.map_err(|error| format!("run_until_blocked should not error: {error:?}"))?;
+        try_assert_eq!(signal, EngineSignal::StepBudgetExhausted)?;
+        try_assert_eq!(frame.executed(), 2)?;
+        try_assert_eq!(frame.pc(), StepIdx::new(2))?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_workflow_with_exact_budget_when_run_until_blocked_then_finishes() {
-        let workflow = two_step_workflow(99);
-        let mut frame = make_frame(&workflow, 5);
+    fn given_workflow_with_exact_budget_when_run_until_blocked_then_finishes()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(99)?;
+        let mut frame = make_frame(&workflow, 5)?;
         let mut store = ValueStore::new();
 
         let result = run_until_blocked(&workflow, &mut frame, StepBudget::new(2), &mut store);
 
-        let signal = result.expect("run_until_blocked should not error");
-        assert_eq!(
+        let signal =
+            result.map_err(|error| format!("run_until_blocked should not error: {error:?}"))?;
+        try_assert_eq!(
             signal,
             EngineSignal::Finished(SlotValue::I64(99), Taint::Clean)
-        );
+        )?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_do_suspend_workflow_when_run_until_blocked_then_returns_awaiting_action() {
-        let workflow = suspend_on_action_workflow();
-        let mut frame = make_frame(&workflow, 6);
+    fn given_do_suspend_workflow_when_run_until_blocked_then_returns_awaiting_action()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = suspend_on_action_workflow()?;
+        let mut frame = make_frame(&workflow, 6)?;
         let mut store = ValueStore::new();
 
         let result = run_until_blocked(&workflow, &mut frame, StepBudget::MAX, &mut store);
 
-        let signal = result.expect("run_until_blocked should not error");
-        assert_eq!(signal, EngineSignal::AwaitingAction);
-        assert_eq!(frame.executed(), 0);
+        let signal =
+            result.map_err(|error| format!("run_until_blocked should not error: {error:?}"))?;
+        try_assert_eq!(signal, EngineSignal::AwaitingAction)?;
+        try_assert_eq!(frame.executed(), 0)?;
+
+        Ok(())
     }
 }
 
 mod behavior_drive_deterministic {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
 
     #[test]
-    fn given_workflow_when_drive_deterministic_then_consumes_budget() {
-        let workflow = two_step_workflow(77);
-        let mut frame = make_frame(&workflow, 7);
+    fn given_workflow_when_drive_deterministic_then_consumes_budget()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(77)?;
+        let mut frame = make_frame(&workflow, 7)?;
         let mut store = ValueStore::new();
         let mut budget = StepBudget::new(1);
 
         let result = drive_deterministic(&workflow, &mut frame, &mut budget, &mut store);
 
-        let signal = result.expect("drive_deterministic should not error");
-        assert_eq!(signal, EngineSignal::StepBudgetExhausted);
-        assert_eq!(frame.executed(), 1);
-        assert_eq!(budget.remaining(), 0);
+        let signal =
+            result.map_err(|error| format!("drive_deterministic should not error: {error:?}"))?;
+        try_assert_eq!(signal, EngineSignal::StepBudgetExhausted)?;
+        try_assert_eq!(frame.executed(), 1)?;
+        try_assert_eq!(budget.remaining(), 0)?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_workflow_when_drive_deterministic_continues_while_budget_remains() {
-        let workflow = two_step_workflow(77);
-        let mut frame = make_frame(&workflow, 8);
+    fn given_workflow_when_drive_deterministic_continues_while_budget_remains()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(77)?;
+        let mut frame = make_frame(&workflow, 8)?;
         let mut store = ValueStore::new();
         let mut budget = StepBudget::new(10);
 
         let result = drive_deterministic(&workflow, &mut frame, &mut budget, &mut store);
 
-        let signal = result.expect("drive_deterministic should not error");
-        assert_eq!(
+        let signal =
+            result.map_err(|error| format!("drive_deterministic should not error: {error:?}"))?;
+        try_assert_eq!(
             signal,
             EngineSignal::Finished(SlotValue::I64(77), Taint::Clean)
-        );
-        assert_eq!(budget.remaining(), 8);
+        )?;
+        try_assert_eq!(budget.remaining(), 8)?;
+
+        Ok(())
     }
 }
 
 mod behavior_step_once {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
 
     #[test]
-    fn given_two_step_workflow_when_step_once_then_executes_first_step() {
-        let workflow = two_step_workflow(55);
-        let mut frame = make_frame(&workflow, 9);
+    fn given_two_step_workflow_when_step_once_then_executes_first_step()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(55)?;
+        let mut frame = make_frame(&workflow, 9)?;
         let mut store = ValueStore::new();
 
         let result = step_once(&workflow, &mut frame, &mut store);
 
-        let signal = result.expect("step_once should not error");
-        assert_eq!(signal, EngineSignal::Continue);
-        assert_eq!(frame.pc(), StepIdx::new(1));
-        assert_eq!(frame.executed(), 1);
+        let signal = result.map_err(|error| format!("step_once should not error: {error:?}"))?;
+        try_assert_eq!(signal, EngineSignal::Continue)?;
+        try_assert_eq!(frame.pc(), StepIdx::new(1))?;
+        try_assert_eq!(frame.executed(), 1)?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_finish_step_when_step_once_then_returns_finished() {
-        let workflow = two_step_workflow(55);
-        let mut frame = make_frame(&workflow, 10);
+    fn given_finish_step_when_step_once_then_returns_finished()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(55)?;
+        let mut frame = make_frame(&workflow, 10)?;
         frame
             .write_slot(SlotIdx::new(0), SlotValue::I64(55))
-            .expect("slot write should succeed");
+            .map_err(|error| format!("slot write should succeed: {error:?}"))?;
         frame
             .set_pc(StepIdx::new(1))
-            .expect("set_pc should succeed");
+            .map_err(|error| format!("set_pc should succeed: {error:?}"))?;
         let mut store = ValueStore::new();
 
         let result = step_once(&workflow, &mut frame, &mut store);
 
-        let signal = result.expect("step_once should not error");
-        assert_eq!(
+        let signal = result.map_err(|error| format!("step_once should not error: {error:?}"))?;
+        try_assert_eq!(
             signal,
             EngineSignal::Finished(SlotValue::I64(55), Taint::Clean)
-        );
+        )?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_do_node_when_step_once_then_returns_awaiting_action() {
-        let workflow = suspend_on_action_workflow();
-        let mut frame = make_frame(&workflow, 11);
+    fn given_do_node_when_step_once_then_returns_awaiting_action()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = suspend_on_action_workflow()?;
+        let mut frame = make_frame(&workflow, 11)?;
         let mut store = ValueStore::new();
 
         let result = step_once(&workflow, &mut frame, &mut store);
 
-        let signal = result.expect("step_once should not error");
-        assert_eq!(signal, EngineSignal::AwaitingAction);
+        let signal = result.map_err(|error| format!("step_once should not error: {error:?}"))?;
+        try_assert_eq!(signal, EngineSignal::AwaitingAction)?;
+
+        Ok(())
     }
 }
 
 mod behavior_slot_management {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
     use vb_core::workflow::node;
 
     #[test]
-    fn given_empty_frame_when_write_and_read_slot_then_roundtrips_correctly() {
+    fn given_empty_frame_when_write_and_read_slot_then_roundtrips_correctly()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -386,32 +456,35 @@ mod behavior_slot_management {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 20);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 20)?;
 
         frame
             .write_slot(SlotIdx::new(0), SlotValue::I64(100))
-            .expect("write should succeed");
+            .map_err(|error| format!("write should succeed: {error:?}"))?;
         frame
             .write_slot(SlotIdx::new(1), SlotValue::Bool(true))
-            .expect("write should succeed");
+            .map_err(|error| format!("write should succeed: {error:?}"))?;
 
-        assert_eq!(
+        try_assert_eq!(
             frame
                 .read_slot(SlotIdx::new(0))
-                .expect("read should succeed"),
+                .map_err(|error| format!("read should succeed: {error:?}"))?,
             &SlotValue::I64(100)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             frame
                 .read_slot(SlotIdx::new(1))
-                .expect("read should succeed"),
+                .map_err(|error| format!("read should succeed: {error:?}"))?,
             &SlotValue::Bool(true)
-        );
+        )?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_read_uninitialized_slot_then_returns_error() {
+    fn given_frame_when_read_uninitialized_slot_then_returns_error()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -429,18 +502,21 @@ mod behavior_slot_management {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let frame = make_frame(&workflow, 21);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let frame = make_frame(&workflow, 21)?;
 
         let result = frame.read_slot(SlotIdx::new(0));
 
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(matches!(err, CoreError::SlotUninitialized { slot } if slot == SlotIdx::new(0)));
+        ensure!(result.is_err())?;
+        let err = result.err().ok_or("expected failure")?;
+        ensure!(matches!(err, CoreError::SlotUninitialized { slot } if slot == SlotIdx::new(0)))?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_read_out_of_bounds_slot_then_returns_error() {
+    fn given_frame_when_read_out_of_bounds_slot_then_returns_error()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -458,18 +534,21 @@ mod behavior_slot_management {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let frame = make_frame(&workflow, 22);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let frame = make_frame(&workflow, 22)?;
 
         let result = frame.read_slot(SlotIdx::new(99));
 
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(matches!(err, CoreError::SlotOutOfBounds { slot } if slot == SlotIdx::new(99)));
+        ensure!(result.is_err())?;
+        let err = result.err().ok_or("expected failure")?;
+        ensure!(matches!(err, CoreError::SlotOutOfBounds { slot } if slot == SlotIdx::new(99)))?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_write_and_read_taint_then_roundtrips() {
+    fn given_frame_when_write_and_read_taint_then_roundtrips()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -487,25 +566,28 @@ mod behavior_slot_management {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 23);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 23)?;
 
         frame
             .write_slot(SlotIdx::new(0), SlotValue::Null)
-            .expect("write should succeed");
+            .map_err(|error| format!("write should succeed: {error:?}"))?;
 
         frame
             .write_taint(SlotIdx::new(0), Taint::Secret)
-            .expect("taint write should succeed");
+            .map_err(|error| format!("taint write should succeed: {error:?}"))?;
 
         let taint = frame
             .read_taint(SlotIdx::new(0))
-            .expect("taint read should succeed");
-        assert_eq!(taint, Taint::Secret);
+            .map_err(|error| format!("taint read should succeed: {error:?}"))?;
+        try_assert_eq!(taint, Taint::Secret)?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_write_taint_to_uninitialized_slot_then_returns_error() {
+    fn given_frame_when_write_taint_to_uninitialized_slot_then_returns_error()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -523,18 +605,21 @@ mod behavior_slot_management {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 24);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 24)?;
 
         let result = frame.write_taint(SlotIdx::new(0), Taint::Secret);
 
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(matches!(err, CoreError::SlotUninitialized { slot } if slot == SlotIdx::new(0)));
+        ensure!(result.is_err())?;
+        let err = result.err().ok_or("expected failure")?;
+        ensure!(matches!(err, CoreError::SlotUninitialized { slot } if slot == SlotIdx::new(0)))?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_overwrite_slot_then_new_value_replaces_old() {
+    fn given_frame_when_overwrite_slot_then_new_value_replaces_old()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -552,32 +637,37 @@ mod behavior_slot_management {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 25);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 25)?;
 
         frame
             .write_slot(SlotIdx::new(0), SlotValue::I64(10))
-            .expect("initial write should succeed");
+            .map_err(|error| format!("initial write should succeed: {error:?}"))?;
 
         frame
             .write_slot(SlotIdx::new(0), SlotValue::Bool(false))
-            .expect("overwrite should succeed");
+            .map_err(|error| format!("overwrite should succeed: {error:?}"))?;
 
-        assert_eq!(
+        try_assert_eq!(
             frame
                 .read_slot(SlotIdx::new(0))
-                .expect("read should succeed"),
+                .map_err(|error| format!("read should succeed: {error:?}"))?,
             &SlotValue::Bool(false)
-        );
+        )?;
+
+        Ok(())
     }
 }
 
 mod behavior_step_state_transitions {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
     use vb_core::workflow::node;
 
     #[test]
-    fn given_frame_when_mark_steps_through_state_machine_then_states_correct() {
+    fn given_frame_when_mark_steps_through_state_machine_then_states_correct()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -609,59 +699,62 @@ mod behavior_step_state_transitions {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 30);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 30)?;
 
-        assert_eq!(
+        try_assert_eq!(
             frame
                 .step_state(StepIdx::new(0))
-                .expect("step_state should succeed"),
+                .map_err(|error| format!("step_state should succeed: {error:?}"))?,
             StepState::Pending
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             frame
                 .step_state(StepIdx::new(1))
-                .expect("step_state should succeed"),
+                .map_err(|error| format!("step_state should succeed: {error:?}"))?,
             StepState::Pending
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             frame
                 .step_state(StepIdx::new(2))
-                .expect("step_state should succeed"),
+                .map_err(|error| format!("step_state should succeed: {error:?}"))?,
             StepState::Pending
-        );
+        )?;
 
         frame
             .mark_running(StepIdx::new(0))
-            .expect("mark_running should succeed");
+            .map_err(|error| format!("mark_running should succeed: {error:?}"))?;
         frame
             .mark_succeeded(StepIdx::new(0))
-            .expect("mark_succeeded should succeed");
+            .map_err(|error| format!("mark_succeeded should succeed: {error:?}"))?;
 
-        assert_eq!(
+        try_assert_eq!(
             frame
                 .step_state(StepIdx::new(0))
-                .expect("step_state should succeed"),
+                .map_err(|error| format!("step_state should succeed: {error:?}"))?,
             StepState::Succeeded
-        );
+        )?;
 
         frame
             .mark_running(StepIdx::new(1))
-            .expect("mark_running should succeed");
+            .map_err(|error| format!("mark_running should succeed: {error:?}"))?;
         frame
             .mark_failed(StepIdx::new(1))
-            .expect("mark_failed should succeed");
+            .map_err(|error| format!("mark_failed should succeed: {error:?}"))?;
 
-        assert_eq!(
+        try_assert_eq!(
             frame
                 .step_state(StepIdx::new(1))
-                .expect("step_state should succeed"),
+                .map_err(|error| format!("step_state should succeed: {error:?}"))?,
             StepState::Failed
-        );
+        )?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_mark_step_out_of_bounds_then_returns_error() {
+    fn given_frame_when_mark_step_out_of_bounds_then_returns_error()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -679,16 +772,19 @@ mod behavior_step_state_transitions {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 31);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 31)?;
 
         let result = frame.mark_running(StepIdx::new(99));
 
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_mark_terminal_state_then_transition_blocked() {
+    fn given_frame_when_mark_terminal_state_then_transition_blocked()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -706,132 +802,161 @@ mod behavior_step_state_transitions {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 32);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 32)?;
 
         frame
             .mark_running(StepIdx::new(0))
-            .expect("mark_running should succeed");
+            .map_err(|error| format!("mark_running should succeed: {error:?}"))?;
         frame
             .mark_succeeded(StepIdx::new(0))
-            .expect("mark_succeeded should succeed");
+            .map_err(|error| format!("mark_succeeded should succeed: {error:?}"))?;
 
         let result = frame.mark_running(StepIdx::new(0));
 
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(
+        ensure!(result.is_err())?;
+        let err = result.err().ok_or("expected failure")?;
+        ensure!(
             matches!(err, CoreError::InternalInvariantViolation { reason } if reason.as_str() == "invalid_state_transition")
-        );
+        )?;
+
+        Ok(())
     }
 }
 
 mod behavior_run_frame_reinitialize {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
 
     #[test]
-    fn given_used_frame_when_reinitialize_then_resets_state() {
-        let workflow = two_step_workflow(42);
-        let mut frame = make_frame(&workflow, 40);
+    fn given_used_frame_when_reinitialize_then_resets_state()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(42)?;
+        let mut frame = make_frame(&workflow, 40)?;
 
         let mut store = ValueStore::new();
         run_until_blocked(&workflow, &mut frame, StepBudget::MAX, &mut store)
-            .expect("run should succeed");
+            .map_err(|error| format!("run should succeed: {error:?}"))?;
 
-        assert_eq!(frame.executed(), 2);
+        try_assert_eq!(frame.executed(), 2)?;
 
         let result = frame.reinitialize(RunId::new(99), StepIdx::new(0), 2, 1);
 
-        result.expect("reinitialize should succeed");
-        assert_eq!(frame.run_id(), RunId::new(99));
-        assert_eq!(frame.pc(), StepIdx::new(0));
-        assert_eq!(frame.executed(), 0);
-        assert_eq!(
+        result.map_err(|error| format!("reinitialize should succeed: {error:?}"))?;
+        try_assert_eq!(frame.run_id(), RunId::new(99))?;
+        try_assert_eq!(frame.pc(), StepIdx::new(0))?;
+        try_assert_eq!(frame.executed(), 0)?;
+        try_assert_eq!(
             frame
                 .step_state(StepIdx::new(0))
-                .expect("step_state should succeed"),
+                .map_err(|error| format!("step_state should succeed: {error:?}"))?,
             StepState::Pending
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             frame
                 .step_state(StepIdx::new(1))
-                .expect("step_state should succeed"),
+                .map_err(|error| format!("step_state should succeed: {error:?}"))?,
             StepState::Pending
-        );
+        )?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_reinitialize_with_different_dimensions_then_returns_error() {
-        let workflow = two_step_workflow(42);
-        let mut frame = make_frame(&workflow, 41);
+    fn given_frame_when_reinitialize_with_different_dimensions_then_returns_error()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(42)?;
+        let mut frame = make_frame(&workflow, 41)?;
 
         let result = frame.reinitialize(RunId::new(99), StepIdx::new(0), 3, 1);
 
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_reinitialize_with_out_of_bounds_entry_then_returns_error() {
-        let workflow = two_step_workflow(42);
-        let mut frame = make_frame(&workflow, 42);
+    fn given_frame_when_reinitialize_with_out_of_bounds_entry_then_returns_error()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(42)?;
+        let mut frame = make_frame(&workflow, 42)?;
 
         let result = frame.reinitialize(RunId::new(99), StepIdx::new(99), 2, 1);
 
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
+
+        Ok(())
     }
 }
 
 mod behavior_engine_signals {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
 
     #[test]
-    fn given_workflow_when_execute_to_finish_then_signal_carries_correct_taint() {
-        let workflow = two_step_workflow(42);
-        let mut frame = make_frame(&workflow, 50);
+    fn given_workflow_when_execute_to_finish_then_signal_carries_correct_taint()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = two_step_workflow(42)?;
+        let mut frame = make_frame(&workflow, 50)?;
         let mut store = ValueStore::new();
 
         let result = run_until_blocked(&workflow, &mut frame, StepBudget::MAX, &mut store);
 
-        let signal = result.expect("run_until_blocked should succeed");
+        let signal =
+            result.map_err(|error| format!("run_until_blocked should succeed: {error:?}"))?;
         match signal {
             EngineSignal::Finished(value, taint) => {
-                assert_eq!(value, SlotValue::I64(42));
-                assert_eq!(taint, Taint::Clean);
+                try_assert_eq!(value, SlotValue::I64(42))?;
+                try_assert_eq!(taint, Taint::Clean)?;
             }
-            _ => panic!("Expected Finished signal, got {:?}", signal),
+            _ => return Err(format!("Expected Finished signal, got {:?}", signal).into()),
         }
+
+        Ok(())
     }
 
     #[test]
-    fn given_do_workflow_when_step_once_then_awaiting_action_signal() {
-        let workflow = suspend_on_action_workflow();
-        let mut frame = make_frame(&workflow, 51);
+    fn given_do_workflow_when_step_once_then_awaiting_action_signal()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = suspend_on_action_workflow()?;
+        let mut frame = make_frame(&workflow, 51)?;
         let mut store = ValueStore::new();
 
         let result = step_once(&workflow, &mut frame, &mut store);
 
-        let signal = result.expect("step_once should succeed");
-        assert_eq!(signal, EngineSignal::AwaitingAction);
+        let signal = result.map_err(|error| format!("step_once should succeed: {error:?}"))?;
+        try_assert_eq!(signal, EngineSignal::AwaitingAction)?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_workflow_when_budget_exhausted_then_step_budget_exhausted_signal() {
-        let workflow = three_step_workflow();
-        let mut frame = make_frame(&workflow, 52);
+    fn given_workflow_when_budget_exhausted_then_step_budget_exhausted_signal()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let workflow = three_step_workflow()?;
+        let mut frame = make_frame(&workflow, 52)?;
         let mut store = ValueStore::new();
 
         let result = run_until_blocked(&workflow, &mut frame, StepBudget::new(0), &mut store);
 
-        let signal = result.expect("run_until_blocked should succeed");
-        assert_eq!(signal, EngineSignal::StepBudgetExhausted);
+        let signal =
+            result.map_err(|error| format!("run_until_blocked should succeed: {error:?}"))?;
+        try_assert_eq!(signal, EngineSignal::StepBudgetExhausted)?;
+
+        Ok(())
     }
 }
 
 mod behavior_error_propagation {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
 
     #[test]
-    fn given_workflow_with_empty_nodes_when_validated_then_returns_error() {
+    fn given_workflow_with_empty_nodes_when_validated_then_returns_error()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -851,16 +976,21 @@ mod behavior_error_propagation {
 
         let result = validate_compiled_workflow(&parts);
 
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
+
+        Ok(())
     }
 }
 
 mod behavior_parallel_in_flight {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
     use vb_core::workflow::node;
 
     #[test]
-    fn given_frame_when_add_sub_parallel_in_flight_then_counts_correct() {
+    fn given_frame_when_add_sub_parallel_in_flight_then_counts_correct()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -878,22 +1008,29 @@ mod behavior_parallel_in_flight {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 70);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 70)?;
 
-        assert_eq!(frame.parallel_in_flight(), 0);
+        try_assert_eq!(frame.parallel_in_flight(), 0)?;
 
-        frame.add_parallel_in_flight(5).expect("add should succeed");
+        frame
+            .add_parallel_in_flight(5)
+            .map_err(|error| format!("add should succeed: {error:?}"))?;
 
-        assert_eq!(frame.parallel_in_flight(), 5);
+        try_assert_eq!(frame.parallel_in_flight(), 5)?;
 
-        frame.sub_parallel_in_flight(3).expect("sub should succeed");
+        frame
+            .sub_parallel_in_flight(3)
+            .map_err(|error| format!("sub should succeed: {error:?}"))?;
 
-        assert_eq!(frame.parallel_in_flight(), 2);
+        try_assert_eq!(frame.parallel_in_flight(), 2)?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_parallel_in_flight_underflows_then_returns_error() {
+    fn given_frame_when_parallel_in_flight_underflows_then_returns_error()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -911,21 +1048,26 @@ mod behavior_parallel_in_flight {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 71);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 71)?;
 
         let result = frame.sub_parallel_in_flight(1);
 
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
+
+        Ok(())
     }
 }
 
 mod behavior_slot_snapshots {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
     use vb_core::workflow::node;
 
     #[test]
-    fn given_frame_with_written_slots_when_slots_snapshot_then_contains_all_values() {
+    fn given_frame_with_written_slots_when_slots_snapshot_then_contains_all_values()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -943,26 +1085,35 @@ mod behavior_slot_snapshots {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 80);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 80)?;
 
         frame
             .write_slot(SlotIdx::new(0), SlotValue::I64(1))
-            .expect("write should succeed");
+            .map_err(|error| format!("write should succeed: {error:?}"))?;
         frame
             .write_slot(SlotIdx::new(2), SlotValue::Bool(true))
-            .expect("write should succeed");
+            .map_err(|error| format!("write should succeed: {error:?}"))?;
 
         let snapshot = frame.slots_snapshot();
 
-        assert_eq!(snapshot.len(), 3);
-        assert_eq!(snapshot[0], Some(SlotValue::I64(1)));
-        assert_eq!(snapshot[1], None);
-        assert_eq!(snapshot[2], Some(SlotValue::Bool(true)));
+        try_assert_eq!(snapshot.len(), 3)?;
+        try_assert_eq!(
+            *snapshot.first().ok_or("missing snapshot entry 0")?,
+            Some(SlotValue::I64(1))
+        )?;
+        try_assert_eq!(*snapshot.get(1).ok_or("missing snapshot entry 1")?, None)?;
+        try_assert_eq!(
+            *snapshot.get(2).ok_or("missing snapshot entry 2")?,
+            Some(SlotValue::Bool(true))
+        )?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_initialized_slots_then_returns_only_written() {
+    fn given_frame_when_initialized_slots_then_returns_only_written()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -980,36 +1131,47 @@ mod behavior_slot_snapshots {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 81);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 81)?;
 
         frame
             .write_slot(
                 SlotIdx::new(1),
                 SlotValue::Symbol(vb_core::ids::SymbolId::new(5)),
             )
-            .expect("write should succeed");
+            .map_err(|error| format!("write should succeed: {error:?}"))?;
 
         let initialized = frame
             .initialized_slots()
-            .expect("initialized_slots should succeed");
+            .map_err(|error| format!("initialized_slots should succeed: {error:?}"))?;
 
-        assert_eq!(initialized.len(), 1);
-        assert_eq!(initialized[0].0, SlotIdx::new(1));
-        assert_eq!(
-            initialized[0].1,
+        try_assert_eq!(initialized.len(), 1)?;
+        try_assert_eq!(
+            initialized.first().ok_or("missing initialized entry 0")?.0,
+            SlotIdx::new(1)
+        )?;
+        try_assert_eq!(
+            initialized.first().ok_or("missing initialized entry 0")?.1,
             SlotValue::Symbol(vb_core::ids::SymbolId::new(5))
-        );
-        assert_eq!(initialized[0].2, Taint::Clean);
+        )?;
+        try_assert_eq!(
+            initialized.first().ok_or("missing initialized entry 0")?.2,
+            Taint::Clean
+        )?;
+
+        Ok(())
     }
 }
 
 mod behavior_validate_compiled_workflow {
+    use velvet_ballistics_workspace_tests::ensure;
+
     use super::*;
     use vb_core::workflow::node;
 
     #[test]
-    fn given_valid_workflow_parts_when_validate_then_returns_ok() {
+    fn given_valid_workflow_parts_when_validate_then_returns_ok()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -1047,11 +1209,14 @@ mod behavior_validate_compiled_workflow {
 
         let result = validate_compiled_workflow(&parts);
 
-        assert!(result.is_ok());
+        ensure!(result.is_ok())?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_workflow_with_empty_nodes_when_validate_then_returns_error() {
+    fn given_workflow_with_empty_nodes_when_validate_then_returns_error()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let result = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -1069,16 +1234,21 @@ mod behavior_validate_compiled_workflow {
             step_names: Box::new([]),
         });
 
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
+
+        Ok(())
     }
 }
 
 mod behavior_taint_propagation {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
     use vb_core::workflow::node;
 
     #[test]
-    fn given_frame_when_write_slot_with_taint_then_both_set() {
+    fn given_frame_when_write_slot_with_taint_then_both_set()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -1096,29 +1266,32 @@ mod behavior_taint_propagation {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 90);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 90)?;
 
         frame
             .write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(99), Taint::Secret)
-            .expect("write with taint should succeed");
+            .map_err(|error| format!("write with taint should succeed: {error:?}"))?;
 
-        assert_eq!(
+        try_assert_eq!(
             frame
                 .read_slot(SlotIdx::new(0))
-                .expect("read should succeed"),
+                .map_err(|error| format!("read should succeed: {error:?}"))?,
             &SlotValue::I64(99)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             frame
                 .read_taint(SlotIdx::new(0))
-                .expect("taint read should succeed"),
+                .map_err(|error| format!("taint read should succeed: {error:?}"))?,
             Taint::Secret
-        );
+        )?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_write_taint_out_of_bounds_then_returns_error() {
+    fn given_frame_when_write_taint_out_of_bounds_then_returns_error()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -1136,21 +1309,26 @@ mod behavior_taint_propagation {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 91);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 91)?;
 
         let result = frame.write_taint(SlotIdx::new(99), Taint::Secret);
 
-        assert!(result.is_err());
+        ensure!(result.is_err())?;
+
+        Ok(())
     }
 }
 
 mod behavior_pc_manipulation {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
     use vb_core::workflow::node;
 
     #[test]
-    fn given_frame_when_set_pc_valid_then_pc_updated() {
+    fn given_frame_when_set_pc_valid_then_pc_updated()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -1194,17 +1372,20 @@ mod behavior_pc_manipulation {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 100);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 100)?;
 
         let result = frame.set_pc(StepIdx::new(3));
 
-        assert!(result.is_ok());
-        assert_eq!(frame.pc(), StepIdx::new(3));
+        ensure!(result.is_ok())?;
+        try_assert_eq!(frame.pc(), StepIdx::new(3))?;
+
+        Ok(())
     }
 
     #[test]
-    fn given_frame_when_set_pc_out_of_bounds_then_pc_unchanged() {
+    fn given_frame_when_set_pc_out_of_bounds_then_pc_unchanged()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -1236,13 +1417,15 @@ mod behavior_pc_manipulation {
             resource_contract: ResourceContract::DEFAULT,
             step_names: Box::new([]),
         })
-        .unwrap();
-        let mut frame = make_frame(&workflow, 101);
+        .map_err(|error| format!("fixture operation: {error:?}"))?;
+        let mut frame = make_frame(&workflow, 101)?;
         let original_pc = frame.pc();
 
         let result = frame.set_pc(StepIdx::new(99));
 
-        assert!(result.is_err());
-        assert_eq!(frame.pc(), original_pc);
+        ensure!(result.is_err())?;
+        try_assert_eq!(frame.pc(), original_pc)?;
+
+        Ok(())
     }
 }

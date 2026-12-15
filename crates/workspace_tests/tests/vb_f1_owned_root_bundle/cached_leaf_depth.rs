@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::graph_depth::chain;
 use super::support::{TestResult, fixture};
 use bytes::Bytes;
@@ -61,11 +63,11 @@ fn cached_leaf_depth_case(
 
     let bundle = OwnedRootBundle::new(roots, cp, &wf)?;
 
-    assert_eq!(bundle.roots(), saved_roots.as_ref());
-    assert_eq!(bundle.checkpoint(), &saved_cp);
-    assert_eq!(bundle.input_slots(), wf.input_slots());
-    assert_eq!(bundle.resource_contract(), &wf.resource_contract());
-    assert!(bundle.matches_workflow(&wf));
+    try_assert_eq!(bundle.roots(), saved_roots.as_ref())?;
+    try_assert_eq!(bundle.checkpoint(), &saved_cp)?;
+    try_assert_eq!(bundle.input_slots(), wf.input_slots())?;
+    try_assert_eq!(bundle.resource_contract(), &wf.resource_contract())?;
+    ensure!(bundle.matches_workflow(&wf))?;
 
     let next = case_counter.checked_add(1).ok_or("counter overflow")?;
     Ok(next)
@@ -87,6 +89,6 @@ fn cached_leaf_depth_64_boundary() -> TestResult<()> {
         counter,
     )?;
 
-    assert_eq!(counter, 2);
+    try_assert_eq!(counter, 2)?;
     Ok(())
 }

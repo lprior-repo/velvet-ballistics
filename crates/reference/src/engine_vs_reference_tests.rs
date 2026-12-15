@@ -81,23 +81,37 @@ fn terminal_frame(workflow: &CompiledWorkflow, state: StepState) -> Result<RunFr
     Ok(frame)
 }
 
+// Compare both engine paths without unwinding the fallible fixture.
+macro_rules! compare_assert_eq {
+    ($actual:expr, $expected:expr $(, $message:literal)? $(,)?) => {{
+        match (&$actual, &$expected) {
+            (actual, expected) if *actual == *expected => (),
+            (actual, expected) => {
+                let detail = format!("{}:{}: {} = {actual:?}, expected {expected:?}",file!(),line!(),stringify!($actual));
+                $(let detail = format!("{} ({})",detail,format_args!($message));)?
+                return Err(detail);
+            }
+        }
+    }};
+}
+
 fn assert_budget_zero_agrees(workflow: &CompiledWorkflow) -> Result<(), String> {
     let mut prod_frame = fresh_frame(workflow)?;
     let mut ref_frame = fresh_frame(workflow)?;
     let prod = drive_production(workflow, &mut prod_frame, 0);
     let reference = drive_reference(&mut ref_frame, 0);
     match prod {
-        Ok(signal) => assert_eq!(signal, EngineSignal::StepBudgetExhausted),
+        Ok(signal) => compare_assert_eq!(signal, EngineSignal::StepBudgetExhausted),
         Err(error) => return Err(format!("production drive failed: {error}")),
     }
     match reference {
-        Ok(signal) => assert_eq!(signal, EngineSignal::StepBudgetExhausted),
+        Ok(signal) => compare_assert_eq!(signal, EngineSignal::StepBudgetExhausted),
         Err(error) => return Err(format!("reference drive failed: {error}")),
     }
-    assert_eq!(prod_frame.executed(), 0);
-    assert_eq!(ref_frame.executed(), 0);
-    assert_eq!(prod_frame.pc(), StepIdx::ZERO);
-    assert_eq!(ref_frame.pc(), StepIdx::ZERO);
+    compare_assert_eq!(prod_frame.executed(), 0);
+    compare_assert_eq!(ref_frame.executed(), 0);
+    compare_assert_eq!(prod_frame.pc(), StepIdx::ZERO);
+    compare_assert_eq!(ref_frame.pc(), StepIdx::ZERO);
     Ok(())
 }
 
@@ -107,17 +121,17 @@ fn assert_budget_exhaustion_agrees(workflow: &CompiledWorkflow) -> Result<(), St
     let prod = drive_production(workflow, &mut prod_frame, 1);
     let reference = drive_reference(&mut ref_frame, 1);
     match prod {
-        Ok(signal) => assert_eq!(signal, EngineSignal::StepBudgetExhausted),
+        Ok(signal) => compare_assert_eq!(signal, EngineSignal::StepBudgetExhausted),
         Err(error) => return Err(format!("production drive failed: {error}")),
     }
     match reference {
-        Ok(signal) => assert_eq!(signal, EngineSignal::StepBudgetExhausted),
+        Ok(signal) => compare_assert_eq!(signal, EngineSignal::StepBudgetExhausted),
         Err(error) => return Err(format!("reference drive failed: {error}")),
     }
-    assert_eq!(prod_frame.executed(), 1);
-    assert_eq!(prod_frame.pc(), StepIdx::new(1));
-    assert_eq!(ref_frame.executed(), 0);
-    assert_eq!(ref_frame.pc(), StepIdx::ZERO);
+    compare_assert_eq!(prod_frame.executed(), 1);
+    compare_assert_eq!(prod_frame.pc(), StepIdx::new(1));
+    compare_assert_eq!(ref_frame.executed(), 0);
+    compare_assert_eq!(ref_frame.pc(), StepIdx::ZERO);
     Ok(())
 }
 
@@ -128,18 +142,18 @@ fn assert_completion_divergence(workflow: &CompiledWorkflow) -> Result<(), Strin
         let prod = drive_production(workflow, &mut prod_frame, budget);
         let reference = drive_reference(&mut ref_frame, budget);
         match prod {
-            Ok(signal) => assert_eq!(
+            Ok(signal) => compare_assert_eq!(
                 signal,
                 EngineSignal::Finished(SlotValue::I64(42), Taint::Clean)
             ),
             Err(error) => return Err(format!("production drive failed: {error}")),
         }
         match reference {
-            Ok(signal) => assert_eq!(signal, EngineSignal::StepBudgetExhausted),
+            Ok(signal) => compare_assert_eq!(signal, EngineSignal::StepBudgetExhausted),
             Err(error) => return Err(format!("reference drive failed: {error}")),
         }
-        assert_eq!(prod_frame.executed(), 2);
-        assert_eq!(ref_frame.executed(), 0);
+        compare_assert_eq!(prod_frame.executed(), 2);
+        compare_assert_eq!(ref_frame.executed(), 0);
     }
     Ok(())
 }
@@ -156,7 +170,7 @@ fn assert_terminal_frame_divergence(workflow: &CompiledWorkflow) -> Result<(), S
         let prod = drive_production(workflow, &mut prod_frame, 5);
         let reference = drive_reference(&mut ref_frame, 5);
         match reference {
-            Ok(signal) => assert_eq!(
+            Ok(signal) => compare_assert_eq!(
                 signal,
                 EngineSignal::Finished(SlotValue::Null, Taint::Clean)
             ),
@@ -164,7 +178,7 @@ fn assert_terminal_frame_divergence(workflow: &CompiledWorkflow) -> Result<(), S
         }
         match prod {
             Err(EngineError::InternalInvariantViolation { reason }) => {
-                assert_eq!(
+                compare_assert_eq!(
                     reason,
                     vb_core::InvariantKind::from("invalid_state_transition")
                 );
@@ -191,11 +205,11 @@ fn assert_budget_zero_terminal_agrees(workflow: &CompiledWorkflow) -> Result<(),
         let prod = drive_production(workflow, &mut prod_frame, 0);
         let reference = drive_reference(&mut ref_frame, 0);
         match prod {
-            Ok(signal) => assert_eq!(signal, EngineSignal::StepBudgetExhausted),
+            Ok(signal) => compare_assert_eq!(signal, EngineSignal::StepBudgetExhausted),
             Err(error) => return Err(format!("production drive failed: {error}")),
         }
         match reference {
-            Ok(signal) => assert_eq!(signal, EngineSignal::StepBudgetExhausted),
+            Ok(signal) => compare_assert_eq!(signal, EngineSignal::StepBudgetExhausted),
             Err(error) => return Err(format!("reference drive failed: {error}")),
         }
     }
@@ -221,8 +235,8 @@ fn engine_vs_reference_budget_accounting() -> Result<(), String> {
         for _ in 0..=initial {
             let prod_take = prod_budget.try_take().map_err(|error| error.to_string())?;
             let (ref_take, ref_remaining) = EngineModel::step_budget_try_take(&mut ref_budget);
-            assert_eq!(prod_take, ref_take, "initial budget {initial}");
-            assert_eq!(
+            compare_assert_eq!(prod_take, ref_take, "initial budget {initial}");
+            compare_assert_eq!(
                 prod_budget.remaining(),
                 ref_remaining,
                 "initial budget {initial}"
@@ -231,8 +245,8 @@ fn engine_vs_reference_budget_accounting() -> Result<(), String> {
                 break;
             }
         }
-        assert_eq!(prod_budget.remaining(), 0, "initial budget {initial}");
-        assert_eq!(ref_budget.remaining(), 0, "initial budget {initial}");
+        compare_assert_eq!(prod_budget.remaining(), 0, "initial budget {initial}");
+        compare_assert_eq!(ref_budget.remaining(), 0, "initial budget {initial}");
     }
     Ok(())
 }

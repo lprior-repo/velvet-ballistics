@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::{
     num::NonZeroUsize,
     path::Path,
@@ -155,7 +157,7 @@ pub(crate) fn drive_live(
         &CapabilitySet::empty(),
         1,
     )?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(expected)));
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(expected)))?;
     Ok((workflow, frame))
 }
 
@@ -168,21 +170,21 @@ pub(crate) fn persist_reopen(source: &str) -> TestResult<(CompiledWorkflow, Vec<
     runtime.recover_and_resume(RUN)?;
     for _ in 0..128 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let events = journal.events_for_run_full(RUN)?;
     drop(runtime);
     drop(journal);
 
     let (journal, runtime) = open(directory.path())?;
-    assert_eq!(journal.events_for_run_full(RUN)?, events);
+    try_assert_eq!(journal.events_for_run_full(RUN)?, events)?;
     let product = runtime.recover_product(RUN)?;
-    assert_eq!(product.cannot_resume_reason(), Some("terminal_state"));
-    assert!(!product.is_resumable());
+    try_assert_eq!(product.cannot_resume_reason(), Some("terminal_state"))?;
+    ensure!(!product.is_resumable())?;
     Ok((workflow, events))
 }
 

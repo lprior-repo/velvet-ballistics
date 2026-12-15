@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::{K, RECOVERED_BODY, SlotValue, TestResult, indent, repeated, source_with};
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::{RunId, RuntimePolicy, Taint, ValueStore, WorkflowDigest};
@@ -107,7 +109,7 @@ fn exercise_with_capacity(
         frame.write_slot_with_taint(input, SlotValue::List(list), Taint::Clean)?;
         let before = frame.clone();
         let checkpoint = store.checkpoint_v1();
-        assert_eq!(
+        try_assert_eq!(
             vb_runtime::primitives::for_each::for_each_start(
                 &mut frame,
                 &mut store,
@@ -122,9 +124,9 @@ fn exercise_with_capacity(
                 budget: "max_slots",
                 limit: u64::from(workflow.resource_contract().max_slots),
             })
-        );
-        assert_eq!(frame, before);
-        assert_eq!(store.checkpoint_v1(), checkpoint);
+        )?;
+        try_assert_eq!(frame, before)?;
+        try_assert_eq!(store.checkpoint_v1(), checkpoint)?;
     }
     let bundle = vb_core::root_bundle::OwnedRootBundle::new(
         Box::from([(input, SlotValue::List(list), Taint::Clean)]),
@@ -132,10 +134,10 @@ fn exercise_with_capacity(
         &workflow,
     )?;
     if full_arena {
-        assert_eq!(
+        try_assert_eq!(
             bundle.checkpoint().lists.len(),
-            usize::try_from(workflow.resource_contract().max_slots)?
-        );
+            usize::from(workflow.resource_contract().max_slots)
+        )?;
     }
     let artifact =
         vb_storage::admission::prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[])?;
@@ -182,14 +184,14 @@ fn exercise_with_capacity(
     let mut observed_failed_starts = 0_usize;
     for _ in 0..256 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0, "{yaml}");
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0, "{yaml}")?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
         if full_arena {
             let state = runtime.inspect_run_state(run)?;
             if state.frame.pc() == handler {
-                assert_eq!(state.frame.step_state(failed)?, vb_core::StepState::Failed);
+                try_assert_eq!(state.frame.step_state(failed)?, vb_core::StepState::Failed)?;
                 observed_failed_starts = observed_failed_starts
                     .checked_add(1)
                     .ok_or("observation overflow")?;
@@ -201,21 +203,21 @@ fn exercise_with_capacity(
                 let K::ForEachStart { body, .. } = start.kind else {
                     return Err("child start kind".into());
                 };
-                assert_eq!(
+                try_assert_eq!(
                     state.frame.step_state(start.id)?,
                     vb_core::StepState::Pending
-                );
-                assert_eq!(state.frame.step_state(body)?, vb_core::StepState::Pending);
-                assert_eq!(
+                )?;
+                try_assert_eq!(state.frame.step_state(body)?, vb_core::StepState::Pending)?;
+                try_assert_eq!(
                     state.store.checkpoint_v1().lists.len(),
-                    usize::try_from(parts.resource_contract.max_slots)?
-                );
+                    usize::from(parts.resource_contract.max_slots)
+                )?;
             }
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1, "{yaml}");
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1, "{yaml}")?;
     if full_arena && quantum == 1 {
-        assert_eq!(observed_failed_starts, expected_iterations);
+        try_assert_eq!(observed_failed_starts, expected_iterations)?;
     }
     let events = journal.events_for_run_full(run)?;
     let executed = u64::try_from(
@@ -224,29 +226,29 @@ fn exercise_with_capacity(
             .filter(|event| matches!(event, E::StepStarted { .. }))
             .count(),
     )?;
-    assert!(
+    ensure!(
         budget.max_total_steps >= executed,
         "budget {} < actual {executed}: {yaml}",
         budget.max_total_steps
-    );
-    assert!(budget.max_transitions >= executed);
-    assert!(budget.max_trace_events >= executed);
-    assert_eq!(
+    )?;
+    ensure!(budget.max_transitions >= executed)?;
+    ensure!(budget.max_trace_events >= executed)?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::StepFailed { step, .. } if *step == failed))
             .count(),
         expected_iterations,
         "{yaml}"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::StepSucceeded { step, .. } if *step == handler))
             .count(),
         expected_iterations,
         "{yaml}"
-    );
+    )?;
     let writes = events
         .iter()
         .filter_map(|event| match event {
@@ -259,11 +261,11 @@ fn exercise_with_capacity(
             )?)
         })
         .collect::<TestResult<Vec<_>>>()?;
-    assert_eq!(
+    try_assert_eq!(
         writes,
         vec![SlotValue::I64(7); expected_iterations],
         "{yaml}"
-    );
+    )?;
     let results = events
         .iter()
         .filter_map(|event| match event {
@@ -271,7 +273,7 @@ fn exercise_with_capacity(
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(results.len(), 1);
+    try_assert_eq!(results.len(), 1)?;
     let result = results.first().ok_or("result")?;
     let encoded = events
         .iter()
@@ -281,10 +283,10 @@ fn exercise_with_capacity(
             _ => None,
         })
         .ok_or("result write")?;
-    assert_eq!(
+    try_assert_eq!(
         postcard::from_bytes::<SlotValue>(encoded.as_deref().ok_or("missing result payload")?)?,
         SlotValue::I64(0)
-    );
+    )?;
     Ok(())
 }
 

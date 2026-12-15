@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{FINISH, Fixture, NEXT, ROOT, TestResult, VALUES};
 use vb_core::{SlotValue, StepIdx, Taint};
 use vb_runtime::engine::EvidenceEvent;
@@ -22,11 +24,11 @@ pub(super) fn assert_pages_and_order(
             _ => None,
         })
         .collect();
-    assert_eq!(pages.len(), 4);
+    try_assert_eq!(pages.len(), 4)?;
     for (page, (values, cursor)) in pages.iter().take(3).zip(VALUES.chunks(2).zip([2, 4, 5])) {
         page_evidence(fixture, *page, values, cursor)?;
     }
-    assert_eq!(pages.last(), Some(&(ROOT, Taint::Secret, None)));
+    try_assert_eq!(pages.last(), Some(&(ROOT, Taint::Secret, None)))?;
     if after {
         finish_output(fixture, events)?;
     }
@@ -40,16 +42,16 @@ fn sequence(fixture: &Fixture, events: &[EvidenceEvent], after: bool) -> TestRes
         &[0, 1, 2, 3, 1, 2, 3, 1, 2, 3]
     };
     let triples = events.chunks_exact(3);
-    assert!(
+    ensure!(
         triples.remainder().is_empty(),
         "evidence events must form complete triples, got remainder: {:?}",
         triples.remainder()
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         triples.len(),
         expected.len(),
         "evidence triple count must match expected steps"
-    );
+    )?;
     for (triple, raw) in triples.zip(expected) {
         let step = StepIdx::new(*raw);
         let output = if step == NEXT {
@@ -57,11 +59,11 @@ fn sequence(fixture: &Fixture, events: &[EvidenceEvent], after: bool) -> TestRes
         } else {
             Some(fixture.output(step)?)
         };
-        assert_eq!(triple.first(), Some(&EvidenceEvent::StepStarted { step }));
-        assert_eq!(
+        try_assert_eq!(triple.first(), Some(&EvidenceEvent::StepStarted { step }))?;
+        try_assert_eq!(
             triple.last(),
             Some(&EvidenceEvent::StepSucceeded { step, output })
-        );
+        )?;
     }
     Ok(())
 }
@@ -78,22 +80,22 @@ fn page_evidence(
     values: &[SlotValue],
     cursor: usize,
 ) -> TestResult {
-    assert_eq!(fixture.state.store.list(id)?, values);
-    assert_eq!(taint, Taint::Secret);
+    try_assert_eq!(fixture.state.store.list(id)?, values)?;
+    try_assert_eq!(taint, Taint::Secret)?;
     let live = match extra.ok_or("page missing live evidence")? {
         CollectFrameExtra::Pagination(state) => state,
         CollectFrameExtra::Finalization { .. } => {
             return Err(format!("page evidence carries finalization marker: {id:?}").into());
         }
     };
-    assert_eq!(live.source, ROOT);
-    assert_eq!(live.current_page, id);
-    assert_eq!(live.collector_slot, fixture.output(StepIdx::new(0))?);
-    assert_eq!(live.run_id, fixture.expected.run);
-    assert_eq!(live.cursor, cursor);
-    assert_eq!(live.item_count, 5);
-    assert_eq!(live.page_size, 2);
-    assert_eq!(live.limit, 6);
+    try_assert_eq!(live.source, ROOT)?;
+    try_assert_eq!(live.current_page, id)?;
+    try_assert_eq!(live.collector_slot, fixture.output(StepIdx::new(0))?)?;
+    try_assert_eq!(live.run_id, fixture.expected.run)?;
+    try_assert_eq!(live.cursor, cursor)?;
+    try_assert_eq!(live.item_count, 5)?;
+    try_assert_eq!(live.page_size, 2)?;
+    try_assert_eq!(live.limit, 6)?;
     Ok(())
 }
 
@@ -112,12 +114,14 @@ fn finish_output(fixture: &Fixture, events: &[EvidenceEvent]) -> TestResult {
                 ))
         })
         .collect();
-    assert_eq!(writes.len(), 1);
+    try_assert_eq!(writes.len(), 1)?;
     Ok(())
 }
 
 #[cfg(test)]
 mod sequence_guard_probes {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::super::support::{TestResult, drive, fixture};
     use super::sequence;
 
@@ -125,7 +129,7 @@ mod sequence_guard_probes {
     fn valid_cut_stream_passes_both_guards() -> TestResult {
         let mut f = fixture()?;
         let (_, events) = drive(&mut f.state, 10)?;
-        assert_eq!(events.len(), 30);
+        try_assert_eq!(events.len(), 30)?;
         sequence(&f, &events, false)?;
         Ok(())
     }

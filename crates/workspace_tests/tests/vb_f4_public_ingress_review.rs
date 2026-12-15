@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "support/issued_run_artifact.rs"]
 mod issued_run_artifact;
 
@@ -112,35 +114,35 @@ fn every_direct_runtime_submit_checks_inputs_before_using_queue_capacity() -> Te
                 Box::from([]),
             ),
         };
-        assert_eq!(
+        try_assert_eq!(
             result,
             Err(RuntimeError::UnsupportedOperation {
                 operation: "input_schema_mismatch"
             })
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             journal.snapshot()?,
             Vec::<vb_runtime::journal::RuntimeJournalEvent>::new()
-        );
+        )?;
         runtime.tick_all()?;
-        assert!(matches!(
+        ensure!(matches!(
             runtime.inspect_run_state(run),
             Err(RuntimeError::RunNotFound)
-        ));
-        assert_eq!(
+        ))?;
+        try_assert_eq!(
             journal.snapshot()?,
             Vec::<vb_runtime::journal::RuntimeJournalEvent>::new()
-        );
+        )?;
         runtime.submit_compiled_with_inputs(
             run,
             workflow.clone(),
             Box::from([(slot, SlotValue::I64(3))]),
         )?;
         runtime.tick_all()?;
-        assert_eq!(
+        try_assert_eq!(
             runtime.inspect_run_state(run)?.frame.read_slot(slot)?,
             &SlotValue::I64(3)
-        );
+        )?;
     }
     Ok(())
 }
@@ -191,10 +193,10 @@ fn scalar_nullability_defaults_secrecy_and_bounds_reach_runtime_and_ipc_frames()
             let (mut runtime, journal) = runtime()?;
             if ipc {
                 let values = supplied.into_iter().collect::<Vec<_>>();
-                assert_eq!(
+                try_assert_eq!(
                     ipc_submit(&mut runtime, &workflow, postcard::to_allocvec(&values)?),
                     vb_ipc::server::IpcResponse::AcceptedRun { run_id: 702 }
-                );
+                )?;
             } else {
                 runtime.submit_compiled_with_inputs(
                     RunId::new(702),
@@ -206,14 +208,14 @@ fn scalar_nullability_defaults_secrecy_and_bounds_reach_runtime_and_ipc_frames()
                         .into_boxed_slice(),
                 )?;
             }
-            assert_eq!(
+            try_assert_eq!(
                 journal.snapshot()?,
                 Vec::<vb_runtime::journal::RuntimeJournalEvent>::new()
-            );
+            )?;
             runtime.tick_all()?;
             let state = runtime.inspect_run_state(RunId::new(702))?;
-            assert_eq!(state.frame.read_slot(slot)?, &expected);
-            assert_eq!(state.frame.read_taint(slot)?, taint);
+            try_assert_eq!(state.frame.read_slot(slot)?, &expected)?;
+            try_assert_eq!(state.frame.read_taint(slot)?, taint)?;
         }
     }
     Ok(())
@@ -235,33 +237,33 @@ fn malformed_ipc_inputs_leave_no_journal_state_or_queued_command() -> TestResult
         trailing,
     ] {
         let (mut runtime, journal) = runtime()?;
-        assert_eq!(ipc_submit(&mut runtime, &workflow, bytes), invalid_ipc());
-        assert_eq!(
+        try_assert_eq!(ipc_submit(&mut runtime, &workflow, bytes), invalid_ipc())?;
+        try_assert_eq!(
             journal.snapshot()?,
             Vec::<vb_runtime::journal::RuntimeJournalEvent>::new()
-        );
+        )?;
         runtime.tick_all()?;
-        assert!(matches!(
+        ensure!(matches!(
             runtime.inspect_run_state(RunId::new(702)),
             Err(RuntimeError::RunNotFound)
-        ));
-        assert_eq!(
+        ))?;
+        try_assert_eq!(
             journal.snapshot()?,
             Vec::<vb_runtime::journal::RuntimeJournalEvent>::new()
-        );
+        )?;
         runtime.submit_compiled_with_inputs(
             RunId::new(702),
             workflow.clone(),
             Box::from([(slot, SlotValue::I64(3))]),
         )?;
         runtime.tick_all()?;
-        assert_eq!(
+        try_assert_eq!(
             runtime
                 .inspect_run_state(RunId::new(702))?
                 .frame
                 .read_slot(slot)?,
             &SlotValue::I64(3)
-        );
+        )?;
     }
     Ok(())
 }
@@ -324,42 +326,42 @@ fn source_backed_symbols_use_actual_utf8_payload_bounds_at_every_scalar_ingress(
         );
         let response = ipc_submit(&mut ipc, &workflow, postcard::to_allocvec(&vec![value])?);
         if accepted {
-            assert_eq!(retained?.inputs(), &[(slot, value)]);
+            try_assert_eq!(retained?.inputs(), &[(slot, value)])?;
             submitted?;
-            assert_eq!(
+            try_assert_eq!(
                 response,
                 vb_ipc::server::IpcResponse::AcceptedRun { run_id: 702 }
-            );
+            )?;
             for runtime in [&mut direct, &mut ipc] {
                 runtime.tick_all()?;
                 let state = runtime.inspect_run_state(RunId::new(702))?;
-                assert_eq!(state.frame.read_slot(slot)?, &value);
-                assert_eq!(
+                try_assert_eq!(state.frame.read_slot(slot)?, &value)?;
+                try_assert_eq!(
                     state
                         .store
                         .symbol(vb_core::SymbolId::new(u32::try_from(raw)?))?,
                     "éé"
-                );
+                )?;
             }
         } else {
-            assert!(matches!(retained, Err(JournalError::InputSchemaMismatch)));
-            assert_eq!(
+            ensure!(matches!(retained, Err(JournalError::InputSchemaMismatch)))?;
+            try_assert_eq!(
                 submitted,
                 Err(RuntimeError::UnsupportedOperation {
                     operation: "input_schema_mismatch"
                 })
-            );
-            assert_eq!(response, invalid_ipc());
+            )?;
+            try_assert_eq!(response, invalid_ipc())?;
             direct.tick_all()?;
             ipc.tick_all()?;
-            assert_eq!(
+            try_assert_eq!(
                 direct_journal.snapshot()?,
                 Vec::<vb_runtime::journal::RuntimeJournalEvent>::new()
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 ipc_journal.snapshot()?,
                 Vec::<vb_runtime::journal::RuntimeJournalEvent>::new()
-            );
+            )?;
         }
     }
     Ok(())
@@ -382,16 +384,16 @@ fn recursive_owned_defaults_nulls_and_secret_payloads_survive_retention_and_runt
         store.checkpoint_v1(),
         &workflow,
     )?;
-    assert_eq!(
+    try_assert_eq!(
         bundle.root(slot),
         Some((SlotValue::Object(root), Taint::Secret))
-    );
+    )?;
     let revalidated = vb_core::root_bundle::OwnedRootBundle::new(
         bundle.roots().to_vec().into_boxed_slice(),
         bundle.checkpoint().clone(),
         &workflow,
     )?;
-    assert_eq!(revalidated.roots(), bundle.roots());
+    try_assert_eq!(revalidated.roots(), bundle.roots())?;
     let artifact =
         vb_storage::admission::prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[])?;
     let source = vb_storage::WorkflowSourceRecord {
@@ -408,8 +410,8 @@ fn recursive_owned_defaults_nulls_and_secret_payloads_survive_retention_and_runt
     )?;
     let input_digest = record.input_digest();
     let restored = record.restore(&workflow)?;
-    assert_eq!(restored.roots(), bundle.roots());
-    assert_eq!(restored.checkpoint(), bundle.checkpoint());
+    try_assert_eq!(restored.roots(), bundle.roots())?;
+    try_assert_eq!(restored.checkpoint(), bundle.checkpoint())?;
     let retained_again = vb_storage::OwnedRunInputsRecordV1::new(
         run,
         artifact.digest,
@@ -418,9 +420,9 @@ fn recursive_owned_defaults_nulls_and_secret_payloads_survive_retention_and_runt
         &workflow,
     )?;
     let restored_again = retained_again.restore(&workflow)?;
-    assert_eq!(retained_again.input_digest(), input_digest);
-    assert_eq!(restored_again.roots(), bundle.roots());
-    assert_eq!(restored_again.checkpoint(), bundle.checkpoint());
+    try_assert_eq!(retained_again.input_digest(), input_digest)?;
+    try_assert_eq!(restored_again.roots(), bundle.roots())?;
+    try_assert_eq!(restored_again.checkpoint(), bundle.checkpoint())?;
     reject_rehashed_noncanonical_checkpoint(&record, &workflow)?;
     let submission = RunSubmission::owned(
         source.clone(),
@@ -438,7 +440,7 @@ fn recursive_owned_defaults_nulls_and_secret_payloads_survive_retention_and_runt
             )?,
         },
     )?;
-    assert_eq!(revalidated.checkpoint(), bundle.checkpoint());
+    try_assert_eq!(revalidated.checkpoint(), bundle.checkpoint())?;
     let directory = tempfile::tempdir()?;
     {
         let journal = FjallJournal::open(directory.path(), None)?;
@@ -457,8 +459,8 @@ fn recursive_owned_defaults_nulls_and_secret_payloads_survive_retention_and_runt
     let retained = journal
         .owned_run_inputs(run, artifact.digest, source.digest, &workflow)?
         .ok_or("retained input")?;
-    assert_eq!(retained.input_digest(), input_digest);
-    assert_eq!(retained.checkpoint(), bundle.checkpoint());
+    try_assert_eq!(retained.input_digest(), input_digest)?;
+    try_assert_eq!(retained.checkpoint(), bundle.checkpoint())?;
     let before = journal.events_for_run_full(run)?;
     let config = ShardConfig {
         command_queue_capacity: 1,
@@ -471,18 +473,18 @@ fn recursive_owned_defaults_nulls_and_secret_payloads_survive_retention_and_runt
         vb_runtime::journal::StorageRuntimeJournal::shared_strict(journal.clone()),
     )?;
     runtime.activate_owned_submission(run, source.digest)?;
-    assert_eq!(journal.events_for_run_full(run)?, before);
+    try_assert_eq!(journal.events_for_run_full(run)?, before)?;
     runtime.tick_all()?;
     let state = runtime.inspect_run_state(run)?;
-    assert_eq!(state.frame.read_slot(slot)?, &SlotValue::Object(root));
-    assert_eq!(state.frame.read_taint(slot)?, Taint::Secret);
-    assert_eq!(state.store.checkpoint_v1(), *bundle.checkpoint());
+    try_assert_eq!(state.frame.read_slot(slot)?, &SlotValue::Object(root))?;
+    try_assert_eq!(state.frame.read_taint(slot)?, Taint::Secret)?;
+    try_assert_eq!(state.store.checkpoint_v1(), *bundle.checkpoint())?;
     let fields = state.store.object(root)?;
     let enabled = fields
         .iter()
         .find(|field| state.store.symbol(field.key) == Ok("enabled"))
         .ok_or("enabled field")?;
-    assert_eq!(enabled.value, SlotValue::Null);
+    try_assert_eq!(enabled.value, SlotValue::Null)?;
     let profile = fields
         .iter()
         .find(|field| state.store.symbol(field.key) == Ok("profile"))
@@ -494,8 +496,8 @@ fn recursive_owned_defaults_nulls_and_secret_payloads_survive_retention_and_runt
     let SlotValue::Symbol(value) = name.value else {
         return Err("name text".into());
     };
-    assert_eq!(state.store.symbol(value)?, "private");
-    assert_eq!(name.taint, Taint::Secret);
+    try_assert_eq!(state.store.symbol(value)?, "private")?;
+    try_assert_eq!(name.taint, Taint::Secret)?;
     Ok(())
 }
 
@@ -528,7 +530,7 @@ fn reject_omitted_retained_default(optional: bool) -> TestResult {
         Box::from([]),
     )?;
     let slot = workflow.input_slots().first().ok_or("input missing")?.slot;
-    assert_eq!(inputs.inputs(), &[(slot, SlotValue::I64(4))]);
+    try_assert_eq!(inputs.inputs(), &[(slot, SlotValue::I64(4))])?;
     let mut wire = serde_json::to_value(&inputs)?;
     *wire.get_mut("inputs").ok_or("inputs wire field")? =
         serde_json::to_value(Vec::<(vb_core::SlotIdx, SlotValue)>::new())?;
@@ -557,19 +559,19 @@ fn reject_omitted_retained_default(optional: bool) -> TestResult {
         },
     )
     .and_then(|submission| journal.commit_run_submission(&submission, RuntimePolicy::Strict));
-    assert!(
+    ensure!(
         matches!(result, Err(JournalError::InputSchemaMismatch)),
         "default omission must reject before retention; got {result:?}; retained={:?}; events={:?}",
         journal.run_inputs(run)?,
         journal.events_for_run_full(run)?
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         journal.events_for_run_full(run)?,
         Vec::<vb_storage::JournalEvent>::new()
-    );
-    assert_eq!(journal.run_inputs(run)?, None);
-    assert_eq!(journal.run_header(run)?, None);
-    assert_eq!(journal.workflow_source(source_digest)?, None);
+    )?;
+    try_assert_eq!(journal.run_inputs(run)?, None)?;
+    try_assert_eq!(journal.run_header(run)?, None)?;
+    try_assert_eq!(journal.workflow_source(source_digest)?, None)?;
     Ok(())
 }
 
@@ -613,17 +615,17 @@ fn aliased_multi_root_defaults_have_order_independent_idempotent_strong_taints()
             store.checkpoint_v1(),
             &workflow,
         )?;
-        assert_eq!(reversed.roots(), bundle.roots());
-        assert_eq!(reversed.checkpoint(), bundle.checkpoint());
+        try_assert_eq!(reversed.roots(), bundle.roots())?;
+        try_assert_eq!(reversed.checkpoint(), bundle.checkpoint())?;
         let expected = vb_core::join_taint(supplied, Taint::Secret);
-        assert_eq!(bundle.root(first), Some((SlotValue::Object(a), expected)));
-        assert_eq!(bundle.root(second), Some((SlotValue::Object(b), expected)));
+        try_assert_eq!(bundle.root(first), Some((SlotValue::Object(a), expected)))?;
+        try_assert_eq!(bundle.root(second), Some((SlotValue::Object(b), expected)))?;
         for object in &bundle.checkpoint().objects {
             for field in object.iter() {
-                assert_eq!(field.taint, expected);
+                try_assert_eq!(field.taint, expected)?;
             }
         }
-        assert_eq!(
+        try_assert_eq!(
             bundle
                 .checkpoint()
                 .symbols
@@ -631,7 +633,7 @@ fn aliased_multi_root_defaults_have_order_independent_idempotent_strong_taints()
                 .filter(|symbol| symbol.as_ref() == "private")
                 .count(),
             1
-        );
+        )?;
         let mut restored = bundle;
         for _ in 0..2 {
             let record = vb_storage::OwnedRunInputsRecordV1::new(
@@ -642,9 +644,9 @@ fn aliased_multi_root_defaults_have_order_independent_idempotent_strong_taints()
                 &workflow,
             )?;
             let next = record.restore(&workflow)?;
-            assert_eq!(next.roots(), restored.roots());
-            assert_eq!(next.checkpoint(), restored.checkpoint());
-            assert_eq!(record.checkpoint(), next.checkpoint());
+            try_assert_eq!(next.roots(), restored.roots())?;
+            try_assert_eq!(next.checkpoint(), restored.checkpoint())?;
+            try_assert_eq!(record.checkpoint(), next.checkpoint())?;
             restored = next;
         }
     }
@@ -686,7 +688,7 @@ fn reject_rehashed_noncanonical_checkpoint(
         .flat_map(|fields| fields.iter_mut())
         .find(|field| field.value == SlotValue::Null)
         .ok_or("nullable field")?;
-    assert_eq!(field.taint, Taint::Secret);
+    try_assert_eq!(field.taint, Taint::Secret)?;
     field.taint = Taint::Clean;
     let body = (
         version,
@@ -714,11 +716,11 @@ fn reject_rehashed_noncanonical_checkpoint(
     )?;
     let mut bytes = header.to_vec();
     bytes.extend_from_slice(&payload);
-    assert!(matches!(
+    ensure!(matches!(
         vb_storage::OwnedRunInputsRecordV1::decode(&bytes, run, artifact, source, workflow),
         Err(JournalError::OwnedInputs(
             vb_storage::OwnedInputError::ProjectionMismatch
         ))
-    ));
+    ))?;
     Ok(())
 }

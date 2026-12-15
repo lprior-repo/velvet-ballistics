@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 mod vb_ko29_5_fixture;
 
 use tempfile::TempDir;
@@ -81,8 +83,8 @@ fn given_duplicate_success_event_when_appended_then_duplicate_event_variant_and_
 
     match result {
         Err(JournalError::DuplicateEvent { run: got, seq }) => {
-            assert_eq!(got, run);
-            assert_eq!(seq, EventSeq::new(0));
+            try_assert_eq!(got, run)?;
+            try_assert_eq!(seq, EventSeq::new(0))?;
         }
         Err(other) => return Err(format!("expected DuplicateEvent, got {other:?}")),
         Ok(()) => return Err("expected duplicate success append to be rejected".to_string()),
@@ -91,7 +93,7 @@ fn given_duplicate_success_event_when_appended_then_duplicate_event_variant_and_
         .events_for_run(run)
         .map_err(|error| error.to_string())?
         .len();
-    assert_eq!(after, before);
+    try_assert_eq!(after, before)?;
     Ok(())
 }
 
@@ -120,8 +122,8 @@ fn given_duplicate_failure_event_when_appended_then_duplicate_event_variant_and_
 
     match result {
         Err(JournalError::DuplicateEvent { run: got, seq }) => {
-            assert_eq!(got, run);
-            assert_eq!(seq, EventSeq::new(1));
+            try_assert_eq!(got, run)?;
+            try_assert_eq!(seq, EventSeq::new(1))?;
         }
         Err(other) => return Err(format!("expected DuplicateEvent, got {other:?}")),
         Ok(()) => return Err("expected duplicate failure append to be rejected".to_string()),
@@ -130,7 +132,7 @@ fn given_duplicate_failure_event_when_appended_then_duplicate_event_variant_and_
         .events_for_run(run)
         .map_err(|error| error.to_string())?
         .len();
-    assert_eq!(after, before);
+    try_assert_eq!(after, before)?;
     Ok(())
 }
 
@@ -166,8 +168,8 @@ fn given_diverged_attempt_count_when_duplicate_appended_then_duplicate_event_var
 
     match result {
         Err(JournalError::DuplicateEvent { run: got, seq }) => {
-            assert_eq!(got, run);
-            assert_eq!(seq, EventSeq::new(1));
+            try_assert_eq!(got, run)?;
+            try_assert_eq!(seq, EventSeq::new(1))?;
         }
         Err(other) => return Err(format!("expected DuplicateEvent, got {other:?}")),
         Ok(()) => {
@@ -178,7 +180,7 @@ fn given_diverged_attempt_count_when_duplicate_appended_then_duplicate_event_var
         .events_for_run(run)
         .map_err(|error| error.to_string())?
         .len();
-    assert_eq!(after, before);
+    try_assert_eq!(after, before)?;
     Ok(())
 }
 
@@ -198,13 +200,13 @@ fn given_divergent_artifact_digest_when_strict_admission_runs_then_digest_mismat
         vb_core::CapabilitySet::empty(),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(AdmissionError::ArtifactDigestMismatch {
             requested,
             found: stored,
         })
-    );
+    )?;
     Ok(())
 }
 
@@ -226,13 +228,13 @@ fn given_conflicting_certificate_proof_digest_when_strict_admission_runs_then_di
         vb_core::CapabilitySet::empty(),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(AdmissionError::ArtifactDigestMismatch {
             requested,
             found: proof_digest,
         })
-    );
+    )?;
     Ok(())
 }
 
@@ -262,14 +264,14 @@ fn given_stale_certificate_floor_when_strict_admission_runs_then_stale_error_and
         EventSeq::new(5),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(AdmissionError::ArtifactCertificateStale {
             digest: tampered_digest,
             accepted_at_seq: EventSeq::new(4),
             required_at_least: EventSeq::new(5),
         })
-    );
+    )?;
     let error = result.err().ok_or("expected stale certificate error")?;
     let display = error.to_string();
     let expected_display = format!(
@@ -278,14 +280,15 @@ fn given_stale_certificate_floor_when_strict_admission_runs_then_stale_error_and
         EventSeq::new(4),
         EventSeq::new(5)
     );
-    assert_eq!(
-        display, expected_display,
+    try_assert_eq!(
+        display,
+        expected_display,
         "stale certificate Display must match exact production format"
-    );
+    )?;
     let after = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
-    assert_eq!(after, before);
+    try_assert_eq!(after, before)?;
     Ok(())
 }
 
@@ -316,17 +319,17 @@ fn given_wrong_digest_and_stale_floor_when_strict_admission_runs_then_digest_mis
         EventSeq::new(5),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(AdmissionError::ArtifactDigestMismatch {
             requested,
             found: stored,
         })
-    );
+    )?;
     let after = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
-    assert_eq!(after, before);
+    try_assert_eq!(after, before)?;
     Ok(())
 }
 
@@ -347,8 +350,8 @@ fn given_completed_action_before_restart_when_replayed_then_no_redispatch_and_ev
     let replayed = vb_storage::replay_journal(&journal, run, &mut tracker, &expected, &[])
         .map_err(|error| error.to_string())?;
 
-    assert!(tracker.is_resolved(ticket.action, ticket.step));
-    assert_eq!(replayed, before);
+    ensure!(tracker.is_resolved(ticket.action, ticket.step))?;
+    try_assert_eq!(replayed, before)?;
 
     let scheduled_abi = before
         .iter()
@@ -376,55 +379,58 @@ fn given_completed_action_before_restart_when_replayed_then_no_redispatch_and_ev
             }
         })
         .ok_or_else(|| "completion envelope event must exist".to_string())?;
-    assert_eq!(
-        scheduled_abi, abi_digest,
+    try_assert_eq!(
+        scheduled_abi,
+        abi_digest,
         "scheduled ABI must equal expected"
-    );
-    assert_eq!(
-        completed_abi, abi_digest,
+    )?;
+    try_assert_eq!(
+        completed_abi,
+        abi_digest,
         "completed ABI must equal expected"
-    );
-    assert_eq!(
-        scheduled_abi, completed_abi,
+    )?;
+    try_assert_eq!(
+        scheduled_abi,
+        completed_abi,
         "scheduled and completed ABI must match"
-    );
-    assert_ne!(
+    )?;
+    try_assert_ne!(
         scheduled_abi.as_bytes(),
         [0u8; 32],
         "scheduled ABI must be nonzero"
-    );
-    assert_ne!(
+    )?;
+    try_assert_ne!(
         completed_abi.as_bytes(),
         [0u8; 32],
         "completed ABI must be nonzero"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         before
             .iter()
             .filter(|e| matches!(e, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         1,
         "exactly one scheduled ticket event"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         before
             .iter()
             .filter(|e| matches!(e, JournalEvent::ActionCompletedEnvelope { .. }))
             .count(),
         1,
         "exactly one completion envelope event"
-    );
-    assert!(
+    )?;
+    ensure!(
         before
             .iter()
             .any(|e| matches!(e, JournalEvent::RunFinished { .. })),
         "run must be marked as finished"
-    );
+    )?;
 
     let after = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
-    assert_eq!(after, before, "journal unchanged by replay");
+    try_assert_eq!(after, before, "journal unchanged by replay")?;
     Ok(())
 }
 
@@ -446,10 +452,10 @@ fn given_evicted_runtime_key_when_durable_journal_replayed_then_recovery_resolve
     volatile
         .mark_completed(&ticket2)
         .map_err(|error| error.to_string())?;
-    assert!(
+    ensure!(
         !volatile.is_completed(&ticket1),
         "volatile tracker must have evicted the first key"
-    );
+    )?;
 
     let journal = FjallJournal::open(dir.path(), None).map_err(|e| e.to_string())?;
     let before = journal
@@ -461,25 +467,25 @@ fn given_evicted_runtime_key_when_durable_journal_replayed_then_recovery_resolve
     let replayed = vb_storage::replay_journal(&journal, run1, &mut tracker, &expected, &[])
         .map_err(|error| error.to_string())?;
 
-    assert!(tracker.is_resolved(ticket1.action, ticket1.step));
-    assert_eq!(replayed, before);
-    assert!(
+    ensure!(tracker.is_resolved(ticket1.action, ticket1.step))?;
+    try_assert_eq!(replayed, before)?;
+    ensure!(
         replayed
             .iter()
             .any(|e| matches!(e, JournalEvent::ActionScheduledTicket { .. })),
         "replayed journal contains scheduled ticket"
-    );
-    assert!(
+    )?;
+    ensure!(
         replayed
             .iter()
             .any(|e| matches!(e, JournalEvent::ActionCompletedEnvelope { .. })),
         "replayed journal contains completion envelope"
-    );
+    )?;
 
     let after = journal
         .events_for_run(run1)
         .map_err(|error| error.to_string())?;
-    assert_eq!(after, before, "journal unchanged by replay");
+    try_assert_eq!(after, before, "journal unchanged by replay")?;
     Ok(())
 }
 
@@ -499,8 +505,8 @@ fn given_same_sequence_different_run_when_appended_then_cross_run_sequences_are_
     let events_b = journal
         .events_for_run(run_b)
         .map_err(|error| error.to_string())?;
-    assert_eq!(events_a, vec![event_a]);
-    assert_eq!(events_b, vec![event_b]);
+    try_assert_eq!(events_a, vec![event_a])?;
+    try_assert_eq!(events_b, vec![event_b])?;
     Ok(())
 }
 
@@ -515,7 +521,7 @@ fn given_same_run_different_sequence_when_appended_then_order_is_preserved() -> 
     let events = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
-    assert_eq!(events, vec![event_0, event_1]);
+    try_assert_eq!(events, vec![event_0, event_1])?;
     Ok(())
 }
 
@@ -539,11 +545,11 @@ fn given_duplicate_lifecycle_command_when_retried_then_lifecycle_duplicate_reque
         .map_err(|error| error.to_string())?;
     let second = lifecycle::retry(run, &journal);
 
-    assert!(matches!(first, Ok(())));
+    ensure!(matches!(first, Ok(())))?;
     match second {
         Err(CoreError::LifecycleDuplicateRequest { code, command, .. }) => {
-            assert_eq!(code, CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE);
-            assert_eq!(command, Some("retry"));
+            try_assert_eq!(code, CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE)?;
+            try_assert_eq!(command, Some("retry"))?;
         }
         Err(other) => return Err(format!("expected LifecycleDuplicateRequest, got {other:?}")),
         Ok(()) => return Err("expected duplicate retry to fail".to_string()),
@@ -551,10 +557,11 @@ fn given_duplicate_lifecycle_command_when_retried_then_lifecycle_duplicate_reque
     let after = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
-    assert_eq!(
-        after, before,
+    try_assert_eq!(
+        after,
+        before,
         "duplicate retry must not append new journal events"
-    );
+    )?;
     Ok(())
 }
 
@@ -580,8 +587,8 @@ fn given_completed_run_when_lifecycle_retry_uses_stale_key_then_lifecycle_stale_
 
     match result {
         Err(CoreError::LifecycleStaleRequest { code, command, .. }) => {
-            assert_eq!(code, CoreError::LIFECYCLE_STALE_REQUEST_CODE);
-            assert_eq!(command, Some("retry"));
+            try_assert_eq!(code, CoreError::LIFECYCLE_STALE_REQUEST_CODE)?;
+            try_assert_eq!(command, Some("retry"))?;
         }
         Err(other) => return Err(format!("expected LifecycleStaleRequest, got {other:?}")),
         Ok(()) => return Err("expected stale retry to fail".to_string()),
@@ -589,10 +596,11 @@ fn given_completed_run_when_lifecycle_retry_uses_stale_key_then_lifecycle_stale_
     let after = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
-    assert_eq!(
-        after, before,
+    try_assert_eq!(
+        after,
+        before,
         "stale retry must not append new journal events"
-    );
+    )?;
     Ok(())
 }
 
@@ -612,8 +620,8 @@ fn given_same_sequence_in_different_runs_when_appended_then_cross_scope_journals
     let events_b = journal
         .events_for_run(run_b)
         .map_err(|error| error.to_string())?;
-    assert_eq!(events_a, vec![event_a]);
-    assert_eq!(events_b, vec![event_b]);
+    try_assert_eq!(events_a, vec![event_a])?;
+    try_assert_eq!(events_b, vec![event_b])?;
     Ok(())
 }
 
@@ -649,10 +657,10 @@ fn given_distinct_run_scopes_when_lifecycle_retry_runs_then_each_scope_appends_i
     let events_b = journal
         .events_for_run(run_b)
         .map_err(|error| error.to_string())?;
-    assert_eq!(events_a.len(), 3);
-    assert_eq!(events_b.len(), 3);
-    assert_eq!(count_retried(&events_a), 1);
-    assert_eq!(count_retried(&events_b), 1);
+    try_assert_eq!(events_a.len(), 3)?;
+    try_assert_eq!(events_b.len(), 3)?;
+    try_assert_eq!(count_retried(&events_a), 1)?;
+    try_assert_eq!(count_retried(&events_b), 1)?;
     Ok(())
 }
 
@@ -664,12 +672,12 @@ fn given_retry_required_policy_when_same_key_dispatched_twice_then_second_dispat
     let first = tracker.track_for_policy(Idempotency::AtLeastOnceExternal, 9010);
     let second = tracker.track_for_policy(Idempotency::AtLeastOnceExternal, 9010);
 
-    assert_eq!(first, true);
-    assert_eq!(second, false);
-    assert_eq!(
+    try_assert_eq!(first, true)?;
+    try_assert_eq!(second, false)?;
+    try_assert_eq!(
         tracker.is_completed_for_policy(Idempotency::AtLeastOnceExternal, 9010),
         true
-    );
+    )?;
     Ok(())
 }
 
@@ -704,11 +712,11 @@ fn given_no_schedule_event_when_expected_abi_then_replay_journal_rejects_with_ab
 
     match result {
         Err(vb_storage::recovery::RecoveryError::ActionAbiMismatch { action_id }) => {
-            assert_eq!(
+            try_assert_eq!(
                 action_id,
                 ActionId::new(1),
                 "must report the expected action"
-            );
+            )?;
             Ok(())
         }
         other => Err(format!("expected ActionAbiMismatch, got {other:?}")),
@@ -728,7 +736,7 @@ fn given_real_producer_wrong_expected_abi_when_replayed_then_rejected_with_abi_m
         .map_err(|error| error.to_string())?;
 
     let wrong_abi = digest(0xAA);
-    assert_ne!(wrong_abi, abi_digest, "wrong ABI must differ from actual");
+    try_assert_ne!(wrong_abi, abi_digest, "wrong ABI must differ from actual")?;
     let expected = vec![(ticket.action, wrong_abi)];
 
     let mut tracker = vb_storage::ActionReplayTracker::default();
@@ -736,7 +744,7 @@ fn given_real_producer_wrong_expected_abi_when_replayed_then_rejected_with_abi_m
 
     match result {
         Err(vb_storage::recovery::RecoveryError::ActionAbiMismatch { action_id }) => {
-            assert_eq!(action_id, ticket.action, "must report the expected action");
+            try_assert_eq!(action_id, ticket.action, "must report the expected action")?;
         }
         other => return Err(format!("expected ActionAbiMismatch, got {other:?}")),
     }
@@ -744,7 +752,7 @@ fn given_real_producer_wrong_expected_abi_when_replayed_then_rejected_with_abi_m
     let after = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
-    assert_eq!(after, before, "journal unchanged by rejected replay");
+    try_assert_eq!(after, before, "journal unchanged by rejected replay")?;
     Ok(())
 }
 
@@ -761,7 +769,7 @@ fn given_real_producer_zero_expected_abi_when_replayed_then_rejected_with_abi_mi
         .map_err(|error| error.to_string())?;
 
     let zero_abi = WorkflowDigest::from_bytes([0u8; 32]);
-    assert_ne!(zero_abi, abi_digest, "zero ABI must differ from actual");
+    try_assert_ne!(zero_abi, abi_digest, "zero ABI must differ from actual")?;
     let expected = vec![(ticket.action, zero_abi)];
 
     let mut tracker = vb_storage::ActionReplayTracker::default();
@@ -769,7 +777,7 @@ fn given_real_producer_zero_expected_abi_when_replayed_then_rejected_with_abi_mi
 
     match result {
         Err(vb_storage::recovery::RecoveryError::ActionAbiMismatch { action_id }) => {
-            assert_eq!(action_id, ticket.action, "must report the expected action");
+            try_assert_eq!(action_id, ticket.action, "must report the expected action")?;
         }
         other => return Err(format!("expected ActionAbiMismatch, got {other:?}")),
     }
@@ -777,6 +785,6 @@ fn given_real_producer_zero_expected_abi_when_replayed_then_rejected_with_abi_mi
     let after = journal
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
-    assert_eq!(after, before, "journal unchanged by rejected replay");
+    try_assert_eq!(after, before, "journal unchanged by rejected replay")?;
     Ok(())
 }

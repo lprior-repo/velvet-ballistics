@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::action::ActionContract;
@@ -51,11 +53,11 @@ fn replacement_contracts_rejected(policy: RuntimePolicy) -> TestResult {
         journal.as_ref(),
         &workflow,
         policy,
-        &[original.clone()],
+        std::slice::from_ref(&original),
     )?;
     let expected_abi = action_contract_abi_digest(&original)?;
     let mut runtime = runtime(journal.clone(), policy)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct_with_grants_and_contracts(
             RunId::new(31),
             workflow.clone(),
@@ -63,10 +65,10 @@ fn replacement_contracts_rejected(policy: RuntimePolicy) -> TestResult {
             Box::new([original])
         ),
         Ok(())
-    );
+    )?;
     let replacement_contract = contract()?;
     let submitted_abi = action_contract_abi_digest(&replacement_contract)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct_with_grants_and_contracts(
             RunId::new(32),
             workflow.clone(),
@@ -78,10 +80,10 @@ fn replacement_contracts_rejected(policy: RuntimePolicy) -> TestResult {
             expected: expected_abi,
             submitted: submitted_abi,
         })
-    );
+    )?;
     let replacement_contract2 = contract()?;
     let submitted_abi2 = action_contract_abi_digest(&replacement_contract2)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct_with_inputs_grants_and_contracts(
             RunId::new(33),
             workflow.clone(),
@@ -94,16 +96,16 @@ fn replacement_contracts_rejected(policy: RuntimePolicy) -> TestResult {
             expected: expected_abi,
             submitted: submitted_abi2,
         })
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(34), workflow.clone()),
         Err(RuntimeError::AdmissionArtifactInvalid {
             digest: workflow.digest()
         })
-    );
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 0);
+    )?;
+    try_assert_eq!(runtime.counters_snapshot().runs_submitted, 0)?;
     runtime.tick_all()?;
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_submitted, 1)?;
     let mut shard = Shard::new_with_journal(
         config(policy),
         StorageRuntimeJournal::shared_strict(journal),
@@ -118,15 +120,15 @@ fn replacement_contracts_rejected(policy: RuntimePolicy) -> TestResult {
         caps: CapabilitySet::empty(),
         action_contracts: Box::new([replacement]),
     })?;
-    assert_eq!(
+    try_assert_eq!(
         shard.tick(),
         Err(RuntimeError::AdmissionActionAbiDigestMismatch {
             action: ActionId::new(0),
             expected: expected_abi,
             submitted: submitted_abi3,
         })
-    );
-    assert_eq!(shard.active_run_count(), 0);
+    )?;
+    try_assert_eq!(shard.active_run_count(), 0)?;
     Ok(())
 }
 
@@ -136,24 +138,24 @@ fn changed_ir_rejected(policy: RuntimePolicy) -> TestResult {
     let workflow = workflow()?;
     vb_storage::submit_artifact(journal.as_ref(), &workflow, policy)?;
     let runtime = runtime(journal.clone(), policy)?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(40), workflow.clone()),
         Ok(())
-    );
+    )?;
     let mut parts = workflow.to_parts();
     parts.constants = Box::new([vb_core::ConstValue::I64(99)]);
     let altered = vb_core::CompiledWorkflow::try_from_parts(parts)?;
     let expected = Err(RuntimeError::AdmissionArtifactInvalid {
         digest: workflow.digest(),
     });
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(41), altered.clone()),
         expected
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.submit_compiled_with_inputs(RunId::new(42), altered.clone(), Box::new([])),
         expected
-    );
+    )?;
     let mut shard = Shard::new_with_journal(
         config(policy),
         StorageRuntimeJournal::shared_strict(journal),
@@ -163,13 +165,13 @@ fn changed_ir_rejected(policy: RuntimePolicy) -> TestResult {
         workflow: altered,
         caps: CapabilitySet::empty(),
     })?;
-    assert_eq!(
+    try_assert_eq!(
         shard.tick(),
         Err(RuntimeError::AdmissionArtifactInvalid {
             digest: workflow.digest()
         })
-    );
-    assert_eq!(shard.active_run_count(), 0);
+    )?;
+    try_assert_eq!(shard.active_run_count(), 0)?;
     Ok(())
 }
 #[test]
@@ -196,7 +198,7 @@ fn compiler_and_storage_reject_sparse_and_duplicate_dispatch_registries() -> Tes
                     actual: a,
                     expected: e,
                 },
-            )) => assert_eq!((i, a.get(), e.get()), (index, actual, expected)),
+            )) => try_assert_eq!((i, a.get(), e.get()), (index, actual, expected))?,
             other => return Err(format!("compiler accepted invalid registry: {other:?}").into()),
         }
         match prepare_compiled_artifact(workflow, RuntimePolicy::Journaled, &contracts) {
@@ -206,7 +208,7 @@ fn compiler_and_storage_reject_sparse_and_duplicate_dispatch_registries() -> Tes
                     actual: a,
                     expected: e,
                 },
-            )) => assert_eq!((i, a.get(), e.get()), (index, actual, expected)),
+            )) => try_assert_eq!((i, a.get(), e.get()), (index, actual, expected))?,
             other => return Err(format!("storage accepted invalid registry: {other:?}").into()),
         }
     }

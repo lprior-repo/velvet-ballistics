@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use velvet_ballistics_workspace_tests::quality::current_api_mutation_plan::{
     MissingRequirement, REQUIRED_SECTIONS, validate_plan,
 };
@@ -207,7 +209,7 @@ exclusion policy";
 }
 
 #[test]
-fn duplicated_required_section_reports_exact_duplicate_id() {
+fn duplicated_required_section_reports_exact_duplicate_id() -> Result<(), String> {
     let duplicated_section_plan = format!(
         "{}\n{}\nduplicate body",
         PLAN, "## Runtime Recovery Mutation Targets"
@@ -215,13 +217,15 @@ fn duplicated_required_section_reports_exact_duplicate_id() {
 
     let report = validate_plan(&duplicated_section_plan);
 
-    assert_eq!(report.duplicate_sections, vec!["runtime-recovery"]);
-    assert_eq!(report.covered_required_sections, REQUIRED_SECTIONS.len());
-    assert_eq!(
+    try_assert_eq!(report.duplicate_sections, vec!["runtime-recovery"])?;
+    try_assert_eq!(report.covered_required_sections, REQUIRED_SECTIONS.len())?;
+    try_assert_eq!(
         report.is_valid(),
         false,
         "duplicated section headings must fail validation instead of hiding misplaced terms"
-    );
+    )?;
+
+    Ok(())
 }
 
 #[test]

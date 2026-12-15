@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use super::{RUN, TestResult, fixture, rows, runtime};
 use std::{path::Path, sync::Arc};
 use vb_core::{
@@ -10,7 +12,7 @@ const SOURCE: &str = "version: velvet-ballistics/v1\nname: owned_attempt_history
 
 fn pending(path: &Path) -> TestResult<(Arc<FjallJournal>, Runtime, ActionTicket)> {
     let workflow = vb_compile::compile_workflow(SOURCE.as_bytes())?;
-    assert!(vb_storage::recovery::is_owned_for_each_contract(&workflow));
+    ensure!(vb_storage::recovery::is_owned_for_each_contract(&workflow))?;
     let step = workflow
         .to_parts()
         .nodes
@@ -25,7 +27,7 @@ fn pending(path: &Path) -> TestResult<(Arc<FjallJournal>, Runtime, ActionTicket)
         &journal,
         &workflow,
         vb_core::RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
     )?;
     let mut live = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
     live.submit_direct_with_inputs_grants_and_contracts(
@@ -36,7 +38,7 @@ fn pending(path: &Path) -> TestResult<(Arc<FjallJournal>, Runtime, ActionTicket)
         Box::from([contract]),
     )?;
     let ticket = at_action(&mut live, step)?;
-    assert_eq!((ticket.attempt, ticket.capacity), (1, 3));
+    try_assert_eq!((ticket.attempt, ticket.capacity), (1, 3))?;
     Ok((journal, live, ticket))
 }
 
@@ -61,12 +63,12 @@ fn first_attempt_two_owned_control_refuses_without_mutation() -> TestResult {
         .last()
         .ok_or("schedule absent")?
         .clone();
-    assert!(
+    ensure!(
         matches!(&schedule, JournalEvent::ActionScheduledTicket { ticket, .. } if *ticket == first)
-    );
+    )?;
     if let JournalEvent::ActionScheduledTicket { ticket, .. } = &mut schedule {
         ticket.attempt = 2;
-        assert!(vb_core::action::action_ticket_has_valid_key(*ticket));
+        ensure!(vb_core::action::action_ticket_has_valid_key(*ticket))?;
     }
     drop(live);
     drop(journal);
@@ -86,11 +88,11 @@ fn first_attempt_two_owned_control_refuses_without_mutation() -> TestResult {
     let before = rows(path)?;
     let journal = Arc::new(FjallJournal::open(path, None)?);
     let prefix = journal.events_for_run_full(RUN)?;
-    assert!(
+    ensure!(
         !prefix
             .iter()
             .any(|event| matches!(event, JournalEvent::ActionFailedEvent { .. }))
-    );
+    )?;
     let mut cold = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
     let counters = cold.counters_snapshot();
     let pending = cold.pending_boundary_snapshot(8);
@@ -100,22 +102,22 @@ fn first_attempt_two_owned_control_refuses_without_mutation() -> TestResult {
         .recover_product(RUN)
         .err()
         .ok_or("accepted unissued first action attempt2")?;
-    assert!(matches!(
+    ensure!(matches!(
         &error,
         RuntimeError::Recovery { .. } | RuntimeError::RecoveryCannotResume { .. }
-    ));
-    assert_eq!(cold.recover_and_resume(RUN), Err(error));
+    ))?;
+    try_assert_eq!(cold.recover_and_resume(RUN), Err(error))?;
     cold.tick_all()?;
-    assert_eq!(cold.inspect_run_state(RUN), Err(RuntimeError::RunNotFound));
-    assert_eq!(cold.counters_snapshot(), counters);
-    assert_eq!(cold.pending_boundary_snapshot(8), pending);
-    assert_eq!(cold.usage_snapshot(), usage);
-    assert_eq!(cold.list_events(RUN), trace);
-    assert_eq!(journal.events_for_run_full(RUN)?, prefix);
-    assert_eq!(journal.run_inputs(RUN)?, receipt);
+    try_assert_eq!(cold.inspect_run_state(RUN), Err(RuntimeError::RunNotFound))?;
+    try_assert_eq!(cold.counters_snapshot(), counters)?;
+    try_assert_eq!(cold.pending_boundary_snapshot(8), pending)?;
+    try_assert_eq!(cold.usage_snapshot(), usage)?;
+    try_assert_eq!(cold.list_events(RUN), trace)?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, prefix)?;
+    try_assert_eq!(journal.run_inputs(RUN)?, receipt)?;
     drop(cold);
     drop(journal);
-    assert_eq!(rows(path)?, before);
+    try_assert_eq!(rows(path)?, before)?;
     Ok(())
 }
 
@@ -126,7 +128,7 @@ fn later_owned_activation_keeps_attempt_two_after_real_retry() -> TestResult {
     let (journal, mut live, first) = pending(path)?;
     live.fail_action(first, ActionFailureCode::Timeout.into())?;
     let retried = at_action(&mut live, first.step)?;
-    assert_eq!(retried.attempt, 2);
+    try_assert_eq!(retried.attempt, 2)?;
     let output_slot = live
         .inspect_run_state(RUN)?
         .workflow
@@ -144,12 +146,12 @@ fn later_owned_activation_keeps_attempt_two_after_real_retry() -> TestResult {
         },
     )?;
     let later = at_action(&mut live, first.step)?;
-    assert_eq!(
+    try_assert_eq!(
         (later.run_attempt, later.attempt, later.capacity),
         (1, 2, 3)
-    );
-    assert!(later.seq > retried.seq);
-    assert_ne!(later.idempotency_key, retried.idempotency_key);
+    )?;
+    ensure!(later.seq > retried.seq)?;
+    try_assert_ne!(later.idempotency_key, retried.idempotency_key)?;
     let state = live.inspect_run_state(RUN)?.clone();
     let prefix = journal.events_for_run_full(RUN)?;
     drop(live);
@@ -159,18 +161,18 @@ fn later_owned_activation_keeps_attempt_two_after_real_retry() -> TestResult {
     let mut cold = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
     cold.recover_and_resume(RUN)?;
     cold.tick_all()?;
-    assert_eq!(
+    try_assert_eq!(
         cold.lookup_pending_action_ticket(RUN, u64::from(later.step.get())),
         Some(later)
-    );
+    )?;
     let actual = cold.inspect_run_state(RUN)?;
     use vb_runtime::shard::types::RegisteredExecutionMode;
-    assert_eq!(state.registered_execution, RegisteredExecutionMode::Live);
-    assert_eq!(actual.run_started_millis, state.run_started_millis);
-    assert_eq!(
+    try_assert_eq!(state.registered_execution, RegisteredExecutionMode::Live)?;
+    try_assert_eq!(actual.run_started_millis, state.run_started_millis)?;
+    try_assert_eq!(
         actual.registered_execution,
         RegisteredExecutionMode::ReconcileOnly
-    );
+    )?;
     let charged = prefix
         .iter()
         .try_fold(0_u64, |total, event| -> TestResult<u64> {
@@ -178,15 +180,15 @@ fn later_owned_activation_keeps_attempt_two_after_real_retry() -> TestResult {
                 .checked_add(u64::try_from(postcard::to_allocvec(event)?.len())?)
                 .ok_or_else(|| "journal charge overflow".into())
         })?;
-    assert_eq!(actual.journal_bytes_written, charged);
+    try_assert_eq!(actual.journal_bytes_written, charged)?;
     let mut expected = state;
     expected.registered_execution = RegisteredExecutionMode::ReconcileOnly;
     expected.journal_bytes_written = charged;
-    assert_eq!(actual, &expected);
-    assert_eq!(journal.events_for_run_full(RUN)?, prefix);
+    try_assert_eq!(actual, &expected)?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, prefix)?;
     drop(cold);
     drop(journal);
-    assert_eq!(rows(path)?, before);
+    try_assert_eq!(rows(path)?, before)?;
     let journal = Arc::new(FjallJournal::open(path, None)?);
     let mut cold = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
     cold.recover_and_resume(RUN)?;
@@ -204,28 +206,28 @@ fn later_owned_activation_keeps_attempt_two_after_real_retry() -> TestResult {
     for _ in 0..32 {
         cold.tick_all()?;
     }
-    assert_eq!(cold.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(cold.counters_snapshot().runs_completed, 1)?;
     let completed = journal.events_for_run_full(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         completed
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         3
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         completed
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionCompletedEnvelope { .. }))
             .count(),
         2
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         completed
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
             .count(),
         1
-    );
+    )?;
     Ok(())
 }

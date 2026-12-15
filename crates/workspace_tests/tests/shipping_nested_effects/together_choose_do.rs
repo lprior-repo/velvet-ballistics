@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "together_choose_do/evidence.rs"]
 mod evidence;
 
@@ -20,7 +22,7 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
         &[contract()?],
     )?;
     let steps = do_steps(&case)?;
-    assert_eq!(steps.len(), 2, "two Do activations in the chosen branch");
+    try_assert_eq!(steps.len(), 2, "two Do activations in the chosen branch")?;
     let (first_step, first_action, first_output) = *steps.first().ok_or("first Do")?;
     let (second_step, second_action, second_output) = *steps.get(1).ok_or("second Do")?;
     let bound = case.workflow.node_count().checked_mul(64).ok_or("bound")?;
@@ -31,19 +33,19 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
     let mut first_ticket = None;
     for _ in 0..bound {
         runtime.tick_all()?;
-        assert_eq!(
+        try_assert_eq!(
             runtime.counters_snapshot().runs_failed,
             0,
             "recovered execution failed: events={:?}, trace={:?}",
             case.events(&journal)?,
             runtime.list_events(RUN)?
-        );
+        )?;
         if completed == 1 {
             break;
         }
         if let Some(ticket) = runtime.lookup_pending_action_ticket(RUN, u64::from(first_step.get()))
         {
-            first_ticket = Some(ticket.clone());
+            first_ticket = Some(ticket);
             runtime.complete_action_with_output(
                 ticket,
                 completion(
@@ -55,12 +57,11 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
             completed = completed.checked_add(1).ok_or("completion overflow")?;
         }
     }
-    assert_eq!(completed, 1, "one live action activation expected");
+    try_assert_eq!(completed, 1, "one live action activation expected")?;
     let before_duplicate = case.events(&journal)?;
-    let stale_first = first_ticket
+    let stale_first = *first_ticket
         .as_ref()
-        .ok_or("completed first action ticket")?
-        .clone();
+        .ok_or("completed first action ticket")?;
     let refused = match runtime.complete_action_with_output(
         stale_first,
         completion(first_output, SlotValue::I64(99), Taint::Clean)?,
@@ -68,63 +69,63 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
         Ok(()) => return Err("duplicate action completion was accepted".into()),
         Err(error) => error,
     };
-    assert!(
+    ensure!(
         matches!(refused, RuntimeError::InvalidActionCompletion),
         "unexpected duplicate refusal: {refused:?}"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         case.events(&journal)?,
         before_duplicate,
         "refusal changed the durable journal"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&case.events(&journal)?, |event| matches!(
             event,
             JournalEvent::ActionScheduledTicket { .. }
         )),
         2
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&case.events(&journal)?, |event| matches!(
             event,
             JournalEvent::ActionCompletedEnvelope { .. }
         )),
         1
-    );
+    )?;
     drop(runtime);
     drop(journal);
 
     let (journal, mut runtime) = case.open_with_quantum(1)?;
-    assert!(matches!(
+    ensure!(matches!(
         runtime.recover_product(RUN)?,
         vb_runtime::recovery::RuntimeRecoveryProduct::Resumable(_)
-    ));
+    ))?;
     runtime.recover_and_resume(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         count(&case.events(&journal)?, |event| matches!(
             event,
             JournalEvent::ActionScheduledTicket { .. }
         )),
         2,
         "recovery must not reschedule a scheduled action"
-    );
+    )?;
     let mut second_ticket = None;
     for _ in 0..bound {
         runtime.tick_all()?;
-        assert_eq!(
+        try_assert_eq!(
             runtime.counters_snapshot().runs_failed,
             0,
             "recovered execution failed: events={:?}, trace={:?}",
             case.events(&journal)?,
             runtime.list_events(RUN)?
-        );
+        )?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
         if let Some(ticket) =
             runtime.lookup_pending_action_ticket(RUN, u64::from(second_step.get()))
         {
-            second_ticket = Some(ticket.clone());
+            second_ticket = Some(ticket);
             runtime.complete_action_with_output(
                 ticket,
                 completion(
@@ -139,21 +140,21 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
 
     let events = case.events(&journal)?;
     assert_completed(&runtime, &events);
-    assert_eq!(completed, 2);
-    assert_eq!(
+    try_assert_eq!(completed, 2)?;
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::ActionScheduledTicket { .. }
         )),
         2
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         count(&events, |event| matches!(
             event,
             JournalEvent::ActionCompletedEnvelope { .. }
         )),
         2
-    );
+    )?;
     let first_ticket = first_ticket.ok_or("first action ticket")?;
     let second_ticket = second_ticket.ok_or("second action ticket")?;
     let scheduled_sequences: Vec<_> = events
@@ -163,12 +164,12 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
             _ => None,
         })
         .collect();
-    assert_eq!(scheduled_sequences.len(), 2);
+    try_assert_eq!(scheduled_sequences.len(), 2)?;
     let (first_schedule_seq, second_schedule_seq) = match scheduled_sequences.as_slice() {
         [first, second] => (*first, *second),
         _ => return Err("expected two scheduled Do events".into()),
     };
-    assert!(first_schedule_seq < second_schedule_seq);
+    ensure!(first_schedule_seq < second_schedule_seq)?;
     let scheduled_tickets: Vec<ActionTicket> = events
         .iter()
         .filter_map(|event| match event {
@@ -176,11 +177,11 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
             _ => None,
         })
         .collect();
-    assert_eq!(
+    try_assert_eq!(
         scheduled_tickets,
         [first_ticket, second_ticket],
         "Do tickets must remain ordered across cold recovery"
-    );
+    )?;
     assert_ticket_identity(&first_ticket, first_step, first_action)?;
     assert_ticket_identity(&second_ticket, second_step, second_action)?;
     let completions: Vec<_> = events
@@ -194,17 +195,17 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
         .collect();
     let completed_tickets: Vec<ActionTicket> =
         completions.iter().map(|(_, ticket)| *ticket).collect();
-    assert_eq!(
+    try_assert_eq!(
         completed_tickets,
         [first_ticket, second_ticket],
         "completion order and multiplicity must match the two compiled Do nodes"
-    );
+    )?;
     let completion_sequences: Vec<_> = completions.iter().map(|(seq, _)| *seq).collect();
     let (first_completion_seq, second_completion_seq) = match completion_sequences.as_slice() {
         [first, second] => (*first, *second),
         _ => return Err("expected two completion events".into()),
     };
-    assert!(first_completion_seq < second_completion_seq);
+    ensure!(first_completion_seq < second_completion_seq)?;
     assert_action_completion(
         &events,
         &first_ticket,
@@ -223,7 +224,7 @@ fn owned_together_choose_do_reopens_between_completions_without_reissue() -> Tes
         SlotValue::I64(*values.get(1).ok_or("missing second test value")?),
         Taint::Clean,
     )?;
-    assert_eq!(run_finished(&events)?, (SlotValue::I64(105), Taint::Clean));
+    try_assert_eq!(run_finished(&events)?, (SlotValue::I64(105), Taint::Clean))?;
 
     Ok(())
 }
@@ -232,16 +233,16 @@ pub(super) fn assert_ticket_identity(
     expected_step: vb_core::StepIdx,
     expected_action: vb_core::ActionId,
 ) -> TestResult {
-    assert_eq!(ticket.run, RUN);
-    assert_eq!(ticket.step, expected_step);
-    assert_eq!(ticket.action, expected_action);
-    assert_eq!(ticket.run_attempt, 1);
-    assert_eq!(ticket.attempt, 1);
-    assert_eq!(
+    try_assert_eq!(ticket.run, RUN)?;
+    try_assert_eq!(ticket.step, expected_step)?;
+    try_assert_eq!(ticket.action, expected_action)?;
+    try_assert_eq!(ticket.run_attempt, 1)?;
+    try_assert_eq!(ticket.attempt, 1)?;
+    try_assert_eq!(
         ticket.idempotency_key,
         compute_action_idempotency_key(RUN, ticket.run_attempt, ticket.seq, expected_action)
-    );
-    assert_eq!(ticket.capacity, 1);
-    assert!(ticket.fencing_token > 0);
+    )?;
+    try_assert_eq!(ticket.capacity, 1)?;
+    ensure!(ticket.fencing_token > 0)?;
     Ok(())
 }

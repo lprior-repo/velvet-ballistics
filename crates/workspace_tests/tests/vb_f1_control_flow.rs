@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_compile::{CompileError, CompileErrors, compile_workflow};
 use vb_core::{
     CapabilitySet, CompiledNodeKind, ConstValue, RunId, SlotValue, StepBudget, ValueStore,
@@ -40,30 +42,30 @@ fn run(
             1,
         )?;
         if let RuntimeSignal::Finished(value) = signal {
-            assert_eq!(value, SlotValue::I64(expected));
-            assert_eq!(workflow.to_parts(), original);
+            try_assert_eq!(value, SlotValue::I64(expected))?;
+            try_assert_eq!(workflow.to_parts(), original)?;
             let events = evidence.drain();
             for (name, expected_value, expected_count) in expected_work {
                 let writers = original.nodes.iter().filter(|node| {
                     workflow.step_name(node.id) == Some(*name)
                         && matches!(node.kind, CompiledNodeKind::SetConst { value } if workflow.constant(value) == Some(&ConstValue::I64(*expected_value)))
                 }).collect::<Vec<_>>();
-                assert_eq!(writers.len(), 1, "writer for {name}");
+                try_assert_eq!(writers.len(), 1, "writer for {name}")?;
                 let writer = writers.first().ok_or("missing authored writer")?;
                 let count = events.iter().filter(|event| matches!(event, EvidenceEvent::StepSucceeded { step, .. } if *step == writer.id)).count();
-                assert_eq!(count, *expected_count, "executions of {name}");
+                try_assert_eq!(count, *expected_count, "executions of {name}")?;
                 let slot = writer.output.slot().ok_or("writer output missing")?;
                 let expected_slot =
                     (*expected_count > 0).then_some(SlotValue::I64(*expected_value));
-                assert_eq!(
+                try_assert_eq!(
                     frame.slots_snapshot().get(slot.as_usize()),
                     Some(&expected_slot),
                     "value of {name}"
-                );
+                )?;
             }
             return Ok(());
         }
-        assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+        try_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted)?;
     }
     Err("control workflow did not finish".into())
 }

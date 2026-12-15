@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::ids::RunId;
 use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::{
@@ -33,19 +35,19 @@ fn raii_registry_register_handle_makes_run_visible_to_snapshot() -> Result<(), S
         .register(run)
         .map_err(|e| format!("register failed: {e:?}"))?;
 
-    assert!(
+    ensure!(
         registry.is_visible(run),
         "run {:?} should be visible after handle registration",
         run
-    );
+    )?;
 
     drop(handle);
 
-    assert!(
+    ensure!(
         !registry.is_visible(run),
         "run {:?} should not be visible after handle dropped",
         run
-    );
+    )?;
 
     Ok(())
 }
@@ -59,17 +61,17 @@ fn raii_registry_drop_guard_removes_handle() -> Result<(), String> {
         .register(run)
         .map_err(|e| format!("register failed: {e:?}"))?;
 
-    assert!(
+    ensure!(
         registry.is_visible(run),
         "run should be visible after register"
-    );
+    )?;
 
     drop(handle);
 
-    assert!(
+    ensure!(
         !registry.is_visible(run),
         "run should not be visible after guard drop"
-    );
+    )?;
 
     Ok(())
 }
@@ -162,11 +164,11 @@ fn raii_registry_missing_handle_unregister_is_noop() -> Result<(), String> {
         .unregister(run)
         .map_err(|e| format!("unregister failed: {e:?}"))?;
 
-    assert_eq!(
+    try_assert_eq!(
         outcome,
         UnregisterOutcome::Missing,
         "unregistering missing handle should return Missing outcome"
-    );
+    )?;
 
     Ok(())
 }
@@ -188,21 +190,21 @@ fn raii_registry_stale_guard_drop_preserves_fresh_handle() -> Result<(), String>
 
     drop(handle1);
 
-    assert!(
+    ensure!(
         registry.is_visible(run),
         "run should still be visible after dropping stale handle"
-    );
+    )?;
 
     let unregister_result = registry
         .unregister(run)
         .map_err(|e| format!("unregister failed: {e:?}"))?;
-    assert_eq!(
+    try_assert_eq!(
         unregister_result,
         UnregisterOutcome::Unregistered,
         "should be able to unregister the fresh handle"
-    );
+    )?;
 
-    assert!(handle2_epoch >= epoch1, "new epoch should be >= old epoch");
+    ensure!(handle2_epoch >= epoch1, "new epoch should be >= old epoch")?;
 
     Ok(())
 }
@@ -225,22 +227,23 @@ fn raii_registry_unregister_all_removes_all_handles() -> Result<(), String> {
         .register(run3)
         .map_err(|e| format!("register run3 failed: {e:?}"))?;
 
-    assert!(registry.is_visible(run1));
-    assert!(registry.is_visible(run2));
-    assert!(registry.is_visible(run3));
+    ensure!(registry.is_visible(run1))?;
+    ensure!(registry.is_visible(run2))?;
+    ensure!(registry.is_visible(run3))?;
 
     let removed_count = registry
         .unregister_all()
         .map_err(|e| format!("unregister_all failed: {e:?}"))?;
 
-    assert_eq!(
-        removed_count, 3,
+    try_assert_eq!(
+        removed_count,
+        3,
         "unregister_all should remove all 3 registrations"
-    );
+    )?;
 
-    assert!(!registry.is_visible(run1));
-    assert!(!registry.is_visible(run2));
-    assert!(!registry.is_visible(run3));
+    ensure!(!registry.is_visible(run1))?;
+    ensure!(!registry.is_visible(run2))?;
+    ensure!(!registry.is_visible(run3))?;
 
     Ok(())
 }
@@ -256,15 +259,15 @@ fn raii_registry_does_not_create_global_mutable_run_state() -> Result<(), String
         .register(run)
         .map_err(|e| format!("register failed: {e:?}"))?;
 
-    assert!(
+    ensure!(
         !registry2.is_visible(run),
         "independent registry should not see registration from another registry"
-    );
+    )?;
 
-    assert!(
+    ensure!(
         registry1.is_visible(run),
         "first registry should still see its own registration"
-    );
+    )?;
 
     Ok(())
 }
@@ -278,14 +281,14 @@ fn raii_registry_snapshot_formatting_stays_cold_path() -> Result<(), String> {
 
     let formatted = InspectSnapshotFormatter::format_snapshot(&response);
 
-    assert!(
+    ensure!(
         formatted.contains("NotFound"),
         "formatted output should contain NotFound"
-    );
-    assert!(
+    )?;
+    ensure!(
         formatted.contains("1030"),
         "formatted output should contain run id"
-    );
+    )?;
 
     Ok(())
 }
@@ -311,17 +314,17 @@ fn raii_registry_full_lifecycle_with_inspect() -> Result<(), String> {
         .register(run)
         .map_err(|e| format!("register failed: {e:?}"))?;
 
-    assert!(
+    ensure!(
         registry.is_visible(run),
         "run should be visible after registration"
-    );
+    )?;
 
     drop(handle);
 
-    assert!(
+    ensure!(
         !registry.is_visible(run),
         "run should not be visible after guard drop"
-    );
+    )?;
 
     Ok(())
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 #[path = "../../vb_core/tests/concurrent_together_support/mod.rs"]
 mod support;
 
@@ -61,8 +63,8 @@ fn public_structure_and_gate_11_accept_legal_nested_modes() -> Result<(), Box<dy
             }
             let parts = support::pair(outer, inner);
             CompiledWorkflow::try_from_concurrent_parts(parts.clone())?;
-            assert_eq!(validate_concurrent_structure(&parts), Ok(()));
-            assert_eq!(validate_gate_11_loop_body_graph(&parts), Ok(()));
+            try_assert_eq!(validate_concurrent_structure(&parts), Ok(()))?;
+            try_assert_eq!(validate_gate_11_loop_body_graph(&parts), Ok(()))?;
         }
     }
     Ok(())

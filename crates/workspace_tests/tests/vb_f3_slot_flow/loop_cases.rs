@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use vb_core::ids::ExprIdx;
 use vb_core::workflow::{
@@ -27,9 +29,9 @@ fn assert_public_flow_failure(p: WorkflowParts, expected: SlotFlowError) -> Test
     let Err(error) = validate_slot_flow(&p) else {
         return Err("invalid loop flow was accepted".into());
     };
-    assert_eq!(error.reason, expected.reason);
-    assert_eq!(error.step, expected.step);
-    assert_eq!(error.slot, expected.slot);
+    try_assert_eq!(error.reason, expected.reason)?;
+    try_assert_eq!(error.step, expected.step)?;
+    try_assert_eq!(error.slot, expected.slot)?;
     assert_cycle_error(
         shared::validate_gate_13_no_slot_cycles(&p),
         1,
@@ -50,8 +52,8 @@ pub(super) fn assert_cycle_error(
     let Err(vb_validate::ValidationError::SlotDependencyCycle { slot, chain }) = result else {
         return Err("expected typed slot dependency cycle".into());
     };
-    assert_eq!(slot, expected_slot);
-    assert_eq!(chain, expected_chain);
+    try_assert_eq!(slot, expected_slot)?;
+    try_assert_eq!(chain, expected_chain)?;
     Ok(())
 }
 
@@ -62,8 +64,8 @@ pub(super) fn assert_validation_flow_error(
     let Err(vb_validate::ValidationError::TypeMismatch { expected, found }) = result else {
         return Err("expected typed validation slot-flow failure".into());
     };
-    assert_eq!(expected, "valid compiled slot flow");
-    assert_eq!(found, error.to_string());
+    try_assert_eq!(expected, "valid compiled slot flow")?;
+    try_assert_eq!(found, error.to_string())?;
     Ok(())
 }
 
@@ -74,9 +76,9 @@ pub(super) fn assert_constructor_flow_error(
     let Err(WorkflowError::SlotFlow(error)) = CompiledWorkflow::try_from_parts(p) else {
         return Err("expected typed constructor slot-flow failure".into());
     };
-    assert_eq!(error.reason, expected.reason);
-    assert_eq!(error.step, expected.step);
-    assert_eq!(error.slot, expected.slot);
+    try_assert_eq!(error.reason, expected.reason)?;
+    try_assert_eq!(error.step, expected.step)?;
+    try_assert_eq!(error.slot, expected.slot)?;
     Ok(())
 }
 
@@ -106,7 +108,7 @@ fn reduce_feedback_preserves_known_numeric_type_and_executes_all_iterations() ->
         let mut store = ValueStore::new();
         let input = store.insert_list(items.into_boxed_slice())?;
         run.write_slot(slot(0), SlotValue::List(input))?;
-        assert_eq!(
+        try_assert_eq!(
             drive_deterministic_full(
                 &plan,
                 &mut run,
@@ -120,7 +122,7 @@ fn reduce_feedback_preserves_known_numeric_type_and_executes_all_iterations() ->
                 1,
             )?,
             RuntimeSignal::Finished(SlotValue::I64(expected))
-        );
+        )?;
     }
     Ok(())
 }

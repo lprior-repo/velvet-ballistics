@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::recovery::{RecoveryError, hydrate_run_frame, hydrate_run_frame_from_events};
@@ -16,16 +18,16 @@ fn both_public_hydration_paths_refuse_first_carrier_with_its_actual_run() -> Tes
         assert_refusal(hydrate_run_frame(&snapshot, &events, caller))?;
         assert_refusal(hydrate_run_frame_from_events(&events, caller))?;
     }
-    assert_eq!(snapshot, original_snapshot);
-    assert_eq!(events, original_events);
+    try_assert_eq!(snapshot, original_snapshot)?;
+    try_assert_eq!(events, original_events)?;
     Ok(())
 }
 
 fn assert_refusal(result: Result<vb_core::RunFrame, RecoveryError>) -> TestResult {
     match result {
         Err(RecoveryError::UnsupportedFrameSeed { run, reason }) => {
-            assert_eq!(run, RunId::new(17));
-            assert_eq!(reason, REASON);
+            try_assert_eq!(run, RunId::new(17))?;
+            try_assert_eq!(reason, REASON)?;
         }
         other => return Err(format!("expected exact carrier refusal, got {other:?}").into()),
     }
@@ -81,12 +83,12 @@ fn no_carrier_keeps_old_empty_and_snapshot_identity_errors_literal() -> TestResu
     let snapshot = empty_snapshot(state.workflow.digest());
     let run = RunId::new(17);
     let mismatch = RunId::new(555);
-    assert!(matches!(hydrate_run_frame_from_events(&[], mismatch),
-        Err(RecoveryError::NoRecoveryData { run: actual }) if actual == mismatch));
-    assert!(matches!(hydrate_run_frame(&snapshot, &[], run),
-        Err(RecoveryError::NoRecoveryData { run: actual }) if actual == run));
-    assert!(matches!(hydrate_run_frame(&snapshot, &[], mismatch),
+    ensure!(matches!(hydrate_run_frame_from_events(&[], mismatch),
+        Err(RecoveryError::NoRecoveryData { run: actual }) if actual == mismatch))?;
+    ensure!(matches!(hydrate_run_frame(&snapshot, &[], run),
+        Err(RecoveryError::NoRecoveryData { run: actual }) if actual == run))?;
+    ensure!(matches!(hydrate_run_frame(&snapshot, &[], mismatch),
         Err(RecoveryError::CorruptSnapshot { run: actual, seq })
-            if actual == mismatch && seq == EventSeq::new(0)));
+            if actual == mismatch && seq == EventSeq::new(0)))?;
     Ok(())
 }

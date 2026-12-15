@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::ids::{ListId, SlotIdx};
 use vb_core::root_bundle::{OwnedRootBundle, OwnedRootBundleError};
 use vb_core::value::{SlotValue, Taint};
@@ -50,14 +52,14 @@ fn taint_matrix_all_pairs() -> TestResult<()> {
 
             if should_allow {
                 let bundle = result?;
-                assert!(bundle.matches_workflow(&wf));
-                assert_eq!(bundle.roots(), roots.as_ref());
-                assert_eq!(bundle.checkpoint(), &cp);
-                assert!(bundle.has_root(SlotIdx::new(0)));
+                ensure!(bundle.matches_workflow(&wf))?;
+                try_assert_eq!(bundle.roots(), roots.as_ref())?;
+                try_assert_eq!(bundle.checkpoint(), &cp)?;
+                ensure!(bundle.has_root(SlotIdx::new(0)))?;
                 match bundle.root(SlotIdx::new(0)) {
                     Some((value, taint)) => {
-                        assert_eq!(value, SlotValue::List(ListId::new(0)));
-                        assert_eq!(taint, root);
+                        try_assert_eq!(value, SlotValue::List(ListId::new(0)))?;
+                        try_assert_eq!(taint, root)?;
                     }
                     None => return Err("root should be Some".into()),
                 }
@@ -69,9 +71,9 @@ fn taint_matrix_all_pairs() -> TestResult<()> {
                         expected,
                         actual,
                     } => {
-                        assert_eq!(slot, SlotIdx::new(0));
-                        assert_eq!(expected, child);
-                        assert_eq!(actual, root);
+                        try_assert_eq!(slot, SlotIdx::new(0))?;
+                        try_assert_eq!(expected, child)?;
+                        try_assert_eq!(actual, root)?;
                     }
                     other => {
                         return Err(format!("wrong error variant: {:?}", other).into());
@@ -81,6 +83,6 @@ fn taint_matrix_all_pairs() -> TestResult<()> {
         }
     }
 
-    assert_eq!(checked, 25);
+    try_assert_eq!(checked, 25)?;
     Ok(())
 }

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::action::{
     ActionContract, ActionFailureCode, ActionName, ActionOutputReady, Idempotency, RetrySafety,
     SideEffect,
@@ -85,10 +87,10 @@ fn do_action_survives_cold_reopen_completes_and_rejects_duplicate() -> TestResul
     let product = open.runtime.recover_product(run)?;
     match &product {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(
+            try_assert_eq!(
                 product.boundary_kind(),
                 RecoveredRunBoundaryKind::PendingAction
-            );
+            )?;
         }
         other => return Err(format!("do boundary recovered as {other:?}").into()),
     }
@@ -108,16 +110,16 @@ fn do_action_survives_cold_reopen_completes_and_rejects_duplicate() -> TestResul
     open.runtime.complete_action_with_output(ticket, output)?;
     tick_until_terminal(&mut open.runtime, run, 64)?;
     let durable = events(&open.journal, run)?;
-    assert_eq!(
+    try_assert_eq!(
         crate::support::count_where(&durable, |event| matches!(
             event,
             vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. } if ticket.run == run
         )),
         1
-    );
+    )?;
     let result = terminal(&durable, run)?;
-    assert_eq!(result.value, SlotValue::I64(100));
-    assert_eq!(result.taint, Taint::Clean);
+    try_assert_eq!(result.value, SlotValue::I64(100))?;
+    try_assert_eq!(result.taint, Taint::Clean)?;
     assert_ordering(&durable, run)?;
 
     let duplicate = open.runtime.complete_action_with_output(
@@ -131,22 +133,22 @@ fn do_action_survives_cold_reopen_completes_and_rejects_duplicate() -> TestResul
     );
     if duplicate.is_ok() {
         let applied = open.runtime.tick_all();
-        assert!(
+        ensure!(
             matches!(
                 applied,
                 Err(vb_runtime::RuntimeError::RunNotFound
                     | vb_runtime::RuntimeError::InvalidActionCompletion)
             ),
             "duplicate completion must be rejected when applied: {applied:?}"
-        );
+        )?;
     }
-    assert_eq!(
+    try_assert_eq!(
         crate::support::count_where(&events(&open.journal, run)?, |event| matches!(
             event,
             vb_storage::JournalEvent::ActionCompletedEnvelope { .. }
         )),
         1
-    );
+    )?;
     Ok(())
 }
 
@@ -188,15 +190,15 @@ fn failed_action_routes_typed_failure_and_terminal() -> TestResult {
     )?;
     tick_until_terminal(&mut open.runtime, run, 64)?;
     let durable = events(&open.journal, run)?;
-    assert_eq!(
+    try_assert_eq!(
         crate::support::count_where(&durable, |event| matches!(
             event,
             vb_storage::JournalEvent::ActionFailedEvent { run: actual, .. } if *actual == run
         )),
         1
-    );
+    )?;
     let counters = open.runtime.counters_snapshot();
-    assert_eq!(counters.runs_failed, 1);
-    assert_eq!(counters.runs_completed, 0);
+    try_assert_eq!(counters.runs_failed, 1)?;
+    try_assert_eq!(counters.runs_completed, 0)?;
     Ok(())
 }

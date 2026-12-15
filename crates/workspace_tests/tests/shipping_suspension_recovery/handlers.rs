@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::action::ActionFailureCode;
 use vb_core::workflow::{CompiledNodeKind, CompiledWorkflow, ErrorRouting, WorkflowError};
 use vb_core::{SlotValue, StepState, Taint};
@@ -21,8 +23,8 @@ fn checked_ir_rejects_a_backward_error_handler() -> TestResult {
     };
     match CompiledWorkflow::try_from_parts(parts) {
         Err(WorkflowError::BackwardEdge { from, to }) => {
-            assert_eq!(from, work);
-            assert_eq!(to, vb_core::StepIdx::ZERO);
+            try_assert_eq!(from, work)?;
+            try_assert_eq!(to, vb_core::StepIdx::ZERO)?;
             Ok(())
         }
         Err(other) => Err(format!("unexpected checked-IR refusal: {other}").into()),
@@ -62,11 +64,12 @@ fn checked_ir_rejects_a_legacy_backward_wrapper_handler() -> TestResult {
     parts.digest = content_digest(&mut parts)?;
     match CompiledWorkflow::try_from_parts(parts) {
         Err(WorkflowError::BackwardEdge { from, to }) => {
-            assert_eq!(from, wrapper, "the wrapper's handler edge is the offender");
-            assert_eq!(
-                to, work,
+            try_assert_eq!(from, wrapper, "the wrapper's handler edge is the offender")?;
+            try_assert_eq!(
+                to,
+                work,
                 "the legacy wrapper handler points at the failed step"
-            );
+            )?;
             Ok(())
         }
         Err(other) => Err(format!("unexpected checked-IR refusal: {other}").into()),
@@ -115,34 +118,34 @@ fn recovered_legacy_error_slot_carries_the_failed_step() -> TestResult {
         .position(|event| matches!(event, JournalEvent::ActionFailedEvent { .. }))
         .ok_or("ActionFailed evidence")?;
     let prefix = events.get(..=failed).ok_or("prefix range")?.to_vec();
-    assert!(
+    ensure!(
         !prefix.iter().any(|event| matches!(
             event,
             JournalEvent::SlotWrittenEvent { slot: written, .. } if *written == slot
         )),
         "the live action failure path must not journal the error slot write"
-    );
+    )?;
 
     let (_scratch, _journal, mut runtime) =
         scratch_store(&workflow, &prefix, &[contract()?], &inputs)?;
-    assert!(matches!(
+    ensure!(matches!(
         runtime.recover_product(RUN)?,
         RuntimeRecoveryProduct::Resumable(_)
-    ));
+    ))?;
     runtime.recover_and_resume(RUN)?;
     pending_ask(&mut runtime, ask)?;
     let recovered = runtime.inspect_run_state(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         *recovered.frame.read_slot(slot)?,
         SlotValue::I64(i64::from(work.get())),
         "recovered error slot must name the failed step"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         recovered.frame.read_taint(slot)?,
         Taint::Clean,
         "recovered legacy error slot taint must remain Clean"
-    );
-    assert_eq!(recovered.frame.step_state(work)?, StepState::Failed);
+    )?;
+    try_assert_eq!(recovered.frame.step_state(work)?, StepState::Failed)?;
     Ok(())
 }
 
@@ -151,13 +154,13 @@ fn workflow_less_seed_never_authorizes_resume() -> TestResult {
     let workflow = vb_compile::compile_workflow(routed_failure_source().as_bytes())?;
     let ask = ask_step(&workflow)?;
     let (failed_events, _, _) = live_routed_failure_prefix(&workflow, ask)?;
-    assert!(
+    ensure!(
         matches!(
             failed_events.last(),
             Some(JournalEvent::ActionFailedEvent { run, .. }) if *run == RUN
         ),
         "workflow-less failure prefix must end at this run's ActionFailed event"
-    );
+    )?;
     let suspended = vb_compile::compile_workflow(ask_source().as_bytes())?;
     let suspended_ask = ask_step(&suspended)?;
     let store = tempfile::tempdir()?;
@@ -167,27 +170,27 @@ fn workflow_less_seed_never_authorizes_resume() -> TestResult {
     let suspended_events = journal.events_for_run_full(RUN)?;
     let suspended_product =
         vb_storage::recovery::recover_runtime_frame_seed_from_events(&suspended_events)?;
-    assert!(
+    ensure!(
         !suspended_product.is_resumable(),
         "suspended ask must not resume"
-    );
-    assert!(
+    )?;
+    ensure!(
         !suspended_product
             .cannot_resume_state()
             .unsupported_reason()
             .is_empty(),
         "suspended ask must keep a typed cannot-resume witness"
-    );
+    )?;
     let failed_product =
         vb_storage::recovery::recover_runtime_frame_seed_from_events(&failed_events)?;
-    assert!(
+    ensure!(
         !failed_product.is_resumable(),
         "failed prefix must not resume"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         failed_product.cannot_resume_state().unsupported_reason(),
         "workflow_missing",
         "the exact ActionFailed prefix must identify the missing workflow"
-    );
+    )?;
     Ok(())
 }

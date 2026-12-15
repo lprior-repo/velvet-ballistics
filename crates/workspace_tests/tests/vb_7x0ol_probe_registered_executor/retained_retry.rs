@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_core::action::{ActionFailure, ActionFailureCode, RetryPolicy};
 use vb_core::value::Taint;
@@ -25,10 +27,10 @@ fn checkpoint(
     else {
         return Err("missing checkpoint event".into());
     };
-    assert_eq!(blake3::hash(payload).as_bytes(), payload_digest);
+    try_assert_eq!(blake3::hash(payload).as_bytes(), payload_digest)?;
     let checkpoint = decode_checkpoint_payload(payload)?;
-    assert_eq!(checkpoint.version, 3);
-    assert_eq!(postcard::to_allocvec(&checkpoint)?, *payload);
+    try_assert_eq!(checkpoint.version, 3)?;
+    try_assert_eq!(postcard::to_allocvec(&checkpoint)?, *payload)?;
     Ok((
         checkpoint,
         EventSeq::new(seq.get().checked_add(1).ok_or("sequence overflow")?),
@@ -48,7 +50,7 @@ fn issue(root: &Path, registered: bool) -> TestResult {
     }
     let catalog = ExecutorCatalog::run_registered_conformance()?;
     let journal = Arc::new(FjallJournal::open(
-        &root.join("journal"),
+        root.join("journal"),
         Some(FjallConfig::default()),
     )?);
     let artifact = if registered {
@@ -89,7 +91,7 @@ fn issue(root: &Path, registered: bool) -> TestResult {
         let grant = catalog.issue_register_grant(&artifact, ticket, scope())?;
         let mut register = FjallRegister::open(&root.join("register"), 8)?;
         let receipt = register.execute(&grant, ticket, 42)?;
-        assert_eq!(register.effect_count()?, 1);
+        try_assert_eq!(register.effect_count()?, 1)?;
         write_value(root, "receipt-digest.postcard", &receipt.digest())?;
     }
     runtime.fail_action(
@@ -105,8 +107,8 @@ fn issue(root: &Path, registered: bool) -> TestResult {
     runtime.tick_all()?;
     let events = journal.events_for_run_full(run)?;
     let (captured, _) = checkpoint(&events)?;
-    assert_eq!(captured.artifact_digest, artifact.digest);
-    assert_eq!(captured.action_contracts.as_ref(), &[contract.clone()]);
+    try_assert_eq!(captured.artifact_digest, artifact.digest)?;
+    try_assert_eq!(captured.action_contracts.as_ref(), &[contract.clone()])?;
     write_value(root, "artifact.postcard", &artifact)?;
     write_value(root, "contract.postcard", &contract)?;
     write_value(root, "failed-ticket.postcard", &ticket)?;
@@ -129,14 +131,14 @@ fn replay_checkpoint(root: &Path, registered: bool) -> TestResult {
     let ticket: ActionTicket = read_value(root, "failed-ticket.postcard")?;
     let events: Vec<JournalEvent> = read_value(root, "events.postcard")?;
     let (captured, next_seq) = checkpoint(&events)?;
-    assert_eq!(
+    try_assert_eq!(
         postcard::to_allocvec(&captured)?,
         std::fs::read(root.join("checkpoint-payload.postcard"))?
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         postcard::to_allocvec(checkpoint_event(&events)?)?,
         std::fs::read(root.join("checkpoint-event.postcard"))?
-    );
+    )?;
     let catalog = ExecutorCatalog::run_registered_conformance()?;
     let workflow = if registered {
         catalog.verify_artifact(&artifact, RuntimePolicy::Strict)?
@@ -147,19 +149,19 @@ fn replay_checkpoint(root: &Path, registered: bool) -> TestResult {
         )?
     };
     captured.validate_against(&workflow, artifact.digest, &artifact.action_contracts)?;
-    assert_eq!(captured.action_contracts.as_ref(), &[contract]);
+    try_assert_eq!(captured.action_contracts.as_ref(), &[contract])?;
     let journal = Arc::new(FjallJournal::open(
-        &root.join("journal"),
+        root.join("journal"),
         Some(FjallConfig::default()),
     )?);
-    assert_eq!(
+    try_assert_eq!(
         journal
             .compiled_ir(artifact.digest)?
             .ok_or("missing artifact")?
             .ir,
         std::fs::read(root.join("artifact.postcard"))?
-    );
-    assert_eq!(journal.events_for_run_full(ticket.run)?, events);
+    )?;
+    try_assert_eq!(journal.events_for_run_full(ticket.run)?, events)?;
     let storage = StorageRuntimeJournal::shared_strict_with_catalog(
         journal.clone(),
         Arc::new(catalog.clone()),
@@ -168,29 +170,29 @@ fn replay_checkpoint(root: &Path, registered: bool) -> TestResult {
     runtime.recover_retry(ticket.run, captured, next_seq)?;
     runtime.tick_all()?;
     let state = runtime.inspect_run_state(ticket.run)?;
-    assert_eq!(state.action_contracts, artifact.action_contracts);
-    assert_eq!(
+    try_assert_eq!(state.action_contracts, artifact.action_contracts)?;
+    try_assert_eq!(
         state
             .admission
             .as_ref()
             .ok_or("missing admission")?
             .artifact_digest(),
         artifact.digest
-    );
+    )?;
     let retry_ticket = runtime
         .lookup_pending_action_ticket(ticket.run, 0)
         .ok_or("missing recovered retry ticket")?;
-    assert_eq!(retry_ticket.run_attempt, 2);
+    try_assert_eq!(retry_ticket.run_attempt, 2)?;
     let after = journal.events_for_run_full(ticket.run)?;
-    assert_eq!(after.get(..events.len()), Some(events.as_slice()));
+    try_assert_eq!(after.get(..events.len()), Some(events.as_slice()))?;
     if registered {
         let mut register = FjallRegister::open(&root.join("register"), 8)?;
         let original_grant = catalog.issue_register_grant(&artifact, ticket, scope())?;
         let receipt = register.reconcile(&original_grant, ticket, 42)?;
-        assert_eq!(
+        try_assert_eq!(
             receipt.digest(),
             read_value(root, "receipt-digest.postcard")?
-        );
+        )?;
         let retry_grant = catalog.issue_register_grant(&artifact, retry_ticket, scope())?;
         let (scoped, dispatch) = scoped_grant_fixture::issue_scoped(
             &catalog,
@@ -209,7 +211,7 @@ fn replay_checkpoint(root: &Path, registered: bool) -> TestResult {
             &scoped,
             &dispatch,
         );
-        assert!(
+        ensure!(
             matches!(
                 attempted,
                 Err(RegisteredExecutionError::Executor(
@@ -217,10 +219,10 @@ fn replay_checkpoint(root: &Path, registered: bool) -> TestResult {
                 ))
             ),
             "unexpected recovered dispatch: {attempted:?}"
-        );
-        assert_eq!(journal.events_for_run_full(ticket.run)?, before);
-        assert_eq!(register.effect_count()?, 1);
-        assert_eq!(register.value(scope())?, Some(42));
+        )?;
+        try_assert_eq!(journal.events_for_run_full(ticket.run)?, before)?;
+        try_assert_eq!(register.effect_count()?, 1)?;
+        try_assert_eq!(register.value(scope())?, Some(42))?;
     }
     Ok(())
 }
@@ -242,7 +244,7 @@ fn retained_retry_checkpoint_keeps_exact_action_contract_authority() -> TestResu
         (None, output) => {
             let path = output
                 .map(std::path::PathBuf::from)
-                .map_or_else(|| scratch.path().join("issued"), |path| path);
+                .unwrap_or_else(|| scratch.path().join("issued"));
             std::fs::create_dir(&path)?;
             issue(&path.join("none-safe"), false)?;
             issue(&path.join("writes-key-required"), true)?;

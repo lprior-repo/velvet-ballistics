@@ -44,63 +44,63 @@ fn valid_line(metric: &str) -> String {
 }
 
 #[test]
-fn threshold_boundary_value_is_not_a_regression() -> Result<()> {
-    assert!(!result_exceeds_threshold(105, 100, 5));
+fn threshold_boundary_value_is_not_a_regression() -> crate::quality_perf::error::Result<()> {
+    velvet_ballistics_workspace_tests::ensure!(!result_exceeds_threshold(105, 100, 5))?;
     Ok(())
 }
 
 #[test]
-fn threshold_one_past_boundary_is_a_regression() -> Result<()> {
-    assert!(result_exceeds_threshold(106, 100, 5));
+fn threshold_one_past_boundary_is_a_regression() -> crate::quality_perf::error::Result<()> {
+    velvet_ballistics_workspace_tests::ensure!(result_exceeds_threshold(106, 100, 5))?;
     Ok(())
 }
 
 #[test]
-fn equal_to_baseline_is_not_a_regression() -> Result<()> {
-    assert!(!result_exceeds_threshold(100, 100, 5));
+fn equal_to_baseline_is_not_a_regression() -> crate::quality_perf::error::Result<()> {
+    velvet_ballistics_workspace_tests::ensure!(!result_exceeds_threshold(100, 100, 5))?;
     Ok(())
 }
 
 #[test]
-fn improvement_is_not_a_regression() -> Result<()> {
-    assert!(!result_exceeds_threshold(50, 100, 5));
+fn improvement_is_not_a_regression() -> crate::quality_perf::error::Result<()> {
+    velvet_ballistics_workspace_tests::ensure!(!result_exceeds_threshold(50, 100, 5))?;
     Ok(())
 }
 
 #[test]
-fn zero_baseline_regresses_on_any_positive_result() -> Result<()> {
-    assert!(result_exceeds_threshold(1, 0, 5));
-    assert!(!result_exceeds_threshold(0, 0, 5));
+fn zero_baseline_regresses_on_any_positive_result() -> crate::quality_perf::error::Result<()> {
+    velvet_ballistics_workspace_tests::ensure!(result_exceeds_threshold(1, 0, 5))?;
+    velvet_ballistics_workspace_tests::ensure!(!result_exceeds_threshold(0, 0, 5))?;
     Ok(())
 }
 
 #[test]
-fn zero_threshold_regresses_on_any_increase() -> Result<()> {
-    assert!(result_exceeds_threshold(101, 100, 0));
-    assert!(!result_exceeds_threshold(100, 100, 0));
+fn zero_threshold_regresses_on_any_increase() -> crate::quality_perf::error::Result<()> {
+    velvet_ballistics_workspace_tests::ensure!(result_exceeds_threshold(101, 100, 0))?;
+    velvet_ballistics_workspace_tests::ensure!(!result_exceeds_threshold(100, 100, 0))?;
     Ok(())
 }
 
 #[test]
-fn delta_pct_reports_signed_percentage_change() -> Result<()> {
-    assert!((delta_pct(100, 110) - 10.0).abs() < 1e-9);
-    assert!((delta_pct(200, 150) + 25.0).abs() < 1e-9);
-    assert!((delta_pct(100, 100)).abs() < 1e-9);
+fn delta_pct_reports_signed_percentage_change() -> crate::quality_perf::error::Result<()> {
+    velvet_ballistics_workspace_tests::ensure!((delta_pct(100, 110) - 10.0).abs() < 1e-9)?;
+    velvet_ballistics_workspace_tests::ensure!((delta_pct(200, 150) + 25.0).abs() < 1e-9)?;
+    velvet_ballistics_workspace_tests::ensure!((delta_pct(100, 100)).abs() < 1e-9)?;
     Ok(())
 }
 
 #[test]
-fn delta_pct_zero_baseline_is_zero() -> Result<()> {
-    assert_eq!(delta_pct(0, 50), 0.0);
+fn delta_pct_zero_baseline_is_zero() -> crate::quality_perf::error::Result<()> {
+    velvet_ballistics_workspace_tests::try_assert_eq!(delta_pct(0, 50), 0.0)?;
     Ok(())
 }
 
 #[test]
-fn consistent_environment_accepts_matching_claims() -> Result<()> {
+fn consistent_environment_accepts_matching_claims() -> crate::quality_perf::error::Result<()> {
     let env = environment();
     let claims = vec![claim("a", 100, &env), claim("b", 200, &env)];
     let observed = consistent_environment(&claims);
-    assert_eq!(observed, Ok(env));
+    velvet_ballistics_workspace_tests::try_assert_eq!(observed, Ok(env))?;
     Ok(())
 }
 
@@ -126,17 +126,17 @@ fn consistent_environment_rejects_empty_claims() -> Result<()> {
 }
 
 #[test]
-fn parse_evidence_decodes_lines_and_skips_blanks() -> Result<()> {
+fn parse_evidence_decodes_lines_and_skips_blanks() -> crate::quality_perf::error::Result<()> {
     let text = format!("\n{}\n\n{}\n", valid_line("a"), valid_line("b"));
     let claims = match parse_evidence(&text) {
         Ok(claims) => claims,
         Err(error) => bail!("unexpected parse error: {error}"),
     };
-    assert_eq!(claims.len(), 2);
+    velvet_ballistics_workspace_tests::try_assert_eq!(claims.len(), 2)?;
     let metrics: Vec<&str> = claims.iter().map(|claim| claim.metric.as_str()).collect();
-    assert_eq!(metrics, vec!["a", "b"]);
+    velvet_ballistics_workspace_tests::try_assert_eq!(metrics, vec!["a", "b"])?;
     let results: Vec<u64> = claims.iter().map(|claim| claim.result_value).collect();
-    assert_eq!(results, vec![110, 110]);
+    velvet_ballistics_workspace_tests::try_assert_eq!(results, vec![110, 110])?;
     Ok(())
 }
 

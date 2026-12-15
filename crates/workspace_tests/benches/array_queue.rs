@@ -56,7 +56,7 @@ fn bench_array_queue(c: &mut Criterion) {
                     let queue = ArrayQueue::new(1024);
                     let mut i = 0u64;
                     while i < 100 {
-                        let _ = queue.push(QueueItem(i));
+                        assert!(queue.push(QueueItem(i)).is_ok());
                         i = i.saturating_add(1);
                     }
                     let popped = queue.pop();
@@ -83,7 +83,7 @@ fn bench_array_queue(c: &mut Criterion) {
             |b| {
                 b.iter(|| {
                     let queue = ArrayQueue::new(1);
-                    let _ = queue.push(QueueItem(0));
+                    assert!(queue.push(QueueItem(0)).is_ok());
                     assert!(
                         queue.is_full(),
                         "queue with 1 item and capacity 1 must be full"
@@ -153,7 +153,7 @@ fn bench_array_queue(c: &mut Criterion) {
                     let queue = ArrayQueue::new(1024);
                     let mut i = 0u64;
                     while i < 512 {
-                        let _ = queue.push(QueueItem(i));
+                        assert!(queue.push(QueueItem(i)).is_ok());
                         i = i.saturating_add(1);
                     }
                     assert!(!queue.is_full(), "512/1024 queue must NOT be full");
@@ -184,7 +184,7 @@ fn bench_array_queue(c: &mut Criterion) {
                     let queue = ArrayQueue::new(1024);
                     let mut i = 0u64;
                     while i < 1000 {
-                        let _ = queue.push(QueueItem(i));
+                        assert!(queue.push(QueueItem(i)).is_ok());
                         i = i.saturating_add(1);
                     }
                     let mut expected = 0u64;

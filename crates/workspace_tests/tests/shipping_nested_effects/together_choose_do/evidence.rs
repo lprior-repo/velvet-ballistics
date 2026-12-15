@@ -62,12 +62,7 @@ pub(super) fn assert_action_completion(
     taint: Taint,
 ) -> TestResult {
     let expected_value = postcard::to_allocvec(&value)?;
-    let mut matching = events.iter().filter_map(|event| match event {
-        JournalEvent::ActionCompletedEnvelope { ticket, .. } if ticket.step == expected_step => {
-            Some(event)
-        }
-        _ => None,
-    });
+    let mut matching = events.iter().filter(|event| matches!(event, JournalEvent::ActionCompletedEnvelope {ticket,..} if ticket.step == expected_step));
     let event = matching.next().ok_or("missing completion for Do step")?;
     if matching.next().is_some() {
         return Err("multiple completions for Do step".into());

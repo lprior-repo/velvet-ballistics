@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::{num::NonZeroUsize, path::Path, sync::Arc};
 use vb_core::{
     ActionContract, ActionOutputReady, ActionTicket, CompiledNodeKind, CompiledWorkflow, RunId,
@@ -125,10 +127,10 @@ impl Case {
         let record = journal
             .owned_run_inputs(RUN, self.artifact, self.source, &self.workflow)?
             .ok_or("actual owned receipt absent")?;
-        assert_eq!(
+        try_assert_eq!(
             record.roots(),
             [(self.input, SlotValue::I64(42), Taint::Random)]
-        );
+        )?;
         Ok(postcard::to_allocvec(&record)?)
     }
 
@@ -146,14 +148,14 @@ impl Case {
         let (journal, mut live) = open(self.path())?;
         live.activate_owned_submission(RUN, self.source)?;
         let ticket = pending(&mut live, self.action)?;
-        assert_eq!(
+        try_assert_eq!(
             live.inspect_run_state(RUN)?.frame.read_slot(self.input)?,
             &SlotValue::I64(42)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             live.inspect_run_state(RUN)?.frame.read_taint(self.input)?,
             Taint::Random
-        );
+        )?;
         self.receipt(&journal)?;
         Ok(ticket)
     }
@@ -177,10 +179,10 @@ pub(super) fn pending(runtime: &mut Runtime, action: StepIdx) -> TestResult<Acti
     for _ in 0..12 {
         runtime.tick_all()?;
         if let Some(ticket) = runtime.lookup_pending_action_ticket(RUN, u64::from(action.get())) {
-            assert_eq!(
+            try_assert_eq!(
                 runtime.pending_boundary_snapshot(8).command_queue_depth(),
                 0
-            );
+            )?;
             return Ok(ticket);
         }
     }
@@ -193,7 +195,9 @@ pub(super) fn pending(runtime: &mut Runtime, action: StepIdx) -> TestResult<Acti
     .into())
 }
 
-pub(super) fn rows(path: &Path) -> TestResult<Vec<(String, Vec<u8>, Vec<u8>)>> {
+type JournalRows = Vec<(String, Vec<u8>, Vec<u8>)>;
+
+pub(super) fn rows(path: &Path) -> TestResult<JournalRows> {
     let database = fjall::Database::builder(path).open()?;
     let mut rows = Vec::new();
     for name in FjallJournal::declared_keyspaces() {

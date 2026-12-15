@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_compile::compile_workflow;
 use vb_core::action::{
@@ -71,7 +73,7 @@ impl Fixture {
                 _ => None,
             })
             .collect::<Result<Vec<_>, _>>()?;
-        assert_eq!(actions.len(), 5);
+        try_assert_eq!(actions.len(), 5)?;
         let result = parts
             .nodes
             .iter()
@@ -137,8 +139,8 @@ impl Fixture {
             .runtime
             .lookup_pending_action_ticket(RunId::new(1), u64::from(step.get()))
             .ok_or("missing issued ticket")?;
-        assert_eq!(ticket.step, step);
-        assert_eq!(ticket.action, ActionId::new(0));
+        try_assert_eq!(ticket.step, step)?;
+        try_assert_eq!(ticket.action, ActionId::new(0))?;
         self.runtime.complete_action_with_output(
             ticket,
             ActionOutputReady {
@@ -167,13 +169,13 @@ impl Fixture {
         let V::List(list) = value else {
             return Err("assembled reply is not List".into());
         };
-        assert_eq!(
+        try_assert_eq!(
             state.store.list_items_with_taint(list)?.collect::<Vec<_>>(),
             [V::I64(1), V::I64(2), V::Null]
                 .into_iter()
                 .zip(taints)
                 .collect::<Vec<_>>()
-        );
+        )?;
         Ok(value)
     }
 }
@@ -189,14 +191,14 @@ pub(super) fn verify(
     let reply = fixture.seed(elements)?;
     fixture.complete(3, reply, root)?;
     let (observe, _, _) = *fixture.actions.get(4).ok_or("missing observation action")?;
-    assert_eq!(
+    try_assert_eq!(
         fixture
             .runtime
             .lookup_pending_action_ticket(RunId::new(1), u64::from(observe.get()))
             .ok_or("missing observation ticket")?
             .step,
         observe
-    );
+    )?;
     let state = fixture
         .runtime
         .inspect_run_state(RunId::new(1))
@@ -210,15 +212,15 @@ pub(super) fn verify(
     let V::List(list) = value else {
         return Err("ForEach result is not List".into());
     };
-    assert_eq!(
+    try_assert_eq!(
         state.store.list_items_with_taint(list)?.collect::<Vec<_>>(),
         expected.into_iter().zip(output_taints).collect::<Vec<_>>()
-    );
+    )?;
     let expected_root = elements.into_iter().fold(root, vb_core::value::join_taint);
-    assert_eq!(state.frame.read_taint(fixture.result)?, expected_root);
+    try_assert_eq!(state.frame.read_taint(fixture.result)?, expected_root)?;
     fixture.complete(4, V::Null, Taint::Clean)?;
     let events = fixture.journal.snapshot()?;
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter_map(|event| match event {
@@ -227,21 +229,21 @@ pub(super) fn verify(
             })
             .collect::<Vec<_>>(),
         vec![(RunId::new(1), fixture.result)]
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::ActionCompletedEnvelope { .. }))
             .count(),
         5
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::RunFailed { .. }))
             .count(),
         0
-    );
+    )?;
     Ok(())
 }
 

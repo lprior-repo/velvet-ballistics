@@ -1,7 +1,7 @@
 use super::*;
 
 fn runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
-    Ok(Runtime::new(
+    Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
             policy: RuntimePolicy::Strict,
@@ -10,7 +10,7 @@ fn runtime(journal: Arc<FjallJournal>) -> TestResult<Runtime> {
         },
         StorageRuntimeJournal::shared_strict(journal),
     )
-    .map_err(|e| format!("{e}"))?)
+    .map_err(|e| format!("{e}"))
 }
 
 pub(crate) struct Cut {

@@ -24,32 +24,32 @@ fn assert_common(common: &Common, root: &str, budget: &str, evidence: &str) {
 }
 
 #[test]
-fn long_help_flag_returns_help() -> Result<()> {
+fn long_help_flag_returns_help() -> crate::quality_perf::error::Result<()> {
     let action = match parse(&["--help"]) {
         Ok(action) => action,
         Err(error) => bail!("expected help: {error}"),
     };
-    assert_eq!(action, CliAction::Help);
+    velvet_ballistics_workspace_tests::try_assert_eq!(action, CliAction::Help)?;
     Ok(())
 }
 
 #[test]
-fn short_help_flag_returns_help() -> Result<()> {
+fn short_help_flag_returns_help() -> crate::quality_perf::error::Result<()> {
     let action = match parse(&["-h"]) {
         Ok(action) => action,
         Err(error) => bail!("expected help: {error}"),
     };
-    assert_eq!(action, CliAction::Help);
+    velvet_ballistics_workspace_tests::try_assert_eq!(action, CliAction::Help)?;
     Ok(())
 }
 
 #[test]
-fn help_inside_subcommand_flag_region_returns_help() -> Result<()> {
+fn help_inside_subcommand_flag_region_returns_help() -> crate::quality_perf::error::Result<()> {
     let action = match parse(&["perf-compare", "--against", "main", "--help"]) {
         Ok(action) => action,
         Err(error) => bail!("expected help: {error}"),
     };
-    assert_eq!(action, CliAction::Help);
+    velvet_ballistics_workspace_tests::try_assert_eq!(action, CliAction::Help)?;
     Ok(())
 }
 
@@ -68,42 +68,44 @@ fn compare_accepts_positional_root() -> Result<()> {
 }
 
 #[test]
-fn compare_requires_against_flag() -> Result<()> {
+fn compare_requires_against_flag() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&["perf-compare"]) {
         Ok(_) => bail!("expected missing --against to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("--against"));
+    velvet_ballistics_workspace_tests::ensure!(error.to_string().contains("--against"))?;
     Ok(())
 }
 
 #[test]
-fn compare_rejects_non_main_against_value() -> Result<()> {
+fn compare_rejects_non_main_against_value() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&["perf-compare", "--against", "branch"]) {
         Ok(_) => bail!("expected non-main --against to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("only 'main' is supported"));
+    velvet_ballistics_workspace_tests::ensure!(
+        error.to_string().contains("only 'main' is supported")
+    )?;
     Ok(())
 }
 
 #[test]
-fn compare_rejects_missing_against_value() -> Result<()> {
+fn compare_rejects_missing_against_value() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&["perf-compare", "--against"]) {
         Ok(_) => bail!("expected missing --against value to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("a value is required"));
+    velvet_ballistics_workspace_tests::ensure!(error.to_string().contains("a value is required"))?;
     Ok(())
 }
 
 #[test]
-fn compare_rejects_flag_like_against_value() -> Result<()> {
+fn compare_rejects_flag_like_against_value() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&["perf-compare", "--against", "--budget", "x"]) {
         Ok(_) => bail!("expected flag-like --against value to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("a value is required"));
+    velvet_ballistics_workspace_tests::ensure!(error.to_string().contains("a value is required"))?;
     Ok(())
 }
 
@@ -115,22 +117,24 @@ fn report_emit_yaml_uses_defaults() -> Result<()> {
 }
 
 #[test]
-fn report_requires_emit_flag() -> Result<()> {
+fn report_requires_emit_flag() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&["perf-report"]) {
         Ok(_) => bail!("expected missing --emit to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("--emit"));
+    velvet_ballistics_workspace_tests::ensure!(error.to_string().contains("--emit"))?;
     Ok(())
 }
 
 #[test]
-fn report_rejects_non_yaml_emit_value() -> Result<()> {
+fn report_rejects_non_yaml_emit_value() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&["perf-report", "--emit", "json"]) {
         Ok(_) => bail!("expected non-yaml --emit to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("only 'yaml' is supported"));
+    velvet_ballistics_workspace_tests::ensure!(
+        error.to_string().contains("only 'yaml' is supported")
+    )?;
     Ok(())
 }
 
@@ -142,42 +146,46 @@ fn baseline_save_uses_defaults() -> Result<()> {
 }
 
 #[test]
-fn baseline_requires_save_action() -> Result<()> {
+fn baseline_requires_save_action() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&["perf-baseline"]) {
         Ok(_) => bail!("expected missing save action to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("expected 'save'"));
+    velvet_ballistics_workspace_tests::ensure!(error.to_string().contains("expected 'save'"))?;
     Ok(())
 }
 
 #[test]
-fn baseline_rejects_unknown_action() -> Result<()> {
+fn baseline_rejects_unknown_action() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&["perf-baseline", "load"]) {
         Ok(_) => bail!("expected unknown baseline action to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("expected 'save'"));
+    velvet_ballistics_workspace_tests::ensure!(error.to_string().contains("expected 'save'"))?;
     Ok(())
 }
 
 #[test]
-fn missing_subcommand_is_rejected() -> Result<()> {
+fn missing_subcommand_is_rejected() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&[]) {
         Ok(_) => bail!("expected missing subcommand to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("a subcommand is required"));
+    velvet_ballistics_workspace_tests::ensure!(
+        error.to_string().contains("a subcommand is required")
+    )?;
     Ok(())
 }
 
 #[test]
-fn unknown_subcommand_is_rejected() -> Result<()> {
+fn unknown_subcommand_is_rejected() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&["perf-frobnicate"]) {
         Ok(_) => bail!("expected unknown subcommand to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("unexpected subcommand"));
+    velvet_ballistics_workspace_tests::ensure!(
+        error.to_string().contains("unexpected subcommand")
+    )?;
     Ok(())
 }
 
@@ -236,21 +244,21 @@ fn operand_separator_disables_flag_parsing() -> Result<()> {
 }
 
 #[test]
-fn second_positional_operand_is_rejected() -> Result<()> {
+fn second_positional_operand_is_rejected() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&["perf-compare", "--against", "main", "one", "two"]) {
         Ok(_) => bail!("expected second operand to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("unexpected argument"));
+    velvet_ballistics_workspace_tests::ensure!(error.to_string().contains("unexpected argument"))?;
     Ok(())
 }
 
 #[test]
-fn third_positional_operand_is_also_rejected() -> Result<()> {
+fn third_positional_operand_is_also_rejected() -> crate::quality_perf::error::Result<()> {
     let error = match parse(&["perf-compare", "--against", "main", "one", "two", "three"]) {
         Ok(_) => bail!("expected third operand to be rejected"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("unexpected argument"));
+    velvet_ballistics_workspace_tests::ensure!(error.to_string().contains("unexpected argument"))?;
     Ok(())
 }

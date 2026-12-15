@@ -187,7 +187,10 @@ mod tests {
             "replay-lab",
             "alloc-check:hotpath",
         ] {
-            assert!(checks.iter().any(|v| v == obligation), "lost {obligation}");
+            velvet_ballistics_workspace_tests::ensure!(
+                checks.iter().any(|v| v == obligation),
+                "lost {obligation}"
+            )?;
         }
         Ok(())
     }

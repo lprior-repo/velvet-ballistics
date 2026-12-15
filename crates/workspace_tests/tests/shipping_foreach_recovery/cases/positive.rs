@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 
 #[test]
@@ -11,11 +13,11 @@ fn strict_owned_foreach_partial_run_recovers_and_resumes_after_reopen() -> TestR
     )?;
     replay_parity(&cut)?;
     let events = recover_and_finish(&cut)?;
-    assert_eq!(
+    try_assert_eq!(
         terminal_result(&events)?,
         (SlotValue::I64(312), Taint::Secret),
         "ordered materialization and taint must survive recovery"
-    );
+    )?;
     Ok(())
 }
 
@@ -50,7 +52,7 @@ fn empty_and_single_owned_foreach_sources_recover_after_reopen() -> TestResult {
         let cut = cut_at(&source, &values, &taints, stop)?;
         replay_parity(&cut)?;
         let events = recover_and_finish(&cut)?;
-        assert_eq!(terminal_result(&events)?, (expected, taint));
+        try_assert_eq!(terminal_result(&events)?, (expected, taint))?;
     }
     Ok(())
 }
@@ -75,10 +77,10 @@ fn nested_owned_foreach_recovers_outer_inner_activation_order() -> TestResult {
     })?;
     replay_parity(&cut)?;
     let events = recover_and_finish(&cut)?;
-    assert_eq!(
+    try_assert_eq!(
         terminal_result(&events)?,
         (SlotValue::Bool(true), Taint::Secret)
-    );
+    )?;
     Ok(())
 }
 
@@ -94,10 +96,10 @@ fn repeated_owned_foreach_activation_rearms_body_steps() -> TestResult {
     )?;
     replay_parity(&cut)?;
     let events = recover_and_finish(&cut)?;
-    assert_eq!(
+    try_assert_eq!(
         terminal_result(&events)?,
         (SlotValue::I64(3), Taint::Secret)
-    );
+    )?;
     Ok(())
 }
 
@@ -120,11 +122,11 @@ fn owned_reduce_recovers_after_reopen() -> TestResult {
         .first()
         .ok_or("missing Reduce input")?
         .slot;
-    assert_eq!(
+    try_assert_eq!(
         replay.frame.read_taint(input)?,
         Taint::Secret,
         "Reduce current item retains its element/container taint"
-    );
+    )?;
     let accumulator = cut
         .workflow
         .node(control_step(&source, |kind| {
@@ -135,16 +137,16 @@ fn owned_reduce_recovers_after_reopen() -> TestResult {
             _ => None,
         })
         .ok_or("missing Reduce accumulator")?;
-    assert_eq!(
+    try_assert_eq!(
         replay.frame.read_taint(accumulator)?,
         Taint::Clean,
         "the accumulator expression reads only the clean initial value and increments it"
-    );
+    )?;
     let events = recover_and_finish(&cut)?;
-    assert_eq!(
+    try_assert_eq!(
         terminal_result(&events)?,
         (SlotValue::I64(13), Taint::Clean)
-    );
+    )?;
     Ok(())
 }
 
@@ -162,10 +164,10 @@ fn owned_together_recovers_after_reopen() -> TestResult {
     )?;
     replay_parity(&cut)?;
     let events = recover_and_finish(&cut)?;
-    assert_eq!(
+    try_assert_eq!(
         terminal_result(&events)?,
         (SlotValue::I64(10), Taint::Clean)
-    );
+    )?;
     Ok(())
 }
 
@@ -183,7 +185,7 @@ fn owned_repeat_recovers_after_reopen() -> TestResult {
     )?;
     replay_parity(&cut)?;
     let events = recover_and_finish(&cut)?;
-    assert_eq!(terminal_result(&events)?, (SlotValue::I64(3), Taint::Clean));
+    try_assert_eq!(terminal_result(&events)?, (SlotValue::I64(3), Taint::Clean))?;
     Ok(())
 }
 
@@ -220,21 +222,21 @@ fn owned_foreach_object_materialization_replays_handles() -> TestResult {
         return Err("ForEachJoin output is not a list".into());
     };
     let items = store.list(list)?;
-    assert_eq!(items.len(), 2);
+    try_assert_eq!(items.len(), 2)?;
     let mut values = Vec::new();
     for item in items {
         let SlotValue::Object(object) = item else {
             return Err("ForEach object result is not an object".into());
         };
         let fields = store.object(*object)?;
-        assert_eq!(fields.len(), 1);
+        try_assert_eq!(fields.len(), 1)?;
         values.push(fields.first().ok_or("missing object result field")?.value);
     }
-    assert_eq!(values, [SlotValue::I64(4), SlotValue::I64(7)]);
+    try_assert_eq!(values, [SlotValue::I64(4), SlotValue::I64(7)])?;
 
     let events = recover_and_finish(&cut)?;
     let (result, result_taint) = terminal_result(&events)?;
-    assert_eq!(result_taint, Taint::Secret);
+    try_assert_eq!(result_taint, Taint::Secret)?;
     let SlotValue::List(result_list) = result else {
         return Err("recovered ForEach result is not a list".into());
     };
@@ -245,7 +247,7 @@ fn owned_foreach_object_materialization_replays_handles() -> TestResult {
     let actual = recovered_store
         .list_items_with_taint(result_list)?
         .collect::<Vec<_>>();
-    assert_eq!(actual.len(), 2);
+    try_assert_eq!(actual.len(), 2)?;
     let expected = [
         (SlotValue::I64(4), Taint::Secret, Taint::Secret),
         (SlotValue::I64(7), Taint::Secret, Taint::Clean),
@@ -253,14 +255,14 @@ fn owned_foreach_object_materialization_replays_handles() -> TestResult {
     for ((item, item_taint), (expected_value, expected_item_taint, expected_field_taint)) in
         actual.into_iter().zip(expected)
     {
-        assert_eq!(item_taint, expected_item_taint);
+        try_assert_eq!(item_taint, expected_item_taint)?;
         let SlotValue::Object(object) = item else {
             return Err("recovered ForEach item is not an object".into());
         };
         let fields = recovered_store.object(object)?;
         let field = fields.first().ok_or("missing recovered object field")?;
-        assert_eq!(field.value, expected_value);
-        assert_eq!(field.taint, expected_field_taint);
+        try_assert_eq!(field.value, expected_value)?;
+        try_assert_eq!(field.taint, expected_field_taint)?;
     }
     Ok(())
 }

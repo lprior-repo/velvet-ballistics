@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::ensure;
+
 use vb_core::ids::{RunId, WorkflowDigest};
 use vb_storage::recovery::{RecoveryError, recover_runtime_frame_seed_from_events_with_workflow};
 use vb_storage::{EventSeq, JournalEvent};
@@ -14,10 +16,10 @@ fn replay_refuses_duplicate_stale_foreign_missing_and_out_of_order_evidence() ->
     let ask = ask_step(&workflow)?;
     let (prefix, _, _) = live_routed_failure_prefix(&workflow, ask)?;
     let schedule = live_schedule(&workflow)?;
-    assert!(
+    ensure!(
         recover_runtime_frame_seed_from_events_with_workflow(&prefix, &workflow).is_ok(),
         "control prefix must replay"
-    );
+    )?;
     let next_seq = || -> TestResult<EventSeq> {
         let last = prefix.last().ok_or("non-empty prefix")?.seq().get();
         Ok(EventSeq::new(last.checked_add(1).ok_or("seq overflow")?))
@@ -99,10 +101,10 @@ fn replay_refuses_duplicate_stale_foreign_missing_and_out_of_order_evidence() ->
             Ok(_) => return Err(format!("{label}: accepted invalid evidence").into()),
             Err(error) => error,
         };
-        assert!(
+        ensure!(
             want.matches(&error),
             "{label}: unexpected refusal {error:?}"
-        );
+        )?;
     }
     Ok(())
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::ids::{ConstIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::value::{ConstValue, SlotValue};
 use vb_core::workflow::{
@@ -149,7 +151,7 @@ fn accepted_reduce_runs_multiple_iterations() -> TestResult {
         &CapabilitySet::empty(),
         1,
     )?;
-    assert_eq!(result, RuntimeSignal::Finished(SlotValue::I64(1)));
+    try_assert_eq!(result, RuntimeSignal::Finished(SlotValue::I64(1)))?;
     Ok(())
 }
 
@@ -263,6 +265,6 @@ fn accepted_together_executes_all_ordered_branches() -> TestResult {
     let RuntimeSignal::Finished(SlotValue::List(list)) = signal else {
         return Err(format!("expected list, got {signal:?}").into());
     };
-    assert_eq!(store.list(list)?, &[SlotValue::I64(1), SlotValue::I64(1)]);
+    try_assert_eq!(store.list(list)?, &[SlotValue::I64(1), SlotValue::I64(1)])?;
     Ok(())
 }

@@ -2,6 +2,8 @@
 
 #[cfg(test)]
 mod bdd_idempotency {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use vb_core::action::{ActionError, ActionTicket, Idempotency};
     use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
     use vb_runtime::idempotency::IdempotencyTracker;
@@ -149,22 +151,25 @@ mod bdd_idempotency {
     }
 
     #[test]
-    fn idem_006_cancel_on_terminal_returns_stale() {
+    fn idem_006_cancel_on_terminal_returns_stale()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let mut tracker = IdempotencyTracker::with_default_capacity();
 
         let ticket = make_ticket(60);
 
-        let _ = tracker.mark_completed(&ticket);
+        try_assert_eq!(tracker.mark_completed(&ticket), Ok(()))?;
         let len_before = tracker.len();
         let stale_attempt = tracker.mark_completed(&ticket);
 
-        assert_eq!(
+        try_assert_eq!(
             stale_attempt,
             Err(ActionError::CompletionAlreadyRecorded),
             "Then: cancel on terminal returns stale error"
-        );
+        )?;
 
-        assert_eq!(tracker.len(), len_before, "Then: state unchanged");
+        try_assert_eq!(tracker.len(), len_before, "Then: state unchanged")?;
+
+        Ok(())
     }
 
     #[test]
@@ -255,25 +260,32 @@ mod bdd_idempotency {
     }
 
     #[test]
-    fn idem_011_evidence_export_determinism() {
+    fn idem_011_evidence_export_determinism() -> std::result::Result<(), Box<dyn std::error::Error>>
+    {
         fn run_scenario() -> Vec<u128> {
             let mut tracker = IdempotencyTracker::with_default_capacity();
             let keys = [1u128, 2, 3, 4, 5];
             for &key in &keys {
                 let ticket = make_ticket(key);
-                let _ = tracker.mark_completed(&ticket);
+                assert_eq!(tracker.mark_completed(&ticket), Ok(()));
             }
-            keys.to_vec()
+            // Include absent neighbors so an always-positive lookup also fails.
+            (0..=6)
+                .filter(|&key| tracker.is_completed(&make_ticket(key)))
+                .collect()
         }
 
         let evidence_1 = run_scenario();
-
         let evidence_2 = run_scenario();
 
-        assert_eq!(
-            evidence_1, evidence_2,
+        try_assert_eq!(evidence_1, [1, 2, 3, 4, 5])?;
+        try_assert_eq!(
+            evidence_1,
+            evidence_2,
             "Then: evidence export is deterministic"
-        );
+        )?;
+
+        Ok(())
     }
 
     #[test]

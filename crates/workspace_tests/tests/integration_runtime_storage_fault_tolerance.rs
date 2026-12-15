@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::{ActionId, RunId, SlotIdx, SlotValue, StepIdx, Taint, WorkflowDigest};
 use vb_runtime::RuntimeError;
 use vb_runtime::recovery::{DurableFrameRecoveryBoundary, RuntimeRecoveryBoundary};
@@ -129,20 +131,23 @@ fn recovery_terminal_state_cancelled_round_trip() {
 }
 
 #[test]
-fn recovery_terminal_state_finished_carries_slot() {
+fn recovery_terminal_state_finished_carries_slot()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
     let state = RecoveryTerminalState::Finished {
         result: SlotIdx::new(5),
     };
-    assert_eq!(
+    try_assert_eq!(
         state,
         RecoveryTerminalState::Finished {
             result: SlotIdx::new(5),
         }
-    );
+    )?;
     let RecoveryTerminalState::Finished { result } = state else {
-        panic!("expected RecoveryTerminalState::Finished, got {state:?}");
+        return Err(format!("expected RecoveryTerminalState::Finished, got {state:?}").into());
     };
-    assert_eq!(result, SlotIdx::new(5));
+    try_assert_eq!(result, SlotIdx::new(5))?;
+
+    Ok(())
 }
 
 #[test]

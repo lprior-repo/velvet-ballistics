@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{
     CapabilitySet, CompiledWorkflow, RunFrame, RunId, SlotValue, StepBudget, Taint, ValueStore,
     new_run_frame,
@@ -70,11 +72,11 @@ impl Probe {
             self.events.extend(evidence.drain());
             self.peak = self.peak.max(self.frame.parallel_in_flight());
             if let RuntimeSignal::Finished(value) = signal {
-                assert_eq!(self.frame.parallel_in_flight(), 0);
-                assert_eq!(self.plan.to_parts(), original);
+                try_assert_eq!(self.frame.parallel_in_flight(), 0)?;
+                try_assert_eq!(self.plan.to_parts(), original)?;
                 return Ok(value);
             }
-            assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+            try_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted)?;
         }
         Err("workflow did not finish".into())
     }
@@ -95,23 +97,23 @@ impl Probe {
                 _ => None,
             })
             .collect();
-        assert_eq!(failed.len(), 1);
+        try_assert_eq!(failed.len(), 1)?;
         let step = *failed.first().ok_or("missing failure")?;
-        assert_eq!(self.frame.step_state(step)?, vb_core::StepState::Failed);
-        assert!(!self.events.iter().any(|event| matches!(event, EvidenceEvent::StepSucceeded { step: succeeded, .. } if *succeeded == step)));
+        try_assert_eq!(self.frame.step_state(step)?, vb_core::StepState::Failed)?;
+        ensure!(!self.events.iter().any(|event| matches!(event, EvidenceEvent::StepSucceeded { step: succeeded, .. } if *succeeded == step)))?;
         let slot = self
             .plan
             .node(step)
             .and_then(|node| node.output.slot())
             .ok_or("missing failed output")?;
-        assert_eq!(
+        try_assert_eq!(
             self.frame.read_slot(slot),
             Err(vb_core::EngineError::SlotUninitialized { slot })
-        );
-        assert!(!self.events.iter().any(|event| matches!(event, EvidenceEvent::SlotWritten { slot: written, .. } if *written == slot)));
+        )?;
+        ensure!(!self.events.iter().any(|event| matches!(event, EvidenceEvent::SlotWritten { slot: written, .. } if *written == slot)))?;
         let started = self.events.iter().position(|event| matches!(event, EvidenceEvent::StepStarted { step: started } if *started == step)).ok_or("failure missing start evidence")?;
         let failed = self.events.iter().position(|event| matches!(event, EvidenceEvent::StepFailed { step: failed } if *failed == step)).ok_or("missing failed evidence")?;
-        assert!(started < failed);
+        ensure!(started < failed)?;
         Ok(())
     }
 
@@ -125,8 +127,8 @@ impl Probe {
                 _ => None,
             })
             .ok_or("missing finish")?;
-        assert_eq!(self.frame.read_taint(output)?, taint);
-        assert!(self.events.iter().any(|event| matches!(event, EvidenceEvent::SlotWritten { slot, value: written, taint: written_taint, .. } if *slot == output && *written == value && *written_taint == taint)));
+        try_assert_eq!(self.frame.read_taint(output)?, taint)?;
+        ensure!(self.events.iter().any(|event| matches!(event, EvidenceEvent::SlotWritten { slot, value: written, taint: written_taint, .. } if *slot == output && *written == value && *written_taint == taint)))?;
         Ok(())
     }
 }

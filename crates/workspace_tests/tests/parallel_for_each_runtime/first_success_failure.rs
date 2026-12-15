@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_core::replay::step::{ReplayCollectStates, replay_step_with_collect};
 
@@ -64,16 +66,16 @@ fn runtime_failure(plan: &CompiledWorkflow, source: SlotIdx, quantum: u64) -> Re
         if result == Ok(RuntimeSignal::StepBudgetExhausted) {
             continue;
         }
-        assert_eq!(
+        try_assert_eq!(
             result,
             Err(vb_runtime::engine::RuntimeEngineError::Core(
                 vb_core::EngineError::SlotUninitialized { slot: source }
             ))
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             run.step_state(StepIdx::new(3)).map_err(|e| e.to_string())?,
             vb_core::StepState::Pending
-        );
+        )?;
         return Ok(());
     }
     Err("missing-slot failure was not returned".into())
@@ -95,9 +97,9 @@ fn first_success_propagates_invalid_slot_instead_of_selecting_next_lane() -> Res
             &plan,
             &mut ReplayCollectStates::new(),
         );
-        assert!(
+        ensure!(
             matches!(result, Err(vb_core::replay::ReplayError::SlotNotAvailable { slot }) if slot == source)
-        );
+        )?;
     }
     Ok(())
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::action::{
     ActionContract, ActionName, ActionOutputReady, Idempotency, RetrySafety, SideEffect,
@@ -69,9 +71,9 @@ steps:
         for _ in 0..4 {
             runtime.tick_all()?;
         }
-        assert_eq!(runtime.lookup_pending_ask_ticket(run, ask), Some(ticket));
-        assert_eq!(runtime.inspect_run_state(run)?, &before);
-        assert_eq!(journal.snapshot()?, events);
+        try_assert_eq!(runtime.lookup_pending_ask_ticket(run, ask), Some(ticket))?;
+        try_assert_eq!(runtime.inspect_run_state(run)?, &before)?;
+        try_assert_eq!(journal.snapshot()?, events)?;
         runtime.answer_ask(AskAnswer::new(
             ticket,
             ticket.answer_slot(),
@@ -84,8 +86,8 @@ steps:
                 break;
             }
         }
-        assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     }
     Ok(())
 }
@@ -118,20 +120,20 @@ steps:
         runtime.tick_all()?;
     }
     for run in runs {
-        assert_eq!(runtime.inspect_run_state(run)?.frame.executed(), 1);
+        try_assert_eq!(runtime.inspect_run_state(run)?.frame.executed(), 1)?;
     }
     for _ in runs {
         runtime.tick_all()?;
     }
     for run in runs {
-        assert_eq!(runtime.inspect_run_state(run)?.frame.executed(), 2);
+        try_assert_eq!(runtime.inspect_run_state(run)?.frame.executed(), 2)?;
     }
     for _ in runs {
         runtime.resume_run(RunId::new(1))?;
         runtime.tick_all()?;
     }
     for run in runs {
-        assert_eq!(runtime.inspect_run_state(run)?.frame.executed(), 3);
+        try_assert_eq!(runtime.inspect_run_state(run)?.frame.executed(), 3)?;
     }
     for _ in 0..128 {
         runtime.tick_all()?;
@@ -139,8 +141,8 @@ steps:
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 3);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 3)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     Ok(())
 }
 
@@ -201,14 +203,14 @@ steps:
     for _ in 0..4 {
         runtime.tick_all()?;
     }
-    assert_eq!(journal.snapshot()?, events);
+    try_assert_eq!(journal.snapshot()?, events)?;
     runtime.resume_run(run)?;
     runtime.tick_all()?;
-    assert_eq!(
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(run, u64::from(action.id.get())),
         Some(ticket)
-    );
-    assert_eq!(&runtime.inspect_run_state(run)?.frame, &before);
+    )?;
+    try_assert_eq!(&runtime.inspect_run_state(run)?.frame, &before)?;
     let events = journal.snapshot()?;
     let scheduled = events
         .iter()
@@ -217,14 +219,14 @@ steps:
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(scheduled, vec![ticket]);
-    assert_eq!(
+    try_assert_eq!(scheduled, vec![ticket])?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, E::StepStarted { step, .. } if *step == action.id))
             .count(),
         1
-    );
+    )?;
     let value = SlotValue::I64(73);
     runtime.complete_action_with_output(
         ticket,
@@ -241,7 +243,7 @@ steps:
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     Ok(())
 }

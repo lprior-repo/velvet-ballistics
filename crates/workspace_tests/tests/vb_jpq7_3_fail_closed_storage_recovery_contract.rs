@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::{ListId, RunId, SlotIdx, SlotValue, StepIdx, WorkflowDigest};
 use vb_runtime::primitives::collect::CollectPaginationState;
 use vb_storage::recovery::{RecoveryError, hydrate_run_frame, hydrate_run_frame_from_events};
@@ -100,10 +102,10 @@ fn given_explicit_replay_limit_when_more_events_exist_then_too_many_events_and_c
             limit: observed_limit,
             observed,
         }) => {
-            assert_eq!(observed_run, run);
-            assert_eq!(observed_limit, 1);
-            assert_eq!(observed, 2);
-            assert_eq!(
+            try_assert_eq!(observed_run, run)?;
+            try_assert_eq!(observed_limit, 1)?;
+            try_assert_eq!(observed, 2)?;
+            try_assert_eq!(
                 JournalError::TooManyEvents {
                     run,
                     limit: observed_limit,
@@ -111,8 +113,8 @@ fn given_explicit_replay_limit_when_more_events_exist_then_too_many_events_and_c
                 }
                 .diagnostic_code(),
                 JournalError::TOO_MANY_EVENTS_CODE
-            );
-            assert_eq!(JournalError::TOO_MANY_EVENTS_CODE.code(), 0x401E);
+            )?;
+            try_assert_eq!(JournalError::TOO_MANY_EVENTS_CODE.code(), 0x401E)?;
         }
         other => return Err(format!("expected TooManyEvents, got {other:?}")),
     }
@@ -135,13 +137,13 @@ fn given_first_tail_event_is_missing_when_replaying_run_then_sequence_gap_points
 
     match result {
         Err(JournalError::SequenceGap { expected, actual }) => {
-            assert_eq!(expected, EventSeq::new(3));
-            assert_eq!(actual, EventSeq::new(4));
-            assert_eq!(
+            try_assert_eq!(expected, EventSeq::new(3))?;
+            try_assert_eq!(actual, EventSeq::new(4))?;
+            try_assert_eq!(
                 JournalError::SequenceGap { expected, actual }.diagnostic_code(),
                 JournalError::SEQUENCE_GAP_CODE
-            );
-            assert_eq!(JournalError::SEQUENCE_GAP_CODE.code(), 0x4009);
+            )?;
+            try_assert_eq!(JournalError::SEQUENCE_GAP_CODE.code(), 0x4009)?;
         }
         other => {
             return Err(format!(
@@ -166,23 +168,23 @@ fn given_close_after_unpersisted_append_when_reopened_then_event_is_observable()
 
         let close_result = journal.close();
 
-        assert_eq!(close_result.map_err(|err| err.to_string())?, ());
+        try_assert_eq!(close_result.map_err(|err| err.to_string())?, ())?;
     }
 
     let journal = FjallJournal::open(&path, None).map_err(|err| err.to_string())?;
     let replayed = journal.events_for_run(run).map_err(|err| err.to_string())?;
-    assert_eq!(replayed, vec![step_started(run, 0, 0)]);
+    try_assert_eq!(replayed, vec![step_started(run, 0, 0)])?;
     Ok(())
 }
 
 #[test]
 fn given_zero_replay_limit_when_constructed_then_limit_is_rejected_before_replay()
 -> Result<(), String> {
-    assert_eq!(EventReplayLimit::new(0), None);
+    try_assert_eq!(EventReplayLimit::new(0), None)?;
     let Some(limit) = EventReplayLimit::new(1) else {
         return Err("limit of one must be constructible".to_owned());
     };
-    assert_eq!(limit.max_events(), 1);
+    try_assert_eq!(limit.max_events(), 1)?;
     Ok(())
 }
 
@@ -198,9 +200,9 @@ fn given_snapshot_index_read_fails_when_events_for_run_starts_then_error_is_not_
     let propagates_snapshot_lookup =
         JOURNAL_REPLAY_SOURCE.contains("latest_durable_snapshot_seq(run)?");
 
-    assert_eq!(erases_trim_error, false);
-    assert_eq!(defaults_after_lookup, false);
-    assert_eq!(propagates_snapshot_lookup, true);
+    try_assert_eq!(erases_trim_error, false)?;
+    try_assert_eq!(defaults_after_lookup, false)?;
+    try_assert_eq!(propagates_snapshot_lookup, true)?;
     Ok(())
 }
 
@@ -220,7 +222,7 @@ fn given_public_hydration_tail_slot_cannot_be_dimensioned_when_recovery_runs_the
 
     match result {
         Err(RecoveryError::FrameDimensionOverflow { run: observed }) => {
-            assert_eq!(observed, run);
+            try_assert_eq!(observed, run)?;
         }
         other => {
             return Err(format!(
@@ -238,8 +240,8 @@ fn given_public_hydration_tail_slot_cannot_be_dimensioned_when_recovery_runs_the
         && HYDRATE_SUPPORT_SOURCE.contains("SlotTaintResolution::FailClosed")
         && HYDRATE_SUPPORT_SOURCE.contains("RecoveryError::SlotTaintReadFailed");
 
-    assert_eq!(defaults_failed_read_to_clean, false);
-    assert_eq!(uses_typed_read_taint_error, true);
+    try_assert_eq!(defaults_failed_read_to_clean, false)?;
+    try_assert_eq!(uses_typed_read_taint_error, true)?;
     Ok(())
 }
 
@@ -269,7 +271,7 @@ fn given_full_journal_slot_taint_metadata_is_corrupt_when_hydrating_then_recover
     let result = hydrate_run_frame_from_events(&events, run);
 
     match result {
-        Err(RecoveryError::CorruptSlotTaint { slot: observed }) => assert_eq!(observed, slot),
+        Err(RecoveryError::CorruptSlotTaint { slot: observed }) => try_assert_eq!(observed, slot)?,
         other => return Err(format!("expected CorruptSlotTaint, got {other:?}")),
     }
     Ok(())
@@ -302,7 +304,7 @@ fn given_legacy_collect_frame_extra_when_hydrating_full_journal_then_extra_is_no
 
     match result {
         Err(RecoveryError::UnsupportedFrameSeed { run: found, .. }) => {
-            assert_eq!(found, run, "rejected run must match input run");
+            try_assert_eq!(found, run, "rejected run must match input run")?;
         }
         other => return Err(format!("expected UnsupportedFrameSeed, got {other:?}")),
     }
@@ -319,8 +321,8 @@ fn given_run_event_replay_api_when_public_contract_is_scanned_then_unbounded_vec
         || JOURNAL_REPLAY_SOURCE.contains("ReplayLimit")
         || JOURNAL_REPLAY_SOURCE.contains("EventReplayLimit");
 
-    assert_eq!(default_replay_delegates_to_bound, true);
-    assert_eq!(exposes_explicit_bound_or_stream, true);
+    try_assert_eq!(default_replay_delegates_to_bound, true)?;
+    try_assert_eq!(exposes_explicit_bound_or_stream, true)?;
     Ok(())
 }
 
@@ -336,8 +338,8 @@ fn given_journal_shutdown_when_durability_barrier_fails_then_drop_does_not_disca
         && (JOURNAL_CORE_SOURCE.contains("let _ = e;")
             || JOURNAL_CORE_SOURCE.contains("let _ = self.database.persist"));
 
-    assert_eq!(explicit_persist_result_api, true);
-    assert_eq!(drop_discards_persist_error, false);
+    try_assert_eq!(explicit_persist_result_api, true)?;
+    try_assert_eq!(drop_discards_persist_error, false)?;
     Ok(())
 }
 
@@ -362,7 +364,7 @@ fn given_snapshot_after_many_old_events_when_replaying_then_pre_snapshot_work_do
         .events_for_run_bounded(run, limit)
         .map_err(|err| err.to_string())?;
 
-    assert_eq!(replayed, vec![step_started(run, 100, 0)]);
+    try_assert_eq!(replayed, vec![step_started(run, 100, 0)])?;
     Ok(())
 }
 
@@ -386,8 +388,8 @@ fn given_corrupt_latest_snapshot_when_hydrating_then_exact_corrupt_snapshot_erro
             run: found,
             seq: found_seq,
         }) => {
-            assert_eq!(found, run);
-            assert_eq!(found_seq, EventSeq::new(1));
+            try_assert_eq!(found, run)?;
+            try_assert_eq!(found_seq, EventSeq::new(1))?;
         }
         other => {
             return Err(format!(
@@ -427,8 +429,8 @@ fn given_corrupt_snapshot_taint_bytes_when_hydrating_then_exact_corrupt_snapshot
             run: found,
             seq: found_seq,
         }) => {
-            assert_eq!(found, run);
-            assert_eq!(found_seq, EventSeq::new(1));
+            try_assert_eq!(found, run)?;
+            try_assert_eq!(found_seq, EventSeq::new(1))?;
         }
         other => {
             return Err(format!(
@@ -470,8 +472,8 @@ fn given_corrupt_latest_snapshot_when_replaying_then_tail_events_not_used_as_fal
             run: found,
             seq: found_seq,
         }) => {
-            assert_eq!(found, run);
-            assert_eq!(found_seq, EventSeq::new(1));
+            try_assert_eq!(found, run)?;
+            try_assert_eq!(found_seq, EventSeq::new(1))?;
         }
         other => {
             return Err(format!(
@@ -512,14 +514,15 @@ fn given_corrupt_snapshot_payload_digest_mismatch_when_replaying_then_payload_di
         .map_err(|err| err.to_string())?;
 
     let replayed = journal.events_for_run(run).map_err(|err| err.to_string())?;
-    assert_eq!(replayed, Vec::<JournalEvent>::new());
+    try_assert_eq!(replayed, Vec::<JournalEvent>::new())?;
 
     let has_payload_digest_check = JOURNAL_SOURCE.contains("verify_content_digest")
         || JOURNAL_SOURCE.contains("PayloadDigestMismatch");
-    assert_eq!(
-        has_payload_digest_check, true,
+    try_assert_eq!(
+        has_payload_digest_check,
+        true,
         "journal must validate payload digests before returning records"
-    );
+    )?;
     Ok(())
 }
 
@@ -539,8 +542,8 @@ fn given_corrupt_snapshot_when_constructing_frame_seed_then_seed_not_produced() 
 
     match result {
         Err(RecoveryError::CorruptSnapshot { run: found, seq }) => {
-            assert_eq!(found, run);
-            assert_eq!(seq, EventSeq::new(1));
+            try_assert_eq!(found, run)?;
+            try_assert_eq!(seq, EventSeq::new(1))?;
         }
         Ok(_seed) => {
             return Err("corrupt snapshot must not produce a frame seed".to_owned());

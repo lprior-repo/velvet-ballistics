@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::RunId;
 use vb_storage::{AcceptedArtifact, FjallJournal, JournalEvent};
 
@@ -16,16 +18,16 @@ pub(crate) fn read(
             _ => None,
         })
         .collect();
-    assert_eq!(admissions.len(), 1);
+    try_assert_eq!(admissions.len(), 1)?;
     let digest = *admissions.first().ok_or("issued admission")?;
     let record = journal.compiled_ir(digest)?.ok_or("issued artifact")?;
     let issued: AcceptedArtifact = postcard::from_bytes(&record.ir)?;
-    assert!(issued.accepted_at_seq.get() > 0);
+    ensure!(issued.accepted_at_seq.get() > 0)?;
     let mut expected = prepared.clone();
     expected.accepted_at_seq = issued.accepted_at_seq;
     expected.digest = vb_storage::admission::accepted_artifact_digest(&expected)?;
     expected.verification.digest = expected.digest;
-    assert_eq!(issued, expected);
-    assert_eq!(issued.digest, digest);
+    try_assert_eq!(issued, expected)?;
+    try_assert_eq!(issued.digest, digest)?;
     Ok(issued)
 }

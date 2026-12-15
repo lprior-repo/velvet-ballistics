@@ -41,8 +41,9 @@ fn test_null_set_to_finish() -> Result<(), String> {
 #[test]
 fn test_f64_set_to_finish() -> Result<(), String> {
     let mut run = F1SourceRun::new(&yaml_set_finish("ratio", "3.14"))?;
-    let expected =
-        SlotValue::F64(vb_core::FiniteF64::new(3.14).map_err(|e| format!("FiniteF64: {e:?}"))?);
+    let expected = SlotValue::F64(
+        vb_core::FiniteF64::new(314.0 / 100.0).map_err(|e| format!("FiniteF64: {e:?}"))?,
+    );
     assert_finished_with_value(&mut run, expected)
 }
 

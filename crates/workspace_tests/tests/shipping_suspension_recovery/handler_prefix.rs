@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::action::ActionFailureCode;
 use vb_core::workflow::{
     CompiledNodeKind, CompiledWorkflow, ErrorRouting, NodeContinuation, NodeOutput, WorkflowParts,
@@ -35,17 +37,17 @@ fn direct_handler_started_prefix_restores_error_slot() -> TestResult {
 #[test]
 fn wrapper_before_handler_prefixes_restore_and_resume() -> TestResult {
     let (workflow, failed, handler, slot) = wrapper_before_geometry()?;
-    assert!(
+    ensure!(
         handler.get() < failed.get(),
         "reviewed geometry is backward"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         vb_runtime::shard::helpers::find_error_handler_for_failure(&workflow, failed),
         Some((handler, Some(slot))),
         "the wrapper fallback resolves the earlier handler"
-    );
+    )?;
     let (live, inputs) = live_failure(&workflow, failed)?;
-    assert_eq!(
+    try_assert_eq!(
         live.iter()
             .filter(|event| matches!(
                 event,
@@ -54,13 +56,13 @@ fn wrapper_before_handler_prefixes_restore_and_resume() -> TestResult {
             .count(),
         1,
         "the accepted run must schedule the canonical ticket for the failing step"
-    );
-    assert!(
+    )?;
+    ensure!(
         !live
             .iter()
             .any(|event| matches!(event, JournalEvent::RunFailedEvent { .. })),
         "the wrapper route must not terminalize the live run"
-    );
+    )?;
     let prefixes = [
         truncate_at(&live, &[])?,
         truncate_at(&live, &[(&handler, 1)])?,
@@ -74,7 +76,7 @@ fn wrapper_before_handler_prefixes_restore_and_resume() -> TestResult {
         let events = journal.events_for_run_full(RUN)?;
         let tail = events.get(prefix.len()..).ok_or("tail range")?;
         assert_no_reissue(tail, failed)?;
-        assert_eq!(
+        try_assert_eq!(
             events
                 .iter()
                 .filter(|event| matches!(
@@ -84,7 +86,7 @@ fn wrapper_before_handler_prefixes_restore_and_resume() -> TestResult {
                 .count(),
             1,
             "the handler entry must be journaled exactly once"
-        );
+        )?;
         finish_with_answer(&mut runtime, &journal, &workflow, ticket)?;
     }
     Ok(())
@@ -218,50 +220,50 @@ fn assert_restored(
     slot: SlotIdx,
 ) -> TestResult {
     let recovered = runtime.inspect_run_state(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         *recovered.frame.read_slot(slot)?,
         SlotValue::I64(i64::from(failed.get())),
         "recovery must restore I64(failed) into the error slot"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         recovered.frame.read_taint(slot)?,
         Taint::Clean,
         "the restored error slot must carry clean taint"
-    );
-    assert_eq!(recovered.frame.step_state(failed)?, StepState::Failed);
-    assert_eq!(recovered.frame.step_state(handler)?, StepState::Asking);
+    )?;
+    try_assert_eq!(recovered.frame.step_state(failed)?, StepState::Failed)?;
+    try_assert_eq!(recovered.frame.step_state(handler)?, StepState::Asking)?;
     Ok(())
 }
 
 fn assert_no_reissue(tail: &[JournalEvent], work: StepIdx) -> TestResult {
-    assert!(
+    ensure!(
         !tail.iter().any(|event| matches!(
             event,
             JournalEvent::RunFailedEvent { .. } | JournalEvent::RetryCheckpoint { .. }
         )),
         "a recoverable handler prefix must not terminalize the run"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         tail.iter()
             .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         0,
         "recovery must not reissue the action"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         tail.iter()
             .filter(|event| matches!(event, JournalEvent::StepStarted { step, .. } if step.get() == work.get()))
             .count(),
         0,
         "recovery must not re-drive the failed action step"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         tail.iter()
             .filter(|event| matches!(event, JournalEvent::AskScheduledEvent { .. }))
             .count(),
         1,
         "the handler ask must suspend exactly once"
-    );
+    )?;
     Ok(())
 }
 
@@ -278,7 +280,7 @@ fn finish_with_answer(
         Taint::Clean,
     ))?;
     drain_until_completed(runtime)?;
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let finished = journal
         .events_for_run_full(RUN)?
         .iter()
@@ -287,6 +289,6 @@ fn finish_with_answer(
             _ => None,
         })
         .ok_or("recovered handler must finish the run")?;
-    assert_eq!(finished, finish_result_slot(workflow)?);
+    try_assert_eq!(finished, finish_result_slot(workflow)?)?;
     Ok(())
 }

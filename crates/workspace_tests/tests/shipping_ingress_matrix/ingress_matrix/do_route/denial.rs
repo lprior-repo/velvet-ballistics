@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::io::{Read, Write};
 use std::time::Duration;
 
@@ -48,7 +50,7 @@ fn binary_ipc_do_without_host_grant_refuses_without_run_mutation() -> TestResult
     let mut open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
     let mut resolver = NoGrantResolver(Resolver::new(workflow.clone()));
     let contracts = resolver.resolve_action_contracts(&workflow);
-    assert_eq!(contracts.len(), 1);
+    try_assert_eq!(contracts.len(), 1)?;
     persist_artifact(&open.journal, &workflow, RuntimePolicy::Strict, &contracts)?;
     let mut server = IpcServer::bind(&socket)?;
     let mut client = std::os::unix::net::UnixStream::connect(&socket)?;
@@ -83,23 +85,23 @@ fn binary_ipc_do_without_host_grant_refuses_without_run_mutation() -> TestResult
     let mut response_bytes = vec![0; payload_len];
     client.read_exact(&mut response_bytes)?;
     let response = postcard::from_bytes::<IpcResponse>(&response_bytes)?;
-    assert_eq!(header.correlation, 0x6005);
-    assert_eq!(
+    try_assert_eq!(header.correlation, 0x6005)?;
+    try_assert_eq!(
         response,
         IpcResponse::RuntimeError {
             message: String::from("admission rejected: capability denied"),
         }
-    );
-    assert!(events(&open.journal, run)?.is_empty());
-    assert!(open.journal.run_header(run)?.is_none());
-    assert!(matches!(
+    )?;
+    ensure!(events(&open.journal, run)?.is_empty())?;
+    ensure!(open.journal.run_header(run)?.is_none())?;
+    ensure!(matches!(
         open.runtime.inspect_run_state(run),
         Err(vb_runtime::RuntimeError::RunNotFound)
-    ));
-    assert!(
+    ))?;
+    ensure!(
         open.runtime
             .lookup_pending_action_ticket(run, u64::from(do_step.get()))
             .is_none()
-    );
+    )?;
     Ok(())
 }

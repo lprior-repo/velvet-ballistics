@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use vb_compile::{CompileError, compile_workflow};
 use vb_core::{
     CapabilitySet, CompiledNodeKind, CompiledWorkflow, RunId, SlotValue, StepBudget, Taint,
@@ -55,22 +57,22 @@ fn execute(
         1,
     )
     .map_err(|e| format!("unchanged source execution: {e:?}"))?;
-    assert_eq!(signal, RuntimeSignal::Finished(expected));
+    try_assert_eq!(signal, RuntimeSignal::Finished(expected))?;
     if let (Some(slot), Some(value)) = (input_slot, input) {
-        assert_eq!(
+        try_assert_eq!(
             *frame
                 .read_slot(slot)
                 .map_err(|e| format!("input read: {e:?}"))?,
             value
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             frame
                 .read_taint(slot)
                 .map_err(|e| format!("input taint: {e:?}"))?,
             Taint::Clean
-        );
+        )?;
     }
-    assert_eq!(workflow.to_parts(), original, "runtime changed compiler IR");
+    try_assert_eq!(workflow.to_parts(), original, "runtime changed compiler IR")?;
     Ok((workflow, frame))
 }
 
@@ -234,10 +236,10 @@ fn non_scalar_vars_are_not_faked_as_counts() -> Result<(), String> {
     let RuntimeSignal::Finished(SlotValue::Symbol(symbol)) = signal else {
         return Err(format!("expected text, got {signal:?}"));
     };
-    assert_eq!(
+    try_assert_eq!(
         store.symbol(symbol).map_err(|error| error.to_string())?,
         "hello"
-    );
+    )?;
     Ok(())
 }
 
@@ -270,18 +272,18 @@ fn choose_body_reads_parent_declarations_and_shadows_without_leaking() -> Result
                 .flatten()
         })
         .ok_or("missing second body expression output")?;
-    assert_eq!(
+    try_assert_eq!(
         *frame
             .read_slot(body_output)
             .map_err(|e| format!("body output: {e:?}"))?,
         SlotValue::I64(42)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         frame
             .read_taint(body_output)
             .map_err(|e| format!("body taint: {e:?}"))?,
         Taint::Clean
-    );
+    )?;
     Ok(())
 }
 
@@ -295,10 +297,10 @@ fn false_choose_does_not_execute_its_body() -> Result<(), String> {
     for node in &workflow.to_parts().nodes {
         if matches!(node.kind, CompiledNodeKind::EvalExpr { .. }) {
             let slot = node.output.slot().ok_or("expression output missing")?;
-            assert!(
+            ensure!(
                 frame.read_slot(slot).is_err(),
                 "unselected body wrote an output"
-            );
+            )?;
         }
     }
     Ok(())
@@ -365,10 +367,10 @@ fn guarded_body_control_executes_without_writing_skipped_output() -> Result<(), 
             _ => None,
         })
         .ok_or("missing guarded output")?;
-    assert_eq!(
+    try_assert_eq!(
         frame.read_slot(local),
         Err(vb_core::CoreError::SlotUninitialized { slot: local })
-    );
+    )?;
     Ok(())
 }
 
@@ -419,8 +421,8 @@ fn execute_action(
         return Err("not Do".to_owned());
     };
     let output = node.output.slot().ok_or("missing action output")?;
-    assert_eq!(input, port);
-    assert_ne!(input, output);
+    try_assert_eq!(input, port)?;
+    try_assert_ne!(input, output)?;
     let step = node.id;
     let finish = parts
         .nodes
@@ -434,10 +436,11 @@ fn execute_action(
         ExpectedActionFinish::ActionOutput => output,
         ExpectedActionFinish::DeclaredInput => port,
     };
-    assert_eq!(
-        finish, expected_result,
+    try_assert_eq!(
+        finish,
+        expected_result,
         "compiled Finish must match the source fixture's result intent"
-    );
+    )?;
     let contracts = (0..=action.get())
         .map(|id| action_contract(vb_core::ActionId::new(id)))
         .collect::<Result<Vec<_>, _>>()?
@@ -473,8 +476,8 @@ fn execute_action(
     let ticket = runtime
         .lookup_pending_action_ticket(run, u64::from(step.get()))
         .ok_or("source Do did not suspend with a real ticket")?;
-    assert_eq!(ticket.step, step);
-    assert_eq!(ticket.action, action);
+    try_assert_eq!(ticket.step, step)?;
+    try_assert_eq!(ticket.action, action)?;
     let value = SlotValue::I64(99);
     let bytes = postcard::to_allocvec(&value).map_err(|e| format!("encode: {e:?}"))?;
     runtime
@@ -492,23 +495,23 @@ fn execute_action(
         .tick_all()
         .map_err(|e| format!("completion tick: {e:?}"))?;
     let events = journal.snapshot().map_err(|e| format!("journal: {e:?}"))?;
-    assert_eq!(events.iter().filter(|event| matches!(event,
+    try_assert_eq!(events.iter().filter(|event| matches!(event,
         RuntimeJournalEvent::ActionScheduledTicket { ticket: actual, input: actual_input, output: actual_output, .. }
             if *actual == ticket && *actual_input == port && *actual_output == output
-    )).count(), 1);
-    assert_eq!(events.iter().filter(|event| matches!(event,
+    )).count(), 1)?;
+    try_assert_eq!(events.iter().filter(|event| matches!(event,
         RuntimeJournalEvent::ActionCompletedEnvelope { ticket: actual, output: actual_output, value: actual_value, taint: Taint::Clean, .. }
             if *actual == ticket && *actual_output == output && *actual_value == bytes
-    )).count(), 1);
-    assert!(events.iter().any(|event| matches!(event,
+    )).count(), 1)?;
+    ensure!(events.iter().any(|event| matches!(event,
         RuntimeJournalEvent::RunFinished { run: actual, result, .. } if *actual == run && *result == expected_result
-    )));
-    assert!(matches!(
+    )))?;
+    ensure!(matches!(
         runtime
             .snapshot_run(run, 2)
             .map_err(|e| format!("inspect: {e:?}"))?,
         InspectResponse::NotFound { .. }
-    ));
+    ))?;
     Ok(events)
 }
 
@@ -544,11 +547,11 @@ fn do_after_repeat_cannot_alias_private_counter_or_input() -> Result<(), String>
                 .flatten()
         })
         .ok_or("no Do output")?;
-    assert_ne!(counter, action);
-    assert_ne!(
+    try_assert_ne!(counter, action)?;
+    try_assert_ne!(
         counter,
         workflow.input_slots().first().ok_or("no input")?.slot
-    );
+    )?;
     execute_action(&text, ExpectedActionFinish::ActionOutput).map(|_| ())
 }
 
@@ -632,10 +635,10 @@ fn selected_branch_do_completes_before_local_expression() -> Result<(), String> 
     let events = execute_action(&text, ExpectedActionFinish::DeclaredInput)?;
     let encoded =
         postcard::to_allocvec(&SlotValue::I64(100)).map_err(|e| format!("encode: {e:?}"))?;
-    assert!(events.iter().any(|event| matches!(event,
+    ensure!(events.iter().any(|event| matches!(event,
         vb_runtime::journal::RuntimeJournalEvent::SlotWritten { slot, value, taint: Taint::Clean, .. }
             if *slot == local && *value == encoded
-    )));
+    )))?;
     Ok(())
 }
 
@@ -648,11 +651,11 @@ fn unselected_branch_never_dispatches_do() -> Result<(), String> {
     )?;
     for node in &workflow.to_parts().nodes {
         if let CompiledNodeKind::Do { .. } = node.kind {
-            assert!(
+            ensure!(
                 frame
                     .read_slot(node.output.slot().ok_or("missing action output")?)
                     .is_err()
-            );
+            )?;
         }
     }
     Ok(())
@@ -710,35 +713,35 @@ fn two_differently_typed_inputs_resolve_to_their_own_ports() -> Result<(), Strin
     let original = workflow.to_parts();
     let mut frame = new_run_frame(RunId::new(1), &workflow).map_err(|e| format!("frame: {e:?}"))?;
     let ports = workflow.input_slots();
-    assert_eq!(ports.len(), 2);
+    try_assert_eq!(ports.len(), 2)?;
     let enabled = ports.first().ok_or("missing enabled port")?;
     let n = ports.get(1).ok_or("missing number port")?;
-    assert_ne!(enabled.slot, n.slot);
-    assert_eq!(enabled.kind, vb_core::InputSlotKind::Bool);
-    assert_eq!(n.kind, vb_core::InputSlotKind::I64);
+    try_assert_ne!(enabled.slot, n.slot)?;
+    try_assert_eq!(enabled.kind, vb_core::InputSlotKind::Bool)?;
+    try_assert_eq!(n.kind, vb_core::InputSlotKind::I64)?;
     frame
         .write_slot(enabled.slot, SlotValue::Bool(true))
         .map_err(|e| format!("bool input: {e:?}"))?;
     frame
         .write_slot(n.slot, SlotValue::I64(40))
         .map_err(|e| format!("number input: {e:?}"))?;
-    assert_eq!(
+    try_assert_eq!(
         drive_frame(&workflow, &mut frame)?,
         RuntimeSignal::Finished(SlotValue::Bool(true))
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         *frame
             .read_slot(n.slot)
             .map_err(|e| format!("number preserved: {e:?}"))?,
         SlotValue::I64(40)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         *frame
             .read_slot(enabled.slot)
             .map_err(|e| format!("bool preserved: {e:?}"))?,
         SlotValue::Bool(true)
-    );
-    assert_eq!(workflow.to_parts(), original);
+    )?;
+    try_assert_eq!(workflow.to_parts(), original)?;
     Ok(())
 }
 
@@ -768,28 +771,28 @@ fn declared_input_expression_preserves_derived_taint() -> Result<(), String> {
     frame
         .write_slot_with_taint(input, SlotValue::I64(40), Taint::DerivedFromSecret)
         .map_err(|e| format!("tainted declared input: {e:?}"))?;
-    assert_eq!(
+    try_assert_eq!(
         drive_frame(&workflow, &mut frame)?,
         RuntimeSignal::Finished(SlotValue::I64(99))
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         *frame
             .read_slot(derived)
             .map_err(|e| format!("derived value: {e:?}"))?,
         SlotValue::I64(42)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         frame
             .read_taint(derived)
             .map_err(|e| format!("derived taint: {e:?}"))?,
         Taint::DerivedFromSecret
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         frame
             .read_taint(input)
             .map_err(|e| format!("input taint: {e:?}"))?,
         Taint::DerivedFromSecret
-    );
-    assert_eq!(workflow.to_parts(), original);
+    )?;
+    try_assert_eq!(workflow.to_parts(), original)?;
     Ok(())
 }

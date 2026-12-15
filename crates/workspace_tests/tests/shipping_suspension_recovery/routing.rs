@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::action::ActionFailureCode;
 use vb_core::{SlotValue, StepState, Taint};
 use vb_runtime::recovery::RuntimeRecoveryProduct;
@@ -21,45 +23,46 @@ fn recovered_unrouted_action_failure_restores_the_handler_without_reissuing_the_
     let (_directory, journal, mut runtime) =
         scratch_store(&workflow, &prefix, &[contract()?], &inputs)?;
 
-    assert!(matches!(
+    ensure!(matches!(
         runtime.recover_product(RUN)?,
         RuntimeRecoveryProduct::Resumable(_)
-    ));
+    ))?;
     runtime.recover_and_resume(RUN)?;
     let ticket = pending_ask(&mut runtime, ask)?;
-    assert_eq!(
-        ticket, live_ticket,
+    try_assert_eq!(
+        ticket,
+        live_ticket,
         "recovery must preserve the recorded ask boundary identity"
-    );
+    )?;
     let recovered = runtime.inspect_run_state(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         recovered.frame.step_state(work)?,
         StepState::Failed,
         "recovered failure must keep the failed step state"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         recovered.frame.step_state(ask)?,
         StepState::Asking,
         "recovered run must resume inside the authored handler"
-    );
+    )?;
     let tail = journal
         .events_for_run_full(RUN)?
         .get(prefix.len()..)
         .ok_or("tail range")?
         .to_vec();
-    assert_eq!(
+    try_assert_eq!(
         tail.iter()
             .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         0,
         "recovery must not reissue the resolved action"
-    );
-    assert!(
+    )?;
+    ensure!(
         !tail
             .iter()
             .any(|event| matches!(event, JournalEvent::StepStarted { step, .. } if *step == work)),
         "recovery must not re-drive the failed action step"
-    );
+    )?;
 
     runtime.answer_ask(AskAnswer::new(
         ticket,
@@ -76,9 +79,9 @@ fn recovered_unrouted_action_failure_restores_the_handler_without_reissuing_the_
             _ => None,
         })
         .ok_or("handler must finish the recovered run")?;
-    assert_eq!(finished, finish);
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(
+    try_assert_eq!(finished, finish)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(
         tail.iter()
             .filter(|event| matches!(
                 event,
@@ -87,12 +90,12 @@ fn recovered_unrouted_action_failure_restores_the_handler_without_reissuing_the_
             .count(),
         0,
         "recovery must not re-evaluate the recorded admission policy"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         journal.events_for_run_full(RUN)?.get(..prefix.len()),
         Some(prefix.as_slice()),
         "recovery must not rewrite durable evidence"
-    );
+    )?;
     Ok(())
 }
 
@@ -146,53 +149,53 @@ fn recovered_started_handler_resumes_without_reissuing_the_action() -> TestResul
 
     let (_scratch, journal, mut runtime) =
         scratch_store(&workflow, &prefix, &[contract()?], &inputs)?;
-    assert!(matches!(
+    ensure!(matches!(
         runtime.recover_product(RUN)?,
         RuntimeRecoveryProduct::Resumable(_)
-    ));
+    ))?;
     runtime.recover_and_resume(RUN)?;
     runtime.tick_all()?;
     let ticket = pending_ask(&mut runtime, ask)?;
     let recovered = runtime.inspect_run_state(RUN)?;
-    assert_eq!(
+    try_assert_eq!(
         recovered.frame.step_state(work)?,
         StepState::Failed,
         "the journal-authorized failure must replay as Failed"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         recovered.frame.step_state(ask)?,
         StepState::Asking,
         "recovered run must resume inside the already-started handler"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         recovered.frame.executed(),
         1,
         "recovery executes the handler body once; its StepStarted was already durable"
-    );
+    )?;
     let events = journal.events_for_run_full(RUN)?;
     let tail = events.get(prefix.len()..).ok_or("tail range")?;
-    assert!(
+    ensure!(
         !tail.iter().any(|event| matches!(
             event,
             JournalEvent::RunFailedEvent { .. } | JournalEvent::RetryCheckpoint { .. }
         )),
         "an already-started handler must resume, not terminalize the run"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         tail.iter()
             .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
         0,
         "an already-started handler must not reissue the action"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         tail.iter()
             .filter(|event| matches!(event, JournalEvent::AskScheduledEvent { .. }))
             .count(),
         1,
         "the handler ask must suspend exactly once"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(
@@ -201,7 +204,7 @@ fn recovered_started_handler_resumes_without_reissuing_the_action() -> TestResul
             .count(),
         1,
         "the journal-authorized handler entry must not be re-journaled"
-    );
+    )?;
     runtime.answer_ask(AskAnswer::new(
         ticket,
         ticket.answer_slot(),
@@ -209,7 +212,7 @@ fn recovered_started_handler_resumes_without_reissuing_the_action() -> TestResul
         Taint::Clean,
     ))?;
     drain_until_completed(&mut runtime)?;
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let events = journal.events_for_run_full(RUN)?;
     let answered_seq = events
         .iter()
@@ -224,15 +227,15 @@ fn recovered_started_handler_resumes_without_reissuing_the_action() -> TestResul
         })
         .ok_or("durable handler AskAnswered event missing")?;
     let answer_writes = recorded_slot_writes(&events, answer_slot)?;
-    assert_eq!(
+    try_assert_eq!(
         answer_writes.len(),
         2,
         "handler answer slot must preserve both durable writes"
-    );
-    assert!(answer_writes.iter().all(|(_, value, taint, attempt)| {
+    )?;
+    ensure!(answer_writes.iter().all(|(_, value, taint, attempt)| {
         *value == SlotValue::I64(99) && *taint == Taint::Clean && *attempt == 1
-    }));
-    assert_eq!(
+    }))?;
+    try_assert_eq!(
         answer_writes.first().map(|(seq, _, _, _)| seq.get()),
         Some(
             answered_seq
@@ -241,7 +244,7 @@ fn recovered_started_handler_resumes_without_reissuing_the_action() -> TestResul
                 .ok_or("answer seq underflow")?
         ),
         "the answer value write immediately precedes AskAnswered"
-    );
+    )?;
     let finished = events
         .iter()
         .find_map(|event| match event {
@@ -249,16 +252,16 @@ fn recovered_started_handler_resumes_without_reissuing_the_action() -> TestResul
             _ => None,
         })
         .ok_or("resumed handler must finish the run")?;
-    assert_eq!(finished, finish_result_slot(&workflow)?);
-    assert!(events.iter().any(|event| matches!(
+    try_assert_eq!(finished, finish_result_slot(&workflow)?)?;
+    ensure!(events.iter().any(|event| matches!(
         event,
         JournalEvent::RunFinished { run, result, attempt, .. }
             if *run == RUN && *result == finished && *attempt == 1
-    )));
+    )))?;
     let result_writes = recorded_slot_writes(&events, finished)?;
-    assert_eq!(result_writes.len(), 1);
-    assert!(result_writes.iter().all(|(_, value, taint, attempt)| {
+    try_assert_eq!(result_writes.len(), 1)?;
+    ensure!(result_writes.iter().all(|(_, value, taint, attempt)| {
         *value == SlotValue::I64(42) && *taint == Taint::Clean && *attempt == 1
-    }));
+    }))?;
     Ok(())
 }

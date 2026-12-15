@@ -300,16 +300,27 @@ fn encoded_slot_value(value: SlotValue) -> Result<Vec<u8>, String> {
     postcard::to_allocvec(&value).map_err(|err| err.to_string())
 }
 
-fn current_admission_prefix(
+struct AdmissionFixture {
     run: RunId,
     workflow_digest: WorkflowDigest,
-    workflow: &CompiledWorkflow,
-    artifact: &vb_storage::AcceptedArtifact,
     artifact_digest: WorkflowDigest,
     granted_capabilities: CapabilitySet,
     policy: RuntimePolicy,
+}
+
+fn current_admission_prefix(
+    admission: AdmissionFixture,
+    workflow: &CompiledWorkflow,
+    artifact: &vb_storage::AcceptedArtifact,
     input_digest: WorkflowDigest,
 ) -> Result<[JournalEvent; 4], String> {
+    let AdmissionFixture {
+        run,
+        workflow_digest,
+        artifact_digest,
+        granted_capabilities,
+        policy,
+    } = admission;
     let budget = vb_core::AggregateResourceBudget::from_workflow(workflow)
         .map_err(|err| format!("compute current workflow budget: {err:?}"))?;
     let started_millis = u64::try_from(
@@ -370,13 +381,15 @@ fn append_current_admission(
     )
     .map_err(|err| format!("construct retained inputs: {err:?}"))?;
     let events = current_admission_prefix(
-        run,
-        workflow.digest(),
+        AdmissionFixture {
+            run,
+            workflow_digest: workflow.digest(),
+            artifact_digest: artifact.digest,
+            granted_capabilities,
+            policy,
+        },
         workflow,
         artifact,
-        artifact.digest,
-        granted_capabilities,
-        policy,
         record.input_digest(),
     )?;
     journal
@@ -394,13 +407,15 @@ fn write_pending_action_events(
 ) -> Result<(), String> {
     write_pending_action_events_custom(
         journal,
-        run,
+        AdmissionFixture {
+            run,
+            workflow_digest: workflow.digest(),
+            artifact_digest: artifact.digest,
+            granted_capabilities: action_grants(ticket.action),
+            policy: RuntimePolicy::Strict,
+        },
         workflow,
-        workflow.digest(),
         artifact,
-        artifact.digest,
-        action_grants(ticket.action),
-        RuntimePolicy::Strict,
         ticket,
         action_abi_digest,
     )
@@ -408,25 +423,17 @@ fn write_pending_action_events(
 
 fn write_pending_action_events_custom(
     journal: &FjallJournal,
-    run: RunId,
+    admission: AdmissionFixture,
     workflow: &CompiledWorkflow,
-    workflow_digest: WorkflowDigest,
     artifact: &vb_storage::AcceptedArtifact,
-    artifact_digest: WorkflowDigest,
-    granted_capabilities: CapabilitySet,
-    policy: RuntimePolicy,
     ticket: ActionTicket,
     action_abi_digest: WorkflowDigest,
 ) -> Result<(), String> {
     write_pending_action_events_with_input(
         journal,
-        run,
+        admission,
         workflow,
-        workflow_digest,
         artifact,
-        artifact_digest,
-        granted_capabilities,
-        policy,
         ticket,
         action_abi_digest,
         SlotValue::I64(0),
@@ -435,18 +442,17 @@ fn write_pending_action_events_custom(
 
 fn write_pending_action_events_with_input(
     journal: &FjallJournal,
-    run: RunId,
+    admission: AdmissionFixture,
     workflow: &CompiledWorkflow,
-    workflow_digest: WorkflowDigest,
     artifact: &vb_storage::AcceptedArtifact,
-    artifact_digest: WorkflowDigest,
-    granted_capabilities: CapabilitySet,
-    policy: RuntimePolicy,
     ticket: ActionTicket,
     action_abi_digest: WorkflowDigest,
     input_value: SlotValue,
 ) -> Result<(), String> {
-    if workflow_digest == workflow.digest() && artifact_digest == artifact.digest {
+    let run = admission.run;
+    if admission.workflow_digest == workflow.digest()
+        && admission.artifact_digest == artifact.digest
+    {
         let retained_value = match &input_value {
             SlotValue::List(_) | SlotValue::Object(_) | SlotValue::Blob(_) => SlotValue::I64(0),
             value => *value,
@@ -456,24 +462,15 @@ fn write_pending_action_events_with_input(
             run,
             workflow,
             artifact,
-            granted_capabilities.clone(),
-            policy,
+            admission.granted_capabilities,
+            admission.policy,
             Box::from([(SlotIdx::ZERO, retained_value)]),
         )?;
     } else {
         let input_digest =
             vb_storage::inputs::compute_input_digest(&[(SlotIdx::ZERO, input_value)])
                 .map_err(|err| format!("compute malformed-fixture input digest: {err:?}"))?;
-        let events = current_admission_prefix(
-            run,
-            workflow_digest,
-            workflow,
-            artifact,
-            artifact_digest,
-            granted_capabilities,
-            policy,
-            input_digest,
-        )?;
+        let events = current_admission_prefix(admission, workflow, artifact, input_digest)?;
         append_events(journal, events)?;
     }
     let input_bytes = encoded_slot_value(input_value)?;
@@ -760,13 +757,15 @@ fn assert_pending_recovery_rejects(
     let accepted_abi_digest = accepted_artifact_action_abi_digest(&artifact, action)?;
     write_pending_action_events_custom(
         &journal,
-        run,
+        AdmissionFixture {
+            run,
+            workflow_digest: choose_digest(workflow_digest, &artifact, &workflow),
+            artifact_digest: choose_digest(artifact_digest, &artifact, &workflow),
+            granted_capabilities: choose_grants(granted_capabilities, action),
+            policy,
+        },
         &workflow,
-        choose_digest(workflow_digest, &artifact, &workflow),
         &artifact,
-        choose_digest(artifact_digest, &artifact, &workflow),
-        choose_grants(granted_capabilities, action),
-        policy,
         ticket,
         choose_action_abi_digest(action_abi_digest, accepted_abi_digest),
     )?;
@@ -793,7 +792,7 @@ fn runtime_submit_drive_persists_recoverable_fjall_pending_action_abi_digest() -
         submit_artifact_with_contracts(&journal, &workflow, RuntimePolicy::Strict, &contracts)
             .map_err(|err| err.to_string())?;
     let accepted_digest = accepted_artifact_action_abi_digest(&artifact, action)?;
-    assert_ne!(accepted_digest, zero_digest());
+    velvet_ballistics_workspace_tests::try_assert_ne!(accepted_digest, zero_digest())?;
 
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let mut runtime =
@@ -813,8 +812,8 @@ fn runtime_submit_drive_persists_recoverable_fjall_pending_action_abi_digest() -
         .events_for_run_full(run)
         .map_err(|err| err.to_string())?;
     let (stored_ticket, stored_digest) = stored_action_schedule(&events, action)?;
-    assert_eq!(stored_digest, accepted_digest);
-    assert_ne!(stored_digest, zero_digest());
+    velvet_ballistics_workspace_tests::try_assert_eq!(stored_digest, accepted_digest)?;
+    velvet_ballistics_workspace_tests::try_assert_ne!(stored_digest, zero_digest())?;
     drop(runtime);
     drop(journal);
 
@@ -829,7 +828,7 @@ fn runtime_submit_drive_persists_recoverable_fjall_pending_action_abi_digest() -
     let recovered_ticket = recovered
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or_else(|| String::from("expected recovered pending action ticket"))?;
-    assert_eq!(recovered_ticket, stored_ticket);
+    velvet_ballistics_workspace_tests::try_assert_eq!(recovered_ticket, stored_ticket)?;
     Ok(())
 }
 
@@ -851,8 +850,8 @@ fn runtime_submit_drive_without_action_abi_authority_fails_before_ticket_persist
                 node_index,
             },
         )) => {
-            assert_eq!(action_id, 0);
-            assert_eq!(node_index, 0);
+            velvet_ballistics_workspace_tests::try_assert_eq!(action_id, 0)?;
+            velvet_ballistics_workspace_tests::try_assert_eq!(node_index, 0)?;
         }
         other => {
             return Err(format!(
@@ -863,7 +862,7 @@ fn runtime_submit_drive_without_action_abi_authority_fails_before_ticket_persist
     let events = journal
         .events_for_run_full(run)
         .map_err(|err| err.to_string())?;
-    assert!(!has_stored_action_schedule(&events));
+    velvet_ballistics_workspace_tests::ensure!(!has_stored_action_schedule(&events))?;
     Ok(())
 }
 
@@ -891,7 +890,7 @@ fn strict_submit_rejects_unbound_action_abi_before_ticket_persist() -> Result<()
             .first()
             .ok_or_else(|| String::from("missing submitted action contract"))?,
     )?;
-    assert_ne!(expected, submitted);
+    velvet_ballistics_workspace_tests::try_assert_ne!(expected, submitted)?;
 
     let shared = StorageRuntimeJournal::shared_strict(journal.clone());
     let mut runtime =
@@ -909,9 +908,9 @@ fn strict_submit_rejects_unbound_action_abi_before_ticket_persist() -> Result<()
             expected: rejected_expected,
             submitted: rejected_submitted,
         }) => {
-            assert_eq!(rejected_action, action);
-            assert_eq!(rejected_expected, expected);
-            assert_eq!(rejected_submitted, submitted);
+            velvet_ballistics_workspace_tests::try_assert_eq!(rejected_action, action)?;
+            velvet_ballistics_workspace_tests::try_assert_eq!(rejected_expected, expected)?;
+            velvet_ballistics_workspace_tests::try_assert_eq!(rejected_submitted, submitted)?;
         }
         other => {
             return Err(format!(
@@ -923,7 +922,7 @@ fn strict_submit_rejects_unbound_action_abi_before_ticket_persist() -> Result<()
     let events = journal
         .events_for_run_full(run)
         .map_err(|err| err.to_string())?;
-    assert!(!has_stored_action_schedule(&events));
+    velvet_ballistics_workspace_tests::ensure!(!has_stored_action_schedule(&events))?;
     Ok(())
 }
 
@@ -1031,22 +1030,31 @@ fn recover_and_resume_rehydrates_fjall_pending_action_ticket_after_reopen() -> R
     let ticket = recovered
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or_else(|| String::from("expected recovered pending action ticket"))?;
-    assert_eq!(
+    velvet_ballistics_workspace_tests::try_assert_eq!(
         ticket.idempotency_key,
         compute_idempotency_key(ticket.run, ticket.run_attempt, ticket.seq, ticket.action)
-    );
-    assert_eq!(ticket.run, run);
-    assert_eq!(ticket.step, StepIdx::ZERO);
-    assert_eq!(ticket.action, action);
-    assert_eq!(ticket.idempotency_key, expected_ticket.idempotency_key);
+    )?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(ticket.run, run)?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(ticket.step, StepIdx::ZERO)?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(ticket.action, action)?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        ticket.idempotency_key,
+        expected_ticket.idempotency_key
+    )?;
 
     recovered
         .fail_action(ticket, ActionFailure::from(ActionFailureCode::InvalidInput))
         .map_err(|err| err.to_string())?;
     recovered.tick_all().map_err(|err| err.to_string())?;
 
-    assert_eq!(recovered.counters_snapshot().runs_failed, 1);
-    assert_eq!(recovered.list_active_runs(8, None), Vec::new());
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.counters_snapshot().runs_failed,
+        1
+    )?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.list_active_runs(8, None),
+        Vec::new()
+    )?;
     Ok(())
 }
 
@@ -1090,14 +1098,20 @@ fn recovered_fjall_pending_action_can_complete_after_reopen() -> Result<(), Stri
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or_else(|| String::from("expected recovered pending action ticket"))?;
     let output = ready_output(SlotIdx::new(1), SlotValue::I64(42))?;
-    assert_eq!(
+    velvet_ballistics_workspace_tests::try_assert_eq!(
         recovered.complete_action_with_output(ticket, output),
         Ok(())
-    );
+    )?;
     recovered.tick_all().map_err(|err| err.to_string())?;
 
-    assert_eq!(recovered.counters_snapshot().runs_completed, 1);
-    assert_eq!(recovered.list_active_runs(8, None), Vec::new());
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.counters_snapshot().runs_completed,
+        1
+    )?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.list_active_runs(8, None),
+        Vec::new()
+    )?;
     Ok(())
 }
 
@@ -1121,13 +1135,15 @@ fn recover_and_resume_fails_closed_for_store_dependent_fjall_pending_action_afte
     let action_abi_digest = action_contract_abi_digest(contract)?;
     write_pending_action_events_with_input(
         &journal,
-        run,
+        AdmissionFixture {
+            run,
+            workflow_digest: workflow.digest(),
+            artifact_digest: artifact.digest,
+            granted_capabilities: action_grants(action),
+            policy: RuntimePolicy::Strict,
+        },
         &workflow,
-        workflow.digest(),
         &artifact,
-        artifact.digest,
-        action_grants(action),
-        RuntimePolicy::Strict,
         expected_ticket,
         action_abi_digest,
         SlotValue::List(ListId::new(0)),
@@ -1145,7 +1161,10 @@ fn recover_and_resume_fails_closed_for_store_dependent_fjall_pending_action_afte
         "store_missing",
     )?;
     assert_cannot_resume(recovered.recover_and_resume(run), "store_missing")?;
-    assert_eq!(recovered.list_active_runs(8, None), Vec::new());
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.list_active_runs(8, None),
+        Vec::new()
+    )?;
     Ok(())
 }
 
@@ -1173,10 +1192,10 @@ fn recovered_fjall_wait_timer_resumes_after_reopen() -> Result<(), String> {
         .map_err(|err| format!("recover_product: {err:?}"))?
     {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(
+            velvet_ballistics_workspace_tests::try_assert_eq!(
                 product.boundary_kind(),
                 RecoveredRunBoundaryKind::WaitingTimer
-            );
+            )?;
         }
         other => {
             return Err(format!(
@@ -1189,8 +1208,14 @@ fn recovered_fjall_wait_timer_resumes_after_reopen() -> Result<(), String> {
         .map_err(|err| format!("recover_and_resume: {err:?}"))?;
     recovered.tick_all().map_err(|err| err.to_string())?;
     recovered.tick_all().map_err(|err| err.to_string())?;
-    assert_eq!(recovered.counters_snapshot().runs_completed, 1);
-    assert_eq!(recovered.list_active_runs(8, None), Vec::new());
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.counters_snapshot().runs_completed,
+        1
+    )?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.list_active_runs(8, None),
+        Vec::new()
+    )?;
     Ok(())
 }
 
@@ -1224,7 +1249,10 @@ fn recovered_fjall_open_ask_can_answer_after_reopen() -> Result<(), String> {
         .map_err(|err| err.to_string())?
     {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::OpenAsk);
+            velvet_ballistics_workspace_tests::try_assert_eq!(
+                product.boundary_kind(),
+                RecoveredRunBoundaryKind::OpenAsk
+            )?;
         }
         other => {
             return Err(format!(
@@ -1252,10 +1280,11 @@ fn recovered_fjall_open_ask_can_answer_after_reopen() -> Result<(), String> {
     let repeated_ticket = recovered_again
         .lookup_pending_ask_ticket(run, StepIdx::ZERO)
         .ok_or("reopened ask must issue its persisted ticket")?;
-    assert_eq!(
-        ticket, repeated_ticket,
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        ticket,
+        repeated_ticket,
         "recovery must preserve AskScheduled seq"
-    );
+    )?;
     let answer = vb_runtime::shard::AskAnswer::with_encoded_len(
         repeated_ticket,
         SlotIdx::new(1),
@@ -1268,8 +1297,14 @@ fn recovered_fjall_open_ask_can_answer_after_reopen() -> Result<(), String> {
         .map_err(|err| err.to_string())?;
     recovered_again.tick_all().map_err(|err| err.to_string())?;
 
-    assert_eq!(recovered_again.counters_snapshot().runs_completed, 1);
-    assert_eq!(recovered_again.list_active_runs(8, None), Vec::new());
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered_again.counters_snapshot().runs_completed,
+        1
+    )?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered_again.list_active_runs(8, None),
+        Vec::new()
+    )?;
     Ok(())
 }
 
@@ -1297,7 +1332,10 @@ fn recovered_fjall_open_ask_with_scalar_prompt_can_answer_after_reopen() -> Resu
         .map_err(|err| err.to_string())?
     {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::OpenAsk);
+            velvet_ballistics_workspace_tests::try_assert_eq!(
+                product.boundary_kind(),
+                RecoveredRunBoundaryKind::OpenAsk
+            )?;
         }
         other => {
             return Err(format!(
@@ -1324,8 +1362,14 @@ fn recovered_fjall_open_ask_with_scalar_prompt_can_answer_after_reopen() -> Resu
         .map_err(|err| err.to_string())?;
     recovered.tick_all().map_err(|err| err.to_string())?;
 
-    assert_eq!(recovered.counters_snapshot().runs_completed, 1);
-    assert_eq!(recovered.list_active_runs(8, None), Vec::new());
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.counters_snapshot().runs_completed,
+        1
+    )?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.list_active_runs(8, None),
+        Vec::new()
+    )?;
     Ok(())
 }
 
@@ -1361,7 +1405,10 @@ fn recover_and_resume_fails_closed_for_store_dependent_fjall_open_ask_after_reop
         "store_missing",
     )?;
     assert_cannot_resume(recovered.recover_and_resume(run), "store_missing")?;
-    assert_eq!(recovered.list_active_runs(8, None), Vec::new());
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.list_active_runs(8, None),
+        Vec::new()
+    )?;
     Ok(())
 }
 
@@ -1398,7 +1445,10 @@ fn recovered_fjall_timed_ask_can_answer_after_reopen() -> Result<(), String> {
         .map_err(|err| err.to_string())?
     {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::TimedAsk);
+            velvet_ballistics_workspace_tests::try_assert_eq!(
+                product.boundary_kind(),
+                RecoveredRunBoundaryKind::TimedAsk
+            )?;
         }
         other => {
             return Err(format!(
@@ -1425,8 +1475,14 @@ fn recovered_fjall_timed_ask_can_answer_after_reopen() -> Result<(), String> {
         .map_err(|err| err.to_string())?;
     recovered.tick_all().map_err(|err| err.to_string())?;
 
-    assert_eq!(recovered.counters_snapshot().runs_completed, 1);
-    assert_eq!(recovered.list_active_runs(8, None), Vec::new());
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.counters_snapshot().runs_completed,
+        1
+    )?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.list_active_runs(8, None),
+        Vec::new()
+    )?;
     Ok(())
 }
 
@@ -1471,13 +1527,15 @@ fn recover_store_missing_probe(
     let action_abi_digest = action_contract_abi_digest(contract)?;
     write_pending_action_events_with_input(
         &journal,
-        run,
+        AdmissionFixture {
+            run,
+            workflow_digest: workflow.digest(),
+            artifact_digest: artifact.digest,
+            granted_capabilities: action_grants(ActionId::new(0)),
+            policy: RuntimePolicy::Strict,
+        },
         &workflow,
-        workflow.digest(),
         &artifact,
-        artifact.digest,
-        action_grants(ActionId::new(0)),
-        RuntimePolicy::Strict,
         ticket,
         action_abi_digest,
         input_value,
@@ -1588,10 +1646,10 @@ fn runtime_recover_product_refines_pending_timers_to_resumable_timer() -> Result
         .map_err(|err| err.to_string())?;
     match product {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(
+            velvet_ballistics_workspace_tests::try_assert_eq!(
                 product.boundary_kind(),
                 RecoveredRunBoundaryKind::WaitingTimer
-            );
+            )?;
         }
         other => {
             return Err(format!(
@@ -1638,7 +1696,10 @@ fn runtime_recover_product_refines_pending_asks_to_resumable_timer() -> Result<(
         .map_err(|err| err.to_string())?;
     match product {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::TimedAsk);
+            velvet_ballistics_workspace_tests::try_assert_eq!(
+                product.boundary_kind(),
+                RecoveredRunBoundaryKind::TimedAsk
+            )?;
         }
         other => {
             return Err(format!(
@@ -1687,9 +1748,9 @@ fn runtime_records_actual_action_abi_at_schedule_boundary() -> Result<(), String
         .events_for_run_full(run)
         .map_err(|err| err.to_string())?;
     let (ticket, stored_digest) = stored_action_schedule(&events, action)?;
-    assert_eq!(ticket.action, action);
-    assert_eq!(stored_digest, expected_digest);
-    assert_ne!(stored_digest, zero_digest());
+    velvet_ballistics_workspace_tests::try_assert_eq!(ticket.action, action)?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(stored_digest, expected_digest)?;
+    velvet_ballistics_workspace_tests::try_assert_ne!(stored_digest, zero_digest())?;
 
     Ok(())
 }
@@ -1794,8 +1855,7 @@ fn recovered_fjall_owned_arena_ask_resumes_after_reopen() -> Result<(), String> 
         .events_for_run_full(run)
         .map_err(|error| error.to_string())?
         .last()
-        .map(|event| event.seq().get().checked_add(1))
-        .flatten()
+        .and_then(|event| event.seq().get().checked_add(1))
         .ok_or_else(|| String::from("submission event sequence missing or exhausted"))?;
     let second_seq = first_seq
         .checked_add(1)
@@ -1827,7 +1887,10 @@ fn recovered_fjall_owned_arena_ask_resumes_after_reopen() -> Result<(), String> 
         .map_err(|err| format!("{err:?}"))?
     {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::OpenAsk);
+            velvet_ballistics_workspace_tests::try_assert_eq!(
+                product.boundary_kind(),
+                RecoveredRunBoundaryKind::OpenAsk
+            )?;
         }
         other => {
             return Err(format!(
@@ -1854,8 +1917,14 @@ fn recovered_fjall_owned_arena_ask_resumes_after_reopen() -> Result<(), String> 
         .map_err(|err| err.to_string())?;
     recovered.tick_all().map_err(|err| err.to_string())?;
 
-    assert_eq!(recovered.counters_snapshot().runs_completed, 1);
-    assert_eq!(recovered.list_active_runs(8, None), Vec::new());
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.counters_snapshot().runs_completed,
+        1
+    )?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        recovered.list_active_runs(8, None),
+        Vec::new()
+    )?;
     Ok(())
 }
 
@@ -1982,10 +2051,10 @@ fn runtime_recovers_bound_gate_and_blocks_resume_after_fjall_reopen() -> Result<
             ));
         }
     };
-    assert!(matches!(
+    velvet_ballistics_workspace_tests::ensure!(matches!(
         err,
         RuntimeError::GateOpenBlocksResume { run: blocked, gate }
             if blocked == run && gate == GateId::new(7)
-    ));
+    ))?;
     Ok(())
 }

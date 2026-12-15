@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use vb_core::action_pack::ActionPack;
 use vb_core::policy::DecisionRecord;
@@ -73,7 +75,7 @@ fn create_journal_and_artifact(
         &workflow,
         RuntimePolicy::Strict,
         &[contract],
-        &[pack.clone()],
+        std::slice::from_ref(pack),
     )?;
     Ok((journal, artifact))
 }
@@ -131,7 +133,7 @@ fn execute_allowed(case: &mut TestCase) -> CaseResult<RegisterReceipt> {
         &case.grant,
         vb_core::ScopedDispatch::new(&case.scoped, &case.dispatch, &[]),
     )?;
-    assert_eq!(adapter.effect_count()?, 1);
+    try_assert_eq!(adapter.effect_count()?, 1)?;
     Ok(receipt)
 }
 
@@ -150,16 +152,17 @@ fn build_expected_allowed_decision(case: &TestCase) -> CaseResult<DecisionRecord
 
 fn assert_allowed_decision_stored(case: &TestCase, expected: &DecisionRecord) -> CaseResult<()> {
     let decisions = read_journal_decision_events(&case.journal, case.run)?;
-    assert_eq!(
+    try_assert_eq!(
         decisions.len(),
         1,
         "exactly one allowed decision must be stored before reconcile"
-    );
+    )?;
     let stored = decisions.first().ok_or("expected exactly one decision")?;
-    assert_eq!(
-        stored, expected,
+    try_assert_eq!(
+        stored,
+        expected,
         "stored allowed DecisionRecord must match oracle"
-    );
+    )?;
     Ok(())
 }
 
@@ -200,22 +203,23 @@ fn assert_reconciled_receipt(original: &RegisterReceipt, reconciled: &RegisterRe
 fn assert_adapter_effects(case: &TestCase) -> CaseResult<()> {
     let register_path = case.dir.path().join("register");
     let adapter = FjallRegister::open(&register_path, 8)?;
-    assert_eq!(adapter.effect_count()?, 1);
+    try_assert_eq!(adapter.effect_count()?, 1)?;
     Ok(())
 }
 
 fn assert_no_new_decisions(case: &TestCase, expected: &DecisionRecord) -> CaseResult<()> {
     let decisions = read_journal_decision_events(&case.journal, case.run)?;
-    assert_eq!(
+    try_assert_eq!(
         decisions.len(),
         1,
         "reconcile must not add a new policy decision"
-    );
+    )?;
     let stored = decisions.first().ok_or("expected exactly one decision")?;
-    assert_eq!(
-        stored, expected,
+    try_assert_eq!(
+        stored,
+        expected,
         "stored decision list must be exactly the same before/after reconcile"
-    );
+    )?;
     Ok(())
 }
 

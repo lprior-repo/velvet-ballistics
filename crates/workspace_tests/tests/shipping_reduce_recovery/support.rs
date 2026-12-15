@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_compile::compile_workflow;
 use vb_core::frame::RunFrameCheckpointV1;
 use vb_core::replay::step::{ReplayAction, ReplayCollectStates, replay_step_with_collect};
@@ -83,7 +85,7 @@ pub(super) fn bind(
     let list = if item_taints.is_empty() {
         store.insert_list(values.to_vec().into_boxed_slice())?
     } else {
-        assert_eq!(item_taints.len(), values.len(), "item taint arity");
+        try_assert_eq!(item_taints.len(), values.len(), "item taint arity")?;
         store.insert_list_with_taint(
             values.to_vec().into_boxed_slice(),
             item_taints.to_vec().into_boxed_slice(),

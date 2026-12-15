@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{TestResult, checkpoint, fixture};
 use vb_core::ids::{BlobId, ListId, ObjectId, SlotIdx, SymbolId};
 use vb_core::root_bundle::{OwnedRootBundle, OwnedRootBundleError, ValueKind};
@@ -85,14 +87,14 @@ fn all_kinds_and_any_accept_exactly() -> TestResult<()> {
 
             let bundle = OwnedRootBundle::new(roots.clone(), cp.clone(), &wf)?;
 
-            assert_eq!(bundle.roots(), roots.as_ref());
-            assert_eq!(bundle.checkpoint(), &cp);
-            assert_eq!(bundle.input_slots(), wf.input_slots());
-            assert!(bundle.matches_workflow(&wf));
+            try_assert_eq!(bundle.roots(), roots.as_ref())?;
+            try_assert_eq!(bundle.checkpoint(), &cp)?;
+            try_assert_eq!(bundle.input_slots(), wf.input_slots())?;
+            ensure!(bundle.matches_workflow(&wf))?;
         }
     }
 
-    assert_eq!(checked, 16);
+    try_assert_eq!(checked, 16)?;
     Ok(())
 }
 
@@ -125,9 +127,9 @@ fn every_strict_kind_mismatch_is_typed() -> TestResult<()> {
                     expected: found_expected,
                     actual: found_actual,
                 } => {
-                    assert_eq!(slot, SlotIdx::new(0));
-                    assert_eq!(found_expected, expected.0);
-                    assert_eq!(found_actual, actual.2);
+                    try_assert_eq!(slot, SlotIdx::new(0))?;
+                    try_assert_eq!(found_expected, expected.0)?;
+                    try_assert_eq!(found_actual, actual.2)?;
                 }
                 other => {
                     return Err(format!("wrong error: {other:?}").into());
@@ -136,6 +138,6 @@ fn every_strict_kind_mismatch_is_typed() -> TestResult<()> {
             count = count.checked_add(1).ok_or("counter overflow")?;
         }
     }
-    assert_eq!(count, 56);
+    try_assert_eq!(count, 56)?;
     Ok(())
 }

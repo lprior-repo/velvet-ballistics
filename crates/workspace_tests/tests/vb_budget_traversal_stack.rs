@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::budget::WholeWorkflowBudget;
 use vb_core::ids::{ExprIdx, SlotIdx, StepIdx};
 use vb_core::workflow::{
@@ -47,8 +49,8 @@ fn choose_two_branches_converging() -> Result<(), String> {
     ];
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &ResourceContract::DEFAULT)
         .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(budget.max_total_steps, 4);
-    assert_eq!(budget.max_fanout, 2);
+    try_assert_eq!(budget.max_total_steps, 4)?;
+    try_assert_eq!(budget.max_fanout, 2)?;
     Ok(())
 }
 
@@ -82,8 +84,8 @@ fn choose_slot_two_branches_converging() -> Result<(), String> {
     ];
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &ResourceContract::DEFAULT)
         .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(budget.max_total_steps, 4);
-    assert_eq!(budget.max_fanout, 2);
+    try_assert_eq!(budget.max_total_steps, 4)?;
+    try_assert_eq!(budget.max_fanout, 2)?;
     Ok(())
 }
 
@@ -115,8 +117,8 @@ fn choose_duplicate_targets() -> Result<(), String> {
     ];
     let budget = WholeWorkflowBudget::compute(&nodes, StepIdx::new(0), &ResourceContract::DEFAULT)
         .map_err(|e| format!("{e:?}"))?;
-    assert_eq!(budget.max_total_steps, 2);
-    assert_eq!(budget.max_fanout, 2);
+    try_assert_eq!(budget.max_total_steps, 2)?;
+    try_assert_eq!(budget.max_fanout, 2)?;
     Ok(())
 }
 

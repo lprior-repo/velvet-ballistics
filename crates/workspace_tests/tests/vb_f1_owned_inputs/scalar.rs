@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::TestResult;
 use vb_core::{RunId, RuntimePolicy, SlotValue, WorkflowDigest};
 use vb_storage::{
@@ -73,24 +75,24 @@ fn scalar_submission_keeps_kind4_digest_and_reader_semantics() -> TestResult {
     let journal = FjallJournal::open(directory.path(), None)?;
     journal.commit_run_submission(&submission, RuntimePolicy::Strict)?;
     let artifact = super::support::issued_artifact(&journal, run, &artifact)?;
-    assert_eq!(RecordKind::RunInputs.id(), 4);
-    assert_eq!(
+    try_assert_eq!(RecordKind::RunInputs.id(), 4)?;
+    try_assert_eq!(
         journal
             .run_inputs(run)?
             .ok_or("scalar missing")?
             .input_digest(),
         expected
-    );
-    assert!(matches!(
+    )?;
+    ensure!(matches!(
         journal.retained_run_inputs(run, artifact.digest, source.digest, &workflow)?,
         Some(RetainedRunInputs::Scalar(_))
-    ));
-    assert!(matches!(
+    ))?;
+    ensure!(matches!(
         journal.owned_run_inputs(run, artifact.digest, source.digest, &workflow),
         Err(JournalError::RecordKindPayloadMismatch {
             envelope_kind: 4,
             payload_kind: 42
         })
-    ));
+    ))?;
     Ok(())
 }

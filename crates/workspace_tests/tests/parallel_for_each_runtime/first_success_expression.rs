@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 
 fn replay_first_success(plan: &CompiledWorkflow) -> Result<SlotValue, String> {
@@ -68,8 +70,8 @@ fn first_success_advances_after_real_expression_division_by_zero() -> Result<(),
     )?;
 
     let (signal, _) = drive_ir(&plan)?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(20)));
-    assert_eq!(replay_first_success(&plan)?, SlotValue::I64(20));
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(20)))?;
+    try_assert_eq!(replay_first_success(&plan)?, SlotValue::I64(20))?;
     Ok(())
 }
 
@@ -134,8 +136,8 @@ fn first_success_budget_one_routes_real_expression_division_by_zero() -> Result<
         if signal == RuntimeSignal::StepBudgetExhausted {
             continue;
         }
-        assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(20)));
-        assert_eq!(replay_first_success(&plan)?, SlotValue::I64(20));
+        try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(20)))?;
+        try_assert_eq!(replay_first_success(&plan)?, SlotValue::I64(20))?;
         return Ok(());
     }
     Err("FirstSuccess did not finish within 100 budget-one drives".into())

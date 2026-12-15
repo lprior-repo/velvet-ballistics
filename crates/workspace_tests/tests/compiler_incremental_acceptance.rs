@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_compile::compile_workflow;
 use vb_core::budget::WholeWorkflowBudget;
 use vb_core::engine::StepBudget;
@@ -29,7 +31,7 @@ fn compiled_source() -> Result<CompiledWorkflow, String> {
 #[test]
 fn public_source_at_once_two_emits_checked_concurrent_ir() -> Result<(), String> {
     let workflow = compiled_source()?;
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
+    try_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3)?;
     let starts: Vec<u16> = workflow
         .to_parts()
         .nodes
@@ -41,7 +43,7 @@ fn public_source_at_once_two_emits_checked_concurrent_ir() -> Result<(), String>
             _ => None,
         })
         .collect();
-    assert_eq!(starts, vec![2]);
+    try_assert_eq!(starts, vec![2])?;
     Ok(())
 }
 
@@ -154,10 +156,9 @@ fn lane_body_output(workflow: &CompiledWorkflow) -> Result<(StepIdx, vb_core::Sl
         | vb_core::workflow::CompiledNodeKind::ForEachStart {
             body: candidate, ..
         } = &node.kind
+            && body.replace(*candidate).is_some()
         {
-            if body.replace(*candidate).is_some() {
-                return Err("source must compile to one concurrent ForEach body".into());
-            }
+            return Err("source must compile to one concurrent ForEach body".into());
         }
     }
     let body = body.ok_or_else(|| "compiled source lacks concurrent ForEach".to_owned())?;
@@ -231,15 +232,15 @@ fn assert_lane_evidence(
             },
         ]);
     }
-    assert_eq!(
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, EvidenceEvent::StepStarted { step } if *step == body))
             .count(),
         items.len(),
         "lane StepStarted count"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         events
             .iter()
             .filter(
@@ -248,8 +249,8 @@ fn assert_lane_evidence(
             .count(),
         items.len(),
         "lane StepSucceeded count"
-    );
-    assert_eq!(actual, expected, "exact concurrent lane transitions");
+    )?;
+    try_assert_eq!(actual, expected, "exact concurrent lane transitions")?;
     Ok(())
 }
 
@@ -262,10 +263,10 @@ fn at_once_one_and_two_produce_same_ordered_values_and_taint() -> Result<(), Str
     let concurrent_result = run_with_repeated_budget(&concurrent, &[11, 22, 33], 10_000)?;
     let serial_result = run_with_repeated_budget(&serial, &[11, 22, 33], 10_000)?;
     let expected: Vec<SlotValue> = [11, 22, 33].into_iter().map(SlotValue::I64).collect();
-    assert_eq!(concurrent_result.values, expected);
-    assert_eq!(serial_result.values, expected);
-    assert_eq!(concurrent_result.result_taint, Taint::Secret);
-    assert_eq!(serial_result.result_taint, Taint::Secret);
+    try_assert_eq!(concurrent_result.values, expected)?;
+    try_assert_eq!(serial_result.values, expected)?;
+    try_assert_eq!(concurrent_result.result_taint, Taint::Secret)?;
+    try_assert_eq!(serial_result.result_taint, Taint::Secret)?;
     assert_lane_evidence(
         &concurrent,
         &concurrent_result.events,
@@ -279,23 +280,23 @@ fn at_once_one_and_two_produce_same_ordered_values_and_taint() -> Result<(), Str
 #[test]
 fn public_source_at_once_two_resumes_each_lane_under_small_budgets() -> Result<(), String> {
     let workflow = compiled_source()?;
-    assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3);
-    assert!(
+    try_assert_eq!(workflow.ir_profile(), WorkflowIrProfile::ConcurrentV3)?;
+    ensure!(
         workflow.to_parts().nodes.iter().any(|node| matches!(
             node.kind,
             vb_core::workflow::CompiledNodeKind::ForEachConcurrentStart { .. }
         )),
         "at_once: 2 must emit the checked concurrent ForEach IR node"
-    );
+    )?;
     let expected: Vec<SlotValue> = [11, 22, 33].into_iter().map(SlotValue::I64).collect();
     let mut reference = None;
     for quantum in [1, 2, 4] {
         let result = run_with_repeated_budget(&workflow, &[11, 22, 33], quantum)?;
-        assert_eq!(result.values, expected, "quantum {quantum}");
-        assert_eq!(result.result_taint, Taint::Secret, "quantum {quantum}");
+        try_assert_eq!(result.values, expected, "quantum {quantum}")?;
+        try_assert_eq!(result.result_taint, Taint::Secret, "quantum {quantum}")?;
         assert_lane_evidence(&workflow, &result.events, &[11, 22, 33], Taint::Secret)?;
         if let Some(expected_signal) = &reference {
-            assert_eq!(&result.signal, expected_signal, "quantum {quantum}");
+            try_assert_eq!(&result.signal, expected_signal, "quantum {quantum}")?;
         } else {
             reference = Some(result.signal);
         }

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use core::num::NonZeroUsize;
 use std::sync::Arc;
 
@@ -131,18 +133,18 @@ pub(crate) fn live(source: &str, inputs: Box<[(SlotIdx, SlotValue)]>) -> TestRes
             state = Some(current.clone());
         }
         let counters = runtime.counters_snapshot();
-        assert_eq!(
+        try_assert_eq!(
             counters.runs_failed,
             0,
             "live run failed: {:?}",
             journal.events_for_run_full(RUN)?
-        );
+        )?;
         if counters.runs_completed == 1 {
             completed = true;
             break;
         }
     }
-    assert!(completed, "live Together run did not terminate");
+    ensure!(completed, "live Together run did not terminate")?;
     Ok(Live {
         journal,
         directory,

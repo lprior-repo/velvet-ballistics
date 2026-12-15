@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use proptest::{prop_assert_eq, proptest};
 use vb_core::artifact::ArtifactEvidence;
 use vb_core::{CapabilitySet, RunId, RuntimePolicy, WorkflowDigest};
@@ -51,12 +53,12 @@ fn evidence_error() -> Result<(), AdmissionError> {
 #[test]
 fn verified_artifact_admitted_without_fabricated_claims() -> TestResult {
     let artifact = valid_artifact()?;
-    assert_eq!(artifact.verification.gate_count, 0);
-    assert!(!artifact.verification.durable);
-    assert!(!artifact.verification.replayable_claimed);
-    assert!(!artifact.verification.retry_safe_claimed);
-    assert!(!artifact.verification.taint_safe_claimed);
-    assert_eq!(admit(artifact), Ok(()));
+    try_assert_eq!(artifact.verification.gate_count, 0)?;
+    ensure!(!artifact.verification.durable)?;
+    ensure!(!artifact.verification.replayable_claimed)?;
+    ensure!(!artifact.verification.retry_safe_claimed)?;
+    ensure!(!artifact.verification.taint_safe_claimed)?;
+    try_assert_eq!(admit(artifact), Ok(()))?;
     Ok(())
 }
 
@@ -72,7 +74,7 @@ fn all_legacy_claims_true_do_not_establish_evidence() -> TestResult {
     proof.retry_safe_claimed = true;
     proof.idempotency_verified_claimed = true;
     proof.replayable_claimed = true;
-    assert_eq!(admit(artifact), evidence_error());
+    try_assert_eq!(admit(artifact), evidence_error())?;
     Ok(())
 }
 
@@ -93,7 +95,7 @@ fn changed_proof_claims_rejected_even_after_checksum_rebinding() -> TestResult {
         }
         artifact.digest = vb_storage::admission::accepted_artifact_digest(&artifact)?;
         artifact.verification.digest = artifact.digest;
-        assert_eq!(admit(artifact), evidence_error(), "changed field {field}");
+        try_assert_eq!(admit(artifact), evidence_error(), "changed field {field}")?;
     }
     Ok(())
 }
@@ -105,7 +107,7 @@ fn unsupported_evidence_version_rejected() -> TestResult {
         return Err("fixture lacks verified evidence".into());
     };
     evidence.schema_version = u16::MAX;
-    assert_eq!(admit(artifact), evidence_error());
+    try_assert_eq!(admit(artifact), evidence_error())?;
     Ok(())
 }
 
@@ -113,7 +115,7 @@ fn unsupported_evidence_version_rejected() -> TestResult {
 fn matching_digest_does_not_authorize_changed_ir() -> TestResult {
     let mut artifact = valid_artifact()?;
     artifact.ir.clear();
-    assert_eq!(admit(artifact), evidence_error());
+    try_assert_eq!(admit(artifact), evidence_error())?;
     Ok(())
 }
 
@@ -122,8 +124,8 @@ fn requested_digest_mismatch_has_exact_error() -> TestResult {
     let artifact = valid_artifact()?;
     let found = artifact.digest;
     let requested = WorkflowDigest::from_bytes([1; 32]);
-    assert_ne!(found, requested);
-    assert_eq!(
+    try_assert_ne!(found, requested)?;
+    try_assert_eq!(
         admit_artifact_run(
             &FixedStore(artifact),
             RuntimePolicy::Strict,
@@ -132,7 +134,7 @@ fn requested_digest_mismatch_has_exact_error() -> TestResult {
             CapabilitySet::empty(),
         ),
         Err(AdmissionError::ArtifactDigestMismatch { requested, found }),
-    );
+    )?;
     Ok(())
 }
 
@@ -149,21 +151,21 @@ fn relaxed_policy_skips_evidence_validation() -> TestResult {
         digest,
         CapabilitySet::empty(),
     );
-    assert!(
+    ensure!(
         result.is_ok(),
         "relaxed policy should accept artifact with any evidence"
-    );
+    )?;
     let admission = result?;
-    assert_eq!(
+    try_assert_eq!(
         admission.artifact_digest(),
         digest,
         "admission must carry exact admitted artifact digest"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         admission.run_id(),
         run_id,
         "admission must carry exact run identity"
-    );
+    )?;
     Ok(())
 }
 

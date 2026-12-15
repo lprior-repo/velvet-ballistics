@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{self, TestResult};
 use vb_core::value_store::transport::{
     CheckpointShape, CheckpointTransportBudget, CheckpointTransportError, CheckpointWireCursor,
@@ -22,7 +24,7 @@ fn aggregate_arena_counts_are_checked_before_owned_deserialization() -> TestResu
     {
         checkpoint.symbols.push("".into());
     }
-    assert!(checkpoint.symbols.len() <= cap);
+    ensure!(checkpoint.symbols.len() <= cap)?;
     let bytes = postcard::to_allocvec(&checkpoint)?;
     let mut cursor = CheckpointWireCursor::new(&bytes);
     let mut budget = CheckpointTransportBudget::new(67_108_864, 16_777_216)?;
@@ -30,11 +32,11 @@ fn aggregate_arena_counts_are_checked_before_owned_deserialization() -> TestResu
         arena_entries: cap,
         blob_bytes: 16_777_216,
     };
-    assert_eq!(
+    try_assert_eq!(
         preflight_checkpoint(&mut cursor, &mut budget, shape),
         Err(CheckpointTransportError::Bound("arena_total"))
-    );
-    assert!(budget.usage().allocation_bytes < 67_108_864);
+    )?;
+    ensure!(budget.usage().allocation_bytes < 67_108_864)?;
     Ok(())
 }
 
@@ -65,7 +67,7 @@ fn existing_cycle_and_depth_validators_remain_authoritative_after_preflight() ->
         )
         .err()
         .ok_or("invalid graph accepted")?;
-        assert!(failure.strong_decode_started);
+        ensure!(failure.strong_decode_started)?;
         let TransportFailure::Strong(strong) = failure.failure else {
             return Err("lost existing graph error".into());
         };

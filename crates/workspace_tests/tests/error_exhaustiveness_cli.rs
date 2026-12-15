@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -19,7 +21,7 @@ fn make_test_env(name: &str) -> TestResult<PathBuf> {
     Ok(root)
 }
 
-fn create_file(root: &PathBuf, path: &str, content: &str) -> TestResult<PathBuf> {
+fn create_file(root: &std::path::Path, path: &str, content: &str) -> TestResult<PathBuf> {
     let full_path = root.join(path);
     let dir = full_path.parent().ok_or("file path has parent directory")?;
     fs::create_dir_all(dir)?;
@@ -27,7 +29,7 @@ fn create_file(root: &PathBuf, path: &str, content: &str) -> TestResult<PathBuf>
     Ok(full_path)
 }
 
-fn make_enum_file(root: &PathBuf, variants: &str) -> TestResult<PathBuf> {
+fn make_enum_file(root: &std::path::Path, variants: &str) -> TestResult<PathBuf> {
     let content = format!(
         "#[derive(Debug)]\n\
          pub enum IpcError {{\n{}\n\
@@ -39,7 +41,7 @@ fn make_enum_file(root: &PathBuf, variants: &str) -> TestResult<PathBuf> {
     create_file(root, "crates/vb_ipc/src/error.rs", &content)
 }
 
-fn make_oracle_file(root: &PathBuf, mentions: &str) -> TestResult<PathBuf> {
+fn make_oracle_file(root: &std::path::Path, mentions: &str) -> TestResult<PathBuf> {
     let content = format!(
         "pub fn assert_typed_ipc_error(error: IpcError) -> bool {{\n\
          use IpcError::*;\n\
@@ -51,7 +53,7 @@ fn make_oracle_file(root: &PathBuf, mentions: &str) -> TestResult<PathBuf> {
     create_file(root, "fuzz/src/ipc_target.rs", &content)
 }
 
-fn make_wildcard_oracle(root: &PathBuf, wildcard: &str) -> TestResult<PathBuf> {
+fn make_wildcard_oracle(root: &std::path::Path, wildcard: &str) -> TestResult<PathBuf> {
     let typed_content = format!(
         "pub fn assert_typed_ipc_error(error: IpcError) -> bool {{\n\
          use IpcError::*;\n\
@@ -77,7 +79,7 @@ fn make_wildcard_oracle(root: &PathBuf, wildcard: &str) -> TestResult<PathBuf> {
     Ok(root.join("fuzz/src/ipc_target.rs"))
 }
 
-fn make_full_oracle(root: &PathBuf, mentions: &str) -> TestResult {
+fn make_full_oracle(root: &std::path::Path, mentions: &str) -> TestResult {
     let typed_content = format!(
         "pub fn assert_typed_ipc_error(error: IpcError) -> bool {{\n\
          use IpcError::*;\n\
@@ -103,7 +105,7 @@ fn make_full_oracle(root: &PathBuf, mentions: &str) -> TestResult {
     Ok(())
 }
 
-fn make_stubs(root: &PathBuf) -> TestResult {
+fn make_stubs(root: &std::path::Path) -> TestResult {
     create_file(
         root,
         "crates/vb_storage/src/error/mod.rs",
@@ -174,11 +176,11 @@ fn attributed_multiline_enum_variants_are_parsed() -> TestResult {
         .args([root.to_str().ok_or("root path must be valid UTF-8")?])
         .output()?;
 
-    assert!(
+    ensure!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
-    );
+    )?;
     Ok(())
 }
 
@@ -207,16 +209,16 @@ fn removing_required_mention_fails() -> TestResult {
         .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure. stderr: {}",
         stderr
-    );
-    assert!(
+    )?;
+    ensure!(
         stderr.contains("PayloadTooLarge"),
         "Expected PayloadTooLarge in error. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
@@ -233,16 +235,16 @@ fn empty_enum_fails() -> TestResult {
         .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure. stderr: {}",
         stderr
-    );
-    assert!(
+    )?;
+    ensure!(
         stderr.contains("no variants parsed") || stderr.contains("parse failed"),
         "Expected empty variant error. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
@@ -264,16 +266,16 @@ fn enum_with_only_attributes_fails() -> TestResult {
         .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure. stderr: {}",
         stderr
-    );
-    assert!(
+    )?;
+    ensure!(
         stderr.contains("no variants parsed") || stderr.contains("parse failed"),
         "Expected empty variant error. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
@@ -302,11 +304,11 @@ fn variants_with_data_fields_are_parsed() -> TestResult {
         .args([root.to_str().ok_or("root path must be valid UTF-8")?])
         .output()?;
 
-    assert!(
+    ensure!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
-    );
+    )?;
     Ok(())
 }
 
@@ -328,7 +330,7 @@ impl IpcError {
     // method here
 }"#;
     let dir = root.join("crates/vb_ipc/src");
-    let _ = fs::create_dir_all(&dir);
+    fs::create_dir_all(&dir)?;
     let path = dir.join("error.rs");
     fs::write(&path, content)?;
 
@@ -343,11 +345,11 @@ impl IpcError {
         .args([root.to_str().ok_or("root path must be valid UTF-8")?])
         .output()?;
 
-    assert!(
+    ensure!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
-    );
+    )?;
     Ok(())
 }
 
@@ -370,16 +372,16 @@ fn graceful_wildcard_empty_braces_fails() -> TestResult {
         .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure. stderr: {}",
         stderr
-    );
-    assert!(
+    )?;
+    ensure!(
         stderr.contains("graceful wildcard"),
         "Expected wildcard error. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
@@ -402,16 +404,16 @@ fn graceful_wildcard_ok_empty_tuple_fails() -> TestResult {
         .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure. stderr: {}",
         stderr
-    );
-    assert!(
+    )?;
+    ensure!(
         stderr.contains("graceful wildcard"),
         "Expected wildcard error. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
@@ -434,16 +436,16 @@ fn graceful_wildcard_empty_tuple_fails() -> TestResult {
         .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure. stderr: {}",
         stderr
-    );
-    assert!(
+    )?;
+    ensure!(
         stderr.contains("graceful wildcard"),
         "Expected wildcard error. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
@@ -452,7 +454,7 @@ fn enum_not_found_fails() -> TestResult {
     let root = make_test_env("enum_not_found")?;
     make_stubs(&root)?;
     let dir = root.join("crates/vb_ipc/src");
-    let _ = fs::create_dir_all(&dir);
+    fs::create_dir_all(&dir)?;
     let path = dir.join("error.rs");
     fs::write(&path, "// no enum here\n")?;
     make_oracle_file(&root, "Full => true")?;
@@ -463,11 +465,11 @@ fn enum_not_found_fails() -> TestResult {
         .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
@@ -477,7 +479,7 @@ fn function_not_found_in_oracle_fails() -> TestResult {
     make_stubs(&root)?;
     make_enum_file(&root, "#[error(\"full\")]\nFull,\n")?;
     let dir = root.join("fuzz/src");
-    let _ = fs::create_dir_all(&dir);
+    fs::create_dir_all(&dir)?;
     let path = dir.join("ipc_target.rs");
     fs::write(&path, "// no function here\n")?;
 
@@ -487,11 +489,11 @@ fn function_not_found_in_oracle_fails() -> TestResult {
         .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
@@ -506,7 +508,7 @@ fn missing_enum_file_fails() -> TestResult {
         .args([root.to_str().ok_or("root path must be valid UTF-8")?])
         .output()?;
 
-    assert!(!result.status.success(), "Expected failure");
+    ensure!(!result.status.success(), "Expected failure")?;
     Ok(())
 }
 
@@ -538,17 +540,17 @@ fn variant_count_in_success_output() -> TestResult {
         .args([root.to_str().ok_or("root path must be valid UTF-8")?])
         .output()?;
 
-    assert!(
+    ensure!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
-    );
+    )?;
     let stdout = String::from_utf8_lossy(&result.stdout);
-    assert!(
+    ensure!(
         stdout.contains("4 variants"),
         "Expected variant count 4 in output. stdout: {}",
         stdout
-    );
+    )?;
     Ok(())
 }
 
@@ -575,11 +577,11 @@ fn duplicate_mentions_count_once() -> TestResult {
         .args([root.to_str().ok_or("root path must be valid UTF-8")?])
         .output()?;
 
-    assert!(
+    ensure!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
-    );
+    )?;
     Ok(())
 }
 
@@ -605,7 +607,7 @@ fn mention_outside_oracle_function_not_counted() -> TestResult {
          // IpcError::Disconnected is mentioned here but not in oracle\n\
      }";
     let dir = root.join("fuzz/src");
-    let _ = fs::create_dir_all(&dir);
+    fs::create_dir_all(&dir)?;
     let path = dir.join("ipc_target.rs");
     fs::write(&path, content)?;
 
@@ -616,7 +618,7 @@ fn mention_outside_oracle_function_not_counted() -> TestResult {
          }\n\
      }";
     let proptest_dir = root.join("fuzz/tests");
-    let _ = fs::create_dir_all(&proptest_dir);
+    fs::create_dir_all(&proptest_dir)?;
     let proptest_path = proptest_dir.join("proptest_ipc_error_exhaustiveness.rs");
     fs::write(&proptest_path, proptest_content)?;
 
@@ -626,16 +628,16 @@ fn mention_outside_oracle_function_not_counted() -> TestResult {
         .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure. stderr: {}",
         stderr
-    );
-    assert!(
+    )?;
+    ensure!(
         stderr.contains("Disconnected"),
         "Expected Disconnected in error. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
@@ -645,7 +647,7 @@ fn nested_braces_in_enum_body() -> TestResult {
     make_stubs(&root)?;
     let content = "#[derive(Debug)]\npub enum IpcError {\n    Full,\n    Config { params: HashMap<String, String> }\n}\nimpl IpcError {}\n";
     let dir = root.join("crates/vb_ipc/src");
-    let _ = fs::create_dir_all(&dir);
+    fs::create_dir_all(&dir)?;
     let path = dir.join("error.rs");
     fs::write(&path, content)?;
 
@@ -660,11 +662,11 @@ fn nested_braces_in_enum_body() -> TestResult {
         .args([root.to_str().ok_or("root path must be valid UTF-8")?])
         .output()?;
 
-    assert!(
+    ensure!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
-    );
+    )?;
     Ok(())
 }
 
@@ -673,16 +675,16 @@ fn missing_root_argument_fails() -> TestResult {
     let binary = env!("CARGO_BIN_EXE_check-error-exhaustiveness");
     let result = Command::new(binary).output()?;
 
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure without root argument"
-    );
+    )?;
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         stderr.contains("Missing required root path argument"),
         "Expected root argument error. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
@@ -692,7 +694,7 @@ fn duplicate_enum_variant_names_deduplicated() -> TestResult {
     make_stubs(&root)?;
     let content = "#[derive(Debug)]\npub enum IpcError {\n    Full,\n    Full,\n    Disconnected,\n    Disconnected,\n    Timeout\n}\nimpl IpcError {}\n";
     let dir = root.join("crates/vb_ipc/src");
-    let _ = fs::create_dir_all(&dir);
+    fs::create_dir_all(&dir)?;
     let path = dir.join("error.rs");
     fs::write(&path, content)?;
 
@@ -708,17 +710,17 @@ fn duplicate_enum_variant_names_deduplicated() -> TestResult {
         .args([root.to_str().ok_or("root path must be valid UTF-8")?])
         .output()?;
 
-    assert!(
+    ensure!(
         result.status.success(),
         "Expected success with deduplicated variants. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
-    );
+    )?;
     let stdout = String::from_utf8_lossy(&result.stdout);
-    assert!(
+    ensure!(
         stdout.contains("3 variants"),
         "Expected variant count 3 (deduplicated). stdout: {}",
         stdout
-    );
+    )?;
     Ok(())
 }
 
@@ -736,7 +738,7 @@ fn multiline_struct_field_variants_parsed() -> TestResult {
     VersionError(u16),\n\
 }\nimpl IpcError {}\n";
     let dir = root.join("crates/vb_ipc/src");
-    let _ = fs::create_dir_all(&dir);
+    fs::create_dir_all(&dir)?;
     let path = dir.join("error.rs");
     fs::write(&path, content)?;
 
@@ -751,11 +753,11 @@ fn multiline_struct_field_variants_parsed() -> TestResult {
         .args([root.to_str().ok_or("root path must be valid UTF-8")?])
         .output()?;
 
-    assert!(
+    ensure!(
         result.status.success(),
         "Expected success with multiline struct variants. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
-    );
+    )?;
     Ok(())
 }
 
@@ -786,7 +788,7 @@ fn unrelated_function_mention_not_counted() -> TestResult {
      }\n\
      // IpcError::Disconnected in a comment also should not count\n";
     let dir = root.join("fuzz/src");
-    let _ = fs::create_dir_all(&dir);
+    fs::create_dir_all(&dir)?;
     let path = dir.join("ipc_target.rs");
     fs::write(&path, content)?;
 
@@ -799,7 +801,7 @@ fn unrelated_function_mention_not_counted() -> TestResult {
          }\n\
      }";
     let proptest_dir = root.join("fuzz/tests");
-    let _ = fs::create_dir_all(&proptest_dir);
+    fs::create_dir_all(&proptest_dir)?;
     let proptest_path = proptest_dir.join("proptest_ipc_error_exhaustiveness.rs");
     fs::write(&proptest_path, proptest_content)?;
 
@@ -809,21 +811,21 @@ fn unrelated_function_mention_not_counted() -> TestResult {
         .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure because Disconnected not in oracle. stderr: {}",
         stderr
-    );
-    assert!(
+    )?;
+    ensure!(
         stderr.contains("Disconnected"),
         "Expected Disconnected in error. stderr: {}",
         stderr
-    );
-    assert!(
+    )?;
+    ensure!(
         !stderr.contains("Full"),
         "Full should not be reported as missing. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }
 
@@ -921,35 +923,35 @@ fn all_seven_output_count_lines() -> TestResult {
         .args([root.to_str().ok_or("root path must be valid UTF-8")?])
         .output()?;
 
-    assert!(
+    ensure!(
         result.status.success(),
         "Expected success. stderr: {}",
         String::from_utf8_lossy(&result.stderr)
-    );
+    )?;
 
     let stdout = String::from_utf8_lossy(&result.stdout);
 
-    assert!(
+    ensure!(
         stdout.contains("JournalError in fuzz/src/journal_target/errors.rs::assert_typed_journal_error: 5 variants")
             && stdout.contains("JournalError in fuzz/fuzz_targets/decode_record.rs::assert_typed_journal_error: 5 variants")
             && stdout.contains("JournalError in fuzz/fuzz_targets/journal_decode.rs::assert_typed_journal_error: 5 variants")
             && stdout.contains("JournalError in fuzz/tests/proptest_journal_error_exhaustiveness.rs::assert_known_journal_error: 5 variants"),
         "Expected 4 JournalError lines with 5 variants. stdout: {}",
         stdout
-    );
+    )?;
 
-    assert!(
+    ensure!(
         stdout.contains("IpcError in fuzz/src/ipc_target.rs::assert_typed_ipc_error: 3 variants")
             && stdout.contains("IpcError in fuzz/tests/proptest_ipc_error_exhaustiveness.rs::assert_known_ipc_error: 3 variants"),
         "Expected 2 IpcError lines with 3 variants. stdout: {}",
         stdout
-    );
+    )?;
 
-    assert!(
+    ensure!(
         stdout.contains("ValidationError in fuzz/src/validation_target/verifier.rs::assert_typed_validation_error: 2 variants"),
         "Expected 1 ValidationError line with 2 variants. stdout: {}",
         stdout
-    );
+    )?;
 
     let lines: Vec<&str> = stdout.lines().collect();
     let ok_lines: Vec<&str> = lines
@@ -957,12 +959,12 @@ fn all_seven_output_count_lines() -> TestResult {
         .filter(|l| l.contains("variants"))
         .copied()
         .collect();
-    assert_eq!(
+    try_assert_eq!(
         ok_lines.len(),
         7,
         "Expected exactly 7 variant count lines. stdout: {}",
         stdout
-    );
+    )?;
     Ok(())
 }
 
@@ -1047,39 +1049,39 @@ fn multiple_independent_failures_all_reported() -> TestResult {
         .args([root.to_str().ok_or("root path must be valid UTF-8")?])
         .output()?;
 
-    assert_eq!(
+    try_assert_eq!(
         result.status.code(),
         Some(1),
         "Expected exit code 1. Got: {:?}",
         result.status.code()
-    );
+    )?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
 
-    assert!(
+    ensure!(
         stderr.contains("JournalError enum parse failed"),
         "Expected JournalError enum parse failed. stderr: {}",
         stderr
-    );
+    )?;
 
-    assert!(
+    ensure!(
         stderr.contains("IpcError missing in fuzz/src/ipc_target.rs::assert_typed_ipc_error: C"),
         "Expected C missing in first IpcError oracle. stderr: {}",
         stderr
-    );
+    )?;
 
-    assert!(
+    ensure!(
         !stderr.contains("proptest_ipc_error_exhaustiveness"),
         "Second IpcError oracle should be complete. stderr: {}",
         stderr
-    );
+    )?;
 
     let stdout = String::from_utf8_lossy(&result.stdout);
-    assert!(
+    ensure!(
         stdout.contains("ValidationError in fuzz/src/validation_target/verifier.rs::assert_typed_validation_error: 1 variants"),
         "Expected ValidationError OK line. stdout: {}",
         stdout
-    );
+    )?;
     Ok(())
 }
 
@@ -1107,16 +1109,16 @@ fn sorted_missing_variants_in_error_message() -> TestResult {
         .output()?;
 
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
+    ensure!(
         !result.status.success(),
         "Expected failure. stderr: {}",
         stderr
-    );
+    )?;
 
-    assert!(
+    ensure!(
         stderr.contains("Whiskey, Xray, Yellow"),
         "Expected sorted missing variants. stderr: {}",
         stderr
-    );
+    )?;
     Ok(())
 }

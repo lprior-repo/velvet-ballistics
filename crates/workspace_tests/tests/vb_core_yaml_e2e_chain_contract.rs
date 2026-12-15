@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use std::sync::Arc;
 
 use proptest::prelude::*;
@@ -77,16 +79,18 @@ fn workspace_path(relative: &str) -> std::path::PathBuf {
         .join(relative)
 }
 
-fn bind_test_artifact_digest(artifact: &mut AcceptedArtifact) {
-    let digest = accepted_artifact_digest(artifact).expect("test artifact digest must encode");
+fn bind_test_artifact_digest(artifact: &mut AcceptedArtifact) -> Result<(), String> {
+    let digest = accepted_artifact_digest(artifact)
+        .map_err(|error| format!("artifact digest: {error:?}"))?;
     artifact.digest = digest;
     artifact.verification.digest = digest;
+    Ok(())
 }
 
 fn accepted_artifact_with_gate_count(
     source_digest: WorkflowDigest,
     gate_count: u8,
-) -> AcceptedArtifact {
+) -> Result<AcceptedArtifact, String> {
     let zero = WorkflowDigest::from_bytes([0u8; 32]);
     let mut artifact = AcceptedArtifact {
         digest: zero,
@@ -112,8 +116,8 @@ fn accepted_artifact_with_gate_count(
         action_contracts: Box::new([]),
         artifact_version: vb_storage::compat::CURRENT_IR_VERSION,
     };
-    bind_test_artifact_digest(&mut artifact);
-    artifact
+    bind_test_artifact_digest(&mut artifact)?;
+    Ok(artifact)
 }
 
 fn persist_accepted_artifact(
@@ -155,7 +159,7 @@ fn assert_no_recovery_data<T: std::fmt::Debug>(
 ) -> Result<(), String> {
     match result {
         Err(RecoveryError::NoRecoveryData { run }) => {
-            assert_eq!(run, expected_run);
+            try_assert_eq!(run, expected_run)?;
             Ok(())
         }
         other => Err(format!("expected NoRecoveryData, got {other:?}")),
@@ -200,40 +204,45 @@ fn storage_produced_strict_accepted_artifact_has_typed_ledger_when_yaml_origin_r
     let artifact = submit_artifact(&journal, &workflow, RuntimePolicy::Strict)
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(artifact.source_digest, workflow.digest());
-    assert_eq!(artifact.verification.digest, artifact.digest);
-    assert_eq!(
+    try_assert_eq!(artifact.source_digest, workflow.digest())?;
+    try_assert_eq!(artifact.verification.digest, artifact.digest)?;
+    try_assert_eq!(
         accepted_artifact_digest(&artifact).map_err(|error| error.to_string())?,
         artifact.digest
-    );
-    assert_eq!(artifact.verification.durable, false);
-    assert_eq!(artifact.verification.bounded_claimed, true);
-    assert_eq!(artifact.verification.idempotency_verified_claimed, true);
-    assert_eq!(artifact.verification.taint_safe_claimed, false);
-    assert_eq!(artifact.verification.retry_safe_claimed, false);
-    assert_eq!(artifact.verification.replayable_claimed, false);
-    assert_eq!(artifact.verification.gate_count, 0);
+    )?;
+    try_assert_eq!(artifact.verification.durable, false)?;
+    try_assert_eq!(artifact.verification.bounded_claimed, true)?;
+    try_assert_eq!(artifact.verification.idempotency_verified_claimed, true)?;
+    try_assert_eq!(artifact.verification.taint_safe_claimed, false)?;
+    try_assert_eq!(artifact.verification.retry_safe_claimed, false)?;
+    try_assert_eq!(artifact.verification.replayable_claimed, false)?;
+    try_assert_eq!(artifact.verification.gate_count, 0)?;
 
     let evidence = &artifact.verification.evidence;
     match evidence {
         ArtifactEvidence::Verified(verified) => {
-            assert_eq!(verified.schema_version, 3, "ledger must be schema 3");
+            try_assert_eq!(verified.schema_version, 3, "ledger must be schema 3")?;
             let expected_payload_digest =
                 WorkflowDigest::from_bytes(blake3::hash(&artifact.ir).into());
-            assert_eq!(
-                verified.payload_digest, expected_payload_digest,
+            try_assert_eq!(
+                verified.payload_digest,
+                expected_payload_digest,
                 "payload digest must bind to artifact IR"
-            );
+            )?;
             let has_validated = verified
                 .ledger
                 .iter()
                 .any(|entry| matches!(entry.closure, ObligationClosure::RuntimeValidated { .. }));
-            assert!(
+            ensure!(
                 has_validated,
                 "ledger must contain RuntimeValidated closures"
-            );
+            )?;
         }
-        other => panic!("expected Verified evidence with typed ledger, got {other:?}"),
+        other => {
+            return Err(format!(
+                "expected Verified evidence with typed ledger, got {other:?}"
+            ));
+        }
     }
 
     Ok(())
@@ -263,10 +272,10 @@ fn persist_source_and_artifact_persists_source_artifact_and_ref_when_digests_mat
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "artifact not stored".to_owned())?;
 
-    assert_eq!(stored_source.digest, source_digest);
-    assert_eq!(stored_source.source, source);
-    assert_eq!(stored_artifact.digest, artifact.digest);
-    assert_eq!(artifact.source_digest, workflow.digest());
+    try_assert_eq!(stored_source.digest, source_digest)?;
+    try_assert_eq!(stored_source.source, source)?;
+    try_assert_eq!(stored_artifact.digest, artifact.digest)?;
+    try_assert_eq!(artifact.source_digest, workflow.digest())?;
     Ok(())
 }
 
@@ -287,7 +296,7 @@ fn persist_source_and_artifact_returns_workflow_source_digest_mismatch_when_sour
     let stored = journal
         .workflow_source(claimed)
         .map_err(|error| error.to_string())?;
-    assert_eq!(stored, None);
+    try_assert_eq!(stored, None)?;
     Ok(())
 }
 
@@ -305,12 +314,12 @@ fn persist_source_and_artifact_returns_compiled_ir_digest_mismatch_when_artifact
     let result = put_compiled_ir(&journal, &record);
 
     assert_payload_digest_mismatch(result)?;
-    assert_eq!(
+    try_assert_eq!(
         journal
             .compiled_ir(wrong_digest)
             .map_err(|error| error.to_string())?,
         None
-    );
+    )?;
     Ok(())
 }
 
@@ -323,12 +332,12 @@ fn persist_source_and_artifact_rejects_source_digest_used_as_artifact_digest_whe
 
     let result = store.load_accepted_artifact(source_digest);
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(ArtifactEnvelopeError::ArtifactNotFound {
             digest: source_digest
         })
-    );
+    )?;
     Ok(())
 }
 
@@ -347,12 +356,12 @@ fn persist_source_and_artifact_returns_durability_failure_and_no_ref_when_flush_
     );
 
     assert_payload_digest_mismatch(result)?;
-    assert_eq!(
+    try_assert_eq!(
         journal
             .workflow_source(claimed)
             .map_err(|error| error.to_string())?,
         None
-    );
+    )?;
     Ok(())
 }
 
@@ -376,10 +385,10 @@ fn admit_strict_artifact_run_accepts_storage_produced_yaml_artifact_when_ledger_
     )
     .map_err(|error| error.to_string())?;
 
-    assert_eq!(admission.artifact_digest(), digest);
-    assert_eq!(admission.run_id(), run);
-    assert_eq!(admission.policy(), RuntimePolicy::Strict);
-    assert_eq!(admission.granted_capabilities(), &CapabilitySet::empty());
+    try_assert_eq!(admission.artifact_digest(), digest)?;
+    try_assert_eq!(admission.run_id(), run)?;
+    try_assert_eq!(admission.policy(), RuntimePolicy::Strict)?;
+    try_assert_eq!(admission.granted_capabilities(), &CapabilitySet::empty())?;
     Ok(())
 }
 
@@ -395,7 +404,7 @@ fn admit_strict_artifact_run_returns_accepted_artifact_missing_when_envelope_abs
         CapabilitySet::empty(),
     );
 
-    assert_eq!(result, Err(AdmissionError::ArtifactNotFound { digest }));
+    try_assert_eq!(result, Err(AdmissionError::ArtifactNotFound { digest }))?;
     Ok(())
 }
 
@@ -403,7 +412,7 @@ fn admit_strict_artifact_run_returns_accepted_artifact_missing_when_envelope_abs
 fn admit_strict_artifact_run_returns_accepted_artifact_invalid_when_ledger_unverified()
 -> Result<(), String> {
     let (_temp, journal) = temp_journal().map_err(|error| error.to_string())?;
-    let artifact = accepted_artifact_with_gate_count(WorkflowDigest::from_bytes([0x33; 32]), 14);
+    let artifact = accepted_artifact_with_gate_count(WorkflowDigest::from_bytes([0x33; 32]), 14)?;
     let digest = artifact.digest;
     persist_accepted_artifact(&journal, &artifact)?;
     let store = StorageArtifactStore::new(Arc::new(journal));
@@ -416,10 +425,10 @@ fn admit_strict_artifact_run_returns_accepted_artifact_invalid_when_ledger_unver
         CapabilitySet::empty(),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
-    );
+    )?;
     Ok(())
 }
 
@@ -462,24 +471,25 @@ fn admit_strict_artifact_run_returns_capability_mismatch_when_required_capabilit
         resource_contract: vb_core::workflow::ResourceContract::DEFAULT,
         step_names: Box::new([]),
     };
-    let mut nodes = Vec::new();
-    nodes.push(node(
-        StepIdx::new(0),
-        CompiledNodeKind::Do {
-            action: ActionId::new(0),
-            input: SlotIdx::new(0),
-        },
-        Some(SlotIdx::new(0)),
-        Some(StepIdx::new(1)),
-    ));
-    nodes.push(node(
-        StepIdx::new(1),
-        CompiledNodeKind::Finish {
-            result: SlotIdx::new(0),
-        },
-        None,
-        None,
-    ));
+    let nodes = vec![
+        node(
+            StepIdx::new(0),
+            CompiledNodeKind::Do {
+                action: ActionId::new(0),
+                input: SlotIdx::new(0),
+            },
+            Some(SlotIdx::new(0)),
+            Some(StepIdx::new(1)),
+        ),
+        node(
+            StepIdx::new(1),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(0),
+            },
+            None,
+            None,
+        ),
+    ];
     parts.nodes = nodes.into_boxed_slice();
     parts.digest = WorkflowDigest::from_bytes(
         blake3::hash(&postcard::to_allocvec(&parts).map_err(|e| e.to_string())?).into(),
@@ -487,7 +497,7 @@ fn admit_strict_artifact_run_returns_capability_mismatch_when_required_capabilit
     let workflow = CompiledWorkflow::try_from_parts(parts).map_err(|e| e.to_string())?;
 
     let (_temp, journal) = temp_journal().map_err(|error| error.to_string())?;
-    let artifact = prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &vec![contract])
+    let artifact = prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[contract])
         .map_err(|error| error.to_string())?;
     let digest = artifact.digest;
     persist_accepted_artifact(&journal, &artifact)?;
@@ -501,14 +511,14 @@ fn admit_strict_artifact_run_returns_capability_mismatch_when_required_capabilit
         CapabilitySet::empty(),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(AdmissionError::CapabilityDenied {
             action: ActionId::new(0),
             required,
             granted: CapabilitySet::empty()
         })
-    );
+    )?;
     Ok(())
 }
 
@@ -537,7 +547,7 @@ fn admit_strict_artifact_run_rejects_raw_workflow_parts_or_yaml_bypass_with_acce
         CapabilitySet::empty(),
     );
 
-    assert_eq!(result, Err(AdmissionError::ArtifactEnvelopeDecodeFailed));
+    try_assert_eq!(result, Err(AdmissionError::ArtifactEnvelopeDecodeFailed))?;
     Ok(())
 }
 
@@ -545,17 +555,17 @@ fn admit_strict_artifact_run_rejects_raw_workflow_parts_or_yaml_bypass_with_acce
 fn runtime_storage_artifact_store_rejects_unverified_ledger_via_storage_verification()
 -> Result<(), String> {
     let (_temp, journal) = temp_journal().map_err(|error| error.to_string())?;
-    let artifact = accepted_artifact_with_gate_count(WorkflowDigest::from_bytes([0xA5; 32]), 2);
+    let artifact = accepted_artifact_with_gate_count(WorkflowDigest::from_bytes([0xA5; 32]), 2)?;
     let digest = artifact.digest;
     persist_accepted_artifact(&journal, &artifact)?;
     let store = StorageArtifactStore::new(Arc::new(journal));
 
     let result = store.load_accepted_artifact(digest);
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(vb_runtime::admission::ArtifactEnvelopeError::ArtifactEvidenceInvalid)
-    );
+    )?;
     Ok(())
 }
 
@@ -563,7 +573,7 @@ fn runtime_storage_artifact_store_rejects_unverified_ledger_via_storage_verifica
 fn strict_runtime_admission_rejects_unverified_ledger_via_storage_verification()
 -> Result<(), String> {
     let (_temp, journal) = temp_journal().map_err(|error| error.to_string())?;
-    let artifact = accepted_artifact_with_gate_count(WorkflowDigest::from_bytes([0x5A; 32]), 2);
+    let artifact = accepted_artifact_with_gate_count(WorkflowDigest::from_bytes([0x5A; 32]), 2)?;
     let digest = artifact.digest;
     persist_accepted_artifact(&journal, &artifact)?;
     let store = StorageArtifactStore::new(Arc::new(journal));
@@ -576,10 +586,10 @@ fn strict_runtime_admission_rejects_unverified_ledger_via_storage_verification()
         CapabilitySet::empty(),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
-    );
+    )?;
     Ok(())
 }
 
@@ -604,7 +614,7 @@ fn runtime_recovery_paths_have_no_yaml_json_http_parser_dependency_when_static_b
         .filter(|needle| runtime_manifest.contains(needle))
         .collect();
 
-    assert_eq!(hits, Vec::<&str>::new());
+    try_assert_eq!(hits, Vec::<&str>::new())?;
     Ok(())
 }
 
@@ -621,13 +631,13 @@ fn append_strict_runtime_event_appends_run_accepted_before_admission_when_ack_su
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(
+    try_assert_eq!(
         events,
         vec![
             run_accepted_event(run, 0, digest),
             run_admission_event(run, 1, digest)
         ]
-    );
+    )?;
     Ok(())
 }
 
@@ -645,7 +655,7 @@ fn append_strict_runtime_event_appends_terminal_or_suspended_event_after_admissi
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(events.get(2), Some(&run_finished_event(run, 2)));
+    try_assert_eq!(events.get(2), Some(&run_finished_event(run, 2)))?;
     Ok(())
 }
 
@@ -661,18 +671,18 @@ fn append_strict_runtime_event_returns_durability_failure_when_event_flush_fails
 
     match result {
         Err(JournalError::DuplicateEvent { run: got_run, seq }) => {
-            assert_eq!(got_run, run);
-            assert_eq!(seq, EventSeq::new(0));
+            try_assert_eq!(got_run, run)?;
+            try_assert_eq!(seq, EventSeq::new(0))?;
         }
         other => return Err(format!("expected DuplicateEvent, got {other:?}")),
     }
-    assert_eq!(
+    try_assert_eq!(
         journal
             .events_for_run(run)
             .map_err(|error| error.to_string())?
             .len(),
         1
-    );
+    )?;
     Ok(())
 }
 
@@ -685,8 +695,8 @@ fn append_strict_runtime_event_rejects_event_for_unadmitted_run_without_success_
 
     match result {
         Ok(hydration) => {
-            assert_eq!(hydration.summary().workflow, None);
-            assert_eq!(hydration.summary().terminal.is_some(), true);
+            try_assert_eq!(hydration.summary().workflow, None)?;
+            try_assert_eq!(hydration.summary().terminal.is_some(), true)?;
         }
         other => return Err(format!("expected terminal-only projection, got {other:?}")),
     }
@@ -698,15 +708,15 @@ fn append_strict_runtime_event_preserves_monotonic_event_sequence_for_same_run()
 -> Result<(), String> {
     let run = RunId::new(8105);
     let digest = WorkflowDigest::from_bytes([0x45; 32]);
-    let events = vec![
+    let events = [
         run_accepted_event(run, 0, digest),
         run_admission_event(run, 1, digest),
         run_finished_event(run, 2),
     ];
 
-    assert_eq!(events[0].seq(), EventSeq::new(0));
-    assert_eq!(events[1].seq(), EventSeq::new(1));
-    assert_eq!(events[2].seq(), EventSeq::new(2));
+    try_assert_eq!(events[0].seq(), EventSeq::new(0))?;
+    try_assert_eq!(events[1].seq(), EventSeq::new(1))?;
+    try_assert_eq!(events[2].seq(), EventSeq::new(2))?;
     Ok(())
 }
 
@@ -722,9 +732,9 @@ fn inspect_run_returns_digest_bound_status_when_required_journal_prefix_exists()
     ])
     .map_err(|error| error.to_string())?;
 
-    assert_eq!(hydration.summary().run, run);
-    assert_eq!(hydration.summary().workflow, Some(digest));
-    assert_eq!(hydration.summary().terminal.is_some(), true);
+    try_assert_eq!(hydration.summary().run, run)?;
+    try_assert_eq!(hydration.summary().workflow, Some(digest))?;
+    try_assert_eq!(hydration.summary().terminal.is_some(), true)?;
     Ok(())
 }
 
@@ -741,8 +751,8 @@ fn inspect_run_does_not_synthesize_success_when_run_accepted_is_missing() -> Res
     let hydration = summarize_recovery_events(&[run_admission_event(run, 1, digest)])
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(hydration.summary().workflow, None);
-    assert_eq!(hydration.summary().terminal, None);
+    try_assert_eq!(hydration.summary().workflow, None)?;
+    try_assert_eq!(hydration.summary().terminal, None)?;
     Ok(())
 }
 
@@ -751,8 +761,8 @@ fn inspect_run_reports_source_and_artifact_digest_roles_distinctly() -> Result<(
     let source_digest = digest_for(valid_yaml_source());
     let artifact_digest = WorkflowDigest::from_bytes([0x54; 32]);
 
-    assert_ne!(source_digest, artifact_digest);
-    assert_eq!(artifact_digest, WorkflowDigest::from_bytes([0x54; 32]));
+    try_assert_ne!(source_digest, artifact_digest)?;
+    try_assert_eq!(artifact_digest, WorkflowDigest::from_bytes([0x54; 32]))?;
     Ok(())
 }
 
@@ -763,8 +773,8 @@ fn inspect_run_reports_terminal_or_suspended_state_from_persisted_events_only() 
     let hydration = summarize_recovery_events(&[run_finished_event(run, 1)])
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(hydration.summary().run, run);
-    assert_eq!(hydration.summary().terminal.is_some(), true);
+    try_assert_eq!(hydration.summary().run, run)?;
+    try_assert_eq!(hydration.summary().terminal.is_some(), true)?;
     Ok(())
 }
 
@@ -787,7 +797,7 @@ fn events_for_run_returns_run_accepted_admission_and_terminal_events_in_order() 
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(actual, expected);
+    try_assert_eq!(actual, expected)?;
     Ok(())
 }
 
@@ -799,7 +809,7 @@ fn events_for_run_returns_empty_or_exact_absent_error_when_no_journal_exists() -
         .events_for_run(RunId::new(8302))
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(events, Vec::<JournalEvent>::new());
+    try_assert_eq!(events, Vec::<JournalEvent>::new())?;
     Ok(())
 }
 
@@ -814,7 +824,7 @@ fn events_for_run_does_not_include_success_when_admission_event_missing() -> Res
         .events_for_run(run)
         .map_err(|error| error.to_string())?;
 
-    assert_eq!(events, vec![run_accepted_event(run, 0, digest)]);
+    try_assert_eq!(events, vec![run_accepted_event(run, 0, digest)])?;
     Ok(())
 }
 
@@ -824,14 +834,14 @@ fn events_for_run_preserves_digest_fields_without_role_swap() -> Result<(), Stri
     let workflow = WorkflowDigest::from_bytes([0x64; 32]);
     let event = run_accepted_event(run, 1, workflow);
 
-    assert_eq!(
+    try_assert_eq!(
         event,
         JournalEvent::RunAccepted {
             run,
             seq: EventSeq::new(1),
             workflow
         }
-    );
+    )?;
     Ok(())
 }
 
@@ -849,8 +859,8 @@ fn events_for_run_returns_corrupt_recovery_data_when_event_record_is_malformed()
 
     match result {
         Err(RecoveryError::ReplayDivergence { step, detail }) => {
-            assert_eq!(step, StepIdx::ZERO);
-            assert_eq!(detail.is_empty(), false);
+            try_assert_eq!(step, StepIdx::ZERO)?;
+            try_assert_eq!(detail.is_empty(), false)?;
         }
         other => return Err(format!("expected ReplayDivergence, got {other:?}")),
     }
@@ -869,8 +879,8 @@ fn recover_yaml_origin_run_recovers_state_from_persisted_artifact_journal_and_sn
     ])
     .map_err(|error| error.to_string())?;
 
-    assert_eq!(seed.summary.run, run);
-    assert_eq!(seed.pc, StepIdx::ZERO);
+    try_assert_eq!(seed.summary.run, run)?;
+    try_assert_eq!(seed.pc, StepIdx::ZERO)?;
     Ok(())
 }
 
@@ -888,8 +898,8 @@ fn recover_yaml_origin_run_returns_replay_divergence_when_snapshot_diverges_from
 
     match result {
         Err(RecoveryError::ReplayDivergence { step, detail }) => {
-            assert_eq!(step, StepIdx::ZERO);
-            assert_eq!(detail.is_empty(), false);
+            try_assert_eq!(step, StepIdx::ZERO)?;
+            try_assert_eq!(detail.is_empty(), false)?;
         }
         other => return Err(format!("expected ReplayDivergence, got {other:?}")),
     }
@@ -924,7 +934,7 @@ fn recover_yaml_origin_run_is_deterministic_for_identical_persisted_inputs() -> 
     let first = summarize_recovery_events(&events).map_err(|error| error.to_string())?;
     let second = summarize_recovery_events(&events).map_err(|error| error.to_string())?;
 
-    assert_eq!(first.summary(), second.summary());
+    try_assert_eq!(first.summary(), second.summary())?;
     Ok(())
 }
 
@@ -937,7 +947,7 @@ proptest! {
         let mut mutated = source.clone();
         if let Some(first) = mutated.first_mut() {
             *first = replacement.wrapping_add(1);
-            if *first == source[0] {
+            if *first == *source.first().ok_or_else(|| TestCaseError::fail("nonempty source"))? {
                 *first = replacement.wrapping_add(2);
             }
         }

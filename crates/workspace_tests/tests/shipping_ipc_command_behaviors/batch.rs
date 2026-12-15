@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::{TestResult, open, raw_rows, submit_pending, tick_pending};
 use std::{path::Path, sync::Arc};
 use vb_core::{RunId, SlotIdx, SlotValue, Taint};
@@ -65,9 +67,9 @@ fn issued_action_events(
     for _ in 0..8 {
         runtime.tick_all()?;
     }
-    assert_eq!(runtime.counters_snapshot().runs_submitted, 1);
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+    try_assert_eq!(runtime.counters_snapshot().runs_submitted, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
     let source = journal.events_for_run_full(run)?;
     let started = source
         .iter()
@@ -96,14 +98,14 @@ fn issued_action_events(
         })
         .ok_or("missing issued action completion")?
         .clone();
-    assert_eq!(
+    try_assert_eq!(
         started.seq().get().checked_add(1),
         Some(scheduled.seq().get())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         scheduled.seq().get().checked_add(1),
         Some(completed.seq().get())
-    );
+    )?;
     Ok((journal, [started, scheduled, completed]))
 }
 
@@ -136,15 +138,15 @@ fn storage_runtime_batch_commits_exact_issued_events_and_action_index() -> TestR
     drop(adapter);
     drop(journal);
     let cold = FjallJournal::open(&path, None)?;
-    assert_eq!(
+    try_assert_eq!(
         cold.get_event_bytes(run, started.seq())?,
         Some(started_bytes)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         cold.get_event_bytes(run, scheduled.seq())?,
         Some(scheduled_bytes)
-    );
-    assert!(cold.has_action_index_entry(&index)?);
+    )?;
+    ensure!(cold.has_action_index_entry(&index)?)?;
     Ok(())
 }
 
@@ -162,7 +164,7 @@ fn storage_runtime_batch_late_duplicate_preserves_all_keyspaces() -> TestResult 
     let journal = Arc::new(FjallJournal::open(&path, None)?);
     let adapter = StorageRuntimeJournal::strict(Arc::clone(&journal));
     adapter.append_sequenced(runtime_event(&completed)?, completed.seq())?;
-    assert!(!journal.has_action_index_entry(&index)?);
+    ensure!(!journal.has_action_index_entry(&index)?)?;
     drop(adapter);
     drop(journal);
     let before = raw_rows(&path)?;
@@ -172,23 +174,23 @@ fn storage_runtime_batch_late_duplicate_preserves_all_keyspaces() -> TestResult 
         &[runtime_event(&scheduled)?, runtime_event(&completed)?],
         scheduled.seq(),
     );
-    assert!(
+    ensure!(
         matches!(&result,
             Err(vb_runtime::RuntimeError::StorageJournalAppend { source })
                 if matches!(source.as_ref(), vb_storage::JournalError::DuplicateEvent { run: actual, seq }
                     if *actual == run && *seq == completed.seq())
         ),
         "{result:?}"
-    );
+    )?;
     drop(adapter);
     drop(journal);
-    assert_eq!(raw_rows(&path)?, before);
+    try_assert_eq!(raw_rows(&path)?, before)?;
     let cold = FjallJournal::open(&path, None)?;
-    assert_eq!(cold.get_event_bytes(run, scheduled.seq())?, None);
-    assert_eq!(
+    try_assert_eq!(cold.get_event_bytes(run, scheduled.seq())?, None)?;
+    try_assert_eq!(
         cold.get_event_bytes(run, completed.seq())?,
         Some(completed_bytes)
-    );
-    assert!(!cold.has_action_index_entry(&index)?);
+    )?;
+    ensure!(!cold.has_action_index_entry(&index)?)?;
     Ok(())
 }

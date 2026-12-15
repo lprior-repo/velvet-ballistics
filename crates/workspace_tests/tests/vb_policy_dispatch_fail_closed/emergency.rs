@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use vb_core::action::ActionContract;
 use vb_core::workflow::CompiledWorkflow;
@@ -35,7 +37,7 @@ fn build_emergency_case() -> CaseResult<EmergencyTestCase> {
         &journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
         &[pack],
     )?;
 
@@ -119,7 +121,7 @@ fn compute_expected_emergency_decision(
     let expected_input_digest = compute_expected_input_digest(100, Taint::Clean, ticket)?;
     let expected_admission = PolicyDigest::from_bytes(artifact.policy_digest.as_bytes());
     Ok(DecisionRecord {
-        ticket: ticket.clone(),
+        ticket: *ticket,
         admission: PinnedAdmissionPolicy::Artifact(expected_admission),
         current_live: CurrentPolicyIdentity::Configured {
             digest: current_live_digest,
@@ -159,27 +161,27 @@ fn assert_emergency_denied_full_record(
             format!("expected PolicyDenied with Emergency decision, got: {result:?}").into(),
         );
     };
-    assert_eq!(decision.outcome, DecisionCode::Denied);
-    assert_eq!(decision.layer, PolicyLayer::Emergency);
-    assert_eq!(decision.emergency_influence, InfluenceState::Active);
-    assert_eq!(decision.compat_influence, InfluenceState::NotEvaluated);
-    assert_eq!(decision.ticket, expected.ticket);
-    assert_eq!(decision.input_digest, expected.input_digest);
-    assert_eq!(decision.taint, Taint::Clean);
-    assert_eq!(
+    try_assert_eq!(decision.outcome, DecisionCode::Denied)?;
+    try_assert_eq!(decision.layer, PolicyLayer::Emergency)?;
+    try_assert_eq!(decision.emergency_influence, InfluenceState::Active)?;
+    try_assert_eq!(decision.compat_influence, InfluenceState::NotEvaluated)?;
+    try_assert_eq!(decision.ticket, expected.ticket)?;
+    try_assert_eq!(decision.input_digest, expected.input_digest)?;
+    try_assert_eq!(decision.taint, Taint::Clean)?;
+    try_assert_eq!(
         decision.as_ref(),
         expected,
         "returned decision must match full expected record"
-    );
+    )?;
     Ok(())
 }
 
 fn assert_zero_effects(adapter: &FjallRegister) -> CaseResult<()> {
-    assert_eq!(
+    try_assert_eq!(
         adapter.effect_count()?,
         0,
         "emergency deny must not produce any effect"
-    );
+    )?;
     Ok(())
 }
 
@@ -190,18 +192,19 @@ fn assert_pending_unchanged(
     ticket: &vb_core::action::ActionTicket,
 ) -> CaseResult<()> {
     let pending_after = runtime.pending_boundary_snapshot(8);
-    assert_eq!(
-        pending_after, pending_before,
+    try_assert_eq!(
+        pending_after,
+        pending_before,
         "emergency deny must not alter pending state"
-    );
+    )?;
     let ticket_after = runtime
         .lookup_pending_action_ticket(run, u64::from(StepIdx::ZERO.get()))
         .ok_or("expected pending action ticket after deny")?;
-    assert_eq!(
+    try_assert_eq!(
         Some(ticket_after),
-        Some(ticket.clone()),
+        Some(*ticket),
         "pending ticket must remain identical after emergency deny"
-    );
+    )?;
     Ok(())
 }
 
@@ -219,16 +222,16 @@ fn assert_stored_emergency_decisions(
             _ => None,
         })
         .collect();
-    assert_eq!(
+    try_assert_eq!(
         decision_events.len(),
         2,
         "exactly two policy decision events must be stored"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         decision_events,
         vec![expected_first, expected_second],
         "stored decision events must exactly match expected records in order"
-    );
+    )?;
     Ok(())
 }
 

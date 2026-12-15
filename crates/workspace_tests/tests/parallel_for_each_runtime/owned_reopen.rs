@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
@@ -156,11 +158,11 @@ fn owned_strict_submission_drop_reopen_resumes_for_each() -> Result<(), String> 
             );
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
-    assert_eq!(
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
+    try_assert_eq!(
         observed.ok_or("preterminal recovered output was not observed")?,
         vec![SlotValue::I64(13), SlotValue::I64(7), SlotValue::I64(29)]
-    );
+    )?;
     drop(runtime);
     drop(journal);
     let cold = FjallJournal::open(directory.path(), None)
@@ -168,9 +170,9 @@ fn owned_strict_submission_drop_reopen_resumes_for_each() -> Result<(), String> 
     let events = cold
         .events_for_run_full(run)
         .map_err(|error| format!("read terminal events: {error:?}"))?;
-    assert!(matches!(
+    ensure!(matches!(
         events.last(),
         Some(vb_storage::JournalEvent::RunFinished { .. })
-    ));
+    ))?;
     Ok(())
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::{SOURCE, compile_workflow};
 
 #[test]
@@ -165,8 +167,8 @@ pub(super) fn assert_bound(
 ) -> Result<(), String> {
     let workflow = compile_workflow(source.as_bytes()).map_err(|error| error.to_string())?;
     let input = workflow.input_slots().first().ok_or("list input")?;
-    assert_eq!(input.kind, vb_core::InputSlotKind::List);
-    assert_eq!(input.constraint.max, expected_schema);
+    try_assert_eq!(input.kind, vb_core::InputSlotKind::List)?;
+    try_assert_eq!(input.constraint.max, expected_schema)?;
     let parts = workflow.to_parts();
     let bounds = parts
         .nodes
@@ -176,14 +178,14 @@ pub(super) fn assert_bound(
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(bounds, [(input.slot, expected_limit.into())]);
+    try_assert_eq!(bounds, [(input.slot, expected_limit.into())])?;
     let budget = vb_core::budget::WholeWorkflowBudget::compute(
         &parts.nodes,
         parts.entry,
         &parts.resource_contract,
     )
     .map_err(|error| error.to_string())?;
-    assert_eq!(budget.max_for_each_iterations, expected_limit);
+    try_assert_eq!(budget.max_for_each_iterations, expected_limit)?;
     super::execute_policy_bound(&workflow)?;
     Ok(())
 }
@@ -194,10 +196,10 @@ pub(super) fn assert_concurrent_cap(
     expected_cap: u16,
 ) -> Result<(), String> {
     let workflow = compile_workflow(source.as_bytes()).map_err(|error| error.to_string())?;
-    assert_eq!(
+    try_assert_eq!(
         workflow.ir_profile(),
         vb_core::workflow::WorkflowIrProfile::ConcurrentV3
-    );
+    )?;
     let starts = workflow
         .to_parts()
         .nodes
@@ -209,6 +211,6 @@ pub(super) fn assert_concurrent_cap(
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(starts, [(expected_limit, expected_cap)]);
+    try_assert_eq!(starts, [(expected_limit, expected_cap)])?;
     super::execute_typed_list(&source.replace("of: any", "of: number"))
 }

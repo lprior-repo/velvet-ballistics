@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::workflow::{InputConstraintIssue, WorkflowError};
 use vb_core::{CompiledInputConstraint, CompiledInputField, CompiledWorkflow, InputSlotKind};
 
@@ -59,12 +61,12 @@ fn public_parts_reject_kind_incompatible_keywords_at_root_and_nested_fields() ->
             } else {
                 InputConstraintIssue::KeywordKindMismatch
             };
-            assert!(
+            ensure!(
                 matches!(CompiledWorkflow::try_from_parts(parts),
                     Err(WorkflowError::InconsistentInputConstraint { slot: actual, issue }) if actual == slot && issue == expected
                 ),
                 "accepted {keyword} on {kind:?}; nested={nested}"
-            );
+            )?;
         }
     }
     Ok(())
@@ -94,9 +96,9 @@ fn public_parts_reject_negative_list_lengths_at_root_and_nested_fields() -> Test
                 input.constraint = constraint;
             }
             let slot = input.slot;
-            assert!(matches!(CompiledWorkflow::try_from_parts(parts),
+            ensure!(matches!(CompiledWorkflow::try_from_parts(parts),
                 Err(WorkflowError::InconsistentInputConstraint { slot: actual, issue: InputConstraintIssue::NegativeLengthBound }) if actual == slot
-            ));
+            ))?;
         }
     }
     Ok(())
@@ -116,10 +118,10 @@ fn valid_keyword_kind_combinations_and_unconstrained_ir_kinds_remain_accepted() 
         text.push_str(schema);
         text.push_str("\nsteps:\n  - id: seed\n    set: {output: answer, value: '42'}\n  - id: done\n    finish: {result: answer}\n");
         let workflow = vb_compile::compile_workflow(text.as_bytes())?;
-        assert_eq!(
+        try_assert_eq!(
             CompiledWorkflow::try_from_parts(workflow.to_parts())?.input_slots(),
             workflow.input_slots()
-        );
+        )?;
     }
     for kind in [
         InputSlotKind::Any,
@@ -137,7 +139,7 @@ fn valid_keyword_kind_combinations_and_unconstrained_ir_kinds_remain_accepted() 
         input.kind = kind;
         input.constraint = CompiledInputConstraint::unconstrained();
         let workflow = CompiledWorkflow::try_from_parts(parts)?;
-        assert_eq!(workflow.input_slots().first().ok_or("input")?.kind, kind);
+        try_assert_eq!(workflow.input_slots().first().ok_or("input")?.kind, kind)?;
     }
     Ok(())
 }

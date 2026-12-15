@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
 use super::support::{BODY, FINAL, LoopLayout, SourceRun, source};
 use std::collections::BTreeSet;
 use vb_core::{CoreError, SlotValue, StepState, Taint};
@@ -27,20 +29,20 @@ fn assert_case(max: u32, values: &[SlotValue], taint: Taint) -> Result<(), Strin
     ]
     .into_iter()
     .collect::<BTreeSet<_>>();
-    assert_eq!(
+    try_assert_eq!(
         slots.len(),
         8,
         "source, body, and loop-private/public slots must be distinct"
-    );
+    )?;
     let sig = run.drive(128).map_err(|e| format!("drive: {e:?}"))?;
-    assert_eq!(
+    try_assert_eq!(
         sig,
         RuntimeSignal::Finished(SlotValue::I64(42)),
         "expected Finished(I64(42))"
-    );
+    )?;
     run.assert_input(values, taint)
         .map_err(|e| format!("assert_input: {e:?}"))?;
-    assert_eq!(run.workflow.to_parts(), parts, "workflow parts changed");
+    try_assert_eq!(run.workflow.to_parts(), parts, "workflow parts changed")?;
     assert_slots(&run, &layout, values, taint)?;
     assert_evidence(&mut run, &layout, values, taint)?;
     Ok(())
@@ -52,17 +54,17 @@ fn assert_slots(
     values: &[SlotValue],
     taint: Taint,
 ) -> Result<(), String> {
-    assert_eq!(run.frame.read_slot(layout.anchor), Ok(&SlotValue::I64(42)));
-    assert_eq!(run.frame.read_taint(layout.anchor), Ok(Taint::Clean));
+    try_assert_eq!(run.frame.read_slot(layout.anchor), Ok(&SlotValue::I64(42)))?;
+    try_assert_eq!(run.frame.read_taint(layout.anchor), Ok(Taint::Clean))?;
     for slot in [layout.first, layout.second, layout.item] {
         if let Some(last) = values.last() {
-            assert_eq!(run.frame.read_slot(slot), Ok(last));
-            assert_eq!(run.frame.read_taint(slot), Ok(taint));
+            try_assert_eq!(run.frame.read_slot(slot), Ok(last))?;
+            try_assert_eq!(run.frame.read_taint(slot), Ok(taint))?;
         } else {
-            assert_eq!(
+            try_assert_eq!(
                 run.frame.read_slot(slot),
                 Err(CoreError::SlotUninitialized { slot })
-            );
+            )?;
         }
     }
     let SlotValue::List(output) = *run
@@ -72,28 +74,28 @@ fn assert_slots(
     else {
         return Err("ForEach output must be a list".into());
     };
-    assert_ne!(output, run.input_list);
-    assert_eq!(
+    try_assert_ne!(output, run.input_list)?;
+    try_assert_eq!(
         run.frame.read_slot(layout.accumulator),
         Ok(&SlotValue::List(output))
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         run.store.list(output).map_err(|e| format!("{e:?}"))?,
         values
-    );
+    )?;
     let expected = values
         .iter()
         .map(|value| (*value, taint))
         .collect::<Vec<_>>();
-    assert_eq!(
+    try_assert_eq!(
         run.store
             .list_items_with_taint(output)
             .map_err(|e| format!("{e:?}"))?
             .collect::<Vec<_>>(),
         expected
-    );
+    )?;
     for slot in [layout.accumulator, layout.output, layout.cursor] {
-        assert_eq!(run.frame.read_taint(slot), Ok(taint));
+        try_assert_eq!(run.frame.read_taint(slot), Ok(taint))?;
     }
     let SlotValue::List(cursor) = *run
         .frame
@@ -110,17 +112,17 @@ fn assert_slots(
             SlotValue::I64(i64::try_from(values.len()).map_err(|e| e.to_string())?),
         ]
     };
-    assert_eq!(
+    try_assert_eq!(
         run.store.list(cursor).map_err(|e| format!("{e:?}"))?,
         expected_cursor
-    );
+    )?;
     for step in layout
         .before_start
         .into_iter()
         .chain([layout.start])
         .chain(layout.after)
     {
-        assert_eq!(run.frame.step_state(step), Ok(StepState::Succeeded));
+        try_assert_eq!(run.frame.step_state(step), Ok(StepState::Succeeded))?;
     }
     let body_state = if values.is_empty() {
         StepState::Pending
@@ -128,7 +130,7 @@ fn assert_slots(
         StepState::Succeeded
     };
     for step in layout.body {
-        assert_eq!(run.frame.step_state(step), Ok(body_state));
+        try_assert_eq!(run.frame.step_state(step), Ok(body_state))?;
     }
     Ok(())
 }
@@ -160,8 +162,8 @@ fn assert_evidence(
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(started, expected_steps);
-    assert_eq!(succeeded, expected_steps);
+    try_assert_eq!(started, expected_steps)?;
+    try_assert_eq!(succeeded, expected_steps)?;
     let writes = events
         .iter()
         .filter_map(|e| match e {
@@ -176,7 +178,7 @@ fn assert_evidence(
         expected_writes.push((layout.first, *value, taint));
         expected_writes.push((layout.second, *value, taint));
     }
-    assert_eq!(writes, expected_writes);
+    try_assert_eq!(writes, expected_writes)?;
     let output = *run
         .frame
         .read_slot(layout.output)
@@ -190,7 +192,7 @@ fn assert_evidence(
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(published, vec![(output, taint)]);
+    try_assert_eq!(published, vec![(output, taint)])?;
     Ok(())
 }
 

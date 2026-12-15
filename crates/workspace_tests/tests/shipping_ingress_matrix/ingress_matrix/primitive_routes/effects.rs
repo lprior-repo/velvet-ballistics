@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::{CompiledWorkflow, RunId, SlotIdx, SlotValue, StepIdx, Taint};
 use vb_storage::{DecodedSlotWrittenExtra, JournalEvent, decode_slot_written_extra};
 
@@ -28,29 +30,29 @@ pub(super) fn assert_family_effects(
         let slot = output_slot(workflow, step)?;
         let writes = writes_for_step(events, run, step, slot, effect.attempt)?;
         let attempts: Vec<u16> = writes.iter().map(|(_, attempt, ..)| *attempt).collect();
-        assert_eq!(
+        try_assert_eq!(
             attempts,
             vec![effect.attempt; effect.writes.len()],
             "{family} {} write attempts",
             effect.name
-        );
+        )?;
         let values: Vec<ExpectedWrite> = writes
             .iter()
             .map(|(_, _, value, taint)| (*value, *taint))
             .collect();
-        assert_eq!(values, effect.writes, "{family} {} writes", effect.name);
-        assert_eq!(
+        try_assert_eq!(values, effect.writes, "{family} {} writes", effect.name)?;
+        try_assert_eq!(
             step_count(events, run, step, true),
             effect.writes.len(),
             "{family} {} starts",
             effect.name
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             step_count(events, run, step, false),
             effect.writes.len(),
             "{family} {} successes",
             effect.name
-        );
+        )?;
         let first = writes
             .first()
             .map(|(seq, ..)| *seq)

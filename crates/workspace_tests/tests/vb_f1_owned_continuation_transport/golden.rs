@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{self, Fixture, TestResult};
 use vb_core::value_store::transport::CheckpointTransportError as Bounds;
 use vb_runtime::run_continuation::{
@@ -35,19 +37,19 @@ fn assert_cut(after: bool) -> TestResult {
     let original_store = fixture.state.store.checkpoint_v1();
     let decoded = compare_codecs(&fixture, &authority)?;
     let restored = decoded.restore(authority)?;
-    assert_eq!(restored.frame.checkpoint_v1(), original_frame);
-    assert_eq!(restored.store.checkpoint_v1(), original_store);
-    assert_eq!(restored.workflow.to_parts(), original_parts);
-    assert_eq!(restored.action_attempts, fixture.state.action_attempts);
-    assert_eq!(restored.action_contracts, fixture.state.action_contracts);
-    assert_eq!(restored.admission, fixture.state.admission);
-    assert_eq!(
+    try_assert_eq!(restored.frame.checkpoint_v1(), original_frame)?;
+    try_assert_eq!(restored.store.checkpoint_v1(), original_store)?;
+    try_assert_eq!(restored.workflow.to_parts(), original_parts)?;
+    try_assert_eq!(restored.action_attempts, fixture.state.action_attempts)?;
+    try_assert_eq!(restored.action_contracts, fixture.state.action_contracts)?;
+    try_assert_eq!(restored.admission, fixture.state.admission)?;
+    try_assert_eq!(
         restored.registered_execution,
         vb_runtime::shard::types::RegisteredExecutionMode::ReconcileOnly
-    );
-    assert_eq!(fixture.state.frame.checkpoint_v1(), original_frame);
-    assert_eq!(fixture.state.store.checkpoint_v1(), original_store);
-    assert_eq!(fixture.state.workflow.to_parts(), original_parts);
+    )?;
+    try_assert_eq!(fixture.state.frame.checkpoint_v1(), original_frame)?;
+    try_assert_eq!(fixture.state.store.checkpoint_v1(), original_store)?;
+    try_assert_eq!(fixture.state.workflow.to_parts(), original_parts)?;
     Ok(())
 }
 
@@ -59,12 +61,12 @@ fn compare_codecs(
     let ordinary_bytes = ordinary.to_bytes()?;
     let bounded =
         RunContinuationV1::capture_transport(&fixture.state, authority, limits(1_048_576)?)?;
-    assert_eq!(bounded.as_bytes(), ordinary_bytes);
+    try_assert_eq!(bounded.as_bytes(), ordinary_bytes)?;
     let (decoded, usage) =
         RunContinuationV1::from_transport_bytes(bounded.as_bytes(), authority, limits(1_048_576)?)?;
-    assert_eq!(decoded.digest(), ordinary.digest());
-    assert_eq!(decoded.cut(), ordinary.cut());
-    assert!(usage.allocation_bytes <= 67_108_864);
+    try_assert_eq!(decoded.digest(), ordinary.digest())?;
+    try_assert_eq!(decoded.cut(), ordinary.cut())?;
+    ensure!(usage.allocation_bytes <= 67_108_864)?;
     Ok(decoded)
 }
 
@@ -75,18 +77,18 @@ fn complete_payload_limit_and_one_over_are_exact() -> TestResult {
     let bytes = RunContinuationV1::capture(&fixture.state, &authority)?.to_bytes()?;
     let exact =
         RunContinuationV1::capture_transport(&fixture.state, &authority, limits(bytes.len())?)?;
-    assert_eq!(exact.as_bytes(), bytes);
+    try_assert_eq!(exact.as_bytes(), bytes)?;
     let smaller = bytes.len().checked_sub(1).ok_or("empty payload")?;
     let error = reject(&bytes, &authority, limits(smaller)?)?;
-    assert!(matches!(
+    ensure!(matches!(
         error.failure,
         TransportFailure::Bounds(Bounds::Bound("component_bytes"))
-    ));
-    assert!(!error.strong_decode_started);
-    assert_eq!(error.usage.allocation_bytes, 0);
-    assert!(
+    ))?;
+    ensure!(!error.strong_decode_started)?;
+    try_assert_eq!(error.usage.allocation_bytes, 0)?;
+    ensure!(
         RunContinuationV1::capture_transport(&fixture.state, &authority, limits(smaller)?).is_err()
-    );
+    )?;
     Ok(())
 }
 
@@ -105,11 +107,11 @@ fn operation_charge_limit_is_enforced_before_strong_decode() -> TestResult {
         &authority,
         Limits::new(bytes.len(), one_less, 16_777_216)?,
     )?;
-    assert!(matches!(
+    ensure!(matches!(
         error.failure,
         TransportFailure::Bounds(Bounds::Budget("allocation_bytes"))
-    ));
-    assert!(!error.strong_decode_started);
+    ))?;
+    ensure!(!error.strong_decode_started)?;
     Ok(())
 }
 
@@ -118,6 +120,6 @@ fn checkpoint_borrowed_view_has_identical_wire_for_every_owned_arena() -> TestRe
     let fixture = support::at_cut(false)?;
     let borrowed = postcard::to_allocvec(&fixture.state.store.checkpoint_view_v1())?;
     let owned = postcard::to_allocvec(&fixture.state.store.checkpoint_v1())?;
-    assert_eq!(borrowed, owned);
+    try_assert_eq!(borrowed, owned)?;
     Ok(())
 }

@@ -148,17 +148,17 @@ fn test_do_action_suspension_and_completion() -> Result<(), String> {
             value,
             ..
         } = event
+            && *r == run
+            && *slot == SlotIdx::new(0)
         {
-            if *r == run && *slot == SlotIdx::new(0) {
-                let decoded = decode_slot_value(value)?;
-                if decoded != SlotValue::I64(10) {
-                    return Err(format!(
-                        "Set step wrote slot 0 with {:?} but expected I64(10)",
-                        decoded
-                    ));
-                }
-                found_set_slot = true;
+            let decoded = decode_slot_value(value)?;
+            if decoded != SlotValue::I64(10) {
+                return Err(format!(
+                    "Set step wrote slot 0 with {:?} but expected I64(10)",
+                    decoded
+                ));
             }
+            found_set_slot = true;
         }
     }
     if !found_set_slot {
@@ -175,17 +175,17 @@ fn test_do_action_suspension_and_completion() -> Result<(), String> {
             value,
             ..
         } = event
+            && t.run == run
+            && *output == SlotIdx::new(1)
         {
-            if t.run == run && *output == SlotIdx::new(1) {
-                let decoded = decode_slot_value(value)?;
-                if decoded != SlotValue::I64(999) {
-                    return Err(format!(
-                        "Action completed with slot 1 = {:?} but expected I64(999)",
-                        decoded
-                    ));
-                }
-                found_action_output = true;
+            let decoded = decode_slot_value(value)?;
+            if decoded != SlotValue::I64(999) {
+                return Err(format!(
+                    "Action completed with slot 1 = {:?} but expected I64(999)",
+                    decoded
+                ));
             }
+            found_action_output = true;
         }
     }
     if !found_action_output {
@@ -195,10 +195,10 @@ fn test_do_action_suspension_and_completion() -> Result<(), String> {
     let mut found_run_finished = false;
     for event in &journal_events {
         if let vb_runtime::journal::RuntimeJournalEvent::RunFinished { run: r, result, .. } = event
+            && *r == run
+            && *result == SlotIdx::new(1)
         {
-            if *r == run && *result == SlotIdx::new(1) {
-                found_run_finished = true;
-            }
+            found_run_finished = true;
         }
     }
     if !found_run_finished {

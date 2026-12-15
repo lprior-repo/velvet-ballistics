@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 
@@ -140,7 +142,7 @@ fn live_cut(source: &str) -> TestResult<(tempfile::TempDir, Vec<JournalEvent>, S
                 break;
             }
         }
-        assert!(reached, "Do step did not reach its pending action boundary");
+        ensure!(reached, "Do step did not reach its pending action boundary")?;
         let events = journal.events_for_run_full(RUN)?;
         drop(runtime);
         drop(journal);
@@ -156,11 +158,11 @@ fn pending_ticket_run_attempt_matches_latest_step_start_after_cold_reopen() -> T
     let baseline_before = baseline_journal.events_for_run_full(RUN)?;
     let baseline_runtime = runtime(Arc::clone(&baseline_journal))?;
     let baseline = baseline_runtime.recover_product(RUN)?;
-    assert!(
+    ensure!(
         baseline.is_resumable(),
         "valid run must recover: {baseline:?}"
-    );
-    assert_eq!(baseline_journal.events_for_run_full(RUN)?, baseline_before);
+    )?;
+    try_assert_eq!(baseline_journal.events_for_run_full(RUN)?, baseline_before)?;
     drop(baseline_runtime);
     drop(baseline_journal);
 
@@ -170,35 +172,35 @@ fn pending_ticket_run_attempt_matches_latest_step_start_after_cold_reopen() -> T
         if let JournalEvent::StepStarted { step, attempt, .. } = event
             && *step == work
         {
-            assert_eq!(*attempt, 1);
+            try_assert_eq!(*attempt, 1)?;
             *attempt = 2;
             changed = changed.checked_add(1).ok_or("changed count overflow")?;
         }
     }
-    assert_eq!(changed, 1);
+    try_assert_eq!(changed, 1)?;
 
     let rejected_directory = recorded_cut(SOURCE, &malformed)?;
     let rejected_journal = Arc::new(FjallJournal::open(rejected_directory.path(), None)?);
     let rejected_before = rejected_journal.events_for_run_full(RUN)?;
     let rejected_runtime = runtime(Arc::clone(&rejected_journal))?;
-    assert!(matches!(
+    ensure!(matches!(
         rejected_runtime.inspect_run_state(RUN),
         Err(vb_runtime::RuntimeError::RunNotFound)
-    ));
+    ))?;
     let result = rejected_runtime.recover_product(RUN);
-    assert!(
+    ensure!(
         matches!(
             result,
             Err(vb_runtime::RuntimeError::RecoveryCannotResume { ref reason })
                 if reason == "run_attempt_authority_mismatch"
         ),
         "mismatched StepStarted/ticket authority must be rejected: {result:?}"
-    );
-    assert_eq!(rejected_journal.events_for_run_full(RUN)?, rejected_before);
-    assert!(matches!(
+    )?;
+    try_assert_eq!(rejected_journal.events_for_run_full(RUN)?, rejected_before)?;
+    ensure!(matches!(
         rejected_runtime.inspect_run_state(RUN),
         Err(vb_runtime::RuntimeError::RunNotFound)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -214,16 +216,16 @@ fn pending_ticket_capacity_matches_compiled_retry_policy_after_cold_reopen() -> 
             _ => None,
         })
         .ok_or("pending ticket missing")?;
-    assert_eq!(capacity, 2);
+    try_assert_eq!(capacity, 2)?;
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let before = journal.events_for_run_full(RUN)?;
     let runtime = runtime(Arc::clone(&journal))?;
     let result = runtime.recover_product(RUN)?;
-    assert!(
+    ensure!(
         result.is_resumable(),
         "compiled retry capacity must recover: {result:?}"
-    );
-    assert_eq!(journal.events_for_run_full(RUN)?, before);
+    )?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, before)?;
     Ok(())
 }
 
@@ -235,34 +237,34 @@ fn pending_ticket_capacity_must_match_compiled_no_retry_policy() -> TestResult {
         if let JournalEvent::ActionScheduledTicket { ticket, .. } = event
             && ticket.step == work
         {
-            assert_eq!(ticket.capacity, 1);
+            try_assert_eq!(ticket.capacity, 1)?;
             ticket.capacity = 2;
             changed = changed.checked_add(1).ok_or("changed count overflow")?;
         }
     }
-    assert_eq!(changed, 1);
+    try_assert_eq!(changed, 1)?;
 
     let directory = recorded_cut(SOURCE, &events)?;
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let before = journal.events_for_run_full(RUN)?;
     let runtime = runtime(Arc::clone(&journal))?;
-    assert!(matches!(
+    ensure!(matches!(
         runtime.inspect_run_state(RUN),
         Err(vb_runtime::RuntimeError::RunNotFound)
-    ));
+    ))?;
     let result = runtime.recover_product(RUN);
-    assert!(
+    ensure!(
         matches!(
             result,
             Err(vb_runtime::RuntimeError::Recovery { ref error })
                 if error == "replay divergence at step StepIdx(3): action ticket differs from compiled Do"
         ),
         "capacity beyond compiled retry policy must be rejected: {result:?}"
-    );
-    assert_eq!(journal.events_for_run_full(RUN)?, before);
-    assert!(matches!(
+    )?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, before)?;
+    ensure!(matches!(
         runtime.inspect_run_state(RUN),
         Err(vb_runtime::RuntimeError::RunNotFound)
-    ));
+    ))?;
     Ok(())
 }

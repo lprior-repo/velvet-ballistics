@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::num::NonZeroUsize;
 #[allow(unused_imports)]
 use vb_core::DiagnosticCode;
@@ -127,26 +129,40 @@ fn proptest_header_roundtrip_preserves_all_fields() -> Result<(), String> {
 
         let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT).map_err(err)?;
 
-        assert_eq!(
-            decoded.command, command,
+        try_assert_eq!(
+            decoded.command,
+            command,
             "command mismatch: {:?} vs {:?} for flags={:#06x} corr={} plen={}",
-            decoded.command, command, flags, correlation, payload_len
-        );
-        assert_eq!(
-            decoded.flags, flags,
+            decoded.command,
+            command,
+            flags,
+            correlation,
+            payload_len
+        )?;
+        try_assert_eq!(
+            decoded.flags,
+            flags,
             "flags mismatch: {:#06x} vs {:#06x} for command {:?}",
-            decoded.flags, flags, command
-        );
-        assert_eq!(
-            decoded.correlation, correlation,
+            decoded.flags,
+            flags,
+            command
+        )?;
+        try_assert_eq!(
+            decoded.correlation,
+            correlation,
             "correlation mismatch: {} vs {} for command {:?}",
-            decoded.correlation, correlation, command
-        );
-        assert_eq!(
-            decoded.payload_len, payload_len,
+            decoded.correlation,
+            correlation,
+            command
+        )?;
+        try_assert_eq!(
+            decoded.payload_len,
+            payload_len,
             "payload_len mismatch: {} vs {} for command {:?}",
-            decoded.payload_len, payload_len, command
-        );
+            decoded.payload_len,
+            payload_len,
+            command
+        )?;
     }
     Ok(())
 }
@@ -158,7 +174,7 @@ fn proptest_decode_rejects_invalid_flags_per_command() -> Result<(), String> {
             let header_bytes = raw_header_with_flags(*command, test_flag, 0)?;
             let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
             if (test_flag & CommandFlags::reserved_global_mask()) != 0 {
-                assert_eq!(
+                try_assert_eq!(
                     result,
                     Err(IpcError::ReservedBitsSet {
                         command: *command,
@@ -168,9 +184,9 @@ fn proptest_decode_rejects_invalid_flags_per_command() -> Result<(), String> {
                     "command={:?} flags={:#06x}",
                     command,
                     test_flag
-                );
+                )?;
             } else if (test_flag & !CommandFlags::valid_mask(*command)) != 0 {
-                assert_eq!(
+                try_assert_eq!(
                     result,
                     Err(IpcError::InvalidCommandFlags {
                         command: *command,
@@ -179,11 +195,11 @@ fn proptest_decode_rejects_invalid_flags_per_command() -> Result<(), String> {
                     "command={:?} flags={:#06x}",
                     command,
                     test_flag
-                );
+                )?;
             } else {
                 let decoded = result.map_err(err)?;
-                assert_eq!(decoded.command, *command);
-                assert_eq!(decoded.flags, test_flag);
+                try_assert_eq!(decoded.command, *command)?;
+                try_assert_eq!(decoded.flags, test_flag)?;
             }
         }
     }
@@ -215,11 +231,13 @@ fn proptest_idempotent_header_encode_decode_roundtrip() -> Result<(), String> {
         let encoded2 = decoded1.encode().map_err(err)?;
         let decoded2 = IpcFrameHeader::decode(&encoded2, MaxPayloadBytes::DEFAULT).map_err(err)?;
 
-        assert_eq!(
-            decoded1, decoded2,
+        try_assert_eq!(
+            decoded1,
+            decoded2,
             "idempotent roundtrip failed: first decode {:?} != second decode {:?}",
-            decoded1, decoded2
-        );
+            decoded1,
+            decoded2
+        )?;
     }
     Ok(())
 }
@@ -244,21 +262,23 @@ fn proptest_encode_succeeds_for_any_flags_value() -> Result<(), String> {
         let header = IpcFrameHeader::new(command, flags, correlation, payload_len);
 
         let encoded = header.encode();
-        assert!(
+        ensure!(
             encoded.is_ok(),
             "encode must succeed for any flags value: command={:?} flags={:#06x}",
             command,
             flags
-        );
+        )?;
 
         let bytes = encoded.map_err(err)?;
 
         let encoded_flags = u16::from_le_bytes([bytes[8], bytes[9]]);
-        assert_eq!(
-            encoded_flags, flags,
+        try_assert_eq!(
+            encoded_flags,
+            flags,
             "encoded flags at offset 8..10 must match input: expected {:#06x}, got {:#06x}",
-            flags, encoded_flags
-        );
+            flags,
+            encoded_flags
+        )?;
     }
     Ok(())
 }
@@ -314,14 +334,14 @@ fn proptest_decode_reserved_field_error_takes_precedence_over_flag_error() -> Re
 
         let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
 
-        assert_eq!(
+        try_assert_eq!(
             result,
             Err(IpcError::ReservedNonZero { actual: reserved }),
             "ReservedNonZero must take precedence over flag errors: command={:?} flags={:#06x} reserved={:#06x}",
             command,
             flags,
             reserved
-        );
+        )?;
     }
     Ok(())
 }
@@ -330,12 +350,12 @@ fn proptest_decode_reserved_field_error_takes_precedence_over_flag_error() -> Re
 fn validate_zero_flags_succeeds_for_all_11_commands() -> Result<(), String> {
     for command in &ALL_COMMANDS {
         let result = CommandFlags::validate(*command, 0x0000);
-        assert!(
+        ensure!(
             result.is_ok(),
             "zero flags should be valid for {:?}",
             command
-        );
-        assert_eq!(result.map_err(err)?.as_u16(), 0);
+        )?;
+        try_assert_eq!(result.map_err(err)?.as_u16(), 0)?;
     }
     Ok(())
 }
@@ -352,42 +372,42 @@ fn validate_accepts_flags_within_valid_mask_for_each_command() -> Result<(), Str
             test_flags.push(mask);
         }
         for &f in &test_flags {
-            assert_eq!(
+            try_assert_eq!(
                 f & !mask,
                 0,
                 "test flag {:#06x} must be within mask {:#06x} for {:?} (setup)",
                 f,
                 mask,
                 command
-            );
+            )?;
             let result = CommandFlags::validate(*command, f);
-            assert!(
+            ensure!(
                 result.is_ok(),
                 "flags {:#06x} should be valid for {:?}",
                 f,
                 command
-            );
-            assert_eq!(result.map_err(err)?.as_u16(), f);
+            )?;
+            try_assert_eq!(result.map_err(err)?.as_u16(), f)?;
         }
     }
-    assert_eq!(
+    try_assert_eq!(
         CommandFlags::validate(IpcCommand::SubmitRun, 0x0001)
             .map_err(err)?
             .as_u16(),
         0x0001
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         CommandFlags::validate(IpcCommand::InspectRun, 0x0001)
             .map_err(err)?
             .as_u16(),
         0x0001
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         CommandFlags::validate(IpcCommand::DrainTrace, 0x0004)
             .map_err(err)?
             .as_u16(),
         0x0004
-    );
+    )?;
     Ok(())
 }
 
@@ -500,9 +520,9 @@ fn valid_mask_and_reserved_global_mask_are_disjoint_for_all_commands() {
 #[test]
 fn command_flags_as_u16_returns_the_validated_value() -> Result<(), String> {
     let flags = CommandFlags::validate(IpcCommand::SubmitRunInline, 0x00FF).map_err(err)?;
-    assert_eq!(flags.as_u16(), 0x00FF);
+    try_assert_eq!(flags.as_u16(), 0x00FF)?;
     let flags = CommandFlags::validate(IpcCommand::Health, 0).map_err(err)?;
-    assert_eq!(flags.as_u16(), 0);
+    try_assert_eq!(flags.as_u16(), 0)?;
     Ok(())
 }
 
@@ -656,10 +676,10 @@ fn health_command_header_with_zero_payload_roundtrips() -> Result<(), String> {
     let encoded = header.encode().map_err(err)?;
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT).map_err(err)?;
 
-    assert_eq!(decoded.command, IpcCommand::Health);
-    assert_eq!(decoded.flags, 0x0000);
-    assert_eq!(decoded.correlation, 42);
-    assert_eq!(decoded.payload_len, 0);
+    try_assert_eq!(decoded.command, IpcCommand::Health)?;
+    try_assert_eq!(decoded.flags, 0x0000)?;
+    try_assert_eq!(decoded.correlation, 42)?;
+    try_assert_eq!(decoded.payload_len, 0)?;
     Ok(())
 }
 
@@ -671,10 +691,10 @@ fn submit_run_inline_command_header_with_payload_len_at_bound_roundtrips() -> Re
     let encoded = header.encode().map_err(err)?;
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT).map_err(err)?;
 
-    assert_eq!(decoded.command, IpcCommand::SubmitRunInline);
-    assert_eq!(decoded.flags, 0x00FF);
-    assert_eq!(decoded.correlation, u64::MAX);
-    assert_eq!(decoded.payload_len, max_payload);
+    try_assert_eq!(decoded.command, IpcCommand::SubmitRunInline)?;
+    try_assert_eq!(decoded.flags, 0x00FF)?;
+    try_assert_eq!(decoded.correlation, u64::MAX)?;
+    try_assert_eq!(decoded.payload_len, max_payload)?;
     Ok(())
 }
 
@@ -690,26 +710,33 @@ fn all_11_ipc_commands_roundtrip_header_with_valid_flags() -> Result<(), String>
         let encoded = header.encode().map_err(err)?;
         let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT).map_err(err)?;
 
-        assert_eq!(
-            decoded.command, *command,
+        try_assert_eq!(
+            decoded.command,
+            *command,
             "command mismatch for {:?} with flags={:#06x}",
-            command, flags
-        );
-        assert_eq!(
-            decoded.flags, flags,
+            command,
+            flags
+        )?;
+        try_assert_eq!(
+            decoded.flags,
+            flags,
             "flags mismatch for {:?}: expected {:#06x}, got {:#06x}",
-            command, flags, decoded.flags
-        );
-        assert_eq!(
-            decoded.correlation, correlation,
+            command,
+            flags,
+            decoded.flags
+        )?;
+        try_assert_eq!(
+            decoded.correlation,
+            correlation,
             "correlation mismatch for {:?}",
             command
-        );
-        assert_eq!(
-            decoded.payload_len, 0,
+        )?;
+        try_assert_eq!(
+            decoded.payload_len,
+            0,
             "payload_len mismatch for {:?}",
             command
-        );
+        )?;
     }
     Ok(())
 }
@@ -733,16 +760,21 @@ fn header_flag_bits_roundtrip_at_zero_min_and_max_for_each_command() -> Result<(
             let decoded =
                 IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT).map_err(err)?;
 
-            assert_eq!(
-                decoded.flags, flags,
+            try_assert_eq!(
+                decoded.flags,
+                flags,
                 "flag bit identity lost for {:?}: expected {:#06x}, got {:#06x}",
-                command, flags, decoded.flags
-            );
-            assert_eq!(
-                decoded.command, *command,
+                command,
+                flags,
+                decoded.flags
+            )?;
+            try_assert_eq!(
+                decoded.command,
+                *command,
                 "command mismatch for {:?} with flags={:#06x}",
-                command, flags
-            );
+                command,
+                flags
+            )?;
         }
     }
     Ok(())
@@ -754,24 +786,25 @@ fn encode_accepts_all_flags_bits_even_those_rejected_at_decode() -> Result<(), S
 
     let encoded = header.encode();
 
-    assert!(
+    ensure!(
         encoded.is_ok(),
         "encode must succeed even with flags=0xFFFF"
-    );
+    )?;
 
     let bytes = encoded.map_err(err)?;
 
-    assert_eq!(
+    try_assert_eq!(
         bytes.len(),
         IPC_HEADER_LEN,
         "encoded header must be 24 bytes"
-    );
+    )?;
     let actual_flags = u16::from_le_bytes([bytes[8], bytes[9]]);
-    assert_eq!(
-        actual_flags, 0xFFFF,
+    try_assert_eq!(
+        actual_flags,
+        0xFFFF,
         "encoded flags at offset 8..10 must be 0xFFFF LE, got {:#06x}",
         actual_flags
-    );
+    )?;
     Ok(())
 }
 
@@ -784,21 +817,24 @@ fn decode_accepts_payload_len_zero_for_commands_that_allow_it() -> Result<(), St
         let encoded = header.encode().map_err(err)?;
         let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT).map_err(err)?;
 
-        assert_eq!(
-            decoded.command, command,
+        try_assert_eq!(
+            decoded.command,
+            command,
             "command mismatch for {:?}",
             command
-        );
-        assert_eq!(
-            decoded.payload_len, 0,
+        )?;
+        try_assert_eq!(
+            decoded.payload_len,
+            0,
             "payload_len must be 0 for {:?}",
             command
-        );
-        assert_eq!(
-            decoded.flags, 0x0000,
+        )?;
+        try_assert_eq!(
+            decoded.flags,
+            0x0000,
             "flags must be 0x0000 for {:?}",
             command
-        );
+        )?;
     }
     Ok(())
 }
@@ -813,18 +849,20 @@ fn decode_accepts_payload_len_equal_to_max_bound() -> Result<(), String> {
 
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
 
-    assert!(
+    ensure!(
         decoded.is_ok(),
         "decode must succeed for payload_len={} (MaxPayloadBytes::DEFAULT)",
         max_payload
-    );
+    )?;
     let decoded = decoded.map_err(err)?;
-    assert_eq!(
-        decoded.payload_len, max_payload,
+    try_assert_eq!(
+        decoded.payload_len,
+        max_payload,
         "payload_len must equal max bound: expected {}, got {}",
-        max_payload, decoded.payload_len
-    );
-    assert_eq!(decoded.command, IpcCommand::SubmitRunInline);
+        max_payload,
+        decoded.payload_len
+    )?;
+    try_assert_eq!(decoded.command, IpcCommand::SubmitRunInline)?;
     Ok(())
 }
 
@@ -843,11 +881,14 @@ fn header_encode_decode_is_idempotent_for_valid_headers() -> Result<(), String> 
         let enc2 = dec1.encode().map_err(err)?;
         let dec2 = IpcFrameHeader::decode(&enc2, MaxPayloadBytes::DEFAULT).map_err(err)?;
 
-        assert_eq!(
-            dec1, dec2,
+        try_assert_eq!(
+            dec1,
+            dec2,
             "idempotent roundtrip failed for {:?}: first={:?}, second={:?}",
-            command, dec1, dec2
-        );
+            command,
+            dec1,
+            dec2
+        )?;
     }
     Ok(())
 }
@@ -856,14 +897,14 @@ fn header_encode_decode_is_idempotent_for_valid_headers() -> Result<(), String> 
 fn header_decode_rejects_flags_ffff_with_reserved_bits_set() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0xFFFF, 99, 0);
     let encoded = header.encode().map_err(err)?;
-    assert_eq!(
+    try_assert_eq!(
         IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT),
         Err(IpcError::ReservedBitsSet {
             command: IpcCommand::Health,
             actual: 0xFFFF,
             reserved_mask: 0xFF00,
         })
-    );
+    )?;
     Ok(())
 }
 
@@ -872,16 +913,16 @@ fn decode_returns_invalid_command_flags_when_complete_action_has_flag_bit_set() 
 {
     let header_bytes = raw_header_with_flags(IpcCommand::CompleteAction, 0x0001, 0)?;
     let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(IpcError::InvalidCommandFlags {
             command: IpcCommand::CompleteAction,
             flags: 0x0001,
         })
-    );
+    )?;
     for command in &ZERO_MASK_COMMANDS {
         let header_bytes = raw_header_with_flags(*command, 0x0001, 0)?;
-        assert_eq!(
+        try_assert_eq!(
             IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT),
             Err(IpcError::InvalidCommandFlags {
                 command: *command,
@@ -889,7 +930,7 @@ fn decode_returns_invalid_command_flags_when_complete_action_has_flag_bit_set() 
             }),
             "command={:?}",
             command
-        );
+        )?;
     }
     Ok(())
 }
@@ -898,18 +939,18 @@ fn decode_returns_invalid_command_flags_when_complete_action_has_flag_bit_set() 
 fn decode_returns_reserved_bits_set_when_health_has_high_byte_flag_set() -> Result<(), String> {
     let header_bytes = raw_header_with_flags(IpcCommand::Health, 0x0100, 0)?;
     let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(IpcError::ReservedBitsSet {
             command: IpcCommand::Health,
             actual: 0x0100,
             reserved_mask: 0xFF00,
         })
-    );
+    )?;
     for command in &ALL_COMMANDS {
         for &flags in &[0x0100_u16, 0x8000, 0xFF00, 0x1100] {
             let header_bytes = raw_header_with_flags(*command, flags, 0)?;
-            assert_eq!(
+            try_assert_eq!(
                 IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT),
                 Err(IpcError::ReservedBitsSet {
                     command: *command,
@@ -919,7 +960,7 @@ fn decode_returns_reserved_bits_set_when_health_has_high_byte_flag_set() -> Resu
                 "command={:?} flags={:#06x}",
                 command,
                 flags
-            );
+            )?;
         }
     }
     Ok(())
@@ -941,11 +982,11 @@ fn decode_returns_reserved_non_zero_not_reserved_bits_set_when_reserved_field_is
 
     let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
 
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(IpcError::ReservedNonZero { actual: 0x0007 }),
         "ReservedNonZero must take precedence over any flag errors"
-    );
+    )?;
     Ok(())
 }
 
@@ -954,27 +995,27 @@ fn decode_returns_unknown_command_for_command_ids_0_and_above_11() -> Result<(),
     {
         let header_bytes = raw_header_cmd_id(0, 0x0000)?;
         let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
-        assert_eq!(
+        try_assert_eq!(
             result,
             Ok(IpcFrameHeader::new(IpcCommand::UnknownCommand(0), 0, 0, 0)),
             "command ID 0 must preserve UnknownCommand(0)"
-        );
+        )?;
     }
 
     {
         let header_bytes = raw_header_cmd_id(17, 0x0000)?;
         let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
-        assert_eq!(
+        try_assert_eq!(
             result,
             Ok(IpcFrameHeader::new(IpcCommand::UnknownCommand(17), 0, 0, 0)),
             "command ID 17 must preserve UnknownCommand(17)"
-        );
+        )?;
     }
 
     {
         let header_bytes = raw_header_cmd_id(65535, 0x0000)?;
         let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
-        assert_eq!(
+        try_assert_eq!(
             result,
             Ok(IpcFrameHeader::new(
                 IpcCommand::UnknownCommand(65535),
@@ -983,13 +1024,13 @@ fn decode_returns_unknown_command_for_command_ids_0_and_above_11() -> Result<(),
                 0,
             )),
             "command ID 65535 must preserve UnknownCommand(65535)"
-        );
+        )?;
     }
 
     for &cmd_id in &[100_u16, 256, 1000, 16384] {
         let header_bytes = raw_header_cmd_id(cmd_id, 0x0000)?;
         let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
-        assert_eq!(
+        try_assert_eq!(
             result,
             Ok(IpcFrameHeader::new(
                 IpcCommand::UnknownCommand(cmd_id),
@@ -1000,7 +1041,7 @@ fn decode_returns_unknown_command_for_command_ids_0_and_above_11() -> Result<(),
             "command ID {} must preserve UnknownCommand({})",
             cmd_id,
             cmd_id
-        );
+        )?;
     }
     Ok(())
 }
@@ -1021,11 +1062,11 @@ fn decode_distinguishes_reserved_non_zero_field_from_reserved_bits_in_flags() ->
         .map_err(err)?;
 
         let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
-        assert_eq!(
+        try_assert_eq!(
             result,
             Err(IpcError::ReservedNonZero { actual: 0x00FF }),
             "non-zero reserved field must return ReservedNonZero"
-        );
+        )?;
     }
 
     {
@@ -1041,14 +1082,14 @@ fn decode_distinguishes_reserved_non_zero_field_from_reserved_bits_in_flags() ->
         .map_err(err)?;
 
         let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
-        assert_eq!(
+        try_assert_eq!(
             result,
             Err(IpcError::ReservedBitsSet {
                 command: IpcCommand::Health,
                 actual: 0x0100,
                 reserved_mask: 0xFF00,
             })
-        );
+        )?;
     }
 
     {
@@ -1064,10 +1105,10 @@ fn decode_distinguishes_reserved_non_zero_field_from_reserved_bits_in_flags() ->
         .map_err(err)?;
 
         let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
-        assert!(result.is_ok(), "clean header must decode successfully");
+        ensure!(result.is_ok(), "clean header must decode successfully")?;
         let decoded = result.map_err(err)?;
-        assert_eq!(decoded.command, IpcCommand::Health);
-        assert_eq!(decoded.flags, 0x0000);
+        try_assert_eq!(decoded.command, IpcCommand::Health)?;
+        try_assert_eq!(decoded.flags, 0x0000)?;
     }
     Ok(())
 }
@@ -1089,7 +1130,7 @@ fn decode_rejects_payload_len_exceeding_max_bound() -> Result<(), String> {
     .map_err(err)?;
 
     let result = IpcFrameHeader::decode(&header_bytes, MaxPayloadBytes::DEFAULT);
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(IpcError::PayloadTooLarge {
             actual: usize::try_from(oversized).map_err(err)?,
@@ -1098,7 +1139,7 @@ fn decode_rejects_payload_len_exceeding_max_bound() -> Result<(), String> {
         "decode must reject payload_len={} exceeding max={}",
         oversized,
         max
-    );
+    )?;
     Ok(())
 }
 
@@ -1120,14 +1161,14 @@ fn decode_rejects_payload_len_with_tight_max_bound() -> Result<(), String> {
     .map_err(err)?;
 
     let result = IpcFrameHeader::decode(&header_bytes, tight_max);
-    assert_eq!(
+    try_assert_eq!(
         result,
         Err(IpcError::PayloadTooLarge {
             actual: 1025,
             limit: 1024,
         }),
         "decode must reject payload_len=1025 exceeding tight max=1024"
-    );
+    )?;
     Ok(())
 }
 
@@ -1148,12 +1189,12 @@ fn decode_accepts_payload_len_exactly_at_tight_max_bound() -> Result<(), String>
     .map_err(err)?;
 
     let result = IpcFrameHeader::decode(&header_bytes, tight_max);
-    assert!(
+    ensure!(
         result.is_ok(),
         "decode must accept payload_len=1024 at tight max=1024"
-    );
+    )?;
     let decoded = result.map_err(err)?;
-    assert_eq!(decoded.payload_len, 1024);
+    try_assert_eq!(decoded.payload_len, 1024)?;
     Ok(())
 }
 
@@ -1161,19 +1202,22 @@ fn decode_accepts_payload_len_exactly_at_tight_max_bound() -> Result<(), String>
 fn all_11_commands_have_correct_wire_ids_and_roundtrip_from_u16() -> Result<(), String> {
     for &command in &ALL_COMMANDS {
         let wire_id = command.as_u16();
-        assert!(
+        ensure!(
             (1..=11).contains(&wire_id),
             "command {:?} has wire ID {} outside 1..=11",
             command,
             wire_id
-        );
+        )?;
 
         let roundtripped = IpcCommand::from_u16(wire_id).map_err(err)?;
-        assert_eq!(
-            roundtripped, command,
+        try_assert_eq!(
+            roundtripped,
+            command,
             "from_u16({}) must return {:?}, got {:?}",
-            wire_id, command, roundtripped
-        );
+            wire_id,
+            command,
+            roundtripped
+        )?;
     }
     Ok(())
 }
@@ -1184,13 +1228,13 @@ fn regression_existing_roundtrip_macro_flag_values_rejected_at_decode() -> Resul
         let header = IpcFrameHeader::new(*command, 0x0000, 0, 0);
         let encoded = header.encode().map_err(err)?;
         let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT).map_err(err)?;
-        assert_eq!(decoded.command, *command);
-        assert_eq!(decoded.flags, 0x0000);
+        try_assert_eq!(decoded.command, *command)?;
+        try_assert_eq!(decoded.flags, 0x0000)?;
 
         for &flags in &[0xABCD_u16, 0xFFFF] {
             let header = IpcFrameHeader::new(*command, flags, 0, 0);
             let encoded = header.encode().map_err(err)?;
-            assert_eq!(
+            try_assert_eq!(
                 IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT),
                 Err(IpcError::ReservedBitsSet {
                     command: *command,
@@ -1200,7 +1244,7 @@ fn regression_existing_roundtrip_macro_flag_values_rejected_at_decode() -> Resul
                 "flags={:#06x} must be rejected for {:?}",
                 flags,
                 command
-            );
+            )?;
         }
     }
     Ok(())
@@ -1210,14 +1254,14 @@ fn regression_existing_roundtrip_macro_flag_values_rejected_at_decode() -> Resul
 fn regression_complete_action_with_flags_0x_abcd_rejected_at_decode() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::CompleteAction, 0xABCD, 0x1234_5678_9ABC_DEF0, 8);
     let encoded = header.encode().map_err(err)?;
-    assert_eq!(
+    try_assert_eq!(
         IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT),
         Err(IpcError::ReservedBitsSet {
             command: IpcCommand::CompleteAction,
             actual: 0xABCD,
             reserved_mask: 0xFF00,
         })
-    );
+    )?;
     Ok(())
 }
 
@@ -1225,14 +1269,14 @@ fn regression_complete_action_with_flags_0x_abcd_rejected_at_decode() -> Result<
 fn regression_submit_run_with_flags_0x_abcd_rejected_at_decode() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::SubmitRun, 0xABCD, 999, 10);
     let encoded = header.encode().map_err(err)?;
-    assert_eq!(
+    try_assert_eq!(
         IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT),
         Err(IpcError::ReservedBitsSet {
             command: IpcCommand::SubmitRun,
             actual: 0xABCD,
             reserved_mask: 0xFF00,
         })
-    );
+    )?;
     Ok(())
 }
 
@@ -1329,11 +1373,11 @@ fn flag_matrix_all_11_commands_all_classes_decode_as_expected() -> Result<(), St
                                 command, case.flags, case.label, e
                             )
                         })?;
-                    assert_eq!(decoded.command, *command);
-                    assert_eq!(decoded.flags, case.flags);
+                    try_assert_eq!(decoded.command, *command)?;
+                    try_assert_eq!(decoded.flags, case.flags)?;
                 }
                 "invalid_low" => {
-                    assert_eq!(
+                    try_assert_eq!(
                         IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT),
                         Err(IpcError::InvalidCommandFlags {
                             command: *command,
@@ -1343,10 +1387,10 @@ fn flag_matrix_all_11_commands_all_classes_decode_as_expected() -> Result<(), St
                         command,
                         case.flags,
                         case.label
-                    );
+                    )?;
                 }
                 _ => {
-                    assert_eq!(
+                    try_assert_eq!(
                         IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT),
                         Err(IpcError::ReservedBitsSet {
                             command: *command,
@@ -1357,7 +1401,7 @@ fn flag_matrix_all_11_commands_all_classes_decode_as_expected() -> Result<(), St
                         command,
                         case.flags,
                         case.label
-                    );
+                    )?;
                 }
             }
         }

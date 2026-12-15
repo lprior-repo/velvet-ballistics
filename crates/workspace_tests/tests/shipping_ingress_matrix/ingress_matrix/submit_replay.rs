@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 #[test]
 fn binary_ipc_submit_health_shutdown_and_cold_replay() -> TestResult {
@@ -41,16 +43,16 @@ fn binary_ipc_submit_health_shutdown_and_cold_replay() -> TestResult {
         client.flush()?;
         let (header, response) =
             read_response(&mut server, &mut open.runtime, &mut resolver, &mut client)?;
-        assert_eq!(header.correlation, correlation);
-        assert_eq!(header.command, command);
-        assert_eq!(
+        try_assert_eq!(header.correlation, correlation)?;
+        try_assert_eq!(header.command, command)?;
+        try_assert_eq!(
             response,
             Some(IpcResponse::AcceptedRun { run_id: run.get() })
-        );
+        )?;
         tick_until_terminal(&mut open.runtime, run, 64)?;
     }
-    assert_eq!(resolver.calls, 2);
-    assert_eq!(open.runtime.counters_snapshot().runs_completed, 2);
+    try_assert_eq!(resolver.calls, 2)?;
+    try_assert_eq!(open.runtime.counters_snapshot().runs_completed, 2)?;
 
     for (command, correlation, expected) in [
         (IpcCommand::Health, 0x9001, IpcResponse::Healthy),
@@ -60,8 +62,8 @@ fn binary_ipc_submit_health_shutdown_and_cold_replay() -> TestResult {
         client.flush()?;
         let (header, response) =
             read_response(&mut server, &mut open.runtime, &mut resolver, &mut client)?;
-        assert_eq!(header.correlation, correlation);
-        assert_eq!(response, Some(expected));
+        try_assert_eq!(header.correlation, correlation)?;
+        try_assert_eq!(response, Some(expected))?;
     }
 
     drop(client);
@@ -72,20 +74,20 @@ fn binary_ipc_submit_health_shutdown_and_cold_replay() -> TestResult {
     for run in [run_a, run_b] {
         let durable = events(&open.journal, run)?;
         let result = terminal(&durable, run)?;
-        assert_eq!(result.value, SlotValue::I64(42));
-        assert_eq!(result.taint, Taint::Clean);
+        try_assert_eq!(result.value, SlotValue::I64(42))?;
+        try_assert_eq!(result.taint, Taint::Clean)?;
         match open.runtime.recover_product(run)? {
             vb_runtime::recovery::RuntimeRecoveryProduct::CannotResume(product) => {
-                assert_eq!(product.reason(), "terminal_state");
+                try_assert_eq!(product.reason(), "terminal_state")?;
             }
             other => return Err(format!("completed IPC run recovered as {other:?}").into()),
         }
-        assert_eq!(
+        try_assert_eq!(
             open.runtime.recover_and_resume(run),
             Err(vb_runtime::RuntimeError::RecoveryCannotResume {
                 reason: String::from("terminal_state"),
             })
-        );
+        )?;
     }
     Ok(())
 }

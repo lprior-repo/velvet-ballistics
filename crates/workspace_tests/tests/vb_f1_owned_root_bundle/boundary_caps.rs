@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{TestResult, checkpoint, fixture};
 use vb_core::ids::{SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::root_bundle::{OwnedRootBundle, OwnedRootBundleError};
@@ -42,8 +44,8 @@ fn zero_slot_workflow_cap_mismatch() -> TestResult<()> {
             checkpoint_cap,
             workflow_max_slots,
         } => {
-            assert_eq!(checkpoint_cap, 0);
-            assert_eq!(workflow_max_slots, 0);
+            try_assert_eq!(checkpoint_cap, 0)?;
+            try_assert_eq!(workflow_max_slots, 0)?;
         }
         other => return Err(format!("unexpected error: {:?}", other).into()),
     }
@@ -57,8 +59,8 @@ fn zero_slot_workflow_cap_mismatch() -> TestResult<()> {
             checkpoint_cap,
             workflow_max_slots,
         } => {
-            assert_eq!(checkpoint_cap, 1);
-            assert_eq!(workflow_max_slots, 0);
+            try_assert_eq!(checkpoint_cap, 1)?;
+            try_assert_eq!(workflow_max_slots, 0)?;
         }
         other => return Err(format!("unexpected error: {:?}", other).into()),
     }
@@ -94,8 +96,8 @@ fn arena_limit_65536_symbols() -> TestResult<()> {
     let err = result.err().ok_or("expected error")?;
     match err {
         OwnedRootBundleError::ArenaLimit { count, limit } => {
-            assert_eq!(count, 65536);
-            assert_eq!(limit, 65535);
+            try_assert_eq!(count, 65536)?;
+            try_assert_eq!(limit, 65535)?;
         }
         other => return Err(format!("unexpected error: {:?}", other).into()),
     }
@@ -112,13 +114,13 @@ fn empty_roots_checkpoint_accepted() -> TestResult<()> {
     let bundle = OwnedRootBundle::new(roots, cp, &wf)?;
 
     let original_roots: Box<[(SlotIdx, SlotValue, Taint)]> = Box::from([]);
-    assert_eq!(bundle.roots(), original_roots.as_ref());
+    try_assert_eq!(bundle.roots(), original_roots.as_ref())?;
 
     let original_cp = checkpoint(8);
-    assert_eq!(bundle.checkpoint(), &original_cp);
+    try_assert_eq!(bundle.checkpoint(), &original_cp)?;
 
-    assert_eq!(bundle.input_slots(), wf.input_slots());
-    assert!(bundle.matches_workflow(&wf));
+    try_assert_eq!(bundle.input_slots(), wf.input_slots())?;
+    ensure!(bundle.matches_workflow(&wf))?;
 
     Ok(())
 }

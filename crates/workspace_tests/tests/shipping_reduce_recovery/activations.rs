@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{CompiledNodeKind, SlotIdx, SlotValue, StepIdx, Taint};
 
 use super::support::{TWO, TestResult, compile, drive, finish_result, slots};
@@ -35,24 +37,24 @@ fn source_reduce_two_sequential_activations_match_live_and_replay() -> TestResul
     frame.write_slot_with_taint(second_source, SlotValue::List(second), Taint::Clean)?;
     let mut evidence = EvidenceCollector::new();
     let signal = drive(&workflow, &mut frame, &mut store, 128, &mut evidence)?;
-    assert!(
+    ensure!(
         matches!(signal, RuntimeSignal::Finished(SlotValue::I64(1))),
         "signal: {signal:?}"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         frame.read_slot(finish_result(&workflow)?),
         Ok(&SlotValue::I64(1))
-    );
+    )?;
     let live_slots = slots(&frame)?;
 
     let mut replay_frame = super::support::restore_frame(frame.checkpoint_v1())?;
     let mut replay_store = super::support::restore_store(store.checkpoint_v1())?;
     super::support::replay(&workflow, &mut replay_frame, &mut replay_store)?;
-    assert_eq!(replay_frame.pc(), frame.pc());
-    assert_eq!(slots(&replay_frame)?, live_slots);
-    assert_eq!(
+    try_assert_eq!(replay_frame.pc(), frame.pc())?;
+    try_assert_eq!(slots(&replay_frame)?, live_slots)?;
+    try_assert_eq!(
         replay_frame.read_slot(finish_result(&workflow)?),
         Ok(&SlotValue::I64(1))
-    );
+    )?;
     Ok(())
 }

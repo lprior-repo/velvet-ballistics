@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use serde_json::{Value, from_value, to_value};
 use vb_core::budget::AggregateResourceBudget;
 use vb_core::capability::CapabilitySet;
@@ -83,10 +85,10 @@ fn current_human_record_roundtrips_all_ten_fields() -> Result<(), String> {
 
     let decoded: RunAdmission =
         from_value(value).map_err(|e| format!("deserialize failed: {e}"))?;
-    assert_eq!(decoded, original);
-    assert!(matches!(decoded.input_digest(), RunInputBinding::Digest(_)));
-    assert!(decoded.budget().is_some());
-    assert!(matches!(decoded.policy_pin(), RunPolicyPin::Pinned(_)));
+    try_assert_eq!(decoded, original)?;
+    ensure!(matches!(decoded.input_digest(), RunInputBinding::Digest(_)))?;
+    ensure!(decoded.budget().is_some())?;
+    ensure!(matches!(decoded.policy_pin(), RunPolicyPin::Pinned(_)))?;
     Ok(())
 }
 
@@ -100,13 +102,13 @@ fn current_human_record_roundtrips_bound_input_digest() -> Result<(), String> {
 
     let decoded: RunAdmission =
         from_value(value).map_err(|e| format!("deserialize failed: {e}"))?;
-    assert_eq!(decoded.input_digest(), binding);
+    try_assert_eq!(decoded.input_digest(), binding)?;
     let encoded = to_value(&decoded).map_err(|e| format!("re-serialize failed: {e}"))?;
     let roundtripped: RunAdmission =
         from_value(encoded).map_err(|e| format!("second deserialize failed: {e}"))?;
-    assert_eq!(roundtripped, decoded);
-    assert!(roundtripped.budget().is_some());
-    assert!(matches!(roundtripped.policy_pin(), RunPolicyPin::Pinned(_)));
+    try_assert_eq!(roundtripped, decoded)?;
+    ensure!(roundtripped.budget().is_some())?;
+    ensure!(matches!(roundtripped.policy_pin(), RunPolicyPin::Pinned(_)))?;
     Ok(())
 }
 
@@ -120,7 +122,7 @@ fn human_record_without_input_digest_is_rejected() -> Result<(), String> {
         Ok(_) => return Err(String::from("missing required input_digest was accepted")),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("input_digest"));
+    ensure!(error.to_string().contains("input_digest"))?;
     Ok(())
 }
 
@@ -134,6 +136,6 @@ fn human_record_without_idempotency_evidence_is_rejected() -> Result<(), String>
         Ok(_) => return Err(String::from("missing idempotency_attested was accepted")),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("idempotency_attested"));
+    ensure!(error.to_string().contains("idempotency_attested"))?;
     Ok(())
 }

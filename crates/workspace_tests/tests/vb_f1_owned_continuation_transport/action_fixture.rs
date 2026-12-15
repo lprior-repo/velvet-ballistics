@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::{Fixture, ROOT, TestResult};
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::{InputSlotKind, SlotIdx, SlotValue, StepIdx, Taint, WorkflowDigest, new_run_frame};
@@ -81,7 +83,7 @@ pub(super) fn guard_slot(workflow: &vb_core::CompiledWorkflow) -> TestResult<Slo
         .iter()
         .filter(|input| input.kind == InputSlotKind::Bool)
         .collect();
-    assert_eq!(flags.len(), 1);
+    try_assert_eq!(flags.len(), 1)?;
     Ok(flags.first().ok_or("guard input missing")?.slot)
 }
 
@@ -90,11 +92,11 @@ pub(super) fn at_cut(after: bool) -> TestResult<Fixture> {
     let original_ir = fixture.state.workflow.to_parts();
     let steps = if after { 12 } else { 11 };
     let (signal, events) = super::support::drive(&mut fixture.state, steps)?;
-    assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
-    assert_eq!(fixture.state.frame.executed(), steps);
-    assert_eq!(fixture.source.source, SOURCE.as_bytes());
+    try_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted)?;
+    try_assert_eq!(fixture.state.frame.executed(), steps)?;
+    try_assert_eq!(fixture.source.source, SOURCE.as_bytes())?;
     super::action_evidence::cut(&fixture, &events, after)?;
-    assert_eq!(fixture.state.workflow.to_parts(), original_ir);
+    try_assert_eq!(fixture.state.workflow.to_parts(), original_ir)?;
     Ok(fixture)
 }
 
@@ -106,14 +108,14 @@ fn real_guarded_do_is_reachable_and_dispatches_without_fabricated_completion() -
     let RuntimeSignal::AwaitingAction(ticket) = signal else {
         return Err("true source branch did not dispatch its real action".into());
     };
-    assert_eq!(ticket.action, vb_core::ActionId::new(0));
-    assert_eq!(ticket.step, ACTION);
-    assert_eq!(ticket.run, fixture.expected.run);
-    assert_eq!(ticket.run_attempt, fixture.expected.run_attempt.get());
-    assert_eq!(ticket.attempt, 1);
-    assert_eq!(fixture.state.frame.pc(), ACTION);
-    assert_eq!(events.len(), 3);
-    assert_eq!(fixture.state.workflow.to_parts(), original_ir);
+    try_assert_eq!(ticket.action, vb_core::ActionId::new(0))?;
+    try_assert_eq!(ticket.step, ACTION)?;
+    try_assert_eq!(ticket.run, fixture.expected.run)?;
+    try_assert_eq!(ticket.run_attempt, fixture.expected.run_attempt.get())?;
+    try_assert_eq!(ticket.attempt, 1)?;
+    try_assert_eq!(fixture.state.frame.pc(), ACTION)?;
+    try_assert_eq!(events.len(), 3)?;
+    try_assert_eq!(fixture.state.workflow.to_parts(), original_ir)?;
     let error = RunContinuationV1::capture_transport(
         &fixture.state,
         &fixture.authority()?,
@@ -121,11 +123,11 @@ fn real_guarded_do_is_reachable_and_dispatches_without_fabricated_completion() -
     )
     .err()
     .ok_or("in-flight action was accepted as quiescent")?;
-    assert!(matches!(
+    ensure!(matches!(
         error.failure,
         TransportFailure::Strong(ref strong) if matches!(**strong, RunContinuationError::InFlight)
-    ));
-    assert!(!error.strong_decode_started);
+    ))?;
+    ensure!(!error.strong_decode_started)?;
     Ok(())
 }
 
@@ -140,17 +142,17 @@ fn real_contract_fixture_matches_ordinary_transport_at_both_actual_cuts() -> Tes
             &authority,
             super::golden::limits(1_048_576)?,
         )?;
-        assert_eq!(bounded.as_bytes(), ordinary.to_bytes()?);
+        try_assert_eq!(bounded.as_bytes(), ordinary.to_bytes()?)?;
         let (decoded, _) = RunContinuationV1::from_transport_bytes(
             bounded.as_bytes(),
             &authority,
             super::golden::limits(1_048_576)?,
         )?;
-        assert_eq!(decoded.digest(), ordinary.digest());
+        try_assert_eq!(decoded.digest(), ordinary.digest())?;
         let restored = decoded.restore(authority)?;
-        assert_eq!(restored.frame, fixture.state.frame);
-        assert_eq!(restored.store, fixture.state.store);
-        assert_eq!(restored.action_contracts, fixture.state.action_contracts);
+        try_assert_eq!(restored.frame, fixture.state.frame)?;
+        try_assert_eq!(restored.store, fixture.state.store)?;
+        try_assert_eq!(restored.action_contracts, fixture.state.action_contracts)?;
     }
     Ok(())
 }

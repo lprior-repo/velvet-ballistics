@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::support::{BODY, FINAL, SourceRun, source};
 use vb_core::{CoreError, EngineError, SlotValue, StepState, Taint};
 use vb_runtime::engine::{EvidenceEvent, RuntimeEngineError};
@@ -38,17 +40,17 @@ fn assert_limit(max: u32, values: &[SlotValue], taint: Taint) -> Result<(), Stri
         other => return Err(format!("second slot wrong: {other:?}")),
     }
     for slot in [layout.item, layout.cursor, layout.output] {
-        assert_eq!(
+        try_assert_eq!(
             run.frame.read_slot(slot),
             Err(CoreError::SlotUninitialized { slot })
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             run.frame.read_taint(slot),
             Err(CoreError::SlotUninitialized { slot })
-        );
+        )?;
     }
-    assert_eq!(run.frame.read_slot(layout.anchor), Ok(&SlotValue::I64(42)));
-    assert_eq!(run.frame.read_taint(layout.anchor), Ok(Taint::Clean));
+    try_assert_eq!(run.frame.read_slot(layout.anchor), Ok(&SlotValue::I64(42)))?;
+    try_assert_eq!(run.frame.read_taint(layout.anchor), Ok(Taint::Clean))?;
     let SlotValue::List(accumulator) = *run
         .frame
         .read_slot(layout.accumulator)
@@ -56,23 +58,23 @@ fn assert_limit(max: u32, values: &[SlotValue], taint: Taint) -> Result<(), Stri
     else {
         return Err("missing initialized accumulator".into());
     };
-    assert_eq!(
+    try_assert_eq!(
         run.store.list(accumulator).map_err(|e| format!("{e:?}"))?,
         &[]
-    );
-    assert_eq!(run.frame.read_taint(layout.accumulator), Ok(taint));
-    assert_eq!(
+    )?;
+    try_assert_eq!(run.frame.read_taint(layout.accumulator), Ok(taint))?;
+    try_assert_eq!(
         run.store.list_count(),
         3,
         "Start must not allocate after the limit failure"
-    );
-    assert_eq!(run.frame.step_state(layout.start), Ok(StepState::Failed));
-    assert_eq!(run.frame.pc(), layout.start);
+    )?;
+    try_assert_eq!(run.frame.step_state(layout.start), Ok(StepState::Failed))?;
+    try_assert_eq!(run.frame.pc(), layout.start)?;
     for step in layout.before_start {
-        assert_eq!(run.frame.step_state(step), Ok(StepState::Succeeded));
+        try_assert_eq!(run.frame.step_state(step), Ok(StepState::Succeeded))?;
     }
     for step in layout.body.into_iter().chain(layout.after) {
-        assert_eq!(run.frame.step_state(step), Ok(StepState::Pending));
+        try_assert_eq!(run.frame.step_state(step), Ok(StepState::Pending))?;
     }
     let events = run.evidence.drain();
     let started: Vec<_> = events
@@ -104,7 +106,7 @@ fn assert_limit(max: u32, values: &[SlotValue], taint: Taint) -> Result<(), Stri
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(failed, Vec::new());
+    try_assert_eq!(failed, Vec::new())?;
     let written = events
         .iter()
         .filter_map(|e| match e {
@@ -112,15 +114,15 @@ fn assert_limit(max: u32, values: &[SlotValue], taint: Taint) -> Result<(), Stri
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(
+    try_assert_eq!(
         written,
         vec![layout.anchor, layout.accumulator, layout.accumulator]
-    );
+    )?;
     for e in &events {
-        if let EvidenceEvent::SlotWritten { slot, .. } = e {
-            if *slot == first || *slot == second {
-                return Err("body slot written".to_string());
-            }
+        if let EvidenceEvent::SlotWritten { slot, .. } = e
+            && (*slot == first || *slot == second)
+        {
+            return Err("body slot written".to_string());
         }
     }
     Ok(())

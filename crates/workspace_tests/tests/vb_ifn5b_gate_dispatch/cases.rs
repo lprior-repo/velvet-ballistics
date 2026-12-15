@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -267,13 +269,13 @@ fn assert_no_effect(
     journal: &FjallJournal,
     before: &DispatchSnapshot,
 ) -> TestResult {
-    assert_eq!(adapter.effect_count()?, 0);
-    assert_eq!(adapter.value(scope())?, None);
-    assert_eq!(journal.events_for_run_full(before.run)?, before.events);
-    assert_eq!(
+    try_assert_eq!(adapter.effect_count()?, 0)?;
+    try_assert_eq!(adapter.value(scope())?, None)?;
+    try_assert_eq!(journal.events_for_run_full(before.run)?, before.events)?;
+    try_assert_eq!(
         runtime.lookup_pending_action_ticket(before.run, u64::from(before.ticket.step.get())),
         Some(before.ticket),
-    );
+    )?;
     Ok(())
 }
 

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 fn first_success_plan() -> Result<CompiledWorkflow, String> {
     let n = |id: u16, kind: K, output: Option<u16>, next: Option<u16>| {
@@ -105,12 +107,12 @@ fn checked_first_success_skips_division_failure_in_runtime_and_replay() -> Resul
         1,
     )
     .map_err(|error| format!("checked FirstSuccess runtime: {error:?}"))?;
-    assert_eq!(runtime_result, RuntimeSignal::Finished(SlotValue::I64(42)));
-    assert_eq!(
+    try_assert_eq!(runtime_result, RuntimeSignal::Finished(SlotValue::I64(42)))?;
+    try_assert_eq!(
         run.read_taint(SlotIdx::new(2))
             .map_err(|error| format!("runtime result taint: {error}"))?,
         Taint::Clean
-    );
+    )?;
 
     let mut replay_run = RunFrame::new(
         RunId::new(41_705),
@@ -144,21 +146,21 @@ fn checked_first_success_skips_division_failure_in_runtime_and_replay() -> Resul
             _ => return Err("unexpected FirstSuccess replay action".to_owned()),
         }
     }
-    assert!(
+    ensure!(
         replay_finished,
         "checked FirstSuccess replay did not finish"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         replay_run
             .read_slot(SlotIdx::new(2))
             .map_err(|error| format!("replay result: {error}"))?,
         &SlotValue::I64(42)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         replay_run
             .read_taint(SlotIdx::new(2))
             .map_err(|error| format!("replay result taint: {error}"))?,
         Taint::Clean
-    );
+    )?;
     Ok(())
 }

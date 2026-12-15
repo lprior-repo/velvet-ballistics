@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::sync::Arc;
 
 use vb_core::action::{
@@ -96,26 +98,26 @@ fn submit_transitions_run_from_absent_to_initial() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10001);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
 
     tick_count(&mut runtime, 2)?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events
             .iter()
             .any(|e| matches!(e, RuntimeJournalEvent::RunSubmitted { run: r, .. } if *r == run)),
         "journal must contain RunSubmitted event"
-    );
+    )?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_submitted, 1, "run must be submitted");
-    assert_eq!(counters.runs_completed, 1, "run must complete");
+    try_assert_eq!(counters.runs_submitted, 1, "run must be submitted")?;
+    try_assert_eq!(counters.runs_completed, 1, "run must complete")?;
     Ok(())
 }
 
@@ -126,20 +128,20 @@ fn action_suspension_transitions_run_to_resumable() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10002);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events.iter().any(
             |e| matches!(e, RuntimeJournalEvent::ActionScheduledTicket { ticket, input, output, .. }
             if ticket.run == run
@@ -149,14 +151,15 @@ fn action_suspension_transitions_run_to_resumable() -> Result<(), String> {
                 && *output == SlotIdx::new(1))
         ),
         "journal must contain ActionScheduled event for step 0"
-    );
+    )?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_submitted, 1, "must be submitted");
-    assert_eq!(
-        counters.runs_completed, 0,
+    try_assert_eq!(counters.runs_submitted, 1, "must be submitted")?;
+    try_assert_eq!(
+        counters.runs_completed,
+        0,
         "must NOT complete until action completes"
-    );
+    )?;
     Ok(())
 }
 
@@ -167,38 +170,38 @@ fn action_completion_transitions_run_from_resumable_to_finished() -> Result<(), 
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10003);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.complete_action_with_output(
             action_ticket(&runtime, run)?,
             action_output(SlotValue::I64(42))?,
         ),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_completed, 1, "run must complete after action");
-    assert_eq!(counters.runs_failed, 0, "run must NOT be failed");
+    try_assert_eq!(counters.runs_completed, 1, "run must complete after action")?;
+    try_assert_eq!(counters.runs_failed, 0, "run must NOT be failed")?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events
             .iter()
             .any(|e| matches!(e, RuntimeJournalEvent::RunFinished { run: r, .. } if *r == run)),
         "journal must contain RunFinished event"
-    );
+    )?;
     Ok(())
 }
 
@@ -209,14 +212,14 @@ fn fail_action_transitions_run_to_failed() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10004);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let failure = ActionFailure {
@@ -226,25 +229,25 @@ fn fail_action_transitions_run_to_failed() -> Result<(), String> {
         detail: None,
         encoded_len: 0,
     };
-    assert_eq!(
+    try_assert_eq!(
         runtime.fail_action(action_ticket(&runtime, run)?, failure),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_failed, 1, "run must be failed");
-    assert_eq!(counters.runs_completed, 0, "run must NOT be completed");
+    try_assert_eq!(counters.runs_failed, 1, "run must be failed")?;
+    try_assert_eq!(counters.runs_completed, 0, "run must NOT be completed")?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events
             .iter()
             .any(|e| matches!(e, RuntimeJournalEvent::RunFailed { run: r, .. } if *r == run)),
         "journal must contain RunFailed event"
-    );
+    )?;
     Ok(())
 }
 
@@ -255,38 +258,40 @@ fn cancel_run_transitions_run_to_failed() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10005);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
-    assert_eq!(runtime.cancel_run(run), Ok(()));
+    try_assert_eq!(runtime.cancel_run(run), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(
-        counters.runs_failed, 1,
+    try_assert_eq!(
+        counters.runs_failed,
+        1,
         "cancelled run must be counted as failed"
-    );
-    assert_eq!(
-        counters.runs_completed, 0,
+    )?;
+    try_assert_eq!(
+        counters.runs_completed,
+        0,
         "cancelled run must NOT be completed"
-    );
+    )?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events
             .iter()
             .any(|e| matches!(e, RuntimeJournalEvent::RunCancelled { run: r, .. } if *r == run)),
         "journal must contain RunCancelled event"
-    );
+    )?;
     Ok(())
 }
 
@@ -296,20 +301,20 @@ fn terminal_state_is_final_no_further_transitions() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(10006);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.snapshot_run(run, 1),
         Ok(InspectResponse::NotFound {
             run,
             correlation: 1
         }),
         "run should be terminal (NotFound)"
-    );
+    )?;
 
     let counters_before = runtime.counters_snapshot();
     for _ in 0..5 {
@@ -319,14 +324,16 @@ fn terminal_state_is_final_no_further_transitions() -> Result<(), String> {
     }
     let counters_after = runtime.counters_snapshot();
 
-    assert_eq!(
-        counters_before.runs_completed, counters_after.runs_completed,
+    try_assert_eq!(
+        counters_before.runs_completed,
+        counters_after.runs_completed,
         "completed counter must not change after terminal state"
-    );
-    assert_eq!(
-        counters_before.runs_failed, counters_after.runs_failed,
+    )?;
+    try_assert_eq!(
+        counters_before.runs_failed,
+        counters_after.runs_failed,
         "failed counter must not change after terminal state"
-    );
+    )?;
     Ok(())
 }
 
@@ -337,21 +344,21 @@ fn submit_lifecycle_event_recorded_before_tick() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20001);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events
             .iter()
             .any(|e| matches!(e, RuntimeJournalEvent::RunSubmitted { run: r, .. } if *r == run)),
         "RunSubmitted must be journaled when the queued submit is processed"
-    );
+    )?;
     Ok(())
 }
 
@@ -362,20 +369,20 @@ fn action_scheduled_lifecycle_event_recorded() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20002);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events.iter().any(
             |e| matches!(e, RuntimeJournalEvent::ActionScheduledTicket { ticket, input, output, .. }
             if ticket.run == run
@@ -385,7 +392,7 @@ fn action_scheduled_lifecycle_event_recorded() -> Result<(), String> {
                 && *output == SlotIdx::new(1))
         ),
         "ActionScheduled must be journaled for action_id=7, step=0"
-    );
+    )?;
     Ok(())
 }
 
@@ -396,26 +403,26 @@ fn step_started_lifecycle_event_recorded() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20003);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events.iter().any(
             |e| matches!(e, RuntimeJournalEvent::StepStarted { run: r, step, .. }
             if *r == run && *step == StepIdx::ZERO)
         ),
         "StepStarted must be journaled for step 0"
-    );
+    )?;
     Ok(())
 }
 
@@ -426,21 +433,21 @@ fn run_finished_lifecycle_event_recorded() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20004);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events
             .iter()
             .any(|e| matches!(e, RuntimeJournalEvent::RunFinished { run: r, .. } if *r == run)),
         "RunFinished must be journaled on completion"
-    );
+    )?;
     Ok(())
 }
 
@@ -451,14 +458,14 @@ fn run_failed_lifecycle_event_recorded() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(20005);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let failure = ActionFailure {
@@ -468,21 +475,21 @@ fn run_failed_lifecycle_event_recorded() -> Result<(), String> {
         detail: None,
         encoded_len: 0,
     };
-    assert_eq!(
+    try_assert_eq!(
         runtime.fail_action(action_ticket(&runtime, run)?, failure),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events
             .iter()
             .any(|e| matches!(e, RuntimeJournalEvent::RunFailed { run: r, .. } if *r == run)),
         "RunFailed must be journaled on failure"
-    );
+    )?;
     Ok(())
 }
 
@@ -492,22 +499,22 @@ fn frame_released_on_run_finish() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30001);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.snapshot_run(run, 1),
         Ok(InspectResponse::NotFound {
             run,
             correlation: 1
         })
-    );
+    )?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_completed, 1, "run must be completed");
+    try_assert_eq!(counters.runs_completed, 1, "run must be completed")?;
     Ok(())
 }
 
@@ -517,14 +524,14 @@ fn pending_timers_cleaned_up_on_run_finish() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30002);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_completed, 1, "run must complete cleanly");
+    try_assert_eq!(counters.runs_completed, 1, "run must complete cleanly")?;
     Ok(())
 }
 
@@ -533,33 +540,35 @@ fn counters_updated_on_submit() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(30010), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(30011), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(30012), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
 
     let before_tick = runtime.counters_snapshot();
-    assert_eq!(
-        before_tick.runs_submitted, 0,
+    try_assert_eq!(
+        before_tick.runs_submitted,
+        0,
         "queued submissions are not counted before tick processing"
-    );
+    )?;
 
     tick_count(&mut runtime, 3)?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_submitted, 3, "three runs must be processed");
-    assert_eq!(
-        counters.runs_completed, 3,
+    try_assert_eq!(counters.runs_submitted, 3, "three runs must be processed")?;
+    try_assert_eq!(
+        counters.runs_completed,
+        3,
         "finished workflows complete during submit tick processing"
-    );
+    )?;
     Ok(())
 }
 
@@ -568,20 +577,20 @@ fn counters_updated_on_completion() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(30020), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(30021), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_submitted, 2, "two runs submitted");
-    assert_eq!(counters.runs_completed, 2, "two runs completed");
-    assert_eq!(counters.runs_failed, 0, "no failures");
+    try_assert_eq!(counters.runs_submitted, 2, "two runs submitted")?;
+    try_assert_eq!(counters.runs_completed, 2, "two runs completed")?;
+    try_assert_eq!(counters.runs_failed, 0, "no failures")?;
     Ok(())
 }
 
@@ -592,14 +601,14 @@ fn counters_updated_on_failure() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30030);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let failure = ActionFailure {
@@ -609,16 +618,16 @@ fn counters_updated_on_failure() -> Result<(), String> {
         detail: None,
         encoded_len: 0,
     };
-    assert_eq!(
+    try_assert_eq!(
         runtime.fail_action(action_ticket(&runtime, run)?, failure),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_submitted, 1, "one run submitted");
-    assert_eq!(counters.runs_completed, 0, "none completed");
-    assert_eq!(counters.runs_failed, 1, "one run failed");
+    try_assert_eq!(counters.runs_submitted, 1, "one run submitted")?;
+    try_assert_eq!(counters.runs_completed, 0, "none completed")?;
+    try_assert_eq!(counters.runs_failed, 1, "one run failed")?;
     Ok(())
 }
 
@@ -628,19 +637,19 @@ fn trace_events_recorded_for_run_lifecycle() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30040);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let events = runtime
         .list_events(run)
         .map_err(|e| format!("list_events failed: {e:?}"))?;
-    assert!(
+    ensure!(
         !events.is_empty(),
         "trace must not be empty after lifecycle"
-    );
+    )?;
 
     let target_run = run;
     let has_submitted = events
@@ -650,8 +659,8 @@ fn trace_events_recorded_for_run_lifecycle() -> Result<(), String> {
         .iter()
         .any(|e| matches!(e, TraceEvent::RunFinished { run: r } if *r == target_run));
 
-    assert!(has_submitted, "trace must contain RunSubmitted");
-    assert!(has_finished, "trace must contain RunFinished");
+    ensure!(has_submitted, "trace must contain RunSubmitted")?;
+    ensure!(has_finished, "trace must contain RunFinished")?;
     Ok(())
 }
 
@@ -662,28 +671,29 @@ fn shutdown_drains_before_journal_drain() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(30050);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
-    assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
-    assert_eq!(runtime.tick_all(), Ok(false));
+    )?;
+    try_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()))?;
+    try_assert_eq!(runtime.tick_all(), Ok(false))?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(
-        counters.runs_completed, 1,
+    try_assert_eq!(
+        counters.runs_completed,
+        1,
         "run must complete during shutdown drain"
-    );
+    )?;
 
     let events = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
-    assert!(
+    ensure!(
         events
             .iter()
             .any(|e| matches!(e, RuntimeJournalEvent::RunFinished { run: r, .. } if *r == run)),
         "journal must have RunFinished from shutdown drain"
-    );
+    )?;
     Ok(())
 }
 
@@ -693,20 +703,20 @@ fn snapshot_run_returns_not_found_for_finished_run() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(40001);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.snapshot_run(run, 42),
         Ok(InspectResponse::NotFound {
             run,
             correlation: 42
         }),
         "snapshot must return exact NotFound variant"
-    );
+    )?;
     Ok(())
 }
 
@@ -717,28 +727,28 @@ fn snapshot_run_returns_found_with_exact_fields() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(40002);
 
-    assert_eq!(
+    try_assert_eq!(
         submit_action_then_finish(
             &runtime,
             run,
             action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?
         ),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
-    assert_eq!(runtime.inspect_run(run, 99), Ok(()));
+    try_assert_eq!(runtime.inspect_run(run, 99), Ok(()))?;
     tick_and_drain(&mut runtime)?;
 
     match runtime.take_inspect_response(run) {
         Ok(Some(InspectResponse::Found(snap))) => {
-            assert_eq!(snap.run, run, "snap.run must equal run");
-            assert_eq!(snap.correlation, 99, "snap.correlation must be 99");
-            assert_eq!(
+            try_assert_eq!(snap.run, run, "snap.run must equal run")?;
+            try_assert_eq!(snap.correlation, 99, "snap.correlation must be 99")?;
+            try_assert_eq!(
                 snap.pc,
                 StepIdx::ZERO,
                 "snap.pc must be step 0 (action suspended)"
-            );
+            )?;
         }
         other => {
             return Err(format!("expected Found response, got {:?}", other));
@@ -753,10 +763,10 @@ fn counters_return_exact_zero_initially() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_submitted, 0, "runs_submitted must be 0");
-    assert_eq!(counters.runs_completed, 0, "runs_completed must be 0");
-    assert_eq!(counters.runs_failed, 0, "runs_failed must be 0");
-    assert_eq!(counters.steps_executed, 0, "steps_executed must be 0");
+    try_assert_eq!(counters.runs_submitted, 0, "runs_submitted must be 0")?;
+    try_assert_eq!(counters.runs_completed, 0, "runs_completed must be 0")?;
+    try_assert_eq!(counters.runs_failed, 0, "runs_failed must be 0")?;
+    try_assert_eq!(counters.steps_executed, 0, "steps_executed must be 0")?;
     Ok(())
 }
 
@@ -766,7 +776,7 @@ fn tick_all_returns_exact_true_when_alive() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     let result = runtime.tick_all();
-    assert_eq!(result, Ok(true), "tick_all must return Ok(true) when alive");
+    try_assert_eq!(result, Ok(true), "tick_all must return Ok(true) when alive")?;
     Ok(())
 }
 
@@ -775,12 +785,12 @@ fn tick_all_returns_exact_false_after_shutdown() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
-    assert_eq!(
+    try_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()))?;
+    try_assert_eq!(
         runtime.tick_all(),
         Ok(false),
         "tick_all must return Ok(false) after shutdown"
-    );
+    )?;
     Ok(())
 }
 
@@ -797,16 +807,16 @@ fn submit_returns_exact_queue_full_on_full_queue() -> Result<(), String> {
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, config)
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(40010), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(40011), finished_workflow("finished", 0xA1)?),
         Err(vb_runtime::RuntimeError::QueueFull),
         "must return exact QueueFull error variant"
-    );
+    )?;
     Ok(())
 }
 
@@ -816,39 +826,39 @@ fn tick_shard_returns_exact_shard_not_found() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     let result = runtime.tick_shard(99, ShardDirective::Continue);
-    assert!(
+    ensure!(
         matches!(
             result,
             Err(vb_runtime::RuntimeError::ShardNotFound { shard: 99 })
         ),
         "must return exact ShardNotFound {{ shard: 99 }}, got {:?}",
         result
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn runtime_state_is_resumable_is_exact() -> Result<(), String> {
-    assert!(
+    ensure!(
         RuntimeState::Resumable.is_resumable(),
         "Resumable must be resumable"
-    );
-    assert!(
+    )?;
+    ensure!(
         !RuntimeState::Initial.is_resumable(),
         "Initial must NOT be resumable"
-    );
-    assert!(
+    )?;
+    ensure!(
         !RuntimeState::Running.is_resumable(),
         "Running must NOT be resumable"
-    );
-    assert!(
+    )?;
+    ensure!(
         !RuntimeState::Resuming.is_resumable(),
         "Resuming must NOT be resumable (it's a transition state)"
-    );
-    assert!(
+    )?;
+    ensure!(
         !RuntimeState::Failed.is_resumable(),
         "Failed must NOT be resumable"
-    );
+    )?;
     Ok(())
 }
 
@@ -858,20 +868,20 @@ fn shard_directive_continue_processes_one_command() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(50001);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
 
-    assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
+    try_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.snapshot_run(run, 1),
         Ok(InspectResponse::NotFound {
             run,
             correlation: 1
         })
-    );
+    )?;
     Ok(())
 }
 
@@ -881,25 +891,26 @@ fn shard_directive_suspend_preserves_queue() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(50002);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
 
-    assert_eq!(runtime.tick_shard(0, ShardDirective::Suspend), Ok(true));
+    try_assert_eq!(runtime.tick_shard(0, ShardDirective::Suspend), Ok(true))?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(
-        counters.runs_submitted, 0,
+    try_assert_eq!(
+        counters.runs_submitted,
+        0,
         "Suspend must NOT process commands"
-    );
+    )?;
 
-    assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true));
-    assert_eq!(
+    try_assert_eq!(runtime.tick_shard(0, ShardDirective::Continue), Ok(true))?;
+    try_assert_eq!(
         runtime.counters_snapshot().runs_submitted,
         1,
         "Continue must process"
-    );
+    )?;
     Ok(())
 }
 
@@ -909,14 +920,14 @@ fn shard_directive_shutdown_drains_and_returns_false() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     let result = runtime.tick_shard(0, ShardDirective::Shutdown);
-    assert_eq!(result, Ok(false), "Shutdown must return Ok(false)");
+    try_assert_eq!(result, Ok(false), "Shutdown must return Ok(false)")?;
 
     let result2 = runtime.tick_shard(0, ShardDirective::Continue);
-    assert_eq!(
+    try_assert_eq!(
         result2,
         Ok(false),
         "Continue on dead shard must return Ok(false)"
-    );
+    )?;
     Ok(())
 }
 
@@ -926,11 +937,11 @@ fn shard_directive_migrate_to_self_returns_migrate_self() -> Result<(), String> 
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     let result = runtime.tick_shard(0, ShardDirective::Migrate { target: 0 });
-    assert!(
+    ensure!(
         matches!(result, Err(vb_runtime::RuntimeError::MigrateSelf)),
         "Migrate to self must return MigrateSelf, got {:?}",
         result
-    );
+    )?;
     Ok(())
 }
 
@@ -940,14 +951,14 @@ fn shard_directive_migrate_to_invalid_returns_shard_not_found() -> Result<(), St
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
     let result = runtime.tick_shard(0, ShardDirective::Migrate { target: 99 });
-    assert!(
+    ensure!(
         matches!(
             result,
             Err(vb_runtime::RuntimeError::ShardNotFound { shard: 99 })
         ),
         "Migrate to invalid shard must return ShardNotFound, got {:?}",
         result
-    );
+    )?;
     Ok(())
 }
 
@@ -958,8 +969,9 @@ fn shard_directive_cancel_is_unsupported() -> Result<(), String> {
 
     let result = runtime.tick_shard(0, ShardDirective::Cancel);
     match result {
-        Err(vb_runtime::RuntimeError::UnsupportedOperation { operation })
-            if operation == "tick_shard_cancel" => {}
+        Err(vb_runtime::RuntimeError::UnsupportedOperation {
+            operation: "tick_shard_cancel",
+        }) => {}
         other => {
             return Err(format!(
                 "Cancel directive must be UnsupportedOperation, got {:?}",
@@ -977,8 +989,9 @@ fn shard_directive_barrier_is_unsupported() -> Result<(), String> {
 
     let result = runtime.tick_shard(0, ShardDirective::Barrier);
     match result {
-        Err(vb_runtime::RuntimeError::UnsupportedOperation { operation })
-            if operation == "tick_shard_barrier" => {}
+        Err(vb_runtime::RuntimeError::UnsupportedOperation {
+            operation: "tick_shard_barrier",
+        }) => {}
         other => {
             return Err(format!(
                 "Barrier directive must be UnsupportedOperation, got {:?}",
@@ -995,31 +1008,32 @@ fn same_run_id_routes_to_same_shard() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(7);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.snapshot_run(run, 1),
         Ok(InspectResponse::NotFound {
             run,
             correlation: 1
         })
-    );
+    )?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(
-        counters.runs_submitted, 2,
+    try_assert_eq!(
+        counters.runs_submitted,
+        2,
         "same run_id resubmitted successfully"
-    );
+    )?;
     Ok(())
 }
 
@@ -1028,23 +1042,23 @@ fn tick_all_processes_one_command_per_shard() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(3)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(0), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(1), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(2), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
 
-    assert_eq!(runtime.tick_all(), Ok(true));
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_completed, 3, "all 3 runs must complete");
+    try_assert_eq!(counters.runs_completed, 3, "all 3 runs must complete")?;
     Ok(())
 }
 
@@ -1053,12 +1067,12 @@ fn shutdown_processes_all_shards() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(3)?, relaxed_config())
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()));
-    assert_eq!(
+    try_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()))?;
+    try_assert_eq!(
         runtime.tick_all(),
         Ok(false),
         "tick_all returns false when all shards down"
-    );
+    )?;
     Ok(())
 }
 
@@ -1075,27 +1089,27 @@ fn active_runs_tracked_per_shard_independently() -> Result<(), String> {
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count(1)?, config)
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(0), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(1), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_count(&mut runtime, 2)?;
 
     let counters = runtime.counters_snapshot();
-    assert_eq!(counters.runs_completed, 2, "both runs must complete");
+    try_assert_eq!(counters.runs_completed, 2, "both runs must complete")?;
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(2), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         runtime.submit_direct(RunId::new(3), finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
 
     let result = runtime.tick_all();
     match result {
@@ -1115,10 +1129,10 @@ fn trace_events_appear_in_deterministic_order() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(70001);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let events = runtime
@@ -1133,15 +1147,15 @@ fn trace_events_appear_in_deterministic_order() -> Result<(), String> {
         .iter()
         .position(|e| matches!(e, TraceEvent::RunFinished { run: r } if *r == target_run));
 
-    assert!(submit_idx.is_some(), "RunSubmitted must be in trace");
-    assert!(finish_idx.is_some(), "RunFinished must be in trace");
+    ensure!(submit_idx.is_some(), "RunSubmitted must be in trace")?;
+    ensure!(finish_idx.is_some(), "RunFinished must be in trace")?;
 
-    assert!(
+    ensure!(
         submit_idx < finish_idx,
         "RunSubmitted (idx {:?}) must come before RunFinished (idx {:?})",
         submit_idx,
         finish_idx
-    );
+    )?;
     Ok(())
 }
 
@@ -1151,10 +1165,10 @@ fn list_events_is_non_destructive() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(70002);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let first = runtime
@@ -1164,10 +1178,11 @@ fn list_events_is_non_destructive() -> Result<(), String> {
         .list_events(run)
         .map_err(|e| format!("list_events failed: {e:?}"))?;
 
-    assert_eq!(
-        first, second,
+    try_assert_eq!(
+        first,
+        second,
         "list_events must be idempotent (non-destructive)"
-    );
+    )?;
     Ok(())
 }
 
@@ -1177,16 +1192,16 @@ fn drain_trace_removes_events() -> Result<(), String> {
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let run = RunId::new(70003);
 
-    assert_eq!(
+    try_assert_eq!(
         runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
         Ok(())
-    );
+    )?;
     tick_and_drain(&mut runtime)?;
 
     let first = runtime.drain_trace();
-    assert!(!first.is_empty(), "first drain must return events");
+    ensure!(!first.is_empty(), "first drain must return events")?;
 
     let second = runtime.drain_trace();
-    assert!(second.is_empty(), "second drain must be empty");
+    ensure!(second.is_empty(), "second drain must be empty")?;
     Ok(())
 }

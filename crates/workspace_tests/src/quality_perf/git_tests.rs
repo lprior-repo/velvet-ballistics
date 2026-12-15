@@ -4,9 +4,9 @@ use crate::quality_perf::git::validate_commit_format;
 const VALID: &str = "0123456789abcdef0123456789abcdef01234567";
 
 #[test]
-fn validate_commit_format_accepts_full_lowercase_hex() -> Result<()> {
+fn validate_commit_format_accepts_full_lowercase_hex() -> crate::quality_perf::error::Result<()> {
     match validate_commit_format(VALID, "test") {
-        Ok(value) => assert_eq!(value, VALID),
+        Ok(value) => velvet_ballistics_workspace_tests::try_assert_eq!(value, VALID)?,
         Err(error) => bail!("expected valid commit accepted: {error}"),
     }
     Ok(())

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 use serde::Serialize;
 use vb_storage::{JournalError, JournalEvent, RecordKind, decode_record, encode_record};
@@ -12,10 +14,10 @@ impl Serialize for MustNotTraverse {
 #[test]
 fn direct_serde_and_generic_codec_cannot_bypass_context() -> TestResult {
     let carrier = event(2)?;
-    assert_eq!(carrier.attempt(), Some(2));
-    assert!(postcard::to_allocvec(&carrier).is_err());
-    assert!(postcard::from_bytes::<JournalEvent>(&[43]).is_err());
-    assert!(matches!(
+    try_assert_eq!(carrier.attempt(), Some(2))?;
+    ensure!(postcard::to_allocvec(&carrier).is_err())?;
+    ensure!(postcard::from_bytes::<JournalEvent>(&[43]).is_err())?;
+    ensure!(matches!(
         encode_record(
             vb_storage::MAGIC_JOURNAL_EVENT,
             RecordKind::RunContinuation,
@@ -24,16 +26,16 @@ fn direct_serde_and_generic_codec_cannot_bypass_context() -> TestResult {
             1_048_576
         ),
         Err(JournalError::InvalidEvent)
-    ));
+    ))?;
     let mut raw = envelope(&[43, 1, 17, 2], 2)?;
     *raw.last_mut().ok_or("payload")? ^= 1;
-    assert!(matches!(
+    ensure!(matches!(
         decode_record::<JournalEvent>(&raw, vb_storage::MAGIC_JOURNAL_EVENT, 1_048_576),
         Err(JournalError::InvalidEvent)
-    ));
+    ))?;
     let mut huge = vec![43];
     huge.extend_from_slice(&[255; 128]);
-    assert!(postcard::from_bytes::<JournalEvent>(&huge).is_err());
+    ensure!(postcard::from_bytes::<JournalEvent>(&huge).is_err())?;
     Ok(())
 }
 
@@ -41,7 +43,7 @@ fn direct_serde_and_generic_codec_cannot_bypass_context() -> TestResult {
 fn owning_event_clone_shares_opaque_storage_and_keeps_attempt_two() -> TestResult {
     let carrier = event(2)?;
     let copy = carrier.clone();
-    assert_eq!(copy, carrier);
+    try_assert_eq!(copy, carrier)?;
     let (
         JournalEvent::RunContinuation { carrier: first },
         JournalEvent::RunContinuation { carrier: second },
@@ -49,12 +51,12 @@ fn owning_event_clone_shares_opaque_storage_and_keeps_attempt_two() -> TestResul
     else {
         return Err("wrong event".into());
     };
-    assert!(std::ptr::eq(
+    ensure!(std::ptr::eq(
         first.component().as_ptr(),
         second.component().as_ptr()
-    ));
-    assert_eq!(first.header().actual_attempt(), 2);
-    assert_eq!(carrier.attempt(), Some(2));
-    assert!(carrier.is_valid());
+    ))?;
+    try_assert_eq!(first.header().actual_attempt(), 2)?;
+    try_assert_eq!(carrier.attempt(), Some(2))?;
+    ensure!(carrier.is_valid())?;
     Ok(())
 }

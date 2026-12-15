@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_core::{CapabilitySet, EngineError, RunFrame, StepBudget, StepState, Taint, ValueStore};
 use vb_runtime::engine::{
@@ -42,43 +44,43 @@ fn check(family: u8, executed: u64) -> TestResult {
         1,
     );
     if executed == u64::MAX {
-        assert!(matches!(
+        ensure!(matches!(
             result,
             Err(RuntimeEngineError::Core(EngineError::StepCounterOverflow))
-        ));
-        assert_eq!(run.initialized_slots()?, before);
-        assert_eq!(store.checkpoint_v1(), before_store);
-        assert_eq!(run.parallel_in_flight(), 0);
-        assert_eq!(run.executed(), u64::MAX);
-        assert_eq!(run.pc(), node.routing.error.handler().ok_or("handler")?);
-        assert_eq!(run.step_state(start)?, StepState::Failed);
-        assert_eq!(
+        ))?;
+        try_assert_eq!(run.initialized_slots()?, before)?;
+        try_assert_eq!(store.checkpoint_v1(), before_store)?;
+        try_assert_eq!(run.parallel_in_flight(), 0)?;
+        try_assert_eq!(run.executed(), u64::MAX)?;
+        try_assert_eq!(run.pc(), node.routing.error.handler().ok_or("handler")?)?;
+        try_assert_eq!(run.step_state(start)?, StepState::Failed)?;
+        try_assert_eq!(
             evidence.drain(),
             vec![EvidenceEvent::StepStarted { step: start }]
-        );
+        )?;
     } else {
-        assert_eq!(result?, RuntimeSignal::StepBudgetExhausted);
-        assert_eq!(run.executed(), u64::MAX);
-        assert_eq!(run.step_state(start)?, StepState::Succeeded);
-        assert_eq!(
+        try_assert_eq!(result?, RuntimeSignal::StepBudgetExhausted)?;
+        try_assert_eq!(run.executed(), u64::MAX)?;
+        try_assert_eq!(run.step_state(start)?, StepState::Succeeded)?;
+        try_assert_eq!(
             run.read_slot(SlotIdx::new(2))?,
             &SlotValue::List(vb_core::ListId::new(1))
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             run.read_taint(SlotIdx::new(2))?,
             if family == 2 {
                 Taint::Clean
             } else {
                 Taint::Secret
             }
-        );
+        )?;
         let expected = match node.kind {
             K::ForEachStart { body, .. } | K::ReduceStart { body, .. } => body,
             K::TogetherStart { ref branches, .. } => *branches.first().ok_or("branch")?,
             _ => return Err("start kind".into()),
         };
-        assert_eq!(run.pc(), expected);
-        assert_eq!(run.parallel_in_flight(), if family == 2 { 1 } else { 0 });
+        try_assert_eq!(run.pc(), expected)?;
+        try_assert_eq!(run.parallel_in_flight(), if family == 2 { 1 } else { 0 })?;
     }
     Ok(())
 }

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, RunId, SlotIdx, StepIdx, WorkflowDigest};
@@ -26,8 +28,8 @@ impl AcceptedArtifactStore for ScenarioArtifactStore {
 }
 
 fn accepted_artifact(
-    required_capabilities: Box<[Capability]>,
-    idempotency_actions: Box<[ActionId]>,
+    required_capabilities: &[Capability],
+    idempotency_actions: &[ActionId],
 ) -> Result<AcceptedArtifact, Box<dyn std::error::Error>> {
     let action = required_capabilities
         .first()
@@ -118,7 +120,7 @@ fn accepted_artifact(
 
 #[test]
 fn test_admission_accepts_when_all_verification_gates_pass() -> TestResult {
-    let artifact = accepted_artifact(Box::new([]), Box::new([]))?;
+    let artifact = accepted_artifact(&[], &[])?;
     let digest = artifact.digest;
     let store = ScenarioArtifactStore { artifact };
 
@@ -130,13 +132,13 @@ fn test_admission_accepts_when_all_verification_gates_pass() -> TestResult {
         CapabilitySet::empty(),
     );
 
-    assert!(matches!(
+    ensure!(matches!(
         observed,
         Ok(admission)
             if admission.artifact_digest() == digest
                 && admission.run_id() == RunId::new(101)
                 && admission.policy() == RuntimePolicy::Strict
-    ));
+    ))?;
     Ok(())
 }
 
@@ -146,7 +148,7 @@ fn test_strict_verify_emits_certificate_when_workflow_is_safe() -> TestResult {
     let capability = Capability::new("network.github".into(), action);
     let grants = CapabilitySet::from_grants(Box::new([capability.clone()]));
     let store = ScenarioArtifactStore {
-        artifact: accepted_artifact(Box::new([capability]), Box::new([action]))?,
+        artifact: accepted_artifact(&[capability], &[action])?,
     };
     let digest = store.artifact.digest;
 
@@ -158,13 +160,13 @@ fn test_strict_verify_emits_certificate_when_workflow_is_safe() -> TestResult {
         grants.clone(),
     );
 
-    assert!(matches!(
+    ensure!(matches!(
         observed,
         Ok(admission)
             if admission.granted_capabilities() == &grants
                 && admission.idempotency_attested().is_empty()
                 && admission.policy() == RuntimePolicy::Strict
-    ));
+    ))?;
     Ok(())
 }
 
@@ -174,7 +176,7 @@ fn test_admission_rejects_when_capability_missing() -> TestResult {
     let required = Capability::new("filesystem.read".into(), action);
     let granted = CapabilitySet::empty();
     let store = ScenarioArtifactStore {
-        artifact: accepted_artifact(Box::new([required.clone()]), Box::new([]))?,
+        artifact: accepted_artifact(std::slice::from_ref(&required), &[])?,
     };
     let digest = store.artifact.digest;
 
@@ -186,20 +188,20 @@ fn test_admission_rejects_when_capability_missing() -> TestResult {
         granted.clone(),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         observed,
         Err(AdmissionError::CapabilityDenied {
             action,
             required,
             granted,
         })
-    );
+    )?;
     Ok(())
 }
 
 #[test]
 fn test_admission_rejects_when_ir_digest_mismatches_artifact() -> TestResult {
-    let artifact = accepted_artifact(Box::new([]), Box::new([]))?;
+    let artifact = accepted_artifact(&[], &[])?;
     let requested = artifact.digest;
     let found = WorkflowDigest::from_bytes([0xBB; 32]);
     let mut artifact = artifact;
@@ -214,9 +216,9 @@ fn test_admission_rejects_when_ir_digest_mismatches_artifact() -> TestResult {
         CapabilitySet::empty(),
     );
 
-    assert_eq!(
+    try_assert_eq!(
         observed,
         Err(AdmissionError::ArtifactDigestMismatch { requested, found })
-    );
+    )?;
     Ok(())
 }

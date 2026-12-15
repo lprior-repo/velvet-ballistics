@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use velvet_ballistics_workspace_tests::acceptance_catalog::{self};
 use velvet_ballistics_workspace_tests::bdd_runner::{
     BddRunnerError, BddScenarioResult, BddScenarioStatus, BddSuiteResult, ExecutorContext,
@@ -53,10 +55,9 @@ fn test_status_exhaustive_match() {
     let failed = BddScenarioStatus::Failed;
     let not_run = BddScenarioStatus::NotRun;
 
-    match (passed, failed, not_run) {
-        (BddScenarioStatus::Passed, BddScenarioStatus::Failed, BddScenarioStatus::NotRun) => {}
-        _ => {}
-    }
+    if let (BddScenarioStatus::Passed, BddScenarioStatus::Failed, BddScenarioStatus::NotRun) =
+        (passed, failed, not_run)
+    {}
 }
 
 #[test]
@@ -83,12 +84,12 @@ fn test_evidence_bundle_yaml_roundtrip() -> Result<(), Box<dyn std::error::Error
     let yaml_str = serde_yaml::to_string(&original)?;
     let deserialized: BddSuiteResult = serde_yaml::from_str(&yaml_str)?;
 
-    assert_eq!(deserialized.total, original.total);
-    assert_eq!(deserialized.passed, original.passed);
-    assert_eq!(deserialized.failed, original.failed);
-    assert_eq!(deserialized.not_run, original.not_run);
-    assert_eq!(deserialized.linked_bead_id, original.linked_bead_id);
-    assert_eq!(deserialized.scenarios.len(), original_scenarios.len());
+    try_assert_eq!(deserialized.total, original.total)?;
+    try_assert_eq!(deserialized.passed, original.passed)?;
+    try_assert_eq!(deserialized.failed, original.failed)?;
+    try_assert_eq!(deserialized.not_run, original.not_run)?;
+    try_assert_eq!(deserialized.linked_bead_id, original.linked_bead_id)?;
+    try_assert_eq!(deserialized.scenarios.len(), original_scenarios.len())?;
     Ok(())
 }
 
@@ -105,7 +106,7 @@ fn test_scenario_result_yaml_roundtrip() -> Result<(), Box<dyn std::error::Error
     let yaml_str = serde_yaml::to_string(&original)?;
     let deserialized: BddScenarioResult = serde_yaml::from_str(&yaml_str)?;
 
-    assert_eq!(deserialized, original);
+    try_assert_eq!(deserialized, original)?;
     Ok(())
 }
 
@@ -122,7 +123,7 @@ fn test_failed_scenario_serialization_preserves_error() -> Result<(), Box<dyn st
     let yaml_str = serde_yaml::to_string(&original)?;
     let deserialized: BddScenarioResult = serde_yaml::from_str(&yaml_str)?;
 
-    assert_eq!(deserialized.error, original.error);
+    try_assert_eq!(deserialized.error, original.error)?;
     Ok(())
 }
 
@@ -140,7 +141,7 @@ fn test_failed_scenario_carry_error() -> Result<(), Box<dyn std::error::Error>> 
         .error
         .as_deref()
         .ok_or("Failed scenario must carry error field")?;
-    assert!(!err.is_empty(), "error must be non-empty string");
+    ensure!(!err.is_empty(), "error must be non-empty string")?;
     Ok(())
 }
 
@@ -233,11 +234,11 @@ fn test_scenario_id_matches_catalog() -> Result<(), Box<dyn std::error::Error>> 
 
     let found = catalog.iter().any(|s| s.id == first_id);
 
-    assert!(
+    ensure!(
         found,
         "catalog lookup by ID must succeed for '{}'",
         first_id
-    );
+    )?;
     Ok(())
 }
 

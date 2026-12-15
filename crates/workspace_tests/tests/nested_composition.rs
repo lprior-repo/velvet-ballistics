@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_compile::compile_workflow;
 use vb_core::{
     CapabilitySet, CompiledNodeKind, RunId, SlotIdx, SlotValue, StepBudget, Taint, ValueStore,
@@ -81,7 +83,7 @@ fn drive_twice(source: &str, items: &[i64]) -> Result<Driven, String> {
     if first != second {
         return Err("drive signal drifted between runs".to_owned());
     }
-    assert_eq!(first.2, second.2);
+    try_assert_eq!(first.2, second.2)?;
     Ok(first)
 }
 
@@ -121,23 +123,23 @@ fn for_each_repeat_source() -> String {
 fn nested_repeat_runs_per_outer_item() -> TestResult {
     let source = for_each_repeat_source();
     let (signal, events, aggregates) = drive_twice(&source, &[1, 2])?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(100)));
-    assert_eq!(start_count(&events, 3), 1);
-    assert_eq!(start_count(&events, 4), 2);
-    assert_eq!(start_count(&events, 5), 4);
-    assert_eq!(start_count(&events, 6), 4);
-    assert_eq!(start_count(&events, 8), 2);
-    assert_eq!(aggregates, [vec![SlotValue::I64(1), SlotValue::I64(2)]]);
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(100)))?;
+    try_assert_eq!(start_count(&events, 3), 1)?;
+    try_assert_eq!(start_count(&events, 4), 2)?;
+    try_assert_eq!(start_count(&events, 5), 4)?;
+    try_assert_eq!(start_count(&events, 6), 4)?;
+    try_assert_eq!(start_count(&events, 8), 2)?;
+    try_assert_eq!(aggregates, [vec![SlotValue::I64(1), SlotValue::I64(2)]])?;
     Ok(())
 }
 
 #[test]
 fn nested_repeat_skipped_item_counts_stay_zero() -> TestResult {
     let (signal, events, aggregates) = drive_twice(&for_each_repeat_source(), &[])?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(100)));
-    assert_eq!(start_count(&events, 3), 1);
-    assert_eq!(start_count(&events, 5), 0);
-    assert_eq!(aggregates, [Vec::<SlotValue>::new()]);
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(100)))?;
+    try_assert_eq!(start_count(&events, 3), 1)?;
+    try_assert_eq!(start_count(&events, 5), 0)?;
+    try_assert_eq!(aggregates, [Vec::<SlotValue>::new()])?;
     Ok(())
 }
 
@@ -153,23 +155,23 @@ fn nested_for_each_value_threads_through_repeat() -> TestResult {
     let workflow =
         compile_workflow(source.as_bytes()).map_err(|error| format!("compile: {error:?}"))?;
     let (signal, events, aggregates) = drive_twice(&source, &[5, 6])?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(100)));
-    assert_eq!(start_count(&events, 5), 4);
-    assert_eq!(start_count(&events, 9), 2);
-    assert_eq!(
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(100)))?;
+    try_assert_eq!(start_count(&events, 5), 4)?;
+    try_assert_eq!(start_count(&events, 9), 2)?;
+    try_assert_eq!(
         aggregates,
         [
             vec![SlotValue::I64(5), SlotValue::I64(6)],
             vec![SlotValue::I64(5), SlotValue::I64(6)]
         ]
-    );
+    )?;
     let leaf_slot = workflow
         .node(vb_core::StepIdx::new(5))
         .ok_or_else(|| "missing leaf node".to_owned())?
         .output
         .slot()
         .ok_or_else(|| "missing leaf output".to_owned())?;
-    assert_eq!(
+    try_assert_eq!(
         slot_writes(&events, leaf_slot),
         [
             SlotValue::I64(5),
@@ -177,7 +179,7 @@ fn nested_for_each_value_threads_through_repeat() -> TestResult {
             SlotValue::I64(5),
             SlotValue::I64(6),
         ]
-    );
+    )?;
     Ok(())
 }
 
@@ -190,10 +192,10 @@ fn choose_nested_source() -> String {
 #[test]
 fn nested_repeat_inside_choose_branch_runs() -> TestResult {
     let (signal, events, aggregates) = drive_twice(&choose_nested_source(), &[7])?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(100)));
-    assert_eq!(start_count(&events, 5), 1);
-    assert_eq!(start_count(&events, 7), 2);
-    assert_eq!(start_count(&events, 13), 1);
-    assert_eq!(aggregates, [vec![SlotValue::I64(7)]]);
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(100)))?;
+    try_assert_eq!(start_count(&events, 5), 1)?;
+    try_assert_eq!(start_count(&events, 7), 2)?;
+    try_assert_eq!(start_count(&events, 13), 1)?;
+    try_assert_eq!(aggregates, [vec![SlotValue::I64(7)]])?;
     Ok(())
 }

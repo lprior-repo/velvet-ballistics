@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "vb_f2_signal_body_results/support.rs"]
 mod support;
 use support::*;
@@ -20,12 +22,12 @@ fn repeat_retains_last_lexical_value_through_wait_and_choose_tails() -> TestResu
         let yaml = source("", &repeated(&body), "$step.scope");
         for quantum in [1, 64] {
             let outcome = execute(&yaml, quantum, None)?;
-            assert!(!outcome.events.iter().any(|event| matches!(
+            ensure!(!outcome.events.iter().any(|event| matches!(
                 event,
                 vb_runtime::journal::RuntimeJournalEvent::StepFailed { .. }
-            )));
-            assert_eq!(outcome.value, SlotValue::I64(9));
-            assert_eq!(outcome.waits, if tail.contains("wait:") { 2 } else { 0 });
+            )))?;
+            try_assert_eq!(outcome.value, SlotValue::I64(9))?;
+            try_assert_eq!(outcome.waits, if tail.contains("wait:") { 2 } else { 0 })?;
         }
     }
     Ok(())
@@ -38,15 +40,15 @@ fn value_less_repeat_and_together_branches_materialize_null() -> TestResult {
     ] {
         let yaml = source("", &repeated(body), "$step.scope");
         for quantum in [1, 64] {
-            assert_eq!(execute(&yaml, quantum, None)?.value, SlotValue::Null);
+            try_assert_eq!(execute(&yaml, quantum, None)?.value, SlotValue::Null)?;
             let together = format!(
                 "- id: group\n  together:\n    branches:\n      - label: one\n        steps:\n{}- id: observed\n  set: {{output: observed, value: '$step.group.0 == null'}}\n",
                 indent(body, 10)
             );
-            assert_eq!(
+            try_assert_eq!(
                 execute(&source("", &together, "$step.observed"), quantum, None)?.value,
                 SlotValue::Bool(true)
-            );
+            )?;
         }
     }
     Ok(())
@@ -94,15 +96,15 @@ fn final_ask_result_is_answered_once_per_repeat_iteration() -> TestResult {
                 _ => None,
             })
             .collect::<Result<Vec<_>, _>>()?;
-        assert_eq!(
+        try_assert_eq!(
             writes,
             vec![
                 (SlotValue::I64(73), vb_core::Taint::DerivedFromSecret),
                 (SlotValue::I64(74), vb_core::Taint::Clean)
             ]
-        );
-        assert_eq!(outcome.value, SlotValue::I64(74));
-        assert_eq!((outcome.asks, outcome.waits), (2, 0));
+        )?;
+        try_assert_eq!(outcome.value, SlotValue::I64(74))?;
+        try_assert_eq!((outcome.asks, outcome.waits), (2, 0))?;
     }
     Ok(())
 }
@@ -145,18 +147,18 @@ fn sibling_body_emitters_accept_nonproducing_tails_without_changing_their_result
             result,
         );
         for quantum in [1, 64] {
-            assert_eq!(
+            try_assert_eq!(
                 owned::execute_owned(&yaml, quantum)?,
                 SlotValue::I64(expected),
                 "{primitive}"
-            );
+            )?;
         }
     }
     let group = "- id: group\n  together:\n    branches:\n      - label: one\n        steps:\n          - id: value\n            set: {output: local, value: '9'}\n          - id: paused\n            wait: {timeout: '$delay'}\n- id: observed\n  set: {output: observed, value: '$step.group.0'}\n";
     for quantum in [1, 64] {
         let outcome = execute(&source("", group, "$step.observed"), quantum, None)?;
-        assert_eq!(outcome.value, SlotValue::I64(9));
-        assert_eq!(outcome.waits, 1);
+        try_assert_eq!(outcome.value, SlotValue::I64(9))?;
+        try_assert_eq!(outcome.waits, 1)?;
     }
     Ok(())
 }
@@ -176,8 +178,8 @@ fn nested_repeat_result_types_support_numeric_continuations() -> TestResult {
         );
         for quantum in [1, 64] {
             let outcome = execute(&source("", &body, "$step.observed"), quantum, None)?;
-            assert_eq!(outcome.value, expected);
-            assert_eq!((outcome.asks, outcome.waits), (0, 0));
+            try_assert_eq!(outcome.value, expected)?;
+            try_assert_eq!((outcome.asks, outcome.waits), (0, 0))?;
         }
     }
     Ok(())

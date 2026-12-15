@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::{RUN, TestResult, cut::CutJournal, fixture, rows};
 use std::{
     path::Path,
@@ -29,7 +31,7 @@ pub(super) fn prefix(
         issued = fixture::action(&mut live)?;
     }
     live.fail_action(issued, ActionFailureCode::Timeout.into())?;
-    assert_eq!(live.tick_all(), Err(RuntimeError::JournalPoisoned));
+    try_assert_eq!(live.tick_all(), Err(RuntimeError::JournalPoisoned))?;
     let proposed = captured
         .lock()
         .map_err(|_| "capture poisoned")?
@@ -45,7 +47,7 @@ pub(super) fn prefix(
         .cloned()
         .ok_or("actual proposed failure absent")?;
     let mut prefix = issuer.events_for_run_full(RUN)?;
-    assert!(prefix.iter().all(|event| event.seq() < failure.seq()));
+    ensure!(prefix.iter().all(|event| event.seq() < failure.seq()))?;
     prefix.push(failure.clone());
     if resumed {
         live.resume_run(RUN)?;

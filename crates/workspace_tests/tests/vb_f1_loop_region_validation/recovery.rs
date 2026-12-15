@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 
 #[test]
@@ -73,13 +75,13 @@ fn forward_error_exit_preserves_ownership_and_the_declared_handler() -> TestResu
         };
         let plan = accept(parts)?;
         assert_region(&plan, 1, 2, 4, 5)?;
-        assert_eq!(
+        try_assert_eq!(
             plan.node(step(2)).ok_or("body")?.routing.error,
             ErrorRouting::Handler {
                 handler: step(6),
                 error_slot: None,
             }
-        );
+        )?;
     }
     Ok(())
 }
@@ -116,7 +118,7 @@ fn unrelated_error_and_suspend_topology_is_not_blanket_rejected() -> TestResult 
     edit(&mut parts, 2)?.kind = CompiledNodeKind::AskResume { answer: slot(3) };
     let plan = accept(parts)?;
     for id in 0..4 {
-        assert!(plan.loop_region(step(id)).is_none());
+        ensure!(plan.loop_region(step(id)).is_none())?;
     }
     Ok(())
 }

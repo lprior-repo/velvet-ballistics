@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::action::ActionTicket;
 use vb_core::frame::RunFrameCheckpointV1;
 use vb_core::root_bundle::OwnedRootBundle;
@@ -276,8 +278,8 @@ pub(super) fn replay_parity(cut: &Cut) -> TestResult<vb_storage::recovery::Owned
         Some(&cut.input_store),
     )?
     .ok_or("owned ForEach replay not selected")?;
-    assert_eq!(replay.frame.checkpoint_v1(), cut.live_frame);
-    assert_eq!(replay.store, cut.live_store);
+    try_assert_eq!(replay.frame.checkpoint_v1(), cut.live_frame)?;
+    try_assert_eq!(replay.store, cut.live_store)?;
     Ok(replay)
 }
 
@@ -296,12 +298,12 @@ pub(super) fn recover_and_finish(cut: &Cut) -> TestResult<Vec<JournalEvent>> {
         .map_err(|error| format!("recover_and_resume: {error:?}"))?;
     for _ in 0..256 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     Ok(journal.events_for_run_full(RUN)?)
 }
 

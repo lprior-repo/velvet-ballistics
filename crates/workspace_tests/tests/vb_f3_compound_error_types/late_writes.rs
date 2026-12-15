@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 use vb_core::workflow::{ErrorRouting, SlotFlowError, SlotFlowFailure};
 
@@ -134,14 +136,14 @@ type TestResultParts = Result<WorkflowParts, Box<dyn std::error::Error>>;
 fn public_constructor_retains_postwrite_failure_kinds() -> TestResult {
     for family in 0..4 {
         let parts = fixture_for_family(family, true)?;
-        assert_eq!(
+        try_assert_eq!(
             CompiledWorkflow::try_from_parts(parts).as_ref().map(|_| ()),
             Err(&WorkflowError::SlotFlow(SlotFlowError {
                 step: StepIdx::new(6),
                 slot: None,
                 reason: SlotFlowFailure::IncompatibleType
             }))
-        );
+        )?;
     }
     Ok(())
 }

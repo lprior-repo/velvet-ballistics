@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{BoundednessPolicy, RunId, StepIdx, WorkflowDigest};
 use vb_storage::{
     EventSeq, JournalError, JournalEvent,
@@ -69,11 +71,11 @@ fn bridge_max_record_overshoots_default_batch_by_one_header() {
 fn bridge_fresh_batch_limit_matches_production_default() -> Result<(), Box<dyn std::error::Error>> {
     let (_temp, journal) = temp_journal()?;
     let batch = journal.batch();
-    assert_eq!(
+    try_assert_eq!(
         batch.byte_limit(),
         Some(DEFAULT_JOURNAL_BATCH_BYTE_LIMIT),
         "fresh batch must carry the production byte limit"
-    );
+    )?;
 
     let run = RunId::new(11);
     let mut batch = journal.batch();
@@ -83,16 +85,16 @@ fn bridge_fresh_batch_limit_matches_production_default() -> Result<(), Box<dyn s
         workflow: WorkflowDigest::from_bytes([0; 32]),
     };
     let result = batch.append_event(&event);
-    assert!(
+    ensure!(
         matches!(result, Ok(())),
         "small append must be admitted, got {result:?}"
-    );
+    )?;
     let staged = batch.staged_event_bytes();
-    assert!(staged > 0, "admitted event must advance staged bytes");
-    assert!(
+    ensure!(staged > 0, "admitted event must advance staged bytes")?;
+    ensure!(
         staged <= DEFAULT_JOURNAL_BATCH_BYTE_LIMIT,
         "staged bytes must fit the production limit: staged={staged}"
-    );
+    )?;
     Ok(())
 }
 
@@ -108,26 +110,27 @@ fn bridge_oversized_payload_rejected_with_typed_error() -> Result<(), Box<dyn st
     let result = batch.append_event(&event);
     match result {
         Err(JournalError::PayloadTooLarge { len, max }) => {
-            assert_eq!(
-                max, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+            try_assert_eq!(
+                max,
+                MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
                 "error max must be the production payload ceiling"
-            );
-            assert!(
+            )?;
+            ensure!(
                 len > max,
                 "error len must exceed the ceiling: len={len}, max={max}"
-            );
+            )?;
         }
         other => return Err(format!("expected PayloadTooLarge, got {other:?}").into()),
     }
-    assert!(
+    ensure!(
         !batch.is_aborted(),
         "payload rejection must leave the batch open"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         batch.staged_event_bytes(),
         0,
         "rejected event must not advance staged bytes"
-    );
+    )?;
     Ok(())
 }
 
@@ -138,44 +141,45 @@ fn bridge_second_medium_append_exceeds_batch_budget() -> Result<(), Box<dyn std:
     let run = RunId::new(13);
     let event_a = checkpoint_event(run, 0, 700_000);
     let first = batch.append_event(&event_a);
-    assert!(
+    ensure!(
         matches!(first, Ok(())),
         "first medium append must be admitted, got {first:?}"
-    );
+    )?;
     let staged_after_first = batch.staged_event_bytes();
-    assert!(
+    ensure!(
         staged_after_first <= DEFAULT_JOURNAL_BATCH_BYTE_LIMIT,
         "first append must fit the budget: staged={staged_after_first}"
-    );
+    )?;
 
     let event_b = checkpoint_event(run, 1, 700_000);
     let result = batch.append_event(&event_b);
     match result {
         Err(JournalError::JournalBatchBytesExceeded { attempted, limit }) => {
-            assert_eq!(
-                limit, DEFAULT_JOURNAL_BATCH_BYTE_LIMIT,
+            try_assert_eq!(
+                limit,
+                DEFAULT_JOURNAL_BATCH_BYTE_LIMIT,
                 "error limit must be the production batch default"
-            );
-            assert!(
+            )?;
+            ensure!(
                 attempted > limit,
                 "attempted must exceed the limit: attempted={attempted}, limit={limit}"
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 attempted,
                 staged_after_first.saturating_add(staged_after_first),
                 "attempted must equal twice the single encoded length"
-            );
+            )?;
         }
         other => return Err(format!("expected JournalBatchBytesExceeded, got {other:?}").into()),
     }
-    assert!(
+    ensure!(
         !batch.is_aborted(),
         "budget rejection must leave the batch open"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         batch.staged_event_bytes(),
         staged_after_first,
         "rejected append must not advance staged bytes"
-    );
+    )?;
     Ok(())
 }

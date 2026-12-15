@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::io::Read;
 use std::num::NonZeroUsize;
 use std::os::unix::net::UnixStream;
@@ -138,12 +140,12 @@ fn over_socket(
         .checked_add(1 << 20)
         .ok_or("response bound overflow")?;
     for _ in 0..256 {
-        assert!(serve_ipc_with_resolver(
+        ensure!(serve_ipc_with_resolver(
             &mut server,
             runtime,
             Some(Duration::from_millis(1)),
             Some(&mut *resolver),
-        )?);
+        )?)?;
         if let Some(error) = server.take_client_error() {
             return Err(error.into());
         }
@@ -170,8 +172,8 @@ fn over_socket(
         if let Some(bytes) = received.get(..vb_ipc::IPC_HEADER_LEN) {
             let header_bytes: [u8; vb_ipc::IPC_HEADER_LEN] = bytes.try_into()?;
             let response_header = vb_ipc::frame::decode_frame_header(&header_bytes)?;
-            assert_eq!(response_header.command, command);
-            assert_eq!(response_header.correlation, 91);
+            try_assert_eq!(response_header.command, command)?;
+            try_assert_eq!(response_header.correlation, 91)?;
             let length = vb_ipc::IPC_HEADER_LEN
                 .checked_add(usize::try_from(response_header.payload_len)?)
                 .ok_or("response frame overflow")?;
@@ -179,12 +181,12 @@ fn over_socket(
                 return Err("response exceeded fixture bound".into());
             }
             if received.len() >= length {
-                assert_eq!(received.len(), length);
+                try_assert_eq!(received.len(), length)?;
                 let body = received
                     .get(vb_ipc::IPC_HEADER_LEN..length)
                     .ok_or("missing response body")?;
                 let (response, remainder) = postcard::take_from_bytes::<IpcResponse>(body)?;
-                assert!(remainder.is_empty());
+                ensure!(remainder.is_empty())?;
                 return Ok(response);
             }
         }
@@ -200,7 +202,7 @@ fn direct_api_and_socket_ipc_produce_identical_typed_traces() -> TestResult {
     debug_err(direct.submit_direct(run(), workflow.clone()))?;
     debug_err(direct.tick_all())?;
     let expected = direct_typed_trace(&direct, 0)?;
-    assert!(!expected.is_empty());
+    ensure!(!expected.is_empty())?;
 
     let mut ipc = runtime()?;
     let mut resolver = Resolver {
@@ -212,12 +214,12 @@ fn direct_api_and_socket_ipc_produce_identical_typed_traces() -> TestResult {
         IpcCommand::SubmitRun,
         &submit_payload(&workflow)?,
     )?;
-    assert_eq!(
+    try_assert_eq!(
         accepted,
         IpcResponse::AcceptedRun {
             run_id: run().get()
         }
-    );
+    )?;
     debug_err(ipc.tick_all())?;
 
     let listed = over_socket(
@@ -229,7 +231,7 @@ fn direct_api_and_socket_ipc_produce_identical_typed_traces() -> TestResult {
             from_sequence: 0,
         },
     )?;
-    assert_eq!(listed, IpcResponse::Events { events: expected });
+    try_assert_eq!(listed, IpcResponse::Events { events: expected })?;
     Ok(())
 }
 
@@ -242,7 +244,7 @@ fn direct_api_and_in_process_dispatch_agree_on_list_events_suffixes() -> TestRes
     debug_err(direct.tick_all())?;
     let full = direct_typed_trace(&direct, 0)?;
     let len = u64::try_from(full.len())?;
-    assert!(len > 2);
+    ensure!(len > 2)?;
 
     let mut ipc = runtime()?;
     let mut resolver = Resolver {
@@ -254,12 +256,12 @@ fn direct_api_and_in_process_dispatch_agree_on_list_events_suffixes() -> TestRes
         IpcCommand::SubmitRun,
         &submit_payload(&workflow)?,
     )?;
-    assert_eq!(
+    try_assert_eq!(
         accepted,
         IpcResponse::AcceptedRun {
             run_id: run().get()
         }
-    );
+    )?;
     debug_err(ipc.tick_all())?;
 
     let past_end = len.checked_add(5).ok_or("sequence overflow")?;
@@ -274,11 +276,11 @@ fn direct_api_and_in_process_dispatch_agree_on_list_events_suffixes() -> TestRes
                 from_sequence: from,
             },
         )?;
-        assert_eq!(
+        try_assert_eq!(
             listed,
             IpcResponse::Events { events: expected },
             "from_sequence {from}"
-        );
+        )?;
     }
     Ok(())
 }
@@ -290,7 +292,7 @@ fn direct_api_and_ipc_both_refuse_list_events_for_unknown_run() -> TestResult {
     let mut direct = runtime()?;
     debug_err(direct.submit_direct(run(), workflow.clone()))?;
     debug_err(direct.tick_all())?;
-    assert!(direct.list_events(unknown_run()).is_err());
+    ensure!(direct.list_events(unknown_run()).is_err())?;
 
     let mut ipc = runtime()?;
     let mut resolver = Resolver { workflow };
@@ -303,6 +305,6 @@ fn direct_api_and_ipc_both_refuse_list_events_for_unknown_run() -> TestResult {
             from_sequence: 0,
         },
     )?;
-    assert!(matches!(response, IpcResponse::RuntimeError { .. }));
+    ensure!(matches!(response, IpcResponse::RuntimeError { .. }))?;
     Ok(())
 }

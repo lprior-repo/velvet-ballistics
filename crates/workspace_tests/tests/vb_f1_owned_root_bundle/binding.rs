@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
+
 use vb_core::ids::{SlotIdx, WorkflowDigest};
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::value::{SlotValue, Taint};
@@ -159,12 +161,12 @@ fn resource_contract_field_independence() -> TestResult<()> {
         let mut parts = base_wf.to_parts();
         parts.resource_contract = contract;
         let changed = CompiledWorkflow::try_from_parts(parts)?;
-        assert_eq!(
+        try_assert_eq!(
             base_wf.digest(),
             changed.digest(),
             "digest should be same for {label}"
-        );
-        assert!(!bundle.matches_workflow(&changed), "{label}");
+        )?;
+        ensure!(!bundle.matches_workflow(&changed), "{label}")?;
     }
 
     Ok(())
@@ -190,14 +192,14 @@ fn exact_projection_probes() -> TestResult<()> {
     let mut parts = base_wf.to_parts();
     parts.digest = WorkflowDigest::from_bytes([43; 32]);
     let digest_changed = CompiledWorkflow::try_from_parts(parts)?;
-    assert_ne!(base_wf.digest(), digest_changed.digest());
-    assert!(!bundle.matches_workflow(&digest_changed));
+    try_assert_ne!(base_wf.digest(), digest_changed.digest())?;
+    ensure!(!bundle.matches_workflow(&digest_changed))?;
 
     let mut parts = base_wf.to_parts();
     parts.slot_count = 3;
     let slot_changed = CompiledWorkflow::try_from_parts(parts)?;
-    assert_eq!(base_wf.digest(), slot_changed.digest());
-    assert!(!bundle.matches_workflow(&slot_changed));
+    try_assert_eq!(base_wf.digest(), slot_changed.digest())?;
+    ensure!(!bundle.matches_workflow(&slot_changed))?;
 
     let mut parts = base_wf.to_parts();
     parts.input_slots = Box::from([CompiledInputSlot {
@@ -206,8 +208,8 @@ fn exact_projection_probes() -> TestResult<()> {
         constraint: CompiledInputConstraint::unconstrained(),
     }]);
     let slot_moved = CompiledWorkflow::try_from_parts(parts)?;
-    assert_eq!(base_wf.digest(), slot_moved.digest());
-    assert!(!bundle.matches_workflow(&slot_moved));
+    try_assert_eq!(base_wf.digest(), slot_moved.digest())?;
+    ensure!(!bundle.matches_workflow(&slot_moved))?;
 
     let mut parts = base_wf.to_parts();
     parts.input_slots = Box::from([CompiledInputSlot {
@@ -216,8 +218,8 @@ fn exact_projection_probes() -> TestResult<()> {
         constraint: CompiledInputConstraint::unconstrained(),
     }]);
     let kind_changed = CompiledWorkflow::try_from_parts(parts)?;
-    assert_eq!(base_wf.digest(), kind_changed.digest());
-    assert!(!bundle.matches_workflow(&kind_changed));
+    try_assert_eq!(base_wf.digest(), kind_changed.digest())?;
+    ensure!(!bundle.matches_workflow(&kind_changed))?;
 
     Ok(())
 }
@@ -243,8 +245,8 @@ fn name_change_retains_match() -> TestResult<()> {
     parts.name = Box::from("different-name");
     let renamed = CompiledWorkflow::try_from_parts(parts)?;
 
-    assert_eq!(base_wf.digest(), renamed.digest());
-    assert!(bundle.matches_workflow(&renamed));
+    try_assert_eq!(base_wf.digest(), renamed.digest())?;
+    ensure!(bundle.matches_workflow(&renamed))?;
 
     Ok(())
 }

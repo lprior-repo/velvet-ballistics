@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 use vb_storage::codec::validate_record_kind_family;
 use vb_storage::{JournalError, RecordKind};
@@ -46,18 +48,18 @@ const ORIGINAL: &[(u8, u16, RecordKind)] = &[
 #[test]
 fn kind43_is_journal_only_and_every_old_ordinal_id_stays_literal() -> TestResult {
     for (ordinal, id, kind) in ORIGINAL.iter().copied() {
-        assert_eq!(kind.id(), id);
-        assert_eq!(RecordKind::from_id(id), Some(kind));
-        assert_eq!(postcard::to_allocvec(&kind)?, vec![ordinal]);
+        try_assert_eq!(kind.id(), id)?;
+        try_assert_eq!(RecordKind::from_id(id), Some(kind))?;
+        try_assert_eq!(postcard::to_allocvec(&kind)?, vec![ordinal])?;
     }
-    assert_eq!(RecordKind::RunContinuation.id(), 43);
-    assert_eq!(RecordKind::from_id(43), Some(RecordKind::RunContinuation));
+    try_assert_eq!(RecordKind::RunContinuation.id(), 43)?;
+    try_assert_eq!(RecordKind::from_id(43), Some(RecordKind::RunContinuation))?;
     validate_record_kind_family(vb_storage::MAGIC_JOURNAL_EVENT, 43)?;
-    assert!(matches!(
+    ensure!(matches!(
         validate_record_kind_family(vb_storage::MAGIC_INDEX_RECORD, 43),
         Err(JournalError::RecordKindFamilyMismatch { kind: 43, .. })
-    ));
-    assert_eq!(RecordKind::from_id(44), Some(RecordKind::GateDecision));
+    ))?;
+    try_assert_eq!(RecordKind::from_id(44), Some(RecordKind::GateDecision))?;
     Ok(())
 }
 
@@ -69,7 +71,7 @@ fn old_stable_event_golden_and_index50_generic_codec_remain_available() -> TestR
         workflow: vb_core::WorkflowDigest::from_bytes([0; 32]),
     };
     let bytes = postcard::to_allocvec(&event)?;
-    assert_eq!(bytes, [vec![10, 17, 0], vec![0; 32]].concat());
+    try_assert_eq!(bytes, [vec![10, 17, 0], vec![0; 32]].concat())?;
     let record = vb_storage::encode_record(
         vb_storage::MAGIC_JOURNAL_EVENT,
         RecordKind::RunAccepted,
@@ -77,10 +79,10 @@ fn old_stable_event_golden_and_index50_generic_codec_remain_available() -> TestR
         &event,
         1_048_576,
     )?;
-    assert_eq!(
+    try_assert_eq!(
         vb_storage::decode_journal_event(&record, vb_storage::MAGIC_JOURNAL_EVENT, 1_048_576)?.1,
         event
-    );
+    )?;
     let index = vb_storage::encode_record(
         vb_storage::MAGIC_INDEX_RECORD,
         RecordKind::IndexUpdate,
@@ -88,10 +90,10 @@ fn old_stable_event_golden_and_index50_generic_codec_remain_available() -> TestR
         &7u8,
         1_048_576,
     )?;
-    assert_eq!(
+    try_assert_eq!(
         vb_storage::decode_record_header(&index, vb_storage::MAGIC_INDEX_RECORD, 1_048_576)?
             .record_kind,
         50
-    );
+    )?;
     Ok(())
 }

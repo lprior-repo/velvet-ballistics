@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::{
     error::Error,
     num::NonZeroUsize,
@@ -272,6 +274,6 @@ pub(super) fn run_to_finish(shape: &Shape) -> TestResult {
     complete(&mut runtime, shape, second, 30)?;
     tick_to_boundary(&mut runtime, shape)?;
     let counters = runtime.counters_snapshot();
-    assert_eq!((counters.runs_completed, counters.runs_failed), (1, 0));
+    try_assert_eq!((counters.runs_completed, counters.runs_failed), (1, 0))?;
     Ok(())
 }

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::ensure;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -160,7 +162,7 @@ fn stderr_text(output: &Output) -> String {
 fn valid_workspace_passes_sharpened_assertions() -> TestResult {
     let workspace = workspace_with(None, None)?;
     let output = run_assertions(workspace.path())?;
-    assert!(output.status.success(), "{}", stderr_text(&output));
+    ensure!(output.status.success(), "{}", stderr_text(&output))?;
     Ok(())
 }
 
@@ -169,10 +171,10 @@ fn forbidden_ui_dependency_fails_target_crate() -> TestResult {
     let workspace = workspace_with(Some("vb_ui_makepad"), None)?;
     let output = run_assertions(workspace.path())?;
     let stderr = stderr_text(&output);
-    assert!(!output.status.success());
-    assert!(stderr.contains("crates/vb_core/Cargo.toml"), "{stderr}");
-    assert!(stderr.contains("forbidden UI dependency"), "{stderr}");
-    assert!(stderr.contains("vb_ui_makepad"), "{stderr}");
+    ensure!(!output.status.success())?;
+    ensure!(stderr.contains("crates/vb_core/Cargo.toml"), "{stderr}")?;
+    ensure!(stderr.contains("forbidden UI dependency"), "{stderr}")?;
+    ensure!(stderr.contains("vb_ui_makepad"), "{stderr}")?;
     Ok(())
 }
 
@@ -181,9 +183,9 @@ fn unexpected_workspace_member_fails_exact_gate() -> TestResult {
     let workspace = workspace_with(None, Some("crates/vb_surprise"))?;
     let output = run_assertions(workspace.path())?;
     let stderr = stderr_text(&output);
-    assert!(!output.status.success());
-    assert!(stderr.contains("workspace.members unexpected"), "{stderr}");
-    assert!(stderr.contains("crates/vb_surprise"), "{stderr}");
+    ensure!(!output.status.success())?;
+    ensure!(stderr.contains("workspace.members unexpected"), "{stderr}")?;
+    ensure!(stderr.contains("crates/vb_surprise"), "{stderr}")?;
     Ok(())
 }
 
@@ -192,12 +194,12 @@ fn forbidden_runtime_format_dependency_fails_target_crate() -> TestResult {
     let workspace = workspace_with(Some("serde_json"), None)?;
     let output = run_assertions(workspace.path())?;
     let stderr = stderr_text(&output);
-    assert!(!output.status.success());
-    assert!(
+    ensure!(!output.status.success())?;
+    ensure!(
         stderr.contains("forbidden runtime format dependency"),
         "{stderr}"
-    );
-    assert!(stderr.contains("serde_json"), "{stderr}");
+    )?;
+    ensure!(stderr.contains("serde_json"), "{stderr}")?;
     Ok(())
 }
 
@@ -206,10 +208,10 @@ fn renamed_forbidden_ui_dependency_fails_target_crate() -> TestResult {
     let workspace = workspace_with_dependency_line("ui = { package = \"vb_ui_makepad\" }\n")?;
     let output = run_assertions(workspace.path())?;
     let stderr = stderr_text(&output);
-    assert!(!output.status.success());
-    assert!(stderr.contains("crates/vb_core/Cargo.toml"), "{stderr}");
-    assert!(stderr.contains("forbidden UI dependency"), "{stderr}");
-    assert!(stderr.contains("vb_ui_makepad"), "{stderr}");
+    ensure!(!output.status.success())?;
+    ensure!(stderr.contains("crates/vb_core/Cargo.toml"), "{stderr}")?;
+    ensure!(stderr.contains("forbidden UI dependency"), "{stderr}")?;
+    ensure!(stderr.contains("vb_ui_makepad"), "{stderr}")?;
     Ok(())
 }
 
@@ -218,12 +220,12 @@ fn renamed_forbidden_runtime_format_dependency_fails_target_crate() -> TestResul
     let workspace = workspace_with_dependency_line("fmt = { package = \"serde_json\" }\n")?;
     let output = run_assertions(workspace.path())?;
     let stderr = stderr_text(&output);
-    assert!(!output.status.success());
-    assert!(
+    ensure!(!output.status.success())?;
+    ensure!(
         stderr.contains("forbidden runtime format dependency"),
         "{stderr}"
-    );
-    assert!(stderr.contains("serde_json"), "{stderr}");
+    )?;
+    ensure!(stderr.contains("serde_json"), "{stderr}")?;
     Ok(())
 }
 
@@ -232,8 +234,8 @@ fn path_aliased_forbidden_ui_dependency_fails_target_crate() -> TestResult {
     let workspace = workspace_with_dependency_line("ui = { path = \"../vb_ui_makepad\" }\n")?;
     let output = run_assertions(workspace.path())?;
     let stderr = stderr_text(&output);
-    assert!(!output.status.success());
-    assert!(stderr.contains("forbidden UI dependency"), "{stderr}");
-    assert!(stderr.contains("vb_ui_makepad"), "{stderr}");
+    ensure!(!output.status.success())?;
+    ensure!(stderr.contains("forbidden UI dependency"), "{stderr}")?;
+    ensure!(stderr.contains("vb_ui_makepad"), "{stderr}")?;
     Ok(())
 }

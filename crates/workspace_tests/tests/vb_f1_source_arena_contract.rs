@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_compile::{CompileError, compile_workflow};
 use vb_core::workflow::{ContractResource, WorkflowError};
@@ -39,11 +41,11 @@ fn owned_payload_and_defaults_obey_actual_admission_capacity() -> TestResult {
             let result = OwnedRootBundle::new(roots, store.checkpoint_v1(), &workflow);
             if symbols < 1022 {
                 let bundle = result?;
-                assert_eq!(
+                try_assert_eq!(
                     bundle.checkpoint().symbols.len(),
                     symbols.checked_add(2).ok_or("count overflow")?
-                );
-                assert_eq!(bundle.checkpoint().lists.len(), 1);
+                )?;
+                try_assert_eq!(bundle.checkpoint().lists.len(), 1)?;
             } else {
                 let error = match result {
                     Err(error) => error,
@@ -53,18 +55,18 @@ fn owned_payload_and_defaults_obey_actual_admission_capacity() -> TestResult {
                     let OwnedRootBundleError::ArenaLimit { count, limit } = error else {
                         return Err(format!("supplied capacity refusal: {error:?}").into());
                     };
-                    assert_eq!(count, 1025);
-                    assert_eq!(limit, 1024);
+                    try_assert_eq!(count, 1025)?;
+                    try_assert_eq!(limit, 1024)?;
                 } else {
                     let OwnedRootBundleError::Checkpoint(error) = error else {
                         return Err(format!("default capacity refusal: {error:?}").into());
                     };
-                    assert_eq!(
+                    try_assert_eq!(
                         error,
                         vb_core::CoreError::ResourceLimitExceeded {
                             resource: "input defaults"
                         }
-                    );
+                    )?;
                 }
             }
         }
@@ -76,14 +78,14 @@ fn owned_payload_and_defaults_obey_actual_admission_capacity() -> TestResult {
 fn nonallocating_numeric_repeat_keeps_declared_arena_bound() -> TestResult {
     let source = b"version: velvet-ballistics/v1\nname: numeric_repeat\nwhen: {manual: {}}\nvars: {marker: source_payload}\nsteps:\n  - id: repeated\n    repeat:\n      max_attempts: 10000\n      steps:\n        - id: leaf\n          set: {output: leaf, value: '9'}\n  - id: done\n    finish: {result: '$step.repeated'}\n";
     let workflow = compile_workflow(source)?;
-    assert_eq!(workflow.resource_contract().max_slots, 1024);
-    assert_eq!(
+    try_assert_eq!(workflow.resource_contract().max_slots, 1024)?;
+    try_assert_eq!(
         workflow
             .source_metadata()
             .ok_or("metadata")?
             .symbols_count(),
         1
-    );
+    )?;
     Ok(())
 }
 
@@ -103,8 +105,8 @@ fn prefix_and_object_fit_bounded_public_runtime() -> TestResult {
     let metadata = workflow
         .source_metadata()
         .ok_or("missing source metadata")?;
-    assert_eq!(metadata.symbols_count(), 1022);
-    assert_eq!(workflow.resource_contract().max_slots, 1024);
+    try_assert_eq!(metadata.symbols_count(), 1022)?;
+    try_assert_eq!(workflow.resource_contract().max_slots, 1024)?;
     let mut runtime = Runtime::new(
         NonZeroUsize::MIN,
         ShardConfig {
@@ -115,7 +117,7 @@ fn prefix_and_object_fit_bounded_public_runtime() -> TestResult {
         Arc::new(VolatileRuntimeJournal::new()),
     )?;
     runtime.submit_compiled(RunId::new(1), workflow)?;
-    assert!(runtime.tick_all()?);
+    ensure!(runtime.tick_all()?)?;
     Ok(())
 }
 
@@ -125,14 +127,14 @@ fn oversized_prefix_is_rejected_before_execution() -> TestResult {
         let Err(errors) = compile_workflow(source_fields(fields).as_bytes()) else {
             return Err("compiler emitted an oversized source prefix".into());
         };
-        assert_eq!(
+        try_assert_eq!(
             errors.0.as_slice(),
             &[CompileError::Workflow(
                 WorkflowError::ResourceContractExceeded {
                     resource: ContractResource::Slots
                 }
             )]
-        );
+        )?;
     }
     Ok(())
 }
@@ -183,17 +185,17 @@ fn full_prefix_and_numeric_loop_refuse_runtime_growth_at_capacity() -> TestResul
                 break;
             }
         }
-        assert_eq!(terminal, Some(Err(RuntimeEngineError::Core(expected))));
-        assert_eq!(store.total_arena_count(), 1024);
+        try_assert_eq!(terminal, Some(Err(RuntimeEngineError::Core(expected))))?;
+        try_assert_eq!(store.total_arena_count(), 1024)?;
         let before = store.checkpoint_v1();
-        assert_eq!(
+        try_assert_eq!(
             store.insert_list(Box::default()),
             Err(CoreError::BudgetExceeded {
                 budget: "max_slots",
                 limit: 1024
             })
-        );
-        assert_eq!(store.checkpoint_v1(), before);
+        )?;
+        try_assert_eq!(store.checkpoint_v1(), before)?;
     }
     Ok(())
 }
@@ -210,7 +212,7 @@ fn constructor_rejects_tampered_contract_and_accepts_exact_capacity() -> TestRes
         &mut store,
     )?;
     store.insert_object(Vec::new().into_boxed_slice())?;
-    assert_eq!(store.total_arena_count(), 1023);
+    try_assert_eq!(store.total_arena_count(), 1023)?;
     parts.resource_contract.max_slots = 1022;
     let prefix_only = CompiledWorkflow::try_from_parts(parts.clone())?;
     let mut full = ValueStore::with_max_slots(prefix_only.resource_contract().max_slots);
@@ -218,25 +220,25 @@ fn constructor_rejects_tampered_contract_and_accepts_exact_capacity() -> TestRes
         prefix_only.source_metadata().ok_or("metadata")?,
         &mut full,
     )?;
-    assert_eq!(full.total_arena_count(), 1022);
-    assert_eq!(
+    try_assert_eq!(full.total_arena_count(), 1022)?;
+    try_assert_eq!(
         full.insert_object(Box::default()),
         Err(vb_core::CoreError::BudgetExceeded {
             budget: "max_slots",
             limit: 1022
         })
-    );
-    assert_eq!(full.total_arena_count(), 1022);
+    )?;
+    try_assert_eq!(full.total_arena_count(), 1022)?;
     parts.resource_contract.max_slots = 1021;
     let Err(error) = CompiledWorkflow::try_from_parts(parts) else {
         return Err("tampered contract accepted".into());
     };
-    assert_eq!(
+    try_assert_eq!(
         error,
         WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Slots
         }
-    );
+    )?;
     Ok(())
 }
 
@@ -251,25 +253,25 @@ fn actual_source_symbol_bytes_reach_existing_boundary() -> TestResult {
         if bytes == limit {
             let workflow = compile_workflow(source.as_bytes())?;
             let metadata = workflow.source_metadata().ok_or("missing metadata")?;
-            assert_eq!(metadata.symbol_bytes(), u64::try_from(limit)?);
+            try_assert_eq!(metadata.symbol_bytes(), u64::try_from(limit)?)?;
             let mut store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
             vb_core::workflow::source_metadata::seed_source_symbols(metadata, &mut store)?;
             let symbol = metadata.symbols().first().ok_or("missing symbol")?;
-            assert_eq!(symbol.len(), limit);
-            assert_eq!(store.symbol(vb_core::SymbolId::new(0))?, text);
+            try_assert_eq!(symbol.len(), limit)?;
+            try_assert_eq!(store.symbol(vb_core::SymbolId::new(0))?, text)?;
         } else {
             let Err(errors) = compile_workflow(source.as_bytes()) else {
                 return Err("oversized source symbol accepted".into());
             };
-            assert_eq!(errors.0.len(), 1);
+            try_assert_eq!(errors.0.len(), 1)?;
             let Some(CompileError::ExpressionLoweringUnsupported { feature }) = errors.0.first()
             else {
                 return Err(format!("unexpected byte rejection: {errors:?}").into());
             };
-            assert_eq!(
+            try_assert_eq!(
                 feature.as_ref(),
                 format!("symbol byte length {bytes} exceeds {limit}")
-            );
+            )?;
         }
     }
     Ok(())

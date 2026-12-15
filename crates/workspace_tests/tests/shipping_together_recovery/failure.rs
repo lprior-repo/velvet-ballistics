@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::support::*;
 use vb_core::{CompiledNodeKind, SlotValue};
 use vb_storage::JournalEvent;
@@ -45,15 +47,15 @@ fn failing_branch_routes_to_handler_and_cold_recovery_rejects_wrong_terminal() -
             matches!(node.kind, CompiledNodeKind::TogetherJoin { .. }).then_some(node.id)
         })
         .ok_or("join missing")?;
-    assert_eq!(
+    try_assert_eq!(
         failed(&events),
         vec![fault],
         "only the failing branch fails"
-    );
-    assert!(
+    )?;
+    ensure!(
         !succeeded(&events).contains(&join),
         "abandoned join must not record success"
-    );
+    )?;
     let skipped = live
         .plan
         .to_parts()
@@ -68,19 +70,19 @@ fn failing_branch_routes_to_handler_and_cold_recovery_rejects_wrong_terminal() -
             _ => None,
         })
         .ok_or("skipped step missing")?;
-    assert!(
+    ensure!(
         !succeeded(&events).contains(&skipped),
         "failure policy skips the unreachable step"
-    );
-    assert!(
+    )?;
+    ensure!(
         live.state.frame.pc() != skipped,
         "control continues at the error handler, not the unreachable step"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         live.state.frame.parallel_in_flight(),
         0,
         "error routing retires the Together reservation"
-    );
+    )?;
 
     let Live {
         journal, directory, ..
@@ -98,10 +100,10 @@ fn failing_branch_routes_to_handler_and_cold_recovery_rejects_wrong_terminal() -
         })
         .ok_or("terminal receipt missing")?;
     recover_runtime_summary_with_expected(&reopened, RUN, expected)?;
-    assert!(matches!(
+    ensure!(matches!(
         recover_runtime_summary_with_expected(&reopened, RUN, RecoveryTerminalState::Failed),
         Err(RecoveryError::TerminalStateMismatch { .. })
-    ));
+    ))?;
     Ok(())
 }
 

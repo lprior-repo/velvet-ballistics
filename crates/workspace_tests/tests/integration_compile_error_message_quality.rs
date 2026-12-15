@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_compile::{CompileError, CompileErrors, YamlCompiler};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -25,14 +27,14 @@ fn all_errors(source: &[u8]) -> Result<Vec<CompileError>, String> {
 fn compile_error_empty_source_message_is_descriptive() -> TestResult {
     let error = parse_error(b"")?;
     let msg = error.to_string();
-    assert!(
+    ensure!(
         !msg.is_empty(),
         "EmptySource error message must not be empty"
-    );
-    assert!(
+    )?;
+    ensure!(
         msg.contains("empty") || msg.contains("document"),
         "EmptySource message should mention empty/document: {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -40,7 +42,7 @@ fn compile_error_empty_source_message_is_descriptive() -> TestResult {
 fn compile_error_utf8_message_includes_invalid_sequence() -> TestResult {
     let source = b"version: velvet-ballistics/v1\nname: test\n";
     let errors = all_errors(source)?;
-    assert!(!errors.iter().any(|e| matches!(e, CompileError::Utf8(_))));
+    ensure!(!errors.iter().any(|e| matches!(e, CompileError::Utf8(_))))?;
     Ok(())
 }
 
@@ -48,11 +50,11 @@ fn compile_error_utf8_message_includes_invalid_sequence() -> TestResult {
 fn compile_error_parse_invalid_yaml_is_syntax_error() -> TestResult {
     let source = b"version: velvet-ballistics/v1\nname test\n";
     let error = parse_error(source)?;
-    assert!(
+    ensure!(
         matches!(error, CompileError::Parse(_)),
         "Invalid YAML should produce Parse error, got: {:?}",
         error
-    );
+    )?;
     Ok(())
 }
 
@@ -63,13 +65,13 @@ fn compile_error_document_count_reports_count() -> TestResult {
     let doc_count_error = errors
         .iter()
         .find(|e| matches!(e, CompileError::DocumentCount { .. }));
-    assert!(
+    ensure!(
         doc_count_error.is_some(),
         "Multiple YAML documents should produce DocumentCount error: {:?}",
         errors
-    );
+    )?;
     if let Some(CompileError::DocumentCount { count }) = doc_count_error {
-        assert_eq!(*count, 2, "DocumentCount should report 2 documents");
+        try_assert_eq!(*count, 2, "DocumentCount should report 2 documents")?;
     }
     Ok(())
 }
@@ -78,11 +80,11 @@ fn compile_error_document_count_reports_count() -> TestResult {
 fn compile_error_top_level_not_mapping_rejected() -> TestResult {
     let source = b"just a scalar\n";
     let error = parse_error(source)?;
-    assert!(
+    ensure!(
         matches!(error, CompileError::TopLevelNotMapping),
         "Top-level scalar should produce TopLevelNotMapping, got: {:?}",
         error
-    );
+    )?;
     Ok(())
 }
 
@@ -101,10 +103,10 @@ steps:
 "#;
     let error = parse_error(source)?;
     let msg = error.to_string();
-    assert!(
+    ensure!(
         msg.contains("duplicate") && msg.contains("name"),
         "DuplicateKey should mention 'duplicate' and 'name': {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -124,11 +126,11 @@ key: value
 ref: *anchor
 "#;
     let error = parse_error(source)?;
-    assert!(
+    ensure!(
         matches!(error, CompileError::AnchorForbidden { .. }),
         "YAML anchor should produce AnchorForbidden before alias validation, got: {:?}",
         error
-    );
+    )?;
     Ok(())
 }
 
@@ -145,11 +147,11 @@ steps:
       result: 0
 "#;
     let error = parse_error(source)?;
-    assert!(
+    ensure!(
         matches!(error, CompileError::TagForbidden { .. }),
         "YAML tag should produce TagForbidden, got: {:?}",
         error
-    );
+    )?;
     Ok(())
 }
 
@@ -167,11 +169,11 @@ steps:
       result: 0
 "#;
     let error = parse_error(source)?;
-    assert!(
+    ensure!(
         matches!(error, CompileError::MergeKeyForbidden { .. }),
         "YAML merge key should produce MergeKeyForbidden, got: {:?}",
         error
-    );
+    )?;
     Ok(())
 }
 
@@ -187,10 +189,10 @@ fn compile_error_source_too_large_includes_limit_info() -> TestResult {
         Ok(_) => return Err("source exceeding max_source_bytes should fail".into()),
     };
     let msg = error.to_string();
-    assert!(
+    ensure!(
         msg.contains("exceed") || msg.contains("limit"),
         "SourceTooLarge should mention 'exceed' or 'limit': {msg}"
-    );
+    )?;
     Ok(())
 }
 
@@ -364,13 +366,13 @@ steps:
       result: 0
 "#;
     let errors = all_errors(source)?;
-    assert!(
+    ensure!(
         errors
             .iter()
             .any(|e| matches!(e, CompileError::MissingStepId { .. })),
         "Missing step id should error: {:?}",
         errors
-    );
+    )?;
     Ok(())
 }
 
@@ -388,13 +390,13 @@ steps:
     finish: { result: 0 }
 "#;
     let errors = all_errors(source)?;
-    assert!(
+    ensure!(
         errors
             .iter()
             .any(|e| matches!(e, CompileError::DuplicateStepId { .. })),
         "Duplicate step id should error: {:?}",
         errors
-    );
+    )?;
     Ok(())
 }
 
@@ -409,13 +411,13 @@ steps:
   - "not a mapping"
 "#;
     let errors = all_errors(source)?;
-    assert!(
+    ensure!(
         errors
             .iter()
             .any(|e| matches!(e, CompileError::StepShape { .. })),
         "Non-mapping step should error: {:?}",
         errors
-    );
+    )?;
     Ok(())
 }
 
@@ -433,13 +435,13 @@ steps:
       result: 0
 "#;
     let errors = all_errors(source)?;
-    assert!(
+    ensure!(
         errors
             .iter()
             .any(|e| matches!(e, CompileError::UnknownStepField { .. })),
         "Unknown step field should error: {:?}",
         errors
-    );
+    )?;
     Ok(())
 }
 
@@ -454,13 +456,13 @@ steps:
   - id: orphan
 "#;
     let errors = all_errors(source)?;
-    assert!(
+    ensure!(
         errors
             .iter()
             .any(|e| matches!(e, CompileError::MissingStepPrimitive { .. })),
         "Step without primitive should error: {:?}",
         errors
-    );
+    )?;
     Ok(())
 }
 
@@ -478,13 +480,13 @@ steps:
       result: 0
 "#;
     let errors = all_errors(source)?;
-    assert!(
+    ensure!(
         errors
             .iter()
             .any(|e| matches!(e, CompileError::MultipleStepPrimitives { .. })),
         "Multiple step primitives should error: {:?}",
         errors
-    );
+    )?;
     Ok(())
 }
 
@@ -501,13 +503,13 @@ steps:
       result: 0
 "#;
     let errors = all_errors(source)?;
-    assert!(
+    ensure!(
         errors
             .iter()
             .any(|e| matches!(e, CompileError::InvalidName { .. })),
         "Invalid name should error: {:?}",
         errors
-    );
+    )?;
     Ok(())
 }
 
@@ -525,13 +527,13 @@ steps:
       result: 0
 "#;
     let errors = all_errors(source)?;
-    assert!(
+    ensure!(
         errors
             .iter()
             .any(|e| matches!(e, CompileError::InvalidTriggerCount { .. })),
         "Multiple triggers should error: {:?}",
         errors
-    );
+    )?;
     Ok(())
 }
 
@@ -548,12 +550,12 @@ steps:
       result: 0
 "#;
     let errors = all_errors(source)?;
-    assert!(
+    ensure!(
         errors
             .iter()
             .any(|e| matches!(e, CompileError::UnknownTriggerKind { .. })),
         "Unknown trigger kind should error: {:?}",
         errors
-    );
+    )?;
     Ok(())
 }

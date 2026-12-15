@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::{K, SlotValue, TestResult, repeated, source};
 use vb_core::{
     CapabilitySet, CompiledWorkflow, RunId, StepBudget, ValueStore, WholeWorkflowBudget,
@@ -41,7 +43,7 @@ fn descendant_only_error_exit_counts_expensive_handler_skipped_by_normal_done() 
         &CapabilitySet::empty(),
         1,
     )?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(7)));
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(7)))?;
     let events = evidence.drain();
     let executed = u64::try_from(
         events
@@ -49,21 +51,21 @@ fn descendant_only_error_exit_counts_expensive_handler_skipped_by_normal_done() 
             .filter(|event| matches!(event, EvidenceEvent::StepStarted { .. }))
             .count(),
     )?;
-    assert!(
+    ensure!(
         budget.max_total_steps >= executed,
         "budget {} < actual {executed}",
         budget.max_total_steps
-    );
-    assert!(budget.max_transitions >= frame.executed());
-    assert!(budget.max_trace_events >= executed);
-    assert_eq!(
+    )?;
+    ensure!(budget.max_transitions >= frame.executed())?;
+    ensure!(budget.max_trace_events >= executed)?;
+    try_assert_eq!(
         events
             .iter()
             .filter(|event| matches!(event, EvidenceEvent::StepFailed { .. }))
             .count(),
         2
-    );
+    )?;
     let recovery = parts.nodes.iter().find(|node| matches!(node.kind, K::SetConst { value } if workflow.constant(value) == Some(&vb_core::ConstValue::I64(11)))).ok_or("recovery leaf")?.id;
-    assert_eq!(events.iter().filter(|event| matches!(event, EvidenceEvent::StepSucceeded { step, .. } if *step == recovery)).count(), 14);
+    try_assert_eq!(events.iter().filter(|event| matches!(event, EvidenceEvent::StepSucceeded { step, .. } if *step == recovery)).count(), 14)?;
     Ok(())
 }

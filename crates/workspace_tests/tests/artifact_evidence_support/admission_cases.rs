@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::{ActionId, RunId};
@@ -33,8 +35,11 @@ fn actual_do_capabilities_are_bound_and_public_admission_requires_exact_grants()
     action_contract.retry_safety = vb_core::RetrySafety::Safe;
     action_contract.required_capabilities = Box::new([required.clone()]);
     let artifact = prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[action_contract])?;
-    assert_eq!(artifact.required_capabilities.as_ref(), &[required.clone()]);
-    assert_eq!(verify_accepted_artifact(&artifact)?, workflow);
+    try_assert_eq!(
+        artifact.required_capabilities.as_ref(),
+        std::slice::from_ref(&required)
+    )?;
+    try_assert_eq!(verify_accepted_artifact(&artifact)?, workflow)?;
     let exact = CapabilitySet::from_grants(Box::new([required.clone()]));
     let store = FixtureStore(artifact.clone());
     let admitted = vb_runtime::admission::admit_artifact_run(
@@ -44,10 +49,10 @@ fn actual_do_capabilities_are_bound_and_public_admission_requires_exact_grants()
         artifact.digest,
         exact.clone(),
     )?;
-    assert_eq!(admitted.artifact_digest(), artifact.digest);
-    assert_eq!(admitted.granted_capabilities(), &exact);
+    try_assert_eq!(admitted.artifact_digest(), artifact.digest)?;
+    try_assert_eq!(admitted.granted_capabilities(), &exact)?;
     let missing = CapabilitySet::empty();
-    assert_eq!(
+    try_assert_eq!(
         vb_runtime::admission::admit_artifact_run(
             &store,
             RuntimePolicy::Strict,
@@ -60,12 +65,12 @@ fn actual_do_capabilities_are_bound_and_public_admission_requires_exact_grants()
             required: required.clone(),
             granted: missing
         })
-    );
+    )?;
     let over = CapabilitySet::from_grants(Box::new([
         required,
         Capability::new("extra".into(), ActionId::new(1)),
     ]));
-    assert_eq!(
+    try_assert_eq!(
         vb_runtime::admission::admit_artifact_run(
             &store,
             RuntimePolicy::Strict,
@@ -77,16 +82,16 @@ fn actual_do_capabilities_are_bound_and_public_admission_requires_exact_grants()
             required_count: 1,
             granted_count: 2
         })
-    );
+    )?;
     let mut forged = artifact;
     forged.required_capabilities = Box::new([]);
     rebind(&mut forged)?;
-    assert!(matches!(
+    ensure!(matches!(
         verify_accepted_artifact(&forged),
         Err(JournalError::ArtifactMalformed)
-    ));
+    ))?;
     let digest = forged.digest;
-    assert_eq!(
+    try_assert_eq!(
         vb_runtime::admission::admit_artifact_run(
             &FixtureStore(forged),
             RuntimePolicy::Strict,
@@ -95,7 +100,7 @@ fn actual_do_capabilities_are_bound_and_public_admission_requires_exact_grants()
             CapabilitySet::empty()
         ),
         Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
-    );
+    )?;
     Ok(())
 }
 
@@ -111,8 +116,8 @@ fn public_runtime_admission_rejects_journaled_artifact_policy_upgrade() -> TestR
         digest,
         CapabilitySet::empty(),
     )?;
-    assert_eq!(admitted.policy(), RuntimePolicy::Journaled);
-    assert_eq!(
+    try_assert_eq!(admitted.policy(), RuntimePolicy::Journaled)?;
+    try_assert_eq!(
         vb_runtime::admission::admit_artifact_run(
             &store,
             RuntimePolicy::Strict,
@@ -123,8 +128,8 @@ fn public_runtime_admission_rejects_journaled_artifact_policy_upgrade() -> TestR
         Err(AdmissionError::ArtifactInvalidProofFlag {
             flag: "admission_policy"
         })
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         vb_runtime::admission::admit_run(
             &store,
             RuntimePolicy::Strict,
@@ -135,7 +140,7 @@ fn public_runtime_admission_rejects_journaled_artifact_policy_upgrade() -> TestR
         Err(AdmissionError::ArtifactInvalidProofFlag {
             flag: "admission_policy"
         })
-    );
+    )?;
     Ok(())
 }
 

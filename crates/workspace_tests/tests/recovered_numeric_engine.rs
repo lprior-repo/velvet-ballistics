@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::{
     EngineError, EngineSignal, FiniteF64, RunId, SlotValue, StepIdx, Taint, ValueStore,
     new_run_frame,
@@ -85,21 +87,21 @@ fn numeric_engine_dispatch_preserves_operand_order_taint_and_exact_errors()
         let actual = vb_core::engine::step_once(&workflow, &mut frame, &mut store);
         match expected {
             Ok(value) => {
-                assert_eq!(actual?, EngineSignal::Continue);
-                assert_eq!(
+                try_assert_eq!(actual?, EngineSignal::Continue)?;
+                try_assert_eq!(
                     *frame.read_slot(output)?,
                     value,
                     "{left:?} {operator} {right:?}"
-                );
-                assert_eq!(frame.read_taint(output)?, Taint::Secret);
+                )?;
+                try_assert_eq!(frame.read_taint(output)?, Taint::Secret)?;
             }
             Err(error) => {
-                assert_eq!(actual, Err(error), "{left:?} {operator} {right:?}");
-                assert_eq!(*frame.read_slot(output)?, SlotValue::I64(99));
-                assert_eq!(frame.read_taint(output)?, Taint::Clean);
+                try_assert_eq!(actual, Err(error), "{left:?} {operator} {right:?}")?;
+                try_assert_eq!(*frame.read_slot(output)?, SlotValue::I64(99))?;
+                try_assert_eq!(frame.read_taint(output)?, Taint::Clean)?;
             }
         }
-        assert_eq!(store, before);
+        try_assert_eq!(store, before)?;
     }
     Ok(())
 }

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::TestResult;
 use std::sync::{Arc, Mutex};
 use vb_runtime::{
@@ -74,8 +76,16 @@ impl CutJournal {
             return Err(RuntimeError::InvalidActionCompletion);
         };
         let index = vb_storage::keys::index_action_key(ticket.action, ticket.run, ticket.step)?;
-        assert!(self.journal.has_action_index_entry(&index)?);
-        assert_eq!(self.journal.get_event_bytes(ticket.run, third_seq)?, None);
+        ensure!(self.journal.has_action_index_entry(index)?).map_err(|_| {
+            RuntimeError::UnsupportedOperation {
+                operation: "retry_fixture_prior_index_missing",
+            }
+        })?;
+        try_assert_eq!(self.journal.get_event_bytes(ticket.run, third_seq)?, None).map_err(
+            |_| RuntimeError::UnsupportedOperation {
+                operation: "retry_fixture_collision_slot_not_empty",
+            },
+        )?;
         self.journal.append_strict(&collision)?;
         let value = self
             .journal
@@ -90,19 +100,39 @@ impl CutJournal {
             .iter()
             .filter(|(name, _, _)| name == "index_action")
             .collect();
-        assert_eq!(original_index.len(), 1);
-        assert_eq!(original_index[0].1, index.to_vec());
-        assert_eq!(
+        try_assert_eq!(original_index.len(), 1).map_err(|_| {
+            RuntimeError::UnsupportedOperation {
+                operation: "retry_fixture_prior_index_count",
+            }
+        })?;
+        try_assert_eq!(
+            original_index
+                .first()
+                .ok_or(RuntimeError::InvalidActionCompletion)?
+                .1,
+            index.to_vec()
+        )
+        .map_err(|_| RuntimeError::UnsupportedOperation {
+            operation: "retry_fixture_prior_key_changed",
+        })?;
+        try_assert_eq!(
             self.journal
                 .get_action_index_record(ticket.action, ticket.run, ticket.step)?,
             Some(vb_storage::IndexActionRecord {
                 action_id: ticket.action,
                 run_id: ticket.run,
             })
-        );
+        )
+        .map_err(|_| RuntimeError::UnsupportedOperation {
+            operation: "retry_fixture_record_changed",
+        })?;
         expected.push((String::from("run_event"), key.to_vec(), value));
         expected.sort();
-        assert!(self.journal.has_action_index_entry(&index)?);
+        ensure!(self.journal.has_action_index_entry(index)?).map_err(|_| {
+            RuntimeError::UnsupportedOperation {
+                operation: "retry_fixture_collision_index_missing",
+            }
+        })?;
         Ok(())
     }
 }

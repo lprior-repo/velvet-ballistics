@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::{RunId, SlotIdx, SlotValue, StepIdx, WorkflowDigest};
 use vb_storage::recovery::{
     ActionReplayTracker, RecoveryFrameSeed, RecoveryFrameSeedProduct, recover_full_journal,
@@ -82,11 +84,11 @@ fn strict_reopened_events_equal_simulated_events_at_every_prefix() -> TestResult
             .get(..cut)
             .ok_or("prefix must end inside the simulated journal")?;
         let strict = strict_round_trip(prefix)?;
-        assert_eq!(
+        try_assert_eq!(
             strict.as_slice(),
             prefix,
             "strict reopen must surface exactly the simulated prefix of length {cut}"
-        );
+        )?;
     }
     Ok(())
 }
@@ -109,26 +111,29 @@ fn strict_reopened_recovery_equals_simulated_recovery_at_full_journal() -> TestR
         &[],
         &[],
     ))?;
-    assert_eq!(
-        strict_full, events,
+    try_assert_eq!(
+        strict_full,
+        events,
         "strict full recovery must equal simulated journal"
-    );
+    )?;
 
     let strict_raw: RecoveryFrameSeed =
         debug_err(recover_raw_runtime_frame_seed(&reopened, run()))?;
     let simulated_raw = debug_err(recover_raw_runtime_frame_seed_from_events(&events))?;
-    assert_eq!(
-        strict_raw, simulated_raw,
+    try_assert_eq!(
+        strict_raw,
+        simulated_raw,
         "raw frame seed must match simulation"
-    );
+    )?;
 
     let strict_product: RecoveryFrameSeedProduct =
         debug_err(recover_runtime_frame_seed(&reopened, run()))?;
     let simulated_product = debug_err(recover_runtime_frame_seed_from_events(&events))?;
-    assert_eq!(
-        strict_product, simulated_product,
+    try_assert_eq!(
+        strict_product,
+        simulated_product,
         "product frame seed must match simulation"
-    );
+    )?;
     Ok(())
 }
 
@@ -141,21 +146,21 @@ fn strict_prefix_recovery_equals_simulated_prefix_recovery_at_every_cut() -> Tes
             .ok_or("prefix must end inside the simulated journal")?;
         let strict = strict_round_trip(prefix)?;
         let seed = debug_err(recover_raw_runtime_frame_seed_from_events(&strict))?;
-        assert_eq!(seed.summary.run, run());
-        assert_eq!(seed.summary.workflow, Some(digest()));
-        assert_eq!(
+        try_assert_eq!(seed.summary.run, run())?;
+        try_assert_eq!(seed.summary.workflow, Some(digest()))?;
+        try_assert_eq!(
             seed.summary.last_seq,
             EventSeq::new(u64::try_from(cut.checked_sub(1).ok_or("empty prefix")?)?)
-        );
-        assert_eq!(seed.summary.steps_started, u64::from(cut >= 2));
-        assert_eq!(seed.summary.steps_succeeded, u64::from(cut >= 4));
-        assert_eq!(seed.slots.len(), usize::from(cut >= 3));
+        )?;
+        try_assert_eq!(seed.summary.steps_started, u64::from(cut >= 2))?;
+        try_assert_eq!(seed.summary.steps_succeeded, u64::from(cut >= 4))?;
+        try_assert_eq!(seed.slots.len(), usize::from(cut >= 3))?;
         if cut >= 3 {
             let slot = seed.slots.first().ok_or("lost the simulated slot write")?;
-            assert_eq!(
+            try_assert_eq!(
                 (slot.slot, slot.value, slot.taint),
                 (SlotIdx::ZERO, SlotValue::I64(11), vb_core::Taint::Secret)
-            );
+            )?;
         }
     }
     Ok(())

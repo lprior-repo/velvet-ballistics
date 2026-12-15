@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::corruption::change_frame;
 use super::support::{FINISH, NEXT, ROOT, TestResult, at_cut, drive, fixture, fixture_source};
 use vb_core::{SlotValue, Taint};
@@ -8,39 +10,39 @@ fn live_next_boundary_and_revived_terminal_pagination_are_refused() -> TestResul
     let mut fixture = fixture()?;
     let authority = fixture.authority()?;
     let (signal, events) = drive(&mut fixture.state, 9)?;
-    assert_eq!(
+    try_assert_eq!(
         signal,
         vb_runtime::engine::RuntimeSignal::StepBudgetExhausted
-    );
-    assert_eq!(events.len(), 27);
-    assert_eq!(fixture.state.frame.pc(), NEXT);
+    )?;
+    try_assert_eq!(events.len(), 27)?;
+    try_assert_eq!(fixture.state.frame.pc(), NEXT)?;
     let collector = fixture.output(vb_core::StepIdx::new(0))?;
     let live = fixture
         .state
         .collect_states
         .capture_state(fixture.expected.run, collector)
         .ok_or("live state missing")?;
-    assert_eq!(live.source, ROOT);
-    assert!(matches!(
+    try_assert_eq!(live.source, ROOT)?;
+    ensure!(matches!(
         RunContinuationV1::capture(&fixture.state, &authority),
         Err(RunContinuationError::UnsupportedBoundary)
-    ));
+    ))?;
     let (signal, events) = drive(&mut fixture.state, 1)?;
-    assert_eq!(
+    try_assert_eq!(
         signal,
         vb_runtime::engine::RuntimeSignal::StepBudgetExhausted
-    );
-    assert_eq!(events.len(), 3);
-    assert_eq!(fixture.state.frame.pc(), FINISH);
+    )?;
+    try_assert_eq!(events.len(), 3)?;
+    try_assert_eq!(fixture.state.frame.pc(), FINISH)?;
     fixture
         .state
         .collect_states
         .upsert(live)
         .map_err(|e| format!("{e:?}"))?;
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::capture(&fixture.state, &authority),
         Err(RunContinuationError::CollectState)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -67,10 +69,10 @@ fn collector_taint_and_pending_finish_output_are_checked() -> TestResult {
             };
             Ok(())
         })?;
-        assert!(matches!(
+        ensure!(matches!(
             RunContinuationV1::capture(&state, &authority),
             Err(RunContinuationError::RuntimeStore(_) | RunContinuationError::BoundaryState)
-        ));
+        ))?;
     }
     Ok(())
 }
@@ -89,10 +91,10 @@ fn waiting_asking_running_and_parallel_conditions_are_explicitly_refused() -> Te
             *frame.states.get_mut(1).ok_or("step missing")? = status;
             Ok(())
         })?;
-        assert!(matches!(
+        ensure!(matches!(
             RunContinuationV1::capture(&state, &authority),
             Err(RunContinuationError::InFlight)
-        ));
+        ))?;
     }
     let mut state = fixture.state.clone();
     change_frame(&mut state, |frame| {
@@ -100,10 +102,10 @@ fn waiting_asking_running_and_parallel_conditions_are_explicitly_refused() -> Te
         frame.parallel_in_flight = 1;
         Ok(())
     })?;
-    assert!(matches!(
+    ensure!(matches!(
         RunContinuationV1::capture(&state, &authority),
         Err(RunContinuationError::CounterBounds | RunContinuationError::InFlight)
-    ));
+    ))?;
     Ok(())
 }
 
@@ -137,12 +139,12 @@ fn real_authored_wait_suspension_requires_missing_reconciliation_authority() -> 
         granted,
         state.run_attempt.get(),
     )?;
-    assert_eq!(signal, vb_runtime::engine::RuntimeSignal::AwaitingWait);
-    assert!(budget.remaining() > 0);
-    assert_eq!(state.workflow.to_parts(), parts);
-    assert!(matches!(
+    try_assert_eq!(signal, vb_runtime::engine::RuntimeSignal::AwaitingWait)?;
+    ensure!(budget.remaining() > 0)?;
+    try_assert_eq!(state.workflow.to_parts(), parts)?;
+    ensure!(matches!(
         RunContinuationV1::capture(state, &authority),
         Err(RunContinuationError::InFlight)
-    ));
+    ))?;
     Ok(())
 }

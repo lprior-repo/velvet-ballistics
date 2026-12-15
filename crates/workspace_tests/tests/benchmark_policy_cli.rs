@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::ensure;
+
 use std::{
     error::Error,
     fs,
@@ -77,12 +79,12 @@ impl Fixture {
 fn equal_form_arguments_pass_through_binary() -> TestResult {
     let fixture = Fixture::new()?;
     let output = fixture.run_with_inline_args()?;
-    assert!(
+    ensure!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
-    );
-    assert!(String::from_utf8_lossy(&output.stdout).contains("BenchmarkRegressionPolicyOk"));
+    )?;
+    ensure!(String::from_utf8_lossy(&output.stdout).contains("BenchmarkRegressionPolicyOk"))?;
     Ok(())
 }
 
@@ -175,12 +177,12 @@ fn write_evidence(root: &Path, commit: &str) -> TestResult {
 fn clean_same_head_evidence_passes_through_binary() -> TestResult {
     let fixture = Fixture::new()?;
     let output = fixture.run()?;
-    assert!(
+    ensure!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
-    );
-    assert!(String::from_utf8_lossy(&output.stdout).contains("BenchmarkRegressionPolicyOk"));
+    )?;
+    ensure!(String::from_utf8_lossy(&output.stdout).contains("BenchmarkRegressionPolicyOk"))?;
     Ok(())
 }
 
@@ -192,11 +194,11 @@ fn evidence_only_descendant_commit_passes_through_binary() -> TestResult {
     write(fixture.root(), "evidence/notes.txt", "report-only change\n")?;
     commit(fixture.root())?;
     let output = fixture.run()?;
-    assert!(
+    ensure!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
-    );
+    )?;
     Ok(())
 }
 
@@ -209,8 +211,8 @@ fn dirty_source_at_same_head_is_rejected_through_binary() -> TestResult {
         "pub fn changed() {}\n",
     )?;
     let output = fixture.run()?;
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("stale"));
+    ensure!(!output.status.success())?;
+    ensure!(String::from_utf8_lossy(&output.stderr).contains("stale"))?;
     Ok(())
 }
 
@@ -224,8 +226,8 @@ fn staged_source_at_same_head_is_rejected_through_binary() -> TestResult {
     )?;
     git(fixture.root(), &["add", "crates/vb_core/src/lib.rs"])?;
     let output = fixture.run()?;
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("stale"));
+    ensure!(!output.status.success())?;
+    ensure!(String::from_utf8_lossy(&output.stderr).contains("stale"))?;
     Ok(())
 }
 
@@ -234,8 +236,8 @@ fn missing_evidence_commit_is_rejected_through_binary() -> TestResult {
     let fixture = Fixture::new()?;
     write_evidence(fixture.root(), &"a".repeat(40))?;
     let output = fixture.run()?;
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("not a valid commit"));
+    ensure!(!output.status.success())?;
+    ensure!(String::from_utf8_lossy(&output.stderr).contains("not a valid commit"))?;
     Ok(())
 }
 
@@ -248,7 +250,7 @@ fn non_commit_evidence_object_is_rejected_through_binary() -> TestResult {
     )?;
     write_evidence(fixture.root(), &blob)?;
     let output = fixture.run()?;
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("not a valid commit"));
+    ensure!(!output.status.success())?;
+    ensure!(String::from_utf8_lossy(&output.stderr).contains("not a valid commit"))?;
     Ok(())
 }

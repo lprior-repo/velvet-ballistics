@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 #[path = "vb_f2_signal_body_results/support.rs"]
 mod support;
 use support::*;
@@ -56,10 +58,10 @@ fn repeat_keeps_last_value_when_skipped_wait_shadows_ancestor_step() -> TestResu
     let yaml = source("", body, "$step.scope").replacen("value: '42'", "value: '99'", 1);
     for quantum in [1, 64] {
         let outcome = execute(&yaml, quantum, None)?;
-        assert_eq!(outcome.waits, 0);
-        assert_eq!(outcome.asks, 0);
-        assert_eq!(outcome.value, SlotValue::I64(7));
-        assert_eq!(
+        try_assert_eq!(outcome.waits, 0)?;
+        try_assert_eq!(outcome.asks, 0)?;
+        try_assert_eq!(outcome.value, SlotValue::I64(7))?;
+        try_assert_eq!(
             outcome
                 .events
                 .iter()
@@ -69,7 +71,7 @@ fn repeat_keeps_last_value_when_skipped_wait_shadows_ancestor_step() -> TestResu
                 ))
                 .count(),
             1
-        );
+        )?;
     }
     Ok(())
 }
@@ -105,13 +107,13 @@ fn runtime_nonproducing_shadows_preserve_value_or_null_and_ancestor_reads() -> T
                 let yaml = seeded_source(&check, "$step.checked");
                 for quantum in [1, 64] {
                     let outcome = execute(&yaml, quantum, None)?;
-                    assert_eq!(
+                    try_assert_eq!(
                         outcome.value,
                         SlotValue::Bool(true),
                         "{name}/{produced}/{together}/{quantum}"
-                    );
-                    assert_eq!(outcome.waits, waits);
-                    assert_eq!(outcome.asks, 0);
+                    )?;
+                    try_assert_eq!(outcome.waits, waits)?;
+                    try_assert_eq!(outcome.asks, 0)?;
                 }
             }
         }
@@ -125,9 +127,9 @@ fn runtime_shadowing_producer_keeps_its_new_value_and_secret_taint() -> TestResu
     let yaml = seeded_source(&repeated(body, "scope"), "$step.scope");
     for quantum in [1, 64] {
         let outcome = execute(&yaml, quantum, None)?;
-        assert_eq!(outcome.value, SlotValue::I64(73));
-        assert_eq!(outcome.asks, 1);
-        assert_eq!(outcome.waits, 0);
+        try_assert_eq!(outcome.value, SlotValue::I64(73))?;
+        try_assert_eq!(outcome.asks, 1)?;
+        try_assert_eq!(outcome.waits, 0)?;
         let result = outcome
             .events
             .iter()
@@ -150,7 +152,7 @@ fn runtime_shadowing_producer_keeps_its_new_value_and_secret_taint() -> TestResu
                     _ => None,
                 })
                 .ok_or("missing result taint")?;
-        assert_eq!(result_taint, Taint::DerivedFromSecret);
+        try_assert_eq!(result_taint, Taint::DerivedFromSecret)?;
     }
     Ok(())
 }
@@ -165,9 +167,9 @@ fn runtime_shadowing_set_reads_the_ancestor_before_publishing_its_own_value() ->
     let yaml = seeded_source(&checked, "$step.checked");
     for quantum in [1, 64] {
         let outcome = execute(&yaml, quantum, None)?;
-        assert_eq!(outcome.value, SlotValue::Bool(true));
-        assert_eq!(outcome.waits, 0);
-        assert_eq!(outcome.asks, 0);
+        try_assert_eq!(outcome.value, SlotValue::Bool(true))?;
+        try_assert_eq!(outcome.waits, 0)?;
+        try_assert_eq!(outcome.asks, 0)?;
     }
     Ok(())
 }
@@ -178,9 +180,9 @@ fn runtime_active_shadowing_finish_still_reads_ancestor_and_terminates() -> Test
     let yaml = seeded_source(&repeated(body, "scope"), "$step.scope");
     for quantum in [1, 64] {
         let outcome = execute(&yaml, quantum, None)?;
-        assert_eq!(outcome.value, SlotValue::I64(99));
-        assert_eq!(outcome.waits, 0);
-        assert_eq!(outcome.asks, 0);
+        try_assert_eq!(outcome.value, SlotValue::I64(99))?;
+        try_assert_eq!(outcome.waits, 0)?;
+        try_assert_eq!(outcome.asks, 0)?;
     }
     Ok(())
 }

@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_core::{ActionId, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_storage::recovery::{
     ActionReplayTracker, RunSnapshot, recover_runtime_frame_seed_from_events,
@@ -66,7 +68,7 @@ fn watermark_first_seq_equals_first_event_seq() -> Result<(), Box<dyn std::error
     ];
 
     let summary = summarize_recovery_events(&events)?.summary();
-    assert_eq!(summary.first_seq, EventSeq::new(0));
+    try_assert_eq!(summary.first_seq, EventSeq::new(0))?;
     Ok(())
 }
 
@@ -80,7 +82,7 @@ fn watermark_last_seq_equals_last_event_seq() -> Result<(), Box<dyn std::error::
     ];
 
     let summary = summarize_recovery_events(&events)?.summary();
-    assert_eq!(summary.last_seq, EventSeq::new(2));
+    try_assert_eq!(summary.last_seq, EventSeq::new(2))?;
     Ok(())
 }
 
@@ -94,12 +96,12 @@ fn watermark_first_seq_le_last_seq() -> Result<(), Box<dyn std::error::Error>> {
     ];
 
     let summary = summarize_recovery_events(&events)?.summary();
-    assert!(
+    ensure!(
         summary.first_seq <= summary.last_seq,
         "first_seq {} must be <= last_seq {}",
         summary.first_seq.get(),
         summary.last_seq.get()
-    );
+    )?;
     Ok(())
 }
 
@@ -109,8 +111,8 @@ fn watermark_single_event_has_equal_first_and_last_seq() -> Result<(), Box<dyn s
     let events = vec![accepted_event(run, 42)];
 
     let summary = summarize_recovery_events(&events)?.summary();
-    assert_eq!(summary.first_seq, summary.last_seq);
-    assert_eq!(summary.first_seq, EventSeq::new(42));
+    try_assert_eq!(summary.first_seq, summary.last_seq)?;
+    try_assert_eq!(summary.first_seq, EventSeq::new(42))?;
     Ok(())
 }
 
@@ -125,12 +127,12 @@ fn watermark_snapshot_seq_lt_summary_first_seq() -> Result<(), Box<dyn std::erro
 
     let summary = summarize_recovery_events(&replayed)?.summary();
 
-    assert!(
+    ensure!(
         snapshot.seq < summary.first_seq,
         "snapshot seq {} must be < summary first_seq {}",
         snapshot.seq.get(),
         summary.first_seq.get()
-    );
+    )?;
     Ok(())
 }
 
@@ -146,8 +148,8 @@ fn watermark_snapshot_plus_tail_first_seq_equals_tail_first_event()
 
     let summary = summarize_recovery_events(&replayed)?.summary();
 
-    assert_eq!(summary.first_seq, EventSeq::new(6));
-    assert_eq!(summary.last_seq, EventSeq::new(7));
+    try_assert_eq!(summary.first_seq, EventSeq::new(6))?;
+    try_assert_eq!(summary.last_seq, EventSeq::new(7))?;
     Ok(())
 }
 
@@ -212,10 +214,11 @@ fn watermark_full_journal_vs_snapshot_tail_parity() -> Result<(), Box<dyn std::e
 
     let tail_summary = summarize_recovery_events(&replayed)?.summary();
 
-    assert_eq!(
-        full_summary.last_seq, tail_summary.last_seq,
+    try_assert_eq!(
+        full_summary.last_seq,
+        tail_summary.last_seq,
         "full journal and snapshot+tail must agree on last_seq"
-    );
+    )?;
     Ok(())
 }
 
@@ -363,20 +366,20 @@ fn watermark_varied_event_variants_preserve_seq() -> Result<(), Box<dyn std::err
 
     let summary = summarize_recovery_events(&events)?.summary();
 
-    assert_eq!(summary.first_seq, EventSeq::new(0));
-    assert_eq!(summary.last_seq, EventSeq::new(8));
-    assert_eq!(summary.steps_started, 1);
-    assert_eq!(summary.steps_succeeded, 1);
-    assert_eq!(summary.actions_scheduled, 1);
-    assert_eq!(summary.actions_resolved, 1);
-    assert_eq!(summary.slots_written, 1);
-    assert!(
+    try_assert_eq!(summary.first_seq, EventSeq::new(0))?;
+    try_assert_eq!(summary.last_seq, EventSeq::new(8))?;
+    try_assert_eq!(summary.steps_started, 1)?;
+    try_assert_eq!(summary.steps_succeeded, 1)?;
+    try_assert_eq!(summary.actions_scheduled, 1)?;
+    try_assert_eq!(summary.actions_resolved, 1)?;
+    try_assert_eq!(summary.slots_written, 1)?;
+    ensure!(
         matches!(
             summary.terminal,
             Some(vb_storage::recovery::RecoveryTerminalState::Finished { .. })
         ),
         "terminal should be Finished"
-    );
+    )?;
     Ok(())
 }
 
@@ -393,9 +396,9 @@ fn watermark_journal_recovery_first_and_last_seq() -> Result<(), Box<dyn std::er
 
     let summary = recover_runtime_summary(&journal, run)?.summary();
 
-    assert_eq!(summary.first_seq, EventSeq::new(0));
-    assert_eq!(summary.last_seq, EventSeq::new(3));
-    assert!(summary.first_seq <= summary.last_seq);
+    try_assert_eq!(summary.first_seq, EventSeq::new(0))?;
+    try_assert_eq!(summary.last_seq, EventSeq::new(3))?;
+    ensure!(summary.first_seq <= summary.last_seq)?;
     Ok(())
 }
 
@@ -413,13 +416,13 @@ fn watermark_journal_recovery_rejects_max_seq() -> Result<(), Box<dyn std::error
         attempt: 1,
     });
 
-    assert!(
+    ensure!(
         matches!(append_result, Err(JournalError::SequenceOverflow)),
         "journal append must reject EventSeq::MAX before persistence"
-    );
+    )?;
     let summary = recover_runtime_summary(&journal, run)?.summary();
-    assert_eq!(summary.first_seq, EventSeq::new(0));
-    assert_eq!(summary.last_seq, EventSeq::new(0));
+    try_assert_eq!(summary.first_seq, EventSeq::new(0))?;
+    try_assert_eq!(summary.last_seq, EventSeq::new(0))?;
     Ok(())
 }
 
@@ -434,8 +437,8 @@ fn watermark_frame_seed_first_and_last_seq() -> Result<(), Box<dyn std::error::E
 
     let seed = recover_runtime_frame_seed_from_events(&events)?;
 
-    assert_eq!(seed.summary.first_seq, EventSeq::new(10));
-    assert_eq!(seed.summary.last_seq, EventSeq::new(12));
+    try_assert_eq!(seed.summary.first_seq, EventSeq::new(10))?;
+    try_assert_eq!(seed.summary.last_seq, EventSeq::new(12))?;
     Ok(())
 }
 

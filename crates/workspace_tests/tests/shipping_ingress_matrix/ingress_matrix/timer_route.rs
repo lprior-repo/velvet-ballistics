@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use std::io::Write;
 use std::time::Duration;
 
@@ -50,10 +52,10 @@ fn binary_ipc_timed_wait_suspends_and_cold_recovers() -> TestResult {
     )?)?;
     client.flush()?;
     let (_, response) = read_response(&mut server, &mut open.runtime, &mut resolver, &mut client)?;
-    assert_eq!(
+    try_assert_eq!(
         response,
         Some(IpcResponse::AcceptedRun { run_id: run.get() })
-    );
+    )?;
     let mut captured = None;
     for _ in 0..128 {
         open.runtime.tick_all()?;
@@ -69,13 +71,13 @@ fn binary_ipc_timed_wait_suspends_and_cold_recovers() -> TestResult {
     drop(open);
 
     let mut open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
-    assert_eq!(events(&open.journal, run)?, baseline);
+    try_assert_eq!(events(&open.journal, run)?, baseline)?;
     match open.runtime.recover_product(run)? {
         RuntimeRecoveryProduct::Resumable(product) => {
-            assert_eq!(
+            try_assert_eq!(
                 product.boundary_kind(),
                 RecoveredRunBoundaryKind::WaitingTimer
-            );
+            )?;
         }
         other => return Err(format!("timed wait recovered as {other:?}").into()),
     }
@@ -94,16 +96,16 @@ fn binary_ipc_timed_wait_suspends_and_cold_recovers() -> TestResult {
     open.runtime.timer_entry_fired(entry)?;
     tick_until_terminal(&mut open.runtime, run, 64)?;
     let durable = events(&open.journal, run)?;
-    assert_eq!(terminal(&durable, run)?.value, SlotValue::I64(42));
-    assert_eq!(terminal(&durable, run)?.taint, Taint::Clean);
-    assert_eq!(
+    try_assert_eq!(terminal(&durable, run)?.value, SlotValue::I64(42))?;
+    try_assert_eq!(terminal(&durable, run)?.taint, Taint::Clean)?;
+    try_assert_eq!(
         crate::support::count_where(&durable, |event| matches!(
             event,
             vb_storage::JournalEvent::WaitScheduledEvent { run: actual, .. } if *actual == run
         )),
         1,
         "recovery must not duplicate WaitScheduled"
-    );
+    )?;
     assert_ordering(&durable, run)?;
     Ok(())
 }

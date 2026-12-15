@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::ensure;
+
 use vb_core::SlotValue;
 
 use crate::flow::{one_over_refusal, run_cell};
@@ -91,11 +93,11 @@ fn supported_owned_cells_recover_with_exact_evidence() -> TestResult {
     if checked != 10 {
         failures.push(format!("checked {checked} cells, expected 10"));
     }
-    assert!(
+    ensure!(
         failures.is_empty(),
         "owned cells failed:\n{}",
         failures.join("\n")
-    );
+    )?;
     Ok(())
 }
 
@@ -184,11 +186,11 @@ fn collect_involving_owned_cells_recover_with_exact_evidence() -> TestResult {
     if checked != 8 {
         failures.push(format!("checked {checked} cells, expected 8"));
     }
-    assert!(
+    ensure!(
         failures.is_empty(),
         "Collect owned replay qualification failed:\n{}",
         failures.join("\n")
-    );
+    )?;
     Ok(())
 }
 
@@ -205,7 +207,7 @@ fn one_over_input_list_is_refused_for_each_outer() -> TestResult {
             Err(error) => failures.push(format!("{outer}: probe failed: {error}")),
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    ensure!(failures.is_empty(), "{}", failures.join("\n"))?;
     Ok(())
 }
 
@@ -235,6 +237,6 @@ fn control_variables_do_not_escape_lexical_scope() -> TestResult {
             }
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    ensure!(failures.is_empty(), "{}", failures.join("\n"))?;
     Ok(())
 }

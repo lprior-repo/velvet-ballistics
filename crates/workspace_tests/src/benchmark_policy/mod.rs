@@ -195,6 +195,17 @@ fn report_error(error: PolicyError) -> std::process::ExitCode {
 #[path = "cli_parse_tests.rs"]
 mod cli_parse_tests;
 
+fn is_help(flag: &str) -> bool {
+    matches!(flag, "--help" | "-h")
+}
+
+const HELP: &str = "Usage: benchmark-policy [OPTIONS] [ROOT]\n\nCheck the benchmark regression policy gate.\n\nArguments:\n  [ROOT]  Repository root [default: .]\n\nOptions:\n      --budget <BUDGET>      [default: contracts/perf-budget.yaml]\n      --evidence <EVIDENCE>  [default: evidence/benchmark-evidence.jsonl]\n  -h, --help                 Print help\n";
+
+fn write_help() -> Result<()> {
+    std::io::stdout().write_all(HELP.as_bytes())?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod space_operand_regression {
     use super::*;
@@ -211,10 +222,10 @@ mod space_operand_regression {
         let CliAction::Run(r, b, e) = parse_cli(args.iter().map(|s| s.to_string()))? else {
             return Err(PolicyError::Message("expected run".to_string()));
         };
-        assert_eq!(
+        velvet_ballistics_workspace_tests::try_assert_eq!(
             (r.as_str(), b.as_str(), e.as_str()),
             ("repo", budget, evidence)
-        );
+        )?;
         Ok(())
     }
     fn fail(args: &[&str], expected: &str) {
@@ -272,24 +283,13 @@ mod space_operand_regression {
         fail(&["--budget", "-h text"], MISSING_BUDGET);
     }
     #[test]
-    fn is_option_classifies_space() -> Result<()> {
-        assert!(!is_option("-² budget")?);
-        assert!(!is_option("-² evidence")?);
-        assert!(!is_option("-² root")?);
-        assert!(is_option("-²budget")?);
-        assert!(is_option("-²evidence")?);
-        assert!(is_option("-²root")?);
+    fn is_option_classifies_space() -> crate::benchmark_policy::error::Result<()> {
+        velvet_ballistics_workspace_tests::ensure!(!is_option("-² budget")?)?;
+        velvet_ballistics_workspace_tests::ensure!(!is_option("-² evidence")?)?;
+        velvet_ballistics_workspace_tests::ensure!(!is_option("-² root")?)?;
+        velvet_ballistics_workspace_tests::ensure!(is_option("-²budget")?)?;
+        velvet_ballistics_workspace_tests::ensure!(is_option("-²evidence")?)?;
+        velvet_ballistics_workspace_tests::ensure!(is_option("-²root")?)?;
         Ok(())
     }
-}
-
-fn is_help(flag: &str) -> bool {
-    matches!(flag, "--help" | "-h")
-}
-
-const HELP: &str = "Usage: benchmark-policy [OPTIONS] [ROOT]\n\nCheck the benchmark regression policy gate.\n\nArguments:\n  [ROOT]  Repository root [default: .]\n\nOptions:\n      --budget <BUDGET>      [default: contracts/perf-budget.yaml]\n      --evidence <EVIDENCE>  [default: evidence/benchmark-evidence.jsonl]\n  -h, --help                 Print help\n";
-
-fn write_help() -> Result<()> {
-    std::io::stdout().write_all(HELP.as_bytes())?;
-    Ok(())
 }

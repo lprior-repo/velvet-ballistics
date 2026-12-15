@@ -35,10 +35,10 @@ fn expect_unknown(yaml: &str, reference: &str) -> Result<(), String> {
                     name: n,
                     ..
                 } = err
+                    && r.as_ref() == reference
+                    && n.as_ref() == name
                 {
-                    if r.as_ref() == reference && n.as_ref() == name {
-                        return Ok(());
-                    }
+                    return Ok(());
                 }
             }
             Err(format!(
@@ -67,7 +67,7 @@ fn guard_nonbool_types() -> Result<(), String> {
             CompileError::TypeMismatch {
                 field: "if",
                 expected: "boolean",
-                found: *found,
+                found,
             },
         )?;
     }

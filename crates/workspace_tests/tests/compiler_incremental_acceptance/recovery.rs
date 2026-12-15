@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 #[path = "recovery/lane_evidence.rs"]
 mod lane_evidence;
 #[path = "recovery_support.rs"]
@@ -72,13 +74,13 @@ fn execute(interrupt_at_cut: bool) -> TestResult<Snapshot> {
                 .inspect_run_state(RUN)
                 .map_err(|error| format!("inspect live cut: {error:?}"))?;
             cut = Some((state.frame.checkpoint_v1(), state.store.checkpoint_v1()));
-            assert_eq!(
+            try_assert_eq!(
                 state
                     .frame
                     .step_state(case.body)
                     .map_err(|error| format!("cut body state: {error}"))?,
                 StepState::Succeeded
-            );
+            )?;
             break;
         }
     }
@@ -87,11 +89,11 @@ fn execute(interrupt_at_cut: bool) -> TestResult<Snapshot> {
     let live_cut_events = journal
         .events_for_run_full(RUN)
         .map_err(|error| format!("cut journal events: {error}"))?;
-    assert!(
+    ensure!(
         !live_cut_events
             .iter()
             .any(|event| matches!(event, JournalEvent::RunFinished { .. }))
-    );
+    )?;
     if interrupt_at_cut {
         drop(runtime);
         drop(journal);
@@ -100,10 +102,10 @@ fn execute(interrupt_at_cut: bool) -> TestResult<Snapshot> {
         let product = recovered
             .recover_product(RUN)
             .map_err(|error| format!("recover_product: {error:?}"))?;
-        assert!(
+        ensure!(
             matches!(&product, RuntimeRecoveryProduct::Resumable(_)),
             "owned concurrent submission must recover resumably: {product:?}"
-        );
+        )?;
         recovered
             .recover_and_resume(RUN)
             .map_err(|error| format!("recover_and_resume: {error:?}"))?;
@@ -159,27 +161,27 @@ fn finish(
             .tick_all()
             .map_err(|error| format!("resume owned tick: {error:?}"))?;
     }
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let (final_frame, final_store, values, result_taint) = terminal
         .ok_or_else(|| "finish state was not observed before terminal removal".to_owned())?;
     let events = journal
         .events_for_run_full(RUN)
         .map_err(|error| format!("terminal journal events: {error}"))?;
     let body_events = lane_activity(&events, case.body)?;
-    assert_eq!(
+    try_assert_eq!(
         body_events
             .iter()
             .filter(|event| matches!(event, JournalEvent::StepStarted { .. }))
             .count(),
         3
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         body_events
             .iter()
             .filter(|event| matches!(event, JournalEvent::StepSucceeded { .. }))
             .count(),
         3
-    );
+    )?;
     assert_lane_activity(
         &body_events,
         case.body,
@@ -201,22 +203,22 @@ fn finish(
 fn owned_at_once_two_strict_fjall_cold_recovery_matches_uninterrupted_run() -> TestResult {
     let uninterrupted = execute(false)?;
     let recovered = execute(true)?;
-    assert_eq!(recovered.cut_frame, uninterrupted.cut_frame);
-    assert_eq!(recovered.cut_store, uninterrupted.cut_store);
-    assert_eq!(recovered.final_frame, uninterrupted.final_frame);
-    assert_eq!(recovered.final_store, uninterrupted.final_store);
-    assert_eq!(recovered.values, uninterrupted.values);
-    assert_eq!(
+    try_assert_eq!(recovered.cut_frame, uninterrupted.cut_frame)?;
+    try_assert_eq!(recovered.cut_store, uninterrupted.cut_store)?;
+    try_assert_eq!(recovered.final_frame, uninterrupted.final_frame)?;
+    try_assert_eq!(recovered.final_store, uninterrupted.final_store)?;
+    try_assert_eq!(recovered.values, uninterrupted.values)?;
+    try_assert_eq!(
         recovered.values,
         vec![
             (SlotValue::I64(11), Taint::Secret),
             (SlotValue::I64(22), Taint::Secret),
             (SlotValue::I64(33), Taint::Secret),
         ]
-    );
-    assert_eq!(recovered.result_taint, uninterrupted.result_taint);
-    assert_eq!(recovered.result_taint, Taint::Secret);
-    assert_eq!(recovered.lane_activity, uninterrupted.lane_activity);
+    )?;
+    try_assert_eq!(recovered.result_taint, uninterrupted.result_taint)?;
+    try_assert_eq!(recovered.result_taint, Taint::Secret)?;
+    try_assert_eq!(recovered.lane_activity, uninterrupted.lane_activity)?;
     Ok(())
 }
 

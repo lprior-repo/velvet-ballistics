@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use super::*;
 use vb_runtime::engine::types::EvidenceEvent;
 
@@ -67,22 +69,22 @@ fn assert_budget_resume(budget_size: u64) -> Result<(), String> {
         }
         finished.ok_or("small-budget drives did not finish")?
     };
-    assert_eq!(
+    try_assert_eq!(
         runtime_result,
         vec![SlotValue::I64(10), SlotValue::I64(20), SlotValue::I64(30)]
-    );
-    assert_eq!(replay(&plan, &[10, 20, 30])?, vec![10, 20, 30]);
+    )?;
+    try_assert_eq!(replay(&plan, &[10, 20, 30])?, vec![10, 20, 30])?;
 
     let events = evidence.drain();
-    assert_eq!(count_started(&events, start), 1);
-    assert_eq!(count_succeeded(&events, start), 1);
-    assert_eq!(count_started(&events, body), 3);
-    assert_eq!(count_succeeded(&events, body), 3);
-    assert_eq!(count_written(&events, lane_output), 3);
-    assert_eq!(count_started(&events, lane_end), 3);
-    assert_eq!(count_succeeded(&events, lane_end), 3);
-    assert_eq!(count_started(&events, join), 1);
-    assert_eq!(count_succeeded(&events, join), 1);
+    try_assert_eq!(count_started(&events, start), 1)?;
+    try_assert_eq!(count_succeeded(&events, start), 1)?;
+    try_assert_eq!(count_started(&events, body), 3)?;
+    try_assert_eq!(count_succeeded(&events, body), 3)?;
+    try_assert_eq!(count_written(&events, lane_output), 3)?;
+    try_assert_eq!(count_started(&events, lane_end), 3)?;
+    try_assert_eq!(count_succeeded(&events, lane_end), 3)?;
+    try_assert_eq!(count_started(&events, join), 1)?;
+    try_assert_eq!(count_succeeded(&events, join), 1)?;
     Ok(())
 }
 
@@ -90,14 +92,14 @@ fn assert_budget_resume(budget_size: u64) -> Result<(), String> {
 fn concurrent_for_each_limit_error_is_typed_in_runtime_and_replay() -> Result<(), String> {
     let plan = compile("2")?;
     let runtime = drive_signal(&plan, &[1, 2, 3, 4, 5], 10_000);
-    assert!(
+    ensure!(
         matches!(&runtime, Err(error) if error.contains("iteration limit exceeded") && error.contains("for_each_limit")),
         "unexpected runtime limit result: {runtime:?}"
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         replay(&plan, &[1, 2, 3, 4, 5]),
         Err("IterationLimitExceeded { resource: \"for_each_limit\" }".into())
-    );
+    )?;
     Ok(())
 }
 

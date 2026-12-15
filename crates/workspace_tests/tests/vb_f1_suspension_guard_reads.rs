@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::ensure;
+
 use vb_compile::{CompileError, compile_workflow};
 use vb_core::SlotIdx;
 
@@ -146,7 +148,7 @@ fn unknown_suspension_references() -> Result<(), String> {
             expect_err(
                 &src,
                 CompileError::UnknownReferenceName {
-                    kind: kind,
+                    kind,
                     reference: Box::from(reference),
                     name: Box::from(name),
                 },
@@ -205,7 +207,7 @@ fn ambiguous_seed_reference() -> Result<(), String> {
             base.clone()
         };
         let modified = src.replace(old, "$seed");
-        assert!(modified != src, "transformation not effective");
+        ensure!(modified != src, "transformation not effective")?;
         expect_err(
             &modified,
             CompileError::ExpressionLoweringUnsupported {
@@ -223,7 +225,7 @@ fn forward_clock_reference_rejected() -> Result<(), String> {
     let clock_block = "  - id: clock\n    set:\n      output: duration\n      value: \"600000\"\n";
     let without_clock = SOURCE.replace(clock_block, "");
     let modified = without_clock.replace("  - id: done", &format!("{}  - id: done", clock_block));
-    assert!(modified != SOURCE, "transformation not effective");
+    ensure!(modified != SOURCE, "transformation not effective")?;
     expect_err(
         &modified,
         CompileError::UnknownReferenceName {

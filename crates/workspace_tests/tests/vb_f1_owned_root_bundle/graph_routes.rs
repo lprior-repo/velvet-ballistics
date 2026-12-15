@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::graph_depth::chain;
 use super::support::{TestResult, checkpoint, fixture};
 use vb_core::ids::{ListId, SlotIdx};
@@ -34,7 +36,7 @@ fn direct_self_cycle_detected() -> TestResult<()> {
 
     match err {
         OwnedRootBundleError::GraphCycle { node } => {
-            assert_eq!(node, ArenaNode::List(ListId::new(0)));
+            try_assert_eq!(node, ArenaNode::List(ListId::new(0)))?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }
@@ -92,8 +94,8 @@ fn shared_dag_longer_later_path_rejected() -> TestResult<()> {
 
     match err {
         OwnedRootBundleError::GraphDepth { node, depth } => {
-            assert_eq!(node, ArenaNode::List(ListId::new(1)));
-            assert_eq!(depth, 65);
+            try_assert_eq!(node, ArenaNode::List(ListId::new(1)))?;
+            try_assert_eq!(depth, 65)?;
         }
         other => return Err(format!("wrong error: {other:?}").into()),
     }

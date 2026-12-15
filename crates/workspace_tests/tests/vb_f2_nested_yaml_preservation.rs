@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use vb_compile::compile_workflow;
 use vb_core::{
     CapabilitySet, CompiledNodeKind, ConstValue, RunId, SlotValue, StepBudget, Taint, ValueStore,
@@ -99,29 +101,29 @@ fn nested_yaml_preserves_inputs_and_authored_slots_across_budget_cuts()
                 &CapabilitySet::empty(),
                 1,
             )?;
-            assert_eq!(*frame.read_slot(input)?, SlotValue::List(list));
-            assert_eq!(frame.read_taint(input)?, Taint::Secret);
-            assert_eq!(store.list(list)?, values.as_slice());
+            try_assert_eq!(*frame.read_slot(input)?, SlotValue::List(list))?;
+            try_assert_eq!(frame.read_taint(input)?, Taint::Secret)?;
+            try_assert_eq!(store.list(list)?, values.as_slice())?;
             for (index, value) in values.iter().enumerate() {
                 let index = u32::try_from(index)?;
-                assert_eq!(
+                try_assert_eq!(
                     store.list_item_with_taint(list, index)?,
                     (*value, Taint::DerivedFromSecret)
-                );
+                )?;
             }
             if let RuntimeSignal::Finished(value) = signal {
-                assert_eq!(value, SlotValue::I64(42));
+                try_assert_eq!(value, SlotValue::I64(42))?;
                 finished = true;
                 break;
             }
-            assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+            try_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted)?;
         }
-        assert!(
+        ensure!(
             finished,
             "nested workflow exceeded its bounded execution budget"
-        );
-        assert_eq!(*frame.read_slot(sentinel)?, SlotValue::I64(99));
-        assert_eq!(frame.read_taint(sentinel)?, Taint::Clean);
+        )?;
+        try_assert_eq!(*frame.read_slot(sentinel)?, SlotValue::I64(99))?;
+        try_assert_eq!(frame.read_taint(sentinel)?, Taint::Clean)?;
         let count = evidence
             .drain()
             .iter()
@@ -131,11 +133,11 @@ fn nested_yaml_preserves_inputs_and_authored_slots_across_budget_cuts()
                 )
             })
             .count();
-        assert_eq!(
+        try_assert_eq!(
             count,
             values.len().checked_mul(2).ok_or("body count overflow")?
-        );
-        assert_eq!(workflow.to_parts(), original);
+        )?;
+        try_assert_eq!(workflow.to_parts(), original)?;
     }
     Ok(())
 }

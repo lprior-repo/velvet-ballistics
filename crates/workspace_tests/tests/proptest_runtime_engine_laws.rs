@@ -226,11 +226,11 @@ enum ValueSpec {
 
 #[derive(Debug, Clone)]
 enum StoreOp {
-    InsertSymbol(String),
-    InsertBlob(Vec<u8>),
-    InsertList(Vec<ValueSpec>),
-    InsertListWithTaint(Vec<(ValueSpec, Taint)>),
-    InsertObject(Vec<(u16, ValueSpec, Taint)>),
+    Symbol(String),
+    Blob(Vec<u8>),
+    List(Vec<ValueSpec>),
+    ListWithTaint(Vec<(ValueSpec, Taint)>),
+    Object(Vec<(u16, ValueSpec, Taint)>),
 }
 
 fn arb_symbol_string() -> impl Strategy<Value = String> {
@@ -249,13 +249,13 @@ fn arb_value_spec() -> impl Strategy<Value = ValueSpec> {
 
 fn arb_store_op() -> impl Strategy<Value = StoreOp> {
     prop_oneof![
-        arb_symbol_string().prop_map(StoreOp::InsertSymbol),
-        proptest::collection::vec(any::<u8>(), 0..=48).prop_map(StoreOp::InsertBlob),
-        proptest::collection::vec(arb_value_spec(), 0..=8).prop_map(StoreOp::InsertList),
+        arb_symbol_string().prop_map(StoreOp::Symbol),
+        proptest::collection::vec(any::<u8>(), 0..=48).prop_map(StoreOp::Blob),
+        proptest::collection::vec(arb_value_spec(), 0..=8).prop_map(StoreOp::List),
         proptest::collection::vec((arb_value_spec(), arb_taint()), 0..=8)
-            .prop_map(StoreOp::InsertListWithTaint),
+            .prop_map(StoreOp::ListWithTaint),
         proptest::collection::vec((any::<u16>(), arb_value_spec(), arb_taint()), 0..=8)
-            .prop_map(StoreOp::InsertObject),
+            .prop_map(StoreOp::Object),
     ]
 }
 
@@ -378,21 +378,21 @@ proptest! {
 
         for op in ops {
             match op {
-                StoreOp::InsertSymbol(text) => {
+                StoreOp::Symbol(text) => {
                     let Ok(id) = store.insert_symbol(text.clone()) else {
                         return Err(TestCaseError::fail("insert_symbol failed on uncapped store"));
                     };
                     prop_assert_eq!(store.symbol(id), Ok(text.as_str()));
                     model.symbols.push((id, text));
                 }
-                StoreOp::InsertBlob(bytes_vec) => {
+                StoreOp::Blob(bytes_vec) => {
                     let Ok(id) = store.insert_blob(Bytes::from(bytes_vec.clone())) else {
                         return Err(TestCaseError::fail("insert_blob failed on uncapped store"));
                     };
                     prop_assert_eq!(store.blob(id), Ok(bytes_vec.as_slice()));
                     model.blobs.push((id, bytes_vec));
                 }
-                StoreOp::InsertList(specs) => {
+                StoreOp::List(specs) => {
                     let values: Vec<SlotValue> =
                         specs.iter().map(|spec| model.resolve_spec(spec)).collect();
                     let entries: Vec<(SlotValue, Taint)> =
@@ -402,7 +402,7 @@ proptest! {
                     };
                     model.lists.push((id, entries));
                 }
-                StoreOp::InsertListWithTaint(specs) => {
+                StoreOp::ListWithTaint(specs) => {
                     let mut values = Vec::with_capacity(specs.len());
                     let mut taints = Vec::with_capacity(specs.len());
                     let mut entries = Vec::with_capacity(specs.len());
@@ -420,7 +420,7 @@ proptest! {
                     };
                     model.lists.push((id, entries));
                 }
-                StoreOp::InsertObject(field_specs) => {
+                StoreOp::Object(field_specs) => {
                     if !field_specs.is_empty() && model.symbols.is_empty() {
                         let seed_key = "auto_key".to_owned();
                         let Ok(sym_id) = store.insert_symbol(seed_key.clone()) else {
@@ -458,9 +458,9 @@ proptest! {
         extra_ops in 1usize..=8,
         payloads in proptest::collection::vec(
             prop_oneof![
-                arb_symbol_string().prop_map(StoreOp::InsertSymbol),
-                proptest::collection::vec(any::<u8>(), 0..=32).prop_map(StoreOp::InsertBlob),
-                proptest::collection::vec(arb_value_spec(), 0..=4).prop_map(StoreOp::InsertList),
+                arb_symbol_string().prop_map(StoreOp::Symbol),
+                proptest::collection::vec(any::<u8>(), 0..=32).prop_map(StoreOp::Blob),
+                proptest::collection::vec(arb_value_spec(), 0..=4).prop_map(StoreOp::List),
             ],
             20..=24,
         ),
@@ -473,7 +473,7 @@ proptest! {
         for op in payloads.into_iter().take(limit_ops) {
             let at_cap = store.total_arena_count() >= cap_u64;
             match op {
-                StoreOp::InsertSymbol(text) => {
+                StoreOp::Symbol(text) => {
                     let res = store.insert_symbol(text.clone());
                     if at_cap {
                         prop_assert_eq!(
@@ -490,7 +490,7 @@ proptest! {
                         model.symbols.push((id, text));
                     }
                 }
-                StoreOp::InsertBlob(bytes_vec) => {
+                StoreOp::Blob(bytes_vec) => {
                     let res = store.insert_blob(Bytes::from(bytes_vec.clone()));
                     if at_cap {
                         prop_assert_eq!(
@@ -507,7 +507,7 @@ proptest! {
                         model.blobs.push((id, bytes_vec));
                     }
                 }
-                StoreOp::InsertList(specs) => {
+                StoreOp::List(specs) => {
                     let values: Vec<SlotValue> =
                         specs.iter().map(|spec| model.resolve_spec(spec)).collect();
                     let entries: Vec<(SlotValue, Taint)> =
@@ -528,7 +528,7 @@ proptest! {
                         model.lists.push((id, entries));
                     }
                 }
-                StoreOp::InsertListWithTaint(_) | StoreOp::InsertObject(_) => {}
+                StoreOp::ListWithTaint(_) | StoreOp::Object(_) => {}
             }
 
             model.verify_all(&store)?;

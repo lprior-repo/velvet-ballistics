@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_compile::{CompileError, CompileErrors, compile_source, parse_workflow_source};
 use vb_core::engine::{EngineSignal, StepBudget, new_run_frame, run_until_blocked};
 use vb_core::value_store::ValueStore;
@@ -33,20 +35,20 @@ const BASE: &str = "version: velvet-ballistics/v1\nname: input_finish\nwhen:\n  
 #[test]
 fn test_compile_base() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = compile(BASE)?;
-    assert_eq!(
+    try_assert_eq!(
         workflow.input_slots(),
         &[CompiledInputSlot {
             slot: SlotIdx::new(0),
             kind: InputSlotKind::I64,
             constraint: CompiledInputConstraint::required()
         }]
-    );
+    )?;
     for value in [i64::MIN, -1, 0, 42, i64::MAX] {
         let signal = run(&workflow, &[value])?;
-        assert_eq!(
+        try_assert_eq!(
             signal,
             EngineSignal::Finished(SlotValue::I64(value), Taint::Secret)
-        );
+        )?;
     }
     Ok(())
 }
@@ -55,19 +57,19 @@ fn test_compile_base() -> Result<(), Box<dyn std::error::Error>> {
 fn test_save_before_finish() -> Result<(), Box<dyn std::error::Error>> {
     let yaml = "version: velvet-ballistics/v1\nname: input_finish\nwhen:\n  manual: {}\ninputs:\n  count: number\nsteps:\n  - id: write_internal\n    save:\n      output: saved\n      value: '42'\n  - id: done\n    finish:\n      result: $input.count\n";
     let workflow = compile(yaml)?;
-    assert_eq!(
+    try_assert_eq!(
         workflow.input_slots(),
         &[CompiledInputSlot {
             slot: SlotIdx::new(1),
             kind: InputSlotKind::I64,
             constraint: CompiledInputConstraint::required()
         }]
-    );
+    )?;
     let signal = run(&workflow, &[99])?;
-    assert_eq!(
+    try_assert_eq!(
         signal,
         EngineSignal::Finished(SlotValue::I64(99), Taint::Secret)
-    );
+    )?;
     Ok(())
 }
 
@@ -75,7 +77,7 @@ fn test_save_before_finish() -> Result<(), Box<dyn std::error::Error>> {
 fn test_two_inputs() -> Result<(), Box<dyn std::error::Error>> {
     let yaml = "version: velvet-ballistics/v1\nname: input_finish\nwhen:\n  manual: {}\ninputs:\n  first: number\n  second: number\nsteps:\n  - id: done\n    finish:\n      result: $input.second\n";
     let workflow = compile(yaml)?;
-    assert_eq!(
+    try_assert_eq!(
         workflow.input_slots(),
         &[
             CompiledInputSlot {
@@ -89,12 +91,12 @@ fn test_two_inputs() -> Result<(), Box<dyn std::error::Error>> {
                 constraint: CompiledInputConstraint::required()
             }
         ]
-    );
+    )?;
     let signal = run(&workflow, &[11, 99])?;
-    assert_eq!(
+    try_assert_eq!(
         signal,
         EngineSignal::Finished(SlotValue::I64(99), Taint::Secret)
-    );
+    )?;
     Ok(())
 }
 
@@ -104,14 +106,14 @@ fn test_unknown_ref() -> Result<(), Box<dyn std::error::Error>> {
     let parsed = parse_workflow_source(&yaml)?;
     match compile_source(&parsed) {
         Err(errors) => {
-            assert_eq!(
+            try_assert_eq!(
                 errors,
                 CompileErrors(vec![CompileError::UnknownReferenceName {
                     kind: "declaration",
                     reference: Box::from("$input.missing"),
                     name: Box::from("$input.missing")
                 }])
-            );
+            )?;
         }
         Ok(_) => return Err("expected UnknownReferenceName".into()),
     }
@@ -122,19 +124,19 @@ fn test_unknown_ref() -> Result<(), Box<dyn std::error::Error>> {
 fn test_named_internal_finish() -> Result<(), Box<dyn std::error::Error>> {
     let yaml = "version: velvet-ballistics/v1\nname: input_finish\nwhen:\n  manual: {}\ninputs:\n  count: number\nsteps:\n  - id: write_internal\n    save:\n      output: saved\n      value: '42'\n  - id: done\n    finish:\n      result: saved\n";
     let workflow = compile(yaml)?;
-    assert_eq!(
+    try_assert_eq!(
         workflow.input_slots(),
         &[CompiledInputSlot {
             slot: SlotIdx::new(1),
             kind: InputSlotKind::I64,
             constraint: CompiledInputConstraint::required()
         }]
-    );
+    )?;
     let signal = run(&workflow, &[999])?;
-    assert_eq!(
+    try_assert_eq!(
         signal,
         EngineSignal::Finished(SlotValue::I64(42), Taint::Clean)
-    );
+    )?;
     Ok(())
 }
 
@@ -142,7 +144,7 @@ fn test_named_internal_finish() -> Result<(), Box<dyn std::error::Error>> {
 fn test_numeric_slot_finish() -> Result<(), Box<dyn std::error::Error>> {
     let yaml = "version: velvet-ballistics/v1\nname: input_finish\nwhen:\n  manual: {}\ninputs:\n  count: number\nsteps:\n  - id: write_internal\n    save:\n      output: saved\n      value: '42'\n  - id: done\n    finish:\n      result: 3\n";
     let workflow = compile(yaml)?;
-    assert_eq!(
+    try_assert_eq!(
         workflow.input_slots(),
         &[
             CompiledInputSlot {
@@ -156,15 +158,15 @@ fn test_numeric_slot_finish() -> Result<(), Box<dyn std::error::Error>> {
                 constraint: CompiledInputConstraint::required()
             }
         ]
-    );
+    )?;
     let parts = workflow.to_parts();
     let terminal = parts.nodes.last().ok_or("missing terminal")?;
-    assert_eq!(
+    try_assert_eq!(
         terminal.kind,
         CompiledNodeKind::Finish {
             result: SlotIdx::new(3)
         }
-    );
+    )?;
     Ok(())
 }
 
@@ -174,15 +176,15 @@ fn test_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
     let parts = workflow.to_parts();
     let serialized = postcard::to_allocvec(&parts)?;
     let restored_parts: WorkflowParts = postcard::from_bytes(&serialized)?;
-    assert_eq!(parts, restored_parts);
+    try_assert_eq!(parts, restored_parts)?;
     let recompiled = compile(BASE)?;
-    assert_eq!(parts, recompiled.to_parts());
+    try_assert_eq!(parts, recompiled.to_parts())?;
     let restored_workflow = CompiledWorkflow::try_from_parts(restored_parts)?;
     let signal = run(&restored_workflow, &[42])?;
-    assert_eq!(
+    try_assert_eq!(
         signal,
         EngineSignal::Finished(SlotValue::I64(42), Taint::Secret)
-    );
+    )?;
     Ok(())
 }
 

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
 use std::sync::Arc;
 
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -88,7 +90,7 @@ fn legacy_unverified_admission_is_rejected_before_resume() -> TestResult {
         &[pack],
     )?;
     let parts: vb_core::workflow::WorkflowParts = postcard::from_bytes(&artifact.ir)?;
-    assert_eq!(parts.digest, workflow.digest());
+    try_assert_eq!(parts.digest, workflow.digest())?;
 
     let legacy_events = [
         JournalEvent::RunAccepted {
@@ -132,18 +134,18 @@ fn legacy_unverified_admission_is_rejected_before_resume() -> TestResult {
     let pending_before = recovered.pending_boundary_snapshot(8);
     let register_path = temp.path().join("register");
     let register = FjallRegister::open(&register_path, 8)?;
-    assert_eq!(register.effect_count()?, 0);
-    assert_eq!(register.value(scope())?, None);
-    assert_eq!(
+    try_assert_eq!(register.effect_count()?, 0)?;
+    try_assert_eq!(register.value(scope())?, None)?;
+    try_assert_eq!(
         recovered.recover_and_resume(run),
         Err(vb_runtime::RuntimeError::RecoveryCannotResume {
             reason: String::from("admission_missing")
         })
-    );
-    assert_eq!(vb_storage::read_run_events(&journal, run)?, events_before);
-    assert_eq!(recovered.pending_boundary_snapshot(8), pending_before);
-    assert_eq!(register.effect_count()?, 0);
-    assert_eq!(register.value(scope())?, None);
+    )?;
+    try_assert_eq!(vb_storage::read_run_events(&journal, run)?, events_before)?;
+    try_assert_eq!(recovered.pending_boundary_snapshot(8), pending_before)?;
+    try_assert_eq!(register.effect_count()?, 0)?;
+    try_assert_eq!(register.value(scope())?, None)?;
     drop(register);
     drop(recovered);
     Ok(())
@@ -164,7 +166,7 @@ fn current_valid_admission_denies_live_effect_without_mutation() -> TestResult {
         &journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
         &[pack],
     )?;
     let shared = StorageRuntimeJournal::shared_strict_with_catalog(
@@ -240,19 +242,19 @@ fn current_valid_admission_denies_live_effect_without_mutation() -> TestResult {
         emergency_influence: vb_core::policy::InfluenceState::Inactive,
         compat_influence: vb_core::policy::InfluenceState::NotEvaluated,
     };
-    assert_eq!(decision, expected_decision);
-    assert_eq!(runtime.pending_boundary_snapshot(8), pending_before);
-    assert_eq!(adapter.effect_count()?, 0);
-    assert_eq!(adapter.value(scope())?, None);
+    try_assert_eq!(decision, expected_decision)?;
+    try_assert_eq!(runtime.pending_boundary_snapshot(8), pending_before)?;
+    try_assert_eq!(adapter.effect_count()?, 0)?;
+    try_assert_eq!(adapter.value(scope())?, None)?;
     let events = vb_storage::read_run_events(&journal, run)?;
-    assert!(matches!(
+    ensure!(matches!(
         events.get(1),
         Some(JournalEvent::RunAdmissionBudget {
             input_digest: RunInputBinding::Digest(_),
             policy_pin: RunPolicyPin::Pinned(_),
             ..
         })
-    ));
+    ))?;
     drop(runtime);
     Ok(())
 }

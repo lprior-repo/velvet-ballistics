@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::support::SourceRun;
 use vb_core::{SlotValue, Taint};
 
@@ -106,7 +108,7 @@ steps:
         .ok_or("step 2 missing")?;
     match &node.kind {
         vb_core::CompiledNodeKind::Do { input, .. } => {
-            assert_eq!(*input, do_input_slot);
+            try_assert_eq!(*input, do_input_slot)?;
         }
         other => return Err(format!("step 2 not Do, got {other:?}")),
     }
@@ -139,10 +141,10 @@ steps:
     }
 
     let tail = run.output(3)?;
-    assert_eq!(
+    try_assert_eq!(
         run.frame.read_slot(tail),
         Err(vb_core::CoreError::SlotUninitialized { slot: tail })
-    );
+    )?;
 
     Ok(())
 }

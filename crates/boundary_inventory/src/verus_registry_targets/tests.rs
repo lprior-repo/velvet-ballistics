@@ -94,6 +94,12 @@ fn recognizes_python_unicode_whitespace_and_splitlines_boundaries() {
 
 #[test]
 fn reports_usage_and_missing_file_with_failure_status() -> io::Result<()> {
+    let missing = fixture_path("missing-registry.yaml")?;
+    check_usage_and_missing_file_with_failure_status(missing);
+    Ok(())
+}
+
+fn check_usage_and_missing_file_with_failure_status(missing: PathBuf) {
     let mut output = Vec::new();
     let mut diagnostics = Vec::new();
     assert_eq!(
@@ -102,7 +108,7 @@ fn reports_usage_and_missing_file_with_failure_status() -> io::Result<()> {
     );
     assert!(diagnostics.starts_with(b"usage:"));
     diagnostics.clear();
-    let missing = fixture_path("missing-registry.yaml")?;
+
     assert_eq!(
         run([missing.into_os_string()], &mut output, &mut diagnostics),
         ExitCode::FAILURE
@@ -113,12 +119,16 @@ fn reports_usage_and_missing_file_with_failure_status() -> io::Result<()> {
     let args = [OsString::from("one"), OsString::from("two")];
     assert_eq!(run(args, &mut output, &mut diagnostics), ExitCode::from(2));
     assert!(diagnostics.starts_with(b"usage:"));
-    Ok(())
 }
 
 #[test]
 fn returns_failure_for_a_registry_without_selected_targets() -> io::Result<()> {
     let path = write_registry_fixture("empty-registry.yaml", b"proof: no-target.rs\n")?;
+    check_for_a_registry_without_selected_targets(path);
+    Ok(())
+}
+
+fn check_for_a_registry_without_selected_targets(path: PathBuf) {
     let mut output = Vec::new();
     let mut diagnostics = Vec::new();
     assert_eq!(
@@ -127,12 +137,16 @@ fn returns_failure_for_a_registry_without_selected_targets() -> io::Result<()> {
     );
     assert!(diagnostics.starts_with(b"no Verus targets found"));
     assert_eq!(output, b"");
-    Ok(())
 }
 
 #[test]
 fn returns_failure_for_invalid_utf8_input() -> io::Result<()> {
     let path = write_registry_fixture("invalid-utf8-registry.yaml", &[0xff])?;
+    check_for_invalid_utf8_input(path);
+    Ok(())
+}
+
+fn check_for_invalid_utf8_input(path: PathBuf) {
     let mut output = Vec::new();
     let mut diagnostics = Vec::new();
     assert_eq!(
@@ -141,7 +155,6 @@ fn returns_failure_for_invalid_utf8_input() -> io::Result<()> {
     );
     assert!(diagnostics.starts_with(b"registry is not valid UTF-8:"));
     assert_eq!(output, b"");
-    Ok(())
 }
 
 #[test]
@@ -176,6 +189,11 @@ fn propagates_output_write_failure() {
 #[test]
 fn returns_failure_when_stdout_rejects_selected_targets() -> io::Result<()> {
     let path = write_registry_fixture("output-failure-registry.yaml", b"verus: target.rs\n")?;
+    check_when_stdout_rejects_selected_targets(path);
+    Ok(())
+}
+
+fn check_when_stdout_rejects_selected_targets(path: PathBuf) {
     let mut diagnostics = Vec::new();
     assert_eq!(
         run(
@@ -186,7 +204,6 @@ fn returns_failure_when_stdout_rejects_selected_targets() -> io::Result<()> {
         ExitCode::FAILURE
     );
     assert!(diagnostics.starts_with(b"failed to write targets:"));
-    Ok(())
 }
 
 #[test]
@@ -203,9 +220,13 @@ fn writes_each_target_with_a_trailing_newline() {
 #[test]
 fn reports_file_read_failure_without_emitting_targets() -> io::Result<()> {
     let missing = fixture_path("missing-read-registry.yaml")?;
+    check_file_read_failure_without_emitting_targets(missing);
+    Ok(())
+}
+
+fn check_file_read_failure_without_emitting_targets(missing: PathBuf) {
     let result = read_registry(&missing);
     assert!(matches!(result, Err(super::Failure::Read(_))));
-    Ok(())
 }
 
 #[derive(Default)]
@@ -242,6 +263,11 @@ fn returns_failure_when_stdout_flush_fails_after_all_writes() -> io::Result<()> 
         "flush-failure-registry.yaml",
         b"verus: first.rs\nverus: second.rs\n",
     )?;
+    check_when_stdout_flush_fails_after_all_writes(path);
+    Ok(())
+}
+
+fn check_when_stdout_flush_fails_after_all_writes(path: PathBuf) {
     let mut output = FlushFailingWriter::default();
     let mut diagnostics = Vec::new();
     assert_eq!(
@@ -250,5 +276,4 @@ fn returns_failure_when_stdout_flush_fails_after_all_writes() -> io::Result<()> 
     );
     assert_eq!(output.bytes, b"first.rs\nsecond.rs\n");
     assert_eq!(diagnostics, b"failed to write targets: flush failed\n");
-    Ok(())
 }

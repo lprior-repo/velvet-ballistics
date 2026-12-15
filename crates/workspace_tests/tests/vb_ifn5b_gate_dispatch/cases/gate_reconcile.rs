@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::*;
 
 pub(super) struct ColdReconcileProbe {
@@ -77,7 +79,7 @@ pub(super) fn recover_and_reconcile(probe: ColdReconcileProbe) -> TestResult {
         &scoped,
         &dispatch,
     )?;
-    assert_eq!(receipt.value(), 42);
-    assert_eq!(adapter.effect_count()?, 1);
+    try_assert_eq!(receipt.value(), 42)?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
     Ok(())
 }

@@ -87,11 +87,11 @@ fn baseline_row_shape_is_valid() -> Result<(), String> {
     let fields = baseline_row_fields();
     let obj = make_row(&fields);
     let failures = validate_row_shape(&fixture_root(), 1, &obj);
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         failures.is_empty(),
         "baseline row must have zero failures: {:?}",
         failures
-    );
+    )?;
     Ok(())
 }
 
@@ -117,14 +117,14 @@ fn all_required_string_fields_reject_number_zero() -> Result<(), String> {
         set_field(&mut fields, field, serde_json::json!(0))?;
         let obj = make_row(&fields);
         let failures = validate_row_shape(&fixture_root(), 1, &obj);
-        assert!(
+        velvet_ballistics_workspace_tests::ensure!(
             failures
                 .iter()
                 .any(|f| f.contains(field) && f.contains("must be string")),
             "field {} with number 0 should produce field-specific type error, got: {:?}",
             field,
             failures
-        );
+        )?;
     }
     Ok(())
 }
@@ -137,14 +137,14 @@ fn all_required_string_fields_reject_boolean_false() -> Result<(), String> {
         set_field(&mut fields, field, serde_json::json!(false))?;
         let obj = make_row(&fields);
         let failures = validate_row_shape(&fixture_root(), 1, &obj);
-        assert!(
+        velvet_ballistics_workspace_tests::ensure!(
             failures
                 .iter()
                 .any(|f| f.contains(field) && f.contains("must be string")),
             "field {} with boolean false should produce field-specific type error, got: {:?}",
             field,
             failures
-        );
+        )?;
     }
     Ok(())
 }
@@ -157,14 +157,14 @@ fn all_required_string_fields_reject_empty_array() -> Result<(), String> {
         set_field(&mut fields, field, serde_json::json!([]))?;
         let obj = make_row(&fields);
         let failures = validate_row_shape(&fixture_root(), 1, &obj);
-        assert!(
+        velvet_ballistics_workspace_tests::ensure!(
             failures
                 .iter()
                 .any(|f| f.contains(field) && f.contains("must be string")),
             "field {} with empty array should produce field-specific type error, got: {:?}",
             field,
             failures
-        );
+        )?;
     }
     Ok(())
 }
@@ -177,14 +177,14 @@ fn all_required_string_fields_reject_empty_object() -> Result<(), String> {
         set_field(&mut fields, field, serde_json::json!({}))?;
         let obj = make_row(&fields);
         let failures = validate_row_shape(&fixture_root(), 1, &obj);
-        assert!(
+        velvet_ballistics_workspace_tests::ensure!(
             failures
                 .iter()
                 .any(|f| f.contains(field) && f.contains("must be string")),
             "field {} with empty object should produce field-specific type error, got: {:?}",
             field,
             failures
-        );
+        )?;
     }
     Ok(())
 }
@@ -200,13 +200,13 @@ fn missing_required_field_is_still_detected() -> Result<(), String> {
         }
     }
     let failures = validate_row_shape(&fixture_root(), 1, &obj);
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         failures
             .iter()
             .any(|f| f.contains("command") && f.contains("missing required field")),
         "missing command should still be detected: {:?}",
         failures
-    );
+    )?;
     Ok(())
 }
 
@@ -217,13 +217,13 @@ fn null_required_field_is_missing() -> Result<(), String> {
     set_field(&mut fields, "tool_version", serde_json::json!(null))?;
     let obj = make_row(&fields);
     let failures = validate_row_shape(&fixture_root(), 1, &obj);
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         failures
             .iter()
             .any(|f| f.contains("tool_version") && f.contains("missing required field")),
         "null tool_version should be reported as missing: {:?}",
         failures
-    );
+    )?;
     Ok(())
 }
 
@@ -234,13 +234,13 @@ fn whitespace_only_required_field_is_missing() -> Result<(), String> {
     set_field(&mut fields, "timestamp", serde_json::json!("   "))?;
     let obj = make_row(&fields);
     let failures = validate_row_shape(&fixture_root(), 1, &obj);
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         failures
             .iter()
             .any(|f| f.contains("timestamp") && f.contains("missing required field")),
         "whitespace timestamp should be reported as missing: {:?}",
         failures
-    );
+    )?;
     Ok(())
 }
 
@@ -251,13 +251,13 @@ fn exit_code_non_integer_handled_by_dedicated_check() -> Result<(), String> {
     set_field(&mut fields, "exit_code", serde_json::json!("0"))?;
     let obj = make_row(&fields);
     let failures = validate_row_shape(&fixture_root(), 1, &obj);
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         failures
             .iter()
             .any(|f| f.contains("exit_code must be integer")),
         "string exit_code should fail dedicated integer check: {:?}",
         failures
-    );
+    )?;
     Ok(())
 }
 
@@ -278,16 +278,16 @@ fn exit_code_missing_gets_both_diagnostics() -> Result<(), String> {
     let has_integer = failures
         .iter()
         .any(|f| f.contains("exit_code must be integer"));
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         has_missing,
         "missing exit_code should be detected: {:?}",
         failures
-    );
-    assert!(
+    )?;
+    velvet_ballistics_workspace_tests::ensure!(
         has_integer,
         "missing exit_code should also fail integer check: {:?}",
         failures
-    );
+    )?;
     Ok(())
 }
 
@@ -298,12 +298,12 @@ fn type_error_reports_json_type_name() -> Result<(), String> {
     set_field(&mut fields, "bead_id", serde_json::json!(42))?;
     let obj = make_row(&fields);
     let failures = validate_row_shape(&fixture_root(), 1, &obj);
-    assert!(
+    velvet_ballistics_workspace_tests::ensure!(
         failures
             .iter()
             .any(|f| f.contains("bead_id") && f.contains("number")),
         "type error should report actual JSON type name: {:?}",
         failures
-    );
+    )?;
     Ok(())
 }

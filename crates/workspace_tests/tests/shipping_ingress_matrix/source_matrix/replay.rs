@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use vb_core::value::Taint;
 use vb_core::{CompiledNodeKind, RunId, RuntimePolicy, SlotValue};
 
@@ -23,27 +25,27 @@ fn direct_api_terminal_replays_after_cold_reopen_matrix() -> TestResult {
         persist_artifact(&open.journal, &workflow, RuntimePolicy::Strict, &[])?;
         open.runtime.submit_compiled(run, workflow.clone())?;
         tick_until_terminal(&mut open.runtime, run, 256)?;
-        assert_eq!(open.runtime.counters_snapshot().runs_completed, 1);
+        try_assert_eq!(open.runtime.counters_snapshot().runs_completed, 1)?;
     }
 
     let open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
     let durable = events(&open.journal, run)?;
     let result = terminal(&durable, run)?;
-    assert_eq!(result.value, SlotValue::I64(42));
-    assert_eq!(result.taint, Taint::Clean);
+    try_assert_eq!(result.value, SlotValue::I64(42))?;
+    try_assert_eq!(result.taint, Taint::Clean)?;
     let product = open.runtime.recover_product(run)?;
     match product {
         vb_runtime::recovery::RuntimeRecoveryProduct::CannotResume(product) => {
-            assert_eq!(product.reason(), "terminal_state");
+            try_assert_eq!(product.reason(), "terminal_state")?;
         }
         other => return Err(format!("completed run recovered as {other:?}").into()),
     }
-    assert_eq!(
+    try_assert_eq!(
         open.runtime.recover_and_resume(run),
         Err(vb_runtime::RuntimeError::RecoveryCannotResume {
             reason: String::from("terminal_state"),
         })
-    );
+    )?;
     Ok(())
 }
 
@@ -76,15 +78,15 @@ fn derived_from_secret_answer_taint_survives_journal_and_replay() -> TestResult 
         tick_until_terminal(&mut open.runtime, run, 64)?;
         let durable = events(&open.journal, run)?;
         let result = terminal(&durable, run)?;
-        assert_eq!(result.value, SlotValue::I64(5));
-        assert_eq!(result.taint, Taint::DerivedFromSecret);
+        try_assert_eq!(result.value, SlotValue::I64(5))?;
+        try_assert_eq!(result.taint, Taint::DerivedFromSecret)?;
         assert_ordering(&durable, run)?;
     }
     let open = open_runtime(dir.path(), RuntimePolicy::Strict, Durability::Strict)?;
     let durable = events(&open.journal, run)?;
     let result = terminal(&durable, run)?;
-    assert_eq!(result.value, SlotValue::I64(5));
-    assert_eq!(result.taint, Taint::DerivedFromSecret);
+    try_assert_eq!(result.value, SlotValue::I64(5))?;
+    try_assert_eq!(result.taint, Taint::DerivedFromSecret)?;
     Ok(())
 }
 
@@ -117,6 +119,6 @@ fn secret_answer_without_contract_opt_in_is_typed_rejection() -> TestResult {
         Err(error) => error,
         Ok(_) => return Err("Secret answer requires contract opt-in".into()),
     };
-    assert_eq!(error, vb_runtime::RuntimeError::SecretResultNotAllowed);
+    try_assert_eq!(error, vb_runtime::RuntimeError::SecretResultNotAllowed)?;
     Ok(())
 }

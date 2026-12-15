@@ -49,10 +49,11 @@ fn test_bool_producer_step_id_producer() -> Result<(), String> {
                     expected,
                     found,
                 } = e
+                    && *field == "set.value"
+                    && *expected == "number"
+                    && *found == "boolean"
                 {
-                    if *field == "set.value" && *expected == "number" && *found == "boolean" {
-                        return Ok(());
-                    }
+                    return Ok(());
                 }
             }
             Err(format!(
@@ -74,10 +75,11 @@ fn test_step_prefix_bool_producer() -> Result<(), String> {
                     expected,
                     found,
                 } = e
+                    && *field == "set.value"
+                    && *expected == "number"
+                    && *found == "boolean"
                 {
-                    if *field == "set.value" && *expected == "number" && *found == "boolean" {
-                        return Ok(());
-                    }
+                    return Ok(());
                 }
             }
             Err(format!(
@@ -101,10 +103,11 @@ fn test_steps_prefix_bool_producer() -> Result<(), String> {
                     expected,
                     found,
                 } = e
+                    && *field == "set.value"
+                    && *expected == "number"
+                    && *found == "boolean"
                 {
-                    if *field == "set.value" && *expected == "number" && *found == "boolean" {
-                        return Ok(());
-                    }
+                    return Ok(());
                 }
             }
             Err(format!(
@@ -128,10 +131,11 @@ fn test_transitive_copy_bool_arithmetic() -> Result<(), String> {
                     expected,
                     found,
                 } = e
+                    && *field == "set.value"
+                    && *expected == "number"
+                    && *found == "boolean"
                 {
-                    if *field == "set.value" && *expected == "number" && *found == "boolean" {
-                        return Ok(());
-                    }
+                    return Ok(());
                 }
             }
             Err(format!(
@@ -155,10 +159,11 @@ fn test_direct_literal_bool_arithmetic() -> Result<(), String> {
                     expected,
                     found,
                 } = e
+                    && *field == "set.value"
+                    && *expected == "number"
+                    && *found == "boolean"
                 {
-                    if *field == "set.value" && *expected == "number" && *found == "boolean" {
-                        return Ok(());
-                    }
+                    return Ok(());
                 }
             }
             Err(format!(

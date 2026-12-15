@@ -82,6 +82,8 @@ fn is_unknown_kind(kind: u16) -> bool {
 }
 
 mod run_id_roundtrip {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
 
     #[test]
@@ -90,19 +92,19 @@ mod run_id_roundtrip {
 
         let key = keys::run_header_key(run_id)?;
 
-        assert_eq!(
+        try_assert_eq!(
             key_byte(&key, 0)?,
             vb_storage::constants::PREFIX_RUN_HEADER,
             "prefix must be 0x10"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             key_slice(&key, 1..9)?,
             run_id.get().to_be_bytes(),
             "run_id bytes must be preserved in big-endian"
-        );
+        )?;
 
         let recovered_run_id = RunId::new(read_be_u64(&key, 1..9)?);
-        assert_eq!(recovered_run_id, run_id);
+        try_assert_eq!(recovered_run_id, run_id)?;
         Ok(())
     }
 
@@ -112,12 +114,12 @@ mod run_id_roundtrip {
 
         let key = keys::run_header_key(run_id)?;
 
-        assert_eq!(key_byte(&key, 0)?, 0x10, "prefix byte must be 0x10");
-        assert_eq!(
+        try_assert_eq!(key_byte(&key, 0)?, 0x10, "prefix byte must be 0x10")?;
+        try_assert_eq!(
             key_byte(&key, 0)?,
             vb_storage::constants::PREFIX_RUN_HEADER,
             "prefix must match constant"
-        );
+        )?;
         Ok(())
     }
 
@@ -129,7 +131,7 @@ mod run_id_roundtrip {
 
         match result {
             Err(JournalError::InvalidRunId { run }) => {
-                assert_eq!(run, RunId::new(0), "the run must round-trip back as zero");
+                try_assert_eq!(run, RunId::new(0), "the run must round-trip back as zero")?;
             }
             other => {
                 return Err(format!(
@@ -147,16 +149,18 @@ mod run_id_roundtrip {
 
         let key = keys::run_header_key(run_id)?;
 
-        assert_eq!(
+        try_assert_eq!(
             key_slice(&key, 1..9)?,
             u64::MAX.to_be_bytes(),
             "max run_id must encode as all-0xFF bytes"
-        );
+        )?;
         Ok(())
     }
 }
 
 mod workflow_id_roundtrip {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
 
     #[test]
@@ -166,31 +170,32 @@ mod workflow_id_roundtrip {
 
         let key = keys::index_workflow_key(workflow_id, run_id)?;
 
-        assert_eq!(
+        try_assert_eq!(
             key_byte(&key, 0)?,
             vb_storage::constants::PREFIX_INDEX_WORKFLOW,
             "prefix must be 0x31"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             key_slice(&key, 1..5)?,
             workflow_id.get().to_be_bytes(),
             "workflow_id bytes must be preserved in big-endian"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             key_slice(&key, 5..13)?,
             run_id.get().to_be_bytes(),
             "run_id bytes must be preserved in big-endian"
-        );
+        )?;
 
         let recovered_workflow = WorkflowId::new(read_be_u32(&key, 1..5)?);
         let recovered_run_id = RunId::new(read_be_u64(&key, 5..13)?);
-        assert_eq!(recovered_workflow, workflow_id);
-        assert_eq!(recovered_run_id, run_id);
+        try_assert_eq!(recovered_workflow, workflow_id)?;
+        try_assert_eq!(recovered_run_id, run_id)?;
         Ok(())
     }
 
     #[test]
-    fn index_workflow_key_lexicographic_ordering() -> Result<(), JournalError> {
+    fn index_workflow_key_lexicographic_ordering()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
         let run_id = RunId::new(42);
         let w1 = WorkflowId::new(100);
         let w2 = WorkflowId::new(200);
@@ -198,10 +203,10 @@ mod workflow_id_roundtrip {
         let key1 = keys::index_workflow_key(w1, run_id)?;
         let key2 = keys::index_workflow_key(w2, run_id)?;
 
-        assert!(
+        ensure!(
             key1 < key2,
             "key(w1) must be less than key(w2) when w1 < w2"
-        );
+        )?;
         Ok(())
     }
 
@@ -214,7 +219,7 @@ mod workflow_id_roundtrip {
 
         match result {
             Err(JournalError::InvalidRunId { run }) => {
-                assert_eq!(run, RunId::new(0), "the run must round-trip back as zero");
+                try_assert_eq!(run, RunId::new(0), "the run must round-trip back as zero")?;
             }
             other => {
                 return Err(format!(
@@ -231,22 +236,24 @@ mod workflow_id_roundtrip {
         let workflow_id = WorkflowId::new(0);
         let run_id = RunId::new(1);
         let key = keys::index_workflow_key(workflow_id, run_id)?;
-        assert_eq!(
+        try_assert_eq!(
             key_slice(&key, 1..5)?,
             0u32.to_be_bytes(),
             "zero workflow_id must encode as all-zero bytes"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             key_slice(&key, 5..13)?,
             1u64.to_be_bytes(),
             "non-zero run_id bytes must encode as big-endian u64"
-        );
-        assert_eq!(key.len(), 13, "index_workflow_key must be 13 bytes");
+        )?;
+        try_assert_eq!(key.len(), 13, "index_workflow_key must be 13 bytes")?;
         Ok(())
     }
 }
 
 mod action_ticket_key_roundtrip {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
 
     #[test]
@@ -257,33 +264,33 @@ mod action_ticket_key_roundtrip {
 
         let key = keys::index_action_key(action_id, run_id, step_idx)?;
 
-        assert_eq!(
+        try_assert_eq!(
             key_byte(&key, 0)?,
             vb_storage::constants::PREFIX_INDEX_ACTION,
             "prefix must be 0x32"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             key_slice(&key, 1..3)?,
             action_id.get().to_be_bytes(),
             "action_id bytes must be preserved"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             key_slice(&key, 3..11)?,
             run_id.get().to_be_bytes(),
             "run_id bytes must be preserved"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             key_slice(&key, 11..13)?,
             step_idx.get().to_be_bytes(),
             "step_idx bytes must be preserved"
-        );
+        )?;
 
         let recovered_action = ActionId::new(read_be_u16(&key, 1..3)?);
         let recovered_run_id = RunId::new(read_be_u64(&key, 3..11)?);
         let recovered_step = StepIdx::new(read_be_u16(&key, 11..13)?);
-        assert_eq!(recovered_action, action_id);
-        assert_eq!(recovered_run_id, run_id);
-        assert_eq!(recovered_step, step_idx);
+        try_assert_eq!(recovered_action, action_id)?;
+        try_assert_eq!(recovered_run_id, run_id)?;
+        try_assert_eq!(recovered_step, step_idx)?;
         Ok(())
     }
 
@@ -295,21 +302,21 @@ mod action_ticket_key_roundtrip {
 
         let key = keys::index_action_key(action_id, run_id, step_idx)?;
 
-        assert_eq!(
+        try_assert_eq!(
             key_slice(&key, 1..3)?,
             u16::MAX.to_be_bytes(),
             "max action_id must encode as 0xFFFF"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             key_slice(&key, 3..11)?,
             u64::MAX.to_be_bytes(),
             "max run_id must encode as all 0xFF"
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             key_slice(&key, 11..13)?,
             u16::MAX.to_be_bytes(),
             "max step_idx must encode as 0xFFFF"
-        );
+        )?;
         Ok(())
     }
 }
@@ -368,6 +375,8 @@ mod seqno_overflow_rejection {
 }
 
 mod unknown_record_kind_rejection {
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+
     use super::*;
 
     #[test]
@@ -383,7 +392,7 @@ mod unknown_record_kind_rejection {
 
         match result {
             Err(JournalError::UnknownRecordKind { kind }) => {
-                assert_eq!(kind, 255, "unknown kind must be 255");
+                try_assert_eq!(kind, 255, "unknown kind must be 255")?;
             }
             other => return Err(format!("expected UnknownRecordKind(255), got {other:?}").into()),
         }
@@ -406,12 +415,12 @@ mod unknown_record_kind_rejection {
                 vb_storage::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
             );
 
-            assert!(
+            ensure!(
                 result.is_ok(),
                 "known journal event kind {} must not be rejected, got {:?}",
                 kind,
                 result
-            );
+            )?;
         }
 
         let kind38_header = make_header_with_kind(38)?;
@@ -422,11 +431,12 @@ mod unknown_record_kind_rejection {
             vb_storage::constants::MAGIC_JOURNAL_EVENT,
             vb_storage::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         )?;
-        assert_eq!(
-            decoded.record_kind, 38,
+        try_assert_eq!(
+            decoded.record_kind,
+            38,
             "kind 38 (PolicyDecision) must decode with record_kind 38, got {}",
             decoded.record_kind
-        );
+        )?;
 
         Ok(())
     }
@@ -447,12 +457,12 @@ mod unknown_record_kind_rejection {
                 vb_storage::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
             );
 
-            assert!(
+            ensure!(
                 !matches!(result, Err(JournalError::UnknownRecordKind { .. })),
                 "kind {} must be known (is_known_record_kind returned true), got {:?}",
                 kind,
                 result
-            );
+            )?;
         }
         Ok(())
     }
@@ -470,12 +480,12 @@ mod unknown_record_kind_rejection {
                 vb_storage::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
             );
 
-            assert!(
+            ensure!(
                 matches!(result, Err(JournalError::UnknownRecordKind { kind: k }) if k == kind),
                 "kind {} must be unknown, got {:?}",
                 kind,
                 result
-            );
+            )?;
         }
 
         let kind4_header = make_header_with_kind(4)?;
@@ -488,7 +498,7 @@ mod unknown_record_kind_rejection {
             vb_storage::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
 
-        assert!(
+        ensure!(
             matches!(
                 result,
                 Err(JournalError::RecordKindFamilyMismatch {
@@ -498,7 +508,7 @@ mod unknown_record_kind_rejection {
             ),
             "kind 4 with journal magic must produce RecordKindFamilyMismatch, got {:?}",
             result
-        );
+        )?;
         Ok(())
     }
 }
@@ -611,6 +621,8 @@ mod record_kind_stable_ids {
 }
 
 mod storage_key_family_separation {
+    use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
     use super::*;
 
     #[test]
@@ -639,10 +651,11 @@ mod storage_key_family_separation {
 
         for (i, &prefix_i) in prefixes.iter().enumerate() {
             for (j, &prefix_j) in prefixes.iter().enumerate().skip(i.saturating_add(1)) {
-                assert_ne!(
-                    prefix_i, prefix_j,
+                try_assert_ne!(
+                    prefix_i,
+                    prefix_j,
                     "prefix at index {i} ({prefix_i:#04x}) must differ from prefix at index {j} ({prefix_j:#04x})",
-                );
+                )?;
             }
         }
         Ok(())
@@ -657,26 +670,31 @@ mod storage_key_family_separation {
         let event_prefix = key_byte(&keys::run_event_key(run_id, seq)?, 0)?;
         let snapshot_prefix = key_byte(&keys::run_snapshot_key(run_id, seq)?, 0)?;
 
-        assert_eq!(header_prefix, 0x10, "run_header prefix must be 0x10");
-        assert_eq!(event_prefix, 0x11, "run_event prefix must be 0x11");
-        assert_eq!(snapshot_prefix, 0x12, "run_snapshot prefix must be 0x12");
-        assert_ne!(
-            header_prefix, event_prefix,
+        try_assert_eq!(header_prefix, 0x10, "run_header prefix must be 0x10")?;
+        try_assert_eq!(event_prefix, 0x11, "run_event prefix must be 0x11")?;
+        try_assert_eq!(snapshot_prefix, 0x12, "run_snapshot prefix must be 0x12")?;
+        try_assert_ne!(
+            header_prefix,
+            event_prefix,
             "header and event prefixes must differ"
-        );
-        assert_ne!(
-            header_prefix, snapshot_prefix,
+        )?;
+        try_assert_ne!(
+            header_prefix,
+            snapshot_prefix,
             "header and snapshot prefixes must differ"
-        );
-        assert_ne!(
-            event_prefix, snapshot_prefix,
+        )?;
+        try_assert_ne!(
+            event_prefix,
+            snapshot_prefix,
             "event and snapshot prefixes must differ"
-        );
+        )?;
         Ok(())
     }
 }
 
 mod min_max_numeric_id_roundtrip {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
 
     #[test]
@@ -687,7 +705,7 @@ mod min_max_numeric_id_roundtrip {
 
         match result {
             Err(JournalError::InvalidRunId { run }) => {
-                assert_eq!(run, RunId::new(0));
+                try_assert_eq!(run, RunId::new(0))?;
             }
             other => {
                 return Err(format!(
@@ -704,7 +722,7 @@ mod min_max_numeric_id_roundtrip {
         let run_id = RunId::new(42);
         let key = keys::run_header_key(run_id)?;
         let decoded = RunId::new(read_be_u64(&key, 1..9)?);
-        assert_eq!(decoded, run_id, "non-zero RunId must roundtrip correctly");
+        try_assert_eq!(decoded, run_id, "non-zero RunId must roundtrip correctly")?;
         Ok(())
     }
 
@@ -715,7 +733,7 @@ mod min_max_numeric_id_roundtrip {
         let key = keys::run_header_key(run_id)?;
 
         let decoded = RunId::new(read_be_u64(&key, 1..9)?);
-        assert_eq!(decoded, run_id, "max RunId must roundtrip correctly");
+        try_assert_eq!(decoded, run_id, "max RunId must roundtrip correctly")?;
         Ok(())
     }
 
@@ -731,19 +749,23 @@ mod min_max_numeric_id_roundtrip {
         let decoded_min = WorkflowId::new(read_be_u32(&key_min, 1..5)?);
         let decoded_max = WorkflowId::new(read_be_u32(&key_max, 1..5)?);
 
-        assert_eq!(
-            decoded_min, min_workflow,
+        try_assert_eq!(
+            decoded_min,
+            min_workflow,
             "min WorkflowId must roundtrip correctly"
-        );
-        assert_eq!(
-            decoded_max, max_workflow,
+        )?;
+        try_assert_eq!(
+            decoded_max,
+            max_workflow,
             "max WorkflowId must roundtrip correctly"
-        );
+        )?;
         Ok(())
     }
 }
 
 mod integration_full_roundtrip {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use super::*;
 
     #[test]
@@ -753,7 +775,7 @@ mod integration_full_roundtrip {
         let key = keys::run_header_key(original)?;
         let recovered = RunId::new(read_be_u64(&key, 1..9)?);
 
-        assert_eq!(recovered, original);
+        try_assert_eq!(recovered, original)?;
         Ok(())
     }
 
@@ -767,13 +789,15 @@ mod integration_full_roundtrip {
         let extracted_workflow = WorkflowId::new(read_be_u32(&key, 1..5)?);
         let extracted_run_id = RunId::new(read_be_u64(&key, 5..13)?);
 
-        assert_eq!(extracted_workflow, workflow_id);
-        assert_eq!(extracted_run_id, run_id);
+        try_assert_eq!(extracted_workflow, workflow_id)?;
+        try_assert_eq!(extracted_run_id, run_id)?;
         Ok(())
     }
 }
 
 mod e2e_fromstr_cold_path {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+
     use vb_core::RunId;
 
     #[test]
@@ -782,18 +806,18 @@ mod e2e_fromstr_cold_path {
 
         let run_id: RunId = s.parse().map_err(|e| format!("parse error: {e}"))?;
 
-        assert_eq!(
+        try_assert_eq!(
             run_id.get(),
             18446744073709551615u64,
             "parsed max u64 must equal original value"
-        );
+        )?;
 
         let key = vb_storage::keys::run_header_key(run_id).map_err(|e| e.to_string())?;
-        assert_eq!(
+        try_assert_eq!(
             super::key_slice(&key, 1..9)?,
             18446744073709551615u64.to_be_bytes(),
             "key bytes must match max u64"
-        );
+        )?;
         Ok(())
     }
 
@@ -803,7 +827,7 @@ mod e2e_fromstr_cold_path {
 
         let run_id: RunId = s.parse().map_err(|e| format!("parse error: {e}"))?;
 
-        assert_eq!(run_id.get(), 0u64, "parsed zero must equal 0");
+        try_assert_eq!(run_id.get(), 0u64, "parsed zero must equal 0")?;
         Ok(())
     }
 

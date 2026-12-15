@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_compile::compile_workflow;
 use vb_core::action::{
@@ -176,13 +178,13 @@ fn guards_dispatch_exact_action_tickets_for_scalar_and_repeat_bodies() -> TestRe
                 let ticket = runtime
                     .lookup_pending_action_ticket(run, u64::from(action.id.get()))
                     .ok_or("guarded action ticket missing")?;
-                assert_eq!(ticket.run, run);
-                assert_eq!(ticket.step, action.id);
-                assert_eq!(ticket.action, ActionId::new(0));
-                assert_eq!(
+                try_assert_eq!(ticket.run, run)?;
+                try_assert_eq!(ticket.step, action.id)?;
+                try_assert_eq!(ticket.action, ActionId::new(0))?;
+                try_assert_eq!(
                     *runtime.inspect_run_state(run)?.frame.read_slot(input)?,
                     SlotValue::I64(if nested { 7 } else { 42 })
-                );
+                )?;
                 completed.push(ticket);
                 complete(
                     &mut runtime,
@@ -192,35 +194,35 @@ fn guards_dispatch_exact_action_tickets_for_scalar_and_repeat_bodies() -> TestRe
                     Taint::Clean,
                 )?;
             }
-            assert_eq!(
+            try_assert_eq!(
                 runtime.lookup_pending_action_ticket(run, u64::from(action.id.get())),
                 None
-            );
+            )?;
             let events = journal.snapshot()?;
-            let scheduled = events
-                .iter()
-                .filter_map(|event| match event {
+            let mut scheduled = Vec::new();
+            for event in &events {
+                match event {
                     RuntimeJournalEvent::ActionScheduledTicket {
                         ticket,
                         input: actual_input,
                         output: actual_output,
                         ..
                     } if ticket.run == run => {
-                        assert_eq!(ticket.action, ActionId::new(0));
-                        assert_eq!(*actual_input, input);
-                        assert_eq!(*actual_output, output);
-                        Some(*ticket)
+                        try_assert_eq!(ticket.action, ActionId::new(0))?;
+                        try_assert_eq!(*actual_input, input)?;
+                        try_assert_eq!(*actual_output, output)?;
+                        scheduled.push(*ticket);
                     }
-                    _ => None,
-                })
-                .collect::<Vec<_>>();
-            assert_eq!(scheduled, completed);
-            assert_eq!(
+                    _ => {}
+                }
+            }
+            try_assert_eq!(scheduled, completed)?;
+            try_assert_eq!(
                 completions(&events, run, output)?,
                 vec![(SlotValue::I64(99), Taint::Clean); expected_count]
-            );
+            )?;
             if condition == "true" {
-                assert_eq!(writes(&events, run, output)?, Vec::new());
+                try_assert_eq!(writes(&events, run, output)?, Vec::new())?;
                 if nested {
                     let result = parts
                         .nodes
@@ -230,21 +232,21 @@ fn guards_dispatch_exact_action_tickets_for_scalar_and_repeat_bodies() -> TestRe
                             _ => None,
                         })
                         .ok_or("repeat result")?;
-                    assert_ne!(result, output);
-                    assert_eq!(
+                    try_assert_ne!(result, output)?;
+                    try_assert_eq!(
                         writes(&events, run, result)?,
                         vec![
                             (SlotValue::I64(99), Taint::Clean);
                             expected_count.checked_add(1).ok_or("write count")?
                         ]
-                    );
+                    )?;
                 }
             }
-            assert_eq!(finishes(&events, run), vec![SlotIdx::new(0)]);
-            assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+            try_assert_eq!(finishes(&events, run), vec![SlotIdx::new(0)])?;
+            try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
             let before = events;
             runtime.tick_all()?;
-            assert_eq!(journal.snapshot()?, before);
+            try_assert_eq!(journal.snapshot()?, before)?;
         }
     }
     Ok(())
@@ -266,9 +268,9 @@ fn successful_retry_consumes_actual_result_and_preserves_operand_taint() -> Test
                 let ticket = runtime
                     .lookup_pending_action_ticket(run, 1)
                     .ok_or("attempt ticket missing")?;
-                assert_eq!(ticket.attempt, attempt);
-                assert_eq!(ticket.capacity, 3);
-                assert_eq!(ticket.idempotency_key, first.idempotency_key);
+                try_assert_eq!(ticket.attempt, attempt)?;
+                try_assert_eq!(ticket.capacity, 3)?;
+                try_assert_eq!(ticket.idempotency_key, first.idempotency_key)?;
                 scheduled.push(ticket);
                 runtime.fail_action(ticket, ActionFailureCode::Timeout.into())?;
                 runtime.tick_all()?;
@@ -276,12 +278,12 @@ fn successful_retry_consumes_actual_result_and_preserves_operand_taint() -> Test
             let success = runtime
                 .lookup_pending_action_ticket(run, 1)
                 .ok_or("successful retry ticket missing")?;
-            assert_eq!(
+            try_assert_eq!(
                 success.attempt,
                 failures.checked_add(1).ok_or("attempt overflow")?
-            );
-            assert_eq!(success.capacity, 3);
-            assert_eq!(success.idempotency_key, first.idempotency_key);
+            )?;
+            try_assert_eq!(success.capacity, 3)?;
+            try_assert_eq!(success.idempotency_key, first.idempotency_key)?;
             scheduled.push(success);
             complete(
                 &mut runtime,
@@ -302,18 +304,18 @@ fn successful_retry_consumes_actual_result_and_preserves_operand_taint() -> Test
                     _ => None,
                 })
                 .collect::<Vec<_>>();
-            assert_eq!(tickets, scheduled);
-            assert_eq!(
+            try_assert_eq!(tickets, scheduled)?;
+            try_assert_eq!(
                 completions(&events, run, SlotIdx::new(1))?,
                 vec![(SlotValue::I64(99), taint)]
-            );
-            assert_eq!(
+            )?;
+            try_assert_eq!(
                 writes(&events, run, SlotIdx::new(2))?,
                 vec![(SlotValue::I64(100), taint)]
-            );
-            assert_eq!(finishes(&events, run), vec![SlotIdx::new(2)]);
-            assert_eq!(runtime.lookup_pending_action_ticket(run, 1), None);
-            assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+            )?;
+            try_assert_eq!(finishes(&events, run), vec![SlotIdx::new(2)])?;
+            try_assert_eq!(runtime.lookup_pending_action_ticket(run, 1), None)?;
+            try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         }
     }
     Ok(())

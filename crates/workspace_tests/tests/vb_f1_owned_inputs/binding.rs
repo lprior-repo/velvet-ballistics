@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{ensure, try_assert_ne};
+
 use super::support::{SOURCE, TestResult, fixture, record};
 use super::wire::{decode, encode, fixture_wire};
 use vb_core::{RunId, Taint, WorkflowDigest};
@@ -11,7 +13,7 @@ fn digest_binds_complete_content_item_taints_root_taints_and_run() -> TestResult
     let d = fixture(7, Taint::DerivedFromSecret, Taint::TimeDependent)?;
     let digest = record(&a)?.input_digest();
     for f in [&b, &c, &d] {
-        assert_ne!(digest, record(f)?.input_digest());
+        try_assert_ne!(digest, record(f)?.input_digest())?;
     }
     let other_run = OwnedRunInputsRecordV1::new(
         RunId::new(18),
@@ -20,11 +22,11 @@ fn digest_binds_complete_content_item_taints_root_taints_and_run() -> TestResult
         &a.bundle,
         &a.workflow,
     )?;
-    assert_ne!(digest, other_run.input_digest());
+    try_assert_ne!(digest, other_run.input_digest())?;
     let changed = SOURCE.replace("name: owned_inputs", "name: owned_inputs_changed");
     let workflow =
         vb_compile::compile_workflow(changed.as_bytes()).map_err(|e| format!("{e:?}"))?;
-    assert!(matches!(
+    ensure!(matches!(
         OwnedRunInputsRecordV1::new(
             a.run,
             a.artifact.digest,
@@ -35,7 +37,7 @@ fn digest_binds_complete_content_item_taints_root_taints_and_run() -> TestResult
         Err(JournalError::OwnedInputs(
             OwnedInputError::ProjectionMismatch
         ))
-    ));
+    ))?;
     Ok(())
 }
 
@@ -43,7 +45,7 @@ fn digest_binds_complete_content_item_taints_root_taints_and_run() -> TestResult
 fn explicit_identity_and_admission_bindings_are_mandatory() -> TestResult {
     let f = fixture(7, Taint::DerivedFromSecret, Taint::Secret)?;
     let bytes = encode(&fixture_wire(&f)?, RecordKind::RunOwnedInputs)?;
-    assert!(matches!(
+    ensure!(matches!(
         OwnedRunInputsRecordV1::decode(
             &bytes,
             RunId::new(99),
@@ -52,13 +54,13 @@ fn explicit_identity_and_admission_bindings_are_mandatory() -> TestResult {
             &f.workflow
         ),
         Err(JournalError::WrongRun { .. })
-    ));
+    ))?;
     let wrong = WorkflowDigest::from_bytes([99; 32]);
     for (artifact, source) in [(wrong, f.source.digest), (f.artifact.digest, wrong)] {
-        assert!(matches!(
+        ensure!(matches!(
             OwnedRunInputsRecordV1::decode(&bytes, f.run, artifact, source, &f.workflow),
             Err(JournalError::OwnedInputs(OwnedInputError::IdentityMismatch))
-        ));
+        ))?;
     }
     Ok(())
 }
@@ -84,12 +86,12 @@ fn actual_complete_admission_digest_is_required() -> TestResult {
     if let JournalEvent::RunAdmissionBudget { input_digest, .. } = &mut wrong_digest {
         *input_digest = vb_storage::RunInputBinding::Digest(WorkflowDigest::from_bytes([99; 32]));
     }
-    assert!(matches!(
+    ensure!(matches!(
         record.validate_admission(&wrong_digest),
         Err(JournalError::OwnedInputs(
             OwnedInputError::AdmissionMismatch
         ))
-    ));
+    ))?;
 
     let legacy = JournalEvent::RunAdmission {
         run: f.run,
@@ -100,12 +102,12 @@ fn actual_complete_admission_digest_is_required() -> TestResult {
         granted_capabilities: vb_core::CapabilitySet::empty(),
         policy: vb_core::RuntimePolicy::Strict,
     };
-    assert!(matches!(
+    ensure!(matches!(
         record.validate_admission(&legacy),
         Err(JournalError::OwnedInputs(
             OwnedInputError::AdmissionMismatch
         ))
-    ));
+    ))?;
 
     let mut unbound = event.clone();
     if let JournalEvent::RunAdmissionBudget { input_digest, .. } = &mut unbound {
@@ -116,12 +118,12 @@ fn actual_complete_admission_digest_is_required() -> TestResult {
         *policy_pin = vb_storage::RunPolicyPin::Unverified;
     }
     for deficient in [unbound, unverified] {
-        assert!(matches!(
+        ensure!(matches!(
             record.validate_admission(&deficient),
             Err(JournalError::OwnedInputs(
                 OwnedInputError::AdmissionMismatch
             ))
-        ));
+        ))?;
     }
     Ok(())
 }

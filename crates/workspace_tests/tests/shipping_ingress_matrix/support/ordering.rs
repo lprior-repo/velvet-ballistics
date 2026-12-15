@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::ensure;
+
 use super::*;
 pub(crate) fn assert_ordering(events: &[JournalEvent], run: RunId) -> TestResult {
     let accepted = events
@@ -13,10 +15,10 @@ pub(crate) fn assert_ordering(events: &[JournalEvent], run: RunId) -> TestResult
         )
     });
     if let Some(index) = first_step_or_slot {
-        assert!(
+        ensure!(
             accepted < index,
             "RunAccepted must precede step/slot events"
-        );
+        )?;
     }
 
     let action_scheduled = events.iter().position(|event| {
@@ -32,10 +34,10 @@ pub(crate) fn assert_ordering(events: &[JournalEvent], run: RunId) -> TestResult
         )
     });
     if let (Some(scheduled), Some(completed)) = (action_scheduled, action_completed) {
-        assert!(
+        ensure!(
             scheduled < completed,
             "ActionScheduled must precede completion"
-        );
+        )?;
     }
 
     let terminal = events.iter().position(|event| match event {
@@ -53,10 +55,10 @@ pub(crate) fn assert_ordering(events: &[JournalEvent], run: RunId) -> TestResult
                     | JournalEvent::AskScheduledEvent { run: actual, .. }
                     if *actual == run
             ) {
-                assert!(
+                ensure!(
                     index < terminal,
                     "WaitScheduled/AskScheduled must precede the terminal event"
-                );
+                )?;
             }
         }
     }
@@ -76,12 +78,12 @@ pub(crate) fn assert_ordering(events: &[JournalEvent], run: RunId) -> TestResult
                         if *actual == run && output == result
                 )
             });
-            assert!(
+            ensure!(
                 write.is_some_and(|index| index < finished),
                 "RunFinished result slot must be written before the terminal event"
-            );
+            )?;
         }
-        assert!(
+        ensure!(
             !events.iter().skip(finished).skip(1).any(|event| matches!(
                 event,
                 JournalEvent::RunFinished { .. }
@@ -90,7 +92,7 @@ pub(crate) fn assert_ordering(events: &[JournalEvent], run: RunId) -> TestResult
                     | JournalEvent::RunKilled { .. }
             )),
             "RunFinished must be the final terminal event"
-        );
+        )?;
     }
     Ok(())
 }

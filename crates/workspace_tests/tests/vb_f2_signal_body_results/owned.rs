@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::try_assert_eq;
+
 use super::{SlotValue, TestResult};
 use std::{num::NonZeroUsize, sync::Arc, time::Instant};
 use vb_core::{RunId, RuntimePolicy, Taint, ValueStore, WorkflowDigest};
@@ -58,7 +60,7 @@ pub(super) fn execute_owned(source: &str, quantum: u64) -> TestResult<SlotValue>
     let mut waits = 0_usize;
     for _ in 0..512 {
         runtime.tick_all()?;
-        assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+        try_assert_eq!(runtime.counters_snapshot().runs_failed, 0)?;
         if runtime.counters_snapshot().runs_completed == 1 {
             break;
         }
@@ -68,8 +70,8 @@ pub(super) fn execute_owned(source: &str, quantum: u64) -> TestResult<SlotValue>
             waits = waits.saturating_add(1);
         }
     }
-    assert_eq!(waits, 2);
-    assert_eq!(runtime.counters_snapshot().runs_completed, 1);
+    try_assert_eq!(waits, 2)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_completed, 1)?;
     let events = journal.events_for_run_full(run)?;
     let results = events
         .iter()
@@ -78,7 +80,7 @@ pub(super) fn execute_owned(source: &str, quantum: u64) -> TestResult<SlotValue>
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(results.len(), 1);
+    try_assert_eq!(results.len(), 1)?;
     let result = *results.first().ok_or("finish")?;
     let value = events
         .iter()

@@ -1,3 +1,5 @@
+use velvet_ballistics_workspace_tests::{try_assert_eq, try_assert_ne};
+
 use vb_compile::CompileError::{InvalidName, StepFieldShape};
 use vb_compile::{CompileError, compile_workflow};
 
@@ -5,7 +7,7 @@ fn rejects(source: &str, expected: CompileError) -> Result<(), String> {
     match compile_workflow(source.as_bytes()) {
         Ok(_) => Err("expected compile error but got success".to_string()),
         Err(errors) => {
-            assert_eq!(errors.0, vec![expected]);
+            try_assert_eq!(errors.0, vec![expected])?;
             Ok(())
         }
     }
@@ -109,12 +111,12 @@ fn for_each_max_overflow() -> Result<(), String> {
     let too_many = vb_core::limits::MAX_LIST_ITEMS_PER_VALUE
         .checked_add(1)
         .ok_or("list length")?;
-    assert_eq!(
+    try_assert_eq!(
         store.insert_list(vec![vb_core::SlotValue::Null; too_many]),
         Err(vb_core::CoreError::ResourceLimitExceeded {
             resource: "list_items"
         })
-    );
+    )?;
     rejects(
         &SOURCE.replace("max: 3", "max: -1"),
         CompileError::InvalidInputSchema {
@@ -143,9 +145,9 @@ fn rejects_type_mismatch_in_set_value() -> Result<(), String> {
     rejects(
         &modified,
         CompileError::TypeMismatch {
-            field: "set.value".into(),
-            expected: "known static operand type".into(),
-            found: "unknown".into(),
+            field: "set.value",
+            expected: "known static operand type",
+            found: "unknown",
         },
     )
 }
@@ -189,8 +191,8 @@ fn execute_typed_list(source: &str) -> Result<(), String> {
         .input_slots()
         .first()
         .ok_or("missing typed list input")?;
-    assert_eq!(input.kind, vb_core::InputSlotKind::List);
-    assert_eq!(input.constraint.element, Some(vb_core::InputSlotKind::I64));
+    try_assert_eq!(input.kind, vb_core::InputSlotKind::List)?;
+    try_assert_eq!(input.constraint.element, Some(vb_core::InputSlotKind::I64))?;
     let values = [SlotValue::I64(7), SlotValue::I64(9)];
     let mut store = ValueStore::new();
     let list = store
@@ -213,18 +215,18 @@ fn execute_typed_list(source: &str) -> Result<(), String> {
         1,
     )
     .map_err(|error| error.to_string())?;
-    assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(42)));
-    assert_eq!(
+    try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(42)))?;
+    try_assert_eq!(
         frame
             .read_slot(input.slot)
             .map_err(|error| error.to_string())?,
         &SlotValue::List(list)
-    );
-    assert_eq!(
+    )?;
+    try_assert_eq!(
         store.list(list).map_err(|error| error.to_string())?,
         values.as_slice()
-    );
-    assert_eq!(workflow.to_parts(), original);
+    )?;
+    try_assert_eq!(workflow.to_parts(), original)?;
     Ok(())
 }
 
@@ -266,14 +268,14 @@ fn execute_policy_bound(workflow: &vb_core::CompiledWorkflow) -> Result<(), Stri
     let K::EvalExpr { expr } = &body_node.kind else {
         return Err("body must evaluate the item".into());
     };
-    assert_eq!(
+    try_assert_eq!(
         workflow
             .expression(*expr)
             .ok_or("missing body expression")?
             .ops
             .as_ref(),
         &[ExprOp::LoadSlot(*item_slot)]
-    );
+    )?;
     let join = workflow.node(*done).ok_or("missing join")?;
     let K::ForEachJoin {
         output: accumulator,
@@ -313,54 +315,54 @@ fn execute_policy_bound(workflow: &vb_core::CompiledWorkflow) -> Result<(), Stri
             1,
         )
         .map_err(|e| e.to_string())?;
-        assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(42)));
-        assert_eq!(frame.executed(), 15);
-        assert_eq!(
+        try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(42)))?;
+        try_assert_eq!(frame.executed(), 15)?;
+        try_assert_eq!(
             frame.read_slot(input.slot).map_err(|e| e.to_string())?,
             &SlotValue::List(list)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             frame.read_taint(input.slot).map_err(|e| e.to_string())?,
             root
-        );
+        )?;
         let source = values.into_iter().zip(item_taints).collect::<Vec<_>>();
-        assert_eq!(
+        try_assert_eq!(
             store
                 .list_items_with_taint(list)
                 .map_err(|e| e.to_string())?
                 .collect::<Vec<_>>(),
             source
-        );
+        )?;
         let SlotValue::List(result) = *frame.read_slot(output).map_err(|e| e.to_string())? else {
             return Err("ordered result must be a list".into());
         };
-        assert_ne!(result, list);
-        assert_eq!(
+        try_assert_ne!(result, list)?;
+        try_assert_eq!(
             frame.read_slot(*accumulator).map_err(|e| e.to_string())?,
             &SlotValue::List(result)
-        );
-        assert_eq!(
+        )?;
+        try_assert_eq!(
             store.list(result).map_err(|e| e.to_string())?,
             values.as_slice()
-        );
+        )?;
         let expected = values
             .into_iter()
             .zip(item_taints)
             .map(|(value, tag)| (value, join_taint(root, tag)))
             .collect::<Vec<_>>();
-        assert_eq!(
+        try_assert_eq!(
             store
                 .list_items_with_taint(result)
                 .map_err(|e| e.to_string())?
                 .collect::<Vec<_>>(),
             expected
-        );
+        )?;
         let expected_root = item_taints.into_iter().fold(root, join_taint);
-        assert_eq!(
+        try_assert_eq!(
             frame.read_taint(output).map_err(|e| e.to_string())?,
             expected_root
-        );
-        assert_eq!(frame.read_taint(cursor).map_err(|e| e.to_string())?, root);
+        )?;
+        try_assert_eq!(frame.read_taint(cursor).map_err(|e| e.to_string())?, root)?;
         let events = evidence.drain();
         let started = events
             .iter()
@@ -376,8 +378,8 @@ fn execute_policy_bound(workflow: &vb_core::CompiledWorkflow) -> Result<(), Stri
                 _ => None,
             })
             .collect::<Vec<_>>();
-        assert_eq!(started, vec![*body; values.len()]);
-        assert_eq!(succeeded, vec![*body; values.len()]);
+        try_assert_eq!(started, vec![*body; values.len()])?;
+        try_assert_eq!(succeeded, vec![*body; values.len()])?;
         let writes = events
             .iter()
             .filter_map(|event| match event {
@@ -387,7 +389,7 @@ fn execute_policy_bound(workflow: &vb_core::CompiledWorkflow) -> Result<(), Stri
                 _ => None,
             })
             .collect::<Vec<_>>();
-        assert_eq!(writes, expected);
+        try_assert_eq!(writes, expected)?;
         let published = events
             .iter()
             .filter_map(|event| match event {
@@ -397,8 +399,8 @@ fn execute_policy_bound(workflow: &vb_core::CompiledWorkflow) -> Result<(), Stri
                 _ => None,
             })
             .collect::<Vec<_>>();
-        assert_eq!(published, vec![(SlotValue::List(result), expected_root)]);
-        assert_eq!(workflow.to_parts(), original);
+        try_assert_eq!(published, vec![(SlotValue::List(result), expected_root)])?;
+        try_assert_eq!(workflow.to_parts(), original)?;
     }
     Ok(())
 }
