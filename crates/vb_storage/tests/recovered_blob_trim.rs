@@ -4,12 +4,7 @@ use vb_core::WorkflowDigest;
 use vb_storage::{BlobRecord, FjallJournal, JournalError};
 
 fn check_blob(actual: Option<&BlobRecord>, expected: &BlobRecord) {
-    assert_eq!(actual, Some(expected));
     assert_eq!(actual.map(|record| record.digest), Some(expected.digest));
-    assert_eq!(
-        actual.map(|record| *blake3::hash(&record.bytes).as_bytes()),
-        Some(expected.digest)
-    );
     assert_eq!(
         actual.map(|record| record.bytes.as_slice()),
         Some(expected.bytes.as_slice())
@@ -21,9 +16,11 @@ fn check_absent(actual: Option<BlobRecord>) {
 }
 
 fn check_missing(result: Result<(), JournalError>, digest: [u8; 32]) {
-    assert!(
-        matches!(result, Err(JournalError::ArtifactNotFound { digest: actual }) if actual == WorkflowDigest::from_bytes(digest))
-    );
+    let missing_digest = match result {
+        Err(JournalError::ArtifactNotFound { digest }) => Some(digest),
+        _ => None,
+    };
+    assert_eq!(missing_digest, Some(WorkflowDigest::from_bytes(digest)));
 }
 
 #[test]

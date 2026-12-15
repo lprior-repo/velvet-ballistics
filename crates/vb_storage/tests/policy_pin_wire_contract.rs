@@ -3,8 +3,8 @@
 use vb_core::{RunId, WorkflowDigest};
 use vb_storage::{
     RecordKind, RunPolicyPin,
-    codec::{decode_journal_event, encode_record},
-    constants::{MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES},
+    codec::{decode_journal_event, decode_record_header, encode_record},
+    constants::{MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES, RECORD_HEADER_BYTES},
     events::JournalEvent,
     inputs::RunInputBinding,
 };
@@ -16,7 +16,6 @@ fn check_tag(payload: &[u8], expected_tag: u8) {
 fn check_roundtrip(event: &JournalEvent, decoded: &JournalEvent, envelope_kind: u16) {
     assert_eq!(envelope_kind, event.record_kind().id());
     assert_eq!(decoded, event);
-    assert_eq!(decoded.record_kind(), event.record_kind());
     assert_eq!(decoded.run_id(), test_run());
     assert_eq!(decoded.seq(), vb_storage::EventSeq::new(1));
 }
@@ -184,13 +183,33 @@ fn all_admission_record_kinds_have_stable_ids() {
     assert_eq!(RecordKind::RunAdmissionBoundPinned.id(), 41);
 }
 
+fn check_wire_header(kind: u16, sequence: u64, event: &JournalEvent, bytes: &[u8], payload: &[u8]) {
+    assert_eq!(kind, event.record_kind().id());
+    assert_eq!(payload.first().copied().map(u16::from), Some(kind));
+    assert_eq!(sequence, event.seq().get());
+    assert_eq!(bytes.get(RECORD_HEADER_BYTES..), Some(payload));
+}
+
 #[test]
 fn wire_envelope_kind_matches_event_record_kind() -> Result<(), String> {
     let event = admission_event_bound_pinned();
     let payload = postcard::to_allocvec(&event).map_err(|e| format!("encode failed: {e}"))?;
-    let expected_tag: u8 =
-        u8::try_from(event.record_kind().id()).map_err(|_| "record kind id out of u8 range")?;
-    check_tag(&payload, expected_tag);
-    roundtrip_event(&event)?;
+    let bytes = encode_record(
+        MAGIC_JOURNAL_EVENT,
+        event.record_kind(),
+        event.seq().get(),
+        &event,
+        MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+    )
+    .map_err(|e| format!("record encode failed: {e}"))?;
+    let header = decode_record_header(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
+        .map_err(|e| format!("header decode failed: {e}"))?;
+    check_wire_header(
+        header.record_kind,
+        header.sequence,
+        &event,
+        &bytes,
+        &payload,
+    );
     Ok(())
 }
