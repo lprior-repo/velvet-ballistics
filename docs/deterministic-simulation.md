@@ -40,14 +40,18 @@ VB_DST_SEED=73 VB_DST_WORKFLOW_CASES=1 cargo test --locked -p velvet-ballistics-
 
 ## Process crash recovery
 
-The writer receives one row, an atomic pair and a final row. Its flush limit is
-one. The pair must stay together even though it exceeds that limit. For each group
+The writer receives one row, an atomic pair and a final row. At limit one,
+the pair must stay together despite exceeding the limit. At limit two, the writer
+must defer the pair until it can fit. Both limits produce one group per commit,
+so they share the same TLC prefix table. For each group
 a child exits before commit, after commit before retirement, or after acknowledgement.
 The parent checks the exit code and exact visible rows after reopening. It resubmits
-all groups, checks each retry prefix, then reopens again.
+all groups, checks each retry prefix, then reopens again. The tests check
+written and drained counts and remaining byte reservations. A separate
+nine-row test exercises combined groups at limits one through four.
 
-The storage unit suite checks nine single crashes. The DST script also runs all 81
-ordered pairs, including a second crash while replaying a committed group. Between
+The storage unit suite checks nine single crashes per limit (18 total).
+The DST script also runs 81 ordered pairs per limit (162 total), including a second crash while replaying a committed group. Between
 crashes the parent opens and closes the recovered journal. Run the pairs alone with
 
 ```sh
@@ -84,8 +88,8 @@ On Linux with Python 3 and `strace`, run `scripts/check-wal-sync.sh` to verify
 a successful fsync of the fixture's journal after the first write and before
 the buffered batch. The trace observes system calls. It cannot establish that a
 physical storage device honors them. With GNU grep, use
-`scripts/check-crash-mutants.sh --wal-sync` to run the ordinary split-group
-mutation and then verify that replacing SyncAll with Buffer is detected even
+`scripts/check-crash-mutants.sh --wal-sync` to run the split-group and
+overflush mutations and then verify that replacing SyncAll with Buffer is detected even
 when every byte reaches the OS.
 
 ## Mutation and model checks
@@ -99,6 +103,8 @@ VB_DST_CASES=4 cargo mutants --package vb_runtime \
     --timeout 30 --cargo-arg=--test=timer_wheel_dst
 TLA2TOOLS_JAR=/path/to/tla2tools.jar scripts/check-retry-models.sh
 scripts/verify-verus.sh
+bash scripts/check-verus-production-binding.sh
+scripts/check-queue-verus-mutants.sh
 ```
 
 The queue runner requires Python 3 and copies the source into a temporary directory because cargo-mutants
@@ -116,11 +122,27 @@ uses 1 and 2 for the two action and attempt values labeled 0 and 1 in the model.
 The comparison covers occupied keys with one event per retry batch. The two-row
 setup, failed writes and reopen are separate Rust checks.
 
-The Verus registry requires Verus and verusfmt. PO-VERUS-032 proves safety of
-durable key membership and acknowledgement coverage over a fixed sequence of
-group boundaries. It assumes one writer, atomic durable commits and persistence
-across restart. The set model omits order, multiplicity and the sequencing of
-commit before retirement. The TLA+ model checks those separately.
+The same script checks ResumeStateMachine with room for ten operations.
+That covers a start, two failed resumes and a successful live retry even
+when both failures occur after the resume marker. `JournalMatchesLog`
+compares durable markers with the successful operations in the log. A
+mutation that writes a marker on append refusal must violate this invariant.
+Rust exercises all four ordered pairs of refusal points, then retries
+either live or after reopening the journal. Only the live path corresponds
+to the modeled resume operation. Recovery after reopening is a separate check.
+
+The Verus registry requires Verus and verusfmt. PO-VERUS-032 verifies the
+production `select_group` body for overflow, queue bounds and batch limits.
+For the crash harness target of one, it connects selection of the whole
+first group to a proof of durable key membership and acknowledgement
+coverage. The binding audit runs Verus and checks the writer source. The
+mutation script exercises the oversized first group and broken bindings.
+
+The proof assumes correct group spans, fixed boundaries, one writer, atomic
+durable commits and persistence across restart. Its set model omits order,
+multiplicity and the sequencing of commit before retirement. The TLA+ model
+checks those separately. The source checks depend on Rust formatting and
+do not verify the entire writer loop.
 
 PO-VERUS-020 models the change to
 failed and pending sets when one retry is consumed. It assumes the ticket matching

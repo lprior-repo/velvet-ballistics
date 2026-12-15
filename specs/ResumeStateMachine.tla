@@ -163,6 +163,12 @@ DriveContinueAfterResumedAppend ==
             /\ opLog[j].event = "Resumed"
             /\ opLog[j].run = opLog[i].run
 
+\* The operation log records successful writes. A refused append rolls
+\* back without a write. A subsequent drive failure preserves the write.
+JournalMatchesLog ==
+    LET writes == SelectSeq(opLog, LAMBDA op : op.kind = "Journal") IN
+    journal = [i \in DOMAIN writes |-> [kind |-> writes[i].event, run |-> writes[i].run]]
+
 StateConstraint == Len(journal) <= MaxJournalLength /\ Len(opLog) <= MaxOpLogLength
 
 THEOREM Spec => []TypeOK
@@ -172,5 +178,6 @@ THEOREM Spec => []DriveFailureLeavesResumedJournal
 THEOREM Spec => []RecordedDriveFailuresHaveResumedJournal
 THEOREM Spec => []AppendFailureRollsBackToResumable
 THEOREM Spec => []DriveContinueAfterResumedAppend
+THEOREM Spec => []JournalMatchesLog
 
 ====

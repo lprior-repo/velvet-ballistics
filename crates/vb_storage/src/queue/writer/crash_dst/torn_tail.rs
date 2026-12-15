@@ -51,6 +51,7 @@ fn check_cut(
             phase: BUFFERED,
             prefix: 1,
         },
+        1,
     )?;
     let wal = root.join(WAL);
     let base = fs::read(root.join("synced-prefix"))?;
@@ -96,7 +97,7 @@ fn check_cut(
     if actual != (0..visible).map(event).collect::<Vec<_>>() {
         return Err(format!("torn WAL {keep}/{size} recovered {actual:?}").into());
     }
-    let retry = workload()?;
+    let retry = workload(1)?;
     for count in [1, 2, 1] {
         if retry.flush_batch_durable(&journal)?.drained != count {
             return Err(format!("split retry after WAL cut {keep}/{size}").into());

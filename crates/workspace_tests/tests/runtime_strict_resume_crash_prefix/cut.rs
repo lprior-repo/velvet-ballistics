@@ -7,9 +7,16 @@ use vb_storage::{EventSeq, FjallJournal, JournalEvent};
 enum Cut {
     Completion,
     AfterCompletion,
+    RefuseResume,
     Resume,
     AfterResume,
     Finished,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Refusal {
+    ResumeAppend,
+    FirstDriveWrite,
 }
 
 pub(super) struct CutJournal {
@@ -23,6 +30,23 @@ impl CutJournal {
             inner: StorageRuntimeJournal::strict(journal),
             cut: Mutex::new(Cut::Completion),
         }
+    }
+
+    pub(super) fn arm(&self, refusal: Refusal) -> super::TestResult {
+        let mut cut = self.cut.lock().map_err(|_| RuntimeError::JournalPoisoned)?;
+        if !matches!(*cut, Cut::Resume | Cut::Finished) {
+            return Err("resume fault armed outside a retry boundary".into());
+        }
+        *cut = match refusal {
+            Refusal::ResumeAppend => Cut::RefuseResume,
+            Refusal::FirstDriveWrite => Cut::Resume,
+        };
+        Ok(())
+    }
+
+    pub(super) fn consumed(&self) -> RuntimeResult<bool> {
+        let cut = self.cut.lock().map_err(|_| RuntimeError::JournalPoisoned)?;
+        Ok(matches!(*cut, Cut::Finished))
     }
 }
 
@@ -69,6 +93,10 @@ impl RuntimeJournal for CutJournal {
         match *cut {
             Cut::AfterCompletion => {
                 *cut = Cut::Resume;
+                return Err(RuntimeError::JournalPoisoned);
+            }
+            Cut::RefuseResume if matches!(events, [RuntimeJournalEvent::Resumed { .. }]) => {
+                *cut = Cut::Finished;
                 return Err(RuntimeError::JournalPoisoned);
             }
             Cut::AfterResume => {

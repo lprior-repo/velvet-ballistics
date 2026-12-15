@@ -18,6 +18,7 @@ cargo test --locked -p velvet-ballistics-workspace-tests --test vopr_determinist
 
 # A disconnected module or renamed test can silently leave only RNG checks.
 for test_name in \
+    queue::writer::queue_bytes_tests::grouped_flush_dst_preserves_prefix_and_exact_byte_reservations \
     queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary \
     queue::writer::crash_dst::replay_survives_second_crash \
     queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups \
@@ -30,6 +31,7 @@ for test_name in \
     vopr_isolated_fresh_db_recovery_equivalence_across_16_seeds \
     durable_completion_and_interrupted_resume_recover_without_reissuing_action \
     durable_completion_before_continuation_recovers_without_reissuing_action \
+    scripted_resume_refusals_preserve_retry_authority \
     seeded_strict_workflow_replay_matches_uninterrupted \
     seeded_queue_and_warning_schedules \
     virtual_time_matches_insertion_order_log \

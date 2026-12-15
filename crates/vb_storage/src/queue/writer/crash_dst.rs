@@ -12,6 +12,9 @@ const BEFORE: i32 = 86;
 const COMMITTED: i32 = 87;
 const ACKED: i32 = 88;
 const GROUPS: [(usize, usize); 3] = [(0, 1), (1, 3), (3, 4)];
+// Both limits yield one group per flush. At one the pair is oversized,
+// at two it must be deferred behind the first row and then fit exactly.
+const LIMITS: [usize; 2] = [1, 2];
 
 thread_local! {
     static CUT: Cell<Option<i32>> = const { Cell::new(None) };
@@ -42,12 +45,37 @@ fn event(seq: u64) -> JournalEvent {
     }
 }
 
-fn workload() -> Result<JournalWriterQueue, crate::JournalError> {
-    let queue = JournalWriterQueue::new(4, 1, StorageLimits::DEFAULT)?;
+fn workload(limit: usize) -> Result<JournalWriterQueue, crate::JournalError> {
+    let queue = JournalWriterQueue::new(4, limit, StorageLimits::DEFAULT)?;
     queue.enqueue_journaled(event(0))?;
     queue.enqueue_journaled_batch(vec![event(1), event(2)])?;
     queue.enqueue_journaled(event(3))?;
     Ok(queue)
+}
+
+fn check_pending(queue: &JournalWriterQueue, retired: usize) -> TestResult {
+    let count = 4_usize.checked_sub(retired).ok_or("retired beyond input")?;
+    let mut bytes = 0_u64;
+    for seq in retired..4 {
+        let payload = postcard::experimental::serialized_size(&event(u64::try_from(seq)?))?;
+        bytes = bytes
+            .checked_add(u64::try_from(payload)?)
+            .and_then(|n| n.checked_add(u64::from(crate::constants::RECORD_HEADER_LEN)))
+            .ok_or("reservation overflow")?;
+    }
+    let profiles = queue.pending_profile_counts()?;
+    let state = queue.state.lock().map_err(|_| "queue lock poisoned")?;
+    if profiles.strict != 0
+        || profiles.journaled != count
+        || state.pending.len() != count
+        || state.pending_bytes != bytes
+    {
+        return Err(format!(
+            "retired={retired} expected {count} pending rows and {bytes} bytes, got {profiles:?}, {} rows and {} bytes",
+            state.pending.len(), state.pending_bytes
+        ).into());
+    }
+    Ok(())
 }
 
 #[test]
@@ -60,20 +88,22 @@ fn child_flush() -> TestResult {
     let target = std::env::var("VB_CRASH_GROUP")?.parse::<usize>()?;
     let phase = std::env::var("VB_CRASH_PHASE")?.parse::<i32>()?;
     let journal = FjallJournal::open(std::path::Path::new("journal"), None)?;
-    let queue = workload()?;
     if phase == torn_tail::BUFFERED {
-        return torn_tail::write_fixture(&journal, &queue);
+        return torn_tail::write_fixture(&journal, &workload(1)?);
     }
+    let limit = std::env::var("VB_CRASH_LIMIT")?.parse::<usize>()?;
+    let queue = workload(limit)?;
+    check_pending(&queue, 0)?;
     for (index, (start, end)) in GROUPS.into_iter().enumerate() {
         if index == target {
             CUT.set(Some(phase));
         }
         let report = queue.flush_batch_durable(&journal)?;
-        if report.drained != end.saturating_sub(start)
-            || queue.pending_profile_counts()?.journaled != 4_usize.saturating_sub(end)
-        {
+        let count = end.saturating_sub(start);
+        if (report.drained, report.written) != (count, count) {
             return Err(format!("wrong retirement at group {index}: {report:?}").into());
         }
+        check_pending(&queue, end)?;
         exit_at(ACKED);
     }
     Err("child never reached the requested boundary".into())
@@ -99,17 +129,25 @@ fn cuts() -> impl Iterator<Item = Cut> {
         })
 }
 
-fn crash(dir: &std::path::Path, cut: Cut) -> TestResult {
+fn crash(dir: &std::path::Path, cut: Cut, limit: usize) -> TestResult {
     use std::time::Duration;
     let marker = dir.join(".vb-crash-child");
     std::fs::File::create_new(&marker)?;
-    let mut child = Command::new(std::env::current_exe()?)
+    // Cargo can replace a running test binary during another build. On Linux
+    // execute this exact inode so all crash children use the same build.
+    #[cfg(target_os = "linux")]
+    let executable = std::path::Path::new("/proc/self/exe");
+    #[cfg(not(target_os = "linux"))]
+    let executable = std::env::current_exe()?;
+    let mut child = Command::new(executable)
         .current_dir(dir)
         .args(["--exact", CHILD, "--ignored", "--nocapture"])
         .env("VB_CRASH_GROUP", cut.index.to_string())
+        .env("VB_CRASH_LIMIT", limit.to_string())
         .env("VB_CRASH_PHASE", cut.phase.to_string())
         .stdout(std::process::Stdio::null())
-        .spawn()?;
+        .spawn()
+        .map_err(|err| format!("launch crash child {cut:?}: {err}"))?;
     // Wall time only bounds a stuck child. It never determines a crash point.
     for _ in 0..3000 {
         match child.try_wait() {
@@ -157,13 +195,13 @@ fn model_prefix(first: Cut, second: Option<Cut>) -> Result<usize, &'static str> 
     }
 }
 
-fn schedule(first: Cut, second: Option<Cut>) -> TestResult {
+fn schedule(first: Cut, second: Option<Cut>, limit: usize) -> TestResult {
     let all: Vec<_> = (0..4).map(event).collect();
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("journal");
     let mut prefix = 0;
     for (round, cut) in std::iter::once(first).chain(second).enumerate() {
-        crash(dir.path(), cut)?;
+        crash(dir.path(), cut, limit)?;
         // Replaying an earlier group cannot roll back the previous prefix.
         prefix = prefix.max(cut.prefix);
         let modeled = model_prefix(first, if round == 0 { None } else { second })?;
@@ -177,22 +215,23 @@ fn schedule(first: Cut, second: Option<Cut>) -> TestResult {
         }
     }
     let journal = FjallJournal::open(&path, None)?;
-    let retry = workload()?;
+    let retry = workload(limit)?;
+    check_pending(&retry, 0)?;
     let Cut { index, phase, .. } = first;
     for (from, to) in GROUPS {
-        if retry.flush_batch_durable(&journal)?.drained != to.saturating_sub(from) {
+        let report = retry.flush_batch_durable(&journal)?;
+        let count = to.saturating_sub(from);
+        if (report.drained, report.written) != (count, count) {
             return Err(format!(
-                "crash schedule group={index} phase={phase} split retry group {from}..{to}"
+                "crash schedule group={index} phase={phase} split retry group {from}..{to} limit={limit} {report:?}"
             )
             .into());
         }
+        check_pending(&retry, to)?;
         let visible = journal.events_for_run_full(RunId::new(73))?;
         if !visible.iter().eq(all.iter().take(prefix.max(to))) {
             return Err(format!("replay prefix diverged {first:?} {second:?} after {to}").into());
         }
-    }
-    if retry.pending_profile_counts()?.journaled != 0 {
-        return Err("replayed queue did not drain".into());
     }
     drop(journal);
     let reopened = FjallJournal::open(&path, None)?;
@@ -204,8 +243,11 @@ fn schedule(first: Cut, second: Option<Cut>) -> TestResult {
 
 #[test]
 fn durable_prefix_recovers_at_every_boundary() -> TestResult {
-    for first in cuts() {
-        schedule(first, None)?;
+    for limit in LIMITS {
+        for first in cuts() {
+            schedule(first, None, limit)
+                .map_err(|err| format!("limit={limit} {first:?}: {err}"))?;
+        }
     }
     Ok(())
 }
@@ -213,9 +255,12 @@ fn durable_prefix_recovers_at_every_boundary() -> TestResult {
 #[test]
 #[ignore = "full two-crash matrix runs in scripts/check-dst.sh"]
 fn replay_survives_second_crash() -> TestResult {
-    for first in cuts() {
-        for second in cuts() {
-            schedule(first, Some(second))?;
+    for limit in LIMITS {
+        for first in cuts() {
+            for second in cuts() {
+                schedule(first, Some(second), limit)
+                    .map_err(|err| format!("limit={limit} {first:?} {second:?}: {err}"))?;
+            }
         }
     }
     Ok(())

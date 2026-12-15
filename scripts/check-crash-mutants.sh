@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check that splitting an atomic journal group is observable across process death.
+# Check journal group boundaries across process death and optional WAL sync.
 set -euo pipefail
 
 if [[ $# -gt 1 || ($# == 1 && $1 != --wal-sync) ]]; then
@@ -30,33 +30,45 @@ if ! run_crash_test baseline ||
 fi
 echo "Baseline passed: $test_name"
 
-cp crates/vb_storage/src/queue/writer/group.rs group.original
-python3 - <<'PYTHON'
-from pathlib import Path
+group=crates/vb_storage/src/queue/writer/group.rs
+cp "$group" group.original
 
-source = Path("crates/vb_storage/src/queue/writer/group.rs")
-original = source.read_bytes()
-needle = b"let span = queued_event_span(item)?;"
-if original.count(needle) != 1:
-    raise SystemExit("Expected one queue span mutation site")
-source.write_bytes(original.replace(needle, b"let span = queued_event_span(item)?.min(1);"))
+check_group_mutant() {
+    local mutant=$1 before=$2 after=$3 diagnostic=$4
+    python3 - "$group" "$before" "$after" <<'PYTHON'
+from pathlib import Path
+import sys
+
+source, before, after = sys.argv[1:]
+original = Path("group.original").read_bytes()
+if original.count(before.encode()) != 1:
+    raise SystemExit(f"Expected one queue mutation site for {before}")
+Path(source).write_bytes(original.replace(before.encode(), after.encode()))
 PYTHON
 
-if run_crash_test split_group; then
-    echo "Survived: split_group" >&2
-    exit 1
-fi
-# Child exit alone is insufficient. Require the parent to report a failed schedule.
-if ! grep -Fxq "test $test_name ... FAILED" split_group.log ||
-    ! grep -Fq 'test result: FAILED. 0 passed; 1 failed;' split_group.log ||
-    ! grep -Fq 'crash schedule group=0 phase=86 split retry group 1..3' split_group.log; then
-    cat split_group.log >&2
-    exit 1
-fi
-echo "Killed: split_group"
+    if run_crash_test "$mutant"; then
+        echo "Survived: $mutant" >&2
+        exit 1
+    fi
+    # Child exit alone is insufficient. Require the specific failed schedule.
+    if ! grep -Fxq "test $test_name ... FAILED" "$mutant.log" ||
+        ! grep -Fq 'test result: FAILED. 0 passed; 1 failed;' "$mutant.log" ||
+        ! grep -Fq "$diagnostic" "$mutant.log"; then
+        cat "$mutant.log" >&2
+        exit 1
+    fi
+    echo "Killed: $mutant"
+}
+
+check_group_mutant split_group \
+    'let span = queued_event_span(item)?;' 'let span = queued_event_span(item)?.min(1);' \
+    'crash schedule group=0 phase=86 split retry group 1..3 limit=1'
+check_group_mutant overflush \
+    'Selection::Stop => break,' 'Selection::Stop => return Ok(state.pending.len()),' \
+    'crash schedule group=0 phase=86 split retry group 0..1 limit=2'
 
 if [[ ${1:-} == --wal-sync ]]; then
-    cp group.original crates/vb_storage/src/queue/writer/group.rs
+    cp group.original "$group"
     scripts/check-wal-sync.sh
     python3 - <<'PYTHON'
 from pathlib import Path

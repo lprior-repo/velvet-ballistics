@@ -263,6 +263,14 @@ fn resume(
         return Err(format!("unexpected recovery product {product:?}").into());
     }
     recovered.recover_and_resume(RUN)?;
+    finish(recovered, journal, prefix)
+}
+
+fn finish(
+    recovered: &mut Runtime,
+    journal: &FjallJournal,
+    prefix: &[JournalEvent],
+) -> TestResult<Vec<JournalEvent>> {
     for _ in 0..12 {
         recovered.tick_all()?;
         if recovered.counters_snapshot().runs_completed == 1 {
@@ -407,6 +415,117 @@ fn setting(name: &str, default: u64) -> TestResult<u64> {
         Err(std::env::VarError::NotPresent) => Ok(default),
         Err(error) => Err(error.into()),
     }
+}
+
+// ResumeStateMachine.tla distinguishes refusing the Resumed append from
+// failing to drive after it. Only the latter consumes a journal sequence.
+fn check_refusal(
+    live: &mut Runtime,
+    journal: &FjallJournal,
+    port: &cut::CutJournal,
+    refusal: cut::Refusal,
+    ticket: vb_core::ActionTicket,
+) -> TestResult {
+    let mut state = live.inspect_run_state(RUN)?.clone();
+    let prefix = journal.events_for_run_full(RUN)?;
+    let receipt = journal.run_inputs(RUN)?;
+    port.arm(refusal)?;
+    live.resume_run(RUN)?;
+    compare(live.tick_all(), Err(RuntimeError::JournalPoisoned))?;
+    compare(port.consumed()?, true)?;
+    let after = journal.events_for_run_full(RUN)?;
+    compare(after.get(..prefix.len()), Some(prefix.as_slice()))?;
+    match (refusal, after.get(prefix.len()..)) {
+        (cut::Refusal::ResumeAppend, Some([])) => {}
+        (cut::Refusal::FirstDriveWrite, Some([event @ JournalEvent::RunResumed { .. }])) => {
+            check_next_resume(&prefix, event)?;
+            state.journal_bytes_written = state
+                .journal_bytes_written
+                .checked_add(u64::try_from(postcard::to_allocvec(event)?.len())?)
+                .ok_or("resume accounting overflow")?;
+        }
+        _ => return Err(format!("wrong journal suffix after {refusal:?}: {after:?}").into()),
+    }
+    compare(live.inspect_run_state(RUN)?, &state)?;
+    compare(journal.run_inputs(RUN)?, receipt)?;
+    compare(
+        live.lookup_pending_action_ticket(RUN, u64::from(ticket.step.get())),
+        None,
+    )
+}
+
+fn check_next_resume(prefix: &[JournalEvent], event: &JournalEvent) -> TestResult {
+    if !matches!(event, JournalEvent::RunResumed { run, .. } if *run == RUN) {
+        return Err(format!("progress before resume: {event:?}").into());
+    }
+    let last = prefix.last().ok_or("missing durable completion")?;
+    compare(last.seq().get().checked_add(1), Some(event.seq().get()))
+}
+
+fn scripted_retry(case: Case, faults: &[cut::Refusal], reopen: bool) -> TestResult<Observation> {
+    let directory = tempfile::tempdir()?;
+    let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
+    let port = Arc::new(cut::CutJournal::new(journal.clone()));
+    let (mut live, ticket, ready) = dispatch(&journal, port.clone(), case)?;
+    compare(live.tick_all(), Err(RuntimeError::JournalPoisoned))?;
+    let receipt = journal.run_inputs(RUN)?;
+    for &fault in faults {
+        check_refusal(&mut live, &journal, &port, fault, ticket)?;
+    }
+    let prefix = journal.events_for_run_full(RUN)?;
+    drop(port);
+    let events = if reopen {
+        drop(live);
+        drop(journal);
+        let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
+        let mut recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
+        let events = resume(&mut recovered, &journal, &prefix)?;
+        compare(journal.run_inputs(RUN)?, receipt.clone())?;
+        events
+    } else {
+        live.resume_run(RUN)?;
+        let events = finish(&mut live, &journal, &prefix)?;
+        let suffix = events
+            .get(prefix.len()..)
+            .ok_or("truncated retry journal")?;
+        check_next_resume(&prefix, suffix.first().ok_or("no progress on retry")?)?;
+        compare(
+            suffix
+                .iter()
+                .filter(|event| matches!(event, JournalEvent::RunResumed { .. }))
+                .count(),
+            1,
+        )?;
+        drop(live);
+        drop(journal);
+        events
+    };
+    verify_terminal(directory.path(), ticket, ready, &events, receipt)?;
+    observe(events, case)
+}
+
+#[test]
+fn scripted_resume_refusals_preserve_retry_authority() -> TestResult {
+    use cut::Refusal::{FirstDriveWrite, ResumeAppend};
+    let case = Case {
+        input: 42,
+        output: -73,
+        taint: Taint::Secret,
+        copy_result: true,
+    };
+    let expected = observe(uninterrupted(case)?, case)?;
+    for faults in [
+        [ResumeAppend, ResumeAppend],
+        [ResumeAppend, FirstDriveWrite],
+        [FirstDriveWrite, ResumeAppend],
+        [FirstDriveWrite, FirstDriveWrite],
+    ] {
+        for reopen in [false, true] {
+            eprintln!("resume refusals={faults:?} reopen={reopen}");
+            compare(&scripted_retry(case, &faults, reopen)?, &expected)?;
+        }
+    }
+    Ok(())
 }
 
 #[test]
