@@ -1,0 +1,50 @@
+{
+  "builds": {
+    "A": {
+      "artifact_name": "velvet_ballistics-1af8c8582c29d0f9",
+      "binary_sha256": "f00dd595afa2aac6e214f6a9d4d3537ddb84be64ae42d8dd2f594c6161e80345",
+      "cargo_log_sha256": "5557a3a57374a10e8109c1c6874836fafbc786020750cdbd87bf573b2bc67a05",
+      "command": "RUSTFLAGS=-Dwarnings CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 cargo bench --locked --no-run -p velvet-ballistics-workspace-tests --bench velvet_ballistics --message-format=json",
+      "commit": "adee33b0b5cd52169a1f4be632decb10fd611e1c",
+      "criterion": "0.8.2",
+      "features": [],
+      "harness_sha256": "27a4baab9a969c512909b4518bf753fb04fd44566d71e9d11fdb0a6fb58f066d",
+      "lock_sha256": "20a09970142d6a81359387a1f11f937a804c19e02134542f483c67e4e80334f7",
+      "profile": {
+        "debug_assertions": false,
+        "debuginfo": 2,
+        "opt_level": "3",
+        "overflow_checks": false,
+        "test": true
+      }
+    },
+    "B": {
+      "artifact_name": "velvet_ballistics-fbc980c82fb84640",
+      "binary_sha256": "cde33b791f76faff7310278b554d4fd3af0b2b7981f7683aa2d782d3754419a4",
+      "cargo_log_sha256": "76dd3b7c9a4ab39fa5a4b3e46617945dcedb1e7b25768b9b0c9f5bb5bad22a4d",
+      "command": "RUSTFLAGS=-Dwarnings CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 cargo bench --locked --no-run -p velvet-ballistics-workspace-tests --bench velvet_ballistics --message-format=json",
+      "commit": "947c5f9d4604fa4a0de602b6e197795f5fd9c256",
+      "criterion": "0.8.2",
+      "features": [],
+      "harness_sha256": "7d0deb98d022f41ec6ce567a35c35414543529e6eabc144aedad9527a510db19",
+      "lock_sha256": "dfac6816543dd95fae12cb29fd42520dd01b3b657f8cd69d28d977315fbdd885",
+      "profile": {
+        "debug_assertions": false,
+        "debuginfo": 2,
+        "opt_level": "3",
+        "overflow_checks": false,
+        "test": true
+      }
+    }
+  },
+  "command": "bash evidence/benchmark-tools/capture.sh --baseline adee33b0b5cd52169a1f4be632decb10fd611e1c --candidate 947c5f9d4604fa4a0de602b6e197795f5fd9c256 --cpu 3 --output /tmp/vb-bench-new --prebuilt-prefix /tmp/vb-bench --policy-binary /tmp/benchmark-policy --callgrind",
+  "cpu": 3,
+  "cpu_governor": "unavailable: host cpufreq interface absent",
+  "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+  "heaptrack": "heaptrack 1.5.0",
+  "instruction_source": "Valgrind Callgrind simulated user-mode Ir totals for entire process; no hardware-counter signoff",
+  "instrument_version": "valgrind-3.24.0",
+  "kernel_version": "6.18.64",
+  "protocol": "AB BA AB BA AB BA, same CPU. No discarded rounds.",
+  "rustc": "rustc 1.97.0-nightly (52b6e2c20 2026-04-27)"
+}
