@@ -1,6 +1,5 @@
 #[test]
-fn retry_await_charges_second_action_scheduled_ticket_bytes()
--> proptest::test_runner::TestCaseResult {
+fn retry_await_charges_second_action_scheduled_ticket_bytes() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -88,7 +87,7 @@ fn retry_await_charges_second_action_scheduled_ticket_bytes()
 }
 
 #[test]
-fn empty_evidence_fail_charges_run_failed_bytes() -> proptest::test_runner::TestCaseResult {
+fn empty_evidence_fail_charges_run_failed_bytes() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -173,7 +172,7 @@ fn empty_evidence_fail_charges_run_failed_bytes() -> proptest::test_runner::Test
 }
 
 #[test]
-fn journal_bytes_after_append_projects_measured_total() -> proptest::test_runner::TestCaseResult {
+fn journal_bytes_after_append_projects_measured_total() -> TestCaseResult {
     let workflow = two_slot_workflow()
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("two slot workflow builds"))?;
     let run = RunId::new(780);
@@ -230,7 +229,7 @@ fn journal_bytes_after_append_projects_measured_total() -> proptest::test_runner
 }
 
 #[test]
-fn empty_evidence_finish_within_budget_applies() -> proptest::test_runner::TestCaseResult {
+fn empty_evidence_finish_within_budget_applies() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -270,7 +269,7 @@ fn empty_evidence_finish_within_budget_applies() -> proptest::test_runner::TestC
 }
 
 #[test]
-fn empty_evidence_finish_over_budget_fails_run_instead() -> proptest::test_runner::TestCaseResult {
+fn empty_evidence_finish_over_budget_fails_run_instead() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -312,8 +311,7 @@ fn empty_evidence_finish_over_budget_fails_run_instead() -> proptest::test_runne
 }
 
 #[test]
-fn empty_evidence_fail_over_budget_returns_state_unjournaled()
--> proptest::test_runner::TestCaseResult {
+fn empty_evidence_fail_over_budget_returns_state_unjournaled() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -354,8 +352,7 @@ fn empty_evidence_fail_over_budget_returns_state_unjournaled()
 }
 
 #[test]
-fn empty_evidence_await_timer_over_budget_returns_state_unjournaled()
--> proptest::test_runner::TestCaseResult {
+fn empty_evidence_await_timer_over_budget_returns_state_unjournaled() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -589,7 +586,7 @@ fn assert_counter_matches_journal(
     shard: &Shard,
     journal: &crate::journal::VolatileRuntimeJournal,
     run: RunId,
-) -> proptest::test_runner::TestCaseResult {
+) -> TestCaseResult {
     let state = shard
         .run_state_get(run)
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("run should still be active"))?;
@@ -673,7 +670,7 @@ fn is_resumed(event: &RuntimeJournalEvent, run: RunId) -> bool {
 }
 
 #[test]
-fn command_journal_bytes_exceeds_boundary() -> proptest::test_runner::TestCaseResult {
+fn command_journal_bytes_exceeds_boundary() -> TestCaseResult {
     let workflow = two_slot_workflow()
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("two slot workflow builds"))?;
     let run = RunId::new(780);
@@ -734,7 +731,7 @@ fn command_journal_bytes_exceeds_boundary() -> proptest::test_runner::TestCaseRe
 }
 
 #[test]
-fn command_completion_charges_journal_bytes() -> proptest::test_runner::TestCaseResult {
+fn command_completion_charges_journal_bytes() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -765,7 +762,7 @@ fn command_completion_charges_journal_bytes() -> proptest::test_runner::TestCase
 
 #[test]
 fn command_completion_falls_back_to_single_run_failed_when_journal_budget_exceeded()
--> proptest::test_runner::TestCaseResult {
+-> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -799,7 +796,7 @@ fn command_completion_falls_back_to_single_run_failed_when_journal_budget_exceed
 }
 
 #[test]
-fn command_legacy_completion_charges_journal_bytes() -> proptest::test_runner::TestCaseResult {
+fn command_legacy_completion_charges_journal_bytes() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -829,7 +826,7 @@ fn command_legacy_completion_charges_journal_bytes() -> proptest::test_runner::T
 }
 
 #[test]
-fn command_retryable_failure_charges_journal_bytes() -> proptest::test_runner::TestCaseResult {
+fn command_retryable_failure_charges_journal_bytes() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -850,8 +847,7 @@ fn command_retryable_failure_charges_journal_bytes() -> proptest::test_runner::T
 }
 
 #[test]
-fn command_retryable_failure_falls_back_when_journal_budget_exceeded()
--> proptest::test_runner::TestCaseResult {
+fn command_retryable_failure_falls_back_when_journal_budget_exceeded() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -877,8 +873,7 @@ fn command_retryable_failure_falls_back_when_journal_budget_exceeded()
 }
 
 #[test]
-fn command_fail_run_failure_records_fallback_only_when_journal_budget_exceeded()
--> proptest::test_runner::TestCaseResult {
+fn command_fail_run_failure_records_fallback_only_when_journal_budget_exceeded() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -912,8 +907,7 @@ fn command_fail_run_failure_records_fallback_only_when_journal_budget_exceeded()
 }
 
 #[test]
-fn command_fail_run_failure_records_both_events_when_budget_allows()
--> proptest::test_runner::TestCaseResult {
+fn command_fail_run_failure_records_both_events_when_budget_allows() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -946,7 +940,7 @@ fn command_fail_run_failure_records_both_events_when_budget_allows()
 }
 
 #[test]
-fn command_ask_answer_charges_journal_bytes() -> proptest::test_runner::TestCaseResult {
+fn command_ask_answer_charges_journal_bytes() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -985,8 +979,7 @@ fn command_ask_answer_charges_journal_bytes() -> proptest::test_runner::TestCase
 }
 
 #[test]
-fn command_ask_answer_falls_back_when_journal_budget_exceeded()
--> proptest::test_runner::TestCaseResult {
+fn command_ask_answer_falls_back_when_journal_budget_exceeded() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -1030,7 +1023,7 @@ fn command_ask_answer_falls_back_when_journal_budget_exceeded()
 }
 
 #[test]
-fn command_timer_resolution_charges_journal_bytes() -> proptest::test_runner::TestCaseResult {
+fn command_timer_resolution_charges_journal_bytes() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -1053,8 +1046,7 @@ fn command_timer_resolution_charges_journal_bytes() -> proptest::test_runner::Te
 }
 
 #[test]
-fn command_timer_resolution_falls_back_when_journal_budget_exceeded()
--> proptest::test_runner::TestCaseResult {
+fn command_timer_resolution_falls_back_when_journal_budget_exceeded() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -1082,7 +1074,7 @@ fn command_timer_resolution_falls_back_when_journal_budget_exceeded()
 }
 
 #[test]
-fn command_cancel_records_journal_bytes() -> proptest::test_runner::TestCaseResult {
+fn command_cancel_records_journal_bytes() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -1119,7 +1111,7 @@ fn command_cancel_records_journal_bytes() -> proptest::test_runner::TestCaseResu
 }
 
 #[test]
-fn command_kill_records_journal_bytes() -> proptest::test_runner::TestCaseResult {
+fn command_kill_records_journal_bytes() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -1156,7 +1148,7 @@ fn command_kill_records_journal_bytes() -> proptest::test_runner::TestCaseResult
 }
 
 #[test]
-fn command_resumed_records_journal_bytes() -> proptest::test_runner::TestCaseResult {
+fn command_resumed_records_journal_bytes() -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -1180,7 +1172,7 @@ fn command_resumed_records_journal_bytes() -> proptest::test_runner::TestCaseRes
     assert_counter_matches_journal(&shard, &journal, run)
 }
 
-fn retry_checkpoint_counter_case(base: u64, run: RunId) -> proptest::test_runner::TestCaseResult {
+fn retry_checkpoint_counter_case(base: u64, run: RunId) -> TestCaseResult {
     let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared)?;
@@ -1295,8 +1287,7 @@ fn retry_checkpoint_counter_case(base: u64, run: RunId) -> proptest::test_runner
 }
 
 #[test]
-fn retry_checkpoint_stores_counter_including_its_own_event_bytes()
--> proptest::test_runner::TestCaseResult {
+fn retry_checkpoint_stores_counter_including_its_own_event_bytes() -> TestCaseResult {
     retry_checkpoint_counter_case(0, RunId::new(777))?;
     retry_checkpoint_counter_case(127, RunId::new(778))?;
     retry_checkpoint_counter_case(16_383, RunId::new(779))?;
@@ -1360,8 +1351,7 @@ impl crate::journal::RuntimeJournal for ToggleRefusingJournal {
 }
 
 #[test]
-fn await_action_journal_failure_preserves_fencing_and_step_counters()
--> proptest::test_runner::TestCaseResult {
+fn await_action_journal_failure_preserves_fencing_and_step_counters() -> TestCaseResult {
     let journal = std::sync::Arc::new(ToggleRefusingJournal::new(false));
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared).map_err(|error| {
@@ -1426,8 +1416,7 @@ fn await_action_journal_failure_preserves_fencing_and_step_counters()
 }
 
 #[test]
-fn action_failure_budget_fallback_failure_preserves_pending_action_and_frame()
--> proptest::test_runner::TestCaseResult {
+fn action_failure_budget_fallback_failure_preserves_pending_action_and_frame() -> TestCaseResult {
     let journal = std::sync::Arc::new(ToggleRefusingJournal::new(false));
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared).map_err(|error| {
@@ -1463,8 +1452,7 @@ fn action_failure_budget_fallback_failure_preserves_pending_action_and_frame()
 }
 
 #[test]
-fn ask_timer_budget_fallback_failure_preserves_ask_authority()
--> proptest::test_runner::TestCaseResult {
+fn ask_timer_budget_fallback_failure_preserves_ask_authority() -> TestCaseResult {
     let journal = std::sync::Arc::new(ToggleRefusingJournal::new(false));
     let shared: SharedRuntimeJournal = journal.clone();
     let mut shard = Shard::new_with_journal(small_config(), shared).map_err(|error| {
