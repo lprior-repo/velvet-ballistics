@@ -173,7 +173,16 @@ mod tests {
             )?,
         ];
 
-        let result = validate_workflow_idempotency_contracts(&parts, &contracts);
+        assert_duplicate_rejected(&parts, &contracts, action_id);
+        Ok(())
+    }
+
+    fn assert_duplicate_rejected(
+        parts: &WorkflowParts,
+        contracts: &[ActionContract],
+        action_id: ActionId,
+    ) {
+        let result = validate_workflow_idempotency_contracts(parts, contracts);
 
         assert_eq!(
             result,
@@ -188,6 +197,5 @@ mod tests {
                 ]))
             ))
         );
-        Ok(())
     }
 }

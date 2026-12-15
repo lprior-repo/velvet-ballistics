@@ -80,18 +80,14 @@ proptest! {
             "validate_gate_08 should reject when symbol {symbol} >= symbols_count {symbols_count}, got {result:?}"
         );
 
-        let err = result.unwrap_err();
-        prop_assert!(
-            matches!(
-                &err,
-                crate::ValidationError::AccessorSymbolOutOfBounds {
-                    accessor_index: 0,
-                    segment_index: 0,
-                    symbol: actual_symbol,
-                    symbols_count: actual_symbols_count,
-                } if *actual_symbol == symbol && *actual_symbols_count == symbols_count
-            ),
-            "wrong error variant or field values: got {err:?}"
+        prop_assert_eq!(
+            result,
+            Err(crate::ValidationError::AccessorSymbolOutOfBounds {
+                accessor_index: 0,
+                segment_index: 0,
+                symbol,
+                symbols_count,
+            })
         );
     }
 
@@ -116,18 +112,14 @@ proptest! {
             result.is_err(),
             "expected Err for out-of-bounds second accessor, got {result:?}"
         );
-        let err = result.unwrap_err();
-        prop_assert!(
-            matches!(
-                &err,
-                crate::ValidationError::AccessorSymbolOutOfBounds {
-                    accessor_index: 1,
-                    segment_index: 0,
-                    symbol: actual_symbol,
-                    symbols_count: actual_symbols_count,
-                } if *actual_symbol == sym1 && *actual_symbols_count == symbols_count
-            ),
-            "expected error at accessor_index=1 with symbol={sym1}, symbols_count={symbols_count}, got {err:?}"
+        prop_assert_eq!(
+            result,
+            Err(crate::ValidationError::AccessorSymbolOutOfBounds {
+                accessor_index: 1,
+                segment_index: 0,
+                symbol: sym1,
+                symbols_count,
+            })
         );
     }
 
@@ -152,8 +144,7 @@ proptest! {
         let result = validate_gate_08_accessor_path_segments(&parts);
 
         if idx0 != u32::MAX {
-            if result.is_err() {
-                let err = result.unwrap_err();
+            if let Err(err) = result {
                 prop_assert!(
                     !matches!(err, crate::ValidationError::AccessorSymbolOutOfBounds { .. }),
                     "Index segment should not cause AccessorSymbolOutOfBounds, got {err:?}"
@@ -204,11 +195,10 @@ proptest! {
         let result = validate_gate_08_accessor_path_segments(&parts);
 
         prop_assert!(result.is_err(), "invalid accessor should produce error");
-        let err = result.unwrap_err();
 
         prop_assert!(
-            matches!(&err, crate::ValidationError::AccessorSlotOutOfRange { .. }),
-            "expected AccessorSlotOutOfRange (root checked first), got {err:?}"
+            matches!(&result, Err(crate::ValidationError::AccessorSlotOutOfRange { .. })),
+            "expected AccessorSlotOutOfRange (root checked first), got {result:?}"
         );
     }
 }

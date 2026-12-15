@@ -541,6 +541,22 @@ fn is_static_returns_deterministic_pure_violation_with_all_fields_when_side_effe
     assert_eq!(result, Err(deterministic_pure_violation(action_id)));
 }
 
+fn assert_missing_send_key(result: Result<(), IdempotencyViolation>) {
+    assert_eq!(
+        result,
+        Err(IdempotencyViolation::MissingKey(SideEffect::Sends))
+    );
+}
+
+fn assert_secret_key(result: Result<(), IdempotencyViolation>, observed: Taint, expected: Taint) {
+    assert_eq!(observed, expected);
+    assert_eq!(result, Err(IdempotencyViolation::SecretInKey(0)));
+}
+
+fn assert_clean_key(result: Result<(), IdempotencyViolation>) {
+    assert_eq!(result, Ok(()));
+}
+
 #[test]
 fn runtime_returns_missing_key_when_key_required_action_has_empty_key_slots()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -554,10 +570,7 @@ fn runtime_returns_missing_key_when_key_required_action_has_empty_key_slots()
 
     let result = verify_idempotency(&candidate, &[], &frame);
 
-    assert_eq!(
-        result,
-        Err(IdempotencyViolation::MissingKey(SideEffect::Sends))
-    );
+    assert_missing_send_key(result);
     Ok(())
 }
 
@@ -569,7 +582,7 @@ fn runtime_returns_secret_in_key_when_key_slot_taint_is_secret()
 
     let result = validate_idempotency_key_ingredients(&[SlotIdx::ZERO], &frame);
 
-    assert_eq!(result, Err(IdempotencyViolation::SecretInKey(0)));
+    assert_secret_key(result, frame.read_taint(SlotIdx::ZERO)?, Taint::Secret);
     Ok(())
 }
 
@@ -585,7 +598,11 @@ fn runtime_returns_secret_in_key_when_key_slot_taint_is_derived_from_secret()
 
     let result = validate_idempotency_key_ingredients(&[SlotIdx::ZERO], &frame);
 
-    assert_eq!(result, Err(IdempotencyViolation::SecretInKey(0)));
+    assert_secret_key(
+        result,
+        frame.read_taint(SlotIdx::ZERO)?,
+        Taint::DerivedFromSecret,
+    );
     Ok(())
 }
 
@@ -603,7 +620,7 @@ fn runtime_returns_unit_when_key_required_action_has_non_empty_clean_key_slots()
 
     let result = verify_idempotency(&candidate, &[SlotIdx::ZERO], &frame);
 
-    assert_eq!(result, Ok(()));
+    assert_clean_key(result);
     Ok(())
 }
 
@@ -890,14 +907,14 @@ proptest! {
             let taint_bit = (taint_pattern >> i) & 1;
             let taint = if taint_bit == 0 { Taint::Clean } else { Taint::Secret };
             let val = i64::try_from(i).unwrap_or(0);
-            let _ = frame.write_slot_with_taint(slot_idx, SlotValue::I64(val), taint);
+            prop_assert_eq!(frame.write_slot_with_taint(slot_idx, SlotValue::I64(val), taint), Ok(()));
         }
 
         let result1 = verify_idempotency(&candidate, &key_slots, &frame);
         let result2 = verify_idempotency(&candidate, &key_slots, &frame);
 
         prop_assert_eq!(
-            result1.is_ok(), result2.is_ok(),
+            result1, result2,
             "Runtime gate must be deterministic"
         );
     }

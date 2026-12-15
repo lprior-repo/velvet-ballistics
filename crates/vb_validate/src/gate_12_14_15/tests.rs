@@ -25,9 +25,11 @@ fn do_node(index: u16, action: u16, input: u16) -> CompiledNode {
 }
 
 fn make_contract(action_id: u16) -> ActionContract {
+    let name = ActionName::from_static_infallible("test-action");
+    assert_eq!(ActionName::new("test-action"), Ok(name.clone()));
     ActionContract {
         id: ActionId::new(action_id),
-        name: ActionName::new("test-action").unwrap(),
+        name,
         input_slot_count: 1,
         output_slot_count: 1,
         max_input_bytes: 1024,

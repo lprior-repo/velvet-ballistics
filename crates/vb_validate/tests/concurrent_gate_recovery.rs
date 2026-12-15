@@ -5,6 +5,15 @@ use vb_validate::ValidationError;
 use vb_validate::gates::{validate_gate_10_node_kind_specific, validate_gate_11_loop_body_graph};
 
 fn parts(kind: K) -> WorkflowParts {
+    parts_with_join(
+        kind,
+        K::ConcurrentGroupJoin {
+            owner: StepIdx::new(0),
+        },
+    )
+}
+
+fn parts_with_join(kind: K, join: K) -> WorkflowParts {
     WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -24,9 +33,7 @@ fn parts(kind: K) -> WorkflowParts {
             ),
             node(
                 StepIdx::new(2),
-                K::ConcurrentGroupJoin {
-                    owner: StepIdx::new(0),
-                },
+                join,
                 Some(SlotIdx::new(2)),
                 Some(StepIdx::new(3)),
             ),
@@ -165,11 +172,13 @@ fn gate_11_rejects_out_of_range_concurrent_body() {
 }
 
 #[test]
-fn gate_11_rejects_join_owned_by_wrong_start() -> Result<(), Box<dyn std::error::Error>> {
-    let mut parts = parts(fixed(false));
-    parts.nodes.get_mut(2).ok_or("join")?.kind = K::ConcurrentGroupJoin {
-        owner: StepIdx::new(1),
-    };
+fn gate_11_rejects_join_owned_by_wrong_start() {
+    let parts = parts_with_join(
+        fixed(false),
+        K::ConcurrentGroupJoin {
+            owner: StepIdx::new(1),
+        },
+    );
     assert_eq!(
         validate_gate_11_loop_body_graph(&parts),
         Err(ValidationError::NodeKindConstraintViolation {
@@ -180,13 +189,11 @@ fn gate_11_rejects_join_owned_by_wrong_start() -> Result<(), Box<dyn std::error:
             .to_string()
         })
     );
-    Ok(())
 }
 
 #[test]
-fn gate_11_rejects_missing_matching_join() -> Result<(), Box<dyn std::error::Error>> {
-    let mut parts = parts(fixed(false));
-    parts.nodes.get_mut(2).ok_or("join")?.kind = K::Nop;
+fn gate_11_rejects_missing_matching_join() {
+    let parts = parts_with_join(fixed(false), K::Nop);
     assert_eq!(
         validate_gate_11_loop_body_graph(&parts),
         Err(ValidationError::NodeKindConstraintViolation {
@@ -197,7 +204,6 @@ fn gate_11_rejects_missing_matching_join() -> Result<(), Box<dyn std::error::Err
             .to_string()
         })
     );
-    Ok(())
 }
 
 #[test]

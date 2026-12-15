@@ -1,4 +1,3 @@
-
 use proptest::prelude::*;
 
 fn arb_value_type() -> impl Strategy<Value = ValueType> {
@@ -19,8 +18,12 @@ fn arb_typed_value_strat(depth: u8, max_slots: usize) -> BoxedStrategy<TypedValu
         (0..max_slots).prop_map(TypedValue::Slot),
         "[a-z][a-z0-9_]{0,15}".prop_map(|s| {
             let roots = ["$input", "$vars", "$secrets", "$unknown"];
-            let idx = s.len().wrapping_rem(roots.len());
-            let root = roots.get(idx).copied().unwrap_or("$unknown");
+            let root = s
+                .len()
+                .checked_rem(roots.len())
+                .and_then(|idx| roots.get(idx))
+                .copied()
+                .unwrap_or("$unknown");
             TypedValue::Reference(format!("{root}.{s}"))
         }),
     ];
@@ -73,7 +76,8 @@ fn arb_workflow_types(max_steps: usize) -> impl Strategy<Value = WorkflowTypes> 
 fn prop_validate_taint_never_panics() {
     proptest::proptest!(proptest::test_runner::Config::default(),
         |(wf in arb_workflow_types(6))| {
-            let _ = validate_taint(&wf);
+            let first = validate_taint(&wf);
+            prop_assert_eq!(first, validate_taint(&wf));
         }
     );
 }
@@ -82,7 +86,8 @@ fn prop_validate_taint_never_panics() {
 fn prop_validate_types_never_panics() {
     proptest::proptest!(proptest::test_runner::Config::default(),
         |(wf in arb_workflow_types(6))| {
-            let _ = validate_types(&wf);
+            let first = validate_types(&wf);
+            prop_assert_eq!(first, validate_types(&wf));
         }
     );
 }
@@ -92,7 +97,8 @@ fn prop_validate_resource_limits_never_panics() {
     proptest::proptest!(proptest::test_runner::Config::default(),
         |(wf in arb_workflow_types(6))| {
             let hard = ResourceLimits::default();
-            let _ = validate_resource_limits(&wf, &hard);
+            let first = validate_resource_limits(&wf, &hard);
+            prop_assert_eq!(first, validate_resource_limits(&wf, &hard));
         }
     );
 }
