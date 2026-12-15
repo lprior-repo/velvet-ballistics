@@ -16,10 +16,11 @@ Use this checklist before cutting any release of `velvet-ballistics`.
   ```bash
   scripts/check-crash-model.sh
   scripts/check-retry-models.sh
-  VB_DST_CASES=4096 scripts/check-dst.sh
+  VB_DST_CASES=4096 VB_DST_WORKFLOW_CASES=64 scripts/check-dst.sh
   scripts/check-crash-mutants.sh
   scripts/check-queue-mutants.sh
   ```
+  On Linux with `strace` and GNU grep, run `scripts/check-crash-mutants.sh --wal-sync` in place of the plain crash mutation command to check the WAL sync boundary too.
 
 - [ ] Run the canonical project gate (if `moon` is installed):
   ```bash

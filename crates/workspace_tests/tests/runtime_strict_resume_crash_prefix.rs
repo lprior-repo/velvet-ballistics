@@ -15,7 +15,24 @@ mod cut;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const RUN: RunId = RunId::new(47241);
-const SOURCE: &[u8] = b"version: velvet-ballistics/v1\nname: strict_resume_prefix\nwhen: {manual: {}}\nsteps:\n  - id: seed\n    set: {output: seed, value: '42'}\n  - id: work\n    do: {action: '0', input: '$seed'}\n  - id: done\n    finish: {result: '$step.work'}\n";
+const SOURCE: &str = "version: velvet-ballistics/v1
+name: strict_resume_prefix
+when: {manual: {}}
+steps:
+  - id: seed
+    set: {output: seed, value: 'INPUT'}
+  - id: work
+    do: {action: '0', input: '$seed'}
+";
+const DIRECT: &str = "  - id: done
+    finish: {result: '$step.work'}
+";
+// A separate write after recovery witnesses the restored value and taint.
+const COPY: &str = "  - id: copied
+    set: {output: copied, value: '$step.work'}
+  - id: done
+    finish: {result: '$step.copied'}
+";
 
 fn runtime(journal: SharedRuntimeJournal) -> TestResult<Runtime> {
     Ok(Runtime::new(
@@ -29,7 +46,21 @@ fn runtime(journal: SharedRuntimeJournal) -> TestResult<Runtime> {
     )?)
 }
 
-fn rows(path: &Path) -> TestResult<Vec<(String, Vec<u8>, Vec<u8>)>> {
+type Row = (String, Vec<u8>, Vec<u8>);
+
+#[track_caller]
+fn compare<T: PartialEq + std::fmt::Debug>(actual: T, expected: T) -> TestResult {
+    if actual != expected {
+        return Err(format!(
+            "{}: expected {expected:?}, got {actual:?}",
+            std::panic::Location::caller()
+        )
+        .into());
+    }
+    Ok(())
+}
+
+fn rows(path: &Path) -> TestResult<Vec<Row>> {
     let database = fjall::Database::builder(path).open()?;
     let mut rows = Vec::new();
     for name in FjallJournal::declared_keyspaces() {
@@ -52,10 +83,22 @@ fn durable_completion_before_continuation_recovers_without_reissuing_action() ->
     crash_prefix(false)
 }
 
-fn crash_prefix(interrupted: bool) -> TestResult {
-    let directory = tempfile::tempdir()?;
-    let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
-    let workflow = vb_compile::compile_workflow(SOURCE)?;
+#[derive(Clone, Copy, Debug)]
+struct Case {
+    input: u32,
+    output: i64,
+    taint: Taint,
+    copy_result: bool,
+}
+
+fn dispatch(
+    journal: &FjallJournal,
+    port: SharedRuntimeJournal,
+    case: Case,
+) -> TestResult<(Runtime, vb_core::ActionTicket, vb_core::ActionOutputReady)> {
+    let mut source = SOURCE.replace("INPUT", &case.input.to_string());
+    source.push_str(if case.copy_result { COPY } else { DIRECT });
+    let workflow = vb_compile::compile_workflow(source.as_bytes())?;
     let action = workflow
         .to_parts()
         .nodes
@@ -82,12 +125,12 @@ fn crash_prefix(interrupted: bool) -> TestResult {
         required_capabilities: Box::new([]),
     };
     vb_storage::submit_artifact_with_contracts(
-        &journal,
+        journal,
         &workflow,
         RuntimePolicy::Strict,
-        &[contract.clone()],
+        std::slice::from_ref(&contract),
     )?;
-    let mut live = runtime(Arc::new(cut::CutJournal::new(journal.clone())))?;
+    let mut live = runtime(port)?;
     live.submit_direct_with_grants_and_contracts(
         RUN,
         workflow,
@@ -106,33 +149,72 @@ fn crash_prefix(interrupted: bool) -> TestResult {
     let ticket = live
         .lookup_pending_action_ticket(RUN, u64::from(action.get()))
         .ok_or("issued ticket absent")?;
-    let value = SlotValue::I64(73);
+    let input = journal
+        .events_for_run_full(RUN)?
+        .into_iter()
+        .find_map(|event| match event {
+            JournalEvent::ActionScheduledTicket {
+                ticket: issued,
+                input,
+                ..
+            } if issued == ticket => Some(input),
+            _ => None,
+        })
+        .ok_or("no durable schedule for issued ticket")?;
+    compare(
+        live.inspect_run_state(RUN)?.frame.read_slot(input)?,
+        &SlotValue::I64(i64::from(case.input)),
+    )?;
+    let value = SlotValue::I64(case.output);
     let ready = vb_core::ActionOutputReady {
         output_slot: output,
         value,
-        taint: Taint::Clean,
+        taint: case.taint,
         encoded_len: u32::try_from(postcard::to_allocvec(&value)?.len())?,
     };
     live.complete_action_with_output(ticket, ready)?;
-    assert_eq!(live.tick_all(), Err(RuntimeError::JournalPoisoned));
+    Ok((live, ticket, ready))
+}
+
+fn crash_prefix(interrupted: bool) -> TestResult {
+    recover(
+        Case {
+            input: 42,
+            output: 73,
+            taint: Taint::Clean,
+            copy_result: false,
+        },
+        interrupted,
+    )?;
+    Ok(())
+}
+
+fn recover(case: Case, interrupted: bool) -> TestResult<Vec<JournalEvent>> {
+    let directory = tempfile::tempdir()?;
+    let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
+    let port = Arc::new(cut::CutJournal::new(journal.clone()));
+    let (mut live, ticket, ready) = dispatch(&journal, port, case)?;
+    let output = ready.output_slot;
+    compare(live.tick_all(), Err(RuntimeError::JournalPoisoned))?;
     let mut state = live.inspect_run_state(RUN)?.clone();
-    assert_eq!(state.frame.read_slot(output)?, &value);
-    assert_eq!(
-        live.lookup_pending_action_ticket(RUN, u64::from(action.get())),
-        None
-    );
+    compare(state.frame.read_slot(output)?, &ready.value)?;
+    compare(state.frame.read_taint(output)?, ready.taint)?;
+    compare(
+        live.lookup_pending_action_ticket(RUN, u64::from(ticket.step.get())),
+        None,
+    )?;
     if interrupted {
         live.resume_run(RUN)?;
-        assert_eq!(live.tick_all(), Err(RuntimeError::JournalPoisoned));
+        compare(live.tick_all(), Err(RuntimeError::JournalPoisoned))?;
     }
     let prefix = journal.events_for_run_full(RUN)?;
-    assert_eq!(
+    compare(
         prefix
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunResumed { .. }))
             .count(),
-        usize::from(interrupted)
-    );
+        usize::from(interrupted),
+    )?;
     if interrupted {
         let resumed = prefix
             .iter()
@@ -143,8 +225,11 @@ fn crash_prefix(interrupted: bool) -> TestResult {
             .checked_add(u64::try_from(postcard::to_allocvec(resumed)?.len())?)
             .ok_or("journal accounting overflow")?;
     }
-    assert_eq!(live.inspect_run_state(RUN)?, &state);
-    assert_eq!(prefix.iter().filter(|event| matches!(event, JournalEvent::ActionCompletedEnvelope { ticket: actual, .. } if *actual == ticket)).count(), 1);
+    compare(live.inspect_run_state(RUN)?, &state)?;
+    let completed = prefix.iter().filter(|event| {
+        matches!(event, JournalEvent::ActionCompletedEnvelope { ticket: actual, .. } if *actual == ticket)
+    });
+    compare(completed.count(), 1)?;
     let receipt = journal.run_inputs(RUN)?;
     drop(live);
     drop(journal);
@@ -152,14 +237,31 @@ fn crash_prefix(interrupted: bool) -> TestResult {
 
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let mut recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
+    let events = resume(&mut recovered, &journal, &prefix)?;
+    compare(&journal.run_inputs(RUN)?, &receipt)?;
+    drop(recovered);
+    drop(journal);
+    let terminal_rows = rows(directory.path())?;
+    if terminal_rows == before {
+        return Err("terminal transition left storage unchanged".into());
+    }
+    verify_terminal(directory.path(), ticket, ready, &events, receipt)?;
+    compare(rows(directory.path())?, terminal_rows)?;
+    Ok(events)
+}
+
+fn resume(
+    recovered: &mut Runtime,
+    journal: &FjallJournal,
+    prefix: &[JournalEvent],
+) -> TestResult<Vec<JournalEvent>> {
     let product = recovered.recover_product(RUN)?;
-    assert!(
-        matches!(
-            product,
-            vb_runtime::recovery::RuntimeRecoveryProduct::Resumable(_)
-        ),
-        "{product:?}"
-    );
+    if !matches!(
+        product,
+        vb_runtime::recovery::RuntimeRecoveryProduct::Resumable(_)
+    ) {
+        return Err(format!("unexpected recovery product {product:?}").into());
+    }
     recovered.recover_and_resume(RUN)?;
     for _ in 0..12 {
         recovered.tick_all()?;
@@ -167,60 +269,169 @@ fn crash_prefix(interrupted: bool) -> TestResult {
             break;
         }
     }
-    assert_eq!(
-        recovered.counters_snapshot().runs_completed,
-        1,
-        "state={:?} pending={:?} events={:?}",
-        recovered.inspect_run_state(RUN),
-        recovered.pending_boundary_snapshot(8),
-        journal.events_for_run_full(RUN)?
-    );
+    if recovered.counters_snapshot().runs_completed != 1 {
+        return Err(format!(
+            "expected one completion: state={:?} pending={:?} events={:?}",
+            recovered.inspect_run_state(RUN),
+            recovered.pending_boundary_snapshot(8),
+            journal.events_for_run_full(RUN)?
+        )
+        .into());
+    }
     let events = journal.events_for_run_full(RUN)?;
-    assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()));
-    assert_eq!(
+    compare(events.get(..prefix.len()), Some(prefix))?;
+    compare(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
             .count(),
-        1
-    );
-    assert_eq!(
+        1,
+    )?;
+    compare(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::ActionCompletedEnvelope { .. }))
             .count(),
-        1
-    );
-    assert_eq!(
+        1,
+    )?;
+    compare(
         events
             .iter()
             .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
             .count(),
-        1
-    );
-    assert_eq!(journal.run_inputs(RUN)?, receipt);
-    drop(recovered);
-    drop(journal);
-    let terminal_rows = rows(directory.path())?;
-    assert_ne!(terminal_rows, before);
-    let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
+        1,
+    )?;
+    Ok(events)
+}
+
+fn verify_terminal(
+    path: &Path,
+    ticket: vb_core::ActionTicket,
+    ready: vb_core::ActionOutputReady,
+    events: &[JournalEvent],
+    receipt: Option<vb_storage::RunInputsRecord>,
+) -> TestResult {
+    let journal = Arc::new(FjallJournal::open(path, None)?);
     let mut recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
     let counters = recovered.counters_snapshot();
     let boundary = recovered.pending_boundary_snapshot(8);
-    assert_eq!(
+    compare(
         recovered.recover_and_resume(RUN),
         Err(RuntimeError::RecoveryCannotResume {
-            reason: String::from("terminal_state")
-        })
-    );
+            reason: String::from("terminal_state"),
+        }),
+    )?;
     recovered.complete_action_with_output(ticket, ready)?;
-    assert_eq!(recovered.tick_all(), Err(RuntimeError::RunNotFound));
-    assert_eq!(recovered.counters_snapshot(), counters);
-    assert_eq!(recovered.pending_boundary_snapshot(8), boundary);
-    assert_eq!(journal.events_for_run_full(RUN)?, events);
-    assert_eq!(journal.run_inputs(RUN)?, receipt);
-    drop(recovered);
-    drop(journal);
-    assert_eq!(rows(directory.path())?, terminal_rows);
+    compare(recovered.tick_all(), Err(RuntimeError::RunNotFound))?;
+    compare(recovered.counters_snapshot(), counters)?;
+    compare(recovered.pending_boundary_snapshot(8), boundary)?;
+    compare(journal.events_for_run_full(RUN)?.as_slice(), events)?;
+    compare(journal.run_inputs(RUN)?, receipt)
+}
+
+fn uninterrupted(case: Case) -> TestResult<Vec<JournalEvent>> {
+    let directory = tempfile::tempdir()?;
+    let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
+    let port = StorageRuntimeJournal::shared_strict(journal.clone());
+    let (mut live, _, _) = dispatch(&journal, port, case)?;
+    for _ in 0..12 {
+        live.tick_all()?;
+        if live.counters_snapshot().runs_completed == 1 {
+            return Ok(journal.events_for_run_full(RUN)?);
+        }
+    }
+    Err("uninterrupted run exceeded tick budget".into())
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Observation {
+    actions: Vec<JournalEvent>,
+    result: vb_core::SlotIdx,
+    slots: Vec<vb_storage::recovery::RecoveredSlotEntry>,
+}
+
+fn observe(events: Vec<JournalEvent>, case: Case) -> TestResult<Observation> {
+    let frame = vb_storage::recovery::recover_raw_runtime_frame_seed_from_events(&events)?;
+    if !frame.pending_actions.is_empty() {
+        return Err("pending actions after completion".into());
+    }
+    let mut finished = events.iter().filter_map(|event| match event {
+        JournalEvent::RunFinished {
+            run,
+            result,
+            attempt,
+            ..
+        } => Some((*run, *result, *attempt)),
+        _ => None,
+    });
+    let (run, result, attempt) = finished.next().ok_or("missing result")?;
+    compare(finished.next(), None)?;
+    compare(run, RUN)?;
+    compare(attempt, 1)?;
+    let slot = frame
+        .slots
+        .iter()
+        .find(|entry| entry.slot == result)
+        .ok_or("result slot absent")?;
+    compare(slot.value, SlotValue::I64(case.output))?;
+    compare(slot.taint, case.taint)?;
+    // Resume records carry wall-clock timestamps and shift subsequent sequence numbers.
+    // Both action records precede the cut, so compare their complete envelopes.
+    let actions: Vec<_> = events
+        .into_iter()
+        .filter(|event| {
+            matches!(
+                event,
+                JournalEvent::ActionScheduledTicket { .. }
+                    | JournalEvent::ActionCompletedEnvelope { .. }
+            )
+        })
+        .collect();
+    if !matches!(actions.as_slice(), [
+        JournalEvent::ActionScheduledTicket {ticket: a, ..},
+        JournalEvent::ActionCompletedEnvelope {ticket: b, output, ..}
+    ] if a == b && *output != result)
+    {
+        return Err(format!("expected one matching action pair: {actions:?}").into());
+    }
+    Ok(Observation {
+        actions,
+        result,
+        slots: frame.slots,
+    })
+}
+
+fn setting(name: &str, default: u64) -> TestResult<u64> {
+    match std::env::var(name) {
+        Ok(value) => Ok(value.parse()?),
+        Err(std::env::VarError::NotPresent) => Ok(default),
+        Err(error) => Err(error.into()),
+    }
+}
+
+#[test]
+fn seeded_strict_workflow_replay_matches_uninterrupted() -> TestResult {
+    let first = setting("VB_DST_SEED", 0)?;
+    let cases = setting("VB_DST_WORKFLOW_CASES", 8)?;
+    if !(1..=4096).contains(&cases) {
+        return Err("VB_DST_WORKFLOW_CASES must be in 1..=4096".into());
+    }
+    for offset in 0..cases {
+        let seed = first.wrapping_add(offset);
+        let case = Case {
+            input: u32::try_from(seed & 0xffff)?,
+            copy_result: true,
+            output: i64::from_le_bytes(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15).to_le_bytes()),
+            taint: if seed & 2 == 0 {
+                Taint::Clean
+            } else {
+                Taint::Secret
+            },
+        };
+        eprintln!("Replay with VB_DST_SEED={seed} VB_DST_WORKFLOW_CASES=1 {case:?}");
+        let expected = observe(uninterrupted(case)?, case)?;
+        let actual = observe(recover(case, seed & 1 != 0)?, case)?;
+        compare(actual, expected)?;
+    }
     Ok(())
 }

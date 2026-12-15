@@ -4,8 +4,8 @@ Run the following from the checkout with the pinned Rust toolchain.
 
 ```sh
 scripts/check-dst.sh
-VB_DST_CASES=4096 scripts/check-dst.sh
-VB_DST_SEED=73 VB_DST_CASES=1 scripts/check-dst.sh
+VB_DST_CASES=4096 VB_DST_WORKFLOW_CASES=64 scripts/check-dst.sh
+VB_DST_SEED=73 VB_DST_CASES=1 VB_DST_WORKFLOW_CASES=1 scripts/check-dst.sh
 ```
 
 The first command runs 128 consecutive runtime seeds starting at zero. The second expands
@@ -17,12 +17,22 @@ loop when replaying the queue because the capacities share a stream.
 For parallel workers, assign disjoint seed intervals. For example, four workers can each
 set `VB_DST_CASES=1024` and start at 0, 1024, 2048 and 3072. Both settings take decimal
 integers. Seeds wrap modulo 2^64. A campaign accepts 1 through 1,000,000 seeds.
-The storage tests run their fixed domains on every invocation of the script.
+The strict workflow comparison uses the same starting seed and a separate count,
+`VB_DST_WORKFLOW_CASES`, from 1 to 4,096 with a default of eight. The storage matrices
+and the two existing VOPR test binaries run their fixed domains on every invocation.
+To run only the strict workflow comparison, use
+
+```sh
+VB_DST_SEED=73 VB_DST_WORKFLOW_CASES=1 cargo test --locked -p velvet-ballistics-workspace-tests \
+    --test runtime_strict_resume_crash_prefix seeded_strict_workflow_replay_matches_uninterrupted
+```
 
 ## What each test checks
 
 | Test | Schedule and independent check |
 | --- | --- |
+| Strict workflow | Compile and admit a workflow, supply a seeded action result, then compare uninterrupted execution with recovery after durable completion or interrupted resume. Copy the recovered output to a distinct result slot and check ticket identity, value, taint and terminal replay. The interruption is an injected append error in the same process. |
+| VOPR | Run the existing runtime fencing, cancellation and taint simulations plus multi-run recovery, codec, corruption and fresh-database checks. |
 | Action queue | For each of ten capacities, force saturation and disconnection around 512 choices among submit, dequeue and receive. Compare ticket and warning order, remaining capacity and backpressure outcomes with two lists. |
 | Timer wheel | Drive 256 operations on eight run IDs. Compare replacement, cancellation, generation and firing order with a stable insertion log, then drain. One Instant supplies the origin. All changes use virtual offsets. |
 | Retry authority | Enumerate 512 masks over nine schedule fields. Require rejection of modified requests, retention of authority, one valid retry with a fresh fence, rejection of stale completion and idempotent duplicates. |
@@ -57,6 +67,27 @@ The model assumes atomic, durable commits. Power loss, termination inside Fjall,
 a crash during the initial reopen and arbitrary thread schedules remain outside
 this coverage. The Verus registry does not prove the durable flush path.
 
+## Torn journal tails
+
+The byte-offset test uses a fresh temporary database per case. A child flushes
+one durable record and then an atomic pair using buffer persistence. After the child
+exits, the parent keeps each possible prefix of the buffered batch in turn. It
+preserves the synced bytes and removes the remainder of the file. Fjall must recover
+only the first row unless the entire pair survived. The test retries all groups
+and reopens the store to check for missing or duplicate events.
+
+This fault model covers a lost suffix of one buffered write. It depends on Fjall
+3.1.9's single preallocated journal and trailer encoding. Recheck those assumptions
+when upgrading Fjall. It excludes arbitrary sector reordering and device failures.
+
+On Linux with Python 3 and `strace`, run `scripts/check-wal-sync.sh` to verify
+a successful fsync of the fixture's journal after the first write and before
+the buffered batch. The trace observes system calls. It cannot establish that a
+physical storage device honors them. With GNU grep, use
+`scripts/check-crash-mutants.sh --wal-sync` to run the ordinary split-group
+mutation and then verify that replacing SyncAll with Buffer is detected even
+when every byte reaches the OS.
+
 ## Mutation and model checks
 
 ```sh
@@ -74,14 +105,24 @@ The queue runner requires Python 3 and copies the source into a temporary direct
 27.1.0 skips the queue implementation inside `include!`. Count a compiling mutation
 as detected only when the test catches it. Report unviable mutations separately.
 
-The TLC runner uses Java and TLA+ tools 1.8.0. It runs both configurations of
+The model runners use Java and TLA+ tools 1.8.0. The crash model runner also
+uses Python 3 to regenerate the prefix table and checks five mutations covering
+split groups, duplicates, lost rows, premature acknowledgement and stalled restart.
+
+`scripts/check-retry-models.sh` runs both configurations of
 RetryFSM and RetryJournal and checks that accepting every duplicate or ignoring the
 action ID violates `AcceptedDuplicateMatchesStoredEvent`. The Rust journal matrix
 uses 1 and 2 for the two action and attempt values labeled 0 and 1 in the model.
 The comparison covers occupied keys with one event per retry batch. The two-row
 setup, failed writes and reopen are separate Rust checks.
 
-The Verus registry requires Verus and verusfmt. PO-VERUS-020 models the change to
+The Verus registry requires Verus and verusfmt. PO-VERUS-032 proves safety of
+durable key membership and acknowledgement coverage over a fixed sequence of
+group boundaries. It assumes one writer, atomic durable commits and persistence
+across restart. The set model omits order, multiplicity and the sequencing of
+commit before retirement. The TLA+ model checks those separately.
+
+PO-VERUS-020 models the change to
 failed and pending sets when one retry is consumed. It assumes the ticket matching
 decision. Rust tests exercise that decision over the mask domain. These checks leave
 full trace refinement between production Rust and the formal models open.

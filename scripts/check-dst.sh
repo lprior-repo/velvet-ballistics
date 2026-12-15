@@ -10,10 +10,27 @@ cargo test --locked -p vb_storage --lib _dst -- --format pretty --color never --
 cargo test --locked -p vb_storage --lib queue::writer::crash_dst::replay_survives_second_crash \
     -- --ignored --exact --format pretty --color never --test-threads=2 | tee -a "$log"
 
+cargo test --locked -p vb_storage --lib queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups \
+    -- --ignored --exact --format pretty --color never --test-threads=2 | tee -a "$log"
+cargo test --locked -p velvet-ballistics-workspace-tests --test vopr_deterministic_runtime_sim \
+    --test vopr_deterministic_storage_sim --test runtime_strict_resume_crash_prefix \
+    -- --format pretty --color never --test-threads=2 | tee -a "$log"
+
 # A disconnected module or renamed test can silently leave only RNG checks.
 for test_name in \
     queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary \
     queue::writer::crash_dst::replay_survives_second_crash \
+    queue::writer::crash_dst::torn_tail::every_buffered_tail_prefix_recovers_whole_groups \
+    fencing::vopr_fencing_token_epoch_attempt_simulation \
+    lattice::vopr_cancel_kill_lattice_monotonicity_simulation \
+    slot_taint::vopr_slot_cell_and_join_taint_monotonicity_simulation \
+    vopr_multi_run_crash_recovery_durability_across_256_seeds \
+    vopr_codec_bitflip_and_torn_tail_fault_injection_across_300_seeds \
+    vopr_disk_corrupt_record_fail_closed_across_24_seeds \
+    vopr_isolated_fresh_db_recovery_equivalence_across_16_seeds \
+    durable_completion_and_interrupted_resume_recover_without_reissuing_action \
+    durable_completion_before_continuation_recovers_without_reissuing_action \
+    seeded_strict_workflow_replay_matches_uninterrupted \
     seeded_queue_and_warning_schedules \
     virtual_time_matches_insertion_order_log \
     recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule \
