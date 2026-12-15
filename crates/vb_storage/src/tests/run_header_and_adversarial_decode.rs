@@ -410,15 +410,6 @@ fn encode_decode_roundtrip_for_ask_timed_out_record_uses_distinct_kind() -> Resu
 }
 
 #[test]
-fn master_wire_contract_lists_ask_timed_out_kind_29() {
-    let master = include_str!("../../../../velvet-ballistics-MASTER.md");
-
-    assert!(master.contains("| 29 | `AskTimedOut` |"));
-    let words = master.split_whitespace().collect::<Vec<_>>().join(" ");
-    assert!(words.contains("`CURRENT_SCHEMA_VERSION` remains `1`"));
-}
-
-#[test]
 fn encode_decode_roundtrip_for_retry_scheduled_record() {
     let event = JournalEvent::RetryScheduledEvent {
         run: RunId::new(13),

@@ -9,8 +9,7 @@ fi
 cd "$(dirname "$0")/.."
 work=$(mktemp -d /tmp/vb-crash-mutants.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
-# Storage unit tests include the master document at compile time.
-cp -RL crates fuzz Cargo.toml Cargo.lock rust-toolchain.toml velvet-ballistics-MASTER.md "$work/"
+cp -RL crates fuzz Cargo.toml Cargo.lock rust-toolchain.toml "$work/"
 mkdir "$work/scripts"
 cp scripts/check-wal-sync.sh "$work/scripts/"
 cd "$work"

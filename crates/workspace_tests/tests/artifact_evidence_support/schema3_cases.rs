@@ -4,10 +4,9 @@ use super::*;
 
 #[test]
 fn real_schema2_artifact_requires_migration_before_positional_ir_decode() -> TestResult {
-    let bytes = include_bytes!("../../../../.beads/vb-9agmk/schema2-fixture/artifact.postcard");
+    let bytes = include_bytes!("../fixtures/schema2/artifact.postcard");
     let artifact: vb_storage::AcceptedArtifact = postcard::from_bytes(bytes)?;
-    let old_ir =
-        include_bytes!("../../../../.beads/vb-9agmk/schema2-fixture/workflow-parts.postcard");
+    let old_ir = include_bytes!("../fixtures/schema2/workflow-parts.postcard");
     assert_eq!(artifact.ir.as_slice(), old_ir);
     assert!(postcard::from_bytes::<vb_core::WorkflowParts>(old_ir).is_err());
     assert!(matches!(
