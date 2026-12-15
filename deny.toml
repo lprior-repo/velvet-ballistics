@@ -13,6 +13,8 @@ allow = [
 ]
 
 exceptions = [
+    # Mozilla root certificates in vb_http. See crates/vb_http/THIRD-PARTY-NOTICES.md.
+    { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots@1.0.12" },
     { allow = ["NCSA"], crate = "libfuzzer-sys" },
     { allow = ["MPL-2.0"], crate = "resvg" },
     { allow = ["MPL-2.0"], crate = "usvg" },
