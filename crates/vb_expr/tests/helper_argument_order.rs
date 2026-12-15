@@ -2,7 +2,7 @@
 
 use vb_core::value::Taint;
 use vb_core::value_store::{ObjectField, ValueStore};
-use vb_core::{ConstValue, ExprOp, ExprProgram, SlotIdx, SlotValue};
+use vb_core::{ConstValue, ExprOp, ExprProgram, ObjectId, SlotIdx, SlotValue, SymbolId};
 use vb_expr::{ExprError, ExprResult, compile_expr, eval_expr_program_with_store};
 
 fn resolve_slot(reference: &str) -> Option<SlotIdx> {
@@ -20,6 +20,16 @@ fn compile_slots(
     third_operand: bool,
 ) -> ExprResult<(ExprProgram, Vec<ConstValue>)> {
     let (program, constants) = compile_expr(source, &resolve_slot)?;
+    assert_slot_program(&program, &constants, operation, third_operand);
+    Ok((program, constants))
+}
+
+fn assert_slot_program(
+    program: &ExprProgram,
+    constants: &[ConstValue],
+    operation: ExprOp,
+    third_operand: bool,
+) {
     let mut expected = vec![
         ExprOp::LoadSlot(SlotIdx::new(0)),
         ExprOp::LoadSlot(SlotIdx::new(1)),
@@ -29,8 +39,7 @@ fn compile_slots(
     }
     expected.push(operation);
     assert_eq!(program.ops.as_ref(), expected.as_slice());
-    assert!(constants.is_empty());
-    Ok((program, constants))
+    assert_eq!(constants, &[]);
 }
 
 fn assert_text_order(source: &str, operation: ExprOp, part: &str) -> ExprResult<()> {
@@ -39,6 +48,18 @@ fn assert_text_order(source: &str, operation: ExprOp, part: &str) -> ExprResult<
     let whole = store.insert_symbol("north-middle-south")?;
     let part = store.insert_symbol(part)?;
     let absent = store.insert_symbol("absent")?;
+    assert_text_cases(&program, &constants, &mut store, whole, part, absent);
+    Ok(())
+}
+
+fn assert_text_cases(
+    program: &ExprProgram,
+    constants: &[ConstValue],
+    store: &mut ValueStore,
+    whole: SymbolId,
+    part: SymbolId,
+    absent: SymbolId,
+) {
     let before = store.clone();
     for (left, right, expected) in [
         (whole, part, true),
@@ -50,12 +71,12 @@ fn assert_text_order(source: &str, operation: ExprOp, part: &str) -> ExprResult<
             Some(SlotValue::Symbol(right)),
         ];
         assert_eq!(
-            eval_expr_program_with_store(&program, &slots, &constants, &mut store)?,
-            SlotValue::Bool(expected)
+            eval_expr_program_with_store(program, &slots, constants, store),
+            Ok(SlotValue::Bool(expected)),
+            "slots={slots:?}"
         );
-        assert_eq!(store, before);
+        assert_eq!(*store, before);
     }
-    Ok(())
 }
 
 #[test]
@@ -104,9 +125,13 @@ fn assert_append_result(
             token: "expected list result".into(),
         });
     };
-    assert_eq!(store.list(result)?, expected);
-    assert_eq!(store.list(original)?, ORIGINAL_ITEMS.as_slice());
+    assert_list_contents(store.list(result)?, store.list(original)?, expected);
     Ok(())
+}
+
+fn assert_list_contents(result: &[SlotValue], original: &[SlotValue], expected: &[SlotValue]) {
+    assert_eq!(result, expected);
+    assert_eq!(original, ORIGINAL_ITEMS.as_slice());
 }
 
 #[test]
@@ -132,6 +157,18 @@ fn compiled_has_preserves_object_then_key() -> ExprResult<()> {
     let absent = store.insert_symbol("absent")?;
     let object = store
         .insert_object(vec![ObjectField::clean(present, SlotValue::I64(41))].into_boxed_slice())?;
+    assert_membership(&program, &constants, &mut store, object, present, absent);
+    Ok(())
+}
+
+fn assert_membership(
+    program: &ExprProgram,
+    constants: &[ConstValue],
+    store: &mut ValueStore,
+    object: ObjectId,
+    present: SymbolId,
+    absent: SymbolId,
+) {
     let before = store.clone();
     for (key, expected) in [(present, true), (absent, false)] {
         let slots = [
@@ -139,12 +176,12 @@ fn compiled_has_preserves_object_then_key() -> ExprResult<()> {
             Some(SlotValue::Symbol(key)),
         ];
         assert_eq!(
-            eval_expr_program_with_store(&program, &slots, &constants, &mut store)?,
-            SlotValue::Bool(expected)
+            eval_expr_program_with_store(program, &slots, constants, store),
+            Ok(SlotValue::Bool(expected)),
+            "slots={slots:?}"
         );
-        assert_eq!(store, before);
+        assert_eq!(*store, before);
     }
-    Ok(())
 }
 
 #[test]
@@ -172,32 +209,53 @@ fn compiled_merge_preserves_right_wins_values_taints_and_field_order() -> ExprRe
             token: "expected object result".into(),
         });
     };
-    assert_eq!(
+    assert_merge(
         store.object_field_with_taint(merged, shared_key)?,
-        (SlotValue::I64(30), Taint::Secret)
-    );
-    assert_eq!(
         store.object(merged)?,
-        &[left_only, right_shared, right_only]
+        store.object(left)?,
+        store.object(right)?,
+        left_fields,
+        right_fields,
     );
-    assert_eq!(store.object(left)?, left_fields.as_slice());
-    assert_eq!(store.object(right)?, right_fields.as_slice());
     Ok(())
+}
+
+fn assert_merge(
+    shared: (SlotValue, Taint),
+    merged: &[ObjectField],
+    left: &[ObjectField],
+    right: &[ObjectField],
+    expected_left: [ObjectField; 2],
+    expected_right: [ObjectField; 2],
+) {
+    let [left_only, _] = expected_left;
+    let [right_shared, right_only] = expected_right;
+    assert_eq!(shared, (SlotValue::I64(30), Taint::Secret));
+    assert_eq!(merged, &[left_only, right_shared, right_only]);
+    assert_eq!(left, expected_left.as_slice());
+    assert_eq!(right, expected_right.as_slice());
 }
 
 #[test]
 fn compiled_arithmetic_keeps_noncommutative_operand_order() -> ExprResult<()> {
+    fn assert_arithmetic(
+        actual: SlotValue,
+        expected: i64,
+        before: &ValueStore,
+        after: &ValueStore,
+    ) {
+        assert_eq!(actual, SlotValue::I64(expected));
+        assert_eq!(after, before);
+    }
+
     let mut store = ValueStore::new();
     let before = store.clone();
     let slots = [Some(SlotValue::I64(21)), Some(SlotValue::I64(3))];
     for (source, operation, expected) in [("$a - $b", ExprOp::Sub, 18), ("$a / $b", ExprOp::Div, 7)]
     {
         let (program, constants) = compile_slots(source, operation, false)?;
-        assert_eq!(
-            eval_expr_program_with_store(&program, &slots, &constants, &mut store)?,
-            SlotValue::I64(expected)
-        );
-        assert_eq!(store, before);
+        let actual = eval_expr_program_with_store(&program, &slots, &constants, &mut store)?;
+        assert_arithmetic(actual, expected, &before, &store);
     }
     Ok(())
 }
@@ -222,11 +280,13 @@ fn incomplete_helper_operands_underflow_without_store_changes() -> ExprResult<()
             ops: remaining.to_vec().into_boxed_slice(),
             max_stack: program.max_stack,
         };
-        assert_eq!(
-            eval_expr_program_with_store(&malformed, &slots, &constants, &mut store),
-            Err(ExprError::StackUnderflow)
-        );
-        assert_eq!(store, before);
+        let outcome = eval_expr_program_with_store(&malformed, &slots, &constants, &mut store);
+        assert_underflow(outcome, &before, &store);
     }
     Ok(())
+}
+
+fn assert_underflow(outcome: ExprResult<SlotValue>, before: &ValueStore, after: &ValueStore) {
+    assert_eq!(outcome, Err(ExprError::StackUnderflow));
+    assert_eq!(after, before);
 }
