@@ -1,5 +1,5 @@
 //! Synthetic in-memory lost-acknowledgement reducer. No production storage or wire formats.
-//! Group boundaries are fixed at [0], [1, 2], [3] for synthetic run 73.
+//! Synthetic run 73 commits the groups `[0]`, `[1, 2]` and `[3]`.
 //! Replay stops at the first divergence and reports the processed prefix length.
 
 use std::collections::VecDeque;
