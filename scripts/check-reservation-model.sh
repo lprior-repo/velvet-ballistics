@@ -71,6 +71,42 @@ check_model runtime ''
 python3 "$root/scripts/reservation-oracle.py" "$work/runtime/graph.dot" > "$work/rows.txt"
 diff -u "$root/crates/vb_runtime/tests/fixtures/shard_reservations.txt" "$work/rows.txt"
 
+# Redirect one valid Recover(1) edge to an impossible two-run recovery.
+# Preserve every node and the number of distinct edges so only the recovery
+# comparison can detect the missing transition, independently of TLC counts.
+python3 - "$root/scripts/reservation-oracle.py" "$work/runtime/graph.dot" <<'PYTHON'
+from pathlib import Path
+import re
+import runpy
+import sys
+
+oracle = runpy.run_path(sys.argv[1])
+path = Path(sys.argv[2])
+dot = path.read_text()
+ids = {}
+for match in re.finditer(r'^(-?\d+) \[label=("(?:[^"\\]|\\.)*"),', dot, re.MULTILINE):
+    state, _ = oracle["parse_node"](match[2])
+    ids[state] = match[1]
+
+start = oracle["State"](("recoverable",) * 3, (3, 6, 6), False)
+one = start._replace(phase=("active", "recoverable", "recoverable"))
+two = start._replace(phase=("active", "active", "recoverable"))
+before = f"\n{ids[start]} -> {ids[one]} ["
+after = f"\n{ids[start]} -> {ids[two]} ["
+if dot.count(before) != 1 or after in dot:
+    raise SystemExit("Expected one distinct Recover(1) edge to redirect")
+mutant = path.with_name("missing-recovery.dot")
+mutant.write_text(dot.replace(before, after, 1))
+try:
+    oracle["project"](mutant)
+except ValueError as error:
+    if str(error) != f"recovery mismatch for run 1 in {start}":
+        raise
+    print("missing-recovery caught by recovery projection")
+else:
+    raise SystemExit("Oracle accepted a missing Recover(1) edge")
+PYTHON
+
 python3 - "$work" <<'PYTHON'
 from pathlib import Path
 import sys
