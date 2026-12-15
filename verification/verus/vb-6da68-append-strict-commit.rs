@@ -16,7 +16,7 @@
 //   * `crates/vb_storage/src/batch/commit.rs:6-8` `strict()` sets
 //   * `crates/vb_storage/src/batch/commit.rs:12-19` `commit()` runs
 //   * `crates/vb_storage/src/journal/append/ops.rs:20` `append_strict`
-//     at crates/vb_storage/src/edge_case_tests.rs:84 (sibling workspace
+//     at crates/vb_storage/src/edge_case_tests.rs:68 (sibling workspace
 use vstd::prelude::*;
 
 verus! {
@@ -29,7 +29,7 @@ pub use production::{SpecFjallJournal, SpecJournalError, SpecJournalEvent};
 //   * `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/batch/mod.rs:100-184`
 //     `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/lib.rs:147`) has FOUR Err exits —
 //   * `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/journal/writer.rs:203-234` maps `PersistMode::SyncAll` to
-// at `crates/vb_storage/src/edge_case_tests.rs:84`.
+// at `crates/vb_storage/src/edge_case_tests.rs:68`.
 pub open spec fn spec_fjall_commit_atomic_on_err(
     journal_before: SpecFjallJournal,
     journal_after: SpecFjallJournal,
@@ -70,7 +70,7 @@ pub assume_specification[ production::SpecFjallJournal::append_strict ](
                 //   `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/lib.rs:147`) has four Err exits —
                 //   crates/vb_storage/src/batch/commit.rs:6-8) maps to
                 //   fsync via `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/fjall-3.1.9/src/journal/writer.rs:220-225`
-                // at crates/vb_storage/src/edge_case_tests.rs:84.
+                // at crates/vb_storage/src/edge_case_tests.rs:68.
                 &&& spec_fjall_commit_atomic_on_err(*old(journal), *final(journal))
             },
             Err(SpecJournalError::DuplicateEvent) => {

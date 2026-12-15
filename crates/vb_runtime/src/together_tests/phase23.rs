@@ -256,7 +256,7 @@ fn phase23_join_appends_last_branch_result_to_accumulator() -> proptest::test_ru
     let next_step = StepIdx::new(5);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(10)])?;
     proptest::prop_assert_eq!(run.write_slot(output, SlotValue::I64(20)), Ok(()));
-    proptest::prop_assert!(run.add_parallel_in_flight(2).is_ok());
+    proptest::prop_assert_eq!(run.add_parallel_in_flight(2), Ok(()));
     let result = together_join(
         &mut run,
         &mut store,
@@ -296,7 +296,7 @@ fn phase23_join_three_branches_all_results_collected() -> proptest::test_runner:
         vec![SlotValue::I64(10), SlotValue::I64(20)],
     )?;
     proptest::prop_assert_eq!(run.write_slot(output, SlotValue::I64(30)), Ok(()));
-    proptest::prop_assert!(run.add_parallel_in_flight(3).is_ok());
+    proptest::prop_assert_eq!(run.add_parallel_in_flight(3), Ok(()));
     let result = together_join(
         &mut run,
         &mut store,
@@ -331,7 +331,7 @@ fn phase23_join_produces_list_in_output_slot() -> proptest::test_runner::TestCas
     let next_step = StepIdx::new(5);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(7)])?;
     proptest::prop_assert_eq!(run.write_slot(output, SlotValue::I64(8)), Ok(()));
-    proptest::prop_assert!(run.add_parallel_in_flight(2).is_ok());
+    proptest::prop_assert_eq!(run.add_parallel_in_flight(2), Ok(()));
     let result = together_join(
         &mut run,
         &mut store,
@@ -373,7 +373,7 @@ fn phase23_join_merges_taint_from_accumulator_and_output() -> proptest::test_run
         run.write_slot_with_taint(output, SlotValue::I64(20), Taint::Secret),
         Ok(())
     );
-    proptest::prop_assert!(run.add_parallel_in_flight(2).is_ok());
+    proptest::prop_assert_eq!(run.add_parallel_in_flight(2), Ok(()));
     let result = together_join(
         &mut run,
         &mut store,
@@ -438,7 +438,13 @@ fn phase23_branch_failure_preserves_existing_accumulator_state()
         accumulator,
         Some(output),
     );
-    proptest::prop_assert!(result.is_err());
+    proptest::prop_assert_eq!(
+        result,
+        Err(EngineError::TypeMismatch {
+            expected: "list",
+            found: "boolean"
+        })
+    );
     let output_val = *run.read_slot(output)?;
     proptest::prop_assert_eq!(output_val, SlotValue::Bool(false));
     Ok(())
@@ -450,7 +456,7 @@ fn phase23_join_failure_when_output_slot_missing() -> proptest::test_runner::Tes
     let mut store = ValueStore::new();
     let accumulator = SlotIdx::new(0);
     list_in_slot(&mut run, &mut store, accumulator, vec![SlotValue::I64(10)])?;
-    proptest::prop_assert!(run.add_parallel_in_flight(1).is_ok());
+    proptest::prop_assert_eq!(run.add_parallel_in_flight(1), Ok(()));
     let result = together_join(
         &mut run,
         &mut store,
@@ -546,7 +552,13 @@ fn phase23_partial_failure_first_branch_succeeds_second_corrupt_accumulator()
         accumulator,
         Some(output),
     );
-    proptest::prop_assert!(result2.is_err());
+    proptest::prop_assert_eq!(
+        result2,
+        Err(EngineError::TypeMismatch {
+            expected: "list",
+            found: "boolean"
+        })
+    );
     match result2 {
         Err(EngineError::TypeMismatch { expected, found }) => {
             proptest::prop_assert_eq!(expected, "list");
@@ -592,7 +604,13 @@ fn phase23_partial_failure_output_preserved_after_branch_error()
         accumulator,
         Some(output),
     );
-    proptest::prop_assert!(fail_result.is_err());
+    proptest::prop_assert_eq!(
+        fail_result,
+        Err(EngineError::TypeMismatch {
+            expected: "list",
+            found: "number"
+        })
+    );
 
     let output_val = *run.read_slot(output)?;
     proptest::prop_assert_eq!(output_val, SlotValue::Null);
@@ -608,7 +626,7 @@ fn phase23_join_with_single_branch_collects_one_result() -> proptest::test_runne
     let next_step = StepIdx::new(5);
     list_in_slot(&mut run, &mut store, accumulator, vec![])?;
     proptest::prop_assert_eq!(run.write_slot(output, SlotValue::I64(42)), Ok(()));
-    proptest::prop_assert!(run.add_parallel_in_flight(1).is_ok());
+    proptest::prop_assert_eq!(run.add_parallel_in_flight(1), Ok(()));
     let result = together_join(
         &mut run,
         &mut store,
@@ -702,7 +720,7 @@ fn phase23_join_preserves_order_of_branch_results() -> proptest::test_runner::Te
         vec![SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(3)],
     )?;
     proptest::prop_assert_eq!(run.write_slot(output, SlotValue::I64(4)), Ok(()));
-    proptest::prop_assert!(run.add_parallel_in_flight(4).is_ok());
+    proptest::prop_assert_eq!(run.add_parallel_in_flight(4), Ok(()));
     let result = together_join(
         &mut run,
         &mut store,

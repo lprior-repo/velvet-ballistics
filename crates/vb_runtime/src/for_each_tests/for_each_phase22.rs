@@ -485,7 +485,7 @@ fn phase22_nested_for_each_outer_and_inner_have_separate_limits()
     proptest::prop_assert_eq!(inner_done, Ok(vb_core::EngineSignal::Continue));
     proptest::prop_assert_eq!(run.pc(), done);
 
-    proptest::prop_assert!(run.set_pc(StepIdx::ZERO).is_ok());
+    proptest::prop_assert_eq!(run.set_pc(StepIdx::ZERO), Ok(()));
     let outer_next = for_each_next(
         &mut run,
         &mut store,
