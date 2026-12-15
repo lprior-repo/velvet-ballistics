@@ -168,7 +168,12 @@ Rust exercises all four ordered pairs of refusal points, then retries
 either live or after reopening the journal. Only the live path corresponds
 to the modeled resume operation. Recovery after reopening is a separate check.
 
-The Verus registry requires Verus and verusfmt. PO-VERUS-032 verifies the
+Install Verus, its matching Rust toolchain, verusfmt, ripgrep and Perl.
+Run `cargo fetch --locked` before the offline native verification build.
+In a source archive without Git metadata, pass the root explicitly with
+`bash scripts/check-verus-production-binding.sh "$PWD"`.
+
+PO-VERUS-032 verifies the
 production `select_group` body for overflow, queue bounds and batch limits.
 For the crash harness target of one, it connects selection of the whole
 first group to a proof of durable key membership and acknowledgement
@@ -178,14 +183,17 @@ mutation script exercises the oversized first group and broken bindings.
 The proof assumes correct group spans, fixed boundaries, one writer, atomic
 durable commits and persistence across restart. Its set model omits order,
 multiplicity and the sequencing of commit before retirement. The TLA+ model
-checks those separately. The source checks depend on Rust formatting and
+checks order and multiplicity and requires commit before retirement in its
+transition relation. This does not prove the Rust sequencing. The source checks depend on Rust formatting and
 do not verify the entire writer loop.
 
-PO-VERUS-033 verifies the checked arithmetic and capacity comparison used in
-production for each budget dimension. For a single counter it proves that
+PO-VERUS-033 verifies the common production `u64` helpers used by the 24
+additive counters. A single-counter model proves that
 a refused reservation preserves usage and releasing an accepted reservation
 restores the initial value. It assumes that callers supply the right fields
-and publish only successful updates. The shard simulation checks that wiring.
+and publish only successful updates. The
+`aggregate_usage_dimensions` tests exercise each field independently.
+The shard simulation checks representative budgets through admission and release.
 
 PO-VERUS-020 models the change to
 failed and pending sets when one retry is consumed. It assumes the ticket matching
