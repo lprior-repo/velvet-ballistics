@@ -19,15 +19,14 @@ fn runtime_capture_timer_entry_finds_run_on_migrated_shard() -> proptest::test_r
     proptest::prop_assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
     proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
     proptest::prop_assert!(runtime.shards[home_index].run_state_contains(run));
+    let entry = runtime.capture_timer_entry(run)?;
     proptest::prop_assert_eq!(
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
     );
-    let result = runtime.capture_timer_entry(run);
-    proptest::prop_assert!(matches!(
-        result,
-        Err(RuntimeError::InvalidTimerFire) | Ok(_)
-    ));
+    proptest::prop_assert_eq!(runtime.shards[home_index].timer_entry(run), None);
+    proptest::prop_assert_eq!(runtime.shards[destination].timer_entry(run), Some(entry));
+    proptest::prop_assert_eq!(runtime.capture_timer_entry(run), Ok(entry));
     Ok(())
 }
 
@@ -52,20 +51,25 @@ fn runtime_timer_entry_fired_finds_run_on_migrated_shard() -> proptest::test_run
     proptest::prop_assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
     proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
     proptest::prop_assert!(runtime.shards[home_index].run_state_contains(run));
+    let entry = runtime.capture_timer_entry(run)?;
     proptest::prop_assert_eq!(
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
     );
-    use crate::shard::PendingTimerKind;
-    use crate::shard::timer_wheel::TimerEntry;
-    let entry = TimerEntry {
-        run,
-        generation: 0,
-        deadline: std::time::Instant::now(),
-        kind: PendingTimerKind::Ask,
+    proptest::prop_assert_eq!(entry.run, run);
+    proptest::prop_assert_eq!(entry.kind, crate::shard::PendingTimerKind::Ask);
+    let forged = crate::shard::timer_wheel::TimerEntry {
+        generation: entry.generation ^ 1,
+        ..entry
     };
-    let result = runtime.timer_entry_fired(entry);
-    proptest::prop_assert!(result.is_ok() || matches!(result, Err(RuntimeError::QueueFull)));
+    proptest::prop_assert_eq!(
+        runtime.timer_entry_fired(forged),
+        Err(RuntimeError::InvalidTimerFire)
+    );
+    proptest::prop_assert_eq!(runtime.shards[destination].command_queue_len(), 0);
+    proptest::prop_assert_eq!(runtime.timer_entry_fired(entry), Ok(()));
+    proptest::prop_assert_eq!(runtime.shards[home_index].command_queue_len(), 0);
+    proptest::prop_assert_eq!(runtime.shards[destination].command_queue_len(), 1);
     Ok(())
 }
 
@@ -88,6 +92,8 @@ fn runtime_migrated_run_round_trips_each_method() -> proptest::test_runner::Test
     };
     proptest::prop_assert_eq!(submit_ask_waiting(&runtime, run, wf), Ok(()));
     proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    let original_ticket = runtime.lookup_pending_ask_ticket(run, StepIdx::new(2));
+    let entry = runtime.capture_timer_entry(run)?;
     proptest::prop_assert_eq!(
         migrate_active_run_for_test(&mut runtime, home_index, destination, run),
         Ok(())
@@ -97,6 +103,7 @@ fn runtime_migrated_run_round_trips_each_method() -> proptest::test_runner::Test
         .ok_or_else(|| {
             proptest::test_runner::TestCaseError::fail("migrated suspended ask must issue a ticket")
         })?;
+    proptest::prop_assert_eq!(original_ticket, Some(ticket));
     let answer = AskAnswer {
         ticket,
         answer_slot: SlotIdx::new(2),
@@ -107,7 +114,7 @@ fn runtime_migrated_run_round_trips_each_method() -> proptest::test_runner::Test
     proptest::prop_assert_eq!(runtime.answer_ask(answer), Ok(()));
     proptest::prop_assert!(runtime.list_events(run).is_ok());
     proptest::prop_assert!(matches!(runtime.take_inspect_response(run), Ok(None)));
-    proptest::prop_assert!(matches!(runtime.capture_timer_entry(run), Err(_) | Ok(_)));
+    proptest::prop_assert_eq!(runtime.capture_timer_entry(run), Ok(entry));
     Ok(())
 }
 

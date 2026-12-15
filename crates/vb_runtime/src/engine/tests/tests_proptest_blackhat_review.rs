@@ -561,31 +561,14 @@ mod blackhat_engine {
             None,
             None,
         );
-        let parts = WorkflowParts {
-            semantic_source_identity: None,
-            source_metadata: None,
-            name: Box::from("bh_do_no_out"),
-            digest: vb_core::ids::WorkflowDigest::from_bytes([0xDD; 32]),
-            nodes: Box::from([node]),
-            expressions: Box::from([]),
-            accessors: Box::from([]),
-            constants: Box::from([]),
-            slot_count: 2,
-            symbols_count: 0,
-            entry: StepIdx::ZERO,
-            resource_contract: vb_core::workflow::ResourceContract::DEFAULT,
-            input_slots: Box::from([]),
-            step_names: Box::from([]),
+        let workflow = make_workflow(vec![node], 2, &[0])?;
+        let contract = ActionContract {
+            input_slot_count: 1,
+            max_input_bytes: 1024,
+            timeout_ms: 5000,
+            ..dummy_contract()?
         };
-        let workflow = match CompiledWorkflow::try_from_parts(parts) {
-            Ok(w) => w,
-            Err(_) => {
-                return Err(proptest::test_runner::TestCaseError::fail(
-                    "missing required test fixture",
-                ));
-            }
-        };
-        let mut run = make_run(4, 2)?;
+        let mut run = vb_core::engine::new_run_frame(RunId::new(1), &workflow)?;
         proptest::prop_assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
         let mut store = ValueStore::new();
         let mut budget = vb_core::engine::StepBudget::new(10);
@@ -596,26 +579,20 @@ mod blackhat_engine {
             &mut run,
             &mut budget,
             &mut store,
-            &[],
+            &[contract],
             RetryPolicy::NEVER,
             &mut evidence,
             &mut cs,
             &CapabilitySet::empty(),
             1,
         );
-        match result {
-            Ok(RuntimeSignal::AwaitingAction(_)) => {}
-            Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied {
-                action,
-                ..
-            })) if action == ActionId::new(0) => {}
-            other => {
-                proptest::prop_assert!(
-                    false,
-                    "BH-ENG-09: expected AwaitingAction or CapabilityDenied {{ action: 0 }}, got {other:?}"
-                );
-            }
-        }
+        let signal = result?;
+        proptest::prop_assert!(
+            matches!(signal, RuntimeSignal::AwaitingAction(ref ticket)
+                if ticket.action == ActionId::new(0) && ticket.step == StepIdx::ZERO),
+            "BH-ENG-09: expected the pending action at step zero, got {signal:?}"
+        );
+        proptest::prop_assert_eq!(run.read_slot(SlotIdx::ZERO)?, &SlotValue::I64(0));
         let events = evidence.drain();
         let slot_written_count = events
             .iter()
