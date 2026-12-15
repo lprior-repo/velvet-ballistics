@@ -1049,6 +1049,11 @@ verus_registry:
     verus: verification/verus/vb-6da68-append-strict-commit.rs
     production: crates/vb_storage/src/journal/append.rs
 
+  - id: PO-VERUS-032
+    description: "QueueCrash safety model for a single writer with immutable distinct rows. Assuming atomic durable commit of the missing rows of one whole group and persistence across restart, prove exact prefix membership for durable row keys, replay idempotence and acknowledgement coverage. Ordering and multiplicity are outside the set model. No implementation refinement or liveness claim."
+    verus: verification/verus/queue_crash.rs
+    production: crates/vb_storage/src/queue/writer/flush.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string
