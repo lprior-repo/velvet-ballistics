@@ -1,0 +1,56 @@
+==3782017== Callgrind, a call-graph generating cache profiler
+==3782017== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==3782017== Using Valgrind-3.24.0 and LibVEX; rerun with -h for copyright info
+==3782017== Command: /tmp/v1bench-flow-A ^storage_ipc/ipc_frame_decode; --bench --noplot --sample-size 10 --warm-up-time 1 --measurement-time 1 --nresamples 1000
+==3782017==
+==3782017== For interactive control, run 'callgrind_control -h'.
+==3782018==
+==3782018== Events    : Ir
+==3782018== Collected : 587069
+==3782018==
+==3782018== I   refs:      587,069
+Gnuplot not found or not usable, using plotters backend
+`gnuplot --version` failed with error message:
+
+Benchmarking storage_ipc/ipc_frame_decode;profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p...
+Benchmarking storage_ipc/ipc_frame_decode;profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p...: Warming up for 1.0000 s
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=5390; budget_us=100000; utilization_pct=5
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=16; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=7; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=8; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=4; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=9; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=5; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=21; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=46; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=18; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=43; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=81; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=269; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=746; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=860; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=1486; budget_us=100000; utilization_pct=1
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=47828; budget_us=100000; utilization_pct=47
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=3253; budget_us=100000; utilization_pct=3
+Benchmarking storage_ipc/ipc_frame_decode;profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p...: Collecting 10 samples in estimated 1.0002 s (164k iterations)
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=244; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=213; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=164; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=2232; budget_us=100000; utilization_pct=2
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=1119; budget_us=100000; utilization_pct=1
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=628; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=237; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=321; budget_us=100000; utilization_pct=0
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=24310; budget_us=100000; utilization_pct=24
+latency budget ok: benchmark=ipc_frame_decode; max_iteration_us=706; budget_us=100000; utilization_pct=0
+Benchmarking storage_ipc/ipc_frame_decode;profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p...: Analyzing
+storage_ipc/ipc_frame_decode;profile=bench;tool=criterion-0.8;durability=mixed;mode=ir;latency=p50-p...
+                        time:   [4.6837 µs 4.8938 µs 5.2070 µs]
+Found 1 outliers among 10 measurements (10.00%)
+  1 (10.00%) high mild
+
+==3782017==
+==3782017== Events    : Ir
+==3782017== Collected : 616993817
+==3782017==
+==3782017== I   refs:      616,993,817
