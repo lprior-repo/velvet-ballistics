@@ -130,7 +130,7 @@ mod replay_core_tests {
             JournalEvent::RunRetried {
                 run,
                 seq: EventSeq::new(2),
-                timestamp: chrono::Utc::now(),
+                timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
             },
             make_step_started(run, 2, 0),
             make_run_finished(run, 3),

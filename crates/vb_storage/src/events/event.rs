@@ -1,11 +1,10 @@
 #![forbid(unsafe_code)]
 
 use crate::EventSeq;
-use chrono::{DateTime, Utc};
 use vb_core::manual_gate::{ApproverId, BoundGateOutcomeRecord, BoundManualGate, ManualGate};
 use vb_core::{
     ActionId, ActionTicket, AggregateResourceBudget, CapabilitySet, ConstValue, RunId,
-    RuntimePolicy, SlotIdx, StepIdx, Taint, TenantId, WorkflowDigest,
+    RuntimePolicy, SlotIdx, StepIdx, Taint, TenantId, UtcTimestamp, WorkflowDigest,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -179,19 +178,19 @@ pub enum JournalEvent {
     RunResumed {
         run: RunId,
         seq: EventSeq,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
     },
     RunRetried {
         run: RunId,
         seq: EventSeq,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
     },
     RunAnswered {
         run: RunId,
         seq: EventSeq,
         slot_idx: SlotIdx,
         answer: ConstValue,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
     },
     AskTimedOutEvent {
         run: RunId,

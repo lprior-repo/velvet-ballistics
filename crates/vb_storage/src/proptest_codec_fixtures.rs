@@ -1,6 +1,4 @@
 use crate::{EventSeq, JournalEvent, RecordKind};
-use chrono::DateTime;
-use chrono::Utc;
 use proptest::test_runner::TestCaseError;
 use vb_core::{ConstValue, RunId};
 use vb_core::{SlotIdx, StepIdx};
@@ -15,7 +13,7 @@ pub(super) fn journal_event(
     let slot = SlotIdx::new(0);
     let result = SlotIdx::new(0);
     let action = vb_core::ActionId::new(1);
-    let timestamp = DateTime::<Utc>::UNIX_EPOCH;
+    let timestamp = vb_core::UtcTimestamp::UNIX_EPOCH;
 
     match kind {
         RecordKind::RunAccepted => {

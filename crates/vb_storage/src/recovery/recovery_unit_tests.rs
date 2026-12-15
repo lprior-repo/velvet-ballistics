@@ -766,7 +766,6 @@ mod tests {
 
     #[test]
     fn apply_summary_event_run_resumed_is_no_op() {
-        use chrono::Utc;
         let mut summary = RecoveryRuntimeSummary {
             run: RunId::new(403),
             first_seq: EventSeq::new(0),
@@ -783,7 +782,7 @@ mod tests {
         let event = JournalEvent::RunResumed {
             run: RunId::new(403),
             seq: EventSeq::ZERO,
-            timestamp: Utc::now(),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         };
         apply_summary_event(&mut summary, &event);
         assert_eq!(summary.suspensions, 0);
@@ -791,7 +790,6 @@ mod tests {
 
     #[test]
     fn apply_summary_event_run_retried_is_no_op() {
-        use chrono::Utc;
         let mut summary = RecoveryRuntimeSummary {
             run: RunId::new(404),
             first_seq: EventSeq::new(0),
@@ -808,7 +806,7 @@ mod tests {
         let event = JournalEvent::RunRetried {
             run: RunId::new(404),
             seq: EventSeq::ZERO,
-            timestamp: Utc::now(),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         };
         apply_summary_event(&mut summary, &event);
         assert_eq!(summary.suspensions, 0);
@@ -816,7 +814,6 @@ mod tests {
 
     #[test]
     fn apply_summary_event_run_answered_is_no_op() {
-        use chrono::Utc;
         let mut summary = RecoveryRuntimeSummary {
             run: RunId::new(405),
             first_seq: EventSeq::new(0),
@@ -835,7 +832,7 @@ mod tests {
             seq: EventSeq::ZERO,
             slot_idx: SlotIdx::new(0),
             answer: ConstValue::Null,
-            timestamp: Utc::now(),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         };
         apply_summary_event(&mut summary, &event);
         assert_eq!(summary.suspensions, 0);

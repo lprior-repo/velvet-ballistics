@@ -19,6 +19,7 @@ use vb_core::{
 mod admission_receipt;
 mod kill_kind_admission;
 mod replay_integrity;
+mod timestamp_compat;
 
 fn codec_sample_digest(byte: u8) -> WorkflowDigest {
     WorkflowDigest::from_bytes([byte; DIGEST_BYTES])
@@ -266,7 +267,7 @@ fn all_journal_event_cases() -> Result<Vec<(JournalEvent, RecordKind)>, JournalE
             JournalEvent::RunResumed {
                 run,
                 seq: EventSeq::new(21),
-                timestamp: chrono::Utc::now(),
+                timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
             },
             RecordKind::RunResumed,
         ),
@@ -274,7 +275,7 @@ fn all_journal_event_cases() -> Result<Vec<(JournalEvent, RecordKind)>, JournalE
             JournalEvent::RunRetried {
                 run,
                 seq: EventSeq::new(22),
-                timestamp: chrono::Utc::now(),
+                timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
             },
             RecordKind::RunRetried,
         ),
@@ -284,7 +285,7 @@ fn all_journal_event_cases() -> Result<Vec<(JournalEvent, RecordKind)>, JournalE
                 seq: EventSeq::new(23),
                 slot_idx: SlotIdx::new(3),
                 answer: ConstValue::I64(7),
-                timestamp: chrono::Utc::now(),
+                timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
             },
             RecordKind::RunAnswered,
         ),
@@ -488,19 +489,19 @@ enum SchemaOneJournalEventFixture {
     RunResumed {
         run: RunId,
         seq: EventSeq,
-        timestamp: chrono::DateTime<chrono::Utc>,
+        timestamp: &'static str,
     },
     RunRetried {
         run: RunId,
         seq: EventSeq,
-        timestamp: chrono::DateTime<chrono::Utc>,
+        timestamp: &'static str,
     },
     RunAnswered {
         run: RunId,
         seq: EventSeq,
         slot_idx: SlotIdx,
         answer: ConstValue,
-        timestamp: chrono::DateTime<chrono::Utc>,
+        timestamp: &'static str,
     },
     AskTimedOutEvent {
         run: RunId,
@@ -554,13 +555,11 @@ fn schema_one_default_action_abi_digest_for_test() -> WorkflowDigest {
     WorkflowDigest::from_bytes([0; DIGEST_BYTES])
 }
 
-fn schema_one_timestamp_for_test(
-    offset_ms: i64,
-) -> Result<chrono::DateTime<chrono::Utc>, JournalError> {
+fn schema_one_timestamp_for_test(offset_ms: i64) -> Result<vb_core::UtcTimestamp, JournalError> {
     let millis = 1_700_000_000_000_i64
         .checked_add(offset_ms)
         .ok_or(JournalError::InvalidEvent)?;
-    chrono::DateTime::<chrono::Utc>::from_timestamp_millis(millis).ok_or(JournalError::InvalidEvent)
+    vb_core::UtcTimestamp::from_timestamp_millis(millis).ok_or(JournalError::InvalidEvent)
 }
 
 fn schema_one_fixture_payload<T>(payload: &T) -> Result<Vec<u8>, JournalError>
@@ -942,7 +941,7 @@ fn schema_one_fixture_cases() -> Result<Vec<SchemaOneFixtureCase>, JournalError>
             payload: SchemaOneJournalEventFixture::RunResumed {
                 run,
                 seq: EventSeq::new(21),
-                timestamp: resumed_at,
+                timestamp: "2023-11-14T22:13:20.021Z",
             },
             expected: JournalEvent::RunResumed {
                 run,
@@ -955,7 +954,7 @@ fn schema_one_fixture_cases() -> Result<Vec<SchemaOneFixtureCase>, JournalError>
             payload: SchemaOneJournalEventFixture::RunRetried {
                 run,
                 seq: EventSeq::new(22),
-                timestamp: retried_at,
+                timestamp: "2023-11-14T22:13:20.022Z",
             },
             expected: JournalEvent::RunRetried {
                 run,
@@ -970,7 +969,7 @@ fn schema_one_fixture_cases() -> Result<Vec<SchemaOneFixtureCase>, JournalError>
                 seq: EventSeq::new(23),
                 slot_idx: SlotIdx::new(3),
                 answer: ConstValue::I64(7),
-                timestamp: answered_at,
+                timestamp: "2023-11-14T22:13:20.023Z",
             },
             expected: JournalEvent::RunAnswered {
                 run,

@@ -2,8 +2,9 @@
 
 use super::super::super::super::JournalEvent;
 use crate::EventSeq;
-use chrono::{DateTime, Utc};
-use vb_core::{CapabilitySet, ConstValue, RunId, RuntimePolicy, SlotIdx, WorkflowDigest};
+use vb_core::{
+    CapabilitySet, ConstValue, RunId, RuntimePolicy, SlotIdx, UtcTimestamp, WorkflowDigest,
+};
 
 use super::super::LegacyJournalEvent;
 
@@ -117,7 +118,7 @@ pub(super) fn failed(run: RunId, seq: EventSeq, attempt: u16) -> JournalEvent {
     JournalEvent::RunFailedEvent { run, seq, attempt }
 }
 
-pub(super) fn resumed(run: RunId, seq: EventSeq, timestamp: DateTime<Utc>) -> JournalEvent {
+pub(super) fn resumed(run: RunId, seq: EventSeq, timestamp: UtcTimestamp) -> JournalEvent {
     JournalEvent::RunResumed {
         run,
         seq,
@@ -125,7 +126,7 @@ pub(super) fn resumed(run: RunId, seq: EventSeq, timestamp: DateTime<Utc>) -> Jo
     }
 }
 
-pub(super) fn retried(run: RunId, seq: EventSeq, timestamp: DateTime<Utc>) -> JournalEvent {
+pub(super) fn retried(run: RunId, seq: EventSeq, timestamp: UtcTimestamp) -> JournalEvent {
     JournalEvent::RunRetried {
         run,
         seq,
@@ -138,7 +139,7 @@ pub(super) fn answered(
     seq: EventSeq,
     slot_idx: SlotIdx,
     answer: ConstValue,
-    timestamp: DateTime<Utc>,
+    timestamp: UtcTimestamp,
 ) -> JournalEvent {
     JournalEvent::RunAnswered {
         run,

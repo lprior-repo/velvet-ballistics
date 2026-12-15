@@ -9,11 +9,10 @@ use self::defaults::decode_missing_default_schema_one_payload;
 use super::super::{DurableActionOutcome, JournalEvent};
 use super::compat::{is_schema_one_envelope, is_schema_one_shared_envelope_compatible};
 use crate::{EventSeq, JournalError, constants::DIGEST_BYTES, types::RecordEnvelope};
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use vb_core::{
     ActionId, CapabilitySet, ConstValue, RunId, RuntimePolicy, SlotIdx, StepIdx, Taint,
-    WorkflowDigest,
+    UtcTimestamp, WorkflowDigest,
 };
 
 const fn zero_workflow_digest() -> WorkflowDigest {
@@ -162,19 +161,19 @@ pub(super) enum LegacyJournalEvent {
     RunResumed {
         run: RunId,
         seq: EventSeq,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
     },
     RunRetried {
         run: RunId,
         seq: EventSeq,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
     },
     RunAnswered {
         run: RunId,
         seq: EventSeq,
         slot_idx: SlotIdx,
         answer: ConstValue,
-        timestamp: DateTime<Utc>,
+        timestamp: UtcTimestamp,
     },
     AskTimedOutEvent {
         run: RunId,

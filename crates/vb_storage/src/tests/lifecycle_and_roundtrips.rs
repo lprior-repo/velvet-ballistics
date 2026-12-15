@@ -598,7 +598,7 @@
         seq: EventSeq,
     ) -> Vec<(JournalEvent, RecordKind)> {
         let ticket = sample_action_ticket(run, seq);
-        let timestamp = chrono::Utc::now();
+        let timestamp = vb_core::UtcTimestamp::UNIX_EPOCH;
         vec![
             (
                 JournalEvent::RunAccepted {

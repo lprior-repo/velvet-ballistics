@@ -128,7 +128,7 @@ fn run_answered_maps_to_completed() {
         seq: EventSeq::new(9),
         slot_idx: SlotIdx::new(0),
         answer: ConstValue::I64(42),
-        timestamp: chrono::Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     };
     assert_eq!(event_to_lifecycle(&event), LifecycleState::Completed);
 }
@@ -138,7 +138,7 @@ fn run_resumed_maps_to_active() {
     let event = JournalEvent::RunResumed {
         run: run(),
         seq: EventSeq::new(10),
-        timestamp: chrono::Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     };
     assert_eq!(event_to_lifecycle(&event), LifecycleState::Active);
 }
@@ -148,7 +148,7 @@ fn run_retried_maps_to_active() {
     let event = JournalEvent::RunRetried {
         run: run(),
         seq: EventSeq::new(11),
-        timestamp: chrono::Utc::now(),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     };
     assert_eq!(event_to_lifecycle(&event), LifecycleState::Active);
 }
@@ -490,19 +490,19 @@ fn every_known_variant_has_an_event_to_lifecycle_mapping() {
         JournalEvent::RunResumed {
             run: run(),
             seq: EventSeq::new(20),
-            timestamp: chrono::Utc::now(),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         },
         JournalEvent::RunRetried {
             run: run(),
             seq: EventSeq::new(21),
-            timestamp: chrono::Utc::now(),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         },
         JournalEvent::RunAnswered {
             run: run(),
             seq: EventSeq::new(22),
             slot_idx: SlotIdx::new(0),
             answer: ConstValue::I64(42),
-            timestamp: chrono::Utc::now(),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
         },
         JournalEvent::AskTimedOutEvent {
             run: run(),
